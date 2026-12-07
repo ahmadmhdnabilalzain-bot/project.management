@@ -97,7 +97,7 @@ erDiagram
 
 #### `ptw_types` (TEN)
 
-`id`, `tenant_id`, `type_key` (`hot_works`, `confined_space`, `work_at_height`, `deep_excavation`, `lifting`, `live_electrical`), `name_en`, `name_ar`, `two_role boolean` (issue and authorise are separate), `default_valid_hours`, `max_valid_days` (default 1, R-26), `renewal_required boolean`, `lead_time_hours` (previous day for lifting and deep excavation, a **product default**, not a legal value), `check_keys text[]` (the prerequisites of 4.1), `required_attachment_roles text[]`, `template_version`, `form_template_id` (forms builder checklist), `status`. A type is a spec 04 §5.5 list, not a statutory list.
+`id`, `tenant_id`, `type_key` (`hot_works`, `confined_space`, `work_at_height`, `deep_excavation`, `lifting`, `live_electrical`), `name_en`, `name_ar`, `two_role boolean` (issue and authorise are separate), `default_valid_hours`, `max_valid_days` (default 1, R-26: the cap of **each validity period**), `max_total_days integer NULL` (an optional **lifetime cap** counted from the permit's original `valid_from`, null means none), `renewal_window_hours integer NOT NULL DEFAULT 12` (a product default: the permit becomes renewable this long before its `valid_to`), `renewal_required boolean`, `lead_time_hours` (previous day for lifting and deep excavation, a **product default**, not a legal value), `check_keys text[]` (the prerequisites of 4.1), `required_attachment_roles text[]`, `template_version`, `form_template_id` (forms builder checklist), `status`. A type is a spec 04 §5.5 list, not a statutory list.
 
 #### `ptw_permits` (WSH)
 
@@ -115,17 +115,17 @@ erDiagram
 | `status` | text NOT NULL | Section 3.1: `requested`, `pending_checks`, `issued`, `authorised`, `active`, `renewal_due`, `suspended`, `expired`, `rejected`, `closed` |
 | `workflow_instance_id` | uuid NULL | Template `04.ptw` |
 | `rams_document_id`, `rigging_plan_document_id`, `rescue_plan_document_id` | uuid NULL | Attachment links as role-tagged references. Required by the check keys of 4.1 |
-| `suspended_reason`, `suspended_by`, `suspended_at` | | Required together (`CHECK`) |
+| `suspended_reason`, `suspended_by`, `suspended_at`, `suspended_from` | | Required together (`CHECK`). `suspended_from` is `active` or `renewal_due`, the status a lift returns to |
 | `closed_at`, `closed_by`, `handback_note` | | The close record |
 | `stop_condition_hit` | boolean NOT NULL DEFAULT false | Set by the weather rule (R-28) |
 
-Indexes: `(tenant_id, project_id, status)`, `(tenant_id, project_id, location_node_id, status)`, `(tenant_id, project_id, valid_to) WHERE status IN ('issued','authorised','active','renewal_due')` for the expiry sweep and the board, `(tenant_id, project_id, holder_org_id, status)`. `UNIQUE (tenant_id, project_id, ref) WHERE deleted_at IS NULL`.
+Indexes: `(tenant_id, project_id, status)`, `(tenant_id, project_id, location_node_id, status)`, `(tenant_id, project_id, valid_to) WHERE status NOT IN ('expired','closed')` for the expiry and renewal-window sweeps (every non-terminal status, `suspended` included) and the board, `(tenant_id, project_id, holder_org_id, status)`. `UNIQUE (tenant_id, project_id, ref) WHERE deleted_at IS NULL`.
 
 #### `ptw_team_members` (GRT, sibling of the WSH permit)
 
 `permit_id` (composite FK to the WSH permit), `subject_kind` (`user` or `worker`), `user_id`, `worker_id` (exactly one, `CHECK (num_nonnulls(user_id, worker_id) = 1)`), `employer_org_id`, `trade_id`, `role_on_permit` (`team`, `fire_watch`, `rigger`, `signaller`, `entrant`, `standby`, `crane_operator`), `induction_ok boolean NOT NULL`, `induction_checked_at`. **No name column.** The row is GRT because it names a person and holds the induction result (R9, staff design §2.5). Grantees: the HQ-T2 set plus the permit's holder and issuer organisations. The worker core is in R1 (staff design §14), so the named-person fields of spec 04 R-24 and G-26 are replaced by ids.
 
-**Only the aggregate is WSH.** The WSH `ptw_checks` row for `team_listed` carries the aggregate result and a detail code `induction_invalid` (never a name or a person id). A permit board, the issuer's queue and the dashboards read the WSH aggregate, and only a grantee reads the team rows.
+**Only the aggregate is WSH (leader review ruling B1).** The WSH `ptw_checks` row for `team_listed` carries the aggregate result and a detail code `induction_invalid` (never a name or a person id). A permit board, the issuer's queue and the dashboards read the WSH aggregate, and only a grantee reads the team rows.
 
 **The induction check (HQ-T6).** There is no `StaffReadiness` port. The check reads HSE's own GRT `induction_results` **under the caller's grants**: for each team member it looks for a `passed` result whose `valid_until` is not past. A member whose result is not visible to the caller, or is missing, or is expired, counts as `induction_invalid` and fails closed. R-33: a member with `induction_ok = false` cannot be marked authorised, and the permit cannot be issued while one is on the list. Competency warnings (right to work, role certificates) wait for R2 (U-21), and there is no `competency_warning` column in R1.
 
@@ -141,7 +141,10 @@ Indexes: `(tenant_id, project_id, status)`, `(tenant_id, project_id, location_no
 
 #### Renewals, conflicts, history
 
-- `ptw_renewals` (WSH): `permit_id`, `renewal_date` (the **Asia/Dubai business date** at the time of renewal, computed from the server clock, never the client's date), `valid_to timestamptz NOT NULL` (the permit's new validity end), `conditions_confirmed boolean`, `holder_user_id`, `renewed_by`, `signature_event_id`, `workflow_instance_id`. `UNIQUE (tenant_id, project_id, permit_id, renewal_date)`, so one renewal per business day. **A renewal updates `ptw_permits.valid_to` to its `valid_to` in the same transaction.** The new `valid_to` is capped by the type's `max_valid_days` counted from the original `valid_from` (a longer request is refused with `PTW_VALIDITY_EXCEEDED`).
+- `ptw_renewals` (WSH): `permit_id`, `renewal_date` (the **Asia/Dubai business date** at the time of renewal, computed from the server clock, never the client's date), `period_start timestamptz NOT NULL` (the permit's previous `valid_to`, so periods are contiguous with no gap), `valid_to timestamptz NOT NULL` (the permit's new validity end), `conditions_confirmed boolean`, `holder_user_id`, `renewed_by`, `signature_event_id`, `workflow_instance_id`. `UNIQUE (tenant_id, project_id, permit_id, renewal_date)`, so one renewal per business day. **A renewal updates `ptw_permits.valid_to` to its `valid_to` in the same transaction.**
+  - **Period cap.** `valid_to` minus `period_start` is at most the type's `max_valid_days`. It is measured per period, so a default one-day type can be renewed on day 2, day 3 and later. A longer request is refused with `PTW_VALIDITY_EXCEEDED`.
+  - **Lifetime cap.** When the type has `max_total_days`, the new `valid_to` minus the permit's original `valid_from` is at most that many days, otherwise `PTW_TOTAL_VALIDITY_EXCEEDED`.
+  - **Timing.** A renewal is accepted only while the permit is `RenewalDue` and only **before** `valid_to` (section 3.1). Otherwise `PTW_NOT_RENEWAL_DUE` or `PTW_PAST_VALIDITY`.
 - `ptw_conflict_acks` (WSH): `permit_id`, `conflicting_permit_id`, `reason_code`, `reason_note`, `acknowledged_by`, `acknowledged_at`. The reason is mandatory (R-27).
 - `ptw_status_history` (WSH, append-only): `permit_id`, `from_status`, `to_status`, `at`, `by_user` (null for the system), `cause` (`user`, `expiry`, `weather`). `INSERT` and `SELECT` only.
 
@@ -178,7 +181,7 @@ R-34 (language warning) is a read-time check against the person's preferred lang
 
 `observation_reporters` (GRT, sibling, R9): `observation_id`, `subject_kind` (`worker` or `crew`), `worker_id`, `crew_id` NULL (A9, R2), `employer_org_id`. The labourer or crew the foreman reports for. It is a sibling because a worker id on a WSH row would let any project member see who was named. Same grants as `tbt_attendance`. Absent for most observations.
 
-`observation_links` (WSH): `observation_id`, `link_kind` (`ncr`, `blocker`, `incident`, `inspection`), `target_id uuid NULL` (a plain id with no foreign key across modules, validated through the owner's port, set for `ncr`, `blocker` and `incident`), `inspection_id uuid NULL` (composite FK to the WSH `hse_inspections`, set for `inspection`) and `item_key text NULL` (the failed checklist item key, an identifier only), `created_by`, `created_at`. `CHECK ((link_kind = 'inspection') = (inspection_id IS NOT NULL) AND (link_kind = 'inspection') <> (target_id IS NOT NULL))`. `UNIQUE (tenant_id, project_id, observation_id, link_kind)`. The link holds ids only, never the target's text or status.
+`observation_links` (WSH): `observation_id`, `link_kind` (`ncr`, `blocker`, `incident`, `inspection`), `target_id uuid NULL` (a plain id with no foreign key across modules, validated through the owner's port, set for `ncr`, `blocker` and `incident`), `inspection_id uuid NULL` (composite FK to the WSH `hse_inspections`, set for `inspection`), `created_by`, `created_at`. `CHECK ((link_kind = 'inspection') = (inspection_id IS NOT NULL) AND (link_kind = 'inspection') <> (target_id IS NOT NULL))`. `UNIQUE (tenant_id, project_id, observation_id, link_kind)`. The link holds ids only, never the target's text or status.
 
 Indexes: `(tenant_id, project_id, status, risk_rating)`, `(tenant_id, project_id, assignee_org_id, status)`, `(tenant_id, project_id, due_at) WHERE status IN ('open','assigned')`, `(tenant_id, project_id, location_node_id)`.
 
@@ -197,7 +200,7 @@ Thresholds: the product shows **no** heat band without a cited source (R-31). R1
 
 `hse_inspection_forms` (**GRT**, sibling, R9): `inspection_id` (composite FK to the WSH row), `form_template_id`, `template_version`, `form_submission_id` (the link to the forms builder's GRT `form_submission`), `items_total`, `items_failed` (counts derived from the forms design's answer index, never edited), `inspector_org_id`, `reviewer_org_id`. Grantees: the inspector's and the reviewer's organisations. This settles the question with forms FU-7: a WSH row may not point at a GRT submission or show counts derived from the GRT index, so the link and the counts live in the GRT sibling, and the dashboards read counts through the forms design's reporting port with the viewer's own grants.
 
-The checklist answers live in the forms builder, not here. A **failed item can be raised as an observation** by the inspector: a use case that creates the observation with `source = 'hse_inspection'` and `source_inspection_id`, and an `observation_links` row with `link_kind = 'inspection'` and the failed `item_key`. Authority HSE visits are not here: they are the authority design's `authority_inspections` (section 1.2).
+The checklist answers live in the forms builder, not here. A **failed item can be raised as an observation** by the inspector: a use case that creates the observation with `source = 'hse_inspection'` and `source_inspection_id`, and an `observation_links` row with `link_kind = 'inspection'` and the inspection id only. The failed item stays in the forms design's GRT answer index, reached through the GRT `hse_inspection_forms` row, so no item key sits on a WSH row. Authority HSE visits are not here: they are the authority design's `authority_inspections` (section 1.2).
 
 ### 2.8 Table registry
 
@@ -226,13 +229,17 @@ stateDiagram-v2
     Issued --> Authorised: authoriser signs, two-role types
     Authorised --> Active: holder accepts conditions
     Issued --> Active: holder accepts, one-role types
-    Active --> RenewalDue: end of validity day
-    RenewalDue --> Active: daily renewal signed after re-check
-    RenewalDue --> Expired: not renewed
-    Active --> Suspended: suspend
-    Suspended --> Active: suspension lifted
+    Active --> RenewalDue: valid_to minus renewal window
+    RenewalDue --> Active: renewal signed after re-check, before valid_to
+    RenewalDue --> Expired: valid_to reached
+    Active --> Suspended: suspend or weather stop
+    RenewalDue --> Suspended: suspend or weather stop
+    Suspended --> Active: lifted, before valid_to
+    Suspended --> RenewalDue: lifted in the renewal window
+    Suspended --> Expired: valid_to reached
     Active --> Closed: holder hands back, issuer closes
-    Active --> Expired: valid_to reached
+    RenewalDue --> Closed: holder hands back, issuer closes
+    Active --> Expired: valid_to reached, sweep lag
     Rejected --> Requested: holder resubmits, cycle n+1
     Rejected --> Expired: not resubmitted by valid_to
     Requested --> Expired: valid_to reached
@@ -250,12 +257,12 @@ stateDiagram-v2
 | Reject | `ptw:issue` | same | Reason required. **A rejected permit is not terminal:** the holder resubmits with `ptw:submit` (`Rejected` to `Requested`, workflow cycle n+1, the instance is `awaiting_resubmission` meanwhile). A rejected permit that is not resubmitted by its `valid_to` is swept to `Expired` and its instance is withdrawn by the system, so no orphan instance stays in My Work |
 | Authorise | `ptw:authorise` | A1, A4, A6 | Two-role types only. **Authoriser is not the issuer and not the holder** (spec 04 §3.4) |
 | Accept conditions, start work | `ptw:edit` | A1, A2 | The holder confirms conditions. Moves to `Active` |
-| Renew | `ptw:renew` | A1, A4, A6 | **Contractor class only: the subcontractor class holds no `ptw:renew` and no `ptw:close`** (spec 01 §3.4.1), so a subcontractor holder requests, edits and submits, and its contractor issuer renews and closes. The renewal day is the Asia/Dubai business date and the new `valid_to` updates the permit (section 2.2). Before the first work of each day. The checks of 4.1 run again, and gas test or weather is re-read for confined space and lifting. The issuer renews with the holder. A renewal that fails a check is refused |
-| Suspend | `ptw:suspend` | A1, A4 | HSE officer, HSE manager or the consultant HSE adviser. Reason required. Immediate |
-| Lift suspension | `ptw:suspend` | A1, A4 | **Not the user who suspended it**, and the checks run again |
+| Renew | `ptw:renew` | A1, A4, A6 | **Contractor class only: the subcontractor class holds no `ptw:renew` and no `ptw:close`** (spec 01 §3.4.1), so a subcontractor holder requests, edits and submits, and its contractor issuer renews and closes. The permit is `RenewalDue` from `valid_to` minus `renewal_window_hours` (default 12). **A renewal is accepted only in `RenewalDue` and only before `valid_to`**: earlier it is `PTW_NOT_RENEWAL_DUE`, at or after `valid_to` it is `PTW_PAST_VALIDITY`. The renewal day is the Asia/Dubai business date and the new `valid_to` updates the permit (section 2.2). The checks of 4.1 run again, and gas test or weather is re-read for confined space and lifting. The issuer renews with the holder. A renewal that fails a check is refused |
+| Suspend | `ptw:suspend` | A1, A4 | HSE officer, HSE manager or the consultant HSE adviser. From `Active` or `RenewalDue`. Reason required. Immediate. The status it came from is stored for the lift |
+| Lift suspension | `ptw:suspend` | A1, A4 | **Not the user who suspended it**, and the checks run again. **Refused with `PTW_PAST_VALIDITY` (422) when `valid_to` has passed**: a suspended permit expires like any other. Returns to `Active`, or to `RenewalDue` inside the renewal window |
 | Close | `ptw:close` | A1, A4 | The issuer, after the holder's handback and a "site left safe" confirmation |
-| Expire | system | | A sweep moves to `Expired` every permit whose `valid_to` is past in status `requested`, `pending_checks`, `rejected`, `issued`, `authorised` or `active`, and a `RenewalDue` permit not renewed by the end of its validity (R-26). `ptw_status_history.cause = 'expiry'`. For a permit with an open or awaiting instance the same transaction calls the engine's `systemWithdraw` with reason `expired` |
-| Weather stop | system | | A recorded weather condition configured as a stop condition for the location moves an `Active` permit to `Suspended` with `cause = 'weather'`, and notifies the HSE officer (R-28). Lifting the weather suspension is a person's act |
+| Expire | system | | A sweep moves to `Expired` **every non-terminal permit whose `valid_to` is past**: `requested`, `pending_checks`, `rejected`, `issued`, `authorised`, `active`, `renewal_due` and `suspended` (R-26). `ptw_status_history.cause = 'expiry'`. For a permit with an open, awaiting or suspended instance the same transaction calls the engine's `systemWithdraw` with reason `expired`. A second sweep, `Active` to `RenewalDue` at `valid_to` minus `renewal_window_hours`, runs on the same schedule |
+| Weather stop | system | | A recorded weather condition configured as a stop condition for the location moves an `Active` or `RenewalDue` permit to `Suspended` with `cause = 'weather'` (a weather stop only suspends, it never withdraws the instance), and notifies the HSE officer (R-28). Lifting the weather suspension is a person's act |
 
 #### 3.1.1 Separation of duties
 
@@ -374,7 +381,7 @@ There is no `StaffReadiness` port in R1. The permit check reads HSE's own GRT `i
 
 Suspension, lifting, close and expiry are module commands with their own audit actions, not engine decisions. Facts passed to the engine are ids and small enumerations: project, location, type key, `two_role`, `party_class` of the holder. No free text, no personal data. The module's `RecordStateHandler` runs in the engine's transaction, writes the permit tables and `ptw_status_history`, and publishes E-34 in the outbox. A permit that expires or is suspended by the system is a direct write by the system actor in a module transaction, never an engine step, and uses no deemed outcome (ADR-0014 D5 reserves deemed outcomes for approvals that time out, which a validity end is not).
 
-**Needs from ADR-0014 (HQ-T5).** There is no new engine primitive. ADR-0014 already has `systemWithdraw(tx, {instanceId, reasonCode})` (closes the instance as `withdrawn`, `closedBy = system`, audited, owning module only) and a `when` conditional step. The one narrow amendment requested: add the reason codes `expired`, `weather_suspended` and `superseded` to its closed list (today it has `source_cleared`). The module calls it in its own transaction **after** `lockRecord` (the lock order of section 3.1.2). The leader's earlier wording, `withdraw` with `actor: system`, is `systemWithdraw` in the ADR as merged.
+**Needs from ADR-0014 (HQ-T5).** There is no new engine primitive. ADR-0014 already has `systemWithdraw(tx, {instanceId, reasonCode})` (closes the instance as `withdrawn`, `closedBy = system`, audited, owning module only) and a `when` conditional step. The one narrow amendment requested: add the reason codes `expired` and `superseded` to its closed list (today it has `source_cleared`). The module calls it in its own transaction **after** `lockRecord` (the lock order of section 3.1.2). The leader's earlier wording, `withdraw` with `actor: system`, is `systemWithdraw` in the ADR as merged.
 
 ## 6. Events, ports and API
 
@@ -416,11 +423,11 @@ Base `/v1/projects/{projectId}/`. Camel-case JSON, `Idempotency-Key` on unsafe `
 | `POST /ptws/{id}/team-members`, `DELETE .../{memberId}` | `ptw:edit` | 201, 204 | `REFERENCE_INVALID`, `PTW_NOT_EDITABLE` |
 | `PUT /ptws/{id}/readings` | `ptw:edit` | 200 | `LIMIT_NOT_CONFIGURED`, `PTW_NOT_EDITABLE` |
 | `POST /ptws/{id}/submit` | `ptw:submit` | 200 | `PTW_PREREQUISITE_UNMET` (with `params.missing` as check keys), `PTW_TEAM_INDUCTION_INVALID` |
-| `POST /workflow/steps/{stepId}/decisions` (engine, under the project) | `ptw:issue`, `ptw:authorise`, `ptw:renew` | 200 | `FORBIDDEN` (SoD), `PTW_PREREQUISITE_UNMET`, `PTW_CONFLICT_ACK_REQUIRED`, `STEP_NOT_OPEN`, `STALE_VERSION` |
+| `POST /workflow/steps/{stepId}/decisions` (engine, under the project) | `ptw:issue`, `ptw:authorise`, `ptw:renew` | 200 | `FORBIDDEN` (SoD), `PTW_PREREQUISITE_UNMET`, `PTW_CONFLICT_ACK_REQUIRED`, `PTW_NOT_RENEWAL_DUE`, `PTW_PAST_VALIDITY`, `PTW_VALIDITY_EXCEEDED`, `PTW_TOTAL_VALIDITY_EXCEEDED`, `STEP_NOT_OPEN`, `STALE_VERSION` |
 | `POST /ptws/{id}/conflict-acks` | `ptw:issue` | 201 | `PTW_NOT_PENDING_CHECKS` |
 | `POST /ptws/{id}/resubmit` | `ptw:submit` | 200 | `PTW_NOT_REJECTED`, `PTW_PREREQUISITE_UNMET` |
 | `POST /ptws/{id}/accept` | `ptw:edit` | 200 | `PTW_NOT_ISSUED` |
-| `POST /ptws/{id}/suspend`, `/lift-suspension` | `ptw:suspend` | 200 | `PTW_NOT_ACTIVE`, `PTW_NOT_SUSPENDED`, `FORBIDDEN` (the suspender lifting) |
+| `POST /ptws/{id}/suspend`, `/lift-suspension` | `ptw:suspend` | 200 | `PTW_NOT_ACTIVE`, `PTW_NOT_SUSPENDED`, `PTW_PAST_VALIDITY` (a lift after `valid_to`), `FORBIDDEN` (the suspender lifting) |
 | `POST /ptws/{id}/close` | `ptw:close` | 200 | `PTW_NOT_ACTIVE`, `FORBIDDEN` |
 | `GET /ptw-board?locationId=` | `ptw:view` | 200 | `NOT_FOUND` (a scoping id) |
 | `GET`, `POST /tbt-sessions`, `PATCH`, `POST .../{id}/attendance`, `POST .../{id}/close` | `tbt:view`, `tbt:create`, `tbt:edit`, `tbt:record_attendance` | 200, 201 | `TBT_NO_PRESENTER`, `TBT_NO_ATTENDEES`, `REFERENCE_INVALID`, `TBT_ALREADY_CLOSED` |
@@ -440,7 +447,7 @@ A hidden or missing record in a path is `404 NOT_FOUND`. A body id (location, wb
 
 All are `422` with the code at the top level. Each is added to `PROBLEM_CODES` with an English and an Arabic title and a test. None is generic and none is reused for a different condition.
 
-`PTW_LEAD_TIME_NOT_MET`, `PTW_NOT_EDITABLE`, `PTW_PREREQUISITE_UNMET`, `PTW_TEAM_INDUCTION_INVALID`, `PTW_CONFLICT_ACK_REQUIRED`, `PTW_NOT_PENDING_CHECKS`, `PTW_NOT_REJECTED`, `PTW_VALIDITY_EXCEEDED`, `PTW_NOT_ISSUED`, `PTW_NOT_ACTIVE`, `PTW_NOT_SUSPENDED`, `LIMIT_NOT_CONFIGURED`, `TBT_NO_PRESENTER`, `TBT_NO_ATTENDEES`, `TBT_ALREADY_CLOSED`, `INDUCTION_SESSION_CLOSED`, `OBSERVATION_NOT_OPEN`, `OBSERVATION_NOT_ASSIGNED`, `OBSERVATION_NOT_DONE`, `OBSERVATION_PHOTO_REQUIRED`, `OBSERVATION_ALREADY_RAISED`, `MIDDAY_EXEMPTION_BASIS_INVALID`, `MIDDAY_SCHEDULE_NOT_CONFIRMED`, `HEAT_READING_REQUIRED`, `HSE_INSPECTION_NOT_SUBMITTED`. `MONEY_IN_TEXT`, `REFERENCE_INVALID`, `NOT_FOUND`, `FORBIDDEN`, `VALIDATION_FAILED`, `STALE_VERSION`, `STEP_NOT_OPEN`, `PRECONDITION_REQUIRED` are existing.
+`PTW_LEAD_TIME_NOT_MET`, `PTW_NOT_EDITABLE`, `PTW_PREREQUISITE_UNMET`, `PTW_TEAM_INDUCTION_INVALID`, `PTW_CONFLICT_ACK_REQUIRED`, `PTW_NOT_PENDING_CHECKS`, `PTW_NOT_REJECTED`, `PTW_VALIDITY_EXCEEDED`, `PTW_TOTAL_VALIDITY_EXCEEDED`, `PTW_NOT_RENEWAL_DUE`, `PTW_PAST_VALIDITY`, `PTW_NOT_ISSUED`, `PTW_NOT_ACTIVE`, `PTW_NOT_SUSPENDED`, `LIMIT_NOT_CONFIGURED`, `TBT_NO_PRESENTER`, `TBT_NO_ATTENDEES`, `TBT_ALREADY_CLOSED`, `INDUCTION_SESSION_CLOSED`, `OBSERVATION_NOT_OPEN`, `OBSERVATION_NOT_ASSIGNED`, `OBSERVATION_NOT_DONE`, `OBSERVATION_PHOTO_REQUIRED`, `OBSERVATION_ALREADY_RAISED`, `MIDDAY_EXEMPTION_BASIS_INVALID`, `MIDDAY_SCHEDULE_NOT_CONFIRMED`, `HEAT_READING_REQUIRED`, `HSE_INSPECTION_NOT_SUBMITTED`. `MONEY_IN_TEXT`, `REFERENCE_INVALID`, `NOT_FOUND`, `FORBIDDEN`, `VALIDATION_FAILED`, `STALE_VERSION`, `STEP_NOT_OPEN`, `PRECONDITION_REQUIRED` are existing.
 
 ## 7. Cross-cutting
 
@@ -498,7 +505,7 @@ Each slice is one PR under about 400 changed non-generated lines where possible,
 | --- | --- | --- |
 | H1 Foundation | Registry entries, fitness extension (no person column on WSH or GRT, no `OR`, no definer), problem codes, `MoneyGuard` calls, port fakes | Fitness self-tests, the visibility matrix |
 | H2 Permit core | `ptw_types`, `ptw_permits`, `ptw_team_members`, `ptw_readings`, `project_hse_limits`, the evaluator, request, edit, submit | Evaluator golden vectors per type, `LIMIT_NOT_CONFIGURED`, lead time, induction block read under the caller's grants (an invisible result fails closed), `within_limit` is server-computed, the team table is GRT and a non-grantee reads only the WSH aggregate |
-| H3 Permit decisions | `04.ptw` and `04.ptw_renewal` registrations, `ptw_checks`, `ptw_renewals`, `ptw_conflict_acks`, issue, authorise, accept, renew, suspend, lift, close, expiry sweep, weather stop, E-34, P-04 provider | Property tests for SoD on every actor pair with delegation, mutation checks on the engine constraint, the domain guard and the `CHECK`, expiry sweep with an injected clock (including `requested`, `pending_checks` and `rejected` permits), `Rejected` resubmitted as cycle n+1 with no orphan instance, renewal updates `valid_to` within `max_valid_days`, the Asia/Dubai business date at midnight UTC boundaries, race tests (suspend against authorise, expiry against renew, weather stop against accept, two renewals the same day), subcontractor holder has no renew or close, conflict acknowledgement, E-34 in the same transaction |
+| H3 Permit decisions | `04.ptw` and `04.ptw_renewal` registrations, `ptw_checks`, `ptw_renewals`, `ptw_conflict_acks`, issue, authorise, accept, renew, suspend, lift, close, expiry sweep, weather stop, E-34, P-04 provider | Property tests for SoD on every actor pair with delegation, mutation checks on the engine constraint, the domain guard and the `CHECK`, expiry sweep with an injected clock (including `requested`, `pending_checks` and `rejected` permits), `Rejected` resubmitted as cycle n+1 with no orphan instance, renewal updates `valid_to` within `max_valid_days`, the Asia/Dubai business date at midnight UTC boundaries, race tests (suspend against authorise, expiry against renew, expiry against lift, weather stop against accept, two renewals the same day), a default one-day type renewed on day 2 and day 3, a renewal refused by `max_total_days`, the renewal boundary (at `valid_to` minus one second succeeds, at or after `valid_to` it is refused with `PTW_PAST_VALIDITY`), a suspended permit expiring with a system withdraw and a lift after `valid_to` refused, subcontractor holder has no renew or close, conflict acknowledgement, E-34 in the same transaction |
 | H4 Talks and inductions | `tbt_topics`, `tbt_sessions`, `tbt_attendance`, `induction_sessions`, `induction_results`, E-35, grants through the platform function | `presenter_asserted` needs no co-sign and is refused as roster evidence, a non-deployed person is `REFERENCE_INVALID`, a viewer without a grant gets `404`, E-35 on expiry |
 | H5 Observations | `observations`, `observation_reporters`, `observation_links`, assign, done with photo, close (not the assignee), raise to NCR, blocker or incident | Foreman raises for a crew and the audit names the foreman, a labourer path does not exist, High-risk 24 hours, photo required, no duplicate raise |
 | H6 Inspections | `hse_inspections` (WSH), `hse_inspection_forms` (GRT), forms-builder templates, review, failed-item observation (`observations.source`, `observation_links.inspection_id`) | Review by the inspector refused, counts only through the GRT sibling, a non-grantee sees the WSH row without counts |
@@ -544,7 +551,7 @@ Rule-pack key: `hse.midday_break` (dates, hours, the allowed exemption list, and
 | HQ-T2 | **Resolved:** GRT for `induction_results` and `tbt_attendance`, one grantee set (the employer, the host and the contracting chain), `record_type` values registered in the grant registry, the platform grant function the only writer, no HSE definer |
 | HQ-T3 | "Issuer is not the holder" is added to spec 04 §3.4, which names only issuer and authoriser |
 | HQ-T4 | R1 accepts a presenter-asserted induction on a permit team list. R-33 restricts safety-critical rosters to device-verified evidence only once devices ship (R2). Confirm |
-| HQ-T5 | **Resolved to one narrow request:** add the reason codes `expired`, `weather_suspended` and `superseded` to ADR-0014's `systemWithdraw` list. No new primitive and no conditional-step request |
+| HQ-T5 | **Resolved to one narrow request:** add the reason codes `expired` and `superseded` to ADR-0014's `systemWithdraw` list (a weather stop only suspends, so it needs none). No new primitive and no conditional-step request |
 | HQ-T6 | **Resolved:** no `StaffReadiness` port. The induction check reads HSE's own GRT `induction_results` under the caller's grants. Competency warnings wait for R2 |
 | HQ-T7 | A permit expiry and a weather suspension are system writes with no engine step. Confirm that is not a deemed outcome under ADR-0014 D5 |
 | HQ-T8 | The `worker_id` core is in R1 (staff design §14), so R1 team lists use ids, not the named-person fields of spec 04 R-24 and G-26. Confirm and update G-26 |
