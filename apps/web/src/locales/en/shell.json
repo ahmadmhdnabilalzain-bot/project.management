@@ -20,5 +20,11 @@
     "none": "No project selected",
     "select": "Switch project",
     "loading": "Loading projects…"
+  },
+  "theme": {
+    "label": "Colour theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark"
   }
 }
