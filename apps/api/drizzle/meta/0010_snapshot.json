@@ -1,5 +1,5 @@
 {
-  "id": "772815a3-a9f7-4d3d-94a0-4507763920cd",
+  "id": "630f2155-ce44-4524-8792-215376ac1c6e",
   "prevId": "6d6a55cc-bcc2-468b-8cf0-54a7e0a616c2",
   "version": "7",
   "dialect": "postgresql",
@@ -215,6 +215,898 @@
         "attachments_row_version_positive": {
           "name": "attachments_row_version_positive",
           "value": "\"attachments\".\"row_version\" >= 1"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.attendance_device_credentials": {
+      "name": "attendance_device_credentials",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "device_id": {
+          "name": "device_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sealed_secret": {
+          "name": "sealed_secret",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sealing_key_id": {
+          "name": "sealing_key_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "enrolment_code_hash": {
+          "name": "enrolment_code_hash",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "enrolment_code_expires_at": {
+          "name": "enrolment_code_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "attendance_device_credentials_one_active_uq": {
+          "name": "attendance_device_credentials_one_active_uq",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "device_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"attendance_device_credentials\".\"state\" = 'active'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "attendance_device_credentials_project_idx": {
+          "name": "attendance_device_credentials_project_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "device_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "attendance_device_credentials_tenant_id_tenants_id_fk": {
+          "name": "attendance_device_credentials_tenant_id_tenants_id_fk",
+          "tableFrom": "attendance_device_credentials",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "attendance_device_credentials_device_fk": {
+          "name": "attendance_device_credentials_device_fk",
+          "tableFrom": "attendance_device_credentials",
+          "tableTo": "attendance_devices",
+          "columnsFrom": [
+            "tenant_id",
+            "project_id",
+            "device_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "project_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "attendance_device_credentials_tenant_id_id_uq": {
+          "name": "attendance_device_credentials_tenant_id_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {
+        "tenant_project_scope": {
+          "name": "tenant_project_scope",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "pm_app"
+          ],
+          "using": "\"attendance_device_credentials\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid and \"attendance_device_credentials\".\"project_id\" = nullif(current_setting('app.project_id', true), '')::uuid",
+          "withCheck": "\"attendance_device_credentials\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid and \"attendance_device_credentials\".\"project_id\" = nullif(current_setting('app.project_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "attendance_device_credentials_state_valid": {
+          "name": "attendance_device_credentials_state_valid",
+          "value": "\"attendance_device_credentials\".\"state\" in ('active', 'revoked')"
+        },
+        "attendance_device_credentials_sealed_length": {
+          "name": "attendance_device_credentials_sealed_length",
+          "value": "octet_length(\"attendance_device_credentials\".\"sealed_secret\") = 60"
+        },
+        "attendance_device_credentials_enrolment_code_valid": {
+          "name": "attendance_device_credentials_enrolment_code_valid",
+          "value": "(\"attendance_device_credentials\".\"enrolment_code_hash\" is null) = (\"attendance_device_credentials\".\"enrolment_code_expires_at\" is null) and (\"attendance_device_credentials\".\"enrolment_code_hash\" is null or octet_length(\"attendance_device_credentials\".\"enrolment_code_hash\") = 32)"
+        },
+        "attendance_device_credentials_revoked_matches_state": {
+          "name": "attendance_device_credentials_revoked_matches_state",
+          "value": "(\"attendance_device_credentials\".\"state\" = 'revoked') = (\"attendance_device_credentials\".\"revoked_at\" is not null)"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.attendance_devices": {
+      "name": "attendance_devices",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "location_id": {
+          "name": "location_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "mode": {
+          "name": "mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'unattended'"
+        },
+        "credential_class": {
+          "name": "credential_class",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'vendor_hmac'"
+        },
+        "last_seq": {
+          "name": "last_seq",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "is_simulated": {
+          "name": "is_simulated",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owner_org_id": {
+          "name": "owner_org_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "enrol_fingerprint": {
+          "name": "enrol_fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "enrolled_by": {
+          "name": "enrolled_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "approved_by": {
+          "name": "approved_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approved_at": {
+          "name": "approved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "suspended_by": {
+          "name": "suspended_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "suspended_at": {
+          "name": "suspended_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "suspend_reason": {
+          "name": "suspend_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revoked_by": {
+          "name": "revoked_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revoke_reason": {
+          "name": "revoke_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "row_version": {
+          "name": "row_version",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "attendance_devices_project_list_idx": {
+          "name": "attendance_devices_project_list_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "attendance_devices_location_idx": {
+          "name": "attendance_devices_location_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "location_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "attendance_devices_owner_org_idx": {
+          "name": "attendance_devices_owner_org_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "owner_org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "attendance_devices_enrolled_by_idx": {
+          "name": "attendance_devices_enrolled_by_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "enrolled_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "attendance_devices_approved_by_idx": {
+          "name": "attendance_devices_approved_by_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "approved_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"attendance_devices\".\"approved_by\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "attendance_devices_tenant_id_tenants_id_fk": {
+          "name": "attendance_devices_tenant_id_tenants_id_fk",
+          "tableFrom": "attendance_devices",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "attendance_devices_project_fk": {
+          "name": "attendance_devices_project_fk",
+          "tableFrom": "attendance_devices",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "tenant_id",
+            "project_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "attendance_devices_location_fk": {
+          "name": "attendance_devices_location_fk",
+          "tableFrom": "attendance_devices",
+          "tableTo": "location_nodes",
+          "columnsFrom": [
+            "tenant_id",
+            "project_id",
+            "location_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "project_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "attendance_devices_owner_org_fk": {
+          "name": "attendance_devices_owner_org_fk",
+          "tableFrom": "attendance_devices",
+          "tableTo": "organisations",
+          "columnsFrom": [
+            "tenant_id",
+            "owner_org_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "attendance_devices_enrolled_by_fk": {
+          "name": "attendance_devices_enrolled_by_fk",
+          "tableFrom": "attendance_devices",
+          "tableTo": "users",
+          "columnsFrom": [
+            "tenant_id",
+            "enrolled_by"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "attendance_devices_approved_by_fk": {
+          "name": "attendance_devices_approved_by_fk",
+          "tableFrom": "attendance_devices",
+          "tableTo": "users",
+          "columnsFrom": [
+            "tenant_id",
+            "approved_by"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "attendance_devices_tenant_id_id_uq": {
+          "name": "attendance_devices_tenant_id_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        },
+        "attendance_devices_tenant_project_id_uq": {
+          "name": "attendance_devices_tenant_project_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "project_id",
+            "id"
+          ]
+        },
+        "attendance_devices_tenant_client_id_uq": {
+          "name": "attendance_devices_tenant_client_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "client_id"
+          ]
+        }
+      },
+      "policies": {
+        "tenant_project_scope": {
+          "name": "tenant_project_scope",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "pm_app"
+          ],
+          "using": "\"attendance_devices\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid and \"attendance_devices\".\"project_id\" = nullif(current_setting('app.project_id', true), '')::uuid",
+          "withCheck": "\"attendance_devices\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid and \"attendance_devices\".\"project_id\" = nullif(current_setting('app.project_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "attendance_devices_kind_valid": {
+          "name": "attendance_devices_kind_valid",
+          "value": "\"attendance_devices\".\"kind\" in ('kiosk', 'biometric', 'face', 'card_reader', 'turnstile', 'gateway')"
+        },
+        "attendance_devices_status_valid": {
+          "name": "attendance_devices_status_valid",
+          "value": "\"attendance_devices\".\"status\" in ('pending', 'active', 'suspended', 'revoked')"
+        },
+        "attendance_devices_mode_valid": {
+          "name": "attendance_devices_mode_valid",
+          "value": "\"attendance_devices\".\"mode\" in ('unattended', 'attended')"
+        },
+        "attendance_devices_credential_class_valid": {
+          "name": "attendance_devices_credential_class_valid",
+          "value": "\"attendance_devices\".\"credential_class\" in ('managed_web', 'managed', 'vendor_hmac', 'vendor_pull')"
+        },
+        "attendance_devices_last_seq_valid": {
+          "name": "attendance_devices_last_seq_valid",
+          "value": "\"attendance_devices\".\"last_seq\" >= 0"
+        },
+        "attendance_devices_name_valid": {
+          "name": "attendance_devices_name_valid",
+          "value": "length(btrim(\"attendance_devices\".\"name\")) between 1 and 80 and \"attendance_devices\".\"name\" !~ '[[:cntrl:]]'"
+        },
+        "attendance_devices_suspend_reason_valid": {
+          "name": "attendance_devices_suspend_reason_valid",
+          "value": "\"attendance_devices\".\"suspend_reason\" is null or \"attendance_devices\".\"suspend_reason\" in ('lost', 'stolen', 'compromised', 'decommissioned', 'faulty', 'investigation', 'other')"
+        },
+        "attendance_devices_revoke_reason_valid": {
+          "name": "attendance_devices_revoke_reason_valid",
+          "value": "\"attendance_devices\".\"revoke_reason\" is null or \"attendance_devices\".\"revoke_reason\" in ('lost', 'stolen', 'compromised', 'decommissioned', 'faulty', 'investigation', 'other')"
+        },
+        "attendance_devices_approver_not_enroller": {
+          "name": "attendance_devices_approver_not_enroller",
+          "value": "\"attendance_devices\".\"approved_by\" is null or \"attendance_devices\".\"approved_by\" <> \"attendance_devices\".\"enrolled_by\""
+        },
+        "attendance_devices_approval_pair": {
+          "name": "attendance_devices_approval_pair",
+          "value": "(\"attendance_devices\".\"approved_by\" is null) = (\"attendance_devices\".\"approved_at\" is null)"
+        },
+        "attendance_devices_approved_when_active": {
+          "name": "attendance_devices_approved_when_active",
+          "value": "\"attendance_devices\".\"status\" = 'revoked' or ((\"attendance_devices\".\"status\" = 'pending') = (\"attendance_devices\".\"approved_by\" is null))"
+        },
+        "attendance_devices_suspension_pair": {
+          "name": "attendance_devices_suspension_pair",
+          "value": "(\"attendance_devices\".\"suspended_by\" is null) = (\"attendance_devices\".\"suspended_at\" is null)"
+        },
+        "attendance_devices_revocation_matches_status": {
+          "name": "attendance_devices_revocation_matches_status",
+          "value": "(\"attendance_devices\".\"status\" = 'revoked') = (\"attendance_devices\".\"revoked_at\" is not null) and (\"attendance_devices\".\"revoked_by\" is null) = (\"attendance_devices\".\"revoked_at\" is null)"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.attendance_ingest": {
+      "name": "attendance_ingest",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "device_id": {
+          "name": "device_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "device_seq": {
+          "name": "device_seq",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "batch_id": {
+          "name": "batch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload_hash": {
+          "name": "payload_hash",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "list_state": {
+          "name": "list_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "worker_ref": {
+          "name": "worker_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "device_time": {
+          "name": "device_time",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "direction": {
+          "name": "direction",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "verification_method": {
+          "name": "verification_method",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "skew_seconds": {
+          "name": "skew_seconds",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "skew_flagged": {
+          "name": "skew_flagged",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quarantined": {
+          "name": "quarantined",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {
+        "attendance_ingest_project_received_idx": {
+          "name": "attendance_ingest_project_received_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "received_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "attendance_ingest_tenant_id_tenants_id_fk": {
+          "name": "attendance_ingest_tenant_id_tenants_id_fk",
+          "tableFrom": "attendance_ingest",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "attendance_ingest_device_fk": {
+          "name": "attendance_ingest_device_fk",
+          "tableFrom": "attendance_ingest",
+          "tableTo": "attendance_devices",
+          "columnsFrom": [
+            "tenant_id",
+            "project_id",
+            "device_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "project_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "attendance_ingest_pk": {
+          "name": "attendance_ingest_pk",
+          "columns": [
+            "tenant_id",
+            "device_id",
+            "device_seq"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "tenant_project_scope": {
+          "name": "tenant_project_scope",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "pm_app"
+          ],
+          "using": "\"attendance_ingest\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid and \"attendance_ingest\".\"project_id\" = nullif(current_setting('app.project_id', true), '')::uuid",
+          "withCheck": "\"attendance_ingest\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid and \"attendance_ingest\".\"project_id\" = nullif(current_setting('app.project_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "attendance_ingest_payload_hash_length": {
+          "name": "attendance_ingest_payload_hash_length",
+          "value": "octet_length(\"attendance_ingest\".\"payload_hash\") = 32"
+        },
+        "attendance_ingest_list_state_valid": {
+          "name": "attendance_ingest_list_state_valid",
+          "value": "\"attendance_ingest\".\"list_state\" is null or \"attendance_ingest\".\"list_state\" in ('fresh', 'stale')"
+        },
+        "attendance_ingest_seq_positive": {
+          "name": "attendance_ingest_seq_positive",
+          "value": "\"attendance_ingest\".\"device_seq\" >= 1"
+        },
+        "attendance_ingest_direction_valid": {
+          "name": "attendance_ingest_direction_valid",
+          "value": "\"attendance_ingest\".\"direction\" in ('in', 'out')"
+        },
+        "attendance_ingest_method_valid": {
+          "name": "attendance_ingest_method_valid",
+          "value": "\"attendance_ingest\".\"verification_method\" in ('device_verified', 'card', 'qr', 'manual')"
+        },
+        "attendance_ingest_worker_ref_valid": {
+          "name": "attendance_ingest_worker_ref_valid",
+          "value": "\"attendance_ingest\".\"worker_ref\" ~ '^[A-Za-z0-9._:-]{1,64}$'"
         }
       },
       "isRLSEnabled": true
@@ -476,461 +1368,6 @@
         "audit_event_app_version_format": {
           "name": "audit_event_app_version_format",
           "value": "\"audit_event\".\"app_version\" is null or \"audit_event\".\"app_version\" ~ '^[A-Za-z0-9._+-]{1,64}$'"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.authority_requirements": {
-      "name": "authority_requirements",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "project_id": {
-          "name": "project_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ref": {
-          "name": "ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "seq": {
-          "name": "seq",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "requirement_key": {
-          "name": "requirement_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "origin": {
-          "name": "origin",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "title_en": {
-          "name": "title_en",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "title_ar": {
-          "name": "title_ar",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "authority_key": {
-          "name": "authority_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "service_key": {
-          "name": "service_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "evidence_kind": {
-          "name": "evidence_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "stage": {
-          "name": "stage",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "gate_key": {
-          "name": "gate_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "rule_status": {
-          "name": "rule_status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reference_required": {
-          "name": "reference_required",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "needs_acceptance": {
-          "name": "needs_acceptance",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "validity_months": {
-          "name": "validity_months",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "depends_on_keys": {
-          "name": "depends_on_keys",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
-        "applicability": {
-          "name": "applicability",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "applicability_reason": {
-          "name": "applicability_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "applicability_by": {
-          "name": "applicability_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "obtained_by_party_type": {
-          "name": "obtained_by_party_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "obtained_by_org_id": {
-          "name": "obtained_by_org_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "obtained_by_reason": {
-          "name": "obtained_by_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "decision": {
-          "name": "decision",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'open'"
-        },
-        "rule_withdrawn_on": {
-          "name": "rule_withdrawn_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "pack_id": {
-          "name": "pack_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "pack_version": {
-          "name": "pack_version",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "pack_content_hash": {
-          "name": "pack_content_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "row_version": {
-          "name": "row_version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        }
-      },
-      "indexes": {
-        "authority_requirements_stage_idx": {
-          "name": "authority_requirements_stage_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "project_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "stage",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "authority_requirements_gate_idx": {
-          "name": "authority_requirements_gate_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "project_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "gate_key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "authority_requirements_obtained_by_org_idx": {
-          "name": "authority_requirements_obtained_by_org_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "obtained_by_org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "authority_requirements_tenant_id_tenants_id_fk": {
-          "name": "authority_requirements_tenant_id_tenants_id_fk",
-          "tableFrom": "authority_requirements",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "authority_requirements_project_fk": {
-          "name": "authority_requirements_project_fk",
-          "tableFrom": "authority_requirements",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "tenant_id",
-            "project_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "authority_requirements_obtained_by_org_fk": {
-          "name": "authority_requirements_obtained_by_org_fk",
-          "tableFrom": "authority_requirements",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "tenant_id",
-            "obtained_by_org_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "authority_requirements_key_uq": {
-          "name": "authority_requirements_key_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "project_id",
-            "requirement_key"
-          ]
-        },
-        "authority_requirements_ref_uq": {
-          "name": "authority_requirements_ref_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "project_id",
-            "ref"
-          ]
-        },
-        "authority_requirements_seq_uq": {
-          "name": "authority_requirements_seq_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "project_id",
-            "seq"
-          ]
-        }
-      },
-      "policies": {
-        "tenant_project_scope": {
-          "name": "tenant_project_scope",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "pm_app"
-          ],
-          "using": "\"authority_requirements\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid and \"authority_requirements\".\"project_id\" = nullif(current_setting('app.project_id', true), '')::uuid",
-          "withCheck": "\"authority_requirements\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid and \"authority_requirements\".\"project_id\" = nullif(current_setting('app.project_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "authority_requirements_origin_valid": {
-          "name": "authority_requirements_origin_valid",
-          "value": "\"authority_requirements\".\"origin\" in ('rule_pack', 'tenant')"
-        },
-        "authority_requirements_kind_valid": {
-          "name": "authority_requirements_kind_valid",
-          "value": "\"authority_requirements\".\"kind\" in ('approval', 'noc', 'permit', 'certificate', 'inspection', 'record')"
-        },
-        "authority_requirements_evidence_kind_valid": {
-          "name": "authority_requirements_evidence_kind_valid",
-          "value": "\"authority_requirements\".\"evidence_kind\" in ('document', 'permit', 'inspection', 'soil_investigation')"
-        },
-        "authority_requirements_stage_valid": {
-          "name": "authority_requirements_stage_valid",
-          "value": "\"authority_requirements\".\"stage\" in ('PD', 'DS', 'BC', 'CN', 'TC', 'CP')"
-        },
-        "authority_requirements_gate_valid": {
-          "name": "authority_requirements_gate_valid",
-          "value": "\"authority_requirements\".\"gate_key\" is null or \"authority_requirements\".\"gate_key\" in ('permit_application', 'site_start', 'completion_request', 'handover')"
-        },
-        "authority_requirements_rule_status_valid": {
-          "name": "authority_requirements_rule_status_valid",
-          "value": "\"authority_requirements\".\"rule_status\" in ('required', 'conditional', 'informational')"
-        },
-        "authority_requirements_applicability_valid": {
-          "name": "authority_requirements_applicability_valid",
-          "value": "\"authority_requirements\".\"applicability\" in ('applies', 'not_applicable', 'unanswered')"
-        },
-        "authority_requirements_decision_valid": {
-          "name": "authority_requirements_decision_valid",
-          "value": "\"authority_requirements\".\"decision\" in ('open', 'waived', 'withdrawn')"
-        },
-        "authority_requirements_obtained_by_party_type_valid": {
-          "name": "authority_requirements_obtained_by_party_type_valid",
-          "value": "\"authority_requirements\".\"obtained_by_party_type\" in ('developer', 'pmc', 'cost_consultant', 'lead_consultant', 'supervision_consultant', 'design_subconsultant', 'main_contractor', 'enabling_contractor', 'domestic_subcontractor', 'nominated_subcontractor')"
-        },
-        "authority_requirements_validity_positive": {
-          "name": "authority_requirements_validity_positive",
-          "value": "\"authority_requirements\".\"validity_months\" is null or \"authority_requirements\".\"validity_months\" > 0"
-        },
-        "authority_requirements_key_format": {
-          "name": "authority_requirements_key_format",
-          "value": "\"authority_requirements\".\"requirement_key\" ~ '^(tenant\\.)?[a-z][a-z0-9_]*$'"
-        },
-        "authority_requirements_pin_matches_origin": {
-          "name": "authority_requirements_pin_matches_origin",
-          "value": "(\"authority_requirements\".\"origin\" = 'rule_pack' and \"authority_requirements\".\"pack_id\" is not null and \"authority_requirements\".\"pack_version\" is not null and \"authority_requirements\".\"pack_content_hash\" is not null)\n        or (\"authority_requirements\".\"origin\" = 'tenant' and \"authority_requirements\".\"pack_id\" is null and \"authority_requirements\".\"pack_version\" is null and \"authority_requirements\".\"pack_content_hash\" is null)"
-        },
-        "authority_requirements_pack_hash_format": {
-          "name": "authority_requirements_pack_hash_format",
-          "value": "\"authority_requirements\".\"pack_content_hash\" is null or \"authority_requirements\".\"pack_content_hash\" ~ '^sha256:[0-9a-f]{64}$'"
-        },
-        "authority_requirements_row_version_positive": {
-          "name": "authority_requirements_row_version_positive",
-          "value": "\"authority_requirements\".\"row_version\" >= 1"
-        },
-        "authority_requirements_seq_positive": {
-          "name": "authority_requirements_seq_positive",
-          "value": "\"authority_requirements\".\"seq\" >= 1"
         }
       },
       "isRLSEnabled": true

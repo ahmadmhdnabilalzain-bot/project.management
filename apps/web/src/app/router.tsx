@@ -1,15 +1,10 @@
-import {
-  createRootRoute,
-  createRoute,
-  createRouter,
-  Outlet,
-  type RouterHistory,
-} from '@tanstack/react-router';
+import { createRootRoute, createRouter, Outlet, type RouterHistory } from '@tanstack/react-router';
 import { AuthGate } from '../features/auth/auth-gate';
 import { NotFoundPage } from '../routes/not-found-page';
 import { AppShell } from '../shell/app-shell';
 import { NavRegistryProvider } from '../shell/nav-registry';
 import { createAppNavRegistry } from './navigation';
+import { buildFeatureRoutes, discoverRouteEntries } from './route-entries';
 import { RouteError, RouteErrorPage } from './route-error-page';
 import { RoutePending } from './route-pending';
 
@@ -38,22 +33,9 @@ const rootRoute = createRootRoute({
   errorComponent: RouteErrorPage,
 });
 
-// Page code is loaded on demand (`.lazy`): each page is its own chunk, so the initial bundle
-// holds only the frame. A feature route follows the same pattern: a route here, a `*.lazy.tsx` in `routes/`.
-const dashboardRoute = createRoute({ getParentRoute: () => rootRoute, path: '/' }).lazy(
-  async () => {
-    const module = await import('../routes/home.lazy');
-    return module.homeLazyRoute;
-  },
-);
-const statusRoute = createRoute({ getParentRoute: () => rootRoute, path: '/status' }).lazy(
-  async () => {
-    const module = await import('../routes/status.lazy');
-    return module.statusLazyRoute;
-  },
-);
-
-const routeTree = rootRoute.addChildren([dashboardRoute, statusRoute]);
+// Feature routes come from `features/<name>/route-entry.ts` (see `route-entries.ts`): each page is
+// its own lazy chunk, so the initial bundle holds only the frame. Adding a feature edits no file here.
+const routeTree = buildFeatureRoutes(rootRoute, discoverRouteEntries());
 
 export function createAppRouter(options: { readonly history?: RouterHistory } = {}) {
   return createRouter({

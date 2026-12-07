@@ -8,7 +8,7 @@ and stores them in `authority_requirements` (class WSH). Design:
 
 | File | Job |
 | --- | --- |
-| `authority-requirements.schema.ts` | The table, its constraints and its WSH policy. Migration `0010`. |
+| `authority-requirements.schema.ts` | The table, its constraints and its WSH policy. Migration `0011`. |
 | `authority-requirement.repository.ts` | The only code that reads or writes the table. Never deletes. |
 | `authority-requirement.generator.ts` | Loads the entries in force, plans (pure `@pm/rules`), numbers and writes in the caller's transaction. |
 | `refresh-requirements.job.ts` | Opens a transaction scoped to the project and calls the generator. |

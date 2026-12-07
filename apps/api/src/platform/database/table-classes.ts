@@ -1,21 +1,61 @@
+import { tableClasses as attendanceDevices } from '../../modules/attendance-devices/attendance-devices.table-classes.js';
 import { tableClasses as authorityApprovals } from '../../modules/authority-approvals/authority-approvals.table-classes.js';
+import { tableClasses as numbering } from '../numbering/numbering.table-classes.js';
+import type { AreaTableClasses, TableClass } from './table-class.js';
+
+export type { AreaTableClasses, TableClass } from './table-class.js';
+
+/** One area's declaration, with the area's name for the error message when two areas clash. */
+export interface TableClassArea {
+  readonly area: string;
+  readonly tableClasses: AreaTableClasses;
+}
+
 /**
- * Table classes of ADR-0005 Amendment 2: the isolation a table needs beyond the tenant.
- * TEN is tenant-wide configuration, WSH is workspace-shared within a project, GRT is shared by
- * record grant, PRV is private to one organisation, CON is scoped to one contract, and TND is
- * the tender class (sealed bids, bidder-only rows; its policies are defined with the tender slice).
+ * Merges the areas' declarations into one map. A table claimed by two areas is a programming
+ * error, so it throws at module load and names both areas: one table has exactly one class and
+ * one owner (leader ruling R9).
  */
-export type TableClass = 'TEN' | 'WSH' | 'GRT' | 'PRV' | 'CON' | 'TND';
+export function composeTableClasses(
+  areas: readonly TableClassArea[],
+): Readonly<Record<string, TableClass>> {
+  const composed: Record<string, TableClass> = {};
+  const owner = new Map<string, string>();
+  for (const { area, tableClasses } of areas) {
+    for (const [table, tableClass] of Object.entries(tableClasses)) {
+      const first = owner.get(table);
+      if (first !== undefined) {
+        throw new Error(
+          `Table "${table}" is classified by both "${first}" and "${area}": one area owns each table.`,
+        );
+      }
+      owner.set(table, area);
+      composed[table] = tableClass;
+    }
+  }
+  return composed;
+}
+
+/**
+ * The areas that own tables, in alphabetical order of area name. A new area adds one import
+ * line above (`import { tableClasses as <area> } from '<path>/<area>.table-classes.js'`) and one
+ * entry here, both kept sorted, so parallel PRs conflict on at most a line. `table-classes.test.ts`
+ * fails when this list is unsorted or misses a `*.table-classes.ts` file on disk.
+ */
+export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
+  { area: 'attendance-devices', tableClasses: attendanceDevices },
+  { area: 'authority-approvals', tableClasses: authorityApprovals },
+  { area: 'numbering', tableClasses: numbering },
+];
 
 /**
  * The single table-class registry: the fitness checks read this map and nothing else.
  * Each table is listed once with exactly one class (leader ruling R9: CON-derived rows go in
- * their own `con_*` tables, never mixed into a table of another class). Tables join as their
- * slices land: the `table-unclassified` fitness rule fails for any application table that is
- * neither registered here, nor global (the reviewed RLS allowlist), nor on the shrinking
- * `UNCLASSIFIED_PENDING` list in `test/support/reviewed-table-classes.ts`.
+ * their own `con_*` tables, never mixed into a table of another class). Each area declares its
+ * own tables in `<area>.table-classes.ts`. Tables join as their slices land: the
+ * `table-unclassified` fitness rule fails for any application table that is neither registered
+ * here, nor global (the reviewed RLS allowlist), nor on the shrinking `UNCLASSIFIED_PENDING`
+ * list in `test/support/reviewed-table-classes.ts`.
  */
-export const TABLE_CLASSES: Readonly<Record<string, TableClass>> = {
-  ...authorityApprovals,
-  record_number_counter: 'WSH',
-};
+export const TABLE_CLASSES: Readonly<Record<string, TableClass>> =
+  composeTableClasses(TABLE_CLASS_AREAS);

@@ -91,6 +91,19 @@ jobs:
         run: python3 infra/render/validate-blueprint.py
       - name: Check the synthetic demo dataset
         run: python3 scripts/check_demo_seed.py
+      # The one-lane rule compares the branch with main, so main must be fetched. A tree
+      # diff needs no merge base, so a shallow fetch is enough. The fetch is read-only and
+      # the repository is public. On a push to main there is no branch to compare, and the
+      # rule is that drafts/ is empty.
+      - name: Fetch main for the migration draft check
+        if: github.event_name == 'pull_request'
+        run: git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
+      - name: Check migration drafts (names and one lane per branch)
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/check_migration_drafts.py
+      - name: Check migration drafts are empty on main
+        if: github.event_name == 'push'
+        run: python3 scripts/check_migration_drafts.py --require-empty
 
   edge-config:
     name: edge-config
