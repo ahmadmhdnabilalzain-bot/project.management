@@ -8,7 +8,7 @@
 
 Spec 01 §5.1 defines a generic approval engine (U-03) and §5.2 the My Work inbox (U-04). Every other module registers record types on it: submittals, RFIs, permits, NCRs, IPCs, variations, purchase orders, payroll runs, tax invoices and more (`docs/product/INTEGRATION_MAP.md` §2 lists about 50 template keys across specs 02 to 07). The engine decides who must act, in what order, by when, and what happens when they are late. It also carries the approval evidence that disputes and audits rely on (threat model asset A2).
 
-Implementation starts right after ADR-0013 (the transactional outbox). This ADR fixes how the engine is built so that Phase 3 can start without re-opening the question.
+Implementation starts now that ADR-0013 (the transactional outbox) is on `main`. This ADR fixes how the engine is built so that Phase 3 can start without re-opening the question.
 
 ### Requirements
 
@@ -27,11 +27,12 @@ Sources: spec 01 §5.1, §5.2, §6.6 and rules R-5 to R-9, R-35, R-36; `INTEGRAT
 | Q-9 | Modules register record types and never write engine tables; the engine never reads module tables | G-12, INTEGRATION_MAP §1 |
 | Q-10 | Every transition writes the hash-chained audit event in the same transaction as the business write, and a failed audit write fails the action | threat model T-28(2), spec 01 R-11, R-12 |
 | Q-11 | Events leave through the transactional outbox, at-least-once, with idempotent consumers (ADR-0013) | E-01 to E-03, ADR-0013 |
-| Q-12 | The policy service decides who may act. A caller who may not know a record exists gets `404`, a caller who sees it but may not act gets `403` | spec 01 R-1, threat model D-04 |
+| Q-12 | The policy service decides who may act. A caller who may not know a record exists gets `404 NOT_FOUND`, a caller who sees it but may not act gets `403 FORBIDDEN` (the codes in `packages/contracts/src/problem.ts`) | spec 01 R-1, threat model D-04 |
 | Q-13 | Approve and reject commands are idempotent (`Idempotency-Key`) | threat model T-05(4), Std §9 |
 | Q-14 | Step-up authentication for high-value approvals is attested by the platform's own realm, never by a tenant IdP claim | threat model T-43 |
 | Q-15 | Tenants can clone and edit templates (`workflow_template:create`, `:edit`, `:publish`) | spec 01 §3.3, §5.1 |
 | Q-16 | RLS and party scope: a subcontractor sees only its own steps and work items | ADR-0005, D-05, spec 01 R-3 |
+| Q-17 | The needs of the document-control module (`docs/design/02-document-control.md` §4.7, requests ER-1 to ER-9, PR #69): outcome-based conditions, same-cycle clarification, outcome-scoped permissions, more hooks, group results, a project-scope template port, a project-scoped endpoint, and revisions after a closed instance | document-control design |
 
 ### Operating constraint (owner ruling L-031)
 
@@ -63,27 +64,31 @@ flowchart LR
 - **Modules never write engine tables.** Engine tables are owned by the engine's database role grants and its repository; module code gets only the `WorkflowEngine` port. A static check (the same style as the RLS fitness test) fails the build if a module's repository references an engine table.
 - **The engine never reads module tables.** A module passes `facts` (a small JSON snapshot of the record fields conditions need, ids only, size-capped, no personal data) when it starts or resubmits. This is how PO tier re-evaluation works (spec 06 R-20): an amended PO is a resubmission with the revised total in `facts`.
 
-**Registration.** At boot each module calls `registerRecordType` once per record type, supplying: `recordType`, the system `templateKey` (`<spec>.<record_type>` as in INTEGRATION_MAP §2), a Zod `factsSchema`, an optional Zod `decisionSchema` for module-specific decision data (for example review code A to D mapping to outcomes, INTEGRATION_MAP §2 preamble), the system template seed, a `RecordStateHandler`, and its work-item presentation (title, location, link). Registration happens before the HTTP server listens. Registering the same key twice, or a template that references a permission missing from the spec 01 §3.3 catalogue, fails startup. This is G-12 made enforceable: a record type that is not registered cannot start a workflow and cannot appear in My Work.
+**Registration.** At boot each module calls `registerRecordType` once per record type, supplying: `recordType`, the system `templateKey` (`<spec>.<record_type>` as in INTEGRATION_MAP §2), a Zod `factsSchema`, an optional Zod `decisionSchema` for module-specific decision data (for example review code A to D mapping to outcomes, INTEGRATION_MAP §2 preamble), the system template seed, a `RecordStateHandler` (hooks below), and its work-item presentation (title, location, link). Registration happens before the HTTP server listens. Registering the same key twice, or a template that references a permission missing from the spec 01 §3.3 catalogue, fails startup. This is G-12 made enforceable: a record type that is not registered cannot start a workflow and cannot appear in My Work.
 
 **Module-facing API** (TypeScript port; every call takes the caller's transaction `tx`):
 
 | Call | Caller | Effect |
 | --- | --- | --- |
-| `start(tx, {recordRef, templateKey, facts, submitter, projectId, extraConstraints?})` | Module, on record submit | Creates the instance and cycle 1, resolves assignees, opens the first stage, starts clocks |
+| `start(tx, {recordRef, templateKey, facts, submitter, projectId, extraConstraints?, previousInstanceId?})` | Module, on record submit | Creates the instance and cycle 1, resolves assignees, opens the first stage, starts clocks. `previousInstanceId` links a new instance to an earlier closed one (ER-9) |
 | `resubmit(tx, {instanceId, facts, submitter})` | Module, on author resubmit | Opens cycle n+1 on the then-current published template version, new clocks (D3) |
 | `recall(tx, {instanceId, actor})` and `withdraw(...)` | Module, on author action | Recall only while no decision is recorded (Q-6); withdraw closes the instance with outcome `withdrawn` |
+| `reply(tx, {instanceId, stepId, actor, replyRef})` | Module, when the submitter answers a clarification | Resumes the same cycle and step with the stored remaining business time (ER-2, D3) |
+| `publishProjectTemplate(tx, {templateKey, projectId, definition, actor})` | Module, from its own settings screen | Runs the same publish validation as D3 and requires `workflow_template:publish` through the policy service. Modules never write engine tables (ER-5) |
 | `pauseClock` and `resumeClock` | Driven by template, not by modules | Pause is declared per outcome in the template (spec 01 clock pause) |
 
-**Decisions, delegation and reassignment** are engine-owned HTTP endpoints, because the permission to act is defined by the step, not by the module:
+**Decisions, delegation and reassignment** are engine-owned HTTP endpoints, because the permission to act is defined by the step, not by the module. Step endpoints are **project routes**: the project and party context comes from the path, as on every other project route, and the step must belong to that project.
 
 | Endpoint | Permission |
 | --- | --- |
-| `POST /v1/workflow/steps/{stepId}/decisions` (`outcome`, `comment`, `form_data`, `signature_event_id`, `expected_version`; header `Idempotency-Key`) | The step's declared permission (for example `submittal:approve`), plus the assignee or delegate check |
-| `POST /v1/workflow/steps/{stepId}/reassign` | `approval_step:reassign` |
-| `POST /v1/workflow/delegations`, `DELETE /v1/workflow/delegations/{id}` | `approval_step:delegate` |
-| `GET /v1/me/work-items` | `my_work:read` |
+| `POST /v1/projects/{projectId}/workflow/steps/{stepId}/decisions` (`outcome`, `comment`, `form_data`, `signature_event_id`, `expected_version`; header `Idempotency-Key`) | The permission declared for the chosen outcome (D2), plus the assignee or delegate check |
+| `POST /v1/projects/{projectId}/workflow/steps/{stepId}/reassign` | `approval_step:reassign` |
+| `POST /v1/projects/{projectId}/workflow/delegations`, `DELETE /v1/projects/{projectId}/workflow/delegations/{id}` (a delegation limited to one project) | `approval_step:delegate` |
+| `GET /v1/me/work-items`, `POST /v1/me/delegations`, `DELETE /v1/me/delegations/{id}` (user-level, across projects) | `my_work:read`, `approval_step:delegate`. Each item and each delegation is authorised per project, never in bulk |
 
-**In-transaction state hook.** When a transition changes the record's meaning (approved, returned, closed), the engine calls the module's registered `RecordStateHandler` **synchronously inside the same transaction**. The module sets its own record state there. If the handler throws, the whole decision rolls back, so a record and its workflow can never disagree. The handler must be idempotent and must not call back into the engine's write API. Other modules react through the outbox events (D7), not through the handler.
+A step that is not in the path project, or not visible to the caller, returns `404 NOT_FOUND` (D6).
+
+**In-transaction state hooks.** The engine calls the module's registered `RecordStateHandler` **synchronously inside the same transaction** at these points (ER-6): `onStepOpened`, `onStepDecided`, `onStepCancelled` (recall, withdraw or a skipped step, so grants can be revoked), `onReturned`, `onClosed` and `onUnassignable`. Hooks receive read-only context: the instance, the step, the cycle's decisions so far and, for a parallel group, every member's decision and the group's computed result (ER-7). The module sets its own record state and grants there. If a handler throws, the whole decision rolls back, so a record and its workflow can never disagree. A handler must be idempotent, must not call the engine's write API, and must stay short and bounded (no outbound calls, no file work), because it runs while the instance row is locked (D8). Other modules react through outbox events (D7), not through the handler.
 
 ### D2. Definition model
 
@@ -95,11 +100,13 @@ The `definition` has an ordered list of **stages**. A stage is either one **step
 | --- | --- |
 | `key`, `label` (en, ar) | Stable key used by constraints, SLA and events |
 | `assignee_rule` | `user` (a named user), `role_in_participant` (for example "consultant resident engineer"), or `rule` (a role plus an ABAC filter such as "inspector for `discipline = facts.discipline`"). Resolved when the step opens and stored in `workflow_step_assignee` |
-| `permission` | The `resource:action` the actor must hold, for example `submittal:approve`. Must exist in the catalogue at publish time (spec 01 R-34) |
-| `outcomes` | The allowed subset of `approved`, `approved_with_comments`, `revise_and_resubmit`, `rejected`, `for_information` (spec 01 §5.1), plus `deemed_accepted` (system only, below) |
-| `when` | Optional condition over `facts`. A step whose condition is false is skipped and the skip is recorded. Conditions are a closed declarative set (`eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `in`, `and`, `or`, `not`) over named facts, with a depth cap. There is no scripting, so a template cannot run code |
+| `permission` | The default `resource:action` the actor must hold, for example `submittal:review`. Every permission named in a step, including outcome-scoped ones, must exist in the catalogue at publish time (spec 01 R-34). A permission is never taken from `facts` at run time, because it could not be validated at publish (threat model T-05) |
+| `outcomes` | The allowed subset of `approved`, `approved_with_comments`, `revise_and_resubmit`, `rejected`, `for_information` (spec 01 §5.1), plus `request_clarification` (D3) and `deemed_accepted` (system only, D5). Each outcome may carry its **own permission**; the default is the step's `permission` (ER-4) |
+| `when` | Optional condition over `facts` **and over the earlier steps of the same cycle** (`steps.<key>.outcome`, `steps.<key>.decided`, read-only from the engine's own decision rows, ER-1). It is evaluated when the stage becomes next. A step whose condition is false is skipped and the skip is recorded. Conditions are a closed declarative set (`eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `in`, `and`, `or`, `not`) with a depth cap. There is no scripting, so a template cannot run code |
 | `constraints` | Maker-checker rules (below) |
 | `distinct_actors` | Default `true`: in a quorum, one user cannot count twice, even holding several roles |
+| `group_outcome` | For a parallel group with join `all`: an `outcome_rank` list, for example `rejected`, `revise_and_resubmit`, `approved_with_comments`, `approved`. The engine computes the group's result as the worst-ranked decision, deterministically (ER-7) |
+| `max_clarifications` | How many times per cycle the assignee may use `request_clarification` (D3). Default 1 |
 | `sla` | `due` (business time), `reminders` (offsets before due), `escalation` (ordered targets and the interval between them), `pause_on` (outcomes that return the ball to the submitter and pause the clock) |
 | `signature_required`, `step_up` | Require a `signature_event` (U-14) and a fresh platform-realm authentication (D6) |
 | `allow_deemed` | Allows a system `deemed_accepted` outcome on timeout (D5). Rejected at publish time if `signature_required` is true or the template is marked financial |
@@ -108,7 +115,7 @@ The `definition` has an ordered list of **stages**. A stage is either one **step
 
 - `actor_not: ["instance.submitter", "step:prepare.actor"]` means the acting user, **and the user being acted for if a delegate acts**, must differ from each named actor. Delegation cannot launder a maker into a checker.
 - `different_org_from` and `min_distinct_actors` cover second-approver rules for high-value flows (threat model T-05(3)), with thresholds supplied by specs 05 to 07 through `when` conditions on `facts`.
-- A module can pass `extraConstraints` at `start`. They can only **tighten** the template. This is how spec 06 R-30 works: the payroll template always has `approve` with `actor_not: [instance.submitter]` and `submit_sif` with `actor_not: [step:approve.actor]`. When the tenant option `payroll.sod.three_person` is true, the module passes an extra constraint that the submitter also differs from the preparer. A violation returns `409 SEGREGATION_OF_DUTIES` with the rule key and writes `workflow.constraint_violation` to the audit log.
+- A module can pass `extraConstraints` at `start`. They can only **tighten** the template. This is how spec 06 R-30 works: the payroll template always has `approve` with `actor_not: [instance.submitter]` and `submit_sif` with `actor_not: [step:approve.actor]`. When the tenant option `payroll.sod.three_person` is true, the module passes an extra constraint that the submitter also differs from the preparer. A violation returns `422 SEGREGATION_OF_DUTIES` with the rule key and writes `workflow.constraint_violation` to the audit log.
 - If the resolved assignee set is empty after constraints (for example a one-user tenant, spec 06 R-30), the step becomes `unassignable`. It stays open, the ball in court goes to the tenant admin of the step's organisation with a notification, `workflow.unassignable` is audited, and nothing is auto-approved.
 
 **Delegation and out-of-office.** A `workflow_delegation` row holds delegator, delegate, date range and scope (all, a template key, or a project). Out-of-office auto-delegation uses the same row (spec 01 §5.1). Eligibility is evaluated **at act time** by the policy service, not only when the delegation is created: the delegate must hold the step's permission and ABAC scope (R-7). If the delegate has an active delegation, the step follows it for at most 3 hops; a loop or a longer chain goes to the escalation target and is reported to the delegator (R-36). The audit entry records `actor` and `acting_for`.
@@ -117,7 +124,11 @@ The `definition` has an ordered list of **stages**. A stage is either one **step
 
 ### D3. Instance lifecycle and versioning
 
-An **instance** has `status`: `open`, `awaiting_resubmission` (after `revise_and_resubmit` or `rejected`, per spec 01), or `closed` with outcome `approved`, `approved_with_comments`, `noted` or `withdrawn`. A **cycle** groups the steps of one submission. Steps move `pending`, `open`, `decided`, `skipped`, `cancelled`, `unassignable`. Every row carries `version`.
+An **instance** has `status`: `open`, `awaiting_resubmission` (after `revise_and_resubmit` or `rejected`, per spec 01), or `closed` with outcome `approved`, `approved_with_comments`, `noted` or `withdrawn`. **Closed is terminal and immutable.** A revision after a closed instance (for example after code A or B) is a **new instance** started with `previousInstanceId`, linked to the earlier one; the engine never reopens a closed instance (ER-9).
+
+**Closing rule.** When the final step records `for_information`, the instance closes as `noted` (ER-1, spec 01). The `workflow.closed` event also carries `decisive_outcome`: the last non-informational decision of the cycle, or none. A module that needs to know that a chain ended with an acknowledgement after an approved-with-comments decision reads it from there and from its hooks, not from the closing outcome alone.
+
+**Clarification within a cycle (ER-2).** The outcome `request_clarification` is not a decision: the step stays open, the ball in court moves to the submitter, and the template's `pause_on` pauses the clock with the remaining business time stored (D4). The submitter's module calls `reply`, which resumes the **same step in the same cycle**, recomputes `due_at` from the resume moment with the stored remainder, and records both actions as append-only rows. No new cycle opens and no clock restarts. A clarification does not count as a decision for recall (spec 01 R-35). Use beyond `max_clarifications` returns `422 CLARIFICATION_LIMIT_REACHED`. A **cycle** groups the steps of one submission. Steps move `pending`, `open`, `decided`, `skipped`, `cancelled`, `unassignable`. Every row carries `version`.
 
 - Decisions are **append-only** rows in `workflow_decision` (actor, acting_for, outcome, comment, form_data, `signature_event_id`, auth level and IdP, idempotency key, server time). Application grants allow `INSERT` and `SELECT` only. A resubmission never edits an earlier cycle (R-8).
 - **Versioning rule (a refinement of spec 01, see Required spec changes).** An instance is pinned to one template version **per cycle**. A cycle runs to completion on the version it started on, even if a newer version is published mid-cycle. Resubmission opens a new cycle on the **then-current published version**, because a record returned for days should follow today's rules, and cycle n's decisions stay immutable. Spec 01 says "a running instance is pinned to the template version it started on"; read literally this would leave a long-returned record on an obsolete template for good. Moving an open cycle to another version is **not** supported in R1. If it is ever needed, it will be an audited admin operation that preserves step keys and recorded decisions, defined in a later ADR.
@@ -141,13 +152,13 @@ An **instance** has `status`: `open`, `awaiting_resubmission` (after `revise_and
 
 On every decision the engine calls the policy service `@pm/policy` (named by the leader; the package is not yet in the repository, so this ADR specifies the call and Phase 3 supplies the implementation) with the actor, the step's permission, and the resource attributes (project, organisation, discipline, location, workflow state). The service also evaluates delegation eligibility and returns an effective-assignee decision.
 
-- **Hidden records return `404`** (threat model D-04): if the caller may not know the step, instance or record exists, the response is `404 WORKFLOW_STEP_NOT_FOUND`. If the caller can see the record but may not act, the response is `403 POLICY_DENIED`. The same rule applies to `GET /v1/me/work-items/...`. Both outcomes write `workflow.denied` with the decision inputs, never the record's data (threat model T-28(6)).
-- **Step-up.** A step with `step_up` requires an access token issued by the platform's own realm with a fresh `auth_time` inside the step's window. `acr`, `amr` and `auth_time` from a tenant-controlled IdP are ignored (threat model T-43). The audit entry records the IdP and the level used.
+- **Hidden records return `404 NOT_FOUND`** (threat model D-04). A step that is not in the path project, or not visible to the caller (including a step of an organisation the caller has no grant on), returns `404 NOT_FOUND`. If the caller can see the record but may not act, the response is `403 FORBIDDEN`. There is no `POLICY_DENIED` or step-specific not-found code. The same rule applies to the work-item endpoints. Both outcomes write `workflow.denied` with the decision inputs, never the record's data (threat model T-28(6)).
+- **Step-up.** A step with `step_up` requires an access token issued by the platform's own realm with a fresh `auth_time` inside the step's window; otherwise `422 STEP_UP_REQUIRED`. `acr`, `amr` and `auth_time` from a tenant-controlled IdP are ignored (threat model T-43). The audit entry records the IdP and the level used.
 - Each decision requires `Idempotency-Key`, so a decision cannot be replayed by a retry or a captured request (D8).
 
 ### D7. Events, the work-item projection and audit
 
-**Events** are written to the outbox table in the same transaction as the state change (ADR-0013: a Postgres outbox, BullMQ consumers, at-least-once delivery, idempotent consumers; this ADR does not design that mechanism). Envelope fields follow INTEGRATION_MAP §1. Event names are the canonical catalogue (G-13): `workflow.closed` (E-01), `workflow.sla_breached` (E-02), and `work_item.upserted` and `work_item.closed` (E-03), plus `workflow.step_opened`, `workflow.step_decided` and `workflow.returned` for modules that react to intermediate states. Consumers dedupe on `event_id`. Webhook aliases (`step.overdue`) are a mapping table, not separate events.
+**Events** are written through the ADR-0013 producer helper `emitEvent(tx, spec)` in the same transaction as the state change (a Postgres outbox, a relay to BullMQ consumers, at-least-once delivery, idempotent consumers; this ADR does not redesign that mechanism). The aggregate is `workflow_instance` with its `aggregate_version`, which ADR-0013 increments on the aggregate row in the same transaction. That row is the same instance row D8 already locks, so ordering and mutual exclusion coincide. Event types are versioned, for example `workflow.closed.v1`. Event names follow the canonical catalogue (G-13): `workflow.closed` (E-01), `workflow.sla_breached` (E-02), and `work_item.upserted` and `work_item.closed` (E-03), plus `workflow.step_opened`, `workflow.step_decided` and `workflow.returned`. Payloads hold ids, outcomes, dates and counts only, never personal data or record content (ADR-0013 D6); a module supplies any display text for My Work through its registered presenter, not through the event. Consumers dedupe on `eventId`. Webhook aliases (`step.overdue`) are a mapping table, not separate events.
 
 **Rule on `rejected`.** INTEGRATION_MAP E-01 lists `rejected` among the outcomes of `workflow.closed`, but spec 01 makes `Rejected` non-terminal (the author may resubmit). This ADR emits `workflow.returned` with `outcome = rejected` or `revise_and_resubmit` and leaves the instance `awaiting_resubmission`. `workflow.closed` fires only for `approved`, `approved_with_comments`, `noted`, `withdrawn`, and for `rejected` only when the author withdraws.
 
@@ -164,9 +175,10 @@ Columns follow E-03: `assignee`, `organisation`, `project`, `record_ref`, `recor
 
 ### D8. Idempotency and concurrency
 
-- **Idempotent commands.** `Idempotency-Key` is required on decisions, reassignments and delegations (`400 IDEMPOTENCY_KEY_REQUIRED` otherwise). A unique index on `(tenant_id, idempotency_key)` stores the request hash and the original response. Replaying the same key with the same body returns the stored response with no new effects. The same key with a different body returns `422 IDEMPOTENCY_KEY_REUSED`.
+- **Idempotent commands.** `Idempotency-Key` is required on decisions, reassignments, delegations and `reply` (`400 IDEMPOTENCY_KEY_REQUIRED` otherwise). A unique index on `(tenant_id, idempotency_key)` stores the request hash and the original response. Replaying the same key with the same body returns the stored response with no new effects. The same key with a different body returns `422 IDEMPOTENCY_KEY_REUSED`.
 - **Serialisation per instance.** Every transition starts with `SELECT ... FROM workflow_instance WHERE id = $1 FOR UPDATE`. All writes to one instance therefore serialise, including decisions in a parallel group, so join evaluation (`n_of_m`) and recall are race-free. PostgreSQL documents that `FOR UPDATE` row locks block other writers and lockers of the same row (see Sources). One instance has at most a few dozen steps, so contention is low.
 - **Optimistic check.** The client sends `expected_version`. A mismatch returns `409 STALE_VERSION` (spec 01 R-5). A second approver who loses the race on a step that is already satisfied gets `409 STEP_NOT_OPEN` with the winning outcome, never a silent success.
+- **Error codes.** Concurrency conflicts keep their status: `409 STALE_VERSION` and `409 STEP_NOT_OPEN`. **Business-rule violations return `422` with one stable top-level code per rule**, with no generic wrapper code: `SEGREGATION_OF_DUTIES`, `OUTCOME_NOT_ALLOWED`, `SIGNATURE_REQUIRED`, `STEP_UP_REQUIRED`, `CLARIFICATION_LIMIT_REACHED`, `RECALL_NOT_ALLOWED`, `TEMPLATE_INVALID` and `IDEMPOTENCY_KEY_REUSED`. Hidden and forbidden cases use the catalogue's `404 NOT_FOUND` and `403 FORBIDDEN`. Every code is added to `PROBLEM_CODES` in `packages/contracts` (Std §5), never inline.
 - **Recall versus approve** (spec 01 R-35, threat model T-05): both take the instance lock. Recall is allowed only if no decision exists, **evaluated under the lock**, so exactly one of the two wins.
 - **Deadlock avoidance.** One lock order everywhere: instance row, then its timers, then work items. A module calls the engine at most once per instance per transaction. The tick claims timers with `SKIP LOCKED` and then locks the instance, and it gives up a claim on lock timeout instead of waiting.
 - **Tenant isolation.** Every engine table carries `tenant_id` with `FORCE ROW LEVEL SECURITY`, covered by the existing RLS fitness test. `work_item`, `workflow_step` and `workflow_decision` also carry `organisation_id`, so the D-05 party-scope layer can restrict a subcontractor to its own steps inside the host tenant.
@@ -184,6 +196,22 @@ Columns follow E-03: `assignee`, `organisation`, `project`, `record_ref`, `recor
 | `work_item` | The My Work projection, unique `(tenant_id, source, source_id)` |
 
 Spec 01 §4.2 already names `workflow_template`, `workflow_instance` and `workflow_step`. The other tables are additions.
+
+## Answers to the document-control engine requests (ER-1 to ER-9)
+
+`docs/design/02-document-control.md` §4.7 (PR #69, latest head fetched 2026-12-07) lists nine requests. Each is accepted, accepted in a changed form, or deferred with a reason. The design's own wording is quoted in short.
+
+| ER | Request | Answer | Where |
+| --- | --- | --- | --- |
+| ER-1 | `when` may read earlier step outcomes in the same cycle. A final `for_information` step closes the instance as `noted` | **Accepted.** `when` reads `facts` and `steps.<key>.outcome` and `.decided` of the current cycle, read-only from the engine's decision rows. A final `for_information` step closes the instance as `noted`, and `workflow.closed` also carries `decisive_outcome` so a chain that ended with an acknowledgement after a B code is not mistaken for an information-only close | D2, D3 |
+| ER-2 | Resume within the same cycle after `sla.pause_on` | **Accepted.** New outcome `request_clarification` (not a decision) and a module call `reply`. The same step resumes in the same cycle with the stored remaining business time, no new cycle and no new clocks. Limited by `max_clarifications` (default 1, `422 CLARIFICATION_LIMIT_REACHED`). Not counted as a decision for recall | D1, D2, D3, D4 |
+| ER-3 | One template key per record type for acknowledgements, or a permission from `facts.step_permission` | **Accepted in part.** One template key per acknowledgement kind (`02.acknowledgement`, `02.transmittal_acknowledgement`) is how template keys already work. A permission read from `facts` at run time is **rejected**, because it cannot be validated against the catalogue at publish time (threat model T-05) | D2 |
+| ER-4 | Outcome-scoped permissions in a step | **Accepted.** `outcomes` may map each outcome to its own permission, defaulting to the step's `permission`. The decision endpoint asks the policy service for the permission of the chosen outcome, so the spec 02 split (`submittal:review`, `submittal:approve`, `submittal:reject`) is central policy, not a module check. All permissions are validated against the catalogue at publish | D2, D6 |
+| ER-5 | A module-facing port to publish a project-scope template version | **Accepted.** `publishProjectTemplate(tx, {templateKey, projectId, definition, actor})`. The engine applies the same publish validation as any template and requires `workflow_template:publish` through the policy service. In-flight cycles are unaffected (D3) | D1, D3 |
+| ER-6 | Call the handler on `step_opened` and `step_decided`, in the transaction | **Accepted, and extended.** Hooks are `onStepOpened`, `onStepDecided`, `onStepCancelled`, `onReturned`, `onClosed` and `onUnassignable`, all inside the transaction, read-only context, idempotent, bounded, and no engine write calls. `onStepCancelled` is added because recall, withdrawal and skipped steps must revoke grants | D1 |
+| ER-7 | Expose a group's decisions to the handler so the module can compute the worst code | **Accepted in a changed form.** Hooks receive every group member's decision read-only. The group result itself is computed by the **engine** from the template's `group_outcome` ranking, because a handler that "reports back" to the engine would break the rule that handlers never call the engine's write API | D1, D2 |
+| ER-8 | Project-scoped decision endpoint, `404 NOT_FOUND` for a step outside the project or not visible, and `403 FORBIDDEN` instead of `POLICY_DENIED` | **Accepted.** `POST /v1/projects/{projectId}/workflow/steps/{stepId}/decisions`, with reassign and project delegations under the same prefix. User-level endpoints stay under `/v1/me` and authorise each item per project | D1, D6 |
+| ER-9 | A new instance for a revision after a closed instance, or reopening a closed instance | **Accepted: new linked instance.** `start` takes `previousInstanceId`. Reopening a closed instance is **rejected**: closed is terminal and immutable, which keeps approval evidence intact | D1, D3 |
 
 ## Alternatives considered
 
@@ -224,7 +252,7 @@ Spec 01 §4.2 already names `workflow_template`, `workflow_instance` and `workfl
 - **Follow-ups:**
   - Phase 3 builds the engine after ADR-0013, in this order: pure `decide` core, persistence and locking, registration and the in-transaction hook, decisions endpoint with idempotency, timers and the tick, `work_item` projection, then one real template end to end (RFI or submittal) before registering the rest.
   - The leader's spec-edit pass applies the Required spec changes below.
-  - Add the error codes to the catalogue (Std §5): `STALE_VERSION`, `STEP_NOT_OPEN`, `SEGREGATION_OF_DUTIES`, `WORKFLOW_STEP_NOT_FOUND`, `POLICY_DENIED`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`, `TEMPLATE_INVALID`.
+  - Add the error codes to `PROBLEM_CODES` in `packages/contracts` (Std §5): `STALE_VERSION`, `STEP_NOT_OPEN`, `SEGREGATION_OF_DUTIES`, `OUTCOME_NOT_ALLOWED`, `SIGNATURE_REQUIRED`, `STEP_UP_REQUIRED`, `CLARIFICATION_LIMIT_REACHED`, `RECALL_NOT_ALLOWED`, `TEMPLATE_INVALID`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`. Hidden and forbidden cases reuse the existing `NOT_FOUND` and `FORBIDDEN`.
   - The `@pm/policy` design must expose an effective-assignee decision and constraint inputs (an ADR or spec note when it is written).
 - **Revisit when:** a client needs long-running orchestration across external systems with human waits of months (then reconsider Temporal for that use only); approval throughput per tenant hits the audit-chain ceiling; tenants need to migrate in-flight cycles between versions; or XState reaches a stable release with first-class snapshot versioning and we want it for the definition editor.
 
@@ -244,6 +272,11 @@ Spec 01 §4.2 already names `workflow_template`, `workflow_instance` and `workfl
 | P-8 Delegation | A chain longer than 3 hops, or a loop, always ends at the escalation target |
 | P-9 Determinism | The same state, command and facts always produce the same events |
 | P-10 No auto-approval | No timer-driven event ever has outcome `approved` or `approved_with_comments` |
+| P-11 Clarification | For any number of clarification pauses within a cycle, the cycle number is unchanged, remaining business time is conserved and the step reopens for the same assignees |
+| P-12 Group result | The computed group result equals the worst-ranked member decision for every ordering of arrivals |
+| P-13 Outcome permissions | A decision is accepted only if the actor holds the permission declared for that outcome; no run-time input can change the permission checked |
+| P-14 Closed is terminal | No command changes a closed instance. A revision creates a new instance linked by `previousInstanceId` |
+| P-15 Hooks | Every `onStepOpened` is matched by exactly one of `onStepDecided` or `onStepCancelled`; a throwing hook leaves no trace |
 
 **Integration tests (real PostgreSQL, run in CI).**
 
@@ -251,7 +284,9 @@ Spec 01 §4.2 already names `workflow_template`, `workflow_instance` and `workfl
 - **Atomicity:** force the audit write to fail and assert the decision, state hook, outbox row and work item all roll back. Force the state hook to throw and assert the same.
 - **Timers:** two tick workers never fire a timer twice (`SKIP LOCKED`); with Valkey stopped, timers still fire after it returns; recovery fires missed timers in order with true `fire_at`.
 - **Isolation:** two-tenant tests for every engine table; party-scope tests showing a subcontractor sees only its own steps and work items; hidden records return `404` and visible-but-forbidden return `403`.
-- **Idempotency:** same key and body returns the stored response; same key with another body returns `422`.
+- **Idempotency:** same key and body returns the stored response; same key with another body returns `422 IDEMPOTENCY_KEY_REUSED`.
+- **Routes and errors:** a step addressed through the wrong project returns `404 NOT_FOUND`; a visible step the caller may not act on returns `403 FORBIDDEN`; each business rule returns its own `422` code, never a generic wrapper.
+- **Outbox:** the event row exists if and only if the decision commits, `aggregate_version` increases by one per transition on the locked instance row, and event types carry the `.v1` suffix.
 - **Registration:** a record type with a permission outside the catalogue, a duplicate key or an unregistered type fails startup. A static test fails if a module repository touches an engine table.
 - **Step-up:** a token whose `auth_time` comes from a tenant IdP claim is rejected (threat model T-43).
 - **Mutation testing** on the constraint evaluator and the join logic, as part of the review recipe.
@@ -262,10 +297,11 @@ Spec 01 §4.2 already names `workflow_template`, `workflow_instance` and `workfl
 - **For the owner (business):** none.
 - **For the leader (technical):**
   - Confirm the per-cycle pinning rule (D3), which refines spec 01's wording.
-  - Confirm the `deemed_accepted` outcome (D5), which adds a value to spec 01's outcome list.
+  - Confirm the `deemed_accepted` outcome (D5) and the `request_clarification` outcome (D3), which add values to spec 01's outcome list.
   - Confirm that `workflow.closed` should not carry `rejected` (D7), which differs from INTEGRATION_MAP E-01.
-  - L-031 is not in `docs/LEDGER.md` on `main` yet.
-  - Confirm that the `@pm/policy` package will exist before the engine's decision endpoint is built.
+  - Confirm `422 STEP_UP_REQUIRED` for a missing fresh authentication (D6). The alternative is 401, which the catalogue reserves for missing or invalid credentials.
+  - L-031 is still not in `docs/LEDGER.md` on `main` (cited from the leader's message). Confirm that the `@pm/policy` package will exist before the decision endpoint is built.
+  - The document-control design refers to a `WorkItemSource` port; this ADR keeps the D7 rule (module-sourced items publish E-03 events) and does not define that port.
 
 ## Required spec changes
 
@@ -274,7 +310,7 @@ For the leader's spec-edit pass. Nothing in the specs was edited by this ADR.
 | Spec or document | Section | Change |
 | --- | --- | --- |
 | 01 | §5.1 rules | Replace "a running instance is pinned to the template version it started on" with "pinned per cycle; a resubmission starts a new cycle on the then-current published version". Add that a published version is immutable |
-| 01 | §5.1 outcomes | Add the system-only outcome `deemed_accepted` (never `approved`), allowed only where the template sets `allow_deemed`, forbidden with signatures and in financial templates |
+| 01 | §5.1 outcomes | Add `request_clarification` (not a decision; same-cycle pause and `reply`, `max_clarifications`) and the system-only outcome `deemed_accepted` (never `approved`), allowed only where the template sets `allow_deemed`, forbidden with signatures and in financial templates |
 | 01 | §5.1 rules, R-6, R-7 | State that maker-checker constraints (`actor_not`, `different_org_from`, `min_distinct_actors`) are template data enforced server-side, include the acted-for user, and can be tightened per instance but never loosened. Add the `unassignable` step state |
 | 01 | §5.1 audit table | Add the audit actions in D7 (`workflow.step_rejected`, `workflow.deemed`, `workflow.delegated`, `workflow.delegation_revoked`, `workflow.unassignable`, `workflow.constraint_violation`, `workflow.denied`, `workflow.template_published`, `workflow.timer_recovered`) |
 | 01 | §5.2 | State that engine-sourced work items are written in the same transaction as the step, and other modules publish E-03. Define `via = delegation` for the "delegated to me" filter |
@@ -286,6 +322,8 @@ For the leader's spec-edit pass. Nothing in the specs was edited by this ADR.
 | 02, 03, 05 | `02.rfi`, `03.mom_approval`, `05.backcharge` | Mark these three as the first users of `deemed_accepted` and define what the deemed outcome means for the record |
 | 06 | R-30, `06.payroll_run` | Express R-30 as template constraints plus the `payroll.sod.three_person` extra constraint (D2). Say that a tenant with one eligible approver leaves the run `unassignable` and nothing is auto-approved |
 | 06, 07 | R-20, R-26 | Express the PO tiers and the "creator cannot approve" rule as `when` conditions on `facts` and `actor_not` constraints. Pass the revised total as `facts` on an amended PO |
+| 01 | §5.1, §10 | Replace endpoint names with the project-scoped routes in D1 (`/v1/projects/{projectId}/workflow/steps/{stepId}/decisions` and siblings). Hidden steps return `404 NOT_FOUND`, forbidden `403 FORBIDDEN`. Business-rule codes are one `422` code per rule |
+| `docs/design/02-document-control.md` | §4.2, §4.4, §4.7 | Align with the ER answers above: outcome-scoped permissions in the template, hooks `onStepOpened`, `onStepDecided`, `onStepCancelled`, `onReturned`, `onClosed`, `onUnassignable`, the engine-computed group result with a `group_outcome` ranking, `publishProjectTemplate`, `previousInstanceId`, `request_clarification` and `reply` for RFI clarification (AC-46). Remove the permission from `facts.step_permission` idea (ER-3) |
 | ROADMAP | Phase 3 | Add the engine build order from Follow-ups, after ADR-0013 |
 
 ## Sources

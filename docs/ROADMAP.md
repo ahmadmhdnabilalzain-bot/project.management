@@ -38,9 +38,14 @@ this file's structure.
 - [ ] Reconciliation, then spec edits for every conflict found:
   - [x] One permission catalogue in spec 01 §3.3, checked by `scripts/check_permission_catalogue.py` (PR #22)
   - [x] `GLOSSARY.md` with a conflict register, C-1 to C-33 (PR #20)
-  - [ ] `INTEGRATION_MAP.md` (PR #24 in review)
-  - [ ] ADR-0010 for devices, kiosks and QR (PR #14 in review)
+  - [x] `INTEGRATION_MAP.md` with 52 seam gaps (PR #24); glossary leader rulings, C-34 (PR #30)
+  - [x] ADR-0010 for devices, kiosks and QR, amended with the owner's rulings L-032 and L-033 (PR #14)
+  - [ ] Spec-edit pass: one worker per spec applies C-1 to C-34, G-01 to G-52, ADR-0010's required changes, threat model D-04, D-10 and D-14, the catalogue follow-ups and L-030 to L-033. Specs 01, 03 and 07 merged (PRs #40, #35, #36); 02, 04, 05 and 06 in review; a spec 01 catalogue follow-up collects the other specs' permission requests
   - [x] Spec rulings: escrow retention owned by spec 05 (PR #25), payroll maker-checker in spec 06 (PR #16)
+- [ ] Party catalogue v2 (L-038 to L-040): `docs/product/PARTIES.md` with every project party, its tier, class, appointment, default dashboard and visibility; spec 01 party classes, party types and appointments; ADR-0005 Amendment 2 (contract-scoped commercial visibility, project-visible site status); then the spec 02–07 edits from its impact list
+- [x] UAE project lifecycle research (L-044): stages, approvals per emirate and the parties at each stage, start to handover, for residential, industrial and commercial projects. It settles the party catalogue and the R1 party scope.
+- [x] Scope ends at handover (L-042): remove the unit QR and occupant-defect items from specs 01, 02 and 04 and ADR-0010.
+- [ ] L-041 gap analysis: walk every party's day through specs 01–07 and record each gap as an upgrade (U-38 onwards) with its release; R1 changes go to the owner for sign-off
 - [x] Leader review of every spec (independent reviewer per spec, findings fixed before merge)
 - [ ] Owner sign-off on the R1 scope, recorded in the ledger
 
@@ -56,24 +61,39 @@ this file's structure.
 
 - [x] ADR-0004 (stack), ADR-0005 (tenancy and access), ADR-0006 (rule packs), ADR-0007 (attachments pipeline), ADR-0008 (AI boundary)
 - [x] Monorepo foundation: pnpm and Turborepo, `apps/api` (NestJS/Fastify, health endpoint, config validation, structured logging, OpenAPI), `packages/contracts`, `packages/config`, Drizzle with a first migration and an RLS isolation test, Docker Compose dev stack, CI jobs for lint, typecheck, test and build (PR #12)
-- [ ] `apps/web` shell: Vite, React, router, Tailwind, English and Arabic with RTL switch, auth via Keycloak (PR #23 in review)
+- [x] `apps/web` shell: Vite, React, router, Tailwind, English and Arabic with RTL switch, auth via Keycloak (PR #23)
 - [x] Hosting ADR-0009 accepted: AWS me-central-1, ECS Fargate, OpenTofu, GitHub OIDC, residency rules (PRs #15, #26)
-- [ ] Staging environment and deploy pipeline, per ADR-0009's staging plan (needs the owner's AWS account)
+- [ ] ADR-0012 deployment targets and portability: demo on Render and Neon, production per client in the UAE on the client's chosen provider, AWS kept as the reference target (L-031, in progress)
+- [ ] Demo environment on Render and Neon: container images, Render Blueprint, Neon roles, runbook, synthetic data only. It replaces the AWS staging environment until a client deployment exists (L-031, in progress)
+- [ ] Government-client compliance requirements (Dubai, Abu Dhabi, federal), verified from official sources (L-030, in progress)
 - [x] API hardening, round 1: helmet, a fixed allowlist of 4xx messages, typed test doubles (PR #18)
-- [ ] API hardening, round 2: problem codes per status, no CORS (same origin), `trustProxy` hops, Dependabot fixes, RLS fitness and log-redaction gaps from the threat model
-- [ ] Browser session model: ADR-0011, a backend-for-frontend with an HttpOnly session cookie (threat model D-03)
-- [ ] CI security jobs: dependency audit, dependency review, CodeQL, SBOM and image scan (threat model D-15)
-- [x] Threat model and OWASP ASVS 5.0.0 control map, started early (PR #19). The leader's rulings on D-01 to D-16 are being written in
+- [x] API hardening, round 2: problem codes per status, no CORS (same origin), `trustProxy` hops, Dependabot fixes, RLS fitness and log-redaction gaps from the threat model (PR #32; review follow-ups in PR #41)
+- [ ] Browser session model: ADR-0011, a backend-for-frontend with an HttpOnly session cookie (threat model D-03; PR #29 in review)
+- [ ] CI security jobs: dependency audit, dependency review, CodeQL, SBOM and image scan, with compose images bumped and pinned by digest (threat model D-15; PR #27 in review)
+- [x] Threat model and OWASP ASVS 5.0.0 control map, started early (PR #19), with the leader's rulings on D-01 to D-16 and the owner's QR rulings (PR #28)
 
-**Exit criteria:** `make check` and CI are green on code jobs, the dev stack starts with one command, and an empty app deploys to staging.
+**Exit criteria:** `make check` and CI are green on code jobs, the dev stack starts with one command, and an empty app deploys to the demo environment (L-031).
 
 ## Phase 3 — Platform core
 
-**Status:** planned
+**Status:** in progress
 
 **Goal:** the shared engine every module stands on (spec 01).
 
 **Deliverables:** tenants and organisations; multi-party projects with participants; project hierarchy (WBS/LBS down to unit); identity and SSO; the RBAC and ABAC policy service (L-026); documents and attachments with the processing pipeline (ADR-0007); the approval and workflow engine with SLAs (U-03); the My Work inbox (U-04); notifications (in-app, email); audit log; search (U-02); the rules module with Federal and Dubai packs (ADR-0006); bilingual UI shell; dashboard framework; basic forms builder (U-07).
+
+**Work packages.** Started early because of L-034. Slices run in parallel with disjoint files and land one by one; each new migration is regenerated after the previous slice merges.
+
+- [ ] Tenancy core: organisations, project participants, users and memberships, with RLS on every table (in progress)
+- [ ] Audit log: append-only, per-tenant hash chain, written in the same transaction, verifier, anchor port (in progress)
+- [ ] Policy service: `@pm/policy` RBAC plus ABAC engine, catalogue generated from spec 01 §3.3, NestJS guard, 404 for hidden objects (in progress)
+- [ ] API auth-session module and the web `features/auth` swap, after ADR-0011 is accepted
+- [ ] ADR-0013 event transport (transactional outbox with BullMQ consumers), then its implementation
+- [ ] Project hierarchy: WBS and LBS down to unit, with `wbs_node.cost_code_id`
+- [ ] Attachments pipeline per ADR-0007 and D-16, behind the S3-compatible port
+- [ ] Approval and workflow engine with SLAs (U-03), after its ADR
+- [ ] My Work inbox, notifications, search, rules module, dashboards, forms builder
+- [ ] L-041 designs: demo persona entry with a seeded synthetic project (demo profile only), ADR-0020 in-app chat, ADR-0008 amendment for AI review hints, company stamps, the submittal review chain with the resubmission gate, the cross-party blocker register, and client oversight with baseline and delay alerts
 
 **Exit criteria:** a demo project with all four party types runs an attachment-rich approval end to end, with audit trail and correct isolation proven by tests.
 
@@ -103,7 +123,7 @@ this file's structure.
 
 **Goal:** confidence to put a real project on R1.
 
-**Deliverables:** threat model and security review (OWASP ASVS), performance budgets verified, WCAG 2.2 AA audit, end-to-end tests for critical journeys, backup and restore drill, runbooks, a pilot with a live project, and a feedback loop.
+**Deliverables:** threat model and security review (OWASP ASVS), government-client compliance checks where the pilot client is a government entity (L-030), performance budgets verified, WCAG 2.2 AA audit, end-to-end tests for critical journeys, the pilot client's dedicated UAE production deployment on its chosen hosting (ADR-0012), backup and restore drill, runbooks, a pilot with a live project, and a feedback loop.
 
 **Exit criteria:** the pilot project uses R1 daily for two weeks with no Sev-1 issues, and the owner gives the go-ahead.
 
@@ -133,7 +153,7 @@ this file's structure.
 
 **Goal:** release R4 (specs 07 and the remaining parts of 04 and 05).
 
-**Deliverables:** project accounting and committed cost, IFRS 15, VAT engine (FTA rules, reverse charge), corporate-tax tagging, multi-currency, PDC register, sustainability tracking, T&C, handover and warranties, DLP helpdesk, disputes vault, developer escrow and sales, ERP connectors.
+**Deliverables:** project accounting and committed cost, IFRS 15, VAT engine (FTA rules, reverse charge), corporate-tax tagging, multi-currency, PDC register, sustainability tracking, T&C, handover and warranties, DLP close-out (pending owner question l; no occupant reporting, L-042), disputes vault, developer escrow and sales, ERP connectors.
 
 **Exit criteria:** R4 acceptance criteria pass, and tax outputs are reviewed by a qualified UAE tax professional.
 
@@ -153,6 +173,6 @@ this file's structure.
 
 **Goal:** fit into enterprise ecosystems and scale.
 
-**Deliverables:** two-way P6 sync, BIM viewers and clash issues (IFC), biometric and gate hardware, UAE PASS signing, BI connector, IoT and telematics (U-22), dedicated-tenant deployments.
+**Deliverables:** two-way P6 sync, BIM viewers and clash issues (IFC), biometric and gate hardware, UAE PASS signing, BI connector, IoT and telematics (U-22). Dedicated per-client deployments moved to ADR-0012 and Phase 6 (L-031).
 
 **Exit criteria:** defined per integration when the phase is planned.

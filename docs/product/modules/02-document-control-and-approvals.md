@@ -18,7 +18,7 @@ This module group is the controlled paper trail of the project: what the authori
 | Subcontractor | Scoped access to their own packages, submittals, RFIs and drawings | A subcontractor sees only its own packages (zero cross-party leaks in the permission tests) |
 | Authorities (indirect) | Not users. Their permits, comments, fees and expiry dates are tracked | Every government submission has a reference, cycle number, receipt and outcome on record |
 
-Out of scope for this spec: payment certificates and variations (spec 05), schedule logic (spec 03), inspection requests WIR and MIR (spec 04), and procurement orders (spec 06). This spec defines the links to them.
+Out of scope for this spec: payment certificates and variations (spec 05, `contracts`), schedule logic (spec 03), inspection requests WIR and MIR (spec 04), and procurement orders (spec 06, `supply-chain`). This spec defines the links to them.
 
 ## 2. Scope by release
 
@@ -44,12 +44,12 @@ Requirement IDs follow `docs/product/modules/TEMPLATE.md`. Releases follow the t
 | BIM: embedded IFC viewer, model-to-record linking, clash-issue tracking | BP-4.1.4 | R3 | Proposed. Needs viewer licensing decision (§13) |
 | BIM: 4D and 5D quantity extraction | BP-4.1.4 | R4 | Depends on schedule (R2) and BOQ (R2). Proposed |
 | Material submittals (MAS): datasheets, compliance statements, country of origin, samples log, approval status A, B, C, D | BP-4.2.1 | R1 | Review codes in §5.3 |
-| Shop drawings by trade: architectural, structural, HVAC, electrical, plumbing, ELV, facade, linked to procurement and site execution | BP-4.2.2 | R1 | R1 links are manual. Schedule-derived dates arrive with spec 03 in R2, procurement gating with spec 06 in R3 |
+| Shop drawings by trade: architectural, structural, HVAC, electrical, plumbing, ELV, facade, linked to procurement and site execution | BP-4.2.2 | R1 | R1 links are manual. Schedule-derived dates arrive with spec 03 in R2, procurement gating with spec 06 `supply-chain` in R3 (event E-10) |
 | Method statements and RAMS required before high-risk or specialised activity | BP-4.2.3 | R1 | Hold flag on the linked activity. Permit-to-work enforcement is R2 (U-21) |
 | RFIs with SLA countdown timers (for example 7 or 14 days) and critical-path flag | BP-4.2.4 | R1 | Manual critical-path flag in R1. Automatic from the schedule in R2 |
 | Engineer's instructions, Architect's instructions, site memos, formal letters with transmittal receipts | BP-4.2.5 | R1 | Includes receipt acknowledgement |
 | Drawing pins carried forward across revisions | U-05 | R1 | RFIs, NCRs, snags, observations and photos are pinned |
-| QR currency check on printed drawings | U-06 | R1 | Scan shows current, superseded or withdrawn |
+| QR currency check on printed drawings | U-06 | R1 | Signed-in feature. A scan asks for sign-in, then shows Current, Superseded by X, Withdrawn or Archived only if the policy service allows the user to view the drawing. No public status page (owner ruling 2026-12-07, ADR-0010) |
 | Transmittals with receipt acknowledgement | BP-4.2.5, U-08 | R1 | Internal and external |
 | Secure external transmittal links for occasional recipients | U-08 | R1 | Expiring, revocable, audited |
 | Configurable numbering conventions per project | Supports BP-4.1.2, BP-4.2.4, BP-4.2.5 | R1 | Not a blueprint bullet. Needed for every document type here |
@@ -93,7 +93,8 @@ Legend: **C** create, **V** view, **E** edit own draft, **S** submit or issue, *
 | `transmittal` | C, S | C, S | C, S | C, S | Organisation (sender) |
 | `portal_link:create` | C, S | C, S | C, S | C, S (to contractor approval if configured) | Organisation |
 | `drawing_pin` | C, V | C, V | C, V | C, V (own scope) | Project, location |
-| `qr_code:scan` (currency check) | Anyone with the link (see R-34) | | | | Public minimal view |
+| `qr_code:scan` (currency check) | Signed-in, with the same scope as `drawing:view` | Same | Same | Same (own scope) | Project, discipline, location. Decided by the policy service. A signed-out scan gets a sign-in prompt only |
+| `qr_code:generate`, `qr_code:revoke` | Per spec 01 role templates | Per spec 01 role templates | Per spec 01 role templates | — | Project |
 | `bim_link` | V | C, E | C, E, V | V | Project |
 | `numbering_scheme` | — | — | C, E (host org admin) | — | Project (project admin) |
 
@@ -125,27 +126,27 @@ All tables are tenant-owned (`tenant_id`, RLS, ADR-0005). The **host organisatio
 | `permit` | project, authority, service, gate, host org, responsible org, status, plot or building location, owner user, current cycle, issue date, expiry date, authority reference | `PRM-<project>-<seq>` | One record per application to one authority. Takes attachments, links, location |
 | `permit_gate` | permit group, gate key, order, status, work-start hold flag | Child of a project permit plan | Gate N+1 can depend on gate N |
 | `permit_submission` | permit, cycle number, submitted date, portal, authority submission reference, submitted by, outcome, outcome date, authority comments (text and attachment) | `PRM-…-C<cycle>` | One row per submission or resubmission |
-| `permit_fee` | permit, amount, currency (AED), receipt number, paid date, paid by organisation, reimbursable flag | Child of permit | Amount is sensitive. Posts to finance in R4 (spec 07) |
+| `permit_fee` | permit, `amount_minor` (integer minor units), `currency` (AED by default), receipt number, paid date, paid by organisation, reimbursable flag | Child of permit | Amount is sensitive. Publishes `permit_fee.paid` (E-17). Spec 07 adds source type `PERMIT_FEE` to `actual_cost` (G-17), R4 |
 | `permit_alert_rule` | permit or template, offsets in days, recipients, escalation | Child | Defaults in R-9 |
 | `numbering_scheme` | project, record type, pattern, sequence scope, padding, reset rule | Project-level config | See §4.2 |
 | `drawing` | project, drawing number, title, discipline, type (concept, schematic, detailed design, IFC, shop drawing, as-built), phase, location scope, originator org, current revision id | Scheme default `<PROJ>-<ORG>-<DISC>-<TYPE>-<SEQ>` | The register row. Number is unique per project |
 | `drawing_revision` | drawing, revision code, status container, suitability or status code, issue date, issued by, supersedes, document version id, reason for issue | `<drawing>-<REV>` | Append-only. The file is a `document_version` (ADR-0007) |
 | `document` / `document_version` | See ADR-0007 | Platform-owned | Document control adds status container and revision code |
 | `markup_layer` | document version, author, annotations, created at | Child | Redlines are separate layers, never changes to the original |
-| `transmittal` | project, from org, to parties, purpose (for information, for approval, for construction, for record), items, issued at, response required by | `TRN-<project>-<seq>` | Immutable once issued. Receipt tracked per recipient |
+| `transmittal` | project, from org, to parties, purpose (for information, for approval, for construction, for record), items, issued at, response required by | `TMT-<project>-<seq>` | Immutable once issued. Receipt tracked per recipient. The weekly minutes distribution (spec 03) is a transmittal with purpose "for information" (glossary C-22) |
 | `transmittal_item` | transmittal, record type and id, document version id, revision | Child | Records exactly the version sent |
 | `transmittal_receipt` | transmittal, recipient, sent at, delivered at, first viewed at, acknowledged at, acknowledged by | Child | Server timestamps |
 | `external_link` | transmittal, recipient email, token hash, expiry, passcode flag, max downloads, revoked at | Child | Token stored hashed. See §5.5 |
-| `submittal` | project, kind (MAS, shop drawing, MS, RAMS), package, discipline, spec section, title, contractor org, subcontractor org (optional), status, current revision, required-on-site date, linked procurement ref, linked schedule activity ref | `SUB-<project>-<kind>-<seq>` | Takes attachments, links, location |
+| `submittal` | project, kind (MAS, shop drawing, MS, RAMS), work package (`wbs_node_id` of type package), discipline, spec section, title, contractor org, subcontractor org (optional), status, current revision, required-on-site date, linked procurement ref, linked activity (`wbs_node_id` in R1, optional `schedule_activity_id` from R2) | `SUB-<project>-<kind>-<seq>` | Takes attachments, links, location |
 | `submittal_revision` | submittal, revision number, submitted at, documents, compliance statement, country of origin, sample log | `…-R<n>` | One per resubmission |
 | `submittal_review` | submittal revision, step, reviewer, organisation, review code (A, B, C, D), comments, reviewed at, signature | Child | One row per review step |
 | `rfi` | project, subject, question, discipline, location, raised by, addressed to (org and role), response due date, SLA days and basis, critical-path flag, cost-impact flag, time-impact flag, status | `RFI-<project>-<seq>` | Takes attachments, links, location, pins |
 | `rfi_response` | rfi, responder, answer text, attachments, responded at, accepted or not | Child | Re-open creates a new response |
 | `instruction` | project, kind (EI, AI), issued by, addressed to, subject, content, effect flags (cost, time, scope), response due date, status | `EI-<project>-<seq>` / `AI-<project>-<seq>` | Cost or time effect flag creates a link to a variation in R2 |
 | `site_memo` | project, from, to, subject, body | `MEMO-<project>-<seq>` | Informal. Not a contractual notice unless converted |
-| `letter` | project, from org, to org, subject, body, contractual notice flag, notice clause reference, response due date, reply-to letter | `LTR-<project>-<org>-<seq>` | Bilingual output (principle 6) |
-| `drawing_pin` | project, sheet (drawing), anchor x and y as fractions of sheet size, created on revision, carried flag, linked record type and id | `PIN-<seq>` | See R-32 and R-33 |
-| `qr_token` | drawing revision, opaque token, created at, active flag | Token only | Resolves to current status |
+| `letter` | project, from org, to org, subject, body, contractual notice flag, notice clause reference, `contract_notice_id` (set from spec 05 `contracts` after event E-15), response due date, reply-to letter | `LTR-<project>-<org>-<seq>` | Bilingual output (principle 6) |
+| `drawing_pin` | project, `drawing_id` (stable across revisions), `created_on_revision_id`, anchor x and y as fractions of sheet size, carried flag, linked record type and id | `PIN-<project>-<seq>` | Owned by this spec (glossary C-3). Spec 01 `location_ref` holds `drawing_pin_id`. See R-32 and R-33 |
+| `qr_token` | `drawing_revision_id`, `token_hash` (SHA-256, unique index), `key_id`, class marker, created at, `revoked_at` | Token shown once at print time, never stored in clear | Resolves only for a signed-in user the policy service allows. A reprint issues a new token for the same drawing revision and old tokens keep resolving. Revocable with `qr_code:revoke`. Format per ADR-0010 D2 |
 | `bim_link` | project, model name, discipline, format (IFC, Revit, Navisworks), URL or document id, version, federated model flag | Child of project | R1 stores a link. R3 adds embedded viewing |
 | `clash_issue` | project, model, element ids A and B, severity, status, assigned to, pin or viewpoint | `CLH-<project>-<seq>` | R3 |
 
@@ -170,7 +171,7 @@ Rules for numbering:
 - A number is assigned when the record is issued, not when a draft is created. Drafts show a temporary id.
 - Numbers are unique within scope. A voided record keeps its number and is marked void. Numbers are never reused.
 - Allocation is atomic (row lock on the counter), so two users submitting at the same moment never get the same number.
-- Default patterns: `RFI-{PROJ}-{SEQ:4}`, `SUB-{PROJ}-{TYPE}-{SEQ:4}`, `TRN-{PROJ}-{SEQ:4}`, `LTR-{PROJ}-{ORG}-{SEQ:4}`, `EI-{PROJ}-{SEQ:4}`, `AI-{PROJ}-{SEQ:4}`, `MEMO-{PROJ}-{SEQ:4}`, drawing `{PROJ}-{ORG}-{DISC}-{TYPE}-{SEQ:4}`.
+- Default patterns: `RFI-{PROJ}-{SEQ:4}`, `SUB-{PROJ}-{TYPE}-{SEQ:4}`, `TMT-{PROJ}-{SEQ:4}`, `LTR-{PROJ}-{ORG}-{SEQ:4}`, `EI-{PROJ}-{SEQ:4}`, `AI-{PROJ}-{SEQ:4}`, `MEMO-{PROJ}-{SEQ:4}`, drawing `{PROJ}-{ORG}-{DISC}-{TYPE}-{SEQ:4}`.
 - Drawing numbers can also be imported unchanged from the design team, when the project uses the consultant's scheme (a project-level option).
 
 ### 4.3 Attachments, links, location and audit (VISION principles 1–4)
@@ -349,7 +350,7 @@ stateDiagram-v2
 | Timer states | Green: under 50% used. Amber: 50% to 100%. Red: breached. Shown to every party |
 | Critical-path flag | Set by the raiser when the RFI blocks work. R1: a manual flag plus the date work is blocked. R2: computed from the schedule, flagging when the blocked activity has float below a threshold. Flagged RFIs appear on the developer dashboard and in the weekly meeting agenda |
 | Escalation | 80% elapsed: reminder to the answerer. Breach: notify consultant PM and developer rep. Critical-path RFI breach: also notify the contractor PM |
-| Cost and time effect | The responder can flag possible cost or time impact. In R2 this creates a prompt to start a variation or notice (spec 05). The flag is a record of the response, not a claim |
+| Cost and time effect | The responder can flag possible cost or time impact. In R2 this creates a prompt to start a variation or notice (spec 05 `contracts`, event E-12). The flag is a record of the response, not a claim |
 | Notifications | In-app and email in R1 (U-09). WhatsApp in R2 |
 | Audit | Issue, assignment, answer text and version, acceptance or rejection reason, SLA state transitions |
 
@@ -371,7 +372,7 @@ stateDiagram-v2
 
 | Item | Detail |
 | --- | --- |
-| Instruction (EI, AI) | Issued by the consultant, or by the developer when the contract says so. The contractor acknowledges receipt, then states cost or time effect (flags) within the contract notice period set on the project. In R2 the flag becomes a variation or notice record (spec 05) |
+| Instruction (EI, AI) | Issued by the consultant, or by the developer when the contract says so. The contractor acknowledges receipt, then states cost or time effect (flags) within the contract notice period set on the project. In R2 the flag becomes a variation or notice record (spec 05 `contracts`, event E-14) |
 | Site memo | Informal site communication. Can be converted into a letter or instruction. Not a contractual notice |
 | Formal letter | Contractual notice flag and clause reference are optional fields. R1 records the response-due date manually. Automatic notice deadlines come with the contracts module in R2 |
 | Acknowledgement due | Default 2 working days after delivery. Breach notifies the author and escalates to the author's PM |
@@ -413,11 +414,11 @@ Cross-module integrity (VISION principle 9) is marked **XM**.
 4. **R-4.** The approval issue date cannot be before the first submission date and cannot be in the future.
 5. **R-5.** If a project has an expiry date requirement for the service (from the rule pack or the template), an Approved permit cannot become Active without an expiry date. If the authority issues no expiry, the user records "No expiry" with a reason.
 6. **R-6.** A permit cannot become Active without the authority certificate attached. A fee receipt is required whenever a fee amount is recorded.
-7. **R-7.** Fee amount is a positive number in a supported currency, with the receipt number unique per authority.
+7. **R-7.** Fee `amount_minor` is a positive integer in minor units with a `currency` code, and the receipt number is unique per authority.
 8. **R-8.** A permit template version is frozen when a project starts using it. Template changes do not alter existing permits.
 9. **R-9.** Expiry alerts default to 60, 30, 14, 7 and 1 days before expiry (product defaults, configurable per tenant and per permit). The last alert escalates to the developer's representative.
-10. **R-10.** **XM.** When a permit is Expired or Cancelled, every work activity or record linked to that permit is flagged, and the permit shows on the constraints list used by lookahead planning (spec 03).
-11. **R-11.** **XM.** A work-start hold flag on a gate means the linked activities show "permit not issued". The system warns on the daily site report when work is recorded against a held activity (spec 03).
+10. **R-10.** **XM.** When a permit is Expired or Cancelled, every work activity or record linked to that permit is flagged, and the permit shows on the constraints list used by lookahead planning (spec 03). This spec registers a provider for the `ConstraintProvider` port (P-04, G-04) and publishes `permit.status_changed` (E-16).
+11. **R-11.** **XM.** A work-start hold flag on a gate means the linked activities show "permit not issued". The system warns on the daily site report when work is recorded against a held activity (spec 03, event E-16).
 12. **R-12.** Renewal creates a new linked permit record. The original keeps its expiry and history.
 13. **R-13.** Master-developer and other private NOCs use the same lifecycle but carry no statutory validity unless the tenant enters one.
 14. **R-13a.** Developer sign-off on a permit package is a separate approval step run through the platform approval engine (spec 01), never a comment. It is required only where the gate template sets "developer authorisation required". The authority's approval is recorded by the PRO from the authority document and is not a developer approval.
@@ -427,11 +428,11 @@ Cross-module integrity (VISION principle 9) is marked **XM**.
 1. **R-14.** A drawing number is unique per project (within the scheme). Duplicate numbers are rejected.
 2. **R-15.** Revision codes follow the project scheme. The scheme is one of: numeric (`Rev 00`, `Rev 01`), alphabetic (`Rev A`, `Rev B`), or a preliminary-then-contract scheme (`P01`, `P02`, then `C01`, `C02`). Codes must be strictly increasing and are generated by the system, not typed.
 3. **R-16.** Only the issuing organisation can create a new revision of its drawing. A new revision must cite a reason for issue.
-4. **R-17.** **XM.** Publishing revision N of a drawing archives revision N-1 in the same transaction. There is never more than one Published revision per drawing.
+4. **R-17.** **XM.** Publishing revision N of a drawing archives revision N-1 in the same transaction. There is never more than one Published revision per drawing. The same transaction publishes `drawing.revision_published` (E-09).
 5. **R-18.** A Published revision is immutable. Corrections need a new revision.
 6. **R-19.** Archived revisions download and print with a diagonal watermark. A revision archived because a newer revision was published reads SUPERSEDED and shows the superseding revision and date. A revision archived at project closeout (no superseding revision) reads ARCHIVED, PROJECT CLOSED and shows the closeout date. The stored original is not altered (ADR-0007).
 7. **R-20.** Controlled print: every print of a Published drawing carries the drawing number, revision, print date and time, printing user and a QR code, with an "uncontrolled when printed" notice.
-8. **R-21.** **XM.** Linked site activities, inspection requests (spec 04) and procurement lines that reference a drawing show a warning on the register and an alert to the owner when the referenced revision is superseded. A new inspection request cannot be raised against a superseded revision.
+8. **R-21.** **XM.** Linked site activities, inspection requests (spec 04) and procurement lines that reference a drawing show a warning on the register and an alert to the owner when the referenced revision is superseded. A new inspection request cannot be raised against a superseded revision. Spec 04 checks this through the `DrawingCurrency.status` port (P-03), which this spec implements.
 9. **R-22.** Markup layers are stored as separate versions of annotations. Original files are never modified.
 10. **R-23.** The register shows, for each drawing, the status container of its latest revision, the Published revision and the date it was issued, and any open RFI or pin count.
 
@@ -439,7 +440,7 @@ Cross-module integrity (VISION principle 9) is marked **XM**.
 
 1. **R-24.** A submittal kind has required fields: MAS needs datasheet, compliance statement and country of origin. A shop drawing needs trade and drawing reference. MS and RAMS need the activity and the hazard summary reference. Submission is blocked until required fields are filled.
 2. **R-25.** A review needs a review code (A, B, C or D). C and D need comments. Only the assigned reviewer or delegate for the current step can review.
-3. **R-26.** **XM.** C or D on a MAS blocks release of the linked procurement line (flag in R1, hard gate in R3). C or D on a shop drawing, MS or RAMS blocks the linked site activity from being marked ready in lookahead.
+3. **R-26.** **XM.** C or D on a MAS blocks release of the linked procurement line (flag in R1, hard gate in R3). Spec 06 `supply-chain` receives event E-10 `submittal.reviewed` and keeps a `procurement_hold` on the MR and PO line (integration map G-07). C or D on a shop drawing, MS or RAMS blocks the linked site activity from being marked ready in lookahead.
 4. **R-27.** **XM.** Required-on-site date is stored on each submittal. In R2 it derives from the linked schedule activity start minus procurement lead time and review SLA. A submittal that cannot meet it shows "at risk".
 5. **R-28.** A submittal revision cannot be created while the previous revision is still In review.
 6. **R-29.** An RFI needs a subject, question, discipline, addressee and response due date. The due date derives from the SLA setting and can be shortened but not extended by the raiser.
@@ -450,8 +451,8 @@ Cross-module integrity (VISION principle 9) is marked **XM**.
 
 1. **R-32.** A pin is stored as x and y fractions (0 to 1) of the sheet, so it holds across rendering sizes. It records the revision on which it was placed.
 2. **R-33.** When a revision is published, pins are carried to the new revision. If sheet size or aspect ratio differs, the pin status becomes Needs review and the owner is notified.
-3. **R-34.** A QR token resolves to the status of its drawing revision: Current, Superseded by revision X, Withdrawn, or Archived at project closeout. The anonymous page shows only drawing number, revision and status. File content is never shown without login and permission. Scans are logged.
-4. **R-35.** **XM.** Scanning a superseded revision shows a red banner. If the user is logged in and has an open task on that drawing, the system suggests opening the current revision.
+3. **R-34.** A QR token resolves only for a signed-in user. A signed-out scan shows the sign-in prompt and nothing else: no drawing number, revision, project or status. After sign-in the policy service allows the view only if the user's role and project, discipline and location scope grant `drawing:view` and `qr_code:scan` for that drawing. If allowed, the page shows the drawing revision and its status (Current, Superseded by revision X, Withdrawn, or Archived at project closeout) and opens the revision. If not allowed, the user sees a denial with no drawing data. Tokens are opaque and stored only as a SHA-256 hash, and an unknown, malformed or revoked token gets the same neutral response. A reprint issues a new token for the same revision, and old tokens keep resolving, so an old print resolves to Superseded for a signed-in user. Every scan, valid or not, is written to the access log. There is no public drawing status page (owner ruling 2026-12-07, ADR-0010).
+4. **R-35.** **XM.** For a signed-in, permitted user, scanning a superseded revision shows a red banner and offers the current revision if that user may view it. If the user has an open task on that drawing, the system suggests opening the current revision. If the user may not view the current revision, only the status is shown.
 5. **R-36.** A document whose sensitivity is above the external level cannot be placed on an external link. An external transmittal needs an expiry date and at least one recipient email.
 6. **R-37.** An issued transmittal is immutable. A correction is a new transmittal that references the old one.
 7. **R-38.** Receipt timestamps are set by the server and cannot be edited by any role.
@@ -510,7 +511,7 @@ Rule-pack seeding rule: only VERIFIED or fully fetched PARTIAL entries enter a p
 | Consultant | Issue drawings | Upload new revision to WIP, share, publish, send transmittal | Register, publish dialog, transmittal builder |
 | Developer | Monitor approvals | Open dashboard, drill into overdue items, open critical-path RFIs, approve developer step | Developer dashboard, ball-in-court view, approval screen |
 | Subcontractor | Respond to a comment | Open item in My Work, revise, resubmit via the contractor | Submittal detail, upload |
-| Any user on site | Check a printed drawing | Scan QR with the phone camera, see Current or Superseded | Public QR status page |
+| Any signed-in user on site | Check a printed drawing | Scan the QR with the phone camera, sign in if asked, see Current, Superseded by X, Withdrawn or Archived and open the revision, only if allowed | Drawing QR status, behind sign-in |
 | Document controller | Send documents to an authority | Build external transmittal, set expiry and passcode, send, watch receipt | External transmittal screen |
 | Project admin | Configure numbering and chains | Edit schemes and review chains per record type | Settings |
 
@@ -522,7 +523,7 @@ R1 is responsive web designed for phones (VISION). Native offline arrives in R2.
 | --- | --- |
 | Sunlight | High-contrast mode and large touch targets (at least 44 px) for review codes and pin placement |
 | Gloves | Primary actions reachable with one thumb and no small controls |
-| Camera and QR | Camera access for photos and QR scan through the phone's own camera and the web app |
+| Camera and QR | Camera access for photos and QR scan through the phone's own camera and the web app. A scan needs a signed-in session and a connection in R1. Signed-out scans see a sign-in prompt only. Offline QR use is an open point for R2 (ADR-0010) |
 | Basements and poor signal | R1: pages cache the last viewed drawing PDF in the browser where permitted, with a "may be outdated" banner. Offline capture is an R2 native feature |
 | Large drawings | Tiled rendering of PDF sheets. A sheet opens at the previewed page in under 3 seconds on a typical mobile connection (pilot target to be baselined) |
 | Arabic | RTL layout and bilingual titles. Bilingual letter templates |
@@ -542,7 +543,7 @@ R1 is responsive web designed for phones (VISION). Native offline arrives in R2.
 | Transmittal register | Document controllers | Each transmittal, recipients, items, receipt state | Party, date, purpose | PDF, Excel | Bilingual | Standard transmittal sheet |
 | Instruction and letter log | PM, QS later | EI, AI, memos, letters with response due and effect flags | Type, status | PDF, Excel | Bilingual | No |
 | Document control dashboard | PM, developer | Counts and ageing of items by owner and ball in court | Party, discipline | In-app | Bilingual | No |
-| Weekly meeting extract | Meeting chair | Open RFIs, submittals due, permits expiring, for the weekly meeting (spec 03) | Meeting date | In-app, PDF | Bilingual | No |
+| Weekly meeting extract | Meeting chair | Open RFIs, submittals due, permits expiring, overdue acknowledgements, for the weekly meeting (spec 03). Implements the `AgendaSourceProvider` port (P-06, G-11) and respects the viewer's permissions | Meeting date | In-app, PDF | Bilingual | No |
 
 All exports respect the permission model (ABAC). The export of an item is audited.
 
@@ -556,10 +557,46 @@ All exports respect the permission model (ABAC). The export of an item is audite
 | BCF | Clash issue exchange | Import and export | BCF 2.1 and 3.0 (to be confirmed at R3 design) | R3 |
 | Email | Notifications and external link delivery | Outbound | SMTP via the platform notification hub | R1 |
 | Schedule (spec 03) | Activity ids, dates | Inbound references | Internal | R2 |
-| Procurement (spec 06) | PO line status | Link both ways | Internal | R3 |
+| Procurement (spec 06 `supply-chain`) | PO line status, `procurement_hold` | Link both ways, events E-10 and E-11 | Internal | R3 |
 | Platform documents module (ADR-0007) | Files, previews, OCR | Internal | Internal | R1 |
 | UAE PASS | Legally strong signing | Outbound | Platform spec | R4 |
 | Migration (U-12) | Drawing registers and logs from Aconex, Procore and Excel | Inbound | Excel templates and CSV | R2 |
+
+### 10.1 Events published
+
+Names, payloads and consumers are defined in `docs/product/INTEGRATION_MAP.md` §1.2. Event transport is the subject of a future ADR (ADR-0013) and is referenced here only.
+
+| ID | Event | Trigger in this spec | Release |
+| --- | --- | --- | --- |
+| E-09 | `drawing.revision_published` | A revision is published and the previous one archived (R-17) | R1 (spec 06 `supply-chain` R3) |
+| E-10 | `submittal.reviewed` | A reviewer records a code A, B, C or D (R-26) | R1 (spec 06 R3) |
+| E-11 | `submittal.approved` | A submittal reaches Closed approved | R1 |
+| E-12 | `rfi.answered` | A consultant answers an RFI | R1 (spec 05 `contracts` R2) |
+| E-13 | `rfi.overdue` | The SLA expires on an open RFI | R1 |
+| E-14 | `instruction.issued` | An EI or AI is issued | R1 (spec 05 R2) |
+| E-15 | `letter.issued` | A letter flagged as a contractual notice is issued | R2 |
+| E-16 | `permit.status_changed` | A permit becomes Active, Expiring, Expired, Cancelled or Superseded, or its hold changes (R-10, R-11) | R1 (spec 05 R2) |
+| E-17 | `permit_fee.paid` | A fee is paid and its receipt recorded | R4 |
+
+### 10.2 Ports
+
+| ID | Port | This spec | Release |
+| --- | --- | --- | --- |
+| P-03 | `DrawingCurrency.status(drawingRef, revision)` | Owns the interface and implements it. Spec 04 calls it (R-21) | R1 |
+| P-04 | `ConstraintProvider.forActivity(ref, window)` | Registers providers for permits, drawings, submittals and RFIs. Spec 03 owns the interface | R1 manual, R2 generated |
+| P-06 | `AgendaSourceProvider.items(...)` | Registers the weekly meeting extract (section 9). Spec 03 owns the interface | R1 |
+
+### 10.3 Approval-engine registrations
+
+Spec 01 §5.1 defines the engine. Template keys follow `docs/product/INTEGRATION_MAP.md` §2.1. Review codes map to engine outcomes: A to `approved`, B to `approved_with_comments`, C to `revise_and_resubmit`, D to `rejected`.
+
+| Record type | Template key | Notes |
+| --- | --- | --- |
+| Permit developer sign-off | `02.permit_signoff` | Single step, only where the gate template requires it (R-13a) |
+| Submittal (MAS, shop drawing) | `02.submittal_review` | Serial chain, B acknowledged by `for_information` step |
+| Submittal (MS, RAMS) | `02.submittal_review_hse` | Parallel consultant and HSE review, worst code wins |
+| RFI | `02.rfi` | One step, SLA, clock pause on clarification, auto-close after 5 working days |
+| Instruction, letter, transmittal acknowledgement | `02.acknowledgement` | `for_information` step with a due time |
 
 ## 11. AI assistance opportunities
 
@@ -602,39 +639,43 @@ Each criterion is a testable Given, When, Then.
 3. **AC-14.** Given a Published drawing revision at project closeout with no superseding revision, when the project is closed, then the revision becomes Archived, and any download or print carries an ARCHIVED, PROJECT CLOSED watermark with the closeout date, and its QR page reads "Archived at project closeout".
 4. **AC-15.** Given a WIP document owned by the consultant, when a contractor user searches or opens it by id, then access is denied and the denial is audited.
 5. **AC-16.** Given a project with scheme `P01..` then `C01..`, when a user creates a new revision, then the next code is generated by the system and cannot be edited.
-6. **AC-17.** Given a printed Published drawing with a QR code, when a user scans it after a newer revision was published, then the page shows "Superseded by C02" with the date and no drawing content.
-7. **AC-18.** Given a current revision, when a user scans its QR code, then the page shows "Current" with drawing number and revision, and the scan is logged.
-8. **AC-19.** Given an RFI pinned at (0.42, 0.31) on revision C01, when C02 with the same sheet size is published, then the pin appears at the same coordinates on C02 with status Carried.
-9. **AC-20.** Given a pin on C01 and a C02 with a different sheet size, when C02 is published, then the pin is flagged Needs review and the owner is notified.
-10. **AC-21.** Given a new inspection request against drawing C01 after C02 was published, then the request is rejected with code `DRAWING_SUPERSEDED`.
+6. **AC-17.** Given a printed Published drawing with a QR code and a newer revision C02, when a signed-in user whose role, project and location scope allow `drawing:view` scans it, then the page shows "Superseded by C02" with the date, offers the current revision, and the scan is written to the access log.
+7. **AC-18.** Given a current revision, when a signed-in permitted user scans its QR code, then the page shows "Current" with drawing number and revision and opens the revision, and the scan is logged.
+8. **AC-19.** Given a printed drawing QR and a signed-out phone, when it is scanned, then only the sign-in prompt is shown and the response contains no drawing number, revision, project or status.
+9. **AC-20.** Given a signed-in user with no access to the drawing's project, when they scan its QR code, then they get a denial with no drawing data and the attempt is logged.
+10. **AC-21.** Given an unknown, malformed or revoked QR token, when anyone scans it, then the response is the same neutral message for all three and the attempt is logged.
+11. **AC-22.** Given a drawing revision whose QR was reprinted, when a signed-in permitted user scans the old print, then it still resolves to the correct status of its revision, and when a user with `qr_code:revoke` revokes the old token, then the old print gives the neutral response and the new print still resolves.
+12. **AC-23.** Given an RFI pinned at (0.42, 0.31) on revision C01, when C02 with the same sheet size is published, then the pin appears at the same coordinates on C02 with status Carried.
+13. **AC-24.** Given a pin on C01 and a C02 with a different sheet size, when C02 is published, then the pin is flagged Needs review and the owner is notified.
+14. **AC-25.** Given a new inspection request against drawing C01 after C02 was published, then the request is rejected with code `DRAWING_SUPERSEDED`.
 
 ### 12.3 Submittals
 
-1. **AC-22.** Given a MAS missing country of origin, when the contractor submits, then the system rejects it and names the missing field.
-2. **AC-23.** Given a MAS In review with consultant reviewer R, when R codes B with comments, then the submittal moves to the next step (developer approval or acknowledgement) according to the chain and the comments are visible to the contractor.
-3. **AC-24.** Given a MAS coded C, when the contractor creates the resubmission, then revision 2 is created, revision 1's review history is read-only and the review SLA restarts.
-4. **AC-25.** Given a MAS coded C or D, when a user tries to release the linked procurement line, then the line shows a blocking flag naming the submittal.
-5. **AC-26.** Given a submittal In review for 11 of 14 days, when the clock passes 80%, then the reviewer is warned, and when it passes 14 days the resident engineer and consultant PM are notified and the item turns red for all parties.
-6. **AC-27.** Given a reviewer who is not assigned to the step, when they try to apply a code, then the request is denied (`ABAC_STATE_OR_OWNER`) and audited.
-7. **AC-28.** Given a MAS with a chain of contractor, consultant and developer, when the consultant codes A, then developer approval is requested before the submittal can close as approved.
-8. **AC-29.** Given an MS and RAMS chain with parallel consultant and HSE reviewers, when one codes A and the other codes C, then the result is C and the contractor is told which review needs changes.
-9. **AC-30.** Given a MAS coded B with a chain of contractor, consultant and developer, when the contractor acknowledges the comments, then the submittal moves to Developer approval and the acknowledgement timestamp and user are recorded. Given the project setting "resubmit for record", then B instead returns the submittal to Draft as revision n+1.
+1. **AC-26.** Given a MAS missing country of origin, when the contractor submits, then the system rejects it and names the missing field.
+2. **AC-27.** Given a MAS In review with consultant reviewer R, when R codes B with comments, then the submittal moves to the next step (developer approval or acknowledgement) according to the chain and the comments are visible to the contractor.
+3. **AC-28.** Given a MAS coded C, when the contractor creates the resubmission, then revision 2 is created, revision 1's review history is read-only and the review SLA restarts.
+4. **AC-29.** Given a MAS coded C or D, when a user tries to release the linked procurement line, then the line shows a blocking flag naming the submittal.
+5. **AC-30.** Given a submittal In review for 11 of 14 days, when the clock passes 80%, then the reviewer is warned, and when it passes 14 days the resident engineer and consultant PM are notified and the item turns red for all parties.
+6. **AC-31.** Given a reviewer who is not assigned to the step, when they try to apply a code, then the request is denied (`ABAC_STATE_OR_OWNER`) and audited.
+7. **AC-32.** Given a MAS with a chain of contractor, consultant and developer, when the consultant codes A, then developer approval is requested before the submittal can close as approved.
+8. **AC-33.** Given an MS and RAMS chain with parallel consultant and HSE reviewers, when one codes A and the other codes C, then the result is C and the contractor is told which review needs changes.
+9. **AC-34.** Given a MAS coded B with a chain of contractor, consultant and developer, when the contractor acknowledges the comments, then the submittal moves to Developer approval and the acknowledgement timestamp and user are recorded. Given the project setting "resubmit for record", then B instead returns the submittal to Draft as revision n+1.
 
 ### 12.4 RFIs, instructions and transmittals
 
-1. **AC-31.** Given a project SLA of 7 calendar days, when an RFI is issued at time T, then the due date is T plus 7 days and the timer shows green until 50% elapsed.
-2. **AC-32.** Given an RFI flagged critical-path with a blocked date, when its SLA is breached, then the contractor PM, consultant PM and developer rep are notified and the RFI appears in the developer dashboard "critical delays" list.
-3. **AC-33.** Given an answered RFI, when the raiser rejects the answer, then the RFI returns to Open with the rejection reason and a new SLA cycle starts.
-4. **AC-34.** Given an Engineer's Instruction issued to the contractor, when the contractor opens it, then `first_viewed_at` is stamped by the server, and when they acknowledge it, `acknowledged_at` is stamped and cannot be edited.
-5. **AC-35.** Given an instruction with the cost-effect flag, when it is saved, then the flag is visible in the instruction log and the log can filter on it.
-6. **AC-36.** Given a transmittal with three document versions, when it is issued, then it lists exactly those versions, becomes immutable and a correction requires a new transmittal referencing it.
-7. **AC-37.** Given an external transmittal link with a 14-day expiry and passcode, when the recipient opens it with the wrong passcode five times, then access is locked and the sender is notified, and when the correct passcode is used within limits the files download and each download is audited.
-8. **AC-38.** Given an expired or revoked link, when anyone opens it, then a neutral "link no longer valid" page shows and no file is served.
-9. **AC-39.** Given a document marked internal-only, when the sender adds it to an external transmittal, then the system blocks it with code `SENSITIVITY_EXTERNAL_BLOCKED`.
-10. **AC-40.** Given the default RFI numbering, when two users issue RFIs simultaneously, then the numbers are consecutive, unique and gap-free, and a voided RFI keeps its number.
-11. **AC-41.** Given a project that changes the RFI pattern after RFI-AZR-0010 was issued, when a new RFI is issued, then it uses the new pattern and the old RFI keeps its number.
-12. **AC-42.** Given an Open RFI with 4 days used of 7, when the consultant returns it for clarification, then the SLA clock pauses at 4 days, and when the raiser replies, then the RFI returns to Open and the clock resumes at 4 days used with the paused time recorded.
-13. **AC-43.** Given an Answered RFI with no raiser action, when 5 working days pass, then the system closes it, notifies the raiser and the answerer, and the audit entry names System as the actor.
+1. **AC-35.** Given a project SLA of 7 calendar days, when an RFI is issued at time T, then the due date is T plus 7 days and the timer shows green until 50% elapsed.
+2. **AC-36.** Given an RFI flagged critical-path with a blocked date, when its SLA is breached, then the contractor PM, consultant PM and developer rep are notified and the RFI appears in the developer dashboard "critical delays" list.
+3. **AC-37.** Given an answered RFI, when the raiser rejects the answer, then the RFI returns to Open with the rejection reason and a new SLA cycle starts.
+4. **AC-38.** Given an Engineer's Instruction issued to the contractor, when the contractor opens it, then `first_viewed_at` is stamped by the server, and when they acknowledge it, `acknowledged_at` is stamped and cannot be edited.
+5. **AC-39.** Given an instruction with the cost-effect flag, when it is saved, then the flag is visible in the instruction log and the log can filter on it.
+6. **AC-40.** Given a transmittal with three document versions, when it is issued, then it lists exactly those versions, becomes immutable and a correction requires a new transmittal referencing it.
+7. **AC-41.** Given an external transmittal link with a 14-day expiry and passcode, when the recipient opens it with the wrong passcode five times, then access is locked and the sender is notified, and when the correct passcode is used within limits the files download and each download is audited.
+8. **AC-42.** Given an expired or revoked link, when anyone opens it, then a neutral "link no longer valid" page shows and no file is served.
+9. **AC-43.** Given a document marked internal-only, when the sender adds it to an external transmittal, then the system blocks it with code `SENSITIVITY_EXTERNAL_BLOCKED`.
+10. **AC-44.** Given the default RFI numbering, when two users issue RFIs simultaneously, then the numbers are consecutive, unique and gap-free, and a voided RFI keeps its number.
+11. **AC-45.** Given a project that changes the RFI pattern after RFI-AZR-0010 was issued, when a new RFI is issued, then it uses the new pattern and the old RFI keeps its number.
+12. **AC-46.** Given an Open RFI with 4 days used of 7, when the consultant returns it for clarification, then the SLA clock pauses at 4 days, and when the raiser replies, then the RFI returns to Open and the clock resumes at 4 days used with the paused time recorded.
+13. **AC-47.** Given an Answered RFI with no raiser action, when 5 working days pass, then the system closes it, notifies the raiser and the answerer, and the audit entry names System as the actor.
 
 ## 13. Open questions
 
@@ -648,15 +689,16 @@ Each criterion is a testable Given, When, Then.
 6. Typical RFI and submittal review times in current contracts: 7 or 14 days, and calendar or working days?
 7. Will customers need authority-issued permit fees reimbursed through the developer? This affects the finance link in R4.
 8. Is an Abu Dhabi or Sharjah customer expected in the first year?
+9. Out of scope (L-042): the platform ends at handover; there is no occupant or unit-QR defect reporting. This spec issues QR tokens for drawings only.
 
 ### 13.2 For the leader (technical)
 
 1. **Release split for BP-4.1.4.** Proposal: BIM viewer links in R1, embedded IFC viewing and clash tracking in R3, and 4D/5D extraction in R4. This does not move any R1 item out.
-2. **QR resolution and anonymous access.** Confirm that QR resolution through an opaque token on the tenant's UAE-hosted domain meets the residency and anonymous-access position in ADR-0005.
+2. **QR access (closed).** Owner ruling 2026-12-07: there is no public drawing status page. A scan requires sign-in and the policy service allows the view (R-34, ADR-0010). Hosting follows ADR-0012. Nothing is left to decide here.
 3. **Sheet registration for pin carry-forward.** R1 uses normalised coordinates and flags size changes. Is a title-block or frame detection needed in R1, or can it wait for U-31?
 4. **Watermark and print stamp pipeline.** Where is the stamping job placed in the ADR-0007 pipeline, and what is the maximum acceptable download latency for large drawing sets?
 5. **Retention floor.** Confirm the default of at least 10 years from handover (see UR-21) after legal review of the new Civil Code articles.
 6. **Authority catalogue ownership.** Who verifies and maintains the rule-pack catalogue (authority names, portals, aliases such as ADDC, AADC and TAQA Distribution)?
-7. **Cross-spec links.** Spec 01 must expose approval chains for cross-organisation steps, spec 03 must expose a "constraints" query (permits, drawings, submittals), spec 04 must reject inspection requests on superseded drawings (R-21), and spec 06 must expose the procurement hold flag (R-26).
+7. **Cross-spec links (integration map G-04, G-07).** Spec 03 owns the `ConstraintProvider` port (P-04) and this spec registers its providers (R-10). Spec 06 `supply-chain` keeps a `procurement_hold` on MR and PO lines, driven by event E-10 (R-26). Spec 04 rejects inspection requests on superseded drawings through P-03 (R-21). Spec 01 exposes approval chains for cross-organisation steps.
 8. **ITC and DMT.** Is ITC (Abu Dhabi Mobility) a division of DMT or a separate legal entity, and which one issues road and transport NOCs for building projects? The DMT site shows ITC inside DMT's transformation programme but does not state the legal relationship (UR-24). The catalogue keeps both until confirmed.
 9. **UNVERIFIED rules.** UR-9, UR-11, UR-12, UR-14, UR-15, UR-17, UR-21, UR-22 and UR-23 need an official-source check, ideally by a UAE construction-law professional, before they enter a rule pack.

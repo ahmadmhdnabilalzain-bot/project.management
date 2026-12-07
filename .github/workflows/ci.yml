@@ -17,6 +17,30 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Decides which job groups a pull request needs, so docs-only PRs skip the
+  # code jobs (CI capacity is limited). The dependent jobs below FAIL CLOSED:
+  # if this job does not succeed they run anyway. GitHub reports a job skipped
+  # by `if` as success for a required check, so a broken classifier must make
+  # jobs run, never skip them. Job ids stay unchanged so required checks report.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.decide.outputs.code }}
+      docker: ${{ steps.decide.outputs.docker }}
+      deps: ${{ steps.decide.outputs.deps }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the diff needs the base commit
+          persist-credentials: false
+      - name: Classify changed files
+        id: decide
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 scripts/ci_changes.py
+
   # Job IDs are stable on purpose: they become required status checks.
   markdown-lint:
     name: markdown-lint
@@ -47,6 +71,12 @@ jobs:
         run: python3 -m unittest discover -s scripts/tests -v
       - name: Check handover/ledger docs
         run: python3 scripts/check_governance.py
+      - name: Check permission catalogue
+        run: python3 scripts/check_permission_catalogue.py
+      - name: Check traceability matrix is in sync
+        run: python3 scripts/sync_traceability.py --check
+      - name: Check Postgres pins agree
+        run: python3 scripts/check_postgres_pin.py
 
   secret-scan:
     name: secret-scan
@@ -60,7 +90,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # full history: secrets in old commits still count
+          fetch-depth: 0 # the scan needs the full history of main, and the PR's base..head range
           persist-credentials: false
       # Binary download instead of gitleaks-action (avoids its licensing rules).
       - name: Install gitleaks
@@ -71,8 +101,33 @@ jobs:
           echo "${GITLEAKS_SHA256}  ${RUNNER_TEMP}/gitleaks.tar.gz" | sha256sum --check --strict
           mkdir "${RUNNER_TEMP}/gitleaks"
           tar -xzf "${RUNNER_TEMP}/gitleaks.tar.gz" -C "${RUNNER_TEMP}/gitleaks" gitleaks
-      - name: Scan history
-        run: '"${RUNNER_TEMP}/gitleaks/gitleaks" git --redact --no-banner --verbose .'
+      # Scope the scan per event (verified in the gitleaks v8.30.1 source,
+      # sources/git.go, and README "Git" section):
+      #   * With no --log-opts, gitleaks runs
+      #       git log -p -U0 --full-history --all --diff-filter=tuxdb
+      #     and `--all` covers EVERY fetched branch, so one false positive on any
+      #     other open PR's branch turned this required check red on every PR.
+      #   * With --log-opts, gitleaks runs `git log -p -U0 <opts>` (split on
+      #     spaces, no implicit --all). README example: --log-opts="--all
+      #     commitA..commitB".
+      # So: a pull request scans only its own commits (base..head), a push to
+      # main scans main's full history only (HEAD, never other branches).
+      - name: Scan commits in scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [ "${EVENT_NAME}" = "pull_request" ]; then
+            # Fail closed: an empty SHA would turn the range into something else.
+            : "${BASE_SHA:?BASE_SHA is empty on a pull_request}" "${HEAD_SHA:?HEAD_SHA is empty on a pull_request}"
+            log_opts="${BASE_SHA}..${HEAD_SHA}"
+          else
+            log_opts="--full-history --diff-filter=tuxdb HEAD"
+          fi
+          echo "gitleaks log scope: ${log_opts}"
+          "${RUNNER_TEMP}/gitleaks/gitleaks" git --redact --no-banner --verbose --log-opts="${log_opts}" .
 
   workflow-lint:
     name: workflow-lint
@@ -108,6 +163,9 @@ jobs:
   # built before the apps that import them.
   lint:
     name: lint
+    needs: changes
+    # Fail closed: run unless `changes` succeeded AND said code is 'false'. An empty or unknown output also runs the job.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -130,6 +188,9 @@ jobs:
 
   typecheck:
     name: typecheck
+    needs: changes
+    # Fail closed: run unless `changes` succeeded AND said code is 'false'. An empty or unknown output also runs the job.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -152,6 +213,9 @@ jobs:
 
   test:
     name: test
+    needs: changes
+    # Fail closed: run unless `changes` succeeded AND said code is 'false'. An empty or unknown output also runs the job.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -176,6 +240,9 @@ jobs:
 
   build:
     name: build
+    needs: changes
+    # Fail closed: run unless `changes` succeeded AND said code is 'false'. An empty or unknown output also runs the job.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -195,3 +262,196 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Build
         run: pnpm build
+
+  # Supply-chain and image security (threat model T-34, decision D-15). These
+  # jobs are NOT required checks yet: the leader adds them once they are stable.
+  dependency-audit:
+    name: dependency-audit
+    needs: changes
+    # Fail closed: run unless `changes` succeeded AND said deps and code are both 'false'. An empty or unknown output also runs the job.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.deps != 'false' || needs.changes.outputs.code != 'false') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Version comes from the packageManager field, as in the code jobs.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      # Reads pnpm-lock.yaml (no install needed). Prints every advisory, then
+      # exits non-zero only for HIGH or CRITICAL; lower severities are reported
+      # in the log without failing the job.
+      - name: Audit lockfile (fail on high or critical)
+        run: pnpm audit --audit-level=high
+
+  dependency-review:
+    name: dependency-review
+    # Compares the PR's dependency changes against the base branch, so it only
+    # makes sense on pull requests.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Needs the dependency graph (always on for public repos; part of GitHub
+      # Advanced Security once the repo is private). The code is proprietary
+      # (L-021), so strong-copyleft licences on new dependencies fail the check.
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          deny-licenses: >-
+            AGPL-1.0-only, AGPL-1.0-or-later, AGPL-3.0-only, AGPL-3.0-or-later,
+            GPL-1.0-only, GPL-1.0-or-later, GPL-2.0-only, GPL-2.0-or-later,
+            GPL-3.0-only, GPL-3.0-or-later, SSPL-1.0
+
+  sbom:
+    name: sbom
+    # One SBOM per commit that lands on main.
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Must match TRIVY_VERSION in the Makefile (and the image-scan-dev-stack job).
+      TRIVY_VERSION: 0.77.0
+      # sha256 of the Linux-64bit tarball, copied from the release's checksums
+      # file. Keep in step with the image-scan-dev-stack job.
+      TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Binary download with a pinned checksum, like gitleaks and actionlint.
+      # The trivy-action wrapper is deliberately not used.
+      - name: Install Trivy
+        run: |
+          set -euo pipefail
+          url="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl --fail --silent --show-error --location --output "${RUNNER_TEMP}/trivy.tar.gz" "${url}"
+          echo "${TRIVY_SHA256}  ${RUNNER_TEMP}/trivy.tar.gz" | sha256sum --check --strict
+          mkdir "${RUNNER_TEMP}/trivy"
+          tar -xzf "${RUNNER_TEMP}/trivy.tar.gz" -C "${RUNNER_TEMP}/trivy" trivy
+      # Trivy reads pnpm-lock.yaml and writes CycloneDX JSON. The vulnerability
+      # gate is dependency-audit; the SBOM only lists components.
+      - name: Generate CycloneDX SBOM
+        run: >-
+          "${RUNNER_TEMP}/trivy/trivy" fs --format cyclonedx
+          --output "${RUNNER_TEMP}/sbom.cdx.json" .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-cyclonedx
+          path: ${{ runner.temp }}/sbom.cdx.json
+          retention-days: 30
+          if-no-files-found: error
+
+  # INFORMATIONAL, and must never be a required check. These six images are
+  # third-party, dev-only and never shipped. Their findings clear only when the
+  # upstream maintainers rebuild, and they change daily, so a blocking gate
+  # would flap red and teach people to ignore red. Results go to code scanning
+  # (Security tab) and the job summary. The blocking `image-scan` job is
+  # reserved for the images we build ourselves (see docs/development.md).
+  compose-images:
+    name: compose-images
+    needs: changes
+    # Fail closed: run unless `changes` succeeded AND said docker is 'false'. An empty or unknown output also runs the job.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.docker != 'false') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The list comes from the compose file, so a new service is scanned
+      # without touching this workflow. An empty list fails instead of passing.
+      - name: List compose images
+        id: list
+        env:
+          COMPOSE_FILE: infra/docker/docker-compose.yml
+        run: |
+          set -euo pipefail
+          matrix="$(docker compose -f "${COMPOSE_FILE}" config --images | sort -u \
+            | jq -R -s -c 'split("\n") | map(select(length > 0)) | map({image: ., name: (sub("[@:].*$"; "") | gsub("[/.]"; "-"))})')"
+          if [ "$(jq 'length' <<<"${matrix}")" -eq 0 ]; then
+            echo "::error::No images found in ${COMPOSE_FILE}; refusing to pass an empty scan."
+            exit 1
+          fi
+          echo "matrix=${matrix}" >> "${GITHUB_OUTPUT}"
+
+  image-scan-dev-stack:
+    name: image-scan-dev-stack
+    needs: compose-images
+    # compose-images is itself gated (fail closed); scan only when it succeeded.
+    if: ${{ !cancelled() && needs.compose-images.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write # upload SARIF results to code scanning
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.compose-images.outputs.matrix) }}
+    env:
+      # Must match TRIVY_VERSION in the Makefile (and the sbom job).
+      TRIVY_VERSION: 0.77.0
+      TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+      IMAGE: ${{ matrix.image }}
+      IMAGE_NAME: ${{ matrix.name }}
+    steps:
+      - name: Install Trivy
+        run: |
+          set -euo pipefail
+          url="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl --fail --silent --show-error --location --output "${RUNNER_TEMP}/trivy.tar.gz" "${url}"
+          echo "${TRIVY_SHA256}  ${RUNNER_TEMP}/trivy.tar.gz" | sha256sum --check --strict
+          mkdir "${RUNNER_TEMP}/trivy"
+          tar -xzf "${RUNNER_TEMP}/trivy.tar.gz" -C "${RUNNER_TEMP}/trivy" trivy
+      # exit-code 0: findings never fail this job. A pull or scan error still
+      # does (a failed scan must not look like a clean one).
+      - name: Scan image (fixable HIGH and CRITICAL, informational)
+        run: |
+          set -euo pipefail
+          "${RUNNER_TEMP}/trivy/trivy" image --no-progress \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 0 \
+            --format json --output "${RUNNER_TEMP}/result.json" "${IMAGE}"
+          "${RUNNER_TEMP}/trivy/trivy" convert --format sarif \
+            --output "${RUNNER_TEMP}/result.sarif" "${RUNNER_TEMP}/result.json"
+      - name: Summarise
+        env:
+          ALERTS_URL: ${{ github.server_url }}/${{ github.repository }}/security/code-scanning?query=is%3Aopen+tool%3ATrivy
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' >> "${GITHUB_STEP_SUMMARY}"
+          import json, os
+          from collections import Counter
+          with open(os.environ["RUNNER_TEMP"] + "/result.json", encoding="utf-8") as handle:
+              report = json.load(handle)
+          counts = Counter(
+              vuln["Severity"]
+              for result in report.get("Results") or []
+              for vuln in result.get("Vulnerabilities") or []
+          )
+          print("| Image | CRITICAL | HIGH | Alerts |")
+          print("| --- | --- | --- | --- |")
+          print(f"| `{os.environ['IMAGE']}` | {counts['CRITICAL']} | {counts['HIGH']} | [code scanning]({os.environ['ALERTS_URL']}) |")
+          PY
+      # Fork PRs and Dependabot-triggered runs get a read-only GITHUB_TOKEN
+      # (GitHub docs: "Troubleshooting Dependabot on GitHub Actions"), so they
+      # cannot upload. The summary above still runs for them.
+      - name: Upload SARIF to code scanning
+        if: >-
+          github.actor != 'dependabot[bot]' &&
+          (github.event_name != 'pull_request' ||
+          github.event.pull_request.head.repo.full_name == github.repository)
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: ${{ runner.temp }}/result.sarif
+          category: trivy-dev-stack/${{ matrix.name }}
