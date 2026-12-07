@@ -500,11 +500,11 @@ curl -s -o /dev/null -w '%{http_code}\n' AUTH/realms/pm-demo/.well-known/openid-
 Client address (run it from a machine whose public address you know, for example
 `curl -s https://ifconfig.me`; the web edge's own log is one JSON line per request):
 
-1. Call an API route through the edge that the API logs. Probes (`/health`, `/ready`)
+1. Call an API route through the edge that the API logs. Probes (`/api/health`, `/api/ready`)
    are not logged, so use a route that does not exist: `curl -s -o /dev/null WEB/api/ip-check`
    (a 404).
 2. In the Render logs of `pm-demo-api`, find the `request completed` line for
-   `/ip-check`. Its `clientIp` field (the address Fastify resolved with
+   `/api/ip-check`. Its `clientIp` field (the address Fastify resolved with
    `TRUST_PROXY_HOPS`, `1` at first) must equal **your own public address**.
 3. If it shows Render's edge address instead of yours (a private range such as
    `10.x`, or any address that is not your public one), the API is one hop short: set

@@ -50,4 +50,4 @@ test/                     HTTP-level tests and Testcontainers integration tests
 
 - A failing request: take its `requestId` (response header or problem body) and grep the logs.
 - Startup failure: the message lists every invalid environment variable.
-- `/ready` returns 503: the log line `Readiness check failed` carries the database error.
+- `/api/ready` returns 503: the log line `Readiness check failed` carries the database error.

@@ -23,7 +23,7 @@ export const LOG_REDACTED_PATHS = [
   '*.refreshToken',
 ] as const;
 
-const PROBE_PATHS = new Set(['/health', '/ready']);
+const PROBE_PATHS = new Set(['/api/health', '/api/ready']);
 
 /**
  * Structured JSON logging (Standards §5): one object per line with an ISO-8601
