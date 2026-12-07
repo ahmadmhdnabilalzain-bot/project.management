@@ -19,4 +19,7 @@ export const TABLE_CLASSES: Readonly<Record<string, TableClass>> = {
   // platform/calendar (P-CAL)
   tenant_calendar: 'TEN',
   tenant_calendar_holiday: 'TEN',
+  attendance_devices: 'WSH',
+  attendance_device_credentials: 'WSH',
+  attendance_ingest: 'WSH',
 };

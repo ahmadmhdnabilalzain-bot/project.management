@@ -75,8 +75,15 @@
     {
       "idx": 10,
       "version": "7",
-      "when": 1796683243765,
-      "tag": "0010_tenant_calendar",
+      "when": 1796681402316,
+      "tag": "0010_attendance_devices",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796683891452,
+      "tag": "0011_tenant_calendar",
       "breakpoints": true
     }
   ]
