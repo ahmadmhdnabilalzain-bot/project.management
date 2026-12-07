@@ -240,7 +240,10 @@ describe('RLS fitness allow-list', () => {
       allowlist: {},
     });
 
-    expect(violations.map((violation) => violation.table)).toEqual(['public.identity_tenant']);
+    expect(violations.map((violation) => violation.table)).toEqual([
+      'public.identity_tenant',
+      'public.session_key',
+    ]);
   });
 
   it('is green with the reviewed allow-list, whose entry cites ADR-0005 Amendment 1', async () => {
@@ -248,7 +251,7 @@ describe('RLS fitness allow-list', () => {
     expect(RLS_ALLOWLIST['public.identity_tenant']).toContain('ADR-0005 Amendment 1');
   });
 
-  it('allow-lists exactly one table: the global index', () => {
-    expect(Object.keys(RLS_ALLOWLIST)).toEqual(['public.identity_tenant']);
+  it('allow-lists exactly the reviewed global tables: the login index and the session keys', () => {
+    expect(Object.keys(RLS_ALLOWLIST)).toEqual(['public.identity_tenant', 'public.session_key']);
   });
 });
