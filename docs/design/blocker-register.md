@@ -65,7 +65,7 @@ A blocker is **site status** (L-039): who is stopped, by whom, where, since when
 | `escalation_level` | integer | 0 until the engine escalates |
 | `has_cost` | boolean | A flag only. A person who sets it is told to record the claim on a CON record in spec 05. Nothing money-related is stored here |
 | `source_kind` | text | `daily_log`, `meeting`, `inspection`, `document_hold`, `dashboard`, `manual` |
-| `source_ref_type`, `source_ref_id` | text, uuid NULL | The originating record, for traceability |
+| `source_ref_type`, `source_ref_id` | text, uuid NULL | The originating record, for traceability. `source_ref_type` is an **allow-list** of non-CON record types, enforced by a CHECK and by the Zod schema: `dsr_section`, `minutes_item`, `meeting_action`, `inspection_request`, `submittal`, `rfi`, `permit`, `drawing_revision`, `hold_point`, `snag`. A CON record type (variation, IPC, EOT claim, subcontract, contract notice, BOQ item) is never on it. The list is one constant in `packages/contracts`, and a fitness test fails the build if any record type that the registry classes as CON appears on it (R7: no CON ids in WSH rows). Test: every CON type is refused with `VALIDATION_FAILED`, and every allow-listed type is accepted |
 | `client_id` | uuid NULL | The offline replay id (`(tenant_id, client_id)` unique, conventions section 4.5) |
 | `workflow_instance_id` | uuid NULL | Plain id, never a foreign key into engine tables |
 
@@ -73,7 +73,7 @@ Indexes: `(tenant_id, project_id, blocked_org_id, status)`, `(tenant_id, project
 
 ```sql
 CREATE UNIQUE INDEX blockers_open_source_uq
-  ON blockers (tenant_id, project_id, source_kind, source_ref_type, source_ref_id, blocking_org_id)
+  ON blockers (tenant_id, project_id, source_kind, source_ref_type, source_ref_id, owner_org_id, blocked_org_id, blocking_org_id)
   WHERE source_ref_id IS NOT NULL AND status IN ('open', 'resolved') AND deleted_at IS NULL;
 ```
 
@@ -88,7 +88,9 @@ Soft delete only for a never-raised draft, which does not exist (a blocker is cr
 A blocker's text cannot hold a price, because a price is commercial (L-039, R7). Two layers:
 
 1. **Structural (the control).** No money column. No id of a CON record. `has_cost` only. A CON record in spec 05 links to the blocker by `record_link` from its own side.
-2. **Text guard (a guard rail, not a control).** The platform domain function `containsMonetaryAmount(text)` returns true for a currency code or symbol next to a number (`AED`, `Dhs`, `Dh`, `USD`, `EUR`, `درهم`, `د.إ`), a number followed by `dirham`, `dirhams`, `million`, `k` or `K` in the same phrase, in Western or Arabic-Indic digits, with thousands separators and decimals. A match returns `422 MONEY_IN_TEXT` naming the field, and the message tells the author to put the amount on a CON record and tick `hasCost`. The guard is shared: `site` (minutes items, decisions, actions, hindrances, notes, comments), `quality` and `documents` call the same function. It cannot catch a price written in words. The structural rule is the control, and the guard catches the common mistake. Tests: a table of 40 strings in English and Arabic (matches and non-matches such as a drawing number or a clause number), and a property test that adding digits and a currency code to any text always matches.
+2. **Text guard (a guard rail, not a control).** The platform domain function `containsMonetaryAmount(text)` requires a **currency token** next to a number. A currency token is a code or symbol (`AED`, `Dhs`, `Dh`, `Dhs.`, `USD`, `EUR`, `$`, `درهم`, `د.إ`) or the words `dirham` and `dirhams`. The number may come before or after the token, in Western or Arabic-Indic digits, with separators and decimals, and may carry a magnitude (`k`, `K`, `m`, `million`, `thousand`) that is part of the number: `AED 50k`, `50k AED`, `Dhs. 5,000`, `5000 dirhams`, `3 million dirhams`, `د.إ ٥٠٠` all match. A bare number, a bare magnitude and a unit do not: `50k lux`, `12K`, `3 million litres`, `clause 5.000.2`, `drawing 4000-12` all pass. A match returns `422 MONEY_IN_TEXT` naming the field, and the message tells the author to put the amount on a CON record and tick `hasCost`. The guard is shared: `site` (minutes items, decisions, actions, hindrances, notes, comments), `quality` and `documents` call the same function. It cannot catch a price written in words, or one with no currency token. The structural rule is the control, and the guard catches the common mistake. Tests: a table of 60 strings in English and Arabic with the matches and the passes above, and a property test that placing a currency token next to any generated number always matches while the same number with a unit never does.
+
+A **CON record's link to a blocker** (a variation or an EOT claim that arises from it) is stored on the CON side, in a CON sibling table once the CON policy lands (R9), not in the platform `record_link`, which is WSH. The blocker never shows that such a link exists. It holds `has_cost` only, and the person who sets it is sent to the variations and EOT design (R1) to record the claim.
 
 ### 2.5 Table registry
 
@@ -96,6 +98,16 @@ A blocker's text cannot hold a price, because a price is commercial (L-039, R7).
 | --- | --- | --- |
 | `blockers` | WSH | Section 2.2 |
 | `blocker_updates` | WSH | Append-only |
+
+### 2.6 A convergent raise must not reveal a hidden blocker
+
+The convergence key is `(project, source kind, source ref, owner organisation, blocked organisation, blocking organisation)`, so a collision can only be with a blocker of the caller's own organisation for the same pair. Within that organisation, location or trade scope (A3, A4) can still hide the existing blocker from the caller. The raise therefore runs in this order, with the same queries on every path so timing does not differ:
+
+1. Check that the caller may see the source record. A missing or hidden source is `422 REFERENCE_INVALID`.
+2. Look for an existing blocker with the key **under the caller's visibility**. If one is found, return it with `200` and `created: false`.
+3. Insert. If the insert hits `blockers_open_source_uq`, the existing blocker is one the caller cannot see. The response is then the same `422 REFERENCE_INVALID` for the field `source` that step 1 returns for a hidden source, and the module logs the internal reason `BLOCKER_SOURCE_COLLISION_HIDDEN` (ids only). The caller learns nothing beyond what a hidden source already tells them.
+
+A test runs the three cases and asserts that the response body, status and headers of step 3 equal those of step 1 for a hidden source, and that a caller with the right scope gets `200` with the id.
 
 ## 3. Visibility contract
 
@@ -121,8 +133,8 @@ Location scope (A4) and trade (A3) narrow what a user sees inside an organisatio
 | AC-B3 | Subcontractor S3, with no part in it, gets `404 NOT_FOUND` on a get. The blocker is absent from every list, count, search result, notification and export S3 can reach |
 | AC-B4 | The blocking organisation is a record-only authority (a pending NOC). Its proxy sees the blocker and the clearing task. The authority has no work item and no grant |
 | AC-B5 | Resolving moves the clearing task out of the blocking organisation's My Work and puts a confirm task in the blocked organisation's. Confirming closes it, and both dashboards drop it |
-| AC-B6 | A description with an amount is refused with `MONEY_IN_TEXT`. The row is not created |
-| AC-B7 | Raising twice from the same source for the same blocking organisation returns the same blocker (convergent), under 20 parallel requests |
+| AC-B6 | Each free-text field the guard covers refuses an amount with `MONEY_IN_TEXT` and creates or changes no row: `title_en`, `title_ar`, `description`, the `note` of every `blocker_updates` row (acknowledge, re-date, reassign, resolve, confirm, note), `cancel_reason`, the reassign `reason` and the not-ours reason. A test per field, plus a test that `50k lux` is accepted in each |
+| AC-B7 | Raising twice from the same source for the same blocking organisation returns the same blocker (convergent), under 20 parallel requests. A collision with a blocker the caller cannot see is indistinguishable from a hidden source (section 2.6) |
 | AC-B8 | A user removed from the project or a participant that leaves no longer sees the blocker. Its work items close within the ADR-0015 time |
 
 ## 4. State machine and permissions
@@ -188,18 +200,18 @@ Base path `/v1/projects/{projectId}` (R5). JSON is camelCase (R1). Errors are `a
 | Method and path | Permission | Notes |
 | --- | --- | --- |
 | `GET /blockers` | `blocker:view` | Filters `role` (`blocked`, `blocking`, `all`), `status`, `blockingOrgId`, `blockedOrgId`, `locationId`, `wbsNodeId`, `neededBefore`, `sourceKind`, `late`. Filtered by `BlockerVisibility` |
-| `POST /blockers` | `blocker:create` | Body as `raise`. `422 MONEY_IN_TEXT`, `422 REFERENCE_INVALID`, `422 BLOCKER_PROXY_REQUIRED`. A convergent repeat returns `200` with the existing record |
+| `POST /blockers` | `blocker:create` | Body as `raise`. `422 MONEY_IN_TEXT`, `422 REFERENCE_INVALID`, `422 BLOCKER_PROXY_REQUIRED`. A convergent repeat returns `200` with the existing record, only when the caller may view it (section 2.6) |
 | `GET /blockers/{blockerId}` | `blocker:view` | `404 NOT_FOUND` if hidden |
 | `PATCH /blockers/{blockerId}` | `blocker:edit` | `If-Match`. Which fields a caller may change depends on the side (section 4). `422 BLOCKER_NOT_OPEN` |
 | `POST /blockers/{blockerId}:acknowledge` | `blocker:edit` | Blocking-side rule |
-| `POST /blockers/{blockerId}:reassign` | `blocker:assign` | Body `blockingOrgId`, `reason`. `422 BLOCKER_NOT_OPEN` |
+| `POST /blockers/{blockerId}:reassign` | `blocker:assign` | Body `blockingOrgId`, `reason`. `422 BLOCKER_NOT_OPEN`. `422 BLOCKER_SOURCE_ALREADY_ASSIGNED` when the new organisation already has an open blocker for the same source (the unique index), with that blocker's id in `params` (a reassigner sits above both organisations and sees every project blocker) |
 | `POST /blockers/{blockerId}:confirm` | `blocker:close` | Body `outcome` (`cleared` or `notCleared`), `note`. `422 BLOCKER_NOT_RESOLVED` |
 | `POST /blockers/{blockerId}:cancel` | `blocker:close` | Body `reason`. `422 BLOCKER_NOT_OPEN` |
 | `GET /blockers/{blockerId}/updates` | `blocker:view` | The history |
 | `GET /blockers/summary` | `blocker:view` | Counts for the caller, as `summary` |
 | `POST /workflow/steps/{stepId}/decisions` | The step's permission (`blocker:edit`) | The clearing decision, through the engine route (ADR-0014, R5). The work item carries the `stepId`. This module adds no duplicate endpoint |
 
-Proposed problem codes: `MONEY_IN_TEXT`, `BLOCKER_PROXY_REQUIRED`, `BLOCKER_NOT_OPEN`, `BLOCKER_NOT_RESOLVED`. They go into the code catalogue in `packages/contracts`.
+Proposed problem codes: `MONEY_IN_TEXT`, `BLOCKER_PROXY_REQUIRED`, `BLOCKER_NOT_OPEN`, `BLOCKER_NOT_RESOLVED`, `BLOCKER_SOURCE_ALREADY_ASSIGNED`. They go into the code catalogue in `packages/contracts`.
 
 ## 7. Workflow (ADR-0014)
 
@@ -237,6 +249,8 @@ EV-B1 and EV-B2 are not in INTEGRATION_MAP. They are requests for its next pass 
 
 **Search (ADR-0016).** The `blocker` type is registered. Indexed text is S0 and S1: `ref`, `title`, `description`. Filter attributes: project, `blockedOrgId`, `blockingOrgId`, `ownerOrgId`, `proxyOrgId`, `locationId`, `wbsNodeId`, `status`, `reasonCategory`, `impactLevel`, `neededBy`, `late`. The `view` policy compiles to those attributes (own organisation, or developer or consultant class, or main contractor), which the policy service declares.
 
+The covered fields are named once, here and in AC-B6: `blockers.title_en`, `blockers.title_ar`, `blockers.description`, `blockers.cancel_reason`, `blocker_updates.note`, and the request fields `reason` (reassign), `note` (resolve, confirm) and `reason` (not ours), which are stored in `blocker_updates.note`.
+
 **Audit** (ids, versions, status and hashes only): `blocker.raised`, `blocker.acknowledged`, `blocker.redated`, `blocker.reassigned`, `blocker.escalated`, `blocker.resolved`, `blocker.reopened`, `blocker.closed`, `blocker.cancelled`.
 
 **Attachments** (L-016): `photo`, `evidence` and `attachment` roles on the blocker and on updates, inheriting the blocker's view permission plus `attachment:add`.
@@ -260,7 +274,7 @@ Logs carry `requestId`, `tenantId`, project and blocker ids, never text. Metrics
 | Threat | Control |
 | --- | --- |
 | A subcontractor reads a blocker between two other parties | `BlockerVisibility` on every repository method, generated route test, build check on table access, AC-B3 |
-| An existence oracle through a duplicate raise or `clientId` | Composite unique keys with `tenant_id`. A convergent raise returns only a record the caller may see. `404` and `REFERENCE_INVALID` are indistinguishable between missing and hidden |
+| An existence oracle through a duplicate raise or `clientId` | Composite unique keys with `tenant_id`. A convergent raise returns only a record the caller may see, and a hidden collision answers as a hidden source (section 2.6). `404` and `REFERENCE_INVALID` are indistinguishable between missing and hidden |
 | A price in free text leaks a commercial value (L-039) | Structural rule, text guard, AC-B6 |
 | A record-only party acts or logs in | It never has a login. Only its proxy acts, and the proxy is recorded and audited |
 | Escalation used to force an outcome | Escalation notifies and never resolves. Only a blocking-side user or the source can resolve, and only the blocked side can close |
@@ -284,10 +298,10 @@ The reviewer applies mutation checks: drop the `BlockerVisibility` argument, let
 
 | ID | For | Question | Recommendation |
 | --- | --- | --- | --- |
-| Q-B1 | Leader | Who may raise against whom? Any participant against any other, or only along a contract or supervision link | Any participant may raise against another participant of the same project. Notifications and the escalation chain already involve the parties above both. Revisit if abuse appears |
-| Q-B2 | Owner | Does the main contractor see every blocker of the project, including ones between two subcontractors? | Yes, because it coordinates the trades |
-| Q-B3 | Leader | When does the responsibility matrix (U-39) land? | A separate small design. The register works without it |
-| Q-B4 | Leader | Should an unconfirmed `resolved` blocker ever auto-close? | No. Remind and escalate, as designed. A deemed close would hide a stop that is still real |
+| Q-B1 | Leader | Who may raise against whom? | **Decided:** any project participant may raise a blocker if the blocked organisation is its own or if it sits above it (main contractor, consultant, developer class). A record-only blocking party needs a proxy |
+| Q-B2 | Owner | Does the main contractor see every blocker of the project? | **Decided:** yes. It coordinates the trades, and a blocker is site status, not money |
+| Q-B3 | Leader | When does the responsibility matrix (U-39) land? | **Decided:** deferred to a separate small design. The register works without it |
+| Q-B4 | Leader | Should an unconfirmed `resolved` blocker ever auto-close? | **Decided:** no. Remind and escalate |
 
 ### 11.2 Catalogue requests (spec 01 section 3.3 and 3.4)
 
@@ -303,8 +317,8 @@ The leader accepted `blocker:view`, `blocker:create`, `blocker:edit`, `blocker:a
 
 | ID | Request |
 | --- | --- |
-| ER-B1 | Allow `withdraw` with a system actor and a reason code (`source_cleared`) for a module-driven closure. Today `withdraw` is an author action (ADR-0014 D1) |
-| EV-B | Add EV-B1 `blocker.raised.v1` and EV-B2 `blocker.status_changed.v1` to INTEGRATION_MAP, with the payloads in section 8. Spec 03 design 03 asks for the same status event as its EV-7 |
+| ER-B1 | **Accepted** by the leader: ADR-0014 gets a system `withdraw` with the reason code `source_cleared` for a module-driven closure |
+| EV-B | **Accepted:** EV-B1 `blocker.raised.v1` and EV-B2 `blocker.status_changed.v1` go into INTEGRATION_MAP with the payloads in section 8. Design 03's duplicate EV-7 is retired |
 
 ### 11.4 Dependencies
 
