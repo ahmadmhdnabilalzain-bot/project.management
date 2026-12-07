@@ -51,7 +51,7 @@ describe('record_number_counter: the database enforces its own rules', () => {
     const { rows } = await admin(
       `select c.relrowsecurity, c.relforcerowsecurity,
               (select count(*) from pg_policies p
-                where p.tablename = c.relname and p.policyname = 'tenant_isolation') as policies
+                where p.tablename = c.relname and p.policyname = 'tenant_project_scope') as policies
          from pg_class c where c.relname = 'record_number_counter'`,
     );
 
@@ -115,7 +115,7 @@ describe('record_number_counter: the database enforces its own rules', () => {
   });
 
   it('refuses an insert whose tenant is not the one bound to the transaction (WITH CHECK)', async () => {
-    const attempt = database.withTenant(TENANT_B, (tx) =>
+    const attempt = database.withScope({ tenantId: TENANT_B, projectId: PROJECT_A1 }, (tx) =>
       tx.execute(sql`
         insert into record_number_counter (tenant_id, project_id, series, next_value)
         values (${TENANT_A}, ${PROJECT_A1}, 'WCK', 2)
