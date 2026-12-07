@@ -38,12 +38,15 @@ build: ## Build every package and app
 lint-md: ## Lint markdown with markdownlint-cli2
 	npx --yes markdownlint-cli2@$(MARKDOWNLINT_CLI2_VERSION)
 
-governance: ## Run governance unit tests, the docs checker, the permission catalogue, traceability and Postgres pin checks
+governance: ## Run governance unit tests, the docs checker, the permission catalogue, traceability, Postgres pin and Render blueprint checks
+	@python3 -c "import yaml, jsonschema" 2>/dev/null || { echo "ERROR: missing Python dev dependencies. Run: python3 -m pip install --require-hashes -r requirements-dev.txt" >&2; exit 1; }
 	python3 -m unittest discover -s scripts/tests -v
 	python3 scripts/check_governance.py
 	python3 scripts/check_permission_catalogue.py
 	python3 scripts/sync_traceability.py --check
 	python3 scripts/check_postgres_pin.py
+	python3 -m unittest discover -s infra/render -p 'test_*.py' -v
+	python3 infra/render/validate-blueprint.py
 
 lint-workflows: ## Lint workflows with actionlint and zizmor (skipped if not installed)
 	@if command -v actionlint >/dev/null 2>&1; then \
@@ -66,5 +69,16 @@ secret-scan: ## Scan git history for secrets with gitleaks (skipped if not insta
 	else \
 		echo "SKIP gitleaks: not installed (need $(GITLEAKS_VERSION); https://github.com/gitleaks/gitleaks/releases)"; \
 	fi
+
+.PHONY: docker-build-api docker-build-web
+
+docker-build-api: ## Build the API container image (context: repo root; tag pm-api:local)
+	docker build -f apps/api/Dockerfile -t pm-api:local .
+
+docker-build-web: ## Build the web image (SPA + Caddy edge); set VITE_OIDC_AUTHORITY and VITE_DEPLOYMENT_PROFILE
+	docker build -f apps/web/Dockerfile \
+		--build-arg VITE_OIDC_AUTHORITY=$${VITE_OIDC_AUTHORITY:-http://127.0.0.1:8080/realms/pm-dev} \
+		--build-arg VITE_DEPLOYMENT_PROFILE=$${VITE_DEPLOYMENT_PROFILE:-local} \
+		-t pm-web:local .
 
 check: lint-md governance lint-workflows secret-scan lint typecheck test build ## Run every check (docs, workflows, secrets and code)

@@ -1,21 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
-// The dev realm user from infra/docker/keycloak/import/pm-dev-realm.json.
-// DEV-ONLY credentials for the throwaway local Keycloak; never valid anywhere else.
-const DEV_USERNAME = 'dev.user';
-const DEV_PASSWORD = 'dev-only-password';
-const DEV_DISPLAY_NAME = 'Dev User';
-
-async function signIn(page: Page): Promise<void> {
-  await page.goto('/');
-  // An anonymous visit is redirected to the Keycloak login page.
-  await expect(page).toHaveURL(/127\.0\.0\.1:8080\/realms\/pm-dev\//);
-  await page.locator('#username').fill(DEV_USERNAME);
-  await page.locator('#password').fill(DEV_PASSWORD);
-  await page.locator('#kc-login').click();
-  await expect(page).toHaveURL('http://127.0.0.1:5173/');
-}
+import { DEV_DISPLAY_NAME, signIn } from './support';
 
 test('signs in through Keycloak, switches to Arabic (RTL), and signs out', async ({ page }) => {
   await signIn(page);
@@ -38,7 +24,7 @@ test('signs in through Keycloak, switches to Arabic (RTL), and signs out', async
   await page.getByRole('button', { name: /Switch language to/ }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
-  await expect(page.getByRole('heading', { level: 1, name: 'لوحة المعلومات' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'أعمالي' })).toBeVisible();
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
 

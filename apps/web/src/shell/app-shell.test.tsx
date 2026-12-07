@@ -1,27 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import axe from 'axe-core';
 import { describe, expect, it } from 'vitest';
 import { LANGUAGE_STORAGE_KEY } from '../i18n/language-preference';
 import type { Language } from '../i18n/resources';
+import { seriousViolations } from '../test/axe';
 import { fakeAuth, renderApp } from '../test/render-app';
-
-async function seriousViolations(): Promise<string[]> {
-  const results = await axe.run(document.documentElement, {
-    runOnly: {
-      type: 'tag',
-      values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'],
-    },
-    // jsdom has no layout engine, so contrast is verified in the Playwright e2e instead.
-    rules: { 'color-contrast': { enabled: false } },
-  });
-  return results.violations
-    .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
-    .map(
-      (violation) =>
-        `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`,
-    );
-}
 
 describe.each([
   { language: 'en', dir: 'ltr' },
@@ -74,16 +57,19 @@ describe('keyboard and focus', () => {
     await renderApp();
     await screen.findByRole('main');
     const order: string[] = [];
-    for (let i = 0; i < 6; i += 1) {
+    for (let i = 0; i < 8; i += 1) {
       await userEvent.tab();
       const element = document.activeElement;
       order.push(element?.getAttribute('aria-label') ?? element?.textContent.trim() ?? '');
     }
-    expect(order.slice(0, 5)).toEqual([
+    expect(order).toEqual([
       'Skip to main content',
+      'Project Management',
+      'Switch project',
       'Switch language to العربية',
       'Account menu for Dev User',
-      'Dashboard',
+      'Collapsible navigation',
+      'Home',
       'System status',
     ]);
   });
@@ -100,9 +86,7 @@ describe('language switch', () => {
       expect(document.documentElement.dir).toBe('rtl');
     });
     expect(document.documentElement.lang).toBe('ar');
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'لوحة المعلومات' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'أعمالي' })).toBeInTheDocument();
     expect(window.localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('ar');
   });
 
@@ -113,7 +97,7 @@ describe('language switch', () => {
     await waitFor(() => {
       expect(document.documentElement.dir).toBe('ltr');
     });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'My work' })).toBeInTheDocument();
   });
 });
 
