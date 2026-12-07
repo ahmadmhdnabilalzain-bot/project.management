@@ -133,9 +133,9 @@ Export is OTLP/HTTP to `OTEL_EXPORTER_OTLP_ENDPOINT`. A sidecar or a node-local 
 | Signal | Carries the tenant id? | Reason |
 | --- | --- | --- |
 | Logs | Yes, `tenantId` (already done by the mixin) | The first debugging key. Logs have no cardinality cost, and the id is an opaque UUID |
-| Spans | Yes, `pm.tenant.id` (opaque UUID) | Same. Lets an operator find a tenant's slow traces. Spans do not carry a user id, a project name or any business value |
+| Spans | **No tenant id.** Only `pm.tenant.bucket` (below) | A span has no need for the raw id: an operator who has a tenant's id finds its traces through the logs, which carry `tenantId` and `trace_id`. Spans carry no user id, project name or business value |
 | Metrics | **No** | Cardinality: 200 tenants multiplied by about 400 routes and 6 status codes is 480,000 series per histogram before buckets, far beyond the SDK's default limit of 2,000. Data protection: per-tenant series reveal which companies are customers, and when they are active, to everyone who can read a dashboard |
-| Metrics, bounded exception | `pm.tenant.bucket`, 16 values (first hex digit of an HMAC of the tenant id under a per-deployment key), on two counters only: `pm.tenant.requests` and `pm.tenant.rate_limited` | Detects a noisy neighbour (one bucket far above the rest) without naming anyone. Resolving a bucket to tenants needs the key and is a ticketed support action (O10) |
+| Metrics and spans, bounded | `pm.tenant.bucket`, 16 values (first hex digit of an HMAC of the tenant id under a per-deployment key). On metrics it is allowed on two counters only: `pm.tenant.requests` and `pm.tenant.rate_limited`. On spans it is a plain attribute | Detects a noisy neighbour (one bucket far above the rest) and lets a trace search be narrowed, without naming anyone. Resolving a bucket to tenants needs the key and is a ticketed support action (O10) |
 
 Per-tenant usage figures for capacity or billing come from the database (usage tables), not from telemetry.
 
@@ -166,11 +166,38 @@ Per-tenant usage figures for capacity or billing come from the database (usage t
 | --- | --- | --- | --- |
 | 0. Do not collect | Instrumentation options | No header capture (`headersToSpanAttributes` unset). `enhancedDatabaseReporting` off. ioredis records the command name only. No body capture exists. Baggage off | New |
 | 1. One shared classifier | `platform/redaction/` (moved out of `platform/logging/sensitive-data.ts`, which re-exports it) | `isSensitiveKey`, `scrubString` for presigned-URL parameters, and the database-error sanitiser, used by the logger **and** by telemetry, so the two cannot diverge | Exists for logs; slice 1 extracts it |
-| 2. Span allow-list | A wrapping `SpanExporter` in front of the OTLP exporter | Deny by default. Only attribute keys on a short allow-list are exported: `http.request.method`, `http.route`, `http.response.status_code`, `url.scheme`, `server.address`, `network.protocol.version`, `db.system.name`, `db.operation.name`, `db.collection.name`, `messaging.system`, `messaging.operation.type`, `messaging.message.id`, `error.type`, `exception.type` and our `pm.*` keys. Dropped on purpose: `url.full`, `url.path`, `url.query`, `db.query.text`, `db.statement`, every `http.*.header.*`, `user_agent.original`, `enduser.*`. Remaining string values go through `scrubString`, and values are cut at 256 characters (the SDK also has attribute value length limits). Applies to span attributes, span events, links and the status message. `exception` events keep `exception.type` and `pm.error.code` only: the message and stack trace are dropped (they stay in the scrubbed log, found by `requestId`). Span names must match `^[A-Za-z_]+ [A-Za-z0-9_./{}-]+$` or become `unnamed`, so a name can never hold an id or a value. A dropped key increments `pm.telemetry.attributes_dropped{signal}` and, outside production, is logged once at `debug` so engineers can extend the list on purpose | New. The exact interception point is UNVERIFIED: the SDK says `onEnd` receives a read-only span, so the wrapper must hand the exporter a sanitised copy. Spike in slice 3 |
-| 3. Metric allow-list | Views on the meter provider, and typed instrument factories | Every instrument has a declared attribute list. A view drops any other attribute. Our own instruments are created only through a factory whose label types are closed sets | New. The view option for dropping attributes changed in the SDK (`attributeKeys` was replaced by processors, per its changelog), so the exact option name is UNVERIFIED. Confirm in slice 3 |
+| 2. Span allow-list | A wrapping `SpanExporter` in front of the OTLP exporter | Deny by default. Only the attribute keys in the **allow-list table below** are exported, each with its data class, and no wildcard (an unknown `pm.*` key is dropped like any other). Dropped on purpose: `url.full`, `url.path`, `url.query`, `db.query.text`, `db.statement`, every `http.*.header.*`, `user_agent.original`, `enduser.*`. Remaining string values go through `scrubString`, and values are cut at 256 characters (the SDK also has attribute value length limits). Applies to span attributes, span events, links and the status message. `exception` events keep `exception.type` only: the message and stack trace are dropped (they stay in the scrubbed log, found by `requestId`), and the status message is dropped. Span names must match `^[A-Za-z_]+ [A-Za-z0-9_./{}:*-]+$`, which allows Fastify templates such as `GET /projects/:projectId/tasks/*`, or become `unnamed`, so a name can never hold an id or a value | New. **Proven in a spike (V21)**: an exporter that hands the OTLP exporter a sanitised copy of each finished span kept the route and exception type and sent no canary value on the wire |
+| 3. Metric allow-list | Views on the meter provider, and typed instrument factories | Every instrument has a declared attribute list. A view with an `attributesProcessors` entry drops any other attribute. Our own instruments are created only through a factory whose label types are closed sets | New. **Proven in a spike (V21)** on `sdk-metrics` 3.1.2: a view dropped an undeclared attribute from the exported data point |
 | 4. Log layers | Existing pino formatters, hooks and serializers | Field-name scrubbing, presigned-URL stripping, error sanitiser, request serializer without query string. The pino instrumentation adds only the three trace fields | Exists |
 | 5. Collector | Reference collector configuration in the Helm chart and Compose | The `redaction` processor with `allowed_keys` and a blocked-value list (beta for traces, alpha for logs and metrics), plus an `attributes` deletion for the dropped keys [V13] | New. Where a client runs its own collector, this is a recommendation we cannot enforce, which is why layers 2 and 3 live in our process |
 | 6. Canary test | CI | See "Tests" | Planned (ST-16) |
+
+**The span attribute allow-list.** Every key has a data class, and the list type only accepts `S0` (public within the project, spec 01 section 3.5), so an attribute of class S1 or above cannot be added without changing the type, which a reviewer sees. A test (T3) fails if an entry lacks a class or is not `S0`.
+
+| Key | Data class | What it holds, and why it is safe |
+| --- | --- | --- |
+| `http.request.method` | S0 | Known method or `_OTHER` [V20] |
+| `http.route` | S0 | Route template such as `/projects/:projectId`, never the concrete path |
+| `http.response.status_code` | S0 | Integer |
+| `url.scheme` | S0 | `http` or `https` |
+| `server.address` | S0 | Infrastructure host of an outbound call. Rule for ADR-0007 and ADR-0012: bucket and host names never embed tenant or project data |
+| `network.protocol.version` | S0 | `1.1` or `2` |
+| `error.type`, `exception.type` | S0 | Exception class name or a catalogue code, never a message |
+| `db.system.name`, `db.operation.name`, `db.collection.name` | S0 | `postgresql`, `SELECT`, table name. Schema names, not data |
+| `messaging.system`, `messaging.operation.type` | S0 | `bullmq`, `publish` or `process` |
+| `messaging.message.id` | S0 | The outbox event id, a random UUID |
+| `pm.route.class` | S0 | `read`, `write`, `search` or `file` |
+| `pm.tenant.bucket` | S0 | One of 16 values from an HMAC of the tenant id. Not reversible without the key |
+| `pm.queue` | S0 | Queue name from a closed set in code |
+| `pm.job.name` | S0 | Job name from a closed set in code |
+| `pm.job.attempt` | S0 | Integer |
+| `pm.job.outcome` | S0 | `completed`, `failed` or `retried` |
+| `pm.event.type` | S0 | Event type from the event catalogue (ADR-0013), a closed set |
+| `pm.error.code` | S0 | Stable error code from the catalogue (Standards section 4) |
+| `pm.email.outcome` | S0 | `accepted`, `transient_failure`, `permanent_failure` or `recipient_rejected` |
+| `pm.db.error.class` | S0 | Two-character SQLSTATE class |
+
+Two keys were considered and are not on the list. `pm.tenant.id` is replaced by the bucket, because the raw id is not needed on a span (O5). `pm.request.id` is not exported: the request id is client-supplied and matches `^[A-Za-z0-9._-]{1,128}$`, so a client can put a value of its choosing in it. Support goes from the request id to the trace through the logs, which carry both `requestId` and `trace_id`. Metric attributes use the same keys and the same rule.
 
 The semantic conventions say instrumentations "SHOULD" redact the signing query parameters and replace values with `REDACTED` [V7]. `instrumentation-http` implements this with a default list and experimental options [V6]. We do not depend on a SHOULD or an experimental option. Layer 0 removes the query string from the spans entirely, and layer 2 would drop it even if a future version added it back.
 
@@ -278,7 +305,7 @@ Alerts use multiple-window burn rates [V17]: a page at a burn rate of 14.4 over 
 One request is followed by three ids that a person can hold: the **request id** (the only id a user or support agent quotes), the **trace id** and the **outbox event id**.
 
 - **Request to logs.** `requestId` on every line (done). The PinoInstrumentation adds `trace_id`, `span_id` and `trace_flags`, the OpenTelemetry names for log and trace correlation [V10]. These three keep the specification's snake_case names so any log backend correlates without configuration, while our business fields stay camelCase. The field catalogue records this on purpose.
-- **Request to trace.** The request id is also a span attribute, `pm.request.id`, so a trace backend can be searched by the id the user quotes. Problem Details keep `requestId` only; trace ids are not given to clients.
+- **Request to trace.** Support starts from the request id a user quotes, finds the log line (which carries `requestId` and `trace_id`), and opens the trace by `trace_id`. The request id is not a span attribute (O6 allow-list note). Problem Details keep `requestId` only; trace ids are not given to clients.
 - **Inbound trace context.** Only W3C Trace Context is propagated. An outside caller's `traceparent` is accepted for parentage but never for the sampling decision (O4).
 - **Into the outbox.** When a handler writes an outbox row inside its transaction, it stores the current span context as a `traceparent` string in the envelope, next to `requestId` (ADR-0013 and threat T-16 define the envelope: `{ tenantId, projectId, actor, requestId, schemaVersion }`). `traceparent` is optional and is parsed by the same Zod schema, with the strict pattern `^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$`. A malformed value fails parsing like any other bad field. This is an additive envelope change owned by ADR-0013's implementation and needs its `schemaVersion` bump.
 - **Relay and worker.** The relay starts a `messaging` publish span **linked** to the stored context, copies `traceparent` and `requestId` into the BullMQ job, and the worker starts a `process` span, again **linked, not parented** to the origin. A link keeps each trace bounded: a retry hours later or an SLA timer days later would otherwise stretch one trace over days. Backends that support links show the chain. A custom sampler samples any span with a sampled link (the sampler receives the links, per the SDK specification).
@@ -313,7 +340,7 @@ STRIDE-style rows for what this ADR adds. They extend T-29 and T-27 and are numb
 | OB-2 | **Denial of service** by label explosion: a client varies paths, methods or headers to inflate series | Medium | Medium | Closed attribute sets, route templates, `_OTHER`, per-instrument limits, overflow alert | Cardinality test (T4) |
 | OB-3 | **Spoofing** of telemetry: an unauthenticated collector endpoint accepts forged metrics or traces, hiding a real incident or raising false pages | Medium | Medium | TLS and header authentication when the endpoint crosses a trust boundary (`https://` required in production unless `localhost`). Dead-man alert A-13 | Config test (T10) |
 | OB-4 | **Denial of service** by forced sampling: `traceparent` with the sampled flag sets 100% sampling | Medium | Medium | Remote sampled flag is re-decided by ratio; baggage off | Sampler test (T5) |
-| OB-5 | **Elevation of privilege** by operators: telemetry access used to learn about tenants | Low | High | O10: role, scope, opaque ids, access audited, bucketed tenant metric | Access review (T-27, ST-21) |
+| OB-5 | **Elevation of privilege** by operators: telemetry access used to learn about tenants | Low | High | O10: role, scope, opaque ids, access audited, bucketed tenant on metrics and spans | Access review (T-27, ST-21) |
 | OB-6 | **Tampering** by log injection through request id or user input | Low | Medium | Request id pattern (done), JSON encoding, ASVS 16.4.1 | Existing request-id tests |
 | OB-7 | **Availability** loss caused by observability itself: unbounded queues, slow exporter blocking requests, probe stampede | Medium | High | Bounded batch processors, asynchronous export, 5-second shutdown flush, cached probes | Shutdown test (T9), health test (T6) |
 | OB-8 | **Information disclosure** of client IPs kept too long or read widely | Medium | Medium | Security stream only, off in demo, 30 days, role-limited, never in spans or metrics | Log test (T11) |
@@ -388,9 +415,9 @@ Slices are small, independent PRs (Standards section 12: aim for under 400 chang
 | Slice | Content | Depends on |
 | --- | --- | --- |
 | 1 | `platform/redaction/` extracted from `platform/logging/sensitive-data.ts` (logging re-exports it), plus the telemetry attribute allow-list as pure data and functions. No behaviour change | none |
-| 2 | Config schema for `TELEMETRY_*` and `OTEL_*` (production requires `TELEMETRY_MODE`), `platform/telemetry/register.ts` loaded with `--import`, resource, sampler, bounded processors, graceful flush, no-op `local`, startup self-check, `@fastify/otel` attach spike | 1 |
+| 2 | Config schema for `TELEMETRY_*` and `OTEL_*` (production requires `TELEMETRY_MODE`), `platform/telemetry/register.ts` loaded with `--import`, resource, sampler, bounded processors, graceful flush, no-op `local`, startup self-check, `@fastify/otel` attach spike. Uses the 3.x API shapes found in the spike (V21) | 1 |
 | 3 | Span scrubbing exporter, metric views and typed instrument factories, instrumentation list with safe options, canary and property tests (the security core) | 1, 2 |
-| 4 | RED metrics: HTTP histogram with SLO buckets and `pm.route.class`, route registry hook, pg pool metrics, runtime metrics, cardinality limits and budget test, pino correlation fields, `pm.request.id` | 3 |
+| 4 | RED metrics: HTTP histogram with SLO buckets and `pm.route.class`, route registry hook, pg pool metrics, runtime metrics, cardinality limits and budget test, pino correlation fields | 3 |
 | 5 | Health: `/startup`, cached readiness with draining and shutdown flush, contract additions, probe exclusion from logs, traces and metrics. Valkey check and outbox check follow as 5b and 5c when those dependencies exist | 2 |
 | 6 | Envelope `traceparent`, relay and worker spans with links, link-aware sampler, consumer log context. Evaluate `bullmq-otel` | ADR-0013 implementation |
 | 7 | Deployment assets: reference collector configuration (redaction, tail sampling, OTLP out), Compose observability profile, Helm values and probes, Render demo settings and log queries | 2, ADR-0012 deployment |
@@ -405,11 +432,12 @@ Every test below is a test of behaviour, and the security tests fail when the co
 | --- | --- | --- |
 | T1 | **Canary.** Seed distinct recognisable values for every S3 and S4 field name, a presigned URL, a bearer token, a session cookie, a request body and a unique-violation database error. Send them in the body, query string, headers and path through the running app with in-memory span, metric and log exporters. Serialise everything exported and assert that no canary substring appears anywhere, including span events, links, status messages and resource attributes (ST-16, v5.0.0-16.2.5) | e2e |
 | T2 | **A span never carries a redacted field.** Property test (fast-check): for arbitrary attribute maps, the scrubbing exporter's output keys are a subset of the allow-list, no key passes `isSensitiveKey`, and no value matches a presigned-URL parameter | unit |
-| T3 | **Allow-list is deny by default.** A span with an unknown key exports without it and increments `pm.telemetry.attributes_dropped`. Removing the filter makes the test fail | unit |
+| T3 | **Allow-list is deny by default and S0 only.** A span with an unknown key (including an unlisted `pm.*` key) exports without it and increments `pm.telemetry.attributes_dropped`. Every allow-list entry has a data class and it is `S0`. Removing the filter makes the test fail | unit |
+| T13 | **Span names.** Real route templates pass unchanged: parameters (`GET /projects/:projectId`), a wildcard (`GET /files/*`), nested paths (`PATCH /projects/:projectId/wbs/:nodeId/tasks/:taskId`) and OpenAPI-style braces. A name holding a UUID, an email address or a query string becomes `unnamed` | unit |
 | T4 | **Cardinality.** 10,000 requests with random paths, methods and user agents keep each instrument under its limit and every label value inside its declared set. Unknown methods become `_OTHER`, unknown routes `unmatched` | integration |
 | T5 | **Sampler.** A remote parent flagged sampled is not honoured when the ratio is 0; a sampled link makes the consumer span sampled; baggage is not propagated | unit |
 | T6 | **Health.** Database down: `/ready` 503 with `database: down`, `/health` 200. Valkey policy `allkeys-lru`: 503 with `valkey: down`. Relay lag 301 seconds: relay `/ready` 503, API `/ready` 200 with `outbox: degraded`. `/startup` latches 200. The body never contains error text. Probes are not logged or traced. Results are cached for 5 seconds. Draining flips `/ready` first | integration (Testcontainers) |
-| T7 | **Correlation.** A request with `x-request-id` produces log lines with the same `requestId`, `trace_id` and `span_id`. The outbox row stores `traceparent`. The consumer span has a link to the origin. Consumer log lines carry the origin `requestId`. A malformed `traceparent` fails envelope parsing and goes to the dead-letter path | integration |
+| T7 | **Correlation.** A request with `x-request-id` produces log lines with the same `requestId`, `trace_id` and `span_id`, and no exported span carries the request id. The outbox row stores `traceparent`. The consumer span has a link to the origin. Consumer log lines carry the origin `requestId`. A malformed `traceparent` fails envelope parsing and goes to the dead-letter path | integration |
 | T8 | **No-op local.** With `TELEMETRY_MODE=off` the tracer returns non-recording spans, no connection to the OTLP port is attempted, and the app boots | unit |
 | T9 | **Shutdown.** On SIGTERM the process exits within 5 seconds of flushing even when the collector is unreachable | integration |
 | T10 | **Config.** Production without `TELEMETRY_MODE` fails naming the key. An `http://` non-local endpoint fails in production. Conflicting `OTEL_*` variables are ignored | unit |
@@ -453,12 +481,20 @@ External facts checked on 2026-12-07 against official sources. Anything not conf
 | V18 | `instrumentation-runtime-node` emits `nodejs.eventloop.utilization` and `nodejs.eventloop.delay.*` | `opentelemetry-js-contrib`, `instrumentation-runtime-node` README |
 | V19 | `deployment.environment.name` is a registered resource attribute | <https://opentelemetry.io/docs/specs/semconv/registry/attributes/deployment/> |
 | V20 | Unknown HTTP methods MUST be recorded as `_OTHER`; the server span name is `{method} {http.route}` | <https://opentelemetry.io/docs/specs/semconv/http/http-metrics/>, <https://opentelemetry.io/docs/specs/semconv/http/http-spans/> |
+| V21 | **Spike, run in this container on 2026-12-07** with the exact packages `@opentelemetry/api` 1.10.0, `sdk-trace` 3.1.2, `sdk-metrics` 3.1.2, `core` 3.1.2, `resources` 3.1.2 and `exporter-trace-otlp-http` 0.302.0 (Node 22.23 here; the project pins 26.14, so slice 3 reruns it there). Spike code is kept out of the repo and becomes tests T2 and T3. Results are in the next section | spike |
+
+**Spike result (V21).**
+
+- **Spans.** An exporter wrapper that gives the inner exporter `Object.create(span, { attributes, events, status })` copies works: `spanContext()` and the other prototype methods still resolve. With attributes `http.route`, `url.full` (with a signature parameter), `db.query.text` (with a passport value), an exception whose message echoed a passport value, and a status message, the copy kept only `http.route`, kept `exception.type`, and dropped the message, the stack and the status message. The real OTLP exporter sent that copy to a local HTTP server: **no canary string on the wire**. The same run without the wrapper (control) put the canaries on the wire, so the test is not vacuous.
+- **Alternative checked.** A `SpanProcessor.onEnd` that deleted attributes also worked in this version, but the specification calls the span read-only at that point and processor order would matter, so it is not adopted.
+- **Metrics.** A view with `attributesProcessors: [{ process: (attributes) => ... }]` on `sdk-metrics` 3.1.2 dropped an undeclared attribute from the exported data point.
+- **API changes met on the way, now reflected in slice 2:** the 3.x trace provider class is `TracerProvider` (not `BasicTracerProvider`), the provider takes `spanProcessors`, and processors take an options object (`new SimpleSpanProcessor({ exporter })`).
+- **Not covered by the spike:** metric export over OTLP, and a Fastify or NestJS application. Because both mechanisms worked, the fallback the leader asked for (spans only through a `traced()` helper plus a lint ban) is not needed as the decision. `traced()` stays the sanctioned way to create spans in application code.
 
 **UNVERIFIED (to confirm in the slice named):**
 
 - `@fastify/otel` attaching to the NestJS Fastify adapter before route registration (slice 2).
-- The supported way to hand the exporter a sanitised copy of a finished span (slice 3).
-- The metrics view option for dropping attributes in `sdk-metrics` 3.x, and per-instrument cardinality limits through views (slice 3).
+- Per-instrument cardinality limits through views in `sdk-metrics` 3.x (slice 3). Dropping attributes through views is proven (V21).
 - Whether `instrumentation-http` 0.302.0 emits the stable metric names by default, and the exact names of the `pg` pool metrics (slice 4). Its README lists the stable names; a test will pin them.
 - What `bullmq-otel` records as attributes, and whether any carries job data (slice 6).
 - Render trace ingestion, Render Key Value eviction-policy default and whether it can be set to `noeviction` (demo runbook, slice 7).
