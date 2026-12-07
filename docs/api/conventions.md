@@ -9,7 +9,6 @@ The single reference every API module follows. If a module needs to break a rule
 - **MUST** and **SHOULD** carry the meaning defined at the top of [ENGINEERING_STANDARDS.md](../ENGINEERING_STANDARDS.md).
 - "Leader ruling" marks a rule the tech lead fixed before this document. It is not open for module authors.
 - "Proposed" marks a choice this document makes where no ruling, spec or ADR exists. The PR description lists each one so the leader can overturn it.
-- **UNVERIFIED** marks a fact about an external specification that could not be checked against the primary text in this session.
 - Wire examples use the JSON naming of section 7.1. Contracts live in `packages/contracts/src/`.
 
 ### 0.1 Standards relied on
@@ -24,7 +23,7 @@ The single reference every API module follows. If a module needs to break a rule
 | RFC 8594 `Sunset` and RFC 9745 `Deprecation` header fields | Deprecation notice (section 1.3) | RFC 8594 Informational, RFC 9745 Proposed Standard |
 | RFC 9651 Structured Field Values for HTTP | Syntax of `Idempotency-Key` and the rate-limit fields | Proposed Standard |
 | IETF `draft-ietf-httpapi-idempotency-key-header` | `Idempotency-Key` request header (section 4) | **Internet-Draft, not an RFC.** Datatracker: <https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/>. Revision `-09`, dated 21 November 2026, expires 25 May 2027. It specifies `400` for a missing key, `422` for a reused key and `409` for a request in flight, which this document follows. Replay marking is not in the draft, so `Idempotent-Replayed` is a repository extension |
-| IETF `draft-ietf-httpapi-ratelimit-headers` | `RateLimit` and `RateLimit-Policy` fields (section 8.4); datatracker: <https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/> | **Internet-Draft, not an RFC.** Field syntax changed between revisions and the current one is **UNVERIFIED**. Clients must rely on `Retry-After`, which is normative |
+| IETF `draft-ietf-httpapi-ratelimit-headers` | `RateLimit` and `RateLimit-Policy` fields (section 8.4) | **Internet-Draft, not an RFC.** Datatracker: <https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/>. Revision `-12`, dated 20 November 2026, expires 24 May 2027. Clients must still rely on `Retry-After`, which is normative |
 | OpenAPI 3.1.0 | The published contract (section 9) | Specification |
 | JSON Schema 2020-12 | The schema dialect of OpenAPI 3.1 | Specification |
 
@@ -140,7 +139,7 @@ Retrying a `POST` after a timeout, a dropped connection or an offline replay mus
 
 ### 4.4 Behaviour
 
-The order of evaluation is **authenticate, authorise, replay lookup, then state checks** (preconditions, references, rules). A replay never skips authentication or authorisation, and it never re-runs state checks.
+The order of evaluation is **authenticate, authorise, step-up where required, replay lookup, then state checks** (preconditions, references, rules). A replay never skips authentication or authorisation, and it never re-runs state checks.
 
 | Case | Response |
 | --- | --- |
@@ -284,6 +283,21 @@ Field errors: `path` is the dot-separated path in the request (`items.3.quantity
 | `SERVICE_UNAVAILABLE` | 503 | A dependency is down | Main |
 | `SESSION_STORE_UNAVAILABLE`, `SESSION_KEY_UNAVAILABLE`, `IDENTITY_PROVIDER_UNAVAILABLE`, `LOGIN_BUSY` | 503 | Session infrastructure failures | ADR-0011 |
 
+**Upload codes (leader ruling).** `UPLOAD_INCOMPLETE` and `UPLOAD_CONTENT_MISMATCH`, both `422`, are the catalogue's codes. The attachments module (PR #58) uses these names and defines no others for the same conditions.
+
+**Shared codes.** Each code below has **one owner**. Every other module references the code and **never redefines it**.
+
+| Code | Status | Meaning | Owner |
+| --- | --- | --- | --- |
+| `SEGREGATION_OF_DUTIES` | 422 | The same person may not take both parts of a maker-checker or approval pair | ADR-0014 |
+| `SIGNATURE_REQUIRED` | 422 | The action needs a signature that is not present | ADR-0014 |
+| `STAMP_NOT_CONFIGURED` | 422 | The organisation has no company stamp configured for this action | The signatures design |
+| `MONEY_IN_TEXT` | 422 | A free-text field of a record visible outside its contract carries an amount or a price (section 7.8). `params.field` names the field | The platform money guard, defined in this document |
+| `INVITATION_INVALID` | 422 | The invitation is expired, used or not valid for this person | Tenant onboarding |
+| `FILES_UNCLASSIFIED` | 422 | Files on the record have no classification, so the action cannot proceed | Document control |
+
+**Per-module codes.** The designs for document control, tenant onboarding, signatures, progress, dashboards, forms, variations, blockers, chat and document generation each own their codes under section 6.2. Each design **registers its codes in `PROBLEM_CODES`, with a status, EN and AR titles and a test, in the PR that merges it**, and adds them to this section. Until then they are proposals in that design, not part of this catalogue.
+
 Further module codes follow the pattern of section 6.2. The login redirect vocabulary of ADR-0011 D1 (`LOGIN_FAILED_CODES`) is **not** Problem Details and is not in this table.
 
 ### 6.4 What a client must do per status
@@ -310,11 +324,12 @@ The server evaluates in this order and returns the first failure. The order exis
 4. **Path and query shape:** `400 VALIDATION_FAILED` (a malformed id in the path is a shape failure, not a miss).
 5. **Object visibility:** a missing **or hidden** id in the path, **or in a query parameter that scopes a read** (for example `?targetId=`), is `404 NOT_FOUND` (leader ruling). A query id behaves like a path id because it selects what is read. A filter value that merely narrows a list (`filter[status]`) is not a scope and never produces a 404. The two cases are indistinguishable in status, code, body, headers and timing class (spec 01 R-38 and R-46). RLS is what makes a hidden row not exist for the query.
 6. **Permission on the visible object:** `403 FORBIDDEN`.
-7. **Body shape:** `400 VALIDATION_FAILED`.
-8. **Idempotency claim:** `400`, `409 IDEMPOTENCY_IN_PROGRESS` after the lock timeout, `422 IDEMPOTENCY_KEY_REUSED`, or a replay of a stored `2xx` (which ends evaluation: preconditions and rules are not re-run).
-9. **Preconditions:** `428`, then `409 STALE_VERSION`.
-10. **References in the body:** `422 REFERENCE_INVALID`.
-11. **Rules and state:** `422` rule codes, or `409 STEP_NOT_OPEN` for the workflow concurrency case.
+7. **Step-up:** `401 STEP_UP_REQUIRED` when the action needs a stronger or more recent authentication (ADR-0014 D8). It comes after authorisation, so only a caller who may act learns that a step-up would help, and before the replay lookup, so a replay cannot bypass it.
+8. **Body shape:** `400 VALIDATION_FAILED`.
+9. **Idempotency claim:** `400`, `409 IDEMPOTENCY_IN_PROGRESS` after the lock timeout, `422 IDEMPOTENCY_KEY_REUSED`, or a replay of a stored `2xx` (which ends evaluation: preconditions and rules are not re-run).
+10. **Preconditions:** `428`, then `409 STALE_VERSION`.
+11. **References in the body:** `422 REFERENCE_INVALID`.
+12. **Rules and state:** `422` rule codes, or `409 STEP_NOT_OPEN` for the workflow concurrency case.
 
 Why 403 before `STALE_VERSION`: a caller who may not act must not learn the current version. Why 404 for hidden objects before anything else: it is the only check that must not depend on the caller's permissions.
 
@@ -397,7 +412,9 @@ A table has exactly one access class (TEN, WSH, GRT, PRV or CON), and so does ev
 - **A row derived from a CON record lives in a sibling table** with `contract_id NOT NULL` and the CON policy, plus the parent's other policies.
 - **A reader that needs both** (the visible record and its CON sibling) uses a `security_invoker` view built with `UNION ALL`, so each branch is evaluated under the caller's own policies.
 - **A policy never contains `OR`** to mix classes. Mixing classes in one policy is how a row leaks to a party that should not see it.
-- This is a storage rule that shapes the API: a resource whose representation joins a CON sibling is exposed by the CON route only, and its WSH or GRT representation carries at most `hasCost` (section 7.8).
+- **R9 covers GRT too.** A row derived from a GRT record lives in a GRT table with the parent's grant policy.
+- **Events about CON records carry ids and status only**, never amounts or text, and are consumed only by `contract_party`-scoped consumers.
+- **The visible route never joins the CON sibling.** Only the CON route may use the `UNION ALL` view. The visible representation carries at most `hasCost` (section 7.8).
 
 ## 8. Bulk operations, long-running work, files and rate limits
 
@@ -463,13 +480,14 @@ The API never proxies file bytes. ADR-0007 owns the pipeline; this is its HTTP s
 2. **Transfer.** The client `PUT`s the bytes straight to object storage with exactly the signed headers. **The presigned URL is a bearer credential:** it is never logged, never put in a URL the app logs, expires within 15 minutes (product default (configurable)), and is bound by the signature to the size, content type and checksum declared in step 1. The bucket's CORS and the web app's `connect-src` allow the storage origin (infrastructure, ADR-0012).
 3. **Complete.** `POST /v1/projects/{projectId}/uploads/{uploadId}/complete` (idempotent). The server checks the object exists (`422 UPLOAD_INCOMPLETE` if not), that size and hash match (`422 UPLOAD_CONTENT_MISMATCH`) and sniffs the content type (never trusting the extension, ADR-0007), then creates the document version. Scanning, preview and extraction run as jobs; the response is `201` with the document in `processingStatus: "pending"`, or `202` with a job when the work is large (section 8.2).
 4. **Download.** `GET /v1/projects/{projectId}/documents/{documentId}/versions/{n}/content` is authorised by the policy service and answers **`303 See Other`** with `Location:` a presigned `GET` URL valid for 5 minutes (product default (configurable)) and `Cache-Control: no-store`. The `Authorization` header is not forwarded to a different origin by browsers, which is what is wanted.
-5. **Never** a public bucket URL, never a long-lived URL stored in a record, and never an anonymous drawing view (L-033).
+5. **Error codes** for steps 3 and 4 are `UPLOAD_INCOMPLETE` and `UPLOAD_CONTENT_MISMATCH` (section 6.3). The attachments module uses exactly these.
+6. **Never** a public bucket URL, never a long-lived URL stored in a record, and never an anonymous drawing view (L-033).
 
 ### 8.4 Rate-limit headers
 
 - **Keys.** Per authenticated principal within the tenant, and per client IP for unauthenticated routes. State is in Valkey (ADR-0004). Limit classes are declared per route: `read`, `write`, `expensive` (exports, AI, search with `q`) and `auth` (ADR-0011).
 - **Product defaults (configurable, proposed):** `read` 300 per minute, `write` 120 per minute, `expensive` 10 per minute per principal.
-- **On every limited response:** `RateLimit-Policy: "read";q=300;w=60` and `RateLimit: "read";r=212;t=41` (the IETF draft; **UNVERIFIED** revision, section 0.1).
+- **On every limited response:** `RateLimit-Policy: "read";q=300;w=60` and `RateLimit: "read";r=212;t=41` (the IETF draft, revision `-12`, section 0.1).
 - **On `429`:** `Retry-After: <seconds>` (RFC 9110 §10.2.3, normative) and Problem Details `RATE_LIMITED`. Clients and the web client back off on `Retry-After`.
 - **Limits never reveal other users' usage.** The numbers are the caller's own.
 - Per-tenant API keys with their own quotas are an R-later feature (spec 01 U-13) and use the same fields.
@@ -747,7 +765,7 @@ Each row is a difference on `main` at commit `448f37f` (which includes PR #78: t
 
 | # | Where | Today | Change needed |
 | --- | --- | --- | --- |
-| 1 | `packages/contracts/src/problem.ts:7-31` | `PROBLEM_CODES` has 13 codes, including `REFERENCE_INVALID` and `STALE_VERSION`. Missing: `PRECONDITION_REQUIRED`, `REQUEST_TIMEOUT`, `RATE_LIMITED`, the idempotency codes and every per-rule code of section 6.3 | Add them with statuses, in the same change as their first user, with a code-to-status table test |
+| 1 | `packages/contracts/src/problem.ts:7-32` | `PROBLEM_CODES` has 14 codes (`BAD_REQUEST`, `VALIDATION_FAILED`, `REFERENCE_INVALID`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `STALE_VERSION`, `METHOD_NOT_ALLOWED`, `PAYLOAD_TOO_LARGE`, `URI_TOO_LONG`, `UNSUPPORTED_MEDIA_TYPE`, `INTERNAL_ERROR`, `SERVICE_UNAVAILABLE`), including `REFERENCE_INVALID` and `STALE_VERSION`. Missing: `PRECONDITION_REQUIRED`, `REQUEST_TIMEOUT`, `RATE_LIMITED`, the idempotency codes and every per-rule code of section 6.3 | Add them with statuses, in the same change as their first user, with a code-to-status table test |
 | 2 | `packages/contracts/src/problem.ts:14-18` | The comment on `forbidden` says the policy service's denial "gets its own `POLICY_DENIED` code" | Reword: there is no `POLICY_DENIED`. A forbidden action on a visible object is `FORBIDDEN` |
 | 3 | `packages/contracts/src/problem.ts:40-44` | A field error is `{ path, message }`, with no code | Add `code` (section 6.1) |
 | 4 | `packages/contracts/src/problem.ts:51-60` | No `params` member and no registered extension members | Add optional `params` (scalar values only) and the registered `acr`, `maxAge` |
@@ -775,7 +793,7 @@ Each row is a difference on `main` at commit `448f37f` (which includes PR #78: t
 | 26 | `apps/api/src/` | No `Accept-Language` handling, no job module, no upload module | Add the language resolver, `jobs` (section 8.2) and the ADR-0007 upload endpoints (section 8.3), all under `/v1/projects/{projectId}/` |
 | 27 | `apps/api/src/modules/health/health.controller.ts:26-31` | Not-ready returns the readiness body (a documented exception, section 6.7) | None |
 | 28 | ADR-0015 D4 (PR #59) | `PUT /v1/me/notification-preferences` carries `expected_version` in the body | Use `If-Match` and the `ETag` (section 5.4) |
-| 29 | ADR-0011 D10 and ADR-0015 | New codes are listed per ADR | Reconcile into section 6.3 when each merges, so the table stays the single catalogue. ADR-0014's codes are added by PR #43 |
+| 29 | ADR-0011 D10 and ADR-0015 | New codes are listed per ADR | Reconcile into section 6.3 when each merges, so the table stays the single catalogue. Each design (document control, tenant onboarding, signatures, progress, dashboards, forms, variations, blockers, chat, document generation) registers its own codes when it merges. ADR-0014's codes are added by PR #43 |
 
 ### 15.2 Contradictions found in the tenancy and project-structure code
 
@@ -785,6 +803,6 @@ Each row below is decided by a leader ruling. The ruling wins.
 | --- | --- | --- | --- |
 | 30 | `apps/api/src/platform/database/schema/common.ts:16`, `packages/contracts/src/tenancy/index.ts:84` and `:119-131`, `apps/api/src/modules/tenancy/services/organisation.service.ts:67-86`, `apps/api/src/modules/tenancy/repositories/organisation.repository.ts:102-117`, `packages/contracts/src/problem.ts:23`, and the `*_version_positive` checks (`memberships.ts:55`, `organisations.ts:72`, `participants.ts:74`, `project-members.ts:55`, `users.ts:36`) | The column and the response field are `version`. The update body carries `expectedVersion`. The service and repository take `expectedVersion`. The `problem.ts` comment says "the caller's `version`" | **R2.** Rename the column to `row_version` with a forward migration (including the checks), return `rowVersion`, take the version from `If-Match`, rename the service argument to `expectedRowVersion`, remove `expectedVersion` from the body schema, return an `ETag` |
 | 31 | `packages/contracts/src/problem.ts:22`, `apps/api/src/modules/tenancy/domain/tenancy.errors.ts:19-27`, `apps/api/src/modules/project-structure/project-structure.errors.ts:22-23` and `:32` | A generic `CONFLICT` (409) carries `DUPLICATE`, `ILLEGAL_TRANSITION`, `PARTICIPANT_NOT_ACTIVE`, `DUPLICATE_SIBLING_CODE`, `ROOT_EXISTS` and `HAS_CHILDREN` | **R3.** `CONFLICT` leaves the wire. Each rule gets its own top-level `422` code (`DUPLICATE_SIBLING_CODE`, `ROOT_EXISTS`, `HAS_CHILDREN`, and a code per duplicate, transition and inactive-participant rule). `409` stays for `STALE_VERSION`, `STEP_NOT_OPEN` and `IDEMPOTENCY_IN_PROGRESS` only |
-| 32 | `apps/api/src/modules/tenancy/domain/tenancy.errors.ts:4-14` and `:32-44`, `apps/api/src/modules/project-structure/project-structure.errors.ts:18-21` and `:24-31` | Rules are a `rule` string on the error, and `PARENT_CYCLE`, `NOT_IN_ORGANISATION`, `PARTY_TYPE_NOT_ALLOWED`, `INVITATION_INVALID`, `NESTING_NOT_ALLOWED`, `CYCLE` and `DEPTH_EXCEEDED` reach the wire as `422 VALIDATION_FAILED` | **R3 and section 6.2.** `VALIDATION_FAILED` stays `400` with `errors[]` for schema, shape and size only. Each rule becomes its own top-level `422` code (`PARTY_TYPE_NOT_ALLOWED`, `PARENT_CYCLE`, `DEPTH_EXCEEDED`, `NOT_IN_ORGANISATION`, `INVITATION_INVALID`, `NESTING_NOT_ALLOWED`) in `PROBLEM_CODES`, with EN and AR titles and tests. The module-local `rule` string goes away |
+| 32 | `apps/api/src/modules/tenancy/domain/tenancy.errors.ts:4-14` and `:32-44`, `apps/api/src/modules/project-structure/project-structure.errors.ts:18-21` and `:24-31` | Rules are a `rule` string on the error, and `PARENT_CYCLE`, `NOT_IN_ORGANISATION`, `PARTY_TYPE_NOT_ALLOWED`, `INVITATION_INVALID`, `NESTING_NOT_ALLOWED`, `CYCLE` and `DEPTH_EXCEEDED` reach the wire as `422 VALIDATION_FAILED` | **R3 and section 6.2.** `VALIDATION_FAILED` stays `400` with `errors[]` for schema, shape and size only. Each rule becomes its own top-level `422` code (`PARTY_TYPE_NOT_ALLOWED`, `PARENT_CYCLE`, `DEPTH_EXCEEDED`, `NOT_IN_ORGANISATION`, `INVITATION_INVALID`, `NESTING_NOT_ALLOWED`) in `PROBLEM_CODES`, with EN and AR titles and tests. The module-local `rule` string goes away. The reasons `PROJECT_NOT_FOUND` and `NODE_NOT_FOUND` (`project-structure.errors.ts:15-16` and `:42-46`) stay internal: under R4 both reach the wire as `NOT_FOUND`, with a test that asserts it |
 | 33 | `packages/contracts/src/tenancy/index.ts:138`, `:177`, `:198`, `:221`, `:252`, `:271` and `:49`, `packages/contracts/src/project-structure/schemas.ts:25-26` | Resource response schemas return `tenantId`. Timestamps accept any offset (`offset: true`) or any precision (`z.iso.datetime()`) | **Section 7.7 and 7.3.** Remove `tenantId` from every response schema. Serialise instants through one helper that emits UTC `Z` with exactly three fractional digits, and validate responses with it |
 | 34 | `packages/contracts/src/problem.ts:14-18` | `POLICY_DENIED` is mentioned | Same as gap 2 |
