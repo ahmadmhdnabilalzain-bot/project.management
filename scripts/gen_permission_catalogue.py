@@ -62,21 +62,21 @@ SAME_AS_RE = re.compile(r"Same strings as (.+?)\s*$")
 
 # Party column labels in 3.4.2 and 3.4.3 -> the closed RoleParty values.
 PARTY_LABELS = {
-    "Developer": "developer",
-    "Consultant": "consultant",
-    "Contractor": "contractor",
-    "Subcontractor": "subcontractor",
     "Any": "any",
     "Host tenant": "host_tenant",
     "Third-party organisation": "third_party",
     "Platform staff": "platform_staff",
 }
-PARTY_COLUMNS = {
-    "Developer": "developer",
-    "Consultant": "consultant",
-    "Contractor": "contractor",
-    "Subcontractor": "subcontractor",
-}
+# Party classes are data: every column of the 3.4.1 table between "Resource" and
+# "Default ABAC" is one class. Nothing in this script names a class.
+RESERVED_PARTY_IDS = set(PARTY_LABELS.values()) | {"other"}
+PARTY_TABLE_FIRST = "Resource"
+PARTY_TABLE_LAST = "Default ABAC"
+
+
+def party_class_id(label: str) -> str:
+    """Stable id of a party class column: lower case, non-alphanumerics become underscores."""
+    return re.sub(r"[^a-z0-9]+", "_", label.lower()).strip("_")
 # Roles that are not project roles and so do not receive the 3.3.1 baseline.
 NO_BASELINE_ROLES = {"Platform administrator"}
 
@@ -258,15 +258,18 @@ def parse_party_ceilings(lines: list[str]) -> tuple[dict[str, list[str]], list[s
     if not rows:
         raise SpecError("party-type template table (3.4.1) not found")
     header = rows[0][1]
-    columns: dict[int, str] = {}
-    for index, label in enumerate(header):
-        if label in PARTY_COLUMNS:
-            columns[index] = PARTY_COLUMNS[label]
-    if set(columns.values()) != set(PARTY_COLUMNS.values()):
+    if header[0] != PARTY_TABLE_FIRST or header[-1] != PARTY_TABLE_LAST or len(header) < 3:
         raise SpecError(
-            f"party template header must name the four parties, got {header}"
+            f"party template header must run from {PARTY_TABLE_FIRST!r} to {PARTY_TABLE_LAST!r} "
+            f"with at least one party column, got {header}"
         )
-    ceilings: dict[str, list[str]] = {party: [] for party in PARTY_COLUMNS.values()}
+    columns: dict[int, str] = {}
+    for index in range(1, len(header) - 1):
+        class_id = party_class_id(header[index])
+        if not class_id or class_id in RESERVED_PARTY_IDS or class_id in columns.values():
+            raise SpecError(f"party template column {header[index]!r} gives the id {class_id!r}")
+        columns[index] = class_id
+    ceilings: dict[str, list[str]] = {party: [] for party in columns.values()}
     covered: list[str] = []
     for number, cells in rows[1:]:
         resource_match = re.fullmatch(r"`([a-z][a-z0-9_]*)`", cells[0])
@@ -280,17 +283,24 @@ def parse_party_ceilings(lines: list[str]) -> tuple[dict[str, list[str]], list[s
     return ceilings, covered
 
 
+def party_class_labels(lines: list[str], ceilings: dict[str, list[str]]) -> dict[str, str]:
+    """Header label -> class id for every class of the 3.4.1 table."""
+    block = section(lines, PARTY_HEADING, (cpc.PARTY_END_PREFIX, "###"))
+    header = table_rows(block)[0][1]
+    return {label: party_class_id(label) for label in header[1:-1] if party_class_id(label) in ceilings}
+
+
 def abbreviation_of(name: str) -> str | None:
     match = re.search(r"\(([A-Za-z]+)\)", name)
     return match.group(1) if match else None
 
 
-def parse_parties(cell: str, number: int) -> list[str]:
+def parse_parties(cell: str, number: int, labels: dict[str, str]) -> list[str]:
     parties: list[str] = []
     for label in (p.strip() for p in cell.split(",")):
-        if label not in PARTY_LABELS:
+        if label not in labels:
             raise SpecError(f"line {number}: unknown party label {label!r}")
-        parties.append(PARTY_LABELS[label])
+        parties.append(labels[label])
     return parties
 
 
@@ -323,9 +333,10 @@ def per_string_conditions(text: str) -> dict[str, list[str]]:
     return found
 
 
-def parse_roles(lines: list[str]) -> list[Role]:
+def parse_roles(lines: list[str], class_labels: dict[str, str]) -> list[Role]:
     roles: list[Role] = []
     seen: dict[str, int] = {}
+    labels = {**class_labels, **PARTY_LABELS}
     blocks = [
         (SITE_HEADING, ("#### 3.4.3",), 4, "3.4.2"),
         (MODULE_ROLES_HEADING, ("#### 3.4.4",), 5, "3.4.3"),
@@ -345,7 +356,7 @@ def parse_roles(lines: list[str]) -> list[Role]:
             role = Role(
                 name=name,
                 id=slug(name),
-                parties=parse_parties(party_cell, number),
+                parties=parse_parties(party_cell, number, labels),
                 abac=sorted({f"A{n}" for n in ABAC_RE.findall(abac_cell)}),
                 abbreviation=abbreviation_of(name),
             )
@@ -484,14 +495,14 @@ def render_catalogue(
     out.append("\nexport type Permission = (typeof PERMISSIONS)[number];\n\n")
     out.append("/** Spec 01 section 3.3.1: held by every project role. */\n")
     out.append(ts_list(baseline, "", "export const BASELINE_PERMISSIONS: readonly Permission[] = ", ";"))
-    out.append("\n/** Spec 01 section 3.4.1: the ceiling of actions each party type may ever receive. */\n")
+    out.append("\n/** Spec 01 section 3.4.1: the party classes, one per table column. */\n")
+    out.append(ts_list(list(ceilings), "", "export const PARTY_CLASS_IDS = ", " as const;"))
+    out.append("\nexport type PartyClassId = (typeof PARTY_CLASS_IDS)[number];\n\n")
+    out.append("/** Spec 01 section 3.4.1: the ceiling of actions each party class may ever receive. */\n")
     out.append("export const PARTY_CEILINGS = {\n")
-    for party in PARTY_COLUMNS.values():
-        out.append(ts_list(ceilings[party], "  ", f"{party}: ", ","))
-    out.append("} as const satisfies Record<\n")
-    out.append("  'developer' | 'consultant' | 'contractor' | 'subcontractor',\n")
-    out.append("  readonly string[]\n")
-    out.append(">;\n\n")
+    for party, actions in ceilings.items():
+        out.append(ts_list(actions, "  ", f"{party}: ", ","))
+    out.append("} as const satisfies Record<PartyClassId, readonly string[]>;\n\n")
     out.append("/** Resources that have a 3.4.1 row. Only these are subject to the party ceiling. */\n")
     out.append(ts_list(covered, "", "export const PARTY_CEILING_RESOURCES: readonly string[] = ", ";"))
     out.append("\n/** Spec 01 3.3 scope marks: (T) tenant, (T and project) either, (G) group. Unmarked = project. */\n")
@@ -596,6 +607,7 @@ def generate(root: Path) -> dict[str, str]:
             f"baseline permissions not in the catalogue: {', '.join(unknown_baseline)}"
         )
     ceilings, covered = parse_party_ceilings(lines)
+    class_labels = party_class_labels(lines, ceilings)
     marks = parse_scope_marks(text)
     sod = parse_separation_of_duties(lines)
     not_in_catalogue = [t for t in sod if t not in catalogue]
@@ -610,7 +622,7 @@ def generate(root: Path) -> dict[str, str]:
     ceilings = {
         party: list(dict.fromkeys([*actions, *baseline])) for party, actions in ceilings.items()
     }
-    roles = parse_roles(lines)
+    roles = parse_roles(lines, class_labels)
     apply_additions(lines, roles)
     apply_prose_conditions(lines, roles)
     resolve_aliases(roles)

@@ -590,7 +590,12 @@ export const BASELINE_PERMISSIONS: readonly Permission[] = [
   'dashboard:view',
 ];
 
-/** Spec 01 section 3.4.1: the ceiling of actions each party type may ever receive. */
+/** Spec 01 section 3.4.1: the party classes, one per table column. */
+export const PARTY_CLASS_IDS = ['developer', 'consultant', 'contractor', 'subcontractor'] as const;
+
+export type PartyClassId = (typeof PARTY_CLASS_IDS)[number];
+
+/** Spec 01 section 3.4.1: the ceiling of actions each party class may ever receive. */
 export const PARTY_CEILINGS = {
   developer: [
     'document:view',
@@ -940,10 +945,7 @@ export const PARTY_CEILINGS = {
     'signature:create',
     'dashboard:view',
   ],
-} as const satisfies Record<
-  'developer' | 'consultant' | 'contractor' | 'subcontractor',
-  readonly string[]
->;
+} as const satisfies Record<PartyClassId, readonly string[]>;
 
 /** Resources that have a 3.4.1 row. Only these are subject to the party ceiling. */
 export const PARTY_CEILING_RESOURCES: readonly string[] = [

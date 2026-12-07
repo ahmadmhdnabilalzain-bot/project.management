@@ -1,4 +1,4 @@
-import { Controller, Get, Module, UseGuards } from '@nestjs/common';
+import { Controller, Get, Module, Req, UseGuards } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
@@ -7,9 +7,10 @@ import { getLoggerToken, type PinoLogger } from 'nestjs-pino';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createStub } from '../../../test/support/create-stub.js';
 import { ProblemDetailsFilter } from '../http/problem-details.filter.js';
+import type { ActorContext } from '../../modules/tenancy/domain/actor-context.js';
 import { PolicyGuard } from './policy.guard.js';
 import { RequirePermission } from './require-permission.decorator.js';
-import type { PrincipalRequest } from './request-principal.js';
+import { getRequestActor, type PrincipalRequest } from './request-principal.js';
 
 const TENANT = 't1';
 const PROJECT = 'p1';
@@ -47,6 +48,12 @@ class RfiController {
     return { ok: true };
   }
 
+  @Get(':id/actor')
+  @RequirePermission('rfi:view', resolveRfi)
+  actor(@Req() request: PrincipalRequest): { actor: ActorContext | undefined } {
+    return { actor: getRequestActor(request) };
+  }
+
   @Get(':id/unannotated')
   unannotated(): { ok: true } {
     return { ok: true };
@@ -61,6 +68,7 @@ const auditor: Principal = {
   tenantId: TENANT,
   orgId: ORG,
   partyType: 'consultant',
+  hostTenant: true,
   assignments: [{ roleId: 'read_only_auditor', scope: { level: 'project', projectId: PROJECT } }],
 };
 
@@ -97,6 +105,12 @@ describe('PolicyGuard over HTTP', () => {
     const response = await server.inject({ method: 'GET', url: '/rfis/rfi-1' });
     expect(response.statusCode).toBe(HTTP.ok);
     expect(response.json()).toEqual({ ok: true });
+  });
+
+  it('hands the service layer an ActorContext only after an allow', async () => {
+    const server = await start(auditor);
+    const response = await server.inject({ method: 'GET', url: '/rfis/rfi-1/actor' });
+    expect(response.json()).toEqual({ actor: { tenantId: TENANT, actorUserId: 'user-1' } });
   });
 
   it('answers 403 FORBIDDEN when the record is visible but the action is not granted', async () => {

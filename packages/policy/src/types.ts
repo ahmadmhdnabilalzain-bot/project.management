@@ -1,15 +1,8 @@
 /** Closed value sets shared by the generated files and the engine. */
-import type { Permission } from './generated/catalogue.js';
+import type { PartyClassId, Permission } from './generated/catalogue.js';
 
-export type RoleParty =
-  | 'developer'
-  | 'consultant'
-  | 'contractor'
-  | 'subcontractor'
-  | 'any'
-  | 'host_tenant'
-  | 'third_party'
-  | 'platform_staff';
+/** A party class (generated from spec 01 3.4.1) or one of the parties that are not classes. */
+export type RoleParty = PartyClassId | 'any' | 'host_tenant' | 'third_party' | 'platform_staff';
 
 /** Spec 01 section 3.2 condition codes. */
 export type AbacCode = 'A1' | 'A2' | 'A3' | 'A4' | 'A5' | 'A6' | 'A7' | 'A8';

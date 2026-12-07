@@ -1,4 +1,4 @@
-import type { Permission } from './generated/catalogue.js';
+import type { PartyClassId, Permission } from './generated/catalogue.js';
 import type { RoleId } from './generated/role-grants.js';
 
 /** Closed set of reasons a decision can carry. Never add free text. */
@@ -29,9 +29,11 @@ export type ReasonCode = (typeof ReasonCode)[keyof typeof ReasonCode];
 /** Spec 01 section 3.5. */
 export type Sensitivity = 'S0' | 'S1' | 'S2' | 'S3' | 'S4';
 
-/** Party type of the principal's organisation. There is no labourer type: labourers are records (R-20). */
-export type PartyType =
-  'developer' | 'consultant' | 'contractor' | 'subcontractor' | 'third_party' | 'other';
+/**
+ * Party class of the principal's organisation. Classes are generated from spec 01 3.4.1,
+ * never listed here. There is no labourer class: labourers are records (R-20).
+ */
+export type PartyType = PartyClassId | 'third_party' | 'other';
 
 export type AssignmentScope =
   { readonly level: 'tenant' } | { readonly level: 'project'; readonly projectId: string };
@@ -63,6 +65,11 @@ export interface Principal {
   readonly tenantId: string;
   readonly orgId: string;
   readonly partyType: PartyType;
+  /**
+   * Optional party type inside the class (L-038). It may only narrow the class
+   * ceiling (see `PARTY_TYPE_NARROWING`). An id the table does not know fails closed.
+   */
+  readonly partyTypeId?: string;
   /** The principal's organisation is the host tenant. Matches roles whose party is Host tenant. */
   readonly hostTenant?: boolean;
   /** The principal is platform staff. Matches roles whose party is Platform staff. */

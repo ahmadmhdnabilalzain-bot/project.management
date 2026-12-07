@@ -7,7 +7,10 @@ export {
   type ResourceResolver,
 } from './require-permission.decorator.js';
 export {
+  getRequestActor,
   getRequestPrincipal,
+  toActor,
+  type AuthorisedActor,
   type PrincipalRequest,
   type RequestPrincipal,
 } from './request-principal.js';

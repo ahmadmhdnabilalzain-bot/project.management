@@ -2,10 +2,12 @@ export { decide } from './decide.js';
 export {
   BASELINE_PERMISSIONS,
   PARTY_CEILING_RESOURCES,
+  PARTY_CLASS_IDS,
   PARTY_CEILINGS,
   PERMISSION_SCOPES,
   PERMISSIONS,
   SEPARATION_OF_DUTIES_PERMISSIONS,
+  type PartyClassId,
   type Permission,
 } from './generated/catalogue.js';
 export { ROLE_GRANTS, ROLE_IDS, type RoleId } from './generated/role-grants.js';
@@ -22,6 +24,7 @@ export {
   type Sensitivity,
   type WorkflowContext,
 } from './model.js';
+export { PARTY_TYPE_NARROWING, type PartyTypeNarrowing } from './party-narrowing.js';
 export { requiresParentWriteAction } from './parent-rule.js';
 export { validateAssignment } from './validate.js';
 export type { AbacCode, PermissionCondition, RoleDefinition, RoleParty } from './types.js';

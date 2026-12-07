@@ -246,6 +246,64 @@ class ConditionAndSodTests(unittest.TestCase):
         self.assertNotIn("'A5', 'A9'", roles)
 
 
+class PartyClassTests(unittest.TestCase):
+    """Party classes are columns of the 3.4.1 table: any number is accepted (L-038)."""
+
+    OLD_TABLE = (
+        "| Resource | Developer | Consultant | Contractor | Subcontractor | Default ABAC |\n"
+        "| --- | --- | --- | --- | --- | --- |\n"
+        "| `rfi` | view | view, respond | view, create, respond | view, create, respond | A1, A2 |"
+    )
+    SIX = (
+        "| Resource | Developer | Consultant | Contractor | Subcontractor | Financier | Default ABAC |\n"
+        "| --- | --- | --- | --- | --- | --- | --- |\n"
+        "| `rfi` | view | view, respond | view, create, respond | view, create, respond | view | A1, A2 |"
+    )
+
+    def generated(self, spec: str) -> tuple[str, str]:
+        out = gen.generate(make_tree(spec))
+        return (
+            next(v for k, v in out.items() if k.endswith("catalogue.ts")),
+            next(v for k, v in out.items() if k.endswith("role-grants.ts")),
+        )
+
+    def test_the_fixture_table_is_what_the_replacement_expects(self) -> None:
+        self.assertIn(self.OLD_TABLE, SPEC)
+
+    def test_a_synthetic_sixth_column_becomes_a_class_with_its_own_ceiling(self) -> None:
+        catalogue, _ = self.generated(SPEC.replace(self.OLD_TABLE, self.SIX))
+        self.assertIn("  'subcontractor',\n  'financier',\n] as const;", catalogue)
+        self.assertIn("financier: [", catalogue)
+        self.assertIn("} as const satisfies Record<PartyClassId, readonly string[]>;", catalogue)
+        self.assertNotIn("'developer' | 'consultant'", catalogue)
+
+    def test_a_role_may_name_the_new_class_as_its_party(self) -> None:
+        spec = SPEC.replace(self.OLD_TABLE, self.SIX).replace(
+            "| Tenant admin | Host tenant | `rfi:view` | |",
+            "| Tenant admin | Host tenant | `rfi:view` | |\n| Lender rep | Financier | `rfi:view` | A1 |",
+        )
+        _, roles = self.generated(spec)
+        self.assertIn("parties: ['financier']", roles)
+
+    def test_a_class_ceiling_applies_to_roles_of_the_new_class(self) -> None:
+        spec = SPEC.replace(self.OLD_TABLE, self.SIX).replace(
+            "| Tenant admin | Host tenant | `rfi:view` | |",
+            "| Tenant admin | Host tenant | `rfi:view` | |\n| Lender rep | Financier | `rfi:create` | A1 |",
+        )
+        with self.assertRaises(gen.SpecError):
+            gen.generate(make_tree(spec))
+
+    def test_a_column_that_collides_with_a_reserved_party_is_rejected(self) -> None:
+        spec = SPEC.replace(self.OLD_TABLE, self.SIX.replace("Financier", "Any"))
+        with self.assertRaises(gen.SpecError):
+            gen.generate(make_tree(spec))
+
+    def test_a_table_without_party_columns_is_rejected(self) -> None:
+        bare = "| Resource | Default ABAC |\n| --- | --- |\n| `rfi` | A1 |"
+        with self.assertRaises(gen.SpecError):
+            gen.generate(make_tree(SPEC.replace(self.OLD_TABLE, bare)))
+
+
 class ScopeAndCeilingTests(unittest.TestCase):
     def render(self, spec: str) -> str:
         return gen.generate(make_tree(spec))[str(gen.OUT_DIR / gen.CATALOGUE_OUT)]

@@ -10,7 +10,7 @@ import { PROBLEM_CODES } from '@pm/contracts';
 import { decide, type DecideOptions } from '@pm/policy';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DomainError } from '../errors/domain-error.js';
-import { getRequestPrincipal, type PrincipalRequest } from './request-principal.js';
+import { getRequestPrincipal, type PrincipalRequest, toActor } from './request-principal.js';
 import {
   type PermissionRequirement,
   REQUIRE_PERMISSION_KEY,
@@ -100,7 +100,10 @@ export class PolicyGuard implements CanActivate {
       },
       'Authorization decision',
     );
-    if (decision.effect === 'allow') return true;
+    if (decision.effect === 'allow') {
+      request.actor = toActor(principal);
+      return true;
+    }
     throw decision.visibility === 'hidden' ? notFound() : forbidden();
   }
 }

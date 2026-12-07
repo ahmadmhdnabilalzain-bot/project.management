@@ -6,6 +6,7 @@ import {
   SEPARATION_OF_DUTIES_PERMISSIONS,
   type Permission,
 } from './generated/catalogue.js';
+import { PARTY_TYPE_NARROWING } from './party-narrowing.js';
 import { ROLE_GRANTS } from './generated/role-grants.js';
 import {
   type DecideInput,
@@ -101,10 +102,20 @@ function exceedsPartyCeiling(
   if (principal.hostTenant === true && role.parties.every((party) => party === 'host_tenant')) {
     return false;
   }
-  if (!Object.hasOwn(PARTY_CEILINGS, principal.partyType)) return false;
   if (!PARTY_CEILING_RESOURCES.includes(split(permission).resource)) return false;
-  const ceiling = PARTY_CEILINGS[principal.partyType as keyof typeof PARTY_CEILINGS];
-  return !(ceiling as readonly string[]).includes(permission);
+  // The ceiling is that of the principal's party class. Classes are data, never listed here.
+  const ceilings: Readonly<Record<string, readonly string[]>> = PARTY_CEILINGS;
+  if (!Object.hasOwn(ceilings, principal.partyType)) return false;
+  if (!(ceilings[principal.partyType]?.includes(permission) ?? false)) return true;
+  return exceedsPartyTypeNarrowing(principal, permission);
+}
+
+/** A party type only narrows its class ceiling. Unknown ids and class mismatches fail closed. */
+function exceedsPartyTypeNarrowing(principal: Principal, permission: Permission): boolean {
+  if (principal.partyTypeId === undefined) return false;
+  if (!Object.hasOwn(PARTY_TYPE_NARROWING, principal.partyTypeId)) return true;
+  const narrowing = PARTY_TYPE_NARROWING[principal.partyTypeId];
+  return narrowing?.class !== principal.partyType || !narrowing.permissions.includes(permission);
 }
 
 /**
