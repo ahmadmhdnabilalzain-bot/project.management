@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest';
+import { ConfigValidationError, loadConfig } from './load-config.js';
+
+const base = { DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm' } as const;
+
+function problems(environment: Record<string, string | undefined>): string[] {
+  try {
+    loadConfig(environment);
+  } catch (error) {
+    if (error instanceof ConfigValidationError) {
+      return error.issues.map((issue) => `${issue.variable}: ${issue.problem}`);
+    }
+    throw error;
+  }
+  throw new Error('expected loadConfig to throw');
+}
+
+describe('event transport configuration (ADR-0013)', () => {
+  it('needs no event settings for the API process and applies the ADR defaults', () => {
+    expect(loadConfig(base).events).toEqual({
+      valkeyUrl: undefined,
+      relayDatabaseUrl: undefined,
+      relay: {
+        batchSize: 200,
+        leaseSeconds: 30,
+        pollIntervalMs: 500,
+        publishTimeoutMs: 5_000,
+        maxClaims: 10,
+        maxRefundedFailures: 20,
+        queueWaitingLimit: 5_000,
+        valkeyPolicyCheckIntervalMs: 300_000,
+      },
+    });
+  });
+
+  it('reads Valkey and the relay database from the environment', () => {
+    const config = loadConfig({
+      ...base,
+      VALKEY_URL: 'redis://localhost:6379',
+      EVENTS_RELAY_DATABASE_URL: 'postgres://pm_relay:pw@localhost:5432/pm',
+      EVENTS_RELAY_BATCH_SIZE: '50',
+    });
+
+    expect(config.events.valkeyUrl).toBe('redis://localhost:6379');
+    expect(config.events.relayDatabaseUrl).toBe('postgres://pm_relay:pw@localhost:5432/pm');
+    expect(config.events.relay.batchSize).toBe(50);
+  });
+
+  it('rejects a Valkey URL that is not redis or rediss', () => {
+    expect(problems({ ...base, VALKEY_URL: 'http://localhost:6379' })).toEqual([
+      expect.stringContaining('VALKEY_URL'),
+    ]);
+  });
+
+  it('rejects a lease that leaves no margin over the publish timeout', () => {
+    const result = problems({
+      ...base,
+      EVENTS_RELAY_LEASE_SECONDS: '10',
+      EVENTS_RELAY_PUBLISH_TIMEOUT_MS: '6000',
+    });
+
+    expect(result).toEqual([expect.stringContaining('EVENTS_RELAY_LEASE_SECONDS')]);
+  });
+
+  it('accepts a lease with exactly the 5 second margin', () => {
+    const config = loadConfig({
+      ...base,
+      EVENTS_RELAY_LEASE_SECONDS: '10',
+      EVENTS_RELAY_PUBLISH_TIMEOUT_MS: '5000',
+    });
+
+    expect(config.events.relay.leaseSeconds).toBe(10);
+  });
+
+  it('rejects out-of-range tuning values instead of clamping them', () => {
+    expect(problems({ ...base, EVENTS_RELAY_BATCH_SIZE: '0' })).toEqual([
+      expect.stringContaining('EVENTS_RELAY_BATCH_SIZE'),
+    ]);
+    expect(problems({ ...base, EVENTS_RELAY_MAX_REFUNDED_FAILURES: '0' })).toEqual([
+      expect.stringContaining('EVENTS_RELAY_MAX_REFUNDED_FAILURES'),
+    ]);
+    expect(problems({ ...base, EVENTS_RELAY_MAX_CLAIMS: '' })).toEqual([
+      expect.stringContaining('EVENTS_RELAY_MAX_CLAIMS'),
+    ]);
+  });
+
+  it('refuses the development relay password and the migration owner in production', () => {
+    const production = { ...base, NODE_ENV: 'production' } as const;
+
+    expect(
+      problems({
+        ...production,
+        EVENTS_RELAY_DATABASE_URL: 'postgres://pm_relay:pm_relay_dev@db:5432/pm',
+      }),
+    ).toEqual([
+      expect.stringContaining('EVENTS_RELAY_DATABASE_URL: must not use a local-development'),
+    ]);
+    expect(
+      problems({
+        ...production,
+        EVENTS_RELAY_DATABASE_URL: 'postgres://pm_migrator:real@db:5432/pm',
+      }),
+    ).toEqual([
+      expect.stringContaining('EVENTS_RELAY_DATABASE_URL: must not use the migration owner'),
+    ]);
+    expect(
+      loadConfig({
+        ...production,
+        EVENTS_RELAY_DATABASE_URL: 'postgres://pm_relay:generated@db:5432/pm',
+      }).events.relayDatabaseUrl,
+    ).toBe('postgres://pm_relay:generated@db:5432/pm');
+  });
+});

@@ -1,2 +1,4 @@
 # False positive: template names in a design table row matched generic-api-key (PR 69). Not a credential.
 f7f89c3778cace23d2e0849892b0d52bc67017e3:docs/design/02-document-control.md:generic-api-key:671
+# PR #53: generic-api-key false positive on a prose line in commit 3d7c343, reworded in ca58678. The squash merge never puts this commit on main.
+3d7c34311e0baa781508f06bf0d885b7f75357a0:docs/security/supplier-security-pack.md:generic-api-key:36
