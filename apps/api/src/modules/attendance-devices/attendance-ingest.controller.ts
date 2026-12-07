@@ -25,7 +25,11 @@ export class AttendanceIngestController {
     @Body() body: unknown,
   ): Promise<IngestResponse> {
     try {
-      return await this.service.ingest({ headers: request.headers, body });
+      return await this.service.ingest({
+        headers: request.headers,
+        body,
+        sourceAddress: request.ip,
+      });
     } catch (error) {
       if (error instanceof IngestRateLimitedError) {
         reply.header('retry-after', String(error.retryAfterSeconds));

@@ -70,3 +70,18 @@ describe('FixedWindowRateLimiter', () => {
     expect(limiter.hit('d2').allowed).toBe(true);
   });
 });
+
+describe('FixedWindowRateLimiter memory bound', () => {
+  it('never holds more than maxKeys keys, even when no window has expired', () => {
+    const clock = { now: () => new Date(0) };
+    const limiter = new FixedWindowRateLimiter(clock, 5, 60_000, 100);
+
+    for (let index = 0; index < 10_000; index += 1) {
+      limiter.hit(`key-${String(index)}`);
+    }
+
+    expect(
+      (limiter as unknown as { windows: Map<string, unknown> }).windows.size,
+    ).toBeLessThanOrEqual(100);
+  });
+});

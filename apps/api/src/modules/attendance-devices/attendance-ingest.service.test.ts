@@ -60,7 +60,9 @@ interface Rig {
 let nonceCounter = 0;
 const freshNonce = (): string => `nonce-${String(++nonceCounter).padStart(16, '0')}`;
 
-async function rig(options: { approve?: boolean; ratePerMinute?: number } = {}): Promise<Rig> {
+async function rig(
+  options: { approve?: boolean; ratePerMinute?: number; preAuthPerMinute?: number } = {},
+): Promise<Rig> {
   const repository = new InMemoryAttendanceRepository();
   repository.projects.add(PROJECT);
   repository.locations.add(LOCATION);
@@ -94,7 +96,7 @@ async function rig(options: { approve?: boolean; ratePerMinute?: number } = {}):
     clock,
     { signatureWindowSeconds: 300, skewLimitSeconds: 300, maxEventsPerBatch: 100 },
     {
-      beforeAuth: new FixedWindowRateLimiter(clock, 1_000),
+      beforeAuth: new FixedWindowRateLimiter(clock, options.preAuthPerMinute ?? 1_000),
       perDevice: new FixedWindowRateLimiter(clock, options.ratePerMinute ?? 60),
       auditThrottle: new FixedWindowRateLimiter(clock, 10),
       nonces: new NonceCache(clock, 600_000),
@@ -140,7 +142,11 @@ describe('accepted batches', () => {
   it('stores events with the server receive time and answers per event', async () => {
     const body = { events: [EVENT, { ...EVENT, seq: 2, direction: 'out' }] };
 
-    const response = await r.ingest.ingest({ headers: r.sign(body), body });
+    const response = await r.ingest.ingest({
+      headers: r.sign(body),
+      body,
+      sourceAddress: '203.0.113.7',
+    });
 
     expect(response.receivedAt).toBe('2026-12-07T05:00:00.000Z');
     expect(response.results).toEqual([
@@ -156,9 +162,13 @@ describe('accepted batches', () => {
 
   it('is idempotent on (device, seq): a repeated event is reported as a duplicate, stored once', async () => {
     const body = { events: [EVENT] };
-    await r.ingest.ingest({ headers: r.sign(body), body });
+    await r.ingest.ingest({ headers: r.sign(body), body, sourceAddress: '203.0.113.7' });
 
-    const again = await r.ingest.ingest({ headers: r.sign(body), body });
+    const again = await r.ingest.ingest({
+      headers: r.sign(body),
+      body,
+      sourceAddress: '203.0.113.7',
+    });
 
     expect(again.results).toEqual([{ seq: 1, status: 'duplicate', flags: [] }]);
     expect(r.repository.ingest.size).toBe(1);
@@ -167,7 +177,11 @@ describe('accepted batches', () => {
   it('flags a device clock beyond the limit but keeps the event and its own time', async () => {
     const body = { events: [{ ...EVENT, deviceTime: '2026-12-07T05:10:00Z' }] };
 
-    const response = await r.ingest.ingest({ headers: r.sign(body), body });
+    const response = await r.ingest.ingest({
+      headers: r.sign(body),
+      body,
+      sourceAddress: '203.0.113.7',
+    });
 
     expect(response.results[0]).toEqual({ seq: 1, status: 'accepted', flags: ['CLOCK_SKEW'] });
     expect(r.repository.ingest.get(`${r.deviceId}:1`)).toMatchObject({
@@ -180,14 +194,18 @@ describe('accepted batches', () => {
   it('does not flag skew inside the limit', async () => {
     const body = { events: [{ ...EVENT, deviceTime: '2026-12-07T04:56:00Z' }] };
 
-    const response = await r.ingest.ingest({ headers: r.sign(body), body });
+    const response = await r.ingest.ingest({
+      headers: r.sign(body),
+      body,
+      sourceAddress: '203.0.113.7',
+    });
 
     expect(response.results[0]?.flags).toEqual([]);
   });
 
   it('writes no audit event for accepted events (volume)', async () => {
     const body = { events: [EVENT] };
-    await r.ingest.ingest({ headers: r.sign(body), body });
+    await r.ingest.ingest({ headers: r.sign(body), body, sourceAddress: '203.0.113.7' });
 
     expect(r.audit).not.toHaveBeenCalled();
   });
@@ -203,9 +221,9 @@ describe('authentication', () => {
   it('rejects a wrong signature, audits it, and stores nothing', async () => {
     const headers = { ...r.sign(body), [DEVICE_HEADERS.signature]: 'A'.repeat(43) };
 
-    await expect(r.ingest.ingest({ headers, body })).rejects.toBeInstanceOf(
-      DeviceAuthenticationError,
-    );
+    await expect(
+      r.ingest.ingest({ headers, body, sourceAddress: '203.0.113.7' }),
+    ).rejects.toBeInstanceOf(DeviceAuthenticationError);
 
     expect(r.repository.ingest.size).toBe(0);
     expect(r.audit).toHaveBeenCalledTimes(1);
@@ -221,9 +239,9 @@ describe('authentication', () => {
     const headers = r.sign(body);
     const tampered = { events: [{ ...EVENT, workerRef: 'W-9999' }] };
 
-    await expect(r.ingest.ingest({ headers, body: tampered })).rejects.toBeInstanceOf(
-      DeviceAuthenticationError,
-    );
+    await expect(
+      r.ingest.ingest({ headers, body: tampered, sourceAddress: '203.0.113.7' }),
+    ).rejects.toBeInstanceOf(DeviceAuthenticationError);
     expect(r.repository.ingest.size).toBe(0);
   });
 
@@ -231,18 +249,18 @@ describe('authentication', () => {
     const other = await rig();
     const headers = { ...other.sign(body), [DEVICE_HEADERS.keyId]: r.keyId };
 
-    await expect(r.ingest.ingest({ headers, body })).rejects.toBeInstanceOf(
-      DeviceAuthenticationError,
-    );
+    await expect(
+      r.ingest.ingest({ headers, body, sourceAddress: '203.0.113.7' }),
+    ).rejects.toBeInstanceOf(DeviceAuthenticationError);
   });
 
   it('rejects a replayed request (same nonce) even though the signature is valid', async () => {
     const headers = r.sign(body);
-    await r.ingest.ingest({ headers, body });
+    await r.ingest.ingest({ headers, body, sourceAddress: '203.0.113.7' });
 
-    await expect(r.ingest.ingest({ headers, body })).rejects.toBeInstanceOf(
-      DeviceAuthenticationError,
-    );
+    await expect(
+      r.ingest.ingest({ headers, body, sourceAddress: '203.0.113.7' }),
+    ).rejects.toBeInstanceOf(DeviceAuthenticationError);
     expect(r.audit.mock.calls.at(-1)?.[1]).toMatchObject({
       after: { reason: INGEST_REJECTION_REASONS.replayedNonce },
     });
@@ -252,9 +270,9 @@ describe('authentication', () => {
     const headers = r.sign(body);
     r.clock.ms += 301_000;
 
-    await expect(r.ingest.ingest({ headers, body })).rejects.toBeInstanceOf(
-      DeviceAuthenticationError,
-    );
+    await expect(
+      r.ingest.ingest({ headers, body, sourceAddress: '203.0.113.7' }),
+    ).rejects.toBeInstanceOf(DeviceAuthenticationError);
     expect(r.audit).not.toHaveBeenCalled();
   });
 
@@ -267,7 +285,9 @@ describe('authentication', () => {
     ];
 
     for (const headers of cases) {
-      const error = await r.ingest.ingest({ headers, body }).catch((e: unknown) => e);
+      const error = await r.ingest
+        .ingest({ headers, body, sourceAddress: '203.0.113.7' })
+        .catch((e: unknown) => e);
       expect(error).toBeInstanceOf(DeviceAuthenticationError);
       expect((error as DeviceAuthenticationError).message).toBe(
         'The device could not be authenticated.',
@@ -280,7 +300,7 @@ describe('authentication', () => {
   it('caps the rejected-ingest audit events per device', async () => {
     for (let index = 0; index < 15; index += 1) {
       const headers = { ...r.sign(body), [DEVICE_HEADERS.signature]: 'A'.repeat(43) };
-      await r.ingest.ingest({ headers, body }).catch(() => undefined);
+      await r.ingest.ingest({ headers, body, sourceAddress: '203.0.113.7' }).catch(() => undefined);
     }
 
     expect(r.audit).toHaveBeenCalledTimes(10);
@@ -293,9 +313,9 @@ describe('device state and limits', () => {
   it('refuses a device that was never approved, with 403 and an audit event', async () => {
     const r = await rig({ approve: false });
 
-    await expect(r.ingest.ingest({ headers: r.sign(body), body })).rejects.toBeInstanceOf(
-      DeviceInactiveError,
-    );
+    await expect(
+      r.ingest.ingest({ headers: r.sign(body), body, sourceAddress: '203.0.113.7' }),
+    ).rejects.toBeInstanceOf(DeviceInactiveError);
     expect(r.repository.ingest.size).toBe(0);
     expect(r.audit.mock.calls[0]?.[1]).toMatchObject({
       after: { reason: INGEST_REJECTION_REASONS.deviceNotActive, deviceStatus: 'pending' },
@@ -306,17 +326,42 @@ describe('device state and limits', () => {
     const r = await rig({ ratePerMinute: 2 });
     for (let seq = 1; seq <= 2; seq += 1) {
       const batch = { events: [{ ...EVENT, seq }] };
-      await r.ingest.ingest({ headers: r.sign(batch), body: batch });
+      await r.ingest.ingest({ headers: r.sign(batch), body: batch, sourceAddress: '203.0.113.7' });
     }
 
     const batch = { events: [{ ...EVENT, seq: 3 }] };
     const error = await r.ingest
-      .ingest({ headers: r.sign(batch), body: batch })
+      .ingest({ headers: r.sign(batch), body: batch, sourceAddress: '203.0.113.7' })
       .catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(IngestRateLimitedError);
     expect((error as IngestRateLimitedError).retryAfterSeconds).toBeGreaterThan(0);
     expect(r.repository.ingest.size).toBe(2);
+  });
+});
+
+describe('pre-authentication limit', () => {
+  it('lets a stranger flooding a known key id use up only their own bucket', async () => {
+    const r = await rig({ preAuthPerMinute: 3 });
+    const body = { events: [EVENT] };
+    const forged = { ...r.sign(body), [DEVICE_HEADERS.signature]: 'A'.repeat(43) };
+
+    const attempts: unknown[] = [];
+    for (let index = 0; index < 6; index += 1) {
+      attempts.push(
+        await r.ingest
+          .ingest({ headers: forged, body, sourceAddress: '198.51.100.99' })
+          .catch((error: unknown) => error),
+      );
+    }
+    const real = await r.ingest.ingest({
+      headers: r.sign(body),
+      body,
+      sourceAddress: '203.0.113.7',
+    });
+
+    expect(attempts.filter((error) => error instanceof IngestRateLimitedError)).toHaveLength(3);
+    expect(real.results[0]?.status).toBe('accepted');
   });
 });
 
@@ -333,7 +378,9 @@ describe('payload rules', () => {
   ])('refuses a signed event that carries %s, and stores nothing', async (_label, event) => {
     const body = { events: [event] };
 
-    const error = await r.ingest.ingest({ headers: r.sign(body), body }).catch((e: unknown) => e);
+    const error = await r.ingest
+      .ingest({ headers: r.sign(body), body, sourceAddress: '203.0.113.7' })
+      .catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(AttendanceDeviceError);
     expect((error as AttendanceDeviceError).status).toBe(400);
@@ -343,22 +390,26 @@ describe('payload rules', () => {
   it('refuses a batch above the configured size and duplicate seq numbers', async () => {
     const duplicate = { events: [EVENT, EVENT] };
     await expect(
-      r.ingest.ingest({ headers: r.sign(duplicate), body: duplicate }),
+      r.ingest.ingest({
+        headers: r.sign(duplicate),
+        body: duplicate,
+        sourceAddress: '203.0.113.7',
+      }),
     ).rejects.toBeInstanceOf(AttendanceDeviceError);
 
     const big = { events: Array.from({ length: 101 }, (_unused, i) => ({ ...EVENT, seq: i + 1 })) };
-    await expect(r.ingest.ingest({ headers: r.sign(big), body: big })).rejects.toBeInstanceOf(
-      AttendanceDeviceError,
-    );
+    await expect(
+      r.ingest.ingest({ headers: r.sign(big), body: big, sourceAddress: '203.0.113.7' }),
+    ).rejects.toBeInstanceOf(AttendanceDeviceError);
     expect(r.repository.ingest.size).toBe(0);
   });
 
   it('rolls the whole batch back when one event is refused', async () => {
     const body = { events: [EVENT, { ...EVENT, seq: 2, direction: 'sideways' }] };
 
-    await expect(r.ingest.ingest({ headers: r.sign(body), body })).rejects.toBeInstanceOf(
-      AttendanceDeviceError,
-    );
+    await expect(
+      r.ingest.ingest({ headers: r.sign(body), body, sourceAddress: '203.0.113.7' }),
+    ).rejects.toBeInstanceOf(AttendanceDeviceError);
     expect(r.repository.ingest.size).toBe(0);
   });
 });

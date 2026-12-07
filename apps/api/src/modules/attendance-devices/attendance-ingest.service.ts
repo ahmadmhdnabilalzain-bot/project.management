@@ -44,6 +44,8 @@ export interface IngestRequest {
   readonly headers: Readonly<Record<string, HeaderValue>>;
   /** The parsed JSON body, exactly as sent: the signature covers its canonical form. */
   readonly body: unknown;
+  /** The caller's network address. Only keys the pre-authentication limiter; never stored or logged. */
+  readonly sourceAddress: string;
 }
 
 /** One rejection decided inside the transaction. Thrown only after the audit row is committed. */
@@ -52,7 +54,7 @@ type Outcome =
   | { readonly kind: 'rejected'; readonly reason: RejectionReason; readonly error: Error };
 
 export interface IngestGuards {
-  /** Coarse limit per claimed key id, applied before any database work. */
+  /** Coarse limit per (source address, claimed key id), applied before any database work. */
   readonly beforeAuth: FixedWindowRateLimiter;
   /** The configured per-device limit, applied once the signature has proven the device. */
   readonly perDevice: FixedWindowRateLimiter;
@@ -96,7 +98,9 @@ export class AttendanceIngestService {
     ) {
       throw new DeviceAuthenticationError('timestamp');
     }
-    const early = this.guards.beforeAuth.hit(keyId.deviceId);
+    // Keyed on the source as well: a stranger who knows a key id can only use up their own bucket,
+    // never the one the real device (on another address) draws from.
+    const early = this.guards.beforeAuth.hit(`${request.sourceAddress}|${keyId.deviceId}`);
     if (!early.allowed) {
       throw new IngestRateLimitedError(early.retryAfterSeconds);
     }

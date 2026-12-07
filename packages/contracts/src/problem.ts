@@ -36,8 +36,6 @@ export const PROBLEM_CODES = {
   uploadContentMismatch: 'UPLOAD_CONTENT_MISMATCH',
   /** 422: a concurrent request changed the attachment first; re-read it and retry. */
   attachmentStateChanged: 'ATTACHMENT_STATE_CHANGED',
-  /** 428: `If-Match` is missing on a versioned write (a client bug, not a conflict). */
-  preconditionRequired: 'PRECONDITION_REQUIRED',
   /** 429: too many requests; `Retry-After` is set. */
   rateLimited: 'RATE_LIMITED',
   /** 409: the request clashes with the current state of the resource (duplicate, illegal transition). */

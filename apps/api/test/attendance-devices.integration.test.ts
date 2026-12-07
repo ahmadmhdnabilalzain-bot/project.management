@@ -269,9 +269,9 @@ describe('tenant isolation', () => {
     const forged = { keyId: own.keyId.replace(TENANT_A, TENANT_B), secret: own.secret };
     const body = { events: [event(1)] };
 
-    await expect(ingest.ingest({ headers: signed(forged, body), body })).rejects.toBeInstanceOf(
-      DeviceAuthenticationError,
-    );
+    await expect(
+      ingest.ingest({ headers: signed(forged, body), body, sourceAddress: '203.0.113.7' }),
+    ).rejects.toBeInstanceOf(DeviceAuthenticationError);
   });
 
   it('gives the application role no read access to the ingest inbox, and no delete or truncate', async () => {
@@ -292,9 +292,17 @@ describe('signed ingest against the real database', () => {
     const device = await activeDevice();
     const first = { events: [event(1), event(2, { deviceTime: '2020-01-01T00:00:00Z' })] };
 
-    const accepted = await ingest.ingest({ headers: signed(device, first), body: first });
+    const accepted = await ingest.ingest({
+      headers: signed(device, first),
+      body: first,
+      sourceAddress: '203.0.113.7',
+    });
     const repeat = { events: [event(2), event(3)] };
-    const second = await ingest.ingest({ headers: signed(device, repeat), body: repeat });
+    const second = await ingest.ingest({
+      headers: signed(device, repeat),
+      body: repeat,
+      sourceAddress: '203.0.113.7',
+    });
 
     expect(accepted.results).toEqual([
       { seq: 1, status: 'accepted', flags: [] },
@@ -321,7 +329,9 @@ describe('signed ingest against the real database', () => {
     const body = { events: [event(1)] };
 
     const results = await Promise.all(
-      Array.from({ length: 8 }, () => ingest.ingest({ headers: signed(device, body), body })),
+      Array.from({ length: 8 }, () =>
+        ingest.ingest({ headers: signed(device, body), body, sourceAddress: '203.0.113.7' }),
+      ),
     );
 
     expect(
@@ -335,9 +345,9 @@ describe('signed ingest against the real database', () => {
     const body = { events: [event(1)] };
     const headers = { ...signed(device, body), [DEVICE_HEADERS.signature]: 'A'.repeat(43) };
 
-    await expect(ingest.ingest({ headers, body })).rejects.toBeInstanceOf(
-      DeviceAuthenticationError,
-    );
+    await expect(
+      ingest.ingest({ headers, body, sourceAddress: '203.0.113.7' }),
+    ).rejects.toBeInstanceOf(DeviceAuthenticationError);
 
     expect(await count('attendance_ingest', `device_id = '${device.id}'`)).toBe(0);
     expect(
@@ -352,11 +362,11 @@ describe('signed ingest against the real database', () => {
     const device = await activeDevice();
     const body = { events: [event(1)] };
     const headers = signed(device, body);
-    await ingest.ingest({ headers, body });
+    await ingest.ingest({ headers, body, sourceAddress: '203.0.113.7' });
 
-    await expect(ingest.ingest({ headers, body })).rejects.toBeInstanceOf(
-      DeviceAuthenticationError,
-    );
+    await expect(
+      ingest.ingest({ headers, body, sourceAddress: '203.0.113.7' }),
+    ).rejects.toBeInstanceOf(DeviceAuthenticationError);
   });
 
   it('refuses suspended and revoked devices with 403 and keeps their events out', async () => {
@@ -364,15 +374,17 @@ describe('signed ingest against the real database', () => {
     await devices.suspend(APPROVE_A, PROJECT_A1, device.id, 2, 'investigation');
     const body = { events: [event(1)] };
 
-    await expect(ingest.ingest({ headers: signed(device, body), body })).rejects.toMatchObject({
+    await expect(
+      ingest.ingest({ headers: signed(device, body), body, sourceAddress: '203.0.113.7' }),
+    ).rejects.toMatchObject({
       status: 403,
     });
     await devices.revoke(APPROVE_A, PROJECT_A1, device.id, 3, 'lost');
 
     // A revoked device's credential is retired, so it no longer authenticates at all.
-    await expect(ingest.ingest({ headers: signed(device, body), body })).rejects.toBeInstanceOf(
-      DeviceAuthenticationError,
-    );
+    await expect(
+      ingest.ingest({ headers: signed(device, body), body, sourceAddress: '203.0.113.7' }),
+    ).rejects.toBeInstanceOf(DeviceAuthenticationError);
     expect(await count('attendance_ingest', `device_id = '${device.id}'`)).toBe(0);
   });
 
@@ -380,9 +392,9 @@ describe('signed ingest against the real database', () => {
     const device = await activeDevice();
     const body = { events: [event(1, { template: 'AAAA' })] };
 
-    await expect(ingest.ingest({ headers: signed(device, body), body })).rejects.toBeInstanceOf(
-      AttendanceDeviceError,
-    );
+    await expect(
+      ingest.ingest({ headers: signed(device, body), body, sourceAddress: '203.0.113.7' }),
+    ).rejects.toBeInstanceOf(AttendanceDeviceError);
     expect(await count('attendance_ingest', `device_id = '${device.id}'`)).toBe(0);
   });
 });

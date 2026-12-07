@@ -84,6 +84,7 @@ export class FixedWindowRateLimiter {
     return { allowed: true, retryAfterSeconds: 0 };
   }
 
+  /** Drops expired windows, then evicts the oldest until there is room: the map never exceeds `maxKeys`. */
   private prune(now: number): void {
     if (this.windows.size < this.maxKeys) {
       return;
@@ -92,6 +93,13 @@ export class FixedWindowRateLimiter {
       if (now - window.startMs >= this.windowMs) {
         this.windows.delete(key);
       }
+    }
+    // Keys can come from unauthenticated callers: the cap holds even when nothing has expired.
+    for (const key of this.windows.keys()) {
+      if (this.windows.size < this.maxKeys) {
+        break;
+      }
+      this.windows.delete(key);
     }
   }
 }
