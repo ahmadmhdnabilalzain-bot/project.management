@@ -76,15 +76,16 @@ Spec 01 sections 4.2 and 4.5 say that organisation and user data are global and 
 1. **The login is global.** There is one identity-provider account (one `identity_id`) per person across all host tenants.
 2. **Directory rows are tenant-scoped.** `user`, `organisation` and `membership` rows are class TEN (Amendment 2): each has `tenant_id` and forced row-level security. A person who works for several host tenants has one identity and **one user row per tenant**. `users.identity_id` is **nullable until the person's first sign-in** (an invited user has no identity yet), and `(tenant_id, identity_id)` is unique when present.
 3. **An organisation's identity is `(emirate, trade_licence_no)`**, unique per tenant when present. It is a lookup key only and shares no data. **It is never compared across tenants.** It replaces the `registry_key` idea. An external organisation invited into a host tenant's project gets an organisation row in that tenant, and the participant row points at it.
-4. **`pm_app` never reads across tenants.** There are exactly **four global tables**: the **tenant registry**, `identity`, `identity_tenant` and the **project-to-host-tenant index** (ADR-0011 D7). None is ever read with a direct `SELECT` by `pm_app`. All four are owned by `pm_migrator` and reached only through narrow `SECURITY DEFINER` functions. `identity` holds only `(identity_id, issuer, subject, created_at)` and no personal data. `identity_tenant` and the project index are narrow indexes with the same access pattern: written by a `SECURITY DEFINER` function that uses the transaction's tenant, and read through a `SECURITY DEFINER` function that returns ids only. The tenant-registry functions are **deferred to the tenancy slice**: they must follow the same rules (`search_path = pg_catalog, pg_temp`, `EXECUTE` revoked from `PUBLIC`, no tenant argument on any write function, ids only on reads) and pass the same tests before any code path uses the registry. All four tables and all the functions go on the reviewed allow-list of the RLS fitness test, with their reasons (threat T-13 allows no unlisted `SECURITY DEFINER` function).
+4. **`pm_app` never reads across tenants.** There are exactly **four global tables**: the **tenant registry**, `identity`, `identity_tenant` and the **project-to-host-tenant index** (ADR-0011 D7). None is ever read with a direct `SELECT` by `pm_app`. All four are owned by `pm_migrator` and reached only through narrow `SECURITY DEFINER` functions. `identity` holds only `(identity_id, issuer, subject, created_at)` and no personal data. `identity_tenant` and the project index are narrow indexes with the same access pattern: written by a `SECURITY DEFINER` function that uses the transaction's tenant, and read through a `SECURITY DEFINER` function that returns ids only. Each global table has row-level security enabled with no policy and no grants, and is not `FORCE`d (see Identity discovery). The tenant-registry functions are **deferred to the tenancy slice**: they must follow the same rules (`search_path = pg_catalog, pg_temp`, `EXECUTE` revoked from `PUBLIC`, no tenant argument on any write function, ids only on reads) and pass the same tests before any code path uses the registry. All four tables and all the functions go on the reviewed allow-list of the RLS fitness test, with their reasons (threat T-13 allows no unlisted `SECURITY DEFINER` function).
 5. **Identity discovery** uses the mechanism in the next section. The login path (ADR-0011) finds the tenants of an identity without a cross-tenant read.
 6. **Cross-tenant views** (one person's My Work across host tenants) are built later at the identity layer. A request fans out to each tenant under that tenant's own scope and the results merge outside the database. A database read across tenants is never allowed.
 
 #### Identity discovery
 
-- **The index** is `identity_tenant(identity_id, tenant_id)`. It is owned by `pm_migrator` and has **no grants to `pm_app`**. It is maintained only by the tenancy module, through `SECURITY DEFINER` functions. An entry is written **at link time**, not when the user row is created, because an invited user has a null `identity_id`. It is deleted when the link is removed or the user is deleted, in the same transaction as the `identity_id` change. A user's `identity_id` and its index entry therefore change together or not at all.
-- **The `identity` table** maps a verified token to one global `identity_id`. It holds no personal data: only the issuer, the subject and a creation time. It is owned by `pm_migrator`, has row-level security enabled and **no policy**, so `pm_app` can read nothing from it even if a grant were added by mistake. Only the functions below read it, because they run as the owner.
-- **Two functions** look up and create an identity. They take no tenant, because no tenant exists yet at sign-in. Callers pass only the issuer and subject taken from a verified token (ADR-0011). `EXECUTE` goes to the **auth runtime role** only, never to `PUBLIC`.
+The global tables follow one DDL rule. Each is **owned by `pm_migrator`, has row-level security enabled with no policy, and has no grants to `pm_app`**. They are **not** `FORCE`d, because the `SECURITY DEFINER` functions run as the owner and rely on the owner's bypass. With no policy, no other role can read a row even if a grant is added by mistake.
+
+- **The `identity` table** maps a verified token to one global `identity_id`. It holds no personal data: only the issuer, the subject and a creation time.
+- **Two functions** look up and create an identity. They take no tenant, because no tenant exists yet at sign-in. Callers pass only the issuer and subject taken from a verified token (ADR-0011). `EXECUTE` goes to `pm_app`, the runtime role that ADR-0011 uses, and never to `PUBLIC`. `ensure_identity` is the one writer with no tenant context: it runs at first sign-in and writes a row that holds no tenant data.
 
 ```sql
 CREATE TABLE identity (
@@ -94,7 +95,7 @@ CREATE TABLE identity (
   created_at  timestamptz NOT NULL DEFAULT now(),
   UNIQUE (issuer, subject)
 );
-ALTER TABLE identity ENABLE ROW LEVEL SECURITY;  -- no policy: default deny for every non-owner role
+ALTER TABLE identity ENABLE ROW LEVEL SECURITY;  -- no policy, no grants, not FORCEd
 
 CREATE FUNCTION identity_for_subject(p_issuer text, p_subject text)
   RETURNS uuid
@@ -116,36 +117,67 @@ $$;
 
 REVOKE ALL ON FUNCTION identity_for_subject(text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION ensure_identity(text, text)      FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION identity_for_subject(text, text) TO pm_auth;  -- the auth runtime role; ADR-0011 names it
-GRANT EXECUTE ON FUNCTION ensure_identity(text, text)      TO pm_auth;
+GRANT EXECUTE ON FUNCTION identity_for_subject(text, text) TO pm_app;
+GRANT EXECUTE ON FUNCTION ensure_identity(text, text)      TO pm_app;
 ```
 
-- `identity_for_subject` returns the `identity_id` only, or `NULL` for an unknown subject. `ensure_identity` creates the row on first sign-in. ADR-0011 defines the session that follows: it holds `identityId`, `activeTenantId` and the `userId` of that identity in the active tenant.
-- **The write function takes no tenant argument.** It reads the tenant from `app.tenant_id` and raises if that is not set, so a caller cannot write an entry for any tenant but the one its transaction is scoped to. An unlink function, `unlink_identity_from_user`, mirrors it:
+- `identity_for_subject` returns the `identity_id` only, or `NULL` for an unknown subject. On first sign-in the auth-session module calls `ensure_identity`. ADR-0011 defines the session that follows: it holds `identityId`, `activeTenantId` and the `userId` of that identity in the active tenant.
+- **The index** is `identity_tenant(identity_id, tenant_id)`, with the DDL rule above. It is maintained only by the tenancy module, through two `SECURITY DEFINER` functions. An entry is written **at link time**, not when the user row is created, because an invited user has a null `identity_id`. It is removed when the link is removed or the user is deleted, in the same transaction as the `identity_id` change.
+- **The writers take no tenant argument.** They read the tenant from `app.tenant_id` and raise if it is not set, so a caller cannot write an entry for any tenant but the one its transaction is scoped to. `register_identity_tenant` also checks that a live user of that tenant holds the identity before it inserts, so a tenant can only index logins it really has. `unregister_identity_tenant` deletes only the transaction tenant's row, and only when no other live user of that tenant still holds the identity. The names match the migration `apps/api/drizzle/0001_tenancy_core.sql`.
 
 ```sql
-CREATE FUNCTION link_identity_to_user(p_identity_id uuid)
+CREATE FUNCTION register_identity_tenant(p_identity_id uuid)
   RETURNS void
-  LANGUAGE plpgsql SECURITY DEFINER
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE
-  v_tenant_id uuid := nullif(current_setting('app.tenant_id', true), '')::uuid;
+  v_tenant uuid := nullif(current_setting('app.tenant_id', true), '')::uuid;
 BEGIN
-  IF v_tenant_id IS NULL THEN
-    RAISE EXCEPTION 'tenant context is required';
+  IF v_tenant IS NULL THEN
+    RAISE EXCEPTION 'register_identity_tenant needs a tenant-scoped transaction' USING ERRCODE = '42501';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.users
+     WHERE tenant_id = v_tenant AND identity_id = p_identity_id AND deleted_at IS NULL
+  ) THEN
+    RAISE EXCEPTION 'no live user of this tenant holds that identity' USING ERRCODE = '23503';
   END IF;
   INSERT INTO public.identity_tenant (identity_id, tenant_id)
-  VALUES (p_identity_id, v_tenant_id)
+  VALUES (p_identity_id, v_tenant)
   ON CONFLICT DO NOTHING;
 END
 $$;
-REVOKE ALL ON FUNCTION link_identity_to_user(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION link_identity_to_user(uuid) TO pm_app;
+
+CREATE FUNCTION unregister_identity_tenant(p_identity_id uuid)
+  RETURNS void
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+  v_tenant uuid := nullif(current_setting('app.tenant_id', true), '')::uuid;
+BEGIN
+  IF v_tenant IS NULL THEN
+    RAISE EXCEPTION 'unregister_identity_tenant needs a tenant-scoped transaction' USING ERRCODE = '42501';
+  END IF;
+  DELETE FROM public.identity_tenant it
+   WHERE it.identity_id = p_identity_id
+     AND it.tenant_id = v_tenant
+     AND NOT EXISTS (
+       SELECT 1 FROM public.users u
+        WHERE u.tenant_id = v_tenant AND u.identity_id = p_identity_id AND u.deleted_at IS NULL
+     );
+END
+$$;
+
+REVOKE ALL ON FUNCTION register_identity_tenant(uuid)   FROM PUBLIC;
+REVOKE ALL ON FUNCTION unregister_identity_tenant(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION register_identity_tenant(uuid)   TO pm_app;
+GRANT EXECUTE ON FUNCTION unregister_identity_tenant(uuid) TO pm_app;
 ```
 
-- **Linking.** An identity is linked to a tenant user only by its holder. **`createUser` takes no identity id** (a strict schema rejects one with `400`), and `users.identity_id` stays null until the holder accepts. The verified token's `sub` is bound when the holder accepts a single-use invitation. The invitation is **bound to one tenant and one user**: accepting it can link only that user row, in that tenant. The invitation token is stored as a SHA-256 hash, expires, and is consumed on use. Admins never supply identity ids, and there is no email auto-linking. The link sets `users.identity_id` and inserts the `identity_tenant` row in one transaction. This closes a tenant poisoning another person's sign-in tenant list: no admin can add a tenant to someone else's list or attach someone else's login to a user row.
-- **The read path** is one function that returns tenant ids and nothing else:
+- **Linking.** An identity is linked to a tenant user only by its holder. **`createUser` takes no identity id** (a strict schema rejects one with `400`), and `users.identity_id` stays null until the holder accepts. The verified token's `sub` is bound when the holder accepts a single-use invitation. The invitation is **bound to one tenant and one user**: accepting it can link only that user row, in that tenant. The invitation token is stored as a SHA-256 hash, expires, and is consumed on use. Admins never supply identity ids, and there is no email auto-linking. The link is one transaction: the tenancy module sets `users.identity_id`, then calls `register_identity_tenant`. This closes a tenant poisoning another person's sign-in tenant list: no admin can add a tenant to someone else's list or attach someone else's login to a user row.
+- **The read path** is one function that returns tenant ids and nothing else. Its identity argument comes **only from the verified session**. Identity ids never appear in an API response, a URL or a log line.
 
 ```sql
 CREATE FUNCTION tenants_for_identity(p_identity_id uuid)
@@ -153,7 +185,7 @@ CREATE FUNCTION tenants_for_identity(p_identity_id uuid)
   LANGUAGE sql STABLE SECURITY DEFINER
   SET search_path = pg_catalog, pg_temp
 AS $$
-  SELECT tenant_id FROM public.identity_tenant WHERE identity_id = p_identity_id
+  SELECT tenant_id FROM public.identity_tenant WHERE identity_id = p_identity_id ORDER BY tenant_id
 $$;
 REVOKE ALL ON FUNCTION tenants_for_identity(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION tenants_for_identity(uuid) TO pm_app;
@@ -161,14 +193,21 @@ GRANT EXECUTE ON FUNCTION tenants_for_identity(uuid) TO pm_app;
 
 - Every `SECURITY DEFINER` function pins `search_path` with `pg_temp` last, as the PostgreSQL documentation requires ([CREATE FUNCTION, "Writing SECURITY DEFINER Functions Safely"](https://www.postgresql.org/docs/current/sql-createfunction.html), accessed 2026-12-07). `EXECUTE` is revoked from `PUBLIC` and granted to the named role only.
 - **Everything else** (tenant name, the user row, memberships) is read per tenant, under row-level security, after the caller picks a tenant from that list.
-- **Project to host tenant.** ADR-0011 (D7) needs the host tenant of a project before a tenant context exists. The project-to-host-tenant index follows the same rules as `identity_tenant`:
-  - it is owned by `pm_migrator`, with no grants to `pm_app`;
+- **Project to host tenant.** ADR-0011 (D7) needs the host tenant of a project before a tenant context exists. The project-to-host-tenant index follows the DDL rule above and these function rules:
   - the write function takes **no tenant argument**, reads `nullif(current_setting('app.tenant_id', true), '')::uuid`, and **raises if that is null**;
+  - it checks that the project row exists in the transaction tenant, and maps every failure (a missing project, a project of another tenant, an existing entry) to **one generic error**, so the function is not an existence oracle;
   - it runs in the same transaction as the project row;
-  - the read function returns ids only, with `search_path = pg_catalog, pg_temp`. An unknown and a foreign project id are indistinguishable: both return `NULL`. Project ids are random UUIDs, and calls are rate-limited because they run before a tenant is set;
-  - `EXECUTE` is revoked from `PUBLIC` and granted to `pm_app`.
+  - the read function **binds the caller**: it takes the identity id and the project id, and returns the tenant only if that identity is indexed for that tenant in `identity_tenant`. An unknown project and a foreign project both return `NULL`, and the two cases look the same. Project ids are random UUIDs, and calls are rate-limited because they run before a tenant is set;
+  - the read function returns ids only, with `search_path = pg_catalog, pg_temp`, and `EXECUTE` is revoked from `PUBLIC` and granted to `pm_app`.
 
 ```sql
+CREATE TABLE project_host_tenant (
+  project_id uuid PRIMARY KEY,
+  tenant_id  uuid NOT NULL,
+  FOREIGN KEY (tenant_id, project_id) REFERENCES projects (tenant_id, id) ON DELETE CASCADE
+);
+ALTER TABLE project_host_tenant ENABLE ROW LEVEL SECURITY;  -- no policy, no grants, not FORCEd
+
 CREATE FUNCTION register_project_host(p_project_id uuid)
   RETURNS void
   LANGUAGE plpgsql SECURITY DEFINER
@@ -178,30 +217,45 @@ DECLARE
   v_tenant_id uuid := nullif(current_setting('app.tenant_id', true), '')::uuid;
 BEGIN
   IF v_tenant_id IS NULL THEN
-    RAISE EXCEPTION 'tenant context is required';
+    RAISE EXCEPTION 'register_project_host needs a tenant-scoped transaction' USING ERRCODE = '42501';
   END IF;
-  INSERT INTO public.project_host_tenant (project_id, tenant_id)
-  VALUES (p_project_id, v_tenant_id);
+  IF NOT EXISTS (
+    SELECT 1 FROM public.projects WHERE id = p_project_id AND tenant_id = v_tenant_id
+  ) THEN
+    RAISE EXCEPTION 'project cannot be registered' USING ERRCODE = '23503';
+  END IF;
+  BEGIN
+    INSERT INTO public.project_host_tenant (project_id, tenant_id)
+    VALUES (p_project_id, v_tenant_id);
+  EXCEPTION WHEN unique_violation THEN
+    RAISE EXCEPTION 'project cannot be registered' USING ERRCODE = '23503';
+  END;
 END
 $$;
 
-CREATE FUNCTION host_tenant_for_project(p_project_id uuid)
+CREATE FUNCTION host_tenant_for_project(p_identity_id uuid, p_project_id uuid)
   RETURNS uuid
   LANGUAGE sql STABLE SECURITY DEFINER
   SET search_path = pg_catalog, pg_temp
 AS $$
-  SELECT tenant_id FROM public.project_host_tenant WHERE project_id = p_project_id
+  SELECT h.tenant_id
+    FROM public.project_host_tenant h
+   WHERE h.project_id = p_project_id
+     AND EXISTS (
+       SELECT 1 FROM public.identity_tenant it
+        WHERE it.identity_id = p_identity_id AND it.tenant_id = h.tenant_id
+     )
 $$;
 
-REVOKE ALL ON FUNCTION register_project_host(uuid)    FROM PUBLIC;
-REVOKE ALL ON FUNCTION host_tenant_for_project(uuid)  FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION register_project_host(uuid)   TO pm_app;
-GRANT EXECUTE ON FUNCTION host_tenant_for_project(uuid) TO pm_app;
+REVOKE ALL ON FUNCTION register_project_host(uuid)            FROM PUBLIC;
+REVOKE ALL ON FUNCTION host_tenant_for_project(uuid, uuid)    FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION register_project_host(uuid)         TO pm_app;
+GRANT EXECUTE ON FUNCTION host_tenant_for_project(uuid, uuid) TO pm_app;
 ```
 
 #### Test obligations for the global tables and functions
 
-Every `SECURITY DEFINER` function is on the fitness-test registry. The registry names: `ensure_identity`, `identity_for_subject`, `link_identity_to_user`, `unlink_identity_from_user`, `tenants_for_identity`, `register_project_host`, `host_tenant_for_project`, `grant_record_access`, `revoke_record_access`, and the tenant-registry functions (deferred to the tenancy slice, decision 4 above).
+Every `SECURITY DEFINER` function is on the fitness-test registry. The registry names: `ensure_identity`, `identity_for_subject`, `register_identity_tenant`, `unregister_identity_tenant`, `tenants_for_identity`, `register_project_host`, `host_tenant_for_project`, `grant_record_access`, `revoke_record_access`, and the tenant-registry functions (deferred to the tenancy slice, decision 4 above).
 
 - **Mutation tests.** Each of these mutants must make at least one test fail:
   - the function without its `SET search_path`;
@@ -211,8 +265,11 @@ Every `SECURITY DEFINER` function is on the fitness-test registry. The registry 
   - a version that returns more than ids.
 - **Negative tests.**
   - `tenants_for_identity` returns only the tenants of the identity passed in, never another person's;
-  - `host_tenant_for_project` returns `NULL` for an unknown project and for a foreign project, and the two cases look the same;
-  - `link_identity_to_user` and `register_project_host` raise when `app.tenant_id` is not set;
+  - `host_tenant_for_project` returns `NULL` for an unknown project, and `NULL` for a project whose host tenant the identity is not indexed for, and the two cases look the same;
+  - `register_identity_tenant` and `register_project_host` raise when `app.tenant_id` is not set;
+  - `register_identity_tenant` raises when no live user of the transaction tenant holds the identity;
+  - `register_project_host` gives the same error for a missing project, a project of another tenant and an existing entry;
+  - `unregister_identity_tenant` removes only the transaction tenant's row;
   - `pm_app` cannot `SELECT` from any of the four global tables;
   - `identity_for_subject` returns `NULL` for an unknown subject.
 
@@ -255,6 +312,17 @@ The leader dispatches the spec edit. Wording to apply:
 - **Negative:** duplicate company and user rows across tenants, sign-in sync for profile fields, repeated onboarding for an invited company, no database-level cross-tenant views, and two global indexes to keep consistent in the same transaction as their source rows.
 - **Follow-ups:** the spec edit above, the identity-layer design for My Work across tenants (its own ADR), and a fitness-test entry for the four global tables and the `SECURITY DEFINER` functions, and the test obligations above. ADR-0011 applies the same ruling.
 - **Revisit when:** duplicate onboarding becomes a measured adoption problem, or a customer needs a shared company profile.
+
+#### Code follow-ups
+
+The migration `apps/api/drizzle/0001_tenancy_core.sql` already creates `identity_tenant`, `register_identity_tenant`, `unregister_identity_tenant` and `tenants_for_identity`, with the names and rules above. The requirements in this amendment that the code does not yet meet are:
+
+1. `identity_tenant` is created **without row-level security**. Enable it with no policy, as the DDL rule says. The lack of grants already blocks `pm_app`.
+2. The `identity` table, `identity_for_subject` and `ensure_identity` do not exist yet.
+3. The project-to-host-tenant index, `register_project_host` and `host_tenant_for_project(p_identity_id, p_project_id)` do not exist yet, and the lookup needs rate limiting.
+4. The mutation and negative tests above, for every function in the registry, and the fitness-test allow-list entries for the four global tables and the functions.
+5. The grant functions with the null-variable raises and the participant check (Amendment 2), and the tenant-registry functions.
+6. `tenants_for_identity` callers must take the identity id only from the verified session, with a log redaction test for identity ids.
 
 ### Amendment 2: party-scope isolation in the database and policy-scope rulings (2026-12-07)
 
@@ -362,7 +430,7 @@ CREATE POLICY party_isolation ON ipc
   );
 ```
 
-- **Write path.** Grants are created and revoked only by `SECURITY DEFINER` functions with a pinned `search_path` (`pg_catalog, pg_temp`), `EXECUTE` revoked from `PUBLIC` and granted to `pm_app`, and every object it names schema-qualified. The functions are `grant_record_access` and `revoke_record_access`. Each reads the caller's context from the `app.*` variables and checks that the **calling organisation owns the record or holds its `originator` grant**. It maps `record_type` to a table through a fixed allow-list, never from input. It writes an audit event in the same transaction. Removing an organisation from a project revokes its grants in the same transaction.
+- **Write path.** Grants are created and revoked only by `SECURITY DEFINER` functions with a pinned `search_path` (`pg_catalog, pg_temp`), `EXECUTE` revoked from `PUBLIC` and granted to `pm_app`, and every object it names schema-qualified. The functions are `grant_record_access` and `revoke_record_access`. Each reads the caller's context from the `app.*` variables, **raises if `app.tenant_id`, `app.project_id` or `app.party_org_id` is null**, and checks that the **calling organisation owns the record or holds its `originator` grant** and that the **grantee is a participant in the project**. It maps `record_type` to a table through a fixed allow-list, never from input. It writes an audit event in the same transaction. Removing an organisation from a project revokes its grants in the same transaction.
 - A submittal that contractor and consultant both see has two grant rows (originator, reviewer). The contractor's internal notes on it are a PRV satellite row owned by the contractor. The consultant cannot read them, even by id.
 - The grant check is a semi-join, supported by the index `record_party_grant_org_idx` on `(tenant_id, org_id, record_type, record_id)` (in the SQL above).
 - **Write rights on a GRT row rest on the policy service.** A grantee with the `copy` role passes the `USING` clause and can read the row. That does not imply it may write. The restrictive policy limits which rows are visible, and the policy service decides which actions are allowed.
@@ -380,7 +448,7 @@ CREATE POLICY party_isolation ON ipc
 - There is **no `POLICY_DENIED` problem code**. An object the caller may not see returns `404` (D-04). Specifically: a **path id** that is missing or hidden returns `404 NOT_FOUND`. A **body id** that is missing or hidden returns `422 REFERENCE_INVALID`, with the same response and the same timing for both cases. A **forbidden action on a visible object** returns `403 FORBIDDEN`.
 - **Platform staff get no bypass** (section 6).
 
-**6. Platform staff and operators.** Nobody gets a bypass. `pm_app`, the support role and any reporting role are `NOBYPASSRLS` and subject to these policies. The schema owner `pm_migrator` is subject to them too, because every table is `FORCE`d. Support "view as" sets the three variables to the target tenant, project and organisation after the tenant has consented, writes an audit event naming both identities, and is read-only (threat T-27). Data backfills run as a named job role that sets the variables for one tenant and organisation at a time. The four global tables from Amendment 1 (tenant registry, `identity`, `identity_tenant`, project-to-host-tenant index) are the only tables outside these classes, on the reviewed allow-list.
+**6. Platform staff and operators.** Nobody gets a bypass. `pm_app`, the support role and any reporting role are `NOBYPASSRLS` and subject to these policies. The schema owner `pm_migrator` is subject to them too, because every table is `FORCE`d. Support "view as" sets the three variables to the target tenant, project and organisation after the tenant has consented, writes an audit event naming both identities, and is read-only (threat T-27). Data backfills run as a named job role that sets the variables for one tenant and organisation at a time. The four global tables from Amendment 1 (the tenant registry, `identity` and two narrow indexes) are the only tables outside these classes, on the reviewed allow-list.
 
 **7. Limits we accept.** The variables are ordinary settings, so an attacker who achieves SQL injection can set them (threat T-06). This layer limits mistakes and missed predicates. It does not replace injection prevention. Referential-integrity checks bypass row security, so every child table uses composite foreign keys that include `tenant_id` and `project_id`, and every unique index on a PRV table includes `tenant_id` and `owner_org_id`. That stops a unique-violation message from revealing another party's value.
 
