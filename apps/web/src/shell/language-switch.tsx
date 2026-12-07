@@ -11,7 +11,7 @@ export function LanguageSwitch() {
   return (
     <button
       type="button"
-      className="rounded-md border border-white/40 px-3 py-1.5 text-sm font-medium hover:bg-white/10"
+      className="min-h-9 rounded-control border border-white/40 px-3 py-1.5 text-sm font-medium hover:bg-white/10"
       lang={target}
       dir={directionOf(target)}
       aria-label={t('language.switchTo', { language: targetName })}
