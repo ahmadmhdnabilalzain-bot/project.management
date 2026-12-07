@@ -74,6 +74,7 @@ L-042 ("no rentals") answered a question about residents and occupants, so it me
 - **Soft delete.** Evidence rows (certificates, timesheets, condition reports, lift plans, weather holds) are never deleted by users. `deleted_at` is set only for a draft that was never submitted, and it keeps its number.
 - **Money** is `<name>_minor bigint` plus `currency char(3)` (glossary C-33). **Every money column in this design is in a CON table. No WSH table has a `*_minor` or `currency` column.** The fitness test of Amendment 4 fails the build if one appears.
 - **Enumerations** are `text` with a `CHECK (... IN (...))`, not native enums.
+- **Free text.** Every free-text field of a WSH table (`activity`, `description`, `reason`, `note`, `clear_reason`, `load_description`, `exclusion_zone_note`, `emergency_plan_note`, `collection_ref` notes) is written through the platform `MoneyGuard.check` (`422 MONEY_IN_TEXT`, `docs/api/conventions.md` §7.8). This module writes no check and no code of its own. CON fields are exempt.
 - **Audit.** Identifiers and hashes only (R-37). Section 7.2 lists the audited actions.
 
 ### 2.2 Table classes and visibility
@@ -89,7 +90,7 @@ The CON policy is the one of Amendment 4, written once and generated for every C
 
 ```sql
 CREATE POLICY contract_isolation ON hire_orders
-  AS RESTRICTIVE FOR ALL
+  AS RESTRICTIVE FOR ALL TO pm_app
   USING (
         tenant_id  = nullif(current_setting('app.tenant_id',  true), '')::uuid
     AND project_id = nullif(current_setting('app.project_id', true), '')::uuid
@@ -111,7 +112,7 @@ CREATE POLICY contract_isolation ON hire_orders
 CREATE INDEX hire_orders_contract_idx ON hire_orders (tenant_id, contract_id);
 ```
 
-Every CON table carries its own `contract_id`, copied from its parent at insert and held equal by a composite foreign key `(tenant_id, project_id, contract_id, parent_id)`. A child therefore cannot sit under a different contract than its parent.
+`contract_isolation` is `TO pm_app` only, so it binds the application role and never a registered job role. The job roles of section 2.2.1 are covered by their own `TO <role>` policies. Every CON table carries its own `contract_id`, copied from its parent at insert and held equal by a composite foreign key `(tenant_id, project_id, contract_id, parent_id)`. A child therefore cannot sit under a different contract than its parent.
 
 #### The contract that a hire order belongs to
 
@@ -137,35 +138,39 @@ The WSH tables are visible to everyone on the project with `plant:view`, except 
 
 #### The `visible_plant` policy (V-1 in the database)
 
-The predicate `visiblePlant(caller)` is also a database policy on the three narrowing WSH tables, `plant_timesheets`, `plant_breakdowns` and `plant_condition_reports`, so a query that skips the service layer still cannot read them. Each of these tables carries `owner_org_id`, `hirer_org_id` and `user_org_id` copied from the asset at insert. The base `tenant_isolation` and project predicates stay restrictive. The access paths are **separate permissive policies**, each a single predicate with no `OR` inside (R9):
+The predicate `visiblePlant(caller)` is also a database policy on the three narrowing WSH tables, `plant_timesheets`, `plant_breakdowns` and `plant_condition_reports`, so a query that skips the service layer still cannot read them. The base policy is the PERMISSIVE `tenant_project_scope TO pm_app` of ADR-0005. Permissive policies are OR-ed with it and would narrow nothing, so the narrowing is **one RESTRICTIVE policy `TO pm_app` per table with a single predicate and no `OR`** (R9). It reads `app.party_org_id` (the organisation the caller acts for, ADR-0005) and matches it to a visibility-set column. There is no `participants` join.
+
+Each of the three tables carries `visible_org_ids uuid[] NOT NULL`, filled by the plant handler at insert from the asset: the owner, hirer and user organisations, plus the coordinator organisations of the project (the main contractor and the HSE participant's organisation, resolved from the project's participant rows). The coordinator roles are therefore handled **inside the one predicate**, as members of the set. The handler refreshes the set when the asset's organisations or the coordinator participants change (E-07). The set holds organisation ids only, never a contract id or an amount.
 
 ```sql
-CREATE POLICY visible_plant_org ON plant_timesheets AS PERMISSIVE FOR SELECT
-  USING (EXISTS (SELECT 1 FROM participants p
-                  WHERE p.id = nullif(current_setting('app.participant_id', true), '')::uuid
-                    AND p.organisation_id = plant_timesheets.user_org_id));
-CREATE POLICY visible_plant_hirer ON plant_timesheets AS PERMISSIVE FOR SELECT
-  USING (EXISTS (SELECT 1 FROM participants p
-                  WHERE p.id = nullif(current_setting('app.participant_id', true), '')::uuid
-                    AND p.organisation_id = plant_timesheets.hirer_org_id));
--- visible_plant_owner (the supplier guest) and visible_plant_coordinator
--- (main contractor and HSE participants) follow the same one-predicate shape.
+CREATE POLICY visible_plant ON plant_timesheets
+  AS RESTRICTIVE FOR SELECT TO pm_app
+  USING (nullif(current_setting('app.party_org_id', true), '')::uuid = ANY (visible_org_ids));
+-- Generated for plant_breakdowns and plant_condition_reports from the registry.
 ```
 
-The same four policies are generated for each of the three tables from the registry. The generated test per route (V-1) runs against both the service and the database.
+An unset `app.party_org_id` gives `NULL = ANY (...)`, which is not true, so the policy fails closed. Mutation test: removing `visible_plant` from any of the three tables must make AC-32 fail (a caller outside the set reads a row). The generated test per route (V-1) runs against the service and the database.
 
 #### 2.2.1 Who may write a CON row (binding ruling)
 
-**A CON row is written only inside a transaction of a contract-party actor** (for example the hirer's confirm or reconcile step, whose session variable `app.participant_id` has a `contract_party` row on the row's contract), **or by a registered job role** that has a fitness-registry entry and mutation tests. No CON write runs as a non-party actor, and none runs as a superuser, a policy-bypassing role or an ad-hoc "system actor".
+**A CON row is written only inside a transaction of a contract-party actor** (for example the hirer's confirm or reconcile step, whose `app.participant_id` has a `contract_party` row on the row's contract), **or by a registered job role**. No CON write runs as a non-party actor, and none runs as a superuser, a policy-bypassing role or an ad-hoc "system actor".
 
-| Registered job role | Writes | Trigger | Why not the user's transaction |
-| --- | --- | --- | --- |
-| `plant_charge_writer` | `hire_timesheet_charges` | Outbox message after a timesheet is signed | The signer is the user site, often not a contract party |
-| `plant_accrual_writer` | `hire_accruals` | Monthly job | No user is present |
-| `plant_idle_cost_writer` | `plant_idle_cost_alerts` | Daily idle job, after the WSH alert exists | Same |
-| `plant_reconcile_intake` | A draft `hire_reconciliations` row | `vendor_invoice.received` (E-67) | The invoice arrives from spec 07 with no plant actor |
+A job role has no participant, so `contract_isolation` could never admit it. Each role is therefore built on the R10 pattern of ADR-0016 condition h:
 
-Each role is a database role with `INSERT` on its one table only and no `SELECT` on any other CON table. Its fitness entry names the table, the trigger and the policy predicate it satisfies. Mutation tests (S9) delete the registry entry, widen the grant and run a write as a non-party session, and each must fail. Adjustments (damage, standby, fuel recharge) are **never** created by the user site's action: a condition report or breakdown is a WSH fact, and the hirer-side party proposes the adjustment from it in its own transaction (`POST /hire-orders/{id}/adjustments`).
+1. **A `TO <role>` policy on every table the role reads or writes**, with the tenant and project predicate (`tenant_id` and `project_id` equal `app.tenant_id` and `app.project_id`) and nothing broader. A role has no policy on any other table, so under FORCE RLS it reads nothing there.
+2. **The exact grants**, listed below, and no others.
+3. **The contract is not carried in the message.** The job message holds ids only (tenant, project, and the one record id). The role resolves `contract_id` from the order row it reads, then writes it on the row it inserts. The composite foreign key of section 2.2 keeps that row under the same contract as its parent.
+4. **Session settings** are `app.tenant_id` and `app.project_id`, set from the message ids. The role never sets `app.participant_id`.
+5. **A fitness-registry entry** names each policy and grant. **Mutation tests** (S9): delete the registry entry, widen a grant, remove a `TO <role>` policy, run an insert as a non-party `pm_app` session, and show that each role **cannot read a CON table it has no policy on** (for example `plant_charge_writer` reading `hire_reconciliations`). Each must fail the build.
+
+| Registered job role | SELECT (with a `TO <role>` policy) | INSERT (with a `TO <role>` policy) | Message holds | Trigger |
+| --- | --- | --- | --- | --- |
+| `plant_charge_writer` | `plant_timesheets`, `plant_assets` (WSH), `hire_orders`, `hire_order_amendments` (CON) | `hire_timesheet_charges` | `timesheet_id` | Outbox message when a timesheet is signed |
+| `plant_accrual_writer` | `hire_orders`, `hire_timesheet_charges`, `hire_adjustments`, `plant_logs` | `hire_accruals` | `period` | Monthly job |
+| `plant_idle_cost_writer` | `plant_alert_events`, `plant_assets` (WSH), `hire_orders`, `hire_order_amendments` (CON) | `plant_idle_cost_alerts` | `alert_event_id` | After the WSH idle alert exists (section 3.5.1) |
+| `plant_reconcile_intake` | `hire_orders` | `hire_reconciliations` (a draft) | `vendor_invoice_id` | Consumer of E-67 enqueues the work (section 6.2) |
+
+`plant_charge_writer` must read orders and amendments to run `computeHireCharge`, which is why the earlier "INSERT only" form could not work. Adjustments (damage, standby, fuel recharge) are **never** created by the user site's action: a condition report, breakdown or correction is a WSH fact, and the hirer-side party proposes the adjustment from it in its own transaction (`POST /hire-orders/{id}/adjustments`).
 
 ### 2.3 Numbering
 
@@ -309,7 +314,7 @@ Constraints and indexes:
 
 - `UNIQUE (tenant_id, project_id, asset_id, work_date) WHERE deleted_at IS NULL`: one timesheet per machine per day.
 - `CHECK (status NOT IN ('signed','countersigned','locked') OR signed_by IS NOT NULL)`.
-- A `locked` row is immutable (trigger). A correction after the lock is a new `plant_timesheet_corrections` row (class WSH, append-only, `timesheet_id`, `field`, `old_value`, `new_value`, `reason`, `corrected_by`), signed the same way. In R3 a correction after the period was reconciled raises a CON adjustment through the handler. The correction row itself holds no amount.
+- A `locked` row is immutable (trigger). A correction after the lock is a new `plant_timesheet_corrections` row (class WSH, append-only, `timesheet_id`, `field`, `old_value`, `new_value`, `reason`, `corrected_by`), signed the same way. In R3 a correction after the period was reconciled raises **no** CON row. The hirer-side party proposes a `hire_adjustments` row from the WSH correction row in its own transaction (section 2.2.1). The correction row itself holds no amount.
 - Indexes: `(tenant_id, project_id, asset_id, work_date DESC)`; `(tenant_id, project_id, work_date, status)`; `(tenant_id, project_id, status) WHERE status = 'draft'` for the unsigned queue.
 
 ### 2.9 Breakdowns
@@ -359,7 +364,7 @@ Constraints and indexes:
 - `UNIQUE (tenant_id, project_id, contract_id, id)` for CON children.
 - `UNIQUE (tenant_id, ref) WHERE deleted_at IS NULL`.
 - `CHECK (planned_to >= from_date)`.
-- **Overlap is enforced per contract, never across contracts.** Two live orders of the **same** contract cannot overlap on the same machine: `EXCLUDE USING gist (tenant_id WITH =, contract_id WITH =, asset_id WITH =, daterange(from_date, planned_to, '[]') WITH &&) WHERE (asset_id IS NOT NULL AND status NOT IN ('cancelled','closed') AND deleted_at IS NULL)` (needs `btree_gist`, section 9.2, T-6). A constraint that spans contracts is deliberately absent: it would let a party learn, from a refusal, that another contract holds the machine. The cross-contract rule lives on the WSH asset instead: a machine has at most one live on-hire (`plant_assets.status`, written by the one state handler), and a second on-hire returns `422 PLANT_ALREADY_ON_HIRE`, which reveals only a fact the project already sees on the board.
+- **Overlap is enforced per contract, never across contracts.** Two live orders of the **same** contract cannot overlap on the same machine: `EXCLUDE USING gist (tenant_id WITH =, contract_id WITH =, asset_id WITH =, daterange(from_date, planned_to, '[]') WITH &&) WHERE (asset_id IS NOT NULL AND status NOT IN ('cancelled','closed') AND deleted_at IS NULL)` (needs `btree_gist`, section 9.2, T-6). A constraint that spans contracts is deliberately absent: it would let a party learn, from a refusal, that another contract holds the machine. The cross-contract rule lives on the WSH asset instead: a machine has at most one live on-hire (`plant_assets.status`, written by the one state handler), and the on-hire transaction takes `SELECT ... FOR UPDATE` on the WSH asset row before it checks the status, so two hirers cannot both pass the check, and a second on-hire returns `422 PLANT_ALREADY_ON_HIRE`, which reveals only a fact the project already sees on the board.
 - Indexes: `(tenant_id, contract_id, status)`; `(tenant_id, asset_id)`; `(tenant_id, supplier_org_id)`; one on each foreign key.
 
 #### `hire_order_amendments` (class CON, append-only)
@@ -393,7 +398,7 @@ A reconciliation compares one supplier invoice with the timesheets it should be 
 
 #### `plant_idle_cost_alerts` (class CON)
 
-The cost-bearing sibling of the WSH idle alert (section 2.18). `asset_id`, `order_id`, `contract_id`, `alert_event_id` (the WSH `plant_alert_events` row it belongs to), `idle_working_days`, `idle_cost_minor`, `currency`, `status`. It exists so that the WSH row can say "idle for 4 days" to anyone on the project while only the contract parties see "AED x".
+The cost-bearing sibling of the WSH idle alert (section 2.18). `asset_id`, `order_id`, `contract_id`, `alert_event_id` (the WSH `plant_alert_events` row it belongs to), `idle_working_days`, `idle_cost_minor`, `currency`, `status`. It is written by `plant_idle_cost_writer` **after** the WSH alert exists. A failed CON write is retried with backoff and never blocks, delays or rolls back the WSH alert. It exists so that the WSH row can say "idle for 4 days" to anyone on the project while only the contract parties see "AED x".
 
 ### 2.14 Equivalence of the two idle alerts
 
@@ -524,12 +529,12 @@ stateDiagram-v2
 | --- | --- | --- |
 | Requisition | Site engineer or foreman of the user site (`plant:create` on a requisition) | Approval on `06.plant_requisition` (project manager, then plant manager if the project has one). `fulfilled_asset_id` is set when a machine is registered against it |
 | Hire order (R3) | Hirer's commercial user, resource plant hire, action create | Contract must exist and the actor must be a party (`REFERENCE_INVALID` otherwise). `HIRE_PERIOD_OVERLAP` on an overlapping live order. Approval on `06.hire_order` against the approval matrix of the hirer |
-| On-hire | Site engineer signs the report, plant manager confirms | Needs a verified unexpired certificate for a certified category (`PLANT_CERTIFICATE_REQUIRED`, params `assetId`, `reason` of `missing`, `expired` or `unverified`) and an `on_hire` report (`ON_HIRE_REPORT_REQUIRED`). The asset moves to `OnHire`. In R3 the order moves to `on_hire` |
+| On-hire | Site engineer signs the report, plant manager confirms | Needs a verified unexpired certificate for a certified category (`PLANT_CERTIFICATE_REQUIRED`, params `assetId`, `reason` of `missing`, `expired` or `unverified`) and an `on_hire` report (`ON_HIRE_REPORT_REQUIRED`). The asset moves to `OnHire` under `SELECT ... FOR UPDATE` on the asset row (section 2.11). In R3 the order's `status` moves to `on_hire` only in the hirer's own transaction (`POST /hire-orders/{id}/mark-on-hire`, a `plant:hire` actor who is a contract party), never by a user-site engineer who may not be a party |
 | Timesheet | Operator or foreman drafts, user-site supervisor signs | 3.2.1 |
 | Breakdown | Operator, foreman or plant manager | `OPEN_BREAKDOWN_EXISTS` if one is open. If `blocks_work`, `Blockers.raise` creates a cross-party blocker so a ceiling or a lift that waits for the machine shows on the blocked party's dashboard (L-041). Resolving the breakdown calls `Blockers.resolve` |
 | Off-hire request | User site | `OFFHIRE_REQUEST_EXISTS` if one is live. Open draft timesheets are allowed but warned about |
 | Off-hire confirm | Hirer (resource plant hire, action confirm in R3, `plant:hire` in R2) | `OFFHIRE_NOTICE_NOT_MET` when `today + notice_days_for_offhire` is after `planned_collection_on` (R3 only, reads the CON order). `OFFHIRE_OPEN_TIMESHEETS` when unsigned timesheets exist |
-| Collected | Hirer with the off-hire report | `OFFHIRE_REPORT_REQUIRED` without a signed `off_hire` report. The asset moves to `Collected` then `Demobilised`. In R3 the order moves to `off_hired` |
+| Collected | Hirer with the off-hire report | `OFFHIRE_REPORT_REQUIRED` without a signed `off_hire` report. The asset moves to `Collected` then `Demobilised`. In R3 the order moves to `off_hired` in the hirer's own transaction (`POST /hire-orders/{id}/mark-off-hired`) |
 | Reconcile (R3) | QS or commercial user | 3.8 |
 
 #### 3.2.1 Timesheet rules
@@ -542,7 +547,7 @@ stateDiagram-v2
 5a. A timesheet with `hours_worked > 0` for a lifting, MEWP or forklift category needs an operator whose competency passes `Competency.check` for that machine class on `work_date` (declared mode in R2 needs a `valid_to`). Otherwise `OPERATOR_COMPETENCY_REQUIRED`, with `params.reason` and no identity number.
 6. Countersign by a guest supplier is optional. A supplier dispute moves the row to `disputed` with a reason and blocks the lock until resolved.
 7. After `locked_at`, only a signed correction row may change a value (2.8).
-8. Signing sets `last_used_on` when `hours_worked > 0` and writes the CON charge row in R3.
+8. Signing sets `last_used_on` when `hours_worked > 0` and publishes the outbox message. In R3 `plant_charge_writer` writes the charge afterwards (section 2.2.1). The signer's transaction writes no CON row.
 
 ### 3.3 Certificates and R-36
 
@@ -689,6 +694,7 @@ Interim permissions are those that exist in spec 01 §3.3 today. Section 9.3 lis
 | `GET /plant-requisitions`, `POST /plant-requisitions`, `PATCH .../{id}`, `POST .../{id}/submit`, `/cancel` | `plant:view`, `plant:create`, `plant:edit` | 200, 201 | `REFERENCE_INVALID`, `STALE_VERSION`, `REQUISITION_NOT_SUBMITTABLE` |
 | `POST /workflow/steps/{stepId}/decisions` (engine, full path under the project prefix) | the step's permission | 200 | `SEGREGATION_OF_DUTIES`, `STALE_VERSION`, `STEP_NOT_OPEN` |
 | `GET /plant-assets/{id}/condition-reports`, `POST /plant-assets/{id}/condition-reports`, `PUT .../{reportId}/items`, `POST .../{reportId}/sign` | `plant:view`, `plant:edit` (interim) | 200, 201 | `CONDITION_PHOTOS_REQUIRED`, `CONDITION_ITEM_NOTE_REQUIRED`, `FORBIDDEN` |
+| `POST /hire-orders/{id}/mark-on-hire`, `/mark-off-hired` (R3) | resource plant hire, action edit; `plant:hire` (interim) | 200 | `NOT_FOUND` (not a contract party), `ON_HIRE_REPORT_REQUIRED`, `OFFHIRE_REPORT_REQUIRED` |
 | `POST /plant-assets/{id}/on-hire` | `plant:hire` | 200 | `PLANT_CERTIFICATE_REQUIRED`, `ON_HIRE_REPORT_REQUIRED`, `PLANT_ALREADY_ON_HIRE` |
 | `GET /plant-timesheets`, `POST /plant-timesheets`, `GET .../{id}`, `PATCH .../{id}` | `plant:view`, `plant:edit` (interim) | 200, 201 | `TIMESHEET_EXISTS`, `TIMESHEET_OUTSIDE_HIRE_PERIOD`, `METER_READING_REGRESSION`, `TIMESHEET_LOCKED`, `PLANT_CERTIFICATE_REQUIRED`, `STALE_VERSION` |
 | `POST /plant-timesheets/{id}/sign`, `/countersign`, `/dispute`, `/resolve` | resource plant timesheet, actions sign, countersign, dispute | 200 | `SEGREGATION_OF_DUTIES`, `TIMESHEET_LOCKED`, `TIMESHEET_DISPUTE_REASON_REQUIRED` |
@@ -741,7 +747,7 @@ All are `422` with the code as the top-level `code` (R3). Extension members are 
 | `HIRE_PERIOD_OVERLAP` (same contract only), `HIRE_ORDER_NOT_SUBMITTABLE`, `CURRENCY_MISMATCH` | Hire order rules |
 | `RECONCILIATION_PERIOD_OPEN`, `INVOICE_ALREADY_RECONCILED`, `RECONCILIATION_LINES_UNRESOLVED` | Section 3.8 |
 
-Existing codes reused: `SEGREGATION_OF_DUTIES` (ADR-0014, never a module code), `NOT_FOUND`, `REFERENCE_INVALID`, `FORBIDDEN`, `VALIDATION_FAILED`, `PRECONDITION_REQUIRED`, `STALE_VERSION`, `STEP_NOT_OPEN`, `IDEMPOTENCY_IN_PROGRESS`, `IDEMPOTENCY_KEY_REUSED`. There is no generic `CONFLICT`, `INVALID_STATE_TRANSITION`, `BUSINESS_RULE_VIOLATION` or `POLICY_DENIED`.
+Existing codes reused: `MONEY_IN_TEXT` (platform money guard), `SEGREGATION_OF_DUTIES` (ADR-0014, never a module code), `NOT_FOUND`, `REFERENCE_INVALID`, `FORBIDDEN`, `VALIDATION_FAILED`, `PRECONDITION_REQUIRED`, `STALE_VERSION`, `STEP_NOT_OPEN`, `IDEMPOTENCY_IN_PROGRESS`, `IDEMPOTENCY_KEY_REUSED`. There is no generic `CONFLICT`, `INVALID_STATE_TRANSITION`, `BUSINESS_RULE_VIOLATION` or `POLICY_DENIED`.
 
 ## 6. Events
 
@@ -752,7 +758,7 @@ Payloads are thin: identifiers, status and small enumerations. A consumer that n
 | E-id | Event | Emitted when | Payload | Release |
 | --- | --- | --- | --- | --- |
 | E-59 | `plant_certificate.status_changed.v1` | Certificate verified, expiring or expired | `asset_id`, `category`, `cert_type`, `valid_to`, `status` (as in the integration map) | R2 (the map says R3, section 9.6) |
-| E-60 | `plant_cost.accrued.v1` | An accrual is posted | `asset_id`, `project_id`, `period`, `cost_code`. Contract-scoped: published with `commercialScope = contract`, so only subscribers acting for a contract party receive it. The consumer fetches the amount through the contract-scoped read interface, which returns nothing to a non-party | R3 |
+| E-60 | `plant_cost.accrued.v1` | An accrual is posted | `asset_id`, `project_id`, `period`, `cost_code`. Contract-scoped: published with `commercialScope = contract`. The `contract_id` travels **only inside the scoped envelope**, never in the payload, and the payload stays ids and status only. A consumer is delivered the event only if it acts for a party of that contract, and it re-reads through the contract-scoped read interface. The consumer fetches the amount through the contract-scoped read interface, which returns nothing to a non-party | R3 |
 | E-03 | `work_item.upserted.v1`, `work_item.closed.v1` | A task opens, moves or closes (timesheet to sign, certificate to verify, off-hire to confirm, lift plan step) | per the map | R2 |
 | New | `plant_asset.status_changed.v1` | Status changes | `asset_id`, `category`, `status`, `location`, `user_org` | R2 |
 | New | `lift_plan.status_changed.v1` | A lift plan is approved, activated, held, expired or closed | `lift_plan_id`, `crane_asset_id`, `ptw_id?`, `status`, `valid_to` | R2 |
@@ -769,7 +775,7 @@ Payloads are thin: identifiers, status and small enumerations. A consumer that n
 | E-02 | `workflow.sla_breached.v1` | Marks a requisition, lift plan or reconciliation overdue |
 | E-07, E-08 | `participant.status_changed.v1`, `project.status_changed.v1` | A suspended participant cannot start new actions. A closed project is read-only |
 
-Consumers dedupe on `event_id` and are idempotent (Std §11). Poison messages go to the dead-letter path (ADR-0013). The CON consumers (E-67, E-68) run under the order's contract scope.
+Consumers dedupe on `event_id` and are idempotent (Std §11). Poison messages go to the dead-letter path (ADR-0013). The E-67 and E-68 consumers are **not** CON writers. They only enqueue work for `plant_reconcile_intake`, which is a registered job role (section 2.2.1) with its own policies, and they never run under an order's contract scope.
 
 ### 6.3 Ports
 
@@ -779,6 +785,7 @@ Consumers dedupe on `event_id` and are idempotent (Std §11). Poison messages go
 | `LiftPlanGate.check(assetId, window)` (new) | Provider | Returns the approved lift plan, the person snapshots and the certificate status, or the named missing item. Consumed by the PTW module |
 | P-02 `Competency.check(workerRef, scope, date)` | Consumer | Operator, rigger and signalman competency. R2 uses declared competency with attachment |
 | `ExpiryWatch.register`, callback `onStatusChange` (staff-documents design, assumed) | Consumer | Plant certificates and plant-linked competency register here (P-6). The name and the shape are an assumption (section 9.6) |
+| `MoneyGuard.check(field, text)` | Consumer (conventions §7.8) | Free-text WSH fields (section 2.1) |
 | `Blockers.raise`, `Blockers.resolve`, `Blockers.canView` | Consumer (PR #79) | A breakdown that stops work, an expired certificate and a weather hold raise a blocker and resolve it when the cause ends. No local blocker table (R8) |
 | ADR-0017 document job (`commercialScope = contract`) | Consumer | The CON reconciliation statement for a supplier is a document job, not module code. A non-party cannot request or fetch it |
 | `NumberingService.allocateNumber` | Consumer | Section 2.3 |
