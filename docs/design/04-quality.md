@@ -31,7 +31,8 @@ This is a technical design, not a spec. It decides how spec 04's R1 quality scop
 | Work Inspection Requests: scheduling (request a slot, accept or propose another), checklists, results (Approved, Approved with comments, Rejected), comment actions, re-inspection, hold-point release, no-ITP WIRs | §5.2, R-1 to R-9, R-51, R-52, BP-6.2.1 | 2, 3.1, 5, 6 |
 | Material Inspection Requests: brand, model and batch checked against the approved submittal | §5.2, R-11, R-13, BP-6.2.2 | 2.4, 3.2 |
 | Test certificates and inspection tags from laboratories and third-party inspection agencies, record-only (L-042): uploaded by the main contractor or the consultant against a request | §3.1 (third parties), L-041, L-042 | 2.5 |
-| Authority inspections and certificates, recorded by main-contractor users because authorities never log in (L-040). They carry a `handover_prerequisite` flag for the R4 dossier checklist | L-040, L-041 | 2.5 |
+| Authority inspections on site (municipality, civil defence, the HSE authority such as OSHAD, utilities): authority, type, scheduled date, host, result, uploaded report, authority comments as actions with an owner and a due date, linked re-inspections. Authorities stay record-only (L-040) and the hosting party records them. Visible to everyone on the project, owner included (L-045). Section 2.5.1 | L-040, L-041, L-045 | 2.5.1, 3.6 |
+| Authority certificates and the handover-prerequisite flag, recorded by the contractor side because authorities never log in (L-040). They carry a `handover_prerequisite` flag for the R4 dossier checklist | L-040, L-041 | 2.5 |
 | Failed inspection raises an NCR, or a blocker through the shared `Blockers` port with a link back to the attempt (L-041) | §5.2 "Raise NCR", L-041 | 2.7, 3.3 |
 | Non-Conformance Reports: severity, responsible party, root cause category and narrative, corrective and preventive action, disposition, re-inspection, close-out, back-charge decision or estimated cost | §5.3, R-14 to R-17, BP-6.2.3 | 2.6, 3.3 |
 | Snagging and punch lists: floor-plan pins, photo and video annotation, trade assignment, contractor and consultant verification, acceptance, waiver, burn-down input | §5.7, R-44, AC-27 to AC-30, BP-15.2.1 | 2.8, 3.4 |
@@ -83,7 +84,7 @@ Classes are those of ADR-0005 Amendments 2 and 4 (PR #62), not a local reading. 
 
 | Table | Class |
 | --- | --- |
-| `inspection_requests`, `inspection_attempts`, `inspection_slots`, `inspection_checklist_items`, `wir_comment_actions`, `mir_details`, `hold_point_releases`, `external_inspection_records`, `inspection_blocker_links` | WSH |
+| `authority_inspections`, `authority_inspection_actions`, `inspection_requests`, `inspection_attempts`, `inspection_slots`, `inspection_checklist_items`, `wir_comment_actions`, `mir_details`, `hold_point_releases`, `external_inspection_records`, `inspection_blocker_links` | WSH |
 | `ncrs`, `ncr_responses`, `ncr_capas` | WSH |
 | `snag_lists`, `snags`, `snag_status_history` | WSH |
 | `ncr_costs` | CON (`contract_id NOT NULL`) |
@@ -266,7 +267,7 @@ Authorities never log in (L-040) and laboratories and TPI agencies are record-on
 | --- | --- | --- |
 | `id`, `tenant_id`, `project_id` | uuid | |
 | `ref`, `seq` | text, integer | `XIR-<project>-<seq>` (proposed code, section 9.3) |
-| `record_kind` | text NOT NULL | `authority_inspection`, `authority_certificate`, `lab_report`, `tpi_report`, `tpi_tag` |
+| `record_kind` | text NOT NULL | `authority_certificate`, `lab_report`, `tpi_report`, `tpi_tag`. Authority **inspections** are not here, they have their own table (2.5.1) |
 | `issuer_name` | text NOT NULL | The authority, laboratory or agency, as entered. No account exists for it |
 | `source_org_id` | uuid NULL | Reserved for R2 when a laboratory or TPI agency has a login. Null in R1 |
 | `reference_no` | text NULL | The issuer's own reference |
@@ -277,7 +278,33 @@ Authorities never log in (L-040) and laboratories and TPI agencies are record-on
 | `handover_prerequisite` | boolean NOT NULL DEFAULT false | True for authority inspections and certificates required for handover. Read by the R4 dossier checklist (L-041) |
 | `recorded_by`, `owner_org_id` | uuid | `owner_org_id` is the recorder's organisation |
 
-An authority inspection or certificate may be recorded only by a user of the main contractor (`CHECK` is not possible across tables, so the use case checks the participant's party type and the policy ABAC A2 enforces it). Laboratory and TPI records may be recorded by the main contractor or the consultant. A subcontractor can attach a certificate to its own request through `attachment:add` but cannot create an authority record. The files go through ADR-0007 with attachment roles `authority_certificate`, `test_certificate` and `inspection_tag`. A `failed` outcome offers, but does not force, an NCR or a blocker (section 3.3).
+An authority certificate may be recorded only by a user of the main contractor (`CHECK` is not possible across tables, so the use case checks the participant's party type and the policy ABAC A2 enforces it). Laboratory and TPI records may be recorded by the main contractor or the consultant. A subcontractor can attach a certificate to its own request through `attachment:add` but cannot create an authority record. The files go through ADR-0007 with attachment roles `authority_certificate`, `test_certificate` and `inspection_tag`. A `failed` outcome offers, but does not force, an NCR or a blocker (section 3.3).
+
+#### 2.5.1 Authority inspections (L-045)
+
+Municipality, civil defence, the HSE authority (OSHAD in Abu Dhabi) and the utilities inspect on site. Authorities stay record-only with no login (L-040). The party that hosted the inspection records it and uploads the report. Everyone on the project sees the inspection, its report and its comments, **including the owner** (L-045). The class is WSH and the tables hold no money. Unlike WIR bookings (section 2.2), there is **no involved-parties narrowing**: any project member with the view permission sees every row, because the policy service applies A1 only, and a user outside the project gets `404`.
+
+`authority_inspections` (class WSH):
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id`, `tenant_id`, `project_id`, `ref`, `seq` | | `XIR-<project>-<seq>` (proposed code, section 9.3), same series as external records |
+| `authority_kind` | text NOT NULL | `municipality`, `civil_defence`, `hse_authority`, `utility`, `other`. The specific body (Dubai Municipality, OSHAD, DEWA and so on) is `authority_name`, free entry, no account |
+| `authority_name` | text NOT NULL | |
+| `inspection_type` | text NOT NULL | For example fire-fighting systems, structural, electrical connection. Free entry in R1, a rule-pack list later |
+| `scheduled_at` | timestamptz NOT NULL | The scheduled date and time |
+| `host_org_id`, `host_user_id` | uuid NOT NULL | Who hosts the inspection on our side. `host_org_id` is also `owner_org_id`. Any contractor-side party (main contractor or a subcontractor for its package) may host |
+| `status` | text NOT NULL | `scheduled`, `held`, `result_recorded`, `cancelled` |
+| `result` | text NULL | `passed`, `passed_with_comments`, `failed`, `not_held`. Set with `status = 'result_recorded'` |
+| `result_recorded_at`, `result_recorded_by` | | |
+| `original_inspection_id` | uuid NULL | Composite self-FK. A re-inspection links to the original. A chain is followed to its root |
+| `wbs_node_id`, `location_node_id` | uuid | Same meaning as on a request. The location is required |
+| `request_id` | uuid NULL | A WIR or MIR it relates to |
+| `handover_prerequisite` | boolean NOT NULL DEFAULT false | Read by the R4 dossier checklist |
+
+`authority_inspection_actions` (class WSH): one row per authority comment. Columns: `inspection_id` (composite FK), `text`, `language`, `owner_org_id`, `owner_user_id`, `due_on date NOT NULL`, `status` (`open`, `done`, `closed`), `done_at`, `done_by`, `closed_at`, `closed_by` (the host, who confirms with the authority), `reinspection_id uuid NULL` (the re-inspection that verified it). `CHECK ((closed_by IS NULL) = (closed_at IS NULL))`. Free text must not carry prices (R7). The report is an attachment with role `authority_report`. A comment action becomes a work item (E-03) for its owner, and overdue actions escalate through the ADR-0014 timers (a template `04.authority_action` request, section 9.3). The report file has no `commercialScope`: it is a WSH attachment.
+
+An unapproved deviation found on site becomes an NCR (`source_kind` `observation` or `audit`, flag `is_unapproved_deviation`), and the NCR raises an entry in the deviation register, which the variations and deviations design owns, through a port (section 3.6).
 
 ### 2.6 NCR and CAPA
 
@@ -302,6 +329,7 @@ An authority inspection or certificate may be recorded only by a user of the mai
 | `due_at` | timestamptz | From severity (section 3.3) unless the issuer shortens it with a reason |
 | `status` | text NOT NULL | Section 3.3 |
 | `workflow_instance_id`, `close_workflow_instance_id` | uuid NULL | See section 4 |
+| `is_unapproved_deviation` | boolean NOT NULL DEFAULT false | The NCR records a deviation from the approved design, specification or method that nobody has approved (L-045). Drives the deviation-register link, section 3.6 |
 | `closed_at` | timestamptz NULL | After `closed_at` is set the use cases refuse any `UPDATE` except `effectiveness_checked_at` |
 
 `has_cost` and `backcharge_decision_recorded` are written by the one service transaction that also writes the `ncr_costs` row, and a test proves they cannot drift. The close check (section 3.3) reads `backcharge_decision_recorded` on the WSH row, **not** the CON row. This is a deviation from the review wording ("read the CON row through a contract-scoped read port"): the user who closes an NCR is often the consultant, who is not a party to the contract and so can never read the CON row, which would make the check always fail for them. The flag is not money-derivable and no definer function is needed. T-10 asks the leader to confirm.
@@ -529,6 +557,20 @@ A subcontractor sees only the snags assigned to its organisation and trade (AC-2
 
 A blocker is raised through the shared `Blockers` port (section 2.7) by a user holding the blocker permission of spec 01 U-38, on a `Rejected` attempt. Quality keeps the link and nothing else. Comment actions follow section 3.1.
 
+### 3.6 Authority inspections and the deviation register (L-045)
+
+| Transition | Permission | Scope | Rule |
+| --- | --- | --- | --- |
+| Record (scheduled) | resource `external_inspection`, action `create` (request C, interim `wir:create`) | A1, A2 (contractor-side host) | Host organisation and user required. Re-inspection needs `original_inspection_id` |
+| Edit, cancel | `external_inspection` `edit` (interim `wir:edit`) | A1, A2, A5 | Host only, until a result is recorded |
+| Mark held, record result, upload report | same | same | `result` needs the report attachment unless `not_held`. Audited |
+| Raise a comment action, mark done, close | same | A1, A2 | The owner marks done, the host closes. Closing needs a different user from the one who marked it done |
+| View | `wir:view` (interim, request C adds `external_inspection` `view`) | A1 only | Every project member, owner included |
+
+A `failed` or `passed_with_comments` result offers an NCR or a re-inspection. A re-inspection is a new row linked to the original.
+
+**Deviations.** An NCR with `is_unapproved_deviation` set calls the port `DeviationRegister.raise(tx, {ncrId, locationId, wbsNodeId, severity})` inside the NCR's transaction. The port and the register belong to the variations and deviations design (not yet written, T-11). Quality stores only the returned id in `ncr_deviation_links` (class WSH): `tenant_id`, `project_id`, `ncr_id`, `deviation_id` (no foreign key, validated through the port), `created_at`, unique on `(tenant_id, project_id, ncr_id)`. No amount crosses the port: the register's own CON rows hold any money, and the NCR cost row stays CON (section 2.2). Until the port exists the flag is stored and the link is raised later by a retry job that reads the flag.
+
 ## 4. Workflow use (ADR-0014)
 
 Quality registers its record types at boot with `registerRecordType` and never writes engine tables. A decision is an engine call, not a quality endpoint (ADR-0014 D1). The module's `RecordStateHandler` runs inside the engine's transaction and writes the quality tables, so a record and its workflow cannot disagree.
@@ -588,6 +630,7 @@ For each outcome the handler runs in the engine's transaction: updates the attem
 | `GET` and `POST /inspection-requests/{id}/comment-actions`, `POST .../comment-actions/{actionId}/done` and `/accept` | `wir:view`, `wir:edit`, `wir:approve` | 200, 201 | `FORBIDDEN` (accept by the same user who marked done) |
 | `POST /inspection-requests/{id}/ncrs` | `ncr:create`, `ncr:issue` | 201 | `INVALID_STATE_TRANSITION`, `REFERENCE_INVALID` |
 | `POST /inspection-requests/{id}/blockers` | the blocker creation permission of spec 01 (CR-5, PR #79) | 201 | `REFERENCE_INVALID`, `INVALID_STATE_TRANSITION`. Calls `Blockers.raise` and stores the link |
+| `GET` and `POST /authority-inspections`, `PATCH .../{id}`, `POST .../{id}/result`, `POST .../{id}/actions`, `POST .../{id}/actions/{actionId}/done` and `/close` | `wir:view`, then `external_inspection` actions (interim `wir:create`, `wir:edit`) | 200, 201 | `FORBIDDEN`, `REFERENCE_INVALID`, `INVALID_STATE_TRANSITION`, `AUTHORITY_REPORT_REQUIRED` |
 | `GET` and `POST /external-inspection-records`, `PATCH .../{id}` | `wir:view`, `wir:create`, `wir:edit` (interim, section 9.3) | 200, 201 | `FORBIDDEN` (a subcontractor recording an authority record), `REFERENCE_INVALID` |
 | `GET /ncrs`, `GET /ncrs/{id}`, `POST /ncrs`, `PATCH /ncrs/{id}` | `ncr:view`, `ncr:create`, `ncr:edit` | 200, 201 | `STALE_VERSION`, `INVALID_STATE_TRANSITION` |
 | `POST /ncrs/{id}/issue`, `/void`, `/acknowledge`, `/response` (RCA and CAPA), `/rectified`, `/effectiveness` | `ncr:issue`, `ncr:respond`, `ncr:verify` | 200 | `NCR_RCA_INCOMPLETE`, `INVALID_STATE_TRANSITION`, `FORBIDDEN` |
@@ -621,6 +664,7 @@ All are `422` with the code as the top-level `code`, per R3. Extension members a
 | `NCR_REINSPECTION_REQUIRED` | Close without a passed re-inspection |
 | `NCR_BACKCHARGE_DECISION_REQUIRED` | R-17 |
 | `SNAG_RECTIFICATION_PHOTO_REQUIRED` | R-44 |
+| `AUTHORITY_REPORT_REQUIRED` | A result other than `not_held` was recorded without the uploaded report |
 
 Existing codes reused: `NOT_FOUND` (404), `REFERENCE_INVALID` (422), `FORBIDDEN` (403), `VALIDATION_FAILED` (400), `PRECONDITION_REQUIRED` (428), `STALE_VERSION`, `STEP_NOT_OPEN` and `IDEMPOTENCY_IN_PROGRESS` (409), `IDEMPOTENCY_KEY_REUSED` (422). There is no generic `CONFLICT`, `BUSINESS_RULE_VIOLATION` or `POLICY_DENIED`.
 
@@ -672,11 +716,11 @@ Consumers dedupe on `event_id` and are idempotent (Std §11). Poison messages go
 
 ### 7.1 Attachments (L-016, ADR-0007)
 
-Every record takes attachments through the platform attachment link. Roles used: `checklist_photo`, `inspection_evidence`, `test_certificate`, `inspection_tag`, `authority_certificate`, `ncr_evidence`, `capa_proof`, `snag_photo`, `snag_video`, `rectification_proof`. Attachments inherit the parent's visibility (spec 01 R-17), so an NCR's evidence is as hidden as the NCR. Files are unusable until scanned (R-15). Photos keep EXIF time and position and a server receipt time (ADR-0007), which are the inputs of R-9 and R-44. The original is never modified, and `evidence:view_original` governs downloading it. Annotations are the overlay in 2.8.
+Every record takes attachments through the platform attachment link. Roles used: `checklist_photo`, `inspection_evidence`, `authority_report`, `test_certificate`, `inspection_tag`, `authority_certificate`, `ncr_evidence`, `capa_proof`, `snag_photo`, `snag_video`, `rectification_proof`. Attachments inherit the parent's visibility (spec 01 R-17), so an NCR's evidence is as hidden as the NCR. Files are unusable until scanned (R-15). Photos keep EXIF time and position and a server receipt time (ADR-0007), which are the inputs of R-9 and R-44. The original is never modified, and `evidence:view_original` governs downloading it. Annotations are the overlay in 2.8.
 
 ### 7.2 Audit (R-37)
 
-Audit entries hold identifiers and hashes only. Quality audit actions, in addition to the engine's `workflow.*` names: `wir.created`, `wir.submitted`, `wir.slot_requested`, `wir.slot_accepted`, `wir.slot_proposed`, `wir.slot_confirmed`, `wir.returned`, `wir.result_recorded`, `wir.hold_point_released`, `wir.cancelled`, `mir.result_recorded`, `external_record.created`, `ncr.drafted`, `ncr.issued`, `ncr.response_submitted`, `ncr.capa_decided`, `ncr.closed`, `ncr.cost_viewed`, `ncr.cost_changed`, `snag.logged`, `snag.assigned`, `snag.rectified`, `snag.verified`, `snag.accepted`, `snag.waived`, `quality.sod_refused`, `quality.denied`. Every entry carries `request_id`, tenant, project, record id, state before and after, actor, `acting_for`, `row_version` and, for decisions, the signature id. A view of an NCR cost writes `ncr.cost_viewed`. Free text is never copied into audit. A failed audit write aborts the transaction.
+Audit entries hold identifiers and hashes only. Quality audit actions, in addition to the engine's `workflow.*` names: `wir.created`, `wir.submitted`, `wir.slot_requested`, `wir.slot_accepted`, `wir.slot_proposed`, `wir.slot_confirmed`, `wir.returned`, `wir.result_recorded`, `wir.hold_point_released`, `wir.cancelled`, `mir.result_recorded`, `external_record.created`, `authority_inspection.recorded`, `authority_inspection.result_recorded`, `authority_inspection.action_closed`, `deviation.raised`, `ncr.drafted`, `ncr.issued`, `ncr.response_submitted`, `ncr.capa_decided`, `ncr.closed`, `ncr.cost_viewed`, `ncr.cost_changed`, `snag.logged`, `snag.assigned`, `snag.rectified`, `snag.verified`, `snag.accepted`, `snag.waived`, `quality.sod_refused`, `quality.denied`. Every entry carries `request_id`, tenant, project, record id, state before and after, actor, `acting_for`, `row_version` and, for decisions, the signature id. A view of an NCR cost writes `ncr.cost_viewed`. Free text is never copied into audit. A failed audit write aborts the transaction.
 
 ### 7.3 My Work and notifications
 
@@ -700,6 +744,7 @@ Quality offers a read interface and the agenda provider P-06. It does not push t
 
 - WIR counts by state, turnaround from submitted to result (median and 90th percentile), rejection rate and reasons, WIRs without an ITP by discipline and subcontractor, hold points open and released.
 - NCR counts by severity, status, age band, responsible organisation and root-cause category, escalations, and the delay view (NCRs with `causes_delay`, estimated delay days, affected activity), which flows up to the consultant and the client.
+- Inspection results, **internal (WIR, MIR) and authority**, for the owner's dashboard (#76): counts by result, authority and type, first-time pass rate, open authority comment actions and their age, upcoming authority inspections. Authority inspections are WSH and visible to all, so these inputs carry no viewer filtering beyond the project.
 - Snag counts by trade, location and priority, and the burn-down (open snags per day) from `snag_status_history`.
 
 Cost is never part of these inputs. Registers, certificates and exports are ADR-0017 document jobs. NCR and snag registers declare `commercialScope: none` and so can never contain a CON row. A back-charge or cost report would declare `commercialScope: contract` and is itself CON. The government format for the progress report has no verified owner template yet (handover note), so the inputs are published as a neutral read model and the report profile maps them.
@@ -726,8 +771,8 @@ Dependencies on other slices (from the handover recommendation): tenancy core, a
 | S1 Foundation | Module skeleton, the registry entries for every table (class WSH, and CON for `ncr_costs`), the shared `visibleInspections` predicate, problem codes in `packages/contracts`, calls to `NumberingService.allocateNumber` behind a port with a fake | `quality_foundation` (empty tables are added by the slices that need them) | Unit: the visibility predicate against the party matrix. Integration: two-tenant isolation. The generated route-by-route policy test. Blocked until `NumberingService` exists (T-8) |
 | S2 WIR core | `inspection_requests`, `inspection_attempts`, `inspection_checklist_items`, `inspection_slots`, draft, edit, submit checks, booking flow, cancel, queue and detail reads | `quality_inspections_core` | Unit: submit checks R-5, R-7, R-9, R-51, R-52, notice hours (pure functions). Integration: booking race (two accepts), partial unique index, list query counts and `EXPLAIN` evidence. Isolation: subcontractor of another package gets `404` |
 | S3 WIR result | Engine registration `04.wir_inspection`, state handler, `hold_point_releases`, `wir_comment_actions`, return, reject, E-27, E-28, work items, SoD | `quality_inspections_results` | Property tests: SoD for every actor pair, with delegation. Mutation check: removing the `actor_not` constraint, the domain guard or the `CHECK` each fails a test. Hold-point release by the wrong party class. R-51 block and unblock. Outbox written in the same transaction (kill after commit, replay) |
-| S4 MIR and external records | `mir_details`, MAS check, MIR registration, `external_inspection_records`, record-only certificates, authority records by main contractor only | `quality_material_external` | Unit: MAS mismatch. Policy: subcontractor cannot create an authority record. Integration: attachment roles. E-29 not emitted |
-| S5 NCR and CAPA | `ncrs` (WSH, time effect, `has_cost`), `ncr_responses`, `ncr_capas`, `ncr_costs` (CON, `contract_id`, `contract_isolation` policy), `inspection_blocker_links`, registrations `04.ncr_capa` and `04.ncr_close`, E-30, E-31, escalation, delay notice | `quality_ncr` | **Cost isolation by actor:** the consultant reads zero `ncr_costs` rows and gets `404` on the cost route, even with a forged permission (database-level test); a developer who is `employer` on the main contract and is responsible-party NCR against the main contractor **sees** the cost; a developer on a subcontract it is not party to does not; the subcontractor sees its own contract's cost. Fitness: no `*_minor` or `currency` column on `ncrs`, `has_cost` and `backcharge_decision_recorded` cannot drift from `ncr_costs`, no `SECURITY DEFINER` function, `contract_id` on `ncr_costs`, policy in both `USING` and `WITH CHECK`. SoD close: raiser and CAPA proposer. R-16, R-17 with a consultant closer. Re-inspection loop. `STALE_VERSION` through `If-Match` |
+| S4 MIR and external records | `mir_details`, MAS check, MIR registration, `external_inspection_records`, record-only certificates, `authority_inspections` and `authority_inspection_actions` (host records, report upload, comment actions, re-inspection chain), authority certificates by the contractor side only | `quality_material_external` | Unit: MAS mismatch. Policy: a consultant or developer user cannot create an authority record, every project member can read one, a user of another project gets `404`, a result without a report is refused, a re-inspection chain resolves to its root. Integration: attachment roles. E-29 not emitted |
+| S5 NCR and CAPA | `ncrs` (WSH, time effect, `has_cost`), `ncr_responses`, `ncr_capas`, `ncr_costs` (CON, `contract_id`, `contract_isolation` policy), `inspection_blocker_links`, registrations `04.ncr_capa` and `04.ncr_close`, E-30, E-31, escalation, delay notice, `is_unapproved_deviation` and `ncr_deviation_links` through the `DeviationRegister` port (fake until it exists) | `quality_ncr` | **Cost isolation by actor:** the consultant reads zero `ncr_costs` rows and gets `404` on the cost route, even with a forged permission (database-level test); a developer who is `employer` on the main contract and is responsible-party NCR against the main contractor **sees** the cost; a developer on a subcontract it is not party to does not; the subcontractor sees its own contract's cost. Fitness: no `*_minor` or `currency` column on `ncrs`, `has_cost` and `backcharge_decision_recorded` cannot drift from `ncr_costs`, no `SECURITY DEFINER` function, `contract_id` on `ncr_costs`, policy in both `USING` and `WITH CHECK`. SoD close: raiser and CAPA proposer. R-16, R-17 with a consultant closer. Re-inspection loop. `STALE_VERSION` through `If-Match` |
 | S6 Snag core | `snag_lists`, `snags`, `snag_status_history`, pin integration through `DrawingPins`, assignment, registration `04.snag`, subcontractor trade scoping | `quality_snags` | AC-27 (pin survives a new revision, tested against the spec 02 fake and then the real interface), AC-28, AC-30. Query-count test on the floor-plan list (no N+1) |
 | S7 Snag evidence and reports | R-44 rule, annotation overlay (in `documents` if absent), verify and accept, waive, burn-down read model, report inputs, search indexing (no CON content in the WSH index), P-06 provider, register jobs with `commercialScope: none` | `quality_snag_evidence` (and documents annotation table) | AC-29, annotation survives a re-render without touching the original (hash unchanged), burn-down correctness from history, search never returns a hidden record or a cost, an NCR register export contains no CON row |
 | W1 to W3 Web | Inspector queue and WIR screens; NCR screens; snag screens (floor plan, form, worklists) | none | Component tests, axe, keyboard pass, RTL and locale parity, one end-to-end journey per slice (request, inspect, raise NCR, snag round trip) |
@@ -756,6 +801,7 @@ Test discipline for every slice: injected clock and ids, deterministic data, no 
 | T-8 | `NumberingService.allocateNumber` is still a request in PR #79 (D-5). S1 is blocked until it exists. Confirm that, rather than a local sequence table |
 | T-9 | A read interface from spec 02: `DrawingPins.listForRecords(recordRefs[])` returning current position, revision and `needs_review`, batched. Without it the floor-plan view cannot avoid N+1 calls |
 | T-10 | The close check reads the WSH flag `backcharge_decision_recorded`, not the CON row, because a consultant closer is not a contract party and could never read the row (section 2.6). This differs from the review wording. Confirm. Also: R1 needs the contract header and `contract_party` (Amendment 4) before S5, although spec 05 contracts are R2. Which slice provides them in R1? |
+| T-11 | Who owns `DeviationRegister.raise` and its payload? L-045 gives it to a new variations and deviations design session. Quality needs only the call, the returned id and a thin read, and sends no money. Confirm that and the port name |
 
 ### 9.3 Catalogue requests (resource, action; nothing here is used as a permission until added)
 
@@ -764,13 +810,13 @@ The catalogue check treats a backticked `resource:action` as a used name, so eac
 | # | Resource and action | Why | Interim use |
 | --- | --- | --- | --- |
 | A | resource `wir_comment_action`, action `close` | Closing and accepting comment actions (spec 04 §13.2 item 8 already requests it) | `wir:edit` to mark done, `wir:approve` to accept |
-| C | resource `external_inspection`, actions `view`, `create`, `edit` | Only the main contractor may record authority inspections and certificates (L-040). Reusing `wir:create` would let a subcontractor ceiling hold it | `wir:view`, `wir:create`, `wir:edit` with an ABAC check on the main-contractor party |
+| C | resource `external_inspection`, actions `view`, `create`, `edit` | Authority inspections and certificates are recorded by the hosting contractor-side party, never by consultant or developer (L-040, L-045), and every project member views them. Reusing `wir:create` would let the wrong ceilings hold it | `wir:view`, `wir:create`, `wir:edit` with an ABAC check on the main-contractor party |
 | D | resource `attachment`, action `annotate` | Annotation overlay is not an attachment add (section 2.8) | `attachment:add` |
 | E | Ceiling change: add `snag:verify` to the contractor party ceiling and the QA/QC templates | Spec 04 §5.7 has the contractor QA/QC verify, but spec 01 §3.4.1 gives the contractor `snag:fix` and `snag:close`, not `snag:verify` | None. Verification by the contractor cannot be built until this lands |
 | F | Ceiling change: contractor QA/QC manager and engineer get `ncr:accept_capa` and `ncr:close` when the contractor is the issuer | Spec 04 §5.3 says the issuer accepts and closes, and the contractor issuer holds neither today | Consultant accepts and closes all NCRs |
 | G | Ceiling change: remove `ncr:view_cost` from the **consultant class and the Resident engineer role only** | PR #62 (Amendment 4b). The developer and contractor classes keep `ncr:view_cost`, scoped by the contract | The CON policy already hides the row from the consultant in the database |
 
-The earlier blocker permission request is dropped: they are spec 01's (CR-5 in PR #79). New identifiers: template key `04.ncr_close` (integration map §2, request to the leader). Numbering code `XIR` for external records (a proposal, to be checked for uniqueness across specs).
+The earlier blocker permission request is dropped: they are spec 01's (CR-5 in PR #79). New identifiers: template keys `04.ncr_close` and `04.authority_action` (overdue escalation of authority comment actions) (integration map §2, request to the leader). Numbering code `XIR` for external records (a proposal, to be checked for uniqueness across specs).
 
 ### 9.4 Event and port requests
 
@@ -781,6 +827,7 @@ The earlier blocker permission request is dropped: they are spec 01's (CR-5 in P
 | EV-3 | Blockers are registered with the register's own `ConstraintProvider` implementation (P-04), not by quality |
 | EV-4 | Integration map E-29 stays R3. If spec 06 wants MIR results earlier, say so |
 | EV-5 | Add the boolean `causes_delay` to the E-30 payload so the ADR-0015 planner can notify the consultant and the client (L-039). Thin, no amount |
+| EV-7 | The owner's dashboard (#76) consumes inspection results. Preferred route is the read interface in EV-2. If it needs a push, request one event for a recorded result (internal or authority) with ids and result only, no new event is invented here |
 | EV-6 | Replace `backcharge_ref?` and `no_backcharge` in the E-31 payload by `has_cost` (R7). Consumers fetch the decision through a contract-scoped read interface |
 
 ### 9.5 R4 optional extension, pending owner question l
@@ -789,6 +836,7 @@ Only if the owner confirms defects-liability work (defects logged by the develop
 
 ### 9.6 Unverified facts and deviations from the brief
 
+- L-045 is quoted from the leader's message. Its "party that hosted the inspection" is read as any contractor-side participant, which widens L-040's "main contractor" for authority inspections only. Confirm.
 - ADR-0005 Amendments 2 and 4 are read from PR #62, which is not merged. If its text changes, section 2.2 follows.
 - L-040 to L-044 are quoted from the leader's messages and are not on `main`, so none is checked against its ledger text.
 - ADR-0014 (PR #43), ADR-0015 (PR #59), ADR-0017 (PR #60), `docs/api/conventions.md` (PR #71) and the `Blockers` port (PR #79) are unmerged. Sections 4, 5 and 7 assume them as drafted, apart from T-4 and T-5.
