@@ -28,7 +28,16 @@
     "provisional_approvals",
     "provisional_tender",
     "provisional_variations",
-    "provisional_assistant"
+    "provisional_assistant",
+    "provisional_programme",
+    "provisional_approved_sets",
+    "provisional_handover",
+    "provisional_decisions",
+    "provisional_material_samples",
+    "provisional_ai_hints",
+    "provisional_chat",
+    "provisional_quality",
+    "provisional_attendance"
   ],
   "additionalProperties": false,
   "properties": {
@@ -1917,6 +1926,2064 @@
         }
       },
       "required": ["questions"],
+      "additionalProperties": false
+    },
+    "provisional_programme": {
+      "type": "object",
+      "properties": {
+        "baseline": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "name": {
+              "$ref": "#/$defs/text"
+            },
+            "document": {
+              "$ref": "#/$defs/id"
+            },
+            "import_format": {
+              "enum": [
+                "csv"
+              ]
+            },
+            "loaded_by": {
+              "$ref": "#/$defs/id"
+            },
+            "loaded_day": {
+              "$ref": "#/$defs/day"
+            },
+            "locked_day": {
+              "$ref": "#/$defs/day"
+            },
+            "approval_mode": {
+              "enum": [
+                "approve",
+                "acknowledge"
+              ]
+            },
+            "preparer_company": {
+              "$ref": "#/$defs/id"
+            },
+            "approver_company": {
+              "$ref": "#/$defs/id"
+            },
+            "approved_day": {
+              "$ref": "#/$defs/day"
+            },
+            "data_day": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 0
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "document",
+            "import_format",
+            "loaded_by",
+            "loaded_day",
+            "locked_day",
+            "approval_mode",
+            "preparer_company",
+            "approver_company",
+            "approved_day",
+            "data_day"
+          ],
+          "additionalProperties": false
+        },
+        "activities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "wbs_code": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}\\.\\d{2}$"
+              },
+              "work_package": {
+                "$ref": "#/$defs/id"
+              },
+              "name": {
+                "$ref": "#/$defs/text"
+              },
+              "weight_pct": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "planned_start_day": {
+                "$ref": "#/$defs/day"
+              },
+              "planned_finish_day": {
+                "$ref": "#/$defs/day"
+              },
+              "actual_start_day": {
+                "$ref": "#/$defs/day_or_null"
+              },
+              "actual_finish_day": {
+                "$ref": "#/$defs/day_or_null"
+              },
+              "progress_pct": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "responsible_company": {
+                "$ref": "#/$defs/id"
+              },
+              "milestone": {
+                "$ref": "#/$defs/id_or_null"
+              }
+            },
+            "required": [
+              "id",
+              "wbs_code",
+              "work_package",
+              "name",
+              "weight_pct",
+              "planned_start_day",
+              "planned_finish_day",
+              "actual_start_day",
+              "actual_finish_day",
+              "progress_pct",
+              "responsible_company",
+              "milestone"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 15
+        },
+        "alerts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "activity": {
+                "$ref": "#/$defs/id"
+              },
+              "rule": {
+                "enum": [
+                  "activity.start_late",
+                  "activity.finish_late"
+                ]
+              },
+              "severity": {
+                "enum": [
+                  "watch",
+                  "at_risk",
+                  "missed"
+                ]
+              },
+              "days_late": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2000
+              },
+              "responsible_company": {
+                "$ref": "#/$defs/id"
+              },
+              "raised_day": {
+                "$ref": "#/$defs/day"
+              }
+            },
+            "required": [
+              "id",
+              "activity",
+              "rule",
+              "severity",
+              "days_late",
+              "responsible_company",
+              "raised_day"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "baseline",
+        "activities",
+        "alerts"
+      ],
+      "additionalProperties": false
+    },
+    "provisional_approved_sets": {
+      "type": "object",
+      "properties": {
+        "sets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "name": {
+                "$ref": "#/$defs/text"
+              },
+              "kind": {
+                "enum": [
+                  "authority_approved"
+                ]
+              },
+              "discipline": {
+                "enum": [
+                  "architecture",
+                  "structure",
+                  "mep",
+                  "elv"
+                ]
+              },
+              "approval": {
+                "$ref": "#/$defs/id"
+              },
+              "authority_company": {
+                "$ref": "#/$defs/id"
+              },
+              "authority_reference": {
+                "type": "string",
+                "pattern": "^999-[A-Z]{3}-\\d{4}$"
+              },
+              "stamp_day": {
+                "$ref": "#/$defs/day"
+              },
+              "status": {
+                "enum": [
+                  "draft",
+                  "frozen"
+                ]
+              },
+              "frozen_by": {
+                "$ref": "#/$defs/id"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "kind",
+              "discipline",
+              "approval",
+              "authority_company",
+              "authority_reference",
+              "stamp_day",
+              "status",
+              "frozen_by"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "set": {
+                "$ref": "#/$defs/id"
+              },
+              "item_kind": {
+                "enum": [
+                  "drawing",
+                  "specification"
+                ]
+              },
+              "sheet_ref": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}-[A-Z]{2}-\\d{3}$"
+              },
+              "stamped_revision": {
+                "type": "string",
+                "pattern": "^[A-Z0-9]{1,2}$"
+              },
+              "register_document": {
+                "$ref": "#/$defs/id"
+              },
+              "status": {
+                "enum": [
+                  "current",
+                  "superseded"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "set",
+              "item_kind",
+              "sheet_ref",
+              "stamped_revision",
+              "register_document",
+              "status"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "baseline_links": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "submittal": {
+                "$ref": "#/$defs/id"
+              },
+              "item": {
+                "$ref": "#/$defs/id"
+              },
+              "relation": {
+                "enum": [
+                  "develops",
+                  "supersedes",
+                  "references"
+                ]
+              },
+              "note": {
+                "$ref": "#/$defs/text"
+              }
+            },
+            "required": [
+              "id",
+              "submittal",
+              "item",
+              "relation",
+              "note"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "sets",
+        "items",
+        "baseline_links"
+      ],
+      "additionalProperties": false
+    },
+    "provisional_handover": {
+      "type": "object",
+      "properties": {
+        "settings": {
+          "type": "object",
+          "properties": {
+            "sectional_handover": {
+              "type": "boolean"
+            },
+            "weights_bp": {
+              "type": "object",
+              "properties": {
+                "authority": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000
+                },
+                "package": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000
+                },
+                "quality": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000
+                }
+              },
+              "required": [
+                "authority",
+                "package",
+                "quality"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "sectional_handover",
+            "weights_bp"
+          ],
+          "additionalProperties": false
+        },
+        "meter_inputs": {
+          "type": "object",
+          "properties": {
+            "authority": {
+              "type": "object",
+              "properties": {
+                "coverage": {
+                  "enum": [
+                    "verified",
+                    "partial",
+                    "none"
+                  ]
+                },
+                "counted": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 500
+                },
+                "met": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 500
+                },
+                "waived": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 500
+                }
+              },
+              "required": [
+                "coverage",
+                "counted",
+                "met",
+                "waived"
+              ],
+              "additionalProperties": false
+            },
+            "quality": {
+              "type": "object",
+              "properties": {
+                "hold_points_total": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 5000
+                },
+                "hold_points_released": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 5000
+                },
+                "critical_snags_total": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 5000
+                },
+                "critical_snags_accepted": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 5000
+                }
+              },
+              "required": [
+                "hold_points_total",
+                "hold_points_released",
+                "critical_snags_total",
+                "critical_snags_accepted"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "authority",
+            "quality"
+          ],
+          "additionalProperties": false
+        },
+        "expected_meter": {
+          "type": "object",
+          "properties": {
+            "readiness_bp": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "blocking_count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "waived_units": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "days_to_handover": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2000
+            }
+          },
+          "required": [
+            "readiness_bp",
+            "blocking_count",
+            "waived_units",
+            "days_to_handover"
+          ],
+          "additionalProperties": false
+        },
+        "toc": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "scope": {
+              "enum": [
+                "project",
+                "section"
+              ]
+            },
+            "status": {
+              "enum": [
+                "draft"
+              ]
+            },
+            "contract": {
+              "$ref": "#/$defs/id"
+            },
+            "issuer_company": {
+              "$ref": "#/$defs/id"
+            },
+            "handover_milestone": {
+              "$ref": "#/$defs/id"
+            }
+          },
+          "required": [
+            "id",
+            "scope",
+            "status",
+            "contract",
+            "issuer_company",
+            "handover_milestone"
+          ],
+          "additionalProperties": false
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "ref": {
+                "type": "string",
+                "pattern": "^CLO-LH-\\d{4}$"
+              },
+              "category": {
+                "enum": [
+                  "om_manual",
+                  "as_built_drawing",
+                  "test_commissioning_certificate",
+                  "warranty_guarantee",
+                  "asset_register",
+                  "training_record",
+                  "spare_parts",
+                  "keys",
+                  "other"
+                ]
+              },
+              "title": {
+                "$ref": "#/$defs/text"
+              },
+              "system_label": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[a-z_]+$"
+              },
+              "provider_company": {
+                "$ref": "#/$defs/id"
+              },
+              "via_company": {
+                "$ref": "#/$defs/id_or_null"
+              },
+              "reviewer_company": {
+                "$ref": "#/$defs/id"
+              },
+              "status": {
+                "enum": [
+                  "draft",
+                  "in_review",
+                  "returned",
+                  "accepted",
+                  "waived",
+                  "reopened"
+                ]
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "due_day": {
+                "$ref": "#/$defs/day"
+              },
+              "last_change_day": {
+                "$ref": "#/$defs/day"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "required": [
+              "id",
+              "ref",
+              "category",
+              "title",
+              "system_label",
+              "provider_company",
+              "via_company",
+              "reviewer_company",
+              "status",
+              "required",
+              "due_day",
+              "last_change_day",
+              "note"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 35
+        }
+      },
+      "required": [
+        "settings",
+        "meter_inputs",
+        "expected_meter",
+        "toc",
+        "items"
+      ],
+      "additionalProperties": false
+    },
+    "provisional_decisions": {
+      "type": "object",
+      "properties": {
+        "settings": {
+          "type": "object",
+          "properties": {
+            "default_lead_time_working_days": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 365
+            },
+            "min_response_working_days": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 30
+            }
+          },
+          "required": [
+            "default_lead_time_working_days",
+            "min_response_working_days"
+          ],
+          "additionalProperties": false
+        },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "ref": {
+                "type": "string",
+                "pattern": "^DEC-LH-\\d{4}$"
+              },
+              "title": {
+                "$ref": "#/$defs/text"
+              },
+              "category": {
+                "enum": [
+                  "finish_selection",
+                  "design_choice",
+                  "scope_choice",
+                  "information_needed",
+                  "other"
+                ]
+              },
+              "response_kind": {
+                "enum": [
+                  "choice",
+                  "answer"
+                ]
+              },
+              "source_kind": {
+                "enum": [
+                  "rfi",
+                  "submittal",
+                  "meeting_item",
+                  "manual"
+                ]
+              },
+              "source_ref": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[a-z_]+:[a-z][a-z0-9-]{1,40}$"
+              },
+              "raised_by": {
+                "$ref": "#/$defs/id"
+              },
+              "affected_company": {
+                "$ref": "#/$defs/id"
+              },
+              "addressed_company": {
+                "$ref": "#/$defs/id"
+              },
+              "status": {
+                "enum": [
+                  "draft",
+                  "open",
+                  "returned",
+                  "decided",
+                  "withdrawn"
+                ]
+              },
+              "raised_day": {
+                "$ref": "#/$defs/day"
+              },
+              "due_day": {
+                "$ref": "#/$defs/day"
+              },
+              "due_basis": {
+                "enum": [
+                  "programme_derived",
+                  "manual"
+                ]
+              },
+              "due_reason_code": {
+                "enum": [
+                  "no_programme_link",
+                  "agreed_in_meeting",
+                  "authority_deadline",
+                  "contract_deadline",
+                  "other",
+                  null
+                ]
+              },
+              "lead_time_working_days": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 365
+              },
+              "effect_areas": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "programme",
+                    "cost",
+                    "quality",
+                    "safety",
+                    "authority"
+                  ]
+                },
+                "minItems": 1
+              },
+              "critical_to_handover": {
+                "type": "boolean"
+              },
+              "late_effect_text": {
+                "$ref": "#/$defs/text"
+              },
+              "overdue_since_day": {
+                "$ref": "#/$defs/day_or_null"
+              },
+              "blocker": {
+                "$ref": "#/$defs/id_or_null"
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "option_no": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 10
+                    },
+                    "label": {
+                      "$ref": "#/$defs/text"
+                    },
+                    "recommended": {
+                      "type": "boolean"
+                    },
+                    "approved_sample": {
+                      "$ref": "#/$defs/id_or_null"
+                    }
+                  },
+                  "required": [
+                    "option_no",
+                    "label",
+                    "recommended",
+                    "approved_sample"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 2
+              },
+              "selected_option": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "maximum": 10
+              },
+              "decided_by": {
+                "$ref": "#/$defs/id_or_null"
+              },
+              "decided_day": {
+                "$ref": "#/$defs/day_or_null"
+              },
+              "decided_late_working_days": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 365
+              }
+            },
+            "required": [
+              "id",
+              "ref",
+              "title",
+              "category",
+              "response_kind",
+              "source_kind",
+              "source_ref",
+              "raised_by",
+              "affected_company",
+              "addressed_company",
+              "status",
+              "raised_day",
+              "due_day",
+              "due_basis",
+              "due_reason_code",
+              "lead_time_working_days",
+              "effect_areas",
+              "critical_to_handover",
+              "late_effect_text",
+              "overdue_since_day",
+              "blocker",
+              "options",
+              "selected_option",
+              "decided_by",
+              "decided_day",
+              "decided_late_working_days"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 2
+        },
+        "owner_brief": {
+          "type": "object",
+          "properties": {
+            "schedule": {
+              "type": "object",
+              "properties": {
+                "cadence": {
+                  "enum": [
+                    "weekly"
+                  ]
+                },
+                "weekday": {
+                  "enum": [
+                    "monday"
+                  ]
+                },
+                "local_time": {
+                  "type": "string",
+                  "pattern": "^\\d{2}:\\d{2}$"
+                },
+                "time_zone": {
+                  "enum": [
+                    "Asia/Dubai"
+                  ]
+                },
+                "next_working_day_on_holiday": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "cadence",
+                "weekday",
+                "local_time",
+                "time_zone",
+                "next_working_day_on_holiday"
+              ],
+              "additionalProperties": false
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "top_n": {
+                  "type": "integer",
+                  "minimum": 3,
+                  "maximum": 10
+                },
+                "look_ahead_days": {
+                  "enum": [
+                    7,
+                    14,
+                    30
+                  ]
+                }
+              },
+              "required": [
+                "top_n",
+                "look_ahead_days"
+              ],
+              "additionalProperties": false
+            },
+            "recipients": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/id"
+              },
+              "minItems": 1
+            },
+            "expected_brief": {
+              "type": "object",
+              "properties": {
+                "decisions_open": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 500
+                },
+                "decisions_overdue": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 500
+                },
+                "approvals_waiting": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 500
+                },
+                "progress_alerts_open": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 500
+                },
+                "open_blockers": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 500
+                },
+                "latest_minutes": {
+                  "$ref": "#/$defs/id"
+                },
+                "open_deviations": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 500
+                },
+                "upcoming_inspections": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 500
+                },
+                "open_authority_comments": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 500
+                }
+              },
+              "required": [
+                "decisions_open",
+                "decisions_overdue",
+                "approvals_waiting",
+                "progress_alerts_open",
+                "open_blockers",
+                "latest_minutes",
+                "open_deviations",
+                "upcoming_inspections",
+                "open_authority_comments"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "schedule",
+            "params",
+            "recipients",
+            "expected_brief"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "settings",
+        "decisions",
+        "owner_brief"
+      ],
+      "additionalProperties": false
+    },
+    "provisional_material_samples": {
+      "type": "object",
+      "properties": {
+        "samples": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "ref": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^SUB-LH-SMP-\\d{4}$"
+              },
+              "title": {
+                "$ref": "#/$defs/text"
+              },
+              "category": {
+                "type": "string",
+                "pattern": "^[a-z_]+$"
+              },
+              "system": {
+                "type": "string",
+                "pattern": "^[a-z_]+$"
+              },
+              "manufacturer": {
+                "$ref": "#/$defs/text"
+              },
+              "supplier_company": {
+                "$ref": "#/$defs/id_or_null"
+              },
+              "model_ref": {
+                "$ref": "#/$defs/text"
+              },
+              "spec_section": {
+                "type": "string",
+                "pattern": "^\\d{2} \\d{2} \\d{2}$"
+              },
+              "boq_item_ref": {
+                "$ref": "#/$defs/text"
+              },
+              "responsible_company": {
+                "$ref": "#/$defs/id"
+              },
+              "submitted_by": {
+                "$ref": "#/$defs/id"
+              },
+              "status": {
+                "enum": [
+                  "in_review",
+                  "approved",
+                  "rejected"
+                ]
+              },
+              "submitted_day": {
+                "$ref": "#/$defs/day"
+              },
+              "reviewer_company": {
+                "$ref": "#/$defs/id"
+              },
+              "approved_day": {
+                "$ref": "#/$defs/day_or_null"
+              },
+              "review_code": {
+                "enum": [
+                  "A",
+                  "B",
+                  "C",
+                  "D",
+                  null
+                ]
+              },
+              "conditions_text": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "seal_tag_ref": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "areas": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/text"
+                },
+                "minItems": 1
+              },
+              "custody": {
+                "type": "object",
+                "properties": {
+                  "place_kind": {
+                    "enum": [
+                      "sample_room",
+                      "sample_board",
+                      "site_store"
+                    ]
+                  },
+                  "place_text": {
+                    "$ref": "#/$defs/text"
+                  },
+                  "holder_company": {
+                    "$ref": "#/$defs/id"
+                  }
+                },
+                "required": [
+                  "place_kind",
+                  "place_text",
+                  "holder_company"
+                ],
+                "additionalProperties": false
+              },
+              "published": {
+                "type": "boolean"
+              },
+              "photos": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "as_submitted",
+                        "as_approved"
+                      ]
+                    },
+                    "file_ref": {
+                      "type": "string",
+                      "pattern": "^placeholder:[a-z0-9:-]+$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "file_ref"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "id",
+              "ref",
+              "title",
+              "category",
+              "system",
+              "manufacturer",
+              "supplier_company",
+              "model_ref",
+              "spec_section",
+              "boq_item_ref",
+              "responsible_company",
+              "submitted_by",
+              "status",
+              "submitted_day",
+              "reviewer_company",
+              "approved_day",
+              "review_code",
+              "conditions_text",
+              "seal_tag_ref",
+              "areas",
+              "custody",
+              "published",
+              "photos"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 4
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "number": {
+                "type": "string",
+                "pattern": "^MCK-LH-\\d{4}$"
+              },
+              "sample": {
+                "$ref": "#/$defs/id"
+              },
+              "location": {
+                "$ref": "#/$defs/text"
+              },
+              "checked_by": {
+                "$ref": "#/$defs/id"
+              },
+              "checked_day": {
+                "$ref": "#/$defs/day"
+              },
+              "result": {
+                "enum": [
+                  "matches",
+                  "differs"
+                ]
+              },
+              "differs_aspects": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "manufacturer",
+                    "model",
+                    "colour",
+                    "finish",
+                    "size"
+                  ]
+                },
+                "minItems": 0
+              },
+              "note": {
+                "$ref": "#/$defs/text"
+              },
+              "deviation_status": {
+                "enum": [
+                  "raised",
+                  "under_review",
+                  "awaiting_owner",
+                  "decided",
+                  null
+                ]
+              },
+              "deviation_severity": {
+                "enum": [
+                  "minor",
+                  "major",
+                  "critical",
+                  null
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "sample",
+              "location",
+              "checked_by",
+              "checked_day",
+              "result",
+              "differs_aspects",
+              "note",
+              "deviation_status",
+              "deviation_severity"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "samples",
+        "checks"
+      ],
+      "additionalProperties": false
+    },
+    "provisional_ai_hints": {
+      "type": "object",
+      "properties": {
+        "demo": {
+          "type": "object",
+          "properties": {
+            "adapter": {
+              "enum": [
+                "fake"
+              ]
+            },
+            "classes_enabled": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "a"
+                ]
+              },
+              "minItems": 1
+            },
+            "checks_enabled": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^R1-\\d{2}$"
+              },
+              "minItems": 1
+            },
+            "class_b_enabled": {
+              "type": "boolean"
+            },
+            "code_citations_enabled": {
+              "type": "boolean"
+            },
+            "label": {
+              "$ref": "#/$defs/text"
+            }
+          },
+          "required": [
+            "adapter",
+            "classes_enabled",
+            "checks_enabled",
+            "class_b_enabled",
+            "code_citations_enabled",
+            "label"
+          ],
+          "additionalProperties": false
+        },
+        "sheets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "sheet_no": {
+                "type": "string",
+                "pattern": "^PLT-[A-Z]{3}-\\d{3}$"
+              },
+              "title": {
+                "$ref": "#/$defs/text"
+              },
+              "submittal": {
+                "$ref": "#/$defs/id"
+              },
+              "document": {
+                "$ref": "#/$defs/id_or_null"
+              },
+              "planted_defect": {
+                "enum": [
+                  "revision_mismatch",
+                  "missing_sheet_callout",
+                  "undefined_symbol",
+                  null
+                ]
+              },
+              "title_block_revision": {
+                "type": "string",
+                "pattern": "^[A-Z0-9]{1,2}$"
+              },
+              "revision_table": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^[A-Z0-9]{1,2}$"
+                    },
+                    "day": {
+                      "$ref": "#/$defs/day"
+                    }
+                  },
+                  "required": [
+                    "revision",
+                    "day"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1
+              },
+              "sheet_index": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/text"
+                },
+                "minItems": 1
+              },
+              "callouts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/id"
+                    },
+                    "text": {
+                      "$ref": "#/$defs/text"
+                    },
+                    "target_sheet": {
+                      "type": "string",
+                      "pattern": "^PLT-[A-Z]{3}-\\d{3}$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "text",
+                    "target_sheet"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 0
+              },
+              "legend": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/text"
+                },
+                "minItems": 1
+              },
+              "symbols_used": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/text"
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "id",
+              "sheet_no",
+              "title",
+              "submittal",
+              "document",
+              "planted_defect",
+              "title_block_revision",
+              "revision_table",
+              "sheet_index",
+              "callouts",
+              "legend",
+              "symbols_used"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 4
+        },
+        "expected_hints": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "sheet": {
+                "$ref": "#/$defs/id"
+              },
+              "check_id": {
+                "type": "string",
+                "pattern": "^R1-\\d{2}$"
+              },
+              "kind": {
+                "enum": [
+                  "revision_mismatch",
+                  "missing_sheet_callout",
+                  "undefined_symbol"
+                ]
+              },
+              "subject": {
+                "$ref": "#/$defs/text"
+              },
+              "message": {
+                "$ref": "#/$defs/text"
+              },
+              "confidence": {
+                "enum": [
+                  "high",
+                  "medium",
+                  "low"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "sheet",
+              "check_id",
+              "kind",
+              "subject",
+              "message",
+              "confidence"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "demo",
+        "sheets",
+        "expected_hints"
+      ],
+      "additionalProperties": false
+    },
+    "provisional_chat": {
+      "type": "object",
+      "properties": {
+        "reach_rule": {
+          "type": "object",
+          "properties": {
+            "profile": {
+              "enum": [
+                "off",
+                "linked"
+              ]
+            },
+            "demo_only": {
+              "type": "boolean"
+            },
+            "owner_question": {
+              "enum": [
+                "j"
+              ]
+            },
+            "set_by": {
+              "$ref": "#/$defs/id"
+            },
+            "set_day": {
+              "$ref": "#/$defs/day"
+            },
+            "links": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "same_org",
+                  "contract",
+                  "appointment",
+                  "supervision",
+                  "client_channel"
+                ]
+              },
+              "minItems": 1
+            },
+            "sub_may_message_client": {
+              "type": "boolean"
+            },
+            "sub_may_message_consultant": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "profile",
+            "demo_only",
+            "owner_question",
+            "set_by",
+            "set_day",
+            "links",
+            "sub_may_message_client",
+            "sub_may_message_consultant"
+          ],
+          "additionalProperties": false
+        },
+        "threads": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "kind": {
+                "enum": [
+                  "record_thread"
+                ]
+              },
+              "scope": {
+                "enum": [
+                  "shared",
+                  "party_internal"
+                ]
+              },
+              "record": {
+                "$ref": "#/$defs/ref"
+              },
+              "title": {
+                "$ref": "#/$defs/text"
+              },
+              "messages": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/id"
+                    },
+                    "author": {
+                      "$ref": "#/$defs/id"
+                    },
+                    "sent_day": {
+                      "$ref": "#/$defs/day"
+                    },
+                    "body": {
+                      "$ref": "#/$defs/text"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "author",
+                    "sent_day",
+                    "body"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "scope",
+              "record",
+              "title",
+              "messages"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "channels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "kind": {
+                "enum": [
+                  "channel"
+                ]
+              },
+              "name": {
+                "$ref": "#/$defs/text"
+              },
+              "membership_rule": {
+                "type": "object",
+                "properties": {
+                  "party_types": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/text"
+                    },
+                    "minItems": 1
+                  }
+                },
+                "required": [
+                  "party_types"
+                ],
+                "additionalProperties": false
+              },
+              "members": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/id"
+                },
+                "minItems": 1
+              },
+              "messages": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/id"
+                    },
+                    "author": {
+                      "$ref": "#/$defs/id"
+                    },
+                    "sent_day": {
+                      "$ref": "#/$defs/day"
+                    },
+                    "body": {
+                      "$ref": "#/$defs/text"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "author",
+                    "sent_day",
+                    "body"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "name",
+              "membership_rule",
+              "members",
+              "messages"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "reach_rule",
+        "threads",
+        "channels"
+      ],
+      "additionalProperties": false
+    },
+    "provisional_quality": {
+      "type": "object",
+      "properties": {
+        "ncrs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "ref": {
+                "type": "string",
+                "pattern": "^NCR-LH-\\d{4}$"
+              },
+              "source_kind": {
+                "enum": [
+                  "wir",
+                  "mir",
+                  "audit",
+                  "sample_mismatch"
+                ]
+              },
+              "category": {
+                "type": "string",
+                "pattern": "^[a-z_]+$"
+              },
+              "severity": {
+                "enum": [
+                  "minor",
+                  "major",
+                  "critical"
+                ]
+              },
+              "description": {
+                "$ref": "#/$defs/text"
+              },
+              "location": {
+                "$ref": "#/$defs/text"
+              },
+              "responsible_company": {
+                "$ref": "#/$defs/id"
+              },
+              "contract": {
+                "$ref": "#/$defs/id"
+              },
+              "issuer_company": {
+                "$ref": "#/$defs/id"
+              },
+              "raised_by": {
+                "$ref": "#/$defs/id"
+              },
+              "status": {
+                "enum": [
+                  "draft",
+                  "issued",
+                  "acknowledged",
+                  "responded",
+                  "accepted",
+                  "closed",
+                  "void"
+                ]
+              },
+              "raised_day": {
+                "$ref": "#/$defs/day"
+              },
+              "due_day": {
+                "$ref": "#/$defs/day"
+              },
+              "causes_delay": {
+                "type": "boolean"
+              },
+              "delay_days_estimate": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 365
+              },
+              "affected_work_package": {
+                "$ref": "#/$defs/id_or_null"
+              },
+              "cost_state": {
+                "enum": [
+                  "not_assessed",
+                  "none",
+                  "pending_decision",
+                  "decided"
+                ]
+              },
+              "disposition": {
+                "enum": [
+                  "rework",
+                  "use_as_is",
+                  "repair",
+                  "reject",
+                  null
+                ]
+              },
+              "closed_day": {
+                "$ref": "#/$defs/day_or_null"
+              }
+            },
+            "required": [
+              "id",
+              "ref",
+              "source_kind",
+              "category",
+              "severity",
+              "description",
+              "location",
+              "responsible_company",
+              "contract",
+              "issuer_company",
+              "raised_by",
+              "status",
+              "raised_day",
+              "due_day",
+              "causes_delay",
+              "delay_days_estimate",
+              "affected_work_package",
+              "cost_state",
+              "disposition",
+              "closed_day"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "ncrs"
+      ],
+      "additionalProperties": false
+    },
+    "provisional_attendance": {
+      "type": "object",
+      "properties": {
+        "random_seed": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "job_role": {
+          "enum": [
+            "pm_attendance_demo"
+          ]
+        },
+        "loop_minutes": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 120
+        },
+        "banner_stays": {
+          "type": "boolean"
+        },
+        "devices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "name": {
+                "$ref": "#/$defs/text"
+              },
+              "kind": {
+                "enum": [
+                  "turnstile",
+                  "kiosk",
+                  "card_reader"
+                ]
+              },
+              "device_class": {
+                "enum": [
+                  "vendor_hmac",
+                  "managed_web",
+                  "csv_only"
+                ]
+              },
+              "transport": {
+                "enum": [
+                  "push",
+                  "unattended",
+                  "csv_import"
+                ]
+              },
+              "owner_company": {
+                "$ref": "#/$defs/id"
+              },
+              "verification": {
+                "enum": [
+                  "device_verified",
+                  "unattended_qr",
+                  "card_scan"
+                ]
+              },
+              "simulated": {
+                "type": "boolean"
+              },
+              "behaviour": {
+                "enum": [
+                  "quiet_then_replay",
+                  "clock_skew",
+                  "csv_pending_cosign"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "kind",
+              "device_class",
+              "transport",
+              "owner_company",
+              "verification",
+              "simulated",
+              "behaviour"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 3
+        },
+        "scenario": {
+          "type": "object",
+          "properties": {
+            "punch_in_workers": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            },
+            "employers_on_site": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "velocity_worker": {
+              "$ref": "#/$defs/id"
+            },
+            "kiosk_review_workers": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/id"
+              },
+              "minItems": 1
+            },
+            "steps": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "order": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "kind": {
+                    "enum": [
+                      "morning_punch_in",
+                      "supervisor_views",
+                      "turnstile_replay",
+                      "skewed_kiosk",
+                      "headcounts_only",
+                      "foreman_own_company",
+                      "daily_report_prefill",
+                      "revoke_device"
+                    ]
+                  },
+                  "device": {
+                    "$ref": "#/$defs/id_or_null"
+                  },
+                  "observer": {
+                    "$ref": "#/$defs/id_or_null"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 500
+                  },
+                  "flag": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^[A-Za-z_]+$"
+                  },
+                  "note": {
+                    "$ref": "#/$defs/text"
+                  }
+                },
+                "required": [
+                  "id",
+                  "order",
+                  "kind",
+                  "device",
+                  "observer",
+                  "count",
+                  "flag",
+                  "note"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 8
+            }
+          },
+          "required": [
+            "punch_in_workers",
+            "employers_on_site",
+            "velocity_worker",
+            "kiosk_review_workers",
+            "steps"
+          ],
+          "additionalProperties": false
+        },
+        "expected_headcounts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "company": {
+                "$ref": "#/$defs/id_or_null"
+              },
+              "deployed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 500
+              }
+            },
+            "required": [
+              "company",
+              "deployed"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 3
+        }
+      },
+      "required": [
+        "random_seed",
+        "job_role",
+        "loop_minutes",
+        "banner_stays",
+        "devices",
+        "scenario",
+        "expected_headcounts"
+      ],
       "additionalProperties": false
     }
   },

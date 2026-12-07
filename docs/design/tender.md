@@ -805,7 +805,7 @@ Counters and spans, with names the observability ADR lists explicitly: `pm.tende
 
 ## 11. Demo seed (one tender, three bidders)
 
-The demo project is **Larkspur Heights Tower** (`docs/design/demo-seed/`). The seed owner adds a file `06-tender.yaml` with this content (a proposal; the seed checker and schema are not changed here). Names are fictional and already in `02-parties.yaml` where possible. Every price is synthetic.
+The demo project is **Larkspur Heights Tower** (`docs/design/demo-seed/`). The seed owner adds a file `12-provisional-tender.yaml` (slot 06 belongs to `06-provisional-organisation.yaml`) with this content (a proposal; the seed checker and schema are not changed here). Names are fictional and already in `02-parties.yaml` where possible. Every price is synthetic.
 
 ```yaml
 # Demo tender for the MEP package of Larkspur Heights Tower (synthetic data only).

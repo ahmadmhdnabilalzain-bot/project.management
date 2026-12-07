@@ -1,0 +1,154 @@
+# PROVISIONAL: the material samples model belongs to docs/design/material-samples.md (sections 2, 3 and 10), so field names may change.
+# U-100: three approved and published samples and one still in review (the design's slot-06 file is moved to this slot, 13).
+# Approved samples carry photos as submitted and photos as approved (synthetic placeholder references, never real product photos,
+# no brand logos and no price). The client sees only the approved samples, in the approved gallery. The sample in review is not
+# published, so it is absent from the register and invisible to the client personas. The tile is reviewed by the lead consultant.
+# The plumbing and lighting samples are MEP items, so they are reviewed by the MEP consultant, which follows the routing rule of
+# docs/design/02-document-control.md section 2.13.3 (the design file names the lead consultant for all three, a deviation).
+# One check by the client on a walk found a mismatch with the approved lighting sample (design 10, material_checks).
+provisional_material_samples:
+  samples:
+    - id: 'smp-001'
+      ref: 'SUB-LH-SMP-0001'
+      title: 'Porcelain floor tile 600x600, matt grey'
+      category: 'tiles'
+      system: 'architectural_finishes'
+      manufacturer: 'Dunmore Ceramics'
+      supplier_company: 'sup-coral-boards'
+      model_ref: 'DC-P600-MG'
+      spec_section: '09 30 13'
+      boq_item_ref: 'B-9.3.1'
+      responsible_company: 'gc-ironbark'
+      submitted_by: 'u-dina'
+      status: 'approved'
+      submitted_day: -62
+      reviewer_company: 'lead-alder-finch'
+      approved_day: -48
+      review_code: 'A'
+      conditions_text: null
+      seal_tag_ref: 'AF-RE-0412'
+      areas:
+        - 'L12 to L20 apartments, wet areas'
+      custody:
+        place_kind: 'sample_room'
+        place_text: 'Sample room SR-1, shelf B2'
+        holder_company: 'gc-ironbark'
+      published: true
+      photos:
+        - kind: 'as_submitted'
+          file_ref: 'placeholder:smp-001:submitted:1'
+        - kind: 'as_submitted'
+          file_ref: 'placeholder:smp-001:submitted:2'
+        - kind: 'as_submitted'
+          file_ref: 'placeholder:smp-001:submitted:3'
+        - kind: 'as_approved'
+          file_ref: 'placeholder:smp-001:approved:1'
+    - id: 'smp-002'
+      ref: 'SUB-LH-SMP-0002'
+      title: 'Wall-hung WC and basin set, white'
+      category: 'sanitary_ware'
+      system: 'plumbing_sanitary'
+      manufacturer: 'Meadow Sanitaryware'
+      supplier_company: null
+      model_ref: 'MS-WH-200'
+      spec_section: '22 40 00'
+      boq_item_ref: 'B-22.4.2'
+      responsible_company: 'mep-palmcool'
+      submitted_by: 'u-tomas'
+      status: 'approved'
+      submitted_day: -46
+      reviewer_company: 'mepc-cobalt-grove'
+      approved_day: -30
+      review_code: 'B'
+      conditions_text: 'Concealed cistern access panel to be 300 mm square, as agreed on site.'
+      seal_tag_ref: 'CG-RE-0431'
+      areas:
+        - 'L12 to L20 apartments, bathrooms'
+      custody:
+        place_kind: 'sample_board'
+        place_text: 'Sanitary board, site office, panel 3'
+        holder_company: 'mep-palmcool'
+      published: true
+      photos:
+        - kind: 'as_submitted'
+          file_ref: 'placeholder:smp-002:submitted:1'
+        - kind: 'as_submitted'
+          file_ref: 'placeholder:smp-002:submitted:2'
+        - kind: 'as_approved'
+          file_ref: 'placeholder:smp-002:approved:1'
+    - id: 'smp-003'
+      ref: 'SUB-LH-SMP-0003'
+      title: 'Recessed LED downlight, 3000 K, 90 mm cut-out'
+      category: 'light_fittings'
+      system: 'electrical_lighting'
+      manufacturer: 'Larkfield Lighting'
+      supplier_company: null
+      model_ref: 'LL-DL90-30'
+      spec_section: '26 51 00'
+      boq_item_ref: 'B-26.5.4'
+      responsible_company: 'mep-palmcool'
+      submitted_by: 'u-tomas'
+      status: 'approved'
+      submitted_day: -38
+      reviewer_company: 'mepc-cobalt-grove'
+      approved_day: -22
+      review_code: 'A'
+      conditions_text: null
+      seal_tag_ref: 'CG-RE-0447'
+      areas:
+        - 'L12 to L14 corridors'
+      custody:
+        place_kind: 'sample_board'
+        place_text: 'Lighting board, site office, panel 1'
+        holder_company: 'mep-palmcool'
+      published: true
+      photos:
+        - kind: 'as_submitted'
+          file_ref: 'placeholder:smp-003:submitted:1'
+        - kind: 'as_submitted'
+          file_ref: 'placeholder:smp-003:submitted:2'
+        - kind: 'as_approved'
+          file_ref: 'placeholder:smp-003:approved:1'
+    - id: 'smp-004'
+      ref: null
+      title: 'Ceramic basin mixer, brushed nickel'
+      category: 'sanitary_ware'
+      system: 'plumbing_sanitary'
+      manufacturer: 'Meadow Sanitaryware'
+      supplier_company: null
+      model_ref: 'MS-MX-31'
+      spec_section: '22 40 00'
+      boq_item_ref: 'B-22.4.3'
+      responsible_company: 'mep-palmcool'
+      submitted_by: 'u-tomas'
+      status: 'in_review'
+      submitted_day: -3
+      reviewer_company: 'mepc-cobalt-grove'
+      approved_day: null
+      review_code: null
+      conditions_text: null
+      seal_tag_ref: null
+      areas:
+        - 'L12 to L20 apartments, bathrooms'
+      custody:
+        place_kind: 'sample_board'
+        place_text: 'Sanitary board, site office, panel 3'
+        holder_company: 'mep-palmcool'
+      published: false
+      photos:
+        - kind: 'as_submitted'
+          file_ref: 'placeholder:smp-004:submitted:1'
+  checks:
+    - id: 'mck-001'
+      number: 'MCK-LH-0001'
+      sample: 'smp-003'
+      location: 'L12 corridor, east end'
+      checked_by: 'u-nadia'
+      checked_day: -1
+      result: 'differs'
+      differs_aspects:
+        - 'manufacturer'
+        - 'model'
+      note: 'The fitting in the ceiling has a different brand and a cooler light than the board sample.'
+      deviation_status: 'raised'
+      deviation_severity: 'major'
