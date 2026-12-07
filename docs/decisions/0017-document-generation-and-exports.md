@@ -42,7 +42,7 @@ One `documents` sub-feature, **document generation**, produces every PDF, XLSX a
 | No scripts | `CHROMIUM_DISABLE_JAVASCRIPT=true` | Charts are drawn as SVG by our code. The page cannot call out or compute anything |
 | No fetch-by-URL or webhooks | `API_DISABLE_DOWNLOAD_FROM=true`, `WEBHOOK_DISABLE=true` | The worker is the only caller and passes bytes. Webhooks let a caller pick any URL |
 | No Office route here | `LIBREOFFICE_DISABLE_ROUTES=true` | Smaller attack surface |
-| Caller authentication | `API_ENABLE_BASIC_AUTH=true` with the user name and password from the secret manager (OIDC bearer is the alternative), plus `API_TLS_CERT_FILE` and `API_TLS_KEY_FILE` where the network is not trusted | Gotenberg asks for no authentication by default |
+| Caller authentication | `API_ENABLE_BASIC_AUTH=true` with the user name and password supplied through the key, secret and session-store port (ADR-0011), never from plain environment files in client production (OIDC bearer is the alternative), plus `API_TLS_CERT_FILE` and `API_TLS_KEY_FILE` where the network is not trusted | Gotenberg asks for no authentication by default |
 | Debug off | leave `--api-enable-debug-route` unset | `/debug` reveals every flag value |
 | Bounded size, time, queue, memory | see the limits table below | A runaway page fails alone, not the host |
 | Isolation not weakened | none of `--chromium-proxy-server`, `--chromium-shared-browser-context`, `--chromium-disable-web-security`, `--chromium-allow-file-access-from-files`, `--chromium-ignore-certificate-errors` is set. The test fails if any is | Gotenberg documents each as giving up a protection |
@@ -123,7 +123,7 @@ Fonts are pinned by SHA-256 in the repo, their licence files live next to them i
 
 ### D5. Templates: versioned, bilingual, reviewed, tested
 
-- **Layout.** Shared package `packages/doc-templates` (pure: data in, HTML and CSS out, no I/O, per Standards §2) holds the base layout, design tokens, number, date and money formatters, the font manifest and each template at `templates/<template-id>/v<N>/`. Each template has a manifest with: id, integer version, supported locales, page size and orientation, archival profile, `audience` (below), maximum sensitivity class, required permission, the Zod schema of its input data, and (for regulated formats) the rule-pack id and effective date range (ADR-0006).
+- **Layout.** Shared package `packages/doc-templates` (pure: data in, HTML and CSS out, no I/O, per Standards §2) holds the base layout, design tokens, number, date and money formatters, the font manifest and each template at `templates/<template-id>/v<N>/`. Each template has a manifest with: id, integer version, supported locales, page size and orientation, archival profile, `audience` and `commercialScope` (D7), maximum sensitivity class, required permission, the Zod schema of its input data, and (for regulated formats) the rule-pack id and effective date range (ADR-0006).
 - **Bilingual by construction.** All strings come from `en` and `ar` message catalogues next to the template. A test fails if a key is missing in either, or if an Arabic string contains Latin letters other than allow-listed tokens (to catch untranslated copies).
 - **Immutable versions.** A published `vN` never changes. A fix is `vN+1`. Each generated document records the template id and version, so an old minute re-renders exactly as it was. Regulated government formats get one version per verified format revision with an effective date. Until a format is verified the report profile shows "template pending" (L-025) and uses the generic report template.
 - **Who may change what.**
@@ -174,7 +174,15 @@ Exports are the easiest place to leak (T-30). Two kinds of output, declared in e
 - **`audience: record`**. A canonical output attached to a record (minutes, transmittal, certified progress report, IPC certificate). Data is assembled under the **baseline view**: the lowest role the policy allows to view that record, with that party's scope. Everything in the file is therefore visible to every user who can see the record, and the file is stored as an attachment under the record's permissions. Templates may include only fields up to their declared maximum class (S0 to S2). S3 and S4 never appear in a record output.
 - **`audience: requester`**. A personal export (dashboards, lists, audit report, payroll lists). Data is assembled under the **requester's** view with masking (S01 R-4), stored visible to the requester only, and expires. Anything S4 needs `export` plus a justification, and is logged (spec 01 §3.5). Sharing a personal export to others is a separate action that re-checks each recipient.
 
-The audience test in S2 renders every `record` template with the baseline view and a richer view and asserts the field sets are equal. A scheduled or re-generated job never widens its audience. This design interacts with ADR-0005 party scope and joint ventures (amendments in flight), so the leader's security review must cover D7 before S4 starts.
+**Commercial scope (L-039).** Every template manifest also declares `commercialScope: none | contract`. A `none` template contains no contract money. A `contract` template contains contract-scoped money (rates, amounts, retention, certified values) and obeys three rules:
+
+- It is assembled under the lowest viewer inside the commercial-in-confidence (CON) scope of the record's contract (ADR-0005 Amendment 2, not yet on main). Both `audience` kinds follow this, and so do scheduled reports, which re-check the owner's CON scope at run time (T-16).
+- Where a consultant or client can see the record (for example a subcontract IPC) but is outside the CON scope, the job renders a **money-free variant** of the template, if the manifest declares one, and otherwise **refuses with `DOCGEN_DATA_FORBIDDEN`**. The variant is a separate template id and version, labelled "commercial values omitted", so a stored file can never be mistaken for the full one. Why a variant and not refusal alone: the consultant's and client's real need on a subcontract IPC is the quantities and status, and a bare refusal would push them to ask the contractor for a screenshot. Why refusal as the fallback: a missing variant must fail closed, never fall back to a masked-in-place file whose masking could be wrong.
+- `ExportWriter` applies the same CON masking to CSV and XLSX, so money columns are omitted (not blanked) for a viewer outside the scope.
+
+This depends on the CON policy in ADR-0005 Amendment 2. Until it lands, S4 and S6 do not ship any `contract` template.
+
+The audience test in S2 renders every `record` template with the baseline view and a richer view and asserts the field sets are equal. It also renders a subcontract IPC fixture for a consultant viewer and a client viewer outside the CON scope and asserts that the PDF, CSV and XLSX contain no money values (text extraction for PDF, cell scan for the spreadsheets). A scheduled or re-generated job never widens its audience. This design interacts with ADR-0005 party scope and joint ventures (amendments in flight), so the leader's security review must cover D7 before S4 starts.
 
 ### D8. Observability and operations
 
@@ -227,7 +235,7 @@ The audience test in S2 renders every `record` template with the baseline view a
   - Byte-identical re-rendering is not promised.
   - Rendering with scripts disabled means every chart is custom SVG code.
 - **Follow-ups:**
-  - Leader security review of D7 (audience model) against ADR-0005 party scope before S4.
+  - Leader security review of D7 (audience model and commercial scope) against ADR-0005 party scope and Amendment 2 (CON policy, L-039) before S4.
   - Add the `report_template` permission resource (`view`, `edit`, `preview`) to spec 01 §3.3 and regenerate the catalogue, in the PR that builds S7.
   - ADR-0007: add `origin = generated` to the pipeline and decide whether generated files are scanned.
   - A signing ADR (file-level PAdES, timestamp authority, UAE PASS, R4) that uses the `sealed from <sha256>` seam.
@@ -243,10 +251,10 @@ PR-sized slices, each with tests and a short note in the PR. Depends on: the out
 | Slice | Scope | Acceptance |
 | --- | --- | --- |
 | S1. Renderer service | Derived image with fonts and licences, hardened compose config for the render instance, config-assertion test (all D1 flags present, no weakening flag), SSRF tests, cross-tenant test, load test to set limits. Spikes recorded in the PR: header and footer with scripts off, fonts in headers, `/health` and metrics, read-only root file system and OpenShift arbitrary UID, byte determinism | Tests green in CI. Every **UNVERIFIED** in D1 closed or still marked |
-| S2. Template foundation | `packages/doc-templates`: base layout, tokens, i18n catalogues, formatters (digits, money from minor units, Asia/Dubai dates), lint rules, golden harness (HTML, text, raster), first template: transmittal sheet | Arabic golden set passes. Audience test exists |
+| S2. Template foundation | `packages/doc-templates`: base layout, tokens, i18n catalogues, formatters (digits, money from minor units, Asia/Dubai dates), lint rules, golden harness (HTML, text, raster), first template: transmittal sheet | Arabic golden set passes. Audience test exists, including the CON money case from D7 |
 | S3. Renderer adapter and archival | `DocumentRenderer` port and Gotenberg adapter, stages, PDF/A-2u remediate and validate, SHA-256, explicit metadata, timeouts and typed errors | Conformance test on fixtures. Typed errors mapped to codes |
-| S4. Document jobs | Tables with RLS, API with `Idempotency-Key`, outbox event, BullMQ worker, states, progress, retries, dead-letter, sweeper, per-tenant quotas, audit events, storage through the attachments pipeline | Cross-tenant test, retry and poison tests, load test, audit event test |
-| S5. ExportWriter | CSV and XLSX streaming writers behind a port, injection defence and payload corpus, large-export memory test, row and size limits | Corpus inert in both formats. Memory stays flat at the row cap |
+| S4. Document jobs | Tables with RLS, API with `Idempotency-Key`, outbox event, BullMQ worker, states, progress, retries, dead-letter, sweeper, per-tenant quotas, audit events, storage through the attachments pipeline | Cross-tenant test, retry and poison tests, load test, audit event test. Depends on the CON policy before any `contract` template ships |
+| S5. ExportWriter | CSV and XLSX streaming writers behind a port, injection defence and payload corpus, large-export memory test, row and size limits | Corpus inert in both formats. Memory stays flat at the row cap. CON money columns omitted for out-of-scope viewers |
 | S6. R1 record outputs | Minutes and meeting pack (spec 03), transmittals and review sheets (spec 02), audit report (spec 01) | Each has golden tests in EN, AR and mixed |
 | S7. Template administration | Tenant parameters, logo handling, preview endpoint, `report_template` permission | Parameter validation tests. Preview expiry test |
 | S8. Progress report | Generic live progress report with S-curve SVG charts. Government format profiles only after the formats are verified (L-025) | Shows "template pending" until a format is verified |
