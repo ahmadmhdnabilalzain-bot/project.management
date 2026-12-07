@@ -116,10 +116,10 @@ Every other source (daily log, meeting, inspection, document hold, dashboard) go
 `ResponsibilityMatrix.resolve(tx, { kind, tradeId?, wbsNodeId?, lbsNodeId? })` returns `{ outcome, rows[] }`.
 
 1. Collect active rows of the kind whose scope matches. A work-package row matches when the blocker's WBS node is that package or sits under it. A trade row matches when `tradeId` equals the row's trade. A zone matches when the blocker's location is the zone or sits under it. A row with no zone matches every location.
-2. Rank each match. The scope kind comes first: a work-package row beats a trade row. Within the same scope kind a row with a zone beats a row with none, and a deeper zone beats a shallower one.
+2. Rank each match. The scope kind comes first: a work-package row beats a trade row. Within the work-package scope kind, a row on a deeper WBS node (a child package) beats a row on its parent, the same way zones are ranked. Within the same scope kind a row with a zone beats a row with none, and a deeper zone beats a shallower one. The order of comparison is: scope kind, then WBS depth, then zone depth.
 3. Take the best rank. If every row at that rank names the same organisation, the outcome is `resolved`. If they name more than one organisation, the outcome is `ambiguous` and the candidates are returned. If there is no match, the outcome is `none`.
 
-Because the unique index allows one active row per kind and scope, two rows can tie only when they are different scopes of equal rank that both match (for example a trade row and a second trade row that the blocker touches through two trades). The tie is shown, never guessed.
+Because the unique index allows one active row per kind and scope, two rows can tie only when they are different scopes of equal rank that both match (for example a trade row and a second trade row that the blocker touches through two trades, or two packages at the same depth). A parent package and its child never tie, because depth ranks them. The tie is shown, never guessed.
 
 ### 4.3 What the raiser sees
 
@@ -195,7 +195,7 @@ The first two are the proposed lines for U-39 in `docs/product/gap-analysis-L041
 | AC-RM-2 | (U-39 line 2) Editing or retiring a matrix row does not reassign an open blocker or change an open work item, and writes an audit entry with the before and after organisation |
 | AC-RM-3 | A raiser who names `blockingOrgId` is obeyed even when the matrix says otherwise. The blocker records `routingSource = manual`, and the audit entry holds the matrix suggestion |
 | AC-RM-4 | When two organisations tie at the best rank, the raise with no `blockingOrgId` returns `422 BLOCKER_HOLDER_AMBIGUOUS` with the candidates, and creates nothing |
-| AC-RM-5 | The most specific row wins: a work-package row over a trade row, a zone row over a whole-project row, a deeper zone over a shallower one. A test table covers each pair |
+| AC-RM-5 | The most specific row wins: a work-package row over a trade row, a child work package over its parent package, a zone row over a whole-project row, a deeper zone over a shallower one. A test table covers each pair, and a parent and child package that name different organisations resolve to the child's organisation, never `ambiguous` |
 | AC-RM-6 | A user of a subcontractor, the developer or a design sub-consultant gets `403 FORBIDDEN` on every write route. A main contractor user and a lead consultant user succeed |
 | AC-RM-7 | A subcontractor's list of rows omits rows naming an organisation that participant visibility hides from it, and a `GET` of such a row is `404 NOT_FOUND`, with no difference in body, status or headers from an id that does not exist |
 | AC-RM-8 | A second active row for the same kind and scope is refused with `422 RESPONSIBILITY_SCOPE_TAKEN` under 20 parallel requests, leaving one row |
@@ -258,6 +258,7 @@ The seed worker adds these to `docs/design/demo-seed/` and the checker. This des
 | `rr-008` | `default_reviewer` | work package `wp-ceilings`, whole project | `sup-keystone` (the supervision consultant) | `pos-sup-resident` |
 | `rr-009` | `blocker_holder` | a work-package row that overrides a whole-project row: `wp-mep-first-fix` on the zone `L7 to L9`, to show that the zone row wins | `dom-quillon-hvac` | `pos-quillon-hvac-pm` |
 | `rr-010` | `blocker_holder` | a retired row, to show the audit trail: `wp-ceilings` before the current holder | `dom-meadowlark-ceilings` | none, status `retired` |
+| `rr-011` | `blocker_holder` | a child package over its parent, to show that the deeper package wins: a parent row on `wp-mep-first-fix` (`rr-002`) and a child row on a package under it. The seed has no WBS children yet, so the seed worker adds one child node or drops this row | `dom-bluewren-plumbing` | `pos-bluewren-plumbing-pm` |
 
 Check before adding: the company ids above were read from `02-parties.yaml` (`sup-keystone` is the supervision consultant) and every seat id from `06-provisional-organisation.yaml`. The seed has no location tree yet (`01-project.yaml` holds work packages and milestones only), so `rr-009` needs a zone node for levels 7 to 9. The seed worker adds that node, or drops `rr-009` and the zone-wins test data with it. The checker rules to add: every row's organisation is a party in `02-parties.yaml`, every seat id exists in `06-provisional-organisation.yaml` and belongs to that organisation, every work package exists in `01-project.yaml`, there is at most one active row per kind and scope, and each seeded blocker whose blocking company has a `blocker_holder` row for its blocked work package resolves to that company (this ties blk-001 to `rr-001`).
 

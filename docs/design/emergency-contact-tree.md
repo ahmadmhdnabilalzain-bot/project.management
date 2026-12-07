@@ -195,7 +195,7 @@ The poster is an ADR-0017 document job.
 | `commercialScope` | `none` (no money, no CON rows) |
 | `audience` | The requester |
 | Page | A3 portrait (and A4 on request), English and Arabic side by side, large type, no colour-only meaning, the national numbers in the first band |
-| Content | The project name, the site address and gate note, then for each of the five kinds the ordered list: number, role label, name only where `show_name_on_kiosk` is true or the entry is a position with a primary holder, phone, instruction. `unverified` numbers carry a printed mark. A footer with the plan's last confirmation date and "printed on" date |
+| Content | The project name, the site address and gate note, then for each of the five kinds the ordered list: number, role label, name only where `show_name_on_kiosk` is true or the entry is a position with a primary holder, phone, instruction. `unverified` numbers carry a printed mark. A footer with the plan's last confirmation date and "printed on" date. **Why the poster shows a name and the kiosk hides it by default:** a printed poster is a deliberate site wall display, put up by the HSE manager in a place the site controls. The kiosk is shared and unattended, so a name shown there is read by whoever walks past |
 | Permission | `emergency_plan:view` and `report:export` |
 | Route | `POST /v1/projects/{projectId}/document-templates/hse.emergency_poster/jobs`, result at `/v1/projects/{projectId}/document-jobs/{jobId}` (ADR-0017, R5) |
 
@@ -208,7 +208,7 @@ Workers hold no login (L-032, L-033), so the kiosk is where they see the tree. T
 - The kiosk route `/kiosk/emergency` is reached from the kiosk home screen with one large button, on every kiosk state, including when the device is offline and when the attendance list is stale.
 - The data comes from `GET /v1/kiosk/emergency`, authenticated by the device's signature like the other kiosk reads, and returns the **kiosk projection**: the five lists with role label, phone, instruction, verification mark and, only where `show_name_on_kiosk` is true, the name. It never returns a chart name by default, an address of a person or any status.
 - The kiosk caches the latest projection in the same encrypted store as its authorisation list, and refreshes it at heartbeat. An emergency page must work with no network, so the cache is never refused for staleness. The page shows "last updated" with the date and a banner when the cache is older than 7 days (product default). The cache is wiped when a device is reported lost, as the list is.
-- A revoked device gets `401`, and shows the cached page only until the next successful contact, as for the list. **UNVERIFIED:** whether a revoked kiosk should keep showing the emergency numbers is a leader question (Q-EM2). The recommendation is yes, because the numbers hold no personal data beyond role labels.
+- A revoked device is refused with the reason `DEVICE_REVOKED`, as ADR-0010 says for every endpoint except the quarantine route. This route has no exception. The kiosk wipes its cached page when it learns the state, as it wipes its authorisation list. A revoked kiosk therefore shows no emergency page, and the people at the gate use the poster.
 - The kiosk never takes an emergency report or a hazard report (R-57 of spec 06, L-032). It only shows the page.
 
 ## 8. API
@@ -315,7 +315,7 @@ Mutation checks for the reviewer: return the chart name to the kiosk when the fl
 | Id | For | Question | Recommendation |
 | --- | --- | --- | --- |
 | Q-EM1 | Leader | Does the demo need an HSE manager persona who can sign in? The seed's HSE manager (`pos-gc-hse`) has no persona | Yes for the demo story. Add the persona to `02-parties.yaml`, or let Faris Delacroix (main contractor PM, stand-in) edit. This design allows both |
-| Q-EM2 | Leader | Should a revoked kiosk keep showing the emergency page from its cache? | Yes. It holds role labels and phones only |
+| Q-EM2 | Leader | Should a revoked kiosk keep showing the emergency page from its cache? | **Decided (leader review of #137):** no. A revoked device gets `DEVICE_REVOKED` like every other non-quarantine endpoint, with no exception (ADR-0010). The printed poster is the fallback |
 | Q-EM3 | Counsel | Is a site-issued work number, shown to every project participant, personal data under PDPL, and what basis covers it? | **UNVERIFIED.** Keep R-EM-2 until counsel answers |
 | Q-EM4 | Owner | Which emirates and free zones must the first release cover for the hospital and utility lines? | Business question. The tree is data, so any emirate works. Only the seed's hospital line depends on it |
 
@@ -331,13 +331,15 @@ The seed worker adds these to `docs/design/demo-seed/` and the checker. This des
 | Public numbers | `uae_police` 999, `uae_ambulance` 998, `uae_civil_defence` 997, each with the u.ae source and `checked_on: 2026-12-07`, `verification: verified` |
 | External `ext-hospital` | `service_kind: hospital`, label "Harbour General Hospital (fictional)", `phone: '+971 00 000 0101'`, `verification: unverified`, address "Fictional road 1" |
 | External `ext-civil-defence-station` | `service_kind: civil_defence`, `public_number_code: uae_civil_defence` |
+| External `ext-ambulance` | `service_kind: ambulance`, `public_number_code: uae_ambulance` |
+| External `ext-police` | `service_kind: police`, `public_number_code: uae_police` |
 | External `ext-utility` | `service_kind: utility`, label "Utility emergency line (fictional)", `phone: '+971 00 000 0102'`, `verification: tenant_entered` |
 | External `ext-control-room` | `service_kind: security`, label "Site security control room", `phone: '+971 00 000 0103'`, `verification: tenant_entered` |
-| Fire list | 1 external `uae_civil_defence` (instruction "Raise the alarm, then call 997"), 2 named contact "Fire warden, podium" (employer `gc-ironbark`, a fictional name, `phone: '+971 00 000 0111'`), 3 position `pos-gc-hse`, 4 position `pos-gc-cm`, 5 position `pos-gc-pm` |
-| Injury list | 1 external `uae_ambulance` (instruction "Do not move the casualty"), 2 named contact "First aider, tower" (`gc-ironbark`, `phone: '+971 00 000 0112'`), 3 external `ext-hospital`, 4 position `pos-gc-hse`, 5 position `pos-gc-pm` |
-| Collapse list | 1 external `uae_civil_defence`, 2 external `uae_ambulance`, 3 position `pos-gc-hse`, 4 position `pos-gc-pm` |
-| Utility strike list | 1 external `ext-utility`, 2 external `uae_civil_defence`, 3 position `pos-gc-hse`, 4 position `pos-gc-cm` |
-| Security list | 1 external `ext-control-room`, 2 external `uae_police`, 3 position `pos-gc-cm`, 4 position `pos-gc-pm` |
+| Fire list | 1 external `ext-civil-defence-station` (instruction "Raise the alarm, then call 997"), 2 named contact "Fire warden, podium" (employer `gc-ironbark`, a fictional name, `phone: '+971 00 000 0111'`), 3 position `pos-gc-hse`, 4 position `pos-gc-cm`, 5 position `pos-gc-pm` |
+| Injury list | 1 external `ext-ambulance` (instruction "Do not move the casualty"), 2 named contact "First aider, tower" (`gc-ironbark`, `phone: '+971 00 000 0112'`), 3 external `ext-hospital`, 4 position `pos-gc-hse`, 5 position `pos-gc-pm` |
+| Collapse list | 1 external `ext-civil-defence-station`, 2 external `ext-ambulance`, 3 position `pos-gc-hse`, 4 position `pos-gc-pm` |
+| Utility strike list | 1 external `ext-utility`, 2 external `ext-civil-defence-station`, 3 position `pos-gc-hse`, 4 position `pos-gc-cm` |
+| Security list | 1 external `ext-control-room`, 2 external `ext-police`, 3 position `pos-gc-cm`, 4 position `pos-gc-pm` |
 | Entry phones for positions | `pos-gc-hse` `'+971 00 000 0121'`, `pos-gc-cm` `'+971 00 000 0122'`, `pos-gc-pm` `'+971 00 000 0123'`, each `phone_basis: site_issued` |
 | Kiosk flag | `show_name_on_kiosk: false` on every entry except the fire warden, which is `true` |
 
