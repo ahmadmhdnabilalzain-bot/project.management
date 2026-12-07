@@ -14,6 +14,8 @@ describe('PROBLEM_CODES', () => {
   it.each([
     ['unauthorized', 'UNAUTHORIZED'],
     ['forbidden', 'FORBIDDEN'],
+    ['conflict', 'CONFLICT'],
+    ['staleVersion', 'STALE_VERSION'],
     ['payloadTooLarge', 'PAYLOAD_TOO_LARGE'],
     ['uriTooLong', 'URI_TOO_LONG'],
     ['unsupportedMediaType', 'UNSUPPORTED_MEDIA_TYPE'],
@@ -28,6 +30,7 @@ describe('PROBLEM_CODES', () => {
 
 describe('problemTypeUri', () => {
   it('derives a stable kebab-case URN from a code', () => {
+    expect(problemTypeUri('STALE_VERSION')).toBe('urn:problem:stale-version');
     expect(problemTypeUri('PAYLOAD_TOO_LARGE')).toBe('urn:problem:payload-too-large');
     expect(problemTypeUri('UNSUPPORTED_MEDIA_TYPE')).toBe('urn:problem:unsupported-media-type');
   });

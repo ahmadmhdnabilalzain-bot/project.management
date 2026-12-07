@@ -1,0 +1,153 @@
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  inviteParticipantSchema,
+  PARTICIPANT_TRANSITIONS,
+  type Participant,
+  type ParticipantTransition,
+} from '@pm/contracts';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import { Database } from '../../../platform/database/database.js';
+import type { ActorContext } from '../domain/actor-context.js';
+import {
+  referenceInvalid,
+  TENANCY_RULES,
+  TenancyNotFoundError,
+  TenancyRuleError,
+} from '../domain/tenancy.errors.js';
+import { OrganisationRepository } from '../repositories/organisation.repository.js';
+import { isForeignKeyViolation, isUniqueViolation } from '../../../platform/database/pg-errors.js';
+import { ParticipantRepository } from '../repositories/participant.repository.js';
+import { parseInput } from './parse-input.js';
+
+const PARTICIPANT_UNIQUE = 'participants_project_organisation_party_live_unique';
+/** Project or organisation deleted between the existence checks and the insert. */
+const REFERENCE_FKS = ['participants_project_fk', 'participants_organisation_fk'];
+
+/**
+ * An organisation's participation in a project (spec 01 §5.5). Stores the
+ * party type and status only: party-scope row filtering (D-05) is a later ADR.
+ */
+@Injectable()
+export class ParticipantService {
+  constructor(
+    @Inject(Database) private readonly database: Database,
+    @Inject(ParticipantRepository) private readonly participants: ParticipantRepository,
+    @Inject(OrganisationRepository) private readonly organisations: OrganisationRepository,
+    @InjectPinoLogger(ParticipantService.name) private readonly logger: PinoLogger,
+  ) {}
+
+  /**
+   * Invites an organisation to a project. R-22: once per project, organisation
+   * and party type. Both ids and the party type come from the body: an unknown
+   * id is 422 REFERENCE_INVALID, and the party type must be one the
+   * organisation declares.
+   */
+  async invite(context: ActorContext, input: unknown): Promise<Participant> {
+    const fields = parseInput(inviteParticipantSchema, input);
+    try {
+      const created = await this.database.withTenant(context.tenantId, async (tx) => {
+        if (!(await this.participants.projectExists(tx, fields.projectId))) {
+          throw referenceInvalid('project');
+        }
+        const organisation = await this.organisations.findById(tx, fields.organisationId);
+        if (organisation === undefined) {
+          throw referenceInvalid('organisation');
+        }
+        if (!organisation.partyTypes.includes(fields.partyType)) {
+          throw new TenancyRuleError(
+            TENANCY_RULES.partyTypeNotAllowed,
+            'The organisation does not act as this party type.',
+          );
+        }
+        return this.participants.insert(tx, context.tenantId, context.actorUserId, fields);
+      });
+      this.logger.info(
+        {
+          tenantId: context.tenantId,
+          participantId: created.id,
+          projectId: created.projectId,
+          partyType: created.partyType,
+          actorUserId: context.actorUserId,
+        },
+        'Participant invited',
+      );
+      return created;
+    } catch (error) {
+      if (isForeignKeyViolation(error, REFERENCE_FKS)) {
+        throw referenceInvalid('project or organisation', { cause: error });
+      }
+      if (isUniqueViolation(error, PARTICIPANT_UNIQUE)) {
+        throw new TenancyRuleError(
+          TENANCY_RULES.duplicate,
+          'This organisation already takes part in the project with this party type.',
+          { cause: error },
+        );
+      }
+      throw error;
+    }
+  }
+
+  async get(context: ActorContext, id: string): Promise<Participant> {
+    const found = await this.database.withTenant(context.tenantId, (tx) =>
+      this.participants.findById(tx, id),
+    );
+    if (found === undefined) {
+      throw new TenancyNotFoundError('Participant');
+    }
+    return found;
+  }
+
+  listByProject(context: ActorContext, projectId: string): Promise<Participant[]> {
+    return this.database.withTenant(context.tenantId, (tx) =>
+      this.participants.listByProject(tx, projectId),
+    );
+  }
+
+  accept(context: ActorContext, id: string): Promise<Participant> {
+    return this.transition(context, id, 'accept');
+  }
+
+  suspend(context: ActorContext, id: string): Promise<Participant> {
+    return this.transition(context, id, 'suspend');
+  }
+
+  remove(context: ActorContext, id: string): Promise<Participant> {
+    return this.transition(context, id, 'remove');
+  }
+
+  private async transition(
+    context: ActorContext,
+    id: string,
+    action: ParticipantTransition,
+  ): Promise<Participant> {
+    const { from, to } = PARTICIPANT_TRANSITIONS[action];
+    const updated = await this.database.withTenant(context.tenantId, async (tx) => {
+      const current = await this.participants.findById(tx, id);
+      if (current === undefined) {
+        throw new TenancyNotFoundError('Participant');
+      }
+      const refuse = (): never => {
+        throw new TenancyRuleError(
+          TENANCY_RULES.illegalTransition,
+          `A ${current.status} participant cannot be moved to ${to}.`,
+        );
+      };
+      if (!(from as readonly string[]).includes(current.status)) {
+        return refuse();
+      }
+      const row = await this.participants.transition(
+        tx,
+        id,
+        current.status,
+        to,
+        context.actorUserId,
+      );
+      return row ?? refuse();
+    });
+    this.logger.info(
+      { tenantId: context.tenantId, participantId: id, action, status: updated.status },
+      'Participant status changed',
+    );
+    return updated;
+  }
+}
