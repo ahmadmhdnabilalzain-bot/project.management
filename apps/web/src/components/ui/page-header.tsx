@@ -24,12 +24,12 @@ export function PageHeader({ title, description, breadcrumbs, actions }: PageHea
     <header className="mb-6 flex flex-col gap-2">
       {breadcrumbs && breadcrumbs.length > 0 && (
         <nav aria-label={t('breadcrumb')}>
-          <ol className="flex flex-wrap items-center gap-1 text-sm text-ink-muted">
+          <ol className="flex flex-wrap items-center gap-1 text-sm text-text-muted">
             {breadcrumbs.map((item, index) => (
               <li key={`${String(index)}-${item.label}`} className="flex items-center gap-1">
                 {index > 0 && <ChevronIcon className="size-4 shrink-0 rtl:-scale-x-100" />}
                 {item.to ? (
-                  <Link to={item.to} className="underline hover:text-ink">
+                  <Link to={item.to} className="underline hover:text-text">
                     {item.label}
                   </Link>
                 ) : (
@@ -41,10 +41,10 @@ export function PageHeader({ title, description, breadcrumbs, actions }: PageHea
         </nav>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">{title}</h1>
+        <h1 className="text-2xl">{title}</h1>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
-      {description && <p className="text-ink-muted">{description}</p>}
+      {description && <p className="text-text-muted">{description}</p>}
     </header>
   );
 }

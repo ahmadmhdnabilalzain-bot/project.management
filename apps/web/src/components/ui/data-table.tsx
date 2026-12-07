@@ -71,16 +71,16 @@ export function DataTable<Row>({
       role="region"
       aria-labelledby={captionId}
       tabIndex={0}
-      className="overflow-x-auto rounded-card border border-line"
+      className="overflow-x-auto rounded-card border border-card-line bg-surface text-text shadow-elev-1"
     >
       <table className="w-full border-collapse text-sm" aria-busy={isLoading ? true : undefined}>
         <caption
           id={captionId}
-          className={cx('text-start text-base font-semibold', isCaptionHidden ? 'sr-only' : 'p-3')}
+          className={cx('text-start text-lg font-medium', isCaptionHidden ? 'sr-only' : 'p-3')}
         >
           {caption}
         </caption>
-        <thead className="bg-surface-muted">
+        <thead className="bg-surface-2">
           <tr>
             {columns.map((column) => {
               const direction = sort?.key === column.key ? sort.direction : undefined;
@@ -89,12 +89,12 @@ export function DataTable<Row>({
                   key={column.key}
                   scope="col"
                   aria-sort={column.isSortable ? (direction ?? 'none') : undefined}
-                  className={cx('px-3 py-2 font-semibold', alignClass(column))}
+                  className={cx('px-3 py-2 font-medium text-text-muted', alignClass(column))}
                 >
                   {column.isSortable && onSortChange ? (
                     <button
                       type="button"
-                      className="inline-flex min-h-6 items-center gap-1 font-semibold"
+                      className="inline-flex min-h-6 items-center gap-1 font-medium"
                       onClick={() => {
                         onSortChange(nextSort(sort, column.key));
                       }}
@@ -113,7 +113,7 @@ export function DataTable<Row>({
         <tbody>
           {isLoading &&
             Array.from({ length: loadingRowCount }, (_, rowIndex) => (
-              <tr key={`loading-${String(rowIndex)}`} className="border-t border-line">
+              <tr key={`loading-${String(rowIndex)}`} className="border-t border-divider">
                 {columns.map((column) => (
                   <td key={column.key} className="px-3 py-3">
                     <Skeleton />
@@ -123,7 +123,7 @@ export function DataTable<Row>({
             ))}
           {!isLoading &&
             rows.map((row) => (
-              <tr key={getRowId(row)} className="border-t border-line">
+              <tr key={getRowId(row)} className="border-t border-divider">
                 {columns.map((column) => (
                   <td key={column.key} className={cx('px-3 py-2', alignClass(column))}>
                     {column.cell(row)}
@@ -132,7 +132,7 @@ export function DataTable<Row>({
               </tr>
             ))}
           {!isLoading && rows.length === 0 && (
-            <tr className="border-t border-line">
+            <tr className="border-t border-divider">
               <td colSpan={columns.length}>
                 {emptyState ?? <EmptyState title={t('ui:table.empty')} headingLevel={3} />}
               </td>

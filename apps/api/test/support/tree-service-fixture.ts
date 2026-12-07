@@ -53,3 +53,9 @@ export function setupTree(kind: TreeKind): TreeFixture {
 }
 
 export const pathsOf = (nodes: StructureNode[]): string[] => nodes.map((node) => node.path);
+
+/** The version precondition a client would send after reading `node` (project from the URL, `rowVersion` from the ETag). */
+export const versionOf = (node: StructureNode) => ({
+  projectId: node.projectId,
+  expectedRowVersion: node.rowVersion,
+});
