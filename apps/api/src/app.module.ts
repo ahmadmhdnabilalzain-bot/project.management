@@ -1,6 +1,7 @@
 import { type DynamicModule, Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { type AppConfig, ConfigModule } from './config/index.js';
+import { AttachmentsModule } from './modules/attachments/attachments.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { OpenApiModule } from './modules/openapi/openapi.module.js';
 import { ProjectStructureModule } from './modules/project-structure/project-structure.module.js';
@@ -10,6 +11,7 @@ import { AuditModule } from './platform/audit/audit.module.js';
 import { DatabaseModule } from './platform/database/database.module.js';
 import { ProblemDetailsFilter } from './platform/http/problem-details.filter.js';
 import { LoggingModule } from './platform/logging/logging.module.js';
+import { NumberingModule } from './platform/numbering/numbering.module.js';
 
 /** Root module. One Nest module per bounded context is added to `imports` as modules land. */
 @Module({})
@@ -22,8 +24,10 @@ export class AppModule {
         LoggingModule,
         DatabaseModule,
         AuditModule,
+        NumberingModule,
         AuthzModule,
         HealthModule,
+        AttachmentsModule,
         OpenApiModule,
         TenancyModule,
         ProjectStructureModule,

@@ -6,6 +6,13 @@ name: Web e2e
 # required checks later.
 on:
   pull_request:
+    # Docs-only pull requests skip this workflow (CI capacity); a PR that
+    # changes any other file still runs it. `push` to main stays
+    # unfiltered, so main always gets a full result. Not a required check (the
+    # ruleset requires only jobs of ci.yml), so a skipped run cannot block a merge.
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
   push:
     branches: [main]
 

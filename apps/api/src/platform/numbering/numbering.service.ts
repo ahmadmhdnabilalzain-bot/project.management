@@ -1,0 +1,104 @@
+import { sql } from 'drizzle-orm';
+import type { PinoLogger } from 'nestjs-pino';
+import type { TenantTransaction } from '../database/tenant-transaction.js';
+import { NUMBERING_ERROR_REASONS, NumberingError } from './numbering.errors.js';
+import {
+  type AllocateNumberInput,
+  allocateNumberInputSchema,
+  PROJECT_CODE_PATTERN,
+  type RecordNumber,
+  formatRecordNumber,
+} from './record-number.js';
+
+/** What the single allocation statement returns: always exactly one row. */
+interface AllocationRow extends Record<string, unknown> {
+  readonly project_found: boolean | null;
+  readonly code: string | null;
+  readonly value: string | number | null;
+}
+
+/**
+ * The shared record-number allocator (leader ruling R8: one shared piece, never a local
+ * sequence table). Every record module calls `allocateNumber` inside the transaction that
+ * inserts the record.
+ *
+ * - **Gap-free:** the counter is bumped in the CALLER's transaction. If the caller rolls
+ *   back, so does the counter, and the number is handed out again. The service never opens
+ *   a transaction of its own and never commits.
+ * - **Serialised per project and series:** `INSERT ... ON CONFLICT DO UPDATE` takes the
+ *   counter row's lock, so concurrent allocators of one series queue on it. Other series
+ *   and other projects do not wait.
+ * - **No tenant argument:** the tenant comes from the transaction setting `withTenant`
+ *   binds. The project is read through RLS, so a project of another tenant is not found.
+ * - **Nothing is consumed on failure:** the counter is touched only for a project that
+ *   exists and has a code.
+ *
+ * Values are `bigint` in the database. They are returned as JS numbers: 2^53 allocations
+ * in one series are not reachable, and the CHECK on `next_value` keeps the column sane.
+ */
+export class NumberingService {
+  constructor(private readonly logger: Pick<PinoLogger, 'debug'>) {}
+
+  async allocateNumber(tx: TenantTransaction, input: AllocateNumberInput): Promise<RecordNumber> {
+    const parsed = allocateNumberInputSchema.safeParse(input);
+    if (!parsed.success) {
+      throw new NumberingError(
+        NUMBERING_ERROR_REASONS.invalidInput,
+        'The record series or the project id is not valid.',
+        { cause: parsed.error },
+      );
+    }
+    const { projectId, series } = parsed.data;
+
+    // One statement: read the project (RLS hides other tenants'), bump its counter only when
+    // it has a code, and always return one row that says which of the three outcomes happened.
+    // The first allocation inserts next_value = 2 and returns 1; later ones add 1 and return
+    // the value before the bump (`next_value - 1`).
+    const result = await tx.execute<AllocationRow>(sql`
+      with project as (
+        select id, tenant_id, code from projects where id = ${projectId}
+      ),
+      counter as (
+        insert into record_number_counter (tenant_id, project_id, series, next_value)
+        select tenant_id, id, ${series}, 2 from project where code is not null
+        on conflict (tenant_id, project_id, series) do update
+          set next_value = record_number_counter.next_value + 1,
+              row_version = record_number_counter.row_version + 1,
+              updated_at = now()
+        returning next_value - 1 as value
+      )
+      select
+        (select true from project) as project_found,
+        (select code from project) as code,
+        (select value from counter) as value
+    `);
+
+    const row = result.rows[0];
+    if (row?.project_found !== true) {
+      throw new NumberingError(
+        NUMBERING_ERROR_REASONS.projectNotFound,
+        'The project was not found.',
+      );
+    }
+    if (row.code === null || row.value === null) {
+      throw new NumberingError(
+        NUMBERING_ERROR_REASONS.projectCodeMissing,
+        'The project has no code yet, so its records cannot be numbered.',
+      );
+    }
+    const value = Number(row.value);
+    if (!Number.isSafeInteger(value) || value < 1 || !PROJECT_CODE_PATTERN.test(row.code)) {
+      // The database CHECKs make this unreachable. If it ever fires, the data is corrupt:
+      // fail the caller's transaction rather than hand out a malformed number.
+      throw new NumberingError(
+        NUMBERING_ERROR_REASONS.storageInvariant,
+        'The record number could not be formed.',
+        { cause: new Error(`allocation row out of range: value=${String(row.value)}`) },
+      );
+    }
+
+    // Identifiers only, never record content (Standards §5).
+    this.logger.debug({ series, projectId, value }, 'Record number allocated');
+    return { value, formatted: formatRecordNumber(series, row.code, value) };
+  }
+}

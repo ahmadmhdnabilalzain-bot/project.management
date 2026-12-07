@@ -3,16 +3,16 @@
 - **Spec owner:** worker session (Sonnet)
 - **Blueprint coverage:** sections §2, §11, §14, §16 of `docs/product/source/uae-construction-pm-module-blueprint.md`
 - **Upgrades covered:** U-24, U-25, U-26 (`docs/product/UPGRADES.md`)
-- **Ledger:** L-016, L-020, L-021, L-023, L-025, L-026 (every party is first-class, role plus context access, attachments on every record)
+- **Ledger:** L-016, L-020, L-021, L-023, L-025, L-026 (every party is first-class, role plus context access, attachments on every record), L-039 (subcontract money is hidden from the client and the consultant), L-042 (scope ends at handover), L-045 (variations, deviations and EOT records in R1), L-049 (no unit sales, no post-handover close-out for now)
 - **Status:** Draft
 
 ## 1. Purpose and outcomes
 
-This module group takes a project from the first feasibility sum and tender, through contract administration and payment certification, to disputes and, for developers, off-plan sales collections and escrow. All four parties work on the same contract record and each sees only what its role and context allow (L-023, L-026).
+This module group takes a project from the first feasibility sum and tender, through contract administration, variations, extensions of time and payment certification, to disputes and, for developers, escrow. It stops at handover (L-042). Selling units to buyers is not part of the platform (L-049), and neither is the close-out after handover for now (section 2). All four parties work on the same contract record and each sees only what its role and context allow (L-023, L-026).
 
 | Party | What this module group does for them | Measurable outcome (target to validate in the R2 pilot) |
 | --- | --- | --- |
-| **Developer / client** | Approves or rejects IPCs, variations and EOT claims. Sees certified cost, committed cost and cash-flow forecast. Tracks bonds and insurance of the contractor. In R4: feasibility pro-forma, escrow drawdowns, sales collections and buyer handover | Every IPC has a visible owner and clock. Zero IPCs approved with an arithmetic error. Bond and insurance expiries flagged at least 60 days ahead |
+| **Developer / client** | Approves or rejects variations, specification deviations and extension-of-time decisions that the contract reserves to the owner (from R1), and IPCs (from R2). Sees certified cost, committed cost and cash-flow forecast. Tracks bonds and insurance of the contractor. In R4: feasibility pro-forma and escrow drawdowns | Every record waiting for the owner has a visible clock. Zero IPCs approved with an arithmetic error. Bond and insurance expiries flagged at least 60 days ahead |
 | **Consultant / PMC** | Reviews quantities against inspected progress, certifies IPCs, assesses variations and EOT claims, and certifies completion percentages for escrow | IPC review time falls against the pilot baseline. Every certified line shows its evidence trail (WIR, progress record, measurement sheet) |
 | **Main / EPC contractor** | Builds tenders from first principles, converts won tenders to budgets, prepares IPCs automatically from measured progress, manages subcontracts, back-charges, claims, bonds, insurance and risk | IPC preparation time falls against the pilot baseline. No time-barred claim for lack of a notice clock. Cash-flow forecast available monthly |
 | **Subcontractor** | Submits payment applications against its own subcontract, sees its certified amount, retention, back-charges and pay-when-paid status, and submits its own variations and claims | Own subcontract balance and status visible in one place. Disputed deductions carry evidence |
@@ -20,12 +20,13 @@ This module group takes a project from the first feasibility sum and tender, thr
 Outcomes that are common to all parties:
 
 - One calculation engine for valuations, so the same inputs give the same IPC amount everywhere (golden vectors in section 6.3).
-- Contract terms are data (effective-dated, per contract), so a payment period, retention percentage or notice period is never hard-coded (ADR-0006).
+- Contract terms are data (effective-dated, per contract), so a payment period, retention percentage, notice or claim period, Engineer authority limit or owner-approval threshold is never hard-coded (ADR-0006).
 - Commercially sensitive data (tender margins, internal cost build-ups, subcontract rates) never reaches a party that must not see it (section 3.3).
+- The system records notices and their dates as facts. It never decides whether a claim is time-barred (rule R-47).
 
 ## 2. Scope by release
 
-Release assignment follows the table in `VISION.md`: the commercial core is R2, and developer sales, escrow, disputes vault and joint ventures are R4. Proposed deviations are listed in section 13. "Ref" is the blueprint ID defined in `docs/product/README.md`.
+Release assignment follows the table in `VISION.md`, as changed by L-045 and L-049: the commercial core is R2, but the variation register, the specification-deviation register and the extension-of-time record with their approval chains move to R1, and valuation into payment certificates stays R2. Escrow, the disputes vault and joint ventures are R4. Unit sales to buyers are not part of the platform (L-049). The close-out after handover is not included now (L-049). Proposed deviations are listed in section 13. The R1 records, states and tables are designed in `docs/design/variations-and-deviations.md` (PR #83), which owns that detail. This spec states the scope, the rules and the regulatory basis. "Ref" is the blueprint ID defined in `docs/product/README.md`.
 
 | Capability | Blueprint ref (BP-x.y.z) / Upgrade | Release (R1–R5) | Notes |
 | --- | --- | --- | --- |
@@ -40,7 +41,7 @@ Release assignment follows the table in `VISION.md`: the commercial core is R2, 
 | Rate component: subcontract packages | BP-2.2.2d | R2 | Lump sum or measured rate taken from a selected `quotation` |
 | RFQ portal with side-by-side quote comparison | BP-2.2.3 | R2 | One RFQ engine owned by the `boq` module: `rfq`, `rfq_invite` and `quotation`, with `purpose` = `tender`, `purchase` or `subcontract` (glossary C-5). Spec 06 (R3) consumes it and adds vendor rules. Supplier and subcontractor portals via U-08 |
 | Markup, tender adjudication and conversion of a won tender to a project budget | BP-2.2.4 | R2 | Configurable overheads, contingency, financing cost and profit. Formulas in section 6.2 |
-| Site handover certificate from client or master developer | BP-2.3.1 | R2 | `mobilisation` records site possession: the signed possession certificate and its date. It starts the contract time if the contract says so. This is not the taking-over certificate (spec 04) or the unit handover to a buyer (section 5.11) |
+| Site handover certificate from client or master developer | BP-2.3.1 | R2 | `mobilisation` records site possession: the signed possession certificate and its date. It starts the contract time if the contract says so. This is not the taking-over certificate (spec 04) |
 | Temporary facilities set-up: offices, hoarding permits, bilingual signboards, temporary power and water, site security | BP-2.3.2 | R2 | Checklist with authority permit tracking (`permit`, `PRM-`). Authority permits link to spec 02 (NOC tracker), and their status arrives by E-16. Signboard rules are a rule pack item (UAE-17, UNVERIFIED) |
 | Contract administration: value, commencement, time for completion, defects notification period, LD cap | BP-11.1.1 | R2 | Contract register for FIDIC 2017 Red, Yellow and Silver Books and bespoke forms (section 4) |
 | Monthly valuations (IPCs) | BP-11.1.2 | R2 | Computation engine in section 6.1. Consultant and developer certification is first-class |
@@ -51,13 +52,14 @@ Release assignment follows the table in `VISION.md`: the commercial core is R2, 
 | Certification cycle: contractor → consultant → developer, with payment due date and late-payment alerts | BP-11.1.2e | R2 | Workflow 5.3. Payment period and suspension notice period come from the contract, not code |
 | Subcontract agreements: lump sum, re-measured, labour-only, with scope matrix | BP-11.2.1 | R2 | Scope matrix says who supplies materials, scaffolding, cranage and power |
 | Subcontract payment certificates with retention, advance recovery and pay-when-paid linkage | BP-11.2.2 | R2 | Workflow 5.4. Pay-when-paid enforceability is UNVERIFIED (UAE-11), so the feature is off by default |
-| Contra-charges (back-charges) with automated deduction | BP-11.2.3 | R2 | Workflow 5.7. Links NCR, DSR, material issue note, DLP ticket and safety fines |
-| Change register: potential variations, variation instructions, VO proposals and agreed values | BP-11.3.1 | R2 | Workflow 5.5 |
-| EOT and prolongation claims linked to delay events and the critical path | BP-11.3.2 | R2 | Workflow 5.6. Delay events and their evidence chain (U-23) are owned by spec 03. Prolongation formulas in section 6.5 |
-| Contract notices register: notices served, deadline clocks, proof | Supports BP-11.3.1 and BP-11.3.2 (glossary C-19) | R2 | `contract_notice` is owned here. Letters flagged as contractual notices (E-15) create or update it |
+| Contra-charges (back-charges) with automated deduction | BP-11.2.3 | R2 | Workflow 5.7. Links NCR, DSR, material issue note and safety fines |
+| Change register: variation requests, instructions, quotations and agreed values, with the owner's approval where the contract reserves it | BP-11.3.1 | R1, R2 | R1: the register and the approval chain (contractor, consultant, owner), as records. R2: valuation of an approved variation into an IPC (section 6.1, R-6). Workflow 5.5 |
+| EOT record and decision, then prolongation claims linked to delay events and the critical path | BP-11.3.2 | R1, R2 | R1: the EOT record, the delay events it relies on, the responsible party, the days decided and the owner's acceptance. R2: notice clocks, the claim bundle, prolongation formulas (section 6.5) and applying an approved EOT to the completion date. Workflow 5.6. Delay events and their evidence chain (U-23) are owned by spec 03 |
+| Specification-deviation register: a record of every departure from the approved specifications, drawings and bills of quantities, with the owner's approval where the contract reserves it | L-045 | R1 | Section 4 and the variations design. A deviation with a cost or time effect converts to a variation. The cost part is contract-scoped (L-039) |
+| Contract notices register: notices served, who they were served on, deadline clocks, proof | Supports BP-11.3.1 and BP-11.3.2 (glossary C-19) | R2 | `contract_notice` is owned here. Letters flagged as contractual notices (E-15) create or update it. In R1 the EOT record and the variation record hold the notice date, the clause reference and who was served as plain fields entered by hand, with no clock (section 5.6) |
 | Bonds register: tender, performance, advance-payment (amortising) and retention bonds | BP-14.1.1 | R2 | Single register with expiry and extension tracking |
 | Tender or bid bond tracking | BP-14.1.1a | R2 | Typical 2–5% is a tenant default, not a rule |
-| Performance bond tracking | BP-14.1.1b | R2 | Typical 10% of contract sum, valid to taking-over or DLP end per contract |
+| Performance bond tracking | BP-14.1.1b | R2 | Typical 10% of contract sum, valid to taking-over per contract |
 | Advance payment guarantee that amortises as the advance is recovered | BP-14.1.1c | R2 | Reduction formula in section 6.1 and rule R-26 |
 | Retention bond used in place of cash retention | BP-14.1.1d | R2 | Linked to the retention ledger. Cash retention is reduced when a retention bond is accepted |
 | Project insurance policies (CAR, TPL, workmen's compensation and employer's liability, plant, PI) | BP-14.2.1 | R2 | Policy register with insured parties, limits, deductibles and periods |
@@ -66,12 +68,12 @@ Release assignment follows the table in `VISION.md`: the commercial core is R2, 
 | Arbitration and adjudication vault with immutable audit trail | BP-14.3.2 | R4 | Packaging for DIAC, arbitrateAD (Abu Dhabi) and ICC. Legal-hold basics from ADR-0007 are available from R2 (Q-T3) |
 | RERA (Dubai) and DMT (Abu Dhabi) escrow management | BP-16.0.1 | R4 | Parent item. Dubai (DLD and RERA) and Abu Dhabi (DMT policy, ADREC technical reports) rule packs (UAE-1, UAE-6) |
 | Escrow management: milestone completion certified by the consultant drives drawdown requests | BP-16.0.1a | R4 | Workflow 5.10. Dubai and Abu Dhabi rule packs (UAE-1, UAE-6) |
-| Off-plan unit sales collections against construction milestones | BP-16.0.1b | R4 | Buyer instalment plans tied to certified milestones (spec 03 `milestone`), with overdue tracking |
-| Unit customisation options, handover notices, snagging appointments, title deed and Oqood prerequisites | BP-16.0.2 | R4 | Workflow 5.11 (unit handover). Snag mechanics come from spec 04 |
+| Off-plan unit sales collections against construction milestones | BP-16.0.1b | Out of scope | Removed (L-049): selling units to buyers belongs to real estate agencies and is not part of the platform. Escrow stays (BP-16.0.1, BP-16.0.1a) |
+| Unit customisation options, handover notices, snagging appointments, title deed and Oqood prerequisites | BP-16.0.2 | Out of scope | Removed (L-049): a buyer feature. Handover of the building from the contractor to the client stays in spec 04 |
 | Cash-flow forecasting from schedule, IPCs, payment terms and PDCs | U-24 | R2 | Contractor and developer views. PDC maturities from spec 07 |
 | Bid/no-bid scoring and win/loss analytics | U-25 | R2 | Weighted scorecard with knock-out criteria |
 | Joint-venture projects with partner shares in cost and revenue | U-26 | R4 | Hosted by the lead partner's tenant, partners join as participants (ADR-0005) |
-| Final account and release of retention (hook only) | Supports BP-11.1.2d | R4 | Calculation belongs here. Defects liability certificate and DLP belong to spec 04 |
+| Final account and release of retention | Supports BP-11.1.2d | Out of scope | There is no post-handover phase (L-049). The platform ends at handover (L-042). Retention is held during construction (section 6.1) |
 | Pre-qualification inputs for subcontract awards | Supports BP-2.2.3 | R3 | Vendor scorecards are U-27 (spec 06). RFQ invitations may only go to vendors with a valid trade licence |
 
 ## 3. Users, roles and permissions
@@ -86,10 +88,10 @@ Legend: **C** create, **V** view, **E** edit (own drafts), **S** submit, **R** r
 | --- | --- | --- | --- | --- | --- |
 | `contract` register | P | V, A (own approval steps) | V | C, E, V, X | V (own subcontract only) |
 | `ipc` (client IPC) | P | V, A (payment approval), Ex | V, R, A (certify), Ex | C, E, S, V, Ex | – |
-| `subcontract` | P | – (summary totals only, if the contract allows) | – | C, E, A, V, X | V (own) |
+| `subcontract` | P | – | – | C, E, A, V, X | V (own) |
 | `subcontract_payment` (SPC) | P | – | – | C, R, A | C, E, S, V (own) |
-| `variation` (PV, VI, VO) | P | V, A | V, R, A (instruct and assess) | C, E, S, V | C, E, S, V (own subcontract) |
-| `eot_claim` | P | V, A | V, R, A (assess) | C, E, S, V | C, E, S, V (own subcontract) |
+| `variation` (PV, VI, VO) | P | V, A (owner steps only) | V, R, A (instruct and assess) | C, E, S, V | C, E, S, V (own subcontract) |
+| `eot_claim` | P | V, A (owner acceptance) | V, R, A (assess) | C, E, S, V | C, E, S, V (own subcontract, R2) |
 | `back_charge` | P | – | V | C, E, A, X | V (own), dispute |
 | `bond` | P | V (beneficiary view) | V | C, E, V | – |
 | `insurance_policy` | P | V | V | C, E, V | V (own policy) |
@@ -99,7 +101,6 @@ Legend: **C** create, **V** view, **E** edit (own drafts), **S** submit, **R** r
 | `bid_decision` | O | – | – | C, E, V, A | – |
 | `feasibility_model` | O | C, E, V, A | – | – | – |
 | `escrow_account` and drawdown | P | C, E, S, V, A | V, R, A (certify completion) | V (milestones only) | – |
-| `sale_unit` and `buyer_instalment` | P | C, E, V, A, Ex | – | – | – |
 | `dispute_matter` | P | C, E, V (own side) | V (if party) | C, E, V (own side) | V (own side) |
 | `jv_venture` | O | – | – | C, E, V, A (per partner) | – |
 | `cashflow_forecast` | O or P | V (developer forecast) | – | C, E, V | – |
@@ -107,7 +108,9 @@ Legend: **C** create, **V** view, **E** edit (own drafts), **S** submit, **R** r
 Notes:
 
 - A reviewer acts only on a record in review that is assigned to them (workflow-state condition).
-- Developer and consultant approval and certification of IPCs, variations and EOT claims are first-class from R2 (L-023). They use the platform approval engine (U-03).
+- Developer and consultant approval and certification of variations, deviations and EOT decisions are first-class from R1, and of IPCs from R2 (L-023, L-045). They use the platform approval engine (U-03).
+- The developer's approval step exists only when the contract requires it: above the Engineer's authority limit, in an owner-reserved category, or where no limit has been entered (section 5.5, R-48).
+- Subcontract money is hidden from the developer and the consultant (L-039). A subcontract variation or payment is visible only to the subcontractor and the main contractor, so the developer and consultant columns for `subcontract`, `subcontract_payment` and the subcontract side of `variation` and `eot_claim` hold no access.
 - Delegation is allowed with an expiry and is audited.
 
 ### 3.2 Attribute conditions (ABAC)
@@ -127,14 +130,14 @@ Notes:
 
 | Class | Examples | Who may see | Handling |
 | --- | --- | --- | --- |
-| **S2 Commercial** (class from spec 01 section 3.5) | Contract rates, IPC lines and amounts, VO values, subcontract rates and values, back-charge amounts, supplier quotes, bond numbers, escrow account details, buyer prices | Roles with commercial clearance, inside their organisation or contract scope | Masked (`••••`) otherwise. Every view of an S2 export is logged |
+| **S2 Commercial** (class from spec 01 section 3.5) | Contract rates, IPC lines and amounts, VO values, subcontract rates and values, back-charge amounts, supplier quotes, bond numbers, escrow account details | Roles with commercial clearance, inside their organisation or contract scope | Masked (`••••`) otherwise. Every view of an S2 export is logged |
 | **S1 Party-internal** (class from spec 01 section 3.5) | Tender margin, profit percentage, head-office overhead, internal rate build-up and its cost inputs, bid/no-bid scores, other bidders' prices, JV partner internal costs, notes marked internal | Owning organisation only. Margin fields also need `margin:view` (defined in spec 01 section 3.3, owned by spec 07) | Hidden from the developer, consultant and subcontractor. Never exported with client reports. Access is logged |
 | **S0 Public within project** | Status, dates, EOT days, bond and insurance expiry dates | Anyone with `view` on the record | Normal audit |
 
 Rules for handling:
 
 - The client sees contract rates (S1). It does not see how they were built (S1). A rate build-up is owned by the contractor tenant and never joins the shared project record.
-- Subcontractor identity and value are hidden from the developer by default. The contract can enable a "named subcontractor" disclosure.
+- **Subcontract money is never shown to the developer or the consultant (L-039).** That covers prices, rates, contract sums, payment applications, certified amounts, back-charge amounts, and any total or chart from which the main contractor's margin on a subcontract could be worked out. It applies to lists, dashboards, reports, exports, search and notifications. The contract has no switch that turns it off. A subcontractor's delay is a site fact, not money: the time effect (days, cause, responsible party) reaches the consultant and the client under their normal permissions. A record that carries both time and money is split, and the cost part is contract-scoped. A nominated subcontractor, whom the client picks and may pay at actual price plus a percentage, is open (owner question m, section 13.1). Until the owner decides, a nominated subcontract is hidden like any other.
 - Excel and PDF exports respect field masks. A report built from S1 or S2 fields requires `report:export` plus the commercial clearance or ownership that unmasks those fields, and is watermarked with user and time.
 - Attachments inherit the sensitivity of the parent record (ADR-0007).
 
@@ -147,8 +150,8 @@ Adopted into spec 01 §3.3 on 2026-12-07. This spec uses only the strings in tha
 | Request | Reason | Interim position |
 | --- | --- | --- |
 | New resource `contract_notice` with `view`, `create`, `edit` | Notices are a new entity (glossary C-19) | Covered by `contract:view` and `contract:edit` until the catalogue has it |
-| New resource `contract_event` with `view`, `create` | Manual taking-over and DLP-end events (integration map G-09) | Covered by `contract:edit` |
-| Rename `sales_contract` to `sale_agreement` and `rate_buildup` to `rate_build_up` | Canonical table names (glossary C-25, C-32) | The catalogue names stay in use here |
+| New resource `contract_event` with `view`, `create` | Manual taking-over events (integration map G-09) | Covered by `contract:edit` |
+| Rename `rate_buildup` to `rate_build_up` | Canonical table name (glossary C-32). The `sales_contract` entry no longer applies (L-049) | The catalogue name stays in use here |
 | Correct the release column: `mobilisation` is R2 here and `feasibility_model` is R4 here | The catalogue lists `mobilisation` as R4 and `feasibility_model` as R2 | No release moves in this edit (question Q-T16) |
 
 ## 4. Domain model
@@ -176,10 +179,10 @@ Conventions that apply to every entity below:
 | `tender_markup` | `boq` | `MKP-<tender>-<ver>` | preliminaries, overhead %, contingency %, financing cost, profit %, version | Yes | Yes | – | Yes |
 | `bid_decision` | `boq` | `BID-<tender>` | criteria scores, weights, knock-outs, decision, approver | Yes | Yes | – | Yes |
 | `mobilisation` | `contracts` | `MOB-<project>` | site possession certificate, date, facility checklist, authority permits (`permit`, spec 02) | Yes | Yes | Yes | Yes |
-| `contract` | `contracts` | `CTR-<project>-<seq>` | form (FIDIC 2017 Red, Yellow, Silver, bespoke), parties, value, currency, commencement, time for completion, defects notification period, LD rate and cap, retention terms, advance terms, payment terms, governing law, forum | Yes | Yes | – | Yes |
+| `contract` | `contracts` | `CTR-<project>-<seq>` | form (FIDIC 2017 Red, Yellow, Silver, FIDIC 1999 books, government forms, bespoke), contract-form attribute (decides who acts as the Engineer and which example periods apply), parties, value, currency, commencement, time for completion, defects notification period, LD rate and cap, retention terms, advance terms, payment terms, governing law, forum. The Engineer's authority limit and the owner-approval threshold are contract data, held in the per-contract approval policy that the variations design defines (`contract_approval_policies`) | Yes | Yes | – | Yes |
 | `contract_term` | `contracts` | `CTM-<contract>-<key>` | key, value, effective-from, source clause reference, source page, verified-by (published as E-41) | Yes | Yes | – | Yes |
-| `contract_notice` | `contracts` | `NTC-<contract>-<seq>` | clause reference, deadline clock, served date, proof, source `letter_id` (spec 02), linked record (potential variation, delay event or EOT claim), status | Yes | Yes | – | Yes |
-| `contract_event` | `contracts` | `CEV-<contract>-<seq>` | event type (taking-over, defects liability end), date, source (manual in R2 and R3, E-37 to E-39 from R4), evidence | Yes | Yes | – | Yes |
+| `contract_notice` | `contracts` | `NTC-<contract>-<seq>` | clause reference (entered by the user), notice kind, deadline clock (a contract term, never a code value), served date, **served on** (one or more of: the Engineer, the employer, another party named in the contract), proof, source `letter_id` (spec 02), linked record (variation, delay event or EOT claim), status | Yes | Yes | – | Yes |
+| `contract_event` | `contracts` | `CEV-<contract>-<seq>` | event type (taking-over), date, source (manual in R2 and R3, E-37 and E-38 from R4), evidence | Yes | Yes | – | Yes |
 | `ipc` | `contracts` | `IPC-<contract>-<nn>` | period end, cumulative figures (`_minor`), deductions, net, status, due date, `workflow_instance_id` | Yes | Yes | Yes (lines) | Yes |
 | `ipc_line` | `contracts` | `IPC-<contract>-<nn>-<line>` | `boq_item_id`, previous quantity, this-period quantity, cumulative quantity, `rate_minor`, value, evidence links | Yes | Yes | Yes | Yes |
 | `mos_entry` | `contracts` | `MOS-<contract>-<seq>` | material, invoice value, MOS %, delivered, incorporated, insured, storage `lbs_node_id`, MIR reference (spec 04) | Yes | Yes | Yes | Yes |
@@ -187,21 +190,20 @@ Conventions that apply to every entity below:
 | `retention_ledger` | `contracts` | `RET-<contract>` | retained to date, cap, releases, retention bond link | – | Yes | – | Yes |
 | `subcontract` | `contracts` | `SCT-<contract>-<seq>` | subcontractor (`organisation_id`), value, type (lump sum, re-measured, labour-only), scope matrix, pay-when-paid mode, retention, advance | Yes | Yes | Yes | Yes |
 | `sub_payment` (subcontract payment certificate) | `contracts` | `SPC-<subcontract>-<nn>` | same structure as `ipc`, plus pay-when-paid state, `workflow_instance_id` | Yes | Yes | Yes | Yes |
-| `back_charge` | `contracts` | `BC-<project>-<seq>` | subcontractor, cause, evidence, `amount_minor`, notice date, agreed amount, status | Yes | Yes (`ncr`, `dsr`, `min` (material issue note), `dlp_ticket`) | Yes | Yes |
+| `back_charge` | `contracts` | `BC-<project>-<seq>` | subcontractor, cause, evidence, `amount_minor`, notice date, agreed amount, status | Yes | Yes (`ncr`, `dsr`, `min` (material issue note)) | Yes | Yes |
 | `potential_variation` | `contracts` | `PVR-<contract>-<seq>` | description, estimated cost and time, early-warning date, `contract_notice_id` | Yes | Yes | Yes | Yes |
 | `variation_instruction` | `contracts` | `VI-<contract>-<seq>` | `instruction_id` (spec 02 `instruction`, which must carry a cost or time effect), issuer, date, basis | Yes | Yes | Yes | Yes |
 | `variation_order` | `contracts` | `VO-<contract>-<seq>` | proposal cost, proposal time, assessed value, agreed value, status, `workflow_instance_id` | Yes | Yes | Yes | Yes |
-| `eot_claim` | `contracts` | `EOT-<contract>-<seq>` | `delay_event_ids` (spec 03 `delay_event`), `contract_notice_id`, days claimed, days assessed, cost claimed, status, `workflow_instance_id` | Yes | Yes | Yes | Yes |
+| `eot_claim` | `contracts` | `EOT-<contract>-<seq>` | `delay_event_ids` (spec 03 `delay_event`), delay cause class and responsible party (section 6.9), `contract_notice_id` (R2) or the hand-entered notice date and served-on fields (R1), days claimed, days assessed, cost claimed (contract-scoped), status, `workflow_instance_id` | Yes | Yes | Yes | Yes |
 | `bond` | `contracts` | `BND-<contract>-<seq>` | type, issuing bank, bond number, value, beneficiary, issue date, expiry, extension requests | Yes | Yes | – | Yes |
 | `insurance_policy` and `insurance_claim` | `contracts` | `POL-<project>-<seq>`, `ICL-<policy>-<seq>` | class, insurer, limit, deductible, period, insured parties, endorsements. A claim also holds `incident_ref` (spec 04 `incident`) | Yes | Yes | Yes | Yes |
 | `risk` | `contracts` | `RSK-<project>-<seq>` | probability, impact, score, owner, mitigation, cost exposure, contingency | Yes | Yes | Yes | Yes |
 | `dispute_matter` | `contracts` | `DSP-<project>-<seq>` | forum, stage, notices, claim value, evidence packs, legal hold | Yes | Yes | – | Yes |
 | `escrow_account` and `escrow_drawdown` | `contracts` | `ESC-<project>`, `ESD-<project>-<seq>` | emirate, account trustee, account reference, stage schedule (each stage references a spec 03 `milestone_id`), certified completion (`progress_report_id` and `milestone_id`), requested and released amounts | Yes | Yes | Plot | Yes |
-| `sale_unit` and `sale_agreement` | `contracts` | `SPA-<project>-<unit>` | `lbs_node_id` of the unit, buyer, price, instalment plan, Oqood or interim-register status, unit handover status | Yes | Yes | Unit | Yes |
-| `buyer_instalment` | `contracts` | `INS-<sale agreement>-<nn>` | due trigger (date or `milestone_id`), amount, paid, overdue days | Yes | Yes | Unit | Yes |
-| `buyer_handover` | `contracts` | `HND-<sale agreement>` | customisation options, snag appointment, handover notice, prerequisites checklist | Yes | Yes | Unit | Yes |
 | `jv_venture` and `jv_share` | `contracts` | `JV-<tenant>-<seq>` | partners, share percentages (sum 100%), lead partner, liability type | Yes | Yes | – | Yes |
 | `cashflow_forecast` | `contracts` | `CFF-<scope>-<ver>` | monthly inflows and outflows, assumptions, scenario, version | – | Yes | – | Yes |
+
+The three variation tables above are the entity view of this spec. The variations design (`docs/design/variations-and-deviations.md`, PR #83) replaces them in R1 with one `variation` record that has a visible part (WSH) and a contract-scoped part (CON), so the variation's existence and days reach the project while its amounts stay contract-scoped. Where the two differ, the design wins and this table follows when the design merges (question Q-T21). The specification-deviation tables and the owner-approval policy are defined there too.
 
 Delay events are owned by spec 03 (`delay_event`, `DEL-<project>-<seq>`, glossary C-1). This spec does not redefine them. An `eot_claim` references them, and the `DelayEventLogged` state in workflow 5.6 means "a delay event has been received from spec 03".
 
@@ -228,7 +230,6 @@ erDiagram
     SUB_PAYMENT }o--o| IPC : pay_when_paid_on
     BACK_CHARGE }o--|| SUBCONTRACT : charged_to
     BACK_CHARGE }o--o| NCR : caused_by
-    BACK_CHARGE }o--o| DLP_TICKET : caused_by
     DELAY_EVENT ||--o{ EOT_CLAIM : supports
     CONTRACT_NOTICE }o--o| LETTER : sourced_from
     EOT_CLAIM }o--o{ BOND : forces_extension_of
@@ -237,12 +238,9 @@ erDiagram
     ESCROW_ACCOUNT ||--o{ ESCROW_DRAWDOWN : releases
     ESCROW_DRAWDOWN }o--|| PROGRESS_REPORT : certified_by
     ESCROW_DRAWDOWN }o--|| MILESTONE : stage
-    SALE_UNIT ||--|| SALE_AGREEMENT : sold_by
-    SALE_AGREEMENT ||--o{ BUYER_INSTALMENT : collects
-    BUYER_INSTALMENT }o--o| MILESTONE : due_at
 ```
 
-`DELAY_EVENT`, `PROGRESS_REPORT`, `MILESTONE`, `INSTRUCTION`, `LETTER`, `NCR`, `DLP_TICKET` and `INCIDENT` are owned by specs 02, 03 and 04. They appear only as link targets.
+`DELAY_EVENT`, `PROGRESS_REPORT`, `MILESTONE`, `INSTRUCTION`, `LETTER`, `NCR` and `INCIDENT` are owned by specs 02, 03 and 04. They appear only as link targets.
 
 ### 4.1 Module split
 
@@ -251,7 +249,7 @@ Spec 05 is two code modules (ADR-0004, `docs/product/INTEGRATION_MAP.md` section
 | Module | Entities | Workflows | Why |
 | --- | --- | --- | --- |
 | `boq` | `tender`, `boq_import`, `boq_item`, `rate_build_up`, `rate_component`, `rfq`, `rfq_invite`, `quotation`, `tender_markup`, `bid_decision` | 5.1 Tender, bid/no-bid and award. 5.2 RFQ and quotation comparison (the one RFQ engine for tender, purchase and subcontract, glossary C-5) | BOQ and the RFQ engine are lower-level data that specs 03, 06 and the contracts module read. They must not depend on contract administration |
-| `contracts` | `feasibility_model`, `mobilisation`, `contract`, `contract_term`, `contract_notice`, `contract_event`, `ipc`, `ipc_line`, `mos_entry`, `advance_payment`, `retention_ledger`, `subcontract`, `sub_payment`, `back_charge`, `potential_variation`, `variation_instruction`, `variation_order`, `eot_claim`, `bond`, `insurance_policy`, `insurance_claim`, `risk`, `dispute_matter`, `escrow_account`, `escrow_drawdown`, `sale_unit`, `sale_agreement`, `buyer_instalment`, `buyer_handover`, `jv_venture`, `jv_share`, `cashflow_forecast` | 5.3 to 5.11 | Contract administration, certification, claims, security instruments and the developer pillar |
+| `contracts` | `feasibility_model`, `mobilisation`, `contract`, `contract_term`, `contract_notice`, `contract_event`, `ipc`, `ipc_line`, `mos_entry`, `advance_payment`, `retention_ledger`, `subcontract`, `sub_payment`, `back_charge`, `potential_variation`, `variation_instruction`, `variation_order`, `eot_claim`, `bond`, `insurance_policy`, `insurance_claim`, `risk`, `dispute_matter`, `escrow_account`, `escrow_drawdown`, `jv_venture`, `jv_share`, `cashflow_forecast` | 5.3 to 5.10 (5.11 is withdrawn) | Contract administration, certification, claims, security instruments and the developer's escrow and feasibility |
 
 The integration map names the headline contents of each module. Entities it does not name (`feasibility_model`, `mobilisation`, `insurance_*`, `risk`, `dispute_matter`, `jv_*`, `cashflow_forecast`) are placed in `contracts` because they depend on contract data and none of them is read by `boq` (question Q-T14).
 
@@ -324,7 +322,7 @@ stateDiagram-v2
 
 | Transition | Role allowed | SLA clock | Notifications | Audit detail |
 | --- | --- | --- | --- | --- |
-| Draft → Issued | Estimator, buyer | None | Invitees by portal and email | Scope documents, invitee list (valid trade licence checked) |
+| Draft → Issued | Estimator, procurement lead | None | Invitees by portal and email | Scope documents, invitee list (valid trade licence checked) |
 | Issued → Open → Closed | System, vendor | Quotation deadline | Reminders to vendors at 50% and 80% | Each quotation submission with time and IP |
 | Closed → Evaluated | Estimator | Evaluation target set per RFQ | Commercial manager | Comparison matrix, technical compliance flag per vendor |
 | Evaluated → Awarded | Commercial manager | None | Selected and unsuccessful vendors | Selected quotation, reason for selection. Publishes E-48 `rfq.awarded` with `purpose` |
@@ -404,7 +402,7 @@ stateDiagram-v2
 
 Certification check (cross-module integrity): on `Measured → Certified` the system checks the subcontractor's trade licence and tax registration number status. Rule R-21 implements spec 07 R-30: certification is warned or blocked per tenant policy when the licence has expired or the TRN status is `INVALID`. There is no separate hold state. An expired insurance certificate (spec 06) or an open stop-work notice (spec 04) shows as a warning on the certificate and does not change this rule.
 
-### 5.5 Variations: PV → VI → VO (R2)
+### 5.5 Variations: PV → VI → VO (R1 register and approval chain, R2 valuation)
 
 ```mermaid
 stateDiagram-v2
@@ -426,22 +424,26 @@ stateDiagram-v2
 
 | Transition | Role allowed | SLA clock | Notifications | Audit detail |
 | --- | --- | --- | --- | --- |
-| New → PotentialVariation | Any contractor or consultant user with `variation:create`, or a subcontractor for its subcontract | Notice clock starts at awareness (period per contract, UNVERIFIED for FIDIC, UAE-13) | Contractor commercial manager, consultant | Awareness date, cause, estimated impact |
+| New → PotentialVariation | Any contractor or consultant user with `variation:create`, or a subcontractor for its subcontract | In R2, a notice clock starts at awareness. The period comes from the contract term register and is never a code value (R-46). In R1 the awareness date is a plain field | Contractor commercial manager, consultant | Awareness date, cause, estimated impact |
 | PotentialVariation → Instructed | Consultant or developer with `variation:instruct` | None | Contractor | Instruction reference, scope |
 | Instructed → ProposalSubmitted | Contractor commercial manager | Proposal period per contract | Consultant | Cost build-up, time impact |
 | ProposalSubmitted → Assessed | Consultant QS | Assessment period per contract | Developer | Assessed value, assessed days, reasons |
-| Assessed → Approved or Rejected | Developer (`variation:approve`) with value-threshold steps | Approval target | Contractor, consultant | Approved value, signature (U-14) |
+| Assessed → Approved or Rejected | Developer (`variation:approve`), only where the contract requires an owner step (R-48) | Approval target | Contractor, consultant | Approved value, signature (U-14) |
 | Approved → Valued | System at IPC build | Next IPC | Contractor QS | IPC line created |
+
+**Owner approval is contract data.** The Engineer's authority limit and the owner-approval threshold for variations are contract data, not product constants. They sit in the per-contract approval policy of the variations design (`contract_approval_policies`). A variation goes to the owner when its value is above the Engineer's authority limit, when its cause is one the contract reserves to the owner, or when the contract has no limit entered (fail closed). Statutory ground: for a lump-sum contract the new Civil Transactions Law denies a price increase for design changes unless the employer is at fault or authorised the change and agreed the increase (Art. 829(2), UAE-19). The owner's authorisation is therefore the default for price, which is why the owner sees variations. Developer and government contracts often add a prior-approval rule by their particular conditions. A typical limit value was not found and is UNVERIFIED industry practice, so the product ships none.
+
+**Who acts as the Engineer is a contract attribute.** The consultant, the PMC or another party acts as the Engineer according to the contract form recorded on the `contract` (section 4). A variation instruction can be issued only by the party the contract names as the Engineer, or by the employer.
 
 A potential variation can be prompted by an answered RFI with a cost or time flag (E-12), an instruction with an effect flag (E-14) or a minuted decision with `contractual_flag` (E-26). The prompts are suggestions only. A user raises the record. A variation instruction needs a spec 02 `instruction` that carries a cost or time effect (glossary C-20). When a variation order is approved, the module publishes E-44 `vo.approved`.
 
-### 5.6 EOT and prolongation claim (R2)
+### 5.6 EOT record, decision and prolongation claim (R1 record and decision, R2 claim workflow)
 
 ```mermaid
 stateDiagram-v2
     [*] --> DelayEventLogged
     DelayEventLogged --> NoticeServed: notice of claim served
-    DelayEventLogged --> Lapsed: notice window missed
+    DelayEventLogged --> Lapsed: notice window missed (R2)
     NoticeServed --> ClaimSubmitted: fully detailed claim
     ClaimSubmitted --> UnderAssessment: consultant assesses
     UnderAssessment --> Determined: consultant determines
@@ -454,15 +456,19 @@ stateDiagram-v2
 
 | Transition | Role allowed | SLA clock | Notifications | Audit detail |
 | --- | --- | --- | --- | --- |
-| New → DelayEventLogged | System, on E-23 `delay_event.logged` from spec 03 (raised by a contractor planner or site engineer there) | Awareness clock starts | Contractor commercial manager | Delay event id, start date, cause class, evidence chain links (U-23). The delay event itself is owned by spec 03 |
-| DelayEventLogged → NoticeServed | Contractor commercial manager | Notice window per contract | Consultant, developer | Notice letter (attached), date served. The `contract_notice` record (from E-15 when the letter is flagged as a contractual notice) is the proof that the notice was served |
+| New → DelayEventLogged | System, on E-23 `delay_event.logged` from spec 03 (raised by a contractor planner or site engineer there) | Awareness clock starts (R2) | Contractor commercial manager | Delay event id, start date, cause class (section 6.9), responsible party, evidence chain links (U-23). The delay event itself is owned by spec 03 |
+| DelayEventLogged → NoticeServed | Contractor commercial manager | Notice window per contract (R2) | Consultant, developer | Notice letter (attached), date served, **who it was served on** (the Engineer, the employer, or both). The `contract_notice` record (from E-15 when the letter is flagged as a contractual notice) is the proof that the notice was served and on whom |
 | NoticeServed → ClaimSubmitted | Contractor commercial manager | Detailed-claim window per contract | Consultant | Fragnet and analysis (spec 03), days, cost |
 | ClaimSubmitted → UnderAssessment → Determined | Consultant | Assessment period per contract | Developer | Assessed days and cost, method |
 | Determined → Accepted or Rejected | Developer (`eot_claim:approve`) | Decision target | Contractor | Decision and reason |
 | Accepted → Applied | System | Immediate | Planner, bond and insurance owners | Revised completion date. Publishes E-45 `eot.applied`, which creates the baseline revision task in spec 03. Triggers bond and policy validity checks (section 6) |
-| DelayEventLogged → Lapsed | System | When the notice window ends and no notice was served | Contractor | The system records the lapse as a fact. Whether the claim is barred is a legal question and is not decided by the system |
+| DelayEventLogged → Lapsed | System (R2) | When the notice window ends and no notice was served | Contractor | The system records the lapse as a fact: the window, the dates and the clause reference entered by the user. Whether the claim is barred is a legal question and is not decided by the system (R-47) |
 
-The notice windows come from the contract term register. FIDIC 2017 sub-clause 20.2 is described by law-firm commentary as a 28-day notice with a 42-day detailed claim, but the text itself is not freely available and is UNVERIFIED here (UAE-13). The system stores the numbers as contract terms with the clause reference that the user enters.
+**What R1 builds.** The record, the delay events it relies on, the cause class and responsible party, the days claimed, the date the notice was served and on whom (entered by hand with the clause reference), the consultant's determination of days and the owner's acceptance. R1 has no notice clock and no `Lapsed` state, and the screen says that no notice period is being checked. Applying an accepted EOT to the completion date and the baseline (E-45), the claim bundle and the prolongation formulas are R2 (see the variations design, section 1.4).
+
+**Notice and claim periods are contract data (R-46).** The notice windows and the detailed-claim window come from the contract term register, with the clause reference the user enters. The product ships no default. FIDIC 1999 sub-clause 20.1 is reported to set 28 days for the notice and 42 days for the fully detailed claim. FIDIC 2017 sub-clause 20.2 is reported to keep 28 days for the notice, to bind both parties, and to allow 84 days for the fully detailed claim. These figures are examples taken from law-firm commentary. The FIDIC text is licensed and was not read, so they are UNVERIFIED (UAE-13), and a contract may amend them in its particular conditions.
+
+**Notices go to the employer as well (R-47).** Under the new Civil Transactions Law the contractor must tell the employer, not only the Engineer, in two cases: a defect in employer-supplied materials or another factor that hinders the work (Art. 816(3)), and, in a unit-price contract with a bill of quantities, a needed excess over the estimated quantities and the expected increase, failing which the right to recover the excess lapses (Art. 828(1)). Both are in UAE-19. The `contract_notice` record therefore stores who was served. The system records notice dates as facts and never decides whether a claim is time-barred.
 
 ### 5.7 Back-charge (R2)
 
@@ -483,7 +489,7 @@ stateDiagram-v2
 
 | Transition | Role allowed | SLA clock | Notifications | Audit detail |
 | --- | --- | --- | --- | --- |
-| Raised → NoticeIssued | Contractor site manager or QS | Notice period per subcontract | Subcontractor, consultant (view) | Cause, evidence (photos, NCR, DSR, material issue note, DLP ticket), costed amount and its basis. A confirmed defect from a DLP ticket can raise an NCR in spec 04 |
+| Raised → NoticeIssued | Contractor site manager or QS | Notice period per subcontract | Subcontractor, consultant (view) | Cause, evidence (photos, NCR, DSR, material issue note), costed amount and its basis |
 | NoticeIssued → Agreed or Disputed | Subcontractor | Response window per subcontract | Contractor QS | Response and comments |
 | NoticeIssued → Deemed | System | Window ends | Both | `Deemed` status needs a subcontract term that allows it. Otherwise the record stays open |
 | Agreed or Deemed → Applied | System at SPC certification | Next SPC | Subcontractor | Amount deducted, SPC reference. Publishes E-46 `backcharge.applied` |
@@ -512,7 +518,7 @@ stateDiagram-v2
 | Accepted → ExtensionDue | System | Alerts at 90, 60 and 30 days before expiry (tenant-configurable) and a daily alert from 14 days | Contractor finance, commercial manager, developer | Days to expiry, required validity |
 | ExtensionDue → Accepted | Contractor finance | Before expiry | Developer | New expiry and amendment attached |
 | Accepted → ReductionRequested | System or contractor | After an IPC that recovers the advance | Developer | Computed reduced value (rule R-26) |
-| Accepted → Released | Developer | Per `contract_event` (taking-over, DLP end) | Contractor | Release letter attached. In R2 and R3 the `contract_event` is recorded by hand. From R4 it comes from E-37 `toc.certified`, E-38 `toc.accepted` and E-39 `dlc.certified`, which supersede the manual record |
+| Accepted → Released | Developer | Per `contract_event` (taking-over). There is no bond return after handover (L-049) | Contractor | Release letter attached. The `contract_event` is recorded by hand. E-37 `toc.certified` and E-38 `toc.accepted` supersede the manual record from R4 |
 | Accepted → Called | Developer | None | All | Demand letter attached. A call opens a dispute matter task |
 
 ### 5.9 Dispute matter (R4)
@@ -567,31 +573,9 @@ stateDiagram-v2
 
 In Abu Dhabi the completion evidence is a technical report from an ADREC-approved consultancy, and the early-access route by bank guarantee is an optional pre-step flagged UNVERIFIED (UAE-6). In Dubai the evidence feeds the DLD technical report request and the trustee's milestone check (spec 03 section 7). The product produces the consultant's progress certificate and evidence pack. It cannot produce the authority's own report.
 
-### 5.11 Off-plan sale, collections and unit handover (R4)
+### 5.11 Off-plan sale, collections and unit handover (withdrawn)
 
-```mermaid
-stateDiagram-v2
-    [*] --> Available
-    Available --> Reserved: reservation
-    Reserved --> Sold: sale agreement signed
-    Sold --> Registered: interim register entry
-    Registered --> Collecting: instalments running
-    Collecting --> HandoverReady: certificates and payments complete
-    HandoverReady --> SnagInspection: buyer appointment
-    SnagInspection --> HandoverReady: snags open
-    SnagInspection --> HandedOver: accepted
-    HandedOver --> TitleIssued: title deed
-    TitleIssued --> [*]
-    Reserved --> Available: reservation lapsed
-```
-
-| Transition | Role allowed | SLA clock | Notifications | Audit detail |
-| --- | --- | --- | --- | --- |
-| Reserved → Sold | Developer sales (`sales_contract:create`, the catalogue name for the sale agreement) | Reservation expiry | Buyer, sales manager | Price, plan, SPA version |
-| Sold → Registered | Developer sales | Per emirate rule pack (UAE-2) | Buyer, sales manager | Register reference, fee receipt |
-| Collecting → overdue | System | Instalment due date (a milestone trigger fires on E-22 `milestone.certified`) | Buyer, sales, finance | Overdue days. An instalment is marked paid by E-65 `payment.recorded` |
-| → HandoverReady | System | None | Buyer, developer handover team | Prerequisite checklist (section 6.8) all green |
-| → HandedOver | Developer handover manager | Appointment slot | Buyer | Signed unit handover, snag list closed (spec 04, E-36 `snag_list.closed`) |
+Withdrawn under L-049. Selling units to buyers is the work of real estate agencies and is not part of the platform. The sections that held the sale workflow, the buyer instalments and the unit handover are removed. The number 5.11 is kept so that references from other documents stay stable.
 
 ### 5.12 Approval-engine registrations
 
@@ -649,13 +633,12 @@ Advance recovery method B (linear between start and end thresholds):
 Rounding: each line amount rounds half-up to 2 decimal places.
   ARcum(n) is computed unrounded and rounded once, after which Ret(n), N(n) and Net(n) use the rounded value.
 
-Retention release on taking-over (parameter release_at_toc_pct, for example one half):
-  Ret_after_TOC = Ret × (1 - release_at_toc_pct)  until the defects liability certificate
+Retention is held during construction. Its release after taking-over is part of the close-out after handover and is not included now (L-049).
 ```
 
 VAT is computed on the tax invoice by the VAT engine in spec 07. This module delivers `Net(n)`, the retention movement and the period's VAT-relevant components (work, MOS, VO, retention) in structured form. The time-of-supply treatment is UNVERIFIED here and owned by spec 07.
 
-Retention release and bond release depend on the contract events of taking-over and the end of the defects liability period. These are `contract_event` records. They are entered by hand in R2 and R3 and come from E-37, E-38 and E-39 from R4 (integration map G-09).
+There is no retention release or bond return after handover (L-049). The taking-over `contract_event` is entered by hand in R2 and R3 and comes from E-37 and E-38 from R4 (integration map G-09).
 
 ### 6.2 Tender, rate build-up and markup (BP-2.2)
 
@@ -745,8 +728,8 @@ Rules marked **(X)** are cross-module integrity rules (principle 9 in `VISION.md
 | R-29 | A dispute record can reference only records the user can see, and linking places a legal hold on them (ADR-0007) | Purge a held record, expect refusal |
 | R-30 | Notice clocks for variations, claims and back-charges are created from contract terms. A missing term blocks activation of the clock and raises a configuration task | Contract without a notice term |
 | R-31 | Escrow release requested ≤ the amount allowed by the stage schedule at the consultant-certified completion percentage, using the rule pack (UAE-1, UAE-6) | Request above the allowed amount |
-| R-32 **(X)** | A buyer instalment tied to a construction milestone becomes due only when the spec 03 `milestone` is certified (E-22 `milestone.certified`) | Milestone not certified, no due date |
-| R-33 **(X)** | Unit handover to a buyer needs: completion certificate recorded (spec 02 and 04), snag list closed (spec 04, E-36), payments complete or waived by finance, and the register entry present (UAE-2) | Missing item blocks handover |
+| R-32 | Withdrawn (L-049): buyer instalments are not part of the platform. The number is kept | – |
+| R-33 | Withdrawn (L-049): unit handover to a buyer is not part of the platform. The number is kept | – |
 | R-34 | JV partner shares sum to exactly 100% and apply from the effective date. Changing a share is effective-dated and audited | Shares of 60 and 30, expect rejection |
 | R-35 | Every list and export of S1 and S2 fields respects the field masks in section 3.3 | Export as a consultant, expect masked cells |
 | R-36 | Currency conversion on foreign-currency items uses the rate source and date set on the contract. The AED peg to USD is a rule pack value (spec 07) | Convert a USD item |
@@ -760,9 +743,20 @@ Rules added in the reconciliation pass (glossary and integration map):
 | --- | --- | --- |
 | R-40 | An `rfq` has a `purpose` of `tender`, `purchase` or `subcontract`, and an award publishes E-48 with that purpose. Only a `subcontract` award can create a `subcontract` | Award a `purchase` RFQ, expect no subcontract |
 | R-41 | A letter flagged as a contractual notice (E-15) creates or updates one `contract_notice`. A notice window counts as met only when a `contract_notice` with a served date exists inside it | Issue a flagged letter inside and outside the window |
-| R-42 | A `contract_event` for taking-over or the end of the defects liability period is entered by hand in R2 and R3. From R4, E-37 to E-39 supersede a manual entry for the same event | R4: E-37 arrives after a manual entry, expect the event record to supersede it |
+| R-42 | A `contract_event` for taking-over is entered by hand in R2 and R3. From R4, E-37 and E-38 supersede a manual entry for the same event. | R4: E-37 arrives after a manual entry, expect the event record to supersede it |
 | R-43 | Cash-flow inputs from other modules arrive as events (E-24, E-52, E-53, E-65, E-66, E-70). The forecast does not call other modules. Invoice and PDC data are read through port P-08 | Block the event feed and check the forecast marks the inputs as stale |
 | R-45 | An approved `variation_order` publishes E-44. A `variation_instruction` can reference only a spec 02 `instruction` with a cost or time effect | Reference an instruction with no effect |
+
+Rules added by the research corrections (L-039, L-045, L-049):
+
+| ID | Rule | Test hint |
+| --- | --- | --- |
+| R-46 | Notice periods, detailed-claim periods and every other contractual time period are contract terms with a clause reference. No period is hard-coded. The FIDIC 2017 84-day detailed claim and the FIDIC 1999 28 and 42 days are examples in this spec only | Search the code for a numeric notice period, expect none. Activate a contract with no notice term, expect a configuration task (R-30) |
+| R-47 | A `contract_notice` records its clause reference, its served date and **who was served**, including the employer (Art. 816(3) and Art. 828(1), UAE-19). The system records notice dates as facts. It never decides that a claim is time-barred, and no screen, alert or export says a claim is barred | Serve a notice on the Engineer only and check the record shows the employer was not served. Let a window pass, expect `Lapsed` with the dates and no 'barred' wording |
+| R-48 | The Engineer's authority limit and the owner-approval threshold for variations are contract data. A variation or deviation needs the owner step when its value is above the limit, its cause is reserved to the owner, or no limit is entered (fail closed). A lower assessment cannot remove an owner step that the contractor's own figure triggered | Variation above, at and below the limit. Contract with no limit entered |
+| R-49 | A subcontract's money is visible only to its parties. The developer and the consultant never see a subcontract price, payment, back-charge amount or any total that exposes the main contractor's margin, and no contract switch changes this (L-039). A subcontractor's delay (days, cause, responsible party) is visible to them | Open a subcontract variation as a consultant, expect 404. Read the dashboard totals, expect no subcontract amount |
+| R-50 | A delay cause class is one of the classes in section 6.9. Weather is evidence. Time entitlement is decided only in the EOT record, never by the delay class or the weather reading | Log a weather delay, expect no automatic days. Decide days in an EOT record |
+| R-51 | A contractor's programme is accepted with a **notice of no-objection** from the Engineer, and the wording on screen is 'notice of no-objection'. The period after which no-objection is deemed given is a contract term (`programme.no_objection_deemed_days`) and is never a code value. Spec 03 owns the programme record. This spec owns the term | Submit a programme, let the contract's period pass, check the deemed state follows the term |
 
 ### 6.5 EOT and prolongation formulas
 
@@ -784,7 +778,7 @@ Head-office overhead, Eichleay-type formula (US-origin method, kept UNVERIFIED f
   Daily overhead = allocable overhead ÷ days of performance ;  HO claim = daily overhead × days of delay
 ```
 
-Compensable days exclude concurrent contractor-caused delay and the days a rule or the contract says are excluded. Weather days come from port P-11 `WeatherDays.query(projectId, period, thresholds)`, which reads the contemporaneous DSR weather evidence (U-17, spec 03). The thresholds are a contract term with the key `adverse_weather.thresholds` (published in E-41), so a contract defines what counts as an adverse day.
+Compensable days exclude concurrent contractor-caused delay and the days a rule or the contract says are excluded. Weather days come from port P-11 `WeatherDays.query(projectId, period, thresholds)`, which reads the contemporaneous DSR weather evidence (U-17, spec 03). The thresholds are a contract term with the key `adverse_weather.thresholds` (published in E-41), so a contract defines what counts as an adverse day. Relief for weather is usually time only under FIDIC and needs conditions that are exceptionally adverse against climatic data. Cost needs another basis, such as an amended clause, and many UAE contracts amend or delete the weather clause, so the contract wording decides. The weather reading is evidence for the EOT record. It never grants time on its own (R-50).
 
 ### 6.6 Cash-flow forecasting rules (U-24)
 
@@ -812,9 +806,27 @@ Equity multiple = total equity returned ÷ total equity invested
 
 Bid/no-bid score = `Σ (weight × score) ÷ Σ (weight × max score) × 100`. Criteria, weights, knock-outs and the go threshold are tenant configuration. Win/loss analytics report win rate, margin against winning price, and reasons by client, type and size. A tender is "lost" with reasons recorded so that analytics improve.
 
-### 6.8 Unit handover prerequisites (BP-16.0.2)
+### 6.8 Unit handover prerequisites (withdrawn)
 
-The checklist is a rule pack item per emirate. The version to ship in R4 lists the items the rules in section 7 support: unit registered in the interim register (UAE-2), completion certificate on file, snag list closed, payments reconciled, handover notice issued, and title-deed application submitted. Anything beyond that is UNVERIFIED until reviewed (UAE-16).
+Withdrawn under L-049: unit handover to a buyer is not part of the platform. The number 6.8 is kept so that references stay stable.
+
+### 6.9 Delay cause classes
+
+A delay event is owned by spec 03 and carries a cause. The EOT record reads it. The cause set below is the canonical set ruled by the leader, and spec 03 holds the field (question Q-T20).
+
+| Cause | Examples | Usual result under a FIDIC-style contract |
+| --- | --- | --- |
+| `owner` | Late access, late owner-supplied items, late owner decisions. The owner and the developer are one party type | Time, and cost if the contract allows |
+| `consultant` | Late design information, late approvals or responses | Time, and cost if the contract allows |
+| `main_contractor` | Own planning, resources, workmanship | No relief. Delay damages apply |
+| `mep_contractor` | The separately appointed MEP contractor's own delay | No relief for its own delay. Other contractors' relief follows the contract |
+| `subcontractor` | A subcontractor's own delay | No relief against the employer unless the contract says so. The time effect is visible to the consultant and the client (L-039), the money is not |
+| `supplier` | Late or defective supply | As for the party that engaged the supplier |
+| `authority` | A municipality, civil defence, or a utility such as DEWA delaying a permit, inspection or connection | Time. Cost depends on the contract. FIDIC 2017 sub-clause 8.6 is reported to cover private utilities |
+| `neutral` | A cause no party controls. It carries `neutral_cause` = `weather`, `force_majeure` or `other` | Time only for weather (the reading is evidence, section 6.5) and for force majeure, which has a higher bar |
+| `unknown` | Cause not yet established | None until the cause is set |
+
+There is no mixed cause. Concurrent causes are logged as separate rows. The cause is a fact entered and evidenced by the person who logs the delay. It does not decide entitlement. Time entitlement is decided in the EOT record (R-50). The system does not apportion concurrent delay.
 
 ## 7. UAE regulatory rules
 
@@ -823,23 +835,25 @@ Verified on **2026-12-07** unless stated otherwise. "Rule pack" means the value 
 | ID | Jurisdiction | Rule and parameters | Official source URL | Verified | Rule pack | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | UAE-1 | DXB (Dubai) | **Escrow law, Law No. 8 of 2007.** Applies to developers who sell units off-plan and receive payments from purchasers or financiers (Art. 3). A developer applies to the Department to open an escrow account with listed documents (Art. 6). The account is opened under a written agreement with the escrow agent and a copy goes to the Department (Art. 7). The account is in the project's name and used exclusively for that project's construction. Creditors cannot attach it. Each project has its own account (Art. 9). The Department keeps a register of escrow agents (Art. 10). Agents send regular statements and the Department may audit them (Art. 11). Depositors can see their own records (Art. 12). A lender must deposit loan money into the escrow account (Art. 13). The agent keeps **5%** of the account value once the developer gets the completion certificate and releases it one year after units are registered in buyers' names (Art. 14). On an emergency where the project is not completed, the agent consults the Department to complete the project or refund depositors (Art. 15). | [Dubai Legislation Portal, Law No. 8 of 2007](https://dlp.dubai.gov.ae/Legislation%20Reference/2007/Law%20No.%20(8)%20of%202007.html) | 2026-12-07 | Yes. Spec 05 owns the escrow retention (5% of the account, released one year after unit registration) with the rule-pack key `escrow.retention_pct`, plus the account-per-project flag. Escrow retention is the amount held in the project escrow account under Art. 14. It is not the contract retention deducted from IPCs, which section 6.1 models and whose VAT treatment spec 07 owns (spec 07 R-28, `vat.retention.mode`) | Verified against the official portal text. Check for later amendments before go-live (Q-T5) |
-| UAE-2 | DXB | **Interim Property Register, Law No. 13 of 2008.** Any disposition of a unit sold off-plan is entered in the Interim Property Register, and a sale or other disposition that transfers or restricts ownership is **void unless entered** in it (Art. 3). The application uses the prescribed form (Art. 5). Registered off-plan units may be sold, mortgaged or otherwise disposed of (Art. 6). Developers may not charge fees on sale or resale beyond administrative costs approved by the Department (Art. 7). The common name for the register entry is "Oqood". | [Dubai Legislation Portal, Law No. 13 of 2008](https://dlp.dubai.gov.ae/Legislation%20Reference/2008/Law%20No.%20(13)%20of%202008.html) | 2026-12-07 | Yes (register step in the sale workflow) | Law text verified. Later amendments exist per commentary (Laws 9 of 2009, 19 of 2017, 19 of 2020), not checked, so UNVERIFIED for those. The Oqood service wording is from DLD's FAQ |
-| UAE-3 | DXB | **DLD fee for registering a real property sale contract: 4% of the sale contract value.** The same table lists 4.25% for rent-to-own and other rates for other transactions. How the 4% is split between developer and buyer is **not verified** here. | [DLD real estate legislation and fees (PDF)](https://dubailand.gov.ae/media/zrrd4qw4/en-legislation.pdf) | 2026-12-07 | Yes (fee rate by transaction type, payer split) | Rate verified. Split UNVERIFIED |
+| UAE-2 | DXB | **Interim Property Register, Law No. 13 of 2008.** Withdrawn (L-049): the register entry belongs to the sale of units, which is not part of the platform. The number is kept | – | – | – | Withdrawn |
+| UAE-3 | DXB | **DLD fee for registering a real property sale contract: 4% of the sale contract value.** Used only as a cost line in the developer's feasibility pro-forma (BP-2.1.1). The same table lists 4.25% for rent-to-own and other rates for other transactions. How the 4% is split between developer and buyer is **not verified** here. | [DLD real estate legislation and fees (PDF)](https://dubailand.gov.ae/media/zrrd4qw4/en-legislation.pdf) | 2026-12-07 | Yes (fee rate by transaction type, payer split) | Rate verified. Split UNVERIFIED |
 | UAE-4 | DXB | **Escrow progress and release mechanics.** DLD's FAQ states that the developer and account trustee sign an agreement setting out the construction stages that must be completed to release escrow payments, that the project's progress is shown by its latest approved technical audit, and that the technical report fee is paid through the Oqood self-registration system. The **stage percentages and release caps** are project-specific and were **not** verified. The validity period of the DLD technical report is defined in spec 03 section 7 and is not restated here. | [DLD frequently asked questions](https://dubailand.gov.ae/en/frequently-asked-questions/) | 2026-12-07 | Yes (stage schedule per project, entered by the user) | Mechanism verified. Percentages UNVERIFIED, so the product ships none |
 | UAE-5 | DXB | **Project cancellation and refund.** DLD's FAQ says that for a cancelled project the account moves to the liquidation department, which asks the developer to return buyers' money within 60 days of the cancellation decision (extendable by RERA). | [DLD frequently asked questions](https://dubailand.gov.ae/en/frequently-asked-questions/) | 2026-12-07 | Yes (refund period) | Verified from DLD's FAQ. The legal basis article was not checked |
 | UAE-6 | AUH (Abu Dhabi) | **Abu Dhabi escrow: Law No. 3 of 2015 as amended by Law No. 2 of 2025, and Decision No. 24 of 2025.** On 27 March 2026 DMT announced a package of four administrative decisions to implement the law. One of them regulates the mechanism and controls for **disbursement from project escrow accounts before 20% project completion**: the 20% threshold is the subject of a DMT decision, and **the mechanism is UNVERIFIED**. ADREC is the escrow technical-report authority alongside DMT: engineering consultancies approved by ADREC issue the reports. Decision No. 24 of 2025 is reported to create an early-access route that needs a bank guarantee of not less than 20% of construction cost. Other decisions cover owners' committees, jointly owned property and refunds for cancelled units (Art. 3/17). This row uses the same sources and the same marks as spec 03 section 7. | [DMT news, 27 March 2026](https://www.dmt.gov.ae/en/Media-Centre/News/DMT-Issues-Regulatory-Decisions-to-Enhance-Transparency-and-Governance-in-Real-Estate-Sector), [Abu Dhabi Media Office announcement](https://www.mediaoffice.abudhabi/en/infrastructure/department-of-municipalities-and-transport-issues-regulatory-decisions-to-enhance-transparency-and-governance-in-real-estate-sector-in-abu-dhabi/) (as cited in spec 03 section 7) | 2026-12-07 | Yes (threshold, mechanism, guarantee route) | The decision package and its legal basis are verified from official announcements. The mechanism, the bank-guarantee route (20% of construction cost), the 60% guarantee-return condition and the per-project escrow and register requirements are **UNVERIFIED**, because they come from secondary commentary. The Arabic decision text is needed (Q-T6) |
 | UAE-7 | DXB | **DIAC.** Decree No. 34 of 2021 abolished the Emirates Maritime Arbitration Centre and the DIFC Arbitration Institute, transferred their rights and obligations to the **Dubai International Arbitration Centre (DIAC)**, and keeps agreements to arbitrate at those centres valid. If parties choose Dubai (the Emirate) as seat, Federal Law No. 6 of 2018 governs. If they choose the DIFC, DIFC Law No. 1 of 2008 governs. If they **fail to agree a seat, the DIFC is deemed the seat**. | [Decree No. 34 of 2021 (Dubai Legislation Portal)](https://dlp.dubai.gov.ae/Legislation%20Reference/2021/Decree%20No.%20(34)%20of%202021.html) | 2026-12-07 | Yes (forum names and seat defaults) | Decree verified. **The current DIAC arbitration rules (reported by law firms as the 2022 rules, in force from 21 March 2022) were not read at an official source**, so the rules edition is UNVERIFIED. The domain `diac.ae` returned an unrelated company-formation site when fetched, so it is not used as a source (Q-T4) |
 | UAE-8 | AUH | **Abu Dhabi arbitration centre.** The official site names it **arbitrateAD, the Abu Dhabi International Arbitration Centre**, and lists arbitration, mediation and adjudicator-appointment rules. The blueprint's "ADCCAC" is the earlier name. That the 2024 rules took effect on 1 February 2024, replaced the ADCCAC rules and default to ADGM as seat is reported only by law firms. | [arbitrateAD official site](https://www.arbitratead.ae/) | 2026-12-07 | Yes (forum names) | Centre name verified. Rules edition, date and seat default UNVERIFIED |
 | UAE-9 | Federal | **Arbitration law.** Federal Law No. 6 of 2018 on Arbitration exists and is the law for onshore seats (confirmed through Decree 34 of 2021). Its **amendment by Federal Decree-Law No. 15 of 2023** and its content were not verified. | [Decree No. 34 of 2021, citing Federal Law No. 6 of 2018](https://dlp.dubai.gov.ae/Legislation%20Reference/2021/Decree%20No.%20(34)%20of%202021.html) | 2026-12-07 | No | The amending law is UNVERIFIED |
-| UAE-10 | Federal | **Civil code changes.** Law-firm commentary reports that a new Civil Transactions Law (Federal Decree-Law No. 25 of 2025) replaced the 1985 Civil Code from 1 June 2026, keeps ten-year liability for contractors and engineers, and keeps the contractor's right of retention. This is **not verified** at an official source. It affects the blueprint's reference to "Article 880" in §15, which belongs to spec 04. | Not obtained | – | Yes if confirmed | **UNVERIFIED.** Escalated to the leader (Q-T7) |
+| UAE-10 | Federal | **Civil Transactions Law: Federal Decree-Law No. 25 of 2025** replaced Federal Law No. 5 of 1985. It was issued on 1 October 2025 (Official Gazette No. 809, 14 October 2025) and is in force from **1 June 2026**. It is not retroactive: facts and transactions before the date stay under the old law (Art. 4(1)). **Which law governs a contract signed before 1 June 2026 but performed after it is a legal question for UAE counsel. This spec does not decide it** (question Q-T19). Where this spec cites an article it gives the new number first and the old Civil Code number beside it. The old numbers come from law-firm commentary and are UNVERIFIED. Joint ten-year liability of engineer and contractor from handover: Art. 821 (old Art. 880), belongs to spec 04 | [Official portal, Civil Transactions Law](https://uaelegislation.gov.ae/en/legislations/4011) | 2026-12-07 | Yes if confirmed | Dates and article numbers verified on the official text by the research note `docs/product/research/uae-owner-oversight-variations-delays.md`. Old-code numbers UNVERIFIED. Transitional position UNVERIFIED (counsel) |
 | UAE-11 | Federal | **Pay-when-paid enforceability.** Whether UAE law enforces pay-when-paid or pay-if-paid clauses, and any limits, was **not found at an official source**. | Not obtained | – | Possibly | **UNVERIFIED.** The feature is off by default and needs a legal-review flag (R-19) |
-| UAE-12 | Federal | **Late-payment interest and judicial adjustment of liquidated damages.** No official source was verified for statutory interest on late payment or for a court's power to reduce agreed damages. The product therefore applies late-payment charges and LDs only when the contract states them. | Not obtained | – | Yes if confirmed | **UNVERIFIED** |
-| UAE-13 | Contractual | **FIDIC 2017 clause references.** FIDIC publishes the 2017 Red, Yellow and Silver Books under copyright and the text was not obtained. Commentary describes sub-clause 20.2 as one claims clause with a 28-day notice and 42-day detailed claim. No clause number is treated as verified. The product stores the clause reference as a user-entered value and the periods as contract terms. | Not obtained (FIDIC publication) | – | No (contract data) | **UNVERIFIED** |
+| UAE-12 | Federal | **Agreed damages and late-payment interest.** A court may reduce agreed damages that are excessive or where the contract was partly performed: Civil Transactions Law Art. 340 (old Art. 390, UNVERIFIED). Statutory interest on late payment was not verified. The product applies late-payment charges and LDs only when the contract states them, and shows a warning that a court may reduce LDs | [Official portal, Civil Transactions Law](https://uaelegislation.gov.ae/en/legislations/4011) | 2026-12-07 | Yes if confirmed | Art. 340 verified on the official text. Interest UNVERIFIED |
+| UAE-13 | Contractual | **FIDIC notice and claim periods are contract data.** FIDIC publishes the 2017 books under copyright and the text was not obtained. Law-firm commentary reports: 1999 sub-clause 20.1, 28 days for the notice and 42 days for the fully detailed claim, with the Engineer to respond in 42 days. 2017 sub-clause 20.2, 28 days for the notice, now binding both parties, and **84 days** for the fully detailed claim. These are **examples only**. No period is hard-coded. The product stores the periods as contract terms with the clause reference the user enters (R-46). The FIDIC suspension clause number is also UNVERIFIED | Not obtained (FIDIC publication). Commentary: [Fenwick Elliott on sub-clause 20.1](https://www.fenwickelliott.com/research-insight/articles-papers/contract-issues/sub-clause-fidic-time-bar), [Clyde and Co, FIDIC Red Book 2017](https://www.clydeco.com/clyde/media/blogslibrary/brexit/Clyde__Co_-_FIDIC_Red_Book_2017_-_A_MENA_Perspective_FINAL.pdf) | – | No (contract data) | **UNVERIFIED** |
 | UAE-14 | Federal and emirate | **Mandatory project insurance and decennial insurance.** Which policies are mandatory in Dubai and Abu Dhabi, and any decennial liability insurance requirement, was not verified. The register therefore records which policies the contract requires rather than assuming any. | Not obtained | – | Yes if confirmed | **UNVERIFIED** |
 | UAE-15 | Federal | **VAT on IPCs and retention.** Out of scope here. Spec 07 owns the time-of-supply rules. This spec only supplies structured amounts. | See spec 07 | – | Yes | Owned by spec 07 |
-| UAE-16 | DXB and AUH | **Unit handover and title-deed prerequisites.** The complete list of documents and conditions for title issue is not verified. Only UAE-1 and UAE-2 items are modelled as hard rules. | Not obtained | – | Yes if confirmed | **UNVERIFIED** |
+| UAE-16 | DXB and AUH | **Unit handover and title-deed prerequisites.** Withdrawn (L-049): unit handover to a buyer is not part of the platform. The number is kept | – | – | – | Withdrawn |
 | UAE-17 | DXB and AUH | **Signboard and hoarding rules** (bilingual content, permits) for site mobilisation (BP-2.3.2). Not verified. They remain a checklist the user maintains. | Not obtained | – | Yes if confirmed | **UNVERIFIED** |
 | UAE-18 | Contractual | **Typical retention, advance, bond and LD percentages** quoted in the blueprint (retention 10% with a cap, bid bond 2–5%, performance bond 10%, LD cap about 10%, MOS 70–80%). These are market habits, not statutory rules. They are tenant defaults in the contract template and every contract overrides them (ADR-0006). | Not applicable (not a statutory rule) | – | Tenant default only | Not statutory. Never enforced as law |
+| UAE-19 | Federal | **Civil Transactions Law articles on works contracts (muqawala) used in this spec.** Art. 813: a works contract must state its subject, the method of performance, the period of completion and the price. Art. 816(3): the contractor must notify the employer immediately of defects in employer-supplied materials or other factors that hinder the work, and bears the consequences if it does not. Art. 828(1): in a unit-price contract with a bill of quantities, the contractor must notify the employer of a needed excess over the estimated quantities and the expected increase, or its right to recover the excess lapses. Art. 829(2): in a lump-sum contract there is no price increase for design changes unless the employer is at fault, or the change was made on the employer's authorisation with agreement on the increase (old Art. 887, UNVERIFIED). Art. 831: an engineer is entitled to one fee for design and the bill of quantities and another for managing and supervising the work. Art. 221(1): a contract is performed according to its content and in good faith (old Art. 246(1), UNVERIFIED). Art. 221(3): in a contract prepared on a standard form, conditions added to the form prevail over the original conditions unless the law forbids, which matches FIDIC practice that particular conditions override general conditions | [Official portal, Civil Transactions Law](https://uaelegislation.gov.ae/en/legislations/4011) | 2026-12-07 | Yes if confirmed | Article numbers and meaning verified on the official text by the research note. Old-code numbers UNVERIFIED. Which law applies to a pre-June 2026 contract is a counsel question (UAE-10) |
+| UAE-20 | Federal | **Time bars are not predictably enforceable onshore.** The contract is the law of the parties (Art. 113(2)), is performed in good faith (Art. 221(1)) and abuse of rights is unlawful (Art. 106), all on the official text. Practitioner commentary says a UAE onshore court may refuse to treat a notice clause as a bar, while the DIFC Court of Appeal enforced a time bar in a 2022 case. The case law was read only through commentary. Product consequence: record notices and their dates as facts and never decide in the system that a claim is barred (R-47) | [Official portal, Civil Transactions Law](https://uaelegislation.gov.ae/en/legislations/4011) (articles only). Case law not read at an official source | 2026-12-07 | No | Articles verified. Case-law position UNVERIFIED (counsel) |
 
 ## 8. Screens and user journeys
 
@@ -862,7 +876,7 @@ Verified on **2026-12-07** unless stated otherwise. "Rule pack" means the value 
 
 1. Receive the certified IPC with the consultant's reductions highlighted.
 2. Approve payment, or query. A query returns the item to the consultant.
-3. Watch the commercial dashboard: contract value, approved variations, certified to date, paid, retention held, bonds and insurance expiring, cash-flow forecast (U-10, U-24).
+3. Watch the commercial dashboard: contract value, approved variations, certified to date, paid, retention held, bonds and insurance expiring, cash-flow forecast (U-10, U-24). From R1 the owner also has one queue of variations, deviations and EOT decisions that wait for the owner, with the contract clock (variations design, section 7).
 
 ### 8.4 Subcontractor: payment application (R2)
 
@@ -877,10 +891,10 @@ Verified on **2026-12-07** unless stated otherwise. "Rule pack" means the value 
 3. Send RFQs to vendors, compare quotes in the matrix, and select.
 4. Set markup, review the bid and bid/no-bid score, and submit for approval. On a win, convert to the project budget.
 
-### 8.6 Commercial manager: variations and claims (R2)
+### 8.6 Commercial manager: variations and claims (R1 records, R2 clocks and bundles)
 
 1. Raise a potential variation from a site event on mobile (photo, location pin, voice note).
-2. Track the notice clocks on a single "clock board" for all open variations, claims and back-charges.
+2. Track the notice clocks on a single "clock board" for all open variations, claims and back-charges (R2). In R1 the board shows the notice dates entered by hand and says that no period is being checked.
 3. For an EOT claim, pull the delay-event evidence chain and generate the claim bundle.
 
 ### 8.7 Finance and risk officers (R2)
@@ -888,11 +902,9 @@ Verified on **2026-12-07** unless stated otherwise. "Rule pack" means the value 
 1. Bond and insurance register with a calendar of expiries and one-click extension request letters.
 2. Risk register matrix with owners, review dates and contingency usage.
 
-### 8.8 Developer sales and unit handover (R4)
+### 8.8 Developer sales and unit handover (withdrawn)
 
-1. Release units, record reservations and contracts, and register in the interim register (Dubai) through the registration step.
-2. Follow collections against certified milestones. Overdue instalments show on a collections board.
-3. Offer customisation options, book snag appointments, issue unit handover notices, and complete the prerequisites checklist.
+Withdrawn under L-049: selling units and handing them to buyers is not part of the platform. The number 8.8 is kept so that references stay stable.
 
 ### 8.9 Mobile and field needs
 
@@ -908,7 +920,7 @@ Verified on **2026-12-07** unless stated otherwise. "Rule pack" means the value 
 | IPC statement and valuation sheet | Consultant, developer, contractor | Summary, BOQ lines, MOS, VOs, deductions, net, previous, retention and advance ledgers | PDF and Excel | Bilingual | Contract-specific form. Template is configurable per contract. No official government form is assumed |
 | IPC register and payment ageing | All parties | Status, ball in court, due dates, overdue days by contract and party | PDF and Excel | Bilingual | – |
 | Contract register | Contractor, developer | Key terms, dates, values, notice periods, bonds and insurance linked | Excel and PDF | Bilingual | – |
-| Variation and claims register | All parties | PV, VI, VO and EOT status, values, days, clocks, ageing | Excel and PDF | Bilingual | – |
+| Variation and claims register | All parties (scoped) | PV, VI, VO and EOT status, days, owner decision and ageing from R1. Values and clocks from the contract-scoped part, to parties on the contract only (L-039). Notice clocks from R2 | Excel and PDF | Bilingual | – |
 | EOT claim bundle | Consultant, developer | Notice, delay events, evidence chain, fragnet, calculations | PDF | Bilingual | – |
 | Subcontract payment statement | Contractor, subcontractor | SPC details, deductions, back-charges, pay-when-paid status | PDF and Excel | Bilingual | – |
 | Subcontract commitments and exposure | Contractor | Value, certified, paid, retention, back-charges, remaining | Excel | English | – |
@@ -918,12 +930,11 @@ Verified on **2026-12-07** unless stated otherwise. "Rule pack" means the value 
 | Cash-flow forecast | Contractor, developer | Monthly inflow, outflow, cumulative, peak funding, scenarios, actual against forecast | PDF and Excel | English | – |
 | Feasibility pro-forma | Developer | Cost stack, revenue, ROI, IRR, NPV, sensitivity | PDF and Excel | English | – |
 | Escrow certification and drawdown pack | Developer, consultant | Certified completion, evidence, amounts, trustee submission | PDF | Bilingual | **Authority or trustee format UNVERIFIED** (UAE-4, UAE-6). Layout is configurable |
-| Sales collections vs milestones | Developer | Instalments due, paid, overdue, linked to certified progress | Excel and PDF | English | – |
 | JV partner statement | JV partners | Share of cost, revenue and cash by partner | PDF and Excel | English | – |
 | Weekly meeting extract (commercial) | Site meeting chair (spec 03) | Open IPCs, variations, EOT claims, back-charges and expiring bonds or policies for the meeting date. Provided through port P-06 `AgendaSourceProvider` and filtered by the viewer's permissions | In the meeting agenda | Bilingual | – |
 | Dispute chronology and bundle | Legal | Notices, events, evidence index, delay analysis | PDF | English and Arabic | Forum rules UNVERIFIED (UAE-7, UAE-8) |
 
-Dashboards (U-10): commercial KPI (value, certified, paid, retention, variations pending), ball-in-court by party, clock board, bond and insurance calendar, cash-flow chart, bid pipeline and hit rate.
+Dashboards (U-10): commercial KPI (value, certified, paid, retention, variations pending), the owner's queue of variations, deviations and EOT decisions (R1), ball-in-court by party, clock board, bond and insurance calendar, cash-flow chart, bid pipeline and hit rate. No dashboard, total or export shows a subcontract amount to the developer or the consultant (R-49).
 
 ## 10. Integrations
 
@@ -934,11 +945,11 @@ Dashboards (U-10): commercial KPI (value, certified, paid, retention, variations
 | Schedule tools (Primavera P6, MS Project) | Activity cost and resource loading, progress used for IPC lines | In and out via spec 03 | XER, MPP | R2 |
 | ERP and accounting (SAP, Oracle Fusion, Dynamics 365, Odoo) | Certified IPC, tax invoices, subcontract commitments, payments | Out and in via spec 07 | API, CSV | R4 |
 | Banks | Bond issue and verification, escrow statements, PDC and payment status | In (statement import), out (requests) | Statement file import (for example MT940 or CSV). Bank guarantee issuing channel UNVERIFIED | R2 to R4 |
-| DLD (Dubai) | Project registration, technical report, interim register entry | Manual or export. No public API was verified | Forms or CSV | R4 |
+| DLD (Dubai) | Project registration and technical report | Manual or export. No public API was verified | Forms or CSV | R4 |
 | DMT and ADREC (Abu Dhabi) | Escrow technical reports (ADREC-approved consultancies) and register submissions | Manual or export. No public API was verified | Forms or CSV | R4 |
 | E-signature and UAE PASS (U-14) | Signatures on certificates and approvals | Out and in | Provider API | R1 basic, R4 UAE PASS |
 | Documents module | Attachments on every record | Internal | Presigned upload and links (ADR-0007) | R2 |
-| Spec 03 (progress, schedule), spec 04 (WIR, MIR, NCR, snags), spec 06 (vendors, POs, payroll, GRN), spec 07 (VAT, accounting, PDCs) | Cross-module rules R-4, R-7, R-14, R-21, R-33 (the MIR belongs to spec 04 and the GRN to spec 06) | Internal | Events and links | R2 and later |
+| Spec 03 (progress, schedule), spec 04 (WIR, MIR, NCR, snags), spec 06 (vendors, POs, payroll, GRN), spec 07 (VAT, accounting, PDCs) | Cross-module rules R-4, R-7, R-14, R-21 (the MIR belongs to spec 04 and the GRN to spec 06) | Internal | Events and links | R2 and later |
 
 ### 10.1 Events and ports
 
@@ -967,16 +978,16 @@ Event names and numbers are from `docs/product/INTEGRATION_MAP.md`. Amounts in e
 | E-15 `letter.issued` | 02 | Creates or updates a `contract_notice` |
 | E-16 `permit.status_changed` | 02 | Mobilisation checklist (authority permit status) |
 | E-20 `progress.node_certified`, E-27 `wir.result_recorded` | 03, 04 | Accepted quantity for IPC lines (through P-05) |
-| E-21 `progress_report.certified`, E-22 `milestone.certified` | 03 | Escrow stages, buyer instalments, milestone-percentage IPC lines |
-| E-23 `delay_event.logged` | 03 | Opens the EOT workflow and starts the notice clock |
+| E-21 `progress_report.certified`, E-22 `milestone.certified` | 03 | Escrow stages and milestone-percentage IPC lines |
+| E-23 `delay_event.logged` | 03 | Opens the EOT record in R1 and starts the notice clock in R2 |
 | E-24 `schedule.version_locked`, E-52 `payroll_run.approved`, E-53 `po.status_changed`, E-70 `cost_actuals.updated` | 03, 06, 07 | Cash-flow forecast inputs |
 | E-29 `mir.result_recorded` | 04 | MIR condition for materials on site |
 | E-32 `ncr.backcharge_requested` (R2) | 04 | Creates a `back_charge` in state `Raised` from an NCR |
 | E-33 `incident.reported` | 04 | Offers to open an `insurance_claim` linked to the incident |
-| E-36 `snag_list.closed`, E-37 `toc.certified`, E-38 `toc.accepted`, E-39 `dlc.certified` | 04 | Unit handover prerequisite, bond and retention release (R4) |
+| E-37 `toc.certified`, E-38 `toc.accepted` | 04 | Taking-over `contract_event` (R4). E-36 (snag list closed) is no longer consumed here, and E-39 is not used (L-049) |
 | E-58 `vendor.status_changed` (R3) | 06 | RFQ invitations and subcontract awards only to approved vendors (BP-2.2.3) |
 | E-61 `min.backcharge_flagged` (R3) | 06 | Creates a back-charge candidate in state `Raised` from a material issue note |
-| E-65 `payment.recorded`, E-66 `pdc.status_changed` | 07 | `Paid` on IPCs, certificates and instalments, pay-when-paid release, forecast |
+| E-65 `payment.recorded`, E-66 `pdc.status_changed` | 07 | `Paid` on IPCs and certificates, pay-when-paid release, forecast |
 | E-01 `workflow.closed`, E-07 `participant.status_changed` | 01 | Record outcomes from the approval engine, contract party checks |
 
 #### Ports
@@ -1006,7 +1017,7 @@ All outputs are suggestions that a user confirms. The assistant reads only what 
 
 ## 12. Acceptance criteria (R1 / next release)
 
-This module group starts in R2. The criteria below apply to the earliest release of each capability. Criteria marked R4 are for the later release.
+The commercial core starts in R2. The variation, deviation and EOT records start in R1 (criteria in section 12.6). The criteria below apply to the earliest release of each capability. Criteria marked R4 are for the later release.
 
 ### 12.1 R2: tender and estimating
 
@@ -1030,14 +1041,14 @@ This module group starts in R2. The criteria below apply to the earliest release
 - **AC-12b Certify without permission.** Given a consultant user who lacks `ipc:certify`, when they try `UnderReview → Certified`, then the action is refused, the IPC stays `UnderReview`, and the refusal is audited.
 - **AC-12 Field masks.** Given an IPC export requested by a consultant, when subcontract names and rates are in the data, then those columns are absent or masked (R-35).
 
-### 12.3 R2: subcontracts, variations, claims
+### 12.3 R2: subcontracts, valuation of variations, claims
 
 - **AC-13 SPC.** Given a lump-sum subcontract of 1,000,000 with 10% retention, when the contractor certifies a measured 400,000 with a 20,000 back-charge, then the net is calculated with the same formula pattern as an IPC and cumulative certified never exceeds the subcontract value (R-18).
 - **AC-14 Pay-when-paid.** Given a subcontract in `proportional` mode marked as legally reviewed and a certified SPC net of 100,000 linked to an IPC for which 60% was received, when the receipt is recorded, then 60,000 becomes payable and 40,000 stays awaiting (R-19). Given the legal review flag is not set, then the mode cannot be saved.
 - **AC-15 Back-charge.** Given a back-charge without a notice, when the user tries to apply it, then it is blocked. Given a notice and agreement, when the next SPC is certified, then the amount is deducted and the record shows the SPC reference (R-22).
-- **AC-16 Variation chain.** Given a potential variation, when it moves to instructed, proposal, assessed and approved, then each step is performed by an allowed role, the approved value appears in the next IPC exactly once, and an unapproved variation cannot be added (R-6).
-- **AC-17 EOT.** Given a delay event with notice served and a detailed claim, when the developer accepts 30 days, then the completion date moves by 30 days, a baseline revision task is created for spec 03, and tasks are created to extend the affected bonds and policies (R-15, R-16).
-- **AC-18a EOT lapse.** Given a logged delay event with no notice served, when the notice window from the contract term ends, then the status becomes `Lapsed` from `DelayEventLogged`, the contractor is notified, and the system does not state that the claim is barred.
+- **AC-16 Variation chain.** Given a potential variation, when it moves to instructed, proposal, assessed and approved, then each step is performed by an allowed role (the register and chain are R1, section 12.6), the approved value appears in the next IPC exactly once (R2), and an unapproved variation cannot be added (R-6).
+- **AC-17 EOT.** Given a delay event with notice served and a detailed claim, when the developer accepts 30 days, then the completion date moves by 30 days (R2), a baseline revision task is created for spec 03, and tasks are created to extend the affected bonds and policies (R-15, R-16).
+- **AC-18a EOT lapse (R2).** Given a logged delay event with no notice served, when the notice window from the contract term ends, then the status becomes `Lapsed` from `DelayEventLogged`, the contractor is notified, and the system does not state that the claim is barred (R-47).
 - **AC-17a Notice record.** Given a letter flagged as a contractual notice and issued inside the notice window, when E-15 arrives, then one `contract_notice` exists with the served date and the EOT claim shows the notice as met (R-41).
 - **AC-18 Clock board.** Given three open notice clocks with different deadlines, when the user opens the clock board, then they are sorted by time remaining with the ball in court shown for each.
 
@@ -1050,15 +1061,23 @@ This module group starts in R2. The criteria below apply to the earliest release
 - **AC-23 Cash flow.** Given a schedule forecast, contract terms and payment lags, when a forecast is generated, then it shows monthly inflow, outflow, cumulative position and the peak funding month, and a changed assumption creates a new version.
 - **AC-24 Attachments and audit.** Given any entity in section 4, when a user attaches a file, links it to another record and changes its status, then the file is versioned, the link appears on both records and the audit log holds each action (R-39).
 
-### 12.5 R4: feasibility, escrow, sales, disputes, JV
+### 12.5 R4: feasibility, escrow, disputes, JV
 
 - **AC-25 Feasibility.** Given monthly cash flows of −100, +60, +60, then the IRR shown is 13.07% (vector 5).
 - **AC-26 Escrow drawdown.** Given a project stage schedule entered by the user and a consultant-certified completion of 30%, when the developer drafts a drawdown, then the allowed amount follows the schedule and the rule pack. A request above that amount is refused (R-31).
-- **AC-27 Instalments by milestone.** Given an instalment due at "structure complete", when the consultant has not certified that milestone, then no due date or overdue alert is created (R-32).
-- **AC-28 Unit handover.** Given a unit with open snags, when unit handover is attempted, then it is refused listing the open items (R-33).
-- **AC-29 Interim register.** Given an off-plan unit sale without a register entry in Dubai, when the sale is submitted to `Collecting`, then it is refused, quoting the rule in UAE-2.
+- **AC-27.** Withdrawn (L-049). The number is kept.
+- **AC-28.** Withdrawn (L-049). The number is kept.
+- **AC-29.** Withdrawn (L-049). The number is kept.
 - **AC-30 Dispute hold.** Given a dispute matter linking 40 records, when anyone attempts to purge one, then the purge is refused with the matter reference (R-29).
 - **AC-31 JV shares.** Given shares of 60% and 40%, when a cost of 100,000 is posted to the venture, then the partner statements show 60,000 and 40,000, and shares that do not sum to 100% are refused (R-34).
+
+### 12.6 R1: variations, deviations and EOT records
+
+- **AC-32 Owner approval by contract data.** Given a contract with an Engineer authority limit of 100,000 and a variation assessed at 150,000, when the consultant assesses it, then the owner step is added. Given a variation assessed at 90,000 with no reserved cause, then no owner step exists. Given a contract with no limit entered, then every variation with a cost goes to the owner (R-48).
+- **AC-33 Periods are data.** Given a contract with a 21-day notice term, when a notice is recorded on day 22, then the record shows the dates and the clause reference. Given the code base, then no notice or claim period is a code constant (R-46).
+- **AC-34 Who was served.** Given a notice served on the Engineer only, when the user opens the `contract_notice`, then it shows the employer was not served. The system never states that a claim is time-barred (R-47).
+- **AC-35 Subcontract money hidden.** Given a subcontract variation, when a consultant or developer user requests it by URL or API, then the response is 404 and no total, count or notification in their views reveals its amount. The subcontractor's delay days still appear on the project delay register (R-49).
+- **AC-36 Delay cause and weather.** Given a delay logged with cause class authority and one logged as neutral weather, when each is linked to an EOT record, then no days are granted until the consultant decides them in the EOT record (R-50).
 
 ## 13. Open questions
 
@@ -1071,7 +1090,8 @@ This module group starts in R2. The criteria below apply to the earliest release
 | Q-B3 | Do you have a sample IPC form, subcontract payment form and escrow progress-certificate form from customers? | Replaces assumptions about official layouts (section 9) |
 | Q-B4 | Is the claims method (site and head-office prolongation) agreed per contract, or should the product recommend one? | Decides whether section 6.5 methods stay configurable or get a default |
 | Q-B5 | Is pay-when-paid a feature you want to offer before a UAE lawyer has confirmed its enforceability? | The spec ships it off by default (UAE-11) |
-| Q-B6 | Should developer sales and escrow stay in R4, or does a target customer need them earlier? | VISION puts them in R4. The pilot may argue otherwise |
+| Q-B6 | Does a target customer need escrow management earlier than R4? | VISION puts it in R4. The pilot may argue otherwise. Unit sales are out of scope (L-049) |
+| Q-B7 | Owner question m: should the client and the consultant see a nominated subcontractor's contract value and payments (the client picks it and often pays actual price plus a percentage), or keep them hidden like any subcontract (L-039)? | Until the owner decides, a nominated subcontract is hidden (section 3.3) |
 
 ### 13.2 Proposed changes and technical questions for the leader
 
@@ -1083,7 +1103,7 @@ This module group starts in R2. The criteria below apply to the earliest release
 | Q-T4 | Official DIAC site | `diac.ae` did not resolve to the centre. Find the official domain and read the current rules before the R4 dispute packaging |
 | Q-T5 | Dubai escrow law amendments | The text was verified as published on the portal. Check for amendments and for RERA's implementing circulars on stage schedules before the R4 build |
 | Q-T6 | Abu Dhabi decisions of 2026 | Obtain the Arabic text of Decision No. 24 of 2025 and the other DMT decisions (the same backlog item as spec 03 section 13, item 8). Until then the threshold mechanism and the bank-guarantee route stay UNVERIFIED |
-| Q-T7 | Civil code replacement (UAE-10) | Verify the new Civil Transactions Law at an official source and update spec 04 (the blueprint's decennial reference to Article 880) and any retention and LD rules here |
+| Q-T7 | Civil code replacement (UAE-10) | Resolved for the article numbers on 2026-12-07: the new Civil Transactions Law is read on the official text (UAE-19). Still open for counsel: which law governs a contract signed before 1 June 2026 (Q-T19). Spec 04 still has to update the blueprint's decennial reference (old Art. 880, new Art. 821) |
 | Q-T8 | RFQ engine shared with spec 06 | Resolved 2026-12-07 (leader ruling, glossary C-5): one RFQ engine in the `boq` module (R2) with `purpose` = tender, purchase or subcontract. Spec 06 consumes it in R3 |
 | Q-T9 | Mobilisation (BP-2.3) | Proposed R2 with the commercial core. It could move to R1 for the site possession certificate only |
 | Q-T10 | Retention, advance and VAT | Spec 07 owns VAT time of supply, tax-invoice creation on `ipc.certified`, the 14-day clock and revenue recognition. This spec supplies structured amounts and the event only |
@@ -1095,3 +1115,6 @@ This module group starts in R2. The criteria below apply to the earliest release
 | Q-T16 | Release mismatch in the permission catalogue | Spec 01 §3.3 lists `mobilisation` as R4 and `feasibility_model` as R2. This spec has `mobilisation` in R2 and `feasibility_model` in R4. Correct the catalogue or move the capability |
 | Q-T17 | Identifiers for the new entities | `NTC-<contract>-<seq>` for `contract_notice` and `CEV-<contract>-<seq>` for `contract_event` are proposed here. No prefix collides in integration map section 3.4. Confirm |
 | Q-T18 | EOT claims without a delay event | A claim should reference `delay_event_ids` (integration map G-37). Whether a claim with no linked delay event (for example one driven by a variation) must be rejected is not decided. It is not a rule here |
+| Q-T19 | Which law governs a contract signed before 1 June 2026 and performed after it | A counsel question. The official text says the new law is not retroactive (Art. 4(1)) and has no transitional rule specific to works contracts. This spec does not decide it |
+| Q-T20 | Delay cause classes and programme acceptance wording | Section 6.9 and rule R-51 need matching text in spec 03 (the `delay_event` cause list, and 'notice of no-objection' with a deemed timer in section 5.6). Spec 03 is owned by another session. The leader should confirm the two lists |
+| Q-T21 | One `variation` record in the variations design | The design (PR #83) replaces `potential_variation`, `variation_instruction` and `variation_order` with one record and adds `contract_approval_policies` and a deviation register. Section 4 here keeps the three tables until the design merges. Confirm and update section 4 then |

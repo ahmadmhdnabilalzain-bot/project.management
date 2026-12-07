@@ -1,0 +1,101 @@
+# PROVISIONAL: the assistant evaluation format belongs to the ADR-0008 amendment, so the field names may change.
+# Sample questions for the in-app assistant (L-048). Each answer must come from the records only, runs as
+# the asking persona under the same access rules, and says plainly when nothing is recorded. The checker
+# re-runs every query against this dataset and compares the result with expected_ids, so an answer cannot
+# drift from the data. Expected answers carry no money (L-039). Day numbers are relative to the clone day.
+provisional_assistant:
+  questions:
+    - id: 'aq-001'
+      asker: 'u-ibrahim'
+      question: 'Do we have any site inspections booked for next week?'
+      answer_kind: 'records'
+      query:
+        collection: 'inspections'
+        where:
+          - field: 'status'
+            op: 'eq'
+            value: 'scheduled'
+          - field: 'scheduled_day'
+            op: 'gte'
+            value: 1
+          - field: 'scheduled_day'
+            op: 'lte'
+            value: 7
+      expected_ids:
+        - 'wir-204'
+        - 'wir-205'
+      expected_answer: 'Yes, two. WIR-FC-204 (MEP ceiling void, L7 to L9) is booked for day 2 and WIR-FC-205 (L10 electrical first fix) for day 6.'
+    - id: 'aq-002'
+      asker: 'u-nadia'
+      question: 'What is holding up the CCTV installation?'
+      answer_kind: 'records'
+      query:
+        collection: 'blockers'
+        where:
+          - field: 'status'
+            op: 'eq'
+            value: 'open'
+          - field: 'blocked_company'
+            op: 'eq'
+            value: 'nsc-sentinel-vision'
+      expected_ids:
+        - 'blk-001'
+        - 'blk-003'
+        - 'blk-004'
+      expected_answer: 'Three open blockers. The L7 to L9 ceiling is not ready, the CCTV submittal is held by open ceiling comments, and a conduit delivery is late. The ceiling cannot close until the MEP ceiling void inspection passes on day 2.'
+    - id: 'aq-003'
+      asker: 'u-faris'
+      question: 'Which of our staff documents expire in the next 30 days?'
+      answer_kind: 'records'
+      query:
+        collection: 'staff_documents'
+        where:
+          - field: 'company'
+            op: 'eq'
+            value: 'gc-ironbark'
+          - field: 'compliance'
+            op: 'eq'
+            value: 'expiring_30'
+      expected_ids:
+        - 'sd-0141'
+        - 'sd-0148'
+        - 'sd-0160'
+        - 'sd-0161'
+        - 'sd-0168'
+        - 'sd-0186'
+        - 'sd-0188'
+        - 'sd-0320'
+        - 'sd-0326'
+        - 'sd-0329'
+        - 'sd-0335'
+        - 'sd-0336'
+        - 'sd-0341'
+      expected_answer: '13 documents of your staff expire within 30 days. The soonest is work permit 999-WORKPERMIT-0320, in 2 days. Open the staff compliance list to share any of them with your PRO.'
+    - id: 'aq-004'
+      asker: 'u-anouk'
+      question: 'Is any variation waiting for the owner to decide?'
+      answer_kind: 'records'
+      query:
+        collection: 'variations'
+        where:
+          - field: 'status'
+            op: 'eq'
+            value: 'awaiting_owner'
+      expected_ids:
+        - 'var-002'
+      expected_answer: 'Yes. VAR-FC-002, the upgrade of the lobby floor finish to natural stone, has been with the owner since day -6. It has no effect on the completion date.'
+    - id: 'aq-005'
+      asker: 'u-ibrahim'
+      question: 'Do we have any authority inspections coming next week?'
+      answer_kind: 'nothing_recorded'
+      query:
+        collection: 'authority_inspections'
+        where:
+          - field: 'scheduled_day'
+            op: 'gte'
+            value: 1
+          - field: 'scheduled_day'
+            op: 'lte'
+            value: 7
+      expected_ids: []
+      expected_answer: 'There is no authority inspection recorded for next week. The last two on record were the structural inspection before the podium slab pour (passed) and the civil defence fire alarm inspection on day -4 (failed, three comments still open). If one is booked outside the app, ask the contractor to enter it.'

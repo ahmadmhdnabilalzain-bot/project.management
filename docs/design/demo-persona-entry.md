@@ -167,16 +167,16 @@ Sizing check (**UNVERIFIED**, to measure in the demo build): 150 sandboxes at ro
 
 ### 6.1 The story
 
-**Larkspur Heights Tower** is a ground-plus-22 residential tower in Jumeirah Village Circle, Dubai, 17 months into a 31-month programme and **54.5% complete against a plan of 60.9%**. Structure is nearly finished, the facade is behind (the one **slipping milestone**: building enclosure, 28 days late), and fit-out has started on the lower levels. Handover to the developer is planned 420 days from the clone day. All dates in the dataset are offsets from the clone day, so the story is always current.
+**Larkspur Heights Tower** is a ground-plus-10 residential building (one basement and a podium car park, about 140 apartments) in Jumeirah Village Circle, Dubai, 12 months into a 22-month programme and **54.5% complete against a plan of 60.9%**. Structure is nearly finished, the facade is behind (the one **slipping milestone**: building enclosure, 20 days late), and fit-out has started on the lower levels. Handover to the developer is planned 290 days from the clone day. All dates in the dataset are offsets from the clone day, so the story is always current.
 
-**The cross-party blocker.** The L12 to L14 ceiling is not ready, so the CCTV first fix cannot start. The cause chain, as four open blockers (and one resolved): the MEP ceiling void inspection (booked, not yet passed) holds the ceiling contractor, whose unfinished ceiling holds the CCTV subcontractor. A CCTV submittal sits at "approved with comments" with two open comment actions (camera height against the ceiling level, void clearance) that **block resubmission**, and the ELV conduit delivery is late. A visitor signing in as the CCTV subcontractor's project manager sees all of this on one dashboard, which is the point of the demo.
+**The cross-party blocker.** The L7 to L9 ceiling is not ready, so the CCTV first fix cannot start. The cause chain, as four open blockers (and one resolved): the MEP ceiling void inspection (booked, not yet passed) holds the ceiling contractor, whose unfinished ceiling holds the CCTV subcontractor. A CCTV submittal sits at "approved with comments" with two open comment actions (camera height against the ceiling level, void clearance) that **block resubmission**, and the ELV conduit delivery is late. A visitor signing in as the CCTV subcontractor's project manager sees all of this on one dashboard, which is the point of the demo.
 
 ### 6.2 What the dataset contains
 
 | Group | Content |
 | --- | --- |
-| Companies | 18, all fictional, covering every **R1 party type** of the catalogue: developer, PMC, cost consultant, escrow bank (record), lead consultant, structural design sub-consultant, supervision consultant, main contractor, nominated subcontractor (security and CCTV), two domestic subcontractors (ceilings, MEP), testing lab (record), three authorities (record). Three suppliers (record) supply the deliveries. |
-| Personas | 23 across the ten login companies, 2 to 4 per company (the checker enforces it). Roles come from spec 01 section 3.4.2. Three role ids are marked proposed in the checker because spec 01 has no template yet: `cost_consultant_lead`, `cost_consultant_qs`, `design_engineer`. |
+| Companies | 26, all fictional, covering every **R1 party type** of the catalogue and the full party set of the G+10 reference project (L-045): the developer, the PMC, the cost consultant (PQS), an escrow bank (record), the main consultant (architecture) with a structural design sub-consultant, an MEP consultant (appointed directly by the owner) and a supervision consultant, the main contractor and the MEP contractor (both appointed directly by the developer), and subcontractors by system: fire, CCTV and security (nominated), HVAC, plumbing, electrical boards, lifts (nominated), facade, waterproofing and ceilings. A testing lab and three authorities are record-only, and three suppliers (record) supply the deliveries. |
+| Personas | 39 across the 18 login companies, 2 to 4 per company (the checker enforces it). Roles come from spec 01 section 3.4.2. Three role ids are marked proposed in the checker because spec 01 has no template yet: `cost_consultant_lead`, `cost_consultant_qs`, `design_engineer`. |
 | Documents | 8 drawings (one superseded revision, for the QR currency story), 3 specifications and 3 other documents. Files are generated placeholder PDFs marked DEMO. |
 | Submittals | 12, **one in every state** of the spec 02 section 5.3 lifecycle (draft, submitted, contractor check, returned incomplete, in review, A, B, B acknowledged, developer approval, C, D, closed). |
 | RFIs | 6: open (one overdue on the critical path), answered and closed. |
@@ -259,9 +259,26 @@ I searched the web (2026-12-07) for every fictional company and for the project 
 | Gulfstream Electrical Supplies | Close to the real Gulfstream Infotech Security and Surveillance System LLC | Renamed to Tidewater Electrical Supplies |
 | Falcon Crest Tower | Close to the real "Falcon Tower" (Business Bay), and the name of a TV series | Renamed to Larkspur Heights Tower |
 | Northgate Project Controls, Desert Pearl Trust Bank, Alder and Finch Architects, Ridgeline Structural Engineers, Keystone Site Supervision, Sentinel Vision Security Systems, Palmcool Building Services, Coral Boards and Tiles Trading, Terra Check Materials Testing | No match found | Kept |
-| The replacements (Cedar Plateau, Brasswell, Ironbark, Sandridge Steel, Meadowlark Ceilings, Tidewater Electrical, Larkspur Heights) | No match found for a UAE firm or project | Used |
+| Redsand Builders LLC (tender bidder) | A real UAE firm named Red Sand Building Materials Trading LLC exists (Madinat Zayed) | Renamed to Wrenmoor Builders LLC |
+| Dunemark Construction LLC, Ironbark Contracting LLC (tender bidders) | No exact match in the UAE. Ironbark is a common Australian trade name (for example Ironbark Building, Ironbark Design & Construction), none of them in the UAE | Kept |
+| The replacements (Cedar Plateau, Brasswell, Ironbark, Sandridge Steel, Meadowlark Ceilings, Tidewater Electrical, Larkspur Heights, Wrenmoor) | No match found for a UAE firm or project | Used |
 
 The three authorities (Emirate Building Control Authority, Emirate Civil Defence Directorate, Emirate Power and Water Utility) are generic and fictional.
+
+### 6.8 The extended dataset (L-045 to L-049)
+
+The files `06` to `10` are the **provisional** sections: the models they show (organisation chart, staff documents, authority approvals, tender, variations, assistant evaluation) are being designed, so their field names may change. Each top-level key starts with `provisional_`, and the checker guards every one of them, so the demo cannot drift from the data.
+
+| Section | Content | Checker rule |
+| --- | --- | --- |
+| `provisional_organisation` | 62 key positions across the 18 login companies for the organisation chart (every sign-in persona is one of them), and 40 worker records that never sign in (L-026) | `PROV-ORG` |
+| `provisional_staff_documents` | 450 person documents and 71 company documents with the research's document codes. About 10% are expired and 15% expire within 30 days. Numbers start with `999-` and no Emirates ID layout is allowed. Staff documents are private to the employer; others see only a compliance status. One PRO case is in progress (a worker's Emirates ID, shared by the MEP contractor's project manager) | `PROV-DOCS`, `IDENT` |
+| `provisional_approvals` | The Dubai trail: design approvals by the consultant (preliminary, civil defence, utility NOC, final), then the building permit, shoring, piling and two structural inspections by the contractor, stamped by both sides. Two authority inspections: a structural pre-pour inspection that passed and a civil defence fire-alarm inspection that failed with three comments, each owned by a named person | `PROV-APPROVAL` |
+| `provisional_tender` | The completed main-works tender: three bidders (one rejected as non-compliant), weighted scores recomputed by the checker, the consultant's recommendation, the owner's approval and the award to the main contractor, whose price is the main contract value (L-049). Losing bidders are never companies of the project | `PROV-TENDER` |
+| `provisional_variations` | Two variations on the main contract (one after a heavy-rain stoppage, with its extension-of-time claim, and one awaiting the owner's approval), their money kept in a separate list visible to the contract parties only, and one specification deviation that reaches the owner (L-045) | `PROV-VARIATION` |
+| `provisional_assistant` | Five sample questions with expected answers. The checker re-runs each query against the dataset and compares the records. One question, about authority inspections next week, has the honest answer "nothing is recorded" (L-048) | `PROV-ASSISTANT` |
+
+**Timeline.** The programme is 22 months (the research's assumption for a G+10), the project started 380 days before the clone day and handover is 290 days after it. The winning bid's programme (22 months) agrees with it, and the checker enforces that. Construction-stage approval dates follow the same timeline.
 
 ## 7. Threat analysis
 

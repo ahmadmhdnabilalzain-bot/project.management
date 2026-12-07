@@ -3,13 +3,15 @@ import { pino } from 'pino';
 import { loadConfig } from '../../src/config/index.js';
 import { createLoggerOptions } from '../../src/platform/logging/logger-options.js';
 
-const config = loadConfig({
+const baseEnvironment = {
   DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
+  DEPLOYMENT_PROFILE: 'local', // not production: no object storage needed here
   APP_VERSION: '1.2.3',
-});
+};
 
 /** A pino logger built from the production options that writes to memory, for asserting on log lines. */
-export function createCapturingLogger() {
+export function createCapturingLogger(extraEnvironment: Record<string, string> = {}) {
+  const config = loadConfig({ ...baseEnvironment, ...extraEnvironment });
   const lines: string[] = [];
   const stream = new Writable({
     write(chunk: Buffer, _encoding, callback) {
