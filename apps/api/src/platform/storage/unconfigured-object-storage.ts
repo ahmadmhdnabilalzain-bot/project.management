@@ -14,7 +14,7 @@ export class StorageNotConfiguredError extends DomainError {
 }
 
 /**
- * Bound when no `STORAGE_*` variables are set. It is an explicit, loud "not configured" state,
+ * Bound when no `S3_*` variables are set. It is an explicit, loud "not configured" state,
  * not a substitute store: nothing is saved anywhere.
  */
 export class UnconfiguredObjectStorage extends ObjectStorage {

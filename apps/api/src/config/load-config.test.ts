@@ -3,9 +3,10 @@ import { ConfigValidationError, loadConfig } from './load-config.js';
 
 /** Object storage is mandatory in production (attachments); dummy values, never real credentials. */
 const storageEnvironment = {
-  STORAGE_BUCKET: 'pm-files',
-  STORAGE_ACCESS_KEY_ID: 'test-key-id',
-  STORAGE_SECRET_ACCESS_KEY: 'test-secret-value',
+  S3_REGION: 'auto',
+  S3_BUCKET: 'pm-files',
+  S3_ACCESS_KEY_ID: 'test-key-id',
+  S3_SECRET_ACCESS_KEY: 'test-secret-value',
 } as const;
 
 const validEnvironment = {
@@ -112,13 +113,13 @@ describe('TRUST_PROXY_HOPS', () => {
     expect(loadConfig(validEnvironmentFor()).trustProxyHops).toBe(0);
   });
 
-  it.each(['0', '1', '2'])('accepts %s', (hops) => {
+  it.each(['0', '1', '2', '5'])('accepts %s', (hops) => {
     expect(loadConfig({ ...validEnvironmentFor(), TRUST_PROXY_HOPS: hops }).trustProxyHops).toBe(
       Number(hops),
     );
   });
 
-  it.each(['3', '-1', '1.5', 'abc', ''])('rejects %j at startup', (hops) => {
+  it.each(['6', '-1', '1.5', 'abc', ''])('rejects %j at startup', (hops) => {
     const error = captureError({ ...validEnvironmentFor(), TRUST_PROXY_HOPS: hops });
 
     expect(error.issues.map((issue) => issue.variable)).toEqual(['TRUST_PROXY_HOPS']);
@@ -127,6 +128,7 @@ describe('TRUST_PROXY_HOPS', () => {
 
 describe('production configuration guard', () => {
   const production = { NODE_ENV: 'production', ...storageEnvironment } as const;
+  const runtimeUrl = 'postgres://pm_app:S3cure-pw@db.internal:5432/pm';
 
   it('accepts the runtime role with a real password, including on localhost', () => {
     expect(() =>
@@ -170,6 +172,37 @@ describe('production configuration guard', () => {
     expect(error.message).not.toContain('db.internal');
   });
 
+  it('refuses to start in production while the migration URL is still set', () => {
+    const error = captureError({
+      ...production,
+      DATABASE_URL: runtimeUrl,
+      DATABASE_MIGRATION_URL: 'postgres://pm_migrator:S3cure-pw@db.internal:5432/pm',
+    });
+
+    expect(error.issues).toEqual([
+      {
+        variable: 'DATABASE_MIGRATION_URL',
+        problem: expect.stringContaining('must be unset') as unknown,
+      },
+    ]);
+    expect(error.message).not.toContain('S3cure-pw');
+  });
+
+  it('treats a blank migration URL in production as unset', () => {
+    expect(() =>
+      loadConfig({ ...production, DATABASE_URL: runtimeUrl, DATABASE_MIGRATION_URL: '' }),
+    ).not.toThrow();
+  });
+
+  it('allows the migration URL outside production (local development and tests)', () => {
+    expect(() =>
+      loadConfig({
+        ...validEnvironmentFor(),
+        DATABASE_MIGRATION_URL: 'postgres://pm_migrator:pm_migrator_dev@localhost:5432/pm',
+      }),
+    ).not.toThrow();
+  });
+
   it('allows the same URL outside production', () => {
     expect(() =>
       loadConfig({
@@ -178,5 +211,103 @@ describe('production configuration guard', () => {
         DATABASE_URL: 'postgres://pm_migrator:pm_migrator_dev@localhost:5432/pm',
       }),
     ).not.toThrow();
+  });
+});
+
+describe('DEPLOYMENT_PROFILE', () => {
+  it('defaults to local only under NODE_ENV=test, and fails closed to production otherwise', () => {
+    const url = validEnvironment.DATABASE_URL;
+
+    expect(loadConfig({ DATABASE_URL: url, NODE_ENV: 'test' }).deploymentProfile).toBe('local');
+    expect(loadConfig({ DATABASE_URL: url, ...storageEnvironment }).deploymentProfile).toBe(
+      'production',
+    );
+  });
+
+  it.each(['local', 'demo', 'production'])('accepts %s', (profile) => {
+    expect(
+      loadConfig({ ...validEnvironmentFor(), ...storageEnvironment, DEPLOYMENT_PROFILE: profile })
+        .deploymentProfile,
+    ).toBe(profile);
+  });
+
+  it.each(['staging', 'Demo', 'prod', ''])('rejects %j at startup', (profile) => {
+    const error = captureError({ ...validEnvironmentFor(), DEPLOYMENT_PROFILE: profile });
+
+    expect(error.issues.map((issue) => issue.variable)).toEqual(['DEPLOYMENT_PROFILE']);
+  });
+});
+
+describe('object storage (generic S3) configuration', () => {
+  const complete = {
+    S3_ENDPOINT: 'https://acct.r2.cloudflarestorage.com',
+    S3_REGION: 'auto',
+    S3_BUCKET: 'pm-demo',
+    S3_ACCESS_KEY_ID: 'key-id',
+    S3_SECRET_ACCESS_KEY: 'key-value',
+  } as const;
+
+  it('is null when no S3 variable is set', () => {
+    expect(loadConfig(validEnvironmentFor()).objectStorage).toBeNull();
+  });
+
+  it('treats blank values as not set', () => {
+    const blank = { S3_ENDPOINT: '', S3_REGION: ' ', S3_BUCKET: '' };
+
+    expect(loadConfig({ ...validEnvironmentFor(), ...blank }).objectStorage).toBeNull();
+  });
+
+  it('maps a complete configuration, with path-style off by default', () => {
+    expect(loadConfig({ ...validEnvironmentFor(), ...complete }).objectStorage).toEqual({
+      endpoint: 'https://acct.r2.cloudflarestorage.com',
+      region: 'auto',
+      bucket: 'pm-demo',
+      accessKeyId: 'key-id',
+      secretAccessKey: 'key-value',
+      forcePathStyle: false,
+    });
+  });
+
+  it('allows the endpoint to be omitted (AWS S3) and path-style to be enabled (MinIO)', () => {
+    const { S3_ENDPOINT: _omitted, ...withoutEndpoint } = complete;
+    const config = loadConfig({
+      ...validEnvironmentFor(),
+      ...withoutEndpoint,
+      S3_FORCE_PATH_STYLE: 'true',
+    });
+
+    expect(config.objectStorage?.endpoint).toBeUndefined();
+    expect(config.objectStorage?.forcePathStyle).toBe(true);
+  });
+
+  it('names every missing key when the configuration is partial', () => {
+    const error = captureError({ ...validEnvironmentFor(), S3_BUCKET: 'pm-demo' });
+
+    expect(error.issues.map((issue) => issue.variable).sort()).toEqual([
+      'S3_ACCESS_KEY_ID',
+      'S3_REGION',
+      'S3_SECRET_ACCESS_KEY',
+    ]);
+  });
+
+  it('rejects an endpoint that is not an http(s) URL and never echoes the key value', () => {
+    const error = captureError({
+      ...validEnvironmentFor(),
+      ...complete,
+      S3_ENDPOINT: 'ftp://nope',
+    });
+
+    expect(error.issues.map((issue) => issue.variable)).toEqual(['S3_ENDPOINT']);
+    expect(error.message).not.toContain('key-value');
+  });
+
+  it('rejects an unknown S3_FORCE_PATH_STYLE value', () => {
+    const error = captureError({
+      ...validEnvironmentFor(),
+      ...complete,
+      S3_FORCE_PATH_STYLE: 'yes',
+    });
+
+    expect(error.issues.map((issue) => issue.variable)).toEqual(['S3_FORCE_PATH_STYLE']);
   });
 });

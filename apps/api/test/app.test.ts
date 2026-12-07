@@ -5,15 +5,17 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureHttpApp, createFastifyAdapter } from '../src/bootstrap/configure-http-app.js';
 import { loadConfig } from '../src/config/index.js';
+import { getRequestContext } from '../src/platform/context/request-context.js';
 import { Database } from '../src/platform/database/database.js';
 
 const baseEnvironment = {
   DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
   LOG_LEVEL: 'silent',
   // Dummy values: storage is mandatory when NODE_ENV=production.
-  STORAGE_BUCKET: 'pm-files',
-  STORAGE_ACCESS_KEY_ID: 'test-key-id',
-  STORAGE_SECRET_ACCESS_KEY: 'test-secret-value',
+  S3_REGION: 'auto',
+  S3_BUCKET: 'pm-files',
+  S3_ACCESS_KEY_ID: 'test-key-id',
+  S3_SECRET_ACCESS_KEY: 'test-secret-value',
 };
 
 async function startApp(options: {
@@ -41,6 +43,11 @@ async function startApp(options: {
     .getHttpAdapter()
     .getInstance()
     .get('/__client-ip', (request) => ({ ip: request.ip }));
+  // Test-only probe: the address the logging context carries (what every log line gets).
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .get('/__client-ctx', () => ({ clientIp: getRequestContext()?.clientIp }));
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
   return app;
@@ -298,5 +305,20 @@ describe('trust proxy', () => {
 
   it('falls back to the socket address when no X-Forwarded-For is sent (1 hop)', async () => {
     await expect(ipSeenBy({ hops: 1 })).resolves.toBe('10.0.0.9');
+  });
+
+  it('puts the resolved client address into the logging context (two trusted hops)', async () => {
+    app = await startApp({ databaseUp: true, trustProxyHops: 2 });
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/__client-ctx',
+      remoteAddress: '10.0.0.9',
+      headers: { 'x-forwarded-for': '192.0.2.99, 198.51.100.7, 10.0.0.5' },
+    });
+
+    // Caddy (socket), then Render's load balancer (10.0.0.5), then the client: the entry
+    // the load balancer appended is the real client, whatever a browser put before it.
+    expect(response.json()).toEqual({ clientIp: '198.51.100.7' });
   });
 });

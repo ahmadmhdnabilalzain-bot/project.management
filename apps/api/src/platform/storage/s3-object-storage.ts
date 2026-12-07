@@ -8,7 +8,7 @@ import {
   S3ServiceException,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import type { StorageConfig } from '../../config/index.js';
+import type { ObjectStorageConfig } from '../../config/index.js';
 import {
   type CopyInput,
   type ObjectHead,
@@ -38,13 +38,13 @@ export class S3ObjectStorage extends ObjectStorage {
   private readonly client: S3Client;
   private readonly bucket: string;
 
-  constructor(config: StorageConfig, now: () => Date = () => new Date()) {
+  constructor(config: ObjectStorageConfig, now: () => Date = () => new Date()) {
     super();
     this.now = now;
     this.bucket = config.bucket;
     this.client = new S3Client({
       region: config.region,
-      ...(config.endpointUrl === undefined ? {} : { endpoint: config.endpointUrl }),
+      ...(config.endpoint === undefined ? {} : { endpoint: config.endpoint }),
       forcePathStyle: config.forcePathStyle,
       credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
       // Default CRC32 checksums are added to presigned URLs and are rejected by several

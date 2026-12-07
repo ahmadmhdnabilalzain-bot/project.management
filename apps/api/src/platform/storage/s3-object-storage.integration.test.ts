@@ -26,7 +26,7 @@ beforeAll(async () => {
     .withWaitStrategy(Wait.forHttp('/minio/health/live', 9000))
     .start();
   const config = {
-    endpointUrl: `http://${container.getHost()}:${String(container.getMappedPort(9000))}`,
+    endpoint: `http://${container.getHost()}:${String(container.getMappedPort(9000))}`,
     region: 'us-east-1',
     bucket: BUCKET,
     forcePathStyle: true,
@@ -35,7 +35,7 @@ beforeAll(async () => {
   };
   await new S3Client({
     region: config.region,
-    endpoint: config.endpointUrl,
+    endpoint: config.endpoint,
     forcePathStyle: true,
     credentials: { accessKeyId, secretAccessKey },
   }).send(new CreateBucketCommand({ Bucket: BUCKET }));

@@ -28,9 +28,10 @@ export function testConfig(overrides: Record<string, string> = {}): AppConfig {
     LOG_LEVEL: 'silent',
     NODE_ENV: 'test',
     // Dummy values: any non-local profile requires storage. Services under test get an injected fake.
-    STORAGE_BUCKET: 'pm-files',
-    STORAGE_ACCESS_KEY_ID: 'test-key-id',
-    STORAGE_SECRET_ACCESS_KEY: 'test-secret-value',
+    S3_REGION: 'auto',
+    S3_BUCKET: 'pm-files',
+    S3_ACCESS_KEY_ID: 'test-key-id',
+    S3_SECRET_ACCESS_KEY: 'test-secret-value',
     ...overrides,
   });
 }

@@ -20,7 +20,7 @@ import { AttachmentService } from './attachment.service.js';
 describe('attachment logging', () => {
   it('never writes a presigned URL or its signature to the log', async () => {
     const config = testConfig({ DEPLOYMENT_PROFILE: 'local' });
-    if (config.storage === undefined) {
+    if (config.objectStorage === null) {
       throw new Error('test config must define storage');
     }
     const lines: string[] = [];
@@ -34,7 +34,7 @@ describe('attachment logging', () => {
     const repository = new InMemoryAttachmentRepository();
     const service = new AttachmentService(
       repository,
-      new S3ObjectStorage({ ...config.storage, endpointUrl: 'https://objects.example.test' }),
+      new S3ObjectStorage({ ...config.objectStorage, endpoint: 'https://objects.example.test' }),
       new StubPolicy(),
       new FixedRuntime(),
       config,

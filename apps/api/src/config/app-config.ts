@@ -45,7 +45,14 @@ const DEFAULT_ATTACHMENT_CONTENT_TYPES = [
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 ].join(',');
 
-const DEPLOYMENT_PROFILES = ['local', 'demo', 'production'] as const;
+/** Where this deployment runs. Gates demo-only behaviour; never a security boundary on its own. */
+export const DEPLOYMENT_PROFILES = ['local', 'demo', 'production'] as const;
+export type DeploymentProfile = (typeof DEPLOYMENT_PROFILES)[number];
+
+/** An optional variable: unset and blank both mean "not configured", anything else is validated. */
+const blankToUndefined = (value: unknown) =>
+  typeof value === 'string' && value.trim() === '' ? undefined : value;
+const optionalText = z.preprocess(blankToUndefined, z.string().min(1).optional());
 
 const baseEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -53,25 +60,31 @@ const baseEnvSchema = z.object({
   PORT: integerVariable(1, 65535).default(3000),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
   APP_VERSION: z.string().min(1).default('0.0.0-dev'),
+  /**
+   * Defaults to `local` under NODE_ENV=test and to `production` otherwise (see `effectiveProfile`):
+   * a deployment that forgets to set it gets the strict rules, never the dev shortcuts.
+   */
+  DEPLOYMENT_PROFILE: z.enum(DEPLOYMENT_PROFILES).optional(),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  /**
+   * Schema-owner URL for the migration step only. Declared so production can REFUSE it:
+   * the start command unsets it, and a value here means the running API could read
+   * the schema owner's login.
+   */
+  DATABASE_MIGRATION_URL: optionalText,
   DATABASE_POOL_MAX: integerVariable(1, 100).default(10),
   DATABASE_CONNECT_TIMEOUT_MS: integerVariable(100, 60_000).default(5_000),
   DATABASE_STATEMENT_TIMEOUT_MS: integerVariable(100, 300_000).default(10_000),
-  TRUST_PROXY_HOPS: integerVariable(0, 2).default(0),
+  TRUST_PROXY_HOPS: integerVariable(0, 5).default(0),
   READINESS_TIMEOUT_MS: integerVariable(100, 30_000).default(2_000),
-  /**
-   * Where this process runs. Dev-only shortcuts (for example marking an attachment clean) need
-   * `local`. Defaults to `local` under NODE_ENV=test and to `production` otherwise.
-   */
-  DEPLOYMENT_PROFILE: z.enum(DEPLOYMENT_PROFILES).optional(),
-  // Object storage: any S3-compatible endpoint (MinIO, Cloudflare R2, AWS S3). All provider
-  // differences live in these values, never in code (ADR-0007, L-031).
-  STORAGE_ENDPOINT_URL: z.url({ protocol: /^https?$/ }).optional(),
-  STORAGE_REGION: z.string().min(1).default('auto'),
-  STORAGE_BUCKET: z.string().min(1).optional(),
-  STORAGE_FORCE_PATH_STYLE: z.stringbool().default(false),
-  STORAGE_ACCESS_KEY_ID: z.string().min(1).optional(),
-  STORAGE_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+  // Generic S3 API settings (AWS S3, Cloudflare R2, MinIO). Configuration only:
+  // the attachments pipeline (ADR-0007) that uses them is a separate task.
+  S3_ENDPOINT: z.preprocess(blankToUndefined, z.url({ protocol: /^https?$/ }).optional()),
+  S3_REGION: optionalText,
+  S3_BUCKET: optionalText,
+  S3_ACCESS_KEY_ID: optionalText,
+  S3_SECRET_ACCESS_KEY: optionalText,
+  S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'),
   ATTACHMENT_MAX_SIZE_BYTES: integerVariable(1, 5_368_709_120).default(104_857_600),
   ATTACHMENT_ALLOWED_CONTENT_TYPES: commaSeparatedList.default(() => [
     ...DEFAULT_ATTACHMENT_CONTENT_TYPES.split(','),
@@ -95,6 +108,13 @@ const baseEnvSchema = z.object({
   EVENTS_VALKEY_POLICY_CHECK_INTERVAL_MS: integerVariable(1_000, 3_600_000).default(300_000),
 });
 
+const S3_REQUIRED_KEYS = [
+  'S3_REGION',
+  'S3_BUCKET',
+  'S3_ACCESS_KEY_ID',
+  'S3_SECRET_ACCESS_KEY',
+] as const;
+
 /** Credentials shipped in infra/docker for local development; they must never reach production. */
 const DEV_DEFAULT_PASSWORDS = new Set([
   'pm_app_dev',
@@ -103,11 +123,6 @@ const DEV_DEFAULT_PASSWORDS = new Set([
   'postgres_dev',
 ]);
 const DEV_DEFAULT_STORAGE_SECRETS = new Set(['minio_dev_password']);
-const STORAGE_CREDENTIAL_VARIABLES = [
-  'STORAGE_BUCKET',
-  'STORAGE_ACCESS_KEY_ID',
-  'STORAGE_SECRET_ACCESS_KEY',
-] as const;
 const MIGRATION_OWNER_ROLE = 'pm_migrator';
 
 /**
@@ -116,18 +131,20 @@ const MIGRATION_OWNER_ROLE = 'pm_migrator';
  * URL cannot leak into logs. Hosts such as localhost stay allowed (sidecar DB proxies).
  */
 export const envSchema = baseEnvSchema.superRefine((env, context) => {
-  // Storage is all-or-nothing, and fail closed: every profile except `local` (and always
-  // NODE_ENV=production) needs it, so a half-configured bucket fails at startup, not on first upload.
-  const configured = STORAGE_CREDENTIAL_VARIABLES.filter((name) => env[name] !== undefined);
+  // Object storage is all-or-nothing, and fail closed: every profile except `local` (and always
+  // NODE_ENV=production) needs it, so a missing or half-configured bucket fails at startup, not at
+  // first upload.
+  const anyS3 =
+    env.S3_ENDPOINT !== undefined || S3_REQUIRED_KEYS.some((key) => env[key] !== undefined);
   const storageRequired = env.NODE_ENV === 'production' || effectiveProfile(env) !== 'local';
-  if (configured.length > 0 || storageRequired) {
-    for (const name of STORAGE_CREDENTIAL_VARIABLES) {
-      if (env[name] === undefined) {
+  if (anyS3 || storageRequired) {
+    for (const key of S3_REQUIRED_KEYS) {
+      if (env[key] === undefined) {
         context.addIssue({
           code: 'custom',
-          path: [name],
+          path: [key],
           message:
-            'is required: set all STORAGE_* credential variables together, and always outside the local profile',
+            'is required: set the S3_* variables together, and always outside the local profile',
         });
       }
     }
@@ -151,13 +168,21 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
     });
   }
   if (
-    env.STORAGE_SECRET_ACCESS_KEY !== undefined &&
-    DEV_DEFAULT_STORAGE_SECRETS.has(env.STORAGE_SECRET_ACCESS_KEY)
+    env.S3_SECRET_ACCESS_KEY !== undefined &&
+    DEV_DEFAULT_STORAGE_SECRETS.has(env.S3_SECRET_ACCESS_KEY)
   ) {
     context.addIssue({
       code: 'custom',
-      path: ['STORAGE_SECRET_ACCESS_KEY'],
+      path: ['S3_SECRET_ACCESS_KEY'],
       message: 'must not use a local-development default secret in production',
+    });
+  }
+  if (env.DATABASE_MIGRATION_URL !== undefined) {
+    context.addIssue({
+      code: 'custom',
+      path: ['DATABASE_MIGRATION_URL'],
+      message:
+        'must be unset when the API runs in production (it is for the pre-deploy migration only)',
     });
   }
   const connections: [string, string | undefined][] = [
@@ -197,26 +222,12 @@ function checkProductionConnection(
 
 export type Env = z.infer<typeof envSchema>;
 
-export type DeploymentProfile = (typeof DEPLOYMENT_PROFILES)[number];
-
 /**
  * The profile in force. Fail closed: only an explicit setting, or the test runner (`NODE_ENV=test`),
  * yields `local`. A deployment that forgets both gets `production` and its stricter rules.
  */
 function effectiveProfile(env: Pick<Env, 'NODE_ENV' | 'DEPLOYMENT_PROFILE'>): DeploymentProfile {
   return env.DEPLOYMENT_PROFILE ?? (env.NODE_ENV === 'test' ? 'local' : 'production');
-}
-
-/** Connection settings for one S3-compatible bucket. */
-export interface StorageConfig {
-  /** Omit for AWS S3 itself; set for MinIO, R2 and other providers. */
-  readonly endpointUrl?: string;
-  readonly region: string;
-  readonly bucket: string;
-  /** `true` for MinIO-style `host/bucket/key` URLs; `false` for virtual-hosted style. */
-  readonly forcePathStyle: boolean;
-  readonly accessKeyId: string;
-  readonly secretAccessKey: string;
 }
 
 export interface AttachmentConfig {
@@ -232,6 +243,8 @@ export interface AppConfig {
   readonly version: string;
   readonly nodeEnv: Env['NODE_ENV'];
   readonly isProduction: boolean;
+  /** `local`, `demo` (synthetic data only) or `production`. */
+  readonly deploymentProfile: DeploymentProfile;
   readonly logLevel: Env['LOG_LEVEL'];
   readonly server: { readonly host: string; readonly port: number };
   /** Swagger UI is served outside production only. */
@@ -244,17 +257,15 @@ export interface AppConfig {
   readonly trustProxyHops: number;
   /** Upper bound for the readiness probe's dependency checks. */
   readonly readinessTimeoutMs: number;
-  /** `local` enables dev-only shortcuts; never valid together with `NODE_ENV=production`. */
-  readonly deploymentProfile: DeploymentProfile;
-  /** `undefined` only in the `local` profile with no bucket: attachment routes then answer 503. */
-  readonly storage: StorageConfig | undefined;
-  readonly attachments: AttachmentConfig;
   readonly database: {
     readonly url: string;
     readonly poolMax: number;
     readonly connectTimeoutMs: number;
     readonly statementTimeoutMs: number;
   };
+  /** Generic S3-compatible storage, or null when none is configured (only allowed in the `local` profile). */
+  readonly objectStorage: ObjectStorageConfig | null;
+  readonly attachments: AttachmentConfig;
   /** Event transport settings (ADR-0013). The URLs are unset for a process that does not run the relay or workers. */
   readonly events: {
     readonly valkeyUrl: string | undefined;
@@ -272,20 +283,33 @@ export interface AppConfig {
   };
 }
 
-function toStorageConfig(env: Env): StorageConfig | undefined {
-  const { STORAGE_BUCKET: bucket, STORAGE_ACCESS_KEY_ID: accessKeyId } = env;
-  const secretAccessKey = env.STORAGE_SECRET_ACCESS_KEY;
-  // The schema guarantees the three are set together; this narrows the types without a cast.
-  if (bucket === undefined || accessKeyId === undefined || secretAccessKey === undefined) {
-    return undefined;
+export interface ObjectStorageConfig {
+  /** Omitted for AWS S3; set for R2, MinIO and other S3-compatible providers. */
+  readonly endpoint: string | undefined;
+  readonly region: string;
+  readonly bucket: string;
+  readonly accessKeyId: string;
+  readonly secretAccessKey: string;
+  readonly forcePathStyle: boolean;
+}
+
+function toObjectStorage(env: Env): ObjectStorageConfig | null {
+  const { S3_REGION, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY } = env;
+  if (
+    S3_REGION === undefined ||
+    S3_BUCKET === undefined ||
+    S3_ACCESS_KEY_ID === undefined ||
+    S3_SECRET_ACCESS_KEY === undefined
+  ) {
+    return null;
   }
   return {
-    ...(env.STORAGE_ENDPOINT_URL === undefined ? {} : { endpointUrl: env.STORAGE_ENDPOINT_URL }),
-    region: env.STORAGE_REGION,
-    bucket,
-    forcePathStyle: env.STORAGE_FORCE_PATH_STYLE,
-    accessKeyId,
-    secretAccessKey,
+    endpoint: env.S3_ENDPOINT,
+    region: S3_REGION,
+    bucket: S3_BUCKET,
+    accessKeyId: S3_ACCESS_KEY_ID,
+    secretAccessKey: S3_SECRET_ACCESS_KEY,
+    forcePathStyle: env.S3_FORCE_PATH_STYLE === 'true',
   };
 }
 
@@ -296,23 +320,23 @@ export function toAppConfig(env: Env): AppConfig {
     version: env.APP_VERSION,
     nodeEnv: env.NODE_ENV,
     isProduction,
+    deploymentProfile: effectiveProfile(env),
     logLevel: env.LOG_LEVEL,
     server: { host: env.HOST, port: env.PORT },
     swaggerUiEnabled: !isProduction,
     trustProxyHops: env.TRUST_PROXY_HOPS,
     readinessTimeoutMs: env.READINESS_TIMEOUT_MS,
-    deploymentProfile: effectiveProfile(env),
-    storage: toStorageConfig(env),
-    attachments: {
-      maxSizeBytes: env.ATTACHMENT_MAX_SIZE_BYTES,
-      allowedContentTypes: env.ATTACHMENT_ALLOWED_CONTENT_TYPES,
-      urlTtlSeconds: env.ATTACHMENT_URL_TTL_SECONDS,
-    },
     database: {
       url: env.DATABASE_URL,
       poolMax: env.DATABASE_POOL_MAX,
       connectTimeoutMs: env.DATABASE_CONNECT_TIMEOUT_MS,
       statementTimeoutMs: env.DATABASE_STATEMENT_TIMEOUT_MS,
+    },
+    objectStorage: toObjectStorage(env),
+    attachments: {
+      maxSizeBytes: env.ATTACHMENT_MAX_SIZE_BYTES,
+      allowedContentTypes: env.ATTACHMENT_ALLOWED_CONTENT_TYPES,
+      urlTtlSeconds: env.ATTACHMENT_URL_TTL_SECONDS,
     },
     events: {
       valkeyUrl: env.VALKEY_URL,

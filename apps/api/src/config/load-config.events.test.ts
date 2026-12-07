@@ -93,9 +93,10 @@ describe('event transport configuration (ADR-0013)', () => {
       NODE_ENV: 'production',
       DEPLOYMENT_PROFILE: 'production',
       // Dummy values: storage is mandatory in production.
-      STORAGE_BUCKET: 'pm-files',
-      STORAGE_ACCESS_KEY_ID: 'test-key-id',
-      STORAGE_SECRET_ACCESS_KEY: 'test-secret-value',
+      S3_REGION: 'auto',
+      S3_BUCKET: 'pm-files',
+      S3_ACCESS_KEY_ID: 'test-key-id',
+      S3_SECRET_ACCESS_KEY: 'test-secret-value',
     } as const;
 
     expect(

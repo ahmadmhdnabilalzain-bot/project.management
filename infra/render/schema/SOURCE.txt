@@ -1,0 +1,4 @@
+Render Blueprint JSON Schema, vendored so validation runs offline.
+Source: https://render.com/schema/render.yaml.json
+Fetched: 2026-12-07
+Refresh: curl -sSfo infra/render/schema/render.yaml.json https://render.com/schema/render.yaml.json

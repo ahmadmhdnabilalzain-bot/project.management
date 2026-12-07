@@ -11,9 +11,9 @@ import { UnconfiguredObjectStorage } from './unconfigured-object-storage.js';
       provide: ObjectStorage,
       inject: [APP_CONFIG],
       useFactory: (config: AppConfig): ObjectStorage =>
-        config.storage === undefined
+        config.objectStorage === null
           ? new UnconfiguredObjectStorage()
-          : new S3ObjectStorage(config.storage),
+          : new S3ObjectStorage(config.objectStorage),
     },
   ],
   exports: [ObjectStorage],

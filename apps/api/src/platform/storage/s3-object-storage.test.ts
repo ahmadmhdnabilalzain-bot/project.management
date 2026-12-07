@@ -6,7 +6,7 @@ const NOW = new Date('2026-12-07T10:00:00.000Z');
 function storage(forcePathStyle: boolean) {
   return new S3ObjectStorage(
     {
-      endpointUrl: 'https://objects.example.test',
+      endpoint: 'https://objects.example.test',
       region: 'auto',
       bucket: 'pm-files',
       forcePathStyle,
