@@ -11,6 +11,8 @@ import { REQUEST_ID_HEADER, resolveRequestId } from '../platform/http/request-id
 /** Largest request body accepted (Standards §11: bound every payload). */
 const BODY_LIMIT_BYTES = 1_048_576;
 const REQUEST_TIMEOUT_MS = 30_000;
+/** Global route prefix. The web edge forwards `/api/*` unchanged (infra/edge/Caddyfile, Vite proxy). */
+export const API_PREFIX = 'api';
 
 /**
  * `false` ignores X-Forwarded-For entirely. Otherwise trust exactly `hops`
@@ -45,6 +47,9 @@ export async function configureHttpApp(
   app: NestFastifyApplication,
   config: AppConfig,
 ): Promise<void> {
+  // One path everywhere (conventions §1.1): every route the API serves, probes and the
+  // OpenAPI document included, lives under /api, so every hop forwards the path unchanged.
+  app.setGlobalPrefix(API_PREFIX);
   const fastify = app.getHttpAdapter().getInstance();
 
   fastify.addHook('onRequest', (request, reply, done) => {
@@ -75,7 +80,7 @@ export async function configureHttpApp(
     });
     // Swagger UI needs scripts and styles to render, so its own routes (and only
     // those) replace the strict policy with the plugin's CSP. This block does not
-    // run in production, where /docs does not exist.
-    await app.register(fastifySwaggerUi, { routePrefix: '/docs', staticCSP: true });
+    // run in production, where /api/docs does not exist.
+    await app.register(fastifySwaggerUi, { routePrefix: `/${API_PREFIX}/docs`, staticCSP: true });
   }
 }

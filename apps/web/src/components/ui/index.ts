@@ -37,3 +37,4 @@ export { Select, type SelectOption, type SelectProps } from './select';
 export { Skeleton } from './skeleton';
 export { TextField, type TextFieldProps } from './text-field';
 export { useDismissible, type Dismissible } from './use-dismissible';
+export { Wordmark } from './wordmark';

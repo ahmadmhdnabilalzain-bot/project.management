@@ -7,18 +7,22 @@ export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
 export type ButtonSize = 'md' | 'sm';
 
 const base =
-  'inline-flex items-center justify-center gap-2 rounded-control font-medium transition-colors aria-disabled:cursor-not-allowed aria-disabled:opacity-60 disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex items-center justify-center gap-2 rounded-control border border-transparent font-medium transition-[color,background-color,border-color,translate] duration-(--dur-fast) ease-out motion-safe:hover:not-aria-disabled:not-disabled:-translate-y-px motion-safe:active:translate-y-px aria-disabled:cursor-not-allowed aria-disabled:opacity-60 disabled:cursor-not-allowed disabled:opacity-60';
 
 const variants: Record<ButtonVariant, string> = {
-  primary: 'bg-brand-700 text-white hover:bg-brand-800',
-  secondary: 'border border-line-strong bg-surface text-ink hover:bg-surface-muted',
-  danger: 'bg-danger-700 text-white hover:bg-danger-800',
-  ghost: 'text-brand-800 hover:bg-brand-50',
+  // The accent fill is for the one decisive action on a screen; every other action is quieter.
+  primary: 'bg-accent text-on-accent hover:bg-accent-hover active:bg-accent-press',
+  secondary:
+    'border-border bg-surface text-text hover:border-text hover:bg-surface-2 active:bg-grey-200',
+  // Destructive: a hairline with the verb in the label; the colour is the word's, never a red fill.
+  danger: 'border-critical bg-surface text-critical hover:bg-critical-tint active:bg-critical-tint',
+  ghost: 'text-text hover:bg-surface-2 active:bg-grey-200',
 };
 
 const sizes: Record<ButtonSize, string> = {
-  md: 'min-h-10 px-4 py-2 text-sm',
-  sm: 'min-h-8 px-3 py-1 text-sm',
+  // A control is 44 px (32 px small); on a phone nothing is under 44.
+  md: 'min-h-11 px-4 py-2 text-base',
+  sm: 'min-h-8 px-3 py-1 text-sm max-md:min-h-11',
 };
 
 /** Class list for anything that must look like a button, such as a router `<Link>`. */

@@ -61,6 +61,8 @@ export function buildOpenApiDocument(
   return {
     openapi: '3.1.0',
     info: { ...info },
+    // Route paths are relative to this server: the API serves every route under /api.
+    servers: [{ url: '/api' }],
     paths,
     components: { schemas: { ProblemDetails: toJsonSchema(problemDetailsSchema) } },
   };

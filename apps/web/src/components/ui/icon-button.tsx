@@ -19,7 +19,7 @@ export function IconButton({
   ...rest
 }: IconButtonProps) {
   return (
-    <Button {...rest} variant={variant} aria-label={label} className={cx('size-10 p-0', className)}>
+    <Button {...rest} variant={variant} aria-label={label} className={cx('size-11 p-0', className)}>
       {icon}
     </Button>
   );

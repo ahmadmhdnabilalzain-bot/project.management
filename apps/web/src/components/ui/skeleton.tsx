@@ -6,7 +6,7 @@ export function Skeleton({ className }: { readonly className?: string }) {
     <div
       aria-hidden="true"
       className={cx(
-        'rounded-control bg-surface-muted motion-safe:animate-pulse',
+        'rounded-control bg-grey-200 motion-safe:animate-pulse',
         className ?? 'h-4 w-full',
       )}
     />

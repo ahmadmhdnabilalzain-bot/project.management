@@ -96,8 +96,14 @@ export class ConsumerWorkers {
       this.started = false;
       throw error;
     }
-    for (const consumer of this.registry.consumers) {
-      this.workers.push(this.startOne(consumer));
+    try {
+      for (const consumer of this.registry.consumers) {
+        this.workers.push(this.startOne(consumer));
+      }
+    } catch (error) {
+      // Do not leave half a worker set running when a later consumer fails to start.
+      await this.close();
+      throw error;
     }
     this.dependencies.logger.info(
       { service: 'worker', consumers: this.registry.consumers.length },

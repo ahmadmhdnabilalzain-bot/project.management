@@ -35,7 +35,7 @@ export function ProjectSwitcher({
       <button
         ref={triggerRef}
         type="button"
-        className="flex min-h-9 items-center gap-2 rounded-control px-3 py-1.5 text-sm font-medium hover:bg-white/10"
+        className="flex min-h-11 items-center gap-2 rounded-control px-3 py-1.5 text-sm font-medium text-text transition-colors duration-(--dur-fast) ease-out hover:bg-surface-2 md:min-h-9"
         aria-expanded={isOpen}
         aria-controls={panelId}
         aria-label={t('projects.select')}
@@ -47,7 +47,7 @@ export function ProjectSwitcher({
       {isOpen && (
         <div
           id={panelId}
-          className="on-light absolute start-0 top-full z-10 mt-1 w-72 rounded-control border border-line bg-surface p-1 text-ink shadow-popover max-md:fixed max-md:inset-x-4 max-md:top-auto max-md:w-auto"
+          className="absolute start-0 top-full z-10 mt-1 w-72 rounded-panel border border-card-line bg-raised p-1 text-text shadow-elev-2 max-md:fixed max-md:inset-x-4 max-md:top-auto max-md:w-auto"
         >
           <Suspense
             fallback={

@@ -15,7 +15,7 @@ export function AppShell({ children }: { readonly children: ReactNode }) {
     <div className="flex min-h-dvh flex-col">
       <a
         href={`#${MAIN_CONTENT_ID}`}
-        className="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-20 focus:rounded-control focus:bg-white focus:px-4 focus:py-2 focus:text-brand-800"
+        className="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-20 focus:rounded-control focus:bg-raised focus:px-4 focus:py-2 focus:text-text focus:shadow-elev-2"
         onClick={(event) => {
           // A hash link would fight the router; move focus to <main> directly.
           event.preventDefault();
@@ -27,8 +27,12 @@ export function AppShell({ children }: { readonly children: ReactNode }) {
       <TopBar />
       <div className="flex flex-1 flex-col md:flex-row">
         <SideNav />
-        <main id={MAIN_CONTENT_ID} tabIndex={-1} className="min-w-0 flex-1 p-6 focus:outline-none">
-          {children}
+        <main
+          id={MAIN_CONTENT_ID}
+          tabIndex={-1}
+          className="min-w-0 flex-1 p-4 focus:outline-none md:p-8"
+        >
+          <div className="mx-auto w-full max-w-(--container)">{children}</div>
         </main>
       </div>
     </div>
