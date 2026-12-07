@@ -9,6 +9,13 @@ const NON_APPLICATION_SCHEMAS = ['pg_catalog', 'information_schema', 'pg_toast',
 /** A table that is deliberately exempt from tenant RLS, with the reason a reviewer accepted. */
 export type RlsAllowlist = Readonly<Record<string, string>>;
 
+/**
+ * A role-targeted policy that is deliberately not tenant-scoped: "schema.table.policy" -> why
+ * a reviewer accepted it. Narrower than a table exemption: the table's tenant policies are still
+ * checked, and the policy must apply to named non-public roles only (see `findRlsViolations`).
+ */
+export type RlsPolicyAllowlist = Readonly<Record<string, string>>;
+
 export interface RlsViolation {
   readonly table: string;
   readonly rule: 'rls-not-enabled' | 'rls-not-forced' | 'policy-ignores-tenant';
@@ -24,6 +31,7 @@ interface TableRow {
 interface PolicyRow {
   qualified_name: string;
   policyname: string;
+  roles: string[];
   qual: string | null;
   with_check: string | null;
 }
@@ -42,15 +50,28 @@ const TENANT_SETTING = 'app.tenant_id';
  *
  * @param schemas Restrict the scan (used by the self-tests); defaults to every application schema.
  * @param allowlist `"schema.table"` -> reason. An entry without a reason is rejected.
+ * @param policyAllowlist `"schema.table.policy"` -> reason, for a policy that is not tenant-scoped
+ *   because it serves a dedicated cross-tenant role (ADR-0013 D2). The policy must name its roles
+ *   (never `public`), so it cannot widen what the runtime role sees. A reason is required.
  */
 export async function findRlsViolations(
   pool: pg.Pool,
-  options: { schemas?: readonly string[]; allowlist?: RlsAllowlist } = {},
+  options: {
+    schemas?: readonly string[];
+    allowlist?: RlsAllowlist;
+    policyAllowlist?: RlsPolicyAllowlist;
+  } = {},
 ): Promise<RlsViolation[]> {
   const allowlist = options.allowlist ?? {};
   for (const [table, reason] of Object.entries(allowlist)) {
     if (reason.trim() === '') {
       throw new Error(`RLS allowlist entry "${table}" needs a reason.`);
+    }
+  }
+  const policyAllowlist = options.policyAllowlist ?? {};
+  for (const [policy, reason] of Object.entries(policyAllowlist)) {
+    if (reason.trim() === '') {
+      throw new Error(`RLS policy allowlist entry "${policy}" needs a reason.`);
     }
   }
   const schemaFilter = options.schemas ?? null;
@@ -69,7 +90,7 @@ export async function findRlsViolations(
     [NON_APPLICATION_SCHEMAS, schemaFilter],
   );
   const policies = await pool.query<PolicyRow>(
-    `select schemaname || '.' || tablename as qualified_name, policyname, qual, with_check
+    `select schemaname || '.' || tablename as qualified_name, policyname, roles::text[] as roles, qual, with_check
        from pg_policies
       where schemaname <> all ($1::text[])
         and ($2::text[] is null or schemaname = any ($2::text[]))
@@ -98,6 +119,10 @@ export async function findRlsViolations(
   }
   for (const policy of policies.rows) {
     if (policy.qualified_name in allowlist) {
+      continue;
+    }
+    const allowedPolicy = `${policy.qualified_name}.${policy.policyname}` in policyAllowlist;
+    if (allowedPolicy && !policy.roles.includes('public')) {
       continue;
     }
     for (const [clause, expression] of [

@@ -8,6 +8,7 @@ import pg from 'pg';
 import { pino } from 'pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { findRlsViolations } from './support/rls-fitness.js';
+import { RLS_POLICY_ALLOWLIST } from './support/rls-policy-allowlist.js';
 import { loadConfig } from '../src/config/index.js';
 import { createLoggerOptions } from '../src/platform/logging/logger-options.js';
 import { createPool } from '../src/platform/database/create-pool.js';
@@ -217,7 +218,10 @@ const RLS_ALLOWLIST: Readonly<Record<string, string>> = {};
 describe('row-level security fitness function', () => {
   // Future modules cannot forget RLS: the live catalogue is checked on every run.
   it('every application table enables and forces RLS, and every policy is tenant-scoped', async () => {
-    const violations = await findRlsViolations(adminPool, { allowlist: RLS_ALLOWLIST });
+    const violations = await findRlsViolations(adminPool, {
+      allowlist: RLS_ALLOWLIST,
+      policyAllowlist: RLS_POLICY_ALLOWLIST,
+    });
 
     expect(violations).toEqual([]);
   });
