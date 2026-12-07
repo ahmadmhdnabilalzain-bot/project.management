@@ -74,6 +74,18 @@ data, run `docker compose -f infra/docker/docker-compose.yml down -v`.
 - Both roles are created by `infra/docker/postgres/init/01-roles.sql`, the same script the integration tests run. A real environment provisions them through infrastructure; the first migration grants privileges to `pm_app` and fails loudly if the role does not exist.
 - Tenant-owned queries go through `Database.withTenant(tenantId, fn)`, which opens a transaction and binds `app.tenant_id` for that transaction only. A query with no tenant context returns no rows.
 
+### Project structure
+
+Every project has two trees (spec 01 §4.3): the work breakdown (`wbs_nodes`, node types `project`, `package`, `activity`) and the location breakdown (`location_nodes`, spec 01 `lbs_node`, node types `plot`, `zone`, `building`, `floor`, `unit`). Records hang off node ids. The code is in `apps/api/src/modules/project-structure`, the shared types and nesting rules in `packages/contracts/src/project-structure`.
+
+- **Shape.** Each node has a `parent_id`, a `code` and a materialised `path` of codes such as `/P/Z1/B1/L3`. The policy service takes a location scope in exactly that form: a grant on `/P/Z1` covers the node and everything below it. Codes are 1 to 32 characters from `A-Z a-z 0-9 . -`, case-sensitive, unique among live siblings. A tree is at most 32 levels deep.
+- **Why text paths, not `ltree`.** Neon documents `ltree` as available (`CREATE EXTENSION IF NOT EXISTS ltree;`, <https://neon.com/docs/extensions/ltree>, read 2026-12-07), so availability is not the reason. Two measured reasons: `ltree` treats `.` as a label separator (`'3.2.1'::ltree` is three labels), so WBS codes like `3.2.1` would need an encoding; and none of its comparison and subtree functions is leakproof (`select proname, proleakproof from pg_proc where proname like 'ltree_%'`, PostgreSQL 16), so under row-level security the planner cannot use them as index conditions. Text paths with a `(project_id, path text_pattern_ops)` index have a leakproof prefix predicate, `starts_with(path, '/P/Z7/')`.
+- **Do not use `LIKE` for subtree queries.** `LIKE` is not leakproof either: on a 21,000-row tree the same subtree query was a sequential scan (7.4 ms) with `LIKE` under RLS and a bitmap index scan (0.4 ms) with `starts_with`. The integration test `project-structure-index.integration.test.ts` runs `EXPLAIN` and fails on a sequential scan.
+- **Integrity.** The parent must be in the same tenant and project (a composite foreign key on `(tenant_id, project_id, parent_id)`). The service enforces the nesting table, cycle freedom, and a free path (hence a unique sibling code) under a per-project advisory lock, and the database backs it with a unique live path per project, a single WBS root, and check constraints on type, code, path and depth. A move or a rename rewrites the paths and depths of the whole subtree in the same transaction.
+- **Archive, not delete.** `archiveNode` sets `deleted_at` on a leaf. A node with live children is refused (`HAS_CHILDREN`). An archived node leaves every read and frees its code.
+- **`wbs_nodes.cost_code_id`** is a plain `uuid` with no foreign key: `cost_code` belongs to spec 07 and does not exist yet. The migration that creates it adds the foreign key.
+- **Troubleshooting.** A failed operation throws `ProjectStructureError` with a stable `reason` (`NESTING_NOT_ALLOWED`, `CYCLE`, `DUPLICATE_SIBLING_CODE`, `PARENT_NOT_FOUND`, `HAS_CHILDREN`, ...). A node of another tenant reads as `NODE_NOT_FOUND`. Structure changes log `Structure node created`, `moved`, `renamed` or `archived` with `fromPath`, `toPath` and `actorUserId`. There is no HTTP layer yet.
+
 ## Run, test and check
 
 | Task | Command |
