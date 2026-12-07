@@ -23,6 +23,7 @@ Decisions that shape everything below:
 | DD-6 | A snapshot has two sealed layers: the **claim layer** (hash at freeze) and the **review layer** (consultant decisions, hash at certification). | Verification happens after the freeze, so one hash at freeze cannot also cover the certified figures. |
 | DD-7 | Live overview is computed on read from a per-leaf current-value table. Only the S-curve series has an incrementally maintained read model. | This is the cheapest design that meets the budgets in §12. The ancestor read model is held back until a benchmark demands it. |
 | DD-8 | Delay alerts are produced by a daily evaluator plus event triggers, delivered through ADR-0015, and are free of money by construction. | L-039: subcontractor delays reach the consultant and the client, subcontract money never does. |
+| DD-9 | The series is **weekly** and runs from project start to the handover week. A weekly baseline (the approved programme) is supported next to the leaf-level baseline. Every delay carries a **cause party**, and delay alerts name it. EOT and variation links are read through a port and never stored here (L-045). | The owner's first dashboard item is progress against the handover date, and every delay must show who caused it. |
 
 ## 1. Inputs and their R1 sources
 
@@ -238,7 +239,7 @@ The import runs in three steps, each its own request. **Upload** stores the file
 
 ### 3.2 Locking the baseline
 
-The contractor's planner locks the baseline once. A lock writes immutable `baseline_programme_item` rows, the programme hash and the milestones that were present, and publishes `baseline_programme.locked.v1`. The consultant and the developer **acknowledge** the lock (a record of receipt, not approval). After the lock:
+The planner of the **preparing party** locks the baseline once the **approving party** has dealt with it. A lock writes immutable `baseline_programme_item` and `baseline_week_point` rows, the programme hash and the milestones that were present, and publishes `baseline_programme.locked.v1`. **Who prepares and who approves is a project setting**, not code: `baseline.preparerPartyType` (default `main_contractor`), `baseline.approverPartyType` (default `lead_consultant`) and `baseline.approvalMode` (`approve`, the consultant approves before the lock, or `acknowledge`, the lock happens first and the consultant and the developer record receipt). The default follows the practice that the contractor prepares the programme and the consultant approves it. That practice, and any contract clause behind it (the leader mentioned FIDIC clause 8.3), is **UNVERIFIED** until the leader's research lands, which is why the roles stay configurable (open question Q-11). After the lock:
 
 - an edit returns `BASELINE_LOCKED` (spec 03 R-21);
 - a re-plan before R2 creates a new `revised` baseline, which needs a reason and notifies the consultant and the client. R2's revised baseline from an approved EOT (E-45) replaces this path;
@@ -294,6 +295,45 @@ All dates are Asia/Dubai calendar dates (R-32). The zone has had no daylight sav
 5. After a report is certified, a claim dated on or before that data date needs `is_correction` and a reason. It is listed in the next report under "corrections to a prior period" (`PROGRESS_PERIOD_CLOSED` otherwise).
 6. Weather days use the DSR `report_date`, not the UTC date of the upload (R-32).
 
+### 3.7 Weekly baseline timeline and the handover marker (L-045)
+
+The owner's first dashboard item is site progress against the handover date, drawn from a **week-by-week timeline that runs from project start to handover**. The series of §3.4 is therefore weekly, and the approved programme can be loaded at weekly granularity.
+
+**Weekly baseline CSV** (`kind=weekly` on the same import route, same limits and three steps as §3.1, at most 520 weeks and 31 scopes):
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `scopeCode` | no | WBS code of a depth-1 package. Empty means the whole project. |
+| `weekEnding` | yes | ISO 8601 date, Asia/Dubai calendar date. Consecutive 7-day steps, no gaps, for each scope. |
+| `plannedPct` | yes | Cumulative planned progress, percent with two decimals, converted to bp. Non-decreasing. The last week of a scope is 100.00. |
+
+Validation errors fail the commit with `BASELINE_IMPORT_INVALID` (non-decreasing, ends at 100.00, consecutive weeks, scope code exists). Warnings do not block and appear in the import report: `BASELINE_HANDOVER_MISMATCH` (the last week-ending date is not in the same week as the planned handover milestone) and `BASELINE_WEEKLY_LEAF_MISMATCH` (the weekly project curve differs from the curve implied by the leaf dates by more than 2.00 points in any week).
+
+Rules:
+
+1. **Precedence.** Weekly points for a scope replace the linear distribution of §3.3 for that scope's planned curve. Leaf-level dates still drive the per-activity timing figures and alerts of §4.
+2. **Handover date.** The handover milestone's planned date is the last week-ending date of the project timeline unless the contractor set it by hand. The baseline lock requires the two to agree (same week), or an explicit override reason.
+3. **Progress against the baseline week by week.** Each weekly point of the series carries planned, claimed and certified values and the variance in points. A week after the data date carries the planned value only.
+4. **The series extends to the handover week.** It continues past the data date with planned values, and past the planned handover week only when the forecast date is later.
+
+**Chart contract (read by the dashboards design, PR #76).** This module owns the series and the dashboards design renders it. `GET /progress/s-curve` returns one object per scope:
+
+```ts
+interface ProgressSeriesResponse {
+  scope: string                       // 'project' or a package WBS code
+  dataDate: string
+  baselineVersion: number
+  weightSetVersion: number
+  computedAt: string
+  weeks: { weekEnding: string; plannedBp: number; claimedBp: number | null; certifiedBp: number | null; svPoints: number | null; delayCount: number }[]
+  handoverMarker: { plannedDate: string; forecastDate: string | null; certifiedDate: string | null; daysLeft: number | null }
+}
+```
+
+The chart draws the planned curve, the claimed (actual) curve to the data date, the certified step line, and a marker at the handover date. A table with the same rows is the accessible alternative. A `null` is "no value", never zero.
+
+**WE-13: weekly baseline.** The weekly CSV for the whole project is `,2026-03-06,15.00` / `,2026-03-13,30.00` / `,2026-03-20,65.00` / `,2026-03-27,100.00`, so the planned handover week ends 2026-03-27. Claimed values are those of WE-10 (12.00, 27.00, 48.00, then none). At the data date 2026-03-20 (week 3) the payload holds `plannedBp` 1500, 3000, 6500, 10000, `claimedBp` 1200, 2700, 4800, `null`, and `svPoints` −3.00, −3.00, −17.00, `null`. The forecast uses the rate over the available history, up to 4 weeks: `(48.00 − 0.00) / 3 = 16.0` points per week, so `52.00 / 16.0 = 3.25` weeks, which is 22.75 days and rounds half-up to **23 days**. `forecastDate` is 2026-04-12 and `daysLeft` is counted from today to 2026-03-27.
+
 ## 4. Delay monitoring, alerts and milestones
 
 ### 4.1 Per-activity timing figures (R1, no network logic)
@@ -320,6 +360,8 @@ The evaluator runs daily at 06:00 Asia/Dubai for every active project and again 
 | `milestone.at_risk` | Forecast date is later than planned date and the planned date has not passed. The forecast is the maximum carry-forward finish of linked activities, else the manual `forecast_date`. | `at_risk` | milestone |
 | `milestone.missed` | `planned_date < today` and the milestone is not certified. | `missed` | milestone |
 | `project.behind` | Adherence band is `late`. | `at_risk` | project |
+| `delay.logged` | A delay event is logged (E-23, status new). Fires once per event. | `watch` | delay event |
+| `delay.open_without_claim` | A delay event has been open more than `claim_link_working_days` (default 5) with no linked EOT or variation record. **Not evaluated** when the claim-link port (§4.5) is not registered. | `at_risk` | delay event |
 
 An alert has a state `open` or `cleared`, a `raised_at`, and the facts that triggered it (days late, name of the responsible organisation, planned and forecast dates). The facts hold **no money, no rate and no contract reference**. An alert is raised once per `(rule, subject)`, and re-raised only after it cleared. It clears after two consecutive evaluations in which the condition is false, so it does not flap. A severity change notifies again.
 
@@ -349,6 +391,48 @@ The countdown target is the milestone of kind `handover`, the taking-over certif
 - A negative value shows "overdue by n days" until the milestone is certified.
 - When the handover milestone is certified (`milestone.certified`, E-22) the counter stops and shows the certified date.
 - In R1 the planned date is entered by the main contractor and acknowledged by the consultant and the developer at baseline lock. R2 reads the contract completion date from spec 05 (E-41). The forecast date is shown beside it using §3.5.
+
+### 4.5 Delay cause, claim links and weather stoppages (L-045)
+
+**Every delay shows who caused it.** The `delay_event.cause_party` value set (spec 03 §4.3) is fixed for R1 as:
+
+| `cause_party` | Meaning | `cause_org_id` |
+| --- | --- | --- |
+| `owner` | The owner or developer | optional |
+| `consultant` | A consultant (lead, supervision, PMC or sub-consultant) | optional |
+| `main_contractor` | The main contractor | the participant organisation |
+| `mep_contractor` | The MEP contractor | the participant organisation |
+| `subcontractor` | A domestic or nominated subcontractor | required |
+| `authority` | An authority (record-only party, L-040) | optional, with the authority kind |
+| `neutral` | No party is at fault | none |
+
+`neutral` requires `neutral_cause` (`weather`, `force_majeure`, `other`). Any other value forbids it. Whether `mep_contractor` is a distinct party type or a trade of a contractor-class participant follows the party model (PR #62), and the stored value maps to the participant's class when `cause_org_id` is set (open question Q-12). Cause is an attribution **record**, and the system does not decide entitlement.
+
+**Links to EOT and variation records.** The EOT and variation records belong to the variations design and spec 05, which reference `delay_event` (glossary C-1). This module stores **no link and no id of a claim record** (leader ruling R7). It reads them through a port:
+
+```ts
+interface DelayClaimLinks {
+  forDelays(delayEventIds: string[], viewer: ViewerContext): Promise<Record<string, ClaimLink[]>>
+}
+// ClaimLink = { kind: 'eot' | 'variation'; recordNumber: string; status: string; daysClaimed: number | null; daysAwarded: number | null }
+```
+
+The result is **time only** (days and status, no amounts) and is filtered for the viewer by the provider. Until the provider exists (R2) the port returns an empty map and the delay row shows "no claim record". The rule `delay.open_without_claim` is then not evaluated.
+
+**Alerts name the responsible party.** The alert facts hold `causeParty`, `neutralCause` and, when set, `causeOrgId` with the organisation name, and never an amount. Recipients of `delay.logged` (resolved as in §4.3, each holding `progress:view` and passing the scope check):
+
+| `cause_party` | Recipients |
+| --- | --- |
+| `subcontractor` | The subcontractor, the main contractor's project manager, the supervision consultant, the PMC, the developer representative (L-039) |
+| `main_contractor`, `mep_contractor` | The main contractor's project manager, the supervision consultant, the PMC, the developer representative |
+| `consultant` | The lead and supervision consultant, the PMC, the developer representative, the main contractor's project manager |
+| `owner` | The developer representative, the PMC, the supervision consultant, the main contractor's project manager |
+| `authority` | The main contractor's project manager (who handles authority documents, L-040), the supervision consultant, the developer representative |
+| `neutral` | The main contractor's project manager, the supervision consultant, the developer representative. The message says "Weather (no party at fault)" and so on, and never names a party. |
+
+**A weather stoppage is a typical neutral delay.** The daily site report (design PR #79) records the stoppage, with `site_status` `stopped` or `partial` and a `dsr_hindrance` of category `weather` over a time window (spec 03 §4.2). That hindrance proposes a `delay_event` with `cause_party = neutral` and `neutral_cause = weather`, whose start and end come from the hindrance. A person confirms it, as spec 03 §8.1 already says. The delay carries the ids of the DSR and of the hourly `weather_observation` rows in the window as evidence, and nothing else. It can support an EOT claim: the claims side reads the adverse-weather days through `WeatherDays.query` (P-11), whose thresholds are contract terms owned by spec 05, and links the claim to the delay through the port above. This module records the delay and its evidence and does not assess the claim.
+
+The report's delays section (§6.2) shows counts and days **by cause party**, with the claim links resolved through the port at render time for the viewer.
 
 ## 5. Periods, snapshots, revisions and signatories
 
@@ -440,11 +524,12 @@ interface ProgressReportDocumentData {
   packages: PackageRow[]                       // weight bp, planned/claimed/certified bp, variance, method
   series: { scope: string; points: SeriesPoint[] }[]
   milestones: MilestoneRow[]
+  weeklyTimeline: { weekEnding: string; plannedBp: number; claimedBp: number | null; certifiedBp: number | null; svPoints: number | null }[]   // project start to handover week
   manpower: { source: 'dsr_declared'; daysReported: number; workingDays: number; averageHeadcount: number | null; peak: number | null; manDays: number; byTrade: TradeRow[] }
   equipment: EquipmentRow[]
   keyPhotos: { derivedDocumentVersionId: string; capturedAt: string; locationCode: string; caption: string; geofence: 'INSIDE' | 'OUTSIDE_GEOFENCE' | 'UNKNOWN' }[]
   weather: { daysAffected: WeatherDay[]; thresholdsApplied: boolean }
-  delays: DelayRow[]                           // time and impact only, no amounts
+  delays: DelayRow[]                           // time and impact only, no amounts; each row has causeParty, neutralCause, causeOrgName and claimLinks (time only, resolved for the viewer)
   openItems: { overdueRfis: number; overdueSubmittals: number; openActions: number; overdueActions: number }
   lookAhead: LookAheadRow[]
   signoffs: { role: string; party: string; signerName: string; licenceRef: string | null; signedAt: string; signatureEventId: string }[]
@@ -517,6 +602,7 @@ IDs are UUIDs. Timestamps are `timestamptz` UTC. Dates are `date` in Asia/Dubai.
 | `planned_curve_override` | WSH | `baseline_id`, `wbs_node_id`, `point_date`, `planned_ppm` | PK `(baseline_id, wbs_node_id, point_date)`. Non-decreasing in date (checked by the domain and a deferred trigger). |
 | `progress_series_point` | WSH, derived | PK `(tenant_id, project_id, scope_node_id, point_date)`; `claimed_num`, `certified_num`, `planned_num` (bigint), `wsub` (bigint), `computed_at` | Rebuildable. Index on the primary key only. |
 | `progress_series_watermark` | WSH, derived | PK `(tenant_id, project_id)`; `last_entry_seq`, `last_verification_id`, `weight_set_id`, `baseline_id`, `computed_at` | One row per project. The consumer reads and advances it in the same transaction as its point updates. |
+| `baseline_week_point` | WSH, immutable once locked | PK `(baseline_id, scope_node_id, week_ending)`; `planned_ppm` | `scope_node_id` is the root or a depth-1 package. Non-decreasing in `week_ending` (checked by the domain and a deferred trigger). Index on the primary key only. |
 
 ### 8.4 Milestones, look-ahead and alerts
 
@@ -527,6 +613,7 @@ IDs are UUIDs. Timestamps are `timestamptz` UTC. Dates are `date` in Asia/Dubai.
 | `look_ahead_item` | WSH | per spec 03 §4.3, R1 columns only | Index `(tenant_id, project_id, planned_start)`. |
 | `progress_alert_rule_config` | WSH | PK `(tenant_id, project_id, rule_key)`; `enabled`, `params jsonb`, `row_version` | Defaults live in code, rows exist only for overrides. |
 | `progress_alert` | WSH | `id`, `project_id`, `rule_key`, `subject_type`, `subject_id`, `severity`, `state`, `responsible_org_id`, `raised_at`, `cleared_at`, `clear_streak`, `facts jsonb` (S0, at most 1 KB, schema-validated), `last_evaluated_at` | Partial unique index on `(tenant_id, project_id, rule_key, subject_type, subject_id)` where `state = 'open'`. Index `(tenant_id, project_id, state, severity)`. |
+| `delay_event` (extension, table owned by spec 03) | WSH | `cause_party` (the §4.5 value set), `neutral_cause`, `cause_org_id`, `evidence_weather_observation_ids uuid[]`, `evidence_dsr_id` | `CHECK` that `neutral` has `neutral_cause` and every other value has none. `cause_org_id` is required for `subcontractor`, `main_contractor` and `mep_contractor`. **No column holds a claim id, an amount or a CON reference.** |
 
 ### 8.5 Reports and snapshots
 
@@ -568,7 +655,7 @@ Every route sits under `/v1/projects/{projectId}` (ruling R5). JSON field names 
 | Overview | `GET /progress/overview` | `plannedBp`, `claimedBp`, `certifiedBp`, `svPoints`, `adherenceBp`, `band`, forecast, handover countdown, `weightSetVersion`, `baselineVersion` |
 | Alerts | `GET /progress/alerts` | Open alerts with `ruleKey`, `severity`, `subject`, `responsibleOrgId`, `facts` (no money) |
 | Milestones | `GET /milestones` | Milestones with planned, forecast and actual dates, status, certification, and the handover countdown target |
-| Series | `GET /progress/s-curve` | Points per scope with `plannedBp`, `claimedBp`, `certifiedBp` and `computedAt` |
+| Series | `GET /progress/s-curve` | The `ProgressSeriesResponse` of §3.7: weekly points per scope from project start to the handover week, with `plannedBp`, `claimedBp`, `certifiedBp`, `svPoints`, `delayCount`, `computedAt` and the `handoverMarker` |
 
 | Method and path | Purpose | Permission (scope) |
 | --- | --- | --- |
@@ -643,7 +730,7 @@ Payload keys are camelCase when serialised (ruling R1). The tables below list th
 | E-27 | `wir.result_recorded.v1` (spec 04, number as on the map) | Counts inspected units for `units_complete` nodes flagged `inspected`. |
 | R2 | E-24, E-41, E-45, E-70, E-71 | Out of R1. The baseline moves to the R2 schedule (E-24), contract dates arrive (E-41), the revised baseline follows an approved EOT (E-45), and EVM cost inputs arrive (E-70 and E-71). The physical S-curve never reads E-70 or E-71. |
 
-The ports used are `ProgressGate.check` (P-01, provided by spec 03 and implemented by spec 04) and `AgendaSourceProvider` (P-06, for the "Progress" and "Look-ahead" agenda sections). P-05 `AcceptedQuantity` is R2.
+The new consumed port is `DelayClaimLinks.forDelays` (§4.5, provided by the variations design and spec 05). The ports used are `ProgressGate.check` (P-01, provided by spec 03 and implemented by spec 04) and `AgendaSourceProvider` (P-06, for the "Progress" and "Look-ahead" agenda sections). P-05 `AcceptedQuantity` is R2.
 
 ## 11. Permissions
 
@@ -676,6 +763,7 @@ These strings are missing from the catalogue or released later than R1 needs the
 | 5 | New `look_ahead:view`, `look_ahead:edit` (R1). | Spec 03 R1-lite look-ahead list. |
 | 6 | Move `delay_event:view` and `delay_event:create` to R1. | Spec 03 §2 and §5.5 say R1 **records** delay events, and the catalogue lists the resource as R2. |
 | 7 | Confirm that `progress:view` carries the overall percentage for every project party including subcontractors (spec 03 §4.6 "progress percentages are visible to all project parties") while row-level package data stays A2-scoped. | Matrix cell "V own package view" and the field rule disagree. |
+| 8 | New `baseline:approve` (R1), held by the approving party type (default the lead consultant), used when `baseline.approvalMode` is `approve`. `baseline:acknowledge` (request 2) is used in `acknowledge` mode. Both strings are requested so the project setting can choose without a catalogue change. | L-045: who approves the programme is configurable until the leader's research lands. |
 
 ## 12. Performance
 
@@ -732,9 +820,9 @@ Each slice is one PR of under 400 changed lines of non-generated code where poss
 | S1 | Pure domain package: `roundHalfUpDiv`, weight validation, equal and largest-remainder distribution, effective-weight calculation, the four leaf methods, `rollUp`, planned-curve functions, lag and forecast | none | Golden vectors WE-1 to WE-9, WE-11. Property tests for the five roll-up properties in §2.5. `rounds_half_up_to_basis_point`. `sibling_weights_must_sum_to_10000`. `nano_weights_sum_to_exactly_one_billion`. A test that no function accepts or returns a float. |
 | S2 | Migrations and repositories for §8.1 and §8.2, RLS, append-only triggers, registry entries | project-structure slice | Cross-tenant read and write is refused. Composite FK refuses a node of another tenant. `UPDATE` on `progress_entry` is refused for every role. A child cannot be added to a node with entries. Fitness test: every table has a class and the right policy. |
 | S3 | Entry and verification commands, `ProgressGate` call, DSR-line-to-entry wiring, live `GET /progress/overview` and `nodes`, E-20 | S1, S2, ADR-0013 | AC-11, AC-12, AC-13, AC-14. `claim_below_certified_is_rejected`. `blocked_hold_point_names_the_releasing_party`. `certified_rollup_ignores_claimed_values`. **Benchmark:** overview p95 at 5,000 nodes and 250,000 entries with `EXPLAIN (ANALYZE)` in the PR. The decision on the ancestor read model is made here. |
-| S4 | Baseline CSV import (upload, validate, commit), weight-set endpoints, baseline lock and acknowledgement, planned curves | S2, ADR-0007 | CSV with a P6-style extra column is ignored and reported. A bad row fails the commit. `baseline_edit_after_lock_returns_BASELINE_LOCKED`. CSV limits (rows, size, encoding, formula-looking cells stored as text). |
-| S5 | Series read model, builder consumer, nightly reconcile, `GET /progress/s-curve` | S3, S4 | AC-15, WE-10. `series_after_backdated_entry_matches_full_rebuild`. `batch_replay_is_idempotent_on_event_id`. `weight_set_change_rebuilds_series`. Drift detection test with a deliberately corrupted point. **Benchmark** for the series. |
-| S6 | Milestones with stage templates, handover countdown, look-ahead list, alert evaluator, ADR-0015 type registration, alert endpoints | S4, S5, ADR-0015 | WE-11. `subcontractor_delay_alert_reaches_consultant_and_developer` (L-039). `alert_params_contain_no_money`. `countdown_stops_at_handover_certification`. `alert_does_not_flap_inside_two_evaluations`. |
+| S4 | Baseline CSV import (upload, validate, commit), weight-set endpoints, baseline lock and acknowledgement, planned curves | S2, ADR-0007 | CSV with a P6-style extra column is ignored and reported. A bad row fails the commit. `baseline_edit_after_lock_returns_BASELINE_LOCKED`. CSV limits (rows, size, encoding, formula-looking cells stored as text). Weekly baseline CSV: `weekly_baseline_must_be_non_decreasing_and_end_at_100`, `weekly_baseline_gap_in_weeks_is_rejected`, `handover_week_mismatch_is_a_warning`, `weekly_points_override_linear_plan_for_their_scope`, `baseline_roles_follow_project_setting`. |
+| S5 | Series read model, builder consumer, nightly reconcile, `GET /progress/s-curve` | S3, S4 | AC-15, WE-10. `series_after_backdated_entry_matches_full_rebuild`. `batch_replay_is_idempotent_on_event_id`. `weight_set_change_rebuilds_series`. Drift detection test with a deliberately corrupted point. **Benchmark** for the series. WE-13 payload: `series_runs_to_the_handover_week`, `future_weeks_carry_planned_only`, `forecast_uses_available_history_up_to_four_weeks`. |
+| S6 | Milestones with stage templates, handover countdown, look-ahead list, alert evaluator, ADR-0015 type registration, alert endpoints | S4, S5, ADR-0015 | WE-11. `subcontractor_delay_alert_reaches_consultant_and_developer` (L-039). `alert_params_contain_no_money`. `countdown_stops_at_handover_certification`. `alert_does_not_flap_inside_two_evaluations`. WE-12. Delay cause: `neutral_delay_requires_a_neutral_cause`, `subcontractor_delay_requires_cause_org`, `weather_hindrance_proposes_a_neutral_weather_delay`, `delay_alert_names_the_cause_party_without_money`, `claim_links_come_from_the_port_and_empty_in_r1`. |
 | S7 | Freeze, snapshot tables, hashing, review layer, certification, revisions, signoff, filing, E-21 and E-22 | S3, S5, S6, ADR-0014 | AC-16 (amendment after freeze leaves the snapshot unchanged), AC-20. Canonicaliser test vector from §5.3. `snapshot_tables_refuse_update_for_every_role`. `late_entry_appears_in_next_report`. `revision_keeps_the_superseded_report_readable`. `review_lines_are_locked_after_certification`. |
 | S8 | `ProgressReportDocumentData` schema and loader (registered with `commercialScope: none`), `generic.developer_monthly` and `dxb.dm.periodic_inspection` profile data, templates, XLSX and evidence pack through the unified ADR-0017 document job | S7, ADR-0017 | AC-17, AC-18, AC-19. `sentinel_subcontract_amount_absent_from_pdf_xlsx_and_evidence_pack` (the canary).  `template_pending_profile_carries_the_banner_in_pdf_and_xlsx`. `missing_required_field_blocks_issue`. Golden Arabic and English output (the documents team's golden tests). Export masking: a subcontractor export holds only its own packages. |
 | S9 | Web: progress table, S-curve chart (with a data table alternative for accessibility), review screen, report list, client oversight template | S3 to S8 | axe and keyboard checks, loading, empty and error states (standards §10), a bundle budget per route, RTL snapshot tests. |
@@ -758,6 +846,7 @@ Slices S4, S5 and S6 can run in parallel after S3 if they own different files. S
 
 ### 14.2 Unverified
 
+- Who prepares and who approves the programme in UAE practice, and the FIDIC clause 8.3 reference (the leader's research is pending). The cause-party mapping of an MEP contractor.
 - All figures in §12 (estimates). ADR-0017's job API names and ADR-0014's template mechanics (both are drafts). The widget ids W03 and W33 (they exist in `PARTIES.md` of PR #62, so drop this mark when #62 lands). The project-structure code (not on `main` when this was written, so table and column names for `wbs_nodes` follow spec 01 §4.2 and §10).
 - Authority format facts are those of spec 03 §7.2 and §7.7 and the research file `docs/product/research/government-progress-reporting.md`. This design adds none. The following stay open from that research: the RERA percentage-of-completion guide (Administrative Resolution No. 12 of 2022) was not located, the DM periodic form and the DLD technical report template are not published, the text of Abu Dhabi Circular 9 of 2026 was not found, and no federal standard was found.
 - The lifecycle research (`docs/product/research/uae-project-lifecycle.md`) is on `main`. Its stage names are used as written there. Its facts carry their own status marks and this design adds none.
@@ -776,3 +865,6 @@ Slices S4, S5 and S6 can run in parallel after S3 if they own different files. S
 | Q-8 | Resolved by the leader: subcontractor DSR lines are copied into the compiled DSR with no rate or price. Manpower totals count the compiled DSR only, so there is no second copy to double count. | Leader | Closed. |
 | Q-9 | Should `weight_pct` in the CSV win over `effort_hours` when both are present? | Leader | `weight_pct` wins, and the report names the basis `manual_declared`. |
 | Q-10 | Who may start a revision of a certified report: the contractor's project manager only, or the consultant too? | Owner | The contractor's project manager. The consultant can only return before certification. |
+| Q-11 | Who prepares and who approves the baseline programme in UAE practice (the contractor prepares and the consultant approves, FIDIC clause 8.3)? | Leader (research pending) | Contractor prepares, consultant approves, both configurable per project (§3.2). |
+| Q-12 | Is `mep_contractor` a distinct party type, or a trade of a contractor-class participant? Does it need its own value in `cause_party`? | Leader (party model, PR #62) | Keep the value and map it to the participant's class when `cause_org_id` is set. |
+| Q-13 | Shape of `DelayClaimLinks` (time-only fields, the viewer filter) is proposed here and must be agreed with the variations design. | Leader | As in §4.5. |
