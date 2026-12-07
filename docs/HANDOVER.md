@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-07 — Phase 1 and Phase 2 kicked off by the leading session (`session_01VEtrwmMHAftPqPrYpHp3np`)
+**Last updated:** 2026-12-07 — wave-1 review in progress; owner local session briefed (L-027) — leading session (`session_01VEtrwmMHAftPqPrYpHp3np`)
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -10,8 +10,9 @@ History belongs in git and the ledger, not here.
 ## Situation
 
 - **Product decided:** a UAE construction project-management platform, meant to be the only tool a site needs. It is multi-tenant SaaS for developers, consultants, contractors and subcontractors (L-014 to L-026). The owner's blueprint is in `docs/product/source/`, and the vision, release plan (R1–R5) and upgrades are in `docs/product/`.
-- **Phase 0 done** (PR #1). **Phase 1** (module specs) and **Phase 2** (monorepo foundation) are in progress with 9 parallel worker sessions (see Active work).
-- **Owner action pending:** protect `main` (see Assessment).
+- **Phase 0 done** (PR #1). **Phase 1** (module specs) and **Phase 2** (monorepo foundation) are in progress with 9 parallel worker sessions (see Active work). The traceability matrix is merged (PR #3).
+- **Specs 01–04 and 07** passed mechanical checks (every BP ID covered, all template headings present). Independent reviewers found a few blocking contradictions and citation errors, and the workers are fixing them on their PR branches.
+- **Owner's local session** (L-027) has been briefed to apply the GitHub settings and research the government progress-report requirements.
 
 ## Background
 
@@ -27,24 +28,27 @@ History belongs in git and the ledger, not here.
 - **CI** (required once `main` is protected): `markdown-lint`, `governance`, `secret-scan` (gitleaks), `workflow-lint`. Code jobs are added by the Phase 2 foundation PR. Run locally with `make check`.
 - **Environment quirks:**
   - The `one-shot-prompting` plugin's hook blocks any Bash command containing the words "secret" or "credentials" (a regex precedence bug). Write file contents with the Write and Edit tools.
-  - The GitHub proxy refuses branch-protection API calls.
+  - The GitHub proxy refuses branch-protection and branch-deletion API calls. The owner's local session does these instead (L-027).
+  - Some government sites return 403 or 404 to cloud fetches. The owner's local session has a real browser for them.
 - **Tooling (L-009):**
   - Agent tool (`model: haiku|sonnet`) for in-checkout workers.
   - `create_session` and `list_events` for remote worker sessions.
   - Skills: `platform-skills:github-actions` and `platform-skills:zizmor` for CI; `doc-authoring-skills:write-adr`; `soundcheck:*` and `backend-design:*` for security and backend; `ui-consistency:*` and `web-vitals-auditor:*` for frontend; `claude-api` for the AI phase.
   - Playwright MCP for end-to-end checks.
+  - The owner's local Claude session (L-027) can browse official sites and change repo settings. Brief it like a worker, ask for its output as a PR, and give it the exact settings to change.
+  - Spec review recipe: a mechanical BP-coverage script plus a template-heading diff, then one Sonnet reviewer agent per spec. Each reviewer spot-checks 4 regulatory claims against official sources. Blocking findings go back to the worker session with `send_message`.
 
 ## Assessment
 
 - **Risks:**
   - **Scope.** This is effectively Procore, Aconex, Primavera reporting and a construction ERP in one, so it is a multi-year build. We mitigate by shipping R1 to a pilot first (Phase 6) and holding later releases to the same bar.
-  - **The "government standard" progress report (L-025)** is not yet pinned to a specific format. Spec 03 will research RERA/DLD, DM/DDA and DMT requirements. An owner-supplied template would remove the guesswork.
+  - **The "government standard" progress report (L-025)** has no owner template (L-027). Spec 03 drafted findings: the DLD/RERA technical report, ADREC Decision 24 of 2025, a DMT circular and Sharjah RERD. The owner's local session is verifying them from official sources on branch `claude/p1-gov-progress-research`. Until a format is verified, the report profile shows a "template pending" banner.
   - **Payroll/WPS and VAT/corporate-tax engines** are regulated outputs. They need verified rule packs (ADR-0006) and professional review before go-live.
   - **AI data residency** (ADR-0008) is unverified. It must be settled before the AI phase.
 - **Open owner actions:**
-  1. Protect `main` in GitHub: Settings › Branches › Add rule for `main`. Require status checks `markdown-lint`, `governance`, `secret-scan` and `workflow-lint`; require linear history; block force pushes; do not allow bypassing.
+  1. Run the leader's brief in the owner's local session. It applies the `main` ruleset (required checks `markdown-lint`, `governance`, `secret-scan` and `workflow-lint`; linear history; PR required with 0 approvals; no force push; no bypass), squash-only merges, auto-delete of head branches and the security features, and it deletes merged branches. Confirm afterwards with `gh api repos/ahmadmhdnabilalzain-bot/project.management/rulesets`.
   2. Optionally, fix the plugin hook regex to `git\s+(add|commit).*(\.env|credentials|secret)`.
-  3. Share the government progress-report template, if you have one (L-025).
+  3. When the Phase 2 foundation PR merges, add its code jobs (`lint`, `typecheck`, `test`, `build`) to the required checks.
 
 ## Recommendation
 
@@ -56,15 +60,16 @@ History belongs in git and the ledger, not here.
 
 | Item | Owner (model) | Branch / PR | Status |
 | --- | --- | --- | --- |
-| Spec 01 platform core | worker session (Sonnet) | `claude/p1-spec-01-platform-core` | dispatched |
-| Spec 02 document control & approvals | worker session (Sonnet) | `claude/p1-spec-02-document-control` | dispatched |
-| Spec 03 planning, progress & meetings | worker session (Sonnet) | `claude/p1-spec-03-planning-progress-meetings` | dispatched |
-| Spec 04 quality, HSE & handover | worker session (Sonnet) | `claude/p1-spec-04-quality-hse-handover` | dispatched |
-| Spec 05 commercial & contracts | worker session (Sonnet) | `claude/p1-spec-05-commercial-contracts` | dispatched |
-| Spec 06 resources & supply chain | worker session (Sonnet) | `claude/p1-spec-06-resources-supply-chain` | dispatched |
-| Spec 07 finance & tax | worker session (Sonnet) | `claude/p1-spec-07-finance-tax` | dispatched |
-| Blueprint traceability matrix | worker session (Haiku) | `claude/p1-traceability` | dispatched |
-| Monorepo foundation (Phase 2) | worker session (Sonnet) | `claude/p2-monorepo-foundation` | dispatched |
+| Spec 01 platform core | worker session (Sonnet) | PR #4 | fixing review findings |
+| Spec 02 document control & approvals | worker session (Sonnet) | PR #6 | fixing review findings |
+| Spec 03 planning, progress & meetings | worker session (Sonnet) | PR #7 | fixing review findings |
+| Spec 04 quality, HSE & handover | worker session (Sonnet) | PR #5 | applying follow-ups |
+| Spec 05 commercial & contracts | worker session (Sonnet) | PR #10 (draft) | writing |
+| Spec 06 resources & supply chain | worker session (Sonnet) | PR #9 (draft) | writing |
+| Spec 07 finance & tax | worker session (Sonnet) | PR #8 | fixing review findings |
+| Blueprint traceability matrix | worker session (Haiku) | PR #3 | merged |
+| Monorepo foundation (Phase 2) | worker session (Sonnet) | `claude/p2-monorepo-foundation` | building |
+| Government progress-report research + repo settings | owner's local session (L-027) | `claude/p1-gov-progress-research` | briefed |
 
 ## How to resume
 
