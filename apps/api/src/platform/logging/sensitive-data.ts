@@ -95,15 +95,12 @@ function scrub(value: unknown, depth: number, seen: WeakSet<object>): unknown {
   if (typeof value !== 'object' || value === null) {
     return value;
   }
-  // An Error under any key (not only `err`) would otherwise be JSON-stringified with its
-  // own enumerable properties, including bound query parameters.
-  if (value instanceof Error) {
-    return sanitizeSerializedError(stdSerializers.errWithCause(value));
-  }
+  const isError = value instanceof Error;
   // Other class instances (sockets, streams) are not walked.
-  if (!Array.isArray(value) && !isPlainObject(value)) {
+  if (!isError && !Array.isArray(value) && !isPlainObject(value)) {
     return value;
   }
+  // Depth and cycle guards come first so no branch below can recurse without bound.
   if (depth >= MAX_DEPTH) {
     return '[truncated]';
   }
@@ -112,9 +109,15 @@ function scrub(value: unknown, depth: number, seen: WeakSet<object>): unknown {
   }
   seen.add(value);
   try {
-    return Array.isArray(value)
-      ? value.map((item: unknown) => scrub(item, depth + 1, seen))
-      : scrubRecord(value, depth, seen);
+    if (isError) {
+      // An Error under any key (not only `err`) would otherwise be JSON-stringified with its
+      // own enumerable properties, including bound query parameters.
+      return sanitizeSerializedError(stdSerializers.errWithCause(value), depth + 1, seen);
+    }
+    if (Array.isArray(value)) {
+      return value.map((item: unknown) => scrub(item, depth + 1, seen));
+    }
+    return isPlainObject(value) ? scrubRecord(value, depth, seen) : value;
   } finally {
     // Only an ancestor counts as a cycle; the same object twice in siblings is fine.
     seen.delete(value);
@@ -160,9 +163,16 @@ function withoutParameterValues(text: string): string {
  * removes bound parameter values from the message and stack, and strips
  * presigned-URL parameters. Safe on any error shape.
  */
-export function sanitizeSerializedError(serialized: unknown, depth = 0): unknown {
-  if (typeof serialized !== 'object' || serialized === null || depth > MAX_DEPTH) {
+export function sanitizeSerializedError(
+  serialized: unknown,
+  depth = 0,
+  seen: WeakSet<object> = new WeakSet<object>(),
+): unknown {
+  if (typeof serialized !== 'object' || serialized === null) {
     return serialized;
+  }
+  if (depth >= MAX_DEPTH) {
+    return '[truncated]';
   }
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(serialized)) {
@@ -170,7 +180,7 @@ export function sanitizeSerializedError(serialized: unknown, depth = 0): unknown
       continue;
     }
     if (key === 'cause') {
-      result[key] = sanitizeSerializedError(value, depth + 1);
+      result[key] = sanitizeSerializedError(value, depth + 1, seen);
     } else if (isSensitiveKey(key)) {
       // Checked before the value's type: a sensitive field is blanked whether it holds a string or an object.
       result[key] = REDACTED;
@@ -179,7 +189,7 @@ export function sanitizeSerializedError(serialized: unknown, depth = 0): unknown
         key === 'message' || key === 'stack' ? withoutParameterValues(value) : value,
       );
     } else {
-      result[key] = scrub(value, depth + 1, new WeakSet<object>());
+      result[key] = scrub(value, depth + 1, seen);
     }
   }
   return result;

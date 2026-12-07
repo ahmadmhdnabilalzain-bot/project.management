@@ -312,4 +312,39 @@ describe('redaction cannot be bypassed through other logging paths', () => {
     expect(JSON.stringify(lastLine())).not.toContain('SIG-123');
     expect(lastLine()['message']).toContain('X-Amz-Signature=[redacted]');
   });
+
+  it('terminates on an error that references itself or loops through another error', () => {
+    const { logger, lastLine } = createCapturingLogger();
+    const selfReferencing: Error & { wage: string; self?: unknown } = Object.assign(
+      new Error('loop'),
+      { wage: 'VALUE-123' },
+    );
+    selfReferencing.self = selfReferencing;
+    const first: Error & { other?: unknown } = new Error('first');
+    const second: Error & { other?: unknown } = new Error('second');
+    first.other = second;
+    second.other = first;
+    // An error whose own (plain-object) property points back at the error: serializers copy
+    // the property, so the walk meets the same error again through it.
+    const viaHolder: Error & { holder?: { err: Error } } = new Error('holder');
+    viaHolder.holder = { err: viaHolder };
+
+    expect(() => {
+      logger.error({ err: selfReferencing, failure: first, viaHolder }, 'x');
+    }).not.toThrow();
+    expect(JSON.stringify(lastLine())).not.toContain('VALUE-123');
+  });
+
+  it('bounds a very long cause chain', () => {
+    const { logger, lastLine } = createCapturingLogger();
+    let chain = new Error('root');
+    for (let level = 0; level < 200; level += 1) {
+      chain = new Error(`level ${String(level)}`, { cause: chain });
+    }
+
+    expect(() => {
+      logger.error({ err: chain }, 'x');
+    }).not.toThrow();
+    expect(lastLine()['message']).toBe('x');
+  });
 });
