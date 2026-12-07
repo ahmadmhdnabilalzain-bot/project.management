@@ -99,10 +99,15 @@ describe('brand assets', () => {
     });
   });
 
-  it('the browser chrome colour in index.html is the light canvas token', () => {
+  it('the browser chrome colour in index.html is the light canvas token, with both themes on the tag', () => {
     const html = readFileSync(join(WEB, 'index.html'), 'utf8');
+    const themes = readThemes();
+    const light = themes.light['canvas'] ?? '';
+    const dark = themes.dark['canvas'] ?? '';
+    expect(light).not.toBe('');
+    expect(dark).not.toBe('');
     expect(html).toContain(
-      `<meta name="theme-color" content="${readThemes().light['canvas'] ?? ''}" />`,
+      `<meta name="theme-color" content="${light}" data-light="${light}" data-dark="${dark}" />`,
     );
   });
 });
