@@ -22,6 +22,8 @@ export const EVENT_METRICS = {
   publishedTotal: 'events_published_total',
   unsubscribedTotal: 'events_unsubscribed_total',
   relayBatchFailuresTotal: 'events_relay_batch_failures_total',
+  consumerFailuresTotal: 'events_consumer_failures_total',
+  consumerOutcomesTotal: 'events_consumer_outcomes_total',
 } as const;
 
 /** Structured log sink. A pino logger satisfies it. Fields never include payload content. */
