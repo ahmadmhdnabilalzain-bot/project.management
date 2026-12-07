@@ -65,9 +65,12 @@ services:
       start_period: 10s
 
   # Port 8080. Dev mode with its embedded database: fine for local work, never for production.
+  # --import-realm loads keycloak/import/*.json on first start: realm `pm-dev`, the public
+  # PKCE client `pm-web` (redirects to the Vite dev port only) and one DEV-ONLY test user.
+  # An existing realm is never overwritten; wipe the keycloak_data volume to re-import.
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.2
-    command: ["start-dev"]
+    command: ["start-dev", "--import-realm"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin_dev
@@ -76,6 +79,7 @@ services:
       - "127.0.0.1:8080:8080"
     volumes:
       - keycloak_data:/opt/keycloak/data
+      - ./keycloak/import:/opt/keycloak/data/import:ro
     healthcheck:
       # The image has no curl; probe the management port (9000) with bash.
       test:
