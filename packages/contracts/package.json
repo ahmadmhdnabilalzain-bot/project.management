@@ -25,6 +25,7 @@
   },
   "devDependencies": {
     "@pm/config": "workspace:*",
+    "@pm/policy": "workspace:*",
     "@types/node": "26.6.11",
     "eslint": "10.16.0",
     "typescript": "6.0.3",

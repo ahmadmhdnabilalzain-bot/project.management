@@ -454,6 +454,9 @@ importers:
       '@pm/config':
         specifier: workspace:*
         version: link:../config
+      '@pm/policy':
+        specifier: workspace:*
+        version: link:../policy
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
