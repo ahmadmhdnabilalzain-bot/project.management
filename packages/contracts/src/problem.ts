@@ -30,6 +30,8 @@ export const PROBLEM_CODES = {
   uploadContentMismatch: 'UPLOAD_CONTENT_MISMATCH',
   /** 422: a concurrent request changed the attachment first; re-read it and retry. */
   attachmentStateChanged: 'ATTACHMENT_STATE_CHANGED',
+  /** 422: a free-text field of a WSH, GRT or TND record carries an amount or a price (conventions section 7.8). `params.field` names the field. */
+  moneyInText: 'MONEY_IN_TEXT',
   /** 409: the request clashes with the current state of the resource (duplicate, illegal transition). */
   conflict: 'CONFLICT',
   /** 409: optimistic concurrency, the caller's `If-Match` row version is no longer current (spec 01 R-5, conventions section 5). */
@@ -66,6 +68,16 @@ export type ProblemFieldError = z.infer<typeof problemFieldErrorSchema>;
  * RFC 9457 Problem Details, served as `application/problem+json`, with the
  * repo's extension members `code`, `requestId` and (for validation) `errors`.
  */
+/**
+ * Machine-readable, rule-specific values (conventions section 3): camelCase keys, scalar values,
+ * never free text, hidden ids or personal data, never localised.
+ */
+export const problemParamsSchema = z.record(
+  z.string(),
+  z.union([z.string(), z.number(), z.boolean()]),
+);
+export type ProblemParams = z.infer<typeof problemParamsSchema>;
+
 export const problemDetailsSchema = z.object({
   type: z.string(),
   title: z.string(),
@@ -75,6 +87,7 @@ export const problemDetailsSchema = z.object({
   code: z.string(),
   requestId: z.string(),
   errors: z.array(problemFieldErrorSchema).optional(),
+  params: problemParamsSchema.optional(),
 });
 export type ProblemDetails = z.infer<typeof problemDetailsSchema>;
 

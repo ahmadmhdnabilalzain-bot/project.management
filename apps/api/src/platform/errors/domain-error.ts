@@ -1,4 +1,4 @@
-import type { ProblemCode } from '@pm/contracts';
+import type { ProblemCode, ProblemParams } from '@pm/contracts';
 
 /**
  * Base class for expected, typed failures (Standards §4). The `message` is
@@ -8,16 +8,19 @@ import type { ProblemCode } from '@pm/contracts';
 export class DomainError extends Error {
   readonly code: ProblemCode;
   readonly status: number;
+  /** Rule-specific scalar values for the client (conventions section 3): never free text or ids it may not see. */
+  readonly params: ProblemParams | undefined;
 
   constructor(
     code: ProblemCode,
     status: number,
     message: string,
-    options?: { readonly cause?: unknown },
+    options?: { readonly cause?: unknown; readonly params?: ProblemParams },
   ) {
-    super(message, options);
+    super(message, options?.cause === undefined ? undefined : { cause: options.cause });
     this.name = new.target.name;
     this.code = code;
     this.status = status;
+    this.params = options?.params;
   }
 }

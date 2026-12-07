@@ -3,6 +3,7 @@ export { auditEvents } from './audit-events.js';
 export { locationNodes, wbsNodes } from './project-structure.js';
 export { projects } from './projects.js';
 export { recordNumberCounter } from './record-number-counter.js';
+export { DEFAULT_WEEKEND_DAYS, tenantCalendar, tenantCalendarHoliday } from './tenant-calendar.js';
 export { identityTenant } from './identity-tenant.js';
 export { tenants } from './tenants.js';
 export { memberships } from './memberships.js';

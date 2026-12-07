@@ -16,4 +16,7 @@ export type TableClass = 'TEN' | 'WSH' | 'GRT' | 'PRV' | 'CON' | 'TND';
  */
 export const TABLE_CLASSES: Readonly<Record<string, TableClass>> = {
   record_number_counter: 'WSH',
+  // platform/calendar (P-CAL)
+  tenant_calendar: 'TEN',
+  tenant_calendar_holiday: 'TEN',
 };

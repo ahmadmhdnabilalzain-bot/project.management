@@ -50,6 +50,31 @@ describe('mapExceptionToProblem', () => {
     expect(mapExceptionToProblem(error, context).problem.detail).toBe('Project not found.');
   });
 
+  it('carries the params of a 4xx DomainError and validates against the problem schema', () => {
+    const error = new DomainError(PROBLEM_CODES.moneyInText, 422, 'No prices in text.', {
+      params: { field: 'title' },
+    });
+
+    const { problem } = mapExceptionToProblem(error, context);
+
+    expect(problem.params).toEqual({ field: 'title' });
+    expect(problemDetailsSchema.safeParse(problem).success).toBe(true);
+  });
+
+  it('omits params when a DomainError has none', () => {
+    const error = new DomainError(PROBLEM_CODES.notFound, 404, 'Project not found.');
+    expect(mapExceptionToProblem(error, context).problem).not.toHaveProperty('params');
+  });
+
+  it('never sends the params of a 5xx DomainError', () => {
+    const error = new DomainError(PROBLEM_CODES.internalError, 500, 'Names an internal helper.', {
+      params: { table: 'secret_table' },
+    });
+    const { problem } = mapExceptionToProblem(error, context);
+    expect(problem).not.toHaveProperty('params');
+    expect(JSON.stringify(problem)).not.toContain('secret_table');
+  });
+
   it('maps a RequestValidationError to 400 with per-field errors', () => {
     const error = new RequestValidationError([{ path: 'name', message: 'Required' }]);
 
