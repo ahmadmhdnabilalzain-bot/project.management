@@ -1,41 +1,56 @@
-import arAuth from '../locales/ar/auth.json';
-import arCommon from '../locales/ar/common.json';
-import arShell from '../locales/ar/shell.json';
-import arUi from '../locales/ar/ui.json';
-import enAuth from '../locales/en/auth.json';
-import enCommon from '../locales/en/common.json';
-import type enDashboard from '../locales/en/dashboard.json';
-import enShell from '../locales/en/shell.json';
-import type enProjects from '../locales/en/projects.json';
-import type enStatus from '../locales/en/status.json';
-import enUi from '../locales/en/ui.json';
+import type enAuth from '../locales/en/auth.json';
+import type enCommon from '../locales/en/common.json';
+import type enShell from '../locales/en/shell.json';
+import type enUi from '../locales/en/ui.json';
+import { groupByLanguage } from './locale-files';
 
 export const SUPPORTED_LANGUAGES = ['en', 'ar'] as const;
 export type Language = (typeof SUPPORTED_LANGUAGES)[number];
 export const DEFAULT_LANGUAGE: Language = 'en';
 
 /**
- * Namespaces every screen needs, bundled into the initial JavaScript: keep them small. A
- * feature's own strings are NOT listed here; they load with the feature's lazy route (see
- * `lazy-namespace.tsx`) so the initial bundle does not grow with every module.
+ * The namespaces every screen needs, owned by the shell and bundled into the initial JavaScript:
+ * keep them small. Only the shell edits `common.json`; a module puts its strings in its own
+ * namespace file `locales/{en,ar}/<namespace>.json`, which loads with the module's lazy route
+ * (see `lazy-namespace.tsx`) so the initial bundle does not grow with every module.
  * English is the source of truth for key types.
  */
-export const resources = {
-  en: { auth: enAuth, common: enCommon, shell: enShell, ui: enUi },
-  ar: { auth: arAuth, common: arCommon, shell: arShell, ui: arUi },
-} as const;
+// A type alias, not an interface: i18next needs the implicit index signature of an object type.
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions
+export type ShellNamespaces = {
+  readonly auth: typeof enAuth;
+  readonly common: typeof enCommon;
+  readonly shell: typeof enShell;
+  readonly ui: typeof enUi;
+};
 
-export const NAMESPACES = ['common', 'shell', 'auth', 'ui'] as const;
+// The glob pattern must be a literal for Vite, so it names the four shell namespaces once.
+const shellFiles = import.meta.glob('../locales/{en,ar}/{auth,common,shell,ui}.json', {
+  eager: true,
+  import: 'default',
+});
+const grouped = groupByLanguage(shellFiles as Record<string, object>);
+
+export const resources = grouped as unknown as {
+  readonly en: ShellNamespaces;
+  readonly ar: ShellNamespaces;
+};
+
+export const NAMESPACES = Object.keys(grouped.en).sort() as readonly (keyof ShellNamespaces)[];
 
 /**
- * Types of the feature namespaces that load lazily. Type-only imports: the JSON itself is
- * imported by the feature's route file. Add a line here when a feature adds a namespace.
+ * Types of the feature namespaces that load lazily. A module adds its own entry from its own
+ * file, by declaration merging, so nobody edits this file:
+ *
+ *     import type en from '../../locales/en/rfis.json';
+ *     declare module '../../i18n/resources' {
+ *       interface LazyNamespaces { readonly rfis: typeof en }
+ *     }
+ *
+ * Type-only: the JSON itself is imported by the module's lazy route file.
  */
-export interface LazyNamespaces {
-  readonly dashboard: typeof enDashboard;
-  readonly projects: typeof enProjects;
-  readonly status: typeof enStatus;
-}
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- extended by declaration merging
+export interface LazyNamespaces {}
 
 export function isLanguage(value: unknown): value is Language {
   return typeof value === 'string' && (SUPPORTED_LANGUAGES as readonly string[]).includes(value);
