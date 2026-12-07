@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { resources } from './resources';
 
 interface Tree {
   readonly [key: string]: string | Tree;
@@ -18,7 +17,15 @@ function flatten(tree: Tree, prefix = ''): Map<string, string> {
 const placeholders = (text: string): string[] =>
   [...text.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map((m) => m[1] ?? '').sort();
 
-const namespaces = Object.keys(resources.en) as (keyof typeof resources.en)[];
+// Every locale file on disk, including the namespaces that load lazily with their feature.
+const files = import.meta.glob<Tree>('../locales/*/*.json', { eager: true, import: 'default' });
+const resources = { en: {} as Record<string, Tree>, ar: {} as Record<string, Tree> };
+for (const [path, tree] of Object.entries(files)) {
+  const [, language, file] = /locales\/(en|ar)\/(.+)\.json$/.exec(path) ?? [];
+  if (language === 'en' || language === 'ar') resources[language][file ?? ''] = tree;
+}
+
+const namespaces = Object.keys(resources.en);
 
 describe('locale files', () => {
   it('have_the_same_namespaces_in_en_and_ar', () => {
@@ -26,8 +33,8 @@ describe('locale files', () => {
   });
 
   describe.each(namespaces)('namespace %s', (namespace) => {
-    const en = flatten(resources.en[namespace]);
-    const ar = flatten(resources.ar[namespace]);
+    const en = flatten(resources.en[namespace] ?? {});
+    const ar = flatten(resources.ar[namespace] ?? {});
 
     it('has_identical_key_sets_in_en_and_ar', () => {
       expect([...ar.keys()].sort()).toEqual([...en.keys()].sort());
