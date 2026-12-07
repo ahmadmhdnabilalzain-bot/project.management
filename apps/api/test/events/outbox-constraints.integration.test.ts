@@ -101,7 +101,7 @@ describe('row-level security fitness function on the event tables', () => {
     ['pm_relay plus pm_app', 'select', 'pm_relay, pm_app'],
   ])('does not exempt an allowlisted policy swapped to %s', async (_label, command, role) => {
     expect(await probePolicy(command, role)).toEqual([
-      expect.objectContaining({ rule: 'policy-ignores-tenant' }),
+      expect.objectContaining({ rule: 'policy-not-tenant-scoped' }),
     ]);
   });
 

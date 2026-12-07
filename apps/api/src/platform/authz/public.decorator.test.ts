@@ -1,4 +1,4 @@
-import { Controller, Get, Module } from '@nestjs/common';
+import { Controller, Get, Module, SetMetadata } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
@@ -91,5 +91,41 @@ describe('a handler added next to a public one', () => {
 
     expect(open.statusCode).toBe(STATUS_OK);
     expect(added.statusCode).toBe(STATUS_UNAUTHORIZED);
+  });
+});
+
+// A cast or a hand-written SetMetadata bypasses the MethodDecorator type, so the guard
+// itself must ignore class-level metadata.
+@Controller('class-flagged')
+@SetMetadata(IS_PUBLIC_KEY, true)
+class ClassFlaggedController {
+  @Get('handler')
+  handler(): { ok: true } {
+    return { ok: true };
+  }
+}
+
+@Module({
+  controllers: [ClassFlaggedController],
+  providers: [PolicyGuard, { provide: APP_GUARD, useExisting: PolicyGuard }],
+})
+class ClassFlaggedModule {}
+
+describe('class-level public metadata set by hand', () => {
+  it('does not open the handlers of the controller', async () => {
+    const logs = { info: vi.fn(), debug: vi.fn(), error: vi.fn(), warn: vi.fn() };
+    const moduleRef = await Test.createTestingModule({ imports: [ClassFlaggedModule] })
+      .useMocker((token) => (token === getLoggerToken(PolicyGuard.name) ? logs : undefined))
+      .compile();
+    const started = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+    started.useGlobalFilters(new ProblemDetailsFilter(createStub<PinoLogger>(logs)));
+    await started.init();
+    await started.getHttpAdapter().getInstance().ready();
+    try {
+      const response = await started.inject({ method: 'GET', url: '/class-flagged/handler' });
+      expect(response.statusCode).toBe(STATUS_UNAUTHORIZED);
+    } finally {
+      await started.close();
+    }
   });
 });

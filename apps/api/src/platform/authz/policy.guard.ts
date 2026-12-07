@@ -52,7 +52,8 @@ export class PolicyGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const targets = [context.getHandler(), context.getClass()];
     // Order: public, then authentication, then the configuration check, then the decision.
-    if (this.reflector.getAllAndOverride<boolean | undefined>(IS_PUBLIC_KEY, targets) === true) {
+    // Handler only: a class-level flag must never open every route of a controller.
+    if (this.reflector.get<boolean | undefined>(IS_PUBLIC_KEY, context.getHandler()) === true) {
       return true;
     }
     const request = context.switchToHttp().getRequest<PrincipalRequest>();
