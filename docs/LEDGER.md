@@ -530,3 +530,18 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
   - **Leader decisions.** The tender stage is in R1: tender package and register, invited bidders as limited guests, clarifications and addenda, sealed bids opened only after the deadline, bid comparison, award recommendation and the owner's approval, then the award that brings the main contractor onto the project with the tender documents as its baseline. Bidders never see each other's bids, and bid prices are commercial records visible only to the client side and the consultant running the tender.
 - **Enforced in:** in progress: the tender stage design, ADR-0008 Amendment 2 (assistant widget), and spec edits that drop unit sales and post-handover close-out. See `docs/HANDOVER.md` › Active work.
 - **Status:** active
+
+### L-050 — 2026-12-07 — Material samples with photos, approved samples visible to the client, and site checks against them
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np` (one dictated message)
+- **Verbatim:** the owner's message, quoted in full:
+
+  > By the way, even samples on site that they are giving, whether it was for tiles, for plumbing, that was for anything, usually there are samples submitted for every subcontractor. Those, their pictures need to be attached, the approved ones, of course, not just the no, even submitted. So whatever submissions that are received, they will be also uploaded there. Depending on which party is responsible, they will upload it, and then the references remains there. Why? Because maybe once it's approved, it will definitely whatever is approved will show for the client in his side of the app. So because he will look at those, I mean, and then maybe later on like they approved he saw the approved sample, whatever, but then later on he went randomly and check on site, and then he finds a different material fixed. So he should be able to know such details. So consider that as well. And I told you we need to have much more subsessions running in parallel. Apparently you're always using one or two. I said go 20 whatever.
+
+- **Interpretation:**
+  - **Samples are submittals.** Every material sample submitted on site (tiles, plumbing fittings, any material, from every subcontractor) is a recorded submittal. The responsible party uploads it, with photos of the sample as submitted, and the reference stays on the record through every review.
+  - **Approved samples reach the client.** Once approved, the sample, its photos and its reference show on the client's side of the platform.
+  - **Installed material against the approved sample.** When the client, or anyone checking the site, finds a different material installed, they can compare it with the approved sample and raise it, so a mismatch becomes a recorded issue (a deviation or a non-conformance) and is not lost.
+  - **Parallel work.** The owner repeats that 10 to 20 sub-sessions should run in parallel.
+- **Enforced in:** in progress: the material samples design, the document control design (PR #69) and the dashboards design (PR #76).
+- **Status:** active

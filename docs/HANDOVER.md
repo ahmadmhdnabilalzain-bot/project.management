@@ -56,6 +56,7 @@ History belongs in git and the ledger, not here.
   - Incidents, finance, HR, inventory, purchasing, logistics and equipment hire are in scope; the leader keeps brainstorming (L-047). Upgrades U-61 to U-99 are proposed in `docs/product/research/coverage-l014-l047-and-brainstorm.md`.
   - AI: review hints with retrieved code citations only, released per check class by measured accuracy, private to the receiving organisation; a read-only assistant that runs as the asking user and answers only from records (L-048, ADR-0008 Amendment 2).
   - L-049: the assistant is a chat widget on every screen for every party; unit sales are out of scope; no post-handover phase for now (question l closed); the tender stage (issue to bidders, sealed bids, comparison, award) is in R1.
+  - L-050: every material sample is a submittal with photos as submitted and as approved; approved samples show on the client's side; a mismatch found on site becomes a deviation or NCR.
   - Research: `docs/product/research/uae-g10-project-organisation.md`, `uae-approvals-and-inspections.md`, `uae-owner-oversight-variations-delays.md`, `uae-staff-and-company-documents.md`, `ai-code-corpus-and-drawing-checks.md`.
 - **Leader decisions today, beyond those already in the documents:**
   - Demo: region Frankfurt on Render and Neon, synthetic data only, a permanent demo banner, and a validated `DEPLOYMENT_PROFILE` (local, demo, production). Demo object storage is an S3-compatible bucket (Cloudflare R2), and demo email goes to a sandbox only.
