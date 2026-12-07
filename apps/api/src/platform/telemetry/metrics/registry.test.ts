@@ -1,12 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { EVENT_CONTRACTS } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
+import { defineConsumer } from '../../events/consumers/define-consumer.js';
 import {
   CLOSED_VALUES,
   CONSUMER_FAILURE_REASONS,
   isValidMetricValue,
   METRIC_REGISTRY,
   PM_REASONS,
+  REGISTRY_CHECKS,
   RELAY_PAUSE_REASONS,
   VALUE_PATTERNS,
 } from './registry.js';
@@ -73,6 +76,7 @@ describe('metric registry matches ADR-0018 O8 (drift test)', () => {
     const known = new Set<string>([
       ...Object.keys(CLOSED_VALUES),
       ...Object.keys(VALUE_PATTERNS),
+      ...Object.keys(REGISTRY_CHECKS),
       'http.response.status_code',
     ]);
     for (const [name, def] of Object.entries(METRIC_REGISTRY)) {
@@ -113,6 +117,42 @@ describe('pm.reason is a closed set (ADR-0018 T14)', () => {
   });
 });
 
+describe('labels closed by registries on main (leader ruling on #160)', () => {
+  it('accepts a consumer name only after defineConsumer declared it', () => {
+    const name = 'metrics.label-test';
+    expect(isValidMetricValue('pm.consumer', name)).toBe(false);
+    defineConsumer({
+      name,
+      subscribes: ['workflow.closed.v1'],
+      ordering: 'none',
+      runAs: { originalActor: true },
+      handler: () => Promise.resolve(),
+    });
+    expect(isValidMetricValue('pm.consumer', name)).toBe(true);
+  });
+
+  it('does not record a consumer whose declaration was rejected', () => {
+    const name = 'metrics.rejected-test';
+    expect(() =>
+      defineConsumer({
+        name,
+        subscribes: ['no.such.event.v1'],
+        ordering: 'none',
+        runAs: { originalActor: true },
+        handler: () => Promise.resolve(),
+      }),
+    ).toThrow();
+    expect(isValidMetricValue('pm.consumer', name)).toBe(false);
+  });
+
+  it('accepts exactly the registered event contract types', () => {
+    for (const contract of EVENT_CONTRACTS) {
+      expect(isValidMetricValue('pm.event.type', contract.type)).toBe(true);
+    }
+    expect(isValidMetricValue('pm.event.type', 'workflow.closed.v2')).toBe(false);
+  });
+});
+
 describe('value validation', () => {
   it.each([
     ['http.request.method', 'GET', true],
@@ -130,10 +170,17 @@ describe('value validation', () => {
     ['pm.tenant.bucket', 'g', false],
     ['pm.db.error.class', '23', true],
     ['pm.db.error.class', '23505', false],
-    ['pm.event.type', 'document.approved.v1', true],
+    ['pm.event.type', 'workflow.closed.v1', true],
+    ['pm.event.type', 'document.approved.v1', false],
     ['pm.event.type', 'free text', false],
-    ['pm.consumer', 'notifications-writer', true],
     ['pm.consumer', 'CANARY person@example.test', false],
+    ['pm.consumer', 'never.declared', false],
+    ['db.operation.name', 'SELECT', true],
+    ['db.operation.name', 'select', false],
+    ['db.operation.name', 'DROP', false],
+    ['db.operation.name', 'SELECT * FROM workers', false],
+    ['db.collection.name', 'workers', true],
+    ['db.collection.name', 'workers; drop', false],
     ['pm.outcome', 'applied', true],
     ['pm.state', 'wait', true],
     ['pm.state', 'completed', false],

@@ -3,92 +3,13 @@
  *
  * A metric not listed here does not exist: instruments are created only through the typed
  * factory in `instruments.ts`, the views drop every undeclared attribute, and the exporter
- * drops any metric whose name is not in this table. Every attribute value is either a member of
- * a closed set or matches a strict pattern, so a label can never carry free text. A drift test
- * compares this table with the ADR.
+ * drops any metric whose name is not in this table. Attribute values are validated by
+ * `label-sets.ts`. A drift test compares this table with the ADR.
  */
 
-export const ROUTE_CLASSES = ['read', 'write', 'search', 'file'] as const;
-export const EMAIL_OUTCOMES = [
-  'accepted',
-  'transient_failure',
-  'permanent_failure',
-  'recipient_rejected',
-] as const;
-export const TELEMETRY_SIGNALS = ['trace', 'metric', 'log'] as const;
-export const RELAY_PAUSE_REASONS = ['memory', 'queue_depth'] as const;
-/** The eleven consumer failure reasons of ADR-0013 D9. */
-export const CONSUMER_FAILURE_REASONS = [
-  'HANDLER_RETRYABLE',
-  'HANDLER_NON_RETRYABLE',
-  'EVENT_CONTRACT_INVALID',
-  'INVALID_ENVELOPE_SIGNATURE',
-  'ENVELOPE_CONSUMER_MISMATCH',
-  'ENVELOPE_TOO_OLD',
-  'UNKNOWN_EVENT_VERSION',
-  'ORDER_GAP',
-  'DB_UNAVAILABLE',
-  'VALKEY_UNAVAILABLE',
-  'TENANT_GONE',
-] as const;
-/** `pm.reason` accepts exactly the failure reasons plus the two relay pause reasons (T14). */
-export const PM_REASONS = [...CONSUMER_FAILURE_REASONS, ...RELAY_PAUSE_REASONS] as const;
-export const CONSUMER_OUTCOMES = ['applied', 'duplicate', 'skipped_stale', 'tenant_gone'] as const;
-export const QUEUE_STATES = ['wait', 'active', 'delayed', 'failed'] as const;
-export const HTTP_METHODS = [
-  'GET',
-  'HEAD',
-  'POST',
-  'PUT',
-  'DELETE',
-  'CONNECT',
-  'OPTIONS',
-  'TRACE',
-  'PATCH',
-  '_OTHER',
-] as const;
+import type { MetricAttributeKey, MetricAttributeValue } from './label-sets.js';
 
-/** Attributes whose values come from a closed set in code. */
-export const CLOSED_VALUES = {
-  'http.request.method': HTTP_METHODS,
-  'pm.route.class': ROUTE_CLASSES,
-  'pm.email.outcome': EMAIL_OUTCOMES,
-  'pm.telemetry.signal': TELEMETRY_SIGNALS,
-  'pm.reason': PM_REASONS,
-  'pm.outcome': CONSUMER_OUTCOMES,
-  'pm.state': QUEUE_STATES,
-  'db.system.name': ['postgresql'],
-} as const satisfies Record<string, readonly string[]>;
-
-/**
- * Attributes whose set is closed by a registry elsewhere (consumers, event catalogue, tables) or
- * by a format. The pattern is strict, so no free text, id or path can match.
- */
-export const VALUE_PATTERNS = {
-  'pm.consumer': /^[a-z][a-z0-9_.-]{0,63}$/,
-  'pm.queue': /^[a-z][a-z0-9_.-]{0,63}$/,
-  /** `x.y.v1` (ADR-0013 D1). */
-  'pm.event.type': /^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+\.v[0-9]{1,3}$/,
-  /** First hex digit of the tenant HMAC (O5): 16 values. */
-  'pm.tenant.bucket': /^[0-9a-f]$/,
-  /** Two-character SQLSTATE class. */
-  'pm.db.error.class': /^[0-9A-Z]{2}$/,
-  'db.operation.name': /^[A-Z]{3,12}$/,
-  'db.collection.name': /^[a-z_][a-z0-9_]{0,62}$/,
-  /** A route template or `unmatched`: checked by `isRouteTemplate`, kept here for the table. */
-  'http.route': /^(?:unmatched|\/[A-Za-z0-9_{}:*/-]{0,200})$/,
-} as const satisfies Record<string, RegExp>;
-
-type ClosedKey = keyof typeof CLOSED_VALUES;
-type PatternKey = keyof typeof VALUE_PATTERNS;
-export type MetricAttributeKey = ClosedKey | PatternKey | 'http.response.status_code';
-
-/** Value type of each attribute, so a call site cannot pass an unlisted label value. */
-export type MetricAttributeValue<K extends MetricAttributeKey> = K extends ClosedKey
-  ? (typeof CLOSED_VALUES)[K][number]
-  : K extends 'http.response.status_code'
-    ? number
-    : string;
+export * from './label-sets.js';
 
 export type MetricKind = 'histogram' | 'counter' | 'gauge';
 
@@ -297,26 +218,4 @@ export type MetricNameOfKind<K extends MetricKind> = {
 
 export function isMetricName(name: string): name is MetricName {
   return Object.hasOwn(METRIC_REGISTRY, name);
-}
-
-function isClosedKey(key: string): key is ClosedKey {
-  return Object.hasOwn(CLOSED_VALUES, key);
-}
-
-function isPatternKey(key: string): key is PatternKey {
-  return Object.hasOwn(VALUE_PATTERNS, key);
-}
-
-/** True when `value` is acceptable for attribute `key` (closed member, pattern match or status code). */
-export function isValidMetricValue(key: string, value: unknown): boolean {
-  if (key === 'http.response.status_code') {
-    return Number.isInteger(value) && (value as number) >= 100 && (value as number) <= 599;
-  }
-  if (typeof value !== 'string') {
-    return false;
-  }
-  if (isClosedKey(key)) {
-    return (CLOSED_VALUES[key] as readonly string[]).includes(value);
-  }
-  return isPatternKey(key) && VALUE_PATTERNS[key].test(value);
 }
