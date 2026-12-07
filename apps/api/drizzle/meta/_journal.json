@@ -75,8 +75,15 @@
     {
       "idx": 10,
       "version": "7",
-      "when": 1796683669434,
-      "tag": "0010_party_catalogue_v2",
+      "when": 1796681402316,
+      "tag": "0010_attendance_devices",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796685063945,
+      "tag": "0011_party_catalogue_v2",
       "breakpoints": true
     }
   ]
