@@ -4,7 +4,12 @@
  * `{METHOD} unmatched`, so a raw path can never become a name. Defence in depth.
  */
 
+import { isBlockedValue } from '../redaction/index.js';
+
 const UNMATCHED = 'unmatched';
+/** A route template is short; a long segment or name is more likely data than a template. */
+const MAX_SEGMENT_LENGTH = 40;
+const MAX_NAME_LENGTH = 200;
 const METHOD = /^[A-Z]{3,10}$/;
 const LITERAL_SEGMENT = /^[a-z][a-z0-9_-]*$/;
 const PARAM_SEGMENT = /^(?::[A-Za-z][A-Za-z0-9_]*|\{[A-Za-z][A-Za-z0-9_]*\})$/;
@@ -13,6 +18,9 @@ const HEX_ID_LIKE = /^[0-9a-fA-F-]{8,}$/;
 function isAllowedSegment(segment: string): boolean {
   if (segment === '*' || PARAM_SEGMENT.test(segment)) {
     return true;
+  }
+  if (segment.length > MAX_SEGMENT_LENGTH) {
+    return false;
   }
   if (/^\d+$/.test(segment) || HEX_ID_LIKE.test(segment)) {
     return false;
@@ -28,7 +36,12 @@ export function sanitizeSpanName(name: string): string {
   const space = name.indexOf(' ');
   const method = space === -1 ? name : name.slice(0, space);
   const fallback = `${METHOD.test(method) ? method : '_OTHER'} ${UNMATCHED}`;
-  if (space === -1 || !METHOD.test(method)) {
+  if (
+    space === -1 ||
+    !METHOD.test(method) ||
+    name.length > MAX_NAME_LENGTH ||
+    isBlockedValue(name)
+  ) {
     return fallback;
   }
   const path = name.slice(space + 1);
