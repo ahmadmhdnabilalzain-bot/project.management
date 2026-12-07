@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, Inject, Req, Res } from '@nestjs/common';
+import { Controller, HttpCode, Inject, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { Public } from '../../platform/authz/index.js';
 import { getRawBody } from '../../platform/http/raw-body.js';
@@ -22,10 +22,8 @@ export class AttendanceIngestController {
   ingest(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
-    // Validation happens in the service, after the signature: the digest covers the bytes as sent.
-    @Body() body: unknown,
   ): Promise<IngestResponse> {
-    return this.handle('ingest', request, reply, body);
+    return this.handle('ingest', request, reply);
   }
 
   @Route(quarantineIngestRoute)
@@ -34,16 +32,14 @@ export class AttendanceIngestController {
   quarantine(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
-    @Body() body: unknown,
   ): Promise<IngestResponse> {
-    return this.handle('quarantine', request, reply, body);
+    return this.handle('quarantine', request, reply);
   }
 
   private async handle(
     route: IngestRoute,
     request: FastifyRequest,
     reply: FastifyReply,
-    body: unknown,
   ): Promise<IngestResponse> {
     const rawBody = getRawBody(request);
     if (rawBody === null) {
@@ -53,7 +49,6 @@ export class AttendanceIngestController {
       return await this.service.ingest({
         route,
         headers: request.headers,
-        body,
         rawBody,
         sourceAddress: request.ip,
       });

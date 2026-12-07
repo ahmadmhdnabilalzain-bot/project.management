@@ -22,17 +22,16 @@ import type {
   AuthRecord,
   NewIngestEvent,
 } from './attendance-device.repository.js';
-import { credentialAad } from './device-credential.js';
+import { credentialAad, parseDeviceKeyId } from './device-credential.js';
 import {
   type HeaderValue,
-  bodyDigest,
   computeSignature,
-  digestsMatch,
   parseSignatureHeaders,
   payloadHash,
   signaturesMatch,
   signingString,
 } from './ingest-signature.js';
+import { StrictJsonError, parseStrictJson } from './strict-json.js';
 import {
   type IngestBatch,
   type IngestEvent,
@@ -60,9 +59,7 @@ export type IngestRoute = 'ingest' | 'quarantine';
 export interface IngestRequest {
   readonly route: IngestRoute;
   readonly headers: Readonly<Record<string, HeaderValue>>;
-  /** The parsed JSON body. Read only for the batch id until the signature has been checked. */
-  readonly body: unknown;
-  /** The body exactly as received: the signature's digest covers these bytes. */
+  /** The body exactly as received. It is parsed once, here, with `parseStrictJson`. */
   readonly rawBody: Uint8Array;
   /** The caller's network address. Only keys the pre-authentication limiters; never stored or logged. */
   readonly sourceAddress: string;
@@ -100,6 +97,9 @@ function expandIpv6(address: string): string[] | null {
   return missing < 1 ? null : [...first, ...Array.from({ length: missing }, () => '0'), ...last];
 }
 
+/** A fixed stand-in secret: lets an unknown device cost the same MAC work as a known one. */
+const UNKNOWN_DEVICE_SECRET = Buffer.alloc(32, 0x5a);
+
 /** Groups an IPv6 address by its /64 so a client cannot dodge a limit by rotating the host part. */
 export function addressBucket(rawAddress: string): string {
   const address = rawAddress.split('%')[0]?.toLowerCase() ?? rawAddress;
@@ -114,16 +114,6 @@ export function addressBucket(rawAddress: string): string {
     .slice(0, 4)
     .map((group) => group.replace(/^0+(?=.)/, ''))
     .join(':');
-}
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-
-function batchIdOf(body: unknown): string | null {
-  if (typeof body !== 'object' || body === null || !('batchId' in body)) {
-    return null;
-  }
-  const { batchId } = body;
-  return typeof batchId === 'string' && UUID.test(batchId) ? batchId : null;
 }
 
 interface RowContext {
@@ -161,12 +151,13 @@ function toRow(
 
 /**
  * Signed attendance ingest (ADR-0010 HMAC tier, L-053, design 06 section 4). Never a user session:
- * the device proves possession of its secret. The tenant is found by the registered definer
- * `attendance_resolve_device` from the device id alone; the signature, not that lookup, authenticates.
+ * the device proves possession of its secret. The key id names the tenant (`pmd1.<tenant>.<device>`,
+ * both UUIDs validated before use); that claim only chooses which tenant scope `Database.withTenant`
+ * opens, and the lookups then run under RLS as normal. The signature, not the claim, authenticates.
  */
 export class AttendanceIngestService {
   constructor(
-    private readonly database: Pick<Database, 'withTenant' | 'client'>,
+    private readonly database: Pick<Database, 'withTenant'>,
     private readonly repository: AttendanceDeviceRepository,
     private readonly audit: Pick<AuditWriter, 'record'>,
     private readonly sealer: SecretSealer,
@@ -178,74 +169,73 @@ export class AttendanceIngestService {
 
   async ingest(request: IngestRequest): Promise<IngestResponse> {
     const headers = parseSignatureHeaders(request.headers);
-    const batchId = batchIdOf(request.body);
-    if (headers === null || batchId === null) {
+    const keyId = headers === null ? null : parseDeviceKeyId(headers.keyId);
+    if (headers === null || keyId === null) {
       throw new DeviceAuthenticationError('headers');
     }
-    this.limitBeforeAuth(request.sourceAddress, headers.deviceId);
-    // The digest header must describe the bytes we received: a tampered body stops here, with no
-    // database work. The MAC below then proves the digest value itself came from the device.
-    if (!digestsMatch(bodyDigest(request.rawBody), headers.digest)) {
-      throw new DeviceAuthenticationError('digest');
-    }
-    const resolved = await this.repository.resolveDevice(this.database.client, headers.deviceId);
-    if (
-      resolved?.credentialId == null ||
-      !HMAC_CREDENTIAL_CLASSES.includes(resolved.credentialClass)
-    ) {
-      throw new DeviceAuthenticationError('unknown_device');
+    this.limitBeforeAuth(request.sourceAddress, keyId.deviceId);
+    // One parse of the bytes: the value that is canonicalised, signed, validated and applied.
+    let body: unknown;
+    try {
+      body = parseStrictJson(request.rawBody);
+    } catch (error) {
+      if (error instanceof StrictJsonError) {
+        throw new DeviceAuthenticationError('body');
+      }
+      throw error;
     }
     const receivedAt = this.clock.now();
 
-    const outcome = await this.database.withTenant(
-      resolved.tenantId,
-      async (tx): Promise<Outcome> => {
-        const record = await this.repository.findAuthRecord(tx, headers.deviceId);
-        if (record?.tenantId !== resolved.tenantId) {
-          return { kind: 'unknown' };
-        }
-        const secret = this.openSecret(record);
-        try {
-          const expected = computeSignature(
-            secret,
-            signingString({
-              deviceId: headers.deviceId,
-              batchId,
-              created: headers.created,
-              nonce: headers.nonce,
-              digest: headers.digest,
-            }),
+    const outcome = await this.database.withTenant(keyId.tenantId, async (tx): Promise<Outcome> => {
+      const record = await this.repository.findAuthRecord(tx, keyId.deviceId);
+      const signing = signingString({
+        keyId: headers.keyId,
+        timestamp: headers.timestamp,
+        nonce: headers.nonce,
+        body,
+      });
+      if (
+        record === null ||
+        record.tenantId !== keyId.tenantId ||
+        !HMAC_CREDENTIAL_CLASSES.includes(record.credentialClass)
+      ) {
+        // No oracle: an unknown tenant, an unknown device and a device that cannot ingest cost the
+        // same MAC computation and answer the same 401 as a bad signature.
+        signaturesMatch(computeSignature(UNKNOWN_DEVICE_SECRET, signing), headers.signature);
+        return { kind: 'unknown' };
+      }
+      const secret = this.openSecret(record);
+      try {
+        const expected = computeSignature(secret, signing);
+        if (!signaturesMatch(expected, headers.signature)) {
+          return await this.reject(
+            tx,
+            record,
+            INGEST_REJECTION_REASONS.badSignature,
+            new DeviceAuthenticationError(INGEST_REJECTION_REASONS.badSignature),
           );
-          if (!signaturesMatch(expected, headers.signature)) {
-            return await this.reject(
-              tx,
-              record,
-              INGEST_REJECTION_REASONS.badSignature,
-              new DeviceAuthenticationError(INGEST_REJECTION_REASONS.badSignature),
-            );
-          }
-          const refusal = this.stateRefusal(request.route, record);
-          if (refusal !== null) {
-            return await this.reject(tx, record, refusal.reason, refusal.error);
-          }
-          const decision = this.guards.perDevice.hit(record.deviceId);
-          if (!decision.allowed) {
-            return await this.reject(
-              tx,
-              record,
-              INGEST_REJECTION_REASONS.rateLimited,
-              new IngestRateLimitedError(decision.retryAfterSeconds),
-            );
-          }
-          return {
-            kind: 'accepted',
-            response: await this.apply(tx, record, secret, request, receivedAt),
-          };
-        } finally {
-          secret.fill(0);
         }
-      },
-    );
+        const refusal = this.stateRefusal(request.route, record);
+        if (refusal !== null) {
+          return await this.reject(tx, record, refusal.reason, refusal.error);
+        }
+        const decision = this.guards.perDevice.hit(record.deviceId);
+        if (!decision.allowed) {
+          return await this.reject(
+            tx,
+            record,
+            INGEST_REJECTION_REASONS.rateLimited,
+            new IngestRateLimitedError(decision.retryAfterSeconds),
+          );
+        }
+        return {
+          kind: 'accepted',
+          response: await this.apply(tx, record, secret, request.route, body, receivedAt),
+        };
+      } finally {
+        secret.fill(0);
+      }
+    });
 
     if (outcome.kind === 'unknown') {
       throw new DeviceAuthenticationError('unknown_device');
@@ -321,10 +311,11 @@ export class AttendanceIngestService {
     tx: TenantTransaction,
     record: AuthRecord,
     secret: Buffer,
-    request: IngestRequest,
+    route: IngestRoute,
+    body: unknown,
     receivedAt: Date,
   ): Promise<IngestResponse> {
-    const batch = this.parseBatch(request.body);
+    const batch = this.parseBatch(body);
     const device = await this.repository.lockDeviceForApply(tx, record.deviceId);
     if (device === null) {
       throw new DeviceAuthenticationError('unknown_device');
@@ -366,7 +357,7 @@ export class AttendanceIngestService {
           receivedAt,
           skewSeconds: skew.skewSeconds,
           flagged,
-          quarantined: request.route === 'quarantine',
+          quarantined: route === 'quarantine',
         }),
       );
       highestSeq = Math.max(highestSeq, event.deviceSeq);
@@ -383,7 +374,7 @@ export class AttendanceIngestService {
       await this.auditSequenceReuse(tx, record, reused);
     }
     this.logger.info(
-      { deviceId: record.deviceId, events: batch.events.length, reused, route: request.route },
+      { deviceId: record.deviceId, events: batch.events.length, reused, route },
       'attendance events ingested',
     );
     return {

@@ -7,7 +7,6 @@ import {
   type NewCredential,
   type NewDevice,
   type NewIngestEvent,
-  type ResolvedDevice,
 } from '../../src/modules/attendance-devices/attendance-device.repository.js';
 import type { TenantTransaction } from '../../src/platform/database/tenant-transaction.js';
 import { createStub } from './create-stub.js';
@@ -196,23 +195,6 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
     return Promise.resolve(this.organisations.has(organisationId));
   }
 
-  resolveDevice(_db: unknown, deviceId: string): Promise<ResolvedDevice | null> {
-    const device = this.devices.get(deviceId);
-    if (device === undefined) {
-      return Promise.resolve(null);
-    }
-    const credential = [...this.credentials.values()].find(
-      (candidate) => candidate.deviceId === deviceId && candidate.state === 'active',
-    );
-    return Promise.resolve({
-      tenantId: credential?.tenantId ?? '',
-      projectId: device.projectId,
-      credentialClass: device.credentialClass,
-      status: device.status,
-      credentialId: credential?.id ?? null,
-    });
-  }
-
   lockDeviceForApply(
     _tx: TenantTransaction,
     deviceId: string,
@@ -250,11 +232,9 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
   private queue: Promise<unknown> = Promise.resolve();
 
   database(): {
-    client: never;
     withTenant: <T>(tenantId: string, fn: (tx: TenantTransaction) => Promise<T>) => Promise<T>;
   } {
     return {
-      client: undefined as never,
       withTenant: <T>(_tenantId: string, fn: (tx: TenantTransaction) => Promise<T>): Promise<T> => {
         const run = async (): Promise<T> => {
           const before = this.snapshot();

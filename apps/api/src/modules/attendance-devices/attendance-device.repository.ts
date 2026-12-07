@@ -1,5 +1,4 @@
 import { and, desc, eq, lt, or, sql } from 'drizzle-orm';
-import type { AppDatabase } from '../../platform/database/tenant-transaction.js';
 import {
   attendanceDeviceCredentials,
   attendanceDevices,
@@ -62,17 +61,7 @@ export interface DeviceListPage {
   readonly after?: { readonly createdAt: Date; readonly id: string };
 }
 
-/** What the definer `attendance_resolve_device` tells the verifier before the tenant is known. */
-export interface ResolvedDevice {
-  readonly tenantId: string;
-  readonly projectId: string;
-  readonly credentialClass: CredentialClass;
-  readonly status: DeviceStatus;
-  /** Null when the device has no active credential. */
-  readonly credentialId: string | null;
-}
-
-/** What the ingest path needs to authenticate one request, read under the device's tenant. */
+/** What the ingest path needs to authenticate one request, read under the claimed tenant (RLS). */
 export interface AuthRecord {
   readonly tenantId: string;
   readonly projectId: string;
@@ -142,8 +131,6 @@ export abstract class AttendanceDeviceRepository {
     changes: DeviceChanges,
     now: Date,
   ): Promise<AttendanceDevice | null>;
-  /** The definer: tenant, project, class, state and credential of a device, from its id alone. Not tenant-scoped. */
-  abstract resolveDevice(db: AppDatabase, deviceId: string): Promise<ResolvedDevice | null>;
   abstract findAuthRecord(tx: TenantTransaction, deviceId: string): Promise<AuthRecord | null>;
   /** `SELECT ... FOR UPDATE` on the device row: returns its `last_seq`, or null if it is not visible. */
   abstract lockDeviceForApply(
@@ -365,26 +352,6 @@ export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepositor
           ...row,
           status: row.status as DeviceStatus,
           credentialClass: row.credentialClass as CredentialClass,
-        };
-  }
-
-  async resolveDevice(db: AppDatabase, deviceId: string): Promise<ResolvedDevice | null> {
-    const result = await db.execute<{
-      tenant_id: string;
-      project_id: string;
-      credential_class: string;
-      status: string;
-      credential_id: string | null;
-    }>(sql`select * from attendance_resolve_device(${deviceId}::uuid)`);
-    const row = result.rows[0];
-    return row === undefined
-      ? null
-      : {
-          tenantId: row.tenant_id,
-          projectId: row.project_id,
-          credentialClass: row.credential_class as CredentialClass,
-          status: row.status as DeviceStatus,
-          credentialId: row.credential_id,
         };
   }
 

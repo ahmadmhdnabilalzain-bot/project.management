@@ -85,8 +85,8 @@ export type AttendanceDeviceResponse = z.infer<typeof attendanceDeviceSchema>;
 
 /** The credential the enroller copies to the device. Shown once; only a sealed copy is stored. */
 export const enrolmentCredentialSchema = z.object({
-  /** The value of the `X-Device-Id` header. */
-  deviceId: z.uuid(),
+  /** The value of the `X-Device-Key-Id` header: `pmd1.<tenantId>.<deviceId>`. */
+  keyId: z.string(),
   secret: z.string(),
 });
 

@@ -24,7 +24,7 @@ import {
 export interface EnrolResult {
   readonly device: AttendanceDevice;
   /** The credential to copy to the device. Null on a replay: the secret is never shown twice. */
-  readonly credential: { readonly deviceId: string; readonly secret: string } | null;
+  readonly credential: { readonly keyId: string; readonly secret: string } | null;
   readonly created: boolean;
 }
 
@@ -259,7 +259,7 @@ export class AttendanceDeviceService {
     tx: TenantTransaction,
     tenantId: string,
     device: AttendanceDevice,
-  ): Promise<{ readonly deviceId: string; readonly secret: string }> {
+  ): Promise<{ readonly keyId: string; readonly secret: string }> {
     const credentialId = randomUUID();
     const secret = generateDeviceSecret();
     let sealed;
@@ -286,7 +286,7 @@ export class AttendanceDeviceService {
       sealedSecret: sealed.bytes,
       sealingKeyId: sealed.keyId,
     });
-    return { deviceId: device.id, secret: encodeDeviceSecret(secret) };
+    return { keyId: formatDeviceKeyId(tenantId, device.id), secret: encodeDeviceSecret(secret) };
   }
 
   private async assertProject(tx: TenantTransaction, projectId: string): Promise<void> {

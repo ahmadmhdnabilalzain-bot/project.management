@@ -1,57 +1,50 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { canonicalizeJson } from '@pm/contracts';
 
 /**
- * Request signing for the HMAC tier (ADR-0010 D1, "HMAC tier", design 06 section 4). The device sends:
+ * Request signing for the HMAC tier (ADR-0010 D1, "HMAC tier"). The device sends:
  *
- *   X-Device-Id        the device's UUID (shown once, at enrolment)
- *   X-Device-Created   Unix seconds when the device signed the batch
+ *   X-Device-Key-Id    pmd1.<tenantId>.<deviceId>
+ *   X-Device-Timestamp Unix seconds
  *   X-Device-Nonce     16 to 64 characters of [A-Za-z0-9_-], unique per request
- *   Content-Digest     sha-256=:<base64 SHA-256 of the exact request body bytes>:
  *   X-Device-Signature base64url(HMAC-SHA256(secret, signingString))
  *
- * `signingString` is six lines joined by "\n": the prefix, then the device id, the batch id (from
- * the body), `created`, the nonce and the digest value (base64):
+ * `signingString` is five lines joined by "\n" and covers the device id (inside the key id), the
+ * timestamp, the nonce and a digest of the whole body, so every event field and its `seq` is
+ * covered:
  *
- *   pm-attendance-ingest-v2
- *   <deviceId>
- *   <batchId>
- *   <created>
+ *   pm-attendance-ingest-v1
+ *   <keyId>
+ *   <timestamp>
  *   <nonce>
- *   <base64 SHA-256 of the body bytes>
+ *   <lower-case hex SHA-256 of the RFC 8785 canonical JSON of the body>
  *
- * The digest is of the bytes as received, not of a re-serialised object, so the server checks
- * exactly what the device signed. The server first recomputes the digest from the body and compares it
- * with the header (a tampered body fails there), then compares the MAC. There is NO time-based
- * rejection: a batch with a valid signature is accepted whatever its `created`, because an offline
- * device uploads old batches. Replay is stopped by the unique inbox key (device, seq) and the
- * stored payload hash, and clock skew is flagged on the event, never an authentication failure.
+ * The body is canonicalised with the shared RFC 8785 function, so the device and the server
+ * hash identical bytes whatever the JSON formatting.
+ *
+ * There is NO time-based rejection: `X-Device-Timestamp` is covered by the MAC but never compared
+ * with the server clock, because an offline device uploads old batches. A skewed event is stored
+ * flagged `CLOCK_SKEW`. Replay safety is the unique inbox key (device, seq) plus a stored payload hash.
  */
-export const SIGNING_PREFIX = 'pm-attendance-ingest-v2';
+export const SIGNING_PREFIX = 'pm-attendance-ingest-v1';
 
 export const DEVICE_HEADERS = {
-  deviceId: 'x-device-id',
-  created: 'x-device-created',
+  keyId: 'x-device-key-id',
+  timestamp: 'x-device-timestamp',
   nonce: 'x-device-nonce',
-  contentDigest: 'content-digest',
   signature: 'x-device-signature',
 } as const;
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const NONCE_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
-const CREATED_PATTERN = /^[0-9]{1,12}$/;
+const TIMESTAMP_PATTERN = /^[0-9]{10}$/;
 /** HMAC-SHA256 is 32 bytes: 43 base64url characters without padding. */
 const SIGNATURE_PATTERN = /^[A-Za-z0-9_-]{43}$/;
-/** RFC 9530: `sha-256=:<base64>:` (a SHA-256 value is 32 bytes: 44 base64 characters with padding). */
-const DIGEST_PATTERN = /^sha-256=:([A-Za-z0-9+/]{43}=):$/;
 const SIGNATURE_BYTES = 32;
 
 export interface SignatureHeaders {
-  /** Lower-case, as the verifier looks the device up and the MAC covers it. */
-  readonly deviceId: string;
-  readonly created: number;
+  readonly keyId: string;
+  readonly timestamp: number;
   readonly nonce: string;
-  /** The base64 digest value from `Content-Digest`. */
-  readonly digest: string;
   readonly signature: Buffer;
 }
 
@@ -65,66 +58,44 @@ function single(value: HeaderValue): string | null {
 export function parseSignatureHeaders(
   headers: Readonly<Record<string, HeaderValue>>,
 ): SignatureHeaders | null {
-  const deviceId = single(headers[DEVICE_HEADERS.deviceId]);
-  const created = single(headers[DEVICE_HEADERS.created]);
+  const keyId = single(headers[DEVICE_HEADERS.keyId]);
+  const timestamp = single(headers[DEVICE_HEADERS.timestamp]);
   const nonce = single(headers[DEVICE_HEADERS.nonce]);
-  const contentDigest = single(headers[DEVICE_HEADERS.contentDigest]);
   const signature = single(headers[DEVICE_HEADERS.signature]);
-  if (
-    deviceId === null ||
-    created === null ||
-    nonce === null ||
-    contentDigest === null ||
-    signature === null
-  ) {
+  if (keyId === null || timestamp === null || nonce === null || signature === null) {
     return null;
   }
-  const digest = DIGEST_PATTERN.exec(contentDigest)?.[1];
-  const id = deviceId.toLowerCase();
   if (
-    digest === undefined ||
-    !UUID.test(id) ||
-    !CREATED_PATTERN.test(created) ||
+    !TIMESTAMP_PATTERN.test(timestamp) ||
     !NONCE_PATTERN.test(nonce) ||
     !SIGNATURE_PATTERN.test(signature)
   ) {
     return null;
   }
   return {
-    deviceId: id,
-    created: Number(created),
+    keyId,
+    timestamp: Number(timestamp),
     nonce,
-    digest,
     signature: Buffer.from(signature, 'base64url'),
   };
 }
 
-/** Base64 SHA-256 of the exact body bytes: the value a device puts in `Content-Digest`. */
-export function bodyDigest(body: Uint8Array): string {
-  return createHash('sha256').update(body).digest('base64');
-}
-
-/** Constant-time comparison of two digest strings. Different lengths are false. */
-export function digestsMatch(expected: string, presented: string): boolean {
-  const a = Buffer.from(expected, 'utf8');
-  const b = Buffer.from(presented, 'utf8');
-  return a.length === b.length && timingSafeEqual(a, b);
+export function bodyDigest(body: unknown): string {
+  return createHash('sha256').update(canonicalizeJson(body), 'utf8').digest('hex');
 }
 
 export function signingString(parts: {
-  readonly deviceId: string;
-  readonly batchId: string;
-  readonly created: number;
+  readonly keyId: string;
+  readonly timestamp: number;
   readonly nonce: string;
-  readonly digest: string;
+  readonly body: unknown;
 }): string {
   return [
     SIGNING_PREFIX,
-    parts.deviceId,
-    parts.batchId,
-    String(parts.created),
+    parts.keyId,
+    String(parts.timestamp),
     parts.nonce,
-    parts.digest,
+    bodyDigest(parts.body),
   ].join('\n');
 }
 
