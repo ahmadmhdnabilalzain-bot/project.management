@@ -1944,9 +1944,7 @@
               "$ref": "#/$defs/id"
             },
             "import_format": {
-              "enum": [
-                "csv"
-              ]
+              "enum": ["csv"]
             },
             "loaded_by": {
               "$ref": "#/$defs/id"
@@ -1958,10 +1956,7 @@
               "$ref": "#/$defs/day"
             },
             "approval_mode": {
-              "enum": [
-                "approve",
-                "acknowledge"
-              ]
+              "enum": ["approve", "acknowledge"]
             },
             "preparer_company": {
               "$ref": "#/$defs/id"
@@ -2071,17 +2066,10 @@
                 "$ref": "#/$defs/id"
               },
               "rule": {
-                "enum": [
-                  "activity.start_late",
-                  "activity.finish_late"
-                ]
+                "enum": ["activity.start_late", "activity.finish_late"]
               },
               "severity": {
-                "enum": [
-                  "watch",
-                  "at_risk",
-                  "missed"
-                ]
+                "enum": ["watch", "at_risk", "missed"]
               },
               "days_late": {
                 "type": "integer",
@@ -2109,11 +2097,7 @@
           "minItems": 1
         }
       },
-      "required": [
-        "baseline",
-        "activities",
-        "alerts"
-      ],
+      "required": ["baseline", "activities", "alerts"],
       "additionalProperties": false
     },
     "provisional_approved_sets": {
@@ -2131,17 +2115,10 @@
                 "$ref": "#/$defs/text"
               },
               "kind": {
-                "enum": [
-                  "authority_approved"
-                ]
+                "enum": ["authority_approved"]
               },
               "discipline": {
-                "enum": [
-                  "architecture",
-                  "structure",
-                  "mep",
-                  "elv"
-                ]
+                "enum": ["architecture", "structure", "mep", "elv"]
               },
               "approval": {
                 "$ref": "#/$defs/id"
@@ -2157,10 +2134,7 @@
                 "$ref": "#/$defs/day"
               },
               "status": {
-                "enum": [
-                  "draft",
-                  "frozen"
-                ]
+                "enum": ["draft", "frozen"]
               },
               "frozen_by": {
                 "$ref": "#/$defs/id"
@@ -2194,10 +2168,7 @@
                 "$ref": "#/$defs/id"
               },
               "item_kind": {
-                "enum": [
-                  "drawing",
-                  "specification"
-                ]
+                "enum": ["drawing", "specification"]
               },
               "sheet_ref": {
                 "type": "string",
@@ -2211,10 +2182,7 @@
                 "$ref": "#/$defs/id"
               },
               "status": {
-                "enum": [
-                  "current",
-                  "superseded"
-                ]
+                "enum": ["current", "superseded"]
               }
             },
             "required": [
@@ -2245,33 +2213,19 @@
                 "$ref": "#/$defs/id"
               },
               "relation": {
-                "enum": [
-                  "develops",
-                  "supersedes",
-                  "references"
-                ]
+                "enum": ["develops", "supersedes", "references"]
               },
               "note": {
                 "$ref": "#/$defs/text"
               }
             },
-            "required": [
-              "id",
-              "submittal",
-              "item",
-              "relation",
-              "note"
-            ],
+            "required": ["id", "submittal", "item", "relation", "note"],
             "additionalProperties": false
           },
           "minItems": 1
         }
       },
-      "required": [
-        "sets",
-        "items",
-        "baseline_links"
-      ],
+      "required": ["sets", "items", "baseline_links"],
       "additionalProperties": false
     },
     "provisional_handover": {
@@ -2302,18 +2256,11 @@
                   "maximum": 10000
                 }
               },
-              "required": [
-                "authority",
-                "package",
-                "quality"
-              ],
+              "required": ["authority", "package", "quality"],
               "additionalProperties": false
             }
           },
-          "required": [
-            "sectional_handover",
-            "weights_bp"
-          ],
+          "required": ["sectional_handover", "weights_bp"],
           "additionalProperties": false
         },
         "meter_inputs": {
@@ -2323,11 +2270,7 @@
               "type": "object",
               "properties": {
                 "coverage": {
-                  "enum": [
-                    "verified",
-                    "partial",
-                    "none"
-                  ]
+                  "enum": ["verified", "partial", "none"]
                 },
                 "counted": {
                   "type": "integer",
@@ -2345,12 +2288,7 @@
                   "maximum": 500
                 }
               },
-              "required": [
-                "coverage",
-                "counted",
-                "met",
-                "waived"
-              ],
+              "required": ["coverage", "counted", "met", "waived"],
               "additionalProperties": false
             },
             "quality": {
@@ -2386,10 +2324,7 @@
               "additionalProperties": false
             }
           },
-          "required": [
-            "authority",
-            "quality"
-          ],
+          "required": ["authority", "quality"],
           "additionalProperties": false
         },
         "expected_meter": {
@@ -2416,12 +2351,7 @@
               "maximum": 2000
             }
           },
-          "required": [
-            "readiness_bp",
-            "blocking_count",
-            "waived_units",
-            "days_to_handover"
-          ],
+          "required": ["readiness_bp", "blocking_count", "waived_units", "days_to_handover"],
           "additionalProperties": false
         },
         "toc": {
@@ -2431,15 +2361,10 @@
               "$ref": "#/$defs/id"
             },
             "scope": {
-              "enum": [
-                "project",
-                "section"
-              ]
+              "enum": ["project", "section"]
             },
             "status": {
-              "enum": [
-                "draft"
-              ]
+              "enum": ["draft"]
             },
             "contract": {
               "$ref": "#/$defs/id"
@@ -2451,14 +2376,7 @@
               "$ref": "#/$defs/id"
             }
           },
-          "required": [
-            "id",
-            "scope",
-            "status",
-            "contract",
-            "issuer_company",
-            "handover_milestone"
-          ],
+          "required": ["id", "scope", "status", "contract", "issuer_company", "handover_milestone"],
           "additionalProperties": false
         },
         "items": {
@@ -2490,10 +2408,7 @@
                 "$ref": "#/$defs/text"
               },
               "system_label": {
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": ["string", "null"],
                 "pattern": "^[a-z_]+$"
               },
               "provider_company": {
@@ -2506,14 +2421,7 @@
                 "$ref": "#/$defs/id"
               },
               "status": {
-                "enum": [
-                  "draft",
-                  "in_review",
-                  "returned",
-                  "accepted",
-                  "waived",
-                  "reopened"
-                ]
+                "enum": ["draft", "in_review", "returned", "accepted", "waived", "reopened"]
               },
               "required": {
                 "type": "boolean"
@@ -2525,10 +2433,7 @@
                 "$ref": "#/$defs/day"
               },
               "note": {
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": ["string", "null"],
                 "minLength": 1,
                 "maxLength": 300
               }
@@ -2553,13 +2458,7 @@
           "minItems": 35
         }
       },
-      "required": [
-        "settings",
-        "meter_inputs",
-        "expected_meter",
-        "toc",
-        "items"
-      ],
+      "required": ["settings", "meter_inputs", "expected_meter", "toc", "items"],
       "additionalProperties": false
     },
     "provisional_decisions": {
@@ -2579,10 +2478,7 @@
               "maximum": 30
             }
           },
-          "required": [
-            "default_lead_time_working_days",
-            "min_response_working_days"
-          ],
+          "required": ["default_lead_time_working_days", "min_response_working_days"],
           "additionalProperties": false
         },
         "decisions": {
@@ -2610,24 +2506,13 @@
                 ]
               },
               "response_kind": {
-                "enum": [
-                  "choice",
-                  "answer"
-                ]
+                "enum": ["choice", "answer"]
               },
               "source_kind": {
-                "enum": [
-                  "rfi",
-                  "submittal",
-                  "meeting_item",
-                  "manual"
-                ]
+                "enum": ["rfi", "submittal", "meeting_item", "manual"]
               },
               "source_ref": {
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": ["string", "null"],
                 "pattern": "^[a-z_]+:[a-z][a-z0-9-]{1,40}$"
               },
               "raised_by": {
@@ -2640,13 +2525,7 @@
                 "$ref": "#/$defs/id"
               },
               "status": {
-                "enum": [
-                  "draft",
-                  "open",
-                  "returned",
-                  "decided",
-                  "withdrawn"
-                ]
+                "enum": ["draft", "open", "returned", "decided", "withdrawn"]
               },
               "raised_day": {
                 "$ref": "#/$defs/day"
@@ -2655,10 +2534,7 @@
                 "$ref": "#/$defs/day"
               },
               "due_basis": {
-                "enum": [
-                  "programme_derived",
-                  "manual"
-                ]
+                "enum": ["programme_derived", "manual"]
               },
               "due_reason_code": {
                 "enum": [
@@ -2678,13 +2554,7 @@
               "effect_areas": {
                 "type": "array",
                 "items": {
-                  "enum": [
-                    "programme",
-                    "cost",
-                    "quality",
-                    "safety",
-                    "authority"
-                  ]
+                  "enum": ["programme", "cost", "quality", "safety", "authority"]
                 },
                 "minItems": 1
               },
@@ -2720,21 +2590,13 @@
                       "$ref": "#/$defs/id_or_null"
                     }
                   },
-                  "required": [
-                    "option_no",
-                    "label",
-                    "recommended",
-                    "approved_sample"
-                  ],
+                  "required": ["option_no", "label", "recommended", "approved_sample"],
                   "additionalProperties": false
                 },
                 "minItems": 2
               },
               "selected_option": {
-                "type": [
-                  "integer",
-                  "null"
-                ],
+                "type": ["integer", "null"],
                 "minimum": 1,
                 "maximum": 10
               },
@@ -2745,10 +2607,7 @@
                 "$ref": "#/$defs/day_or_null"
               },
               "decided_late_working_days": {
-                "type": [
-                  "integer",
-                  "null"
-                ],
+                "type": ["integer", "null"],
                 "minimum": 0,
                 "maximum": 365
               }
@@ -2792,23 +2651,17 @@
               "type": "object",
               "properties": {
                 "cadence": {
-                  "enum": [
-                    "weekly"
-                  ]
+                  "enum": ["weekly"]
                 },
                 "weekday": {
-                  "enum": [
-                    "monday"
-                  ]
+                  "enum": ["monday"]
                 },
                 "local_time": {
                   "type": "string",
                   "pattern": "^\\d{2}:\\d{2}$"
                 },
                 "time_zone": {
-                  "enum": [
-                    "Asia/Dubai"
-                  ]
+                  "enum": ["Asia/Dubai"]
                 },
                 "next_working_day_on_holiday": {
                   "type": "boolean"
@@ -2832,17 +2685,10 @@
                   "maximum": 10
                 },
                 "look_ahead_days": {
-                  "enum": [
-                    7,
-                    14,
-                    30
-                  ]
+                  "enum": [7, 14, 30]
                 }
               },
-              "required": [
-                "top_n",
-                "look_ahead_days"
-              ],
+              "required": ["top_n", "look_ahead_days"],
               "additionalProperties": false
             },
             "recipients": {
@@ -2913,20 +2759,11 @@
               "additionalProperties": false
             }
           },
-          "required": [
-            "schedule",
-            "params",
-            "recipients",
-            "expected_brief"
-          ],
+          "required": ["schedule", "params", "recipients", "expected_brief"],
           "additionalProperties": false
         }
       },
-      "required": [
-        "settings",
-        "decisions",
-        "owner_brief"
-      ],
+      "required": ["settings", "decisions", "owner_brief"],
       "additionalProperties": false
     },
     "provisional_material_samples": {
@@ -2941,10 +2778,7 @@
                 "$ref": "#/$defs/id"
               },
               "ref": {
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": ["string", "null"],
                 "pattern": "^SUB-LH-SMP-\\d{4}$"
               },
               "title": {
@@ -2981,11 +2815,7 @@
                 "$ref": "#/$defs/id"
               },
               "status": {
-                "enum": [
-                  "in_review",
-                  "approved",
-                  "rejected"
-                ]
+                "enum": ["in_review", "approved", "rejected"]
               },
               "submitted_day": {
                 "$ref": "#/$defs/day"
@@ -2997,27 +2827,15 @@
                 "$ref": "#/$defs/day_or_null"
               },
               "review_code": {
-                "enum": [
-                  "A",
-                  "B",
-                  "C",
-                  "D",
-                  null
-                ]
+                "enum": ["A", "B", "C", "D", null]
               },
               "conditions_text": {
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": ["string", "null"],
                 "minLength": 1,
                 "maxLength": 300
               },
               "seal_tag_ref": {
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": ["string", "null"],
                 "minLength": 1,
                 "maxLength": 300
               },
@@ -3032,11 +2850,7 @@
                 "type": "object",
                 "properties": {
                   "place_kind": {
-                    "enum": [
-                      "sample_room",
-                      "sample_board",
-                      "site_store"
-                    ]
+                    "enum": ["sample_room", "sample_board", "site_store"]
                   },
                   "place_text": {
                     "$ref": "#/$defs/text"
@@ -3045,11 +2859,7 @@
                     "$ref": "#/$defs/id"
                   }
                 },
-                "required": [
-                  "place_kind",
-                  "place_text",
-                  "holder_company"
-                ],
+                "required": ["place_kind", "place_text", "holder_company"],
                 "additionalProperties": false
               },
               "published": {
@@ -3061,20 +2871,14 @@
                   "type": "object",
                   "properties": {
                     "kind": {
-                      "enum": [
-                        "as_submitted",
-                        "as_approved"
-                      ]
+                      "enum": ["as_submitted", "as_approved"]
                     },
                     "file_ref": {
                       "type": "string",
                       "pattern": "^placeholder:[a-z0-9:-]+$"
                     }
                   },
-                  "required": [
-                    "kind",
-                    "file_ref"
-                  ],
+                  "required": ["kind", "file_ref"],
                   "additionalProperties": false
                 },
                 "minItems": 1
@@ -3134,21 +2938,12 @@
                 "$ref": "#/$defs/day"
               },
               "result": {
-                "enum": [
-                  "matches",
-                  "differs"
-                ]
+                "enum": ["matches", "differs"]
               },
               "differs_aspects": {
                 "type": "array",
                 "items": {
-                  "enum": [
-                    "manufacturer",
-                    "model",
-                    "colour",
-                    "finish",
-                    "size"
-                  ]
+                  "enum": ["manufacturer", "model", "colour", "finish", "size"]
                 },
                 "minItems": 0
               },
@@ -3156,21 +2951,10 @@
                 "$ref": "#/$defs/text"
               },
               "deviation_status": {
-                "enum": [
-                  "raised",
-                  "under_review",
-                  "awaiting_owner",
-                  "decided",
-                  null
-                ]
+                "enum": ["raised", "under_review", "awaiting_owner", "decided", null]
               },
               "deviation_severity": {
-                "enum": [
-                  "minor",
-                  "major",
-                  "critical",
-                  null
-                ]
+                "enum": ["minor", "major", "critical", null]
               }
             },
             "required": [
@@ -3191,10 +2975,7 @@
           "minItems": 1
         }
       },
-      "required": [
-        "samples",
-        "checks"
-      ],
+      "required": ["samples", "checks"],
       "additionalProperties": false
     },
     "provisional_ai_hints": {
@@ -3204,16 +2985,12 @@
           "type": "object",
           "properties": {
             "adapter": {
-              "enum": [
-                "fake"
-              ]
+              "enum": ["fake"]
             },
             "classes_enabled": {
               "type": "array",
               "items": {
-                "enum": [
-                  "a"
-                ]
+                "enum": ["a"]
               },
               "minItems": 1
             },
@@ -3267,12 +3044,7 @@
                 "$ref": "#/$defs/id_or_null"
               },
               "planted_defect": {
-                "enum": [
-                  "revision_mismatch",
-                  "missing_sheet_callout",
-                  "undefined_symbol",
-                  null
-                ]
+                "enum": ["revision_mismatch", "missing_sheet_callout", "undefined_symbol", null]
               },
               "title_block_revision": {
                 "type": "string",
@@ -3291,10 +3063,7 @@
                       "$ref": "#/$defs/day"
                     }
                   },
-                  "required": [
-                    "revision",
-                    "day"
-                  ],
+                  "required": ["revision", "day"],
                   "additionalProperties": false
                 },
                 "minItems": 1
@@ -3322,11 +3091,7 @@
                       "pattern": "^PLT-[A-Z]{3}-\\d{3}$"
                     }
                   },
-                  "required": [
-                    "id",
-                    "text",
-                    "target_sheet"
-                  ],
+                  "required": ["id", "text", "target_sheet"],
                   "additionalProperties": false
                 },
                 "minItems": 0
@@ -3380,11 +3145,7 @@
                 "pattern": "^R1-\\d{2}$"
               },
               "kind": {
-                "enum": [
-                  "revision_mismatch",
-                  "missing_sheet_callout",
-                  "undefined_symbol"
-                ]
+                "enum": ["revision_mismatch", "missing_sheet_callout", "undefined_symbol"]
               },
               "subject": {
                 "$ref": "#/$defs/text"
@@ -3393,32 +3154,16 @@
                 "$ref": "#/$defs/text"
               },
               "confidence": {
-                "enum": [
-                  "high",
-                  "medium",
-                  "low"
-                ]
+                "enum": ["high", "medium", "low"]
               }
             },
-            "required": [
-              "id",
-              "sheet",
-              "check_id",
-              "kind",
-              "subject",
-              "message",
-              "confidence"
-            ],
+            "required": ["id", "sheet", "check_id", "kind", "subject", "message", "confidence"],
             "additionalProperties": false
           },
           "minItems": 0
         }
       },
-      "required": [
-        "demo",
-        "sheets",
-        "expected_hints"
-      ],
+      "required": ["demo", "sheets", "expected_hints"],
       "additionalProperties": false
     },
     "provisional_chat": {
@@ -3428,18 +3173,13 @@
           "type": "object",
           "properties": {
             "profile": {
-              "enum": [
-                "off",
-                "linked"
-              ]
+              "enum": ["off", "linked"]
             },
             "demo_only": {
               "type": "boolean"
             },
             "owner_question": {
-              "enum": [
-                "j"
-              ]
+              "enum": ["j"]
             },
             "set_by": {
               "$ref": "#/$defs/id"
@@ -3450,13 +3190,7 @@
             "links": {
               "type": "array",
               "items": {
-                "enum": [
-                  "same_org",
-                  "contract",
-                  "appointment",
-                  "supervision",
-                  "client_channel"
-                ]
+                "enum": ["same_org", "contract", "appointment", "supervision", "client_channel"]
               },
               "minItems": 1
             },
@@ -3488,15 +3222,10 @@
                 "$ref": "#/$defs/id"
               },
               "kind": {
-                "enum": [
-                  "record_thread"
-                ]
+                "enum": ["record_thread"]
               },
               "scope": {
-                "enum": [
-                  "shared",
-                  "party_internal"
-                ]
+                "enum": ["shared", "party_internal"]
               },
               "record": {
                 "$ref": "#/$defs/ref"
@@ -3522,25 +3251,13 @@
                       "$ref": "#/$defs/text"
                     }
                   },
-                  "required": [
-                    "id",
-                    "author",
-                    "sent_day",
-                    "body"
-                  ],
+                  "required": ["id", "author", "sent_day", "body"],
                   "additionalProperties": false
                 },
                 "minItems": 1
               }
             },
-            "required": [
-              "id",
-              "kind",
-              "scope",
-              "record",
-              "title",
-              "messages"
-            ],
+            "required": ["id", "kind", "scope", "record", "title", "messages"],
             "additionalProperties": false
           },
           "minItems": 1
@@ -3554,9 +3271,7 @@
                 "$ref": "#/$defs/id"
               },
               "kind": {
-                "enum": [
-                  "channel"
-                ]
+                "enum": ["channel"]
               },
               "name": {
                 "$ref": "#/$defs/text"
@@ -3572,9 +3287,7 @@
                     "minItems": 1
                   }
                 },
-                "required": [
-                  "party_types"
-                ],
+                "required": ["party_types"],
                 "additionalProperties": false
               },
               "members": {
@@ -3602,35 +3315,19 @@
                       "$ref": "#/$defs/text"
                     }
                   },
-                  "required": [
-                    "id",
-                    "author",
-                    "sent_day",
-                    "body"
-                  ],
+                  "required": ["id", "author", "sent_day", "body"],
                   "additionalProperties": false
                 },
                 "minItems": 1
               }
             },
-            "required": [
-              "id",
-              "kind",
-              "name",
-              "membership_rule",
-              "members",
-              "messages"
-            ],
+            "required": ["id", "kind", "name", "membership_rule", "members", "messages"],
             "additionalProperties": false
           },
           "minItems": 1
         }
       },
-      "required": [
-        "reach_rule",
-        "threads",
-        "channels"
-      ],
+      "required": ["reach_rule", "threads", "channels"],
       "additionalProperties": false
     },
     "provisional_quality": {
@@ -3649,23 +3346,14 @@
                 "pattern": "^NCR-LH-\\d{4}$"
               },
               "source_kind": {
-                "enum": [
-                  "wir",
-                  "mir",
-                  "audit",
-                  "sample_mismatch"
-                ]
+                "enum": ["wir", "mir", "audit", "sample_mismatch"]
               },
               "category": {
                 "type": "string",
                 "pattern": "^[a-z_]+$"
               },
               "severity": {
-                "enum": [
-                  "minor",
-                  "major",
-                  "critical"
-                ]
+                "enum": ["minor", "major", "critical"]
               },
               "description": {
                 "$ref": "#/$defs/text"
@@ -3706,10 +3394,7 @@
                 "type": "boolean"
               },
               "delay_days_estimate": {
-                "type": [
-                  "integer",
-                  "null"
-                ],
+                "type": ["integer", "null"],
                 "minimum": 0,
                 "maximum": 365
               },
@@ -3717,21 +3402,10 @@
                 "$ref": "#/$defs/id_or_null"
               },
               "cost_state": {
-                "enum": [
-                  "not_assessed",
-                  "none",
-                  "pending_decision",
-                  "decided"
-                ]
+                "enum": ["not_assessed", "none", "pending_decision", "decided"]
               },
               "disposition": {
-                "enum": [
-                  "rework",
-                  "use_as_is",
-                  "repair",
-                  "reject",
-                  null
-                ]
+                "enum": ["rework", "use_as_is", "repair", "reject", null]
               },
               "closed_day": {
                 "$ref": "#/$defs/day_or_null"
@@ -3764,9 +3438,7 @@
           "minItems": 1
         }
       },
-      "required": [
-        "ncrs"
-      ],
+      "required": ["ncrs"],
       "additionalProperties": false
     },
     "provisional_attendance": {
@@ -3778,9 +3450,7 @@
           "maximum": 2147483647
         },
         "job_role": {
-          "enum": [
-            "pm_attendance_demo"
-          ]
+          "enum": ["pm_attendance_demo"]
         },
         "loop_minutes": {
           "type": "integer",
@@ -3802,45 +3472,25 @@
                 "$ref": "#/$defs/text"
               },
               "kind": {
-                "enum": [
-                  "turnstile",
-                  "kiosk",
-                  "card_reader"
-                ]
+                "enum": ["turnstile", "kiosk", "card_reader"]
               },
               "device_class": {
-                "enum": [
-                  "vendor_hmac",
-                  "managed_web",
-                  "csv_only"
-                ]
+                "enum": ["vendor_hmac", "managed_web", "csv_only"]
               },
               "transport": {
-                "enum": [
-                  "push",
-                  "unattended",
-                  "csv_import"
-                ]
+                "enum": ["push", "unattended", "csv_import"]
               },
               "owner_company": {
                 "$ref": "#/$defs/id"
               },
               "verification": {
-                "enum": [
-                  "device_verified",
-                  "unattended_qr",
-                  "card_scan"
-                ]
+                "enum": ["device_verified", "unattended_qr", "card_scan"]
               },
               "simulated": {
                 "type": "boolean"
               },
               "behaviour": {
-                "enum": [
-                  "quiet_then_replay",
-                  "clock_skew",
-                  "csv_pending_cosign"
-                ]
+                "enum": ["quiet_then_replay", "clock_skew", "csv_pending_cosign"]
               }
             },
             "required": [
@@ -3918,26 +3568,14 @@
                     "maximum": 500
                   },
                   "flag": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
+                    "type": ["string", "null"],
                     "pattern": "^[A-Za-z_]+$"
                   },
                   "note": {
                     "$ref": "#/$defs/text"
                   }
                 },
-                "required": [
-                  "id",
-                  "order",
-                  "kind",
-                  "device",
-                  "observer",
-                  "count",
-                  "flag",
-                  "note"
-                ],
+                "required": ["id", "order", "kind", "device", "observer", "count", "flag", "note"],
                 "additionalProperties": false
               },
               "minItems": 8
@@ -3966,10 +3604,7 @@
                 "maximum": 500
               }
             },
-            "required": [
-              "company",
-              "deployed"
-            ],
+            "required": ["company", "deployed"],
             "additionalProperties": false
           },
           "minItems": 3
