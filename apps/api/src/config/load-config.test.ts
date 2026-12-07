@@ -166,3 +166,95 @@ describe('production configuration guard', () => {
     ).not.toThrow();
   });
 });
+
+describe('DEPLOYMENT_PROFILE', () => {
+  it('defaults to local', () => {
+    expect(loadConfig(validEnvironmentFor()).deploymentProfile).toBe('local');
+  });
+
+  it.each(['local', 'demo', 'production'])('accepts %s', (profile) => {
+    expect(
+      loadConfig({ ...validEnvironmentFor(), DEPLOYMENT_PROFILE: profile }).deploymentProfile,
+    ).toBe(profile);
+  });
+
+  it.each(['staging', 'Demo', 'prod', ''])('rejects %j at startup', (profile) => {
+    const error = captureError({ ...validEnvironmentFor(), DEPLOYMENT_PROFILE: profile });
+
+    expect(error.issues.map((issue) => issue.variable)).toEqual(['DEPLOYMENT_PROFILE']);
+  });
+});
+
+describe('object storage (generic S3) configuration', () => {
+  const complete = {
+    S3_ENDPOINT: 'https://acct.r2.cloudflarestorage.com',
+    S3_REGION: 'auto',
+    S3_BUCKET: 'pm-demo',
+    S3_ACCESS_KEY_ID: 'key-id',
+    S3_SECRET_ACCESS_KEY: 'key-value',
+  } as const;
+
+  it('is null when no S3 variable is set', () => {
+    expect(loadConfig(validEnvironmentFor()).objectStorage).toBeNull();
+  });
+
+  it('treats blank values as not set', () => {
+    const blank = { S3_ENDPOINT: '', S3_REGION: ' ', S3_BUCKET: '' };
+
+    expect(loadConfig({ ...validEnvironmentFor(), ...blank }).objectStorage).toBeNull();
+  });
+
+  it('maps a complete configuration, with path-style off by default', () => {
+    expect(loadConfig({ ...validEnvironmentFor(), ...complete }).objectStorage).toEqual({
+      endpoint: 'https://acct.r2.cloudflarestorage.com',
+      region: 'auto',
+      bucket: 'pm-demo',
+      accessKeyId: 'key-id',
+      secretAccessKey: 'key-value',
+      forcePathStyle: false,
+    });
+  });
+
+  it('allows the endpoint to be omitted (AWS S3) and path-style to be enabled (MinIO)', () => {
+    const { S3_ENDPOINT: _omitted, ...withoutEndpoint } = complete;
+    const config = loadConfig({
+      ...validEnvironmentFor(),
+      ...withoutEndpoint,
+      S3_FORCE_PATH_STYLE: 'true',
+    });
+
+    expect(config.objectStorage?.endpoint).toBeUndefined();
+    expect(config.objectStorage?.forcePathStyle).toBe(true);
+  });
+
+  it('names every missing key when the configuration is partial', () => {
+    const error = captureError({ ...validEnvironmentFor(), S3_BUCKET: 'pm-demo' });
+
+    expect(error.issues.map((issue) => issue.variable).sort()).toEqual([
+      'S3_ACCESS_KEY_ID',
+      'S3_REGION',
+      'S3_SECRET_ACCESS_KEY',
+    ]);
+  });
+
+  it('rejects an endpoint that is not an http(s) URL and never echoes the key value', () => {
+    const error = captureError({
+      ...validEnvironmentFor(),
+      ...complete,
+      S3_ENDPOINT: 'ftp://nope',
+    });
+
+    expect(error.issues.map((issue) => issue.variable)).toEqual(['S3_ENDPOINT']);
+    expect(error.message).not.toContain('key-value');
+  });
+
+  it('rejects an unknown S3_FORCE_PATH_STYLE value', () => {
+    const error = captureError({
+      ...validEnvironmentFor(),
+      ...complete,
+      S3_FORCE_PATH_STYLE: 'yes',
+    });
+
+    expect(error.issues.map((issue) => issue.variable)).toEqual(['S3_FORCE_PATH_STYLE']);
+  });
+});

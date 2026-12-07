@@ -1,0 +1,158 @@
+# Render Blueprint for the DEMO environment (ledger L-031: Render for compute,
+# Neon for PostgreSQL). Synthetic data only. Not a client production design.
+#
+# Runbook, with every value to set and every check: docs/deployment/demo-render-neon.md
+#
+# Topology (one public origin for the browser):
+#
+#   browser --https--> pm-demo-web (Caddy: SPA + /api/* proxy) --private--> pm-demo-api --> Neon (pooled)
+#   browser --https--> pm-demo-keycloak (OIDC)                                  \--> pm-demo-valkey
+#                                                      pm-demo-keycloak --> Neon (direct)
+#
+# Secrets: nothing here is a value. `sync: false` variables are typed into the Render
+# Dashboard when the Blueprint is first created; `generateValue: true` variables are
+# created by Render and read back from the Dashboard (never committed).
+#
+# Names must be unique across Render for the `*.onrender.com` hostname to be free. If
+# `pm-demo-web` is taken, rename the three public/private services consistently here
+# AND in the runbook values (see "Pick names" in the runbook).
+#
+# Validated against Render's published JSON Schema (https://render.com/schema/render.yaml.json);
+# the exact command is in the runbook.
+
+services:
+  # ---------------------------------------------------------------- Public edge
+  # Serves the built web app and proxies /api/* to the private API: one origin, which the
+  # browser session model (backend-for-frontend, HttpOnly __Host- cookie) requires.
+  - type: web
+    name: pm-demo-web
+    runtime: docker
+    region: frankfurt
+    plan: 0.5c-512mb
+    dockerfilePath: ./apps/web/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeployTrigger: 'off'
+    envVars:
+      # Build-time values (Render passes them to `docker build` as ARGs). Public by nature.
+      - key: VITE_OIDC_AUTHORITY
+        sync: false # https://<keycloak host>/realms/pm-demo
+      - key: VITE_OIDC_CLIENT_ID
+        value: pm-web
+      - key: VITE_API_BASE_PATH
+        value: /api
+      - key: VITE_DEPLOYMENT_PROFILE
+        value: demo
+      # Runtime values for Caddy.
+      - key: API_UPSTREAM
+        fromService:
+          type: pserv
+          name: pm-demo-api
+          property: hostport
+      - key: KEYCLOAK_ORIGIN
+        sync: false # https://<keycloak host>, no path, no trailing slash
+
+  # ------------------------------------------------------------------- Private API
+  - type: pserv
+    name: pm-demo-api
+    runtime: docker
+    region: frankfurt
+    plan: 0.5c-512mb
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    # Runs in the freshly built image, before traffic moves. A failure keeps the old version.
+    preDeployCommand: node migrate.mjs
+    # The migration URL (schema-owner credentials) exists only for the pre-deploy step:
+    # drop it before the API process starts so the running app cannot read it.
+    dockerCommand: sh -c 'unset DATABASE_MIGRATION_URL; exec node dist/main.js'
+    autoDeployTrigger: 'off'
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DEPLOYMENT_PROFILE
+        value: demo
+      - key: PORT
+        value: '3000'
+      # One hop: pm-demo-web (Caddy) is the only thing that can reach this private service.
+      - key: TRUST_PROXY_HOPS
+        value: '1'
+      - key: LOG_LEVEL
+        value: info
+      - key: DATABASE_POOL_MAX
+        value: '5'
+      # Runtime role `pm_app` over Neon's POOLED (-pooler) host.
+      - key: DATABASE_URL
+        sync: false
+      # Schema-owner role `pm_migrator` over the DIRECT host. Used by the pre-deploy command only.
+      - key: DATABASE_MIGRATION_URL
+        sync: false
+      - key: VALKEY_URL
+        fromService:
+          type: keyvalue
+          name: pm-demo-valkey
+          property: connectionString
+      # Generic S3 API (Cloudflare R2 for the demo). Set all of the first four or leave all
+      # blank; the API refuses a partial set at startup. Attachments are not built yet.
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+
+  # -------------------------------------------------------------------- Keycloak
+  # Public, because the browser signs in there. Plan 1c-2g: Keycloak needs about 1.25 GB.
+  - type: web
+    name: pm-demo-keycloak
+    runtime: docker
+    region: frankfurt
+    plan: 1c-2g
+    dockerfilePath: ./infra/render/keycloak/Dockerfile
+    dockerContext: .
+    # The management port (9000, where /health lives) is not routed; the discovery
+    # document answers only once the server is up and the demo realm exists.
+    healthCheckPath: /realms/pm-demo
+    autoDeployTrigger: 'off'
+    envVars:
+      - key: KC_HTTP_PORT
+        value: '10000'
+      # https://<keycloak host>, exactly as the browser reaches it.
+      - key: KC_HOSTNAME
+        sync: false
+      # JDBC URL of the DIRECT Neon host, database `keycloak`:
+      # jdbc:postgresql://<direct host>/keycloak?sslmode=require
+      - key: KC_DB_URL
+        sync: false
+      - key: KC_DB_USERNAME
+        value: keycloak
+      - key: KC_DB_PASSWORD
+        sync: false
+      - key: KC_BOOTSTRAP_ADMIN_USERNAME
+        value: demo-admin
+      - key: KC_BOOTSTRAP_ADMIN_PASSWORD
+        generateValue: true
+      # Used by the realm import: https://<web host>, no trailing slash.
+      - key: DEMO_WEB_ORIGIN
+        sync: false
+      - key: DEMO_PASSWORD_DEVELOPER
+        generateValue: true
+      - key: DEMO_PASSWORD_CONSULTANT
+        generateValue: true
+      - key: DEMO_PASSWORD_CONTRACTOR
+        generateValue: true
+      - key: DEMO_PASSWORD_SUBCONTRACTOR
+        generateValue: true
+
+  # ------------------------------------------------------------------- Key Value
+  # Valkey-compatible store for BullMQ queues and cache. Internal only (empty allow list).
+  # BullMQ requires `noeviction`.
+  - type: keyvalue
+    name: pm-demo-valkey
+    region: frankfurt
+    plan: 256mb
+    maxmemoryPolicy: noeviction
+    ipAllowList: []

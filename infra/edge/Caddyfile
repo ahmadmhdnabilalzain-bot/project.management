@@ -1,0 +1,78 @@
+# Edge for the demo: one public origin serving the SPA and `/api/*`.
+#
+# Why this exists: ADR-0009 and the browser session model (ADR-0011: a
+# backend-for-frontend with an HttpOnly `__Host-` cookie) require ONE origin for
+# the web app and the API. A Render static site cannot provide that here: its
+# rewrite rules take a path or a publicly reachable URL as destination, and the
+# API is a private service with no public address (and the docs do not promise
+# that cookies and headers pass through a rewrite). So this small Caddy process
+# serves the built SPA and reverse-proxies `/api/*` to the private API service.
+# Evidence and links: docs/deployment/demo-render-neon.md, "Same origin".
+#
+# Runtime configuration (environment variables, read when Caddy starts):
+#   PORT            listen port; Render sets 10000
+#   API_UPSTREAM    private API address with scheme, e.g. http://pm-demo-api:3000
+#   KEYCLOAK_ORIGIN public origin of Keycloak, e.g. https://pm-demo-keycloak.onrender.com
+#                   (allowed in the CSP so the SPA may talk to the OIDC endpoints)
+
+{
+	# No admin API, no certificate management: Render terminates TLS in front of us.
+	admin off
+	auto_https off
+	log {
+		output stdout
+		format json
+		level INFO
+	}
+}
+
+:{$PORT:10000} {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	# Cheap liveness for Render. Does not touch the API, so an API restart never
+	# makes Render restart the edge.
+	handle /healthz {
+		respond "ok" 200
+	}
+
+	# `/api/health` reaches the API as `/health`: the API has no path prefix.
+	# Caddy forwards the client's cookies and every other header unchanged, adds
+	# X-Forwarded-For, and strips untrusted inbound X-Forwarded-* by default.
+	# Response headers (CSP and friends) come from the API itself.
+	handle_path /api/* {
+		reverse_proxy {$API_UPSTREAM} {
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 35s
+			}
+		}
+	}
+
+	handle {
+		header {
+			X-Content-Type-Options "nosniff"
+			X-Frame-Options "DENY"
+			Referrer-Policy "no-referrer"
+			Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+			Cross-Origin-Opener-Policy "same-origin"
+			# Scripts only from this origin; the SPA talks to itself (/api) and to Keycloak.
+			Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' {$KEYCLOAK_ORIGIN}; form-action 'self' {$KEYCLOAK_ORIGIN}; base-uri 'self'; frame-ancestors 'none'"
+		}
+
+		root * /srv
+		encode zstd gzip
+
+		# Hashed build assets never change; the shell document must always be revalidated.
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@shell not path /assets/*
+		header @shell Cache-Control "no-cache"
+
+		# Client-side routing: any path that is not a file gets index.html.
+		try_files {path} /index.html
+		file_server
+	}
+}

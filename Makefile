@@ -65,4 +65,15 @@ secret-scan: ## Scan git history for secrets with gitleaks (skipped if not insta
 		echo "SKIP gitleaks: not installed (need $(GITLEAKS_VERSION); https://github.com/gitleaks/gitleaks/releases)"; \
 	fi
 
+.PHONY: docker-build-api docker-build-web
+
+docker-build-api: ## Build the API container image (context: repo root; tag pm-api:local)
+	docker build -f apps/api/Dockerfile -t pm-api:local .
+
+docker-build-web: ## Build the web image (SPA + Caddy edge); set VITE_OIDC_AUTHORITY and VITE_DEPLOYMENT_PROFILE
+	docker build -f apps/web/Dockerfile \
+		--build-arg VITE_OIDC_AUTHORITY=$${VITE_OIDC_AUTHORITY:-http://127.0.0.1:8080/realms/pm-dev} \
+		--build-arg VITE_DEPLOYMENT_PROFILE=$${VITE_DEPLOYMENT_PROFILE:-local} \
+		-t pm-web:local .
+
 check: lint-md governance lint-workflows secret-scan lint typecheck test build ## Run every check (docs, workflows, secrets and code)
