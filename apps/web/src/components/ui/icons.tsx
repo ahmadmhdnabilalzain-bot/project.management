@@ -1,0 +1,125 @@
+import type { ComponentType, ReactNode } from 'react';
+
+export interface IconProps {
+  readonly className?: string;
+}
+
+/** A nav entry or button gives an icon as a component, so the kit sizes and hides it consistently. */
+export type IconComponent = ComponentType<IconProps>;
+
+function Svg({
+  children,
+  className,
+}: {
+  readonly children: ReactNode;
+  readonly className: string;
+}) {
+  return (
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      {children}
+    </svg>
+  );
+}
+
+/** Opacity of the inactive sort arrow. */
+const DIMMED = 0.3;
+const small = 'size-5 shrink-0';
+const large = 'size-10 shrink-0';
+
+export function HomeIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M3 11 12 3l9 8" />
+      <path d="M5 10v10h14V10" />
+    </Svg>
+  );
+}
+
+export function PulseIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M3 12h4l3-8 4 16 3-8h4" />
+    </Svg>
+  );
+}
+
+export function CloseIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M6 6l12 12M18 6 6 18" />
+    </Svg>
+  );
+}
+
+/** Points toward the inline end (right in LTR). Add `rtl:-scale-x-100` where the direction carries meaning. */
+export function ChevronIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="m9 6 6 6-6 6" />
+    </Svg>
+  );
+}
+
+export function ChevronDownIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="m6 9 6 6 6-6" />
+    </Svg>
+  );
+}
+
+export function MenuIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M4 6h16M4 12h16M4 18h16" />
+    </Svg>
+  );
+}
+
+export function SortIcon({
+  direction,
+  className = 'size-4 shrink-0',
+}: IconProps & { readonly direction: 'ascending' | 'descending' | 'none' }) {
+  return (
+    <Svg className={className}>
+      <path d="m8 9 4-4 4 4" opacity={direction === 'descending' ? DIMMED : 1} />
+      <path d="m8 15 4 4 4-4" opacity={direction === 'ascending' ? DIMMED : 1} />
+    </Svg>
+  );
+}
+
+export function InboxIcon({ className = large }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M4 13 6 5h12l2 8" />
+      <path d="M4 13v6h16v-6h-5l-1 2h-4l-1-2z" />
+    </Svg>
+  );
+}
+
+export function AlertIcon({ className = large }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M12 3 2 20h20z" />
+      <path d="M12 10v4M12 17h.01" />
+    </Svg>
+  );
+}
+
+export function SpinnerIcon({ className = 'size-4 shrink-0 motion-safe:animate-spin' }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M12 3a9 9 0 1 0 9 9" />
+    </Svg>
+  );
+}

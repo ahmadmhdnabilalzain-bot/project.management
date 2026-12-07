@@ -5,6 +5,7 @@ const valid = {
   VITE_OIDC_AUTHORITY: 'https://id.example.com/realms/pm',
   VITE_OIDC_CLIENT_ID: 'pm-web',
   VITE_API_BASE_PATH: '/api/',
+  VITE_DEPLOYMENT_PROFILE: 'local',
 };
 
 describe('loadConfig', () => {
@@ -13,6 +14,7 @@ describe('loadConfig', () => {
       oidcAuthority: 'https://id.example.com/realms/pm',
       oidcClientId: 'pm-web',
       apiBasePath: '/api',
+      deploymentProfile: 'local',
     });
   });
 
@@ -44,6 +46,7 @@ describe('loadConfig', () => {
       oidcAuthority: 'http://127.0.0.1:8080/realms/pm-dev',
       oidcClientId: 'pm-web',
       apiBasePath: '/api',
+      deploymentProfile: 'local',
     });
   });
 
@@ -60,5 +63,41 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ VITE_OIDC_AUTHORITY: 'nope' }, { isDevelopment: true })).toThrow(
       ConfigError,
     );
+  });
+
+  it.each(['local', 'demo', 'production'] as const)(
+    'accepts_the_deployment_profile_%s',
+    (profile) => {
+      const config = loadConfig(
+        { ...valid, VITE_DEPLOYMENT_PROFILE: profile },
+        { isDevelopment: false },
+      );
+      expect(config.deploymentProfile).toBe(profile);
+    },
+  );
+
+  it('fails_closed_in_production_when_the_deployment_profile_is_missing', () => {
+    const { VITE_DEPLOYMENT_PROFILE: _omitted, ...withoutProfile } = valid;
+    const attempt = () => loadConfig(withoutProfile, { isDevelopment: false });
+    expect(attempt).toThrow(ConfigError);
+    expect(attempt).toThrow(/VITE_DEPLOYMENT_PROFILE/);
+  });
+
+  it('fails_closed_in_production_when_the_deployment_profile_is_blank', () => {
+    const attempt = () =>
+      loadConfig({ ...valid, VITE_DEPLOYMENT_PROFILE: '' }, { isDevelopment: false });
+    expect(attempt).toThrow(/VITE_DEPLOYMENT_PROFILE/);
+  });
+
+  it('defaults_the_deployment_profile_to_local_in_development_only', () => {
+    const { VITE_DEPLOYMENT_PROFILE: _omitted, ...withoutProfile } = valid;
+    expect(loadConfig(withoutProfile, { isDevelopment: true }).deploymentProfile).toBe('local');
+  });
+
+  it.each(['staging', 'Demo', ''])('rejects_the_deployment_profile_%j', (profile) => {
+    const attempt = () =>
+      loadConfig({ ...valid, VITE_DEPLOYMENT_PROFILE: profile }, { isDevelopment: false });
+    expect(attempt).toThrow(ConfigError);
+    expect(attempt).toThrow(/VITE_DEPLOYMENT_PROFILE/);
   });
 });

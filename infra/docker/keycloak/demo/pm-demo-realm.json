@@ -1,0 +1,90 @@
+{
+  "realm": "pm-demo",
+  "displayName": "Project Management (demo, synthetic data only)",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "bruteForceProtected": true,
+  "failureFactor": 5,
+  "internationalizationEnabled": true,
+  "supportedLocales": ["en", "ar"],
+  "defaultLocale": "en",
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 3600,
+  "ssoSessionMaxLifespan": 28800,
+  "roles": {
+    "realm": [
+      { "name": "party-developer", "description": "Demo party type: developer (client or owner)" },
+      { "name": "party-consultant", "description": "Demo party type: consultant (engineer or supervisor)" },
+      { "name": "party-contractor", "description": "Demo party type: main contractor" },
+      { "name": "party-subcontractor", "description": "Demo party type: subcontractor" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "pm-web",
+      "name": "Project Management web app (demo)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "rootUrl": "${DEMO_WEB_ORIGIN}",
+      "baseUrl": "/",
+      "redirectUris": ["${DEMO_WEB_ORIGIN}/"],
+      "webOrigins": ["${DEMO_WEB_ORIGIN}"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${DEMO_WEB_ORIGIN}/"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "demo.developer@example.com",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Demo",
+      "lastName": "Developer",
+      "email": "demo.developer@example.com",
+      "realmRoles": ["party-developer"],
+      "credentials": [{ "type": "password", "value": "${DEMO_PASSWORD_DEVELOPER}", "temporary": false }]
+    },
+    {
+      "username": "demo.consultant@example.com",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Demo",
+      "lastName": "Consultant",
+      "email": "demo.consultant@example.com",
+      "realmRoles": ["party-consultant"],
+      "credentials": [{ "type": "password", "value": "${DEMO_PASSWORD_CONSULTANT}", "temporary": false }]
+    },
+    {
+      "username": "demo.contractor@example.com",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Demo",
+      "lastName": "Contractor",
+      "email": "demo.contractor@example.com",
+      "realmRoles": ["party-contractor"],
+      "credentials": [{ "type": "password", "value": "${DEMO_PASSWORD_CONTRACTOR}", "temporary": false }]
+    },
+    {
+      "username": "demo.subcontractor@example.com",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Demo",
+      "lastName": "Subcontractor",
+      "email": "demo.subcontractor@example.com",
+      "realmRoles": ["party-subcontractor"],
+      "credentials": [{ "type": "password", "value": "${DEMO_PASSWORD_SUBCONTRACTOR}", "temporary": false }]
+    }
+  ]
+}

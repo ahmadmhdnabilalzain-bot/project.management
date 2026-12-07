@@ -1,0 +1,68 @@
+# Production image for the NestJS API. Build context is the REPOSITORY ROOT:
+#
+#   docker build -f apps/api/Dockerfile -t pm-api .          (make docker-build-api)
+#
+# Stages: install + build + prune in `build`, then a minimal `runtime` that holds
+# only production dependencies, the compiled code, the SQL migrations and the
+# migration runner. No dev dependencies, no source tree, no build tools.
+#
+# Base images are pinned by digest (verified against the registry on 2026-12-07);
+# the tag is kept for humans. Bump both deliberately, in a PR.
+
+ARG NODE_IMAGE=node:26.14.0-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c
+
+# ---------------------------------------------------------------------------
+FROM ${NODE_IMAGE} AS build
+WORKDIR /repo
+
+# Node 26 no longer ships Corepack, so install the exact pnpm the repo pins in
+# `packageManager`. Lifecycle scripts stay off (pnpm-workspace.yaml allowBuilds).
+RUN npm install --global --ignore-scripts pnpm@12.26.0 && pnpm --version
+
+COPY . .
+
+# Lockfile only: the build fails if pnpm-lock.yaml and the manifests disagree.
+RUN pnpm install --frozen-lockfile --filter @pm/api...
+
+# @pm/contracts must be compiled before the API (and before `pnpm deploy` copies it).
+RUN pnpm --filter @pm/contracts build && pnpm --filter @pm/api build
+
+# Source maps are for error tooling, not for the runtime image: do not ship them.
+RUN find apps/api/dist -name '*.map' -delete
+
+# Production-only dependency tree for the API, workspace packages included.
+RUN pnpm --filter @pm/api deploy --prod /out
+
+# ---------------------------------------------------------------------------
+FROM ${NODE_IMAGE} AS runtime
+
+ENV NODE_ENV=production \
+    HOST=0.0.0.0 \
+    PORT=3000
+
+WORKDIR /app
+
+# Root-owned and read-only to the process: the `node` user (uid 1000, from the
+# base image) can read and execute the code but cannot change it.
+COPY --from=build /out/node_modules ./node_modules
+COPY --from=build /out/package.json ./package.json
+COPY --from=build /repo/apps/api/dist ./dist
+COPY --from=build /repo/apps/api/drizzle ./drizzle
+COPY infra/render/migrate.mjs ./migrate.mjs
+
+# Group 0 (and everyone) can read and traverse everything, nobody but root can write:
+# OpenShift runs the container as a random UID in group 0. Root-owned, group 0.
+RUN chown -R 0:0 /app && chmod -R u=rwX,g=rX,o=rX /app
+
+# Numeric, so Kubernetes can verify `runAsNonRoot` (it cannot resolve the name `node`).
+# 1000 is the base image's `node` user. OpenShift ignores it and assigns a random UID
+# in group 0: nothing under /app needs writing, and every file is world-readable.
+USER 1000
+EXPOSE 3000
+
+# Liveness only (no dependency checks): a database blip must restart nothing.
+# Node's own fetch is used because the slim image has no curl or wget.
+HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=3 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+
+CMD ["node", "dist/main.js"]

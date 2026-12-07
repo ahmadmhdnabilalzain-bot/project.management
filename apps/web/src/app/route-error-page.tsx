@@ -1,34 +1,27 @@
 import { type ErrorComponentProps } from '@tanstack/react-router';
 import { useEffect } from 'react';
-import { useTranslation } from 'react-i18next';
-import { ApiError } from '../api/errors';
+import { ErrorState } from '../components/ui';
 import { describeError, logger } from '../observability/logger';
 
-/** Root error boundary: every uncaught render or loader error lands here, is logged, and is shown safely. */
-export function RouteErrorPage({ error, reset }: ErrorComponentProps) {
-  const { t } = useTranslation('common');
-
+/** Logs the failure once; the screen shows only the safe summary. */
+function useLogRouteError(error: unknown): void {
   useEffect(() => {
     logger.error('Unhandled error while rendering a route.', describeError(error));
   }, [error]);
+}
 
-  const requestId = error instanceof ApiError ? error.requestId : undefined;
+/** Error boundary of a route inside the shell: the frame stays, only the page area shows the error. */
+export function RouteError({ error, reset }: ErrorComponentProps) {
+  useLogRouteError(error);
+  return <ErrorState error={error} onRetry={reset} headingLevel={1} />;
+}
+
+/** Root error boundary: a failure in the frame itself, so it renders its own `<main>`. */
+export function RouteErrorPage({ error, reset }: ErrorComponentProps) {
+  useLogRouteError(error);
   return (
-    <main
-      id="main-content"
-      tabIndex={-1}
-      className="mx-auto flex max-w-lg flex-col items-start gap-4 p-8"
-    >
-      <h1 className="text-2xl font-semibold">{t('error.title')}</h1>
-      <p role="alert">{t('error.body')}</p>
-      {requestId && <p className="text-sm text-ink-muted">{t('error.reference', { requestId })}</p>}
-      <button
-        type="button"
-        className="rounded-md bg-brand-700 px-4 py-2 text-white"
-        onClick={reset}
-      >
-        {t('retry')}
-      </button>
+    <main id="main-content" tabIndex={-1} className="mx-auto max-w-lg p-8">
+      <ErrorState error={error} onRetry={reset} headingLevel={1} />
     </main>
   );
 }
