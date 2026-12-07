@@ -63,7 +63,7 @@ Per ADR-0005 and L-026: the **role grants actions**, **attribute conditions narr
 
 ### 3.1 Permission catalogue
 
-Spec 01 §3.3 owns the catalogue and its contract test (spec 01 R-34) requires every `resource:action` string used in a role template to exist there. This spec therefore uses the existing strings below as they are, and lists everything else as **proposals to spec 01 §13**.
+Spec 01 §3.3 owns the catalogue and its contract test (spec 01 R-34) requires every `resource:action` string used in a role template to exist there. This spec therefore uses the existing strings below as they are, and lists everything else in section 3.1.2, which spec 01 §3.3 adopted.
 
 #### 3.1.1 Existing catalogue entries used by this spec
 
@@ -72,39 +72,12 @@ Spec 01 §3.3 owns the catalogue and its contract test (spec 01 R-34) requires e
 | `worker:view` | See a worker record. Identity fields (passport, Emirates ID, UID, labour card, visa file number, date of birth, IBAN) are **returned masked (last four characters) by default**; wage fields are omitted | S3/S4 fields masked or omitted server-side |
 | `worker:create`, `worker:edit` | Create and edit worker records, deployments and documents within scope | S3 |
 | `worker:view_identity` | Reveal unmasked identity fields. The caller supplies a reason code and every reveal is audited (R-2) | S3 |
-| `worker:view_wage` | See wage, allowance, deduction and gratuity fields. Spec 01 grants no role this in R1; Timekeeper/HR has no `worker:view_wage`. **R3 proposal:** grant it to Contractor HR (payroll preparers) and Finance in the R3 role templates | S4 |
+| `worker:view_wage` | See wage, allowance, deduction and gratuity fields. Spec 01 grants no role this in R1; Timekeeper/HR has no `worker:view_wage`. **R3:** spec 01 grants it to Contractor HR (payroll preparers) and Finance in the R3 role grants | S4 |
 | `po:view`, `boq:view` | View purchase orders and BOQ. Spec 01 defines only `view` for these | S2 |
 
-#### 3.1.2 Proposed permission catalogue additions (for spec 01 §13)
+#### 3.1.2 Permission catalogue additions
 
-Default roles are the proposed R3 template grants. All are proposals until spec 01 accepts them.
-
-| Resource:action | Description | Default roles | Sensitivity |
-| --- | --- | --- | --- |
-| `worker:offboard` | End a worker's engagement and close deployments | Contractor/Subcontractor HR | S3 |
-| `worker:export` | Export worker lists. Identity stays masked unless the caller also holds `worker:view_identity` | Contractor HR | S3 |
-| `worker_document:view`, `:create`, `:edit`, `:verify` | Worker identity and permit documents; `verify` must be a different user from the creator (R-6) | HR (view, create, edit); HR supervisor (verify) | S3 |
-| `worker_certificate:view`, `:create`, `:verify`, `:revoke` | Skill and trade certificates | HR, HSE officer (view); Consultant inspector (verify) | S2 |
-| `competency_requirement:view`, `:edit` | Competency matrix: permit type or task to required certificate types | HSE officer (edit), Consultant (view) | S1 |
-| `attendance_device:view`, `:manage` | Attendance-device registry | Contractor HR, security supervisor | S2 |
-| `attendance:view`, `:correct`, `:approve` | Attendance events and days | Timekeeper (view, correct), PM (approve) | S2 |
-| `timesheet:view`, `:allocate`, `:approve` | Hours allocated to WBS or variation | Timekeeper (allocate), Site engineer (approve) | S2 |
-| `payroll:view`, `:prepare`, `:approve`, `:export` | Payroll runs. `prepare` and `approve` need different users (R-30) | HR (prepare), Finance (approve, export) | S4 |
-| `wps:generate`, `:submit`, `:view_ack` | SIF generation and bank submission. `submit` must differ from the approver (R-30) | HR (generate), Finance submitter (submit, view_ack) | S4 |
-| `camp:view`, `:manage` | Camp, beds, allocations, manifests | Camp boss (manage), HR | S2 |
-| `mr:view`, `:create`, `:submit`, `:review`, `:approve`, `:close` | Material requisitions | Site engineer (create, submit), QS (approve) | S2 |
-| `rfq:view`, `:create`, `:issue`, `:evaluate`, `:recommend`, `:award` | RFQs and comparative statements. Supplier prices are confidential until close | Procurement | S2 |
-| `po:create`, `:submit`, `:approve`, `:issue`, `:amend`, `:cancel`, `:close` | Purchase orders (extends existing `po:view`). Approval depends on value tier (R-20) | Procurement, Finance, PM, Developer approver | S2 |
-| `shipment:view`, `:create`, `:update`, `:close` | Shipments and customs tracking | Procurement | S2 |
-| `landed_cost:view`, `:finalise` | Landed-cost sheet | Procurement, QS | S2 |
-| `vendor:view`, `:create`, `:prequalify`, `:approve`, `:suspend`, `:score` | Vendor master and scorecards | Procurement, Consultant (view) | S2 |
-| `grn:view`, `:create`, `:inspect`, `:accept`, `:reject` | Goods received notes | Storekeeper | S1 |
-| `stock:view`, `:issue`, `:transfer`, `:adjust`, `:count` | Stock movements | Storekeeper | S1 |
-| `pour:view`, `:request`, `:approve`, `:record`, `:close` | Concrete pour requests and load logs | Site engineer, Consultant (approve) | S1 |
-| `plant:view`, `:create`, `:edit`, `:hire`, `:assign` | Plant register and hire | Plant manager | S1 |
-| `plant_certificate:view`, `:create`, `:verify` | Plant inspection certificates | Plant manager (create), Consultant (verify) | S1 |
-| `booking:view`, `:create`, `:approve`, `:check_in` | Site logistics booking (U-19, R2) | Foreman (create), Logistics controller (approve), Security (check_in) | S1 |
-| `lesson:view`, `:create`, `:review`, `:publish` | Lessons learned (U-30) | Any project user (create); PM (review, publish) | S1 |
+Adopted into spec 01 §3.3 on 2026-12-07.
 
 ### 3.2 Role matrix by party
 
@@ -517,7 +490,7 @@ Rules are numbered and testable. Statutory parameters are read from rule packs (
 | R-27 | **Deductions** are allowed only in the cases of Federal Decree-Law 33 of 2021 Article 25(1), each with a basis code and the attachment named below, and within its limit. "Wage" means the basic wage plus cash allowances and in-kind benefits (Article 1 definition); percentages apply to the wage payable for the period. (a) **Loan recovery**: written consent, no interest. (b) **Recovery of amounts paid in excess of entitlement**: at most 20% of the wage. (c) Contributions to bonuses, pensions and insurance under legislation in force. (d) Savings Fund contributions or Fund loans approved by the Ministry. (e) **Instalments for a social project or any benefit or service provided by the employer and approved by the Ministry, with the worker's written agreement.** (f) **Violation fines** under the Ministry-approved penalty regulation: at most 5% of the wage. (g) **Debts due under a judgment**: at most a quarter (25%) of the wage, except alimony, which may exceed it; several debts are paid by privilege category. (h) **Damage recovery** for destroyed or lost employer property caused by the worker's mistake or breach of instructions: at most 5 days' wage per month; more only with court approval. Article 25(2): when several deductions or withholdings apply, **the total may not exceed 50% of the wage**. A payroll line breaching any per-case limit or the 50% cap is blocked, never silently reduced. **Mess and camp-food deductions** are allowed only as an Article 25(1)(e) service: the service must be Ministry-approved and the worker's written agreement is attached (`MessDeduction.consent_doc_id`). Without both, the deduction type is disabled. The monthly percentage that clause (a) refers to for loan instalments was not separately found in the text read; until the Executive Regulations are checked (Q-L4), loan instalments are limited only by the 50% cap. |
 | R-28 | **Hourly basic rate** `H = basic_monthly_wage ÷ 30 ÷ normal_daily_hours`. The divisor 30 follows Article 67 (a month is 30 days); `normal_daily_hours` is the contract's normal hours (default 8, Article 17; reduced by 2 per day in Ramadan, §7). The use of this divisor is a rule-pack parameter pending confirmation against the Executive Regulations (§7, UNVERIFIED). |
 | R-29 | **Overtime** (Article 19). Daytime overtime pay = `OT_hours × H × 1.25`. Overtime between 22:00 and 04:00 = `OT_hours × H × 1.50`; shift workers are excluded from the night uplift. Rest-day work (Article 19(4)) and public-holiday work (Article 28(2)) are compensated by a substitute day off **or** by `day_wage + 0.50 × basic_wage_for_that_day`, where `day_wage = basic_monthly_wage ÷ 30` and the uplift base is basic wage. Overtime per day ≤ 2 hours unless the Executive Regulation conditions apply, and total hours ≤ 144 per 3 weeks. Multipliers are minimums ("not less than"): contracts may pay more. Overlap of night and rest-day uplifts is not specified in the text read: the engine applies the higher single multiplier and flags the line for review (§13 Q-L2). |
-| R-30 | **Segregation of duties in payroll.** The user who prepares a run (HR), the Finance user who approves it, and the Finance user who submits the SIF to the bank must be three different people, with no tenant-size exception. The Finance approver and the Finance submitter are always different users. A tenant with fewer than two Finance users cannot submit a run until a second Finance user or an approved delegate exists. Delegation (U-03) does not let one person act as both approver and submitter on the same run. |
+| R-30 | **Maker-checker in payroll.** Always enforced: the approver of a payroll run is not its preparer, and the approver is not the person who submits the SIF to the bank. The preparer may also be the submitter. Tenant option `payroll.sod.three_person` (**product default `false`, not a legal value**), when `true`, additionally requires the preparer, approver and submitter to be three different people. Every run records who prepared, approved and submitted it in the audit log. A tenant with a single user holding the approve permission cannot approve a run it prepared and so cannot complete it until a second approver exists. |
 | R-31 | Wage due date is the 1st day of the Gregorian month for the preceding month (Ministerial Resolution 340 of 2026). The system computes `days_late = submission_date − due_date` and surfaces the escalation steps of Annex 1 (§7). An establishment is compliant if at least 85% of total wages due are transferred by the due date; the dashboard shows this ratio per run. |
 | R-32 | **Annual leave** (Article 29): 30 days per year of service; 2 days per month of service for service of more than six months and less than one year; leave for parts of the last year if service ends before the balance is used. Accrual per day = `30 ÷ 365`. Unpaid leave days are excluded from the service term (Article 51(4)). Carry-forward and cash settlement follow the tenant policy within the Executive Regulations (§7). |
 | R-34 | **Sick leave** (Article 31): notification within 3 working days with a medical report from a licensed medical entity; no paid sick leave in the probation period; up to 90 days per year after probation: days 1–15 at full pay, days 16–45 at half pay, days 46–90 unpaid; no pay if the sickness resulted from misconduct as defined by the Executive Regulations (§7). Sick-leave day number is counted per calendar year of service anniversary (the year basis is **UNVERIFIED**, §13 Q-L3) and drives the pay fraction. |
@@ -757,10 +730,11 @@ This module has no R1 capability. The earliest release for each capability is sh
 | AC-36 | **Given** a vendor with 12 NCRs and late deliveries **when** the quarterly scorecard runs **then** the score uses R-49 weights and falls below 70, moving the vendor to re-evaluation. |
 | AC-37 | **Given** a lesson without a root cause **when** the reviewer tries to publish **then** publishing is refused (R-46). |
 | AC-38 | **Given** a subcontractor user **when** they list workers **then** only their organisation's workers appear, with masked identity (R-8). |
-| AC-39 | **Given** a payroll run approved by Finance user F1 **when** F1 tries to submit the SIF to the bank **then** the action is refused with "approver cannot submit"; a different Finance user F2 can submit (R-30). |
+| AC-39 | **Given** a payroll run prepared by user P and approved by user A **when** A tries to submit the SIF to the bank **then** the action is refused with "approver cannot submit"; **when** P (the preparer, who is not the approver) submits it **then** it is accepted with `payroll.sod.three_person=false`. **Given** P tries to approve the run P prepared **then** it is refused (R-30). The audit log shows preparer, approver and submitter for the run. |
 | AC-40 | **Given** a gate device whose cached authorisation list is older than `gate.auth_list_max_age_minutes` **when** a worker scans **then** the gate shows a staleness warning and the scan is stored as unverified and appears in the timekeeper review queue (R-5). |
 | AC-41 | **Given** a worker with valid documents but no valid induction (spec 04) **when** the worker scans at the gate **then** the gate shows "induction missing" (R-5). |
 | AC-42 | **Given** a mess deduction with no Ministry-approved service flag or no written agreement **when** payroll lines are calculated **then** the deduction is blocked (R-27). |
+| AC-43 | **Given** the tenant option `payroll.sod.three_person=true` **when** the preparer P, who is not the approver, tries to submit a run P prepared **then** the action is refused with "three different people required"; a third user S who is neither preparer nor approver can submit (R-30). |
 
 ## 13. Open questions
 

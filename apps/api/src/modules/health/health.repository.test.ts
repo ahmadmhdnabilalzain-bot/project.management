@@ -1,6 +1,7 @@
 import type { PinoLogger } from 'nestjs-pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadConfig } from '../../config/index.js';
+import { createStub } from '../../../test/support/create-stub.js';
 import type { Database } from '../../platform/database/database.js';
 import { HealthRepository, ReadinessTimeoutError } from './health.repository.js';
 
@@ -12,9 +13,9 @@ const config = loadConfig({
 function createRepository(ping: () => Promise<void>) {
   const logger = { error: vi.fn() };
   const repository = new HealthRepository(
-    { ping } as unknown as Database,
+    createStub<Database>({ ping }),
     config,
-    logger as unknown as PinoLogger,
+    createStub<PinoLogger>(logger),
   );
   return { repository, logger };
 }
