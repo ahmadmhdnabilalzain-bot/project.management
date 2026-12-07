@@ -77,10 +77,11 @@ services:
         value: demo
       - key: PORT
         value: '3000'
-      # Two hops: Render's load balancer, then pm-demo-web (Caddy). Both append to
-      # X-Forwarded-For, so the API reads the real client address from the third entry.
+      # Number of proxies in front of the API on Render whose X-Forwarded-For entry is
+      # trusted. Start at 1 (pm-demo-web, Caddy). Raise to 2 only if, after the first deploy,
+      # the API logs Render's edge address instead of the client (runbook, "Client address").
       - key: TRUST_PROXY_HOPS
-        value: '2'
+        value: '1'
       - key: LOG_LEVEL
         value: info
       - key: DATABASE_POOL_MAX

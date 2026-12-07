@@ -21,8 +21,8 @@
 # i.e. only the load balancer reaches this port (https://render.com/docs/web-services,
 # accessed 2026-12-07), so every peer that can connect is Render's proxy and we trust its
 # X-Forwarded-* headers (`trusted_proxies` below). Caddy keeps the incoming
-# X-Forwarded-For and appends the peer address; the API then trusts two hops
-# (TRUST_PROXY_HOPS=2) and reads the real client address. UNVERIFIED in Render's docs:
+# X-Forwarded-For and appends the peer address; the API then trusts the hops
+# set by TRUST_PROXY_HOPS (1 at first, 2 if the load balancer's entry is needed). UNVERIFIED in Render's docs:
 # that the load balancer itself appends the client address to X-Forwarded-For. The runbook
 # has a check that proves it on the live deployment.
 

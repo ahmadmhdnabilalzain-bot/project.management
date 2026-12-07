@@ -89,11 +89,12 @@ shares an origin with the app, and Keycloak itself is not public at all.
 
 ## Client address
 
-Per-IP rate limits and the audit log need the real browser address, not the address
+Per-IP rate limits and request logs need the real browser address, not the address
 of a proxy. The chain is browser, Render's load balancer, Caddy (`pm-demo-web`), API.
-Each proxy appends the address it saw to `X-Forwarded-For`, so the API trusts exactly
-**two** hops (`TRUST_PROXY_HOPS=2`) and reads the client address from the third
-entry from the right. Anything a browser puts in the header sits further left and is
+Each proxy that appends the address it saw to `X-Forwarded-For` is a hop the API can
+trust. The Blueprint starts with **one** hop (`TRUST_PROXY_HOPS=1`): the number of
+proxies in front of the API on Render. Whether Render's load balancer appends the
+address decides if it must be **two** (see the check below). Anything a browser puts in the header sits further left and is
 ignored.
 
 - Caddy drops incoming `X-Forwarded-*` headers unless the peer is a trusted proxy.
@@ -110,8 +111,8 @@ ignored.
   say that the load balancer appends the client address to `X-Forwarded-For` (they do
   not mention the header at all). If it does not, the API would read the load
   balancer's address as the client. The check in [Smoke test](#step-5-smoke-test)
-  (step 6) settles it on the first deploy; if it fails, set `TRUST_PROXY_HOPS=1` in
-  `render.yaml` and redeploy `pm-demo-api`.
+  (step 6) settles it on the first deploy; if the logs show Render's edge address,
+  set `TRUST_PROXY_HOPS=2` in `render.yaml` and redeploy `pm-demo-api`.
 
 ### Logs and personal data
 
@@ -385,7 +386,7 @@ Wired by the Blueprint: `API_UPSTREAM` (private address of the API), `KEYCLOAK_U
 `pm-demo-valkey`).
 
 Fixed in the Blueprint: `NODE_ENV=production`, `DEPLOYMENT_PROFILE=demo`,
-`VITE_DEPLOYMENT_PROFILE=demo`, `TRUST_PROXY_HOPS=2`, `PORT`, `KC_HTTP_PORT`, pool and
+`VITE_DEPLOYMENT_PROFILE=demo`, `TRUST_PROXY_HOPS=1`, `PORT`, `KC_HTTP_PORT`, pool and
 log settings.
 
 How the pieces use these values:
@@ -504,13 +505,38 @@ Client address (run it from a machine whose public address you know, for example
    (a 404).
 2. In the Render logs of `pm-demo-api`, find the `request completed` line for
    `/ip-check`. Its `clientIp` field (the address Fastify resolved with
-   `TRUST_PROXY_HOPS=2`) must equal **your own public address**.
-3. If it shows a Render-internal address (private range such as `10.x`), the load
-   balancer did not append your address: set `TRUST_PROXY_HOPS=1`, redeploy
-   `pm-demo-api` and repeat. If it shows your address, you are done. Also confirm a
+   `TRUST_PROXY_HOPS`, `1` at first) must equal **your own public address**.
+3. If it shows Render's edge address instead of yours (a private range such as
+   `10.x`, or any address that is not your public one), the API is one hop short: set
+   `TRUST_PROXY_HOPS=2` in `render.yaml`, redeploy `pm-demo-api` and repeat step 1 and 2.
+   Never go above the number of proxies that really append the header. If it shows your address, you are done. Also confirm a
    forged header does not help:
    `curl -s -o /dev/null -H 'X-Forwarded-For: 203.0.113.9' WEB/api/ip-check` must still log
    your own address in `clientIp`, not `203.0.113.9`.
+
+API and auth-edge probes (run after the deploy; `WEB` is the public app address).
+The authentication module of ADR-0011 is not in this tree yet, so the probes marked
+"after ADR-0011" return 404 until it lands. Reconcile the two auth paths with the ADR
+when it merges: the callback is `/api/auth/callback`, and the session endpoint must be
+the one path the ADR names.
+
+```bash
+code() { curl -s -o /dev/null -w '%{http_code}\n' "$@"; }
+
+# A. After ADR-0011: an unauthenticated call to a protected route is 401, never 403 or 500
+code WEB/api/v1/projects                                   # 401
+
+# B. Unknown routes: 404 with a problem+json body and no stack trace
+curl -s -D - WEB/api/no-such-route | grep -iE '^HTTP|^content-type'   # 404, application/problem+json
+curl -s WEB/api/no-such-route | grep -ciE 'stack|node_modules|\.ts:[0-9]'   # 0
+
+# C. After ADR-0011: auth endpoints exist only on the paths the ADR names
+code WEB/api/auth/callback                                 # not 404 (400 without parameters)
+code WEB/api/auth/session                                  # not 404 (401 without a cookie)
+for p in /api/auth /api/auth/ /api/auth/login /api/auth/token /api/auth/admin /api/auth/callback/x /api/auth/session/x; do
+  printf '%s %s\n' "$(code "WEB$p")" "$p"                   # each 404
+done
+```
 
 Then sign in with a browser:
 

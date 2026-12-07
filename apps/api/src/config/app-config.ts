@@ -42,7 +42,7 @@ const baseEnvSchema = z.object({
   DATABASE_POOL_MAX: integerVariable(1, 100).default(10),
   DATABASE_CONNECT_TIMEOUT_MS: integerVariable(100, 60_000).default(5_000),
   DATABASE_STATEMENT_TIMEOUT_MS: integerVariable(100, 300_000).default(10_000),
-  TRUST_PROXY_HOPS: integerVariable(0, 2).default(0),
+  TRUST_PROXY_HOPS: integerVariable(0, 5).default(0),
   READINESS_TIMEOUT_MS: integerVariable(100, 30_000).default(2_000),
   // Generic S3 API settings (AWS S3, Cloudflare R2, MinIO). Configuration only:
   // the attachments pipeline (ADR-0007) that uses them is a separate task.

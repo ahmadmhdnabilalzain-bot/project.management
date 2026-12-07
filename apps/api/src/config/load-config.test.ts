@@ -99,13 +99,13 @@ describe('TRUST_PROXY_HOPS', () => {
     expect(loadConfig(validEnvironmentFor()).trustProxyHops).toBe(0);
   });
 
-  it.each(['0', '1', '2'])('accepts %s', (hops) => {
+  it.each(['0', '1', '2', '5'])('accepts %s', (hops) => {
     expect(loadConfig({ ...validEnvironmentFor(), TRUST_PROXY_HOPS: hops }).trustProxyHops).toBe(
       Number(hops),
     );
   });
 
-  it.each(['3', '-1', '1.5', 'abc', ''])('rejects %j at startup', (hops) => {
+  it.each(['6', '-1', '1.5', 'abc', ''])('rejects %j at startup', (hops) => {
     const error = captureError({ ...validEnvironmentFor(), TRUST_PROXY_HOPS: hops });
 
     expect(error.issues.map((issue) => issue.variable)).toEqual(['TRUST_PROXY_HOPS']);
