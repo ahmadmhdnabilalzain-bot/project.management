@@ -7,7 +7,7 @@ This file maps every item of the owner's blueprint (ledger L-014) to the module 
 | BP ID | Item | Module spec | Release | Status |
 | --- | --- | --- | --- | --- |
 | BP-1.1.1 | Main Contractors / EPC Contractors | [01](modules/01-platform-core.md) | R1 | specified |
-| BP-1.1.2 | Subcontractors (MEP, Facade, Fit-Out, Civil) | [01](modules/01-platform-core.md) | R1, R2 | specified |
+| BP-1.1.2 | Subcontractors (MEP, Facade, Fit-Out, Civil) | [01](modules/01-platform-core.md) | R1 | specified |
 | BP-1.1.3 | Real Estate Developers / Clients | [01](modules/01-platform-core.md) | R1 | specified |
 | BP-1.1.4 | Engineering Consultants / PMC | [01](modules/01-platform-core.md) | R1 | specified |
 | BP-1.2.1 | Company / Group Level | [01](modules/01-platform-core.md) | R1, R3, R4 | specified |
