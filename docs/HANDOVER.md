@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-07, late night. Since the last update, 43 PRs have merged, from #42 to #109. Main now holds every R1 module design except a few under review, ADR-0014 to ADR-0018, the API core with the policy service, outbox, attachments slice 1 and NumberingService, the web frame with the demo deployment and Helm chart, and the R1 scope sign-off list. The owner added L-051: the interface follows the owner's MubinFlow app, and the product is named "MubinFlow - Project Management". The binding technical rulings now live in `docs/design/RULINGS.md`. Leading session: `session_01VEtrwmMHAftPqPrYpHp3np`.
+**Last updated:** 2026-12-07, late night (active work refreshed after L-052 and L-053). Since the last update, 43 PRs have merged, from #42 to #109. Main now holds every R1 module design except a few under review, ADR-0014 to ADR-0018, the API core with the policy service, outbox, attachments slice 1 and NumberingService, the web frame with the demo deployment and Helm chart, and the R1 scope sign-off list. The owner added L-051: the interface follows the owner's MubinFlow app, and the product is named "MubinFlow - Project Management". The binding technical rulings now live in `docs/design/RULINGS.md`. Leading session: `session_01VEtrwmMHAftPqPrYpHp3np`.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -87,26 +87,26 @@ Status words: MERGE (approved, merge on green), FIX (findings sent, worker pushi
 
 | Item | Owner (model) | Branch / PR | Status |
 | --- | --- | --- | --- |
-| Platform idempotency and optimistic concurrency | session `session_01VEtrwksAyaBsWQF5GdbJwq` (Sonnet) | #107 | FIX: renumber to 0007, journal test |
-| Outbox DLQ hardening (follow-up to merged #103) | session `session_01VEtrwk4821gvvD1639BRLP` (Sonnet) | new PR | BRIEFED |
-| Handover readiness and taking-over certificate | session `session_01VEtrwnu2uYjaURp7b7vXkK` (Sonnet) | #106 | FIX: GRT siblings for subcontractor rounds until forwarded |
-| Client decisions log and owner Monday brief | session `session_01VEtrwnbMXuTKGkTon8gzh8` (Sonnet) | #104 | FIX: `pm_decisions_job` role for the consumers |
-| Material samples and approved-sample gallery | session `session_01VEtrwmDgWu1AGigWBraPwc` (Sonnet) | #94 | FIX: non-unique `deviation_id` index |
-| Staff documents follow-ups (non-blocking items from merged #93) | session `session_01VEtrwk5dnu6Jxu1PjPCqSX` (Sonnet) | new PR | BRIEFED |
-| Project stages and tender | session `session_01VEtrwjjZoo2U3YETHChXGc` (Sonnet) | #92 | FIX: bid disposition column, definer-owned opening, tender lock on every writer |
-| HSE incidents | session `session_01VEtrwnkC68MdxnoVWXTznQ` (Sonnet) | #91 | FIX: employer participant key, no `tenant_isolation` on PRV tables |
-| Plant and equipment hire | session `session_01VEtrwnCAX5QU1Rvvbo6eB6` (Sonnet) | #90 | FIX: job roles under R10, non-party CON writes, restrictive `visible_plant` |
-| ADR-0019 backup, DR and data lifecycle | session `session_01VEtrwmRh5VpXbgxgV1HHcD` (Sonnet) | #73 | MERGE: merge main for the ADR sequence |
-| ADR-0020 in-app chat | session `session_01VEtrwnpATZVNUBWmZfQWrf` (Sonnet) | #66 | MERGE after #73 |
+| Platform idempotency and optimistic concurrency, plus the numbering test teardown fix | session `session_01VEtrwksAyaBsWQF5GdbJwq` (Sonnet) | #107 | REVIEW at 5d13cd5; teardown fix for main's flaky `test` job pushing |
+| Outbox DLQ hardening | session `session_01VEtrwk4821gvvD1639BRLP` (Sonnet) | #117 | draft, in progress |
+| Handover readiness and taking-over certificate | session `session_01VEtrwnu2uYjaURp7b7vXkK` (Sonnet) | #106 | REVIEW at 811b4c0; Q-14 open |
+| Client decisions log and owner Monday brief | session `session_01VEtrwnbMXuTKGkTon8gzh8` (Sonnet) | #104 | REVIEW at 2ed326f |
+| Material samples and approved-sample gallery | session `session_01VEtrwmDgWu1AGigWBraPwc` (Sonnet) | #94 | REVIEW at 1c00fe0 |
+| Project stages and tender | session `session_01VEtrwjjZoo2U3YETHChXGc` (Sonnet) | #92 | REVIEW at 92106c4 |
+| Plant and equipment hire | session `session_01VEtrwnCAX5QU1Rvvbo6eB6` (Sonnet) | #90 | REVIEW at 67903d8 |
+| ADR-0020 in-app chat | session `session_01VEtrwnpATZVNUBWmZfQWrf` (Sonnet) | #66 | REVIEW at df5ee94 |
+| `/api` prefix for every API route | session `session_01VEtrwn3mypyHEAzTyeDdya` (Sonnet) | #111 | REVIEW at da56719 |
+| Catalogue v3 permission sweep | session `session_01VEtrwnoHdUL2YgHqpwwyom` (Sonnet) | #113 | REVIEW at 8d64e79; four leader decisions pending |
+| Project assistant design | session `session_01VEtrwjQg16caA4hH67EsBZ` (Sonnet) | #116 | REVIEW at fa07063; rulings O-1 to O-6 pending |
+| AI review hints design | session `session_01VEtrwiviza7xzQu8P3w4wx` (Sonnet) | #115 | REVIEW at 27af90e |
+| HSE core design (spec 04) | session `session_01VEtrwjKd8zJvU83akfUrHH` (Sonnet) | #110 | FIX: GRT team members, `hse_inspections` class, permit lifecycle, lock order |
+| Client IP only on security log lines (ADR-0018 O6) | session `session_01VEtrwk5dnu6Jxu1PjPCqSX` (Sonnet) | new PR | BRIEFED |
+| Device attendance design: ADR-0010 Amendment 1, specs 06 and 04, `06-site-attendance.md` (L-053) | session `session_01VEtrwkAFs884UyAs3TUEZ4` (Sonnet) | new PR | BRIEFED |
+| Device attendance code slice 1: registry, enrolment, signed ingest (L-053) | session `session_01VEtrwjtULN42h4ajesg7Zo` (Sonnet) | new PR | BRIEFED; slice 2 after the design and the scope platform |
 | Auth-session BFF slice 1 | session `session_01VEtrwj29vJYUWxvsMwKWH9` (Sonnet) | new PR | BRIEFED (migration 0008) |
-| `/api` prefix for every API route | session `session_01VEtrwn3mypyHEAzTyeDdya` (Sonnet) | new PR | BRIEFED |
-| ADR-0014 engine slice 1 | session `session_01VEtrwnnE8D5hXz8EhfBbBK` (Sonnet) | new PR | BRIEFED |
-| Attachments slice 2 | session `session_01VEtrwjA6fEZcvmEoh81E4S` (Sonnet) | new PR | BRIEFED |
-| Catalogue v3 permission sweep | session `session_01VEtrwnoHdUL2YgHqpwwyom` (Sonnet) | new PR | BRIEFED |
-| Project assistant design | session `session_01VEtrwjQg16caA4hH67EsBZ` (Sonnet) | new PR | BRIEFED |
-| HSE core design (spec 04) | session `session_01VEtrwjKd8zJvU83akfUrHH` (Sonnet) | new PR | BRIEFED |
-| AI review hints design | session `session_01VEtrwiviza7xzQu8P3w4wx` (Sonnet) | new PR | BRIEFED |
-| MubinFlow theme port (L-051) | in-process worker (Sonnet) | local `wip/mubinflow-theme` | in progress; lands through the leader branch |
+| ADR-0014 engine slice 1, after the party grant tables | session `session_01VEtrwnnE8D5hXz8EhfBbBK` (Sonnet) | new PR | BRIEFED |
+| Scope platform, then attachments slice 2a | session `session_01VEtrwjA6fEZcvmEoh81E4S` (Sonnet) | new PR | BRIEFED |
+| MubinFlow theme port (L-051) | in-process worker (Sonnet) | local commit 931d5f0 in an agent worktree | independent review running; lands as its own leader PR after #114 |
 
 In-process workers live in this leader session's git worktrees (`.claude/worktrees/`). If this session ends, re-dispatch their tasks. Committed `wip/*` work is lost unless it was pushed through a PR.
 
