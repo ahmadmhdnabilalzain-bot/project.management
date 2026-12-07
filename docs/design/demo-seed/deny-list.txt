@@ -1,0 +1,51 @@
+# Names of real UAE developers, contractors, consultants and authorities that
+# must never appear in the demo dataset (the owner gave several as examples).
+# One name per line, matched case-insensitively as whole words anywhere in the
+# dataset. Lines starting with # are comments. Add names freely, never remove.
+Emaar
+Aldar
+Damac
+Nakheel
+Meraas
+Sobha
+Azizi
+Danube
+Binghatti
+Omniyat
+Ellington
+Dubai Properties
+Dubai Holding
+Turner
+Arabtec
+Drake and Scull
+Drake & Scull
+Al Naboodah
+Khansaheb
+Al Futtaim
+Ghantoot
+Besix
+Samsung C&T
+Larsen
+Hill International
+Atkins
+AECOM
+Parsons
+Mace
+Dar Al-Handasah
+Khatib and Alami
+Khatib & Alami
+NORR
+Buro Happold
+Arup
+WSP
+Gensler
+Foster
+DEWA
+RTA
+RERA
+Etisalat
+Dubai Municipality
+Trakhees
+Dubai Civil Defence
+Abu Dhabi Civil Defence
+ADDC
