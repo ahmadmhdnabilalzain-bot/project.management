@@ -83,4 +83,66 @@ describe('loadConfig', () => {
     expect(error.issues).toHaveLength(1);
     expect(error.issues[0]?.problem).not.toBe('is required but not set');
   });
+
+  it('defaults the readiness timeout to 2000 ms and validates its range', () => {
+    expect(loadConfig(validEnvironment).readinessTimeoutMs).toBe(2000);
+    expect(
+      captureError({ ...validEnvironment, READINESS_TIMEOUT_MS: '5' }).issues[0]?.variable,
+    ).toBe('READINESS_TIMEOUT_MS');
+  });
+});
+
+describe('production configuration guard', () => {
+  const production = { NODE_ENV: 'production' } as const;
+
+  it('accepts the runtime role with a real password, including on localhost', () => {
+    expect(() =>
+      loadConfig({ ...production, DATABASE_URL: 'postgres://pm_app:S3cure-pw@localhost:5432/pm' }),
+    ).not.toThrow();
+  });
+
+  it('rejects the migration owner role', () => {
+    const error = captureError({
+      ...production,
+      DATABASE_URL: 'postgres://pm_migrator:S3cure-pw@db.internal:5432/pm',
+    });
+
+    expect(error.issues).toEqual([
+      {
+        variable: 'DATABASE_URL',
+        problem: expect.stringContaining('migration owner role') as unknown,
+      },
+    ]);
+  });
+
+  it.each(['pm_app_dev', 'pm_migrator_dev', 'postgres_dev'])(
+    'rejects the development default password %s',
+    (password) => {
+      const error = captureError({
+        ...production,
+        DATABASE_URL: `postgres://pm_app:${password}@db.internal:5432/pm`,
+      });
+
+      expect(error.issues[0]?.problem).toContain('development default password');
+    },
+  );
+
+  it('never echoes the offending value in the error', () => {
+    const error = captureError({
+      ...production,
+      DATABASE_URL: 'postgres://pm_migrator:pm_migrator_dev@db.internal:5432/pm',
+    });
+
+    expect(error.message).not.toContain('pm_migrator_dev');
+    expect(error.message).not.toContain('db.internal');
+  });
+
+  it('allows the same URL outside production', () => {
+    expect(() =>
+      loadConfig({
+        NODE_ENV: 'development',
+        DATABASE_URL: 'postgres://pm_migrator:pm_migrator_dev@localhost:5432/pm',
+      }),
+    ).not.toThrow();
+  });
 });
