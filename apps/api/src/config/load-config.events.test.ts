@@ -85,7 +85,11 @@ describe('event transport configuration (ADR-0013)', () => {
   });
 
   it('refuses the development relay password and the migration owner in production', () => {
-    const production = { ...base, NODE_ENV: 'production' } as const;
+    const production = {
+      ...base,
+      NODE_ENV: 'production',
+      DEPLOYMENT_PROFILE: 'production',
+    } as const;
 
     expect(
       problems({

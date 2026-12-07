@@ -41,7 +41,11 @@ describe('loadConfig', () => {
   });
 
   it('disables Swagger UI in production', () => {
-    const config = loadConfig({ ...validEnvironment, NODE_ENV: 'production' });
+    const config = loadConfig({
+      ...validEnvironment,
+      NODE_ENV: 'production',
+      DEPLOYMENT_PROFILE: 'production',
+    });
 
     expect(config.isProduction).toBe(true);
     expect(config.swaggerUiEnabled).toBe(false);
@@ -113,7 +117,7 @@ describe('TRUST_PROXY_HOPS', () => {
 });
 
 describe('production configuration guard', () => {
-  const production = { NODE_ENV: 'production' } as const;
+  const production = { NODE_ENV: 'production', DEPLOYMENT_PROFILE: 'production' } as const;
   const runtimeUrl = 'postgres://pm_app:S3cure-pw@db.internal:5432/pm';
 
   it('accepts the runtime role with a real password, including on localhost', () => {
@@ -214,6 +218,62 @@ describe('DEPLOYMENT_PROFILE', () => {
     const error = captureError({ ...validEnvironmentFor(), DEPLOYMENT_PROFILE: profile });
 
     expect(error.issues.map((issue) => issue.variable)).toEqual(['DEPLOYMENT_PROFILE']);
+  });
+});
+
+describe('DEPLOYMENT_PROFILE in production', () => {
+  const production = {
+    ...validEnvironment,
+    DATABASE_URL: 'postgres://pm_app:S3cure-pw@db.internal:5432/pm',
+    NODE_ENV: 'production',
+  } as const;
+
+  it('refuses to start when NODE_ENV=production and the profile is not set', () => {
+    const error = captureError(production);
+
+    expect(error.issues).toHaveLength(1);
+    expect(error.issues[0]?.variable).toBe('DEPLOYMENT_PROFILE');
+  });
+
+  it('says why and what to set, instead of a generic "required" message', () => {
+    const error = captureError(production);
+    const problem = error.issues[0]?.problem ?? '';
+
+    expect(problem).toContain('NODE_ENV=production');
+    expect(problem).toContain('local, demo, production');
+    expect(problem).not.toBe('is required but not set');
+    expect(error.message).toContain('DEPLOYMENT_PROFILE');
+  });
+
+  it.each(['', ' '])('refuses a blank profile (%j) in production', (profile) => {
+    const error = captureError({ ...production, DEPLOYMENT_PROFILE: profile });
+
+    expect(error.issues.map((issue) => issue.variable)).toEqual(['DEPLOYMENT_PROFILE']);
+  });
+
+  it.each(['demo', 'production'])('starts with an explicit %s profile', (profile) => {
+    expect(loadConfig({ ...production, DEPLOYMENT_PROFILE: profile }).deploymentProfile).toBe(
+      profile,
+    );
+  });
+
+  it('does not require the profile outside production', () => {
+    expect(loadConfig({ ...validEnvironment, NODE_ENV: 'development' }).deploymentProfile).toBe(
+      'local',
+    );
+    expect(loadConfig({ ...validEnvironment, NODE_ENV: 'test' }).deploymentProfile).toBe('local');
+  });
+
+  it('reports the missing profile together with other production problems', () => {
+    const error = captureError({
+      ...production,
+      DATABASE_URL: 'postgres://pm_migrator:S3cure-pw@db.internal:5432/pm',
+    });
+
+    expect(error.issues.map((issue) => issue.variable).sort()).toEqual([
+      'DATABASE_URL',
+      'DEPLOYMENT_PROFILE',
+    ]);
   });
 });
 

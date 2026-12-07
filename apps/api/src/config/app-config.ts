@@ -31,7 +31,12 @@ const baseEnvSchema = z.object({
   PORT: integerVariable(1, 65535).default(3000),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
   APP_VERSION: z.string().min(1).default('0.0.0-dev'),
-  DEPLOYMENT_PROFILE: z.enum(DEPLOYMENT_PROFILES).default('local'),
+  /**
+   * Optional outside production (then `local`). In production it MUST be set explicitly:
+   * the container image bakes in NODE_ENV=production, so a silent default would run a
+   * production deployment as `local`. Enforced in the refinement below.
+   */
+  DEPLOYMENT_PROFILE: z.enum(DEPLOYMENT_PROFILES).optional(),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   /**
    * Schema-owner URL for the migration step only. Declared so production can REFUSE it:
@@ -115,6 +120,13 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
   }
   if (env.NODE_ENV !== 'production') {
     return;
+  }
+  if (env.DEPLOYMENT_PROFILE === undefined) {
+    context.addIssue({
+      code: 'custom',
+      path: ['DEPLOYMENT_PROFILE'],
+      message: `must be set explicitly when NODE_ENV=production (one of: ${DEPLOYMENT_PROFILES.join(', ')}); there is no default in production`,
+    });
   }
   if (env.DATABASE_MIGRATION_URL !== undefined) {
     context.addIssue({
@@ -243,7 +255,7 @@ export function toAppConfig(env: Env): AppConfig {
     version: env.APP_VERSION,
     nodeEnv: env.NODE_ENV,
     isProduction,
-    deploymentProfile: env.DEPLOYMENT_PROFILE,
+    deploymentProfile: env.DEPLOYMENT_PROFILE ?? 'local',
     logLevel: env.LOG_LEVEL,
     server: { host: env.HOST, port: env.PORT },
     swaggerUiEnabled: !isProduction,
