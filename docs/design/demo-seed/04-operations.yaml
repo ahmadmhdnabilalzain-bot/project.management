@@ -55,7 +55,7 @@ meetings:
 actions:
   - id: 'act-101'
     code: 'ACT-FC-101'
-    title: 'Resolve ceiling height conflict at the L12 corridor (RFI-FC-031)'
+    title: 'Resolve ceiling height conflict at the L7 corridor (RFI-FC-031)'
     origin_meeting: 'mtg-014'
     owner: 'u-anouk'
     due_day: -1
@@ -64,7 +64,7 @@ actions:
     closed_day: null
   - id: 'act-102'
     code: 'ACT-FC-102'
-    title: 'Complete the MEP first fix in the L12 to L14 ceiling void and book the inspection'
+    title: 'Complete the MEP first fix in the L7 to L9 ceiling void and book the inspection'
     origin_meeting: 'mtg-014'
     owner: 'u-reema'
     due_day: 3
@@ -119,7 +119,7 @@ actions:
 inspections:
   - id: 'wir-201'
     number: 'WIR-FC-201'
-    title: 'L20 slab reinforcement'
+    title: 'L10 roof slab reinforcement'
     status: 'closed'
     requested_by: 'u-dina'
     inspector: 'u-salma'
@@ -127,7 +127,7 @@ inspections:
     outcome: 'pass'
   - id: 'wir-202'
     number: 'WIR-FC-202'
-    title: 'L13 blockwork and door frames'
+    title: 'L8 blockwork and door frames'
     status: 'inspected'
     requested_by: 'u-dina'
     inspector: 'u-salma'
@@ -135,7 +135,7 @@ inspections:
     outcome: 'pass_with_comments'
   - id: 'wir-203'
     number: 'WIR-FC-203'
-    title: 'L14 waterproofing, wet areas'
+    title: 'L9 waterproofing, wet areas'
     status: 'inspected'
     requested_by: 'u-dina'
     inspector: 'u-salma'
@@ -143,7 +143,7 @@ inspections:
     outcome: 'fail'
   - id: 'wir-204'
     number: 'WIR-FC-204'
-    title: 'MEP ceiling void, L12 to L14'
+    title: 'MEP ceiling void, L7 to L9'
     status: 'scheduled'
     requested_by: 'u-dina'
     inspector: 'u-salma'
@@ -151,7 +151,7 @@ inspections:
     outcome: null
   - id: 'wir-205'
     number: 'WIR-FC-205'
-    title: 'L15 electrical first fix'
+    title: 'L10 electrical first fix'
     status: 'scheduled'
     requested_by: 'u-dina'
     inspector: 'u-salma'
@@ -159,7 +159,7 @@ inspections:
     outcome: null
   - id: 'wir-206'
     number: 'WIR-FC-206'
-    title: 'L21 slab reinforcement'
+    title: 'L9 slab reinforcement'
     status: 'submitted'
     requested_by: 'u-dina'
     inspector: 'u-salma'
@@ -167,7 +167,7 @@ inspections:
     outcome: null
 deliveries:
   - id: 'dl-001'
-    material: 'Acoustic ceiling tiles, L12 to L14'
+    material: 'Acoustic ceiling tiles, L7 to L9'
     supplier_company: 'sup-coral-boards'
     buyer_company: 'dom-meadowlark-ceilings'
     expected_day: -1
@@ -196,14 +196,14 @@ deliveries:
   - id: 'dl-004'
     material: 'Chilled water pipe DN100'
     supplier_company: 'sup-tidewater-electrical'
-    buyer_company: 'dom-palmcool-mep'
+    buyer_company: 'mep-palmcool'
     expected_day: -10
     received_day: -10
     status: 'received'
     quantity: 420
     unit: 'm'
   - id: 'dl-005'
-    material: 'Apartment door frames, L13'
+    material: 'Apartment door frames, L8'
     supplier_company: 'sup-coral-boards'
     buyer_company: 'gc-ironbark'
     expected_day: -3
@@ -248,14 +248,14 @@ tasks:
     priority: 'medium'
     linked_ref: 'submittals:sub-009'
   - id: 'tsk-006'
-    title: 'Inspect the MEP ceiling void, L12 to L14'
+    title: 'Inspect the MEP ceiling void, L7 to L9'
     assignee: 'u-salma'
     due_day: 2
     status: 'open'
     priority: 'high'
     linked_ref: 'inspections:wir-204'
   - id: 'tsk-007'
-    title: 'Re-inspect L14 wet area waterproofing after repair'
+    title: 'Re-inspect L9 wet area waterproofing after repair'
     assignee: 'u-dina'
     due_day: 3
     status: 'open'
@@ -276,7 +276,7 @@ tasks:
     priority: 'high'
     linked_ref: 'deliveries:dl-002'
   - id: 'tsk-010'
-    title: 'Re-order door frames for L13'
+    title: 'Re-order door frames for L8'
     assignee: 'u-moussa'
     due_day: 4
     status: 'open'
@@ -297,7 +297,7 @@ tasks:
     priority: 'high'
     linked_ref: 'submittals:sub-010'
   - id: 'tsk-013'
-    title: 'Review the L21 slab reinforcement inspection request'
+    title: 'Review the L9 slab reinforcement inspection request'
     assignee: 'u-ibrahim'
     due_day: 1
     status: 'open'
@@ -311,7 +311,7 @@ tasks:
     priority: 'medium'
     linked_ref: 'milestones:ms-mep-first-fix'
   - id: 'tsk-015'
-    title: 'Clear the ceiling grid for L12 once the void inspection passes'
+    title: 'Clear the ceiling grid for L7 once the void inspection passes'
     assignee: 'u-joon'
     due_day: 5
     status: 'open'
@@ -319,7 +319,7 @@ tasks:
     linked_ref: 'inspections:wir-204'
 blockers:
   - id: 'blk-001'
-    title: 'L12 to L14 ceiling is not ready, so the CCTV first fix cannot start'
+    title: 'L7 to L9 ceiling is not ready, so the CCTV first fix cannot start'
     blocked_company: 'nsc-sentinel-vision'
     blocked_ref: 'work_packages:wp-security-elv'
     blocking_company: 'dom-meadowlark-ceilings'
@@ -328,18 +328,18 @@ blockers:
     needed_by_day: 12
     status: 'open'
     severity: 'high'
-    impact: 'CCTV first fix on L12 to L14 starts at the earliest 6 days after the ceiling grid closes.'
+    impact: 'CCTV first fix on L7 to L9 starts at the earliest 6 days after the ceiling grid closes.'
   - id: 'blk-002'
     title: 'The MEP ceiling void inspection must pass before the ceiling can close'
     blocked_company: 'dom-meadowlark-ceilings'
     blocked_ref: 'work_packages:wp-ceilings'
-    blocking_company: 'dom-palmcool-mep'
+    blocking_company: 'mep-palmcool'
     blocking_ref: 'inspections:wir-204'
     raised_day: -5
     needed_by_day: 2
     status: 'open'
     severity: 'high'
-    impact: 'Ceiling grid on L12 to L14 cannot be closed until the inspection passes.'
+    impact: 'Ceiling grid on L7 to L9 cannot be closed until the inspection passes.'
   - id: 'blk-003'
     title: 'The CCTV submittal is held by open ceiling comments'
     blocked_company: 'nsc-sentinel-vision'
@@ -361,7 +361,7 @@ blockers:
     needed_by_day: 6
     status: 'open'
     severity: 'medium'
-    impact: 'Conduit is needed before cable pulling on L12.'
+    impact: 'Conduit is needed before cable pulling on L7.'
   - id: 'blk-005'
     title: 'Civil defence panel location was unclear on L1'
     blocked_company: 'gc-ironbark'
