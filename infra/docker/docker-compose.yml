@@ -4,8 +4,10 @@
 # LOCAL DEFAULTS for a throwaway laptop environment; real environments get
 # generated values from their own infrastructure, never from this file.
 #
-# Image tags are pinned to exact versions (verified against the registries);
-# bump them deliberately in a PR, never with `latest`.
+# Images are pinned to an exact tag AND a sha256 digest (the multi-arch index
+# digest, verified against the registry). The tag is for humans; the digest is
+# what is pulled. Dependabot (docker ecosystem) proposes bumps, and the
+# image-scan CI job (Trivy) gates them. Never use `latest`.
 
 name: pm
 
@@ -13,7 +15,7 @@ services:
   # Port 5432. Roles and database are created by postgres/init/01-roles.sql,
   # the same script the integration tests run.
   postgres:
-    image: postgres:18.7-alpine
+    image: postgres:18.7-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres_dev
@@ -33,7 +35,7 @@ services:
 
   # Port 6379. Queues, schedules and SLA timers (BullMQ).
   valkey:
-    image: valkey/valkey:9.2.1-alpine
+    image: valkey/valkey:9.2.1-alpine@sha256:89a978dab433c98ba6dfcd06cb94a8adb57ccc465306d35e4e03bd3ce5083b66
     ports:
       - "127.0.0.1:6379:6379"
     volumes:
@@ -47,7 +49,7 @@ services:
   # S3 API on 9000, web console on 9001. Upstream stopped publishing official
   # MinIO images; this is a community build of the same server (see PR notes).
   minio:
-    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
     command: ["server", "/data", "--console-address", ":9001"]
     environment:
       MINIO_ROOT_USER: minio_dev
@@ -69,7 +71,7 @@ services:
   # PKCE client `pm-web` (redirects to the Vite dev port only) and one DEV-ONLY test user.
   # An existing realm is never overwritten; wipe the keycloak_data volume to re-import.
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.2
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43
     command: ["start-dev", "--import-realm"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
@@ -95,7 +97,7 @@ services:
 
   # SMTP on 1025, web UI on 8025. Catches all outgoing mail locally.
   mailpit:
-    image: axllent/mailpit:v1.34.1
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
     ports:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
@@ -107,7 +109,7 @@ services:
 
   # HTTP API on host port 3001 (container 3000), so it does not clash with the API on 3000.
   gotenberg:
-    image: gotenberg/gotenberg:9.8.0
+    image: gotenberg/gotenberg:9.12.0@sha256:656d0a5d892ae228756cbbcddb7d17065ced9d2de7d030c91f72bcb77bb73fcf
     ports:
       - "127.0.0.1:3001:3000"
     healthcheck:
