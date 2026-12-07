@@ -454,7 +454,9 @@ const result = await idempotency.execute(
   Returning a non-2xx value or a larger body throws `IdempotentResponseNotStorableError`.
 - Your service needs a variant that runs inside a given tenant transaction (`createNodeIn` in
   project-structure is the example). Do not open a second transaction inside `work`.
-- The key is scoped to tenant and user. The same key with another method, route template, path value
+- The key is scoped to tenant and user. Tenant isolation is the RLS policy; the per-user scope rests on the
+  query predicate and the primary key (the policy is tenant-only), and `test/idempotency.integration.test.ts`
+  covers it. The same key with another method, route template, path value
   or body is `422 IDEMPOTENCY_KEY_REUSED`. A duplicate that waits longer than the lock timeout
   (2 seconds) is `409 IDEMPOTENCY_IN_PROGRESS`: set `Retry-After` from `error.retryAfterSeconds`.
 - Keys and fingerprints are replay credentials: log them with `redactKey` or not at all.
@@ -472,6 +474,8 @@ const result = await idempotency.execute(
    `assertRowVersionMatches(expected, record.rowVersion)` (`409 STALE_VERSION`). Repeat the check in the
    `UPDATE ... WHERE row_version = $expected` and treat zero rows as a lost race.
 4. Never accept a version in a request body.
+5. A rename that changes a node's code rewrites the path of every descendant, so the trigger bumps `row_version`, and
+   therefore the ETag, of each of them. Clients should expect a stale ETag on descendants after an ancestor rename.
 
 ### Troubleshooting
 
