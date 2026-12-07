@@ -58,16 +58,19 @@ describe('parseAuditEvent', () => {
 
 describe('canonical forms', () => {
   it('lowercases UUIDs', () => {
+    // Letters, not only digits: digits survive toLowerCase and would make this test vacuous.
+    const upperActor = 'AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA';
+    const upperRecord = 'BBBBBBBB-BBBB-4BBB-8BBB-BBBBBBBBBBBB';
     const event = parseAuditEvent({
       actorType: 'user',
-      actorId: ACTOR.toUpperCase(),
+      actorId: upperActor,
       action: 'a.b',
       recordType: 'document',
-      recordId: RECORD.toUpperCase(),
+      recordId: upperRecord,
     });
 
-    expect(event.actorId).toBe(ACTOR);
-    expect(event.recordId).toBe(RECORD);
+    expect(event.actorId).toBe('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+    expect(event.recordId).toBe('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
   });
 
   it.each([

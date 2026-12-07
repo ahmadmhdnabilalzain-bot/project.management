@@ -40,9 +40,11 @@ export interface VerifyChainOptions {
    */
   readonly fromSeq?: number;
   readonly logger?: AuditLogSink;
+  /** Rows read per query. Defaults to {@link DEFAULT_PAGE_SIZE}; tests lower it to cross page boundaries. */
+  readonly pageSize?: number;
 }
 
-const PAGE_SIZE = 1000;
+export const DEFAULT_PAGE_SIZE = 1000;
 const FIRST_SEQ = 1;
 
 /**
@@ -57,14 +59,16 @@ export class ChainVerifier {
   private expectedSeq: number;
   private expectedPrevHash: string;
   private headSeq: number;
+  private readonly tenantId: string;
 
   constructor(
-    private readonly tenantId: string,
+    tenantId: string,
     start: { readonly nextSeq: number; readonly prevHash: string } = {
       nextSeq: FIRST_SEQ,
       prevHash: AUDIT_GENESIS_HASH,
     },
   ) {
+    this.tenantId = tenantId.toLowerCase();
     this.expectedSeq = start.nextSeq;
     this.expectedPrevHash = start.prevHash;
     this.headSeq = start.nextSeq - 1;
@@ -79,7 +83,7 @@ export class ChainVerifier {
       // The first missing seq is where the chain breaks.
       return { brokenAtSeq: this.expectedSeq, reason: 'seq_gap' };
     }
-    if (row.tenantId !== this.tenantId) {
+    if (row.tenantId.toLowerCase() !== this.tenantId) {
       return { brokenAtSeq: row.seq, reason: 'tenant_mismatch' };
     }
     if (row.prevHash !== this.expectedPrevHash) {
@@ -105,11 +109,15 @@ export class ChainVerifier {
  */
 export async function verifyChain(
   transaction: TenantTransaction,
-  tenantId: string,
+  tenantIdInput: string,
   options: VerifyChainOptions = {},
 ): Promise<ChainVerification> {
+  // Rows come back from Postgres in lowercase; normalise once so an operator's
+  // uppercase UUID does not raise a false `tenant_mismatch`.
+  const tenantId = tenantIdInput.toLowerCase();
   const fromSeq = options.fromSeq ?? FIRST_SEQ;
-  const outcome = await readAndVerify(transaction, tenantId, fromSeq);
+  const pageSize = options.pageSize ?? DEFAULT_PAGE_SIZE;
+  const outcome = await readAndVerify(transaction, tenantId, fromSeq, pageSize);
   if (outcome.ok) {
     options.logger?.info(
       {
@@ -140,6 +148,7 @@ async function readAndVerify(
   transaction: TenantTransaction,
   tenantId: string,
   fromSeq: number,
+  pageSize: number,
 ): Promise<ChainVerification> {
   let verifier: ChainVerifier;
   if (fromSeq <= FIRST_SEQ) {
@@ -155,34 +164,35 @@ async function readAndVerify(
     verifier = new ChainVerifier(tenantId, { nextSeq: fromSeq, prevHash: predecessor.hash });
   }
 
-  return verifyPages(transaction, tenantId, verifier, fromSeq - 1);
+  return verifyPages(transaction, tenantId, verifier, fromSeq - 1, pageSize);
 }
 
-/** Reads one page after `afterSeq`, checks it, and recurses until the chain ends. */
+/** Reads pages after `afterSeq`, checking each row, until the chain ends or breaks. */
 async function verifyPages(
   transaction: TenantTransaction,
   tenantId: string,
   verifier: ChainVerifier,
-  afterSeq: number,
+  startAfterSeq: number,
+  pageSize: number,
 ): Promise<ChainVerification> {
-  const page = await transaction
-    .select()
-    .from(auditEvents)
-    .where(and(eq(auditEvents.tenantId, tenantId), gt(auditEvents.seq, afterSeq)))
-    .orderBy(asc(auditEvents.seq))
-    .limit(PAGE_SIZE);
-  let failure: ReturnType<ChainVerifier['accept']>;
-  // `some` stops at the first failing row.
-  page.some((row) => {
-    failure = verifier.accept({ ...row, actorType: row.actorType as AuditActorType });
-    return failure !== undefined;
-  });
-  if (failure !== undefined) {
-    return { ok: false, ...failure };
+  let afterSeq = startAfterSeq;
+  for (;;) {
+    const page = await transaction
+      .select()
+      .from(auditEvents)
+      .where(and(eq(auditEvents.tenantId, tenantId), gt(auditEvents.seq, afterSeq)))
+      .orderBy(asc(auditEvents.seq))
+      .limit(pageSize);
+    for (const row of page) {
+      const failure = verifier.accept({ ...row, actorType: row.actorType as AuditActorType });
+      if (failure !== undefined) {
+        return { ok: false, ...failure };
+      }
+    }
+    const last = page.at(-1);
+    if (last === undefined || page.length < pageSize) {
+      return { ok: true, ...verifier.result() };
+    }
+    afterSeq = last.seq;
   }
-  const last = page.at(-1);
-  if (last === undefined || page.length < PAGE_SIZE) {
-    return { ok: true, ...verifier.result() };
-  }
-  return verifyPages(transaction, tenantId, verifier, last.seq);
 }

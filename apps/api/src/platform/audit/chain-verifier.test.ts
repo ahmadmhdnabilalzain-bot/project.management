@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AUDIT_GENESIS_HASH, computeEventHash, type AuditChainFields } from './audit-hash.js';
-import { ChainVerifier, type StoredAuditRow } from './chain-verifier.js';
+import { ChainVerifier, verifyChain, type StoredAuditRow } from './chain-verifier.js';
+import type { TenantTransaction } from '../database/tenant-transaction.js';
 
 const TENANT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const CHAIN_LENGTH = 5;
@@ -126,5 +127,89 @@ describe('ChainVerifier', () => {
 
     expect(failures.every((failure) => failure === undefined)).toBe(true);
     expect(verifier.result().headSeq).toBe(CHAIN_LENGTH);
+  });
+});
+
+/**
+ * A stand-in for the tenant transaction that serves the rows page by page, in the
+ * order the verifier asks. It records each requested page size.
+ */
+function fakeTransaction(rows: readonly StoredAuditRow[]) {
+  const limits: number[] = [];
+  let cursor = 0;
+  const builder = {
+    from: () => builder,
+    where: () => builder,
+    orderBy: () => builder,
+    limit: (size: number) => {
+      limits.push(size);
+      const page = rows.slice(cursor, cursor + size);
+      cursor += size;
+      return Promise.resolve(page);
+    },
+  };
+  const transaction = { select: () => builder } as unknown as TenantTransaction;
+  return { transaction, limits };
+}
+
+describe('ChainVerifier tenant normalisation', () => {
+  it('accepts an uppercase tenant id for rows stored in lowercase', () => {
+    const rows = buildChain(CHAIN_LENGTH);
+    const verifier = new ChainVerifier(TENANT.toUpperCase());
+
+    expect(rows.map((row) => verifier.accept(row)).every((f) => f === undefined)).toBe(true);
+    expect(verifier.result().headSeq).toBe(CHAIN_LENGTH);
+  });
+});
+
+describe('verifyChain', () => {
+  it('reports an intact chain for an uppercase tenant id', async () => {
+    const rows = buildChain(CHAIN_LENGTH);
+    const { transaction } = fakeTransaction(rows);
+
+    const outcome = await verifyChain(transaction, TENANT.toUpperCase());
+
+    expect(outcome).toEqual({ ok: true, headSeq: CHAIN_LENGTH, headHash: rows[4]?.hash });
+  });
+
+  it('logs the normalised tenant id', async () => {
+    const entries: Record<string, unknown>[] = [];
+    const logger = {
+      info: (entry: Record<string, unknown>) => entries.push(entry),
+      error: (entry: Record<string, unknown>) => entries.push(entry),
+    };
+
+    await verifyChain(fakeTransaction(buildChain(2)).transaction, TENANT.toUpperCase(), { logger });
+
+    expect(entries[0]?.['tenantId']).toBe(TENANT);
+  });
+
+  it('reads across page boundaries and reports the real head', async () => {
+    const rows = buildChain(7);
+    const { transaction, limits } = fakeTransaction(rows);
+
+    const outcome = await verifyChain(transaction, TENANT, { pageSize: 3 });
+
+    expect(outcome).toEqual({ ok: true, headSeq: 7, headHash: rows[6]?.hash });
+    // Pages of 3, 3, then 1 (short page ends the loop).
+    expect(limits).toEqual([3, 3, 3]);
+  });
+
+  it('asks for one more page when the chain ends exactly on a page boundary', async () => {
+    const { transaction, limits } = fakeTransaction(buildChain(6));
+
+    const outcome = await verifyChain(transaction, TENANT, { pageSize: 3 });
+
+    expect(outcome.ok).toBe(true);
+    expect(limits).toEqual([3, 3, 3]);
+  });
+
+  it('detects a break that sits in the second page', async () => {
+    const rows = buildChain(7);
+    rows[4] = { ...rowAt(rows, 4), action: 'document.reject' };
+
+    const outcome = await verifyChain(fakeTransaction(rows).transaction, TENANT, { pageSize: 3 });
+
+    expect(outcome).toEqual({ ok: false, brokenAtSeq: 5, reason: 'hash_mismatch' });
   });
 });

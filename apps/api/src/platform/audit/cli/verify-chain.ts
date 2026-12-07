@@ -3,6 +3,7 @@ import { loadConfigFromProcess } from '../../../config/index.js';
 import { createPool } from '../../database/create-pool.js';
 import { Database } from '../../database/database.js';
 import { verifyChain } from '../chain-verifier.js';
+import { logFailure } from './log-failure.js';
 
 /**
  * `pnpm --filter @pm/api audit:verify <tenant-uuid> [fromSeq]`
@@ -35,7 +36,7 @@ async function main(): Promise<number> {
   const config = loadConfigFromProcess();
   const database = new Database(
     createPool(config.database, (error) => {
-      logger.error({ err: error }, 'Idle database client error');
+      logFailure(logger, error, 'Idle database client error');
     }),
   );
   try {
@@ -53,6 +54,6 @@ main()
     process.exitCode = code;
   })
   .catch((error: unknown) => {
-    pino({ messageKey: 'message' }).error({ err: error }, 'Audit verification could not run');
+    logFailure(pino({ messageKey: 'message' }), error, 'Audit verification could not run');
     process.exitCode = EXIT_ERROR;
   });

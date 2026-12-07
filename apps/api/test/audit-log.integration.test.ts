@@ -26,6 +26,7 @@ const TENANT_C = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const TENANT_D = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const TENANT_E = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 const TENANT_F = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+const TENANT_G = '99999999-9999-4999-8999-999999999999';
 const CONCURRENT_WRITERS = 50;
 const POOL_SIZE = 10;
 const TEMPORARY_SEQ = 100;
@@ -212,6 +213,25 @@ describe('audit chain', () => {
     expect(rows[1]?.prevHash).toBe(rows[0]?.hash);
     expect(rows[2]?.prevHash).toBe(rows[1]?.hash);
     expect(await verify(TENANT_B)).toEqual({ ok: true, headSeq: 3, headHash: rows[2]?.hash });
+  });
+
+  it('verifies an intact chain when the operator types the tenant id in uppercase', async () => {
+    await appendEvents(TENANT_B, 1);
+    const upper = TENANT_B.toUpperCase();
+
+    const result = await database.withTenant(TENANT_B, (tx) => verifyChain(tx, upper));
+
+    expect(result).toMatchObject({ ok: true });
+  });
+
+  it('verifies across page boundaries with a small page size', async () => {
+    await appendEvents(TENANT_G, 7);
+
+    const result = await database.withTenant(TENANT_G, (tx) =>
+      verifyChain(tx, TENANT_G, { pageSize: 3 }),
+    );
+
+    expect(result).toMatchObject({ ok: true, headSeq: 7 });
   });
 
   it('keeps one linear chain and a gapless seq under 50 concurrent writers', async () => {

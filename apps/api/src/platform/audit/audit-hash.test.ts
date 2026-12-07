@@ -8,6 +8,8 @@ import {
 import { canonicalJson, hashState } from './canonical-json.js';
 import { chainLockKey } from './audit-writer.js';
 
+// The golden vectors below come from an independent implementation. To regenerate or
+// check them, run `python3 apps/api/test/support/gen_audit_golden.py` (hashlib only).
 export const GOLDEN_EVENT: AuditChainFields = {
   id: '11111111-1111-4111-8111-111111111111',
   tenantId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
