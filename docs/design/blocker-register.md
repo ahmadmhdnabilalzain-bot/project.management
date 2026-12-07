@@ -47,6 +47,8 @@ A blocker is **site status** (L-039): who is stopped, by whom, where, since when
 | `blocking_org_id` | uuid | The responsible organisation. CHECK `blocked_org_id <> blocking_org_id` |
 | `proxy_org_id` | uuid NULL | Required when the blocking organisation is a record-only party (an authority, a lab, a master developer, L-040, L-042 to L-044). The participant that maintains that party's records (the main contractor) acts for it. NOT NULL then, enforced by the application from `ParticipantDirectory`, and by a CHECK that `proxy_org_id <> blocking_org_id` |
 | `reason_category` | text | CHECK in `preceding_work`, `information_missing`, `approval_pending`, `inspection_pending`, `permit_or_noc`, `material`, `manpower_or_equipment`, `third_party`, `safety_hold`, `other` |
+| `cause_class` | text | Who caused the delay (L-045). CHECK in `developer`, `consultant`, `contractor`, `subcontractor`, `supplier`, `authority`, `weather`, `unknown`. For a blocker it is derived at raise from the blocking organisation's party class (the participant's class). When the blocking party is a record-only authority it is `authority`. `weather` is for delay records that have no blocking organisation (section 2.7). It is **evidence of cause only**: it never decides who is entitled to time or money. That is decided in the EOT record, never by the blocker |
+| `cause_authority_kind` | text NULL | Required when `cause_class = 'authority'`. CHECK in `municipality`, `civil_defence`, `utility`, `telecom`, `planning_or_free_zone`, `roads_transport`, `security_regulator` (the authority kinds of PARTIES, for example a municipality, civil defence or a utility such as DEWA). Derived from the authority participant's `authority_kind` at raise |
 | `title_en`, `title_ar` | text | S0, at least one non-blank. Used in work items and notifications |
 | `description`, `lang` | text | Free text under the no-price rule (section 2.4) |
 | `location_id` | uuid NULL | An `lbs` node |
@@ -69,7 +71,7 @@ A blocker is **site status** (L-039): who is stopped, by whom, where, since when
 | `client_id` | uuid NULL | The offline replay id (`(tenant_id, client_id)` unique, conventions section 4.5) |
 | `workflow_instance_id` | uuid NULL | Plain id, never a foreign key into engine tables |
 
-Indexes: `(tenant_id, project_id, blocked_org_id, status)`, `(tenant_id, project_id, blocking_org_id, status)`, `(tenant_id, project_id, proxy_org_id, status)` where the proxy is set, `(tenant_id, project_id, location_id)`, `(tenant_id, project_id, wbs_node_id)`, `(tenant_id, project_id, needed_by) WHERE status = 'open'`. A partial unique index makes a source raise convergent:
+Indexes: `(tenant_id, project_id, cause_class, status)`, `(tenant_id, project_id, blocked_org_id, status)`, `(tenant_id, project_id, blocking_org_id, status)`, `(tenant_id, project_id, proxy_org_id, status)` where the proxy is set, `(tenant_id, project_id, location_id)`, `(tenant_id, project_id, wbs_node_id)`, `(tenant_id, project_id, needed_by) WHERE status = 'open'`. A partial unique index makes a source raise convergent:
 
 ```sql
 CREATE UNIQUE INDEX blockers_open_source_uq
@@ -78,6 +80,16 @@ CREATE UNIQUE INDEX blockers_open_source_uq
 ```
 
 Soft delete only for a never-raised draft, which does not exist (a blocker is created raised), so `deleted_at` is not used and a trigger blocks `DELETE` for all roles.
+
+### 2.2a Cause class and the owner's delay view (L-045)
+
+Each blocker and each delay record (the daily-log hindrance, design 03 section 2.4) carries a cause class, so the owner's dashboard shows who caused each delay: a party (developer, consultant, contractor, subcontractor, supplier), an authority (with its kind), neutral weather, or unknown. Three rules:
+
+1. The class is data about the cause. A blocker whose cause is `authority` or `weather` blames no participant and gives nobody a right to time or money. Whether a delay entitles anyone to time is decided in the EOT record (the variations and EOT design, R1), never by the blocker or the hindrance.
+2. For a blocker the class is derived from the blocking organisation (its participant's class, or `authority` with the kind from its `authority_kind` attribute). A user may correct it with `blocker:edit` on the blocked side while the blocker is open, with a note (a `redated`-style update, audited). It is not free text.
+3. `weather` appears on delay records that have no blocking organisation, which are the weather hindrances of the daily log. A blocker always has a blocking organisation, so its class is never `weather`, and a weather stoppage is never raised as a blocker.
+
+The owner's view reads `Blockers.summary` (`byCauseClass`) for blockers and `SiteReportInputs.hindrances` (`byCauseClass`) for daily-log delays. Both are viewer scoped.
 
 ### 2.3 `blocker_updates` (WSH, append-only)
 
@@ -136,6 +148,8 @@ Location scope (A4) and trade (A3) narrow what a user sees inside an organisatio
 | AC-B6 | Each free-text field the guard covers refuses an amount with `MONEY_IN_TEXT` and creates or changes no row: `title_en`, `title_ar`, `description`, the `note` of every `blocker_updates` row (acknowledge, re-date, reassign, resolve, confirm, note), `cancel_reason`, the reassign `reason` and the not-ours reason. A test per field, plus a test that `50k lux` is accepted in each |
 | AC-B7 | Raising twice from the same source for the same blocking organisation returns the same blocker (convergent), under 20 parallel requests. A collision with a blocker the caller cannot see is indistinguishable from a hidden source (section 2.6) |
 | AC-B8 | A user removed from the project or a participant that leaves no longer sees the blocker. Its work items close within the ADR-0015 time |
+| AC-B9 | The owner's dashboard read returns the blocker's `causeClass` and, for an authority, its kind. A blocker against a record-only authority has class `authority`, and its kind comes from the participant. No response field says that the cause entitles anyone to time or money |
+| AC-B10 | The assistant (L-048) reads blockers only through `GET /blockers`, `GET /blockers/{blockerId}` and `GET /blockers/summary`, running as the asking user. A blocker the user cannot see is absent from every assistant answer, count and citation. The row caps of section 6.1 hold |
 
 ## 4. State machine and permissions
 
@@ -181,7 +195,7 @@ The port is a platform service. Modules call it in their own transaction (`tx`).
 | `resolve(tx, input)` | A source module reports that the condition cleared | `input`: `blockerId` or `source`, `note?`. Only a module acting for the source of that blocker may call it. Sets `resolved` with basis `source_cleared`. Never closes it |
 | `canView(viewer, blockerIds)` | Batch visibility check | Returns the visible subset. Used by notifications, search hydration and My Work reads (ADR-0015 D5, ADR-0016) |
 | `listForActivity(viewer, { wbsNodeId?, locationId?, statuses?, limit })` | Blockers that touch an activity or a location | Returns S0 rows: id, ref, status, blocking and blocked organisation ids, `neededBy`, `impactLevel`. The look-ahead and the agenda read it. At most 100 rows |
-| `summary(viewer, { projectId, asOf, filters? })` | Counts for dashboards and the progress report | `{ open, lateAgainstNeededBy, byBlockingOrg[], byLocation[], oldestAgeDays }`. Counts cover only what the viewer may see (the count query takes the same visibility argument). It is a convenience. The visibility contract in section 3 is the rule, and a dashboard that shows only counts does not meet AC-B1 to AC-B3 |
+| `summary(viewer, { projectId, asOf, filters? })` | Counts for dashboards and the progress report | `{ open, lateAgainstNeededBy, byBlockingOrg[], byLocation[], byCauseClass[], oldestAgeDays }`. Counts cover only what the viewer may see (the count query takes the same visibility argument). It is a convenience. The visibility contract in section 3 is the rule, and a dashboard that shows only counts does not meet AC-B1 to AC-B3 |
 
 ### 5.1 Sources
 
@@ -199,7 +213,7 @@ Base path `/v1/projects/{projectId}` (R5). JSON is camelCase (R1). Errors are `a
 
 | Method and path | Permission | Notes |
 | --- | --- | --- |
-| `GET /blockers` | `blocker:view` | Filters `role` (`blocked`, `blocking`, `all`), `status`, `blockingOrgId`, `blockedOrgId`, `locationId`, `wbsNodeId`, `neededBefore`, `sourceKind`, `late`. Filtered by `BlockerVisibility` |
+| `GET /blockers` | `blocker:view` | Filters `role` (`blocked`, `blocking`, `all`), `status`, `blockingOrgId`, `blockedOrgId`, `locationId`, `wbsNodeId`, `neededBefore`, `sourceKind`, `late`, `causeClass`. Filtered by `BlockerVisibility` |
 | `POST /blockers` | `blocker:create` | Body as `raise`. `422 MONEY_IN_TEXT`, `422 REFERENCE_INVALID`, `422 BLOCKER_PROXY_REQUIRED`. A convergent repeat returns `200` with the existing record, only when the caller may view it (section 2.6) |
 | `GET /blockers/{blockerId}` | `blocker:view` | `404 NOT_FOUND` if hidden |
 | `PATCH /blockers/{blockerId}` | `blocker:edit` | `If-Match`. Which fields a caller may change depends on the side (section 4). `422 BLOCKER_NOT_OPEN` |
@@ -212,6 +226,18 @@ Base path `/v1/projects/{projectId}` (R5). JSON is camelCase (R1). Errors are `a
 | `POST /workflow/steps/{stepId}/decisions` | The step's permission (`blocker:edit`) | The clearing decision, through the engine route (ADR-0014, R5). The work item carries the `stepId`. This module adds no duplicate endpoint |
 
 Proposed problem codes: `MONEY_IN_TEXT`, `BLOCKER_PROXY_REQUIRED`, `BLOCKER_NOT_OPEN`, `BLOCKER_NOT_RESOLVED`, `BLOCKER_SOURCE_ALREADY_ASSIGNED`. They go into the code catalogue in `packages/contracts`.
+
+### 6.1 Assistant reads (L-048)
+
+The assistant reads blockers **only through the read API above, running as the asking user** (their session, their permissions, their `BlockerVisibility`). It has no direct database access, no separate index and no service account that sees more.
+
+| Read | Endpoint | Row cap |
+| --- | --- | --- |
+| List and search by filter | `GET /v1/projects/{projectId}/blockers` | The API maximum is 100 rows per page. The assistant profile asks for at most **50 rows per call** and follows at most 3 cursors, so **at most 150 rows per assistant turn** (product defaults, configurable by the ADR-0008 amendment) |
+| One blocker | `GET /v1/projects/{projectId}/blockers/{blockerId}` | 1 row, with its updates through `GET .../updates` (50 rows per call) |
+| Counts | `GET /v1/projects/{projectId}/blockers/summary` | Aggregates only, no rows |
+
+The assistant gets S0 and S1 fields only: the same fields the user sees, with free text subject to the no-price rule (a blocker has no money to show). A hidden blocker is absent, never "hidden": the assistant cannot tell that one exists. There is no bulk export route for the assistant, and `GET /blockers` filters are the allow-listed ones. The ADR-0008 Amendment 2 author references this section for the endpoint names and caps.
 
 ## 7. Workflow (ADR-0014)
 
@@ -239,15 +265,15 @@ Titles are S0 (`ref` and `title_en` or `title_ar`). The module implements the `W
 
 | ID | Event | Trigger | Payload | Consumers |
 | --- | --- | --- | --- | --- |
-| EV-B1 | `blocker.raised.v1` | Raise | `blockerId`, `projectId`, `blockedOrgId`, `blockingOrgId`, `reasonCategory`, `locationId`, `wbsNodeId`, `neededBy`, `impactLevel`, `hasCost`, `sourceKind` | Progress design (delay alerts), dashboards, spec 03 agenda |
-| EV-B2 | `blocker.status_changed.v1` | Any status change, a re-date, a reassignment, or becoming late | The same ids plus `status`, `expectedClearDate`, `escalationLevel`, `late` | The same, spec 03 R2 delay chain |
+| EV-B1 | `blocker.raised.v1` | Raise | `blockerId`, `projectId`, `blockedOrgId`, `blockingOrgId`, `reasonCategory`, `locationId`, `wbsNodeId`, `neededBy`, `impactLevel`, `hasCost`, `causeClass`, `causeAuthorityKind`, `sourceKind` | Progress design (delay alerts), dashboards, spec 03 agenda |
+| EV-B2 | `blocker.status_changed.v1` | Any status change, a re-date, a reassignment, or becoming late | The same ids plus `status`, `expectedClearDate`, `escalationLevel`, `late`, `causeClass` | The same, spec 03 R2 delay chain |
 | E-03 | `work_item.upserted.v1`, `work_item.closed.v1` | Section 7.1 | As the map | My Work |
 
 EV-B1 and EV-B2 are not in INTEGRATION_MAP. They are requests for its next pass (section 11, EV-B). Consumed: E-02 (`workflow.sla_breached`, escalation notices and the `late` flag), E-07 (a removed participant: open blockers where it is the blocking organisation get a work item for the main contractor to reassign, those it raised stay), E-08 (project closed: read-only).
 
 **Notifications** go only through the ADR-0015 planner. There is no direct send. Classes: a raise notifies the blocking side (`assignment`) and the consultant and client oversight users who opted in (`activity`). A re-date, a reassignment and a resolution notify the blocked side (`outcome`). A reminder, an escalation and a late flag are `deadline`. `safety_hold` raises add `safety_critical` to the safety manager if one is a project member. Notification text carries the reference and the title, never the description. A recipient who cannot view the blocker at send time is suppressed.
 
-**Search (ADR-0016).** The `blocker` type is registered. Indexed text is S0 and S1: `ref`, `title`, `description`. Filter attributes: project, `blockedOrgId`, `blockingOrgId`, `ownerOrgId`, `proxyOrgId`, `locationId`, `wbsNodeId`, `status`, `reasonCategory`, `impactLevel`, `neededBy`, `late`. The `view` policy compiles to those attributes (own organisation, or developer or consultant class, or main contractor), which the policy service declares.
+**Search (ADR-0016).** The `blocker` type is registered. Indexed text is S0 and S1: `ref`, `title`, `description`. Filter attributes: project, `blockedOrgId`, `blockingOrgId`, `ownerOrgId`, `proxyOrgId`, `causeClass`, `locationId`, `wbsNodeId`, `status`, `reasonCategory`, `impactLevel`, `neededBy`, `late`. The `view` policy compiles to those attributes (own organisation, or developer or consultant class, or main contractor), which the policy service declares.
 
 The covered fields are named once, here and in AC-B6: `blockers.title_en`, `blockers.title_ar`, `blockers.description`, `blockers.cancel_reason`, `blocker_updates.note`, and the request fields `reason` (reassign), `note` (resolve, confirm) and `reason` (not ours), which are stored in `blocker_updates.note`.
 
