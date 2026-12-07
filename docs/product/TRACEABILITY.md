@@ -210,8 +210,8 @@ This file maps every item of the owner's blueprint (ledger L-014) to the module 
 | BP-15.2.2 | Taking-Over Certificate (TOC) | [04](modules/04-quality-hse-and-handover.md) | R4 | specified |
 | BP-15.3.1 | Digital compilation of **Operation & Maintenance (O&M) Manuals**, As-Built drawings, spare parts | [04](modules/04-quality-hse-and-handover.md) | R4 | specified |
 | BP-15.3.2 | Warranty & Decennial Liability Register | [04](modules/04-quality-hse-and-handover.md) | R4 | specified |
-| BP-15.4.1 | DLP Helpdesk / Ticketing | [04](modules/04-quality-hse-and-handover.md) | R4 | specified |
-| BP-15.4.2 | Defects Liability Certificate (DLC) & Final Account | [04](modules/04-quality-hse-and-handover.md) | R4 | specified |
+| BP-15.4.1 | DLP Helpdesk / Ticketing | [04](modules/04-quality-hse-and-handover.md) | TBD | pending |
+| BP-15.4.2 | Defects Liability Certificate (DLC) & Final Account | [04](modules/04-quality-hse-and-handover.md) | TBD | pending |
 
 ## §16 Developer & Real Estate Sales Integration (Optional Pillar)
 

@@ -1,9 +1,9 @@
 # 04. Quality, HSE and taking over
 
 - **Spec owner:** worker session (Sonnet)
-- **Blueprint coverage:** sections §6 (QA/QC), §7 (HSE), §13 (Sustainability and green building), §15 (Testing, commissioning, handover and DLP) of `docs/product/source/uae-construction-pm-module-blueprint.md`
+- **Blueprint coverage:** sections §6 (QA/QC), §7 (HSE), §13 (Sustainability and green building), §15 (Testing, commissioning and handover; §15.4, the defects liability period and final account, is out of scope for now, L-049) of `docs/product/source/uae-construction-pm-module-blueprint.md`
 - **Upgrades covered:** U-11, U-21, U-22, U-28, U-29 (`docs/product/UPGRADES.md`). Platform upgrades U-01 to U-07, U-14 and U-17 are consumed, not redefined.
-- **Ledger:** L-016, L-023 (also relies on L-026 for access control and L-012 for standards)
+- **Ledger:** L-016, L-023 (also relies on L-026 for access control and L-012 for standards). Also L-042 and L-049 (scope ends at handover: no unit sales, no post-handover phase for now) and L-045 (owner and developer are one party type)
 - **Status:** Draft
 
 ## 1. Purpose and outcomes
@@ -13,9 +13,11 @@ enforced workflows shared by all four parties (L-023). The consultant inspects
 and approves inside the product; the developer watches the same live data; the
 contractor and subcontractors execute and close their own items.
 
+**Terminology and scope (L-045, L-049).** The owner and the developer are one party type, written "developer" in this spec. The platform ends at handover. Selling units to buyers, occupant or unit defect reporting, and everything after the Taking-Over Certificate (the defects liability period and its helpdesk, the defects liability certificate, the final account, the last retention release and the bond return) are not specified here. They are decided case by case per customer.
+
 | Party | Measurable outcome |
 | --- | --- |
-| Developer / client | Sees open hold points, open NCRs by age, HSE KPIs and snag counts per building without asking for a report. Accepts taking over with one traceable close-out pack. |
+| Owner / developer (client) | Sees open hold points, authority inspection results, open NCRs by age, HSE KPIs and snag counts per building without asking for a report. Accepts taking over with one traceable close-out pack. |
 | Consultant / PMC | Receives every inspection request with checklist, drawing revision and location. Inspection turnaround is measured against SLA. No work passes a hold point without the consultant's recorded sign-off. |
 | Main contractor | Inspection cycle (request to result) falls because requests are complete and routed correctly. Zero work proceeds past a hold point unrecorded. Permits are checked against competency data before issue. Statutory notifications are never missed. |
 | Subcontractor | Raises WIRs for its own packages, closes its own NCRs and snags, signs toolbox talks, and sees back-charges that arise from its NCRs with their evidence. |
@@ -68,11 +70,15 @@ about DM, OSHAD SF and MoHRE; it is covered by section 7 of this spec.
 | Fire alarm, sprinkler, smoke management, Civil Defence cause-and-effect matrix testing | BP-15.1.1b | R4 | Civil Defence witness as an authority milestone in spec 02 |
 | BMS, CCTV, access control, elevator/escalator third-party safety certification | BP-15.1.1c | R4 | |
 | Mobile snagging with floor-plan pinpointing, photo/video annotation, trade assignment, contractor and consultant verification | BP-15.2.1 | R1 | Offline sync arrives with native apps in R2 |
-| Taking-Over Certificate triggering DLP start and first half of retention release | BP-15.2.2 | R4 | Retention release is computed in spec 05/07. **Proposed:** TOC and DLP clock earlier than R4 if a pilot needs it (section 13) |
+| Authority inspection visit record: date, result, report, comments as actions, re-inspection, visible to all parties | L-045 (research `uae-approvals-and-inspections.md`, implication 6) | R1 | Rules R-56 to R-58. Authorities stay record-only parties (L-040) |
+| Soil investigation record: laboratory with accreditation number, geotechnical engineer licence, borehole plan, consultant witness | Research `uae-approvals-and-inspections.md`, implication 7 | R1 | Rules R-59 and R-60. Separate from the foundation and pile test logs (BP-6.3.3) |
+| Recurring third-party certificates for cranes, hoists, scaffolds and pressure vessels | Research `uae-approvals-and-inspections.md`, implication 12 | R2 | Rules R-61 and R-62. Extends the valid-certificate check in R-24 and R-25. Plant held in spec 06 keeps its certificate there |
+| HSE staffing minimums (safety officer grades by employees per shift) as rule-pack data | Research `uae-g10-project-organisation.md`, implication 6 | R2 | Rule R-63. Content is UNVERIFIED (UAE-11), so the mechanism ships empty |
+| Taking-Over Certificate (handover) with its readiness checklist | BP-15.2.2 | R4 | Publishes the TOC events. Any retention release is computed in spec 05/07. The defects liability period clock is not modelled (L-049). **Proposed:** TOC earlier than R4 if a pilot needs it (section 13) |
 | O&M manuals, as-built drawings, spare-parts receipts, training logs, handed over to the project owner | BP-15.3.1 | R4 | |
 | Warranty and Decennial Liability register: 10-year statutory, 10 to 25 year waterproofing/roofing/curtain wall, 1 to 5 year MEP | BP-15.3.2 | R4 | Article references verified from secondary source only (section 7, UAE-8). Expiry reminders are notifications only (R-47, G-21) |
-| DLP helpdesk: defect notifications, SLA tracking, defect vs wear-and-tear | BP-15.4.1 | R4 | Defects are logged only by the developer's or consultant's team (L-042). Pending owner question l (close-out after handover); kept until ruled. |
-| Defects Liability Certificate and final account: final variation settlement, release of remaining 5% retention, return of performance bond | BP-15.4.2 | R4 | Pending owner question l (close-out after handover); kept until ruled. Money movements are specs 05 and 07. This module owns the certificate and the readiness checklist |
+| DLP helpdesk: defect notifications, SLA tracking, defect vs wear-and-tear | BP-15.4.1 | Out of scope for now (L-049) | The year after handover is decided case by case per customer. Not specified in this module. |
+| Defects Liability Certificate and final account: final variation settlement, release of remaining 5% retention, return of performance bond | BP-15.4.2 | Out of scope for now (L-049) | Same ruling as BP-15.4.1. Not specified in this module. |
 
 ### 2.2 Upgrade coverage
 
@@ -107,12 +113,12 @@ nothing (ADR-0010 D2, as amended).
 
 | Party | Roles used in this module |
 | --- | --- |
-| Developer | Project director, development manager (approve, monitor, accept taking over) |
+| Owner / developer | Project director, development manager (approve, monitor, accept taking over) |
 | Consultant / PMC | Resident engineer (RE), discipline inspector, QA/QC reviewer, HSE adviser, commissioning engineer |
 | Main contractor | Project manager, QA/QC manager, QA/QC engineer, site engineer, lab technician, HSE manager, HSE officer, PTW issuer, PTW authoriser, timekeeper, close-out coordinator |
 | Subcontractor | Package manager, foreman, site engineer, HSE representative |
-| Third-party organisation | Testing laboratory, NDT contractor, authority-approved inspector (added as participants with limited scope) |
-| Authority (indirect) | Not a user. Notification and permit records are tracked by the product |
+| Third-party organisation | Testing laboratory (including the geotechnical laboratory), NDT contractor, third-party inspection body, authority-approved inspector (added as participants with limited scope) |
+| Authority (indirect) | Not a user. Notification, permit and inspection-visit records are tracked by the product, recorded by the contractor or the consultant |
 
 ### 3.2 Action matrix
 
@@ -132,9 +138,11 @@ Legend: **C** create, **V** view, **E** edit, **S** submit, **R** review or insp
 | Sustainability credit / waste / env. log | V, A | V, R, A | C, E, S, V | V, E, S (own) | Project; scheme |
 | T&C record | V | R, A (witness) | C, E, S, V | C, E, S (own system) | Project; system; discipline |
 | Snag | C, V, X (accept) | C, V, R, A (verify) | C, E, V, X | V, E (rectify, own trade) | Project; location; trade |
-| TOC / DLC | A (accept) | C, R, A (certify) | C, S (request) | V | Project; state |
+| Authority inspection visit | V | C, E, S, V, R | C, E, S, V | V | Project; location. Visible to every project party (L-045). Recorded by whoever received the visit |
+| Soil investigation record | V | C, E, S, V, R (witness) | V | V (own package) | Project; plot; the laboratory organisation may create only the investigation assigned to it |
+| Third-party certificate | V | V, R | C, E, S, V | C, E, S, V (own equipment) | Project; equipment type; organisation |
+| TOC | A (accept) | C, R, A (certify) | C, S (request) | V | Project; state |
 | Warranty / O&M / close-out item | V, A | V, R | C, E, S, V | C, E, S (own) | Project; `wbs_node` (package) |
-| DLP ticket | C, V, A | V, R, A (classify) | V, E, X | V, E (assigned, own) | Project; unit (`lbs_node`) or `facility_asset`; assignee |
 
 ### 3.3 Permission catalogue
 
@@ -192,7 +200,7 @@ the PTW.
 | `itp_point` | step, type (Hold, Witness, Surveillance), responsible party, criteria, release rule, notice hours | child of `itp` |
 | `wir` | itp point link (optional with `no_itp_reason`, R-52), `wbs_node_id`, `discipline_id`, `location_ref`, drawing revision, checklist result, inspection date/time, result (Approved, Approved with comments, Rejected), signatures | `WIR-<project>-<seq>`; resubmission suffix `-R1` |
 | `mir` | PO/delivery ref, material submittal (MAS) link, brand, model, batch/heat number, quantity, damage notes, result | `MIR-<project>-<seq>` |
-| `ncr` | source (WIR, MIR, audit, lab test, observation, DLP ticket), category, severity, responsible party, description, root cause category and narrative, disposition (Rework, Use as is, Repair, Reject), due date | `NCR-<project>-<seq>` |
+| `ncr` | source (WIR, MIR, audit, lab test, observation, authority inspection), category, severity, responsible party, description, root cause category and narrative, disposition (Rework, Use as is, Repair, Reject), due date | `NCR-<project>-<seq>` |
 | `capa` | ncr link, corrective action, preventive action, owner, due date, effectiveness check date | `CAPA-<project>-<seq>` |
 | `backcharge_link` | ncr link, `back_charge_id` (spec 05, from R2), `no_backcharge_reason`, `estimated_cost_minor`, `currency`, status | link row |
 | `lab_test` | test type, sample/set id, location, material and batch, lab org, tested date, age (days), results[], specified value, pass/fail, certificate | `LAB-<project>-<seq>` |
@@ -219,8 +227,11 @@ the PTW.
 | `closeout_item` | category (O&M, as-built, spares, training), system or `facility_asset`, required flag, status, document links | `CLO-<project>-<seq>` |
 | `facility_asset` | tag, type, `location_ref`, manufacturer, model, serial, QR, COBie fields (not `plant_asset`, spec 06) | `FAS-<project>-<seq>` |
 | `warranty` | `facility_asset` or element, type (statutory, waterproofing, roofing, curtain wall, MEP), start trigger, duration, provider, conditions, expiry, `civil_code_regime` (old or new, R-53), article reference resolved from rule pack | `WAR-<project>-<seq>` |
-| `dlp_ticket` | unit (`lbs_node`) or `facility_asset`, reporter, description, classification (Defect, Wear and tear, Out of scope), SLA, assignee, rectification | `DLP-<project>-<seq>` |
-| `dlc` | project, DLP end date, outstanding defects, final account link, performance bond link | `DLC-<project>-<seq>` |
+| `authority_inspection` | project, authority (catalogue, spec 02), inspection kind, `location_ref`, requested by (organisation), scheduled date, held date, inspector name (free text, authority staff are not users), result (Passed, Passed with comments, Failed, Not held), report attachment, authority reference (optional), linked permit (spec 02, optional), `re_inspection_of` (optional), status | `AUI-<project>-<seq>` |
+| `authority_inspection_action` | inspection link, comment text, owner, due date, status, closure evidence | child of `authority_inspection` |
+| `soil_investigation` | project, plot or location, laboratory organisation, laboratory accreditation body and number, laboratory licence reference, geotechnical engineer name and licence reference, borehole plan attachment, borehole count and depths, report date, consultant witness (user) and witness date, report attachment, linked permit submission (spec 02), status | `SOIL-<project>-<seq>` |
+| `third_party_certificate` | equipment type (crane, hoist, scaffold, pressure vessel, rigging, other), asset reference (spec 06 `plant_asset` where it exists, otherwise an identifier and location), inspection body and accreditation reference, inspection date, valid until, interval applied, certificate attachment, status (Valid, Due soon, Expired, Superseded) | `TPC-<project>-<seq>` |
+| `hse_staffing_rule`, `hse_staffing_check` | Rule (rule-pack data): jurisdiction, role grade (senior safety officer, safety officer, safety inspector), employees-per-shift band, required count, source, effective dates. Check: project, organisation, date, employees on shift, required, named and qualified, shortfall | Rule key; check `HSC-<project>-<date>-<seq>` |
 
 ### 4.2 Relationships
 
@@ -240,8 +251,9 @@ erDiagram
     TOC ||--o{ SNAG : "outstanding at"
     FACILITY_ASSET ||--o{ WARRANTY : has
     FACILITY_ASSET ||--o{ CLOSEOUT_ITEM : documented_by
-    DLP_TICKET }o--o| FACILITY_ASSET : concerns
-    DLC ||--o{ DLP_TICKET : "requires closed"
+    AUTHORITY_INSPECTION ||--o{ AUTHORITY_INSPECTION_ACTION : "comments become"
+    AUTHORITY_INSPECTION }o--o| AUTHORITY_INSPECTION : "re-inspection of"
+    THIRD_PARTY_CERTIFICATE }o--o| PTW : "prerequisite for"
 ```
 
 ### 4.3 Attachments, links, location and audit (VISION principles 1 to 4)
@@ -263,9 +275,11 @@ universal ability to attach.
 | Green credit / waste / env | Evidence files, manifests, calibration certificates | Materials, deliveries, permits | Site area or building |
 | T&C | Test sheets, certificates, instrument calibration | Assets, systems, snags | Room/zone |
 | Snag | Photos and videos with annotations | Drawing pin, trade, TOC | Required, with pin |
-| TOC / DLC | Signed certificate, schedule of outstanding items | Snags, retention, bond, final account | Project or section |
+| TOC | Signed certificate, schedule of outstanding items, authority completion certificates | Snags, authority-approvals gate (spec 02) | Project or section |
+| Authority inspection visit | Authority report, photos, correspondence | Permit (spec 02), WIR, NCR, drawing pin | Required |
+| Soil investigation | Report, borehole plan, laboratory accreditation, engineer licence | Permit submission (spec 02), consultant witness | Plot or borehole points |
+| Third-party certificate | Inspection certificate | Equipment or plant asset, PTW, location | Equipment location |
 | Warranty / O&M / close-out | Warranty documents, manuals, as-builts, spares receipts | Facility asset, supplier, subcontract | Facility asset location |
-| DLP ticket | Photos, video | Unit (`lbs_node`) or facility asset, warranty, subcontractor | Unit |
 
 Audit: every create, edit, transition, signature, release of a hold point,
 permit issue or renewal, notification sent and export writes an immutable
@@ -295,7 +309,6 @@ future ADR-0013 and is referenced here only.
 | Incident | `04.incident` | Classify, notify authority before deadline, investigate, verify actions |
 | Snag | `04.snag` | Rectify, verify, accept |
 | TOC | `04.toc` | Inspect for taking over, certify, accept |
-| DLC | `04.dlc` | Certify DLC |
 
 | Event | Name | Release |
 | --- | --- | --- |
@@ -311,7 +324,7 @@ future ADR-0013 and is referenced here only.
 | E-36 | `snag_list.closed` | R4 |
 | E-37 | `toc.certified` | R4 |
 | E-38 | `toc.accepted` | R4 |
-| E-39 | `dlc.certified` | R4 |
+| E-39 | `dlc.certified` | Out of scope (L-049). Leader to remove from `INTEGRATION_MAP.md` |
 | E-40 | `closeout.readiness_changed` | R4 |
 
 ### 5.1 ITP lifecycle
@@ -513,7 +526,7 @@ stateDiagram-v2
 | Verify | Contractor QA/QC (`snag:verify`) | 2 working days | |
 | Accept | Consultant or developer (`snag:close`) | 3 working days | Counts to the TOC readiness list |
 
-### 5.8 Taking-Over Certificate, DLP and Defects Liability Certificate
+### 5.8 Taking-Over Certificate
 
 ```mermaid
 stateDiagram-v2
@@ -523,50 +536,18 @@ stateDiagram-v2
     UnderInspection --> Refused: outstanding items block
     Refused --> Requested: contractor re-requests
     Certified --> Accepted: developer accepts taking over
-    Accepted --> DLPRunning: DLP runs from the certified TOC date (R-46)
-    DLPRunning --> DLPEnded: DLP end date reached
-    DLPEnded --> DLCRequested: contractor requests DLC
-    DLCRequested --> DLCCertified: consultant certifies, no open defects
-    DLCRequested --> DLPExtended: defects open, extension recorded
-    DLPExtended --> DLCRequested
-    DLCCertified --> FinalAccount: final account and bond actions triggered
-    FinalAccount --> [*]
+    Accepted --> [*]
 ```
 
 | Transition | Who | Rule |
 | --- | --- | --- |
-| Request TOC | Contractor PM (`toc:submit`) | Blocked while any hold point on the project's ITPs is unreleased or any critical-category snag is open (R-45) |
+| Request TOC | Contractor PM (`toc:submit`) | Blocked while any hold point on the project's ITPs is unreleased, any critical-category snag is open, a required T&C certificate is missing, or the authority-approvals gate is not met (R-45) |
 | Certify | Consultant RE (`toc:certify`) | Date of completion recorded; schedule of outstanding items attached |
-| Accept | Developer (`toc:approve`) | Records acceptance; the DLP clock is already fixed to the certified TOC date (R-46). Emits event for retention first-half release (spec 05) |
-| DLC | Consultant RE (`dlc:certify`) | Blocked while any DLP ticket classed Defect is open (R-48) |
+| Accept | Developer (`toc:approve`) | Records acceptance. Emits `toc.accepted` (E-38). The platform ends here (L-042, L-049) |
 
-### 5.9 DLP helpdesk ticket
+### 5.9 Authority inspection visit
 
-Pending owner question l (close-out after handover); kept until ruled.
-
-```mermaid
-stateDiagram-v2
-    [*] --> Logged: developer or consultant team logs (portal)
-    Logged --> Triaged: consultant classifies (Defect, Wear and tear, Out of scope)
-    Triaged --> Declined: classed Wear and tear or Out of scope with reason
-    Triaged --> Assigned: classed Defect, assigned to contractor/subcontractor
-    Triaged --> NCRRaised: confirmed Defect needs an NCR (R-54)
-    NCRRaised --> Assigned
-    Assigned --> Responded: assignee responds (SLA clock stops)
-    Responded --> Rectified
-    Rectified --> Confirmed: reporter confirms or auto-confirm after 7 days
-    Confirmed --> Closed
-    Declined --> Closed
-    Closed --> [*]
-```
-
-SLA defaults: response within 24 hours for emergency (water leak, no power,
-fire system impairment), 3 working days for urgent, 7 working days for routine.
-Breach escalates to the contractor PM and the developer representative.
-
-Out of scope (L-042): the platform ends at handover. There is no occupant or
-unit-QR defect reporting, and defects in the DLP are logged only by the
-developer's or consultant's team, and the contractor fixes them.
+An authority visit (a municipality, civil defence or utility inspection, a structural or piling inspection) is recorded as one `authority_inspection`: Scheduled, Held (or Not held), Result recorded (Passed, Passed with comments, Failed). Each authority comment becomes an action with an owner and due date. A re-inspection is a new linked record. The record is visible to every project party (R-56 to R-58). The authority is not a user (L-040). The contractor or the consultant records what the authority did.
 
 ## 6. Business rules and validations
 
@@ -639,14 +620,14 @@ marked **[X]**.
 - **R-42** An environmental reading above its limit creates an observation and notifies the HSE and environment officers. Dewatering discharge entries require an active permit link and flag a reading above the permit's volume.
 - **R-43** Embodied carbon is computed from delivered quantity × factor (EPD-specific if provided, otherwise the configured default factor, flagged as such). Totals cite the factor source and version.
 
-### 6.7 Taking over and DLP (R4, snagging R1)
+### 6.7 Taking over (R4, snagging R1)
 
 - **R-44** A snag cannot be set `Rectified` without at least one photo taken after the snag was logged (EXIF or server time later than the log time).
-- **R-45 [X]** TOC request is blocked while: any hold point on active ITPs is unreleased; any Critical-category snag is open; or any required T&C certificate for a system in scope is missing. Non-critical open snags go onto the schedule of outstanding items attached to the TOC.
-- **R-46** The DLP clock starts on the **certified TOC date** (the completion date the consultant records at `Certified`), not on the later date the developer accepts taking over. The DLP end date is that date + defects notification period (contract term from event E-41 `contract.terms_published`, spec 05 `contracts`), extended per recorded extension. Sectional TOCs start their own DLP for the section. The warranty start date for each warranty can be the TOC date, the asset commissioning date or a manual date, per warranty type.
-- **R-47** A warranty expiring within 90, 60 and 30 days (configurable) alerts the developer and the project owner's named contact (L-042: no facility-management feature). This is notifications only: no other module consumes warranty data (G-21).
-- **R-48** A DLC cannot be certified while a DLP ticket classed `Defect` is open. A ticket classed `Wear and tear` must have a reason and the classifier's identity (audit).
-- **R-49 [X]** O&M, as-built and training evidence required by the close-out checklist must be complete before the DLC. Missing items are listed and block the final-account readiness flag (spec 05/07 consume it).
+- **R-45 [X]** TOC request is blocked while: any hold point on active ITPs is unreleased; any Critical-category snag is open; any required T&C certificate for a system in scope is missing; or the **authority-approvals gate** (spec 02 R-43) is not met. The gate requires, as recorded and approved items: the building completion certificate, the Civil Defence certificate and the utility connections (electricity, water, sewerage, telecom and cooling where they apply to the project), as the project's rule pack lists them for the emirate and project type. This spec calls the gate through a port and does not hold the list (design: `docs/design/authority-approvals-and-inspections.md`, not yet on main). An item whose source is UNVERIFIED shows "to be confirmed" and does not block. Non-critical open snags go onto the schedule of outstanding items attached to the TOC.
+- **R-46** Withdrawn (L-049). The defects liability period clock is not modelled. A sectional TOC still records its own completion date.
+- **R-47** The warranty start date for each warranty can be the TOC date, the asset commissioning date or a manual date, per warranty type. A warranty expiring within 90, 60 and 30 days (configurable) alerts the developer and the project owner's named contact (L-042: no facility-management feature). This is notifications only: no other module consumes warranty data (G-21).
+- **R-48** Withdrawn (L-049). There is no defects liability certificate.
+- **R-49 [X]** O&M, as-built and training evidence required by the close-out checklist must be complete before the handover pack is issued. Missing items are listed in the pack and in the readiness flag (event E-40, spec 05/07 consume it). The flag is not tied to a final account (L-049).
 - **R-50** COBie export rejects `facility_asset` rows with missing required fields and lists them (section 10).
 
 ### 6.8 Rules added after leader review
@@ -654,8 +635,19 @@ marked **[X]**.
 - **R-51** When a WIR is `Approved with comments`, each comment becomes a `wir_comment_action` with owner and due date. While any comment action on an element is open, a new WIR or hold-point inspection for that element cannot be scheduled, and the WIR cannot be `Closed`. The hold point itself stays released.
 - **R-52** A WIR may be created without an ITP link (work not covered by an ITP) only with a mandatory `no_itp_reason`. Such a WIR gets a generic checklist for its discipline, cannot release a hold point, and is flagged on the QA/QC dashboard in a "WIRs without ITP" tile with count by discipline and subcontractor. The consultant can respond by requesting an ITP for that activity, which links the WIR retroactively.
 - **R-53 [X]** Every warranty and decennial-liability record carries `civil_code_regime` (`1985 Civil Code` or `2025 Civil Transactions Law`), chosen from the contract date and the delivery date per the transition rule in the rule pack (UAE-8). The article reference, limitation period and subcontractor-recourse behaviour shown on the record are resolved from the rule pack through that field, never hard-coded. A record whose regime cannot be resolved shows "Regime not set" and cannot be exported to the taking-over and close-out pack.
-- **R-54** A DLP ticket classed `Defect` can raise an NCR whose source is `dlp_ticket`. The NCR follows the NCR workflow and the back-charge decision (R-17). Spec 05 may also link the ticket to a back-charge (G-20).
-- **R-55** A QR code that opens a record in this module (location, `facility_asset`, unit) always leads to sign-in. An anonymous scan shows no record data and no existence signal (ADR-0010 D2, as amended).
+- **R-54** Withdrawn (L-049). There is no DLP ticket. A defect found before handover is a snag, a WIR comment or an NCR.
+- **R-55** A QR code that opens a record in this module (location or `facility_asset`) always leads to sign-in. An anonymous scan shows no record data and no existence signal (ADR-0010 D2, as amended).
+
+### 6.9 Rules added for authority inspections, soil investigation, third-party certificates and HSE staffing
+
+- **R-56** **Authority inspection record.** Each visit records the authority, the inspection kind, date, result and report. A result of Failed or Passed with comments needs at least one comment. The record is visible to every project party, including the developer (L-045), and carries no fee or contract sum. Authority staff are named in free text because they are not users (L-040).
+- **R-57** **Comments become actions.** Each authority comment becomes an `authority_inspection_action` with an owner and due date (the R-51 pattern). The inspection cannot be Closed while an action is open, and an open action appears in My Work and on the weekly meeting extract (spec 03).
+- **R-58** **Re-inspection.** A re-inspection is a new record linked to the earlier one by `re_inspection_of`. The earlier record stays read-only. A re-inspection can be requested while actions are open only with a recorded reason.
+- **R-59** **Soil investigation record.** A soil investigation cannot be marked Accepted by the consultant, and cannot be attached to a permit submission (spec 02), until it holds the laboratory's name and accreditation reference, the geotechnical engineer's name and licence reference, the borehole plan, and the consultant's witness name and date. In Dubai the laboratory must be licensed, accredited and approved by DM and EIAC, the engineer licensed and registered with DM, and the consultant must witness (Administrative Resolution No. 37 of 2021, Art. 57, VERIFIED, spec 02 research). These checks are rule-pack data per emirate (UAE-12). Other emirates ship without the check until their source is verified.
+- **R-60** The soil report and the laboratory's accreditation certificate are attachments on the record. A foundation or piling WIR can link the record as input, so inspectors see the design bearing basis. The record never replaces the foundation and pile test logs (BP-6.3.3).
+- **R-61** **Recurring third-party certificates.** A `third_party_certificate` has an interval from the rule pack or the project, with a source: for example cranes and lifting equipment 12 months, rigging and hoists 6 months, scaffolds 6 months and after alteration, pressure vessels 12 months (Dubai Safety Guide for Construction Works, section 2-15, VERIFIED in the research). The next due date is the inspection date plus the interval. Status turns Due soon at a configurable lead time (default 30 days) and Expired at the due date. Alterations to the equipment void the earlier certificate and mark it Superseded.
+- **R-62** An Expired or missing certificate for the equipment named on a PTW blocks the PTW issue, extending R-24 and R-25. Cranes and hoists that exist as `plant_asset` in spec 06 take their certificate status from spec 06 (E-59 `plant_certificate.status_changed`) and are not entered twice. This register holds scaffolds, pressure vessels and equipment that spec 06 does not register.
+- **R-63** **HSE staffing minimums.** The minimum number of safety officers, senior safety officers and safety inspectors per employees-per-shift band is rule-pack data (ADR-0006), per jurisdiction and effective-dated, with a source. A staffing check compares the required count with the named, qualified HSE staff on shift (headcount from spec 06 attendance in R2, from the man-hours entry before that) and shows the shortfall on the HSE dashboard. The product never invents a number: with no verified entry the check shows "no rule loaded" (UAE-11).
 
 ## 7. UAE regulatory rules
 
@@ -678,6 +670,8 @@ calculations record the `rule_pack_version` they used (glossary C-26).
 | UAE-8 | Federal | Decennial liability. **Old regime:** UAE Civil Code (Federal Law No. 5 of 1985). Art. 880: contractor and supervising architect jointly liable for ten years from delivery for total or partial collapse or defects threatening stability or safety. Art. 881: an architect who only designs is liable for design defects; one who designs and supervises is liable for design and structural defects. Art. 882: agreements to exclude or reduce this liability are void. Art. 883: no claim is heard after three years from the collapse or discovery of the defect. **New regime (secondary sources):** Federal Decree-Law No. 25 of 2025 (Civil Transactions Law), reported in force from 1 June 2026 and not retrospective, moves the regime to Articles 821 to 824, refers to the "engineer", states joint and several liability for ten years, excludes subcontractors from the strict regime while preserving the main contractor's recourse against them, and bars shortening by contract. Reported details differ between sources (article numbers, limitation period, recourse). Liability runs from delivery (commonly read as the TOC date). The official portal (uaelegislation.gov.ae) returned HTTP 403 when fetched, so **no official text was read**. | Old: 10 years, 3-year claim window. New: 10 years; limitation period and recourse **UNVERIFIED** | Secondary: <https://www.tamimi.com/law-update-articles/decennial-liability-in-the-uae-a-commentary>; <https://www.charlesrussellspeechlys.com/en/insights/expert-insights/construction-engineering-and-projects/2026/decennial-liability-and-subcontractors-under-the-new-uae-civil-code-articles-821-to-824/>; <https://www.lexismiddleeast.com/legislativeInsight/UnitedArabEmirates/UAE_Civil_Transactions_Law_Part_2/en>; <https://chambers.com/articles/construction-contracts-under-the-uae-2025-civil-transactions-law-what-has-changed>. Official: <https://uaelegislation.gov.ae> (not reached) | 2026-12-07 (secondary only) | Yes: `warranty.decennial`, **two regime entries** (1985 Code, 2025 Law) with effective dates. Each warranty resolves its entry through `civil_code_regime` (R-53), chosen by contract date and delivery date. In-force date, transition rule, article numbers, limitation period and subcontractor recourse are **UNVERIFIED** until read from the official text |
 | UAE-9 | Dubai (Al Sa'fat), Abu Dhabi (Estidama), Federal (waste) | Credit catalogues, mandatory credit lists, submission stages and waste-manifest requirements (DM, Tadweer) were not looked up. The blueprint names the schemes and categories only. | Not obtained | None | 2026-12-07 | **UNVERIFIED**. Catalogues are loaded as tenant or platform reference data with a cited source before R4 |
 | UAE-10 | Project specification | Concrete cube test ages and acceptance criteria (for example 7 and 28 days). These come from the project specification and the testing standard it names, not from a statutory UAE rule. | Per mix, configurable | Specification and named standard | n/a | Project configuration, not a rule pack |
+| UAE-11 | Dubai | HSE staffing minimums. The DM Code of Construction Safety Practice (2023 edition) gives, by employees per shift, the minimum safety staff of a contractor (Table 4: 150 to 500 per shift needs 1 safety inspector and 1 safety officer, and 500 to 1,000 adds a senior safety officer) and of the consultant (Table 2: part-time safety officer from 1 to 150 per shift, one safety officer above 150 and up to 500). A 2026 Safety Guide (Administrative Resolution No. 112 of 2026) exists and was not read, so the tables may have changed | Employees per shift bands, role grades, counts | <https://dmpmedia.dm.gov.ae/uploads/2023/11/Code-of-Safety-ENG_.pdf> | 2026-12-07 | **UNVERIFIED** (the 2023 Code was read only through the G+10 research, `uae-g10-project-organisation.md`, and the 2026 Guide not at all). Mechanism yes. Do not seed values until a person reads both texts |
+| UAE-12 | Dubai | Soil investigation laboratory and engineer. The laboratory must be licensed, accredited and approved by DM and by the Emirates International Accreditation Centre (EIAC), a geotechnical engineer licensed and registered with DM signs the report, and the consultant must witness the investigation | Accreditation body, licence references, witness | [Administrative Resolution No. 37 of 2021, Art. 57](https://dlp.dubai.gov.ae/Legislation%20Reference/2021/Administrative%20Resolution%20No.%20(37)%20of%202021%20Amending%20the%20Bylaw%20Concerning.html) | 2026-12-07 | VERIFIED in `uae-approvals-and-inspections.md` (DXB-05), not re-read for this spec. Yes (`dxb.dm.soil_investigation_requirements`). Other emirates are UNVERIFIED and not seeded |
 
 Seeding policy: entries verified above (UAE-1 recurring window, UAE-5 MoHRE
 48-hour notification, instruments in UAE-3) may be seeded with their cited
@@ -705,7 +699,9 @@ for phones; offline capture arrives in R2 with native apps.
 | Raise a safety observation (foreman, for the crew) | 1. A labourer tells the foreman about a hazard or a good practice. 2. The foreman opens the observation form, picks the type, risk rating and location (drawing pin), adds a photo, and optionally sets "reported on behalf of" (a worker or crew). 3. The system creates the action with its due date (R-35) and notifies the HSE officer. 4. The assignee corrects the condition and attaches a photo. 5. The HSE officer closes it. No labourer touchpoint reports observations. | Observation form (mobile), my-actions list |
 | Report an incident | 1. Any signed-in user reports from the app, or after a site QR scan that prompts sign-in. A foreman reports for labourers; labourers do not report from a kiosk. 2. HSE officer classifies. 3. Notification countdown starts. 4. HSE manager sends and records the notification. 5. Investigation and actions follow. | Quick report screen, incident detail, notification panel with countdown, investigation form |
 | Snag a unit | 1. Inspector opens the floor plan, taps the location, takes a photo, picks the trade. 2. Contractor assigns trade. 3. Trade rectifies with photo. 4. Contractor verifies, consultant accepts. | Floor-plan snag view, snag form, trade worklist, verification list |
-| Take over and run the DLP (pending owner question l, close-out after handover; kept until ruled) | 1. Contractor assembles close-out items and T&C certificates. 2. TOC is requested, certified and accepted. 3. The developer's or consultant's team logs defects through the portal (no occupant or unit-QR reporting, L-042). 4. Consultant classifies. 5. Assigned trade rectifies. 6. DLC and final-account readiness. | Close-out checklist, TOC request, DLP portal, classification queue, DLC readiness board |
+| Take over (handover) | 1. Contractor assembles close-out items and T&C certificates. 2. The authority-approvals gate shows the building completion certificate, the Civil Defence certificate and the utility connections (R-45). 3. TOC is requested, certified and accepted. The platform ends here (L-042, L-049). | Close-out checklist, TOC request, authority-approvals panel, TOC readiness board |
+| Record an authority inspection | 1. The contractor or consultant opens the inspection kind from the permit or the WIR. 2. They record the date, result and report. 3. Each authority comment becomes an action for its owner. 4. A re-inspection is requested when actions are closed. 5. Every party sees the record. | Inspection register, inspection detail, comment-action list |
+| Record a soil investigation | 1. The consultant creates the record and names the laboratory and engineer. 2. The laboratory attaches the report and borehole plan. 3. The consultant witnesses and accepts. 4. The record is attached to the permit submission (spec 02). | Soil investigation record, permit link |
 
 ### 8.2 Screen list
 
@@ -715,7 +711,8 @@ heat-stress log; midday board; TBT scheduler and attendance sheet (kiosk mode sc
 observation form and list; incident intake, detail and notification panel;
 HSE KPI dashboard; credit tracker; waste and environment logs; T&C
 checklists; snag floor-plan view; close-out checklist; warranty register; TOC
-and DLC screens; DLP ticket portal and queue.
+screens; authority inspection register and detail; soil investigation
+record; third-party certificate register; HSE staffing check.
 
 ## 9. Reports, dashboards and outputs
 
@@ -734,7 +731,6 @@ and DLC screens; DLP ticket portal and queue.
 | Sustainability report | Developer, consultant | Credit status per scheme, waste diversion, env readings, embodied carbon | Scheme, period | PDF and Excel; bilingual |
 | Snag report | All parties | Counts by trade, location, age, burn-down to TOC | Building, floor, trade | PDF and Excel |
 | Taking-over and close-out pack | Developer | TOC, outstanding items, O&M, warranties, as-builts, COBie file | Project | PDF bundle plus COBie (U-28) |
-| Warranty and DLP report | Developer | Warranties by expiry, DLP tickets by state and SLA | Facility asset, expiry window | PDF and Excel |
 | Weekly meeting extract (agenda sections) | Meeting chair, all parties | Open NCRs, hold points due, inspections planned, open observations, expiring PTWs, incident count and HSE KPIs since the last meeting, filtered to what the viewer may see (port P-06 `AgendaSourceProvider`, spec 03 §8.4) | Project, period, viewer | Agenda section in the meeting, PDF in the MoM; bilingual |
 
 ## 10. Integrations
@@ -746,7 +742,7 @@ and DLC screens; DLP ticket portal and queue.
 | Workforce and competency (spec 06 `workforce`) | In | Port P-02 `Competency.check` for R-24, R-25 and R-33; events E-50 `worker_certificate.status_changed` and E-51 `attendance_day.locked` (man-hours, R-39). This spec publishes E-35 `induction.status_changed` | Port and events | R2 (U-21 on declared data, G-26), R3 |
 | Site (spec 03) | Both | Port P-01 `ProgressGate` blocks progress on a node while a hold point is unreleased (R-1). This spec registers as a provider for port P-04 `ConstraintProvider` (hold points, PTW). Publishes E-27, E-28, E-34. Consumes E-25 `meeting_action.changed`. Implements P-06 (section 9) | Ports and events | R1 |
 | Document control (spec 02 `documents`) | In | Port P-03 `DrawingCurrency.status`; events E-09 `drawing.revision_published`, E-10 `submittal.reviewed`, E-11 `submittal.approved` | Port and events | R1 |
-| Commercial (spec 05 `contracts`) | Both | Out: E-32 `ncr.backcharge_requested`, E-33 `incident.reported` (no personal data), E-36 `snag_list.closed`, E-37 `toc.certified`, E-38 `toc.accepted`, E-39 `dlc.certified`, E-40 `closeout.readiness_changed`. In: E-41 `contract.terms_published` (defects notification period) | Events | R2 for back-charge, R4 for TOC, DLC and final account |
+| Commercial (spec 05 `contracts`) | Both | Out: E-32 `ncr.backcharge_requested`, E-33 `incident.reported` (no personal data), E-36 `snag_list.closed`, E-37 `toc.certified`, E-38 `toc.accepted`, E-40 `closeout.readiness_changed`. E-39 `dlc.certified` is withdrawn (L-049). In: E-41 `contract.terms_published` | Events | R2 for back-charge, R4 for TOC |
 | Supply chain (spec 06 `supply-chain`) | Both | Out: E-29 `mir.result_recorded` (goods receipt, quarantine). In: E-62 `pour.completed` (creates the cube set, R-18), E-54 `grn.accepted` (embodied-carbon delivery lines, U-29), E-59 `plant_certificate.status_changed` (lifting permit prerequisites) | Events | R3 |
 | Rules module (spec 01 `platform`) | In | E-06 `rule_pack.published`: midday break, incident notice deadlines, `warranty.decennial` entries (R-29, R-37, R-53) | Event | R1 |
 | IoT / telematics (U-22) | In | Concrete maturity, noise, dust, equipment telematics, camera stills | MQTT/HTTP ingest, JSON; time-series store | R4 |
@@ -831,17 +827,28 @@ roles in section 3 and the numbered rules in section 6.
 - **AC-31a** Given an anonymous visitor scans a QR on a location or a unit, when the page loads, then only a sign-in prompt is shown, with no record data and no signal whether the code is valid (R-55).
 - **AC-32** Given a user with no `incident:view_person` permission, when they open an incident, then the injured person's name and ID are masked.
 
+### 12.7 Authority inspections, soil investigation, certificates and staffing
+
+- **AC-33** Given an authority inspection recorded as Passed with comments and no comment entered, when the user saves, then saving is blocked (R-56). Given two comments, then two actions with owners and due dates exist, the inspection cannot be Closed while either is open, and every project party, including the developer, can view the record (R-56, R-57).
+- **AC-34** Given a Failed inspection with open actions, when a re-inspection is requested without a reason, then it is blocked. With a reason, a new record links to the first by `re_inspection_of` and the first stays read-only (R-58).
+- **AC-35** Given a soil investigation with no consultant witness recorded, when the consultant tries to mark it Accepted or to attach it to a permit submission, then the action is blocked and the missing item is named. In an emirate whose requirement is not verified, the laboratory and engineer checks do not run (R-59, UAE-12).
+- **AC-36** Given a scaffold certificate with a 6-month interval and an inspection date of 1 March, when the date reaches 1 September, then the status is Expired. Given the scaffold is altered, then the earlier certificate is Superseded and a new inspection is needed (R-61).
+- **AC-37** Given a PTW naming a scaffold whose certificate is Expired, when the issuer tries to issue it, then issue is blocked and names the certificate (R-62).
+- **AC-38** Given a staffing rule loaded for 150 to 500 employees per shift requiring one safety officer, and a shift of 300 with no named safety officer, when the check runs, then the dashboard shows a shortfall of 1. With no rule loaded, then it shows "no rule loaded" and no number (R-63).
+- **AC-39** Given a TOC request with all hold points released and no critical snags, when the building completion certificate is not yet recorded as approved in spec 02, then the request is blocked and names the missing item (R-45). Given an item whose source is UNVERIFIED, then it shows "to be confirmed" and does not block.
+
 ## 13. Open questions
 
 ### 13.1 Business questions for the owner
 
 1. **Government progress and safety formats.** Which authority forms and report formats must the product reproduce for incident notification and monthly HSE returns (DM, OSHAD, Civil Defence)? Samples would settle the UNVERIFIED items.
 2. **Lab test register in R1.** `VISION.md` lists ITP, WIR, MIR and NCR for R1 QA/QC. This spec **proposes** adding the lab test registers (BP-6.3.1 to BP-6.3.4) to R1 as basic registers because NCR and pour-card logic depend on cube results. Confirm.
-3. **TOC earlier than R4.** Snagging is R1 but TOC and DLP are R4. A pilot may need a TOC and a DLP clock earlier. **Proposed:** keep R4 unless the pilot project is within 12 months of handover.
+3. **TOC earlier than R4.** Snagging is R1 but TOC is R4. A pilot may need the TOC earlier. **Proposed:** keep R4 unless the pilot project is within 12 months of handover. There is no DLP clock to bring forward (L-049).
 4. **Heat-stress thresholds.** Which thresholds (TWL, WBGT or heat index) do customers use? Absent an official source, R1 stores readings and the project's own limits only (R-31).
 5. **KPI definitions.** Do customers' contracts mandate specific LTIFR or TRIR normalisers or lost-time definitions? Defaults are marked UNVERIFIED.
 6. **Which emirates at pilot.** Dubai first per `VISION.md`. Abu Dhabi OSHAD behaviours are UNVERIFIED and will need their own review before an Abu Dhabi pilot.
-7. Out of scope (L-042): the platform ends at handover; there is no occupant or unit-QR defect reporting.
+7. Out of scope (L-042, L-049): the platform ends at handover. There is no occupant or unit-QR defect reporting, no unit sales to buyers and no post-handover phase for now (the defects liability period, its helpdesk, the final account, the last retention release and the bond return).
+8. **Warranty register after handover.** The warranty and O&M records stay because they are handover documents. R-47 alerts on warranty expiry, which happens after handover. Keep the alerts, or drop them with the rest of the post-handover items? The `facility_asset` record and its QR tag are kept as a handover deliverable for the next operator (L-042 allows a named recipient of documents only). Confirm both.
 
 ### 13.2 Technical questions for the leader
 
@@ -852,4 +859,4 @@ roles in section 3 and the numbered rules in section 6.
 5. **Time-series store for U-22.** Confirm Postgres with a time-series extension is acceptable (ADR-0004) or a separate store is needed in R4.
 6. **Notification-deadline engine.** Rule-pack schema (ADR-0006) must support "deadline = event time + N hours, per authority and per class". Confirm the rules module can express this and a tenant-supplied, unverified entry.
 7. **Other-file change (not made here):** `docs/product/UPGRADES.md` could record that U-21 depends on spec 06 workforce data (R3) for full effect.
-8. **Catalogue requests** (resources and actions this spec needs that spec 01 §3.3 does not define; each is written as resource and action so the catalogue check does not treat it as a used name): resource `heat_log`, action `create`; resource `midday_schedule`, actions `manage` and `approve` (exemption approval); resource `man_hours`, action `create`; resource `facility_asset`, actions `create` and `edit`; resource `cube_set`, action `create`; resource `wir_comment_action`, action `close`. Until added, the policy for these uses the closest existing action (`hse_observation`, `tbt`, `closeout`, `labtest`, `wir`).
+8. **Catalogue requests** (resources and actions this spec needs that spec 01 §3.3 does not define; each is written as resource and action so the catalogue check does not treat it as a used name): resource `heat_log`, action `create`; resource `midday_schedule`, actions `manage` and `approve` (exemption approval); resource `man_hours`, action `create`; resource `facility_asset`, actions `create` and `edit`; resource `cube_set`, action `create`; resource `wir_comment_action`, action `close`; resource `authority_inspection`, actions `create`, `edit` and `close`; resource `authority_inspection_action`, action `close`; resource `soil_investigation`, actions `create`, `edit` and `witness`; resource `third_party_certificate`, actions `create` and `edit`; resource `hse_staffing_check`, action `view`. Spec 01 §3.3 still lists `dlc` and `dlp` entries that this spec no longer uses (L-049). Until added, the policy for these uses the closest existing action (`hse_observation`, `tbt`, `closeout`, `labtest`, `wir`, `permit` for authority inspection records).
