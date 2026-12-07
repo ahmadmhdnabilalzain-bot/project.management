@@ -15,14 +15,14 @@ This is a technical design, not a spec and not an ADR. It changes no spec, ADR, 
 | HO-1 | One module `handover` in `apps/api/src/modules/handover/`, with one entry point (`index.ts`) and four sub-modules: `closeout` (the package checklist and its review), `meter` (the readiness meter), `toc` (the taking-over certificate and sections) and `package` (the issue of the accepted package to recipients). It owns the TOC record and its flow. Quality supplies counts through a port and authority supplies the gate through a port (section 6) | The brief asks for one flow that the contractor, the consultant and the owner all watch. If quality owned the request (PR #82 §13.2 item 10) the meter would have to read the TOC from another module. Section 13.1 lists the change this asks of PR #82 and PR #96 |
 | HO-2 | The **package** is a checklist of `closeout_item` rows (spec 04 §4.1, series `CLO`). Each item has a category from a closed list, a provider organisation, a reviewing consultant, a due date and a status. Files are attachments (ADR-0007). As-built drawings are evidence by link to published as-built revisions of the register (design 02), never copied | One owner per file. Document control already owns drawing revisions and their immutability |
 | HO-3 | **Authority certificates and NOCs are not package items.** They are the `handover` gate of `docs/design/authority-approvals-and-inspections.md`, read through the `HandoverGate` port. The package screen shows them as linked read-only rows | The brief forbids redefining what PR #96 owns. One source of truth for "what the emirate requires" |
-| HO-4 | The **readiness meter** is one number in basis points plus the blocking list. It is the weighted average of three component fractions (authority gate, package, quality gates) with fixed default weights 3000, 4000, 3000, computed with exact integer arithmetic and rounded **down**. A component with no units drops out and the others are renormalised. With no units at all the meter is `null`, never 100%. `10000` is returned if and only if there is no blocking item (section 3) | A defined, testable formula. Flooring makes "100% means nothing blocks" an invariant instead of a convention |
+| HO-4 | The **readiness meter** is one number in basis points plus the blocking list. It is the weighted average of three component fractions (authority gate, package, quality gates) with fixed default weights 3000, 4000, 3000, computed with exact integer arithmetic and rounded **down**. A component with no units drops out and the others are renormalised. An authority set that is unverified or empty, and an empty package, each add one **synthetic unit** that only an audited employer attestation can meet, so an empty or unverified scope is never 100%. `10000` is returned if and only if there is no blocking item (section 3) | A defined, testable formula. Flooring makes "100% means nothing blocks" an invariant instead of a convention |
 | HO-5 | The meter is **computed on read** from three ports and one table. A daily snapshot job (Asia/Dubai calendar day) stores the result in `handover_readiness_snapshots` for the trend, the forecast and change detection. No event is needed for freshness | Always correct, no cache to invalidate, and the history needs no replay |
 | HO-6 | A package item is reviewed through the ADR-0014 template `04.closeout_review`: the main contractor checks an item that a subcontractor provides, then the consultant accepts or returns it. Waivers go through `04.closeout_waiver`. Reopening an accepted item starts a **new instance** (ER-9), so a closed instance is never edited | The same chain and the same audit as every other review. No local approval logic |
 | HO-7 | The **TOC** (state `certified` is the act that FIDIC-style contracts call issuing) runs through `04.toc`: the contractor requests, the consultant inspects and recommends, and the **issuer decided by the contract form** certifies: the Engineer for `fidic_red` and `fidic_yellow`, the employer for `fidic_silver_epc`, either by the named roles for `bespoke` (section 5.3) | The brief. The contract form attribute exists in PARTIES and the contract header |
-| HO-8 | The **prerequisite gate** is one pure function, `assertIssuable`, run at request and again at certification. Four checks in a fixed order, each with its own 422 code: unreleased hold points, open critical snags, required package items not accepted, then the authority `handover` gate (section 5.4) | A gate that is checked once is a gate that is bypassed. A document accepted at request time can be reopened before certification |
+| HO-8 | The **prerequisite gate** is one pure function, `assertIssuable`, run at request and again at certification. Four checks in a fixed order, each with its own 422 code: unreleased hold points, open critical snags, required package items not accepted, then the authority `handover` gate. A gate whose coverage is not verified, or whose counted set is empty, and a scope with no required package item fail closed unless the employer records an audited attestation (section 5.4) | A gate that is checked once is a gate that is bypassed. A document accepted at request time can be reopened before certification |
 | HO-9 | **Sectional handover** is a project setting plus `handover_sections` (a named set of location nodes). It is built only if the host switches it on and states the contract clause. A section has its own package items, its own readiness and its own TOC. The authority gate stays project-wide in R1, which is conservative (section 5.6) | The brief says "if the contract allows it". The platform cannot read the contract text, so a person asserts it and the assertion is audited |
 | HO-10 | The **package issue** delivers the accepted items to the employer and to named record-only recipients, such as the FM operator, as a `for_record` transmittal of document control with external links. The issue is a snapshot with a manifest hash and is insert-only. The FM operator never logs in (L-042) | Reuses transmittals and portal links. No second delivery channel |
-| HO-11 | Everything here is class **WSH** except the per-project settings row (TEN) and the tenant's own checklist lines (TEN). **No table in this module has a money column or a `has_cost` flag.** Warranties and guarantees are documents only. Free text passes the platform money guard (`MONEY_IN_TEXT`). A submitter attests that package files carry no contract-scoped price (section 2.5) | R7 and R9. Handover touches the end of the contract, where prices and retention are tempting, and none of that is in scope (L-049) |
+| HO-11 | Everything here is class **WSH** except the tenant's own checklist lines (TEN). **No table in this module has a money column or a `has_cost` flag.** Warranties and guarantees are documents only. Free text passes the platform money guard (`MONEY_IN_TEXT`). A submitter attests that package files carry no contract-scoped price (section 2.5) | R7 and R9. Handover touches the end of the contract, where prices and retention are tempting, and none of that is in scope (L-049) |
 | HO-12 | Blockers: the module raises a register blocker when a **review** is overdue (a consultant holds a package item or the TOC past its SLA), and lets a person raise one by hand for a late item. It does not build a second blocker list. The meter's own "blocking list" is a read of unmet units, not a register | R8. The blocker register is for cross-party stalls. The meter list is for "what is still missing" |
 
 ## 1. Scope
@@ -84,9 +84,10 @@ Classes are those of ADR-0005 Amendments 2 and 4. Every table is in the registry
 
 | Table | Class | Notes |
 | --- | --- | --- |
-| `handover_settings` | TEN (project scoped) | One row per project: sectional switch, weights, review SLA days. Same precedent as `submittal_kind_settings` in design 02 |
+| `handover_settings` | WSH | One row per project: sectional switch, weights, review SLA days. Project-visible, so every party can see how the meter is weighted. Only the host edits it |
 | `closeout_checklist_lines` | TEN | A tenant's own default lines, applied to new projects. The built-in default set is code, versioned in `packages/contracts` |
 | `handover_sections`, `handover_section_locations` | WSH | A section and its location nodes |
+| `handover_attestations` | WSH | The employer's audited attestations that fail-closed conditions are accepted (section 2.8). Insert-only apart from revocation |
 | `closeout_items`, `closeout_item_rounds`, `closeout_item_round_files` | WSH | The package. Visible to every project member, with the subcontractor own-scope rule (spec 01 A2) |
 | `tocs`, `toc_outstanding_items` | WSH | The certificate and its schedule of outstanding items |
 | `handover_package_issues`, `handover_package_issue_items` | WSH | The issue snapshot, insert-only |
@@ -96,7 +97,7 @@ Why WSH and not GRT: every row here is site status, readable by every project me
 
 ### 2.3 Settings, sections and the checklist generator
 
-#### `handover_settings` (class TEN)
+#### `handover_settings` (class WSH)
 
 | Column | Type | Notes |
 | --- | --- | --- |
@@ -181,11 +182,13 @@ One row per submission of an item. A resubmission is a new round, so an earlier 
 | `note` | text NULL | The submitter's note. Money guard applies |
 | `manifest_sha256` | text NOT NULL | SHA-256 over the sorted list of `(document_version_id, file_sha256)` of the round's files. Evidence that the round did not change |
 | `file_count` | integer NOT NULL | At least 1 |
+| `files_released_at` | timestamptz NULL | When the round's files became readable by the consultant and the developer side (section 2.5). Set at submit for an item with no `via_participant_id`, and when `contractor_check` closes approved for one that has it |
+| `files_hidden_at`, `files_hidden_reason` | timestamptz, text NULL | Set when a reviewer returns the round with `hideFiles` (reason code `contains_price`). After it, only the provider and the main contractor's chain read the files |
 | `outcome` | text NOT NULL DEFAULT `pending` | `pending`, `accepted`, `returned`. Set by the state handler in the engine's transaction |
 | `decided_at` | timestamptz NULL | |
 | `workflow_instance_id`, `workflow_cycle` | uuid, integer | The instance and cycle that reviewed this round. No foreign key |
 
-Application grants allow `INSERT`, `SELECT` and an `UPDATE` of `outcome` and `decided_at` by the state handler only (a column-level grant and a trigger that refuses any other column once `outcome <> 'pending'`).
+Application grants allow `INSERT`, `SELECT` and an `UPDATE` of `outcome`, `decided_at`, `files_released_at`, `files_hidden_at` and `files_hidden_reason` by the state handler only (a column-level grant and a trigger that refuses any other column once `outcome <> 'pending'`).
 
 #### `closeout_item_round_files` (class WSH, insert-only)
 
@@ -194,7 +197,7 @@ Application grants allow `INSERT`, `SELECT` and an `UPDATE` of `outcome` and `de
 | `round_id` | uuid NOT NULL | Composite foreign key |
 | `source_kind` | text NOT NULL | `attachment` or `drawing_revision` |
 | `document_version_id` | uuid NOT NULL | The exact stored version. A later new version of the same document never changes an earlier round |
-| `drawing_revision_id` | uuid NULL | Set when `source_kind = 'drawing_revision'`. A plain id, validated through `DrawingRegister` (section 6.2) |
+| `drawing_revision_id` | uuid NULL | Set when `source_kind = 'drawing_revision'`. Only a revision in the `published` container can be linked (`CLOSEOUT_AS_BUILT_REQUIRED` otherwise). Design 02 classes `drawing_revisions` as GRT, and a published revision carries a `copy` grant for every participant organisation, so the id reveals nothing to a project member that it could not already read. The file is still served by design 02's read policy, never through this row. A plain id, validated through `DrawingRegister` (section 6.2) |
 | `file_sha256` | text NOT NULL | Copied from the document version at submit, for evidence |
 
 While an item is in `draft` or `returned`, its files are attachment links with role `handover_document` on the item (ADR-0007). **At submit** the use case copies the current links into this table in the same transaction as the round, so the round owns an immutable list. For `as_built_drawing` the provider links published as-built revisions from the drawing register instead of uploading a copy: the rows have `source_kind = 'drawing_revision'` and the file stays in design 02. A superseded revision stays in the round that used it.
@@ -204,8 +207,9 @@ While an item is in `draft` or `returned`, its files are attachment links with r
 R7 says a WSH row carries no amount and a free-text field that could hold a price is a leak. A **file** on a WSH row is not covered by the money guard, because the guard reads text and not documents, and an asset register or a warranty certificate can carry prices. The rule here is deliberately small:
 
 1. The submitter ticks `price_free_declared` at every submission. It is part of the audited round. A submission without it is `422 CLOSEOUT_PRICE_FREE_DECLARATION_REQUIRED`.
-2. The reviewer's checklist includes the same check, and a file found to carry a price is returned with the outcome `revise_and_resubmit`. The returned round stays in the audit log with its manifest hash, and the file is not visible to a party outside the item's chain once it is returned (section 14.2, Q-5 asks whether this is enough or whether the document-control classification table should be reused).
-3. The platform never copies a package file into a record visible outside the project.
+2. **Files of a subcontractor's item are hidden from the consultant and the developer side until the main contractor has approved them.** The attachments module decides a read through the parent-readability rule of ADR-0007 (it asks the owning module whether the viewer may read the parent's files), and this module answers `closeout_files_readable(item, round, viewer)`: draft files that are not yet in a round are readable by the provider organisation only. The files of a round are always readable by the provider organisation and the main contractor's chain. Any other viewer (the consultant, the developer side, the PMC, a record-only recipient) reads them only when `files_released_at` is set and `files_hidden_at` is null. For an item without `via_participant_id` the release happens at submit. For a subcontractor's item it happens when `contractor_check` closes approved, so a subcontract price is seen by the main contractor first and a return at that step keeps it from the consultant. A listing, a count, a total size, a download-all archive and an ETag omit unreleased files, and a direct request is `404 NOT_FOUND`, the same as a missing file (ADR-0007: hidden is missing).
+3. **A file found to carry a price is hidden.** The reviewer's return decision carries `hideFiles: true` with reason `contains_price` (a closed list). The state handler sets `files_hidden_at` on the round, so from then on only the provider and the main contractor's chain read the files, and the round stays in the audit log with its manifest hash. Hiding changes the parent's readability and not an attachment's state, so `ATTACHMENT_STATE_CHANGED` (owned by attachments) is neither returned nor redefined here: it applies only if an attachment action races with the attachments module's own state change. A reviewer who already downloaded the file before the return is recorded in the access log (spec 01 §4.3), and that is the limit of the platform's reach (Q-5 asks whether the document-control classification table should be reused).
+4. The platform never copies a package file into a record visible outside the project.
 
 This is an honest limitation: the platform does not read prices out of files, and it does not claim to.
 
@@ -224,7 +228,8 @@ This is an honest limitation: the platform does not read prices out of files, an
 | `issuer_kind` | text NULL | Snapshot at request: `engineer` or `employer`. Derived by the rule of section 5.3 and never typed |
 | `round_no` | integer NOT NULL DEFAULT 0 | The number of requests. A refusal and a new request make round n+1 |
 | `requested_by`, `requested_org_id`, `requested_at` | | The main contractor, or the MEP contractor for an MEP section |
-| `completion_date` | date NULL | The date the consultant records as the date of completion. Set at `recommend`, may be corrected by the consultant until certification, immutable after. `CHECK (status <> 'certified' OR completion_date IS NOT NULL)` |
+| `completion_date` | date NULL | The date of completion recorded by the consultant. **One rule, everywhere:** a calendar day in Asia/Dubai that is **not in the future and not before the project start date** (`TOC_COMPLETION_DATE_INVALID` with `params.reason` `future` or `before_project_start`). Set by the recommend decision, and corrected by the consultant until certification (section 5.1), immutable after. `CHECK (status <> 'certified' OR completion_date IS NOT NULL)` |
+| `completion_date_corrected_at`, `completion_date_corrected_by` | timestamptz, uuid NULL | Set when the date is corrected after `recommend`. Shown to the issuer. The audit event holds the old and the new date |
 | `conditions` | text NULL | Conditions of taking over, free text. Money guard applies (this is where a retention figure would be typed, and it is refused) |
 | `certified_at`, `certified_by`, `certified_by_org_id` | | Server time, the issuer and the issuer's organisation |
 | `signature_event_id` | uuid NULL | The platform signature of the issuer (U-14). Required for the certificate (section 5.2) |
@@ -233,7 +238,7 @@ This is an honest limitation: the platform does not read prices out of files, an
 | `workflow_instance_id` | uuid NULL | The current instance |
 | `row_version` | | |
 
-Constraints: partial unique indexes so that only one TOC per scope is open at a time: `UNIQUE (tenant_id, project_id, COALESCE(section_id, '00000000-0000-0000-0000-000000000000')) WHERE status IN ('draft', 'requested', 'under_inspection', 'recommended')`, and one `certified` per scope: the same index `WHERE status = 'certified'`. A `whole` TOC cannot be requested while a section TOC is open (`422 TOC_SCOPE_OVERLAP`) and a section TOC cannot be requested after a `whole` TOC is certified. After sections are certified, a `whole` TOC covers every location not covered by a certified section TOC. Indexes `(tenant_id, project_id, status)` and `(tenant_id, project_id, certified_at)`.
+Constraints: partial unique indexes so that only one TOC per scope is open at a time: `UNIQUE (tenant_id, project_id, COALESCE(section_id, '00000000-0000-0000-0000-000000000000')) WHERE status IN ('draft', 'requested', 'under_inspection', 'recommended', 'refused')`, and one `certified` per scope: the same index `WHERE status = 'certified'`. A `refused` TOC keeps its scope and is re-requested on the same row until it is withdrawn. A `whole` TOC cannot be requested while a section TOC is open (`422 TOC_SCOPE_OVERLAP`) and a section TOC cannot be requested after a `whole` TOC is certified. After sections are certified, a `whole` TOC covers every location not covered by a certified section TOC. Indexes `(tenant_id, project_id, status)` and `(tenant_id, project_id, certified_at)`.
 
 **The two dates.** `completion_date` is the date the works were complete, recorded by the consultant, and `certified_at` is the server time of certification. They are different facts, both immutable once certified. UAE Civil Transactions Law liability is described as running from delivery to the employer and commonly read as the taking-over date (spec 04 UAE-8, lifecycle section 2.5), which is **UNVERIFIED** from an official text. The platform stores both dates so that any reading of the law can be applied later, and it does not compute a liability period (out of scope, L-049).
 
@@ -276,13 +281,31 @@ One row per scope and Asia/Dubai calendar day, written only by the daily job (a 
 | --- | --- | --- |
 | `project_id`, `section_id` | uuid, uuid NULL | `section_id` NULL is the whole project |
 | `snapshot_date` | date NOT NULL | `UNIQUE (tenant_id, project_id, COALESCE(section_id, nil), snapshot_date)` |
-| `readiness_bp` | integer NULL | NULL when no component is applicable |
+| `readiness_bp` | integer NOT NULL | 0 to 10000. Never null, because the authority component always has a unit (section 3.1) |
 | `total_units`, `met_units`, `blocking_count`, `waived_units` | integer NOT NULL | Unweighted sums over the applicable components |
 | `authority_total`, `authority_met`, `package_total`, `package_met`, `quality_total`, `quality_met` | integer NOT NULL | The component counts |
 | `weights_hash` | text NOT NULL | Hash of the three weights in force, so a weight change is visible in the history |
 | `computed_at` | timestamptz NOT NULL | |
 
 The snapshot is derived data. The meter never reads it for the answer (HO-5), only for the trend, the forecast and change detection.
+
+### 2.8 Attestations (fail-closed conditions)
+
+Two conditions cannot be decided by the platform and fail closed: an authority list that is not verified or is empty, and a scope with no required package item. Each needs a person to take responsibility.
+
+#### `handover_attestations` (class WSH)
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id`, `tenant_id`, `project_id` | | |
+| `kind` | text NOT NULL | `authority_outputs` or `package_not_required` |
+| `section_id` | uuid NULL | NULL is the whole project. A section attestation applies to that section only |
+| `reason` | text NOT NULL | Why the attester accepts it, for example "the emirate list is not seeded and the building completion certificate and the civil defence certificate are filed under ARQ-12 and ARQ-14". Money guard applies |
+| `attested_by`, `attested_org_id`, `attested_at` | | The user and the **employer participant** of the main contract. Needs `toc:approve` |
+| `revoked_at`, `revoked_by` | | The employer can revoke it. Insert-only apart from these two columns |
+| `gate_coverage_at_attest` | text NULL | `verified`, `partial` or `none`, as `HandoverGate.evaluate` returned it at that moment, for the audit |
+
+At most one active (not revoked) row per `(project, kind, section)`. An attestation is **valid only while the condition it covers exists**: if the authority list becomes verified and non-empty, or the package gains a required item, it stops counting and is shown as `superseded` (no row change, computed). It is audited as `handover_attestation.recorded` and `.revoked`.
 
 ## 3. The readiness meter
 
@@ -296,21 +319,26 @@ A **scope** is the whole project or one section. For a scope the meter has three
 | `package` | One `closeout_item` of the scope with `required = true` and `applicability = 'applies'` | its status is `accepted` or `waived` | This module |
 | `quality` | One hold point on an active ITP of the scope, or one critical snag of the scope | the hold point is released, or the critical snag is accepted or waived | `QualityHandoverInputs` (PR #82) |
 
-For each component, `total_c` is the number of units and `met_c` the number of met units. A component with `total_c = 0` is **not applicable**. Its weight is removed and the others are renormalised. The three weights `w_authority`, `w_package`, `w_quality` are the project's `handover_settings` values in basis points (default 3000, 4000 and 3000, a product default and not a legal value), and `A` is the set of applicable components.
+For each component, `total_c` is the number of units and `met_c` the number of met units. A component with `total_c = 0` is **not applicable** (only `quality` can be, see below). Its weight is removed and the others are renormalised. The three weights `w_authority`, `w_package`, `w_quality` are the project's `handover_settings` values in basis points (default 3000, 4000 and 3000, a product default and not a legal value), and `A` is the set of applicable components.
+
+**Fail-closed units.** Two conditions add one synthetic unit to a component, so that an empty or unverified scope can never read as complete:
+
+- **Authority.** `HandoverGate.evaluate` returns `coverage` (`verified`, `partial` or `none`) and the counted items (PR #96, section 5.1, now on `main`). If `coverage` is not `verified`, or the counted set is empty, the `authority` component gets one extra unit "authority outputs not verified". It is met only by an active `authority_outputs` attestation (section 2.8). The component therefore always has at least one unit.
+- **Package.** If the scope has no required, applicable package item, the `package` component has one unit "package not declared". It is met only by an active `package_not_required` attestation.
+
+The blocking list shows these units with `kind = 'attestation_required'` and `heldByRole = 'employer'`. The meter returns the warnings `authority_coverage_partial`, `authority_coverage_none`, `authority_set_empty` and `package_empty`, and, when attested, `authority_outputs_attested` and `package_not_required_declared`.
 
 ### 3.2 The formula
 
 ```text
-if A is empty:
-    readiness_bp = null                 -- "not started", never 100%
-else:
-    W            = sum over c in A of w_c
-    readiness_bp = floor( 10000 * sum over c in A of ( w_c * met_c / total_c ) / W )
+-- A is never empty: the authority component always has at least one unit (section 3.1)
+W            = sum over c in A of w_c
+readiness_bp = floor( 10000 * sum over c in A of ( w_c * met_c / total_c ) / W )
 blocking_count   = sum over c of ( total_c - met_c )
 ```
 
 - **Exact arithmetic.** The sum is computed with integer fractions (a common denominator, `BigInt`), never with floating point, so two platforms and two runs give the same basis points. A property test compares the implementation with an independent rational implementation over random inputs.
-- **Rounded down.** Because the result is floored, `readiness_bp` is `10000` if and only if every applicable component has `met_c = total_c`, that is, if and only if `blocking_count = 0` and `A` is not empty. A single unmet unit among any number of units gives at most `9999`. The invariant `readiness_bp = 10000 <=> blocking_count = 0 and A not empty` is a property test (AC-HO-6).
+- **Rounded down.** Because the result is floored, `readiness_bp` is `10000` if and only if every applicable component has `met_c = total_c`, that is, if and only if `blocking_count = 0`. A single unmet unit among any number of units gives at most `9999`. The invariant `readiness_bp = 10000 <=> blocking_count = 0` is a property test (AC-HO-6).
 - **Display.** The web client shows `readiness_bp / 100` with two decimals, truncated, and shows "100%" only for `10000`.
 - **One unit, one vote.** Inside a component every unit weighs the same: a keys receipt counts as much as an O&M manual. This is deliberate and simple. The weights between components are the project's lever (section 14.2, Q-3 asks the leader to confirm the defaults).
 - **Waived counts as met, and is shown.** The same as the authority design (AA-6): a waiver is an approved decision, so it meets the unit, and `waived_units` is returned beside the percentage so a meter of 100% made of waivers is visible.
@@ -338,7 +366,7 @@ interface BlockingItem {
 
 ### 3.4 Worked examples
 
-Weights 3000, 4000, 3000 in every example unless stated.
+Weights 3000, 4000, 3000 in every example unless stated. Unless stated, the authority list is verified and non-empty and the package has required items, so no synthetic unit applies.
 
 **Example 1, a normal day.** Authority gate: 12 counted requirements, 9 met or waived. Package: 40 required items, 30 accepted or waived. Quality: 50 hold points on active ITPs with 46 released, and 10 critical snags with 8 accepted. So `quality_total = 60` and `quality_met = 54`.
 
@@ -360,7 +388,7 @@ readiness_bp = floor(10000 * 4250 / 7000) = floor(6071.43) = 6071   (60.71%)
 
 The response adds the warning `quality_not_started` (no hold point or critical snag recorded), so a meter that is high only because nothing was recorded is visible. It does not block.
 
-**Edge case 1, no items.** All three totals are 0. `readiness_bp = null`, `state = 'not_started'`, `blocking_count = 0`. It is never 100%, and the countdown and the forecast still show. The TOC request is not possible in this state for a different reason: the gate has nothing to certify, and `assertIssuable` returns `CLOSEOUT_ITEMS_OPEN` only when items exist, so a project with an empty checklist can still request a TOC (the review steps then see `not_started` and the `warnings` list). Whether an empty checklist should block is Q-4.
+**Edge case 1, no items.** A new project: the package has no item, the authority list is not seeded (`coverage = none`), and no hold point or snag exists. Authority gets one synthetic unit, package gets one, and `quality` is not applicable. `authority 0/1`, `package 0/1`, so `readiness_bp = floor(10000 * (3000*0 + 4000*0) / 7000) = 0`, `blocking_count = 2`, `state = 'not_started'`, warnings `authority_coverage_none` and `package_empty`. It is never 100%, never `null`, and the countdown and forecast still show. The blocking list says what is needed: an authority list or the employer's `authority_outputs` attestation, and a checklist or the employer's `package_not_required` declaration. With both attested and nothing else, `authority 1/1` and `package 1/1`, so `readiness_bp = 10000` with the warnings `authority_outputs_attested` and `package_not_required_declared`: a person has taken responsibility, and the TOC review steps see the two attestations and their reasons.
 
 **Edge case 2, everything waived.** Authority 4 of 4 met, quality 8 of 8, and the package has 12 required items, all waived (each by an approved `04.closeout_waiver`).
 
@@ -440,7 +468,7 @@ Registered with `registerNotificationType` and `registerRecordType` at boot (ADR
 
 | Step | Assignee rule | Permission | Outcomes | Constraints and SLA |
 | --- | --- | --- | --- | --- |
-| `contractor_check` (`when facts.providerIsSubcontractor`) | `role_in_participant`: the `via_participant_id` | `closeout:review` | `approved`, `revise_and_resubmit` | `actor_not: ["instance.submitter"]`. SLA 3 business days (product default) |
+| `contractor_check` (`when facts.providerIsSubcontractor`) | `role_in_participant`: the `via_participant_id` | `closeout:review` | `approved`, `revise_and_resubmit` | `actor_not: ["instance.submitter"]`. SLA 3 business days (product default). Closing `approved` sets `files_released_at` on the round (section 2.5) |
 | `consultant_review` | `role_in_participant`: the `reviewer_participant_id` | `closeout:review` | `approved`, `revise_and_resubmit` | `actor_not: ["instance.submitter", "step:contractor_check.actor"]`. SLA `review_sla_days` from the project settings. Escalation to the consultant's project lead, then to the developer's project manager. Never auto-approves (ADR-0014 D5, no `allow_deemed`) |
 
 The `RecordStateHandler` runs inside the engine's transaction. It writes the round outcome, sets the item status and `accepted_*`, appends the audit event and the outbox event `closeout_item.status_changed.v1`, and, on a return after the SLA, closes any register blocker the module raised. It is idempotent and never calls the engine's write API.
@@ -450,7 +478,7 @@ The `RecordStateHandler` runs inside the engine's transaction. It writes the rou
 ### 4.4 Who may see what
 
 - **Items.** Every project member with `closeout:view` sees items, rounds and the status of every chain step. A subcontractor sees only the items it provides (the own-scope rule), because a subcontractor's O&M manual is its own deliverable and the status of another trade's manual is not its business.
-- **Files.** A file is readable by the parties of the item's chain (provider, the main contractor, the reviewing consultant) and by the developer side, through the parent's permission plus `document:view` (spec 01 R-17). An item's file is never visible to an unrelated subcontractor.
+- **Files.** The rule of section 2.5 applies: the provider organisation and the main contractor's chain read a round's files, and the consultant and the developer side read them only after release and never after a hide. A file is never visible to an unrelated subcontractor. Reading also needs `document:view` (spec 01 R-17).
 - **Comments of a review decision** are held by the engine on the decision (ADR-0014 D9, non-commercial instance) and shown to the chain.
 
 ### 4.5 Issuing the package to recipients
@@ -492,7 +520,8 @@ stateDiagram-v2
 | Edit | The requesting organisation (`toc:create`) | Only `draft` or `refused` (`TOC_NOT_EDITABLE`). `conditions` and the requested scope |
 | Request | The main contractor's project manager (`toc:submit`) | Resolves the contract form and the issuer (`TOC_ISSUER_NOT_RESOLVED`), runs the gate (section 5.4), starts `04.toc` |
 | Inspect | The supervision or lead consultant resident engineer, and the MEP consultant for MEP scopes (`toc:review`) | Step `inspect`, recorded as a decision with outcome `approved` (inspection satisfactory) or `revise_and_resubmit` (refuse, outstanding items block) |
-| Recommend | The consultant (`toc:review`) | Records `completion_date` and attaches the schedule of outstanding items. `TOC_COMPLETION_DATE_INVALID` if the date is in the future or before the first request |
+| Recommend | The consultant (`toc:review`) | Records `completion_date` and attaches the schedule of outstanding items. `TOC_COMPLETION_DATE_INVALID` under the one rule of section 2.6. Outstanding items are a snapshot: the snags stay open in the quality module after `certified`, and nothing here closes them |
+| Correct the completion date | The consultant organisation that recommended (`toc:review`) | `PATCH /tocs/{tocId}` with `If-Match` and the body `{ "completionDate": "..." }` only, while `under_inspection` or `recommended`. The same rule as above. It is audited with the old and new dates, sets `completion_date_corrected_at`, increments `rowVersion` and notifies the issuer. The recommendation's signature stays in the audit as of its time, and the issuer's signature at certification covers the final date. After `certified` it is `TOC_NOT_EDITABLE` |
 | Certify | The issuer of section 5.3 (`toc:certify` or `toc:approve`) | Signature required, fresh re-authentication (step-up), the gate again (section 5.5) |
 | Withdraw | The requesting organisation | Only before `recommended` (`TOC_NOT_WITHDRAWABLE`). Closes the instance as `withdrawn` |
 
@@ -509,7 +538,7 @@ Record type `toc`. Facts: `scopeKind`, `sectionId`, `contractForm`, `issuerKind`
 | `issue_employer` (`when facts.issuerKind = 'employer'`) | The `employer` participant of the main contract | `toc:approve` | `approved`, `revise_and_resubmit` | `actor_not: ["instance.submitter", "step:recommend.actor"]`. Signature required, step-up required |
 
 - **No deemed outcome.** Some FIDIC editions provide that a Taking-Over Certificate is deemed issued if the Engineer does not act in a stated period (UNVERIFIED, section 14.3). ADR-0014 D5 allows `deemed_accepted` only where the template or the contract provides it, and **this design builds none**: a TOC is a legal certification and a clock must not issue it without a person. Q-8 asks whether a contract provision should be supported.
-- **Signature.** The module implements `SignableRecordPort` for `toc` (`docs/design/digital-signatures-basic.md`): `load(recordRef, expectedVersion, actor)` returns the canonical snapshot (reference, scope, completion date, conditions, the schedule of outstanding items and its hash, the readiness at the time, the issuer kind) and the attachment manifest. The decision carries `signatureEventId` and `signature_event_id` is copied onto the TOC in the state handler. A certification without it is `422 SIGNATURE_REQUIRED`, the engine's code.
+- **Signature.** The module implements `SignableRecordPort` for `toc` (`docs/design/digital-signatures-basic.md`): `load(recordRef, expectedVersion, actor)` returns the canonical snapshot (reference, scope, completion date, conditions, the schedule of outstanding items and its hash, the readiness at the time, the issuer kind) and the attachment manifest. The decision carries `signatureEventId` and `signature_event_id` is copied onto the TOC in the state handler. A certification without it is `422 SIGNATURE_REQUIRED`, the engine's code. **Step-up:** the `recommend` and `issue_*` decisions need a fresh authentication from the platform's own realm. Without it the engine answers `401 STEP_UP_REQUIRED` with the RFC 9470 challenge (ADR-0014 D6), and the client re-authenticates and retries with a new `Idempotency-Key`.
 - **The certificate document** is an ADR-0017 job with template `handover.toc_certificate`: bilingual, PDF/A-2u, `commercialScope: none`, the TOC data, the schedule of outstanding items and the signature block. It is queued by the state handler through the outbox (no file work inside the engine's transaction) and attached to the TOC when it is ready.
 
 ### 5.3 Who issues: roles per contract form
@@ -520,7 +549,7 @@ The issuer is derived from the main contract's form and roles, never typed and n
 | --- | --- | --- | --- |
 | `fidic_red` (employer design, an Engineer administers) | `engineer` | The participant holding the contract role `engineer` on the main contract | `422 TOC_ISSUER_NOT_RESOLVED` at request, with `params.contractForm` |
 | `fidic_yellow` (contractor design-build, an Engineer administers) | `engineer` | The same | The same |
-| `fidic_silver_epc` (EPC, often no Engineer) | `employer` | The `employer` participant of the main contract. A named `engineer` role, if present, is **not** used | None: the employer always exists |
+| `fidic_silver_epc` (EPC, often no Engineer, **UNVERIFIED**) | `employer` | The `employer` participant of the main contract. A named `engineer` role, if present, is **not** used | None: the employer always exists |
 | `bespoke` | `engineer` if a participant holds the role `engineer` on the contract, otherwise `employer` | Role presence decides. The requester cannot override it | None |
 | contract form not yet recorded (no contract header before spec 05) | `employer`, with `issuerKind` shown as `employer (default)` | The `developer` participant of the project | Q-3 asks the leader to confirm this fallback |
 
@@ -536,20 +565,28 @@ One pure function, `assertIssuable(tx, { projectId, scope, asOf })`, in `toc/dom
 | --- | --- | --- | --- | --- |
 | 1 | Hold points | No hold point on an active ITP of the scope is unreleased | `HOLD_POINTS_UNRELEASED` | `unreleasedCount` |
 | 2 | Critical snags | No critical snag of the scope is open (not `Accepted` or `Waived`) | `CRITICAL_SNAGS_OPEN` | `openCount` |
-| 3 | Package | Every required item of the scope is `accepted`, `waived` or `not_applicable` | `CLOSEOUT_ITEMS_OPEN` | `openCount`, `items[]` (at most 20: `ref`, `status`) |
-| 4 | Authority | `HandoverGate.assertReady` passes: the building completion certificate, the civil defence certificate, the final survey and the utility connections are recorded and valid, and every `completion_request` item is still met (PR #96 section 5.2) | `MANDATORY_APPROVAL_MISSING` (the authority design's code, unchanged) | `gateKey = 'handover'`, the counts and at most 20 items, as that design defines |
+| 3 | Package | The scope has at least one required, applicable item (or an active `package_not_required` attestation), and every required item is `accepted`, `waived` or `not_applicable` | `CLOSEOUT_CHECKLIST_EMPTY` when the scope has no required item and no attestation, otherwise `CLOSEOUT_ITEMS_OPEN` | `openCount`, `items[]` (at most 20: `ref`, `status`) for the second |
+| 4 | Authority | (a) `HandoverGate.assertReady` passes: the building completion certificate, the civil defence certificate, the final survey and the utility connections are recorded and valid, and every `completion_request` item is still met (PR #96 section 5.2); then (b) `coverage` is `verified` and the counted set is not empty, or an active `authority_outputs` attestation exists | (a) `MANDATORY_APPROVAL_MISSING` (the authority design's code, unchanged); (b) `AUTHORITY_OUTPUTS_UNVERIFIED` | (a) `gateKey = 'handover'`, the counts and at most 20 items, as that design defines; (b) `coverage` |
 
 Notes:
 
 - **Checks 1 and 2 are spec 04 R-45.** The third condition of R-45, "a required T&C certificate for a system in scope is missing", is covered by check 3: in R1 a commissioning certificate is a package item of category `test_commissioning_certificate`, because the T&C records are R4 (section 1.2).
 - **Non-critical snags and optional items do not block.** They go on the schedule of outstanding items (section 2.6), as spec 04 R-45 says.
-- **The checks use the same population as the meter**, so a gate that passes and a meter that says 100% cannot disagree. A test asserts that for random fixtures `assertIssuable` passes if and only if `blocking_count = 0` for the scope (AC-HO-9).
-- **Why a fixed order and four codes.** One generic "not ready" code with a list would hide the rule. Conventions section 6.2 asks for one specific code per rule, and a client or a test can branch on each.
+- **The checks use the same population as the meter**, including the synthetic units of section 3.1, so a gate that passes and a meter that says 100% cannot disagree. A test asserts that for random fixtures `assertIssuable` passes if and only if `blocking_count = 0` for the scope (AC-HO-9).
+- **Why a fixed order and a code per rule.** One generic "not ready" code with a list would hide the rule. Conventions section 6.2 asks for one specific code per rule, and a client or a test can branch on each. A gate that cannot see its evidence refuses, because failing open on an unseeded emirate would let a certificate be signed over nothing (leader ruling).
 - **A failure at request time** returns the code and creates nothing: the TOC stays `draft`.
 
 ### 5.5 Certification and regression
 
 At `issue_*` the state handler calls `assertIssuable` again, inside the engine's transaction, and a failure there rolls the decision back with the same 422 code. Between the request and the certification, any of the four populations can regress (a reopened item, a failed authority inspection, a new critical snag). The daily meter job and the event handlers set `tocs.prerequisites_regressed = true` and notify the reviewers as soon as `assertIssuable` would fail for a TOC in `requested`, `under_inspection` or `recommended`. The flag is information. The authority is the re-check at certification.
+
+**The race, and its lock (leader ruling).** Between the read of the four populations and the commit of the certification, another transaction can change a population (reopen an item, waive one, log a critical snag, release or add a hold point, change a requirement). Without a lock the gate can pass on a snapshot that is already false. A platform helper `withProjectGateLock(tx, projectId, mode)` takes a per-project transaction advisory lock, `pg_advisory_xact_lock` (exclusive) or `pg_advisory_xact_lock_shared`, on a key derived from the tenant and the project (the two-integer form, so tenants cannot collide), and releases it at commit:
+
+- **Exclusive** in the certification step, **after** the engine's record and instance locks (ADR-0014 D8) and **before** `assertIssuable`.
+- **Shared** in every writer that changes a gate population: reopen, waive, not-applicable and attestation in this module, and, by request, the critical-snag and hold-point writers of quality and the requirement writers of the authority design (section 13.1). Shared holders do not block each other, so ordinary work is not serialised. A certification waits for in-flight writers and blocks new ones for its short transaction, bounded by `lock_timeout` (product default 2 seconds). A timeout is `503 SERVICE_UNAVAILABLE` with `Retry-After`, and the client retries.
+- **Not SERIALIZABLE.** Serializable isolation protects only transactions that are all serializable, and the writers live in other modules. An advisory lock works across modules because every writer calls the same helper. A fitness test fails the build if a writer of a gate population does not call it.
+- **No deadlock.** The certification takes record, instance, then the gate lock. A writer takes the shared gate lock first and then its own item or instance lock, and never needs the TOC row, so the two orders cannot form a cycle. A concurrent test runs both orders.
+- **After `certified`.** A reopen that commits after the certification does not change the certified TOC, which is a recorded fact. The meter drops, the band stays `certified`, and the reopened item is listed against the project.
 
 ### 5.6 Partial and sectional handover
 
@@ -590,6 +627,8 @@ Every port below is **consumed and never redefined**. The owner is the design or
 | `ContractRoles.forMainContract(tx, { projectId })` | Platform, ADR-0005 Amendment 4 (PR #62) and spec 05 | `{ contractId, contractForm, employerParticipantId, roleHolders: { engineer?, pmc?, ... } }` from the **WSH** contract header only, never `contract_party` | Requested. The role holders carry no amount, so they belong in the WSH header (Q-3) |
 | `Milestones.handoverMarker` | `docs/design/live-progress-report.md` section 4.4 (main) | The countdown and the planned date for the band | Defined. Section 13.1 asks that E-37 certifies the `handover` milestone |
 | `ParticipantDirectory` | Platform (used by PR #96 section 5.5) | Participants by party type, the appointment chain | Defined |
+| `ProjectProfile.startDate(tx, { projectId })` | Platform, project structure (spec 01 §4.2) | The project start date for the completion-date rule. If a project has none, only the "not in the future" part applies | Requested |
+| `withProjectGateLock(tx, projectId, mode)` | Platform, requested here | The advisory lock of section 5.5, called by every writer of a gate population | Requested |
 | `SignatureService` and `SignableRecordPort` | `docs/design/digital-signatures-basic.md` | The TOC signatures | Defined |
 | `Rules`, `Calendar` (P-12) | Platform | Business-day arithmetic and the Asia/Dubai calendar date. The only code that adds time | Defined |
 | The platform money guard | `docs/api/conventions.md` section 7.8 | `MONEY_IN_TEXT` on free text | Defined |
@@ -619,9 +658,10 @@ Every route is under `/v1/projects/{projectId}` (R5). JSON is camelCase (R1). A 
 | `GET /handover-meter/blocking-items` | `toc:view` | 200 (keyset) | Filters `component`, `heldByOrgId`. Sort keys are never a masked field |
 | `GET /handover-meter/history` | `toc:view` | 200 (the snapshots, keyset by date) | |
 | `GET /tocs`, `GET /tocs/{tocId}`, `GET /tocs/{tocId}/outstanding-items` | `toc:view` | 200 | `NOT_FOUND` |
-| `POST /tocs`, `PATCH /tocs/{tocId}` | `toc:create` | 201, 200 | `TOC_SCOPE_OVERLAP`, `TOC_NOT_EDITABLE`, `SECTIONAL_HANDOVER_NOT_ENABLED`, `MONEY_IN_TEXT`, `REFERENCE_INVALID`, `STALE_VERSION` |
+| `POST /tocs`, `PATCH /tocs/{tocId}` | `toc:create` (scope, `conditions`, in `draft` or `refused`), `toc:review` (`completionDate` only, in `under_inspection` or `recommended`) | 201, 200 | `TOC_SCOPE_OVERLAP`, `TOC_NOT_EDITABLE`, `TOC_COMPLETION_DATE_INVALID`, `SECTIONAL_HANDOVER_NOT_ENABLED`, `MONEY_IN_TEXT`, `REFERENCE_INVALID`, `STALE_VERSION` |
 | `POST /tocs/{tocId}/request` | `toc:submit` | 200 | `TOC_ISSUER_NOT_RESOLVED`, `HOLD_POINTS_UNRELEASED`, `CRITICAL_SNAGS_OPEN`, `CLOSEOUT_ITEMS_OPEN`, `MANDATORY_APPROVAL_MISSING`, `TOC_NOT_EDITABLE`, `TOC_SCOPE_OVERLAP` |
 | `POST /tocs/{tocId}/withdraw` | `toc:submit` | 200 | `TOC_NOT_WITHDRAWABLE` |
+| `GET /handover-attestations`, `POST /handover-attestations`, `POST /handover-attestations/{attestationId}/revoke` | `toc:view`, `toc:approve` | 200, 201, 200 | `MONEY_IN_TEXT`, `REFERENCE_INVALID`, `VALIDATION_FAILED`. Only the employer participant of the main contract (or a delegate holding `toc:approve`) records or revokes one |
 | `GET /handover-package-issues`, `GET /handover-package-issues/{issueId}` | `closeout:view` | 200 | `NOT_FOUND` |
 | `POST /handover-package-issues` | `closeout:submit`, `transmittal:create`, `transmittal:send` | 201 | `PACKAGE_NOT_COMPLETE`, `TRANSMITTAL_RECIPIENT_NOT_ENTITLED` (document control's), `REFERENCE_INVALID` |
 
@@ -688,11 +728,13 @@ Added in the same change as the module, each with a status, an English and an Ar
 | `HOLD_POINTS_UNRELEASED` | 422 | A scope has an unreleased hold point on an active ITP (gate check 1) | `unreleasedCount` |
 | `CRITICAL_SNAGS_OPEN` | 422 | A scope has an open critical snag (gate check 2) | `openCount` |
 | `CLOSEOUT_ITEMS_OPEN` | 422 | A scope has a required package item that is not accepted, waived or not applicable (gate check 3) | `openCount`, `items[]` (at most 20) |
+| `CLOSEOUT_CHECKLIST_EMPTY` | 422 | The scope has no required, applicable package item and no active `package_not_required` attestation (gate check 3) | none |
+| `AUTHORITY_OUTPUTS_UNVERIFIED` | 422 | The authority `handover` gate has coverage that is not `verified` or an empty counted set, and no active `authority_outputs` attestation (gate check 4b) | `coverage` |
 | `TOC_ISSUER_NOT_RESOLVED` | 422 | The contract form needs an Engineer and no participant holds the role | `contractForm` |
 | `TOC_SCOPE_OVERLAP` | 422 | Another open or certified TOC covers part of the scope | `conflictingTocId` |
 | `TOC_NOT_EDITABLE` | 422 | An edit or a request on a TOC that is not `draft` or `refused` | none |
 | `TOC_NOT_WITHDRAWABLE` | 422 | A withdrawal after `recommended` | none |
-| `TOC_COMPLETION_DATE_INVALID` | 422 | The completion date is in the future | none |
+| `TOC_COMPLETION_DATE_INVALID` | 422 | The completion date is in the future or before the project start date | `reason` (`future` or `before_project_start`) |
 | `SECTIONAL_HANDOVER_NOT_ENABLED` | 422 | A section or a section TOC while the setting is off | none |
 | `SECTIONAL_BASIS_REQUIRED` | 422 | The setting is switched on without the contract basis | none |
 | `SECTION_LOCATION_OVERLAP` | 422 | A location already belongs to another active section | `locationNodeId` |
@@ -710,7 +752,7 @@ Added in the same change as the module, each with a status, an English and an Ar
 ### 9.2 Attachments, audit, search
 
 - **Attachments (ADR-0007).** Role `handover_document` on an item, `toc_certificate` on a TOC (the rendered certificate), `package_index` on a package issue. Files are unusable until scanned. The original is never modified.
-- **Audit.** Every transition, every round, every waiver and reopen, every certification, every package issue, every change of the settings or the weights, and every read of the meter's history by an export writes an `audit_event` through `audit.record(tx, event)` in the same transaction. Events hold identifiers and hashes only: the manifest hash, the readiness at the time, the issuer kind. Names: `closeout_item.submitted`, `closeout_item.accepted`, `closeout_item.returned`, `closeout_item.reopened`, `closeout_item.waived`, `toc.requested`, `toc.refused`, `toc.recommended`, `toc.certified`, `handover_package.issued`, `handover_settings.changed`.
+- **Audit.** Every transition, every round, every waiver and reopen, every certification, every package issue, every attestation and revocation, every change of the settings or the weights, and every read of the meter's history by an export writes an `audit_event` through `audit.record(tx, event)` in the same transaction. Events hold identifiers and hashes only: the manifest hash, the readiness at the time, the issuer kind. Names: `closeout_item.submitted`, `closeout_item.accepted`, `closeout_item.returned`, `closeout_item.reopened`, `closeout_item.waived`, `toc.requested`, `toc.refused`, `toc.recommended`, `toc.certified`, `handover_package.issued`, `handover_settings.changed`, `handover_attestation.recorded`, `handover_attestation.revoked`, `toc.completion_date_corrected`.
 - **Search (ADR-0016).** Types `closeout_item` and `toc` are registered with S0 and S1 text only: reference, title, category, status, section. No file text of a package file is indexed in this design. No CON content exists here.
 
 ### 9.3 Notifications and My Work (ADR-0015)
@@ -754,10 +796,10 @@ Each criterion is a Given, When, Then and has at least one automated test. Crite
 
 - **AC-HO-1** Given authority 9 of 12, package 30 of 40, quality 54 of 60 (hold points 46 of 50, critical snags 8 of 10), when the meter is read, then `readinessBp = 7950`, `blockingCount = 19` and the three component counts are returned (Example 1).
 - **AC-HO-2** Given `quality_total = 0`, authority 6 of 8 and package 10 of 20, then `readinessBp = 6071`, the weights are renormalised and the warning `quality_not_started` is returned (Example 2).
-- **AC-HO-3** Given no counted unit in any component, then `readinessBp` is `null`, `state` is `not_started` and the value is never `10000`.
+- **AC-HO-3** Given a new project (no package item, authority `coverage = none`, no hold point or snag), then `readinessBp = 0`, `blockingCount = 2`, `state = 'not_started'`, the warnings `authority_coverage_none` and `package_empty` are returned, and the value is never `null` and never `10000`. Given both attestations recorded, then `readinessBp = 10000` with the two attested warnings.
 - **AC-HO-4** Given every required package item `waived`, authority 4 of 4 and quality 8 of 8, then `readinessBp = 10000`, `waivedUnits = 12` and the warning `package_all_waived` is returned.
 - **AC-HO-5** Given 39 of 40 accepted, when the consultant reopens one item, then `readinessBp` falls from 9900 to 9800, the item is `reopened`, the earlier round is unchanged, and an open TOC of the scope gets `prerequisitesRegressed = true`.
-- **AC-HO-6** Given any generated set of component counts, then `readinessBp = 10000` if and only if `blockingCount = 0` and at least one component is applicable. The test compares the implementation with an independent exact rational implementation.
+- **AC-HO-6** Given any generated set of component counts and attestation states, then `readinessBp = 10000` if and only if `blockingCount = 0`. The test compares the implementation with an independent exact rational implementation.
 - **AC-HO-7** Given the same inputs on two runs and on two platforms, then the same basis points are returned (no floating point in the path).
 - **AC-HO-8** Given weights 3000, 4000, 3000 changed to 5000, 3000, 2000, then the percentage changes, `blockingCount` does not, the change is audited, and the next snapshot carries a different `weightsHash`.
 - **AC-HO-9** Given random fixtures, then `assertIssuable` passes for a scope if and only if the meter's `blockingCount` for the scope is 0.
@@ -784,11 +826,11 @@ Each criterion is a Given, When, Then and has at least one automated test. Crite
 - **AC-HO-24** Given contract form `fidic_red` or `fidic_yellow` with a participant holding the role `engineer`, then `issuerKind = 'engineer'` and `issue_engineer` is the certifying step. Given no such participant, then `TOC_ISSUER_NOT_RESOLVED` with `params.contractForm`.
 - **AC-HO-25** Given `fidic_silver_epc`, then `issuerKind = 'employer'` and `issue_employer` is the certifying step, even if a participant holds the role `engineer`.
 - **AC-HO-26** Given `bespoke`, then the issuer is the `engineer` role holder when one exists and the employer otherwise. The requester cannot choose.
-- **AC-HO-27** Given a request with an unreleased hold point, then `HOLD_POINTS_UNRELEASED`. Given hold points released and a critical snag open, then `CRITICAL_SNAGS_OPEN`. Given both released and closed and a required item not accepted, then `CLOSEOUT_ITEMS_OPEN`. Given all three clear and the authority gate blocked, then `MANDATORY_APPROVAL_MISSING` with `params.gateKey = 'handover'`. Each failure leaves the TOC in `draft` and creates no instance.
+- **AC-HO-27** Given a request with an unreleased hold point, then `HOLD_POINTS_UNRELEASED`. Given hold points released and a critical snag open, then `CRITICAL_SNAGS_OPEN`. Given both clear and a required item not accepted, then `CLOSEOUT_ITEMS_OPEN`. Given both clear, no required item in scope and no attestation, then `CLOSEOUT_CHECKLIST_EMPTY`. Given the first three clear and the authority gate blocked, then `MANDATORY_APPROVAL_MISSING` with `params.gateKey = 'handover'`. Given the gate open but `coverage` is `partial` or `none`, or the counted set empty, and no attestation, then `AUTHORITY_OUTPUTS_UNVERIFIED`. Each failure leaves the TOC in `draft` and creates no instance.
 - **AC-HO-28** Given failures on two checks, then only the first in the fixed order is returned, and `GET /handover-meter` lists all four results.
 - **AC-HO-29** Given a TOC that passed the gate at request, when a required item is reopened before certification, then the certifying decision is refused with the same 422 code, rolled back with no state change, and the TOC is flagged `prerequisitesRegressed`.
-- **AC-HO-30** Given a failed civil defence inspection after the request, then the `handover` gate is blocked again (PR #96 AC-AA-37), the TOC is flagged and certification is refused.
-- **AC-HO-31** Given the certification step, then it requires a signature and a step-up. A certification without `signatureEventId` is `SIGNATURE_REQUIRED`, and the issuer cannot be the recommender or the requester.
+- **AC-HO-30** Given a failed civil defence inspection after the request, then the `handover` gate is blocked again (PR #96 AC-AA-37), the TOC is flagged and certification is refused. Given an `authority_outputs` attestation that is revoked before certification, then certification is refused with `AUTHORITY_OUTPUTS_UNVERIFIED`. Given an attestation recorded while the list is verified and non-empty, then it does not count and does not change the meter.
+- **AC-HO-31** Given the certification step or the recommend step, then it requires a signature and a fresh authentication. Without a fresh authentication the answer is `401 STEP_UP_REQUIRED` with the challenge and nothing changes. A certification without `signatureEventId` is `SIGNATURE_REQUIRED`, and the issuer cannot be the recommender or the requester.
 - **AC-HO-32** Given a certified TOC, then `completionDate` and `certifiedAt` are immutable, the schedule of outstanding items lists the non-critical snags and optional items open on that day, and the certificate document is generated by an ADR-0017 job with `commercialScope: none`.
 - **AC-HO-33** Given no response by the end of a step's SLA, then no outcome is recorded: the step is escalated and a blocker is raised, and a TOC is never certified without a person.
 - **AC-HO-34** Given a priced text in `conditions`, then `MONEY_IN_TEXT` is returned.
@@ -804,6 +846,12 @@ Each criterion is a Given, When, Then and has at least one automated test. Crite
 - **AC-HO-41** Given a failure in the audit write, outbox write or the state handler, then the whole command rolls back (Standards §4).
 - **AC-HO-42** Given a review step past its SLA, then a register blocker with source kind `handover` is raised once (convergent on the source) whose blocked organisation is the submitter and whose blocking organisation is the reviewer, and it carries no amount.
 - **AC-HO-43** Given a repeated `POST` with the same `Idempotency-Key`, then the stored response is replayed and no second round, TOC or issue is created.
+- **AC-HO-44** Given a certification and a reopen of a required item that start at the same moment, then exactly one order is observed: either the reopen commits first and the certification is refused with `CLOSEOUT_ITEMS_OPEN`, or the certification commits first, the TOC is `certified` and unchanged, and the item is `reopened` afterwards. The test runs both orders, asserts no deadlock, and asserts that a writer that skips the shared lock fails the fitness test. A lock wait past `lock_timeout` is `503` with `Retry-After`.
+- **AC-HO-45** Given a subcontractor's item with `contractor_check` open, when the consultant or a developer-side user requests the round's file, its listing entry, its count or its download, then the answer is `404 NOT_FOUND`, identical to a missing file in body and timing class, and the attachment list, count, total size and archive are the same whether or not the file exists. When `contractor_check` closes approved, the consultant can read it. When `contractor_check` returns the round, the consultant never can.
+- **AC-HO-46** Given a round returned with `hideFiles: true`, then the provider and the main contractor's chain still read the files and every other viewer gets `404 NOT_FOUND`, the round and its manifest hash stay in the audit log, and the access log shows who downloaded earlier.
+- **AC-HO-47** Given a completion date in the future or before the project start date, at `recommend` or by `PATCH`, then `TOC_COMPLETION_DATE_INVALID` with `params.reason`. Given a valid correction by the recommending consultant in `recommended` with a current `If-Match`, then the date changes, `rowVersion` increments, `completion_date_corrected_at` is set, the issuer is notified and the audit event holds both dates. A stale `If-Match` is `409 STALE_VERSION`, and a correction after `certified` is `TOC_NOT_EDITABLE`.
+- **AC-HO-48** Given a `refused` TOC, then a second TOC for the same scope is `TOC_SCOPE_OVERLAP` until the first is withdrawn or certified.
+- **AC-HO-49** Given an as-built link to a revision that is not `published`, then `CLOSEOUT_AS_BUILT_REQUIRED`, and a round file row never carries the id of a revision the caller could not read.
 
 ## 12. Slice plan and tests
 
@@ -811,12 +859,12 @@ Each slice is one PR of under 400 changed lines of non-generated code where poss
 
 | Slice | Content | Depends on | Tests beyond T-common |
 | --- | --- | --- | --- |
-| HO-S1 Foundations | Module skeleton, problem codes in `@pm/contracts`, registry entries, numbering series, `handover_settings`, `closeout_checklist_lines`, the fitness test of AC-HO-40 | `NumberingService`, tenancy core, audit | AC-HO-39, AC-HO-40. Weights sum check. Settings audit |
-| HO-S2 Package items | `closeout_items`, the generator, `closeout_item_rounds`, `closeout_item_round_files`, submit with the three guards, attachment role, as-built links through a fake of `DrawingRegister`, the money guard | HO-S1, ADR-0007, design 02 route port | AC-HO-13, 14, 16, 17, 21, 23. Immutability triggers. Generator idempotency under 20 parallel runs |
+| HO-S1 Foundations | Module skeleton, problem codes in `@pm/contracts`, registry entries, numbering series, `handover_settings`, `handover_attestations`, `closeout_checklist_lines`, the fitness test of AC-HO-40 | `NumberingService`, tenancy core, audit | AC-HO-39, AC-HO-40. Weights sum check. Settings audit. Attestation validity |
+| HO-S2 Package items | `closeout_items`, the generator, `closeout_item_rounds`, `closeout_item_round_files`, submit with the three guards, attachment role, as-built links through a fake of `DrawingRegister`, the money guard | HO-S1, ADR-0007, design 02 route port | AC-HO-13, 14, 16, 17, 21, 23, 45, 46, 49. The parent-readability rule with the attachments module (a fake first). Immutability triggers. Generator idempotency under 20 parallel runs |
 | HO-S3 Item review | Templates `04.closeout_review` and `04.closeout_waiver`, state handler, reopen, not applicable, work items, notifications of 9.3 for items | HO-S2, ADR-0014, ADR-0015 | AC-HO-15, 18, 19, 20, 5 (reopen part). Handler failure rolls back. Concurrent reopen and decision: exactly one wins |
 | HO-S4 The meter | The pure formula, `HandoverMeter.read`, the three component readers, `GET /handover-meter` and its blocking list and history, the daily snapshot job, the forecast and band, `handover_readiness.changed.v1` | HO-S2, the quality and authority ports (fakes first) | AC-HO-1 to 12. Property test against an independent rational implementation. Query-count test. Worked-example fixtures |
-| HO-S5 TOC request and gate | `tocs`, `toc_outstanding_items`, `resolveIssuer`, `assertIssuable`, the draft, edit and request routes, the contract role port fake | HO-S4, the contract port | AC-HO-24 to 28, 34. Table-driven issuer test. Fixed order test. Failed request leaves no instance |
-| HO-S6 TOC workflow and certificate | Template `04.toc`, state handler, `SignableRecordPort`, certification with signature and step-up, regression flag, the certificate job, E-37, the withdraw route | HO-S5, ADR-0014, signatures, ADR-0017 | AC-HO-29 to 33. Handler rollback. Certified row immutable. Certificate hash recorded |
+| HO-S5 TOC request and gate | `tocs`, `toc_outstanding_items`, `resolveIssuer`, `assertIssuable`, the draft, edit and request routes, the contract role port fake | HO-S4, the contract port | AC-HO-24 to 28, 34, 47, 48. Table-driven issuer test. Attestation synthetic units. Fixed order test. Failed request leaves no instance |
+| HO-S6 TOC workflow and certificate | Template `04.toc`, state handler, `SignableRecordPort`, certification with signature and step-up, regression flag, the certificate job, E-37, the withdraw route | HO-S5, ADR-0014, signatures, ADR-0017 | AC-HO-29 to 33, 44. The `withProjectGateLock` helper and its fitness test, both lock orders, `STEP_UP_REQUIRED`. Handler rollback. Certified row immutable. Certificate hash recorded |
 | HO-S7 Sections | `handover_sections`, `handover_section_locations`, the overlap rule, the section scope in the meter and the gate, section TOC | HO-S5, HO-S6 | AC-HO-35, 36. Overlap through ancestors and descendants |
 | HO-S8 Package issue | `handover_package_issues`, `Transmittals.issueForRecord` against a fake then the real port, manifest hash, supersede, the package index job | HO-S3, design 02 transmittals | AC-HO-22. External link for a record-only recipient. Supersede revokes old links |
 | HO-S9 Blockers and the rest | The blocker raise on SLA breach, the by-hand raise, `AgendaSourceProvider`, search registration, the web screens | HO-S3, HO-S6, the blocker register | AC-HO-42, 43, 37, 38. Convergent raise under 20 parallel breaches |
@@ -834,10 +882,13 @@ These are requests. This design edits none of them. The leader decides each one.
 1. **Authority design (PR #96).**
    - Section 5.2 says the quality use case requests the TOC and exposes `GET /toc-readiness`. Replace it with: the handover module calls `HandoverGate` and exposes `GET /handover-meter`. `GET /handover-readiness` of that design can stay as the gate-only view.
    - Add `GateItem.counted: boolean` (informational and withdrawn items false), and `counts.met` and `counts.total` to `GateResult`, so the meter does not infer them.
+   - `HandoverGate.evaluate` already returns `coverage` and `counts` on `main`. This design reads them: coverage not `verified`, or an empty counted set, fails check 4b unless the employer attests (section 5.4). Please state in that design that `coverage` and the counted set are inputs of a gate that other modules fail closed on, and keep `coverage` in `HandoverReadiness`.
+   - The writers of a requirement, an inspection result and a waiver call `withProjectGateLock(tx, projectId, 'shared')` (section 5.5).
    - Optional: a `scope_location_node_id` on `authority_requirements` and a `sectionLocationNodeIds` argument on `HandoverGate.evaluate`, so a section TOC can scope the gate (section 5.6).
 2. **Quality design (PR #82).**
    - Section 13.2 item 10 of PR #96 asks PR #82 to add the taking-over request. Replace it with a port `QualityHandoverInputs` (section 6.2): `counts(tx, { projectId, locationNodeIds? })` returning hold points `{ total, released }`, critical snags `{ total, closed }` and open non-critical snags, and `blocking(tx, { projectId, locationNodeIds?, limit, cursor })` returning ids, refs, assigned organisations and status.
    - Delete section 1.2's "TOC ... in scope for the handover release (R4)" row in favour of a pointer to this design. Drop the extension of section 9.5 (it is out by L-049).
+   - Add the matching note to `docs/design/04-quality.md` itself: section 1.2 (the TOC row now points to `docs/design/handover-and-taking-over.md`), section 4 and section 5.2 (no TOC record type, no `GET /toc-readiness`), and section 6.3 (provide `QualityHandoverInputs`). The critical-snag and hold-point writers call `withProjectGateLock(tx, projectId, 'shared')`.
    - A covering index on `snags (tenant_id, project_id, criticality, status)` and the equivalent for hold points (section 10).
 3. **Document control (PR #69).** Provide `Transmittals.issueForRecord(tx, { projectId, purpose: 'for_record', items[], recipientParticipantIds[] })` over its transmittal and `portal_link` internals, a read port `DrawingRegister.asBuiltRevisions(tx, { projectId, disciplineId })` returning revision ids and hashes of published `as_built` revisions, and a note that the attachment role `handover_document` exists. Its `AuthorityDocuments.readiness` (section 5.3 of design 02) is superseded by `HandoverGate`.
 4. **Blocker register (PR #84 and the design on main).** Add the source kind `handover` to the closed list of `source_kind`, and allow a system-origin `raise` for a module registered as a source (the daily SLA consumer has no user).
@@ -878,10 +929,10 @@ Withdraw E-38 and E-39 as above. No new event is invented beyond section 8.1.
 
 | # | Question | Proposal |
 | --- | --- | --- |
-| Q-1 | Spec 04 and the catalogue place the TOC and the close-out items in R4, and the brief asks for an R1 design (U-68 is R1). Confirm that slices HO-S1 to HO-S9 are R1 and that the spec 04 release column changes | R1, as the owner's L-045 asked for a handover countdown that means something |
+| Q-1 | **Closed by leader ruling:** the TOC, the package and the meter are R1. Spec 04, the catalogue and the glossary change their release column (section 13.2) | R1 |
 | Q-2 | The review SLA defaults (7 business days for an item, 7 calendar days for inspection and certification, 3 for the contractor check and the waiver) are product defaults, not legal values. Confirm or set them | As written. A contract can set the TOC periods and the contract port can supply them later |
 | Q-3 | The weights 3000, 4000, 3000 and one unit one vote are product defaults. Confirm. Also: the issuer fallback when no contract header exists (`employer` is the proposal), and whether contract role holders (the `engineer`) may sit in the WSH contract header, since a role holder carries no amount | As written. The header is the only way to read the role without reading `contract_party` |
-| Q-4 | An empty checklist: `readinessBp` is `null` and a TOC can still be requested, because the gate has nothing to count. Should an empty checklist block a request? | Warn, do not block, because the contract's own list is entered by people and an empty list may be real for a small project |
+| Q-4 | **Closed by leader ruling:** an empty package fails closed with `CLOSEOUT_CHECKLIST_EMPTY` unless the employer records an audited `packageNotRequired` declaration with a reason (section 2.8, section 5.4) | Done |
 | Q-5 | Files on a WSH item cannot be scanned for prices. This design uses a declaration at submit and the reviewer's check. Should the document-control classification table (design 02 section 2.5.6) be extended to package files instead? | The declaration is enough for R1, because the classification machinery is CON-aware and built for submittals. A priced asset register would be a leak the declaration only deters |
 | Q-6 | The default providers and reviewers of section 2.4 are a proposal. Who confirms them against how UAE contractors actually hand over? | The owner's pilot customer's own list overrides them through `closeout_checklist_lines` |
 | Q-7 | The external link lifetime of design 02 is 14 days with a hard maximum of 90 and may be short for an FM operator that collects the pack later. A longer maximum for this purpose, or a re-issue? | A re-issue (a new transmittal), which keeps one rule |
@@ -907,5 +958,7 @@ Withdraw E-38 and E-39 as above. No new event is invented beyond section 8.1.
 - The design **takes ownership of the TOC record and flow** in this module, where PR #96 (section 5.2 and 13.2) and PR #82 assumed it sits in quality. The reason is that the meter, the gate and the package meet in one place, and section 13.1 lists the exact changes so the two designs stay consistent.
 - It **drops the developer's separate `Accepted` step** of spec 04 §5.8, because its purpose was to start the DLP and release retention (L-049). The employer's role is the issuing step in the forms where the employer issues.
 - It adds a **readiness forecast** and a **band** that the brief did not ask for. Q-9 asks the leader whether to keep them.
+- It adds **attestations** (section 2.8) after the leader review: two fail-closed conditions the platform cannot decide, each needing an audited employer declaration.
+- It reworks the file-access rule for subcontractor items (section 2.5) after the leader review, because a price in a subcontractor's file must reach the main contractor before it reaches the consultant.
 - The seed file is specified and not added, as in PR #96.
 - No ledger, handover, roadmap or ADR file is edited.
