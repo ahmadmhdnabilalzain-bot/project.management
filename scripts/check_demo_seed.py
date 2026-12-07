@@ -55,7 +55,7 @@ recomputes what its design computes, so the story cannot drift from the data:
   PROV-SAMPLES       material samples, their placeholder photos, the hidden sample in review, and a site check (U-100)
   PROV-HINTS         planted-defect sheets: the hints are recomputed from the sheet metadata (AI review hints)
   PROV-CHAT          the demo-only reach rule, a record thread and a channel (U-42)
-  PROV-QUALITY       one open NCR against the CCTV subcontractor, with no cost in it (G-24)
+  PROV-QUALITY       four NCRs in every cost state, and cost rows that agree with the NCR flags (G-24)
   PROV-ATTENDANCE    the devices, the scripted workday and the headcounts from the 40 workers (Item 36)
 """
 
@@ -1707,8 +1707,10 @@ def check_wave1_refs(doc: dict) -> list[Finding]:
         for field in ("responsible_company", "issuer_company"):
             need(f"{path}.{field}", n[field], companies, "companies")
         need(f"{path}.contract", n["contract"], collections["contracts"], "contracts")
-        need(f"{path}.raised_by", n["raised_by"], personas, "personas")
+        for field in ("raised_by", "cost_decided_by", "closed_by"):
+            need(f"{path}.{field}", n[field], personas, "personas")
         need(f"{path}.affected_work_package", n["affected_work_package"], collections["work_packages"], "work_packages")
+        need_ref(f"{path}.source", n["source"])
 
     attendance = _prov(doc, "provisional_attendance")
     if attendance:
@@ -2224,34 +2226,101 @@ def check_prov_chat(doc: dict) -> list[Finding]:
 
 
 def check_prov_quality(doc: dict) -> list[Finding]:
-    """G-24: one open NCR against the CCTV subcontractor, raised by the QA/QC engineer, with no cost in it."""
+    """G-24: NCRs on subcontractors' work show every cost state, and the cost rows agree with the NCR flags (design 04 section 2.6)."""
     out: list[Finding] = []
-    ncrs = _prov(doc, "provisional_quality").get("ncrs", [])
-    base, companies = "$.provisional_quality.ncrs", _companies(doc)
+    section = _prov(doc, "provisional_quality")
+    ncrs, costs = section.get("ncrs", []), section.get("ncr_costs", [])
+    base, companies, personas = "$.provisional_quality", _companies(doc), _personas(doc)
     contracts = {c["id"]: c for c in _items(doc, "contracts")}
     refs = [n["ref"] for n in ncrs]
     if len(refs) != len(set(refs)):
-        out.append(Finding("PROV-QUALITY", base, "an NCR reference is used once"))
-    cctv = [n for n in ncrs if n["responsible_company"] == "nsc-sentinel-vision" and n["status"] not in ("closed", "void")]
-    if len(cctv) != 1 or cctv[0]["raised_by"] != "u-dina":
-        out.append(Finding("PROV-QUALITY", base, "needs one open NCR against the CCTV subcontractor, raised by the QA/QC engineer u-dina"))
+        out.append(Finding("PROV-QUALITY", f"{base}.ncrs", "an NCR reference is used once"))
+    by_ncr: dict[str, list[dict]] = {}
+    for cost in costs:
+        by_ncr.setdefault(cost["ncr"], []).append(cost)
+    ids = {n["id"] for n in ncrs}
+    for i, cost in enumerate(costs):
+        path = f"{base}.ncr_costs[{i}]"
+        if cost["ncr"] not in ids:
+            out.append(Finding("REF", f"{path}.ncr", f"{cost['ncr']!r} is not an id in NCRs"))
+        if cost["contract"] not in contracts:
+            out.append(Finding("REF", f"{path}.contract", f"{cost['contract']!r} is not an id in contracts"))
+        if (cost["backcharge_decision"] == "estimated") != (cost["estimated_cost_aed"] is not None):
+            out.append(Finding("PROV-QUALITY", path, "an estimate carries an amount and a no-back-charge decision carries none"))
+        if cost["backcharge_decision"] == "estimated" and cost["no_backcharge_basis"] is not None:
+            out.append(Finding("PROV-QUALITY", path, "only a no-back-charge decision has a basis"))
+    story = [n for n in ncrs if n["responsible_company"] == "dom-tidemark-wp" and n["status"] not in ("closed", "void")]
+    if len(story) != 1 or story[0]["cost_state"] != "pending_decision" or story[0]["source"] != "inspections:wir-203":
+        out.append(Finding("PROV-QUALITY", f"{base}.ncrs", "needs the G-24 story: one open NCR from the failed wir-203 against dom-tidemark-wp, pending_decision"))
     for i, n in enumerate(ncrs):
-        path = f"{base}[{i}]"
-        contract = contracts.get(n["contract"])
-        if companies.get(n["responsible_company"], {}).get("party_type") not in SUBCONTRACTOR_TYPES:
-            out.append(Finding("PROV-QUALITY", f"{path}.responsible_company", "this NCR is on a subcontractor's work (G-24)"))
-        if contract and (not contract["kind"].endswith("subcontract") or n["responsible_company"] not in contract["parties"]):
-            out.append(Finding("PROV-QUALITY", f"{path}.contract", "the contract is the responsible subcontractor's subcontract"))
-        if _personas(doc).get(n["raised_by"], {}).get("company") != n["issuer_company"]:
+        path = f"{base}.ncrs[{i}]"
+        own = by_ncr.get(n["id"], [])
+        responsible = companies.get(n["responsible_company"], {})
+        contract = contracts.get(n["contract"]) if n["contract"] else None
+        # (a) has_cost is true exactly when one estimate row exists.
+        estimates = [c for c in own if c["backcharge_decision"] == "estimated"]
+        if n["has_cost"] and len(estimates) != 1:
+            out.append(Finding("PROV-QUALITY", f"{path}.has_cost", "an NCR with has_cost true has exactly one cost row with the decision estimated"))
+        if not n["has_cost"] and estimates:
+            out.append(Finding("PROV-QUALITY", f"{path}.has_cost", "an NCR with an estimate row has has_cost true"))
+        # (b) a pending decision has no cost row.
+        if n["cost_state"] == "pending_decision" and own:
+            out.append(Finding("PROV-QUALITY", f"{path}.cost_state", "an NCR pending a decision has no cost row"))
+        # (c) a decided NCR on the contract path has exactly one cost row.
+        if n["cost_state"] == "decided" and n["no_contract_basis"] is None and len(own) != 1:
+            out.append(Finding("PROV-QUALITY", f"{path}.cost_state", "a decided NCR without no_contract_basis has exactly one cost row"))
+        if n["cost_state"] in ("none", "not_assessed") and own:
+            out.append(Finding("PROV-QUALITY", f"{path}.cost_state", "an NCR with no assessed cost has no cost row"))
+        # (d) the no-contract path: decided, no cost row, no cost, and the basis is on no other NCR.
+        if n["no_contract_basis"] is not None and (n["cost_state"] != "decided" or own or n["has_cost"]):
+            out.append(Finding("PROV-QUALITY", f"{path}.no_contract_basis", "a set no_contract_basis implies decided, no cost row and has_cost false"))
+        if (n["no_contract_basis"] is None) != (n["no_contract_reason"] is None):
+            out.append(Finding("PROV-QUALITY", f"{path}.no_contract_reason", "no_contract_basis and its reason are set together"))
+        if n["no_contract_basis"] is not None and (contract is not None or responsible.get("party_type") not in SUBCONTRACTOR_TYPES):
+            out.append(Finding("PROV-QUALITY", f"{path}.no_contract_basis", "the no-contract decision is for a subcontractor with no subcontract on file"))
+        # (e) every decided NCR names a decider who neither raised nor closed it.
+        decided = n["cost_state"] == "decided"
+        if decided != (n["cost_decided_by"] is not None):
+            out.append(Finding("PROV-QUALITY", f"{path}.cost_decided_by", "cost_decided_by is set exactly when the cost state is decided"))
+        if decided and n["cost_decided_by"] in (n["raised_by"], n["closed_by"]):
+            out.append(Finding("PROV-QUALITY", f"{path}.cost_decided_by", "the cost decider is neither the person who raised the NCR nor the one who closed it"))
+        if n["cost_decided_by"] and own and n["contract"]:
+            appointer = responsible.get("appointed_by")
+            if personas.get(n["cost_decided_by"], {}).get("company") != appointer:
+                out.append(Finding("PROV-QUALITY", f"{path}.cost_decided_by", "the decider belongs to the organisation that appointed the responsible subcontractor"))
+        # Contract and cost state agree.
+        if contract is None:
+            if responsible.get("party_type") in SUBCONTRACTOR_TYPES and n["cost_state"] in ("none", "not_assessed"):
+                out.append(Finding("PROV-QUALITY", f"{path}.cost_state", "a subcontractor with no subcontract is never none: it takes the no-contract decision path"))
+            if responsible.get("party_type") not in SUBCONTRACTOR_TYPES and n["cost_state"] != "none":
+                out.append(Finding("PROV-QUALITY", f"{path}.cost_state", "an NCR with no contract that is not on a subcontractor is none"))
+        else:
+            if not contract["kind"].endswith("subcontract") or n["responsible_company"] not in contract["parties"]:
+                out.append(Finding("PROV-QUALITY", f"{path}.contract", "the contract is the responsible subcontractor's subcontract"))
+            if n["cost_state"] in ("none", "not_assessed"):
+                out.append(Finding("PROV-QUALITY", f"{path}.cost_state", "an NCR on a contract is pending a decision or decided"))
+        for j, cost in enumerate(own):
+            if n["contract"] != cost["contract"]:
+                out.append(Finding("PROV-QUALITY", f"{base}.ncr_costs[{j}].contract", "a cost row is on the contract of its NCR"))
+            if cost["contract"] in contracts and n["responsible_company"] not in contracts[cost["contract"]]["parties"]:
+                out.append(Finding("PROV-QUALITY", f"{base}.ncr_costs", "only the parties of the contract may read a cost row"))
+        # Status, dates and the story.
+        if personas.get(n["raised_by"], {}).get("company") != n["issuer_company"]:
             out.append(Finding("PROV-QUALITY", f"{path}.raised_by", "the NCR is raised by a person of the issuing company"))
-        if (n["status"] == "closed") != (n["closed_day"] is not None) or n["raised_day"] > 0 or n["due_day"] < n["raised_day"]:
-            out.append(Finding("PROV-QUALITY", path, "an NCR is raised in the past, due after it is raised, and has a closing day exactly when closed"))
+        closed = n["status"] == "closed"
+        if closed != (n["closed_day"] is not None) or closed != (n["closed_by"] is not None):
+            out.append(Finding("PROV-QUALITY", path, "a closed NCR has a closing day and a closer, and no other NCR has"))
+        if closed and n["cost_state"] == "pending_decision":
+            out.append(Finding("PROV-QUALITY", f"{path}.status", "close is refused while the cost decision is pending (R-17)"))
+        if n["raised_day"] > 0 or n["due_day"] < n["raised_day"] or (n["closed_day"] is not None and not n["raised_day"] <= n["closed_day"] <= 0):
+            out.append(Finding("PROV-QUALITY", path, "an NCR is raised in the past, due after it is raised, and closed after it is raised"))
         if n["causes_delay"] != (n["delay_days_estimate"] is not None) or n["causes_delay"] != (n["affected_work_package"] is not None):
             out.append(Finding("PROV-QUALITY", f"{path}.causes_delay", "a delaying NCR has a delay estimate in days and the package it delays"))
-        if n["cost_state"] != "not_assessed":
-            out.append(Finding("PROV-QUALITY", f"{path}.cost_state", "the cost state is not_assessed until the cost slice and the G-24 fix (design 04 section 2.6)"))
-        for field in ("description", "location"):
-            if _money(n[field]) or re.search(r"back-?charge|estimate", n[field], re.IGNORECASE):
+        if n["source_kind"] == "wir" and n["source"] is None or n["source_kind"] != "wir" and n["source"] is not None:
+            out.append(Finding("PROV-QUALITY", f"{path}.source", "a work-inspection NCR names its inspection, and no other NCR does"))
+        for field in ("description", "location", "no_contract_reason"):
+            text = n[field]
+            if text and (_money(text) or re.search(r"back-?charge|estimate", text, re.IGNORECASE)):
                 out.append(Finding("PROV-QUALITY", f"{path}.{field}", "an NCR carries no price, no rate and no cost text (R7)"))
     return out
 
