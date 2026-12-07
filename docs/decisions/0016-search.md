@@ -137,11 +137,15 @@ The leader accepted this as **the one registered exception to "force row level s
   - returns **ids and rank only**, never text or lexemes;
   - enforces the window limit (2,000) inside the function, so a caller cannot ask for more.
 - **c. Step 2 hides drops.** Step 2 reads entry rows as `pm_app` under RLS and silently drops any id it cannot see. The response never reveals a dropped id or how many were dropped.
-- **d. Registry.** The RLS fitness registry lists exactly these tables and this function as the exception. CI fails on any other non-forced tenant table, and on any other definer function that reads tenant tables (other than the registered writer functions below).
+- **d. Registry.** The RLS fitness registry lists exactly these tables and this function as the exception. CI fails on any other non-forced tenant table, and on any other definer function that reads tenant tables (other than the two registered writer functions below).
 - **e. Mutation tests.** Removing the tenant predicate, the project predicate or the party predicate from the function must make an isolation test fail (test plan).
 - **f. Crowding.** The function applies every compiled predicate **inside** the window, so candidates hidden from the caller never occupy it. When the window fills, the response says more results may exist (`mayHaveMore`), computed from step 1's count and independent of step 2 drops. Hidden candidates can therefore never silently push visible matches out.
 - **g. Grants.** `pm_app` has `SELECT` only on the search tables. It has no `INSERT`, `UPDATE` or `DELETE`.
-- **Writes.** Indexing goes through `search_upsert` and `search_remove`, owned by a second `NOLOGIN` role `pm_search_writer` that holds write grants but is **not** the table owner, so RLS and its `WITH CHECK` clauses apply to every write (a writer cannot cross tenants or parties). They set `tenant_id` from `app.tenant_id`, never from an argument. This second role is a proposal that follows from conditions b and g and is open question 6.
+- **Writes (leader ruling).** Indexing goes through `search_upsert` and `search_remove`, `SECURITY DEFINER` functions owned by a second `NOLOGIN` role `pm_search_writer`. That role does **not** own the search tables, so RLS and its `WITH CHECK` clauses apply to every write. Conditions:
+  - `pm_search_writer` has `rolbypassrls = false` and holds `INSERT`, `UPDATE` and `DELETE` only on the search tables.
+  - Both functions pin `search_path`, read the tenant from `app.tenant_id` and fail closed when it is unset (the tenant is never an argument), and accept only the registered source types.
+  - `EXECUTE` goes to the indexer's runtime role only, never to `pm_app`'s request path.
+  - Both functions are listed in the fitness registry next to `search_candidates`. Mutation tests: dropping the tenant check must fail a test, and writing to another tenant must fail a test.
 - **Rationale.** This has the same trust shape as the external-engine port of decision 1: ids leave RLS, and rendering stays under RLS. A GIN index cannot serve the non-leakproof `@@` match under RLS (F8, F9, F10).
 - Writing the predicates explicitly makes them ordinary leakproof equalities on `project_id`, which lets the planner use the `project_id`-prefixed GIN index (path C).
 
@@ -328,7 +332,7 @@ These rows are for the leader to add to `docs/security/threat-model.md`. They ar
   3. Confirm that personnel and tenant-level records stay out of R1 global search.
   4. Confirm the 10-project fan-out limit and the 2,000-entry window.
   5. Confirm that `pm_search` can be created and can own tables on the demo providers (UNVERIFIED on Neon and Render).
-  6. Confirm the second role `pm_search_writer` (owner of `search_upsert` and `search_remove`, write grants, RLS applies) as the write path, since `pm_search` owns only `search_candidates` and `pm_app` is `SELECT` only. The alternative is the indexer writing as a dedicated login role with write grants.
+  6. **Resolved by the leader:** the `pm_search_writer` write path is accepted on the conditions in 3.1.
 - **Unverified in this ADR:** PostgreSQL 17 and 18 Arabic output (tested on 16.15 only); trigram behaviour under `en_US.UTF-8` and ICU-provider databases; default ctype on Neon and Render; Arabic quality and licence terms for commercial use of any external engine; the trigram lane's performance; page-level index size.
 - **Follow-ups:**
   - Threat-model rows S-1 to S-11 and an ADR-0005 fitness-registry entry for the exception.
@@ -363,12 +367,13 @@ Each slice is one PR of about 400 changed lines or fewer, non-generated.
   - **Variable abuse:** the function raises when `app.tenant_id` or `app.project_id` is unset, and `pm_app` holds `SELECT` only on the search tables (no `INSERT`, `UPDATE` or `DELETE`).
   - **Mutation checks:** remove the tenant predicate, the project predicate or the party predicate from the function and the suite must fail.
   - **Crowding:** fill the window with matches that are hidden from the caller and confirm that visible matches still appear, and that a full window sets `mayHaveMore`. A step 2 drop is never visible in the response.
+  - **Writer functions:** dropping the tenant check from `search_upsert` or `search_remove` fails a test, writing to another tenant fails a test, `pm_app` cannot execute either function, and `pm_search_writer` has `rolbypassrls = false`, owns no search table and holds write grants only on them.
   - **CON class:** a consultant searching "subcontract payment" gets nothing about a subcontract payment certificate, not even a title or reference, and registering a CON-class type for search fails the fitness test.
   - **Counts and facets:** two principals with different scope get different totals, and neither total includes a hidden record (AC-30). A hidden-only match returns zero and the same response shape as no match.
   - **Snippets:** a match that exists only in a PRV row of another party yields no hit and no snippet.
   - **Timing:** response time for a hidden-only match and for no match differs by less than the noise bound across 200 runs.
   - **Pooling:** the interleaved two-party suite through PgBouncer in transaction mode with one server connection.
-  - **Fitness:** the three tables and `search_candidates` are the only registered exception, any other non-forced tenant table or definer function that reads tenant tables fails CI, the tables are in the registry with a class, the policies exist, `pm_search` is `NOLOGIN`, not superuser, `rolbypassrls = false`, and `pm_app` is not a member.
+  - **Fitness:** the three tables, `search_candidates`, `search_upsert` and `search_remove` are the only registered exceptions, any other non-forced tenant table or definer function that reads tenant tables fails CI, the tables are in the registry with a class, the policies exist, `pm_search` is `NOLOGIN`, not superuser, `rolbypassrls = false`, and `pm_app` is not a member.
 - **Plan test:** step 1 uses `Index Cond` on `project_id` and the tsvector expression, and a forced-RLS variant of the same query does not (documents F10 and guards the regression).
 - **Pipeline:** an out-of-order or duplicate event leaves the newest state, a poison event reaches the dead-letter queue, a soft delete removes the entry, a scope move updates attributes, a document revision moves WIP pages from PRV to shared, and an unclean file is never indexed. Reindex flips atomically and resumes after a crash.
 - **Acceptance:** AC-17 (scanned Arabic PDF found with page number), AC-29 (diacritics), AC-30 (no hidden record, count excludes it).
