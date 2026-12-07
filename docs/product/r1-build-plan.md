@@ -20,6 +20,8 @@ This section overrides anything below that disagrees with it.
   - `authority_inspections` belongs to the authority design (AA-4), and quality S4 reads it through the module's port;
   - `project_person` belongs to staff documents SD-4;
   - the shared AI tables belong to the project assistant AS-0, and AI hints AIH-1 adds only its own tables.
+- **P-CON is designed** in `docs/design/contracts-minimal.md`, with the rulings in RULINGS §6. It splits into P-CON-1 (schema, policies, definers, role, fitness, ports, test fixtures) and P-CON-2 (routes, `contract_date_entries` and `ContractDates`, events, seeder). P-CON-1 merges after #134 and replaces its provisional `contract_party` (design §7).
+- **New slice P-PTY.** The party catalogue v2 (L-038, spec 01) is designed but not built: `main` still has the five old party types and no `party_class`. P-PTY lands the migration, enums and fitness. It blocks P-CON-1 and every slice that checks a party class.
 - **Seed slot clashes** are fixed by seed wave 1 (gap A), which renumbers the files.
 
 ## 1. Platform prerequisites
@@ -62,6 +64,7 @@ What each module needs, and what is still missing on `main`. `Main` means merged
 | P-DOC2 | ADR-0017 S4 and S5: job tables, routes, worker, `ExportWriter` | P-DOC1, #123 | L | `platform/documents/jobs` |
 | P-GRT | `record_party_grant`, `record_party_grant` and the other grant definer functions, GRT policy helpers, fitness | PL-1 | M | `platform/grants`, migration draft |
 | P-CON | Contract header (WSH, no amounts), `contract_party`, definer `add_contract_party`, CON restrictive policy helper, `Contracts.forParticipant`, `ContractDates` over `contract_date_entries` | PL-1, one-page design | L | `modules/contracts` |
+| P-PTY | Party catalogue v2: `party_class`, the new party types, appointments as spec 01 and `docs/product/PARTIES.md` define them, enums in `tenancy-enums.ts`, fitness | main | M | `platform/tenancy`, migration |
 | P-MG | `MoneyGuard.check`, `MONEY_IN_TEXT`, the 40-string guard table, a Zod refinement helper | `packages/contracts` | S | `platform/money-guard` |
 | P-CAL | Calendar service over the weekend and holiday rules, tenant setting | PL-1 | S | `platform/calendar` |
 | P-KEY | Key port `sign` and `publicKey`, per-person data keys, column encryption helper | ADR-0012 | S | `platform/crypto` |
