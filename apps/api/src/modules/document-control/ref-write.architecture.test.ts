@@ -1,0 +1,33 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { findRefWrites } from './ref-write.rule.js';
+
+const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
+
+/** The only files that may mention a `ref` write: the numbering registrations and the rule itself. */
+const ALLOWED = new Set(['document-control.numbering.ts', 'ref-write.rule.ts']);
+
+function sourceFiles(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) return sourceFiles(path);
+    const isSource = entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts');
+    return isSource && !ALLOWED.has(relative(MODULE_DIR, path)) ? [path] : [];
+  });
+}
+
+describe('document control ref writes', () => {
+  it('are_made_only_through_the_numbering_file', () => {
+    const offenders = sourceFiles(MODULE_DIR).flatMap((file) =>
+      findRefWrites(readFileSync(file, 'utf8')).map(
+        (write) => `${relative(MODULE_DIR, file)}:${String(write.line)} ${write.text}`,
+      ),
+    );
+    expect(
+      offenders,
+      'a ref comes only from NumberingService.allocateNumber (design 02 section 2.2)',
+    ).toEqual([]);
+  });
+});
