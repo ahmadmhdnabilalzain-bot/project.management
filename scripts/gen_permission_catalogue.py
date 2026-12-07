@@ -319,35 +319,37 @@ def resolve_aliases(roles: list[Role]) -> None:
         role.permissions |= source.permissions
 
 
-def ts_string_list(items: list[str], indent: str) -> str:
-    if not items:
-        return "[]"
-    inner = "".join(f"{indent}  '{item}',\n" for item in items)
-    return f"[\n{inner}{indent}]"
+PRINT_WIDTH = 100  # packages/config/prettier: keep generated files Prettier-stable
 
 
-def render_catalogue(
-    pairs: list[str], baseline: list[str], ceilings: dict[str, list[str]]
-) -> str:
+def ts_list(items: list[str], indent: str, head: str, tail: str) -> str:
+    """Render `head[...]tail` the way Prettier would: one line if it fits, else one item per line."""
+    inline = f"{indent}{head}[{', '.join(repr_ts(i) for i in items)}]{tail}"
+    if len(inline) <= PRINT_WIDTH:
+        return inline + "\n"
+    inner = "".join(f"{indent}  {repr_ts(item)},\n" for item in items)
+    return f"{indent}{head}[\n{inner}{indent}]{tail}\n"
+
+
+def repr_ts(item: str) -> str:
+    return f"'{item}'"
+
+
+def render_catalogue(pairs: list[str], baseline: list[str], ceilings: dict[str, list[str]]) -> str:
     out = [HEADER, "\n"]
-    out.append(
-        "/** Every `resource:action` permission in the spec 01 section 3.3 catalogue. */\n"
-    )
-    out.append(f"export const PERMISSIONS = {ts_string_list(pairs, '')} as const;\n\n")
-    out.append("export type Permission = (typeof PERMISSIONS)[number];\n\n")
+    out.append("/** Every `resource:action` permission in the spec 01 section 3.3 catalogue. */\n")
+    out.append(ts_list(pairs, "", "export const PERMISSIONS = ", " as const;"))
+    out.append("\nexport type Permission = (typeof PERMISSIONS)[number];\n\n")
     out.append("/** Spec 01 section 3.3.1: held by every project role. */\n")
-    out.append(
-        f"export const BASELINE_PERMISSIONS: readonly Permission[] = {ts_string_list(baseline, '')};\n\n"
-    )
-    out.append(
-        "/** Spec 01 section 3.4.1: the ceiling of actions each party type may ever receive. */\n"
-    )
+    out.append(ts_list(baseline, "", "export const BASELINE_PERMISSIONS: readonly Permission[] = ", ";"))
+    out.append("\n/** Spec 01 section 3.4.1: the ceiling of actions each party type may ever receive. */\n")
     out.append("export const PARTY_CEILINGS = {\n")
     for party in PARTY_COLUMNS.values():
-        out.append(f"  {party}: {ts_string_list(ceilings[party], '  ')},\n")
-    out.append(
-        "} as const satisfies Record<'developer' | 'consultant' | 'contractor' | 'subcontractor', readonly string[]>;\n"
-    )
+        out.append(ts_list(ceilings[party], "  ", f"{party}: ", ","))
+    out.append("} as const satisfies Record<\n")
+    out.append("  'developer' | 'consultant' | 'contractor' | 'subcontractor',\n")
+    out.append("  readonly string[]\n")
+    out.append(">;\n")
     return "".join(out)
 
 
@@ -382,9 +384,7 @@ def render_roles(roles: list[Role], baseline: list[str], catalogue: set[str]) ->
         out.append(f"    name: '{role.name}',\n")
         out.append(f"    parties: [{parties}] as readonly RoleParty[],\n")
         out.append(f"    abac: [{abac}] as readonly AbacCode[],\n")
-        out.append(
-            f"    permissions: {ts_string_list(sorted(permissions), '    ')} as readonly Permission[],\n"
-        )
+        out.append(ts_list(sorted(permissions), "    ", "permissions: ", " as readonly Permission[],"))
         out.append("  },\n")
     out.append("};\n")
     return "".join(out)

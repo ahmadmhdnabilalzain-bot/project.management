@@ -1,0 +1,204 @@
+"""Unit tests for scripts/gen_permission_catalogue.py (fixture trees in temp dirs)."""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import gen_permission_catalogue as gen  # noqa: E402
+
+SPEC = """# 01. Platform core
+
+### 3.3 Permission catalogue
+
+| Resource | Actions | Owner | Release | Notes |
+| --- | --- | --- | --- | --- |
+| `rfi` | `view`, `create`, `respond` | 02 | R1 | |
+| `noc` | `view`, `view_fee` | 02 | R1 | |
+| `search` | `query` | 01 | R1 | |
+
+#### 3.3.1 Baseline permissions
+
+Every project role below also holds this baseline.
+
+`search:query`, `rfi:view`.
+
+### 3.4 Role templates
+
+#### 3.4.1 Party-type templates
+
+| Resource | Developer | Consultant | Contractor | Subcontractor | Default ABAC |
+| --- | --- | --- | --- | --- | --- |
+| `rfi` | view | view, respond | view, create | none | A1, A2 |
+
+#### 3.4.2 Site-role templates
+
+| Role | Party | Explicit permissions | ABAC scope |
+| --- | --- | --- | --- |
+| Project manager (PM) | Contractor | `rfi:create` | A1 |
+| Foreman | Contractor, Subcontractor | `rfi:create` | A1, A2, A5 (own crew) |
+| Subcontractor foreman | Subcontractor | Same strings as Foreman | A1 |
+| Tenant admin | Host tenant | `rfi:view` | |
+
+#### 3.4.3 Roles added by module specs 04 to 07
+
+| Role | Party | Source | Explicit permissions | ABAC scope |
+| --- | --- | --- | --- | --- |
+| Platform administrator | Platform staff | 01 (R1) | `rfi:view` | Group (G) |
+
+#### 3.4.4 Grants added to the roles in 3.4.2 by module specs
+
+| Role (3.4.2) | Release | Added explicit permissions |
+| --- | --- | --- |
+| Foreman, Contractor and Subcontractor | R2 | `rfi:respond` |
+| Project manager (PM), Contractor and Tenant admin | R1 | `noc:view`, `noc:view_fee` (PM only) |
+
+### 3.5 Field-sensitivity classes
+"""
+
+
+def make_tree(spec: str) -> Path:
+    root = Path(tempfile.mkdtemp())
+    modules = root / "docs" / "product" / "modules"
+    modules.mkdir(parents=True)
+    (modules / "01-platform-core.md").write_text(spec, encoding="utf-8")
+    return root
+
+
+def run_main(args: list[str]) -> tuple[int, str, str]:
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = gen.main(args)
+    return code, out.getvalue(), err.getvalue()
+
+
+class GenerateTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root = make_tree(SPEC)
+        self.out = gen.generate(self.root)
+        self.catalogue = self.out[str(gen.OUT_DIR / gen.CATALOGUE_OUT)]
+        self.roles = self.out[str(gen.OUT_DIR / gen.ROLES_OUT)]
+
+    def test_catalogue_lists_pairs_in_document_order(self) -> None:
+        order = [
+            "'rfi:view'",
+            "'rfi:create'",
+            "'rfi:respond'",
+            "'noc:view'",
+            "'noc:view_fee'",
+            "'search:query'",
+        ]
+        positions = [self.catalogue.index(token) for token in order]
+        self.assertEqual(positions, sorted(positions))
+
+    def test_outputs_are_marked_generated(self) -> None:
+        for content in self.out.values():
+            self.assertIn("DO NOT EDIT", content)
+
+    def test_baseline_is_expanded_into_project_roles_but_not_platform_admin(
+        self,
+    ) -> None:
+        pm = self.roles.split("  foreman: {")[0]
+        self.assertIn("'search:query'", pm)
+        admin = self.roles.split("  platform_administrator: {")[1]
+        self.assertNotIn("'search:query'", admin)
+
+    def test_added_grants_reach_each_named_role_and_the_pm_only_qualifier_is_honoured(
+        self,
+    ) -> None:
+        pm = self.roles.split("  project_manager: {")[1].split("  foreman: {")[0]
+        admin = self.roles.split("  tenant_admin: {")[1].split(
+            "  platform_administrator: {"
+        )[0]
+        self.assertIn("'noc:view_fee'", pm)
+        self.assertIn("'noc:view'", admin)
+        self.assertNotIn("'noc:view_fee'", admin)
+
+    def test_same_strings_alias_copies_final_grants_including_additions(self) -> None:
+        sub = self.roles.split("  subcontractor_foreman: {")[1].split(
+            "  tenant_admin: {"
+        )[0]
+        self.assertIn("'rfi:respond'", sub)
+
+    def test_party_labels_map_to_closed_values(self) -> None:
+        self.assertIn("parties: ['contractor', 'subcontractor']", self.roles)
+        self.assertIn("parties: ['host_tenant']", self.roles)
+        self.assertIn("parties: ['platform_staff']", self.roles)
+
+    def test_abac_codes_are_extracted(self) -> None:
+        self.assertIn("abac: ['A1', 'A2', 'A5']", self.roles)
+
+    def test_party_ceilings_are_generated(self) -> None:
+        self.assertIn("PARTY_CEILINGS", self.catalogue)
+        self.assertIn("'rfi:respond'", self.catalogue.split("consultant:")[1])
+
+    def test_unknown_permission_in_a_role_is_rejected(self) -> None:
+        root = make_tree(
+            SPEC.replace(
+                "| Project manager (PM) | Contractor | `rfi:create` |",
+                "| Project manager (PM) | Contractor | `rfi:teleport` |",
+            )
+        )
+        with self.assertRaises(gen.SpecError):
+            gen.generate(root)
+
+    def test_unknown_role_in_added_grants_is_rejected(self) -> None:
+        root = make_tree(
+            SPEC.replace(
+                "| Foreman, Contractor and Subcontractor | R2 |", "| Ghost role | R2 |"
+            )
+        )
+        with self.assertRaises(gen.SpecError):
+            gen.generate(root)
+
+    def test_unknown_party_label_is_rejected(self) -> None:
+        root = make_tree(SPEC.replace("| Contractor, Subcontractor |", "| Martians |"))
+        with self.assertRaises(gen.SpecError):
+            gen.generate(root)
+
+    def test_duplicate_catalogue_pair_is_rejected(self) -> None:
+        root = make_tree(
+            SPEC.replace(
+                "| `noc` | `view`, `view_fee` |",
+                "| `noc` | `view`, `view_fee` |\n| `noc` | `view` |",
+            )
+        )
+        with self.assertRaises(gen.SpecError):
+            gen.generate(root)
+
+
+class MainTests(unittest.TestCase):
+    def test_write_then_check_is_clean_and_edit_is_drift(self) -> None:
+        root = make_tree(SPEC)
+        self.assertEqual(run_main([str(root)])[0], 0)
+        self.assertEqual(run_main([str(root), "--check"])[0], 0)
+        target = root / gen.OUT_DIR / gen.CATALOGUE_OUT
+        target.write_text(
+            target.read_text(encoding="utf-8") + "// manual edit\n", encoding="utf-8"
+        )
+        code, _, err = run_main([str(root), "--check"])
+        self.assertEqual(code, 1)
+        self.assertIn(gen.CATALOGUE_OUT, err)
+
+    def test_check_reports_missing_output_as_drift(self) -> None:
+        root = make_tree(SPEC)
+        self.assertEqual(run_main([str(root), "--check"])[0], 1)
+
+    def test_check_does_not_write(self) -> None:
+        root = make_tree(SPEC)
+        run_main([str(root), "--check"])
+        self.assertFalse((root / gen.OUT_DIR).exists())
+
+    def test_unreadable_spec_exits_2(self) -> None:
+        root = Path(tempfile.mkdtemp())
+        self.assertEqual(run_main([str(root)])[0], 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
