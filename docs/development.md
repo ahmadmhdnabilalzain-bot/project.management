@@ -409,6 +409,12 @@ including signature checks) use Testcontainers like the rest of `test:integratio
 - Client errors caused by malformed requests (bad JSON, body too large, wrong media type, ...) get fixed, generic wording in `detail`. Framework messages are never echoed; the original error is in the logs under the same `requestId`.
 - `/health` is liveness (no dependency checks). `/ready` is readiness: it returns 503 with `{"status":"not_ready"}` when the database is unreachable or does not answer within `READINESS_TIMEOUT_MS`, and logs the cause.
 
+### Redaction and telemetry attributes
+
+- All redaction lives in `apps/api/src/platform/redaction/`: `sensitive-data.ts` (the S3 and S4 field classifier, `isSensitiveKey`, presigned-URL `scrubString` and the error sanitiser) and `telemetry-attributes.ts` (the attribute allow-list). `platform/logging/sensitive-data.ts` only re-exports it, so logs and telemetry cannot diverge. Import from `platform/redaction` in new code.
+- Telemetry is deny by default. `scrubAttributes(attrs)` drops every key not in `DECLARED_ATTRIBUTES` and scrubs the values of the rest.
+- To declare a new attribute key: add a row (key, class `S0`, what it holds and why it is safe) to the allow-list table in `docs/decisions/0018-observability.md`, add the same key to `DECLARED_ATTRIBUTES`, and run `pnpm --filter @pm/api run test:unit`. A test compares the code list with the ADR table and fails if they differ. Only `S0` keys are accepted, and project keys carry the `pm.` prefix.
+
 ### Audit log
 
 `apps/api/src/platform/audit` is the append-only, tamper-evident audit log (spec 01 R-11 and R-12, threat model T-28).
