@@ -41,11 +41,12 @@ export async function startWorkflowPostgres(): Promise<WorkflowPostgres> {
     return startLocal(socket, Number(port));
   }
   const postgres = await startMigratedPostgres();
-  const options = postgres.adminPool.options;
+  // The container pool is built from a connection string; reuse its host, port and database for pm_timer.
+  const url = new URL(postgres.adminPool.options.connectionString ?? '');
   const timerPool = new pg.Pool({
-    host: options.host ?? 'localhost',
-    port: options.port ?? 5432,
-    database: options.database ?? 'pm',
+    host: url.hostname,
+    port: Number(url.port),
+    database: url.pathname.slice(1),
     user: 'pm_timer',
     password: 'pm_timer_dev',
     max: 2,
