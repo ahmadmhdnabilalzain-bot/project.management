@@ -117,6 +117,19 @@ describe('startTelemetry', () => {
     vi.unstubAllEnvs();
   });
 
+  it('propagates W3C Trace Context only: baggage is neither read nor written (T5)', () => {
+    startTelemetry(on);
+    expect(propagation.fields().sort()).toEqual(['traceparent', 'tracestate']);
+    const extracted = propagation.extract(ROOT_CONTEXT, {
+      baggage: 'userId=CANARY,tenant=CANARY',
+      traceparent: '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01',
+    });
+    expect(propagation.getBaggage(extracted)).toBeUndefined();
+    const carrier: Record<string, string> = {};
+    propagation.inject(extracted, carrier);
+    expect(Object.keys(carrier)).not.toContain('baggage');
+  });
+
   it('flushes and shuts down once, and again safely', async () => {
     startTelemetry(on);
     await expect(shutdownTelemetry()).resolves.toBeUndefined();

@@ -25,7 +25,7 @@ export function sanitizeEventName(name: string): string {
  * `buildResource` takes only config values (the role, `APP_VERSION`, a random instance id and the
  * deployment profile), never request data.
  */
-function sanitizeScope(scope: InstrumentationScope): InstrumentationScope {
+export function sanitizeScope(scope: InstrumentationScope): InstrumentationScope {
   const name =
     SCOPE_NAME.test(scope.name) && !isBlockedValue(scope.name) ? scope.name : FALLBACK_SCOPE_NAME;
   const version =
@@ -86,6 +86,8 @@ export class ScrubbingSpanExporter implements SpanExporter {
     private readonly inner: SpanExporter,
     private readonly onDropped: OnAttributesDropped = () => undefined,
     private readonly reportFailure: ReportScrubFailure = reportScrubFailure,
+    /** Called once per failed export or scrub failure; feeds `pm.telemetry.export_failures`. */
+    private readonly onExportFailure: () => void = () => undefined,
   ) {}
 
   /** A callback that throws must never escape `export()` or turn a clean span into a dropped one. */
@@ -98,10 +100,19 @@ export class ScrubbingSpanExporter implements SpanExporter {
   };
 
   private safeReport(error: unknown): void {
+    this.safeFailed();
     try {
       this.reportFailure(error);
     } catch {
       // Nothing is left to tell: the data is already dropped, and the caller is not to be hurt.
+    }
+  }
+
+  private safeFailed(): void {
+    try {
+      this.onExportFailure();
+    } catch {
+      // A counter that throws must not turn a failed export into a crash.
     }
   }
 
@@ -116,7 +127,12 @@ export class ScrubbingSpanExporter implements SpanExporter {
       }
     }
     try {
-      this.inner.export(scrubbed, resultCallback);
+      this.inner.export(scrubbed, (result) => {
+        if (result.code === ExportResultCode.FAILED) {
+          this.safeFailed();
+        }
+        resultCallback(result);
+      });
     } catch (error) {
       // The inner exporter threw before it could call back: the batch processor must still hear.
       this.safeReport(error);

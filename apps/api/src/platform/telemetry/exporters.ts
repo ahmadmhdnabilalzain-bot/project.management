@@ -34,6 +34,9 @@ function createInnerExporter(config: TelemetryConfig): SpanExporter {
 export function createSpanExporter(
   config: TelemetryConfig,
   onDropped?: OnAttributesDropped,
+  /** Injectable so tests can collect in memory; the configured exporter by default. */
+  inner: SpanExporter = createInnerExporter(config),
+  onExportFailure?: () => void,
 ): SpanExporter {
-  return new ScrubbingSpanExporter(createInnerExporter(config), onDropped);
+  return new ScrubbingSpanExporter(inner, onDropped, undefined, onExportFailure);
 }

@@ -52,3 +52,21 @@ export function sanitizeSpanName(
   const segments = path.split('/').slice(1);
   return segments.every((segment) => segment === '' || isAllowedSegment(segment)) ? name : fallback;
 }
+
+/**
+ * True when `route` is a route template (as `http.route` carries it) or `unmatched`: literal
+ * segments, `{param}` or `:param` segments and `*`, with no raw id, digit run, file name or
+ * blocklisted value. Used for the `http.route` metric label, so a raw path can never become one.
+ */
+export function isRouteTemplate(route: string): boolean {
+  if (route === UNMATCHED) {
+    return true;
+  }
+  if (!route.startsWith('/') || route.length > MAX_NAME_LENGTH || isBlockedValue(route)) {
+    return false;
+  }
+  return route
+    .split('/')
+    .slice(1)
+    .every((segment) => segment === '' || isAllowedSegment(segment));
+}
