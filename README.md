@@ -25,11 +25,15 @@ to Claude workers) under the owner's business direction.
 ## Local checks
 
 ```bash
+make install   # once: install dependencies from the lockfile
 make check
 ```
 
 This runs the same checks as CI: markdown lint, governance checks with their
-unit tests, and workflow lint. Run `make help` to list the individual targets.
+unit tests, workflow lint, secret scan, and the code checks (lint, typecheck,
+test, build). The integration tests need Docker. Run `make help` to list the
+individual targets, and see [`docs/development.md`](docs/development.md) for
+setup, running the API locally, environment variables and troubleshooting.
 
 ## Licence
 
