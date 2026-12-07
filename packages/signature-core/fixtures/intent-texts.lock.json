@@ -1,0 +1,9 @@
+{
+  "approve_record@1": "7f072698054fbf0a89f94be5eeb65e9aba5f018d6537d91f4ec0470c6b856d87",
+  "reject_record@1": "a693c52a6b93abc1a2db6066511422b6ac637dc6e703dd49e58e906e29223c0d",
+  "certify@1": "6dc7ed603b4f233a6cf8d4aff78b5fba2d76da369ef97a474dd874d10e4481e3",
+  "countersign@1": "d5258c2e248cff5453abd0a07a3d5f41528cb8293c13d0497992df72b6891a8b",
+  "acknowledge_receipt@1": "60ed0168c51402e7cbb245bb37f5a2f4bf259dc47d92a6c99dd2a7dd6a59ae00",
+  "authorise_permit@1": "9fced7e8a594b695d84a2e0f99a9b6301e3daae902182e27874bbcd15cb9f208",
+  "apply_stamp@1": "b78d97a7a7a1fd8508a709b3eac4de4618ec7adf5095b0f371f184703f25900e"
+}
