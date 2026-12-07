@@ -1,4 +1,6 @@
-import { Module } from '@nestjs/common';
+import { Inject, Module, type OnModuleInit } from '@nestjs/common';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import { type AppConfig, APP_CONFIG } from '../../config/index.js';
 import { StorageModule } from '../../platform/storage/storage.module.js';
 import { AttachmentController } from './attachment.controller.js';
 import {
@@ -27,4 +29,19 @@ import { AttachmentService } from './attachment.service.js';
     { provide: AttachmentRuntime, useClass: SystemAttachmentRuntime },
   ],
 })
-export class AttachmentsModule {}
+export class AttachmentsModule implements OnModuleInit {
+  constructor(
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @InjectPinoLogger(AttachmentsModule.name) private readonly logger: Pick<PinoLogger, 'warn'>,
+  ) {}
+
+  /** The local profile skips malware scanning; make it impossible to miss in a deployed environment's logs. */
+  onModuleInit(): void {
+    if (this.config.deploymentProfile === 'local') {
+      this.logger.warn(
+        { deploymentProfile: 'local' },
+        'DEPLOYMENT_PROFILE=local: attachments can be marked clean without a scan. Never use this profile in a deployed environment.',
+      );
+    }
+  }
+}

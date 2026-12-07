@@ -247,7 +247,7 @@ binds `DenyAllAttachmentAccessPolicy` and `UnauthenticatedCallerResolver`, so ev
 
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
-| `DEPLOYMENT_PROFILE` | no | `production` if `NODE_ENV=production`, else `local` | `local`, `demo`, `staging` or `production`. `local` enables dev-only shortcuts and is refused with `NODE_ENV=production`. Every profile except `local` needs the `STORAGE_*` credentials or the API refuses to start. |
+| `DEPLOYMENT_PROFILE` | no | `local` if `NODE_ENV=test`, else `production` (fail closed) | `local`, `demo`, `staging` or `production`. `local` enables dev-only shortcuts (no malware scan) and is refused with `NODE_ENV=production`; **set `DEPLOYMENT_PROFILE=local` explicitly for local development**. A startup warning is logged whenever it is active. Every profile except `local` needs the `STORAGE_*` credentials or the API refuses to start. |
 | `STORAGE_BUCKET` | with the two below | none | Bucket name. Set `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY_ID` and `STORAGE_SECRET_ACCESS_KEY` together. Required outside the `local` profile and under `NODE_ENV=production` (startup fails, naming each missing variable). In `local` with none set, uploads and downloads answer `503`. |
 | `STORAGE_ACCESS_KEY_ID` | with the bucket | none | Access key id. |
 | `STORAGE_SECRET_ACCESS_KEY` | with the bucket | none | Secret key. Never logged. The local MinIO password is refused in production. |

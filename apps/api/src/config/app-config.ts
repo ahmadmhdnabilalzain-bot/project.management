@@ -60,7 +60,7 @@ const baseEnvSchema = z.object({
   TRUST_PROXY_HOPS: integerVariable(0, 2).default(0),
   READINESS_TIMEOUT_MS: integerVariable(100, 30_000).default(2_000),
   /** Where this process runs. Dev-only shortcuts (for example marking an attachment clean) need `local`. */
-  /** Defaults to `production` when NODE_ENV is production and to `local` otherwise (see `effectiveProfile`). */
+  /** Defaults to `local` under NODE_ENV=test and to `production` otherwise (see `effectiveProfile`). */
   DEPLOYMENT_PROFILE: z.enum(DEPLOYMENT_PROFILES).optional(),
   // Object storage: any S3-compatible endpoint (MinIO, Cloudflare R2, AWS S3). All provider
   // differences live in these values, never in code (ADR-0007, L-031).
@@ -151,9 +151,12 @@ export type Env = z.infer<typeof envSchema>;
 
 export type DeploymentProfile = (typeof DEPLOYMENT_PROFILES)[number];
 
-/** The profile in force: explicit, else `production` under NODE_ENV=production, else `local`. */
+/**
+ * The profile in force. Fail closed: only an explicit setting, or the test runner (`NODE_ENV=test`),
+ * yields `local`. A deployment that forgets both gets `production` and its stricter rules.
+ */
 function effectiveProfile(env: Pick<Env, 'NODE_ENV' | 'DEPLOYMENT_PROFILE'>): DeploymentProfile {
-  return env.DEPLOYMENT_PROFILE ?? (env.NODE_ENV === 'production' ? 'production' : 'local');
+  return env.DEPLOYMENT_PROFILE ?? (env.NODE_ENV === 'test' ? 'local' : 'production');
 }
 
 /** Connection settings for one S3-compatible bucket. */

@@ -411,7 +411,10 @@ describe('logging a real database error (threat model T-29)', () => {
         callback();
       },
     });
-    const config = loadConfig({ DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm' });
+    const config = loadConfig({
+      DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
+      DEPLOYMENT_PROFILE: 'local',
+    });
     pino(createLoggerOptions(config), sink).error({ err: error }, 'insert failed');
 
     const logged = lines.join('');

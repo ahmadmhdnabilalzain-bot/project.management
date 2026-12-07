@@ -10,6 +10,7 @@ const storageEnvironment = {
 
 const validEnvironment = {
   DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
+  DEPLOYMENT_PROFILE: 'local', // explicit: an unset profile fails closed to production
 } as const;
 
 const validEnvironmentFor = () => ({ ...validEnvironment });
@@ -52,6 +53,7 @@ describe('loadConfig', () => {
       ...validEnvironment,
       ...storageEnvironment,
       NODE_ENV: 'production',
+      DEPLOYMENT_PROFILE: 'production',
     });
 
     expect(config.isProduction).toBe(true);
@@ -91,7 +93,7 @@ describe('loadConfig', () => {
   });
 
   it('treats an empty string as set-but-invalid, not as missing', () => {
-    const error = captureError({ DATABASE_URL: '' });
+    const error = captureError({ DATABASE_URL: '', DEPLOYMENT_PROFILE: 'local' });
 
     expect(error.issues).toHaveLength(1);
     expect(error.issues[0]?.problem).not.toBe('is required but not set');
@@ -172,6 +174,7 @@ describe('production configuration guard', () => {
     expect(() =>
       loadConfig({
         NODE_ENV: 'development',
+        DEPLOYMENT_PROFILE: 'local',
         DATABASE_URL: 'postgres://pm_migrator:pm_migrator_dev@localhost:5432/pm',
       }),
     ).not.toThrow();
