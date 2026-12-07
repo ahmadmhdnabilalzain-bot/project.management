@@ -17,6 +17,30 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Decides which job groups a pull request needs, so docs-only PRs skip the
+  # code jobs (CI capacity is limited). The dependent jobs below FAIL CLOSED:
+  # if this job does not succeed they run anyway. GitHub reports a job skipped
+  # by `if` as success for a required check, so a broken classifier must make
+  # jobs run, never skip them. Job ids stay unchanged so required checks report.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.decide.outputs.code }}
+      docker: ${{ steps.decide.outputs.docker }}
+      deps: ${{ steps.decide.outputs.deps }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the diff needs the base commit
+          persist-credentials: false
+      - name: Classify changed files
+        id: decide
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 scripts/ci_changes.py
+
   # Job IDs are stable on purpose: they become required status checks.
   markdown-lint:
     name: markdown-lint
@@ -51,6 +75,8 @@ jobs:
         run: python3 scripts/check_permission_catalogue.py
       - name: Check traceability matrix is in sync
         run: python3 scripts/sync_traceability.py --check
+      - name: Check Postgres pins agree
+        run: python3 scripts/check_postgres_pin.py
 
   secret-scan:
     name: secret-scan
@@ -64,7 +90,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # full history: secrets in old commits still count
+          fetch-depth: 0 # the scan needs the full history of main, and the PR's base..head range
           persist-credentials: false
       # Binary download instead of gitleaks-action (avoids its licensing rules).
       - name: Install gitleaks
@@ -75,8 +101,33 @@ jobs:
           echo "${GITLEAKS_SHA256}  ${RUNNER_TEMP}/gitleaks.tar.gz" | sha256sum --check --strict
           mkdir "${RUNNER_TEMP}/gitleaks"
           tar -xzf "${RUNNER_TEMP}/gitleaks.tar.gz" -C "${RUNNER_TEMP}/gitleaks" gitleaks
-      - name: Scan history
-        run: '"${RUNNER_TEMP}/gitleaks/gitleaks" git --redact --no-banner --verbose .'
+      # Scope the scan per event (verified in the gitleaks v8.30.1 source,
+      # sources/git.go, and README "Git" section):
+      #   * With no --log-opts, gitleaks runs
+      #       git log -p -U0 --full-history --all --diff-filter=tuxdb
+      #     and `--all` covers EVERY fetched branch, so one false positive on any
+      #     other open PR's branch turned this required check red on every PR.
+      #   * With --log-opts, gitleaks runs `git log -p -U0 <opts>` (split on
+      #     spaces, no implicit --all). README example: --log-opts="--all
+      #     commitA..commitB".
+      # So: a pull request scans only its own commits (base..head), a push to
+      # main scans main's full history only (HEAD, never other branches).
+      - name: Scan commits in scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [ "${EVENT_NAME}" = "pull_request" ]; then
+            # Fail closed: an empty SHA would turn the range into something else.
+            : "${BASE_SHA:?BASE_SHA is empty on a pull_request}" "${HEAD_SHA:?HEAD_SHA is empty on a pull_request}"
+            log_opts="${BASE_SHA}..${HEAD_SHA}"
+          else
+            log_opts="--full-history --diff-filter=tuxdb HEAD"
+          fi
+          echo "gitleaks log scope: ${log_opts}"
+          "${RUNNER_TEMP}/gitleaks/gitleaks" git --redact --no-banner --verbose --log-opts="${log_opts}" .
 
   workflow-lint:
     name: workflow-lint
@@ -112,6 +163,9 @@ jobs:
   # built before the apps that import them.
   lint:
     name: lint
+    needs: changes
+    # Fail closed: run unless `changes` succeeded AND said code is 'false'. An empty or unknown output also runs the job.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -134,6 +188,9 @@ jobs:
 
   typecheck:
     name: typecheck
+    needs: changes
+    # Fail closed: run unless `changes` succeeded AND said code is 'false'. An empty or unknown output also runs the job.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -156,6 +213,9 @@ jobs:
 
   test:
     name: test
+    needs: changes
+    # Fail closed: run unless `changes` succeeded AND said code is 'false'. An empty or unknown output also runs the job.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -180,6 +240,9 @@ jobs:
 
   build:
     name: build
+    needs: changes
+    # Fail closed: run unless `changes` succeeded AND said code is 'false'. An empty or unknown output also runs the job.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -204,6 +267,9 @@ jobs:
   # jobs are NOT required checks yet: the leader adds them once they are stable.
   dependency-audit:
     name: dependency-audit
+    needs: changes
+    # Fail closed: run unless `changes` succeeded AND said deps and code are both 'false'. An empty or unknown output also runs the job.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.deps != 'false' || needs.changes.outputs.code != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -292,6 +358,9 @@ jobs:
   # reserved for the images we build ourselves (see docs/development.md).
   compose-images:
     name: compose-images
+    needs: changes
+    # Fail closed: run unless `changes` succeeded AND said docker is 'false'. An empty or unknown output also runs the job.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.docker != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -319,6 +388,8 @@ jobs:
   image-scan-dev-stack:
     name: image-scan-dev-stack
     needs: compose-images
+    # compose-images is itself gated (fail closed); scan only when it succeeded.
+    if: ${{ !cancelled() && needs.compose-images.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -372,9 +443,14 @@ jobs:
           print("| --- | --- | --- | --- |")
           print(f"| `{os.environ['IMAGE']}` | {counts['CRITICAL']} | {counts['HIGH']} | [code scanning]({os.environ['ALERTS_URL']}) |")
           PY
-      # Fork PRs get a read-only token, so they cannot upload.
+      # Fork PRs and Dependabot-triggered runs get a read-only GITHUB_TOKEN
+      # (GitHub docs: "Troubleshooting Dependabot on GitHub Actions"), so they
+      # cannot upload. The summary above still runs for them.
       - name: Upload SARIF to code scanning
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        if: >-
+          github.actor != 'dependabot[bot]' &&
+          (github.event_name != 'pull_request' ||
+          github.event.pull_request.head.repo.full_name == github.repository)
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: ${{ runner.temp }}/result.sarif

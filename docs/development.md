@@ -129,6 +129,74 @@ The replacement is a config file (`config-file:`) with an `allow-licenses` list
 of the licences we accept. Switch when the option is removed or when the
 approved-licence list is decided.
 
+### Which CI jobs run on a pull request
+
+Most pull requests change only documents, and CI capacity is limited, so a
+`changes` job (`scripts/ci_changes.py`, in both `ci.yml` and `codeql.yml`) diffs
+the PR against its base and gates the heavy jobs. No third-party action is used.
+
+| Flag | True when | Jobs it gates |
+| --- | --- | --- |
+| `code` | any changed file is not under `docs/` and does not end in `.md` | `lint`, `typecheck`, `test`, `build`, `codeql` |
+| `deps` | a `package.json`, `pnpm-lock.yaml` or `pnpm-workspace.yaml` changed anywhere | `dependency-audit` (also runs when `code` is true) |
+| `docker` | anything under `infra/docker/` or `.github/workflows/` changed | `compose-images`, `image-scan-dev-stack` |
+
+`markdown-lint`, `governance`, `secret-scan`, `workflow-lint` and
+`dependency-review` always run. Pushes to `main` and scheduled runs set every
+flag, so nothing is skipped there.
+
+The gate **fails closed**. GitHub counts a job skipped by `if` as a pass for a
+required check, so a wrong skip would let an unchecked change merge. Each gated
+job therefore runs unless `changes` succeeded *and* said the group is not
+needed: `!cancelled() && (needs.changes.result != 'success' || <flag> != 'false')`. Comparing with `!= 'false'` means an empty or unknown output also runs the job.
+An empty diff counts as code, `git diff` runs with `--no-renames` (a file moved
+into `docs/` still shows its deleted code path), and any error in the script
+makes the gated jobs run. Job ids never change, so required checks still report.
+Run `python3 -m unittest scripts/tests/test_ci_changes.py` to test the rules.
+
+### What `secret-scan` scans
+
+`secret-scan` (gitleaks 8.30.1) scans by event, because gitleaks' default scope
+is `git log -p --all`, which covers every fetched branch. A false positive on one
+open PR's branch would then turn the required check red on every other PR.
+
+- **Pull request:** only the PR's own commits, `base.sha..head.sha`.
+- **Push to `main`:** the full history of `main` only, never other branches.
+
+A secret committed to a PR and then removed in a later commit is still found,
+because the PR's commits are scanned, not its final tree. Rotate it, then clean
+the history. Never add an allowlist entry for a real secret.
+
+### Dev-stack version pins
+
+Postgres and Keycloak majors are upgraded by hand, together with everything that
+depends on them. Dependabot ignores major bumps of those two images (names in
+`.github/dependabot.yml` follow the
+[Dependabot options reference](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference):
+`postgres` and `keycloak/keycloak`, the repository name without the registry
+host). A Keycloak major also changes the realm import in
+`infra/docker/keycloak/import/`.
+
+**Postgres minor and patch bump policy.** `scripts/check_postgres_pin.py` (part
+of `make governance` and the CI `governance` job) compares the tag of the
+`postgres` image in `infra/docker/docker-compose.yml` with `POSTGRES_IMAGE` in
+`apps/api/test/tenant-isolation.integration.test.ts`, ignoring the `@sha256:`
+digest. It fails (exit 1) when the tags differ and exits 2 when a pin cannot be
+read. It does not check the digest or the deployment targets.
+
+So a Dependabot minor or patch bump of the compose tag (for example
+`18.7-alpine` to `18.8-alpine`) fails `governance` until the test constant is
+changed to the same tag. To bump, in one PR:
+
+1. Change the compose tag and its digest (`docker buildx imagetools inspect postgres:<tag>`).
+2. Change `POSTGRES_IMAGE` to the same tag.
+3. Check the deployment targets that name the Postgres version (the demo and the
+   client deployment notes) and change them in the same PR.
+4. Run `make governance` and the integration tests.
+
+A different major (for example 18 to 19) is never a bump PR: it needs an ADR,
+a migration check and the same change in every place above.
+
 ### Image scanning policy
 
 - `image-scan-dev-stack` covers third-party, dev-only images that we never ship. Their findings clear only when upstream rebuilds and change daily, so the job reports and never blocks. It must not be added to the required checks.
@@ -255,9 +323,33 @@ To re-import the realm after editing the JSON, wipe the Keycloak volume:
 | Production build, then the 200 KB gzip initial-JS budget check | `pnpm --filter @pm/web build` |
 | Lint, including the physical-direction check | `pnpm --filter @pm/web lint` |
 
-The e2e test runs locally only. It signs in through Keycloak, checks the
-shell, switches to Arabic (`dir=rtl`), runs axe (including colour contrast) in
-both directions, and signs out. CI e2e arrives with the staging environment.
+The e2e suite signs in through Keycloak, checks the shell, switches to Arabic
+(`dir=rtl`), runs axe (including colour contrast) in both directions, and signs
+out. It runs locally and in CI (next section).
+
+### End-to-end tests in CI
+
+The workflow `.github/workflows/web-e2e.yml` (job `web-e2e`) runs every spec in
+`apps/web/e2e/` on each pull request and each push to `main`. It is not a
+required check yet.
+
+- **What it starts:** only Keycloak, from `infra/docker/docker-compose.yml`, with
+  `docker compose up --wait --wait-timeout 240`. Keycloak runs in dev mode with an
+  embedded database, so there is no separate database service. No spec calls the
+  API. Playwright starts the Vite dev server itself.
+- **Steps:** install from the frozen lockfile, build `@pm/web` and its
+  dependencies, start Keycloak, install Playwright Chromium with system
+  dependencies, then run `playwright test --trace off`.
+- **Security:** `contents: read` only, actions pinned by full commit SHA, no
+  secrets. The realm and user are the dev-only ones from the repository.
+- **On failure:** the HTML report and screenshots are uploaded as the artifact
+  `web-e2e-report` (kept 7 days), and the last 200 lines of the Keycloak log
+  are printed in the job log. There are no retries, so a flaky test fails the
+  run and must be fixed. Download the artifact and run
+  `pnpm --filter @pm/web exec playwright show-report <folder>`.
+- **Reproduce locally:** start Keycloak as shown above, then
+  `pnpm --filter @pm/web e2e`. Add `CI=1` to get the CI settings (HTML
+  report, screenshots, a fresh dev server). Add `--trace on` to record a trace.
 
 ### Configuration
 

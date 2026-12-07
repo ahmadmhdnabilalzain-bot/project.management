@@ -5,6 +5,8 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 7
     groups:
       github-actions:
         patterns:
@@ -18,6 +20,22 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 7
+    # Major bumps are made by hand, on purpose. The dev stack's Postgres major
+    # must match POSTGRES_IMAGE in apps/api/test/tenant-isolation.integration.test.ts
+    # and the deployment targets (scripts/check_postgres_pin.py enforces the first),
+    # and a Keycloak major changes the realm import (infra/docker/keycloak/import).
+    # Names follow the Dependabot options reference (dependency-name for Docker
+    # image tags is "the full name of the repository", registry host dropped:
+    # `<registry>/base/foo/bar/ruby:3.1.0` is `base/foo/bar/ruby`), so
+    # quay.io/keycloak/keycloak is `keycloak/keycloak`. `postgres` matches the
+    # title of Dependabot PR #47 ("bump postgres from 18.7-alpine to 19.0-alpine").
+    ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "keycloak/keycloak"
+        update-types: ["version-update:semver-major"]
     groups:
       docker-images:
         patterns:
