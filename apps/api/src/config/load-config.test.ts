@@ -127,7 +127,11 @@ describe('TRUST_PROXY_HOPS', () => {
 });
 
 describe('production configuration guard', () => {
-  const production = { NODE_ENV: 'production', ...storageEnvironment } as const;
+  const production = {
+    NODE_ENV: 'production',
+    DEPLOYMENT_PROFILE: 'production',
+    ...storageEnvironment,
+  } as const;
   const runtimeUrl = 'postgres://pm_app:S3cure-pw@db.internal:5432/pm';
 
   it('accepts the runtime role with a real password, including on localhost', () => {
