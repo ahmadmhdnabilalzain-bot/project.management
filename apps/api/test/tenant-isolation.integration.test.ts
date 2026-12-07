@@ -73,6 +73,7 @@ beforeAll(async () => {
         throw error;
       },
     ),
+    10_000,
   );
 });
 

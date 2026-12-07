@@ -57,9 +57,10 @@ export function createLoggerOptions(config: AppConfig): Options {
     genReqId: (request: IncomingMessage) => resolveRequestId(request),
     // Adds request/tenant ids to every line logged during a request, from any layer.
     mixin: () => {
-      const { requestId, tenantId } = getRequestContext() ?? {};
+      const { requestId, clientIp, tenantId } = getRequestContext() ?? {};
       return {
         ...(requestId !== undefined && { requestId }),
+        ...(clientIp !== undefined && { clientIp }),
         ...(tenantId !== undefined && { tenantId }),
       };
     },

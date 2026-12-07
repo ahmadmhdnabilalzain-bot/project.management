@@ -3,6 +3,7 @@ import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { render } from '@testing-library/react';
 import { AuthContext } from 'react-oidc-context';
 import type { ApiClient } from '../api/client';
+import type { DeploymentProfile } from '../config/env';
 import { AppServices } from '../app/providers';
 import { createAppRouter } from '../app/router';
 import { createI18n } from '../i18n';
@@ -16,6 +17,7 @@ export interface RenderAppOptions {
   readonly language?: Language;
   readonly auth?: FakeAuth;
   readonly apiClient?: ApiClient;
+  readonly deploymentProfile?: DeploymentProfile;
 }
 
 const unusedApiClient: ApiClient = {
@@ -24,7 +26,13 @@ const unusedApiClient: ApiClient = {
 
 /** Renders the real router, shell and providers with a fake sign-in and an injectable API client. */
 export async function renderApp(options: RenderAppOptions = {}) {
-  const { path = '/', language = 'en', auth = fakeAuth(), apiClient = unusedApiClient } = options;
+  const {
+    path = '/',
+    language = 'en',
+    auth = fakeAuth(),
+    apiClient = unusedApiClient,
+    deploymentProfile,
+  } = options;
   const i18n = await createI18n({
     storage: window.localStorage,
     browserLanguages: [language],
@@ -37,7 +45,12 @@ export async function renderApp(options: RenderAppOptions = {}) {
 
   const view = render(
     <AuthContext.Provider value={auth.value}>
-      <AppServices i18n={i18n} queryClient={queryClient} apiClient={apiClient}>
+      <AppServices
+        i18n={i18n}
+        queryClient={queryClient}
+        apiClient={apiClient}
+        {...(deploymentProfile === undefined ? {} : { deploymentProfile })}
+      >
         <RouterProvider router={router} />
       </AppServices>
     </AuthContext.Provider>,

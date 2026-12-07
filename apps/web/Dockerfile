@@ -1,0 +1,72 @@
+# Production image for the web app: the built SPA served by Caddy, which also
+# proxies `/api/*` to the private API so the browser sees ONE origin
+# (infra/edge/Caddyfile explains why). Build context is the REPOSITORY ROOT:
+#
+#   docker build -f apps/web/Dockerfile \
+#     --build-arg VITE_OIDC_AUTHORITY=https://id.example.com/realms/pm-demo \
+#     --build-arg VITE_DEPLOYMENT_PROFILE=demo -t pm-web .        (make docker-build-web)
+#
+# Render passes a service's environment variables to the build as ARGs, so the
+# same four VITE_* names are set on the service in render.yaml. They are PUBLIC
+# values (they end up in the browser bundle); never pass a secret as a build arg.
+#
+# Base images are pinned by digest (verified against the registry on 2026-12-07).
+
+ARG NODE_IMAGE=node:26.14.0-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c
+ARG CADDY_IMAGE=caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+
+# ---------------------------------------------------------------------------
+FROM ${NODE_IMAGE} AS build
+WORKDIR /repo
+
+RUN npm install --global --ignore-scripts pnpm@12.26.0 && pnpm --version
+
+COPY . .
+RUN pnpm install --frozen-lockfile --filter @pm/web...
+
+# Build-time configuration (public values). The app validates them again at startup
+# (apps/web/src/config/env.ts), but a wrong value is cheaper to catch here.
+ARG VITE_OIDC_AUTHORITY
+ARG VITE_OIDC_CLIENT_ID=pm-web
+ARG VITE_API_BASE_PATH=/api
+ARG VITE_DEPLOYMENT_PROFILE
+
+RUN test -n "$VITE_OIDC_AUTHORITY" || { echo "build arg VITE_OIDC_AUTHORITY is required" >&2; exit 1; }
+RUN case "$VITE_DEPLOYMENT_PROFILE" in \
+      local|demo|production) ;; \
+      *) echo "build arg VITE_DEPLOYMENT_PROFILE must be local, demo or production" >&2; exit 1 ;; \
+    esac
+
+# Compiles @pm/contracts, type-checks, bundles, and enforces the gzip budget.
+RUN pnpm --filter @pm/contracts build && pnpm --filter @pm/web build
+
+# Source maps are for error tooling, not for the public: do not serve them.
+RUN find apps/web/dist -name '*.map' -delete
+
+# ---------------------------------------------------------------------------
+FROM ${CADDY_IMAGE} AS runtime
+
+# The stock image runs as root and its binary carries a file capability that fails
+# to start under a non-root user when the runtime drops it. A plain copy loses the
+# capability; port 10000 is unprivileged, so none is needed.
+RUN addgroup -S -g 10001 app \
+ && adduser -S -u 10001 -G app -H -s /sbin/nologin app \
+ && cp /usr/bin/caddy /usr/local/bin/caddy \
+ && mkdir -p /srv /tmp/caddy \
+ && chown app:app /tmp/caddy
+
+# Caddy writes nothing it needs to keep (admin API and certificate storage are off).
+ENV XDG_DATA_HOME=/tmp/caddy \
+    XDG_CONFIG_HOME=/tmp/caddy \
+    PORT=10000
+
+COPY --from=build /repo/apps/web/dist /srv
+COPY infra/edge/Caddyfile /etc/caddy/Caddyfile
+
+USER app
+EXPOSE 10000
+
+HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \
+  CMD ["sh", "-c", "wget -q -O /dev/null http://127.0.0.1:${PORT}/healthz"]
+
+CMD ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]

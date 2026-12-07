@@ -16,19 +16,50 @@ const integerVariable = (min: number, max: number) =>
     z.coerce.number().int().min(min).max(max),
   );
 
+/** Where this deployment runs. Gates demo-only behaviour; never a security boundary on its own. */
+export const DEPLOYMENT_PROFILES = ['local', 'demo', 'production'] as const;
+export type DeploymentProfile = (typeof DEPLOYMENT_PROFILES)[number];
+
+/** An optional variable: unset and blank both mean "not configured", anything else is validated. */
+const blankToUndefined = (value: unknown) =>
+  typeof value === 'string' && value.trim() === '' ? undefined : value;
+const optionalText = z.preprocess(blankToUndefined, z.string().min(1).optional());
+
 const baseEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   HOST: z.string().min(1).default('0.0.0.0'),
   PORT: integerVariable(1, 65535).default(3000),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
   APP_VERSION: z.string().min(1).default('0.0.0-dev'),
+  DEPLOYMENT_PROFILE: z.enum(DEPLOYMENT_PROFILES).default('local'),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  /**
+   * Schema-owner URL for the migration step only. Declared so production can REFUSE it:
+   * the start command unsets it, and a value here means the running API could read
+   * the schema owner's login.
+   */
+  DATABASE_MIGRATION_URL: optionalText,
   DATABASE_POOL_MAX: integerVariable(1, 100).default(10),
   DATABASE_CONNECT_TIMEOUT_MS: integerVariable(100, 60_000).default(5_000),
   DATABASE_STATEMENT_TIMEOUT_MS: integerVariable(100, 300_000).default(10_000),
   TRUST_PROXY_HOPS: integerVariable(0, 2).default(0),
   READINESS_TIMEOUT_MS: integerVariable(100, 30_000).default(2_000),
+  // Generic S3 API settings (AWS S3, Cloudflare R2, MinIO). Configuration only:
+  // the attachments pipeline (ADR-0007) that uses them is a separate task.
+  S3_ENDPOINT: z.preprocess(blankToUndefined, z.url({ protocol: /^https?$/ }).optional()),
+  S3_REGION: optionalText,
+  S3_BUCKET: optionalText,
+  S3_ACCESS_KEY_ID: optionalText,
+  S3_SECRET_ACCESS_KEY: optionalText,
+  S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'),
 });
+
+const S3_REQUIRED_KEYS = [
+  'S3_REGION',
+  'S3_BUCKET',
+  'S3_ACCESS_KEY_ID',
+  'S3_SECRET_ACCESS_KEY',
+] as const;
 
 /** Credentials shipped in infra/docker for local development; they must never reach production. */
 const DEV_DEFAULT_PASSWORDS = new Set(['pm_app_dev', 'pm_migrator_dev', 'postgres_dev']);
@@ -40,8 +71,30 @@ const MIGRATION_OWNER_ROLE = 'pm_migrator';
  * URL cannot leak into logs. Hosts such as localhost stay allowed (sidecar DB proxies).
  */
 export const envSchema = baseEnvSchema.superRefine((env, context) => {
+  // Object storage is all-or-nothing: a half-configured bucket fails at startup, not at first upload.
+  const anyS3 =
+    env.S3_ENDPOINT !== undefined || S3_REQUIRED_KEYS.some((key) => env[key] !== undefined);
+  if (anyS3) {
+    for (const key of S3_REQUIRED_KEYS) {
+      if (env[key] === undefined) {
+        context.addIssue({
+          code: 'custom',
+          path: [key],
+          message: 'is required when any S3_* variable is set',
+        });
+      }
+    }
+  }
   if (env.NODE_ENV !== 'production') {
     return;
+  }
+  if (env.DATABASE_MIGRATION_URL !== undefined) {
+    context.addIssue({
+      code: 'custom',
+      path: ['DATABASE_MIGRATION_URL'],
+      message:
+        'must be unset when the API runs in production (it is for the pre-deploy migration only)',
+    });
   }
   const url = new URL(env.DATABASE_URL);
   if (decodeURIComponent(url.username) === MIGRATION_OWNER_ROLE) {
@@ -68,6 +121,8 @@ export interface AppConfig {
   readonly version: string;
   readonly nodeEnv: Env['NODE_ENV'];
   readonly isProduction: boolean;
+  /** `local`, `demo` (synthetic data only) or `production`. */
+  readonly deploymentProfile: DeploymentProfile;
   readonly logLevel: Env['LOG_LEVEL'];
   readonly server: { readonly host: string; readonly port: number };
   /** Swagger UI is served outside production only. */
@@ -86,6 +141,38 @@ export interface AppConfig {
     readonly connectTimeoutMs: number;
     readonly statementTimeoutMs: number;
   };
+  /** Generic S3-compatible storage, or null when none is configured. */
+  readonly objectStorage: ObjectStorageConfig | null;
+}
+
+export interface ObjectStorageConfig {
+  /** Omitted for AWS S3; set for R2, MinIO and other S3-compatible providers. */
+  readonly endpoint: string | undefined;
+  readonly region: string;
+  readonly bucket: string;
+  readonly accessKeyId: string;
+  readonly secretAccessKey: string;
+  readonly forcePathStyle: boolean;
+}
+
+function toObjectStorage(env: Env): ObjectStorageConfig | null {
+  const { S3_REGION, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY } = env;
+  if (
+    S3_REGION === undefined ||
+    S3_BUCKET === undefined ||
+    S3_ACCESS_KEY_ID === undefined ||
+    S3_SECRET_ACCESS_KEY === undefined
+  ) {
+    return null;
+  }
+  return {
+    endpoint: env.S3_ENDPOINT,
+    region: S3_REGION,
+    bucket: S3_BUCKET,
+    accessKeyId: S3_ACCESS_KEY_ID,
+    secretAccessKey: S3_SECRET_ACCESS_KEY,
+    forcePathStyle: env.S3_FORCE_PATH_STYLE === 'true',
+  };
 }
 
 export function toAppConfig(env: Env): AppConfig {
@@ -95,6 +182,7 @@ export function toAppConfig(env: Env): AppConfig {
     version: env.APP_VERSION,
     nodeEnv: env.NODE_ENV,
     isProduction,
+    deploymentProfile: env.DEPLOYMENT_PROFILE,
     logLevel: env.LOG_LEVEL,
     server: { host: env.HOST, port: env.PORT },
     swaggerUiEnabled: !isProduction,
@@ -106,5 +194,6 @@ export function toAppConfig(env: Env): AppConfig {
       connectTimeoutMs: env.DATABASE_CONNECT_TIMEOUT_MS,
       statementTimeoutMs: env.DATABASE_STATEMENT_TIMEOUT_MS,
     },
+    objectStorage: toObjectStorage(env),
   };
 }
