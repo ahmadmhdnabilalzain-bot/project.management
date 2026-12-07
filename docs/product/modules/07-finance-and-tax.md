@@ -73,28 +73,34 @@ Authorisation follows ADR-0005: the role grants actions (`resource:action`), att
 
 ### 3.2 Action matrix
 
+The Resident Engineer is a read-only role here: they see certified, VAT-exclusive IPC values and nothing else in finance. The Cost Controller has no `margin:view` by default (they see cost, commitment and CTC through `forecast:*`, but rates and margin stay masked until a tenant grants it). R-28 is enforced through `vatpolicy:configure`: until a user with that permission records the tenant's retention VAT mode, no invoice with retention can be submitted.
+
 Legend: **C** create, **V** view, **E** edit, **S** submit, **R** review, **A** approve, **X** export, **—** no access. A letter in brackets is a narrowing condition: (own) own organisation's records only, (cert) certified and shared values only, (proj) only assigned projects, (sub) only the subcontractor's own packages.
 
-| Action (permission) | Developer Finance | Developer Director | Consultant QS | Contractor Finance | Contractor Accountant | Contractor Cost Controller | Contractor QS / PM | Subcontractor |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Cost codes and budget (`budget:view`, `budget:edit`, `budget:approve`) | V (own) | V (own) | — | V, A | V | V, E, S | V (proj) | — |
-| Committed cost and actuals (`commitment:view`, `actual:view`) | V (own) | V (own) | — | V | V, E | V | V (proj) | V (sub, own contract value and certified amounts only) |
-| Forecast and CTC (`forecast:view`, `forecast:submit`, `forecast:approve`) | — | — | — | V, A | V | V, S | V, S (proj) | — |
-| Revenue recognition run (`revenue:run`, `revenue:approve`) | V (own, own books) | — | — | R, A | C | V | — | — |
-| WIP and over/under billing (`wip:view`) | — | — | — | V | V | V | V (proj) | — |
-| Tax invoice (`taxinvoice:create`, `taxinvoice:issue`, `taxinvoice:cancel`) | C, A for own invoices | — | — | A | C, E | — | C (proj, from certified IPC) | C (sub, own invoices to main contractor) |
-| Tax invoice view (`taxinvoice:view`) | V (cert, received) | V (cert, received) | V (cert) | V | V | — | V (proj) | V (sub, own and received) |
-| Vendor invoice and input VAT (`vendorinvoice:capture`, `vendorinvoice:approve`) | C, A | — | — | A | C, E | — | R (proj) | — |
-| TRN registry (`trn:view`, `trn:verify`, `trn:override`) | V, verify | V | — | V, verify | verify | — | V | V (own) |
-| VAT ledger and return worksheet (`vat:view`, `vatreturn:prepare`, `vatreturn:approve`) | V, prepare | — | — | V, A | prepare | — | — | — |
-| Reverse charge (`rcm:review`, `rcm:approve`) | R, A | — | — | A | R | — | — | — |
-| Corporate tax tags and schedule (`ct:tag`, `ct:approve`) | C, A | — | — | A | C | tag (proj) | — | — |
-| Transfer pricing register (`tp:view`, `tp:manage`) | V, manage | — | — | manage | V | — | — | — |
-| FX rates and revaluation (`fx:rate-manage`, `fx:revalue`, `fx:approve`) | manage | — | — | A | revalue | — | — | — |
-| PDC register (`pdc:view`, `pdc:create`, `pdc:update-status`) | C, E (issued, own) | V (own) | — | C, E | C, E | — | V (proj) | V (sub, PDCs issued to it), C (PDCs it issues) |
-| Journal batch (`journal:review`, `journal:approve`, `journal:export`) | R, A, X | — | — | A, X | R, X | — | — | — |
-| ERP connector and account mapping (`erp:configure`) | configure | — | — | configure | — | — | — | — |
-| Period close and lock (`period:close`, `period:reopen`) | A | — | — | A | C | — | — | — |
+| Action (permission) | Developer Finance | Developer Director | Consultant QS | Consultant Resident Engineer | Contractor Finance | Contractor Accountant | Contractor Cost Controller | Contractor QS / PM | Subcontractor |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Cost codes and budget (`budget:view`, `budget:edit`, `budget:approve`) | V (own) | V (own) | — | — | V, A | V | V, E, S | V (proj) | — |
+| Committed cost and actuals (`commitment:view`, `actual:view`) | V (own) | V (own) | — | — | V | V, E | V | V (proj) | V (sub, own contract value and certified amounts only) |
+| Forecast and CTC (`forecast:view`, `forecast:submit`, `forecast:approve`) | — | — | — | — | V, A | V | V, S | V, S (proj) | — |
+| Revenue recognition run (`revenue:run`, `revenue:approve`) | V (own, own books) | — | — | — | R, A | C | V | — | — |
+| WIP and over/under billing (`wip:view`) | — | — | — | — | V | V | V | V (proj) | — |
+| Tax invoice (`taxinvoice:create`, `taxinvoice:issue`, `taxinvoice:cancel`) | C, A for own invoices | — | — | — | A | C, E | — | C (proj, from certified IPC) | C (sub, own invoices to main contractor) |
+| Tax invoice view (`taxinvoice:view`) | V (cert, received) | V (cert, received) | V (cert) | V (cert) | V | V | — | V (proj) | V (sub, own and received) |
+| Vendor invoice and input VAT (`vendorinvoice:capture`, `vendorinvoice:approve`) | C, A | — | — | — | A | C, E | — | R (proj) | — |
+| TRN registry (`trn:view`, `trn:verify`, `trn:override`) | V, verify | V | — | — | V, verify | verify | — | V | V (own) |
+| VAT ledger and return worksheet (`vat:view`, `vatreturn:prepare`, `vatreturn:approve`) | V, prepare | — | — | — | V, A | prepare | — | — | — |
+| Reverse charge (`rcm:review`, `rcm:approve`) | R, A | — | — | — | A | R | — | — | — |
+| Corporate tax tags and schedule (`ct:tag`, `ct:approve`) | C, A | — | — | — | A | C | tag (proj) | — | — |
+| Transfer pricing register (`tp:view`, `tp:manage`) | V, manage | — | — | — | manage | V | — | — | — |
+| FX rates and revaluation (`fx:rate-manage`, `fx:revalue`, `fx:approve`) | manage | — | — | — | A | revalue | — | — | — |
+| PDC register (`pdc:view`, `pdc:create`, `pdc:update-status`) | C, E (issued, own) | V (own) | — | — | C, E | C, E | — | V (proj) | V (sub, PDCs issued to it), C (PDCs it issues) |
+| Journal batch (`journal:review`, `journal:approve`, `journal:export`) | R, A, X | — | — | — | A, X | R, X | — | — | — |
+| ERP connector and account mapping (`erp:configure`) | configure | — | — | — | configure | — | — | — | — |
+| Period close and lock (`period:close`, `period:reopen`) | A | — | — | — | A | C | — | — | — |
+| Margin, EAC, CTC and rates (`margin:view`), high-sensitivity | V (own books only) | — | — | — | V | — | V | — | — |
+| Over-commitment override (`budget:override`) | — | — | — | — | A (reason required) | — | — | — | — |
+| Early PDC deposit (`pdc:early-deposit`) | A (reason required, own PDCs) | — | — | — | A (reason required) | — | — | — | — |
+| Finance policy settings: retention VAT mode, rejection path, TRN re-check months (`vatpolicy:configure`) | configure | — | — | — | configure (after TAX REVIEW sign-off recorded) | — | — | — | — |
 
 ### 3.3 Scope and attribute rules
 
@@ -160,7 +166,7 @@ Cross-module links (VISION principle 2): a TaxInvoice links to the IPC that trig
 
 ## 5. Workflows and states
 
-All transitions write who, when, device, the record version seen and the rule-pack version used to the immutable audit log. Notifications use the platform hub (U-09). SLA clocks use project and tenant calendars.
+All transitions write who, when, device, the record version seen and the rule-pack version used to the immutable audit log. Notifications use the platform hub (U-09). SLA clocks use project and tenant calendars. Every SLA duration, reminder day and escalation threshold in this section is a **product default, configurable per tenant, and not a statutory rule**. The only statutory clock is the 14-day tax invoice limit (V-5).
 
 ### 5.1 Tax invoice (output VAT)
 
@@ -174,24 +180,35 @@ stateDiagram-v2
     Issued --> SentToASP: Transmit (system, when e-invoicing active)
     SentToASP --> Delivered: ASP confirms delivery
     SentToASP --> Rejected: ASP or authority rejects
-    Rejected --> Draft: Accountant corrects (new number only if not yet issued)
+    Rejected --> Correction: Tax Officer opens correction (rule R-31)
+    Correction --> SentToASP: Same number, corrected payload (format or transmission fault only)
+    Correction --> Credited: Credit note for the full value, then a new invoice starts at Draft (content fault)
     Issued --> Delivered: Delivered by email or portal (e-invoicing not yet active)
     Delivered --> Paid: Payment or PDC cleared (Accountant)
-    Delivered --> Credited: Tax credit note issued (Finance Manager)
-    Paid --> Credited: Credit note after payment (Finance Manager)
+    Delivered --> PartiallyCredited: Tax credit note for part of the value (Finance Manager)
+    Paid --> PartiallyCredited: Credit note after payment, part of the value (Finance Manager)
+    PartiallyCredited --> PartiallyCredited: Further partial credit note (Finance Manager)
+    PartiallyCredited --> Credited: Cumulative credit equals invoice value
+    Delivered --> Credited: Tax credit note for the full value (Finance Manager)
+    Paid --> Credited: Credit note for the full value after payment (Finance Manager)
     Draft --> Cancelled: Not yet issued, Finance Manager
     Paid --> [*]
+    PartiallyCredited --> [*]: Closed with a remaining creditable value
     Credited --> [*]
     Cancelled --> [*]
 ```
 
+`Draft` is reachable only before `Issued` (from the IPC event, from `TaxReview`, or as the start of a replacement invoice). An invoice that has a number never returns to `Draft`.
+
 | Transition | Role | SLA and notification | Audit writes |
 | --- | --- | --- | --- |
 | IPC certified to Draft | System | Draft created within 1 minute. Accountant notified | IPC id, certified value, date-of-supply calculation inputs |
-| Draft to Approved | Accountant submits, Finance Manager approves | Issue deadline = date of supply + 14 days (rule `vat.invoice.issue_days`). Reminders at day 7, day 12, and at breach, to Finance Manager and Tax Officer | Field values, validation result |
+| Draft to Approved | Accountant submits, Finance Manager approves | Issue deadline = date of supply + 14 days (rule `vat.invoice.issue_days`). Reminders at day 7, day 12 and at breach, to Finance Manager and Tax Officer (reminder days are product defaults, configurable; the 14 days is statutory, V-5) | Field values, validation result |
 | Approved to Issued | System | Number is assigned only here, so the sequence has no gaps (R-12) | Number, hash of the locked PDF |
 | Issued to SentToASP | System | Retry with backoff for 24 hours, then alert Tax Officer | ASP message id, payload hash |
-| Issued or Delivered to Credited | Finance Manager | Credit note must reference the original invoice (R-14) | Reason code, original invoice |
+| Issued or Delivered to PartiallyCredited, then to Credited | Finance Manager | Credit note must reference the original invoice (R-14). The state becomes `Credited` only when the cumulative credited value equals the invoice value | Reason code, original invoice, cumulative credited value |
+| Rejected to Correction | Tax Officer | Correction opened within 1 working day of rejection (product default, configurable). Alert at day 1 and escalate at day 3 | Rejection reason, ASP message id, path chosen under R-31 |
+| Correction to SentToASP or Credited | Tax Officer, Finance Manager approves the credit path | The 14-day issue limit (V-5) keeps running from the date of supply, so a late correction is flagged | Old and new payload hashes, or credit note id and replacement invoice id |
 | Draft to Cancelled | Finance Manager | Only allowed before number assignment. After issue, only a credit note reverses it | Reason |
 
 ### 5.2 Vendor invoice, TRN check and input VAT
@@ -236,7 +253,7 @@ stateDiagram-v2
     Stopped --> [*]
 ```
 
-SLAs and alerts: alert 7 days and 1 working day before maturity; alert same day if an issued PDC maturity has insufficient forecast cash (U-24); alert if a held PDC is not deposited within 2 working days of its cheque date; Bounced notifies Finance Manager and the commercial owner immediately. Legal consequences of bounced cheques are a legal matter and are not encoded here **[TAX REVIEW: legal adviser]**.
+SLAs and alerts (all **product defaults, configurable per tenant, not statutory rules**): alert 7 days and 1 working day before maturity; alert same day if an issued PDC maturity has insufficient forecast cash (U-24); alert if a held PDC is not deposited within 2 working days of its cheque date; Bounced notifies Finance Manager and the commercial owner immediately. Legal consequences of bounced cheques are a legal matter and are not encoded here **[TAX REVIEW: legal adviser]**.
 
 ### 5.4 Period close and revenue recognition
 
@@ -309,6 +326,7 @@ States: `Draft` to `Submitted` (Cost Controller) to `Approved` (Finance Manager)
 | R-28 | Retention treatment for VAT must be chosen by the tenant in finance set-up (`ON_CERTIFICATION` or `ON_RELEASE`). No default is applied silently **[TAX REVIEW]** | First IPC invoice blocked until chosen |
 | R-29 | Cost visibility: users without `margin:view` never receive rates, margin or EAC in UI, export, API or AI context | Masked response fields |
 | R-30 | Cross-module: an IPC cannot be certified for payment if the payee subcontractor's trade licence has expired or TRN status is `INVALID` (principle 9) | Warning and block per tenant policy |
+| R-31 | **Rejection path rule.** After an issued invoice is rejected by the ASP or the authority, the system chooses the path by what failed. If the fault is only in format or transmission and no Art. 59 particular, amount or party changes, the same invoice number is re-sent with a corrected payload (path A). If any particular, amount, party or date must change, or the invoice was already delivered or accepted, the invoice is fully credited and a new invoice with a new number is issued (path B). Draft is never re-entered by a numbered invoice. The e-invoicing Guidelines read on 2026-12-07 describe adjustments by credit note or additional invoice for provisional amounts but have no rule on resubmission after rejection, so path A is **UNVERIFIED. [TAX REVIEW]** and the tenant can force path B (`einvoice.correction.mode`) | Format-only rejection keeps the number; amount fix produces credit note plus new number |
 
 ## 7. UAE regulatory rules
 
@@ -358,7 +376,7 @@ Further verified constraints (Art. 59): a simplified invoice is allowed only whe
 | V-12 | Federal | Official TRN verification | The FTA website (tax.gov.ae) carries a TRN verification function (page elements observed 2026-12-07). Search results describe it as free and behind a captcha. **No official API or bulk service was found.** Do not scrape it. Use manual verification with stored evidence, and keep a pluggable `TrnVerifier` interface for an official service if the FTA publishes one | <https://tax.gov.ae/en/default.aspx> (observed) | Partly. API availability **UNVERIFIED** | `tax.trn.verify.mode` |
 | V-13 | Federal | E-invoicing legal basis | Ministerial Decision No. 243 of 2025 (scope and obligations) and No. 244 of 2025 (implementation timelines). Mandatory for any person conducting business in the UAE for every business transaction, regardless of VAT registration, unless excluded. In scope: B2B, B2G, G2B, G2G. Out of scope: B2C and transactions with non-business natural persons | UAE Electronic Invoicing Guidelines V 1.1, 01 June 2026, sections 6 and 8: <https://mof.gov.ae/wp-content/uploads/2026/02/UAE-Electronic-Invoicing-Guidelines_V-1.0-23Feb2026.pdf> | Yes | `einvoice.scope` |
 | V-14 | Federal | E-invoicing model | "5 corner" model: supplier (corner 1), supplier's ASP (2), buyer's ASP (3), buyer (4), FTA (5). Peppol interoperability and the PINT-AE billing specification. Exactly one ASP per person for sending and receiving | Same Guidelines, sections 5 and 6.1 | Yes | `einvoice.model` |
-| V-15 | Federal | E-invoicing timeline | Voluntary pilot from 1 July 2026. Persons with annual revenue at or above AED 50 million: appoint an ASP by 31 July 2026 per the Guidelines, **moved to 30 October 2026 by Ministerial Decision No. 66 of 2026** (MoF announcement of 10 May 2026, reported in search results; consolidated Decision 244 not opened), implement by **1 January 2027**. Persons below AED 50 million: appoint by 31 March 2027, implement by **1 July 2027**. Government entities: implement by 1 October 2027. A 24-month grace period for transactions between members of the same VAT group starts on 1 January 2027. The MoF programme update says the adjustment is final | Guidelines V 1.1 section 8.3; MoF: <https://mof.gov.ae/en/news/ministry-of-finance-announces-targeted-amendments-to-einvoicing-system-decisions/> | Yes for the Guidelines dates. Partly for the 30 October amendment (not opened). Which period's revenue defines the AED 50 million test is **UNVERIFIED** | `einvoice.timeline` |
+| V-15 | Federal | E-invoicing timeline | Voluntary pilot from 1 July 2026. Persons with annual revenue at or above AED 50 million: appoint an ASP by 31 July 2026 per the Guidelines, **replaced by 30 October 2026**, implement by **1 January 2027**. The change is made by Ministerial Decision No. (66) of 2026, which replaces Art. 5(1)(a) of Ministerial Decision No. 244 of 2025 and states the test as revenue "equal to or exceeds AED 50,000,000" (the MoF announcement of 10 May 2026 names only Decision 244 as the decision amended and words the test as "exceeds"; the decision text governs). Persons below AED 50 million: appoint by 31 March 2027, implement by **1 July 2027** (from the Guidelines table only; not in the MoF announcement or Decision 66). Government entities: implement by 1 October 2027 (Guidelines). A 24-month grace period for transactions between members of the same VAT group starts on 1 January 2027 (Guidelines) | Decision 66 text: <https://mof.gov.ae/wp-content/uploads/2026/05/Ministerial-Resolution-No.-66-of-2026-Amending-Certain-Provisions-of-Ministerial-Resolution-No.-244-of-2025-Regarding-the-Implementation-of-the-Electronic-Invoicing-System-En-20260514.pdf>; MoF announcement: <https://mof.gov.ae/en/news/ministry-of-finance-announces-targeted-amendments-to-einvoicing-system-decisions/>; Guidelines V 1.1 section 8.3 (V-13 URL) | Yes: 30 October 2026 and 1 January 2027 (Decision 66 text, opened 2026-12-07; the copy shows a blank signature date and Gazette publication was not checked). Yes, from the Guidelines only: the below-AED-50-million cohort, government and VAT-group grace dates. Consolidated Decision 244 was not opened. Which period's revenue defines the AED 50 million test is **UNVERIFIED** | `einvoice.timeline` |
 | V-16 | Federal | Record keeping period for tax records | Guidelines point to Cabinet Decision No. 74 of 2023, Art. 3. The period was not read | Guidelines footnote 3 | **UNVERIFIED** | `tax.records.retention_years` |
 | V-17 | Federal | Exchange rate for converting foreign-currency tax invoices | Art. 59(1)(k) requires the rate applied to be shown. The Central Bank of the UAE publishes monthly "Exchange Rates against UAE Dirham for VAT related obligations". Whether use of that table is mandatory was not verified | CBUAE: <https://centralbank.ae/media/s1hdr5ms/fx_sep26_en.pdf> (September 2026 table) | Table exists (Yes). Mandatory use **UNVERIFIED. [TAX REVIEW]** | `fx.rate.vat_source` |
 
@@ -372,7 +390,7 @@ Further verified constraints (Art. 59): a simplified invoice is allowed only whe
 | C-4 | Federal | Arm's length principle and related parties | Transactions with related parties and connected persons must meet the arm's length principle | Decree-Law 47/2022, Art. 34-36 (C-1 URL). Detailed conditions in Art. 36 not read | Principle: Yes. Details **UNVERIFIED** | `ct.tp.arms_length` |
 | C-5 | Federal | Transfer pricing documentation thresholds | Master file and local file are required where the taxable person's revenue in the relevant tax period is at least **AED 200 million**, or it belongs to a multinational group with consolidated revenue of at least **AED 3.15 billion** (Ministerial Decision No. 97 of 2023) | MoF news: <https://mof.gov.ae/en/news/ministry-of-finance-issues-decision-on-transfer-pricing-documentation-requirements-for-corporate-tax-purposes/> | Yes (thresholds, from the MoF release). Decision text not opened | `ct.tp.doc.revenue_threshold`, `ct.tp.doc.group_threshold` |
 | C-6 | Federal | Transfer pricing file deadline | A secondary source says files must be produced within 30 days of an FTA request. Not on the MoF page | Not official | **UNVERIFIED** | `ct.tp.doc.production_days` |
-| C-7 | Federal | Small business relief | Art. 21 lets a resident person elect relief where revenue does not exceed a threshold "set by the Minister". The threshold and its sunset were not read | Decree-Law 47/2022, Art. 21 (C-1 URL) | Existence: Yes. Value **UNVERIFIED. [TAX REVIEW]** | `ct.sbr.threshold` |
+| C-7 | Federal | Small business relief | Art. 21 of the Decree-Law lets a resident person elect relief where revenue does not exceed a threshold set by the Minister. Ministerial Decision No. 73 of 2023, Art. 2: revenue threshold **AED 3,000,000 for each tax period** (relevant and previous periods); applies to tax periods starting on or after 1 June 2023 and continues only for subsequent tax periods that **end on or before 31 December 2026**; relief cannot be elected if revenue in any relevant or previous tax period exceeded the threshold; Art. 3: not available to a constituent company of a multinational enterprises group or a qualifying free zone person. **Sunset:** for a tax period ending after 31 December 2026 the relief does not apply under this decision, and no extension was found. Product behaviour: the rule pack carries `effective_to = 2026-12-31`; for later periods the election option is hidden, the disallowed-expense and profit schedules compute normally, and the tenant sees a banner "Small business relief is not available for tax periods ending after 31 December 2026 unless a new decision is published" | Ministerial Decision No. 73 of 2023: <https://mof.gov.ae/wp-content/uploads/2023/04/Ministerial-Decision-No.-73-of-2023-on-Small-Business-Relief-for-the-Purposes-of-Federal-Decree-Law-No.-47-of-2022.pdf>; Decree-Law 47/2022 Art. 21 (C-1 URL) | Yes (decision text opened 2026-12-07). Whether a later decision extends it was not checked beyond one search **[TAX REVIEW]** | `ct.sbr.threshold`, `ct.sbr.effective_to` |
 | C-8 | Federal | Free-zone qualifying income (0%), tax groups, Pillar Two top-up tax | Not modelled. Tenants in free zones need a rule-pack extension | Decree-Law 47/2022 Art. 3(2) (C-1 URL) | Out of scope. **[TAX REVIEW]** | N/A |
 
 ### 7.5 Currency and accounting standards
@@ -400,7 +418,7 @@ Statutory values (5%, 14 days, AED 10,000, 50%, AED 375,000, 9%, e-invoicing dat
 | TR-7 | Fines versus contractual damages and LDs for corporate tax (C-3) | CT adviser |
 | TR-8 | Treatment of staff entertainment and mixed-purpose events (C-2) | CT adviser |
 | TR-9 | Transfer-pricing documentation scope, deadlines and penalties (C-5, C-6) | TP adviser |
-| TR-10 | Small business relief and its sunset (C-7) | CT adviser |
+| TR-10 | Small business relief sunset on 31 December 2026 and any later decision (C-7) | CT adviser |
 | TR-11 | IFRS 15 method per contract, uninstalled materials, variable consideration, financing component (7.9) | Auditor |
 | TR-12 | FX translation and revaluation policy (7.9) | Auditor |
 | TR-13 | Retention period for tax records (V-16) | Tax adviser |
@@ -552,7 +570,7 @@ AI (ADR-0008) suggests; humans approve every financial and tax decision.
 
 ## 12. Acceptance criteria (R1 / next release)
 
-Finance has no R1 scope. These criteria cover the **earliest release of each capability**: R2 first, then R3 and R4 where the capability first appears there.
+Finance has no R1 scope (the template heading says "R1 / next release", so this section covers the **earliest release** of each capability). The criteria below are for R2 first, then R3 and R4 where a capability first appears there.
 
 ### 12.1 R2 criteria
 
@@ -568,7 +586,8 @@ Finance has no R1 scope. These criteria cover the **earliest release of each cap
 #### AC-2 Credit note (BP-12.2.1a)
 
 - Given an issued invoice of 100,000 net, when a credit note of 120,000 net is created, then it is refused (R-14).
-- Given a valid credit note of 20,000, then the invoice shows status Credited (partial) with the remaining creditable value 80,000.
+- Given a valid credit note of 20,000, then the invoice shows status `PartiallyCredited` with the remaining creditable value 80,000.
+- Given further credit notes bring the cumulative credit to 100,000, then the status becomes `Credited` and no further credit note is accepted.
 
 #### AC-3 Rule-pack reproducibility (BP-12.2.1)
 
@@ -604,7 +623,8 @@ Finance has no R1 scope. These criteria cover the **earliest release of each cap
 #### AC-8 E-invoicing readiness (BP-12.2.1a)
 
 - Given the tenant marks the legal entity as e-invoicing active with an ASP, when an invoice is issued, then the status becomes SentToASP and on ASP confirmation Delivered; ASP message id and payload hash are stored.
-- Given the ASP rejects the message, then the invoice moves to Rejected with the reason visible and a Tax Officer task is created.
+- Given the ASP rejects the message, then the invoice moves to Rejected with the reason visible, keeps its number, and a Tax Officer task is created. It never returns to Draft.
+- Given a rejection caused only by a format fault, when the Tax Officer corrects the payload, then the same number is re-sent (R-31, path A). Given the rejection needs an amount or party change, then the invoice is fully credited and a new invoice with a new number is drafted (path B). With `einvoice.correction.mode` forced to path B, a format-only rejection also takes path B.
 - Given e-invoicing is not yet active for the entity, then the invoice is delivered by email or portal and the e-invoice fields stay empty (no data is lost for later).
 
 #### AC-9 Multi-currency capture (BP-12.3.1)
