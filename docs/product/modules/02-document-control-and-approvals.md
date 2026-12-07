@@ -91,9 +91,9 @@ Legend: **C** create, **V** view, **E** edit own draft, **S** submit or issue, *
 | `site_memo` | V | C, E, S | C, E, S | C, E, S | Project |
 | `letter` (formal and contractual) | C, E, S | C, E, S | C, E, S | C, E, S (to contractor) | Organisation (author), project (recipient) |
 | `transmittal` | C, S | C, S | C, S | C, S | Organisation (sender) |
-| `transmittal:external_link` | C, S | C, S | C, S | C, S (to contractor approval if configured) | Organisation |
+| `portal_link:create` | C, S | C, S | C, S | C, S (to contractor approval if configured) | Organisation |
 | `drawing_pin` | C, V | C, V | C, V | C, V (own scope) | Project, location |
-| `qr:scan` (currency check) | Anyone with the link (see R-34) | | | | Public minimal view |
+| `qr_code:scan` (currency check) | Anyone with the link (see R-34) | | | | Public minimal view |
 | `bim_link` | V | C, E | C, E, V | V | Project |
 | `numbering_scheme` | — | — | C, E (host org admin) | — | Project (project admin) |
 
@@ -107,7 +107,7 @@ Legend: **C** create, **V** view, **E** edit own draft, **S** submit or issue, *
 | Location scope | Users assigned to Tower B see and act on Tower B drawings, pins and RFIs. Project-wide roles are unconstrained |
 | Record ownership | Only the author edits a draft. Only the assigned reviewer reviews an item |
 | Workflow state | `submittal:review` is allowed only when the item is `In review` and the user is the assigned reviewer or delegate. `document:edit` is blocked once Published |
-| Sensitivity | Fee amounts and commercial attachments are hidden from users without `permit_fee:view`. Documents carry a sensitivity level that caps what can go on an external link |
+| Sensitivity | Fee amounts and commercial attachments are hidden from users without `noc:view_fee`. Documents carry a sensitivity level that caps what can go on an external link |
 
 Every grant, denial of sensitive data and approval writes to the audit log (ADR-0005).
 
@@ -151,7 +151,7 @@ All tables are tenant-owned (`tenant_id`, RLS, ADR-0005). The **host organisatio
 
 ### 4.2 Numbering conventions
 
-Numbering is configured per project and per record type by the project administrator (permission `numbering_scheme:edit`). Defaults are provided and may be changed until the first number of that type is issued. After that, a change applies only to new numbers.
+Numbering is configured per project and per record type by the project administrator (permission `drawing:manage_register`). Defaults are provided and may be changed until the first number of that type is issued. After that, a change applies only to new numbers.
 
 | Token | Meaning | Example |
 | --- | --- | --- |
@@ -225,14 +225,14 @@ Renewal is **not** a state of the original permit. From an Active, Expiring or E
 | Transition | Allowed role | SLA clock and escalation | Notifications | Audit writes |
 | --- | --- | --- | --- | --- |
 | Preparing to Awaiting owner sign-off | Contractor PRO | Sign-off due date default 3 working days. Breach notifies the developer's project director | Developer representative | Package version sent for sign-off |
-| Awaiting owner sign-off to Ready to submit | Developer representative (`permit:approve`, scoped to the gate and project) | Same | PRO, consultant | Approval record from the platform approval engine, signature (U-14) |
+| Awaiting owner sign-off to Ready to submit | Developer representative (`noc:approve`, scoped to the gate and project) | Same | PRO, consultant | Approval record from the platform approval engine, signature (U-14) |
 | Awaiting owner sign-off to Preparing | Developer representative | None | PRO | Return comments |
 | Preparing to Ready to submit | Contractor PRO | Only when the gate template does not require owner sign-off | None | Confirmation |
 | Ready to submit to Submitted | Contractor PRO, Contractor PM | Internal prepare-by date per gate. Overdue goes to the contractor PM | Consultant and developer reps (information) | Authority, portal, submission reference, cycle, document versions submitted |
 | Submitted to Under review | PRO | None | None | Authority acknowledgement reference |
 | Under review to Comments received | PRO | Resubmission due date set by PRO (default 5 working days). Overdue goes to PM then developer rep | Consultant (to address design comments), developer rep | Comments text and attachment, cycle |
 | Comments received to Preparing | PRO | Same as above | Assigned design owner | New cycle number |
-| Under review to Approved | PRO, with the issue date taken from the authority document. The authority is the approver. This is a recording step, not a developer approval | None | All project parties with `permit:view` | Issue date, expiry date, authority reference, certificate version |
+| Under review to Approved | PRO, with the issue date taken from the authority document. The authority is the approver. This is a recording step, not a developer approval | None | All project parties with `noc:view` | Issue date, expiry date, authority reference, certificate version |
 | Approved to Active | PRO | Fee receipt and certificate required (R-6) | None | Receipt id |
 | Active to Expiring | System | Alert offsets per R-9 | Owner, PRO, PM. Escalates to developer rep at the final offset | Alert sent record |
 | Expiring to Expired | System | At the expiry date. Linked active work flagged (R-10) | PM, developer rep, consultant resident engineer | Expiry event |

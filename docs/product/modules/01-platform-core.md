@@ -85,64 +85,158 @@ BP coverage: §1 has 7 bullets (BP-1.1.1 to BP-1.1.4, BP-1.2.1 to BP-1.2.3). §1
 
 ### 3.3 Permission catalogue
 
-Format `resource:action`. Standard actions: `view`, `create`, `edit`, `delete` (soft), `submit`, `review`, `approve`, `reject`, `close`, `reopen`, `export`, `comment`, `assign`, `admin`. Project-scoped unless marked **T** (tenant) or **G** (group). The catalogue is the single source of truth, kept in `packages/contracts`, and the API refuses to start if a route lacks a declared permission.
+Format `resource:action`. Standard actions: `view`, `create`, `edit` (this catalogue uses `edit`, never `update`), `delete` (soft), `submit`, `review`, `approve`, `reject`, `close`, `reopen`, `export`, `comment`, `assign`, `admin`. Project-scoped unless marked **T** (tenant) or **G** (group). The catalogue is the single source of truth, kept in `packages/contracts`, and the API refuses to start if a route lacks a declared permission.
 
-| Resource | Actions | Notes |
-| --- | --- | --- |
-| `tenant` | `view`, `admin` (T) | Subscription, branding, retention policy |
-| `organisation` | `view`, `create`, `edit`, `admin` (T) | Company records, trade licences |
-| `user` | `view`, `invite`, `edit`, `suspend`, `admin` (T) | Memberships |
-| `role` | `view`, `create`, `edit` (T), `assign` (T, or project when held in project scope) | Custom roles. A project manager holds `role:assign` only for their own project (A1) |
-| `project` | `view`, `create`, `edit`, `archive`, `admin` | Settings, calendars, hierarchy |
-| `participant` | `view`, `invite`, `edit`, `remove` | Parties on a project |
-| `lbs` | `view`, `edit` | Location hierarchy |
-| `wbs` | `view`, `edit` | Work breakdown |
-| `calendar` | `view`, `edit` (T and project) | Business calendars |
-| `rulepack` | `view`, `admin` (G) | Statutory packs: platform staff only. Tenants see, not edit |
-| `document` | `view`, `create`, `edit`, `delete`, `download`, `export`, `legalhold` | Files and attachment links (ADR-0007) |
-| `attachment` | `view`, `add`, `remove` | Inherits parent record permissions plus these |
-| `workflow_template` | `view`, `create`, `edit`, `publish` | Approval chains |
-| `approval_step` | `review`, `approve`, `reject`, `delegate`, `reassign` | Acts on assigned steps (A6) |
-| `form_template` | `view`, `create`, `edit`, `publish` | Forms builder |
-| `form_submission` | `view`, `create`, `submit`, `approve` | |
-| `notification_pref` | `view`, `edit` | Own preferences |
-| `dashboard` | `view`, `create`, `edit`, `share`, `export` | Includes portfolio (G). `export` produces Excel or PDF (section 9) |
-| `report` | `view`, `export` | Standard reports (section 9). Export obeys sensitivity classes |
-| `report_schedule` | `view`, `create`, `edit` | Emailed reports |
-| `my_work` | `read` | Own My Work inbox (section 5.2) |
-| `ball_in_court` | `read` | Ball-in-court view across the project (section 5.1). Result rows are still filtered by A2 |
-| `search` | `query` | Results filtered by per-record `view` |
-| `audit_log` | `view`, `export` | Admin and compliance roles |
-| `api_key` | `view`, `create`, `revoke` (T) | U-13 |
-| `webhook` | `view`, `create`, `edit` (T) | U-13 |
-| `import_job` | `create`, `view`, `commit` | U-12 |
-| `signature` | `create`, `verify` | U-14 |
-| `drawing_pin` | `view`, `create`, `edit` | U-05 |
-| `qr_code` | `view`, `generate`, `scan` | U-06 |
-| `portal_link` | `create`, `revoke`, `view` | Secure external links (U-08) |
-| `drawing` | `view`, `create`, `edit`, `submit`, `approve`, `download`, `manage_register` | Owned by spec 02. `manage_register` administers the drawing register (numbering, disciplines, status codes) |
-| `transmittal` | `view`, `create`, `edit`, `send`, `acknowledge`, `void` | Owned by spec 02. Formal issue of documents between parties |
-| `submittal` | `view`, `create`, `edit`, `submit`, `review`, `approve`, `reject`, `close` | Spec 02 |
-| `rfi` | `view`, `create`, `edit`, `submit`, `respond`, `close`, `reopen` | Spec 02 |
-| `correspondence` | `view`, `create`, `edit`, `send`, `acknowledge` | Letters and instructions. Spec 02 |
-| `noc` | `view`, `create`, `edit`, `submit`, `record_decision`, `close` | Authority tracker. Spec 02 |
-| `dsr` | `view`, `create`, `edit`, `submit`, `review`, `approve`, `export` | Daily site reports. Spec 03 |
-| `progress_report` | `view`, `edit`, `publish`, `export` | Live progress report, government formats. Spec 03 |
-| `meeting` | `view`, `create`, `edit`, `publish_minutes`, `acknowledge` | Weekly site meetings. Spec 03 |
-| `meeting_action` | `view`, `create`, `edit`, `close` | Spec 03 |
-| `itp` | `view`, `create`, `edit`, `submit`, `approve` | Inspection and test plans. Spec 04 |
-| `wir` | `view`, `create`, `edit`, `submit`, `inspect`, `approve`, `reject`, `close` | Spec 04 |
-| `mir` | `view`, `create`, `edit`, `submit`, `inspect`, `approve`, `reject`, `close` | Spec 04 |
-| `ncr` | `view`, `create`, `edit`, `issue`, `respond`, `verify`, `close`, `reopen` | Spec 04 |
-| `hse_observation` | `view`, `create`, `edit`, `assign`, `close` | Spec 04 |
-| `ptw` | `view`, `create`, `edit`, `submit`, `approve`, `suspend`, `close` | Permit to work. Spec 04 |
-| `incident` | `view`, `create`, `edit`, `investigate`, `close`, `export` | Sensitivity S3 (injury data). Spec 04 |
-| `tbt` | `view`, `create`, `edit`, `record_attendance` | Toolbox talks. Spec 04 |
-| `snag` | `view`, `create`, `edit`, `assign`, `fix`, `verify`, `close` | Spec 04 |
-| `worker` | `view`, `create`, `edit`, `view_identity`, `view_wage` | Personnel records. Sensitivity S3 and S4. Spec 06 |
-| `boq`, `contract`, `ipc`, `po`, `invoice` | `view` | Sensitivity S2. Only `view` is defined here. Specs 05 to 07 add their own actions to this catalogue. No role template in this spec grants more than `view` on them |
+Columns: **Owner** is the module spec that defines the meaning of the resource (specs 02 to 07 define their own resources, spec 01 owns the platform ones). **Release** is the earliest release in which the resource exists. A permission whose release is later than the running release is inert and grants nothing. Names use lower-case letters, digits and underscores only.
 
-Entries owned by other specs are authoritative here for naming. A spec that needs a new resource or action proposes it through §13. Rule R-34 requires every `resource:action` string in a role template to exist in this catalogue, and a test enforces it.
+Non-standard actions are kept only where the act is distinct in law or in contract practice:
+
+- `certify`: a legal certification by a certifier (consultant or engineer), distinct from `approve`. Used by `ipc:certify`, `escrow_drawdown:certify`, `progress_report:certify`, `toc:certify` and `dlc:certify`.
+- `instruct` (`variation:instruct`): issue a binding variation instruction to the contractor.
+- `respond` (`back_charge:respond`, and `rfi:respond`, `ncr:respond`): answer a record raised against the actor's organisation.
+- `authorise` and `issue` (on `ptw`): the two separate roles of the permit-to-work four-eyes rule (spec 04).
+
+| Resource | Actions | Owner | Release | Notes |
+| --- | --- | --- | --- | --- |
+| `tenant` | `view`, `admin` (T) | 01 | R1 | Subscription, branding, retention policy |
+| `organisation` | `view`, `create`, `edit`, `admin` (T) | 01 | R1 | Company records, trade licences |
+| `user` | `view`, `invite`, `edit`, `suspend`, `admin` (T) | 01 | R1 | Memberships |
+| `role` | `view`, `create`, `edit` (T), `assign` (T, or project when held in project scope) | 01 | R1 | Custom roles. A project manager holds `role:assign` only for their own project (A1) |
+| `project` | `view`, `create`, `edit`, `archive`, `admin` | 01 | R1 | Settings, calendars, hierarchy |
+| `participant` | `view`, `invite`, `edit`, `remove` | 01 | R1 | Parties on a project |
+| `lbs` | `view`, `edit` | 01 | R1 | Location hierarchy |
+| `wbs` | `view`, `edit` | 01 | R1 | Work breakdown |
+| `calendar` | `view`, `edit` (T and project) | 01 | R1 | Business calendars |
+| `rulepack` | `view`, `admin` (G) | 01 | R1 | Statutory packs: platform staff only. Tenants see, not edit |
+| `document` | `view`, `create`, `edit`, `delete`, `download`, `export`, `legalhold` | 01 | R1 | Files and attachment links (ADR-0007) |
+| `attachment` | `view`, `add`, `remove` | 01 | R1 | Inherits parent record permissions plus these |
+| `workflow_template` | `view`, `create`, `edit`, `publish` | 01 | R1 | Approval chains |
+| `approval_step` | `review`, `approve`, `reject`, `delegate`, `reassign` | 01 | R1 | Acts on assigned steps (A6) |
+| `form_template` | `view`, `create`, `edit`, `publish` | 01 | R1 | Forms builder |
+| `form_submission` | `view`, `create`, `submit`, `approve` | 01 | R1 | |
+| `notification_pref` | `view`, `edit` | 01 | R1 | Own preferences |
+| `dashboard` | `view`, `create`, `edit`, `share`, `export` | 01 | R1 | Includes portfolio (G). `export` produces Excel or PDF (section 9) |
+| `report` | `view`, `export` | 01 | R1 | Standard reports (section 9). Export obeys sensitivity classes. Specs 05 and 07 use `report:export` for commercial and finance exports |
+| `report_schedule` | `view`, `create`, `edit` | 01 | R1 | Emailed reports |
+| `my_work` | `read` | 01 | R1 | Own My Work inbox (section 5.2) |
+| `ball_in_court` | `read` | 01 | R1 | Ball-in-court view across the project (section 5.1). Result rows are still filtered by A2 |
+| `search` | `query` | 01 | R1 | Results filtered by per-record `view` |
+| `audit_log` | `view`, `export` | 01 | R1 | Admin and compliance roles |
+| `api_key` | `view`, `create`, `revoke` (T) | 01 | R2 | U-13 |
+| `webhook` | `view`, `create`, `edit` (T) | 01 | R2 | U-13 |
+| `import_job` | `create`, `view`, `commit` | 01 | R2 | U-12 |
+| `signature` | `create`, `verify` | 01 | R1 | U-14 |
+| `drawing_pin` | `view`, `create`, `edit` | 01 | R1 | U-05 |
+| `qr_code` | `view`, `generate`, `scan` | 01 | R1 | U-06 |
+| `portal_link` | `create`, `revoke`, `view` | 01 | R1 | Secure external links (U-08). Spec 02 external transmittal links use `portal_link:create` |
+| `drawing` | `view`, `create`, `edit`, `submit`, `approve`, `publish`, `download`, `manage_register` | 02 | R1 | `publish` moves a revision to the Published container. `manage_register` administers the register and its numbering scheme |
+| `transmittal` | `view`, `create`, `edit`, `send`, `acknowledge`, `void` | 02 | R1 | Formal issue of documents between parties |
+| `submittal` | `view`, `create`, `edit`, `submit`, `review`, `approve`, `reject`, `close` | 02 | R1 | |
+| `rfi` | `view`, `create`, `edit`, `submit`, `respond`, `close`, `reopen` | 02 | R1 | |
+| `correspondence` | `view`, `create`, `edit`, `send`, `acknowledge` | 02 | R1 | Letters and instructions |
+| `noc` | `view`, `create`, `edit`, `submit`, `record_decision`, `approve`, `close`, `view_fee` | 02 | R1 | Authority permit and NOC record. `approve` is the owner sign-off before submission. `view_fee` reveals permit fees (S2) |
+| `dsr` | `view`, `create`, `edit`, `submit`, `review`, `approve`, `export` | 03 | R1 | Daily site reports. `edit` on a draft is limited to the author (A5). `approve` is the consultant or developer counter-signature |
+| `progress` | `view`, `edit`, `verify` | 03 | R1 | `edit` enters claimed physical progress. `verify` is the consultant verification or adjustment |
+| `progress_report` | `view`, `edit`, `submit`, `certify`, `record_submission`, `export` | 03 | R1 | Live report in government formats. `submit` sends it for certification, `certify` is the consultant certification, `record_submission` records filing with an authority |
+| `report_profile` | `view`, `edit` | 03 | R1 | Authority report formats. `edit` is the tenant cosmetic layer only (ADR-0006) |
+| `meeting` | `view`, `create`, `edit`, `acknowledge` | 03 | R1 | Weekly site meetings. `create` schedules the series. `edit` covers agenda and attendance |
+| `minutes` | `view`, `create`, `issue`, `comment`, `approve` | 03 | R1 | Minutes of meeting. `create` drafts, `issue` is the configured issuer |
+| `meeting_action` | `view`, `create`, `edit`, `close`, `assign` | 03 | R1 | `edit` is limited to own items where the spec says so (A5). `assign` reassigns |
+| `evidence` | `view_original` | 03 | R1 | Download the original untouched photo or file (U-18) |
+| `schedule` | `view`, `import`, `baseline` | 03 | R2 | Import schedules and create or lock baselines |
+| `evm` | `view_progress`, `view_cost` | 03 | R2 | `view_cost` is S2 |
+| `delay_event` | `view`, `create`, `edit`, `link_evidence` | 03 | R2 | Delay events and their evidence chain (U-23) |
+| `itp` | `view`, `create`, `edit`, `submit`, `approve` | 04 | R1 | Inspection and test plans. `edit` covers templates |
+| `wir` | `view`, `create`, `edit`, `submit`, `inspect`, `approve`, `reject`, `close`, `release_hold` | 04 | R1 | `release_hold` signs off a hold point |
+| `mir` | `view`, `create`, `edit`, `submit`, `inspect`, `approve`, `reject`, `close` | 04 | R1 | |
+| `ncr` | `view`, `create`, `edit`, `issue`, `respond`, `verify`, `close`, `reopen`, `accept_capa`, `view_cost` | 04 | R1 | `view_cost` reveals cost and back-charge fields (S2) |
+| `labtest` | `view`, `create`, `edit`, `review` | 04 | R1 | Laboratory test records |
+| `hse_observation` | `view`, `create`, `edit`, `assign`, `close` | 04 | R1 | Safety observations |
+| `ptw` | `view`, `create`, `edit`, `submit`, `issue`, `authorise`, `renew`, `suspend`, `close` | 04 | R1 | Permit to work. `issue` and `authorise` are separate roles (four-eyes rule) |
+| `incident` | `view`, `create`, `edit`, `investigate`, `close`, `export`, `view_person`, `notify_authority` | 04 | R1 | `view_person` reveals injured-person identity (S3) |
+| `tbt` | `view`, `create`, `edit`, `record_attendance`, `view_attendance` | 04 | R1 | Toolbox talks and inductions |
+| `hsekpi` | `view`, `export` | 04 | R1 | HSE KPI dashboard |
+| `green` | `view`, `create`, `edit`, `approve` | 04 | R4 | Sustainability credits |
+| `waste` | `view`, `create` | 04 | R4 | Waste log |
+| `envlog` | `view`, `create` | 04 | R4 | Environmental log |
+| `tc` | `view`, `create`, `execute`, `witness` | 04 | R4 | Testing and commissioning |
+| `snag` | `view`, `create`, `edit`, `assign`, `fix`, `verify`, `close` | 04 | R1 | `close` is the final acceptance |
+| `toc` | `view`, `create`, `submit`, `certify`, `approve` | 04 | R4 | Taking-over certificate. `approve` is the developer acceptance |
+| `dlc` | `view`, `create`, `certify` | 04 | R4 | Defects liability completion certificate |
+| `warranty` | `view`, `create`, `edit` | 04 | R4 | Warranty and O&M data |
+| `closeout` | `view`, `create`, `edit` | 04 | R4 | Close-out items |
+| `dlp` | `view`, `create`, `edit`, `classify`, `close` | 04 | R4 | Defects liability helpdesk tickets |
+| `cobie` | `export` | 04 | R4 | COBie handover export (U-28) |
+| `boq` | `view`, `create`, `edit` | 05 | R2 | S2 |
+| `rate_buildup` | `view`, `create`, `edit` | 05 | R2 | Owner organisation only (S1) |
+| `tender` | `view`, `create`, `edit`, `submit`, `approve` | 05 | R2 | S1. `approve` is bid approval |
+| `bid_decision` | `view`, `create`, `approve` | 05 | R2 | Bid or no-bid scorecard (S1) |
+| `rfq` | `view`, `create`, `edit`, `submit`, `approve`, `close`, `issue`, `evaluate`, `recommend`, `award` | 05 | R2 | One RFQ resource for tender and procurement. 05 defines the first six actions. 06 (R3) adds `issue`, `evaluate`, `recommend`, `award`. Supplier prices are confidential until close (S2) |
+| `contract` | `view`, `create`, `edit`, `approve`, `close` | 05 | R2 | Contract register (S2) |
+| `ipc` | `view`, `create`, `edit`, `submit`, `review`, `certify`, `approve`, `export` | 05 | R2 | `certify` is the consultant certification. `approve` is the developer payment approval |
+| `subcontract` | `view`, `create`, `edit`, `approve`, `close` | 05 | R2 | S2 |
+| `subcontract_payment` | `view`, `create`, `edit`, `submit`, `review`, `approve` | 05 | R2 | Subcontract payment certificates |
+| `variation` | `view`, `create`, `edit`, `submit`, `review`, `approve`, `reject`, `instruct` | 05 | R2 | `instruct` issues a variation instruction |
+| `eot_claim` | `view`, `create`, `edit`, `submit`, `review`, `approve`, `reject` | 05 | R2 | Extension of time claims |
+| `back_charge` | `view`, `create`, `edit`, `approve`, `close`, `respond` | 05 | R2 | `respond` is the subcontractor response |
+| `bond` | `view`, `create`, `edit`, `close` | 05 | R2 | Bonds and guarantees |
+| `insurance_policy` | `view`, `create`, `edit` | 05 | R2 | Policy numbers are S2 |
+| `risk` | `view`, `create`, `edit`, `close` | 05 | R2 | Risk register |
+| `dispute_matter` | `view`, `create`, `edit`, `close` | 05 | R4 | Disputes vault (own side only) |
+| `feasibility_model` | `view`, `create`, `edit`, `approve` | 05 | R2 | Developer pro-forma (S1) |
+| `mobilisation` | `view`, `create`, `edit`, `approve` | 05 | R4 | Handover certificate and facilities |
+| `escrow_account` | `view`, `create`, `edit` | 05 | R4 | Escrow account set-up (S2) |
+| `escrow_drawdown` | `view`, `create`, `submit`, `approve`, `certify` | 05 | R4 | `certify` is the consultant certification of completion percentage |
+| `sales_contract` | `view`, `create`, `edit`, `approve` | 05 | R4 | Off-plan sales contracts. Buyer personal data is S3 |
+| `buyer_instalment` | `view`, `create`, `edit` | 05 | R4 | Collections |
+| `buyer_handover` | `view`, `create`, `edit`, `close` | 05 | R4 | Customisation, snag appointment, handover |
+| `jv_venture` | `view`, `create`, `edit`, `approve` | 05 | R4 | Joint ventures and shares (S1) |
+| `cashflow_forecast` | `view`, `create`, `edit`, `export` | 05 | R2 | Forecast versions (S1) |
+| `worker` | `view`, `create`, `edit`, `view_identity`, `view_wage`, `offboard`, `export` | 06 | R1 (`offboard`, `export`: R3) | Personnel records (S3 and S4). Labourers have no login |
+| `worker_document` | `view`, `create`, `edit`, `verify` | 06 | R3 | `verify` must be a different user from the creator |
+| `worker_certificate` | `view`, `create`, `verify`, `revoke` | 06 | R3 | Skill and trade certificates |
+| `competency_requirement` | `view`, `edit` | 06 | R3 | Competency matrix (S1) |
+| `attendance_device` | `view`, `manage` | 06 | R3 | Device registry |
+| `attendance` | `view`, `correct`, `approve` | 06 | R3 | Attendance events and days |
+| `timesheet` | `view`, `allocate`, `approve` | 06 | R3 | Hours allocated to WBS or variation |
+| `payroll` | `view`, `prepare`, `approve`, `export` | 06 | R3 | S4. `prepare` and `approve` need different users |
+| `wps` | `generate`, `submit`, `view_ack` | 06 | R3 | SIF generation and bank submission (S4) |
+| `camp` | `view`, `manage` | 06 | R3 | Camps, beds, manifests |
+| `mr` | `view`, `create`, `submit`, `review`, `approve`, `close` | 06 | R3 | Material requisitions |
+| `po` | `view`, `create`, `submit`, `approve`, `issue`, `amend`, `cancel`, `close` | 06 | R3 | Purchase orders. Approval depends on value tier |
+| `shipment` | `view`, `create`, `edit`, `close` | 06 | R3 | Shipments and customs tracking |
+| `landed_cost` | `view`, `finalise` | 06 | R3 | Landed-cost sheet |
+| `vendor` | `view`, `create`, `prequalify`, `approve`, `suspend`, `score` | 06 | R3 | Vendor master and scorecards |
+| `grn` | `view`, `create`, `inspect`, `accept`, `reject` | 06 | R3 | Goods received notes |
+| `stock` | `view`, `issue`, `transfer`, `adjust`, `count` | 06 | R3 | Stock movements |
+| `pour` | `view`, `create`, `approve`, `record`, `close` | 06 | R3 | Concrete pour requests and load logs. `create` requests a pour |
+| `plant` | `view`, `create`, `edit`, `hire`, `assign` | 06 | R3 | Plant register and hire |
+| `plant_certificate` | `view`, `create`, `verify` | 06 | R3 | Plant inspection certificates |
+| `booking` | `view`, `create`, `approve`, `check_in` | 06 | R2 | Site logistics booking (U-19) |
+| `lesson` | `view`, `create`, `review`, `publish` | 06 | R3 | Lessons learned (U-30) |
+| `budget` | `view`, `edit`, `approve`, `override` | 07 | R4 | `override` allows over-commitment with a reason |
+| `commitment` | `view` | 07 | R4 | Committed cost |
+| `actual` | `view` | 07 | R4 | Actual cost |
+| `forecast` | `view`, `submit`, `approve` | 07 | R4 | Forecast and cost to complete |
+| `revenue` | `run`, `approve` | 07 | R4 | Revenue recognition run |
+| `wip` | `view` | 07 | R4 | WIP and over or under billing |
+| `taxinvoice` | `view`, `create`, `issue`, `cancel` | 07 | R4 | Tax invoices and credit notes |
+| `vendorinvoice` | `capture`, `approve` | 07 | R4 | Vendor invoice and input VAT |
+| `trn` | `view`, `verify`, `override` | 07 | R4 | TRN registry |
+| `vat` | `view` | 07 | R4 | VAT ledger |
+| `vatreturn` | `prepare`, `approve` | 07 | R4 | VAT return worksheet |
+| `rcm` | `review`, `approve` | 07 | R4 | Reverse charge |
+| `ct` | `tag`, `approve` | 07 | R4 | Corporate tax tags and schedule |
+| `tp` | `view`, `manage` | 07 | R4 | Transfer pricing register |
+| `fx` | `manage`, `revalue`, `approve` | 07 | R4 | FX rates and revaluation |
+| `pdc` | `view`, `create`, `edit`, `early_deposit` | 07 | R4 | Post-dated cheque register. `edit` updates status |
+| `journal` | `review`, `approve`, `export` | 07 | R4 | Journal batches |
+| `erp` | `configure` | 07 | R4 | ERP connector and account mapping |
+| `period` | `close`, `reopen` | 07 | R4 | Period close and lock |
+| `margin` | `view` | 07 | R2 (tender margin), R4 (finance) | High-sensitivity margin, EAC, CTC and rates (S1) |
+| `vatpolicy` | `configure` | 07 | R4 | Retention VAT mode and finance policy settings |
+
+Entries owned by other specs are authoritative here for naming. A spec that needs a new resource or action proposes it through §13. Rule R-34 requires every `resource:action` string in a role template to exist in this catalogue. The script `scripts/check_permission_catalogue.py` extends the same check to every backticked `resource:action` token in the module specs and fails on any token that is not defined here.
 
 #### 3.3.1 Baseline permissions
 
@@ -171,12 +265,13 @@ These are the defaults for any member of a participant organisation who holds no
 | `noc` | view | view | view, create, edit, submit, record_decision, close | none | A1 |
 | `dsr` | view, export | view, review, approve, export | view, create, edit, submit, export | view, create, edit, submit | A1, A2, A4 |
 | `progress_report` | view, export | view, export | view, edit, export | view | A1, A2 |
-| `meeting` | view, acknowledge | view, create, edit, publish_minutes, acknowledge | view, create, edit, publish_minutes, acknowledge | view, acknowledge | A1 |
-| `meeting_action` | view | view, create, edit, close | view, create, edit, close | view, edit | A1, A2 |
+| `meeting` | view, acknowledge | view, create, edit, acknowledge | view, create, edit, acknowledge | view, acknowledge | A1 |
+| `minutes` | view, comment, approve | view, create, issue, comment | view, create, issue, comment | view, comment | A1, A2 |
+| `meeting_action` | view | view, create, edit, close, assign | view, create, edit, close, assign | view, edit | A1, A2 |
 | `wir` | view | view, inspect, approve, reject | view, create, edit, submit, close | view, create, edit, submit | A1, A2, A3, A4, A6 |
 | `mir` | view | view, inspect, approve, reject | view, create, edit, submit, close | view, create, edit, submit | A1, A2, A3, A4, A6 |
 | `ncr` | view | view, create, edit, issue, verify, close, reopen | view, respond | view, respond | A1, A2, A4 |
-| `ptw` | view | view | view, create, edit, submit, approve, suspend, close | view, create, edit, submit | A1, A2, A4 |
+| `ptw` | view | view, suspend | view, create, edit, submit, issue, authorise, renew, suspend, close | view, create, edit, submit | A1, A2, A4 |
 | `hse_observation` | view | view, create | view, create, edit, assign, close | view, create | A1, A2, A4 |
 | `snag` | view, create | view, create, assign, verify, close | view, create, edit, assign, fix, close | view, edit, fix | A1, A2, A4 |
 | `dashboard` | export | export | create, edit, share, export | none | A1, A2 |
@@ -190,20 +285,20 @@ Each row lists the role's explicit `resource:action` strings beyond the baseline
 
 | Role | Party | Explicit permissions | ABAC scope |
 | --- | --- | --- | --- |
-| Project manager (PM) | Contractor | `project:view`, `project:edit`, `participant:view`, `participant:invite`, `participant:edit`, `participant:remove`, `role:view`, `role:assign`, `lbs:view`, `lbs:edit`, `wbs:view`, `wbs:edit`, `calendar:view`, `calendar:edit`, `document:view`, `document:create`, `document:edit`, `document:download`, `document:export`, `workflow_template:view`, `workflow_template:create`, `workflow_template:edit`, `workflow_template:publish`, `approval_step:review`, `approval_step:approve`, `approval_step:reject`, `approval_step:delegate`, `approval_step:reassign`, `form_template:view`, `form_template:create`, `form_template:edit`, `form_template:publish`, `form_submission:view`, `form_submission:create`, `form_submission:submit`, `form_submission:approve`, `dashboard:create`, `dashboard:edit`, `dashboard:share`, `dashboard:export`, `report:view`, `report:export`, `report_schedule:view`, `report_schedule:create`, `report_schedule:edit`, `ball_in_court:read`, `drawing:view`, `drawing:create`, `drawing:submit`, `drawing:download`, `transmittal:view`, `transmittal:create`, `transmittal:edit`, `transmittal:send`, `transmittal:acknowledge`, `submittal:view`, `submittal:create`, `submittal:edit`, `submittal:submit`, `submittal:close`, `rfi:view`, `rfi:create`, `rfi:edit`, `rfi:submit`, `rfi:close`, `rfi:reopen`, `correspondence:view`, `correspondence:create`, `correspondence:edit`, `correspondence:send`, `correspondence:acknowledge`, `noc:view`, `noc:create`, `noc:edit`, `noc:submit`, `noc:record_decision`, `noc:close`, `dsr:view`, `dsr:create`, `dsr:edit`, `dsr:submit`, `dsr:export`, `progress_report:view`, `progress_report:edit`, `progress_report:export`, `meeting:view`, `meeting:create`, `meeting:edit`, `meeting:publish_minutes`, `meeting:acknowledge`, `meeting_action:view`, `meeting_action:create`, `meeting_action:edit`, `meeting_action:close`, `itp:view`, `itp:create`, `itp:edit`, `itp:submit`, `wir:view`, `wir:create`, `wir:edit`, `wir:submit`, `wir:close`, `mir:view`, `mir:create`, `mir:edit`, `mir:submit`, `mir:close`, `ncr:view`, `ncr:respond`, `hse_observation:view`, `hse_observation:create`, `hse_observation:edit`, `hse_observation:assign`, `hse_observation:close`, `ptw:view`, `ptw:create`, `ptw:edit`, `ptw:submit`, `snag:view`, `snag:create`, `snag:edit`, `snag:assign`, `snag:fix`, `snag:close` | A1 |
+| Project manager (PM) | Contractor | `project:view`, `project:edit`, `participant:view`, `participant:invite`, `participant:edit`, `participant:remove`, `role:view`, `role:assign`, `lbs:view`, `lbs:edit`, `wbs:view`, `wbs:edit`, `calendar:view`, `calendar:edit`, `document:view`, `document:create`, `document:edit`, `document:download`, `document:export`, `workflow_template:view`, `workflow_template:create`, `workflow_template:edit`, `workflow_template:publish`, `approval_step:review`, `approval_step:approve`, `approval_step:reject`, `approval_step:delegate`, `approval_step:reassign`, `form_template:view`, `form_template:create`, `form_template:edit`, `form_template:publish`, `form_submission:view`, `form_submission:create`, `form_submission:submit`, `form_submission:approve`, `dashboard:create`, `dashboard:edit`, `dashboard:share`, `dashboard:export`, `report:view`, `report:export`, `report_schedule:view`, `report_schedule:create`, `report_schedule:edit`, `ball_in_court:read`, `drawing:view`, `drawing:create`, `drawing:submit`, `drawing:download`, `transmittal:view`, `transmittal:create`, `transmittal:edit`, `transmittal:send`, `transmittal:acknowledge`, `submittal:view`, `submittal:create`, `submittal:edit`, `submittal:submit`, `submittal:close`, `rfi:view`, `rfi:create`, `rfi:edit`, `rfi:submit`, `rfi:close`, `rfi:reopen`, `correspondence:view`, `correspondence:create`, `correspondence:edit`, `correspondence:send`, `correspondence:acknowledge`, `noc:view`, `noc:create`, `noc:edit`, `noc:submit`, `noc:record_decision`, `noc:close`, `dsr:view`, `dsr:create`, `dsr:edit`, `dsr:submit`, `dsr:export`, `progress_report:view`, `progress_report:edit`, `progress_report:export`, `meeting:view`, `meeting:create`, `meeting:edit`, `minutes:view`, `minutes:create`, `minutes:issue`, `minutes:comment`, `meeting:acknowledge`, `meeting_action:view`, `meeting_action:create`, `meeting_action:edit`, `meeting_action:close`, `itp:view`, `itp:create`, `itp:edit`, `itp:submit`, `wir:view`, `wir:create`, `wir:edit`, `wir:submit`, `wir:close`, `mir:view`, `mir:create`, `mir:edit`, `mir:submit`, `mir:close`, `ncr:view`, `ncr:respond`, `hse_observation:view`, `hse_observation:create`, `hse_observation:edit`, `hse_observation:assign`, `hse_observation:close`, `ptw:view`, `ptw:create`, `ptw:edit`, `ptw:submit`, `snag:view`, `snag:create`, `snag:edit`, `snag:assign`, `snag:fix`, `snag:close` | A1 |
 | Project director | Developer | `project:view`, `participant:view`, `lbs:view`, `wbs:view`, `calendar:view`, `document:view`, `document:download`, `document:export`, `drawing:view`, `drawing:download`, `transmittal:view`, `submittal:view`, `submittal:approve`, `rfi:view`, `rfi:respond`, `correspondence:view`, `correspondence:create`, `correspondence:edit`, `correspondence:send`, `correspondence:acknowledge`, `noc:view`, `dsr:view`, `dsr:export`, `progress_report:view`, `progress_report:export`, `meeting:view`, `meeting:acknowledge`, `meeting_action:view`, `wir:view`, `mir:view`, `ncr:view`, `hse_observation:view`, `ptw:view`, `snag:view`, `snag:create`, `approval_step:review`, `approval_step:approve`, `approval_step:reject`, `approval_step:delegate`, `ball_in_court:read`, `dashboard:create`, `dashboard:share`, `dashboard:export`, `report:view`, `report:export`, `report_schedule:view`, `report_schedule:create`, `report_schedule:edit` | A1, A6, A8 |
 | Developer representative | Developer | `project:view`, `document:view`, `document:download`, `drawing:view`, `drawing:download`, `transmittal:view`, `submittal:view`, `submittal:approve`, `rfi:view`, `correspondence:view`, `noc:view`, `dsr:view`, `progress_report:view`, `progress_report:export`, `meeting:view`, `meeting:acknowledge`, `meeting_action:view`, `wir:view`, `mir:view`, `ncr:view`, `hse_observation:view`, `ptw:view`, `snag:view`, `snag:create`, `approval_step:review`, `approval_step:approve`, `approval_step:reject`, `ball_in_court:read`, `dashboard:export`, `report:view`, `report:export` | A1, A6, A8 |
 | Site engineer | Contractor, Subcontractor | `lbs:view`, `document:view`, `document:create`, `document:download`, `drawing:view`, `drawing:download`, `drawing_pin:create`, `drawing_pin:edit`, `submittal:view`, `submittal:create`, `submittal:edit`, `submittal:submit`, `rfi:view`, `rfi:create`, `rfi:edit`, `rfi:submit`, `dsr:view`, `dsr:create`, `dsr:edit`, `dsr:submit`, `wir:view`, `wir:create`, `wir:edit`, `wir:submit`, `mir:view`, `mir:create`, `mir:edit`, `mir:submit`, `ncr:view`, `ncr:respond`, `snag:view`, `snag:create`, `snag:edit`, `snag:fix`, `hse_observation:view`, `hse_observation:create`, `meeting:view`, `meeting_action:view`, `meeting_action:edit`, `form_submission:view`, `form_submission:create`, `form_submission:submit` | A1, A2, A3, A4 |
 | Foreman | Contractor, Subcontractor | `lbs:view`, `drawing:view`, `drawing_pin:create`, `dsr:view`, `dsr:create`, `dsr:edit`, `snag:view`, `snag:fix`, `tbt:view`, `tbt:record_attendance`, `worker:view`, `hse_observation:view`, `hse_observation:create`, `form_submission:view`, `form_submission:create`, `form_submission:submit` | A1, A2, A4, A5 (own crew). No identity or wage fields |
 | Planner | Contractor | `lbs:view`, `wbs:view`, `wbs:edit`, `calendar:view`, `calendar:edit`, `progress_report:view`, `progress_report:edit`, `progress_report:export`, `dsr:view`, `meeting:view`, `meeting_action:view`, `report:view`, `report:export`, `dashboard:create`, `dashboard:edit`, `dashboard:export` | A1 |
-| Quantity surveyor (QS) | Contractor, Consultant | `boq:view`, `contract:view`, `ipc:view`, `dsr:view`, `document:view`, `document:download`, `report:view`, `report:export` | A1, A2, S2 clearance. Actions on commercial records are added by specs 05 and 07 |
+| Quantity surveyor (QS) | Contractor | `boq:view`, `contract:view`, `ipc:view`, `dsr:view`, `document:view`, `document:download`, `report:view`, `report:export` | A1, A2, S2 clearance. Further actions are added in 3.4.4 |
 | QA/QC engineer | Contractor | `itp:view`, `itp:create`, `itp:edit`, `itp:submit`, `wir:view`, `wir:create`, `wir:edit`, `wir:submit`, `wir:close`, `mir:view`, `mir:create`, `mir:edit`, `mir:submit`, `mir:close`, `ncr:view`, `ncr:create`, `ncr:edit`, `ncr:respond`, `snag:view`, `snag:create`, `snag:edit`, `snag:assign`, `snag:fix`, `document:view`, `document:create`, `document:download`, `drawing:view`, `drawing:download`, `drawing_pin:create`, `drawing_pin:edit`, `form_template:view`, `form_submission:view`, `form_submission:create`, `form_submission:submit`, `form_submission:approve` | A1, A3, A4 |
-| HSE officer | Contractor | `hse_observation:view`, `hse_observation:create`, `hse_observation:edit`, `hse_observation:assign`, `hse_observation:close`, `ptw:view`, `ptw:create`, `ptw:edit`, `ptw:submit`, `ptw:approve`, `ptw:suspend`, `ptw:close`, `incident:view`, `incident:create`, `incident:edit`, `incident:investigate`, `incident:close`, `incident:export`, `tbt:view`, `tbt:create`, `tbt:edit`, `tbt:record_attendance`, `worker:view`, `form_submission:view`, `form_submission:create`, `form_submission:submit`, `form_submission:approve`, `document:view`, `document:create`, `document:download`, `meeting:view`, `meeting_action:view`, `meeting_action:create`, `meeting_action:edit` | A1, A4. `incident:view` carries S3 clearance |
+| HSE officer | Contractor | `hse_observation:view`, `hse_observation:create`, `hse_observation:edit`, `hse_observation:assign`, `hse_observation:close`, `ptw:view`, `ptw:create`, `ptw:edit`, `ptw:submit`, `ptw:issue`, `ptw:renew`, `ptw:suspend`, `ptw:close`, `incident:view`, `incident:create`, `incident:edit`, `incident:investigate`, `incident:close`, `incident:export`, `tbt:view`, `tbt:create`, `tbt:edit`, `tbt:record_attendance`, `worker:view`, `form_submission:view`, `form_submission:create`, `form_submission:submit`, `form_submission:approve`, `document:view`, `document:create`, `document:download`, `meeting:view`, `meeting_action:view`, `meeting_action:create`, `meeting_action:edit` | A1, A4. `incident:view` carries S3 clearance |
 | Document controller | Contractor, Consultant | `document:view`, `document:create`, `document:edit`, `document:delete`, `document:download`, `document:export`, `drawing:view`, `drawing:create`, `drawing:edit`, `drawing:submit`, `drawing:download`, `drawing:manage_register`, `transmittal:view`, `transmittal:create`, `transmittal:edit`, `transmittal:send`, `transmittal:acknowledge`, `transmittal:void`, `correspondence:view`, `correspondence:create`, `correspondence:edit`, `correspondence:send`, `correspondence:acknowledge`, `submittal:view`, `submittal:create`, `submittal:edit`, `submittal:submit`, `rfi:view`, `rfi:create`, `rfi:edit`, `rfi:submit`, `noc:view`, `noc:create`, `noc:edit`, `noc:submit`, `approval_step:reassign`, `report:view`, `report:export` | A1, A2 |
 | Surveyor | Contractor | `lbs:view`, `drawing:view`, `drawing:download`, `drawing_pin:create`, `drawing_pin:edit`, `dsr:view`, `dsr:create`, `dsr:edit`, `document:view`, `document:create`, `snag:view`, `snag:create` | A1, A4 |
 | Storekeeper | Contractor | `lbs:view`, `mir:view`, `mir:create`, `mir:edit`, `mir:submit`, `document:view`, `document:create` | A1, A4. Store records are added by spec 06 |
 | Timekeeper / HR | Contractor | `lbs:view`, `worker:view`, `worker:create`, `worker:edit`, `worker:view_identity`, `document:view`, `document:create` | A1, S3 clearance. No `worker:view_wage` in R1 |
-| Resident engineer (RE) | Consultant | `submittal:view`, `submittal:review`, `submittal:approve`, `submittal:reject`, `rfi:view`, `rfi:respond`, `rfi:close`, `dsr:view`, `dsr:review`, `dsr:approve`, `dsr:export`, `wir:view`, `wir:inspect`, `wir:approve`, `wir:reject`, `mir:view`, `mir:inspect`, `mir:approve`, `mir:reject`, `ncr:view`, `ncr:create`, `ncr:edit`, `ncr:issue`, `ncr:verify`, `ncr:close`, `ncr:reopen`, `snag:view`, `snag:create`, `snag:assign`, `snag:verify`, `snag:close`, `itp:view`, `itp:approve`, `drawing:view`, `drawing:approve`, `drawing:download`, `document:view`, `document:download`, `correspondence:view`, `correspondence:create`, `correspondence:edit`, `correspondence:send`, `correspondence:acknowledge`, `transmittal:view`, `transmittal:create`, `transmittal:send`, `transmittal:acknowledge`, `noc:view`, `meeting:view`, `meeting:create`, `meeting:edit`, `meeting:publish_minutes`, `meeting:acknowledge`, `meeting_action:view`, `meeting_action:create`, `meeting_action:edit`, `meeting_action:close`, `hse_observation:view`, `hse_observation:create`, `ptw:view`, `progress_report:view`, `progress_report:export`, `approval_step:review`, `approval_step:approve`, `approval_step:reject`, `approval_step:delegate`, `ball_in_court:read`, `report:view`, `report:export` | A1, A3, A4, A6 |
+| Resident engineer (RE) | Consultant | `submittal:view`, `submittal:review`, `submittal:approve`, `submittal:reject`, `rfi:view`, `rfi:respond`, `rfi:close`, `dsr:view`, `dsr:review`, `dsr:approve`, `dsr:export`, `wir:view`, `wir:inspect`, `wir:approve`, `wir:reject`, `mir:view`, `mir:inspect`, `mir:approve`, `mir:reject`, `ncr:view`, `ncr:create`, `ncr:edit`, `ncr:issue`, `ncr:verify`, `ncr:close`, `ncr:reopen`, `snag:view`, `snag:create`, `snag:assign`, `snag:verify`, `snag:close`, `itp:view`, `itp:approve`, `drawing:view`, `drawing:approve`, `drawing:download`, `document:view`, `document:download`, `correspondence:view`, `correspondence:create`, `correspondence:edit`, `correspondence:send`, `correspondence:acknowledge`, `transmittal:view`, `transmittal:create`, `transmittal:send`, `transmittal:acknowledge`, `noc:view`, `meeting:view`, `meeting:create`, `meeting:edit`, `minutes:view`, `minutes:create`, `minutes:issue`, `minutes:comment`, `meeting:acknowledge`, `meeting_action:view`, `meeting_action:create`, `meeting_action:edit`, `meeting_action:close`, `hse_observation:view`, `hse_observation:create`, `ptw:view`, `progress_report:view`, `progress_report:export`, `approval_step:review`, `approval_step:approve`, `approval_step:reject`, `approval_step:delegate`, `ball_in_court:read`, `report:view`, `report:export` | A1, A3, A4, A6 |
 | Inspector | Consultant | `wir:view`, `wir:inspect`, `mir:view`, `mir:inspect`, `ncr:view`, `ncr:create`, `ncr:issue`, `ncr:verify`, `snag:view`, `snag:create`, `snag:verify`, `hse_observation:view`, `hse_observation:create`, `itp:view`, `document:view`, `document:download`, `drawing:view`, `drawing:download`, `drawing_pin:create`, `drawing_pin:edit`, `approval_step:review` | A1, A3, A4, A6 |
 | Lead consultant / design manager | Consultant | `drawing:view`, `drawing:approve`, `drawing:download`, `submittal:view`, `submittal:review`, `submittal:approve`, `submittal:reject`, `rfi:view`, `rfi:respond`, `rfi:close`, `document:view`, `document:create`, `document:edit`, `document:download`, `correspondence:view`, `correspondence:create`, `correspondence:edit`, `correspondence:send`, `correspondence:acknowledge`, `approval_step:review`, `approval_step:approve`, `approval_step:reject`, `approval_step:delegate`, `ball_in_court:read` | A1, A3, A6 |
 | Subcontractor PM | Subcontractor | `participant:view`, `document:view`, `document:create`, `document:edit`, `document:download`, `drawing:view`, `drawing:download`, `transmittal:view`, `transmittal:acknowledge`, `submittal:view`, `submittal:create`, `submittal:edit`, `submittal:submit`, `rfi:view`, `rfi:create`, `rfi:edit`, `rfi:submit`, `correspondence:view`, `correspondence:create`, `correspondence:edit`, `correspondence:send`, `correspondence:acknowledge`, `dsr:view`, `dsr:create`, `dsr:edit`, `dsr:submit`, `dsr:export`, `wir:view`, `wir:create`, `wir:edit`, `wir:submit`, `mir:view`, `mir:create`, `mir:edit`, `mir:submit`, `ncr:view`, `ncr:respond`, `snag:view`, `snag:edit`, `snag:fix`, `ptw:view`, `ptw:create`, `ptw:edit`, `ptw:submit`, `hse_observation:view`, `hse_observation:create`, `meeting:view`, `meeting:acknowledge`, `meeting_action:view`, `meeting_action:edit`, `progress_report:view`, `worker:view`, `worker:create`, `worker:edit`, `report:view`, `ball_in_court:read` | A1, A2 (own organisation and packages) |
@@ -216,6 +311,103 @@ Notes:
 - "Close" is granted only where the catalogue defines `close` for the resource. No role template uses an action outside the catalogue.
 - A foreman and a labourer differ: the foreman is a user with a login, and the labourer is a `worker` record without one (L-026, R-20).
 - The Developer party template grants `rfi:respond` because developers answer design-intent and commercial RFIs. The Consultant party template grants `snag:verify` and `snag:close`, not `snag:fix`.
+
+#### 3.4.3 Roles added by module specs 04 to 07
+
+These roles come from the "roles by party" tables and default-role columns of specs 04 to 07. Each row lists explicit strings beyond the baseline (3.3.1). Strings whose resource release (3.3) is later than the running release are inert until that module is enabled. The release in brackets is that of the first string group.
+
+| Role | Party | Source | Explicit permissions | ABAC scope |
+| --- | --- | --- | --- | --- |
+| Permit issuer | Contractor | 04 (R1) | `ptw:view`, `ptw:create`, `ptw:edit`, `ptw:submit`, `ptw:issue`, `ptw:renew`, `ptw:suspend`, `ptw:close` | A1, A4. Must be authorised for the permit type |
+| Permit authoriser | Contractor | 04 (R1) | `ptw:view`, `ptw:authorise`, `ptw:suspend` | A1, A4. Must be a different user from the issuer for two-role permit types |
+| HSE manager | Contractor | 04 (R1), R4 for the last four | `hse_observation:view`, `hse_observation:create`, `hse_observation:edit`, `hse_observation:assign`, `hse_observation:close`, `ptw:view`, `ptw:authorise`, `ptw:suspend`, `ptw:close`, `incident:view`, `incident:create`, `incident:edit`, `incident:investigate`, `incident:close`, `incident:export`, `incident:view_person`, `incident:notify_authority`, `tbt:view`, `tbt:create`, `tbt:edit`, `tbt:record_attendance`, `tbt:view_attendance`, `hsekpi:view`, `hsekpi:export`, `ncr:view`, `worker:view`, `document:view`, `document:create`, `document:download`, `meeting:view`, `meeting_action:view`, `meeting_action:create`, `meeting_action:edit`, `green:view`, `waste:view`, `waste:create`, `envlog:view`, `envlog:create` | A1, A4. S3 clearance |
+| QA/QC manager | Contractor | 04 (R1) | `itp:view`, `itp:create`, `itp:edit`, `itp:submit`, `wir:view`, `wir:create`, `wir:edit`, `wir:submit`, `wir:close`, `mir:view`, `mir:create`, `mir:edit`, `mir:submit`, `mir:close`, `ncr:view`, `ncr:create`, `ncr:edit`, `ncr:respond`, `ncr:view_cost`, `labtest:view`, `labtest:create`, `labtest:edit`, `snag:view`, `snag:create`, `snag:edit`, `snag:assign`, `snag:fix`, `document:view`, `document:create`, `document:download`, `drawing:view`, `drawing:download`, `form_submission:view`, `form_submission:create`, `form_submission:submit`, `form_submission:approve` | A1, A3, A4. S2 for `ncr:view_cost` |
+| Lab technician | Contractor | 04 (R1) | `labtest:view`, `labtest:create`, `labtest:edit`, `mir:view`, `document:view`, `document:create` | A1, A4 |
+| Testing laboratory user | Third-party organisation | 04 (R1) | `labtest:view`, `labtest:create`, `document:view`, `document:create` | A1, A2. Only tests assigned to the laboratory |
+| Subcontractor HSE representative | Subcontractor | 04 (R1) | `hse_observation:view`, `hse_observation:create`, `hse_observation:edit`, `ptw:view`, `ptw:create`, `ptw:edit`, `ptw:submit`, `tbt:view`, `tbt:create`, `tbt:edit`, `tbt:record_attendance`, `incident:view`, `incident:create`, `document:view`, `document:create` | A1, A2, A4 |
+| Consultant HSE adviser | Consultant | 04 (R1) | `hse_observation:view`, `hse_observation:create`, `ptw:view`, `ptw:suspend`, `incident:view`, `incident:investigate`, `incident:view_person`, `tbt:view`, `hsekpi:view`, `document:view`, `document:download` | A1, A4. S3 clearance on that project |
+| Commissioning engineer | Consultant | 04 (R4) | `tc:view`, `tc:witness`, `snag:view`, `snag:create`, `snag:verify`, `document:view`, `document:download` | A1, A3 |
+| Close-out coordinator | Contractor | 04 (R4) | `closeout:view`, `closeout:create`, `closeout:edit`, `warranty:view`, `warranty:create`, `warranty:edit`, `cobie:export`, `toc:view`, `dlp:view`, `document:view`, `document:create`, `document:download` | A1 |
+| Contractor estimator | Contractor | 05 (R2) | `boq:view`, `boq:create`, `boq:edit`, `rate_buildup:view`, `rate_buildup:create`, `rate_buildup:edit`, `tender:view`, `tender:create`, `tender:edit`, `rfq:view`, `rfq:create`, `rfq:edit`, `rfq:submit`, `rfq:close` | A1. Own organisation only (S1) |
+| Tender manager | Contractor | 05 (R2) | `tender:view`, `tender:create`, `tender:edit`, `tender:submit`, `bid_decision:view`, `bid_decision:create`, `rfq:view` | A1. Own organisation only (S1) |
+| Bid approver | Contractor | 05 (R2) | `tender:view`, `tender:approve`, `bid_decision:view`, `bid_decision:approve`, `rfq:view`, `rfq:approve`, `margin:view` | A1. Own organisation only (S1) |
+| Commercial manager | Contractor | 05 (R2), R4 for the last four | `contract:view`, `contract:create`, `contract:edit`, `contract:close`, `boq:view`, `boq:create`, `boq:edit`, `ipc:view`, `ipc:create`, `ipc:edit`, `ipc:submit`, `ipc:export`, `subcontract:view`, `subcontract:create`, `subcontract:edit`, `subcontract:approve`, `subcontract:close`, `subcontract_payment:view`, `subcontract_payment:create`, `subcontract_payment:review`, `variation:view`, `variation:create`, `variation:edit`, `variation:submit`, `eot_claim:view`, `eot_claim:create`, `eot_claim:edit`, `eot_claim:submit`, `back_charge:view`, `back_charge:create`, `back_charge:edit`, `back_charge:approve`, `back_charge:close`, `insurance_policy:view`, `insurance_policy:create`, `insurance_policy:edit`, `risk:view`, `risk:create`, `risk:edit`, `risk:close`, `dispute_matter:view`, `dispute_matter:create`, `dispute_matter:edit`, `dispute_matter:close`, `jv_venture:view`, `jv_venture:create`, `jv_venture:edit`, `jv_venture:approve`, `mobilisation:view`, `mobilisation:create`, `mobilisation:edit` | A1, A2, S2 clearance. `jv_venture` for each partner (S1) |
+| Finance manager | Contractor | 05, 06, 07 (R2 to R4) | `bond:view`, `bond:create`, `bond:edit`, `bond:close`, `cashflow_forecast:view`, `cashflow_forecast:create`, `cashflow_forecast:edit`, `cashflow_forecast:export`, `payroll:view`, `payroll:approve`, `payroll:export`, `worker:view_wage`, `po:view`, `po:approve`, `rfq:view`, `shipment:view`, `vendor:view`, `landed_cost:view`, `budget:view`, `budget:approve`, `budget:override`, `commitment:view`, `actual:view`, `forecast:view`, `forecast:approve`, `revenue:approve`, `wip:view`, `taxinvoice:view`, `taxinvoice:issue`, `taxinvoice:cancel`, `vendorinvoice:approve`, `trn:view`, `trn:verify`, `vat:view`, `vatreturn:approve`, `rcm:approve`, `ct:approve`, `tp:view`, `tp:manage`, `fx:approve`, `pdc:view`, `pdc:create`, `pdc:edit`, `pdc:early_deposit`, `journal:approve`, `journal:export`, `erp:configure`, `period:close`, `period:reopen`, `margin:view`, `vatpolicy:configure`, `report:view`, `report:export` | A1, A2, S2 and S4 clearance. `vatpolicy:configure` only after the tax review sign-off (spec 07). `payroll:approve` and `wps:submit` must be different users |
+| WPS submitter | Contractor | 06 (R3) | `wps:submit`, `wps:view_ack`, `payroll:view` | A1, S4 clearance. Must differ from the payroll approver |
+| Project accountant | Contractor | 07 (R4) | `budget:view`, `commitment:view`, `actual:view`, `forecast:view`, `revenue:run`, `wip:view`, `taxinvoice:create`, `taxinvoice:view`, `vendorinvoice:capture`, `trn:view`, `trn:verify`, `vat:view`, `vatreturn:prepare`, `rcm:review`, `ct:tag`, `tp:view`, `fx:revalue`, `pdc:view`, `pdc:create`, `pdc:edit`, `journal:review`, `journal:export`, `period:close` | A1, S2 clearance |
+| Cost controller | Contractor | 07 (R4) | `budget:view`, `budget:edit`, `commitment:view`, `actual:view`, `forecast:view`, `forecast:submit`, `wip:view`, `ct:tag` | A1 (assigned projects). No `margin:view` by default |
+| HR officer | Contractor, Subcontractor | 06 (R3) | `worker:view`, `worker:create`, `worker:edit`, `worker:view_identity`, `worker:offboard`, `worker:export`, `worker_document:view`, `worker_document:create`, `worker_document:edit`, `worker_certificate:view`, `worker_certificate:create`, `attendance_device:view`, `attendance_device:manage`, `camp:view`, `lesson:view`, `lesson:create`, `document:view`, `document:create` | A1, A2, S3 clearance |
+| Contractor HR (payroll) | Contractor | 06 (R3) | `worker:view_wage`, `payroll:view`, `payroll:prepare`, `wps:generate` | A1, S4 clearance. Must differ from the payroll approver |
+| HR supervisor | Contractor | 06 (R3) | `worker:view`, `worker_document:view`, `worker_document:verify` | A1, S3 clearance. Must differ from the document creator |
+| Camp boss | Contractor | 06 (R3) | `camp:view`, `camp:manage` | A1, A4 |
+| Security supervisor | Contractor | 06 (R3) | `attendance_device:view`, `attendance_device:manage`, `booking:view`, `booking:check_in` | A1 |
+| Procurement officer | Contractor | 06 (R3) | `rfq:view`, `rfq:create`, `rfq:edit`, `rfq:submit`, `rfq:issue`, `rfq:evaluate`, `rfq:recommend`, `rfq:award`, `po:view`, `po:create`, `po:submit`, `po:issue`, `po:amend`, `po:cancel`, `po:close`, `mr:close`, `shipment:view`, `shipment:create`, `shipment:edit`, `shipment:close`, `landed_cost:view`, `landed_cost:finalise`, `vendor:view`, `vendor:create`, `vendor:prequalify`, `vendor:suspend`, `vendor:score`, `mr:view`, `mr:review` | A1, S2 clearance. The preparer of a PO cannot approve it |
+| Plant manager | Contractor | 06 (R3) | `plant:view`, `plant:create`, `plant:edit`, `plant:hire`, `plant:assign`, `plant_certificate:view`, `plant_certificate:create`, `booking:view` | A1 |
+| Logistics controller | Contractor | 06 (R2) | `booking:view`, `booking:approve` | A1, A4 |
+| Consultant quantity surveyor | Consultant | 05, 07 (R2) | `boq:view`, `contract:view`, `ipc:view`, `ipc:review`, `ipc:export`, `variation:view`, `variation:review`, `variation:approve`, `variation:reject`, `eot_claim:view`, `eot_claim:review`, `eot_claim:approve`, `eot_claim:reject`, `back_charge:view`, `bond:view`, `insurance_policy:view`, `risk:view`, `risk:create`, `risk:edit`, `taxinvoice:view`, `dsr:view`, `document:view`, `document:download`, `report:view`, `report:export` | A1, A2, A3 (discipline), A4. S2 clearance |
+| Certifier | Consultant | 05 (R2), R4 for the last three | `ipc:view`, `ipc:certify`, `variation:view`, `variation:instruct`, `eot_claim:view`, `eot_claim:review`, `eot_claim:approve`, `escrow_account:view`, `escrow_drawdown:view`, `escrow_drawdown:certify` | A1, A3. Holds the legal certifier appointment |
+| Development manager | Developer | 05 (R2) | `feasibility_model:view`, `feasibility_model:create`, `feasibility_model:edit`, `feasibility_model:approve`, `contract:view`, `risk:view`, `risk:create`, `risk:edit`, `cashflow_forecast:view` | A1. Own organisation only (S1) |
+| Developer finance | Developer | 05, 06, 07 (R2 to R4) | `contract:view`, `ipc:view`, `ipc:approve`, `ipc:export`, `cashflow_forecast:view`, `cashflow_forecast:create`, `cashflow_forecast:edit`, `cashflow_forecast:export`, `escrow_account:view`, `escrow_account:create`, `escrow_account:edit`, `escrow_drawdown:view`, `escrow_drawdown:create`, `escrow_drawdown:submit`, `escrow_drawdown:approve`, `buyer_instalment:view`, `buyer_instalment:create`, `buyer_instalment:edit`, `budget:view`, `commitment:view`, `actual:view`, `taxinvoice:view`, `taxinvoice:create`, `taxinvoice:issue`, `vendorinvoice:capture`, `vendorinvoice:approve`, `trn:view`, `trn:verify`, `vat:view`, `vatreturn:prepare`, `rcm:review`, `rcm:approve`, `ct:tag`, `ct:approve`, `tp:view`, `tp:manage`, `fx:manage`, `pdc:view`, `pdc:create`, `pdc:edit`, `journal:review`, `journal:approve`, `journal:export`, `erp:configure`, `period:close`, `margin:view`, `report:view`, `report:export` | A1, S2 clearance. Own books only |
+| Sales manager | Developer | 05 (R4) | `sales_contract:view`, `sales_contract:create`, `sales_contract:edit`, `sales_contract:approve`, `buyer_instalment:view`, `buyer_instalment:create`, `buyer_instalment:edit` | A1. Buyer data is S3 |
+| Handover manager | Developer | 05 (R4) | `buyer_handover:view`, `buyer_handover:create`, `buyer_handover:edit`, `buyer_handover:close`, `snag:view`, `snag:create`, `snag:close` | A1, A4 |
+| Legal officer | Any | 05 (R4) | `dispute_matter:view`, `dispute_matter:create`, `dispute_matter:edit`, `dispute_matter:close`, `contract:view`, `document:view`, `document:download` | A1, A2. Own side only (S2) |
+| Permits liaison (PRO) | Contractor | 02 (R1) | `noc:view`, `noc:create`, `noc:edit`, `noc:submit`, `noc:record_decision`, `noc:close`, `noc:view_fee`, `document:view`, `document:create`, `document:download`, `drawing:view`, `drawing:download` | A1 |
+| Platform administrator | Platform staff | 01 (R1) | `rulepack:view`, `rulepack:admin` | Group (G). Not a tenant role |
+
+#### 3.4.4 Grants added to the roles in 3.4.2 by module specs
+
+Each row adds the listed strings to the role of the same name in 3.4.2. The release is that of the resource (3.3). The "exactly as stated" rule applies: a grant appears here only where the proposing spec names the role for it.
+
+| Role (3.4.2) | Release | Added explicit permissions |
+| --- | --- | --- |
+| Project manager (PM), Contractor | R1 | `progress:view`, `progress:edit`, `progress_report:submit`, `progress_report:record_submission`, `report_profile:view`, `evidence:view_original`, `labtest:view`, `ncr:view_cost`, `incident:notify_authority`, `hsekpi:view`, `hsekpi:export` |
+| Project manager (PM), Contractor | R2 | `contract:view`, `contract:create`, `contract:edit`, `contract:close`, `boq:view`, `ipc:view`, `subcontract:view`, `subcontract_payment:view`, `subcontract_payment:approve`, `variation:view`, `variation:create`, `variation:edit`, `variation:submit`, `eot_claim:view`, `eot_claim:create`, `eot_claim:edit`, `eot_claim:submit`, `back_charge:view`, `risk:view`, `risk:create`, `risk:edit`, `risk:close`, `bond:view`, `insurance_policy:view`, `schedule:view`, `schedule:import`, `evm:view_progress`, `evm:view_cost`, `delay_event:view`, `delay_event:create`, `delay_event:edit`, `delay_event:link_evidence`, `booking:view`, `booking:create` |
+| Project manager (PM), Contractor | R3 | `attendance:approve`, `lesson:view`, `lesson:create`, `lesson:review`, `lesson:publish`, `po:view`, `po:approve`, `mr:view` |
+| Project manager (PM), Contractor | R4 | `budget:view`, `commitment:view`, `actual:view`, `forecast:view`, `forecast:submit`, `wip:view`, `taxinvoice:create`, `taxinvoice:view`, `trn:view`, `pdc:view`, `toc:view`, `toc:create`, `toc:submit`, `tc:view`, `tc:create`, `tc:execute`, `green:view`, `green:create`, `green:edit`, `waste:view`, `waste:create`, `envlog:view`, `envlog:create`, `warranty:view`, `warranty:create`, `warranty:edit`, `closeout:view`, `closeout:create`, `closeout:edit`, `dlp:view`, `dlp:edit`, `dlp:close` |
+| Project director, Developer | R1 | `progress:view`, `minutes:view`, `minutes:comment`, `minutes:approve`, `report_profile:view`, `hsekpi:view`, `ncr:view_cost` |
+| Project director, Developer | R2 | `contract:view`, `contract:approve`, `ipc:view`, `variation:view`, `variation:approve`, `eot_claim:view`, `eot_claim:approve`, `bond:view`, `insurance_policy:view`, `risk:view`, `risk:create`, `risk:edit`, `cashflow_forecast:view`, `schedule:view`, `evm:view_progress`, `delay_event:view` |
+| Project director, Developer | R3 | `po:view`, `po:approve`, `vendor:view`, `vendor:approve` |
+| Project director, Developer | R4 | `mobilisation:view`, `mobilisation:approve`, `budget:view`, `commitment:view`, `actual:view`, `taxinvoice:view`, `trn:view`, `pdc:view`, `toc:view`, `toc:approve`, `green:view`, `green:approve`, `warranty:view`, `dlp:view`, `dlp:create`, `dlp:classify`, `dispute_matter:view` |
+| Developer representative | R1 | `progress:view`, `minutes:view`, `minutes:comment`, `minutes:approve`, `report_profile:view`, `hsekpi:view` |
+| Developer representative | R2 | `contract:view`, `ipc:view`, `variation:view`, `eot_claim:view`, `schedule:view`, `delay_event:view` |
+| Site engineer, Contractor and Subcontractor | R1 | `progress:view`, `progress:edit`, `labtest:view`, `report_profile:view` |
+| Site engineer, Contractor and Subcontractor | R2 | `booking:view`, `booking:create`, `schedule:view`, `delay_event:view`, `delay_event:create`, `delay_event:edit` |
+| Site engineer, Contractor and Subcontractor | R3 | `mr:view`, `mr:create`, `mr:submit`, `timesheet:view`, `timesheet:approve`, `pour:view`, `pour:create`, `pour:record`, `pour:close`, `lesson:view`, `lesson:create`, `plant:view`, `camp:view`, `po:view`, `shipment:view`, `vendor:view` |
+| Foreman, Contractor and Subcontractor | R2 | `booking:view`, `booking:create` |
+| Foreman, Contractor and Subcontractor | R3 | `attendance:view`, `timesheet:view`, `pour:view`, `pour:create`, `lesson:view`, `lesson:create`, `mr:view` |
+| Planner | R1 | `progress:view`, `progress:edit`, `progress_report:submit`, `report_profile:view` |
+| Planner | R2 | `schedule:view`, `schedule:import`, `schedule:baseline`, `evm:view_progress`, `evm:view_cost`, `delay_event:view`, `delay_event:create`, `delay_event:edit`, `delay_event:link_evidence` |
+| Quantity surveyor (QS), Contractor | R2 | `boq:create`, `boq:edit`, `ipc:create`, `ipc:edit`, `ipc:submit`, `ipc:export`, `variation:view`, `variation:create`, `variation:edit`, `variation:submit`, `eot_claim:view`, `eot_claim:create`, `eot_claim:edit`, `eot_claim:submit`, `subcontract_payment:view`, `subcontract_payment:create`, `subcontract_payment:review` |
+| Quantity surveyor (QS), Contractor | R1, R3 | `ncr:view_cost`; `mr:view`, `mr:review`, `mr:approve`, `landed_cost:view`, `po:view` |
+| QA/QC engineer | R1 | `labtest:view`, `labtest:create`, `labtest:edit` |
+| HSE officer | R1 | `incident:view_person`, `tbt:view_attendance`, `hsekpi:view`, `hsekpi:export` |
+| HSE officer | R3 | `worker_certificate:view`, `competency_requirement:view`, `competency_requirement:edit` |
+| Timekeeper / HR | R1 | `tbt:view_attendance` |
+| Timekeeper / HR | R3 | `attendance:view`, `attendance:correct`, `timesheet:view`, `timesheet:allocate` |
+| Storekeeper | R3 | `grn:view`, `grn:create`, `grn:inspect`, `grn:accept`, `grn:reject`, `stock:view`, `stock:issue`, `stock:transfer`, `stock:adjust`, `stock:count`, `mr:view`, `po:view`, `shipment:view`, `booking:view` |
+| Resident engineer (RE), Consultant | R1 | `progress:view`, `progress:verify`, `progress_report:certify`, `report_profile:view`, `wir:release_hold`, `ncr:accept_capa`, `ncr:view_cost`, `labtest:view`, `labtest:review`, `ptw:suspend`, `evidence:view_original`, `hsekpi:view`, `incident:view`, `tbt:view` |
+| Resident engineer (RE), Consultant | R2 | `schedule:view`, `evm:view_progress`, `delay_event:view` |
+| Resident engineer (RE), Consultant | R3 | `worker:view`, `pour:view`, `pour:approve`, `plant_certificate:view`, `plant_certificate:verify`, `vendor:view` |
+| Resident engineer (RE), Consultant | R4 | `tc:view`, `tc:witness`, `toc:view`, `toc:certify`, `dlc:view`, `dlc:certify`, `warranty:view`, `dlp:view`, `dlp:classify`, `green:view`, `green:approve`, `taxinvoice:view`, `toc:create`, `dlc:create` |
+| Inspector, Consultant | R1 | `wir:release_hold`, `labtest:view`, `labtest:review`, `ptw:view` |
+| Inspector, Consultant | R3 | `worker:view`, `worker_certificate:view`, `worker_certificate:verify`, `plant_certificate:view`, `plant_certificate:verify`, `competency_requirement:view`, `pour:view`, `attendance:view` |
+| Inspector, Consultant | R4 | `tc:view`, `tc:witness` |
+| Subcontractor PM | R2 | `contract:view`, `subcontract:view`, `subcontract_payment:view`, `subcontract_payment:create`, `subcontract_payment:edit`, `subcontract_payment:submit`, `variation:view`, `variation:create`, `variation:edit`, `variation:submit`, `eot_claim:view`, `eot_claim:create`, `eot_claim:edit`, `eot_claim:submit`, `back_charge:view`, `back_charge:respond`, `insurance_policy:view`, `rfq:view`, `rfq:submit`, `booking:view`, `booking:create`, `delay_event:view`, `delay_event:create` |
+| Subcontractor PM | R3 | `mr:view`, `mr:create`, `mr:submit`, `pour:view`, `pour:create`, `plant:view`, `plant:create`, `plant:edit`, `plant_certificate:view`, `plant_certificate:create`, `camp:view`, `attendance:view`, `timesheet:view`, `worker_document:view`, `worker_document:create`, `worker_document:edit`, `worker_certificate:view`, `worker_certificate:create`, `grn:view`, `lesson:view`, `lesson:create` |
+| Subcontractor PM | R4 | `commitment:view`, `actual:view`, `taxinvoice:create`, `taxinvoice:view`, `trn:view`, `pdc:view`, `pdc:create`, `pdc:edit`, `tc:view`, `tc:create`, `tc:execute`, `warranty:view`, `warranty:create`, `warranty:edit`, `dlp:view`, `dlp:edit`, `green:view`, `green:create`, `green:edit`, `waste:view`, `waste:create`, `envlog:view`, `envlog:create`, `dispute_matter:view`, `dispute_matter:create`, `dispute_matter:edit` |
+| Tenant admin | R1 | `report_profile:view`, `report_profile:edit` |
+| Read-only auditor | R1 | `progress:view`, `report_profile:view`, `minutes:view`, `labtest:view`, `hsekpi:view` |
+| Project manager (PM), Contractor and Tenant admin | R1 | `attachment:remove`, `portal_link:view`, `portal_link:create`, `portal_link:revoke`, `qr_code:generate`, `rulepack:view`, `signature:verify`, `noc:view_fee` (PM only) |
+| Document controller | R1 | `attachment:remove`, `drawing:publish`, `portal_link:view`, `portal_link:create`, `portal_link:revoke`, `qr_code:generate`, `signature:verify` |
+| Project director, Developer | R1 (02) | `noc:approve`, `noc:view_fee`, `portal_link:view`, `portal_link:create` |
+| Subcontractor PM | R1 (02) | `portal_link:view`, `portal_link:create` |
+| Resident engineer (RE), Consultant | R1 (02) | `noc:view_fee`, `portal_link:view`, `portal_link:create` |
+| Storekeeper | R3 (06) | `qr_code:generate` |
+| Read-only auditor | R1 (audit) | `signature:verify` |
+
+The 3.4.2 QS row is a Contractor role. The consultant counterpart is the Consultant quantity surveyor in 3.4.3.
+
+Two catalogue actions have no default holder because the proposing specs name none: `trn:override` (spec 07 says it needs a reason and a second approver) and `worker_certificate:revoke` (spec 06). A tenant grants them explicitly. Everything else in the catalogue is held by at least one default role.
 
 ### 3.5 Field-sensitivity classes
 
@@ -495,7 +687,7 @@ stateDiagram-v2
 | R-31 | Webhook deliveries are signed (HMAC), retried with exponential backoff and jitter, and disabled after repeated failure with notice | Integration test |
 | R-32 | All user-visible text exists in English and Arabic. A missing Arabic string fails CI for R1 screens | i18n test |
 | R-33 | Worker-facing content is stored per language. Machine translation, when used, is labelled and needs human approval before publish | Workflow test |
-| R-34 | Every `resource:action` string in a role template exists in the permission catalogue. A role template cannot be installed or saved otherwise | Contract test over all templates |
+| R-34 | Every `resource:action` string in a role template exists in the permission catalogue. A role template cannot be installed or saved otherwise | Contract test over all templates, plus `scripts/check_permission_catalogue.py` over every module spec |
 | R-35 | The author can recall a record only while no step has recorded a decision. A recall cancels open steps and stops clocks | Workflow test |
 | R-36 | Delegation follows at most 3 hops. If the delegate has an active delegation, the step goes to the delegate's delegate. A loop or a chain longer than 3 hops sends the step to the escalation target and is reported to the delegator | Unit test |
 
@@ -806,7 +998,7 @@ Platform rules for AI (ADR-0008): requests run as the calling user, so the permi
 
 ### Permissions
 
-- **AC-42 (catalogue integrity)** Given every role template in sections 3.4.1 and 3.4.2 and the baseline in 3.3.1, when the contract test runs, then every `resource:action` string exists in the catalogue (R-34), and a template with an unknown string fails the build.
+- **AC-42 (catalogue integrity)** Given every role template in sections 3.4.1 to 3.4.4 and the baseline in 3.3.1, when the contract test runs, then every `resource:action` string exists in the catalogue (R-34), and a template with an unknown string fails the build.
 
 ### Offline, forms, import, API and webhooks
 
@@ -831,7 +1023,7 @@ Platform rules for AI (ADR-0008): requests run as the calling user, so the permi
 
 ### For the leader (technical)
 
-1. Permission catalogue ownership: specs 02 to 07 name their own `resource:action` entries. Reconcile them into one catalogue file during the spec reconciliation step (HANDOVER recommendation 3).
+1. Permission catalogue ownership: done on 2026-12-07. Specs 02 to 07 proposals were merged into section 3.3, and `scripts/check_permission_catalogue.py` keeps them in step. The leader wires the script into CI. Two actions (`trn:override`, `worker_certificate:revoke`) have no default role (section 3.4.4).
 2. Moving a project between host tenants (section 4.5) is described as an admin operation. Decide whether R1 needs it.
 3. The default retention (10 years) and the hard-coded product defaults in section 8.6 should become rule-pack or tenant settings keys. Confirm key names with the Phase 3 `rules` module.
 4. **Decided by the leader:** OWASP ASVS 5.0.0 Level 2 for the whole platform, plus the Level 3 requirements for authentication, access control and tenant isolation, session management, audit logging, and approval and signature integrity.

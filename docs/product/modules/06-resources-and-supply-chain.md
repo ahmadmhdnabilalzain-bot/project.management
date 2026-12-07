@@ -63,7 +63,7 @@ Per ADR-0005 and L-026: the **role grants actions**, **attribute conditions narr
 
 ### 3.1 Permission catalogue
 
-Spec 01 §3.3 owns the catalogue and its contract test (spec 01 R-34) requires every `resource:action` string used in a role template to exist there. This spec therefore uses the existing strings below as they are, and lists everything else as **proposals to spec 01 §13**.
+Spec 01 §3.3 owns the catalogue and its contract test (spec 01 R-34) requires every `resource:action` string used in a role template to exist there. This spec therefore uses the existing strings below as they are, and lists everything else in section 3.1.2, which spec 01 §3.3 adopted.
 
 #### 3.1.1 Existing catalogue entries used by this spec
 
@@ -72,39 +72,12 @@ Spec 01 §3.3 owns the catalogue and its contract test (spec 01 R-34) requires e
 | `worker:view` | See a worker record. Identity fields (passport, Emirates ID, UID, labour card, visa file number, date of birth, IBAN) are **returned masked (last four characters) by default**; wage fields are omitted | S3/S4 fields masked or omitted server-side |
 | `worker:create`, `worker:edit` | Create and edit worker records, deployments and documents within scope | S3 |
 | `worker:view_identity` | Reveal unmasked identity fields. The caller supplies a reason code and every reveal is audited (R-2) | S3 |
-| `worker:view_wage` | See wage, allowance, deduction and gratuity fields. Spec 01 grants no role this in R1; Timekeeper/HR has no `worker:view_wage`. **R3 proposal:** grant it to Contractor HR (payroll preparers) and Finance in the R3 role templates | S4 |
+| `worker:view_wage` | See wage, allowance, deduction and gratuity fields. Spec 01 grants no role this in R1; Timekeeper/HR has no `worker:view_wage`. **R3:** spec 01 grants it to Contractor HR (payroll preparers) and Finance in the R3 role grants | S4 |
 | `po:view`, `boq:view` | View purchase orders and BOQ. Spec 01 defines only `view` for these | S2 |
 
-#### 3.1.2 Proposed permission catalogue additions (for spec 01 §13)
+#### 3.1.2 Permission catalogue additions
 
-Default roles are the proposed R3 template grants. All are proposals until spec 01 accepts them.
-
-| Resource:action | Description | Default roles | Sensitivity |
-| --- | --- | --- | --- |
-| `worker:offboard` | End a worker's engagement and close deployments | Contractor/Subcontractor HR | S3 |
-| `worker:export` | Export worker lists. Identity stays masked unless the caller also holds `worker:view_identity` | Contractor HR | S3 |
-| `worker_document:view`, `:create`, `:edit`, `:verify` | Worker identity and permit documents; `verify` must be a different user from the creator (R-6) | HR (view, create, edit); HR supervisor (verify) | S3 |
-| `worker_certificate:view`, `:create`, `:verify`, `:revoke` | Skill and trade certificates | HR, HSE officer (view); Consultant inspector (verify) | S2 |
-| `competency_requirement:view`, `:edit` | Competency matrix: permit type or task to required certificate types | HSE officer (edit), Consultant (view) | S1 |
-| `attendance_device:view`, `:manage` | Attendance-device registry | Contractor HR, security supervisor | S2 |
-| `attendance:view`, `:correct`, `:approve` | Attendance events and days | Timekeeper (view, correct), PM (approve) | S2 |
-| `timesheet:view`, `:allocate`, `:approve` | Hours allocated to WBS or variation | Timekeeper (allocate), Site engineer (approve) | S2 |
-| `payroll:view`, `:prepare`, `:approve`, `:export` | Payroll runs. `prepare` and `approve` need different users (R-30) | HR (prepare), Finance (approve, export) | S4 |
-| `wps:generate`, `:submit`, `:view_ack` | SIF generation and bank submission. `submit` must differ from the approver (R-30) | HR (generate), Finance submitter (submit, view_ack) | S4 |
-| `camp:view`, `:manage` | Camp, beds, allocations, manifests | Camp boss (manage), HR | S2 |
-| `mr:view`, `:create`, `:submit`, `:review`, `:approve`, `:close` | Material requisitions | Site engineer (create, submit), QS (approve) | S2 |
-| `rfq:view`, `:create`, `:issue`, `:evaluate`, `:recommend`, `:award` | RFQs and comparative statements. Supplier prices are confidential until close | Procurement | S2 |
-| `po:create`, `:submit`, `:approve`, `:issue`, `:amend`, `:cancel`, `:close` | Purchase orders (extends existing `po:view`). Approval depends on value tier (R-20) | Procurement, Finance, PM, Developer approver | S2 |
-| `shipment:view`, `:create`, `:update`, `:close` | Shipments and customs tracking | Procurement | S2 |
-| `landed_cost:view`, `:finalise` | Landed-cost sheet | Procurement, QS | S2 |
-| `vendor:view`, `:create`, `:prequalify`, `:approve`, `:suspend`, `:score` | Vendor master and scorecards | Procurement, Consultant (view) | S2 |
-| `grn:view`, `:create`, `:inspect`, `:accept`, `:reject` | Goods received notes | Storekeeper | S1 |
-| `stock:view`, `:issue`, `:transfer`, `:adjust`, `:count` | Stock movements | Storekeeper | S1 |
-| `pour:view`, `:request`, `:approve`, `:record`, `:close` | Concrete pour requests and load logs | Site engineer, Consultant (approve) | S1 |
-| `plant:view`, `:create`, `:edit`, `:hire`, `:assign` | Plant register and hire | Plant manager | S1 |
-| `plant_certificate:view`, `:create`, `:verify` | Plant inspection certificates | Plant manager (create), Consultant (verify) | S1 |
-| `booking:view`, `:create`, `:approve`, `:check_in` | Site logistics booking (U-19, R2) | Foreman (create), Logistics controller (approve), Security (check_in) | S1 |
-| `lesson:view`, `:create`, `:review`, `:publish` | Lessons learned (U-30) | Any project user (create); PM (review, publish) | S1 |
+Adopted into spec 01 §3.3 on 2026-12-07.
 
 ### 3.2 Role matrix by party
 
