@@ -74,6 +74,14 @@ Each of these exists once and every module uses it:
 - **Attachments:** slice 1 is TEN-class. Before any GRT, CON or PRV module attaches files, attachments gain `grt_`, `con_` and `prv_` siblings that carry the parent's policies. A file or its metadata is returned only through a parent record the caller can read, and 404 otherwise.
 - **AI release:** the assistant widget is R1. Hint check class (a) is R1, class (b) is R1 if its accuracy gate passes, and classes (c) and (d) come later. Production use needs owner question k answered yes. The demo runs on synthetic data.
 - **Attendance:** toolbox-talk attendance recorded by the presenter is `presenter_asserted`. Only `source = manual` site attendance needs a supervisor co-sign.
+- **Device attendance (L-053), superseding the ADR-0010 D6 release split:**
+  - The device registry, enrolment with two-person activation, signed ingest, kiosk attendance, vendor terminal adapters (biometric, face, card, turnstile) and the minimal worker deployment record are all R1.
+  - Vendor terminals connect through one `AttendanceDeviceAdapter` port, in push mode (signed webhook on the ADR-0010 HMAC tier) or pull mode (an edge gateway or vendor API polled by a registered job). R1 ships the generic push protocol, a CSV import for export-only terminals, and the demo simulator. A brand-specific adapter is added per client behind the same port.
+  - No biometric template, image or raw sample reaches the platform. The device matches locally. An event carries the device id, the device sequence number, the worker reference, the device time, the server receive time, the direction and the verification method (`device_verified`, `card`, `qr`, `manual`).
+  - Ingest is idempotent on (device id, device sequence). An offline device buffers signed events and uploads them in order. A device-time skew beyond the configured limit is kept and flagged, never silently corrected.
+  - Visibility: the organisation that owns the device (usually the main contractor running the gate) and the worker's employer read the events. Other parties see per-employer headcounts only, with the staff-documents threshold of at least 5.
+  - Attendance holds no pay rates or amounts. Payroll reads it through its own CON or PRV records.
+  - The demo simulator exists only under `DEPLOYMENT_PROFILE=demo`. It posts signed events for the seeded devices so the demo shows a live muster list, late arrivals and manpower in the daily log.
 
 ## 7. Operations and CI
 
