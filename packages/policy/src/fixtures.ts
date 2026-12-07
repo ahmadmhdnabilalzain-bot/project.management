@@ -1,3 +1,5 @@
+import { decide } from './decide.js';
+import type { Permission } from './generated/catalogue.js';
 import { ROLE_GRANTS, type RoleId } from './generated/role-grants.js';
 import type { PartyType, Principal, ResourceContext, RoleAssignment } from './model.js';
 
@@ -47,3 +49,11 @@ export function resource(extra: Loose<ResourceContext> = {}): ResourceContext {
     Object.entries(merged).filter(([, value]) => value !== undefined),
   ) as unknown as ResourceContext;
 }
+
+/** Runs `decide` for one principal, permission and resource. */
+export const run = (
+  p: Principal,
+  permission: Permission,
+  r: ResourceContext = resource(),
+  provisionalPartyScope = false,
+) => decide({ principal: p, permission, resource: r, options: { provisionalPartyScope } });

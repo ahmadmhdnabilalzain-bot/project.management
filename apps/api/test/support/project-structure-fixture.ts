@@ -79,3 +79,13 @@ export async function failureMessage(attempt: Promise<unknown>): Promise<string>
   }
   throw new Error('expected the statement to fail');
 }
+
+/** The error a call rejects with; fails the test if the call succeeds. */
+export async function failureOf(attempt: Promise<unknown>): Promise<unknown> {
+  try {
+    await attempt;
+  } catch (error) {
+    return error;
+  }
+  throw new Error('expected the call to fail');
+}
