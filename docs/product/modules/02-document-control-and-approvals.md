@@ -694,7 +694,7 @@ Each criterion is a testable Given, When, Then.
 ### 13.2 For the leader (technical)
 
 1. **Release split for BP-4.1.4.** Proposal: BIM viewer links in R1, embedded IFC viewing and clash tracking in R3, and 4D/5D extraction in R4. This does not move any R1 item out.
-2. **QR access (closed).** Owner ruling 2026-12-07: there is no public drawing status page. A scan requires sign-in and the policy service allows the view (R-34, ADR-0010). The resolver runs on the platform's resolver host in the tenant's hosting region (ADR-0012). Nothing is left to decide here.
+2. **QR access (closed).** Owner ruling 2026-12-07: there is no public drawing status page. A scan requires sign-in and the policy service allows the view (R-34, ADR-0010). Hosting follows ADR-0012. Nothing is left to decide here.
 3. **Sheet registration for pin carry-forward.** R1 uses normalised coordinates and flags size changes. Is a title-block or frame detection needed in R1, or can it wait for U-31?
 4. **Watermark and print stamp pipeline.** Where is the stamping job placed in the ADR-0007 pipeline, and what is the maximum acceptable download latency for large drawing sets?
 5. **Retention floor.** Confirm the default of at least 10 years from handover (see UR-21) after legal review of the new Civil Code articles.
