@@ -30,6 +30,13 @@ Releases follow the table in `VISION.md`. Nothing in R1 is moved out. One releas
 | Organisation types: subcontractor | BP-1.1.2 | R1 | Joins as an invited participant. WIR/MIR submission features are in spec 04 |
 | Organisation types: developer / client | BP-1.1.3 | R1 | First-class approver and monitor (L-023). Escrow and unit handover are in specs 05 and 07 |
 | Organisation types: consultant / PMC | BP-1.1.4 | R1 | First-class reviewer and certifier (L-023) |
+| Party model v2: nine party classes and 18 party types per project appointment, appointment lifecycle, contract-scoped commercial visibility (class `CON`), per-party-type dashboards and project picker | L-023, L-026, L-038 | R1 (model, ceilings, picker, dashboards for the R1 types), R2 to R3 (types listed below) | Sections 3.4.5, 3.6, 4.2, 4.6, 5.5, 8.8. Catalogue in `docs/product/PARTIES.md`. Release assignments **proposed, owner sign-off** (business question h) |
+| Party types PMC, cost consultant (PQS), lead consultant (Engineer of Record), design sub-consultants (structural, geotechnical, facade, acoustic, vertical transport, fire and life safety, sustainability, BIM), supervision consultant | BP-1.1.4, L-038 | R1 | Class `consultant`, narrowed per type (section 3.4.5) |
+| Party types enabling works contractor, nominated subcontractor, domestic subcontractor | BP-1.1.2, L-038 | R1 (nominated and domestic subcontractor), R2 (enabling contractor) | Nominated subcontractor lifecycle in section 5.5. Subcontract commercial flow is spec 05 R2 |
+| Party types supplier and manpower supply agency | L-038 | R3 | Class `supplier`. Existing rule: supplier access starts in R3 |
+| Party types testing laboratory, third-party inspection agency (TPI), independent commissioning agent (CxA) | L-038 | R1 (record-only: laboratory, TPI), R2 (laboratory and TPI as users), R3 (commissioning agent) | New class `verifier`. Detail in specs 04 and 06 |
+| Party types government authority or utility, escrow trustee bank | L-038 | R1 (record-only), R4 (escrow module is spec 05 R4), guest read-only login later | New classes `authority` and `financier`. **Record-only: owner to confirm** (business question i) |
+| Party type facilities management (FM) operator | L-038 | R3 | New class `operator`. Takes over in testing and commissioning and runs the DLP (spec 04) |
 | Company / group level: consolidated dashboards, cross-project pooling | BP-1.2.1 | R1 (dashboards), R3 (labour and plant pooling), R4 (finance consolidation) | Group node and portfolio dashboards in R1. Pooling is owned by spec 06 and finance by spec 07 |
 | Emirate / jurisdiction profile with configurable rule sets | BP-1.2.2 | R1 | Profile selects rule packs (ADR-0006). Dubai and Federal packs seeded first |
 | Project / plot / zone / building / floor / unit breakdown, WBS and LBS | BP-1.2.3 | R1 (LBS and project structure), R2 (WBS cost and schedule use) | LBS is platform-owned. WBS is defined here as an entity and used by spec 03 |
@@ -269,32 +276,34 @@ These are the defaults for any member of a participant organisation who holds no
 - **Baseline.** The baseline permissions in 3.3.1 are implicitly inside every ceiling. They are not repeated in the table.
 - **Resources without a row.** A resource that has no row in this table has no party ceiling in the table, and its grants are limited only by the role rows (for example `lbs`, `project`, `participant`).
 - **Tenant-level permissions.** `audit_log:view`, `audit_log:export` and `document:legalhold` sit in no party ceiling on purpose. They are held only by host-tenant roles (Tenant admin, and the Read-only auditor for the `audit_log` pair), which are not party roles. They are the only permissions with a row here that are outside every ceiling.
+- **Classes, not types.** The columns are the nine party **classes** (section 3.4.5). A party type inherits the ceiling of its class and may only narrow it. The existing ids `developer`, `consultant`, `contractor`, `subcontractor` and `supplier` keep their meaning as class ids. The new classes are `verifier` (testing laboratory, third-party inspection agency, commissioning agent), `financier` (escrow bank), `authority` and `operator` (facilities management). **`financier` and `authority` are record-only classes in R1: they have no role templates and no logins, so their columns are `none` throughout.**
+- **Contract scope narrows further.** A resource that is contract-scoped (table class `CON`, section 4.6) is visible only to participants on the contract, whatever the ceiling says. A ceiling never widens contract scope.
 - **Extending a ceiling.** A ceiling is extended where a spec shows the party performs the act in real practice. The extensions made in the follow-up round are in the PR description ("Ceiling decisions").
 
-| Resource | Developer | Consultant | Contractor | Subcontractor | Default ABAC |
-| --- | --- | --- | --- | --- | --- |
-| `document` | view, download, export | view, create, edit, download, export, delete | view, create, edit, download, export, delete | view, create, download, edit | A1, A2, A8 |
-| `drawing` | view, download | view, create, edit, approve, download, submit, publish, manage_register | view, create, submit, download, edit, publish, manage_register | view, download | A1, A2, A3 |
-| `transmittal` | view | view, create, send, acknowledge, edit, void | view, create, send, acknowledge, edit, void | view, acknowledge | A1, A2 |
-| `submittal` | view, approve | view, review, approve, reject | view, create, edit, submit, close | view, create, edit, submit | A1, A2, A3, A6 |
-| `rfi` | view, respond | view, respond, close | view, create, edit, submit, close, reopen | view, create, edit, submit | A1, A2, A3, A6 |
-| `correspondence` | view, create, edit, send, acknowledge | view, create, edit, send, acknowledge | view, create, edit, send, acknowledge | view, create, edit, send, acknowledge | A1, A2 |
-| `noc` | view, approve, view_fee | view, view_fee | view, create, edit, submit, record_decision, close, view_fee | none | A1 |
-| `dsr` | view, export | view, review, approve, export | view, create, edit, submit, export | view, create, edit, submit, export | A1, A2, A4 |
-| `progress_report` | view, export | view, export, certify | view, edit, export, submit, record_submission | view | A1, A2 |
-| `meeting` | view, acknowledge | view, create, edit, acknowledge | view, create, edit, acknowledge | view, acknowledge | A1 |
-| `minutes` | view, comment, approve | view, create, issue, comment | view, create, issue, comment | view, comment | A1, A2 |
-| `meeting_action` | view, create, edit, close, assign | view, create, edit, close, assign | view, create, edit, close, assign | view, edit | A1, A2 |
-| `wir` | view | view, inspect, approve, reject, release_hold | view, create, edit, submit, close | view, create, edit, submit | A1, A2, A3, A4, A6 |
-| `mir` | view | view, inspect, approve, reject | view, create, edit, submit, close | view, create, edit, submit | A1, A2, A3, A4, A6 |
-| `ncr` | view, view_cost | view, create, edit, issue, verify, close, reopen, accept_capa, view_cost | view, respond, create, edit, view_cost | view, respond | A1, A2, A4 |
-| `ptw` | view | view, suspend | view, create, edit, submit, issue, authorise, renew, suspend, close | view, create, edit, submit | A1, A2, A4 |
-| `hse_observation` | view | view, create | view, create, edit, assign, close | view, create, edit | A1, A2, A4 |
-| `snag` | view, create, close | view, create, assign, verify, close | view, create, edit, assign, fix, close | view, edit, fix, create | A1, A2, A4 |
-| `dashboard` | export, create, edit, share | export | create, edit, share, export | none | A1, A2 |
-| `report` | view, export | view, export | view, export | view | A1, A2 |
-| `ball_in_court` | read | read | read | read | A2 |
-| `audit_log` | none | none | none | none | Admin roles only |
+| Resource | Developer | Consultant | Contractor | Subcontractor | Supplier | Verifier | Financier | Authority | Operator | Default ABAC |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `document` | view, download, export | view, create, edit, download, export, delete | view, create, edit, download, export, delete | view, create, download, edit | view, create, download | view, create, download | none | none | view, download, export | A1, A2, A8 |
+| `drawing` | view, download | view, create, edit, approve, download, submit, publish, manage_register | view, create, submit, download, edit, publish, manage_register | view, download | view, download | view, download | none | none | view, download | A1, A2, A3 |
+| `transmittal` | view | view, create, send, acknowledge, edit, void | view, create, send, acknowledge, edit, void | view, acknowledge | view, acknowledge | none | none | none | view, acknowledge | A1, A2 |
+| `submittal` | view, approve | view, review, approve, reject | view, create, edit, submit, close | view, create, edit, submit | view, create, edit, submit | none | none | none | none | A1, A2, A3, A6 |
+| `rfi` | view, respond | view, respond, close | view, create, edit, submit, close, reopen | view, create, edit, submit | none | none | none | none | none | A1, A2, A3, A6 |
+| `correspondence` | view, create, edit, send, acknowledge | view, create, edit, send, acknowledge | view, create, edit, send, acknowledge | view, create, edit, send, acknowledge | view, create, edit, send, acknowledge | view, create, edit, send, acknowledge | none | none | view, create, edit, send, acknowledge | A1, A2 |
+| `noc` | view, approve, view_fee | view, view_fee | view, create, edit, submit, record_decision, close, view_fee | none | none | none | none | none | none | A1 |
+| `dsr` | view, export | view, review, approve, export | view, create, edit, submit, export | view, create, edit, submit, export | none | none | none | none | none | A1, A2, A4 |
+| `progress_report` | view, export | view, export, certify | view, edit, export, submit, record_submission | view | none | none | none | none | none | A1, A2 |
+| `meeting` | view, acknowledge | view, create, edit, acknowledge | view, create, edit, acknowledge | view, acknowledge | none | view, acknowledge | none | none | view, acknowledge | A1 |
+| `minutes` | view, comment, approve | view, create, issue, comment | view, create, issue, comment | view, comment | none | none | none | none | view, comment | A1, A2 |
+| `meeting_action` | view, create, edit, close, assign | view, create, edit, close, assign | view, create, edit, close, assign | view, edit | none | none | none | none | view, edit | A1, A2 |
+| `wir` | view | view, inspect, approve, reject, release_hold | view, create, edit, submit, close | view, create, edit, submit | none | none | none | none | none | A1, A2, A3, A4, A6 |
+| `mir` | view | view, inspect, approve, reject | view, create, edit, submit, close | view, create, edit, submit | view, create, edit, submit | none | none | none | none | A1, A2, A3, A4, A6 |
+| `ncr` | view, view_cost | view, create, edit, issue, verify, close, reopen, accept_capa, view_cost | view, respond, create, edit, view_cost | view, respond | view, respond | view | none | none | view | A1, A2, A4 |
+| `ptw` | view | view, suspend | view, create, edit, submit, issue, authorise, renew, suspend, close | view, create, edit, submit | none | view | none | none | view | A1, A2, A4 |
+| `hse_observation` | view | view, create | view, create, edit, assign, close | view, create, edit | none | view, create | none | none | view, create | A1, A2, A4 |
+| `snag` | view, create, close | view, create, assign, verify, close | view, create, edit, assign, fix, close | view, edit, fix, create | none | view, create | none | none | view, create, edit, close | A1, A2, A4 |
+| `dashboard` | export, create, edit, share | export | create, edit, share, export | none | none | none | none | none | create, edit, share, export | A1, A2 |
+| `report` | view, export | view, export | view, export | view | view | view | none | none | view, export | A1, A2 |
+| `ball_in_court` | read | read | read | read | read | read | none | none | read | A2 |
+| `audit_log` | none | none | none | none | none | none | none | none | none | Admin roles only |
 
 #### 3.4.2 Site-role templates
 
@@ -432,6 +441,33 @@ The 3.4.2 QS row is a Contractor role. The consultant counterpart is the Consult
 
 Every catalogue action has a default holder. Where the proposing spec named no role, the holder is a leader-accepted default that a tenant can change: `trn:override` goes to the Tax officer (spec 07 says the Tax officer "verifies or overrides with reason" and R-17 adds a second approver), and `worker_certificate:revoke` goes to the HR supervisor, the counterpart of the inspector's `verify` (spec 06 names no revoker). `meeting_action:assign` goes to the meeting chair roles, which are the project managers of the developer, consultant and contractor parties (spec 03 matrix: the chair of each party creates and edits the series).
 
+#### 3.4.5 Party classes, party types and narrowing
+
+A **party class** is the ceiling column in 3.4.1. A **party type** is the specific appointment on a project (`participant.party_type`). Each type belongs to exactly one class (R-55), inherits its ceiling and may only narrow it (R-58). Specialisms and authority kinds are attributes, not types.
+
+| Party type | Class | Narrowing of the class ceiling | Attribute |
+| --- | --- | --- | --- |
+| `developer` | `developer` | none | |
+| `pmc` | `consultant` | removes `drawing:create`, `drawing:edit`, `drawing:publish`, `drawing:manage_register` (reviews and approves, does not author) | |
+| `cost_consultant` | `consultant` | limited to `document`, `correspondence`, `meeting`, `minutes`, `meeting_action`, `report`, `ball_in_court`, `dashboard` and view-only `submittal`, `rfi`. Commercial access comes from contract roles (section 4.6) | |
+| `lead_consultant` | `consultant` | none. This is the default type of the class | |
+| `design_subconsultant` | `consultant` | removes `drawing:publish`, `drawing:manage_register`, `transmittal:void`, `rfi:close` | `specialism` |
+| `supervision_consultant` | `consultant` | removes `drawing:create`, `drawing:edit`, `drawing:publish`, `drawing:manage_register`, `transmittal:void` | |
+| `main_contractor` | `contractor` | none. Default type of the class | |
+| `enabling_contractor` | `contractor` | none | |
+| `nominated_subcontractor` | `subcontractor` | none | |
+| `domestic_subcontractor` | `subcontractor` | none. Default type of the class | |
+| `supplier` | `supplier` | none. Default type of the class | |
+| `manpower_agency` | `supplier` | limited to `document`, `correspondence`, `ball_in_court`, `report` | |
+| `testing_lab` | `verifier` | limited to `document`, `correspondence`, `ball_in_court`, `report`. Record-only in R1 | |
+| `tpi_agency` | `verifier` | removes `snag:create`. Record-only in R1 | |
+| `commissioning_agent` | `verifier` | none. Default type of the class | |
+| `escrow_bank` | `financier` | record-only, no ceiling | |
+| `authority` | `authority` | record-only, no ceiling | `authority_kind` |
+| `fm_operator` | `operator` | none | |
+
+**Default type per class** keeps old data valid. The migration sets `consultant` to `lead_consultant`, `contractor` to `main_contractor`, `subcontractor` to `domestic_subcontractor` and the other ids to themselves (R-55). The full catalogue of types, widgets and releases is `docs/product/PARTIES.md`. Release assignments are proposed and need the owner's sign-off.
+
 ### 3.5 Field-sensitivity classes
 
 | Class | Name | Examples | Rule |
@@ -448,7 +484,8 @@ Masking is done server-side. A masked field never reaches the browser.
 
 - **Party portal:** invited participants log in and see the same screens, filtered by their role and ABAC. No separate data copy.
 - **Secure transmittal link:** a single-use or time-limited link to a set of documents for an occasional recipient. Needs `portal_link:create`. Optional password, expiry (product default (configurable): 14 days), download count limit and watermarking. Every access is logged. The recipient cannot see anything else.
-- **Supplier access** (R3 onwards) uses the same mechanism with party type `supplier`.
+- **Supplier access** (R3 onwards) uses the same mechanism with party types `supplier` and `manpower_agency`.
+- **Access modes.** A participant is either a **platform user** (`access_mode = user`: its people have logins and project memberships) or **record-only** (`access_mode = record_only`: no login, no `user` rows tied to it, no `project_member` rows). In record-only mode the project team tracks the party's permits, certificates and decisions on its behalf, and evidence arrives as attachments with a "received from" participant. **Proposed for R1, owner to confirm (business question i):** `authority` and `escrow_bank` are record-only. `testing_lab` and `tpi_agency` are record-only in R1 and users from R2. A guest read-only login for authorities and the escrow bank is a later release. Changing the mode is an audited administrator action and never changes the party type.
 
 ## 4. Domain model
 
@@ -478,7 +515,8 @@ Every business entity carries these columns. Entities listed in 4.4 additionally
 | `user` | `tenant_id`, `identity_id`, display name, locale, mobile, MFA status (read from the identity provider) | A tenant-scoped directory row linked to one global identity-provider identity (ADR-0005 Amendment 1 (pending)). A person who works for several host tenants has one identity and one `user` row per tenant. Credentials and MFA live only in the identity provider |
 | `membership` | `tenant_id`, user, organisation, job title, status | Links a `user` row to an `organisation` row of the same tenant |
 | `project` | name (en, ar), code, emirate profile, hosting tenant, status, start and end dates, default calendar, currency | A project is hosted by one tenant (ADR-0005) |
-| `participant` | project, organisation, party type, status, invited by, contract reference | Developer, consultant, contractor, subcontractor, supplier |
+| `participant` | project, organisation, `party_type`, `party_class` (derived from the type, never written), `specialism` or `authority_kind` (nullable), `access_mode`, status, invited by, `appointed_by_participant_id`, `nominated_by_participant_id` (nominated subcontractors, the client), `contracted_by_participant_id` (the participant whose contract appoints it, for a nominated subcontractor the main contractor), appointment start and end, end reason | One row per appointment, per project (glossary C-35 to C-40). An organisation may hold several rows on one project. Types and classes are in section 3.4.5 and `docs/product/PARTIES.md`. The old single `contract reference` is replaced by `contract_party` rows |
+| `contract_party` | `tenant_id`, `contract_id`, `participant_id`, `role` (`employer`, `contractor`, `engineer`, `pmc`, `pqs`, `administrator`) | Membership table for table class `CON` (section 4.6, ADR-0005 Amendment 4). The two contracting rows (`employer`, `contractor`) are mandatory. Written only through a `SECURITY DEFINER` function. The contract entity itself is owned by spec 05 |
 | `project_member` | project, user, participant, role assignments, ABAC conditions | |
 | `role`, `permission` | name, scope, permission set | Templates plus custom roles |
 | `lbs_node` | project, parent, level type (plot, zone, building, floor, unit), code, name (en, ar), geo reference | Location hierarchy. Arbitrary depth, standard level types |
@@ -557,6 +595,18 @@ tenant
 - **Directory rows are tenant-scoped (ADR-0005 Amendment 1 (pending)).** `organisation`, `user`, `membership`, `participant` and `project_member` rows each carry the host `tenant_id`, so row-level security applies to them like every other table. There are no global directory tables and no cross-tenant database reads. The only global item is the identity in the identity provider, which `user.identity_id` points to. A person who works on projects of several host tenants has one identity and one `user` row per tenant. An external organisation invited to a project gets an `organisation` row in the host tenant, and its people get `user` rows there. A user cannot enumerate organisations they are not connected to.
 - **Optional registry key.** `organisation.registry_key` (trade licence number plus emirate) is used only for duplicate detection and display inside one tenant. It is not unique across tenants. No query, index or job compares it across tenants, so it never lets one tenant see, match or copy another tenant's row.
 - If a project is later moved to another host tenant (for example when a developer takes over a contractor's project), a migration copies the project under the new tenant. This is an administrative operation, not self-service (see §13).
+
+### 4.6 Contract-scoped visibility (table class `CON`)
+
+Every commercial record carries `contract_id`: spec 05 contracts, payment applications, IPCs, variations, EoT claims, back-charges and final accounts, and spec 07 invoices, payments and retention on those contracts (R-59). The rules are decided in ADR-0005 Amendment 4. In short:
+
+- A contract has exactly two contracting participants (`employer`, `contractor`) and zero or more roles (`engineer` or certifier, `pmc`, `pqs`, `administrator`) in `contract_party`.
+- A user sees a contract-scoped record only if their **active participant** has a `contract_party` row on that contract **and** the user holds the permission (R-60). Admin roles get no bypass.
+- Upstream parties do not see downstream terms. The client never sees main contractor to domestic subcontractor prices (R-61).
+- **Nominated subcontractors (proposed, owner to confirm):** the client sees the nomination, the NSC contract sum, the amounts certified for the NSC inside the main contractor's IPC and the evidence-of-payment status, not the full main contractor to NSC account.
+- The escrow bank, when it gets read access, sees only the milestone and progress certificates submitted for escrow release.
+- **Where the data lives.** Contract records belong to the project's host tenant. Each organisation's own books (payroll, accounting, tax; specs 06 and 07) stay in that organisation's own tenant, or as PRV rows owned by its organisation, and are never joined to contract records by the database.
+- **Errors.** A hidden path id returns `404 NOT_FOUND`, a hidden body reference returns `422 REFERENCE_INVALID`, and a forbidden action on a visible record returns `403 FORBIDDEN`. There is no `POLICY_DENIED` (ADR-0005 Amendment 2).
 
 ## 5. Workflows and states
 
@@ -691,10 +741,14 @@ stateDiagram-v2
 
 | Participant state | Transition | Who | Effect |
 | --- | --- | --- | --- |
+| Nominated | nominate (`participant:invite`) | The client's participant (nominated subcontractors only) | Records `nominated_by_participant_id`. The organisation has no access yet and is not invited. It is visible to the client, the main contractor and the roles that need it |
 | Invited | invite (PM, `participant:invite`) | Host project admin | Email link, expires in 14 days (product default (configurable)) |
 | Active | accept (invited organisation admin) | Invitee | Organisation admin assigns its own users within the allowed role set |
 | Suspended | suspend | Host project admin | No new actions. Open steps are listed for reassignment |
 | Removed | remove | Host project admin | History retained. Open steps must be reassigned first |
+| Ended | end appointment | The `appointed_by` participant or the host project admin | Normal end of an appointment (completion, termination, replacement, withdrawal) with a reason. The participant becomes read-only. Its records and history stay. Its open workflow steps must be reassigned first. It cannot be reused: a new appointment is a new row |
+
+**Appointment lifecycle.** A participant is created by an appointment: the appointer is `appointed_by_participant_id` (a participant of the same project, acyclic). **Nominated subcontractor:** (1) the client's participant nominates the organisation (state Nominated), (2) the main contractor's participant contracts it, which sets `contracted_by_participant_id`, creates the subcontract with its `contract_party` rows and moves it to Invited, (3) it accepts and becomes Active. A nomination that is never contracted ends with the reason `not_contracted`. **Domestic subcontractor, supplier and manpower agency:** invited by the contracting participant, which is both appointer and counterparty. **Record-only parties** (`access_mode = record_only`) go from creation straight to Active, with no invitation. **Ending an appointment** closes its contract roles, revokes its sessions and device credentials in the same transaction and keeps its history readable by the parties that could read it.
 
 ## 6. Business rules and validations
 
@@ -721,7 +775,7 @@ stateDiagram-v2
 | R-19 | A reference number is unique per project and type, never reused, including after delete or reject | DB constraint test |
 | R-20 | A labourer cannot hold a login. A `worker` record never has a `user_id` | Constraint test |
 | R-21 | Role assignments and ABAC changes are audited and take effect within 60 seconds of change, including cached sessions | Latency test |
-| R-22 | A project is hosted by exactly one tenant, and each participant belongs to the project at most once per party type | DB constraint test |
+| R-22 | A project is hosted by exactly one tenant. A participant is unique per project on `(organisation_id, party_type, specialism, authority_kind)`, so one organisation may hold several participants on a project (for example lead consultant and supervision consultant) but never the same appointment twice. Superseded in part by R-56 | DB constraint test |
 | R-23 | A drawing pin is owned by spec 02 and anchors to a `drawing`, which is stable across revisions. On a new revision, pins carry forward at the same coordinates or are flagged `needs_review` if the target region changed. The platform stores only `location_ref.drawing_pin_id` | Integration test with spec 02 |
 | R-24 | **Every QR scan needs sign-in.** A QR code encodes only an opaque token: 128 bits from a CSPRNG, then a truncated HMAC-SHA256 tag, a one-byte key id and a one-byte class marker (nothing in it names a tenant, project, drawing or worker). Only SHA-256 of the token is stored, with a unique index, and lookup is by hash. Gate cards use a separate token class and tag key, so a drawing token is never accepted at a kiosk and a gate card never resolves as a drawing. A signed-out scan shows a sign-in prompt only, for every target kind and for printed drawings too: no drawing number, no status, no target name. A signed-in scan shows the target only if the policy service allows it (role and project access), and an authenticated response is always a superset of the anonymous one. A revoked, expired, unknown or malformed token gets one uniform response: same status, same body, and a minimum response latency. The resolver uses its own narrow database role and rate limits in the resolver, and every response is `no-store`. Tokens are revoked with `qr_code:revoke` and reissued rather than edited. The unit QR for occupant defect reporting stays a sign-in prompt only: **pending owner decision (occupant defect reporting)** | Security test, resolver tenant-isolation test (AC-52, AC-53) |
 | R-25 | A signature binds user, record, document hash, time and method. Editing the record after signature invalidates the signature and requires a new one | Unit test |
@@ -754,6 +808,16 @@ stateDiagram-v2
 | R-52 | Maker-checker for a manual attendance event. The approver of a manual event (`attendance_event:approve`) must not be the user who recorded it. A self-approval is refused with the existing forbidden error (`403` `FORBIDDEN`), not a new code, and is audited | Policy test (AC-64) |
 | R-53 | Maker-checker for a payment. The approver of a payment (`payment:approve`) must not be the user who created it. A self-approval is refused with the existing forbidden error (`403` `FORBIDDEN`) and is audited | Policy test (AC-65) |
 | R-54 | Separation of duties. The policy service enforces and audits these maker-checker pairs, and each refusal is `403` `FORBIDDEN`: `taxinvoice:cancel` (the creator of the invoice cannot approve its cancellation, spec 07 3.3), `journal:approve` (the preparer cannot approve, spec 07 3.3), `trn:override` (needs a reason and a second approver, and the overrider is not the `vendorinvoice:capture` user, spec 07 R-17), `wir:inspect` (not the person who raised the WIR, spec 04 3.4), `ncr:close` (not the person who raised the CAPA, spec 04 3.4), `attendance_event:approve` (R-52) and `payment:approve` (R-53) | Policy test for each pair (AC-66) |
+| R-55 | Every party type belongs to exactly one party class, and `participant.party_class` is derived from `party_type` and never written. The default type of each class is `lead_consultant` (consultant), `main_contractor` (contractor), `domestic_subcontractor` (subcontractor) and the class id itself otherwise. Old ids `consultant`, `contractor` and `subcontractor` migrate to the default type | Constraint test and migration test |
+| R-56 | One organisation may hold several participants on one project. A user acts as exactly one participant per request, chosen from the participants their memberships allow, and the server checks it. The dashboard, My Work and permissions follow the chosen participant | Cross-participant test |
+| R-57 | A nominated subcontractor participant needs `nominated_by_participant_id` (a participant of class `developer`) and, once Active, `contracted_by_participant_id` (a participant of class `contractor`). Every other appointment needs `appointed_by_participant_id`, a participant of the same project, with no cycle | Constraint and lifecycle tests |
+| R-58 | A party type may only narrow the ceiling of its class (section 3.4.5). A role template that lists a type grants nothing outside the ceiling of that type | Generator test |
+| R-59 | Every commercial record carries `contract_id` (spec 05 contracts, payment applications, IPCs, variations, EoT claims, back-charges, final accounts, and spec 07 invoices, payments and retention on them). A contract has exactly two contracting `contract_party` rows (`employer`, `contractor`) and zero or more role rows. A deferred constraint trigger enforces the two | Constraint test |
+| R-60 | A contract-scoped record is visible only to a participant with a `contract_party` row on its contract, and only if the user holds the permission. There is no administrator bypass | Cross-contract test (ADR-0005 Amendment 4) |
+| R-61 | Upstream parties do not see downstream terms. The client never reads main contractor to domestic subcontractor prices. The nominated subcontractor exception is in section 4.6 and needs the owner's confirmation | Cross-contract test |
+| R-62 | A record-only participant has no `user` rows, no `project_member` rows and no sessions. Its records are entered by project team members, with a "received from" reference to the participant | Constraint test |
+| R-63 | A dashboard widget needs every permission it declares. The landing dashboard is the party-type template minus every widget the user cannot use. Personalisation never adds a widget beyond the user's permissions | Widget permission test |
+| R-64 | The project picker lists every project of the identity, each with the user's party type. It is built from `tenants_for_identity()` and the user's own participants in each tenant, and it never reads directory data across tenants | Picker test |
 
 ### 6.6 Business calendars and working days
 
@@ -897,7 +961,12 @@ Field needs: large touch targets for gloves, high-contrast mode for sunlight, ca
 
 ### 8.8 Dashboards and scheduled reports (U-10)
 
-See section 9.
+See section 9 for outputs. **Landing rules (R-63, R-64):**
+
+- **One engine, one template per party type.** Each party type has a default dashboard: a list of widgets, each declaring the permission or permissions it needs and the data scope it reads (the widget catalogue and the per-type lists are in `docs/product/PARTIES.md`, sections 2 and 3). The landing dashboard is that template filtered by the user's effective permissions. A user who loses a permission loses the widget at the next permission refresh (R-21).
+- **Personalisation stays inside permissions.** A user may reorder, hide or add widgets from the catalogue, only those their permissions allow. Shared dashboards (`dashboard:share`) are filtered per viewer.
+- **Project picker.** After login the picker lists every project the identity participates in, built from `tenants_for_identity()` (ADR-0005 Amendment 1) and the user's participants in each tenant, with the party type per project (and the organisation if the user belongs to several). A user with several participants on one project switches between them (R-56). The last choice is remembered per project. A project where the user has only a record-only party shows nothing, because record-only parties have no logins (R-62).
+- **Financial widgets** use `CON` scope (section 4.6). A user who sees a contract widget sees only the contracts their participant is a party to.
 
 ### 8.9 Drawing pins and QR codes (platform parts of U-05 and U-06)
 
@@ -1152,6 +1221,12 @@ Platform rules for AI (ADR-0008): requests run as the calling user, so the permi
 - **AC-64 (manual attendance event checker)** Given a manual attendance event recorded by user A, when user A tries to approve it, then the API returns `403` with code `FORBIDDEN` and an audit event is written. Given a different user with `attendance_event:approve`, then the approval succeeds (R-52).
 - **AC-65 (payment checker)** Given a payment created by user A, when user A tries to approve it, then the API returns `403` with code `FORBIDDEN` and an audit event is written. Given a different user with `payment:approve`, then the approval succeeds (R-53).
 - **AC-66 (separation of duties)** Given each pair in R-54, when the same user tries to make and check (for example the user who created a tax invoice tries to approve its cancellation, or the user who raised a WIR tries to inspect it), then the API returns `403` with code `FORBIDDEN` and an audit event is written. Given a different user with the checker permission, then the action succeeds (R-54).
+- **AC-67 (party class and type)** Given a participant with party type `pmc`, when the participant row is read, then `party_class` is `consultant`. Given a migrated row with the old id `contractor`, then its type is `main_contractor`. Given a role template that grants a type something outside its narrowed ceiling, when the generator runs, then it fails (R-55, R-58).
+- **AC-68 (several appointments)** Given one organisation that is both `lead_consultant` and `supervision_consultant` on a project, when its user switches participant, then the dashboard, My Work and permissions change with the chosen participant, and a second row with the same type is rejected (R-22, R-56).
+- **AC-69 (nominated subcontractor)** Given a nomination by the client, when the main contractor contracts it, then `contracted_by_participant_id` is set, the subcontract has two contracting `contract_party` rows, and the organisation can accept the invitation. A nomination never contracted ends with `not_contracted` (R-57).
+- **AC-70 (contract scope)** Given two contracts on one project, when a participant that is a party to only one requests the other contract's IPC by path id, then the API returns `404 NOT_FOUND`, by body reference `422 REFERENCE_INVALID`, and an action it may not perform on a visible record returns `403 FORBIDDEN`. The client's participant cannot read any record of a subcontract between the main contractor and a domestic subcontractor. A tenant administrator who is not on the contract cannot read it either (R-59 to R-61).
+- **AC-71 (record-only party)** Given an `authority` participant, when an administrator tries to create a `project_member` for it, then the request is rejected. Its permit and NOC records are created by project team members with a "received from" reference (R-62).
+- **AC-72 (landing dashboard)** Given each party type, when a user lands on a project, then the dashboard contains only the type's template widgets whose permissions the user holds, and a user with two participants on the project sees the picker with the party type of each (R-63, R-64).
 
 ## 13. Open questions
 

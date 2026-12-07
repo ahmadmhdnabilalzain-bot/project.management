@@ -381,3 +381,116 @@ Follow-ups for the spec-edit pass: spec 05 Q-T12 records this decision.
 - **Positive:** no new tenancy concept. A JV uses the same organisation, participant and grant mechanics as any other party.
 - **Negative:** partners' data sits in the lead partner's tenant, under the lead's tenant key and administrators. A partner that cannot accept that needs a different host tenant, which is an administrative choice and not a code path.
 - **Revisit when:** a customer needs a venture-owned tenant with its own keys and its own administrators.
+
+### Amendment 4: party classes and types, appointments and contract-scoped visibility (class `CON`) (2026-12-07)
+
+This amendment records the v2 party model (ledger L-038, spec 01 sections 3.4.5, 4.2, 4.6 and 5.5, `docs/product/PARTIES.md`). It changes no earlier text. It extends Amendment 2: the table classes TEN, WSH, GRT and PRV gain a fifth class, `CON`. (The brief asked for "Amendment 2", but Amendments 2 and 3 already exist, so this one is numbered 4.)
+
+#### Context
+
+The decision above names five party types. A UAE project has many more: a project management consultant, a cost consultant, an engineer of record, design sub-consultants, a supervision consultant, nominated and domestic subcontractors, testing laboratories, a commissioning agent, authorities, an escrow bank and a facilities-management operator. They differ in what they may do, in what they may see and in how they are appointed. Amendment 2 separates parties by **organisation** (`app.party_org_id`), which is too coarse for commercial data: one organisation can hold two appointments on a project, and the client must not see a main contractor's subcontract prices even though the client is a participant.
+
+#### Decision
+
+**1. Class and type.** Keep the five ids as **party classes** and add `verifier`, `financier`, `authority` and `operator`. A class carries the permission ceiling (spec 01 section 3.4.1). A **party type** belongs to exactly one class, inherits its ceiling and may only narrow it. The type is stored on `participant.party_type`, and `participant.party_class` is derived from it. Specialisms and authority kinds are attributes. The old ids `consultant`, `contractor` and `subcontractor` migrate to the default types `lead_consultant`, `main_contractor` and `domestic_subcontractor`. This changes the sentence "participants with a party type (developer, consultant, contractor, subcontractor, supplier)" in the Decision above to "with a party type that belongs to a party class".
+
+**2. Appointment.** The type lives on `participant` (per project), never on the organisation alone. An organisation may hold several participants on one project. `participant` gains `appointed_by_participant_id`, `nominated_by_participant_id` and `contracted_by_participant_id`, an `access_mode` (`user` or `record_only`) and an appointment end. A nominated subcontractor is nominated by the client and contracted by the main contractor. Spec 01 section 5.5 defines the lifecycle. This reconciles spec 01 R-22 (unique per project on organisation and type, not on organisation alone).
+
+**3. A new session variable.** A user acts as one participant per request. The resolver sets **`app.participant_id`** next to the three variables of Amendment 2, with `set_config(name, value, true)` inside the transaction and under the same rules: the value comes from the caller's memberships and a header or body value is never trusted. `app.party_org_id` stays and is set from the participant's organisation, so Amendment 2 policies are unchanged.
+
+**4. Class `CON`, contract-scoped.**
+
+| Class | Holds | Database predicate |
+| --- | --- | --- |
+| CON, contract-scoped | Commercial records of one contract: spec 05 contracts, payment applications, IPCs, variations, EoT claims, back-charges, final accounts, and spec 07 invoices, payments and retention on them. Every row has `contract_id` | WSH predicate plus membership in `contract_party` for `app.participant_id` (SQL below) |
+
+A contract has **exactly two contracting participants** (`employer` and `contractor`) and zero or more roles (`engineer`, `pmc`, `pqs`, `administrator`). A user sees a record of the contract only if their participant has a `contract_party` row on it **and** the policy service allows the action. There is no administrator bypass. Upstream parties do not see downstream terms.
+
+```sql
+CREATE TABLE contract_party (
+  tenant_id      uuid NOT NULL,
+  project_id     uuid NOT NULL,
+  contract_id    uuid NOT NULL,
+  participant_id uuid NOT NULL,
+  role           text NOT NULL CHECK (role IN
+                   ('employer', 'contractor', 'engineer', 'pmc', 'pqs', 'administrator')),
+  PRIMARY KEY (tenant_id, contract_id, participant_id, role)
+);
+CREATE INDEX contract_party_participant_idx
+  ON contract_party (tenant_id, participant_id, contract_id);
+CREATE UNIQUE INDEX contract_party_contracting_uq
+  ON contract_party (tenant_id, contract_id, role) WHERE role IN ('employer', 'contractor');
+-- RLS: FORCE; one permissive WSH policy (tenant_id and project_id equal their variables).
+-- pm_app holds SELECT only. INSERT, UPDATE and DELETE are not granted.
+-- A deferred constraint trigger fails the commit if a contract has no employer row or no contractor row.
+
+-- CON table, for example an IPC:
+CREATE POLICY contract_isolation ON ipc
+  AS RESTRICTIVE FOR ALL
+  USING (
+        tenant_id  = nullif(current_setting('app.tenant_id',  true), '')::uuid
+    AND project_id = nullif(current_setting('app.project_id', true), '')::uuid
+    AND EXISTS (
+          SELECT 1 FROM contract_party c
+           WHERE c.tenant_id      = ipc.tenant_id
+             AND c.contract_id    = ipc.contract_id
+             AND c.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid)
+  )
+  WITH CHECK (
+        tenant_id  = nullif(current_setting('app.tenant_id',  true), '')::uuid
+    AND project_id = nullif(current_setting('app.project_id', true), '')::uuid
+  );
+
+CREATE INDEX ipc_contract_idx ON ipc (tenant_id, contract_id);
+
+CREATE FUNCTION add_contract_party(p_contract_id uuid, p_participant_id uuid, p_role text)
+  RETURNS void
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+  v_tenant_id  uuid := nullif(current_setting('app.tenant_id',  true), '')::uuid;
+  v_project_id uuid := nullif(current_setting('app.project_id', true), '')::uuid;
+BEGIN
+  IF v_tenant_id IS NULL OR v_project_id IS NULL THEN
+    RAISE EXCEPTION 'tenant and project context is required';
+  END IF;
+  -- The caller must already be a contracting party of this contract, or the contract is new
+  -- and has no rows yet. The function also checks that the participant belongs to this project.
+  INSERT INTO public.contract_party (tenant_id, project_id, contract_id, participant_id, role)
+  VALUES (v_tenant_id, v_project_id, p_contract_id, p_participant_id, p_role);
+END
+$$;
+REVOKE ALL ON FUNCTION add_contract_party(uuid, uuid, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION add_contract_party(uuid, uuid, text) TO pm_app;
+```
+
+- The membership table is class WSH in effect (it is access metadata), so a participant can read the contract rows it needs for its own policy. It lists participants and roles, never amounts.
+- Writes go through `SECURITY DEFINER` functions with `search_path = pg_catalog, pg_temp`, `EXECUTE` revoked from `PUBLIC`, the transaction's tenant and project (no tenant argument), a check that the participant belongs to the project, and an audit event in the same transaction. A removal function mirrors it. Ending an appointment removes its roles in the same transaction.
+- The policy compares `uuid` values with plain equality, which is leakproof (Amendment 2). The semi-join uses `contract_party_participant_idx`.
+- Foreign keys from CON tables to `contract_party` and to the contract are composite and include `tenant_id`, as Amendment 2 requires.
+- If a CON list query misses its performance budget, the table moves to GRT with its reason recorded in the registry. The performance gate of Amendment 2 applies to CON tables too.
+
+**5. Where the data lives.** Contract records belong to the **project's host tenant**, so they are tenant-scoped like every other row. Each organisation's own books (payroll, accounting, tax, margins; specs 06 and 07) live in that organisation's **own tenant**, or as PRV rows owned by its organisation when it has none. The two sides meet through exports and projections, the pattern of Amendment 3 (partner statement). **No database read joins a party's own tenant to the host tenant** (Amendment 1).
+
+**6. Exceptions, marked for the owner.**
+
+- **Nominated subcontractor (proposed, owner to confirm).** The client sees the nomination, the NSC contract sum, the amounts certified for the NSC inside the main contractor's IPC and the evidence-of-payment status, but not the full main contractor to NSC account. This is implemented as a projection row (class WSH or a CON row on the main contract), never as a role on the subcontract. **UNVERIFIED:** the FIDIC 1999 Red Book clause 5 position (5.3 payments and 5.4 evidence of payments). The clause structure is confirmed, the wording was not read because FIDIC texts are paid.
+- **Escrow bank.** In R1 the bank is a record-only participant. When it gets read-only access it sees only the milestone and progress certificates submitted for escrow release, through a projection. **UNVERIFIED:** the article-level duties of Dubai Law No. (8) of 2007 and of the Abu Dhabi escrow law (Law No. 3 of 2015, amended by Law No. 2 of 2025). Counsel confirms them.
+- **Record-only parties** (authorities, the escrow bank, and in R1 testing laboratories and TPI agencies) have no `user`, `project_member` or session rows. Their records are entered by the project team.
+
+**7. Limits we accept.** A host-tenant database operator can read CON rows, as with every other row of the tenant (Amendment 2, section 7). When confidentiality of subcontract prices from the client matters most, the main contractor hosts the project, or a later ADR adds per-contract field encryption. Escrow and NSC visibility need the owner's confirmation.
+
+**8. Migration and test obligations.**
+
+- A migration that creates a CON table declares the class in the registry, adds `contract_id NOT NULL`, the restrictive policy and the index `(tenant_id, contract_id)`, and grants the minimum rights to `pm_app`. Existing tables follow expand and contract: add `contract_id` nullable, backfill, then `NOT NULL`, then the policy.
+- The `participant` migration adds `party_type` nullable, backfills the default type from the old column, then makes it `NOT NULL`. `party_class` is a generated column. The unique key changes to `(project_id, organisation_id, party_type, specialism, authority_kind)` with nulls treated as equal.
+- The fitness test adds: every CON table has `contract_id`, the restrictive policy references `app.participant_id` and `contract_party`, no policy contains `OR`, and `pm_app` has no write grant on `contract_party`.
+- A **cross-contract matrix** test: three contracts on one project (client to main contractor, main contractor to domestic subcontractor, client to cost consultant), each participant tries select, insert, update and delete on each, and the expected rows and errors (`404`, `422`, `403`) are asserted. A pooling test runs it under PgBouncer transaction pooling with one server connection. A test proves that a tenant administrator who is not on a contract cannot read it.
+
+#### Consequences
+
+- **Positive:** the client cannot read downstream subcontract prices even by id. One organisation can hold several appointments. A mechanical, testable rule covers every commercial table.
+- **Negative:** a fourth session variable, one semi-join on commercial lists, and a membership table to keep in step with appointments.
+- **Follow-ups:** the spec-edit pass for specs 02 to 07 (list in `docs/product/PARTIES.md` section 6). The policy generator reads the nine class columns. The registry gains the class `CON`.
+- **Revisit when:** the performance gate fails, the owner rules differently on the NSC or escrow exceptions, or per-contract encryption is required.
