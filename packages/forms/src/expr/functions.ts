@@ -1,7 +1,8 @@
 import type { Value } from './ast.js';
+import { formatCivilDate, MAX_EPOCH_DAY, MIN_EPOCH_DAY, parseCivilDate } from './civil-date.js';
 import { EXPR_ERROR_CODES, ExprError } from './errors.js';
 import type { ExprLimits } from './limits.js';
-import { asCondition, asList, asNumber, asText, finite, isAnswered } from './values.js';
+import { asCondition, asList, asNumber, asText, finite, isAnswered, typeError } from './values.js';
 
 /** What a whitelisted function may use. It cannot reach anything else. */
 export interface FnContext {
@@ -72,6 +73,17 @@ function describeLength(value: Value): number | null {
   });
 }
 
+/** A civil date argument as days since 1970-01-01. Null when unanswered, an error when malformed. */
+function asEpochDay(value: Value, context: string): number | null {
+  const text = asText(value, context);
+  if (text === null) return null;
+  const epochDay = parseCivilDate(text);
+  if (epochDay === undefined) throw typeError('a civil date (YYYY-MM-DD)', text, context);
+  return epochDay;
+}
+
+const MAX_DAY_OFFSET = 4_000_000;
+
 const WHITELIST: Readonly<Record<string, ExprFn>> = {
   abs: eager(1, 1, (args) => {
     const x = asNumber(arg(args, 0), 'abs');
@@ -114,6 +126,41 @@ const WHITELIST: Readonly<Record<string, ExprFn>> = {
     if (list === null) return null;
     ctx.charge(list.length);
     return list.filter((item) => item !== null).length;
+  }),
+  avg: eager(1, 1, (args, ctx) => {
+    const xs = answeredNumbers(arg(args, 0), 'avg', ctx);
+    if (xs === null || xs.length === 0) return null;
+    return finite(xs.reduce((total, x) => total + x, 0) / xs.length, 'avg');
+  }),
+  count_where: eager(2, 2, (args, ctx) => {
+    const subject = arg(args, 0);
+    const wanted = arg(args, 1);
+    if (wanted === null || Array.isArray(wanted)) return null;
+    if (!Array.isArray(subject)) return subject === wanted ? 1 : 0;
+    ctx.charge(subject.length);
+    return subject.filter((item) => item === wanted).length;
+  }),
+  date_diff_days: eager(2, 2, (args) => {
+    const later = asEpochDay(arg(args, 0), 'date_diff_days');
+    const earlier = asEpochDay(arg(args, 1), 'date_diff_days');
+    return later === null || earlier === null ? null : later - earlier;
+  }),
+  add_days: eager(2, 2, (args) => {
+    const start = asEpochDay(arg(args, 0), 'add_days');
+    const offset = asNumber(arg(args, 1), 'add_days');
+    if (start === null || offset === null) return null;
+    const target = start + offset;
+    if (
+      !Number.isInteger(offset) ||
+      Math.abs(offset) > MAX_DAY_OFFSET ||
+      target < MIN_EPOCH_DAY ||
+      target > MAX_EPOCH_DAY
+    ) {
+      throw new ExprError(EXPR_ERROR_CODES.range, 'add_days result is outside years 0001 to 9999', {
+        params: { function: 'add_days' },
+      });
+    }
+    return formatCivilDate(target);
   }),
   is_answered: eager(1, 1, (args) => isAnswered(arg(args, 0))),
   coalesce: eager(1, undefined, (args) => args.find((value) => isAnswered(value)) ?? null),

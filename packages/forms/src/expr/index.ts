@@ -16,3 +16,13 @@ export {
   type ExprLimits,
 } from './limits.js';
 export { parse } from './parser.js';
+export { collectRefs, orderByDependencies, type DependencyOrder, type RefUse } from './deps.js';
+export { formatCivilDate, isCivilDate, parseCivilDate } from './civil-date.js';
+export {
+  checkExpr,
+  describeType,
+  resultFits,
+  type ExprScope,
+  type ExprType,
+  type ScalarType,
+} from './typecheck.js';
