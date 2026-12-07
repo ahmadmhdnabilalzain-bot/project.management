@@ -23,11 +23,14 @@ export function Card({
   return (
     <Container
       aria-labelledby={title ? titleId : undefined}
-      className={cx('rounded-card border border-line bg-surface p-4 shadow-xs', className)}
+      className={cx(
+        'rounded-card border border-card-line bg-surface px-4 py-4 text-text shadow-elev-1 md:px-6',
+        className,
+      )}
     >
       {title && (
         <div className="mb-3 flex items-center justify-between gap-3">
-          <Heading level={headingLevel} id={titleId} className="text-lg font-semibold">
+          <Heading level={headingLevel} id={titleId} className="text-lg">
             {title}
           </Heading>
           {actions}

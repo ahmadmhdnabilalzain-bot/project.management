@@ -13,7 +13,7 @@ export function DemoBanner() {
   return (
     <aside
       aria-label={t('demoBanner.label')}
-      className="sticky top-0 z-30 bg-amber-300 px-4 py-1 text-center text-sm font-semibold text-black"
+      className="sticky top-0 z-30 border-b border-attention-line bg-attention-tint px-4 py-1 text-center text-sm font-medium text-attention"
     >
       {t('demoBanner.text')}
     </aside>

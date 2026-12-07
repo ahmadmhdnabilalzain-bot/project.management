@@ -1,11 +1,11 @@
 import { useEffect } from 'react';
-import { useTranslation } from 'react-i18next';
+import { documentTitle } from '../brand';
+import { useLanguage } from '../i18n/use-language';
 
-/** Sets `<title>` to "Page — App name" (WCAG 2.4.2) and keeps it in step with the language. */
+/** Sets `<title>` to "Page · MubinFlow" (WCAG 2.4.2) and keeps it in step with the language. */
 export function useDocumentTitle(page: string): void {
-  const { t } = useTranslation('common');
-  const appName = t('appName');
+  const language = useLanguage();
   useEffect(() => {
-    document.title = `${page} — ${appName}`;
-  }, [page, appName]);
+    document.title = documentTitle(language, page);
+  }, [page, language]);
 }

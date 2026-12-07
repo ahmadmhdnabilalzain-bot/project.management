@@ -19,10 +19,10 @@ export interface ControlProps {
 }
 
 export const controlClass =
-  'block min-h-10 w-full rounded-control border bg-surface px-3 py-2 text-base text-ink placeholder:text-ink-muted disabled:cursor-not-allowed disabled:bg-surface-muted';
+  'block min-h-11 w-full rounded-control border bg-surface px-3 py-2 text-base text-text placeholder:text-text-muted disabled:cursor-not-allowed disabled:border-divider-strong disabled:bg-disabled-bg disabled:text-disabled-text';
 
 export function controlBorderClass(hasError: boolean): string {
-  return hasError ? 'border-danger-700' : 'border-line-strong';
+  return hasError ? 'border-critical' : 'border-border';
 }
 
 /**
@@ -49,16 +49,16 @@ export function Field({
 
   return (
     <div className={cx('flex flex-col gap-1', className)}>
-      <label htmlFor={controlId} className="text-sm font-medium text-ink">
+      <label htmlFor={controlId} className="text-sm font-medium text-text">
         {label}
         {required && (
-          <span aria-hidden="true" className="ms-1 text-danger-700">
+          <span aria-hidden="true" className="ms-1 text-critical">
             *
           </span>
         )}
       </label>
       {hint && (
-        <p id={hintId} className="text-sm text-ink-muted">
+        <p id={hintId} className="text-sm text-text-muted">
           {hint}
         </p>
       )}
@@ -68,7 +68,7 @@ export function Field({
         'aria-invalid': error ? true : undefined,
         required: required ? true : undefined,
       })}
-      <p id={errorId} aria-live="polite" className={error ? 'text-sm text-danger-700' : undefined}>
+      <p id={errorId} aria-live="polite" className={error ? 'text-sm text-critical' : undefined}>
         {error}
       </p>
     </div>
