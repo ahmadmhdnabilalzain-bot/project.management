@@ -46,9 +46,10 @@ A blocker is **site status** (L-039): who is stopped, by whom, where, since when
 | `blocked_org_id` | uuid | The organisation that cannot proceed |
 | `blocking_org_id` | uuid | The responsible organisation. CHECK `blocked_org_id <> blocking_org_id` |
 | `proxy_org_id` | uuid NULL | Required when the blocking organisation is a record-only party (an authority, a lab, a master developer, L-040, L-042 to L-044). The participant that maintains that party's records (the main contractor) acts for it. NOT NULL then, enforced by the application from `ParticipantDirectory`, and by a CHECK that `proxy_org_id <> blocking_org_id` |
-| `reason_category` | text | CHECK in `preceding_work`, `information_missing`, `approval_pending`, `inspection_pending`, `permit_or_noc`, `material`, `manpower_or_equipment`, `third_party`, `safety_hold`, `other` |
-| `cause_class` | text | Who caused the delay (L-045). CHECK in `developer`, `consultant`, `contractor`, `subcontractor`, `supplier`, `authority`, `weather`, `unknown`. For a blocker it is derived at raise from the blocking organisation's party class (the participant's class). When the blocking party is a record-only authority it is `authority`. `weather` is for delay records that have no blocking organisation (section 2.7). It is **evidence of cause only**: it never decides who is entitled to time or money. That is decided in the EOT record, never by the blocker |
-| `cause_authority_kind` | text NULL | Required when `cause_class = 'authority'`. CHECK in `municipality`, `civil_defence`, `utility`, `telecom`, `planning_or_free_zone`, `roads_transport`, `security_regulator`, `land_department` (the authority kinds of PARTIES and the lifecycle research, for example a municipality, civil defence or a utility such as DEWA). Derived from the authority participant's `authority_kind` at raise |
+| `reason_category` | text | CHECK in `preceding_work`, `information_missing`, `approval_pending`, `inspection_pending`, `permit_or_noc`, `material`, `manpower_or_equipment`, `third_party`, `safety_hold`, `other`. No link is intended between `reason_category = 'permit_or_noc'` and `cause_class = 'authority'`: a permit that the contractor failed to apply for is caused by the contractor, and the class follows the blocking participant, not the reason |
+| `cause_class` | text | Who caused the delay (L-045, canonical set ruled by the leader). CHECK in `owner`, `consultant`, `main_contractor`, `mep_contractor`, `subcontractor`, `supplier`, `authority`, `neutral`, `unknown`. `owner` covers the owner and the developer, which are one party type. A **blocker** takes it from the blocking participant's party type (the mapping in section 2.2a). `neutral` is never a blocker's class: a blocker always has a blocking organisation (CHECK `cause_class <> 'neutral'`). It is **evidence of cause only**: it never decides who is entitled to time or money. That is decided in the EOT record, never by the blocker |
+| `cause_authority_kind` | text NULL | Required when `cause_class = 'authority'` and NULL otherwise (CHECK). CHECK in `municipality`, `civil_defence`, `utility`, `telecom`, `planning_or_free_zone`, `roads_transport`, `security_regulator`, `land_department` (the authority kinds of PARTIES and the lifecycle research, for example a municipality, civil defence or a utility such as DEWA). Derived from the authority participant's `authority_kind` at raise |
+| `neutral_cause` | text NULL | NULL unless `cause_class = 'neutral'`, then required (CHECK): `weather`, `force_majeure`, `other`. Present on the column set so a blocker and a delay record share one definition. It is always NULL on a blocker |
 | `title_en`, `title_ar` | text | S0, at least one non-blank. Used in work items and notifications |
 | `description`, `lang` | text | Free text under the no-price rule (section 2.4) |
 | `location_id` | uuid NULL | An `lbs` node |
@@ -83,13 +84,49 @@ Soft delete only for a never-raised draft, which does not exist (a blocker is cr
 
 ### 2.2a Cause class and the owner's delay view (L-045)
 
-Each blocker and each delay record (the daily-log hindrance, design 03 section 2.4) carries a cause class, so the owner's dashboard shows who caused each delay: a party (developer, consultant, contractor, subcontractor, supplier), an authority (with its kind), neutral weather, or unknown. Three rules:
+Each blocker and each delay record (the daily-log hindrance, design 03 section 2.4) carries a cause class, so the owner's dashboard shows who caused each delay. The canonical set is `owner`, `consultant`, `main_contractor`, `mep_contractor`, `subcontractor`, `supplier`, `authority`, `neutral`, `unknown`. A `neutral` cause carries `neutral_cause` = `weather`, `force_majeure` or `other`. There is no `mixed` value: concurrent causes are separate rows with overlapping times, and a total by cause class is never summed across classes. Rules:
 
-1. The class is data about the cause. A blocker whose cause is `authority` or `weather` blames no participant and gives nobody a right to time or money. Whether a delay entitles anyone to time is decided in the EOT record (the variations and EOT design, R1), never by the blocker or the hindrance.
-2. For a blocker the class is derived from the blocking organisation (its participant's class, or `authority` with the kind from its `authority_kind` attribute). A user may correct it with `blocker:edit` on the blocked side while the blocker is open, with a note (a `redated`-style update, audited). It is not free text.
-3. `weather` appears on delay records that have no blocking organisation, which are the weather hindrances of the daily log. A blocker always has a blocking organisation, so its class is never `weather`, and a weather stoppage is never raised as a blocker.
+1. The class is data about the cause. A delay whose cause is `authority` or `neutral` blames no participant and gives nobody a right to time or money. Whether a delay entitles anyone to time is decided in the EOT record (the variations and EOT design, R1), never by the blocker or the hindrance.
+2. For a blocker the class is derived at raise from the blocking participant's party type (mapping below, held as one constant in `packages/contracts`). A user may correct it with `blocker:edit` on the blocked side while the blocker is open, with a note (an audited update). It is not free text and cannot become `neutral`.
+3. `neutral` appears on delay records that have no blocking organisation, which are the weather and force-majeure hindrances of the daily log. A blocker always has a blocking organisation, so its class is never `neutral`, and a weather stoppage is never raised as a blocker.
 
-The owner's view reads `Blockers.summary` (`byCauseClass`) for blockers and `SiteReportInputs.hindrances` (`byCauseClass`) for daily-log delays. Both are viewer scoped.
+| Blocking participant type | `cause_class` |
+| --- | --- |
+| `developer`, `pmc`, `cost_consultant` (the owner side) | `owner` |
+| `lead_consultant`, `design_subconsultant`, `supervision_consultant` | `consultant` |
+| `main_contractor`, `enabling_contractor` | `main_contractor` |
+| the MEP contractor type (a contractor the owner appoints directly for the MEP package) | `mep_contractor` |
+| `nominated_subcontractor`, `domestic_subcontractor` | `subcontractor` |
+| `supplier`, `manpower_agency` | `supplier` |
+| `authority` (any kind) | `authority`, with `cause_authority_kind` from its `authority_kind` |
+| any other record-only party (laboratory, TPI agency, insurer, bank, master developer) | `unknown`, until a user corrects it |
+
+The owner's view reads `Blockers.summary` (`byCauseClass`, filterable by `neutralCause`) for blockers and `SiteReportInputs.hindrances` (`byCauseClass`) for daily-log delays. Both are viewer scoped.
+
+### 2.2b Subject class: WSH and GRT blockers (R9)
+
+The base table `blockers` holds blockers whose **subject** (the record in `source_ref_type`) is WSH. A blocker whose subject is a GRT record lives in the sibling table `grt_blockers`, with the same columns, class GRT (`record_type = 'blocker'`), and a restrictive policy that carries the subject's grant policy. Each allow-listed source type declares its class once, in the registry that the fitness test reads:
+
+| `source_ref_type` | Subject class | Blocker table |
+| --- | --- | --- |
+| `dsr_section` | WSH | `blockers` |
+| `inspection_request` | WSH | `blockers` |
+| `permit` | WSH | `blockers` |
+| `hold_point` | WSH | `blockers` |
+| `snag` | WSH | `blockers` |
+| `submittal` | GRT | `grt_blockers` |
+| `rfi` | GRT | `grt_blockers` |
+| `drawing_revision` | GRT | `grt_blockers` |
+| `minutes_item` | GRT | `grt_blockers` |
+| `meeting_action` | GRT | `grt_blockers` |
+
+The classes come from the designs that own the subjects (documents: submittal, RFI and drawing revision GRT, permit WSH; quality: inspection request, hold point and snag WSH; meetings: minutes item and action GRT). A source type with a different class in its owning design must change this table in the same PR.
+
+**How a GRT blocker is protected.** The raiser must hold a grant on the subject, so a subject that the caller cannot see is `422 REFERENCE_INVALID`. At raise the Blockers service writes grants on the blocker through `grantRecordParty`: `copy` to every organisation that holds a grant on the subject, and `addressee` and `copy` to the blocked, blocking and proxy organisations and to the oversight organisations of section 3 (they receive the blocker's S0 title and fields, never the subject's content, which stays under the subject's own policy). A later change to the subject's grants reaches the blocker through a consumer of the tenancy grant-change event (event request in section 11.3). The sibling `grt_blocker_updates` is a family child.
+
+**Reads.** All reads, lists, counts, search hydration and the port go through the view `blockers_all`, a `security_invoker` `UNION ALL` of `blockers` and `grt_blockers`, so each branch applies its own policies as the caller. Writes go to the table that the registry names for the source type. A convergent raise, the unique index and every acceptance test run against both branches.
+
+**Fitness tests.** (1) Every allow-listed source type has a declared class, and the build fails if one does not. (2) The declared class equals the class that the registry records for the subject's table, so a type that moves from WSH to GRT fails until this table changes. (3) A raise for a WSH subject writes only `blockers`, and one for a GRT subject writes only `grt_blockers`, with the grants above. (4) The view `blockers_all` is `security_invoker` (a test reads it as an organisation that holds no grant and gets no `grt_blockers` row).
 
 ### 2.3 `blocker_updates` (WSH, append-only)
 
@@ -108,8 +145,10 @@ A **CON record's link to a blocker** (a variation or an EOT claim that arises fr
 
 | Table | Class | Notes |
 | --- | --- | --- |
-| `blockers` | WSH | Section 2.2 |
-| `blocker_updates` | WSH | Append-only |
+| `blockers` | WSH | Section 2.2. WSH-subject blockers |
+| `grt_blockers` | GRT | Section 2.2b. GRT-subject blockers, with the same columns |
+| `grt_blocker_updates` | GRT | Family child of `grt_blockers` |
+| `blocker_updates` | WSH | Append-only. Updates of WSH-subject blockers |
 
 ### 2.6 A convergent raise must not reveal a hidden blocker
 
@@ -148,7 +187,7 @@ Location scope (A4) and trade (A3) narrow what a user sees inside an organisatio
 | AC-B6 | Each free-text field the guard covers refuses an amount with `MONEY_IN_TEXT` and creates or changes no row: `title_en`, `title_ar`, `description`, the `note` of every `blocker_updates` row (acknowledge, re-date, reassign, resolve, confirm, note), `cancel_reason`, the reassign `reason` and the not-ours reason. A test per field, plus a test that `50k lux` is accepted in each |
 | AC-B7 | Raising twice from the same source for the same blocking organisation returns the same blocker (convergent), under 20 parallel requests. A collision with a blocker the caller cannot see is indistinguishable from a hidden source (section 2.6) |
 | AC-B8 | A user removed from the project or a participant that leaves no longer sees the blocker. Its work items close within the ADR-0015 time |
-| AC-B9 | The owner's dashboard read returns the blocker's `causeClass` and, for an authority, its kind. A blocker against a record-only authority has class `authority`, and its kind comes from the participant. No response field says that the cause entitles anyone to time or money |
+| AC-B9 | The owner's dashboard read returns the blocker's `causeClass` and, for an authority, its kind. A blocker against a record-only authority has class `authority`, and its kind comes from the participant. A blocker against an MEP contractor has class `mep_contractor`. A blocker can never carry `neutral`, and a hindrance with `neutral` needs a `neutralCause`. Two concurrent causes are two rows. No response field says that the cause entitles anyone to time or money |
 | AC-B10 | The assistant (L-048) reads blockers only through `GET /blockers`, `GET /blockers/{blockerId}` and `GET /blockers/summary`, running as the asking user. A blocker the user cannot see is absent from every assistant answer, count and citation. The row caps of section 6.1 hold |
 
 ## 4. State machine and permissions
@@ -195,7 +234,7 @@ The port is a platform service. Modules call it in their own transaction (`tx`).
 | `resolve(tx, input)` | A source module reports that the condition cleared | `input`: `blockerId` or `source`, `note?`. Only a module acting for the source of that blocker may call it. Sets `resolved` with basis `source_cleared`. Never closes it |
 | `canView(viewer, blockerIds)` | Batch visibility check | Returns the visible subset. Used by notifications, search hydration and My Work reads (ADR-0015 D5, ADR-0016) |
 | `listForActivity(viewer, { wbsNodeId?, locationId?, statuses?, limit })` | Blockers that touch an activity or a location | Returns S0 rows: id, ref, status, blocking and blocked organisation ids, `neededBy`, `impactLevel`. The look-ahead and the agenda read it. At most 100 rows |
-| `summary(viewer, { projectId, asOf, filters? })` | Counts for dashboards and the progress report | `{ open, lateAgainstNeededBy, byBlockingOrg[], byLocation[], byCauseClass[], oldestAgeDays }`. Counts cover only what the viewer may see (the count query takes the same visibility argument). It is a convenience. The visibility contract in section 3 is the rule, and a dashboard that shows only counts does not meet AC-B1 to AC-B3 |
+| `summary(viewer, { projectId, asOf, filters? })` | Counts for dashboards and the progress report | `{ open, lateAgainstNeededBy, byBlockingOrg[], byLocation[], byCauseClass[], oldestAgeDays }`, with an optional `neutralCause` filter on `byCauseClass`. Counts cover only what the viewer may see (the count query takes the same visibility argument). It is a convenience. The visibility contract in section 3 is the rule, and a dashboard that shows only counts does not meet AC-B1 to AC-B3 |
 
 ### 5.1 Sources
 
@@ -213,7 +252,7 @@ Base path `/v1/projects/{projectId}` (R5). JSON is camelCase (R1). Errors are `a
 
 | Method and path | Permission | Notes |
 | --- | --- | --- |
-| `GET /blockers` | `blocker:view` | Filters `role` (`blocked`, `blocking`, `all`), `status`, `blockingOrgId`, `blockedOrgId`, `locationId`, `wbsNodeId`, `neededBefore`, `sourceKind`, `late`, `causeClass`. Filtered by `BlockerVisibility` |
+| `GET /blockers` | `blocker:view` | Filters `role` (`blocked`, `blocking`, `all`), `status`, `blockingOrgId`, `blockedOrgId`, `locationId`, `wbsNodeId`, `neededBefore`, `sourceKind`, `late`, `causeClass`, `neutralCause`. Filtered by `BlockerVisibility` |
 | `POST /blockers` | `blocker:create` | Body as `raise`. `422 MONEY_IN_TEXT`, `422 REFERENCE_INVALID`, `422 BLOCKER_PROXY_REQUIRED`. A convergent repeat returns `200` with the existing record, only when the caller may view it (section 2.6) |
 | `GET /blockers/{blockerId}` | `blocker:view` | `404 NOT_FOUND` if hidden |
 | `PATCH /blockers/{blockerId}` | `blocker:edit` | `If-Match`. Which fields a caller may change depends on the side (section 4). `422 BLOCKER_NOT_OPEN` |
@@ -265,15 +304,15 @@ Titles are S0 (`ref` and `title_en` or `title_ar`). The module implements the `W
 
 | ID | Event | Trigger | Payload | Consumers |
 | --- | --- | --- | --- | --- |
-| EV-B1 | `blocker.raised.v1` | Raise | `blockerId`, `projectId`, `blockedOrgId`, `blockingOrgId`, `reasonCategory`, `locationId`, `wbsNodeId`, `neededBy`, `impactLevel`, `hasCost`, `causeClass`, `causeAuthorityKind`, `sourceKind` | Progress design (delay alerts), dashboards, spec 03 agenda |
-| EV-B2 | `blocker.status_changed.v1` | Any status change, a re-date, a reassignment, or becoming late | The same ids plus `status`, `expectedClearDate`, `escalationLevel`, `late`, `causeClass` | The same, spec 03 R2 delay chain |
+| EV-B1 | `blocker.raised.v1` | Raise | `blockerId`, `projectId`, `blockedOrgId`, `blockingOrgId`, `reasonCategory`, `locationId`, `wbsNodeId`, `neededBy`, `impactLevel`, `hasCost`, `causeClass`, `causeAuthorityKind`, `neutralCause` (always null for a blocker), `sourceKind` | Progress design (delay alerts), dashboards, spec 03 agenda |
+| EV-B2 | `blocker.status_changed.v1` | Any status change, a re-date, a reassignment, or becoming late | The same ids plus `status`, `expectedClearDate`, `escalationLevel`, `late`, `causeClass`, `neutralCause` | The same, spec 03 R2 delay chain |
 | E-03 | `work_item.upserted.v1`, `work_item.closed.v1` | Section 7.1 | As the map | My Work |
 
 EV-B1 and EV-B2 are not in INTEGRATION_MAP. They are requests for its next pass (section 11, EV-B). Consumed: E-02 (`workflow.sla_breached`, escalation notices and the `late` flag), E-07 (a removed participant: open blockers where it is the blocking organisation get a work item for the main contractor to reassign, those it raised stay), E-08 (project closed: read-only).
 
 **Notifications** go only through the ADR-0015 planner. There is no direct send. Classes: a raise notifies the blocking side (`assignment`) and the consultant and client oversight users who opted in (`activity`). A re-date, a reassignment and a resolution notify the blocked side (`outcome`). A reminder, an escalation and a late flag are `deadline`. `safety_hold` raises add `safety_critical` to the safety manager if one is a project member. Notification text carries the reference and the title, never the description. A recipient who cannot view the blocker at send time is suppressed.
 
-**Search (ADR-0016).** The `blocker` type is registered. Indexed text is S0 and S1: `ref`, `title`, `description`. Filter attributes: project, `blockedOrgId`, `blockingOrgId`, `ownerOrgId`, `proxyOrgId`, `causeClass`, `locationId`, `wbsNodeId`, `status`, `reasonCategory`, `impactLevel`, `neededBy`, `late`. The `view` policy compiles to those attributes (own organisation, or developer or consultant class, or main contractor), which the policy service declares.
+**Search (ADR-0016).** The `blocker` type is registered. Indexed text is S0 and S1: `ref`, `title`, `description`. Filter attributes: project, `blockedOrgId`, `blockingOrgId`, `ownerOrgId`, `proxyOrgId`, `causeClass`, `neutralCause`, `locationId`, `wbsNodeId`, `status`, `reasonCategory`, `impactLevel`, `neededBy`, `late`. The `view` policy compiles to those attributes (own organisation, or developer or consultant class, or main contractor), which the policy service declares.
 
 The covered fields are named once, here and in AC-B6: `blockers.title_en`, `blockers.title_ar`, `blockers.description`, `blockers.cancel_reason`, `blocker_updates.note`, and the request fields `reason` (reassign), `note` (resolve, confirm) and `reason` (not ours), which are stored in `blocker_updates.note`.
 
@@ -344,6 +383,7 @@ The leader accepted `blocker:view`, `blocker:create`, `blocker:edit`, `blocker:a
 | ID | Request |
 | --- | --- |
 | ER-B1 | **Accepted** by the leader: ADR-0014 gets a system `withdraw` with the reason code `source_cleared` for a module-driven closure |
+| EV-G | Request: the tenancy grant functions publish a thin grant-change event (`record_party_grant.changed.v1`: record type, record id, organisation, role, change kind) so `grt_blockers` follows its subject's grants (section 2.2b) |
 | EV-B | **Accepted:** EV-B1 `blocker.raised.v1` and EV-B2 `blocker.status_changed.v1` go into INTEGRATION_MAP with the payloads in section 8. Design 03's duplicate EV-7 is retired |
 
 ### 11.4 Dependencies
