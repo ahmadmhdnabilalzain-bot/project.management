@@ -853,7 +853,7 @@ class VariationTests(unittest.TestCase):
             with self.subTest(responsible):
                 def other(d: dict, r: str = responsible) -> None:
                     prov(d, VAR, "eot_claims")[0].update(responsible=r, neutral_cause=None)
-                    prov_item(d, VAR, "variations", "var-001").update(delay_responsible=r, neutral_cause=None)
+                    prov_item(d, VAR, "variations", "var-001").update(responsible=r, neutral_cause=None)
                 self.assertEqual([], [f for f in run(other) if f.rule == "SCHEMA"])
 
     def test_a_neutral_delay_names_its_neutral_cause(self) -> None:
@@ -865,8 +865,8 @@ class VariationTests(unittest.TestCase):
         self.assertIn("SCHEMA", rules(found))
 
     def test_only_a_delay_variation_names_a_responsible_party(self) -> None:
-        found = run(lambda d: prov_item(d, VAR, "variations", "var-002").update(delay_responsible="owner"))
-        self.assertTrue(has(found, "PROV-VARIATION", "delay_responsible"))
+        found = run(lambda d: prov_item(d, VAR, "variations", "var-002").update(responsible="owner"))
+        self.assertTrue(has(found, "PROV-VARIATION", "responsible"))
 
     def test_a_variation_is_on_the_main_contract(self) -> None:
         found = run(lambda d: prov_item(d, VAR, "variations", "var-001").update(contract="con-meadowlark"))

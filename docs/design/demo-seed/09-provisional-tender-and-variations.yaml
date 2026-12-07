@@ -89,7 +89,7 @@ provisional_variations:
       title: 'Dewatering and site recovery after the heavy rain stoppage'
       origin: 'contractor_request'
       cause: 'delay'
-      delay_responsible: 'neutral'
+      responsible: 'neutral'
       neutral_cause: 'weather'
       status: 'approved'
       has_cost: true
@@ -109,7 +109,7 @@ provisional_variations:
       title: 'Upgrade the lobby floor finish from porcelain to natural stone'
       origin: 'owner_request'
       cause: 'scope_change'
-      delay_responsible: null
+      responsible: null
       neutral_cause: null
       status: 'awaiting_owner'
       has_cost: true

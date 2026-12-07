@@ -1543,7 +1543,7 @@
                   "other"
                 ]
               },
-              "delay_responsible": {
+              "responsible": {
                 "enum": [
                   "owner",
                   "consultant",
@@ -1616,7 +1616,7 @@
               "title",
               "origin",
               "cause",
-              "delay_responsible",
+              "responsible",
               "neutral_cause",
               "status",
               "has_cost",

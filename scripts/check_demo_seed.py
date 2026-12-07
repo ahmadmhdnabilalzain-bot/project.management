@@ -1400,11 +1400,11 @@ def check_prov_variations(doc: dict) -> list[Finding]:
             out.append(Finding("PROV-VARIATION", f"{path}.has_cost", "has_cost is true exactly when a commercial record exists"))
         if v["time_effect_days_assessed"] > v["time_effect_days_claimed"]:
             out.append(Finding("PROV-VARIATION", f"{path}.time_effect_days_assessed", "the assessed days are not more than the claimed days"))
-        if (v["cause"] == "delay") != (v["delay_responsible"] is not None):
-            out.append(Finding("PROV-VARIATION", f"{path}.delay_responsible", "a delay variation names who is responsible, and no other does"))
-        if v["delay_responsible"] is not None and v["delay_responsible"] not in DELAY_RESPONSIBLE:
-            out.append(Finding("PROV-VARIATION", f"{path}.delay_responsible", f"must be one of {sorted(DELAY_RESPONSIBLE)}"))
-        if (v["delay_responsible"] == "neutral") != (v["neutral_cause"] is not None) or (v["neutral_cause"] is not None and v["neutral_cause"] not in NEUTRAL_CAUSES):
+        if (v["cause"] == "delay") != (v["responsible"] is not None):
+            out.append(Finding("PROV-VARIATION", f"{path}.responsible", "a delay variation names who is responsible, and no other does"))
+        if v["responsible"] is not None and v["responsible"] not in DELAY_RESPONSIBLE:
+            out.append(Finding("PROV-VARIATION", f"{path}.responsible", f"must be one of {sorted(DELAY_RESPONSIBLE)}"))
+        if (v["responsible"] == "neutral") != (v["neutral_cause"] is not None) or (v["neutral_cause"] is not None and v["neutral_cause"] not in NEUTRAL_CAUSES):
             out.append(Finding("PROV-VARIATION", f"{path}.neutral_cause", "a neutral delay carries weather, force_majeure or other, and nothing else does"))
         if v["time_effect_days_claimed"] > 0 and not v["affects_completion"]:
             out.append(Finding("PROV-VARIATION", f"{path}.affects_completion", "a time effect means the completion date is affected"))
@@ -1434,7 +1434,7 @@ def check_prov_variations(doc: dict) -> list[Finding]:
         variation = next((v for v in variations if v["id"] == e["variation"]), None)
         if e["responsible"] not in DELAY_RESPONSIBLE or (e["responsible"] == "neutral") != (e["neutral_cause"] in NEUTRAL_CAUSES):
             out.append(Finding("PROV-VARIATION", f"{path}.responsible", "responsibility comes from the canonical set, and a neutral claim names its neutral cause"))
-        if variation and (variation["delay_responsible"], variation["neutral_cause"]) != (e["responsible"], e["neutral_cause"]):
+        if variation and (variation["responsible"], variation["neutral_cause"]) != (e["responsible"], e["neutral_cause"]):
             out.append(Finding("PROV-VARIATION", f"{path}.responsible", "the EOT claim and its variation agree on who is responsible"))
         if variation and e["days_decided"] != variation["time_effect_days_assessed"]:
             out.append(Finding("PROV-VARIATION", f"{path}.days_decided", "the granted days match the variation's assessed days"))
