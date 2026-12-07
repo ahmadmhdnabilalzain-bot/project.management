@@ -74,6 +74,18 @@ data, run `docker compose -f infra/docker/docker-compose.yml down -v`.
 - Both roles are created by `infra/docker/postgres/init/01-roles.sql`, the same script the integration tests run. A real environment provisions them through infrastructure; the first migration grants privileges to `pm_app` and fails loudly if the role does not exist.
 - Tenant-owned queries go through `Database.withTenant(tenantId, fn)`, which opens a transaction and binds `app.tenant_id` for that transaction only. A query with no tenant context returns no rows.
 
+### Project structure
+
+Every project has two trees (spec 01 §4.3): the work breakdown (`wbs_nodes`, node types `project`, `package`, `activity`) and the location breakdown (`location_nodes`, spec 01 `lbs_node`, node types `plot`, `zone`, `building`, `floor`, `unit`). Records hang off node ids. The code is in `apps/api/src/modules/project-structure`, the shared types and nesting rules in `packages/contracts/src/project-structure`.
+
+- **Shape.** Each node has a `parent_id`, a `code` and a materialised `path` of codes such as `/P/Z1/B1/L3`. The policy service takes a location scope in exactly that form: a grant on `/P/Z1` covers the node and everything below it. Codes are 1 to 32 characters from `A-Z a-z 0-9 . -`, case-sensitive, unique among live siblings. A tree is at most 32 levels deep.
+- **Why text paths, not `ltree`.** Neon documents `ltree` as available (`CREATE EXTENSION IF NOT EXISTS ltree;`, <https://neon.com/docs/extensions/ltree>, read 2026-12-07), so availability is not the reason. Two measured reasons: `ltree` treats `.` as a label separator (`'3.2.1'::ltree` is three labels), so WBS codes like `3.2.1` would need an encoding; and none of its comparison and subtree functions is leakproof (`select proname, proleakproof from pg_proc where proname like 'ltree_%'`, PostgreSQL 16), so under row-level security the planner cannot use them as index conditions. Text paths with a `(project_id, path text_pattern_ops)` index have a leakproof prefix predicate, `starts_with(path, '/P/Z7/')`.
+- **Do not use `LIKE` for subtree queries.** `LIKE` is not leakproof either: on a 21,000-row tree the same subtree query was a sequential scan (7.4 ms) with `LIKE` under RLS and a bitmap index scan (0.4 ms) with `starts_with`. The integration test `project-structure-index.integration.test.ts` runs `EXPLAIN` and fails on a sequential scan.
+- **Integrity.** The parent must be in the same tenant and project (a composite foreign key on `(tenant_id, project_id, parent_id)`). The service enforces the nesting table, cycle freedom, and a free path (hence a unique sibling code) under a per-project advisory lock, and the database backs it with a unique live path per project, a single WBS root, and check constraints on type, code, path and depth. A move or a rename rewrites the paths and depths of the whole subtree in the same transaction.
+- **Archive, not delete.** `archiveNode` sets `deleted_at` on a leaf. A node with live children is refused (`HAS_CHILDREN`). An archived node leaves every read and frees its code.
+- **`wbs_nodes.cost_code_id`** is a plain `uuid` with no foreign key: `cost_code` belongs to spec 07 and does not exist yet. The migration that creates it adds the foreign key.
+- **Troubleshooting.** A failed operation throws `ProjectStructureError` with a stable `reason` (`NESTING_NOT_ALLOWED`, `CYCLE`, `DUPLICATE_SIBLING_CODE`, `PARENT_NOT_FOUND`, `HAS_CHILDREN`, ...). A node of another tenant reads as `NODE_NOT_FOUND`. Structure changes log `Structure node created`, `moved`, `renamed` or `archived` with `fromPath`, `toPath` and `actorUserId`. There is no HTTP layer yet.
+
 ## Run, test and check
 
 | Task | Command |
@@ -180,9 +192,10 @@ host). A Keycloak major also changes the realm import in
 **Postgres minor and patch bump policy.** `scripts/check_postgres_pin.py` (part
 of `make governance` and the CI `governance` job) compares the tag of the
 `postgres` image in `infra/docker/docker-compose.yml` with `POSTGRES_IMAGE` in
-`apps/api/test/support/database-fixture.ts`, ignoring the `@sha256:`
-digest. It fails (exit 1) when the tags differ and exits 2 when a pin cannot be
-read. It does not check the digest or the deployment targets.
+`apps/api/test/support/postgres-image.ts`, ignoring the `@sha256:` digest. Every
+integration-test harness imports that constant. The check fails (exit 1) when
+the tags differ, and exits 2 when a pin cannot be read or when another file
+under `apps/api/test` pins its own `postgres:<tag>`. It does not check the digest or the deployment targets.
 
 So a Dependabot minor or patch bump of the compose tag (for example
 `18.7-alpine` to `18.8-alpine`) fails `governance` until the test constant is
@@ -253,6 +266,25 @@ so the owner sees no tenant rows without a tenant context. Consequences:
 - A **cross-tenant data migration** (backfill, merge, repair) needs a role that has been explicitly granted `BYPASSRLS` for that operation, reviewed in the PR and revoked afterwards.
 - An integration test (the RLS fitness function) fails if any application table lacks `ENABLE` and `FORCE` RLS (with or without a `tenant_id` column), or if any policy's `USING` or `WITH CHECK` does not reference `app.tenant_id`. The only exemption is the reviewed allowlist at the top of that test, with a reason per entry.
 
+### Tenancy model
+
+Tables: `users`, `organisations`, `memberships`, `participants`, `project_members`,
+`project_member_roles` (spec 01 §3, §4.2, §5.5), all tenant-owned with forced RLS.
+Code: `apps/api/src/modules/tenancy/`; contracts: `packages/contracts/src/tenancy/`.
+
+- An **organisation** has a legal name (English required, Arabic optional), party types (at least one of developer, consultant, contractor, subcontractor, supplier) and an optional parent in the same tenant.
+- A **user** is a person who logs in (`identity_id` is the login subject, null until first sign-in). Labourers are not users (R-20).
+- A **membership** links a user to an organisation. A **participant** puts an organisation on a project with a party type and a status: invited, active, suspended or removed (accept, suspend, remove). One row per project, organisation and party type (R-22).
+- A **project member** seats a user on a project through an *active* participant of an organisation the user belongs to. Its **role assignments** hold a `role_key` and ABAC conditions (JSON). The role catalogue and policy evaluation are later slices.
+- Every reference between tenancy tables is a composite `(tenant_id, id)` foreign key, so the database refuses a row that points at another tenant, even for a privileged role. A project member's project must equal its participant's project.
+- Services take an explicit `ActorContext { tenantId, actorUserId }` and read and write only through `Database.withTenant`. There are no HTTP routes until authentication (ADR-0011) exists. A row of another tenant behaves like a missing row (`NOT_FOUND`).
+- **Errors.** A missing or hidden id in the URL path is 404 `NOT_FOUND`. A missing or hidden id in the request body is 422 with problem code `REFERENCE_INVALID`. Schema, shape and size failures stay 400 `VALIDATION_FAILED`.
+- **Linking a login identity.** `createUser` makes an unlinked user and refuses `identityId`. `inviteUser` returns a single-use token (`<tenantId>.<secret>`, 7 days; only the SHA-256 of the secret is stored). `acceptInvitation(principal, token)` takes a `VerifiedPrincipal` (built only in `platform/auth`), sets `users.identity_id` and registers the login index row in one transaction. It has no HTTP route until ADR-0011 lands; an architecture test pins who may call it.
+- Updating an organisation needs the `version` the caller read; a stale one fails with rule `STALE_VERSION` (409).
+- Rows are tenant-scoped and linked to the global identity-provider `identity_id`. Provisional pending ADR-0005 Amendment 1; spec 01 §4.2 and §4.5 will be edited to match.
+- A removed participant can be re-invited: the R-22 uniqueness is a partial unique index over live rows (not `removed`, not soft-deleted), so history stays and two live duplicates still fail.
+- Not modelled yet: party-scope row filtering (D-05, waits for the ADR-0005 amendment), sharing one organisation across tenants, and the role catalogue.
+
 ## Environment variables (API)
 
 The API reads these once at startup in `apps/api/src/config`. They are validated
@@ -272,6 +304,16 @@ message listing **every** problem. Nothing else in the code reads `process.env`.
 | `DATABASE_STATEMENT_TIMEOUT_MS` | no | `10000` | Server-side limit for one statement, 100 to 300000. |
 | `TRUST_PROXY_HOPS` | no | `0` | Reverse proxies whose `X-Forwarded-For` entries are trusted: `0` to `2`. Use `1` behind the ALB. Anything else is rejected at startup. With `0` the header is ignored for the client address. With `1` or more the network must let only the load balancer reach the API, or a direct client could forge the header. |
 | `READINESS_TIMEOUT_MS` | no | `2000` | Upper bound for the `/ready` database check, 100 to 30000. A hung database returns 503 within this time. |
+| `VALKEY_URL` | no | none | Valkey (Redis protocol) URL for the event relay and workers: `redis://` or `rediss://`. |
+| `EVENTS_RELAY_DATABASE_URL` | no | none | Postgres URL for the relay role `pm_relay`. Never `pm_app`: the relay reads and updates outbox rows of every tenant through its own role-targeted policies. |
+| `EVENTS_RELAY_BATCH_SIZE` | no | `200` | Outbox rows claimed per cycle, 1 to 1000. |
+| `EVENTS_RELAY_LEASE_SECONDS` | no | `30` | Lease on a claimed batch, 10 to 300. Must exceed `EVENTS_RELAY_PUBLISH_TIMEOUT_MS` by at least 5 seconds. |
+| `EVENTS_RELAY_POLL_INTERVAL_MS` | no | `500` | Wait between cycles when the outbox is empty, 50 to 10000. |
+| `EVENTS_RELAY_PUBLISH_TIMEOUT_MS` | no | `5000` | Upper bound for one publish to Valkey, 500 to 60000. |
+| `EVENTS_RELAY_MAX_CLAIMS` | no | `10` | Claims after which a row that never publishes is quarantined, 2 to 100. |
+| `EVENTS_RELAY_MAX_REFUNDED_FAILURES` | no | `20` | Consecutive refunded transport failures on one row after which a failure counts as a claim again, 1 to 1000. A safety net for a misclassified error; see "Publish failures". |
+| `EVENTS_QUEUE_WAITING_LIMIT` | no | `5000` | Waiting jobs in any one consumer queue above which the relay pauses, 100 to 1000000. |
+| `EVENTS_VALKEY_POLICY_CHECK_INTERVAL_MS` | no | `300000` | How often the running relay re-checks the Valkey memory policy, 1000 to 3600000. |
 
 With `NODE_ENV=production` the API refuses to start if `DATABASE_URL` uses the
 `pm_migrator` user or one of the local-development default passwords. The error
@@ -291,6 +333,127 @@ drizzle-kit (`pnpm --filter @pm/api db:migrate`) and must point at the
 - Responses carry security headers from `@fastify/helmet` (strict `default-src 'none'` CSP, `nosniff`, HSTS, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`). Only `/docs` (Swagger UI, never present in production) gets a relaxed CSP.
 - Client errors caused by malformed requests (bad JSON, body too large, wrong media type, ...) get fixed, generic wording in `detail`. Framework messages are never echoed; the original error is in the logs under the same `requestId`.
 - `/health` is liveness (no dependency checks). `/ready` is readiness: it returns 503 with `{"status":"not_ready"}` when the database is unreachable or does not answer within `READINESS_TIMEOUT_MS`, and logs the cause.
+
+### Audit log
+
+`apps/api/src/platform/audit` is the append-only, tamper-evident audit log (spec 01 R-11 and R-12, threat model T-28).
+
+- **Write it inside your business transaction:** `await auditWriter.record(tx, { actorType, actorId, action, recordType, recordId, ip, deviceId, appVersion, before, after })`, where `tx` is the transaction from `withTenant`. A failure throws and rolls back your write. Never catch and ignore it. `before` and `after` are hashed (SHA-256 of canonical JSON) and never stored. There is no free-text field: identifiers and codes only (D-14).
+- **Chain:** one chain per tenant. `hash = SHA-256(prev_hash || canonical_json(event without hash))`, the first `prev_hash` is 64 zeros, and `seq` is gapless per tenant. A per-tenant `pg_advisory_xact_lock` keeps the chain linear under concurrency. The hashed body is pinned by golden vectors in `audit-hash.test.ts`: changing it breaks every stored hash, so add a new version instead.
+- **Canonical JSON** (`canonical-json.ts`): sorted keys (UTF-16 order), no whitespace, ECMAScript number output, dates as ISO 8601 UTC with milliseconds, `null` for absence. `undefined`, `NaN`, `bigint` and class instances throw.
+- **Privileges:** the migration gives `pm_app` SELECT and INSERT only and revokes UPDATE, DELETE and TRUNCATE. `actor_id` and `record_id` have no foreign key (the log outlives the rows it describes).
+- **Verify a tenant's chain:** `pnpm --filter @pm/api audit:verify <tenant-uuid> [fromSeq]` (needs `DATABASE_URL` for `pm_app`). It prints one JSON line and exits 0 (intact), 1 (broken, with `brokenAtSeq` and `reason`) or 2 (could not run). Compare `headSeq` and `headHash` with the latest anchor: deleting the newest rows cannot be seen from the table alone.
+- **Anchor:** `AuditAnchorStore.put({ tenantId, seq, headHash, anchoredAt })` is a port with no adapter. ADR-0012 picks the write-once store per deployment target. The daily job is a later slice.
+
+## Events (outbox)
+
+Modules talk to each other through events, never by calling each other's tables
+(ADR-0013). A producer writes the event in the **same transaction** as its
+business change, so the event exists if and only if the change commits. A relay
+then publishes it to Valkey (BullMQ), and consumers handle it at least once.
+
+The code lives in `apps/api/src/platform/events`. Event contracts live in
+`packages/contracts/src/events`.
+
+### Emit an event
+
+```ts
+await database.withTenant(tenantId, async (tx) => {
+  await tx.insert(...).values(...);            // the business change
+  await outbox.emit(tx, workflowClosedV1, {    // same transaction
+    aggregateId,
+    aggregateVersion,                          // bump it on the aggregate row first
+    payload: { ... },
+    actor: { type: 'user', id: userId },
+  });
+});
+```
+
+- `emit` refuses to run outside `withTenant` (`OUTBOX_OUTSIDE_TENANT_TRANSACTION`), refuses a contract that is not in the registry, and strict-validates the payload before the insert.
+- Event types end in `.v1`, `.v2`, and so on. A new field is a new version, never an edit.
+- Payloads are thin: ids, enums, codes, versions and dates only (data classes S0 and S1). Every field carries a `.meta({ sensitivity })` annotation. `contract-rules.test.ts` walks every contract and fails on free text, money, personal data, `any` and `unknown`, or a field that repeats an envelope field.
+- `pm_app` can only INSERT into `outbox_event`. It cannot read, update or delete it.
+
+### Add a contract
+
+1. Create `packages/contracts/src/events/<module>/<name>.v1.ts` with `defineEventContract`.
+2. Add it to `EVENT_CONTRACTS` in `packages/contracts/src/events/index.ts`.
+3. Run `pnpm --filter @pm/contracts test`. The rules test names the rule and the field that broke it.
+
+### Handle an event
+
+```ts
+export const submittalOutcome = defineConsumer({
+  name: 'document-control.submittal-outcome',   // module.kebab-name, unique
+  subscribes: ['workflow.closed.v1'],           // exact types, no wildcards
+  ordering: 'none',                             // the handler must accept any arrival order
+  runAs: { systemCapability: 'submittal.apply_workflow_outcome' },
+  handler: async ({ tx, event, emit }) => {
+    // Re-load what you need through the owning module, under RLS.
+    // Do not trust the payload for authorisation. No network calls here.
+  },
+});
+```
+
+`runConsumerDelivery` is the wrapper a queue worker calls. In order it verifies
+the envelope (signature, target consumer, age), checks the event type and payload
+contract, binds the tenant **from the verified envelope**, inserts the inbox row
+and runs the handler in that same transaction. A duplicate delivery does nothing.
+If the handler throws, the transaction rolls back, including the inbox row.
+
+- Handlers return nothing. A follow-up event goes through `emit`, which sets `causationId` to the consumed event.
+- What leaves the wrapper on failure is only the reason code (for example `HANDLER_RETRYABLE`). The original error and its cause chain go to the structured log, never to Valkey.
+- `TENANT_GONE` (the tenant was deleted) is acknowledged and counted, not retried.
+
+### Run the relay
+
+The relay needs `VALKEY_URL` and `EVENTS_RELAY_DATABASE_URL`. It **refuses to
+start** unless Valkey reports `maxmemory-policy noeviction` and a non-zero
+`maxmemory`, and the message names the setting and the value it found. The stock
+`valkey` service in `docker-compose.yml` has no memory limit, so start Valkey
+with `--maxmemory 256mb --maxmemory-policy noeviction` when you run the relay
+locally. The relay pauses publishing above 80 percent memory or above
+`EVENTS_QUEUE_WAITING_LIMIT` waiting jobs, and resumes below 75 percent.
+
+It signs every envelope with an Ed25519 key through the key-management port
+(`EventSigningKeys`). The in-memory adapter under `platform/events/testing` is for
+tests only. There is no production adapter yet, so no production entrypoint.
+
+### Publish failures
+
+The relay sorts a failed publish into one of two classes
+(`relay/publish-errors.ts`, an ADR-0013 D5 clarification):
+
+- **Transport**: Valkey is unreachable or not accepting writes. The closed list is the socket errors `ECONNREFUSED`, `ECONNRESET`, `ECONNABORTED`, `EPIPE`, `ETIMEDOUT`, `EHOSTUNREACH`, `ENETUNREACH`, `ENOTFOUND` and `EAI_AGAIN`, ioredis `MaxRetriesPerRequestError`, "Connection is closed.", the relay's own publish timeout, and Valkey replies starting `LOADING`, `READONLY`, `OOM`, `CLUSTERDOWN`, `TRYAGAIN` or `MASTERDOWN`. The relay stops the batch, releases the claim and refunds `claim_count`, so a short outage does not quarantine healthy rows.
+- **Permanent**: everything else (a serialisation `TypeError`, an oversized payload, a rejected command). The claim is **not** refunded and the batch goes on, so the row behind it still publishes. `claim_count` reaches `EVENTS_RELAY_MAX_CLAIMS` and the row is quarantined.
+
+An unknown error is permanent on purpose. As a second guard, after
+`EVENTS_RELAY_MAX_REFUNDED_FAILURES` refunded failures in a row on the same row, the next
+failure counts as a claim, so even a misclassified error ends in quarantine.
+
+The streak counter is **in memory and per relay process**. It resets on restart, and
+with N relays the effective limit is up to N times the setting. A long `READONLY` or
+`OOM` state, where `INFO` works but publishing fails, can therefore quarantine a
+healthy row after about 20 refunded failures plus `EVENTS_RELAY_MAX_CLAIMS` (roughly
+13 minutes at the 30 second backoff cap). An operator releases a quarantined row with
+`PgRelayStore.releaseQuarantine`; the `outbox quarantine release` command of ADR-0013
+D5 is a follow-up (the events CLI is not built yet).
+
+### Events troubleshooting
+
+| Symptom | Likely cause and fix |
+| --- | --- |
+| Relay exits with `VALKEY_POLICY_INVALID` | Valkey is not `noeviction`, or `maxmemory` is 0. Fix the server; do not weaken the check. |
+| `OUTBOX_OUTSIDE_TENANT_TRANSACTION` | `emit` was called outside `withTenant`, or the request context tenant differs from the transaction's. |
+| Events pile up, `events_relay_paused` is 1 | A consumer queue is over the waiting limit or Valkey memory is high. Find the slow consumer first. |
+| `events_outbox_quarantined_total` above 0 | A row failed to sign or publish `EVENTS_RELAY_MAX_CLAIMS` times. Fix the cause, then release the row (`PgRelayStore.releaseQuarantine`). |
+| A job failed with `INVALID_ENVELOPE_SIGNATURE` | The envelope was altered, or the key that signed it is retired. Never retried. Treat as a security signal. |
+
+### Test the events code
+
+Unit tests (`pnpm --filter @pm/api test:unit`) need no services. The integration
+tests (`test/events/*.integration.test.ts`) start Postgres and Valkey with
+Testcontainers, so they need Docker: `pnpm --filter @pm/api test:integration`.
 
 ## Web app
 
