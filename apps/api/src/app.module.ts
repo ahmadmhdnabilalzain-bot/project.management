@@ -5,6 +5,7 @@ import { HealthModule } from './modules/health/health.module.js';
 import { OpenApiModule } from './modules/openapi/openapi.module.js';
 import { ProjectStructureModule } from './modules/project-structure/project-structure.module.js';
 import { TenancyModule } from './modules/tenancy/tenancy.module.js';
+import { AuthzModule } from './platform/authz/authz.module.js';
 import { AuditModule } from './platform/audit/audit.module.js';
 import { DatabaseModule } from './platform/database/database.module.js';
 import { ProblemDetailsFilter } from './platform/http/problem-details.filter.js';
@@ -21,6 +22,7 @@ export class AppModule {
         LoggingModule,
         DatabaseModule,
         AuditModule,
+        AuthzModule,
         HealthModule,
         OpenApiModule,
         TenancyModule,

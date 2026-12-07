@@ -71,7 +71,7 @@ describe('review fix 2: workflow assignee roles respect scope and ABAC', () => {
   it('a role whose ABAC conditions fail for the record does not count', () => {
     const p = principal(
       [
-        assignment('resident_engineer'),
+        assignment('resident_engineer', { disciplines: ['ARCH'] }),
         assignment('lead_consultant_design_manager', { disciplines: ['MEP'] }),
       ],
       'consultant',
@@ -182,8 +182,21 @@ describe('review fix 4: location prefixes are normalised and compared by segment
     expect(bad('/site/b1')).toEqual([]);
   });
 
-  it('validateAssignment rejects an empty prefix list that was meant to restrict', () => {
-    expect(validateAssignment(assignment('site_engineer', { locationPrefixes: [] }))).toEqual([]);
+  it('validateAssignment rejects an empty prefix list on a role that carries A4', () => {
+    const issues = validateAssignment(assignment('site_engineer', { locationPrefixes: [] }));
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toContain('A4');
+  });
+
+  it('validateAssignment rejects an A3 role without disciplines, absent or empty', () => {
+    const absent = assignment('site_engineer');
+    const { disciplines: _dropped, ...withoutList } = absent;
+    expect(validateAssignment(withoutList)[0]).toContain('A3');
+    expect(validateAssignment({ ...absent, disciplines: [] })[0]).toContain('A3');
+  });
+
+  it('validateAssignment accepts a role without A3 or A4 and no lists', () => {
+    expect(validateAssignment(assignment('project_manager'))).toEqual([]);
   });
 });
 
@@ -216,5 +229,43 @@ describe('review fix 5: A5 is enforced from the role template', () => {
   it('never restricts reads', () => {
     const p = principal([assignment('foreman')]);
     expect(run(p, 'dsr:view', resource({ createdBy: 'someone-else' })).effect).toBe('allow');
+  });
+});
+
+describe('review fix: A3 and A4 fail closed when the list is absent or empty', () => {
+  const bare = (roleId: 'foreman' | 'resident_engineer', extra: object = {}) => ({
+    roleId,
+    scope: { level: 'project', projectId: 'project-1' } as const,
+    ...extra,
+  });
+
+  it.each([
+    ['absent', {}],
+    ['empty', { locationPrefixes: [] }],
+  ])('A4: a foreman with %s location prefixes is denied dsr:view anywhere', (_name, extra) => {
+    const p = principal([bare('foreman', extra)]);
+    const d = run(p, 'dsr:view', resource({ locationPath: '/site/zzz' }));
+    expect(d).toMatchObject({ effect: 'deny', reason: ReasonCode.LocationOutOfScope });
+  });
+
+  it.each([
+    ['absent', { locationPrefixes: ['/site'] }],
+    ['empty', { locationPrefixes: ['/site'], disciplines: [] }],
+  ])('A3: a resident engineer with %s disciplines is denied', (_name, extra) => {
+    const p = principal([bare('resident_engineer', extra)], 'consultant');
+    const d = run(p, 'submittal:view', resource({ discipline: 'ARCH', locationPath: '/site/a' }));
+    expect(d).toMatchObject({ effect: 'deny', reason: ReasonCode.DisciplineMismatch });
+  });
+
+  it('a role without A3 or A4 keeps the list as an optional narrowing', () => {
+    const open = principal([assignment('project_manager')]);
+    expect(run(open, 'rfi:view', resource({ locationPath: '/anywhere' })).effect).toBe('allow');
+    const narrowed = principal([assignment('project_manager', { locationPrefixes: ['/site/b2'] })]);
+    expect(run(narrowed, 'rfi:view', resource({ locationPath: '/site/b1' })).effect).toBe('deny');
+  });
+
+  it('a listed location still allows', () => {
+    const p = principal([bare('foreman', { locationPrefixes: ['/site/b1'] })]);
+    expect(run(p, 'dsr:view', resource({ locationPath: '/site/b1/l2' })).effect).toBe('allow');
   });
 });

@@ -161,3 +161,21 @@ describe('host-tenant-only permissions (spec 01 3.4.1 note)', () => {
     expect(run(p, 'audit_log:view').effect).toBe('allow');
   });
 });
+
+describe('the host-tenant flag decides roles whose party is Host tenant', () => {
+  const auditor = (hostTenant: boolean) =>
+    principal([assignment('read_only_auditor')], 'contractor', { hostTenant });
+
+  it('allows the host tenant', () => {
+    expect(run(auditor(true), 'rfi:view').effect).toBe('allow');
+  });
+
+  it('refuses everyone else with PARTY_ROLE_MISMATCH', () => {
+    expect(run(auditor(false), 'rfi:view').reason).toBe(ReasonCode.PartyRoleMismatch);
+  });
+
+  it('treats an absent flag like false', () => {
+    const p = principal([assignment('read_only_auditor')], 'contractor');
+    expect(run(p, 'rfi:view').reason).toBe(ReasonCode.PartyRoleMismatch);
+  });
+});

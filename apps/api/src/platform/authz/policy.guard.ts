@@ -10,6 +10,7 @@ import { PROBLEM_CODES } from '@pm/contracts';
 import { decide, type DecideOptions } from '@pm/policy';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DomainError } from '../errors/domain-error.js';
+import { IS_PUBLIC_KEY } from './public.decorator.js';
 import { getRequestPrincipal, type PrincipalRequest, toActor } from './request-principal.js';
 import {
   type PermissionRequirement,
@@ -49,16 +50,10 @@ export class PolicyGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const requirement = this.reflector.getAllAndOverride<PermissionRequirement | undefined>(
-      REQUIRE_PERMISSION_KEY,
-      [context.getHandler(), context.getClass()],
-    );
-    if (requirement === undefined) {
-      this.logger.error(
-        { route: context.getHandler().name },
-        'Guarded route has no @RequirePermission',
-      );
-      throw forbidden();
+    const targets = [context.getHandler(), context.getClass()];
+    // Order: public, then authentication, then the configuration check, then the decision.
+    if (this.reflector.getAllAndOverride<boolean | undefined>(IS_PUBLIC_KEY, targets) === true) {
+      return true;
     }
     const request = context.switchToHttp().getRequest<PrincipalRequest>();
     const principal = getRequestPrincipal(request);
@@ -68,6 +63,17 @@ export class PolicyGuard implements CanActivate {
         UNAUTHORIZED,
         'Authentication is required.',
       );
+    }
+    const requirement = this.reflector.getAllAndOverride<PermissionRequirement | undefined>(
+      REQUIRE_PERMISSION_KEY,
+      targets,
+    );
+    if (requirement === undefined) {
+      this.logger.error(
+        { route: context.getHandler().name },
+        'Route has no @RequirePermission and is not @Public',
+      );
+      throw forbidden();
     }
     const resource = await requirement.resolve(request);
     if (resource === undefined) {

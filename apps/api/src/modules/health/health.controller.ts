@@ -6,9 +6,12 @@ import {
   readinessRoute,
 } from '@pm/contracts';
 import type { FastifyReply } from 'fastify';
+import { Public } from '../../platform/authz/public.decorator.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { HealthService } from './health.service.js';
 
+/** Liveness and readiness are public by design: orchestrators probe them without a session. */
+@Public()
 @Controller()
 export class HealthController {
   constructor(@Inject(HealthService) private readonly health: HealthService) {}

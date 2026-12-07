@@ -1,4 +1,5 @@
 export { AuthzModule } from './authz.module.js';
+export { IS_PUBLIC_KEY, Public } from './public.decorator.js';
 export { AUTHZ_OPTIONS, PolicyGuard } from './policy.guard.js';
 export {
   REQUIRE_PERMISSION_KEY,

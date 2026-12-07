@@ -8,7 +8,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createStub } from '../../../test/support/create-stub.js';
 import { ProblemDetailsFilter } from '../http/problem-details.filter.js';
 import type { ActorContext } from '../../modules/tenancy/domain/actor-context.js';
+import { AuthzModule } from './authz.module.js';
 import { PolicyGuard } from './policy.guard.js';
+import { Public } from './public.decorator.js';
 import { RequirePermission } from './require-permission.decorator.js';
 import { getRequestActor, type PrincipalRequest } from './request-principal.js';
 
@@ -167,5 +169,76 @@ describe('PolicyGuard over HTTP', () => {
       },
       'Authorization decision',
     );
+  });
+});
+
+@Controller('open')
+class OpenController {
+  @Public()
+  @Get('ping')
+  ping(): { ok: true } {
+    return { ok: true };
+  }
+
+  @Get('forgotten')
+  forgotten(): { ok: true } {
+    return { ok: true };
+  }
+
+  @Get('rfi')
+  @RequirePermission('rfi:view', resolveRfi)
+  rfi(): { ok: true } {
+    return { ok: true };
+  }
+}
+
+/** No `@UseGuards`: the guard comes only from `AuthzModule` (APP_GUARD). */
+@Module({ imports: [AuthzModule], controllers: [OpenController] })
+class GlobalModule {}
+
+async function startGlobal(principal: Principal | undefined) {
+  const moduleRef = await Test.createTestingModule({ imports: [GlobalModule] })
+    .useMocker((token) => (token === getLoggerToken(PolicyGuard.name) ? logs : undefined))
+    .compile();
+  const started = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+  started.useGlobalFilters(new ProblemDetailsFilter(logger));
+  started
+    .getHttpAdapter()
+    .getInstance()
+    .addHook('onRequest', (request, _reply, done) => {
+      const target: PrincipalRequest = request;
+      if (principal) target.principal = principal;
+      done();
+    });
+  await started.init();
+  await started.getHttpAdapter().getInstance().ready();
+  app = started;
+  return started;
+}
+
+describe('PolicyGuard as the global guard (AuthzModule)', () => {
+  it('keeps a @Public() route reachable without a session', async () => {
+    const server = await startGlobal(undefined);
+    const response = await server.inject({ method: 'GET', url: '/open/ping' });
+    expect(response.statusCode).toBe(HTTP.ok);
+  });
+
+  it('refuses a route nobody decorated: 401 without a session', async () => {
+    const server = await startGlobal(undefined);
+    const response = await server.inject({ method: 'GET', url: '/open/forgotten' });
+    expect(response.statusCode).toBe(HTTP.unauthorized);
+    expect(response.json()).toMatchObject({ code: 'UNAUTHORIZED' });
+  });
+
+  it('refuses a route nobody decorated: 403 with a session', async () => {
+    const server = await startGlobal(auditor);
+    const response = await server.inject({ method: 'GET', url: '/open/forgotten' });
+    expect(response.statusCode).toBe(HTTP.forbidden);
+  });
+
+  it('answers 401 before any decision on a decorated route without a session', async () => {
+    const server = await startGlobal(undefined);
+    const response = await server.inject({ method: 'GET', url: '/open/rfi' });
+    expect(response.statusCode).toBe(HTTP.unauthorized);
   });
 });

@@ -152,7 +152,7 @@ describe('decide: discipline (A3) and location (A4)', () => {
     [['MEP', 'CIVIL'], 'CIVIL', true],
     [['MEP'], 'ARCH', false],
     [['MEP'], undefined, false],
-    [[], 'ARCH', true],
+    [[], 'ARCH', false],
   ])('disciplines %j vs %s', (disciplines, value, allowed) => {
     const p = principal([assignment('site_engineer', { disciplines })]);
     const d = run(p, 'rfi:view', resource({ discipline: value }));

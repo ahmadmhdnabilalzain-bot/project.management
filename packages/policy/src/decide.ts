@@ -177,18 +177,17 @@ function applicabilityFailure(
   if (role.abac.includes('A2') && !orgOk(principal, resource, provisionalParty)) {
     return ReasonCode.OrgMismatch;
   }
-  if (assignment.disciplines && assignment.disciplines.length > 0) {
-    if (
-      resource.discipline === undefined ||
-      !assignment.disciplines.includes(resource.discipline)
-    ) {
+  // A3 and A4 fail closed: a role that carries the condition needs a non-empty list.
+  // Roles without the condition keep the list as an optional narrowing.
+  const disciplines = assignment.disciplines ?? [];
+  if (disciplines.length > 0 || role.abac.includes('A3')) {
+    if (resource.discipline === undefined || !disciplines.includes(resource.discipline)) {
       return ReasonCode.DisciplineMismatch;
     }
   }
-  if (assignment.locationPrefixes && assignment.locationPrefixes.length > 0) {
-    if (!locationOk(assignment.locationPrefixes, resource.locationPath)) {
-      return ReasonCode.LocationOutOfScope;
-    }
+  const prefixes = assignment.locationPrefixes ?? [];
+  if (prefixes.length > 0 || role.abac.includes('A4')) {
+    if (!locationOk(prefixes, resource.locationPath)) return ReasonCode.LocationOutOfScope;
   }
   if (
     resource.confidential === true &&
