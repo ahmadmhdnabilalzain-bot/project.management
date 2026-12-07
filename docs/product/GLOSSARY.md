@@ -180,7 +180,7 @@ These words are used by several specs with different meanings. Section 4 gives t
 | Snag list (`snag_list`) and snag (`snag`) | 04 §4.1 | A list of defects and one defect with a pin | `SNAG-<project>-<seq>` | Punch item, snag appointment (05 §4) | R1 |
 | Taking-over certificate (`toc`) | 04 §4.1 | A certificate of taking over, starting the DLP | `TOC-<project>-<seq>` | TOC, handover (see C-24) | R4 |
 | Close-out item (`closeout_item`) | 04 §4.1 | An O&M, as-built, spares or training deliverable | `CLO-<project>-<seq>` | - | R4 |
-| Facility asset (`asset`) | 04 §4.1 | A tagged installed asset for FM handover, with COBie fields | `FAS-<project>-<seq>` (was `AST-`) | Asset, `PlantAsset` (06) is different, see C-11 | R4 |
+| Facility asset (`asset`) | 04 §4.1 | A tagged installed asset recorded for handover to the project owner, with COBie fields | `FAS-<project>-<seq>` (was `AST-`) | Asset, `PlantAsset` (06) is different, see C-11 | R4 |
 | Warranty (`warranty`) | 04 §4.1 | A statutory or supplier warranty on an asset or element | `WAR-<project>-<seq>` | Decennial liability register | R4 |
 | DLP ticket (`dlp_ticket`) | 04 §4.1 | A defect notification during the defects liability period | `DLP-<project>-<seq>` | Helpdesk ticket | R4 |
 | Defects liability certificate (`dlc`) | 04 §4.1 | The certificate that closes the DLP | `DLC-<project>-<seq>` | DLC | R4 |

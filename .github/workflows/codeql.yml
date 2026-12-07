@@ -42,8 +42,8 @@ jobs:
   codeql:
     name: codeql
     needs: changes
-    # Fail closed: run unless `changes` succeeded AND said code is not needed.
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
+    # Fail closed: run unless `changes` succeeded AND said code is 'false'. An empty or unknown output also runs the job.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
