@@ -4,6 +4,9 @@
   "private": true,
   "description": "React/Vite web client: app shell, bilingual (English/Arabic, RTL) UI and Keycloak sign-in.",
   "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
   "scripts": {
     "dev": "vite",
     "build": "tsc -p tsconfig.json --noEmit && vite build && node scripts/check-bundle-budget.mjs",
