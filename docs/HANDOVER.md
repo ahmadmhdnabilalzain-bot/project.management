@@ -139,8 +139,7 @@ No business question is open.
 
 1. **Clear the PR queue first**, using the Active work table below. Merge in this order:
    - the migration chain: #122 as 0011, then #123 as 0012, then #134 as 0013, then #154 renumbered after them;
-   - #155, rebased on main now that #146 has landed;
-   - #143, then #160;
+   - #160 (its base #143 has merged);
    - everything else as its review passes.
 
    After each merge, tell stacked and migration PRs to merge main.
@@ -175,9 +174,11 @@ No business question is open.
    - the two #132 findings listed in #162's description, item 8.
 
    Also check the CodeQL "remote property injection" alert on `apps/api/src/modules/attendance-devices/strict-json.ts`. The code uses `Object.fromEntries`, so dismiss the alert as a false positive with that reason, or add a null-prototype guard and a test.
-6. **Review notes from the merged #146, #152 and #153** (non-blocking, give them to the next slice that touches the area):
+6. **Review notes from the merged #143, #146, #152, #153 and #155** (non-blocking, give them to the next slice that touches the area):
    - #146: assert the attendance tables in `table-classes.test.ts`. When #122 lands, `AuthSessionModule` goes into `MODULES`, or into `DYNAMIC_MODULES` with a reason. The first project module must add a way into a project, since project nav entries show only when the URL names one.
    - #152: add a CI guard that fails on `--diff-filter=MDR` for numbered migrations, snapshots and existing journal entries. Make the renumber script write the snapshot and journal to temp files before renaming. After the first real renumber with the script, change RULINGS §7 from "hand renumbering" to the script. Until then #122, #123 and #134 stay hand-numbered 0011 to 0013.
+   - #143: the test pinning the default `onDropped` as a no-op asserts little. Slice 3b (#160) replaces it. A client can put an IP in `Host`, and it is exported as `server.address` on inbound spans. It is the client's own value, so this is accepted.
+   - #155: add `PRICING_NOT_AVAILABLE` to the code-ownership disjointness test when the commercial module lands. The inspections repository slice must use `inspectionVisibilityWithin`, or the equivalent SQL AND with `canView` and `withScope`.
    - #153: in M09-5b, add a `createChartFormatters` test under `TZ=America/Los_Angeles`, the named lazy-chunk budget (60 KB gzip at most) and the route axe test. Throw `CHART_NO_CAPTION` on a blank caption, decide on bps or percent for `SCurveChart`, check that the forecast date is after the last actual, and check that bar category ids are unique.
 7. **Other follow-ups:**
    - the domain-error 5xx detail for `CryptoError`;
@@ -201,9 +202,7 @@ Status words:
 | #123 `claude/p3-attachments-storage` | Attachments slice 2 | MERGE after #122 | Merge main and renumber to 0012. |
 | #134 `claude/p1-adr-devices-qr` | ADR-0014 engine slice 1 | MERGE after #123 | Merge main and renumber to 0013. P-CON-1 replaces its provisional `contract_party`. |
 | #139 `claude/p1-gap-small-fixes` | Quality NCR cost decision (U-65, G-24, U-71) | FIX | The five items in RULINGS §9 (NCR): stale rules in §2.6 and §3.3, the two audit events, the decider-with-delegation rule, the closer barred for the whole decider history, and the CHECK. Docs only. |
-| #143 `claude/p3-obs-slice2` | Observability slice 3a | FIX pushed (a97dade), re-review | Re-review only these items. Two items: B1 adds `sanitizeEventName` blocklist test cases (`peer-203.0.113.7` and an Emirates ID shape). B2 pins the `onDropped` default as a deliberate no-op, to be wired in 3b. Also wrap the `onDropped` call in the catch, and add one line to ADR-0018 on numeric attributes. |
-| #160 `claude/p3-obs-slice3b` (base #143) | Observability slice 3b | FIX | RULINGS §9 (3b): closed label sets from the registries, and wire `onDropped` to `pm.telemetry.attributes_dropped`. Merge main after #143 lands. |
-| #155 `claude/p4-module-skeletons` | M02-1 and M07-1 skeletons | FIX pushed, re-review | The base is now main. Re-review only these items. Apply RULINGS §9: the `PRICING_NOT_AVAILABLE` owner, and the `visibleInspections` narrowing filter with its out-of-scope test. New modules go in `MODULES` or `DYNAMIC_MODULES` (with a reason). |
+| #160 `claude/p3-obs-slice3b` | Observability slice 3b | FIX | RULINGS §9 (3b): closed label sets from the registries, and wire `onDropped` to `pm.telemetry.attributes_dropped`. #143 is merged: merge main. Then retarget the base to main if GitHub has not. |
 | #147 `claude/p4-dashboard-contracts` | M09-1 dashboard contracts | FIX pushed (45a678a), needs main merged, then re-review | (1) Blocking: `walkResult` in `packages/contracts/src/dashboards/lint.ts` recurses forever on an annotated wrapper (`annotate(z.number().optional(), …)`). Recurse into `innerType` and apply the wrapper's annotation; test `.optional()` and `.nullable()` both ways. (2) Tests for `z.looseObject` or catchall, and for fields inside a union. (3) `COMMERCIAL_NAME` matches by camelCase segment (`generatedAt` must pass). (4) `UNSCOPED_TOTAL_NAME` matches a `total` segment anywhere. |
 | #148 `claude/p4-signature-core` | M03-1 signature core | FIX pushed (ddf65d7), re-review | CodeQL flags `hash.ts` twice for "password hashed insecurely". Both are false positives: the tainted value is the `pm-password` ACR label (ADR-0011 D5), hashed as evidence. Leave the code unchanged. The owner's local session dismisses the alerts (local-session brief, Part C). CodeQL is not a required check, so merge on the eight required checks plus the review. Earlier items: test the ACR-level comparison and the NULL-column HMAC branch. `verifyBundle` takes `requirement` from the caller. `hashChannelFields` throws `SignatureCoreError`. Deviations 2 and 4 are accepted. |
 | #150 `claude/p4-progress-core` | M04-1 progress package | FIX | Test the nano tie-break. Fix the design text (WE-3 is 294,000 ppm; WE-5; §2.6 forecast rounding; §3.6 time-zone owner). Add the error codes to the catalogue. |
@@ -213,9 +212,9 @@ Status words:
 | #157 `claude/p4-authority-rules` | M12-1a authority rule data | DRAFT | The worker is building. Review when ready. |
 | #158 `claude/p3-record-grants` | P-GRT record grants | DRAFT | The worker is building. Review when ready. |
 | #161 `claude/p3-party-catalogue` | P-PTY party catalogue v2 | DRAFT | The worker is building. Apply L-055: no `escrow_bank` type. Review when ready. P-CON-1 waits for it. |
-| `claude/p4-forms-dsl-followup` | M18-1 follow-up | queued with the old worker | `hasOwn` tests, cap `maxDepth` at 64, document the flat-chain limit. Re-dispatch if no PR appears. |
+| #163 `claude/p4-forms-dsl-followup` | M18-1 follow-up | REVIEW | Ready and green. Check the three items: `hasOwn` tests, `maxDepth` capped at 64 (and `maxExpressionLength` at 10,000) at configuration time, and the README on the flat-chain limit. |
 | `claude/p1-seed-ncr-checker` | Seed checker NCR rules | queued with the old worker | RULINGS §9 seed rules, with failing-seed tests. Re-dispatch if no PR appears. |
-| Merged this round | leader | #132, #136, #137, #138, #140, #141, #142, #144, #145, #146, #151, #152, #153, #156, #159 | Done. The old sessions are left for the old account to archive. |
+| Merged this round | leader | #132, #136, #137, #138, #140, #141, #142, #143, #144, #145, #146, #151, #152, #153, #155, #156, #159 | Done. The old sessions are left for the old account to archive. |
 
 ## How to resume
 
