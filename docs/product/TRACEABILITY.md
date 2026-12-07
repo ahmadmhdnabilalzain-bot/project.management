@@ -66,7 +66,7 @@ This file maps every item of the owner's blueprint (ledger L-014) to the module 
 | BP ID | Item | Module spec | Release | Status |
 | --- | --- | --- | --- | --- |
 | BP-5.1.1 | Bi-Directional Sync | [03](modules/03-planning-progress-and-meetings.md) | R2 | specified |
-| BP-5.1.2 | Baselines | [03](modules/03-planning-progress-and-meetings.md) | R2 | specified |
+| BP-5.1.2 | Baselines | [03](modules/03-planning-progress-and-meetings.md) | R1, R2 | specified |
 | BP-5.1.3 | Resource & Cost Loading | [03](modules/03-planning-progress-and-meetings.md) | R2 | specified |
 | BP-5.2.1 | Physical vs. Financial S-Curves | [03](modules/03-planning-progress-and-meetings.md) | R1, R2 | specified |
 | BP-5.2.2 | EVM Metrics | [03](modules/03-planning-progress-and-meetings.md) | R2 | specified |
@@ -210,8 +210,8 @@ This file maps every item of the owner's blueprint (ledger L-014) to the module 
 | BP-15.2.2 | Taking-Over Certificate (TOC) | [04](modules/04-quality-hse-and-handover.md) | R4 | specified |
 | BP-15.3.1 | Digital compilation of **Operation & Maintenance (O&M) Manuals**, As-Built drawings, spare parts | [04](modules/04-quality-hse-and-handover.md) | R4 | specified |
 | BP-15.3.2 | Warranty & Decennial Liability Register | [04](modules/04-quality-hse-and-handover.md) | R4 | specified |
-| BP-15.4.1 | DLP Helpdesk / Ticketing | [04](modules/04-quality-hse-and-handover.md) | R4 | specified |
-| BP-15.4.2 | Defects Liability Certificate (DLC) & Final Account | [04](modules/04-quality-hse-and-handover.md) | R4 | specified |
+| BP-15.4.1 | DLP Helpdesk / Ticketing | [04](modules/04-quality-hse-and-handover.md) | TBD | pending |
+| BP-15.4.2 | Defects Liability Certificate (DLC) & Final Account | [04](modules/04-quality-hse-and-handover.md) | TBD | pending |
 
 ## §16 Developer & Real Estate Sales Integration (Optional Pillar)
 

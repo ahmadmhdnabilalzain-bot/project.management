@@ -51,13 +51,34 @@ describe('party ceilings (spec 01 3.4.1)', () => {
     expect(run(lab, 'document:view').effect).toBe('allow');
   });
 
-  it('exposes a ceiling for each of the four parties', () => {
+  it('exposes a ceiling for each of the nine party classes (spec 01 3.4.1)', () => {
     expect(Object.keys(PARTY_CEILINGS).sort()).toEqual([
+      'authority',
       'consultant',
       'contractor',
       'developer',
+      'financier',
+      'operator',
       'subcontractor',
+      'supplier',
+      'verifier',
     ]);
+  });
+
+  it('keeps ncr:view_cost out of the consultant ceiling (L-039, spec 01 3.4.1)', () => {
+    expect(PARTY_CEILINGS.consultant).not.toContain('ncr:view_cost');
+    expect(PARTY_CEILINGS.developer).toContain('ncr:view_cost');
+    expect(PARTY_CEILINGS.contractor).toContain('ncr:view_cost');
+  });
+
+  it('gives the record-only classes only the baseline (spec 01 3.3.1)', () => {
+    const baseline = [...PARTY_CEILINGS.authority].sort();
+    expect([...PARTY_CEILINGS.financier].sort()).toEqual(baseline);
+    expect([...PARTY_CEILINGS.operator].sort()).toEqual(baseline);
+    for (const permission of baseline) {
+      expect(PARTY_CEILINGS.consultant).toContain(permission);
+    }
+    expect(PARTY_CEILINGS.consultant.length).toBeGreaterThan(baseline.length);
   });
 });
 

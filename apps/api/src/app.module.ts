@@ -1,6 +1,7 @@
 import { type DynamicModule, Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { type AppConfig, ConfigModule } from './config/index.js';
+import { AttachmentsModule } from './modules/attachments/attachments.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { OpenApiModule } from './modules/openapi/openapi.module.js';
 import { ProjectStructureModule } from './modules/project-structure/project-structure.module.js';
@@ -24,6 +25,7 @@ export class AppModule {
         AuditModule,
         AuthzModule,
         HealthModule,
+        AttachmentsModule,
         OpenApiModule,
         TenancyModule,
         ProjectStructureModule,

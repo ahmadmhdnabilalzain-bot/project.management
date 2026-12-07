@@ -7,6 +7,7 @@ import { HealthRepository, ReadinessTimeoutError } from './health.repository.js'
 
 const config = loadConfig({
   DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
+  DEPLOYMENT_PROFILE: 'local', // not production: no object storage needed here
   READINESS_TIMEOUT_MS: '2000',
 });
 

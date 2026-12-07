@@ -150,7 +150,7 @@ the PR against its base and gates the heavy jobs. No third-party action is used.
 
 | Flag | True when | Jobs it gates |
 | --- | --- | --- |
-| `code` | any changed file is not under `docs/` and does not end in `.md` | `lint`, `typecheck`, `test`, `build`, `codeql` |
+| `code` | any changed file is not a document: a document is any `*.md`, or an inert asset (`.txt`, `.svg`, `.png`, `.jpg`, `.gif`, `.webp`, `.pdf`, `.csv`) under `docs/`. YAML, JSON and any unknown type under `docs/` count as code, because prettier checks them | `lint`, `typecheck`, `test`, `build`, `codeql` |
 | `deps` | a `package.json`, `pnpm-lock.yaml` or `pnpm-workspace.yaml` changed anywhere | `dependency-audit` (also runs when `code` is true) |
 | `docker` | anything under `infra/docker/` or `.github/workflows/` changed | `compose-images`, `image-scan-dev-stack` |
 | `helm` | anything under `infra/helm/`, `scripts/tests/check_helm*`, `.github/workflows/`, or the `Makefile` changed | `helm-check` |
@@ -306,9 +306,9 @@ message listing **every** problem. Nothing else in the code reads `process.env`.
 | `DATABASE_STATEMENT_TIMEOUT_MS` | no | `10000` | Server-side limit for one statement, 100 to 300000. |
 | `TRUST_PROXY_HOPS` | no | `0` | Reverse proxies whose `X-Forwarded-For` entries are trusted: `0` to `5`. Use `1` behind the ALB and as the start on the Render demo (`2` only if the first-deploy check shows Render's edge address). Anything else is rejected at startup. With `0` the header is ignored for the client address. With `1` or more the network must let only the load balancer reach the API, or a direct client could forge the header. |
 | `READINESS_TIMEOUT_MS` | no | `2000` | Upper bound for the `/ready` database check, 100 to 30000. A hung database returns 503 within this time. |
-| `DEPLOYMENT_PROFILE` | no | `local` | `local`, `demo` or `production`. Logged at startup; `demo` marks a synthetic-data-only deployment. Any other value stops startup. |
+| `DEPLOYMENT_PROFILE` | no | `local` if `NODE_ENV=test`, else `production` (fail closed) | `local`, `demo` or `production`. Logged at startup; `demo` marks a synthetic-data-only deployment. `local` enables dev-only shortcuts (no malware scan), logs a startup warning and is refused with `NODE_ENV=production`, so **set `DEPLOYMENT_PROFILE=local` explicitly for local development**. Any other value stops startup. |
 | `S3_ENDPOINT` | no | none | `http(s)` endpoint of an S3-compatible store (Cloudflare R2, MinIO). Omit for AWS S3. |
-| `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | together | none | Generic S3 settings. If any `S3_*` variable is set, all four are required; blank means unset. Configuration only: no upload code reads them yet. |
+| `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | together | none | Generic S3 settings, read by the attachments storage adapter. If any `S3_*` variable is set, all four are required; blank means unset. They are also required in every profile except `local` and under `NODE_ENV=production` (startup fails, naming each missing variable). In `local` with none set, attachment uploads and downloads answer `503`. The local MinIO password is refused in production. `S3_REGION=auto` suits R2; AWS and MinIO need the real region (MinIO: `us-east-1`). |
 | `S3_FORCE_PATH_STYLE` | no | `false` | `true` or `false`; `true` for MinIO-style path addressing. |
 | `VALKEY_URL` | no | none | Valkey (Redis protocol) URL for the event relay and workers: `redis://` or `rediss://`. |
 | `EVENTS_RELAY_DATABASE_URL` | no | none | Postgres URL for the relay role `pm_relay`. Never `pm_app`: the relay reads and updates outbox rows of every tenant through its own role-targeted policies. |
@@ -328,6 +328,74 @@ names the rule, never the value. Hosts such as `localhost` stay allowed.
 `DATABASE_MIGRATION_URL` is **not** read by the API. It is read only by
 drizzle-kit (`pnpm --filter @pm/api db:migrate`) and must point at the
 `pm_migrator` role.
+
+## Attachments
+
+Every record can carry files (L-016). Slice 1 of the pipeline (ADR-0007) is the storage
+port, the `attachments` table and the presigned upload and download flows. Virus scanning and
+processing arrive in slice 2, after the event outbox.
+
+Code: `apps/api/src/platform/storage` (the `ObjectStorage` port, the S3-compatible adapter and
+an in-memory fake) and `apps/api/src/modules/attachments` (service, controller, state machine).
+
+**Flow.** All routes are under `/v1/attachments`.
+
+1. `POST /` with `recordType`, `recordId`, `filename`, `contentType`, `sizeBytes` returns an upload slot: a presigned `PUT` URL and the headers to send with it. The size and type are part of the signature.
+2. The client `PUT`s the bytes straight to storage.
+3. `POST /{id}/complete`. The server `HEAD`s the object, checks size and type against the declaration, copies exactly the inspected bytes (pinned by etag) to a server-owned key, deletes the client-writable one and sets the status to `quarantined`. A mismatch deletes the object and sets `rejected`.
+4. `GET /{id}/download` returns a presigned `GET` (at most 5 minutes, `Content-Disposition: attachment`, neutral content type) **only when the status is `clean`**. Anything else, and anything the caller may not see, is `404`.
+5. `GET /{id}` returns the metadata and status, so a client can poll.
+
+Status: `pending_upload` to `quarantined` to `clean` or `rejected` to `deleted`. The legal
+transitions live in `attachment-status.ts`; the database also CHECKs the value set.
+
+**Keys** are `t/<tenant_id>/pending/<uuid>` and `t/<tenant_id>/stored/<uuid>`: tenant-prefixed,
+random, no filename and no content hash, so a key is never an existence oracle (threat model
+D-16). There is no deduplication in this slice.
+
+**Not wired yet (deny by default).** Until `@pm/policy` and the session module land, the module
+binds `DenyAllAttachmentAccessPolicy` and `UnauthenticatedCallerResolver`, so every route answers
+`401`. Replace those two providers in `attachments.module.ts` (or override them in a test).
+`POST /{id}/mark-clean` is a dev-only stand-in for the scanner and answers `403` unless
+`DEPLOYMENT_PROFILE=local`.
+
+**Configuration.** The `S3_*` and `DEPLOYMENT_PROFILE` variables are in the table above. The attachment-specific ones:
+
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `ATTACHMENT_MAX_SIZE_BYTES` | no | `104857600` | Largest accepted file, 1 to 5368709120. |
+| `ATTACHMENT_ALLOWED_CONTENT_TYPES` | no | PDF, JPEG, PNG, WebP, HEIC, text, CSV, Word, Excel | Comma-separated allow-list. SVG and HTML are deliberately absent. |
+| `ATTACHMENT_URL_TTL_SECONDS` | no | `300` | Lifetime of presigned URLs, 10 to 300 (threat model T-18). |
+
+**Try it against the dev MinIO** (`make dev-up`; create the bucket once with the MinIO console on
+port 9001, or `mc mb`):
+
+```bash
+export DEPLOYMENT_PROFILE=local S3_ENDPOINT=http://localhost:9000 \
+  S3_REGION=us-east-1 S3_FORCE_PATH_STYLE=true S3_BUCKET=pm-files \
+  S3_ACCESS_KEY_ID=minio_dev S3_SECRET_ACCESS_KEY=minio_dev_password
+```
+
+**Implementation notes, slice 1** (decisions and deferrals, so slice 2 starts from facts):
+
+- **Key layout.** ADR-0007 describes content-addressed storage. Slice 1 uses `t/<tenant>/<stage>/<uuid>` instead: a random key carries no content hash, so it is no existence oracle and allows no dedup, inside or across tenants (D-16). Content hashing, if wanted, is slice 2's SHA-256 recompute and lives in the database, never in the key.
+- **Error mapping.** An attachment id in the URL that is missing or hidden is `404 NOT_FOUND` (D-04). A `recordId` in the request body that the caller cannot attach to is `422 REFERENCE_INVALID`. Each `complete` rule has its own stable 422 code: `UPLOAD_INCOMPLETE`, `UPLOAD_CONTENT_MISMATCH`, `ATTACHMENT_STATE_CHANGED`.
+- **Deferred to slice 2:** the per-tenant data key through the key-management port (D-07); the SHA-256 recompute; the `locked/<version_id>` stage for S3 object lock; EXIF stripping (T-19); a sweeper for abandoned `pending_upload` rows and orphaned `pending` objects; project scope (a nullable `project_id` with a composite `(tenant_id, project_id)` foreign key, before the policy service lands).
+- **Also deferred.** (R5) Routes move under `/v1/projects/{projectId}` once `project_id` lands in slice 2, before the policy wiring. (R7, L-039) An attachment inherits its parent record's class: one on a CON record lives in a CON sibling table (ruling R9: one class per table, no nullable `contract_id` with a conditional policy) and the policy port checks it. (R2) There is no `rowVersion` or ETag in responses yet; mutating routes take `If-Match` when slice 2 adds client-visible state changes.
+- **Migration follow-ups.** `0001` is renumbered when the API core slice lands. Any foreign key on `uploaded_by` to a tenant-scoped `users` table must be composite `(tenant_id, id)`.
+
+**Tests.** Unit tests (service rules, state machine, filename handling, HTTP surface, presigned
+URL shape) run without Docker. `attachments.integration.test.ts` (row-level security, constraints,
+optimistic transitions) and `s3-object-storage.integration.test.ts` (the adapter against MinIO,
+including signature checks) use Testcontainers like the rest of `test:integration`.
+
+**Troubleshooting.**
+
+- `503` with "File storage is not available": local profile with no `S3_*` variables set.
+- `503` with "temporarily unavailable": the provider call failed; the log line carries the SDK error as `cause` and the operation name (`head`, `copy`, ...). Check the endpoint, the path-style flag and the credentials.
+- The client's `PUT` gets `403 SignatureDoesNotMatch`: it must send exactly the returned `content-type` and `content-length`, and not after the URL expired.
+- `complete` answers `422 UPLOAD_CONTENT_MISMATCH` and the attachment is `rejected`: the stored size or type differs from the declaration. Request a new slot. `422 UPLOAD_INCOMPLETE` means nothing reached storage yet (upload, then retry); `422 ATTACHMENT_STATE_CHANGED` means a concurrent request won (re-read and retry).
+- Logs never contain presigned URLs: the logger strips `X-Amz-*` values (`platform/logging/sensitive-data.ts`). Do not log a URL anyway.
 
 ## Observability
 
@@ -626,9 +694,9 @@ The demo environment runs on Render (compute) and Neon (PostgreSQL). The runbook
 [deployment/demo-render-neon.md](deployment/demo-render-neon.md); the Blueprint is
 `render.yaml`. Build the container images locally with `make docker-build-api` and
 `make docker-build-web` (they need Docker). The API reads `DEPLOYMENT_PROFILE`
-(`local`, `demo` or `production`, default `local`) and the optional generic S3 settings
+(`local`, `demo` or `production`; unset means `production`, except under `NODE_ENV=test`) and the generic S3 settings
 `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` and
-`S3_FORCE_PATH_STYLE` (all-or-nothing); the web build reads `VITE_DEPLOYMENT_PROFILE`.
+`S3_FORCE_PATH_STYLE` (all-or-nothing, and required outside `local`); the web build reads `VITE_DEPLOYMENT_PROFILE`.
 Demo data is synthetic only.
 
 The client-production Helm chart (`infra/helm/pm-platform`) is checked by the

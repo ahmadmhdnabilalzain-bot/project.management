@@ -5,6 +5,7 @@ import { createLoggerOptions } from '../../src/platform/logging/logger-options.j
 
 const config = loadConfig({
   DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
+  DEPLOYMENT_PROFILE: 'local', // not production: no object storage needed here
   APP_VERSION: '1.2.3',
 });
 
