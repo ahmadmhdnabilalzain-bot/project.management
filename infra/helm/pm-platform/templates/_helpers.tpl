@@ -1,0 +1,143 @@
+{{/* Chart name. */}}
+{{- define "pm.name" -}}
+{{- default .Chart.Name .Values.nameOverride | trunc 40 | trimSuffix "-" -}}
+{{- end -}}
+
+{{/* Release-scoped base name. Component names append a suffix, so keep this short. */}}
+{{- define "pm.fullname" -}}
+{{- if .Values.fullnameOverride -}}
+{{- .Values.fullnameOverride | trunc 40 | trimSuffix "-" -}}
+{{- else -}}
+{{- $name := default .Chart.Name .Values.nameOverride -}}
+{{- if contains $name .Release.Name -}}
+{{- .Release.Name | trunc 40 | trimSuffix "-" -}}
+{{- else -}}
+{{- printf "%s-%s" .Release.Name $name | trunc 40 | trimSuffix "-" -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/* Labels on every object. */}}
+{{- define "pm.labels" -}}
+helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
+app.kubernetes.io/name: {{ include "pm.name" . }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+app.kubernetes.io/part-of: pm-platform
+app.kubernetes.io/managed-by: {{ .Release.Service }}
+{{- end -}}
+
+{{/* Selector labels. Call with a dict: root (the chart context) and component. */}}
+{{- define "pm.selectorLabels" -}}
+app.kubernetes.io/name: {{ include "pm.name" .root }}
+app.kubernetes.io/instance: {{ .root.Release.Name }}
+app.kubernetes.io/component: {{ .component }}
+{{- end -}}
+
+{{/* Service account names. Workloads share one; the migration hook has its own because
+the shared one does not exist yet when a pre-install hook runs. */}}
+{{- define "pm.serviceAccountName" -}}
+{{- include "pm.fullname" . -}}
+{{- end -}}
+
+{{- define "pm.migrationServiceAccountName" -}}
+{{- printf "%s-migrate" (include "pm.fullname" .) -}}
+{{- end -}}
+
+{{/* Image reference. Call with a dict: root and image. A digest wins over a tag. */}}
+{{- define "pm.image" -}}
+{{- if .image.digest -}}
+{{- printf "%s@%s" .image.repository .image.digest -}}
+{{- else -}}
+{{- printf "%s:%s" .image.repository (default .root.Chart.AppVersion .image.tag) -}}
+{{- end -}}
+{{- end -}}
+
+{{/* Pod security context: OpenShift restricted-v2. No runAsUser, runAsGroup or fsGroup:
+the platform assigns a UID from the namespace range (GID 0). */}}
+{{- define "pm.podSecurityContext" -}}
+runAsNonRoot: true
+seccompProfile:
+  type: RuntimeDefault
+{{- end -}}
+
+{{/* Container security context: restricted-v2. */}}
+{{- define "pm.containerSecurityContext" -}}
+allowPrivilegeEscalation: false
+privileged: false
+readOnlyRootFilesystem: true
+runAsNonRoot: true
+capabilities:
+  drop:
+    - ALL
+seccompProfile:
+  type: RuntimeDefault
+{{- end -}}
+
+{{/* topologySpreadConstraints with this component's labelSelector added.
+Call with a dict: root, component, constraints. */}}
+{{- define "pm.topologySpread" -}}
+{{- $root := .root -}}
+{{- $component := .component -}}
+{{- range .constraints }}
+- {{ toYaml . | nindent 2 | trim }}
+  labelSelector:
+    matchLabels:
+      {{- include "pm.selectorLabels" (dict "root" $root "component" $component) | nindent 6 }}
+{{- end }}
+{{- end -}}
+
+{{/* Origin (scheme://host[:port]) of the OIDC issuer, for the web edge's CSP. */}}
+{{- define "pm.oidcOrigin" -}}
+{{- $u := urlParse .Values.oidc.issuerUrl -}}
+{{- printf "%s://%s" $u.scheme $u.host -}}
+{{- end -}}
+
+{{/* Guard: Ingress and Route are alternatives. */}}
+{{- define "pm.validate" -}}
+{{- if and .Values.ingress.enabled .Values.route.enabled -}}
+{{- fail "ingress.enabled and route.enabled are alternatives: enable only one" -}}
+{{- end -}}
+{{- end -}}
+
+{{/* TCP port of a URL: the explicit one, else 80 for http and 443 otherwise. */}}
+{{- define "pm.urlPort" -}}
+{{- $u := urlParse . -}}
+{{- $explicit := regexFind ":[0-9]+$" $u.host -}}
+{{- if $explicit -}}
+{{- trimPrefix ":" $explicit -}}
+{{- else if eq $u.scheme "http" -}}
+80
+{{- else -}}
+443
+{{- end -}}
+{{- end -}}
+
+{{/* Destination ports of the API's external egress (unique), as NetworkPolicy port entries. */}}
+{{- define "pm.apiEgressPorts" -}}
+{{- $ports := list (toString .Values.database.port) (toString .Values.valkey.port) (toString .Values.smtp.port) (include "pm.urlPort" .Values.oidc.issuerUrl) -}}
+{{- if .Values.objectStorage.endpoint -}}
+{{- $ports = append $ports (include "pm.urlPort" .Values.objectStorage.endpoint) -}}
+{{- else -}}
+{{- $ports = append $ports "443" -}}
+{{- end -}}
+{{- range ($ports | uniq | sortAlpha) }}
+- port: {{ . }}
+  protocol: TCP
+{{- end }}
+{{- end -}}
+
+{{/* External CIDR peers for egress rules; fails unless explicit. */}}
+{{- define "pm.externalCidrs" -}}
+{{- if .Values.networkPolicy.egress.allowAnyExternalEgress -}}
+- ipBlock:
+    cidr: 0.0.0.0/0
+{{- else if .Values.networkPolicy.egress.externalCidrs -}}
+{{- range .Values.networkPolicy.egress.externalCidrs }}
+- ipBlock:
+    cidr: {{ . | quote }}
+{{- end }}
+{{- else -}}
+{{- fail "networkPolicy.egress.externalCidrs is empty: list the CIDRs of PostgreSQL, Valkey, S3, the OIDC issuer and SMTP, or set networkPolicy.egress.allowAnyExternalEgress=true (any address, listed ports only), or set networkPolicy.enabled=false" -}}
+{{- end -}}
+{{- end -}}
