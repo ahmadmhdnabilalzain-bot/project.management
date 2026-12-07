@@ -20,6 +20,9 @@ export const ReasonCode = {
   NotOwner: 'NOT_OWNER',
   WorkflowNotAssigned: 'WORKFLOW_NOT_ASSIGNED',
   WorkflowLocked: 'WORKFLOW_LOCKED',
+  CrewUnavailable: 'CREW_UNAVAILABLE',
+  NotPresenter: 'NOT_PRESENTER',
+  SeparationOfDuties: 'SEPARATION_OF_DUTIES',
 } as const;
 export type ReasonCode = (typeof ReasonCode)[keyof typeof ReasonCode];
 
@@ -90,6 +93,13 @@ export interface ResourceContext {
   readonly discipline?: string;
   readonly locationPath?: string;
   readonly createdBy?: string;
+  /** Toolbox-talk presenter. Needed by permissions carrying the PRESENTER condition. */
+  readonly presenterId?: string;
+  /**
+   * Users who made or prepared the record (R-54 separation of duties). Required for
+   * the maker-checker permissions: left unset, those permissions deny (fail closed).
+   */
+  readonly makerUserIds?: readonly string[];
   /** A8: when true, only principals in `accessList` see the record. */
   readonly confidential?: boolean;
   readonly accessList?: readonly string[];

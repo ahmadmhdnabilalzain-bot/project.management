@@ -42,7 +42,7 @@ Every project role below also holds this baseline.
 | Role | Party | Explicit permissions | ABAC scope |
 | --- | --- | --- | --- |
 | Project manager (PM) | Contractor | `rfi:create` | A1 |
-| Foreman | Contractor, Subcontractor | `rfi:create` | A1, A2, A5 (own crew) |
+| Foreman | Contractor, Subcontractor | `rfi:create` | A1, A2, A5 (own crew). Per-string additions: `rfi:create` also A9 (own crew) |
 | Subcontractor foreman | Subcontractor | Same strings as Foreman | A1 |
 | Tenant admin | Host tenant | `rfi:view` | |
 
@@ -59,7 +59,15 @@ Every project role below also holds this baseline.
 | Foreman, Contractor and Subcontractor | R2 | `rfi:respond` |
 | Project manager (PM), Contractor and Tenant admin | R1 | `noc:view`, `noc:view_fee` (PM only) |
 
+- **Foreman conditions are per string.** A9 fails closed until crews exist. Strings the later releases add that act on crew records (`rfi:respond`) carry A9 as well.
+
 ### 3.5 Field-sensitivity classes
+
+## 6. Business rules
+
+| ID | Rule | Source |
+| --- | --- | --- |
+| R-54 | Maker-checker: `rfi:respond` and `noc:view_fee` need a different user from the maker (the `search:query` user is excluded). | 01 |
 """
 
 
@@ -171,6 +179,71 @@ class GenerateTests(unittest.TestCase):
         )
         with self.assertRaises(gen.SpecError):
             gen.generate(root)
+
+
+class ConditionAndSodTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.out = gen.generate(make_tree(SPEC))
+        self.roles = next(v for k, v in self.out.items() if k.endswith("role-grants.ts"))
+        self.catalogue = next(v for k, v in self.out.items() if k.endswith("catalogue.ts"))
+
+    def foreman(self) -> str:
+        return self.roles.split("  foreman: {")[1].split("  subcontractor_foreman: {")[0]
+
+    def test_per_string_conditions_come_from_the_abac_cell(self) -> None:
+        self.assertIn("'rfi:create': ['A9']", self.foreman())
+
+    def test_prose_note_adds_a9_to_later_release_strings(self) -> None:
+        self.assertIn("'rfi:respond': ['A9']", self.foreman())
+
+    def test_aliases_copy_conditions(self) -> None:
+        sub = self.roles.split("  subcontractor_foreman: {")[1].split("  tenant_admin: {")[0]
+        self.assertIn("'rfi:respond': ['A9']", sub)
+
+    def test_roles_without_per_string_conditions_render_an_empty_map(self) -> None:
+        pm = self.roles.split("  project_manager: {")[1].split("  foreman: {")[0]
+        self.assertIn("conditions: {},", pm)
+
+    def test_separation_of_duties_excludes_parenthesised_references(self) -> None:
+        block = self.catalogue.split("SEPARATION_OF_DUTIES_PERMISSIONS")[1]
+        self.assertIn("'noc:view_fee'", block)
+        self.assertIn("'rfi:respond'", block)
+        self.assertNotIn("'search:query'", block)
+
+    def test_missing_r54_is_a_spec_error(self) -> None:
+        with self.assertRaises(gen.SpecError):
+            gen.generate(make_tree(SPEC.replace("| R-54 |", "| R-99 |")))
+
+    def test_r54_naming_a_permission_outside_the_catalogue_is_rejected(self) -> None:
+        with self.assertRaises(gen.SpecError):
+            gen.generate(make_tree(SPEC.replace("`noc:view_fee` need", "`noc:teleport` need")))
+
+    def test_missing_foreman_note_is_a_spec_error(self) -> None:
+        spec = SPEC.replace("Foreman conditions are per string", "Something else")
+        with self.assertRaises(gen.SpecError):
+            gen.generate(make_tree(spec))
+
+    def test_per_string_condition_on_a_permission_the_role_lacks_is_rejected(self) -> None:
+        spec = SPEC.replace("`rfi:create` also A9", "`noc:view` also A9")
+        with self.assertRaises(gen.SpecError):
+            gen.generate(make_tree(spec))
+
+    def test_duplicate_role_id_fails_loudly(self) -> None:
+        spec = SPEC.replace(
+            "| Tenant admin | Host tenant | `rfi:view` | |",
+            "| Tenant admin | Host tenant | `rfi:view` | |\n| Tenant  admin | Host tenant | `rfi:view` | |",
+        )
+        with self.assertRaises(gen.SpecError):
+            gen.generate(make_tree(spec))
+
+    def test_a_note_that_marks_a_for_style_text_is_not_an_a5_condition(self) -> None:
+        spec = SPEC.replace(
+            "`rfi:create` also A9 (own crew)",
+            "`rfi:create` also A9 (own crew). `rfi:create` is an A5-style rule, written out",
+        )
+        out = gen.generate(make_tree(spec))
+        roles = next(v for k, v in out.items() if k.endswith("role-grants.ts"))
+        self.assertNotIn("'A5', 'A9'", roles)
 
 
 class ScopeAndCeilingTests(unittest.TestCase):

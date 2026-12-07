@@ -3,6 +3,7 @@ import {
   PARTY_CEILINGS,
   PERMISSION_SCOPES,
   PERMISSIONS,
+  SEPARATION_OF_DUTIES_PERMISSIONS,
   type Permission,
 } from './generated/catalogue.js';
 import { ROLE_GRANTS } from './generated/role-grants.js';
@@ -32,6 +33,7 @@ const DECISION_ACTIONS = new Set([
   'authorise',
   'acknowledge',
 ]);
+const SOD = new Set<string>(SEPARATION_OF_DUTIES_PERMISSIONS);
 const EDIT_ACTIONS = new Set(['edit', 'delete']);
 
 /** Order matters: a later failure means the assignment got further, so it is the better explanation. */
@@ -46,7 +48,10 @@ const STAGES = [
   ReasonCode.DisciplineMismatch,
   ReasonCode.LocationOutOfScope,
   ReasonCode.ConfidentialNotListed,
+  ReasonCode.CrewUnavailable,
   ReasonCode.NotOwner,
+  ReasonCode.NotPresenter,
+  ReasonCode.SeparationOfDuties,
   ReasonCode.WorkflowNotAssigned,
   ReasonCode.WorkflowLocked,
 ] as const;
@@ -87,7 +92,15 @@ function scopeApplies(assignment: RoleAssignment, resource: ResourceContext): bo
  * Spec 01 3.4.1: a party can never receive an action outside its template, whatever a
  * role grants. Applies to the four party types and only to resources with a 3.4.1 row.
  */
-function exceedsPartyCeiling(principal: Principal, permission: Permission): boolean {
+function exceedsPartyCeiling(
+  principal: Principal,
+  role: RoleDefinition,
+  permission: Permission,
+): boolean {
+  // Host-tenant roles are not party roles: no ceiling applies to them (spec 01 3.4.1).
+  if (principal.hostTenant === true && role.parties.every((party) => party === 'host_tenant')) {
+    return false;
+  }
   if (!Object.hasOwn(PARTY_CEILINGS, principal.partyType)) return false;
   if (!PARTY_CEILING_RESOURCES.includes(split(permission).resource)) return false;
   const ceiling = PARTY_CEILINGS[principal.partyType as keyof typeof PARTY_CEILINGS];
@@ -207,7 +220,7 @@ function evaluate(
 ): Failure | null {
   const role = roleOf(assignment);
   if (role === undefined || !grants(assignment, permission)) return ReasonCode.NoGrant;
-  if (exceedsPartyCeiling(principal, permission)) return ReasonCode.PartyCeiling;
+  if (exceedsPartyCeiling(principal, role, permission)) return ReasonCode.PartyCeiling;
   const markFailure = scopeMarkFailure(assignment, permission);
   if (markFailure !== null) return markFailure;
   const inapplicable = applicabilityFailure(
@@ -218,11 +231,25 @@ function evaluate(
     provisionalParty,
   );
   if (inapplicable !== null) return inapplicable;
+  const conditions = role.conditions[permission] ?? [];
+  // A9 "own crew": crews do not exist before R2, so it fails closed (spec 01 3.2).
+  if (conditions.includes('A9')) return ReasonCode.CrewUnavailable;
   if (visibilityOnly) return null;
   const { action } = split(permission);
-  const ownRecordsOnly = assignment.ownRecordsOnly ?? role.abac.includes('A5');
+  const ownRecordsOnly =
+    assignment.ownRecordsOnly ?? (role.abac.includes('A5') || conditions.includes('A5'));
   if (ownRecordsOnly && !isReadLike(action) && resource.createdBy !== principal.userId) {
     return ReasonCode.NotOwner;
+  }
+  if (conditions.includes('PRESENTER') && resource.presenterId !== principal.userId) {
+    return ReasonCode.NotPresenter;
+  }
+  // R-54: the maker never checks. Unknown makers fail closed.
+  if (
+    SOD.has(permission) &&
+    (resource.makerUserIds === undefined || resource.makerUserIds.includes(principal.userId))
+  ) {
+    return ReasonCode.SeparationOfDuties;
   }
   const step = resource.workflow?.openStep;
   if (DECISION_ACTIONS.has(action) && step !== undefined) {

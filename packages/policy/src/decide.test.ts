@@ -46,7 +46,7 @@ describe('decide: guards before RBAC', () => {
 });
 
 describe('decide: RBAC and visibility mapping (D-04)', () => {
-  const p = principal([assignment('read_only_auditor')], 'consultant');
+  const p = principal([assignment('read_only_auditor')], 'consultant', { hostTenant: true });
 
   it('allows a granted permission', () => {
     expect(run(p, 'rfi:view')).toMatchObject({
@@ -68,6 +68,7 @@ describe('decide: RBAC and visibility mapping (D-04)', () => {
     const outsider = principal(
       [assignment('read_only_auditor', { scope: { level: 'project', projectId: 'p2' } })],
       'consultant',
+      { hostTenant: true },
     );
     expect(run(outsider, 'rfi:create')).toMatchObject({ effect: 'deny', visibility: 'hidden' });
   });
@@ -76,14 +77,17 @@ describe('decide: RBAC and visibility mapping (D-04)', () => {
     const t = principal(
       [assignment('read_only_auditor', { scope: { level: 'tenant' } })],
       'consultant',
+      { hostTenant: true },
     );
     expect(run(t, 'rfi:view', resource({ projectId: 'anything' })).effect).toBe('allow');
   });
 
   it('reports out of scope for a project-scoped assignment on another project', () => {
-    const t = principal([
-      assignment('read_only_auditor', { scope: { level: 'project', projectId: 'p2' } }),
-    ]);
+    const t = principal(
+      [assignment('read_only_auditor', { scope: { level: 'project', projectId: 'p2' } })],
+      'contractor',
+      { hostTenant: true },
+    );
     expect(run(t, 'rfi:view')).toMatchObject({
       reason: ReasonCode.OutOfScope,
       visibility: 'hidden',
@@ -107,7 +111,7 @@ describe('decide: party role (ABAC)', () => {
   });
 
   it('does not restrict roles whose party is Any', () => {
-    const p = principal([assignment('read_only_auditor')], 'other');
+    const p = principal([assignment('read_only_auditor')], 'other', { hostTenant: true });
     expect(run(p, 'rfi:view').effect).toBe('allow');
   });
 });
@@ -309,12 +313,12 @@ describe('decide: field sensitivity (S1 to S4)', () => {
     run(p, 'worker:view', r).maskedFields;
 
   it('masks everything above S0 for a plain reader', () => {
-    const p = principal([assignment('foreman')]);
+    const p = principal([assignment('hr_supervisor')]);
     expect(masked(p)).toEqual(['emiratesId', 'rate', 'wage']);
   });
 
   it('S1 is visible only to the owning organisation', () => {
-    const foreign = principal([assignment('foreman')], 'contractor', { orgId: 'o2' });
+    const foreign = principal([assignment('hr_supervisor')], 'contractor', { orgId: 'o2' });
     const own = resource({ ownerOrgId: 'o2', assignedOrgId: 'o2', fields });
     const theirs = resource({ ownerOrgId: ORG, assignedOrgId: 'o2', fields });
     expect(run(foreign, 'worker:view', own).maskedFields).not.toContain('note');
@@ -322,13 +326,13 @@ describe('decide: field sensitivity (S1 to S4)', () => {
   });
 
   it('S2 needs the commercial clearance', () => {
-    const base = principal([assignment('foreman')]);
+    const base = principal([assignment('hr_supervisor')]);
     expect(masked(base)).toContain('rate');
     expect(masked({ ...base, clearances: ['S2'] })).not.toContain('rate');
   });
 
   it('S3 needs worker:view_identity (or incident:view)', () => {
-    expect(masked(principal([assignment('foreman')]))).toContain('emiratesId');
+    expect(masked(principal([assignment('hr_supervisor')]))).toContain('emiratesId');
     expect(masked(principal([assignment('timekeeper_hr')]))).not.toContain('emiratesId');
   });
 
@@ -358,7 +362,7 @@ describe('decide: field sensitivity (S1 to S4)', () => {
   });
 
   it('returns no masked fields when the resource declares none', () => {
-    expect(masked(principal([assignment('foreman')]), resource())).toEqual([]);
+    expect(masked(principal([assignment('hr_supervisor')]), resource())).toEqual([]);
   });
 });
 
@@ -384,7 +388,7 @@ describe('decide: several assignments', () => {
   it('reports the condition that got furthest', () => {
     const p = principal([
       assignment('site_engineer', { disciplines: ['MEP'] }),
-      assignment('foreman'),
+      assignment('hr_supervisor'),
     ]);
     expect(run(p, 'rfi:view', resource({ discipline: 'X' })).reason).toBe(
       ReasonCode.DisciplineMismatch,

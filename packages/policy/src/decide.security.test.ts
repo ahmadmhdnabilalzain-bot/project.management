@@ -13,7 +13,7 @@ const fields = { title: 'S0', emiratesId: 'S3', wage: 'S4' } as const;
 describe('review fix 1: S3/S4 clearance uses the full decision path', () => {
   it('masks S3 when the identity grant exists but its A3 condition fails for this resource', () => {
     const p = principal([
-      assignment('foreman'),
+      assignment('hr_supervisor'),
       assignment('timekeeper_hr', { disciplines: ['MEP'] }),
     ]);
     const d = run(p, 'worker:view', resource({ discipline: 'ARCH', fields }));
@@ -36,7 +36,7 @@ describe('review fix 1: S3/S4 clearance uses the full decision path', () => {
 
   it('masks S3 granted through incident:view when that grant is out of scope', () => {
     const p = principal([
-      assignment('foreman'),
+      assignment('hr_supervisor'),
       assignment('hse_manager', { scope: { level: 'project', projectId: 'other' } }),
     ]);
     expect(run(p, 'worker:view', resource({ fields })).maskedFields).toContain('emiratesId');

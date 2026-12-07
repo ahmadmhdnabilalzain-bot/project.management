@@ -93,6 +93,7 @@ class Role:
     abac: list[str]
     permissions: set[str] = field(default_factory=set)
     sources: dict[str, str] = field(default_factory=dict)  # permission -> spec section
+    conditions: dict[str, list[str]] = field(default_factory=dict)  # per-string A5/A9/PRESENTER
     same_as: str | None = None
     abbreviation: str | None = None
 
@@ -204,6 +205,37 @@ def parse_scope_marks(text: str) -> dict[str, str]:
     return marks
 
 
+SOD_ROW_PREFIX = "| R-54 |"
+TOKEN_ANYWHERE_RE = re.compile(r"`([a-z][a-z0-9_]*:[a-z][a-z0-9_]*)`")
+
+
+def parse_separation_of_duties(lines: list[str]) -> list[str]:
+    """Spec 01 R-54 (section 6): the maker-checker permissions the policy service enforces.
+
+    Only tokens outside parentheses count: a token inside parentheses is a reference
+    (for example the `vendorinvoice:capture` user in the `trn:override` clause).
+    """
+    row = next((l for l in lines if l.startswith(SOD_ROW_PREFIX)), None)
+    if row is None:
+        raise SpecError("rule R-54 (separation of duties) was not found in section 6")
+    cells = [c.strip() for c in row.strip().strip("|").split("|")]
+    if len(cells) < 2:
+        raise SpecError("rule R-54 is not a table row with a rule cell")
+    text = cells[1]
+    depth = 0
+    flat = []
+    for char in text:
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth = max(0, depth - 1)
+        flat.append(" " if depth else char)
+    found = list(dict.fromkeys(TOKEN_ANYWHERE_RE.findall("".join(flat))))
+    if not found:
+        raise SpecError("rule R-54 names no permissions")
+    return found
+
+
 def parse_baseline(lines: list[str]) -> list[str]:
     block = section(lines, BASELINE_HEADING, (BASELINE_END_PREFIX,))
     pairs: list[str] = []
@@ -262,6 +294,35 @@ def parse_parties(cell: str, number: int) -> list[str]:
     return parties
 
 
+PER_STRING_SPLIT_RE = re.compile(r"per-string", re.IGNORECASE)
+
+
+def split_abac_cell(cell: str) -> tuple[str, str]:
+    """Split an ABAC cell into the role-wide part and the per-string additions (spec 01 3.2, A9)."""
+    parts = PER_STRING_SPLIT_RE.split(cell, maxsplit=1)
+    return parts[0], parts[1] if len(parts) > 1 else ""
+
+
+def per_string_conditions(text: str) -> dict[str, list[str]]:
+    """Read `perm` also A9 style additions: the condition words after a permission token."""
+    found: dict[str, list[str]] = {}
+    matches = list(PERMISSION_RE.finditer(text))
+    for index, match in enumerate(matches):
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
+        window = text[match.end() : end]
+        conditions = []
+        if re.search(r"\bA9\b", window):
+            conditions.append("A9")
+        # "A5-style" describes the presenter rule in words; it is not an A5 condition.
+        if re.search(r"\bA5\b(?!-style)", window):
+            conditions.append("A5")
+        if "presenter_id" in window:
+            conditions.append("PRESENTER")
+        if conditions:
+            found[match.group(1)] = conditions
+    return found
+
+
 def parse_roles(lines: list[str]) -> list[Role]:
     roles: list[Role] = []
     seen: dict[str, int] = {}
@@ -280,6 +341,7 @@ def parse_roles(lines: list[str]) -> list[Role]:
                 )
             name, party_cell = cells[0], cells[1]
             explicit_cell, abac_cell = cells[width - 2], cells[width - 1]
+            abac_cell, additions = split_abac_cell(abac_cell)
             role = Role(
                 name=name,
                 id=slug(name),
@@ -298,6 +360,14 @@ def parse_roles(lines: list[str]) -> list[Role]:
             for match in PERMISSION_RE.finditer(explicit_cell):
                 role.permissions.add(match.group(1))
                 role.sources.setdefault(match.group(1), source)
+            if role.same_as is None:
+                role.conditions = per_string_conditions(additions)
+                unknown = [t for t in role.conditions if t not in role.permissions]
+                if unknown:
+                    raise SpecError(
+                        f"line {number}: per-string condition on {', '.join(unknown)}, "
+                        f"which role {name!r} does not hold"
+                    )
             roles.append(role)
     if not roles:
         raise SpecError("no roles found in 3.4.2 and 3.4.3")
@@ -337,6 +407,24 @@ def apply_additions(lines: list[str], roles: list[Role]) -> None:
                 role.sources.setdefault(token, "3.4.4")
 
 
+def apply_prose_conditions(lines: list[str], roles: list[Role]) -> None:
+    """Spec 01 3.4.2 notes: later-release Foreman strings on crew records carry A9."""
+    note = next((l for l in lines if l.startswith("- **Foreman conditions are per string.**")), None)
+    if note is None:
+        raise SpecError("the 'Foreman conditions are per string' note (3.4.2) was not found")
+    match = re.search(r"act on crew records \(([^)]*)\)", note)
+    tokens = [m.group(1) for m in PERMISSION_RE.finditer(match.group(1))] if match else []
+    if not tokens:
+        raise SpecError("the Foreman note names no crew-record strings")
+    foreman = next((r for r in roles if r.name == "Foreman"), None)
+    if foreman is None:
+        raise SpecError("role 'Foreman' not found")
+    for token in tokens:
+        if token not in foreman.permissions:
+            raise SpecError(f"Foreman note: {token} is not a Foreman string after 3.4.4")
+        foreman.conditions.setdefault(token, []).append("A9")
+
+
 def parse_roles_site_only(lines: list[str]) -> list[Role]:
     block = section(lines, SITE_HEADING, ("#### 3.4.3",))
     out: list[Role] = []
@@ -360,6 +448,8 @@ def resolve_aliases(roles: list[Role]) -> None:
         if source.same_as is not None:
             raise SpecError(f"role {role.name!r} aliases another alias")
         role.permissions |= source.permissions
+        for permission, conds in source.conditions.items():
+            role.conditions.setdefault(permission, list(conds))
         for permission, origin in source.sources.items():
             role.sources.setdefault(permission, f"{origin} (same as {source.name})")
 
@@ -386,6 +476,7 @@ def render_catalogue(
     ceilings: dict[str, list[str]],
     covered: list[str],
     marks: dict[str, str],
+    sod: list[str],
 ) -> str:
     out = [HEADER, "\n"]
     out.append("/** Every `resource:action` permission in the spec 01 section 3.3 catalogue. */\n")
@@ -410,8 +501,22 @@ def render_catalogue(
     for pair in pairs:
         if pair in marks:
             out.append(f"  '{pair}': '{marks[pair]}',\n")
-    out.append("};\n")
+    out.append("};\n\n")
+    out.append("/** Spec 01 R-54: maker-checker pairs. The same user cannot make and check. */\n")
+    out.append(
+        ts_list(sorted(sod), "", "export const SEPARATION_OF_DUTIES_PERMISSIONS: readonly Permission[] = ", ";")
+    )
     return "".join(out)
+
+
+def render_conditions(role: Role) -> str:
+    if not role.conditions:
+        return "    conditions: {},\n"
+    rows = "".join(
+        f"      '{perm}': [{', '.join(repr_ts(c) for c in sorted(set(conds)))}],\n"
+        for perm, conds in sorted(role.conditions.items())
+    )
+    return f"    conditions: {{\n{rows}    }},\n"
 
 
 def render_roles(roles: list[Role], baseline: list[str], catalogue: set[str]) -> str:
@@ -446,6 +551,7 @@ def render_roles(roles: list[Role], baseline: list[str], catalogue: set[str]) ->
         out.append(f"    parties: [{parties}] as readonly RoleParty[],\n")
         out.append(f"    abac: [{abac}] as readonly AbacCode[],\n")
         out.append(ts_list(sorted(permissions), "    ", "permissions: ", " as readonly Permission[],"))
+        out.append(render_conditions(role))
         out.append("  },\n")
     out.append("};\n")
     return "".join(out)
@@ -491,6 +597,10 @@ def generate(root: Path) -> dict[str, str]:
         )
     ceilings, covered = parse_party_ceilings(lines)
     marks = parse_scope_marks(text)
+    sod = parse_separation_of_duties(lines)
+    not_in_catalogue = [t for t in sod if t not in catalogue]
+    if not_in_catalogue:
+        raise SpecError(f"R-54 names permissions not in the catalogue: {', '.join(not_in_catalogue)}")
     for party, actions in ceilings.items():
         bad = [a for a in actions if a not in catalogue]
         if bad:
@@ -502,6 +612,7 @@ def generate(root: Path) -> dict[str, str]:
     }
     roles = parse_roles(lines)
     apply_additions(lines, roles)
+    apply_prose_conditions(lines, roles)
     resolve_aliases(roles)
     violations = ceiling_violations(roles, ceilings, covered)
     if violations:
@@ -514,7 +625,7 @@ def generate(root: Path) -> dict[str, str]:
             "(the 3.3.1 baseline counts as inside every ceiling). Fix the spec:\n" + listing
         )
     return {
-        str(OUT_DIR / CATALOGUE_OUT): render_catalogue(pairs, baseline, ceilings, covered, marks),
+        str(OUT_DIR / CATALOGUE_OUT): render_catalogue(pairs, baseline, ceilings, covered, marks, sod),
         str(OUT_DIR / ROLES_OUT): render_roles(roles, baseline, catalogue),
     }
 
