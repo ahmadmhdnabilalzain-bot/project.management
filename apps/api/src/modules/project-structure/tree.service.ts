@@ -11,11 +11,12 @@ import {
 } from '@pm/contracts';
 import type { PinoLogger } from 'nestjs-pino';
 import type { ZodType } from 'zod';
+import { assertRowVersionMatches } from '../../platform/concurrency/index.js';
 import type { Database } from '../../platform/database/database.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { ProjectStructureError, STRUCTURE_ERROR_REASONS } from './project-structure.errors.js';
 import { parseInput, translateIntegrityError } from './tree-service-errors.js';
-import type { ActorContext } from './project-structure.types.js';
+import type { ActorContext, Desired, VersionPrecondition } from './project-structure.types.js';
 import type { NodeRecord, TreeStore } from './tree.repository.js';
 import {
   ancestorPaths,
@@ -47,6 +48,35 @@ export class TreeService {
     projectId: string,
     input: CreateNodeInput,
   ): Promise<StructureNode> {
+    const node = await this.database.withTenant(ctx.tenantId, (tx) =>
+      this.createNodeIn(tx, ctx, projectId, input),
+    );
+    this.logger.info(
+      {
+        kind: this.kind,
+        nodeId: node.id,
+        projectId,
+        path: node.path,
+        actorUserId: ctx.actorUserId,
+      },
+      'Structure node created',
+    );
+    return node;
+  }
+
+  /**
+   * `createNode` inside a transaction the caller already holds (it must be a
+   * tenant transaction from `Database.withTenant`). This is how a route runs the
+   * create in the same transaction as its idempotency key, so the node and the
+   * key commit or roll back together. No logging here: the caller logs once the
+   * transaction has committed.
+   */
+  async createNodeIn(
+    tx: TenantTransaction,
+    ctx: ActorContext,
+    projectId: string,
+    input: CreateNodeInput,
+  ): Promise<StructureNode> {
     const data = this.parse(createNodeInputSchema, input);
     if (this.kind === 'location' && data.costCodeId !== null) {
       throw new ProjectStructureError(
@@ -56,7 +86,7 @@ export class TreeService {
     }
     assertNodeType(this.kind, data.nodeType);
 
-    const node = await this.inTenantTransaction(ctx, async (tx) => {
+    return this.translatingIntegrityErrors(async () => {
       await this.lockProject(tx, projectId);
       const parent = await this.loadParent(tx, projectId, data.parentId);
       assertNestingAllowed(this.kind, parent, data.nodeType);
@@ -86,17 +116,6 @@ export class TreeService {
         actorUserId: ctx.actorUserId,
       });
     });
-    this.logger.info(
-      {
-        kind: this.kind,
-        nodeId: node.id,
-        projectId,
-        path: node.path,
-        actorUserId: ctx.actorUserId,
-      },
-      'Structure node created',
-    );
-    return node;
   }
 
   /** Moves a node and its whole subtree under `newParentId` (null = to the root level). */
@@ -111,20 +130,56 @@ export class TreeService {
     }));
   }
 
-  /** Changes names and/or the code. A code change rewrites the path of the node and its subtree. */
+  /**
+   * Changes names and/or the code. A code change rewrites the path of the node
+   * and its subtree. A versioned write (conventions section 5): the caller names
+   * the `rowVersion` it read, and a stale one is `STALE_VERSION` (409).
+   */
   async renameNode(
     ctx: ActorContext,
     nodeId: string,
     input: RenameNodeInput,
+    precondition: VersionPrecondition,
   ): Promise<StructureNode> {
+    const result = await this.database.withTenant(ctx.tenantId, (tx) =>
+      this.renameNodeIn(tx, ctx, nodeId, input, precondition),
+    );
+    this.logger.info(
+      {
+        kind: this.kind,
+        nodeId,
+        projectId: result.updated.projectId,
+        fromPath: result.from,
+        toPath: result.updated.path,
+        actorUserId: ctx.actorUserId,
+      },
+      'Structure node renamed',
+    );
+    return result.updated;
+  }
+
+  /** `renameNode` inside a transaction the caller already holds (see `createNodeIn`). */
+  async renameNodeIn(
+    tx: TenantTransaction,
+    ctx: ActorContext,
+    nodeId: string,
+    input: RenameNodeInput,
+    precondition: VersionPrecondition,
+  ): Promise<{ updated: StructureNode; from: string }> {
     const data = this.parse(renameNodeInputSchema, input);
-    return this.relocate(ctx, nodeId, 'renamed', (node) => ({
-      newParentId: node.parentId,
-      code: data.code ?? node.code,
-      nameEn: data.nameEn ?? node.nameEn,
-      nameAr: data.nameAr === undefined ? node.nameAr : data.nameAr,
-      sortOrder: node.sortOrder,
-    }));
+    return this.relocateIn(
+      tx,
+      ctx,
+      nodeId,
+      (node) => ({
+        newParentId: node.parentId,
+        code: data.code ?? node.code,
+        nameEn: data.nameEn ?? node.nameEn,
+        nameAr: data.nameAr === undefined ? node.nameAr : data.nameAr,
+        sortOrder: node.sortOrder,
+      }),
+      precondition,
+    );
   }
 
   /**
@@ -192,23 +247,55 @@ export class TreeService {
     });
   }
 
-  /** Shared by move and rename: both change where (or under which code) a node sits. */
+  /** Move: not versioned yet (a later change adds `If-Match`); the `row_version` still advances. */
   private async relocate(
     ctx: ActorContext,
     nodeId: string,
-    verb: 'moved' | 'renamed',
-    desired: (node: NodeRecord) => {
-      newParentId: string | null;
-      code: string;
-      nameEn: string;
-      nameAr: string | null;
-      sortOrder: number;
-    },
+    verb: 'moved',
+    desired: Desired,
   ): Promise<StructureNode> {
-    const result = await this.inTenantTransaction(ctx, async (tx) => {
+    const result = await this.database.withTenant(ctx.tenantId, (tx) =>
+      this.relocateIn(tx, ctx, nodeId, desired),
+    );
+    this.logger.info(
+      {
+        kind: this.kind,
+        nodeId,
+        projectId: result.updated.projectId,
+        fromPath: result.from,
+        toPath: result.updated.path,
+        actorUserId: ctx.actorUserId,
+      },
+      `Structure node ${verb}`,
+    );
+    return result.updated;
+  }
+
+  /**
+   * Shared by move and rename: both change where (or under which code) a node
+   * sits. With a `precondition` the node must belong to `precondition.projectId`
+   * (else it reads as not found, conventions section 1.2) and carry the
+   * `rowVersion` the client read (else `STALE_VERSION`). The check runs after
+   * the per-project lock, so it sees the state no other structure write can
+   * change, and the write repeats it in SQL (`row_version = expected`).
+   */
+  private async relocateIn(
+    tx: TenantTransaction,
+    ctx: ActorContext,
+    nodeId: string,
+    desired: Desired,
+    precondition?: VersionPrecondition,
+  ): Promise<{ updated: StructureNode; from: string }> {
+    return this.translatingIntegrityErrors(async () => {
       const found = await this.requireNode(tx, nodeId);
       await this.lockProject(tx, found.projectId);
       const node = await this.requireNode(tx, nodeId);
+      if (precondition !== undefined) {
+        if (node.projectId !== precondition.projectId) {
+          throw new ProjectStructureError(STRUCTURE_ERROR_REASONS.nodeNotFound, 'Node not found.');
+        }
+        assertRowVersionMatches(precondition.expectedRowVersion, node.rowVersion);
+      }
       const wanted = desired(node);
 
       const newParent = await this.loadParent(tx, node.projectId, wanted.newParentId);
@@ -224,6 +311,9 @@ export class TreeService {
       }
       const updated = await this.store.update(tx, {
         id: node.id,
+        ...(precondition === undefined
+          ? {}
+          : { expectedRowVersion: precondition.expectedRowVersion }),
         parentId: wanted.newParentId,
         code: wanted.code,
         nameEn: wanted.nameEn,
@@ -233,20 +323,12 @@ export class TreeService {
         depth: node.depth + relocation.depthDelta,
         actorUserId: ctx.actorUserId,
       });
+      if (updated === null) {
+        // The locked read said the version matched, so only a writer outside the service can get here.
+        throw new ProjectStructureError(STRUCTURE_ERROR_REASONS.nodeNotFound, 'Node not found.');
+      }
       return { updated, from: node.path };
     });
-    this.logger.info(
-      {
-        kind: this.kind,
-        nodeId,
-        projectId: result.updated.projectId,
-        fromPath: result.from,
-        toPath: result.updated.path,
-        actorUserId: ctx.actorUserId,
-      },
-      `Structure node ${verb}`,
-    );
-    return result.updated;
   }
 
   private async shiftSubtree(
@@ -265,18 +347,16 @@ export class TreeService {
   }
 
   /**
-   * Runs a write in the tenant transaction and turns the database's own
-   * integrity errors, which the service's checks normally catch first, into the
-   * same domain errors: a same-path sibling or a second WBS root that slipped
-   * past the checks (409), and a project that vanished or was never the
-   * tenant's (404). Matched by constraint name, so unrelated failures propagate.
+   * Turns the database's own integrity errors, which the service's checks
+   * normally catch first, into the same domain errors: a same-path sibling or a
+   * second WBS root that slipped past the checks (409), and a project that
+   * vanished or was never the tenant's (404). Matched by constraint name, so
+   * unrelated failures propagate. Runs inside the transaction, so it works the
+   * same when a route composes this service into its own transaction.
    */
-  private async inTenantTransaction<T>(
-    ctx: ActorContext,
-    work: (tx: TenantTransaction) => Promise<T>,
-  ): Promise<T> {
+  private async translatingIntegrityErrors<T>(work: () => Promise<T>): Promise<T> {
     try {
-      return await this.database.withTenant(ctx.tenantId, work);
+      return await work();
     } catch (error) {
       throw translateIntegrityError(this.kind, error) ?? error;
     }

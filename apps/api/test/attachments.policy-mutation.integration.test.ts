@@ -10,6 +10,7 @@ import {
 } from './support/attachments-fixtures.js';
 import { type AttachmentsDb, PROJECT_3, startAttachmentsDb } from './support/attachments-db.js';
 import { findRlsViolations, REVIEWED_RLS_OPTIONS } from './support/rls-fitness.js';
+import { findTableClassViolations } from './support/table-class-fitness.js';
 import { eq } from 'drizzle-orm';
 
 /**
@@ -26,6 +27,12 @@ const REVIEWED = [
   `alter policy tenant_project_scope on attachments using (${SCOPE}) with check (${SCOPE})`,
   `alter policy sweeper_select on attachments using (status in ('pending_upload', 'deleted'))`,
   `alter policy sweeper_update on attachments using (status = 'pending_upload') with check (status = 'deleted')`,
+];
+
+/** Both fitness checks: RLS on and forced (and tenant-scoped elsewhere), and the table-class rules. */
+const fitnessViolations = async () => [
+  ...(await findRlsViolations(db.postgres.adminPool, REVIEWED_RLS_OPTIONS)),
+  ...(await findTableClassViolations(db.postgres.adminPool)),
 ];
 
 let db: AttachmentsDb;
@@ -59,7 +66,7 @@ async function leaks(): Promise<Leak[]> {
   const found: Leak[] = [];
   const read = async (tenantId: string, projectId: string, id: string): Promise<number> =>
     (
-      await db.app.withProject(tenantId, projectId, (tx) =>
+      await db.app.withScope({ tenantId: tenantId, projectId: projectId }, (tx) =>
         tx.select().from(attachments).where(eq(attachments.id, id)),
       )
     ).length;
@@ -70,7 +77,7 @@ async function leaks(): Promise<Leak[]> {
   if ((await db.app.client.select().from(attachments)).length > 0) found.push('unscoped read');
 
   const smuggled = await db.app
-    .withProject(TENANT_A, PROJECT_1, (tx) =>
+    .withScope({ tenantId: TENANT_A, projectId: PROJECT_1 }, (tx) =>
       tx
         .insert(attachments)
         .values({
@@ -141,7 +148,7 @@ async function restore(): Promise<void> {
 describe('attachments policies: the reviewed state', () => {
   it('leaks nothing, and passes the fitness function', async () => {
     expect(await leaks()).toEqual([]);
-    expect(await findRlsViolations(db.postgres.adminPool, REVIEWED_RLS_OPTIONS)).toEqual([]);
+    expect(await fitnessViolations()).toEqual([]);
   });
 });
 
@@ -240,13 +247,13 @@ describe('attachments policies: mutations are caught, then undone', () => {
       await mutate(statements);
 
       expect(await leaks()).toEqual(expected);
-      const violations = await findRlsViolations(db.postgres.adminPool, REVIEWED_RLS_OPTIONS);
+      const violations = await fitnessViolations();
       expect(violations.length > 0).toBe(fitnessFlags);
     } finally {
       await restore();
     }
 
     expect(await leaks()).toEqual([]);
-    expect(await findRlsViolations(db.postgres.adminPool, REVIEWED_RLS_OPTIONS)).toEqual([]);
+    expect(await fitnessViolations()).toEqual([]);
   });
 });

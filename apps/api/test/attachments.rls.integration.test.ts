@@ -63,13 +63,15 @@ describe('attachments: project scope (class WSH)', () => {
 
   it('does not carry a project into the next transaction on a reused connection', async () => {
     await db.insert();
-    await db.app.withProject(TENANT_A, PROJECT_1, (tx) => tx.select().from(attachments));
+    await db.app.withScope({ tenantId: TENANT_A, projectId: PROJECT_1 }, (tx) =>
+      tx.select().from(attachments),
+    );
 
     expect(await db.app.client.select().from(attachments)).toEqual([]);
   });
 
   it('refuses to insert into another project than the one bound', async () => {
-    const attempt = db.app.withProject(TENANT_A, PROJECT_1, (tx) =>
+    const attempt = db.app.withScope({ tenantId: TENANT_A, projectId: PROJECT_1 }, (tx) =>
       tx.insert(attachments).values({
         tenantId: TENANT_A,
         projectId: PROJECT_2,
@@ -89,7 +91,7 @@ describe('attachments: project scope (class WSH)', () => {
   it('refuses to move a row to another project by updating project_id', async () => {
     const row = await db.insert();
 
-    const attempt = db.app.withProject(TENANT_A, PROJECT_1, (tx) =>
+    const attempt = db.app.withScope({ tenantId: TENANT_A, projectId: PROJECT_1 }, (tx) =>
       tx.update(attachments).set({ projectId: PROJECT_2 }).where(eq(attachments.id, row.id)),
     );
 
@@ -104,14 +106,14 @@ describe('attachments: project scope (class WSH)', () => {
         [TENANT_A, PROJECT_2],
         [TENANT_B, PROJECT_3],
       ].map(async ([tenantId, projectId]) => [
-        await db.app.withProject(tenantId ?? '', projectId ?? '', (tx) =>
+        await db.app.withScope({ tenantId: tenantId ?? '', projectId: projectId ?? '' }, (tx) =>
           tx
             .update(attachments)
             .set({ status: 'clean' })
             .where(eq(attachments.id, row.id))
             .returning(),
         ),
-        await db.app.withProject(tenantId ?? '', projectId ?? '', (tx) =>
+        await db.app.withScope({ tenantId: tenantId ?? '', projectId: projectId ?? '' }, (tx) =>
           tx.delete(attachments).where(eq(attachments.id, row.id)).returning(),
         ),
       ]),

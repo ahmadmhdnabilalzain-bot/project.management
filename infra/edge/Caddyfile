@@ -55,12 +55,13 @@
 		respond "ok" 200
 	}
 
-	# `/api/health` reaches the API as `/health`: the API has no path prefix.
+	# The API serves every route under /api itself, so the path is forwarded unchanged
+	# (`/api/health` reaches the API as `/api/health`). Do not use `handle_path`: it strips the prefix.
 	# Caddy forwards the client's cookies and every other header unchanged, keeps the
 	# trusted X-Forwarded-For and appends the peer address. Render terminates TLS and
 	# redirects plain HTTP, so every request that arrives here was https at the edge:
 	# say so explicitly. Response headers (CSP and friends) come from the API itself.
-	handle_path /api/* {
+	handle /api/* {
 		# Cheap guard before the API's own body limits.
 		request_body {
 			max_size 1MB

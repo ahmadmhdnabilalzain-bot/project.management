@@ -16,28 +16,3 @@ export abstract class AttachmentRuntime {
   abstract now(): Date;
   abstract newId(): string;
 }
-
-/**
- * The seam for `Idempotency-Key` (docs/api/conventions.md). A retried unsafe request with the same
- * key must return the first result. The platform idempotency store (PR #107) is not on main yet, so
- * the module binds {@link NoIdempotencyStore}, which runs the work once per call and replays
- * nothing. When #107 lands, bind an adapter over its store here; no route or service changes.
- */
-export abstract class AttachmentIdempotency {
-  abstract run<T>(
-    scope: { readonly tenantId: string; readonly userId: string; readonly operation: string },
-    key: string | undefined,
-    work: () => Promise<T>,
-  ): Promise<T>;
-}
-
-/** The seam's placeholder until #107: it never replays, so a retried create issues a second slot. */
-export class NoIdempotencyStore extends AttachmentIdempotency {
-  run<T>(
-    _scope: { readonly tenantId: string; readonly userId: string; readonly operation: string },
-    _key: string | undefined,
-    work: () => Promise<T>,
-  ): Promise<T> {
-    return work();
-  }
-}

@@ -57,15 +57,18 @@ describe('keyboard and focus', () => {
     await renderApp();
     await screen.findByRole('main');
     const order: string[] = [];
-    for (let i = 0; i < 8; i += 1) {
+    for (let i = 0; i < 11; i += 1) {
       await userEvent.tab();
       const element = document.activeElement;
       order.push(element?.getAttribute('aria-label') ?? element?.textContent.trim() ?? '');
     }
     expect(order).toEqual([
       'Skip to main content',
-      'Project Management',
+      'MubinFlow - Project Management',
       'Switch project',
+      'System',
+      'Light',
+      'Dark',
       'Switch language to العربية',
       'Account menu for Dev User',
       'Collapsible navigation',

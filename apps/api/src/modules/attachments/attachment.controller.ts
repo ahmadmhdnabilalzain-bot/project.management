@@ -1,4 +1,4 @@
-import { Body, Controller, Headers, HttpCode, Inject, Param, Req } from '@nestjs/common';
+import { Body, Controller, Headers, HttpCode, Inject, Param, Req, Res } from '@nestjs/common';
 import { PROBLEM_CODES } from '@pm/contracts';
 import type { ResourceContext } from '@pm/policy';
 import { RequirePermission } from '../../platform/authz/require-permission.decorator.js';
@@ -6,6 +6,13 @@ import {
   getRequestPrincipal,
   type PrincipalRequest,
 } from '../../platform/authz/request-principal.js';
+import type { FastifyReply } from 'fastify';
+import {
+  fingerprintRequest,
+  IDEMPOTENCY_KEY_HEADER,
+  IdempotencyService,
+  parseIdempotencyKey,
+} from '../../platform/idempotency/index.js';
 import { DomainError } from '../../platform/errors/domain-error.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
@@ -23,6 +30,7 @@ import {
   type UploadSlotResponse,
 } from './attachment.contract.js';
 import { toAttachmentResponse } from './attachment.mapper.js';
+import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { AttachmentCaller } from './attachment.model.js';
 import { AttachmentService } from './attachment.service.js';
 
@@ -73,25 +81,57 @@ function toCaller(request: PrincipalRequest, projectId: string): AttachmentCalle
 /** HTTP transport only: identify the caller, parse input, call the service, shape the output. */
 @Controller()
 export class AttachmentController {
-  constructor(@Inject(AttachmentService) private readonly service: AttachmentService) {}
+  constructor(
+    @Inject(AttachmentService) private readonly service: AttachmentService,
+    @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
+  ) {}
 
   @Route(createAttachmentRoute)
   @mayAddFiles
   async create(
     @Req() request: PrincipalRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
     @Param('projectId', projectPipe) projectId: string,
-    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Headers(IDEMPOTENCY_KEY_HEADER) idempotencyHeader: string | undefined,
     @Body(new ZodValidationPipe(createAttachmentRequestSchema)) body: CreateAttachmentRequest,
   ): Promise<UploadSlotResponse> {
-    const slot = await this.service.requestUpload(
-      toCaller(request, projectId),
-      body,
-      idempotencyKey,
-    );
-    return {
-      attachment: toAttachmentResponse(slot.attachment),
-      upload: { ...slot.upload, expiresAt: slot.upload.expiresAt.toISOString() },
+    const caller = toCaller(request, projectId);
+    const toResponse = async (tx?: TenantTransaction): Promise<UploadSlotResponse> => {
+      const slot = await this.service.requestUpload(caller, body, tx);
+      return {
+        attachment: toAttachmentResponse(slot.attachment),
+        upload: { ...slot.upload, expiresAt: slot.upload.expiresAt.toISOString() },
+      };
     };
+    // The key is optional on this route: without one the request simply runs. With one, the key row
+    // and the new attachment commit together, and a retry gets the first answer back (conventions 4).
+    const key = parseIdempotencyKey(idempotencyHeader, 'optional');
+    if (key === undefined) {
+      return toResponse();
+    }
+    const result = await this.idempotency.execute(
+      {
+        tenantId: caller.tenantId,
+        userId: caller.userId,
+        projectId,
+        key,
+        fingerprint: fingerprintRequest({
+          method: 'POST',
+          routeTemplate: createAttachmentRoute.path,
+          pathParams: { projectId },
+          body,
+        }),
+      },
+      async (tx) => ({
+        status: 201,
+        headers: { 'content-type': 'application/json' },
+        body: await toResponse(tx),
+      }),
+    );
+    if (result.replayed) {
+      void reply.header('idempotent-replayed', 'true');
+    }
+    return result.response.body as UploadSlotResponse;
   }
 
   @Route(completeAttachmentRoute)

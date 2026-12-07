@@ -39,13 +39,14 @@ browser --https--> pm-demo-auth       Caddy: allows only /realms/* (not /realms/
                        v
                    Neon: database keycloak
 
-pm-demo-api --S3 API--> Cloudflare R2 bucket (config only; attachments are not built yet)
+pm-demo-api --S3 API--> Cloudflare R2 bucket (attachments: presigned upload and download)
 ```
 
 | Resource | Render type | Plan | Source |
 | --- | --- | --- | --- |
 | `pm-demo-web` | web service (Docker) | `0.5c-512mb` | `apps/web/Dockerfile`, `infra/edge/Caddyfile` |
 | `pm-demo-api` | private service (Docker) | `0.5c-512mb` | `apps/api/Dockerfile`, `infra/render/migrate.mjs` |
+| `pm-demo-attachment-sweeper` | cron job (Docker) | `starter` | `apps/api/Dockerfile`, `apps/api/src/modules/attachments/sweeper/main.ts` |
 | `pm-demo-auth` | web service (Docker) | `0.5c-512mb` | `infra/render/auth-edge/Dockerfile`, `infra/edge/Caddyfile.auth` |
 | `pm-demo-keycloak` | private service (Docker) | `1c-2g` | `infra/render/keycloak/Dockerfile`, `infra/docker/keycloak/demo/pm-demo-realm.json` |
 | `pm-demo-valkey` | Key Value | `256mb` | `render.yaml` |
@@ -235,11 +236,13 @@ export PGSSLMODE=require
 
 PGDATABASE=app psql -v ON_ERROR_STOP=1 -f infra/neon/01-app-roles.sql
 PGDATABASE=keycloak psql -v ON_ERROR_STOP=1 -f infra/neon/02-keycloak-role.sql
+PM_ATTACHMENT_SWEEPER_PASSWORD="$(openssl rand -hex 24)" \
+PGDATABASE=app psql -v ON_ERROR_STOP=1 -f infra/neon/03-attachment-sweeper-role.sql
 
 unset PGPASSWORD PM_MIGRATOR_PASSWORD PM_APP_PASSWORD KEYCLOAK_DB_PASSWORD
 ```
 
-Copy the three generated passwords into your password manager before the last line.
+Copy the four generated passwords into your password manager before the last line (the sweeper password is generated inline: print it with `echo` first if you did not export it).
 Each script ends with an `OK:` line. Re-running a script rotates the password. What
 `01-app-roles.sql` sets up:
 
@@ -250,6 +253,7 @@ Each script ends with an `OK:` line. Re-running a script rotates the password. W
   set on the **role**, for statements outside `withTenant`. Inside `withTenant` the API
   also sets `statement_timeout` for each transaction (see
   [Pooled connections](#pooled-connections)).
+- `03-attachment-sweeper-role.sql` creates `pm_attachment_sweeper`, the login of the abandoned-upload cron job, with `NOBYPASSRLS` and no table privileges of its own: migration 0009 grants it column-level access to `attachments` only. Run it **before** the first deploy that carries migration 0009, or the pre-deploy migration fails.
 - A closing check fails the script if either role is a superuser, has `BYPASSRLS`,
   `CREATEROLE` or `CREATEDB`, belongs to any other role, or if `pm_migrator` does not
   own the database.
@@ -277,6 +281,7 @@ that work grants them, which is out of scope here.
 | --- | --- |
 | `DATABASE_URL` | `postgresql://pm_app:<PM_APP_PASSWORD>@ep-<name>-<id>-pooler.eu-central-1.aws.neon.tech/app?sslmode=require` |
 | `DATABASE_MIGRATION_URL` | `postgresql://pm_migrator:<PM_MIGRATOR_PASSWORD>@ep-<name>-<id>.eu-central-1.aws.neon.tech/app?sslmode=require` |
+| `ATTACHMENT_SWEEPER_DATABASE_URL` | `postgresql://pm_attachment_sweeper:<PM_ATTACHMENT_SWEEPER_PASSWORD>@ep-<name>-<id>-pooler.eu-central-1.aws.neon.tech/app?sslmode=require` |
 | `KC_DB_URL` | `jdbc:postgresql://ep-<name>-<id>.eu-central-1.aws.neon.tech/keycloak?sslmode=require` |
 | `KC_DB_PASSWORD` | `<KEYCLOAK_DB_PASSWORD>` |
 
@@ -371,6 +376,9 @@ Nothing below is stored in the repository.
 | `pm-demo-api` | `DATABASE_URL` | Step 1, pooled, role `pm_app` |
 | `pm-demo-api` | `DATABASE_MIGRATION_URL` | Step 1, direct, role `pm_migrator` |
 | `pm-demo-api` | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Step 2, all or none |
+| `pm-demo-attachment-sweeper` | `DATABASE_URL` | Step 1, pooled, role `pm_app` (the loader requires it; the job does not use it) |
+| `pm-demo-attachment-sweeper` | `ATTACHMENT_SWEEPER_DATABASE_URL` | Step 1, pooled, role `pm_attachment_sweeper` |
+| `pm-demo-attachment-sweeper` | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Step 2, same values as the API |
 | `pm-demo-keycloak` | `KC_HOSTNAME` | `AUTH`, the full URL the browser uses |
 | `pm-demo-keycloak` | `KC_DB_URL` | Step 1, JDBC, direct |
 | `pm-demo-keycloak` | `KC_DB_PASSWORD` | Step 1 |
@@ -500,11 +508,11 @@ curl -s -o /dev/null -w '%{http_code}\n' AUTH/realms/pm-demo/.well-known/openid-
 Client address (run it from a machine whose public address you know, for example
 `curl -s https://ifconfig.me`; the web edge's own log is one JSON line per request):
 
-1. Call an API route through the edge that the API logs. Probes (`/health`, `/ready`)
+1. Call an API route through the edge that the API logs. Probes (`/api/health`, `/api/ready`)
    are not logged, so use a route that does not exist: `curl -s -o /dev/null WEB/api/ip-check`
    (a 404).
 2. In the Render logs of `pm-demo-api`, find the `request completed` line for
-   `/ip-check`. Its `clientIp` field (the address Fastify resolved with
+   `/api/ip-check`. Its `clientIp` field (the address Fastify resolved with
    `TRUST_PROXY_HOPS`, `1` at first) must equal **your own public address**.
 3. If it shows Render's edge address instead of yours (a private range such as
    `10.x`, or any address that is not your public one), the API is one hop short: set
@@ -602,6 +610,7 @@ Prices as published on the vendors' pricing pages, in US dollars, accessed
 | --- | --- | --- |
 | `pm-demo-web` | Render `0.5c-512mb` | 7 |
 | `pm-demo-api` | Render `0.5c-512mb` (private services have no free plan) | 7 |
+| `pm-demo-attachment-sweeper` | Render cron job `starter` (billed per run minute; check Render's pricing page, the job runs a few seconds every 30 minutes) | under 1 (unverified) |
 | `pm-demo-auth` | Render `0.5c-512mb` | 7 |
 | `pm-demo-keycloak` | Render `1c-2g` (Keycloak needs about 1.25 GB) | 25 |
 | `pm-demo-valkey` | Render Key Value `256mb` | 10 |
@@ -642,7 +651,7 @@ resources were created):
 | Check | Result |
 | --- | --- |
 | `render.yaml` against Render's published JSON Schema, plus cross-reference checks (`infra/render/validate-blueprint.py`, now offline with a vendored schema) and its unit tests | passed |
-| API production dependency tree (`pnpm deploy --prod`) built from the lockfile in a clean copy; no dev dependencies present; compiled app started against a Postgres with the Neon role model and answered `/health` and `/ready` | passed |
+| API production dependency tree (`pnpm deploy --prod`) built from the lockfile in a clean copy; no dev dependencies present; compiled app started against a Postgres with the Neon role model and answered its liveness and readiness probes (at the time, served as `/health` and `/ready`; they are now `/api/health` and `/api/ready`) | passed |
 | `infra/render/migrate.mjs` against PostgreSQL 16: missing URL, pooled URL, wrong password and success are all handled; second run is a no-op; runtime role cannot create tables | passed |
 | `infra/neon/*.sql` against PostgreSQL 16 simulating a non-superuser project owner with `BYPASSRLS`; re-run rotates; missing variables stop the script | passed |
 | `apps/api/test/tenant-isolation-pooler.integration.test.ts` assertions against PostgreSQL 16 and PgBouncer 1.22 in transaction mode on the host | 8 of 8 passed |

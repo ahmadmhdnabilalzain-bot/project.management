@@ -14,7 +14,6 @@ import { createLoggerOptions } from '../../platform/logging/logger-options.js';
 import { S3ObjectStorage } from '../../platform/storage/index.js';
 import { AttachmentScanService } from './attachment-scan.service.js';
 import { AttachmentTransitions } from './attachment-transitions.js';
-import { NoIdempotencyStore } from './attachment.ports.js';
 import { AttachmentService } from './attachment.service.js';
 
 /**
@@ -57,7 +56,6 @@ describe('attachment logging', () => {
         config,
         logger,
       ),
-      new NoIdempotencyStore(),
       logger,
     );
 

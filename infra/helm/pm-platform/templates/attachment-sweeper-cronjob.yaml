@@ -1,0 +1,112 @@
+{{- include "pm.validate" . -}}
+# Removes uploads that were started and never confirmed (ADR-0007): deletes the pending object,
+# then marks the row `deleted`. It connects as its OWN database role, pm_attachment_sweeper
+# (no BYPASSRLS, column-level grants on one table), never as the API's role, and it is the only
+# workload that receives that login. Exit code 1 means some row failed; Kubernetes retries it
+# on the next schedule and the sweeper is retry-safe.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "pm.fullname" . }}-attachment-sweeper
+  labels:
+    {{- include "pm.labels" . | nindent 4 }}
+    app.kubernetes.io/component: attachment-sweeper
+spec:
+  schedule: {{ .Values.attachmentSweeper.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: {{ .Values.attachmentSweeper.successfulJobsHistoryLimit }}
+  failedJobsHistoryLimit: {{ .Values.attachmentSweeper.failedJobsHistoryLimit }}
+  jobTemplate:
+    spec:
+      backoffLimit: {{ .Values.attachmentSweeper.backoffLimit }}
+      activeDeadlineSeconds: {{ .Values.attachmentSweeper.activeDeadlineSeconds }}
+      ttlSecondsAfterFinished: {{ .Values.attachmentSweeper.ttlSecondsAfterFinished }}
+      template:
+        metadata:
+          labels:
+            {{- include "pm.labels" . | nindent 12 }}
+            app.kubernetes.io/component: attachment-sweeper
+          {{- with .Values.attachmentSweeper.podAnnotations }}
+          annotations:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+        spec:
+          restartPolicy: Never
+          serviceAccountName: {{ include "pm.serviceAccountName" . }}
+          automountServiceAccountToken: false
+          {{- with .Values.image.pullSecrets }}
+          imagePullSecrets:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          securityContext:
+            {{- include "pm.podSecurityContext" . | nindent 12 }}
+          containers:
+            - name: attachment-sweeper
+              image: {{ include "pm.image" (dict "root" . "image" .Values.image.api) | quote }}
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              command: ["node", "dist/modules/attachments/sweeper/main.js"]
+              securityContext:
+                {{- include "pm.containerSecurityContext" . | nindent 16 }}
+              env:
+                - name: NODE_ENV
+                  value: production
+                - name: DEPLOYMENT_PROFILE
+                  value: production
+                - name: LOG_LEVEL
+                  value: {{ .Values.config.logLevel | quote }}
+                - name: ATTACHMENT_PENDING_MAX_AGE_SECONDS
+                  value: {{ .Values.attachmentSweeper.pendingMaxAgeSeconds | quote }}
+                - name: ATTACHMENT_SWEEPER_BATCH_SIZE
+                  value: {{ .Values.attachmentSweeper.batchSize | quote }}
+                # The configuration loader requires the runtime URL; the sweeper does not use it.
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ .Values.database.app.secretRef.name }}
+                      key: {{ .Values.database.app.secretRef.key }}
+                - name: ATTACHMENT_SWEEPER_DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ .Values.database.attachmentSweeper.secretRef.name }}
+                      key: {{ .Values.database.attachmentSweeper.secretRef.key }}
+                {{- with .Values.objectStorage.endpoint }}
+                - name: S3_ENDPOINT
+                  value: {{ . | quote }}
+                {{- end }}
+                - name: S3_REGION
+                  value: {{ .Values.objectStorage.region | quote }}
+                - name: S3_BUCKET
+                  value: {{ .Values.objectStorage.bucket | quote }}
+                - name: S3_FORCE_PATH_STYLE
+                  value: {{ .Values.objectStorage.forcePathStyle | quote }}
+                - name: S3_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ .Values.objectStorage.credentialsSecretRef.name }}
+                      key: {{ .Values.objectStorage.credentialsSecretRef.accessKeyIdKey }}
+                - name: S3_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ .Values.objectStorage.credentialsSecretRef.name }}
+                      key: {{ .Values.objectStorage.credentialsSecretRef.secretAccessKeyKey }}
+              resources:
+                {{- toYaml .Values.attachmentSweeper.resources | nindent 16 }}
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: tmp
+              emptyDir:
+                sizeLimit: 64Mi
+          {{- with .Values.attachmentSweeper.nodeSelector }}
+          nodeSelector:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.attachmentSweeper.tolerations }}
+          tolerations:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.attachmentSweeper.affinity }}
+          affinity:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}

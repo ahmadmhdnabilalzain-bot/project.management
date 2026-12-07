@@ -73,7 +73,7 @@ export function StatusPage() {
         )}
 
         {query.isSuccess && (
-          <p className="text-sm text-ink-muted">
+          <p className="text-sm text-text-muted">
             {t('lastChecked', { time: formatters.dateTime(query.dataUpdatedAt) })}
           </p>
         )}

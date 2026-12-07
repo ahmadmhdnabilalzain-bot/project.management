@@ -9,6 +9,8 @@ import { AttachmentRepository } from '../../src/modules/attachments/attachment.r
 import { VirusScanner } from '../../src/modules/attachments/scan/virus-scanner.js';
 import type { PrincipalRequest } from '../../src/platform/authz/request-principal.js';
 import { Database } from '../../src/platform/database/database.js';
+import { IdempotencyService } from '../../src/platform/idempotency/idempotency.service.js';
+import { FakeIdempotencyStore, fakeDatabaseOver } from './fake-idempotency.js';
 import { InMemoryObjectStorage, ObjectStorage } from '../../src/platform/storage/index.js';
 import {
   FixedRuntime,
@@ -31,7 +33,7 @@ export const BODY = {
   contentType: 'application/pdf',
   sizeBytes: 2048,
 };
-export const base = (projectId = PROJECT_1) => `/v1/projects/${projectId}/attachments`;
+export const base = (projectId = PROJECT_1) => `/api/v1/projects/${projectId}/attachments`;
 
 export interface TestPrincipal {
   role: RoleId;
@@ -56,9 +58,18 @@ export async function start(options: { env?: Record<string, string> } = {}) {
   const config = testConfig(options.env);
   const storage = new InMemoryObjectStorage();
   const scanner = new ScriptedScanner();
+  const idempotencyStore = new FakeIdempotencyStore();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(config)] })
     .overrideProvider(Database)
-    .useValue({}) // never queried: the repository is replaced
+    .useValue({}) // never queried: the repository and the idempotency service are replaced
+    .overrideProvider(IdempotencyService)
+    .useValue(
+      new IdempotencyService(
+        fakeDatabaseOver(idempotencyStore),
+        { info: () => undefined, warn: () => undefined },
+        idempotencyStore,
+      ),
+    )
     .overrideProvider(ObjectStorage)
     .useValue(storage)
     .overrideProvider(AttachmentRepository)
@@ -94,7 +105,7 @@ export async function start(options: { env?: Record<string, string> } = {}) {
   await running.init();
   await running.getHttpAdapter().getInstance().ready();
   app = running;
-  return { app: running, storage, scanner };
+  return { app: running, storage, scanner, idempotencyStore };
 }
 
 export type Running = Awaited<ReturnType<typeof start>>;

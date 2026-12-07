@@ -6,13 +6,13 @@ Installs the project-management platform on Kubernetes or OpenShift: the API, th
 
 Every backing service is **external** and provided by the client. There are no PostgreSQL, Keycloak, Valkey or object-store sub-charts, on purpose: each client has its own operations rules, and a database inside a release is a data-loss risk.
 
-| Service           | Requirement                                                                                                                                 |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| PostgreSQL        | Version 16 or newer, row-level security, two logins: `pm_app` (runtime, no `BYPASSRLS`) and `pm_migrator` (schema owner, direct connection) |
-| Object storage    | S3 API with object lock on the bucket                                                                                                       |
-| Identity provider | OIDC. A confidential client for the API (the backend-for-frontend). The web image's public client is baked into the image                   |
-| Valkey            | Redis-compatible, `noeviction`, with a password                                                                                             |
-| SMTP              | A relay that accepts authenticated submission                                                                                               |
+| Service           | Requirement                                                                                                                                                                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| PostgreSQL        | Version 16 or newer, row-level security, three logins: `pm_app` (runtime, no `BYPASSRLS`), `pm_migrator` (schema owner, direct connection) and `pm_attachment_sweeper` (cleanup job, no `BYPASSRLS`; create it before the first migration) |
+| Object storage    | S3 API with object lock on the bucket                                                                                                                                                                                                      |
+| Identity provider | OIDC. A confidential client for the API (the backend-for-frontend). The web image's public client is baked into the image                                                                                                                  |
+| Valkey            | Redis-compatible, `noeviction`, with a password                                                                                                                                                                                            |
+| SMTP              | A relay that accepts authenticated submission                                                                                                                                                                                              |
 
 ## Images
 
@@ -27,14 +27,17 @@ Set `image.api.repository` and `image.web.repository`. In production set `image.
 
 Create these in the release namespace before installing. The chart only references them: `values.yaml` holds names and keys, never values. The key names below are the defaults; each can be changed in values.
 
-| Secret (name is yours)               | Keys                                       | Goes to            |
-| ------------------------------------ | ------------------------------------------ | ------------------ |
-| `database.app.secretRef`             | `DATABASE_URL`                             | API                |
-| `database.migrator.secretRef`        | `DATABASE_MIGRATION_URL`                   | migration Job only |
-| `objectStorage.credentialsSecretRef` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | API                |
-| `oidc.clientSecretRef`               | `OIDC_CLIENT_SECRET`                       | API                |
-| `valkey.urlSecretRef`                | `VALKEY_URL`                               | API                |
-| `smtp.authSecretRef`                 | `SMTP_USERNAME`, `SMTP_PASSWORD`           | API                |
+| Secret (name is yours)                 | Keys                                       | Goes to                 |
+| -------------------------------------- | ------------------------------------------ | ----------------------- |
+| `database.app.secretRef`               | `DATABASE_URL`                             | API                     |
+| `database.migrator.secretRef`          | `DATABASE_MIGRATION_URL`                   | migration Job only      |
+| `database.attachmentSweeper.secretRef` | `ATTACHMENT_SWEEPER_DATABASE_URL`          | sweeper CronJob only    |
+| `objectStorage.credentialsSecretRef`   | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | API and sweeper CronJob |
+| `oidc.clientSecretRef`                 | `OIDC_CLIENT_SECRET`                       | API                     |
+| `valkey.urlSecretRef`                  | `VALKEY_URL`                               | API                     |
+| `smtp.authSecretRef`                   | `SMTP_USERNAME`, `SMTP_PASSWORD`           | API                     |
+
+The `attachmentSweeper` CronJob (ADR-0007) removes uploads that were started and never confirmed, every 30 minutes by default. Its login is a role with column-level grants on the `attachments` table and no access to anything else; migration 0009 grants to it and fails if the role does not exist. Production has no malware engine adapter yet, so uploads stay unserved (`scan_failed`) until one is added; `ATTACHMENT_SCANNER` is deliberately not exposed here.
 
 Keep the migrator Secret separate from the runtime one so the API's service account, the namespace's other users and your secret-store policy can never see the schema owner's login. The API refuses to start if `DATABASE_MIGRATION_URL` reaches it, and the migration runner refuses any login other than `pm_migrator` or a pooled endpoint.
 
@@ -49,7 +52,7 @@ helm install pm ./infra/helm/pm-platform -n pm --create-namespace -f my-values.y
 What happens, in order:
 
 1. A `pre-install` hook creates a ServiceAccount, then the migration Job. The Job runs `node migrate.mjs` as `pm_migrator`. If it fails, the release is not installed.
-2. The API and web Deployments start. The API's readiness probe (`/ready`) stays red until PostgreSQL answers.
+2. The API and web Deployments start. The API's readiness probe (`/api/ready`) stays red until PostgreSQL answers.
 3. The Ingress or Route publishes the **web edge only**. The API Service is `ClusterIP` and a NetworkPolicy lets only the web pods reach it.
 
 ## Security posture

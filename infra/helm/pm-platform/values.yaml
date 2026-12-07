@@ -50,6 +50,13 @@ database:
     secretRef:
       name: ''
       key: DATABASE_MIGRATION_URL
+  attachmentSweeper:
+    # -- Login for the abandoned-upload sweeper (role pm_attachment_sweeper: no BYPASSRLS, column
+    # grants on the attachments table only). Goes to the sweeper CronJob ONLY. The role must exist
+    # before the first migration (it is created with the other roles; see README). REQUIRED.
+    secretRef:
+      name: ''
+      key: ATTACHMENT_SWEEPER_DATABASE_URL
   # -- TCP port of the PostgreSQL server in the URLs above. Only the NetworkPolicy
   # reads it (egress to this port); the URLs themselves live in the Secrets.
   port: 5432
@@ -201,6 +208,32 @@ migration:
     limits:
       cpu: 500m
       memory: 384Mi
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+attachmentSweeper:
+  # -- Cron schedule of the abandoned-upload sweep (ADR-0007).
+  schedule: '*/30 * * * *'
+  # -- Age in seconds after which an unconfirmed upload counts as abandoned (600 to 2592000).
+  pendingMaxAgeSeconds: 86400
+  # -- Uploads handled per run (1 to 1000).
+  batchSize: 100
+  # -- Seconds one run may take before Kubernetes fails it.
+  activeDeadlineSeconds: 600
+  backoffLimit: 1
+  # -- Seconds a finished Job (and its pod) is kept before Kubernetes deletes it.
+  ttlSecondsAfterFinished: 3600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
   podAnnotations: {}
   nodeSelector: {}
   tolerations: []

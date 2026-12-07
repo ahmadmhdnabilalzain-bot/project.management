@@ -5,7 +5,7 @@ import {
   AttachmentNotFoundError,
   AttachmentRecordInvalidError,
 } from '../src/modules/attachments/attachment.errors.js';
-import { NoIdempotencyStore } from '../src/modules/attachments/attachment.ports.js';
+import {} from '../src/modules/attachments/attachment.ports.js';
 import { SystemAttachmentRuntime } from '../src/modules/attachments/attachment.runtime.js';
 import { AttachmentService } from '../src/modules/attachments/attachment.service.js';
 import { ParentRecordAccessPolicy } from '../src/modules/attachments/parent-record-access.policy.js';
@@ -69,7 +69,6 @@ beforeAll(async () => {
     config,
     transitions,
     scans,
-    new NoIdempotencyStore(),
     logger,
   );
   sweeper = new AttachmentSweeper(

@@ -1,7 +1,7 @@
 import { type Mock, vi } from 'vitest';
 import { AttachmentScanService } from '../../src/modules/attachments/attachment-scan.service.js';
 import { AttachmentTransitions } from '../../src/modules/attachments/attachment-transitions.js';
-import { NoIdempotencyStore } from '../../src/modules/attachments/attachment.ports.js';
+import {} from '../../src/modules/attachments/attachment.ports.js';
 import {
   AttachmentService,
   type UploadSlotRequest,
@@ -58,7 +58,6 @@ export function setup(
     config,
     transitions,
     scans,
-    new NoIdempotencyStore(),
     logger,
   );
   return { service, scans, transitions, repository, memory, scanner, policy, logger };

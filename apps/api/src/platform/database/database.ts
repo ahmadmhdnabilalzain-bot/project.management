@@ -2,6 +2,7 @@ import type { OnApplicationShutdown } from '@nestjs/common';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type pg from 'pg';
 import * as schema from './schema/index.js';
+import { type RequestScope, withScope } from './scope-transaction.js';
 import { type AppDatabase, type TenantTransaction, withTenant } from './tenant-transaction.js';
 
 /**
@@ -24,18 +25,15 @@ export class Database implements OnApplicationShutdown {
   }
 
   /**
-   * Like `withTenant`, and also binds the project for tables of class WSH. The caller has
-   * already resolved `projectId` on the server (path id checked against the principal).
+   * Runs `fn` with the whole request scope bound (tenant, project, party organisation,
+   * participant, principal keys). Tables of class WSH, GRT, PRV and CON need the project, so
+   * their repositories use this; the request context builds the scope, modules never invent one.
    */
-  withProject<T>(
-    tenantId: string,
-    projectId: string,
+  withScope<T>(
+    scope: RequestScope,
     fn: (transaction: TenantTransaction) => Promise<T>,
   ): Promise<T> {
-    return withTenant(this.client, tenantId, fn, {
-      statementTimeoutMs: this.statementTimeoutMs,
-      projectId,
-    });
+    return withScope(this.client, scope, fn, { statementTimeoutMs: this.statementTimeoutMs });
   }
 
   /** Rejects when the database cannot be reached within the pool's timeouts. */

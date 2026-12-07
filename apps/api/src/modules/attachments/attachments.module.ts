@@ -1,16 +1,12 @@
 import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { type AppConfig, APP_CONFIG } from '../../config/index.js';
+import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
 import { ObjectStorage } from '../../platform/storage/index.js';
 import { StorageModule } from '../../platform/storage/storage.module.js';
 import { AttachableRecordRegistry } from './attachable-record-registry.js';
 import { AttachmentController } from './attachment.controller.js';
-import {
-  AttachmentAccessPolicy,
-  AttachmentIdempotency,
-  AttachmentRuntime,
-  NoIdempotencyStore,
-} from './attachment.ports.js';
+import { AttachmentAccessPolicy, AttachmentRuntime } from './attachment.ports.js';
 import { AttachmentRepository, DrizzleAttachmentRepository } from './attachment.repository.js';
 import { SystemAttachmentRuntime } from './attachment.runtime.js';
 import { AttachmentScanService } from './attachment-scan.service.js';
@@ -28,7 +24,7 @@ import { VirusScanner } from './scan/virus-scanner.js';
  * Other modules inject {@link AttachableRecordRegistry} and register their record type at startup.
  */
 @Module({
-  imports: [StorageModule],
+  imports: [StorageModule, IdempotencyModule],
   controllers: [AttachmentController],
   providers: [
     AttachmentService,
@@ -38,7 +34,6 @@ import { VirusScanner } from './scan/virus-scanner.js';
     { provide: AttachmentRepository, useClass: DrizzleAttachmentRepository },
     { provide: AttachmentAccessPolicy, useClass: ParentRecordAccessPolicy },
     { provide: AttachmentRuntime, useClass: SystemAttachmentRuntime },
-    { provide: AttachmentIdempotency, useClass: NoIdempotencyStore },
     {
       provide: VirusScanner,
       inject: [APP_CONFIG, ObjectStorage],

@@ -120,3 +120,70 @@ describe('attachments HTTP API: who may attach and see', () => {
     expect(response.statusCode).toBe(404);
   });
 });
+
+describe('attachments HTTP API: Idempotency-Key on create (platform store, #107)', () => {
+  const KEY = '"0f8fad5b-d9cb-469f-a165-70867728950e"';
+  const withKey = (key: string, payload: unknown = BODY) => ({
+    method: 'POST' as const,
+    url: base(),
+    headers: { ...engineer, 'idempotency-key': key },
+    payload: payload as Record<string, unknown>,
+  });
+
+  it('replays the first answer for a retried key: one slot, same id, flagged as a replay', async () => {
+    const running = await start();
+
+    const first = await running.app.inject(withKey(KEY));
+    const second = await running.app.inject(withKey(KEY));
+
+    expect(first.statusCode).toBe(201);
+    expect(second.statusCode).toBe(201);
+    expect(second.headers['idempotent-replayed']).toBe('true');
+    expect(first.headers['idempotent-replayed']).toBeUndefined();
+    expect(second.json<{ attachment: { id: string } }>().attachment.id).toBe(
+      first.json<{ attachment: { id: string } }>().attachment.id,
+    );
+    expect(running.idempotencyStore.committed()).toBe(1);
+  });
+
+  it('refuses the same key with a different body as IDEMPOTENCY_KEY_REUSED and issues no second slot', async () => {
+    const running = await start();
+    await running.app.inject(withKey(KEY));
+
+    const reused = await running.app.inject(withKey(KEY, { ...BODY, sizeBytes: 4096 }));
+
+    expect(reused.statusCode).toBe(422);
+    expect(reused.json<{ code: string }>().code).toBe('IDEMPOTENCY_KEY_REUSED');
+  });
+
+  it('rolls the key back with a failed create, so the retry is a first use', async () => {
+    const running = await start();
+
+    const rejected = await running.app.inject(
+      withKey(KEY, { ...BODY, contentType: 'image/svg+xml' }),
+    );
+    const retried = await running.app.inject(withKey(KEY));
+
+    expect(rejected.statusCode).toBe(415);
+    expect(retried.statusCode).toBe(201);
+    expect(retried.headers['idempotent-replayed']).toBeUndefined();
+  });
+
+  it('answers 400 IDEMPOTENCY_KEY_INVALID for a malformed key', async () => {
+    const running = await start();
+
+    const response = await running.app.inject(withKey('not-a-quoted-key'));
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json<{ code: string }>().code).toBe('IDEMPOTENCY_KEY_INVALID');
+  });
+
+  it('still creates a slot per request when no key is sent (the key is optional here)', async () => {
+    const running = await start();
+
+    const a = await createSlot(running);
+    const b = await createSlot(running);
+
+    expect(a.attachment.id).not.toBe(b.attachment.id);
+  });
+});

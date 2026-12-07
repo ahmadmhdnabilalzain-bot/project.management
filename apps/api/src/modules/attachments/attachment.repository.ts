@@ -1,3 +1,4 @@
+import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
 import { Database } from '../../platform/database/database.js';
@@ -38,7 +39,12 @@ export interface AttachmentTransition {
  * transaction is open (Standards §8) and the `tenant_project_scope` policy applies to each query.
  */
 export abstract class AttachmentRepository {
-  abstract insert(attachment: NewAttachment, now: Date): Promise<AttachmentRecord>;
+  /** `tx` joins the caller's transaction (the idempotency claim); it must be scoped to the attachment's project. */
+  abstract insert(
+    attachment: NewAttachment,
+    now: Date,
+    tx?: TenantTransaction,
+  ): Promise<AttachmentRecord>;
   /** `undefined` when the id does not exist in this tenant and project (row-level security hides the rest). */
   abstract findById(scope: AttachmentScope, id: string): Promise<AttachmentRecord | undefined>;
   /** `undefined` when the row changed since it was read. */
@@ -51,13 +57,23 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
     super();
   }
 
-  async insert(attachment: NewAttachment, now: Date): Promise<AttachmentRecord> {
-    const [row] = await this.database.withProject(attachment.tenantId, attachment.projectId, (tx) =>
-      tx
+  async insert(
+    attachment: NewAttachment,
+    now: Date,
+    tx?: TenantTransaction,
+  ): Promise<AttachmentRecord> {
+    const write = (transaction: TenantTransaction) =>
+      transaction
         .insert(attachments)
         .values({ ...attachment, createdAt: now, updatedAt: now })
-        .returning(),
-    );
+        .returning();
+    const [row] =
+      tx === undefined
+        ? await this.database.withScope(
+            { tenantId: attachment.tenantId, projectId: attachment.projectId },
+            write,
+          )
+        : await write(tx);
     if (row === undefined) {
       throw new Error('Inserting an attachment returned no row.');
     }
@@ -65,34 +81,37 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
   }
 
   async findById(scope: AttachmentScope, id: string): Promise<AttachmentRecord | undefined> {
-    const [row] = await this.database.withProject(scope.tenantId, scope.projectId, (tx) =>
-      tx.select().from(attachments).where(eq(attachments.id, id)).limit(1),
+    const [row] = await this.database.withScope(
+      { tenantId: scope.tenantId, projectId: scope.projectId },
+      (tx) => tx.select().from(attachments).where(eq(attachments.id, id)).limit(1),
     );
     return row;
   }
 
   async transition(change: AttachmentTransition): Promise<AttachmentRecord | undefined> {
-    const [row] = await this.database.withProject(change.tenantId, change.projectId, (tx) =>
-      tx
-        .update(attachments)
-        .set({
-          status: change.to,
-          ...(change.storageKey === undefined ? {} : { storageKey: change.storageKey }),
-          ...(change.scannedAt === undefined ? {} : { scannedAt: change.scannedAt }),
-          ...(change.countScanAttempt === true
-            ? { scanAttempts: sql`${attachments.scanAttempts} + 1` }
-            : {}),
-          updatedAt: change.now,
-          rowVersion: change.expectedRowVersion + 1,
-        })
-        .where(
-          and(
-            eq(attachments.id, change.id),
-            eq(attachments.status, change.from),
-            eq(attachments.rowVersion, change.expectedRowVersion),
-          ),
-        )
-        .returning(),
+    const [row] = await this.database.withScope(
+      { tenantId: change.tenantId, projectId: change.projectId },
+      (tx) =>
+        tx
+          .update(attachments)
+          .set({
+            status: change.to,
+            ...(change.storageKey === undefined ? {} : { storageKey: change.storageKey }),
+            ...(change.scannedAt === undefined ? {} : { scannedAt: change.scannedAt }),
+            ...(change.countScanAttempt === true
+              ? { scanAttempts: sql`${attachments.scanAttempts} + 1` }
+              : {}),
+            updatedAt: change.now,
+            rowVersion: change.expectedRowVersion + 1,
+          })
+          .where(
+            and(
+              eq(attachments.id, change.id),
+              eq(attachments.status, change.from),
+              eq(attachments.rowVersion, change.expectedRowVersion),
+            ),
+          )
+          .returning(),
     );
     return row;
   }

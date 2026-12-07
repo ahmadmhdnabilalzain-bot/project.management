@@ -1,5 +1,5 @@
 {
-  "id": "ff66d99e-bab3-430a-9e49-aa4d1aa74819",
+  "id": "4933cf0a-d950-458d-9971-2f8c37e729d3",
   "prevId": "be032a0a-3a5b-4573-aa98-952557def131",
   "version": "7",
   "dialect": "postgresql",
@@ -17,12 +17,6 @@
         },
         "tenant_id": {
           "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "project_id": {
-          "name": "project_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
@@ -96,19 +90,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": 1
-        },
-        "scan_attempts": {
-          "name": "scan_attempts",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "scanned_at": {
-          "name": "scanned_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -123,49 +104,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "attachments_project_idx": {
-          "name": "attachments_project_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "project_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "attachments_pending_age_idx": {
-          "name": "attachments_pending_age_idx",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"attachments\".\"status\" = 'pending_upload'",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -241,60 +179,26 @@
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
-        },
-        "attachments_project_fk": {
-          "name": "attachments_project_fk",
-          "tableFrom": "attachments",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "tenant_id",
-            "project_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {
-        "tenant_project_scope": {
-          "name": "tenant_project_scope",
+        "tenant_isolation": {
+          "name": "tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "pm_app"
+            "public"
           ],
-          "using": "\"attachments\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid and \"attachments\".\"project_id\" = nullif(current_setting('app.project_id', true), '')::uuid",
-          "withCheck": "\"attachments\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid and \"attachments\".\"project_id\" = nullif(current_setting('app.project_id', true), '')::uuid"
-        },
-        "sweeper_select": {
-          "name": "sweeper_select",
-          "as": "PERMISSIVE",
-          "for": "SELECT",
-          "to": [
-            "pm_attachment_sweeper"
-          ],
-          "using": "\"attachments\".\"status\" in ('pending_upload', 'deleted')"
-        },
-        "sweeper_update": {
-          "name": "sweeper_update",
-          "as": "PERMISSIVE",
-          "for": "UPDATE",
-          "to": [
-            "pm_attachment_sweeper"
-          ],
-          "using": "\"attachments\".\"status\" = 'pending_upload'",
-          "withCheck": "\"attachments\".\"status\" = 'deleted'"
+          "using": "\"attachments\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid",
+          "withCheck": "\"attachments\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid"
         }
       },
       "checkConstraints": {
         "attachments_status_valid": {
           "name": "attachments_status_valid",
-          "value": "\"attachments\".\"status\" in ('pending_upload', 'quarantined', 'clean', 'infected', 'scan_failed', 'rejected', 'deleted')"
+          "value": "\"attachments\".\"status\" in ('pending_upload', 'quarantined', 'clean', 'rejected', 'deleted')"
         },
         "attachments_record_type_format": {
           "name": "attachments_record_type_format",
@@ -311,10 +215,6 @@
         "attachments_row_version_positive": {
           "name": "attachments_row_version_positive",
           "value": "\"attachments\".\"row_version\" >= 1"
-        },
-        "attachments_scan_attempts_nonnegative": {
-          "name": "attachments_scan_attempts_nonnegative",
-          "value": "\"attachments\".\"scan_attempts\" >= 0"
         }
       },
       "isRLSEnabled": true
@@ -572,6 +472,170 @@
         "audit_event_app_version_format": {
           "name": "audit_event_app_version_format",
           "value": "\"audit_event\".\"app_version\" is null or \"audit_event\".\"app_version\" ~ '^[A-Za-z0-9._+-]{1,64}$'"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.idempotency_key": {
+      "name": "idempotency_key",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "request_fingerprint": {
+          "name": "request_fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "response_status": {
+          "name": "response_status",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "response_headers": {
+          "name": "response_headers",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "response_body": {
+          "name": "response_body",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "idempotency_key_expires_at_idx": {
+          "name": "idempotency_key_expires_at_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "idempotency_key_tenant_id_tenants_id_fk": {
+          "name": "idempotency_key_tenant_id_tenants_id_fk",
+          "tableFrom": "idempotency_key",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "idempotency_key_user_fk": {
+          "name": "idempotency_key_user_fk",
+          "tableFrom": "idempotency_key",
+          "tableTo": "users",
+          "columnsFrom": [
+            "tenant_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "idempotency_key_pk": {
+          "name": "idempotency_key_pk",
+          "columns": [
+            "tenant_id",
+            "user_id",
+            "key"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "tenant_isolation": {
+          "name": "tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "pm_app"
+          ],
+          "using": "\"idempotency_key\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid",
+          "withCheck": "\"idempotency_key\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "idempotency_key_key_format": {
+          "name": "idempotency_key_key_format",
+          "value": "\"idempotency_key\".\"key\" ~ '^[A-Za-z0-9._~-]{8,64}$'"
+        },
+        "idempotency_key_fingerprint_format": {
+          "name": "idempotency_key_fingerprint_format",
+          "value": "\"idempotency_key\".\"request_fingerprint\" ~ '^[0-9a-f]{64}$'"
+        },
+        "idempotency_key_status_2xx": {
+          "name": "idempotency_key_status_2xx",
+          "value": "\"idempotency_key\".\"response_status\" is null or \"idempotency_key\".\"response_status\" between 200 and 299"
+        },
+        "idempotency_key_response_complete": {
+          "name": "idempotency_key_response_complete",
+          "value": "(\"idempotency_key\".\"response_status\" is null) = (\"idempotency_key\".\"response_headers\" is null)"
+        },
+        "idempotency_key_body_size": {
+          "name": "idempotency_key_body_size",
+          "value": "\"idempotency_key\".\"response_body\" is null or pg_column_size(\"idempotency_key\".\"response_body\") <= 131072"
+        },
+        "idempotency_key_expiry_after_creation": {
+          "name": "idempotency_key_expiry_after_creation",
+          "value": "\"idempotency_key\".\"expires_at\" > \"idempotency_key\".\"created_at\""
         }
       },
       "isRLSEnabled": true
@@ -880,6 +944,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "row_version": {
+          "name": "row_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
         }
       },
       "indexes": {
@@ -3483,6 +3554,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "row_version": {
+          "name": "row_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
         },
         "cost_code_id": {
           "name": "cost_code_id",

@@ -38,7 +38,7 @@ describe('attachments HTTP API: deny by default', () => {
 
     const response = await running.inject({
       method: 'POST',
-      url: '/v1/attachments',
+      url: '/api/v1/attachments',
       headers: engineer,
       payload: BODY,
     });
@@ -104,19 +104,6 @@ describe('attachments HTTP API: upload, confirm, scan, download', () => {
       headers: engineer,
     });
     expect(metadata.json<{ status: string }>().status).toBe('clean');
-  });
-
-  it('accepts an Idempotency-Key header on create', async () => {
-    const running = await start();
-
-    const response = await running.app.inject({
-      method: 'POST',
-      url: base(),
-      headers: { ...engineer, 'idempotency-key': 'k-1' },
-      payload: BODY,
-    });
-
-    expect(response.statusCode).toBe(201);
   });
 
   it('never serves an infected file: the scan marks it infected, removes the object, and download is 404', async () => {
@@ -232,7 +219,7 @@ describe('attachments HTTP API: input', () => {
 
     const response = await running.app.inject({
       method: 'GET',
-      url: `/v1/projects/not-a-uuid/attachments/${MISSING_ID}`,
+      url: `/api/v1/projects/not-a-uuid/attachments/${MISSING_ID}`,
       headers: engineer,
     });
 

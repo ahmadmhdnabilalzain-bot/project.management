@@ -1,5 +1,6 @@
 import type pg from 'pg';
 import { RLS_POLICY_ALLOWLIST } from './rls-policy-allowlist.js';
+import { PROJECT_SCOPED_CLASSES, REVIEWED_TABLE_CLASSES } from './reviewed-table-classes.js';
 
 /**
  * Schemas that are never application data: PostgreSQL's own, and drizzle's
@@ -25,21 +26,12 @@ export const RLS_ALLOWLIST: RlsAllowlist = {
  */
 export const RLS_TENANT_COLUMNS: Readonly<Record<string, string>> = { 'public.tenants': 'id' };
 
-/**
- * Tables of class WSH (project-scoped, ADR-0005 Amendment 2): "schema.table" -> project column.
- * Every policy on such a table must be exactly the tenant-AND-project predicate, PERMISSIVE and
- * TO pm_app only, unless it is on the reviewed policy allowlist (a dedicated job role).
- */
-export const RLS_PROJECT_SCOPED: Readonly<Record<string, string>> = {
-  'public.attachments': 'project_id',
-};
-
 /** The reviewed exemptions, tenant columns and role-bound policy exemptions of the real schema: pass to `findRlsViolations` for every check of the migrated database. */
 export const REVIEWED_RLS_OPTIONS = {
   allowlist: RLS_ALLOWLIST,
   tenantColumns: RLS_TENANT_COLUMNS,
   policyAllowlist: RLS_POLICY_ALLOWLIST,
-  projectScoped: RLS_PROJECT_SCOPED,
+  tableClasses: REVIEWED_TABLE_CLASSES,
 } as const;
 
 /**
@@ -60,11 +52,7 @@ export type RlsPolicyAllowlist = Readonly<Record<string, RlsPolicyAllowance>>;
 export interface RlsViolation {
   readonly table: string;
   readonly rule:
-    | 'rls-not-enabled'
-    | 'rls-not-forced'
-    | 'rls-no-policy'
-    | 'policy-not-tenant-scoped'
-    | 'policy-not-project-scoped';
+    'rls-not-enabled' | 'rls-not-forced' | 'rls-no-policy' | 'policy-not-tenant-scoped';
   readonly detail: string;
 }
 
@@ -78,7 +66,6 @@ interface PolicyRow {
   qualified_name: string;
   policyname: string;
   roles: string[];
-  permissive: string;
   cmd: string;
   qual: string | null;
   with_check: string | null;
@@ -97,56 +84,6 @@ const DEFAULT_TENANT_COLUMN = 'tenant_id';
 function isCanonicalTenantPredicate(expression: string, column: string): boolean {
   const canonical = `(${column} = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)`;
   return expression.trim() === canonical;
-}
-
-/**
- * The only accepted predicate on a project-scoped (WSH) table, exactly as PostgreSQL renders
- * `tenant_id = <tenant setting> and <project column> = <project setting>`. No OR, no extra terms.
- */
-function isCanonicalProjectPredicate(
-  expression: string,
-  tenantColumn: string,
-  projectColumn: string,
-): boolean {
-  const tenant = `(${tenantColumn} = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)`;
-  const project = `(${projectColumn} = (NULLIF(current_setting('app.project_id'::text, true), ''::text))::uuid)`;
-  return expression.trim() === `(${tenant} AND ${project})`;
-}
-
-/** The runtime role every project-scoped policy is bound to. */
-const RUNTIME_ROLE = 'pm_app';
-
-/** The violations of one policy on a project-scoped (WSH) table: role, kind and exact predicate. */
-function projectScopeViolations(
-  policy: PolicyRow,
-  tenantColumn: string,
-  projectColumn: string,
-): RlsViolation[] {
-  const found: RlsViolation[] = [];
-  const onlyRuntimeRole = policy.roles.length === 1 && policy.roles[0] === RUNTIME_ROLE;
-  if (policy.permissive !== 'PERMISSIVE' || !onlyRuntimeRole) {
-    found.push({
-      table: policy.qualified_name,
-      rule: 'policy-not-project-scoped',
-      detail: `policy "${policy.policyname}" must be PERMISSIVE and TO ${RUNTIME_ROLE} only`,
-    });
-  }
-  for (const [clause, expression] of [
-    ['USING', policy.qual],
-    ['WITH CHECK', policy.with_check],
-  ] as const) {
-    if (
-      expression === null ||
-      !isCanonicalProjectPredicate(expression, tenantColumn, projectColumn)
-    ) {
-      found.push({
-        table: policy.qualified_name,
-        rule: 'policy-not-project-scoped',
-        detail: `policy "${policy.policyname}" ${clause} is not exactly ${tenantColumn} = app.tenant_id and ${projectColumn} = app.project_id`,
-      });
-    }
-  }
-  return found;
 }
 
 /** True only when the live policy's roles (as a set) and command equal the reviewed entry exactly. */
@@ -188,7 +125,12 @@ export async function findRlsViolations(
     allowlist?: RlsAllowlist;
     tenantColumns?: Readonly<Record<string, string>>;
     policyAllowlist?: RlsPolicyAllowlist;
-    projectScoped?: Readonly<Record<string, string>>;
+    /**
+     * "schema.table" -> class. A table of a project-scoped class (WSH, GRT, PRV, CON) is checked
+     * by `findTableClassViolations` (tenant AND project scope policy), so its policies are not
+     * held to the tenant-only predicate here. RLS enabled and forced still apply to it.
+     */
+    tableClasses?: Readonly<Record<string, string>>;
   } = {},
 ): Promise<RlsViolation[]> {
   const allowlist = options.allowlist ?? {};
@@ -219,7 +161,7 @@ export async function findRlsViolations(
     [NON_APPLICATION_SCHEMAS, schemaFilter],
   );
   const policies = await pool.query<PolicyRow>(
-    `select schemaname || '.' || tablename as qualified_name, policyname, roles::text[] as roles, permissive, cmd, qual, with_check
+    `select schemaname || '.' || tablename as qualified_name, policyname, roles::text[] as roles, cmd, qual, with_check
        from pg_policies
       where schemaname <> all ($1::text[])
         and ($2::text[] is null or schemaname = any ($2::text[]))
@@ -235,7 +177,7 @@ export async function findRlsViolations(
 
   const tablesWithPolicy = new Set(policies.rows.map((policy) => policy.qualified_name));
   const tenantColumns = options.tenantColumns ?? {};
-  const projectScoped = options.projectScoped ?? {};
+  const classes = options.tableClasses ?? {};
   const violations: RlsViolation[] = [];
   for (const table of tables.rows) {
     if (table.qualified_name in allowlist) {
@@ -269,10 +211,7 @@ export async function findRlsViolations(
     if (allowance !== undefined && matchesAllowance(policy, allowance)) {
       continue;
     }
-    const projectColumn = projectScoped[policy.qualified_name];
-    if (projectColumn !== undefined) {
-      const tenantColumn = tenantColumns[policy.qualified_name] ?? DEFAULT_TENANT_COLUMN;
-      violations.push(...projectScopeViolations(policy, tenantColumn, projectColumn));
+    if (PROJECT_SCOPED_CLASSES.has(classes[policy.qualified_name] ?? '')) {
       continue;
     }
     for (const [clause, expression] of [

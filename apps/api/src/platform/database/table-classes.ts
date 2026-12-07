@@ -1,9 +1,10 @@
 /**
  * Table classes of ADR-0005 Amendment 2: the isolation a table needs beyond the tenant.
  * TEN is tenant-wide configuration, WSH is workspace-shared within a project, GRT is shared by
- * record grant, PRV is private to one organisation, CON is scoped to one contract.
+ * record grant, PRV is private to one organisation, CON is scoped to one contract, and TND is
+ * the tender class (sealed bids, bidder-only rows; its policies are defined with the tender slice).
  */
-export type TableClass = 'TEN' | 'WSH' | 'GRT' | 'PRV' | 'CON';
+export type TableClass = 'TEN' | 'WSH' | 'GRT' | 'PRV' | 'CON' | 'TND';
 
 /**
  * The single table-class registry: the fitness checks read this map and nothing else.
@@ -13,5 +14,6 @@ export type TableClass = 'TEN' | 'WSH' | 'GRT' | 'PRV' | 'CON';
  * tenant-isolation fitness test.
  */
 export const TABLE_CLASSES: Readonly<Record<string, TableClass>> = {
+  attachments: 'WSH',
   record_number_counter: 'WSH',
 };

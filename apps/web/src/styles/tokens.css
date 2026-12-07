@@ -1,0 +1,280 @@
+/*
+ * Design tokens: the only place colours are written.
+ *
+ * Source: the MubinFlow theme (repository ahmadmhdnabilalzain-bot/MubinFlow, commit 9f098ff,
+ * apps/web/src/theme/tokens.css, "Visual v2"). The product is named after it, so it looks like it.
+ * Reference and usage rules: docs/design/brand-and-theme.md. Every pair is held by
+ * src/theme/tokens.test.ts (WCAG 2.2 AA contrast, accent family, status hues, chart palette).
+ *
+ * How to read this file:
+ * - An ink-and-paper base plus ONE brand accent (viridian, a deep green with a little blue in it),
+ *   four status colours and a chart palette. Nothing else carries colour.
+ * - The accent is for the active nav item, the primary button, selected states, links on hover,
+ *   the focus ring and the key chart series. It is never body text (use --color-accent-text for
+ *   accent words) and never a decoration.
+ * - Status (positive, attention, critical, info) always comes with a word or an icon, never colour
+ *   alone. Each has a text colour, a line (border) and a tint (surface).
+ * - Charts take --color-chart-1 to 6 in that fixed order, and the sequential ramp for magnitude.
+ * - Surfaces: canvas (the page), surface (a card), surface-2 (an inset), raised (a menu or dialog).
+ *   Light lifts with --shadow-elev-1 to 3; dark lifts with a lighter surface and a hairline.
+ * - Light and dark are designed as equals. Light is the `@theme` block below; dark is the
+ *   `:root[data-theme='dark']` block. src/theme/theme-preference.ts and public/theme-boot.js set
+ *   the attribute from the person's choice (system, light or dark).
+ *
+ * Tailwind v4 reads the `@theme` block: each `--color-x` becomes the utilities `bg-x`, `text-x`,
+ * `border-x` and so on. `static` keeps every variable in the output, and `--color-*: initial`
+ * removes Tailwind's default palette, so a raw palette class such as `bg-slate-100` no longer
+ * exists. Utilities read the variables at run time, which is why the dark block can override them.
+ * To add a colour: add it here in BOTH themes, add it to the tests, use it by name.
+ */
+@theme static {
+  --color-*: initial;
+
+  /* The viridian ramp. The themes pick their steps from it. */
+  --color-viridian-50: #eef6f3;
+  --color-viridian-100: #d6ebe3;
+  --color-viridian-200: #aedaca;
+  --color-viridian-300: #7cc2aa;
+  --color-viridian-400: #46a487;
+  --color-viridian-500: #1c876d;
+  --color-viridian-600: #0b6b57;
+  --color-viridian-700: #095446;
+  --color-viridian-800: #083f36;
+  --color-viridian-900: #062b25;
+
+  /* Surfaces and lines */
+  --color-canvas: #f4f6f8;
+  --color-surface: #ffffff;
+  --color-surface-2: #eef1f4;
+  --color-raised: #ffffff;
+  --color-border: #7c818a;
+  --color-divider: #e6e9ed;
+  --color-divider-strong: #d0d5db;
+  --color-card-line: color-mix(in srgb, var(--color-shadow) 7%, transparent);
+
+  /* Text: ink on paper */
+  --color-text: #14181e;
+  --color-ink: #10151c;
+  --color-text-muted: #5b6068;
+  --color-text-faint: #626770;
+
+  /* The one accent */
+  --color-accent: #0b6b57;
+  --color-accent-hover: #095446;
+  --color-accent-press: #083f36;
+  --color-accent-soft: #e6f3ee;
+  --color-accent-tint: #d6ebe3;
+  --color-accent-line: #9fd0bf;
+  --color-accent-text: #0b6b57;
+  --color-on-accent: #ffffff;
+  --color-focus: #0b6b57;
+
+  /* Status: text, line, tint */
+  --color-positive: #226b2f;
+  --color-positive-line: #a3cfa8;
+  --color-positive-tint: #e8f3e6;
+  --color-attention: #8a5300;
+  --color-attention-line: #e6c27a;
+  --color-attention-tint: #fdf1dc;
+  --color-critical: #b42318;
+  --color-critical-line: #eba59d;
+  --color-critical-tint: #fceceb;
+  --color-info: #1f5fa8;
+  --color-info-line: #a3c2e6;
+  --color-info-tint: #e8f0fa;
+
+  /* One cool grey family: placeholders, hairlines, disabled, the comparison series in charts */
+  --color-grey-100: #f1f2f4;
+  --color-grey-200: #e4e6e9;
+  --color-grey-300: #c9ccd1;
+  --color-grey-500: #868c95;
+  --color-grey-700: #5b6068;
+  --color-disabled-bg: #e4e6e9;
+  --color-disabled-text: #767c85;
+
+  /* Charts: six categorical colours in a fixed order (never cycled, never reordered), a
+   * five-step sequential ramp from light to dark, and the grid and axis. */
+  --color-chart-1: #0b6b57;
+  --color-chart-2: #c07d0a;
+  --color-chart-3: #2f6db5;
+  --color-chart-4: #c9583f;
+  --color-chart-5: #2b3a4f;
+  --color-chart-6: #848e9d;
+  --color-chart-seq-1: #aedaca;
+  --color-chart-seq-2: #7cc2aa;
+  --color-chart-seq-3: #46a487;
+  --color-chart-seq-4: #1c876d;
+  --color-chart-seq-5: #095446;
+  --color-chart-grid: #e6e9ed;
+  --color-chart-axis: #626770;
+
+  /* Avatars: eight tints, each with its own deep ink for the initials (an id picks one). */
+  --color-avatar-1: #d6ebe3;
+  --color-avatar-2: #f6e6c6;
+  --color-avatar-3: #dbe7f6;
+  --color-avatar-4: #f8dfd8;
+  --color-avatar-5: #e1e6ec;
+  --color-avatar-6: #ece6dc;
+  --color-avatar-7: #d5e9ee;
+  --color-avatar-8: #e6ecd2;
+  --color-avatar-ink-1: #095446;
+  --color-avatar-ink-2: #6f4500;
+  --color-avatar-ink-3: #1f4f8a;
+  --color-avatar-ink-4: #8a3220;
+  --color-avatar-ink-5: #2b3a4f;
+  --color-avatar-ink-6: #4f4636;
+  --color-avatar-ink-7: #1d5566;
+  --color-avatar-ink-8: #46561a;
+
+  /* Shadow and scrim (dialog backdrop) colours */
+  --color-shadow: #10151c;
+  --color-scrim: #10151c;
+
+  /* Elevation: three soft layered shadows on the tinted canvas. */
+  --shadow-elev-1:
+    0 1px 1px color-mix(in srgb, var(--color-shadow) 4%, transparent),
+    0 1px 3px color-mix(in srgb, var(--color-shadow) 6%, transparent);
+  --shadow-elev-2:
+    0 1px 2px color-mix(in srgb, var(--color-shadow) 5%, transparent),
+    0 6px 16px color-mix(in srgb, var(--color-shadow) 8%, transparent);
+  --shadow-elev-3:
+    0 2px 4px color-mix(in srgb, var(--color-shadow) 6%, transparent),
+    0 16px 40px color-mix(in srgb, var(--color-shadow) 14%, transparent);
+
+  /* Radius: a control 8, a panel 12, a card 14 (a large card 16), a sheet 20, and the pill. */
+  --radius-control: 0.5rem;
+  --radius-panel: 0.75rem;
+  --radius-card: 0.875rem;
+  --radius-card-lg: 1rem;
+  --radius-sheet: 1.25rem;
+
+  /* Type: IBM Plex Sans for Latin, IBM Plex Sans Arabic for Arabic; the browser picks per glyph.
+   * Six steps plus one display size: caption 12, secondary 13, body 15, headline 17, title 22,
+   * large title 28, display 56. */
+  --font-sans: 'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, 'Segoe UI', Tahoma, sans-serif;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.0625rem;
+  --text-lg--line-height: 1.625rem;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 2.125rem;
+  --text-3xl: 3.5rem;
+  --text-3xl--line-height: 3.75rem;
+
+  /* Spacing: one 4 px step, so `p-4` is 16 px. */
+  --spacing: 0.25rem;
+
+  /* Motion: 80 to 240 ms, ease-out, no bounce. Reduced motion is handled in index.css. */
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Plain variables (not utilities): the page width and the motion scale. */
+:root {
+  --container: 75rem;
+  --dur-press: 80ms;
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+  color-scheme: light;
+}
+
+/*
+ * Ink: the dark theme sits on the brand ink. Cards are a lighter surface with a hairline, not a
+ * shadow (a black shadow on a dark page shows nothing). The accent and the status colours take
+ * lighter steps so they read on the dark page. Every value is written out because it replaces
+ * the light set.
+ */
+:root[data-theme='dark'] {
+  --color-canvas: #0e1217;
+  --color-surface: #171c24;
+  --color-surface-2: #1f2630;
+  --color-raised: #232b36;
+  --color-border: #7a818b;
+  --color-divider: #232a34;
+  --color-divider-strong: #343d49;
+  --color-card-line: #272e38;
+
+  --color-text: #eceef1;
+  --color-ink: #f4f6f8;
+  --color-text-muted: #a5abb3;
+  --color-text-faint: #9299a2;
+
+  --color-accent: #4fbfa3;
+  --color-accent-hover: #6dceb4;
+  --color-accent-press: #3fae93;
+  --color-accent-soft: #12302a;
+  --color-accent-tint: #173d35;
+  --color-accent-line: #2a6b5c;
+  --color-accent-text: #5cc7ab;
+  --color-on-accent: #06231d;
+  --color-focus: #4fbfa3;
+
+  --color-positive: #7fcf8a;
+  --color-positive-line: #2f5c36;
+  --color-positive-tint: #15261a;
+  --color-attention: #f0bd5e;
+  --color-attention-line: #6b5220;
+  --color-attention-tint: #2b2210;
+  --color-critical: #ff8a7a;
+  --color-critical-line: #7a342b;
+  --color-critical-tint: #2e1816;
+  --color-info: #7fb2ee;
+  --color-info-line: #2c4e7a;
+  --color-info-tint: #142235;
+
+  --color-grey-100: #1b2028;
+  --color-grey-200: #272e38;
+  --color-grey-300: #3b434f;
+  --color-grey-500: #7f8792;
+  --color-grey-700: #a8aeb6;
+  --color-disabled-bg: #272e38;
+  --color-disabled-text: #7f8792;
+
+  --color-chart-1: #4fbfa3;
+  --color-chart-2: #e3a63b;
+  --color-chart-3: #6fa5e6;
+  --color-chart-4: #e07b62;
+  --color-chart-5: #e6ebf2;
+  --color-chart-6: #8792a2;
+  --color-chart-seq-1: #1e5a4c;
+  --color-chart-seq-2: #1c876d;
+  --color-chart-seq-3: #46a487;
+  --color-chart-seq-4: #7cc2aa;
+  --color-chart-seq-5: #aedaca;
+  --color-chart-grid: #232a34;
+  --color-chart-axis: #9299a2;
+
+  --color-avatar-1: #173d35;
+  --color-avatar-2: #40321a;
+  --color-avatar-3: #1c304a;
+  --color-avatar-4: #46261f;
+  --color-avatar-5: #2a323d;
+  --color-avatar-6: #37322a;
+  --color-avatar-7: #183640;
+  --color-avatar-8: #2f3719;
+  --color-avatar-ink-1: #8fd9c3;
+  --color-avatar-ink-2: #efc477;
+  --color-avatar-ink-3: #9cc3f2;
+  --color-avatar-ink-4: #f2a593;
+  --color-avatar-ink-5: #c3ccd8;
+  --color-avatar-ink-6: #d4c9b5;
+  --color-avatar-ink-7: #8fcfdf;
+  --color-avatar-ink-8: #c3d48a;
+
+  --color-shadow: #000000;
+  --color-scrim: #000000;
+
+  --shadow-elev-1: 0 0 0 1px var(--color-grey-200);
+  --shadow-elev-2: 0 0 0 1px var(--color-divider-strong);
+  --shadow-elev-3:
+    0 0 0 1px var(--color-divider-strong),
+    0 16px 40px color-mix(in srgb, var(--color-shadow) 50%, transparent);
+
+  color-scheme: dark;
+}

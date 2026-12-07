@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { type AppConfig, APP_CONFIG } from '../../config/index.js';
 import {
@@ -24,11 +25,7 @@ import {
   AttachmentUploadIncompleteError,
 } from './attachment.errors.js';
 import type { AttachmentCaller, AttachmentRecord } from './attachment.model.js';
-import {
-  AttachmentAccessPolicy,
-  AttachmentIdempotency,
-  AttachmentRuntime,
-} from './attachment.ports.js';
+import { AttachmentAccessPolicy, AttachmentRuntime } from './attachment.ports.js';
 import { AttachmentRepository } from './attachment.repository.js';
 import { callStorage } from './storage-call.js';
 
@@ -76,25 +73,17 @@ export class AttachmentService {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Inject(AttachmentTransitions) private readonly transitions: AttachmentTransitions,
     @Inject(AttachmentScanService) private readonly scans: AttachmentScanService,
-    @Inject(AttachmentIdempotency) private readonly idempotency: AttachmentIdempotency,
     @InjectPinoLogger(AttachmentService.name) private readonly logger: ServiceLogger,
   ) {}
 
-  requestUpload(
+  /**
+   * Issues an upload slot. `tx` is the transaction of the caller's idempotency claim, so the row
+   * and the key commit or roll back together; without it the insert opens its own.
+   */
+  async requestUpload(
     caller: AttachmentCaller,
     request: UploadSlotRequest,
-    idempotencyKey?: string,
-  ): Promise<UploadSlot> {
-    return this.idempotency.run(
-      { tenantId: caller.tenantId, userId: caller.userId, operation: 'attachment.create' },
-      idempotencyKey,
-      () => this.issueSlot(caller, request),
-    );
-  }
-
-  private async issueSlot(
-    caller: AttachmentCaller,
-    request: UploadSlotRequest,
+    tx?: TenantTransaction,
   ): Promise<UploadSlot> {
     const contentType = normaliseContentType(request.contentType);
     if (
@@ -141,6 +130,7 @@ export class AttachmentService {
         createdAt: this.runtime.now(),
       },
       this.runtime.now(),
+      tx,
     );
     this.logger.info(
       { attachmentId: id, recordType: record.recordType, sizeBytes: request.sizeBytes },

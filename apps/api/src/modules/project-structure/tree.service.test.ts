@@ -6,6 +6,7 @@ import {
   pathsOf as paths,
   PROJECT,
   setupTree,
+  versionOf,
 } from '../../../test/support/tree-service-fixture.js';
 import { foreignKeyViolation, uniqueViolation } from '../../../test/support/tenancy-fakes.js';
 
@@ -199,7 +200,7 @@ describe('location tree', () => {
     it('rewrites the path of the node and its whole subtree when the code changes', async () => {
       const { zone } = await buildSite();
 
-      const renamed = await t.service.renameNode(ctx, zone.id, { code: 'ZA' });
+      const renamed = await t.service.renameNode(ctx, zone.id, { code: 'ZA' }, versionOf(zone));
 
       expect(renamed.path).toBe('/P/ZA');
       expect(paths(await t.service.getSubtree(ctx, PROJECT, '/P/ZA'))).toEqual([
@@ -213,10 +214,12 @@ describe('location tree', () => {
     it('changes names without touching paths', async () => {
       const { zone, unit } = await buildSite();
 
-      const renamed = await t.service.renameNode(ctx, zone.id, {
-        nameEn: 'Zone One',
-        nameAr: 'المنطقة 1',
-      });
+      const renamed = await t.service.renameNode(
+        ctx,
+        zone.id,
+        { nameEn: 'Zone One', nameAr: 'المنطقة 1' },
+        versionOf(zone),
+      );
 
       expect(renamed).toMatchObject({ path: '/P/Z1', nameEn: 'Zone One', nameAr: 'المنطقة 1' });
       const [leaf] = await t.service.getSubtree(ctx, PROJECT, unit.path);
@@ -227,7 +230,9 @@ describe('location tree', () => {
       const { plot } = await buildSite();
       const sibling = await t.create(plot.id, 'zone', 'Z2');
 
-      await expect(t.service.renameNode(ctx, sibling.id, { code: 'Z1' })).rejects.toMatchObject({
+      await expect(
+        t.service.renameNode(ctx, sibling.id, { code: 'Z1' }, versionOf(sibling)),
+      ).rejects.toMatchObject({
         reason: 'DUPLICATE_SIBLING_CODE',
       });
     });
@@ -235,7 +240,7 @@ describe('location tree', () => {
     it('refuses an empty rename', async () => {
       const { zone } = await buildSite();
 
-      await expect(t.service.renameNode(ctx, zone.id, {})).rejects.toMatchObject({
+      await expect(t.service.renameNode(ctx, zone.id, {}, versionOf(zone))).rejects.toMatchObject({
         reason: 'INVALID_INPUT',
       });
     });

@@ -5,14 +5,12 @@ import { getRequestContext } from '../context/request-context.js';
 import { createStub } from '../../../test/support/create-stub.js';
 import {
   type AppDatabase,
-  InvalidProjectIdError,
   InvalidTenantIdError,
   type TenantTransaction,
   withTenant,
 } from './tenant-transaction.js';
 
 const TENANT_ID = '11111111-1111-4111-8111-111111111111';
-const PROJECT_ID = '22222222-2222-4222-8222-222222222222';
 const OPTIONS = { statementTimeoutMs: 7_500 } as const;
 
 function createFakeDatabase() {
@@ -121,40 +119,4 @@ describe('withTenant', () => {
       withTenant(database, TENANT_ID, () => Promise.reject(new Error('boom')), OPTIONS),
     ).rejects.toThrow('boom');
   });
-
-  it('binds the project transaction-locally, after the tenant, only when one is given', async () => {
-    const { database, statements } = createFakeDatabase();
-
-    await withTenant(database, TENANT_ID, () => Promise.resolve(), {
-      ...OPTIONS,
-      projectId: PROJECT_ID,
-    });
-
-    expect(statements.map((statement) => statement.sql)).toEqual([
-      "select set_config('app.tenant_id', $1, true)",
-      "select set_config('app.project_id', $1, true)",
-      "select set_config('statement_timeout', $1, true)",
-    ]);
-    expect(statements[1]?.params).toEqual([PROJECT_ID]);
-  });
-
-  it('never sets the project variable for a tenant-only transaction', async () => {
-    const { database, statements } = createFakeDatabase();
-
-    await withTenant(database, TENANT_ID, () => Promise.resolve(), OPTIONS);
-
-    expect(statements.some((statement) => statement.sql.includes('app.project_id'))).toBe(false);
-  });
-
-  it.each(['', 'not-a-uuid', "'; drop table projects; --"])(
-    'rejects the non-UUID project id %j without touching the database',
-    async (projectId) => {
-      const { database, beginTransaction } = createFakeDatabase();
-
-      await expect(
-        withTenant(database, TENANT_ID, () => Promise.resolve(), { ...OPTIONS, projectId }),
-      ).rejects.toBeInstanceOf(InvalidProjectIdError);
-      expect(beginTransaction).not.toHaveBeenCalled();
-    },
-  );
 });

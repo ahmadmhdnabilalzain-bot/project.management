@@ -12,7 +12,8 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { currentProjectId, currentTenantId } from './current-tenant.js';
+import { currentProjectId } from './current-scope.js';
+import { currentTenantId } from './current-tenant.js';
 import { projects } from './projects.js';
 import { tenants } from './tenants.js';
 import { users } from './users.js';

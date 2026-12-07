@@ -97,7 +97,7 @@ const key = (scope: AttachmentScope): string => `${scope.tenantId}|${scope.proje
 export class InMemoryAttachmentRepository extends AttachmentRepository {
   readonly rows = new Map<string, AttachmentRecord>();
 
-  insert(attachment: NewAttachment, now: Date): Promise<AttachmentRecord> {
+  insert(attachment: NewAttachment, now: Date, _tx?: unknown): Promise<AttachmentRecord> {
     const record: AttachmentRecord = {
       ...attachment,
       updatedAt: now,

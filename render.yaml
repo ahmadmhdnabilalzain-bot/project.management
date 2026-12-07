@@ -98,7 +98,48 @@ services:
           name: pm-demo-valkey
           property: connectionString
       # Generic S3 API (Cloudflare R2 for the demo). Set all of the first four or leave all
-      # blank; the API refuses a partial set at startup. Attachments are not built yet.
+      # blank; the API refuses a partial set at startup. Attachments need them.
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      # Demo only: the local signature scanner recognises just the EICAR test string and calls
+      # everything else clean, so the demo can serve uploads (synthetic data only). It is NOT an
+      # antivirus, and the production profile refuses it at startup.
+      - key: ATTACHMENT_SCANNER
+        value: local-signature
+
+  # ------------------------------------------------------------ Attachment sweeper
+  # Removes uploads that were started and never confirmed (ADR-0007). Same image as the API, but
+  # its own database role (pm_attachment_sweeper, created by infra/neon/03-attachment-sweeper-role.sql
+  # on the same Neon project) and none of the API's other secrets.
+  - type: cron
+    name: pm-demo-attachment-sweeper
+    runtime: docker
+    region: frankfurt
+    plan: starter
+    schedule: '*/30 * * * *'
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    dockerCommand: node dist/modules/attachments/sweeper/main.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DEPLOYMENT_PROFILE
+        value: demo
+      - key: LOG_LEVEL
+        value: info
+      # The configuration loader requires the runtime URL; the sweeper itself does not use it.
+      - key: DATABASE_URL
+        sync: false
+      - key: ATTACHMENT_SWEEPER_DATABASE_URL
+        sync: false
       - key: S3_ENDPOINT
         sync: false
       - key: S3_REGION
