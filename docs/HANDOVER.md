@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-07, late night. Merged: ADR-0011 backend-for-frontend (#29), UAE PASS research (#50), the scoped secret scan (#49), spec 01 catalogue (#45), rule-pack sources (#56), thin events (#57). This PR lands ADR-0012 and ADR-0013. The owner set the product goal (L-041): everything about a project lives in the app, with a demo persona entry, a stamped review chain with a resubmission gate, AI hints on drawings, in-app chat and client oversight with delay alerts. Leading session: `session_01VEtrwmMHAftPqPrYpHp3np`.
+**Last updated:** 2026-12-07, late night. Merged since the last update: spec-edit 06 (#39). The owner answered questions e, g and h (L-042 to L-044): the app covers a project from start to handover only (no rentals, residents or facility management), the host of a project is the consultant or the project owner, and the leader derives the parties from research into how UAE projects run. PR #52 lands ADR-0012, ADR-0013 and the ledger to L-044. Leading session: `session_01VEtrwmMHAftPqPrYpHp3np`.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -39,6 +39,10 @@ History belongs in git and the ledger, not here.
   - Review chain: submitter with company stamp, then main contractor, then consultant, with markups and review codes. "Approved with comments" turns each comment into an action for the submitter, and resubmission is blocked until every action is closed with a justification. The same engine handles drawings, specifications, BOQs and material submittals.
   - AI hints on drawings for uploaders and reviewers, hints only. The owner proposes Claude Fable 5.2.
   - In-app chat, inspections and meetings shown to those involved, and client remote oversight (progress, issues, handover countdown, timeline adherence, delay alerts against the baseline).
+- **Owner answers, late 2026-12-07** (ledger L-042 to L-044):
+  - Scope ends at handover. There are no rentals, residents or facility-management features (L-042). The unit QR and every occupant-defect item leave the specs and ADR-0010. The FM operator is at most a named recipient of handover documents. Whether the close-out after the taking-over certificate stays (defects liability period, final account, last retention, bond return) is question l.
+  - The host of a project is the consultant (including a PMC) or the project owner (L-043). Contractors and the other parties are guests and never host. Who runs the servers is question g, narrowed.
+  - Parties are derived from how UAE construction projects run, start to handover, for residential, industrial and commercial projects (L-044). Question h is now the leader's: research `docs/product/research/uae-project-lifecycle.md` feeds PARTIES.md and the R1 party scope.
 - **Leader decisions today, beyond those already in the documents:**
   - Demo: region Frankfurt on Render and Neon, synthetic data only, a permanent demo banner, and a validated `DEPLOYMENT_PROFILE` (local, demo, production). Demo object storage is an S3-compatible bucket (Cloudflare R2), and demo email goes to a sandbox only.
   - Neon roles are created with SQL, never in the console. Console roles join `neon_superuser`, which bypasses RLS. A check asserts `rolbypassrls = false`.
@@ -151,12 +155,12 @@ History belongs in git and the ledger, not here.
   1. In the local session, add `lint`, `typecheck`, `test` and `build` to the `main-protection` ruleset's required checks, keeping the existing four. The CI security checks follow once stable.
   2. Optionally, fix the plugin hook regex. Its current pattern also matches commands that only mention the words, not files.
   3. Business questions still open:
-     - e. Occupant defects, in plain words: after handover, residents or tenants of a unit may find defects (a leak, a crack) during the defects liability period. Should they report them by scanning a QR sticker in the unit? If so, who may: anyone, only the registered owner or tenant of that unit, or nobody (only the developer's facility team reports)?
-     - g. When a client signs, who provides and runs its hosting? The client in its own cloud or data centre, us in a UAE environment we run and charge for, or it depends on the client?
-     - h. Which project parties come in the first release (R1, the pilot)? Proposal: client, PMC, PQS, lead and specialist design consultants, supervision consultant, enabling and main contractors, nominated and domestic subcontractors and testing laboratories in R1. Suppliers, manpower agencies, TPI agencies, the commissioning agent, the FM operator and the escrow bank come in later releases. Authorities are tracked as records from R1.
+     - g. Hosting, narrowed by your answer that the host is the consultant or the project owner: who runs the servers? If the host's own IT runs the database, its staff could technically read the main contractor's subcontract prices that the app hides from them (L-039). Proposal: we run each host's environment in a UAE data centre, the host pays and owns the data, and no project party gets database access. A host that must run it itself (for example a government client) accepts that risk in its contract.
      - i. Should the escrow bank log in to see milestone certificates (read-only), or does the developer upload the bank's release confirmations, the way the main contractor does for authorities?
      - j. In-app chat: who may message whom? Proposal: direct messages between people on the same project whose companies share a contract or a supervision link (for example subcontractor and main contractor, main contractor and consultant, consultant and client), plus project group channels. A subcontractor would not message the client directly unless the main contractor allows it.
      - k. AI hints on drawings: the AI model you named runs in global or US data centres; we found no UAE option. May a client's drawings be sent there for hints if that client switches it on? Proposal: off by default, each client opts in per project, and government clients stay off unless they approve in writing.
+     - l. After handover, the contractor usually stays responsible for about a year (the defects liability period). The developer's or consultant's team reports defects and the contractor fixes them; at the end come the final account, the last retention payment and the return of the performance bond. Your blueprint (§15.4) lists these. Keep them in the app, logged only by the developer's and consultant's teams, or end the project at handover? Proposal: keep them, because money and bonds stay open until then.
+     - m. Nominated subcontractors: the client picks them, and under FIDIC-style contracts the client usually pays their actual price plus an agreed percentage, so it sees their price. Should the client and consultant see a nominated subcontractor's contract value and payments, or should they stay hidden like any other subcontract (L-039)? Until you decide, they stay hidden.
   4. When the demo environment is ready: a Render account, a Neon account and a Cloudflare account, each with billing. An agent follows the runbook; the owner only creates the accounts.
   5. Soon: sign off the R1 scope after the spec-edit pass (the Phase 1 exit criterion), including G-24 (back-charges in R1).
   6. For the local session: verify the blocked government pages listed in section 6 of `docs/security/government-compliance.md` and section 7 of `docs/research/hosting-provider-matrix.md`.
@@ -198,7 +202,7 @@ History belongs in git and the ledger, not here.
 | Item | Owner (model) | Branch / PR | Status |
 | --- | --- | --- | --- |
 | Specs, foundation, glossary, catalogue, integration map, ADR-0009 to ADR-0011, threat model, API hardening, web shell, spec-edit 01–05 and 07, CI security, research (progress report, rule-pack sources, UAE PASS), governance, scoped secret scan, thin events | worker sessions | PRs #3–#38, #40, #45, #46, #49, #50, #56, #57, #29 | merged |
-| Spec-edit 06 | session `session_01VEtrwmaKVHHV8GifFnu1tJ` (Sonnet) | PR #39 | merging main after #45 |
+| Spec-edit 06 | session `session_01VEtrwmaKVHHV8GifFnu1tJ` (Sonnet) | PR #39 | merged |
 | Spec 03 corrections from the research | session `session_01VEtrwkK2xAxuoeDg4txExz` (Sonnet) | PR #51 | MERGE; told to merge main |
 | Web end-to-end and accessibility in CI | session `session_01VEtrwkzfg6SpkZa1FqEhHG` (Sonnet) | PR #48 | MERGE; told to merge main |
 | Threat-model wording follow-ups, part 1 | session `session_01VEtrwk2pdM7rnX5zNM5ADj` (Sonnet) | PR #54 | MERGE; told to merge main |
@@ -209,7 +213,8 @@ History belongs in git and the ledger, not here.
 | `@pm/rules` rule-pack engine | session `session_01VEtrwnjYtYpB9ML2z8Jw6e` (Sonnet) | PR #44 | FIX: README and ADR-0006 statements |
 | ADR-0014 approval and workflow engine | session `session_01VEtrwnnE8D5hXz8EhfBbBK` (Sonnet) | PR #43 | draft until ADR-0013 is on main (#52) |
 | CI follow-ups (gating, docs, helm-check job) | session `session_01VEtrwjeestrMgp9txJ3J9y` (Sonnet) | next PR | to brief |
-| Party catalogue v2, appointments, dashboards, contract scope (L-038 to L-040) | session `session_01VEtrwnoHdUL2YgHqpwwyom` (Sonnet) | PR #62 | review-ready; leader review next |
+| Party catalogue v2, appointments, dashboards, contract scope (L-038 to L-040) | session `session_01VEtrwnoHdUL2YgHqpwwyom` (Sonnet) | PR #62 | FIX: add_contract_party caller checks, CON WITH CHECK, NSC money hidden by default, no money columns on WSH, NCR cost split, generator §3.4.5 boundary |
+| UAE project lifecycle research: stages, approvals and parties for residential, industrial and commercial projects, start to handover (L-044) | in-process worker (Sonnet) | `docs/product/research/uae-project-lifecycle.md` | dispatched |
 | ADR-0015 notifications and My Work inbox | session `session_01VEtrwihVkivsJKpZ5rBg7Y` (Sonnet) | PR #59 | FIX: CON scope, rebase |
 | ADR-0016 search | session `session_01VEtrwnHunuwQJC82cBC5kv` (Sonnet) | PR #63 | FIX: definer conditions, grants, CON |
 | ADR-0017 document generation and exports | session `session_01VEtrwnQTSJpnrk2RH17LNL` (Sonnet) | PR #60 | FIX: CON scope, rebase |

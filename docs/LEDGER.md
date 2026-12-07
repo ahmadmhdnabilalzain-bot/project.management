@@ -424,3 +424,27 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
   - **Client remote oversight.** The client sees from the office what is happening on site: issues, progress, time left to handover and whether the programme is on track. The baseline programme and milestones are loaded at project start, and the system flags delays.
 - **Enforced in:** in progress: the L-041 gap analysis (new upgrades U-38 onwards), the demo persona entry design, ADR-0020 (in-app chat), the ADR-0008 amendment (AI review hints), and addenda to the document control, signatures, dashboards, meetings, quality and progress-report design sessions. See `docs/HANDOVER.md` › Active work and `docs/ROADMAP.md`.
 - **Status:** active
+
+### L-042 — 2026-12-07 — Scope ends at handover: no rentals, no residents, no facility management
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np` (answer to handover owner question e, occupant defect reporting)
+- **Verbatim:** "residents? what do you mean? this app is for the period projects starting till handover. doesnt cover rentals. we dont do facility management"
+- **Interpretation:** The platform covers a construction project from its start to handover. It has no features for residents, tenants, buyers or rentals, and no facility-management features. Occupant defect reporting by unit QR is out of scope, so the unit QR and every "pending owner decision (occupant defect reporting)" item are removed from the specs and ADR-0010. The FM operator from L-038 is at most a named recipient of handover documents (O&M manuals, as-built drawings, training records), not a user with FM features. Whether the close-out after the taking-over certificate stays in scope (defects the contractor fixes during the defects liability period, the final account, the last retention release and the performance-bond return, all listed in the owner's blueprint §15.4) is asked as a follow-up question.
+- **Enforced in:** in progress: the spec 01, 02 and 04 and ADR-0010 edits that drop the unit QR and occupant items; `docs/HANDOVER.md` › owner questions (e closed, l opened).
+- **Status:** active
+
+### L-043 — 2026-12-07 — The host of a project is the consultant or the project owner
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np` (answer to handover owner question g, hosting per client)
+- **Verbatim:** "the host will be either the consultant or the owner of the project"
+- **Interpretation:** The organisation that hosts a project on the platform, and in whose tenant and client deployment the project lives, is either the consultant (including a PMC) or the project owner (the developer or client). Contractors, subcontractors, suppliers and the other parties take part as guests on the host's project and never host one. Tenant onboarding and host administration accept only a developer-side or consultant-side organisation as the host. Who runs the servers day to day (the host's own IT or us on the host's behalf) is not settled by this answer and is asked as a follow-up, because a host that runs the database itself could technically read the subcontract money that L-039 hides from it.
+- **Enforced in:** in progress: the tenant onboarding and host admin design; ADR-0005 (host tenant); ADR-0012 (client production); `docs/HANDOVER.md` › owner questions (g narrowed).
+- **Status:** active
+
+### L-044 — 2026-12-07 — Derive the parties from how UAE construction projects run, for every project type
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np` (answer to handover owner question h, which parties come in R1)
+- **Verbatim:** "for the parties you need to know the progress in UAE for construction of any of project (residential, industrial, commercial)"
+- **Interpretation:** The owner does not list the parties. The leader derives them from how a construction project progresses in the UAE, from start to handover, for residential, industrial and commercial projects: the stages, the approvals in each emirate, who takes part at each stage and what passes between them. The party catalogue (PARTIES.md, L-038 to L-040) and the R1 party scope follow from that research. Question h is now the leader's to settle and is no longer an owner question.
+- **Enforced in:** in progress: research `docs/product/research/uae-project-lifecycle.md`; then the party catalogue v2 (PR #62) and the R1 scope sign-off.
+- **Status:** active
