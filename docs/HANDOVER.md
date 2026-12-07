@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-07, near midnight. Since the previous update, #90, #120, #121, #124, #125, #126, #130, #131, #133 and #135 merged: the plant-hire and device-attendance designs (ADR-0010 Amendment 1), the scope platform with table-class fitness rules, the shared redaction module, the R1 coverage matrix with its sync check, the outbox consumer fixes, the policy follow-ups and the rule that the client IP never enters the audit log. Five gap workers are closing the R1 coverage gaps. The binding technical rulings live in `docs/design/RULINGS.md`. Leading session: `session_01VEtrwmMHAftPqPrYpHp3np`.
+**Last updated:** 2026-12-07, near midnight. The R1 module build has started (L-054): ten new workers took wave 0 and wave 1 slices of `docs/product/r1-build-plan.md`. Earlier, #90, #120, #121, #124, #125, #126, #130, #131, #133 and #135 merged: the plant-hire and device-attendance designs (ADR-0010 Amendment 1), the scope platform with table-class fitness rules, the shared redaction module, the R1 coverage matrix with its sync check, the outbox consumer fixes, the policy follow-ups and the rule that the client IP never enters the audit log. Five gap workers are closing the R1 coverage gaps. The binding technical rulings live in `docs/design/RULINGS.md`. Leading session: `session_01VEtrwmMHAftPqPrYpHp3np`.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -86,17 +86,29 @@ Status words: MERGE (approved, merge on green), FIX (findings sent, worker pushi
 
 | Item | Owner (model) | Branch / PR | Status |
 | --- | --- | --- | --- |
-| ADR-0018 slice 2: S2 key list, telemetry config, SDK registration | session `session_01VEtrwo2sh5V7dSHpjmiwLo` (Sonnet) | #136 | FIX: one vitest instance (the `@opentelemetry/api` peer split broke the web jest-dom types), helm-check, production refuses `TELEMETRY_MODE=console` |
-| Device attendance code slice 1: registry, enrolment, signed ingest (L-053) | session `session_01VEtrwjtULN42h4ajesg7Zo` (Sonnet) | #132 | FIX: renumber to 0010, canonical body and duplicate-key rules |
+| R1 build plan, P-CON design, rulings, L-054 | leader | #145 | MERGE on green |
+| ADR-0018 slice 2: S2 key list, telemetry config, SDK registration | session `session_01VEtrwo2sh5V7dSHpjmiwLo` (Sonnet) | #136 | REVIEW of the FIX push |
+| ADR-0018 slice 3a: scrubbing exporter, value blocklist, span names | same session | #143 | REVIEW |
+| Device attendance code slice 1 (L-053) | session `session_01VEtrwjtULN42h4ajesg7Zo` (Sonnet) | #132 | REVIEW of the FIX push; then MERGE as 0010 |
 | Auth-session BFF slice 1 (ADR-0011) | session `session_01VEtrwj29vJYUWxvsMwKWH9` (Sonnet) | #122 | MERGE after #132, as 0011 |
-| Attachments slice 2: class siblings, project scope, scanning, sweeper | session `session_01VEtrwjA6fEZcvmEoh81E4S` (Sonnet) | #123 | MERGE after #122, as 0012; then the 5xx detail follow-up |
-| ADR-0014 engine slice 1 | session `session_01VEtrwnnE8D5hXz8EhfBbBK` (Sonnet) | #134 | MERGE after #123, as 0013 |
-| Gap A: demo seed wave 1 (U-52, U-67, U-68, U-70, U-73, U-100, AI hints, item 36, U-42, G-24) | session `session_01VEtrwoDyBjF4Spa9V3ykUF` (Sonnet) | `claude/p1-gap-demo-seed-1` | BRIEFED, working |
-| Gap B: document control (U-43, U-47, U-48a, U-49a) | session `session_01VEtrwie6NNyAtVyfGPSVis` (Sonnet) | `claude/p1-gap-document-control` | BRIEFED, working |
-| Gap C: responsibility matrix (U-39) and emergency contact tree (U-86) | session `session_01VEtrwjUFZXwhhE62X9pVNi` (Sonnet) | `claude/p1-gap-matrix-emergency` | BRIEFED, working |
-| Gap D: dashboards, calendar, deliveries and site stock (U-40, U-41, U-44, U-51) | session `session_01VEtrwnfL9K4W2hpcG4bnLp` (Sonnet) | `claude/p1-gap-dashboards-ops` | BRIEFED, working |
-| Gap E: small fixes (U-65, G-24, U-71) | session `session_01VEtrwmHM2LmB5wRRuyXzCV` (Sonnet) | `claude/p1-gap-small-fixes` | BRIEFED, working |
-| Merged this round | leader | #90, #120, #121, #124, #125, #126, #130, #131, #133, #135 | done; their sessions are archived |
+| Attachments slice 2 | session `session_01VEtrwjA6fEZcvmEoh81E4S` (Sonnet) | #123 | MERGE after #122, as 0012; then the 5xx detail follow-up |
+| ADR-0014 engine slice 1 | session `session_01VEtrwnnE8D5hXz8EhfBbBK` (Sonnet) | #134 | MERGE after #123, as 0013; P-CON-1 follows it |
+| Gap A: demo seed wave 1 | session `session_01VEtrwoDyBjF4Spa9V3ykUF` (Sonnet) | #144 | REVIEW |
+| Gap D: dashboards and site operations (U-40, U-41, U-44, U-51) | session `session_01VEtrwnfL9K4W2hpcG4bnLp` (Sonnet) | #142 | FIX: merge main; then re-review |
+| Gap E: small fixes (U-65, G-24, U-71) | session `session_01VEtrwmHM2LmB5wRRuyXzCV` (Sonnet) | #139 | FIX: merge main; then re-review |
+| P-HOT: module registry and per-module hot spots | session `session_01VEtrwjUFZXwhhE62X9pVNi` (Sonnet) | `claude/p1-gap-matrix-emergency` | BRIEFED, working |
+| P-PTY: party catalogue v2 in code | session `session_01VEtrwie6NNyAtVyfGPSVis` (Sonnet) | `claude/p3-party-catalogue` | BRIEFED |
+| P-MIG: draft migration lane | session `session_01VEtrwkTEKLtArA3frZKowG` (Sonnet) | `claude/p3-migration-lane` | BRIEFED, working |
+| P-MG and P-CAL: money guard, working calendar | session `session_01VEtrwmKGNFq1zdG5YRbabb` (Sonnet) | `claude/p3-money-guard-calendar` | BRIEFED, working |
+| P-KEY: key port, data keys, column encryption | session `session_01VEtrwim73eHzz42UwiSiKL` (Sonnet) | `claude/p3-key-port` | BRIEFED, working |
+| P-CAT: permission catalogue batch | session `session_01VEtrwmyu4kTBUhU5bwS6B7` (Sonnet) | `claude/p3-permission-catalogue` | BRIEFED, working |
+| P-GRT: record party grants | session `session_01VEtrwixHkpPYCrdt9gD9hJ` (Sonnet) | `claude/p3-record-grants` | BRIEFED, working |
+| M03-1: `@pm/signature-core` | session `session_01VEtrwkAGbs64joidz6iLN3` (Sonnet) | `claude/p4-signature-core` | BRIEFED, working |
+| M04-1: progress domain package | session `session_01VEtrwigNnjqqHaxbMsYEc8` (Sonnet) | `claude/p4-progress-core` | BRIEFED, working |
+| M18-1: `@pm/forms` DSL and expression engine | session `session_01VEtrwj1Q2Xvnab35jrwzHi` (Sonnet) | `claude/p4-forms-dsl` | BRIEFED, working |
+| M09-2: `packages/charts` | session `session_01VEtrwnJGNqjHN41mu4R2BV` (Sonnet) | `claude/p4-charts` | BRIEFED, working |
+| M09-1 then M12-1a: dashboard contracts, authority rule data | session `session_01VEtrwnUEteDwEMD8eiGW1A` (Sonnet) | `claude/p4-dashboard-contracts`, then `claude/p4-authority-rules` | BRIEFED, working |
+| Merged this round | leader | #90, #120, #121, #124, #125, #126, #130, #131, #133, #135, #137, #138, #140, #141 | done; archive their sessions |
 
 In-process workers live in this leader session's git worktrees (`.claude/worktrees/`). If this session ends, re-dispatch their tasks. Committed `wip/*` work is lost unless it was pushed through a PR.
 
