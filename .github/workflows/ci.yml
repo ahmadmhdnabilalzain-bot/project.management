@@ -252,10 +252,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      # Must match TRIVY_VERSION in the Makefile (and the image-scan job).
+      # Must match TRIVY_VERSION in the Makefile (and the image-scan-dev-stack job).
       TRIVY_VERSION: 0.77.0
       # sha256 of the Linux-64bit tarball, copied from the release's checksums
-      # file. Keep in step with the image-scan job.
+      # file. Keep in step with the image-scan-dev-stack job.
       TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -284,19 +284,57 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
-  image-scan:
-    name: image-scan
+  # INFORMATIONAL, and must never be a required check. These six images are
+  # third-party, dev-only and never shipped. Their findings clear only when the
+  # upstream maintainers rebuild, and they change daily, so a blocking gate
+  # would flap red and teach people to ignore red. Results go to code scanning
+  # (Security tab) and the job summary. The blocking `image-scan` job is
+  # reserved for the images we build ourselves (see docs/development.md).
+  compose-images:
+    name: compose-images
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      # Must match TRIVY_VERSION in the Makefile (and the sbom job).
-      TRIVY_VERSION: 0.77.0
-      TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
-      COMPOSE_FILE: infra/docker/docker-compose.yml
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The list comes from the compose file, so a new service is scanned
+      # without touching this workflow. An empty list fails instead of passing.
+      - name: List compose images
+        id: list
+        env:
+          COMPOSE_FILE: infra/docker/docker-compose.yml
+        run: |
+          set -euo pipefail
+          matrix="$(docker compose -f "${COMPOSE_FILE}" config --images | sort -u \
+            | jq -R -s -c 'split("\n") | map(select(length > 0)) | map({image: ., name: (sub("[@:].*$"; "") | gsub("[/.]"; "-"))})')"
+          if [ "$(jq 'length' <<<"${matrix}")" -eq 0 ]; then
+            echo "::error::No images found in ${COMPOSE_FILE}; refusing to pass an empty scan."
+            exit 1
+          fi
+          echo "matrix=${matrix}" >> "${GITHUB_OUTPUT}"
+
+  image-scan-dev-stack:
+    name: image-scan-dev-stack
+    needs: compose-images
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write # upload SARIF results to code scanning
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.compose-images.outputs.matrix) }}
+    env:
+      # Must match TRIVY_VERSION in the Makefile (and the sbom job).
+      TRIVY_VERSION: 0.77.0
+      TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+      IMAGE: ${{ matrix.image }}
+      IMAGE_NAME: ${{ matrix.name }}
+    steps:
       - name: Install Trivy
         run: |
           set -euo pipefail
@@ -305,26 +343,39 @@ jobs:
           echo "${TRIVY_SHA256}  ${RUNNER_TEMP}/trivy.tar.gz" | sha256sum --check --strict
           mkdir "${RUNNER_TEMP}/trivy"
           tar -xzf "${RUNNER_TEMP}/trivy.tar.gz" -C "${RUNNER_TEMP}/trivy" trivy
-      # The image list comes from the compose file, so a new service is scanned
-      # without touching this job. Every image is scanned even when an earlier
-      # one fails, so one run reports all findings; the step then fails.
-      - name: Scan compose images (fail on fixable high or critical)
+      # exit-code 0: findings never fail this job. A pull or scan error still
+      # does (a failed scan must not look like a clean one).
+      - name: Scan image (fixable HIGH and CRITICAL, informational)
         run: |
           set -euo pipefail
-          mapfile -t images < <(docker compose -f "${COMPOSE_FILE}" config --images | sort -u)
-          if [ "${#images[@]}" -eq 0 ]; then
-            echo "::error::No images found in ${COMPOSE_FILE}; refusing to pass an empty scan."
-            exit 1
-          fi
-          failed=()
-          for image in "${images[@]}"; do
-            echo "::group::trivy ${image}"
-            "${RUNNER_TEMP}/trivy/trivy" image --no-progress \
-              --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "${image}" \
-              || failed+=("${image}")
-            echo "::endgroup::"
-          done
-          if [ "${#failed[@]}" -gt 0 ]; then
-            echo "::error::Fixable HIGH/CRITICAL findings or scan errors in: ${failed[*]}"
-            exit 1
-          fi
+          "${RUNNER_TEMP}/trivy/trivy" image --no-progress \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 0 \
+            --format json --output "${RUNNER_TEMP}/result.json" "${IMAGE}"
+          "${RUNNER_TEMP}/trivy/trivy" convert --format sarif \
+            --output "${RUNNER_TEMP}/result.sarif" "${RUNNER_TEMP}/result.json"
+      - name: Summarise
+        env:
+          ALERTS_URL: ${{ github.server_url }}/${{ github.repository }}/security/code-scanning?query=is%3Aopen+tool%3ATrivy
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' >> "${GITHUB_STEP_SUMMARY}"
+          import json, os
+          from collections import Counter
+          with open(os.environ["RUNNER_TEMP"] + "/result.json", encoding="utf-8") as handle:
+              report = json.load(handle)
+          counts = Counter(
+              vuln["Severity"]
+              for result in report.get("Results") or []
+              for vuln in result.get("Vulnerabilities") or []
+          )
+          print("| Image | CRITICAL | HIGH | Alerts |")
+          print("| --- | --- | --- | --- |")
+          print(f"| `{os.environ['IMAGE']}` | {counts['CRITICAL']} | {counts['HIGH']} | [code scanning]({os.environ['ALERTS_URL']}) |")
+          PY
+      # Fork PRs get a read-only token, so they cannot upload.
+      - name: Upload SARIF to code scanning
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: ${{ runner.temp }}/result.sarif
+          category: trivy-dev-stack/${{ matrix.name }}

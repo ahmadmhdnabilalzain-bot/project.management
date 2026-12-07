@@ -106,19 +106,19 @@ once they are stable. Tool versions and checksums are pinned in
 | `dependency-review` (ci.yml) | PR only | New dependencies with a HIGH+ advisory, or an AGPL, GPL or SSPL licence (the code is proprietary, L-021). | Not possible: needs GitHub's dependency graph. Check licences with `pnpm licenses list`. |
 | `codeql` (codeql.yml) | PR, push to `main`, weekly | Alerts from the `security-extended` JavaScript/TypeScript queries. Results also appear under Security, Code scanning. | Not practical: use the CodeQL CLI only to reproduce one alert. |
 | `sbom` (ci.yml) | push to `main` | Nothing. Uploads a CycloneDX SBOM (`sbom-cyclonedx`) as a workflow artifact kept 30 days. | `trivy fs --format cyclonedx --output sbom.cdx.json .` |
-| `image-scan` (ci.yml) | PR, push to `main` | HIGH or CRITICAL vulnerabilities **with a fix available** in any image listed in `infra/docker/docker-compose.yml`. | `docker compose -f infra/docker/docker-compose.yml config --images` lists the images; scan each with `trivy image --severity HIGH,CRITICAL --ignore-unfixed <image>`. |
+| `image-scan-dev-stack` (ci.yml) | PR, push to `main` | **Nothing (informational, never a required check).** Scans the third-party dev-stack images in `infra/docker/docker-compose.yml` for fixable HIGH or CRITICAL findings, uploads SARIF to code scanning (one category per image) and writes a per-image count table to the job summary. A pull or scan error still fails the job. | `docker compose -f infra/docker/docker-compose.yml config --images` lists the images; scan each with `trivy image --severity HIGH,CRITICAL --ignore-unfixed <image>`. |
 
 When a job fails:
 
 - **`dependency-audit`:** run `pnpm why <package>` to find the parent, upgrade it or add an `overrides` entry (`pnpm-workspace.yaml`) in a reviewed PR. Never lower `--audit-level` to get green.
 - **`dependency-review`:** the job summary names the package and licence or advisory. Replace the dependency. A licence exception needs an ADR.
-- **`image-scan`:** bump the image tag in `docker-compose.yml`. If no fixed tag exists yet, record the CVE and an expiry in the PR. Do not add `.trivyignore` entries without one.
+- **`image-scan-dev-stack`:** it never blocks. Read the job summary and the code-scanning alerts (tool Trivy). Findings clear when Dependabot proposes a rebuilt image digest. Bump the pinned tag and digest deliberately in a reviewed PR.
 - **`codeql`:** open the alert under Security, Code scanning. Fix it, or dismiss it with a written reason.
 
 Compose images are pinned by tag **and** `sha256` digest (the multi-arch index
 digest). To bump one, pick the new tag, read its index digest from the registry
 (`docker buildx imagetools inspect <image>:<tag>`), update both in
-`infra/docker/docker-compose.yml`, and let `image-scan` confirm it. Dependabot
+`infra/docker/docker-compose.yml`, and let `image-scan-dev-stack` report on it. Dependabot
 (`docker-compose` ecosystem, weekly) proposes these bumps. Trivy's version is
 pinned in the Makefile (`TRIVY_VERSION`) and must match `ci.yml`.
 
@@ -128,6 +128,14 @@ deprecated for possible removal in a later major release (see
 The replacement is a config file (`config-file:`) with an `allow-licenses` list
 of the licences we accept. Switch when the option is removed or when the
 approved-licence list is decided.
+
+### Image scanning policy
+
+- `image-scan-dev-stack` covers third-party, dev-only images that we never ship. Their findings clear only when upstream rebuilds and change daily, so the job reports and never blocks. It must not be added to the required checks.
+- The job name `image-scan` is reserved for the images **we build and ship**. It is added with the first Dockerfiles.
+- When it exists it blocks on HIGH or CRITICAL findings that have a fix available (`ignore-unfixed`).
+- An exception is allowed only as an entry in `.trivyignore.yaml` with a `statement` (the reason) and an `expired_at` date at most 30 days out. A bare `.trivyignore` list is not allowed.
+- `sbom` shows as *skipped* on pull requests because it runs only on pushes to `main`: one SBOM per merged commit. Its artifact appears on the `main` run.
 
 ### Private-repo fallback
 
@@ -139,7 +147,7 @@ them (this is not implemented yet):
 - `codeql` with Semgrep Community Edition (`semgrep scan --config p/typescript --config p/security-audit --error`), which runs without a GitHub licence.
 - `dependency-review` with `osv-scanner` on `pnpm-lock.yaml` for advisories, plus a licence check with `pnpm licenses list --json` against the same AGPL, GPL and SSPL deny list.
 
-`dependency-audit`, `sbom` and `image-scan` need no GitHub licence and keep
+`dependency-audit` and `sbom` need no GitHub licence and keep
 working unchanged.
 
 ## Migrations
