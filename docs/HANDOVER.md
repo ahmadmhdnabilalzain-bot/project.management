@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-07, late night (active work refreshed after a merge round). Since the previous update, #66, #92, #94, #104, #106, #107, #110, #111, #113, #114, #115, #116, #117, #118 and #119 merged: ADR-0020 chat, the tender, material-samples, client-decisions, HSE core, handover, AI review hints and project assistant designs, catalogue v3 with the Organisation admin role, the idempotency store and If-Match concurrency, the `/api` prefix, the outbox DLQ hardening, the test-harness shutdown guard, the security-only client IP and the MubinFlow theme. L-052 signed off R1 (every row; the demo must be perfect), and L-053 put device-linked attendance in R1. The binding technical rulings live in `docs/design/RULINGS.md`. Leading session: `session_01VEtrwmMHAftPqPrYpHp3np`.
+**Last updated:** 2026-12-07, near midnight. The R1 module build has started (L-054): ten new workers took wave 0 and wave 1 slices of `docs/product/r1-build-plan.md`. Earlier, #90, #120, #121, #124, #125, #126, #130, #131, #133 and #135 merged: the plant-hire and device-attendance designs (ADR-0010 Amendment 1), the scope platform with table-class fitness rules, the shared redaction module, the R1 coverage matrix with its sync check, the outbox consumer fixes, the policy follow-ups and the rule that the client IP never enters the audit log. Five gap workers are closing the R1 coverage gaps. The binding technical rulings live in `docs/design/RULINGS.md`. Leading session: `session_01VEtrwmMHAftPqPrYpHp3np`.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -10,7 +10,7 @@ History belongs in git and the ledger, not here.
 ## Situation
 
 - **Product:** a UAE construction project-management platform, meant to be the only tool a site needs, sold as multi-tenant SaaS. Its name is "MubinFlow - Project Management" (L-051). The host is the investor or a consultant, and every other party is a guest (L-043, L-045). Scope ends at handover (L-042, L-049). Start with `docs/product/VISION.md`, then the ledger L-014 to L-051.
-- **Phases:** Phase 0 is done. Phase 1 (specs) waits only on the owner's R1 sign-off. Phase 2 (architecture) and Phase 3 (platform core) run in parallel. Module designs (Phase 4 inputs) are mostly on main. See `docs/ROADMAP.md`.
+- **Phases:** Phase 0 is done. The owner signed off R1 (L-052) and added device attendance (L-053). Phase 1 closes when the R1 coverage matrix (`docs/product/r1-coverage.md`) has no gaps left. Phase 2 (architecture) and Phase 3 (platform core) run in parallel. Module designs (Phase 4 and 5 inputs) are on main. See `docs/ROADMAP.md`.
 - **On main now:**
   - specs 01 to 07, corrected from the research (#62, #88, #89), and the v2 party model (#62);
   - upgrades U-38 to U-100, the vision update and the R1 sign-off list `docs/product/r1-scope-signoff.md` (#65, #87);
@@ -21,7 +21,8 @@ History belongs in git and the ledger, not here.
   - CI: eight jobs on every PR, docs-only PRs skip CodeQL and web e2e (#100), and the governance job matches `make governance` (#105). Production refuses to start without an explicit `DEPLOYMENT_PROFILE`.
 - **Rulings:** every technical ruling the leader made in review is in `docs/design/RULINGS.md`. Workers and reviewers apply it, and nobody reopens it. A new ruling goes there in the same PR that needs it.
 - **New owner instruction L-051:** the look follows the owner's MubinFlow repository, a separate HR and payroll app. It has an ink-and-paper base with one viridian accent (`#0b6b57`), equal light and dark modes, status colours as text plus line plus tint, and a wordmark, monogram and favicon set. An in-process worker is porting the tokens, theme switch, fonts and brand assets to `apps/web`, with `apps/web/src/brand.ts` as the one place for the product name. That repository is a read-only reference. No code or data is copied from it.
-- **Waiting on the owner:** the R1 scope sign-off, now due because #87 merged. The owner answers yes, no or later per row of `docs/product/r1-scope-signoff.md`. Also open are business questions g, i, j, k and m under Assessment.
+- **R1 coverage (L-052):** every signed-off item maps to its design section, its acceptance criteria and its demo story in `docs/product/r1-coverage.md`. `scripts/check_r1_coverage.py` runs in `make governance`, and a `prN:` path prefix fails once that path is on main. Open gaps at #133: NO_SPEC 5, NO_AC 9, NO_DEMO 17, CONFLICT 8. Five gap workers are closing them (Active work). Seed wave 2 (U-39, U-43, U-47, U-48a, U-49a, U-51, U-86) follows when designs B to D merge.
+- **Waiting on the owner:** business questions g, i, j, k and m under Assessment, O-2, the attendance terminal brands, and the Render, Neon and Cloudflare accounts.
 
 ## Background
 
@@ -73,13 +74,11 @@ History belongs in git and the ledger, not here.
 
 ## Recommendation
 
-1. **Merge as reviews clear.** #91, #92, #94, #104 and #106 have their last FIX lists, each with rulings. Re-review each when the worker pushes. MERGE verdicts merge on green.
-2. **ADR chain:** ADR-0019 (#73) merges once its rerun is green. Then ADR-0020 (#66) merges main, is marked ready and merges.
-3. **Code next, in merge order:** idempotency (#107, migration 0007), BFF slice 1 (0008), the `/api` prefix, the ADR-0014 engine slice 1, attachments slice 2 (siblings, project routes, virus scan, sweeper) and outbox DLQ hardening.
-4. **MubinFlow theme (L-051):** review the in-process port. Check contrast in both modes, the bundle budget (200 KB) and screenshots. Then land it through the leader branch.
-5. **Designs in flight:** plant hire (#90), HSE core (spec 04), the project assistant, AI review hints, and the catalogue v3 permission sweep.
-6. **After the owner signs off R1:** record the sign-off in the ledger, close Phase 1 in `docs/ROADMAP.md`, and plan the Phase 4 build order from the designs on main.
-7. **Still queued:** the ADR-0005 Amendment 1 follow-up for the fifth global table, the threat-model wording follow-ups from ADR-0012, and the government follow-ups (GOV-01 to GOV-25) once the local session verifies the blocked pages.
+1. **Merge as reviews clear.** Each code PR has one independent Sonnet reviewer and merges on green. Migrations land in this order: 0010 #132 (device attendance), 0011 #122 (BFF), 0012 #123 (attachments slice 2), 0013 #134 (engine slice 1). Each merges main and renumbers after its predecessor (RULINGS §7).
+2. **Close the R1 coverage gaps.** Review the five gap PRs against their briefs and RULINGS. Then brief seed wave 2 from the seed lists in designs B to D.
+3. **Plan the module build (Phases 4 and 5).** The platform core is nearly done: tenancy, policy, scope, outbox, idempotency, numbering, attachments, redaction, and soon the BFF, engine and telemetry. Next is a build order of module slices from the designs on main, demo-first: document control and the review chain with stamps, then meetings, daily logs and blockers, then quality (WIR, NCR, MIR), the live progress report and the role dashboards. Each slice ships its demo seed and an end-to-end test of its demo story.
+4. **Observability:** slice 3 (exporter wrapper, value canary and blocklist) after #136, then slice 4 (metric-label allow-list).
+5. **Follow-ups queued:** the domain-error 5xx detail fix (`claude/p3-domain-error-detail`), the threat-model wording from ADR-0012, and the government follow-ups (GOV-01 to GOV-25) once the local session verifies the blocked pages.
 
 ## Active work
 
@@ -87,21 +86,27 @@ Status words: MERGE (approved, merge on green), FIX (findings sent, worker pushi
 
 | Item | Owner (model) | Branch / PR | Status |
 | --- | --- | --- | --- |
-| Plant and equipment hire | session `session_01VEtrwnCAX5QU1Rvvbo6eB6` (Sonnet) | #90 | FIX: column-limited role grants, drop `plant_reconcile_intake` (QS drafts in own transaction), consultant sees lifting condition reports |
-| Handover readiness and taking-over certificate | session `session_01VEtrwnu2uYjaURp7b7vXkK` (Sonnet) | #106 merged; follow-up PR | BRIEFED: lock order (item row first), `followOn` as a hard dependency, GRT record-type confirmation |
-| Catalogue v3 permission sweep, Organisation admin role | session `session_01VEtrwnoHdUL2YgHqpwwyom` (Sonnet) | #113 merged; follow-up PR | BRIEFED: A2 test for Organisation admin, `any` ceiling test, delegation rule in T-03 |
-| AI review hints design, class (a) in R1 | session `session_01VEtrwiviza7xzQu8P3w4wx` (Sonnet) | #115 merged; follow-up PR | BRIEFED: one drop-reason name, ADR-0008 A2.5 signer sentence; class (b) waits on O-2 |
-| Project assistant widget design | session `session_01VEtrwjQg16caA4hH67EsBZ` (Sonnet) | #116 merged; follow-up PR | BRIEFED: budget settle race guard, budget required, status 404 exception |
-| Device attendance design: ADR-0010 Amendment 1, specs 06 and 04 (L-053) | session `session_01VEtrwkAFs884UyAs3TUEZ4` (Sonnet) | #121 | FIX: body digest in the MAC, no time-based rejection, device-resolve definer, per-event rejection, night-shift muster, unconfirmed-presence list |
-| Device attendance code slice 1: registry, enrolment, signed ingest (L-053) | session `session_01VEtrwjtULN42h4ajesg7Zo` (Sonnet) | new PR | in progress; told the #121 §12.1 shape changes |
-| The client IP never goes in the audit log | session `session_01VEtrwk5dnu6Jxu1PjPCqSX` (Sonnet) | #120 | draft, in progress |
-| Auth-session BFF slice 1 (ADR-0011) | session `session_01VEtrwj29vJYUWxvsMwKWH9` (Sonnet) | #122 | draft, in progress |
-| Attachments slice 2: class siblings, project scope, scanning, sweeper | session `session_01VEtrwjA6fEZcvmEoh81E4S` (Sonnet) | #123 | draft, in progress |
-| ADR-0014 engine slice 1 | session `session_01VEtrwnnE8D5hXz8EhfBbBK` (Sonnet) | new PR | in progress |
-| Outbox DLQ follow-ups (start() cleanup keeps the original error, paging on an empty page, `forced` log field) | session `session_01VEtrwk4821gvvD1639BRLP` (Sonnet) | new PR | BRIEFED |
-| R1 coverage matrix and gap list, with a governance check | session `session_01VEtrwkq6TyHygatbFjJB4K` (Sonnet) | `claude/p1-r1-coverage-matrix` | BRIEFED |
-| ADR-0018 slice 1: redaction module and attribute allow-list | session `session_01VEtrwo2sh5V7dSHpjmiwLo` (Sonnet) | `claude/p3-obs-slice1-redaction` | BRIEFED |
-| Merged this round | leader | #66, #92, #94, #104, #106, #107, #110, #111, #113, #114, #115, #116, #117, #118, #119 | done; their sessions are archived |
+| ADR-0018 slice 3a, then 3b stacked | session `session_01VEtrwo2sh5V7dSHpjmiwLo` (Sonnet) | #143, `claude/p3-obs-slice3b` | FIX: Emirates ID and IP value rules, surfaced scrub failures, event names |
+| Device attendance follow-ups: HTTP cases, unsafe-number forms, vector cleanups | session `session_01VEtrwjtULN42h4ajesg7Zo` (Sonnet) | `claude/p4-attendance-ingest-followups` | BRIEFED |
+| Auth-session BFF slice 1 (ADR-0011) | session `session_01VEtrwj29vJYUWxvsMwKWH9` (Sonnet) | #122 | MERGE as 0011 (told to merge main and renumber) |
+| Attachments slice 2 | session `session_01VEtrwjA6fEZcvmEoh81E4S` (Sonnet) | #123 | MERGE after #122, as 0012; then the 5xx detail follow-up |
+| ADR-0014 engine slice 1 | session `session_01VEtrwnnE8D5hXz8EhfBbBK` (Sonnet) | #134 | MERGE after #123, as 0013; P-CON-1 follows it |
+| Gap A: demo seed wave 1 | session `session_01VEtrwoDyBjF4Spa9V3ykUF` (Sonnet) | #144 | FIX: seed slots 14 (tender) and 15 (samples), merge main |
+| Gap D: dashboards and site operations (U-40, U-41, U-44, U-51) | session `session_01VEtrwnfL9K4W2hpcG4bnLp` (Sonnet) | #142 | FIX: `mine` intersected with read rights, define `secretPath`, R10 publication definers |
+| Gap E: small fixes (U-65, G-24, U-71) | session `session_01VEtrwmHM2LmB5wRRuyXzCV` (Sonnet) | #139 | FIX: no-contract NCR decision needs reason, audit, `ncr:decide_cost` and separation of duties |
+| P-HOT: module registry and per-module hot spots | session `session_01VEtrwjUFZXwhhE62X9pVNi` (Sonnet) | #146 | REVIEW; the same session builds M02-1 and M07-1 stacked on it (`claude/p4-module-skeletons`) |
+| P-PTY: party catalogue v2 in code | session `session_01VEtrwie6NNyAtVyfGPSVis` (Sonnet) | `claude/p3-party-catalogue` | BRIEFED |
+| P-MIG: draft migration lane | session `session_01VEtrwkTEKLtArA3frZKowG` (Sonnet) | `claude/p3-migration-lane` | BRIEFED, working |
+| P-MG and P-CAL: money guard, working calendar | session `session_01VEtrwmKGNFq1zdG5YRbabb` (Sonnet) | `claude/p3-money-guard-calendar` | BRIEFED, working |
+| P-KEY: key port, data keys, column encryption | session `session_01VEtrwim73eHzz42UwiSiKL` (Sonnet) | `claude/p3-key-port` | BRIEFED, working |
+| P-CAT: permission catalogue batch | session `session_01VEtrwmyu4kTBUhU5bwS6B7` (Sonnet) | `claude/p3-permission-catalogue` | BRIEFED, working |
+| P-GRT: record party grants | session `session_01VEtrwixHkpPYCrdt9gD9hJ` (Sonnet) | `claude/p3-record-grants` | BRIEFED, working |
+| M03-1: `@pm/signature-core` | session `session_01VEtrwkAGbs64joidz6iLN3` (Sonnet) | `claude/p4-signature-core` | BRIEFED, working |
+| M04-1: progress domain package | session `session_01VEtrwigNnjqqHaxbMsYEc8` (Sonnet) | `claude/p4-progress-core` | BRIEFED, working |
+| M18-1: `@pm/forms` DSL and expression engine | session `session_01VEtrwj1Q2Xvnab35jrwzHi` (Sonnet) | `claude/p4-forms-dsl` | BRIEFED, working |
+| M09-2: `packages/charts` | session `session_01VEtrwnJGNqjHN41mu4R2BV` (Sonnet) | `claude/p4-charts` | BRIEFED, working |
+| M09-1 then M12-1a: dashboard contracts, authority rule data | session `session_01VEtrwnUEteDwEMD8eiGW1A` (Sonnet) | `claude/p4-dashboard-contracts`, then `claude/p4-authority-rules` | BRIEFED, working |
+| Merged this round | leader | #90, #120, #121, #124, #125, #126, #130, #131, #133, #135, #137, #138, #140, #141, #132, #136, #145 | done; archive their sessions |
 
 In-process workers live in this leader session's git worktrees (`.claude/worktrees/`). If this session ends, re-dispatch their tasks. Committed `wip/*` work is lost unless it was pushed through a PR.
 

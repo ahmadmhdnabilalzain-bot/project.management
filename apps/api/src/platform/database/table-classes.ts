@@ -1,3 +1,4 @@
+import { tableClasses as attendanceDevices } from '../../modules/attendance-devices/attendance-devices.table-classes.js';
 import { tableClasses as numbering } from '../numbering/numbering.table-classes.js';
 import type { AreaTableClasses, TableClass } from './table-class.js';
 
@@ -41,6 +42,7 @@ export function composeTableClasses(
  * fails when this list is unsorted or misses a `*.table-classes.ts` file on disk.
  */
 export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
+  { area: 'attendance-devices', tableClasses: attendanceDevices },
   { area: 'numbering', tableClasses: numbering },
 ];
 

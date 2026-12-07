@@ -24,6 +24,13 @@ export interface NavEntry {
   readonly order: number;
   /** Match the route exactly for the current-page marker (needed for `/`). */
   readonly isExact?: boolean;
+  /**
+   * `'app'` for a page outside any project (`/`, `/status`). `'project'` for a page under
+   * `/projects/$projectId/`: write `to` with the literal `$projectId` (for example
+   * `/projects/$projectId/rfis`). The side navigation fills in the project the URL names and
+   * shows a project entry only while the user is inside a project.
+   */
+  readonly scope: 'app' | 'project';
 }
 
 /** Sort slots: home first, feature modules in between, system pages last. */
