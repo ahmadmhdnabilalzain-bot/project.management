@@ -130,20 +130,9 @@ Legend: **C** create, **V** view, **E** edit, **S** submit, **R** review or insp
 | Warranty / O&M / close-out item | V, A | V, R | C, E, S, V | C, E, S (own) | Project; package |
 | DLP ticket | C, V, A | V, R, A (classify) | V, E, X | V, E (assigned, own) | Project; unit/asset; assignee |
 
-### 3.3 Permission catalogue contributions
+### 3.3 Permission catalogue
 
-`itp:manage`, `itp:approve`, `wir:create`, `wir:submit`, `wir:inspect`,
-`wir:release-hold`, `mir:create`, `mir:inspect`, `ncr:create`, `ncr:respond`,
-`ncr:accept-capa`, `ncr:close`, `ncr:view-cost`, `labtest:create`,
-`labtest:review`, `ptw:request`, `ptw:issue`, `ptw:authorise`, `ptw:renew`,
-`ptw:suspend`, `ptw:close`, `tbt:run`, `tbt:view-attendance`,
-`observation:create`, `observation:close`, `incident:report`,
-`incident:investigate`, `incident:notify-authority`, `incident:view-person`,
-`hsekpi:view`, `hsekpi:export`, `green:update`, `green:approve`,
-`waste:log`, `envlog:create`, `tc:execute`, `tc:witness`, `snag:create`,
-`snag:rectify`, `snag:verify`, `snag:accept`, `toc:request`, `toc:certify`,
-`toc:accept`, `warranty:manage`, `closeout:manage`, `dlp:log`, `dlp:classify`,
-`dlc:certify`, `cobie:export`.
+Adopted into spec 01 §3.3 on 2026-12-07.
 
 ### 3.4 Scope
 
@@ -163,12 +152,12 @@ statutory duty to inform authorities.
 
 | Field | Entities | Class | Masked form shown to others | Roles that see it unmasked (permission) |
 | --- | --- | --- | --- | --- |
-| Injured-person identity (name, Emirates ID, passport, photo, nationality, contact) | `incident`, investigation, notification forms | P | Anonymous reference (for example `Worker A-17`), trade and employing organisation | Employer's HSE manager and HSE officer, incident investigator, consultant HSE adviser on that project (`incident:view-person`) |
-| Medical certificates, treatment details, diagnosis, lost-day medical basis | `incident` attachments, `incident` medical section | H | "Medical record on file", injury class and lost-day count only | Employer's HSE manager and the employer's designated medical or HR officer (`incident:view-person`); authority forms are produced from the unmasked data by the HSE manager |
+| Injured-person identity (name, Emirates ID, passport, photo, nationality, contact) | `incident`, investigation, notification forms | P | Anonymous reference (for example `Worker A-17`), trade and employing organisation | Employer's HSE manager and HSE officer, incident investigator, consultant HSE adviser on that project (`incident:view_person`) |
+| Medical certificates, treatment details, diagnosis, lost-day medical basis | `incident` attachments, `incident` medical section | H | "Medical record on file", injury class and lost-day count only | Employer's HSE manager and the employer's designated medical or HR officer (`incident:view_person`); authority forms are produced from the unmasked data by the HSE manager |
 | Worker ID documents and numbers (passport, Emirates ID, visa, labour card) | PTW team list, TBT/induction attendance, worker record references | P | Name, trade, employer, competency and induction validity (valid or expired), no ID numbers | Employing organisation's HR or timekeeper and HSE manager (workforce permissions in spec 06). PTW issuers and inspectors never see ID numbers |
 | Heat-stress or illness case details for a named worker | `heat_log` entries naming a worker, `incident` | H | Counts per location and day only | Employer's HSE manager and medical officer |
 | Witness statements and investigation drafts | `incident` investigation | I (confidential until closed) | Hidden until investigation is `Closed` | Investigator, HSE manager, consultant HSE adviser (`incident:investigate`) |
-| NCR cost estimate and back-charge amount | `ncr`, `backcharge_link` | C | Field hidden; NCR shows "Back-charge: Yes or No" only | Contractor PM, QS and QA/QC manager; developer and consultant with `ncr:view-cost`; a subcontractor sees only its own amounts |
+| NCR cost estimate and back-charge amount | `ncr`, `backcharge_link` | C | Field hidden; NCR shows "Back-charge: Yes or No" only | Contractor PM, QS and QA/QC manager; developer and consultant with `ncr:view_cost`; a subcontractor sees only its own amounts |
 | NCR responsible-party performance scoring (feeds U-27) | `ncr`, scorecards | C | Hidden | Contractor PM and procurement roles (spec 06) |
 | Lab-test commercial fields (test fees, supplier price on MIR) | `lab_test`, `mir` | C | Hidden | Contractor QS or procurement; not shown to the testing laboratory or other subcontractors |
 | Statutory notification content and authority reference numbers | `incident_notification` | I | Status and deadline only | HSE manager, PM, consultant HSE adviser |
@@ -297,7 +286,7 @@ stateDiagram-v2
 
 | Transition | Who | SLA | Audit writes | Notification |
 | --- | --- | --- | --- | --- |
-| Submit | Contractor QA/QC (`itp:manage`) | none | Version, point list hash | Consultant QA/QC |
+| Submit | Contractor QA/QC (`itp:edit`) | none | Version, point list hash | Consultant QA/QC |
 | Approve / Reject | Consultant RE (`itp:approve`) | 5 working days; reminder at 3; escalate to developer representative at 7 | Decision, comments, signature | Contractor |
 | Activate | Contractor QA/QC | none | Linked activity, spec clause | Site team, planner |
 | Supersede | Consultant RE | none | Old and new version link | Everyone with open WIRs on it |
@@ -327,7 +316,7 @@ stateDiagram-v2
 | --- | --- | --- | --- |
 | Submit | Contractor or subcontractor foreman/engineer (`wir:submit`) | Must be submitted at least the notice hours set on the ITP point before the planned inspection | Assigned consultant inspector (by discipline and location) |
 | Accept / schedule | Consultant inspector | Acknowledge in 4 working hours | Requester |
-| Record result | Consultant inspector (`wir:inspect`; hold point also needs `wir:release-hold`) | Inspect on or before requested slot, otherwise flagged overdue | Requester, QA/QC manager, developer if hold point and delayed more than 24 hours |
+| Record result | Consultant inspector (`wir:inspect`; hold point also needs `wir:release_hold`) | Inspect on or before requested slot, otherwise flagged overdue | Requester, QA/QC manager, developer if hold point and delayed more than 24 hours |
 | Resubmit | Requester | none | Same inspector by default |
 | Raise NCR | Inspector | none | Responsible party, QA/QC manager |
 
@@ -366,7 +355,7 @@ stateDiagram-v2
 | Issue | Issuer (`ncr:create`) | none | Numbers the NCR, links source record, notifies responsible party and developer for Major severity |
 | Acknowledge | Responsible party (`ncr:respond`) | 2 working days | Clock for RCA starts |
 | Submit RCA and CAPA | Responsible party | 7 days Minor, 3 days Major, 24 hours Critical | Root cause category mandatory (R-16) |
-| Accept | Consultant RE (`ncr:accept-capa`) | 3 working days | Disposition fixed. If responsible party is a subcontractor, offers creation of a back-charge (spec 05) |
+| Accept | Consultant RE (`ncr:accept_capa`) | 3 working days | Disposition fixed. If responsible party is a subcontractor, offers creation of a back-charge (spec 05) |
 | Close | Issuer (`ncr:close`) after passed re-inspection | none | Locks fields, updates subcontractor score data (spec 06, U-27) |
 | Escalate | System | Overdue past due date +3 days | To contractor PM, then developer representative |
 
@@ -412,7 +401,7 @@ stateDiagram-v2
 
 | Transition | Who | SLA / timing | Writes |
 | --- | --- | --- | --- |
-| Request | Permit holder (contractor or subcontractor, `ptw:request`) | At least the project's lead time before work (default: previous day for lifting and deep excavation) | Hazards, controls, team list |
+| Request | Permit holder (contractor or subcontractor, `ptw:submit`) | At least the project's lead time before work (default: previous day for lifting and deep excavation) | Hazards, controls, team list |
 | Issue | Permit issuer (`ptw:issue`) | 2 working hours | Check results snapshot |
 | Authorise | Permit authoriser (`ptw:authorise`) | Same day | Signature |
 | Renew | Issuer with permit holder (`ptw:renew`) | Before the first work of each day. Unrenewed permits expire at end of validity | Conditions re-confirmed, gas test or weather re-read for confined space and lifting |
@@ -446,12 +435,12 @@ stateDiagram-v2
 | Report | Any user including subcontractor | Immediately (mobile, QR on site) | Auto-creates draft with location, time, weather snapshot |
 | Classify | HSE officer (`incident:investigate`) | 2 hours | Class (near miss, first aid, medical treatment, LTI, fatality). Fatality and serious classes push to HSE manager, PM, developer and consultant immediately |
 | Notification pending | System | Deadline from rule pack per authority (R-37) | Countdown shown on record and in My Work |
-| Notified | HSE manager (`incident:notify-authority`) | Before deadline | Authority, method, time, reference number, submitted form attached |
+| Notified | HSE manager (`incident:notify_authority`) | Before deadline | Authority, method, time, reference number, submitted form attached |
 | Investigate | Assigned investigator | Default 7 days for LTI and above, 30 days for others | Root cause, contributing factors |
 | Close | HSE manager | After all actions verified | Lost days frozen, feeds KPIs (section 6) |
 
 Note: the incident record shows the injured person's name only to users with
-`incident:view-person`; everyone else sees an anonymised reference.
+`incident:view_person`; everyone else sees an anonymised reference.
 
 ### 5.7 Snagging and practical completion
 
@@ -473,9 +462,9 @@ stateDiagram-v2
 | --- | --- | --- | --- |
 | Log | Developer rep, consultant, contractor (`snag:create`) | none | Pin, trade, priority, photos |
 | Assign | Contractor site engineer | 1 working day | Subcontractor sees only own trade |
-| Rectify | Assigned trade (`snag:rectify`) | Priority 1: 3 days, 2: 7 days, 3: 14 days | Photo proof mandatory (R-44) |
+| Rectify | Assigned trade (`snag:fix`) | Priority 1: 3 days, 2: 7 days, 3: 14 days | Photo proof mandatory (R-44) |
 | Verify | Contractor QA/QC (`snag:verify`) | 2 working days | |
-| Accept | Consultant or developer (`snag:accept`) | 3 working days | Counts to the TOC readiness list |
+| Accept | Consultant or developer (`snag:close`) | 3 working days | Counts to the TOC readiness list |
 
 ### 5.8 Taking-Over Certificate, DLP and Defects Liability Certificate
 
@@ -499,9 +488,9 @@ stateDiagram-v2
 
 | Transition | Who | Rule |
 | --- | --- | --- |
-| Request TOC | Contractor PM (`toc:request`) | Blocked while any hold point on the project's ITPs is unreleased or any critical-category snag is open (R-45) |
+| Request TOC | Contractor PM (`toc:submit`) | Blocked while any hold point on the project's ITPs is unreleased or any critical-category snag is open (R-45) |
 | Certify | Consultant RE (`toc:certify`) | Date of completion recorded; schedule of outstanding items attached |
-| Accept | Developer (`toc:accept`) | Records acceptance; the DLP clock is already fixed to the certified TOC date (R-46). Emits event for retention first-half release (spec 05) |
+| Accept | Developer (`toc:approve`) | Records acceptance; the DLP clock is already fixed to the certified TOC date (R-46). Emits event for retention first-half release (spec 05) |
 | DLC | Consultant RE (`dlc:certify`) | Blocked while any DLP ticket classed Defect is open (R-48) |
 
 ### 5.9 DLP helpdesk ticket
@@ -531,7 +520,7 @@ marked **[X]**.
 
 ### 6.1 ITP, inspections and NCR
 
-- **R-1 [X]** A Hold Point requires a recorded release (result `Approved` or `Approved with comments`) by a user with `wir:release-hold` from the party named on the point (consultant or third party) before any dependent activity can be set to `Started` in the schedule (spec 03), before a pour card can be set to `Pour approved`, and before any WIR for a later ITP step can be submitted.
+- **R-1 [X]** A Hold Point requires a recorded release (result `Approved` or `Approved with comments`) by a user with `wir:release_hold` from the party named on the point (consultant or third party) before any dependent activity can be set to `Started` in the schedule (spec 03), before a pour card can be set to `Pour approved`, and before any WIR for a later ITP step can be submitted.
 - **R-2** A Witness Point notifies the named witness at the notice period set on the point. If the notice period has elapsed and the witness did not attend, the contractor may mark the point `Proceeded after notice`. The system records the notice time and no-show, and the consultant is notified. A Witness Point never blocks work after notice has been given and the notice period has run.
 - **R-3** A Surveillance Point never blocks. It records an optional inspection and counts toward the surveillance coverage KPI.
 - **R-4** An ITP can be activated only if it is `Approved` and every point has a responsible party and acceptance criteria.
@@ -729,7 +718,7 @@ roles in section 3 and the numbered rules in section 6.
 ### 12.1 ITP, WIR and MIR
 
 - **AC-1** Given an active ITP with a Hold Point on "rebar inspection" and a schedule activity "pour slab" that depends on it, when the contractor tries to set "pour slab" to Started before the hold point is released, then the system blocks the change and names the unreleased hold point (R-1).
-- **AC-2** Given the same ITP, when the consultant inspector with `wir:release-hold` approves the rebar WIR, then the hold point is released, the audit log records user, time, device and signature, and "pour slab" can start.
+- **AC-2** Given the same ITP, when the consultant inspector with `wir:release_hold` approves the rebar WIR, then the hold point is released, the audit log records user, time, device and signature, and "pour slab" can start.
 - **AC-3** Given a WIR that references a superseded drawing revision, when the contractor tries to submit it, then submission is blocked and the current revision is shown (R-5).
 - **AC-4** Given a submitted WIR, when the requester tries to inspect their own WIR, then the system denies the action (R-8) and the denial is audited.
 - **AC-5** Given a Witness Point whose notice period has elapsed without the witness attending, when the contractor marks "Proceeded after notice", then the notice time and absence are recorded and the consultant is notified (R-2).
@@ -777,7 +766,7 @@ roles in section 3 and the numbered rules in section 6.
 ### 12.6 Cross-cutting
 
 - **AC-31** Given any record in this module, when a user attaches a photo or video, then it is stored through the platform attachment pipeline, shown on the record and on every linked record, and previews and searchable text appear after processing (ADR-0007).
-- **AC-32** Given a user with no `incident:view-person` permission, when they open an incident, then the injured person's name and ID are masked.
+- **AC-32** Given a user with no `incident:view_person` permission, when they open an incident, then the injured person's name and ID are masked.
 
 ## 13. Open questions
 
