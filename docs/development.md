@@ -303,9 +303,33 @@ To re-import the realm after editing the JSON, wipe the Keycloak volume:
 | Production build, then the 200 KB gzip initial-JS budget check | `pnpm --filter @pm/web build` |
 | Lint, including the physical-direction check | `pnpm --filter @pm/web lint` |
 
-The e2e test runs locally only. It signs in through Keycloak, checks the
-shell, switches to Arabic (`dir=rtl`), runs axe (including colour contrast) in
-both directions, and signs out. CI e2e arrives with the staging environment.
+The e2e suite signs in through Keycloak, checks the shell, switches to Arabic
+(`dir=rtl`), runs axe (including colour contrast) in both directions, and signs
+out. It runs locally and in CI (next section).
+
+### End-to-end tests in CI
+
+The workflow `.github/workflows/web-e2e.yml` (job `web-e2e`) runs every spec in
+`apps/web/e2e/` on each pull request and each push to `main`. It is not a
+required check yet.
+
+- **What it starts:** only Keycloak, from `infra/docker/docker-compose.yml`, with
+  `docker compose up --wait --wait-timeout 240`. Keycloak runs in dev mode with an
+  embedded database, so there is no separate database service. No spec calls the
+  API. Playwright starts the Vite dev server itself.
+- **Steps:** install from the frozen lockfile, build `@pm/web` and its
+  dependencies, start Keycloak, install Playwright Chromium with system
+  dependencies, then run `playwright test --trace off`.
+- **Security:** `contents: read` only, actions pinned by full commit SHA, no
+  secrets. The realm and user are the dev-only ones from the repository.
+- **On failure:** the HTML report and screenshots are uploaded as the artifact
+  `web-e2e-report` (kept 7 days), and the last 200 lines of the Keycloak log
+  are printed in the job log. There are no retries, so a flaky test fails the
+  run and must be fixed. Download the artifact and run
+  `pnpm --filter @pm/web exec playwright show-report <folder>`.
+- **Reproduce locally:** start Keycloak as shown above, then
+  `pnpm --filter @pm/web e2e`. Add `CI=1` to get the CI settings (HTML
+  report, screenshots, a fresh dev server). Add `--trace on` to record a trace.
 
 ### Configuration
 
