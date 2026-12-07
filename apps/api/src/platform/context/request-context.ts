@@ -6,6 +6,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
  */
 export interface RequestContext {
   readonly requestId?: string;
+  /** Client address as resolved through the trusted proxy hops (`request.ip`). */
+  readonly clientIp?: string;
   /** Set once a tenant has been resolved (see `withTenant`). */
   readonly tenantId?: string;
 }

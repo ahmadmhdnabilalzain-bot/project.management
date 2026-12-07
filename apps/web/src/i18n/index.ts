@@ -27,7 +27,8 @@ export async function createI18n(environment: I18nEnvironment): Promise<i18n> {
   const instance = i18next.createInstance();
   const initial = resolveInitialLanguage(environment.storage, environment.browserLanguages);
   await instance.use(initReactI18next).init({
-    resources,
+    // i18next keeps this object as its store and mutates it when a feature adds a namespace, so each instance gets its own copy.
+    resources: structuredClone(resources),
     lng: initial,
     fallbackLng: DEFAULT_LANGUAGE,
     supportedLngs: ['en', 'ar'],

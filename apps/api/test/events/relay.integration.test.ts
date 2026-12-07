@@ -137,7 +137,10 @@ beforeAll(async () => {
   const onError = (error: Error): void => {
     throw error;
   };
-  database = new Database(createPool({ url: postgres.urlFor('pm_app'), ...poolSettings }, onError));
+  database = new Database(
+    createPool({ url: postgres.urlFor('pm_app'), ...poolSettings }, onError),
+    poolSettings.statementTimeoutMs,
+  );
   relayPool = createPool({ url: postgres.urlFor('pm_relay'), ...poolSettings }, onError);
   connection = new Redis(valkey.url, { maxRetriesPerRequest: null });
   transport = new BullmqEventTransport(connection);
