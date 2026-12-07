@@ -3,3 +3,4 @@ export * from './openapi-document.js';
 export * from './openapi.js';
 export * from './problem.js';
 export * from './routes.js';
+export * from './tenancy/index.js';
