@@ -143,6 +143,62 @@ describe('lintWidgetCatalogue', () => {
       expect(codes([base({ resultSchema })])).toEqual([]);
     });
 
+    it('accepts_an_annotation_on_an_optional_or_nullable_wrapper_without_recursing_forever', () => {
+      const resultSchema = z.strictObject({
+        a: annotate(z.number().optional(), { sensitivity: 'S1' }),
+        b: annotate(z.string().nullable(), { sensitivity: 'S0' }),
+        c: annotate(z.number().nullable().optional(), { sensitivity: 'S1' }),
+      });
+      expect(codes([base({ resultSchema })])).toEqual([]);
+    });
+
+    it('still_applies_the_leaf_rules_to_a_field_annotated_on_its_wrapper', () => {
+      const resultSchema = z.strictObject({
+        totalOpen: annotate(z.number().optional(), { sensitivity: 'S1' }),
+        exposure: annotate(z.number().nullable(), { sensitivity: 'S2' }),
+        unitRate: annotate(z.number().optional(), { sensitivity: 'S1' }),
+      });
+      expect(codes([base({ resultSchema })]).sort()).toEqual(
+        ['RESULT_COMMERCIAL_FIELD', 'RESULT_SENSITIVITY_FORBIDDEN', 'RESULT_UNSCOPED_TOTAL'].sort(),
+      );
+    });
+
+    it('reports_an_unannotated_optional_and_checks_the_object_inside_a_nullable', () => {
+      const resultSchema = z.strictObject({
+        plain: z.number().optional(),
+        inner: z.object({ x: s0(z.string()) }).nullable(),
+      });
+      expect(codes([base({ resultSchema })]).sort()).toEqual([
+        'RESULT_FIELD_UNANNOTATED',
+        'RESULT_NOT_STRICT',
+      ]);
+    });
+
+    it('rejects_a_loose_or_catchall_object_in_the_result_and_in_params', () => {
+      expect(codes([base({ resultSchema: z.looseObject({ label: s0(z.string()) }) })])).toEqual([
+        'RESULT_NOT_STRICT',
+      ]);
+      expect(
+        codes([base({ resultSchema: z.object({ label: s0(z.string()) }).catchall(z.string()) })]),
+      ).toEqual(['RESULT_NOT_STRICT']);
+      expect(codes([base({ paramsSchema: z.looseObject({ q: z.string() }) })])).toEqual([
+        'PARAMS_NOT_STRICT',
+      ]);
+    });
+
+    it('checks_every_branch_of_a_union', () => {
+      const resultSchema = z.strictObject({
+        value: z.union([
+          z.strictObject({ ok: s0(z.string()) }),
+          z.strictObject({ missing: z.number(), unitPrice: s1(z.number()) }),
+        ]),
+      });
+      expect(codes([base({ resultSchema })]).sort()).toEqual([
+        'RESULT_COMMERCIAL_FIELD',
+        'RESULT_FIELD_UNANNOTATED',
+      ]);
+    });
+
     it('rejects_a_field_with_an_invalid_annotation', () => {
       const resultSchema = z.strictObject({ note: z.string().meta({ sensitivity: 'S9' }) });
       expect(codes([base({ resultSchema })])).toEqual(['RESULT_FIELD_UNANNOTATED']);
@@ -169,13 +225,20 @@ describe('lintWidgetCatalogue', () => {
       expect(codes([con({ id: 'W15' })])).toEqual([]);
     });
 
-    it.each(['totalRfis', 'total', 'projectTotal', 'allRecords', 'all', 'denominator'])(
-      'rejects_the_unscoped_total_field_%s',
-      (name) => {
-        const resultSchema = z.strictObject({ [name]: s1(z.number().int()) });
-        expect(codes([base({ resultSchema })])).toEqual(['RESULT_UNSCOPED_TOTAL']);
-      },
-    );
+    it.each([
+      'totalRfis',
+      'total',
+      'projectTotal',
+      'grandTotal',
+      'overallTotal',
+      'rfi_total',
+      'allRecords',
+      'all',
+      'denominator',
+    ])('rejects_the_unscoped_total_field_%s', (name) => {
+      const resultSchema = z.strictObject({ [name]: s1(z.number().int()) });
+      expect(codes([base({ resultSchema })])).toEqual(['RESULT_UNSCOPED_TOTAL']);
+    });
 
     it('accepts_a_total_field_annotated_as_scoped', () => {
       const resultSchema = z.strictObject({
@@ -184,13 +247,18 @@ describe('lintWidgetCatalogue', () => {
       expect(codes([base({ resultSchema })])).toEqual([]);
     });
 
-    it.each(['allowed', 'subtotalOverdue', 'overallStatus'])(
-      'does_not_flag_the_ordinary_field_%s',
-      (name) => {
-        const resultSchema = z.strictObject({ [name]: s0(z.string()) });
-        expect(codes([base({ resultSchema })])).toEqual([]);
-      },
-    );
+    it.each([
+      'allowed',
+      'subtotalOverdue',
+      'overallStatus',
+      'generatedAt',
+      'corporate',
+      'accurate',
+      'separate',
+    ])('does_not_flag_the_ordinary_field_%s', (name) => {
+      const resultSchema = z.strictObject({ [name]: s0(z.string()) });
+      expect(codes([base({ resultSchema })])).toEqual([]);
+    });
 
     it.each(['amountMinor', 'unitRate', 'contractPrice', 'currency', 'costToDate', 'margin'])(
       'rejects_the_commercial_field_%s_on_a_WSH_widget',

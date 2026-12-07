@@ -6,7 +6,7 @@ import {
   type CommercialAudience,
 } from './commercial-audience.js';
 import { DASHBOARD_PARTY_TYPES } from './parties.js';
-import { readAnnotation } from './sensitivity.js';
+import { type FieldAnnotation, readAnnotation } from './sensitivity.js';
 import {
   FRESHNESS_FOR_DATA_CLASS,
   type WidgetDefinition,
@@ -58,10 +58,41 @@ export interface LintOptions {
   readonly commercialAudience?: CommercialAudience;
 }
 
-/** `total*`, `all*`, `projectTotal` and `denominator` need a `scoped` annotation (design §2.1). */
-const UNSCOPED_TOTAL_NAME = /^(total|all([A-Z_]|$)|projectTotal$|denominator$)/;
-/** Names that carry money, rates or price-derived values. Only CON results may use them. */
-const COMMERCIAL_NAME = /(amount|price|rate|minor|currency|cost|margin|valuation|money)/i;
+/** Splits a camelCase, snake_case or kebab name into lower-case segments: `grandTotal` gives grand, total. */
+function nameSegments(name: string): string[] {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .split(/[\s_-]+/u)
+    .filter((segment) => segment !== '')
+    .map((segment) => segment.toLowerCase());
+}
+
+/** Any `total` segment, a leading `all` segment, or a `denominator` segment needs a `scoped` annotation (design §2.1). */
+const isUnscopedTotalName = (name: string): boolean => {
+  const segments = nameSegments(name);
+  return segments.includes('total') || segments[0] === 'all' || segments.includes('denominator');
+};
+
+/** Whole segments that carry money, rates or price-derived values, so `generatedAt` and `corporate` pass. */
+const COMMERCIAL_SEGMENTS: ReadonlySet<string> = new Set([
+  'amount',
+  'amounts',
+  'price',
+  'prices',
+  'rate',
+  'rates',
+  'minor',
+  'currency',
+  'cost',
+  'costs',
+  'margin',
+  'margins',
+  'valuation',
+  'valuations',
+  'money',
+]);
+const isCommercialName = (name: string): boolean =>
+  nameSegments(name).some((segment) => COMMERCIAL_SEGMENTS.has(segment));
 /** The one flag WSH and GRT rows may carry about cost (RULINGS R7). */
 const ALLOWED_COST_FLAG = 'hasCost';
 
@@ -114,20 +145,26 @@ function report(ctx: Context, code: LintCode, message: string, path?: string): v
   });
 }
 
-function checkLeaf(ctx: Context, schema: z.ZodType, path: string, name: string): void {
-  const annotation = readAnnotation(schema);
+function checkLeaf(
+  ctx: Context,
+  schema: z.ZodType,
+  path: string,
+  name: string,
+  inherited: FieldAnnotation | undefined,
+): void {
+  const annotation = readAnnotation(schema) ?? inherited;
   if (annotation === undefined) {
     report(ctx, 'RESULT_FIELD_UNANNOTATED', `Field ${path} has no sensitivity annotation.`, path);
   }
   // The name rules run even when the annotation is missing: an unannotated total is both.
-  if (UNSCOPED_TOTAL_NAME.test(name) && annotation?.scoped !== true) {
+  if (isUnscopedTotalName(name) && annotation?.scoped !== true) {
     report(ctx, 'RESULT_UNSCOPED_TOTAL', `Field ${path} looks like an unscoped total.`, path);
   }
   const isCon = ctx.widget.scopeClass === 'CON';
   if (annotation?.sensitivity === 'S2' && !isCon) {
     report(ctx, 'RESULT_SENSITIVITY_FORBIDDEN', `Field ${path} is S2 on a non-CON widget.`, path);
   }
-  if (!isCon && name !== ALLOWED_COST_FLAG && COMMERCIAL_NAME.test(name)) {
+  if (!isCon && name !== ALLOWED_COST_FLAG && isCommercialName(name)) {
     report(
       ctx,
       'RESULT_COMMERCIAL_FIELD',
@@ -137,12 +174,18 @@ function checkLeaf(ctx: Context, schema: z.ZodType, path: string, name: string):
   }
 }
 
-function walkResult(ctx: Context, schema: z.ZodType, path: string, name: string): void {
+function walkResult(
+  ctx: Context,
+  schema: z.ZodType,
+  path: string,
+  name: string,
+  inherited?: FieldAnnotation,
+): void {
   const def = defOf(schema);
   if (WRAPPER_TYPES.has(def.type) && def.innerType !== undefined) {
-    // An annotation may sit on the wrapper or on the inner schema.
-    const inner = readAnnotation(schema) === undefined ? def.innerType : schema;
-    walkResult(ctx, inner, path, name);
+    // Always descend into the inner schema, so structure and leaf type are checked. An annotation
+    // on the wrapper is handed down and applies to the leaf it wraps.
+    walkResult(ctx, def.innerType, path, name, readAnnotation(schema) ?? inherited);
     return;
   }
   switch (def.type) {
@@ -163,7 +206,7 @@ function walkResult(ctx: Context, schema: z.ZodType, path: string, name: string)
       return;
     default:
       if (LEAF_TYPES.has(def.type)) {
-        checkLeaf(ctx, schema, path, name);
+        checkLeaf(ctx, schema, path, name, inherited);
         return;
       }
       // Fail closed: a construct the walker cannot read could hide an unannotated field.
