@@ -1,0 +1,10 @@
+import type { TableClass } from '../../platform/database/table-classes.js';
+
+/**
+ * The tables this module owns, each with exactly one class (leader ruling R9). Written in the
+ * per-area shape of P-HOT (`<area>.table-classes.ts`); until P-HOT lands, `table-classes.ts`
+ * spreads it into the one `TABLE_CLASSES` map.
+ */
+export const tableClasses: Readonly<Record<string, TableClass>> = {
+  authority_requirements: 'WSH',
+};

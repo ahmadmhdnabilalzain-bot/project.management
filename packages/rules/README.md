@@ -47,6 +47,14 @@ answers from the pinned pack alone (whose jurisdiction must still be in the requ
 jurisdiction's chain), because exact reproduction of an old result must not change when
 newer, more specific packs are added later.
 
+## Authority key families
+
+`src/authority/` holds the pure part of the authority module (authority design §2.3): the key families
+(`authority.requirement.<slug>` and five more), the requirement entry schema, `validateAuthorityPack`
+(including the rules that keep a synthetic `demo-` pack from passing as real), the predicate evaluation
+and `deriveRequirementChanges`, the deterministic plan the API generator applies. `DEMO_AUTHORITY_PACK`
+is synthetic and unverified: a production registry refuses it. Real packs need a cited, verified source.
+
 ## Model
 
 | Concept | Rule |

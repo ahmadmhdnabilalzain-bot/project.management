@@ -1,3 +1,4 @@
+import { tableClasses as authorityApprovals } from '../../modules/authority-approvals/authority-approvals.table-classes.js';
 /**
  * Table classes of ADR-0005 Amendment 2: the isolation a table needs beyond the tenant.
  * TEN is tenant-wide configuration, WSH is workspace-shared within a project, GRT is shared by
@@ -15,5 +16,6 @@ export type TableClass = 'TEN' | 'WSH' | 'GRT' | 'PRV' | 'CON' | 'TND';
  * `UNCLASSIFIED_PENDING` list in `test/support/reviewed-table-classes.ts`.
  */
 export const TABLE_CLASSES: Readonly<Record<string, TableClass>> = {
+  ...authorityApprovals,
   record_number_counter: 'WSH',
 };
