@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
 import { ProjectStructureService } from './project-structure.service.js';
 
 /**
@@ -7,6 +8,7 @@ import { ProjectStructureService } from './project-structure.service.js';
  * and for the record modules that reference nodes.
  */
 @Module({
+  imports: [IdempotencyModule],
   providers: [ProjectStructureService],
   exports: [ProjectStructureService],
 })

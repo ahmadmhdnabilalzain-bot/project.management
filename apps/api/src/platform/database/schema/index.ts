@@ -11,3 +11,4 @@ export { users } from './users.js';
 export { userInvitations } from './user-invitations.js';
 export { inboxEvent } from '../../events/inbox.schema.js';
 export { outboxEvent } from '../../events/outbox.schema.js';
+export { idempotencyKey } from '../../idempotency/idempotency-key.schema.js';

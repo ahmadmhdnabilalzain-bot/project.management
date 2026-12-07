@@ -345,6 +345,70 @@ drizzle-kit (`pnpm --filter @pm/api db:migrate`) and must point at the
 - **Verify a tenant's chain:** `pnpm --filter @pm/api audit:verify <tenant-uuid> [fromSeq]` (needs `DATABASE_URL` for `pm_app`). It prints one JSON line and exits 0 (intact), 1 (broken, with `brokenAtSeq` and `reason`) or 2 (could not run). Compare `headSeq` and `headHash` with the latest anchor: deleting the newest rows cannot be seen from the table alone.
 - **Anchor:** `AuditAnchorStore.put({ tenantId, seq, headHash, anchoredAt })` is a port with no adapter. ADR-0012 picks the write-once store per deployment target. The daily job is a later slice.
 
+## Idempotency and optimistic concurrency
+
+Every state-changing route uses the same two platform helpers, so a module never
+keeps its own idempotency table or version check. The rules are
+[docs/api/conventions.md](api/conventions.md) sections 4 and 5. The code is in
+`apps/api/src/platform/idempotency` and `apps/api/src/platform/concurrency`.
+
+### A `POST` that creates or runs a command (`Idempotency-Key`)
+
+```ts
+const key = parseIdempotencyKey(headers[IDEMPOTENCY_KEY_HEADER], 'required'); // 400 if missing or malformed
+const input = parseInput(schema, body); // body shape (400) comes before the claim
+const result = await idempotency.execute(
+  {
+    tenantId,
+    userId, // the tenant-scoped users.id, never the global identity id
+    key,
+    fingerprint: fingerprintRequest({ method: 'POST', routeTemplate, pathParams, body }),
+  },
+  async (tx) => {
+    const record = await service.createIn(tx, input); // same transaction as the key row
+    return { status: 201, headers: { location, etag }, body: record };
+  },
+);
+// result.replayed is true when the stored answer was returned and `work` did not run.
+// Send result.response, and add `Idempotent-Replayed: true` when it was replayed.
+```
+
+- Call it after the guards (authenticate, authorise, step-up) and before any state check.
+  A replay never re-runs preconditions, references or rules.
+- `work` returns a **2xx** response with a small JSON body (at most 64 KiB). Throw a `DomainError`
+  for any failure: the business change and the key roll back together, so the retry is a first use.
+  Returning a non-2xx value or a larger body throws `IdempotentResponseNotStorableError`.
+- Your service needs a variant that runs inside a given tenant transaction (`createNodeIn` in
+  project-structure is the example). Do not open a second transaction inside `work`.
+- The key is scoped to tenant and user. The same key with another method, route template, path value
+  or body is `422 IDEMPOTENCY_KEY_REUSED`. A duplicate that waits longer than the lock timeout
+  (2 seconds) is `409 IDEMPOTENCY_IN_PROGRESS`: set `Retry-After` from `error.retryAfterSeconds`.
+- Keys and fingerprints are replay credentials: log them with `redactKey` or not at all.
+- Expired rows (7 days) are treated as new, so purging only trims storage. A scheduled job calls
+  `IdempotencyPurgeService.purgeTenant(tenantId)` for each tenant. The job itself is not built yet.
+
+### A `PATCH` of a versioned record (`If-Match`)
+
+1. Give the table `row_version integer NOT NULL DEFAULT 1` and a trigger
+   `BEFORE UPDATE ... EXECUTE FUNCTION bump_row_version()` (see migration 0008). The database then
+   increments the version on every update, whatever statement does it.
+2. Return `rowVersion` in the body and `ETag: formatRowVersionEtag(rowVersion)`.
+3. On the write: `const expected = parseIfMatch(headers['if-match'])` (`428` if missing, `400` if
+   malformed or `*`), load the record under the lock your module already takes, then
+   `assertRowVersionMatches(expected, record.rowVersion)` (`409 STALE_VERSION`). Repeat the check in the
+   `UPDATE ... WHERE row_version = $expected` and treat zero rows as a lost race.
+4. Never accept a version in a request body.
+
+### Troubleshooting
+
+| Symptom | Likely cause |
+| --- | --- |
+| Every retry is `409 IDEMPOTENCY_IN_PROGRESS` | The first request is stuck holding its transaction. Look for a long-running statement or an open transaction in `pg_stat_activity` for the same tenant. |
+| `500` with `IdempotentResponseNotStorableError` in the log | `work` returned a non-2xx value or a body over 64 KiB. Throw errors, and return a reference plus a few fields. |
+| A retry runs the work again | The first attempt failed (nothing is stored on failure), the key expired, or the client sent a new key. |
+| `check_violation` on `idempotency_key_response_recorded` | Something claimed a key without recording a response. Use `IdempotencyService.execute`, never the store directly. |
+| `STALE_VERSION` on a request that looks current | The client sent the `ETag` of another response. Send the one from the last read of that record. |
+
 ## Events (outbox)
 
 Modules talk to each other through events, never by calling each other's tables

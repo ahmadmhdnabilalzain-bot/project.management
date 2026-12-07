@@ -99,6 +99,7 @@ export class InMemoryTreeStore implements TreeStore {
       costCodeId: node.costCodeId,
       createdAt: now,
       updatedAt: now,
+      rowVersion: 1,
     };
     this.nodes.set(record.id, record);
     return Promise.resolve(record);
@@ -119,15 +120,22 @@ export class InMemoryTreeStore implements TreeStore {
         ...node,
         path: `${shift.toPath}${node.path.slice(shift.fromPath.length)}`,
         depth: node.depth + shift.depthDelta,
+        rowVersion: node.rowVersion + 1,
       });
     });
     return Promise.resolve(below.length);
   }
 
-  update(_tx: unknown, update: NodeUpdate): Promise<NodeRecord> {
+  update(_tx: unknown, update: NodeUpdate): Promise<NodeRecord | null> {
     const current = this.nodes.get(update.id);
     if (current === undefined) {
       return Promise.reject(new Error('no such node'));
+    }
+    if (
+      update.expectedRowVersion !== undefined &&
+      update.expectedRowVersion !== current.rowVersion
+    ) {
+      return Promise.resolve(null);
     }
     const next: NodeRecord = {
       ...current,
@@ -138,6 +146,7 @@ export class InMemoryTreeStore implements TreeStore {
       sortOrder: update.sortOrder,
       path: update.path,
       depth: update.depth,
+      rowVersion: current.rowVersion + 1,
     };
     this.nodes.set(next.id, next);
     return Promise.resolve(next);

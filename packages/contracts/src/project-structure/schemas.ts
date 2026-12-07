@@ -24,6 +24,8 @@ export const structureNodeSchema = z.object({
   costCodeId: z.uuid().nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
+  /** Optimistic-concurrency counter, also sent as the `ETag` (docs/api/conventions.md section 5). Send it back in `If-Match`, never in a body. */
+  rowVersion: z.number().int().min(1),
 });
 export type StructureNode = z.infer<typeof structureNodeSchema>;
 

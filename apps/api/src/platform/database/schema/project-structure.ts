@@ -74,6 +74,12 @@ function treeColumns() {
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     /** Soft archive (spec 01 §4.1). Null while the node is live. */
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    /**
+     * Optimistic-concurrency counter (docs/api/conventions.md section 5): starts at 1 and
+     * grows by exactly 1 on every committed UPDATE. The `bump_row_version` trigger
+     * does the increment, so no repository can forget it; the service only compares.
+     */
+    rowVersion: integer('row_version').notNull().default(1),
   };
 }
 
