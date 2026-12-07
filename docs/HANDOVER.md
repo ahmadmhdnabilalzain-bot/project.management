@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-07, night. Merged tonight: spec-edit 02, 04 and 05 (#34, #37, #38), CI security jobs (#27), the government progress-report research (#33) and the owner answers with government compliance (#46). Review is no longer serial: every PR and local slice gets its own independent reviewer agent in parallel, and idle remote sessions get new work as soon as their PR merges. Leading session: `session_01VEtrwmMHAftPqPrYpHp3np`.
+**Last updated:** 2026-12-07, late night. Merged: the scoped secret scan (#49), which unblocks every open PR once it merges main. The owner widened the party model (L-038 to L-040): every project party gets its own dashboard, subcontract money stays hidden while subcontractor delays stay visible, and authorities never log in. Remote sub-sessions run 10 to 20 at once (L-037). Leading session: `session_01VEtrwmMHAftPqPrYpHp3np`.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -28,6 +28,11 @@ History belongs in git and the ledger, not here.
   - Drawings opened from a QR code show only to authorised roles. There is no anonymous drawing page (L-033).
   - Speed first: keep the worker capacity full (L-034).
   - Question e (occupant defect reporting) was not understood. It is re-asked in plain words below.
+- **Owner instructions, late 2026-12-07** (ledger L-035 to L-040):
+  - Open 10 to 20 remote sub-sessions at once; in-process agents come on top (L-035 to L-037).
+  - Every project party has its own dashboard showing only what relates to it, and financial matters are separate (L-038). The owner listed about 20 party types in four tiers, from client, PMC, PQS and escrow bank to labs, TPI, CxA, authorities and the FM operator.
+  - Subcontract money is hidden from the consultant and the client (no view of the main contractor's margin), but subcontractor delays reach both (L-039).
+  - Authorities never log in. The main contractor uploads their permits, NOCs and certificates, which are handover prerequisites. The owner's permission tiers are Ownership, Consultancy, Execution and Verification, with PMC and PQS in Ownership (L-040).
 - **Leader decisions today, beyond those already in the documents:**
   - Demo: region Frankfurt on Render and Neon, synthetic data only, a permanent demo banner, and a validated `DEPLOYMENT_PROFILE` (local, demo, production). Demo object storage is an S3-compatible bucket (Cloudflare R2), and demo email goes to a sandbox only.
   - Neon roles are created with SQL, never in the console. Console roles join `neon_superuser`, which bypasses RLS. A check asserts `rolbypassrls = false`.
@@ -52,6 +57,16 @@ History belongs in git and the ledger, not here.
   - Project hierarchy: codes are uppercase-normalised, unique per parent, depth 32 at most. Subtree queries use `starts_with`, never `LIKE`, because it is leakproof under RLS.
   - ADR-0011: refresh successes are not audited (volume) but failures are. Data keys are created pooler-safe with a partial unique index and `ON CONFLICT`.
   - Demo database: no startup parameters through the Neon pooler. Statement timeouts are set per role and per transaction.
+
+  - Party model v2 (L-038 to L-040), briefed to the party-catalogue session:
+    - the existing five party ids become party classes that carry the ceiling. New classes are added only where no ceiling fits;
+    - each party type maps to one class and one owner tier, and may only narrow the class ceiling;
+    - party type lives on `participant` (per project). One organisation may hold several participant rows on a project;
+    - commercial records are contract-scoped (new table class `CON`, a `contract_party` membership table written only through a SECURITY DEFINER function). Site status stays project-visible (WSH). Records with both time and money are split;
+    - one dashboard engine: the default dashboard per party type is filtered by effective permissions, and a project picker at login lists projects across tenants;
+    - authorities are record-only parties; the escrow bank's access is owner question i.
+  - The policy service evaluates ceilings by party class from generated data, with an empty narrowing table, so the v2 spec edit needs no code change.
+  - Problem code `REFERENCE_INVALID` (422) is in `@pm/contracts` (API core). Attachments uses the same key, value and title.
 
 ## Background
 
@@ -81,6 +96,7 @@ History belongs in git and the ledger, not here.
   - Worker containers cannot spawn `turbo`, so workers run the package checks one by one. CI is the authority.
   - The platform caps concurrent cloud sessions (about 8 on this account). A refused start leaves the session pending until it is messaged again. Use in-process Agent-tool workers with `isolation: worktree` for the rest (L-034).
   - This container has no Docker, so integration tests (Testcontainers) run only in CI.
+  - Since #49, secret-scan covers only the PR's own commits (`BASE..HEAD`) on pull requests, and full history on pushes to main.
 - **Tooling (L-009):**
   - Agent tool (`model: haiku|sonnet`) for in-checkout workers and independent reviewers.
   - `create_session`, `send_message` and `list_sessions children:true` for remote worker sessions.
@@ -119,19 +135,23 @@ History belongs in git and the ledger, not here.
   3. Business questions still open:
      - e. Occupant defects, in plain words: after handover, residents or tenants of a unit may find defects (a leak, a crack) during the defects liability period. Should they report them by scanning a QR sticker in the unit? If so, who may: anyone, only the registered owner or tenant of that unit, or nobody (only the developer's facility team reports)?
      - g. When a client signs, who provides and runs its hosting? The client in its own cloud or data centre, us in a UAE environment we run and charge for, or it depends on the client?
+     - h. Which project parties come in the first release (R1, the pilot)? Proposal: client, PMC, PQS, lead and specialist design consultants, supervision consultant, enabling and main contractors, nominated and domestic subcontractors and testing laboratories in R1. Suppliers, manpower agencies, TPI agencies, the commissioning agent, the FM operator and the escrow bank come in later releases. Authorities are tracked as records from R1.
+     - i. Should the escrow bank log in to see milestone certificates (read-only), or does the developer upload the bank's release confirmations, the way the main contractor does for authorities?
   4. When the demo environment is ready: a Render account, a Neon account and a Cloudflare account, each with billing. An agent follows the runbook; the owner only creates the accounts.
   5. Soon: sign off the R1 scope after the spec-edit pass (the Phase 1 exit criterion), including G-24 (back-charges in R1).
   6. For the local session: verify the blocked government pages listed in section 6 of `docs/security/government-compliance.md` and section 7 of `docs/research/hosting-provider-matrix.md`.
 
 ## Recommendation
 
-1. Landing plan. In-process slices land through the leader branch, so they are bundled into a few PRs, each after its independent review:
-   - API core: tenancy (with fixes and the identity index), audit log (with fixes) and project structure, migrations renumbered 0001 to 0003, plus a composite `(tenant_id, project_id)` FK for the hierarchy;
-   - web frame plus demo deployment;
-   - ADR-0011 (#29), then ADR-0012 and ADR-0013 together;
-   - policy service, after spec 01 (#45) merges and the catalogue is regenerated (then add `gen_permission_catalogue.py --check` to `make governance` and CI);
-   - outbox slice 1.
-   Remote sessions open their own PRs in parallel and merge on green after review.
+1. Landing plan. In-process slices land through the leader branch one PR at a time, each after its independent review:
+   - #52 (this handover, ledger L-035 to L-040);
+   - web frame plus demo deployment (`wip/p3-web-demo`, MERGE with three small fixes), together with the Helm chart (`wip/helm-chart`) and a `helm-check` CI job;
+   - API core (`wip/p3-api-core`, migrations 0001 to 0003) after its race-test fix;
+   - the policy service (`wip/p3-policy-service`) after its review, re-merged on the final API core;
+   - outbox slice 1 (`wip/p3-outbox`), renumbered to 0004, dropping its own `projects` unique constraint;
+   - ADR-0012 and ADR-0013 after #29.
+   Remote sessions open their own PRs in parallel and merge on green after review. After a workflow change on main, every open PR must merge main and push, because a rerun reuses the old workflow file.
+   The party catalogue (L-038) comes first among the spec changes. The dashboards design session waits for its catalogue, and the spec 02–07 follow-ups are dispatched from its impact list.
 2. ADR order: #29 (ADR-0011) after its fixes, then ADR-0012 (`wip/adr-0012`, done), then ADR-0013 (`wip/adr-0013`, done, under independent review), then ADR-0014 (approval engine, being written).
 3. Spec-edit pass: merge 02, 04, 05 and 06 when their review fixes are green, then the spec 01 catalogue follow-up. Then ask the owner to sign off R1, including G-24 and the minimal deployment record in R2, and record it.
 4. When #27 is green with the image bumps, merge it. Then add its new checks and the code checks to the ruleset (owner action 1).
@@ -158,30 +178,45 @@ History belongs in git and the ledger, not here.
 
 | Item | Owner (model) | Branch / PR | Status |
 | --- | --- | --- | --- |
-| Specs, foundation, glossary, catalogue, integration map, ADR-0009, ADR-0010, threat model, API hardening, web shell, spec-edit 01–05 and 07, CI security, progress-report research, governance | worker sessions | PRs #3–#38, #40, #46 | merged |
-| Spec 01 catalogue, ceilings and rulings | session `session_01VEtrwkskhpiFXBKig7MaZJ` (Sonnet) | PR #45 | reconciling party ceilings |
-| Spec-edit 06 | session `session_01VEtrwmaKVHHV8GifFnu1tJ` (Sonnet) | PR #39 | waits for #45 (catalogue names) |
-| Spec 03 corrections from the research | session `session_01VEtrwkK2xAxuoeDg4txExz` (Sonnet) | new PR | briefed |
-| ADR-0011 backend-for-frontend | session `session_01VEtrwo4QTdzNQkkJU6bcw2` (Sonnet) | PR #29 | review FIX: rate limits, problem codes, pooler-safe keys, identity discovery |
-| ADR-0005 and ADR-0007 amendments | session `session_01VEtrwj29vJYUWxvsMwKWH9` (Sonnet) | PR #42 | review FIX: renumber, policy scope, grant write path, D-16, JV |
-| RLS fitness and redaction follow-up | session `session_01VEtrwitjvb1Lx3zykshf5q` (Sonnet) | PR #41 | independent review running |
+| Specs, foundation, glossary, catalogue, integration map, ADR-0009, ADR-0010, threat model, API hardening, web shell, spec-edit 01–05 and 07, CI security, progress-report research, governance, scoped secret scan | worker sessions | PRs #3–#38, #40, #46, #49 | merged |
+| Spec 01 catalogue, ceilings and rulings | session `session_01VEtrwkskhpiFXBKig7MaZJ` (Sonnet) | PR #45 | MERGE; merging main after #49 |
+| Spec-edit 06 | session `session_01VEtrwmaKVHHV8GifFnu1tJ` (Sonnet) | PR #39 | waits for #45 |
+| Spec 03 corrections from the research | session `session_01VEtrwkK2xAxuoeDg4txExz` (Sonnet) | PR #51 | MERGE; merging main |
+| Rule-pack source data | session `session_01VEtrwmaVf2rkfKUpedjqVJ` (Sonnet) | PR #56 | MERGE; merging main |
+| Thin integration-map events (ADR-0013 D6) | session `session_01VEtrwirrKisBhFkoLYmE2z` (Sonnet) | PR #57 | MERGE; merging main |
+| Web end-to-end and accessibility in CI | session `session_01VEtrwkzfg6SpkZa1FqEhHG` (Sonnet) | PR #48 | MERGE; merging main |
+| UAE PASS research | session `session_01VEtrwm3nwdJ2oaJpe96ktg` (Sonnet) | PR #50 | MERGE; merging main |
+| Threat-model wording follow-ups, part 1 | session `session_01VEtrwk2pdM7rnX5zNM5ADj` (Sonnet) | PR #54 | MERGE; merging main |
+| Data classification and supplier security pack | session `session_01VEtrwkLjQQnbTcE4Tus4pP` (Sonnet) | PR #53 | FIX in progress, then merge main |
+| API redaction, rls-no-policy rule, test splits | session `session_01VEtrwitjvb1Lx3zykshf5q` (Sonnet) | PR #55 | FIX in progress, then merge main |
+| Attachments storage slice 1 | session `session_01VEtrwjA6fEZcvmEoh81E4S` (Sonnet) | PR #58 | FIX in progress, then merge main |
+| ADR-0011 backend-for-frontend | session `session_01VEtrwo4QTdzNQkkJU6bcw2` (Sonnet) | PR #29 | FIX in progress, plus the project picker |
+| ADR-0005 and ADR-0007 amendments | session `session_01VEtrwj29vJYUWxvsMwKWH9` (Sonnet) | PR #42 | FIX: two wording gaps |
+| `@pm/rules` rule-pack engine | session `session_01VEtrwnjYtYpB9ML2z8Jw6e` (Sonnet) | PR #44 | FIX: README and ADR-0006 statements |
 | ADR-0014 approval and workflow engine | session `session_01VEtrwnnE8D5hXz8EhfBbBK` (Sonnet) | PR #43 | draft until ADR-0013 lands |
-| `@pm/rules` rule-pack engine | session `session_01VEtrwnjYtYpB9ML2z8Jw6e` (Sonnet) | PR #44 | in progress |
-| Attachments storage slice 1 | session `session_01VEtrwjA6fEZcvmEoh81E4S` (Sonnet) | `claude/p3-attachments-storage` | nudged to start after the cap refusal |
-| CI follow-ups (compose comment, cooldown, Dependabot SARIF, CodeQL actions) | session `session_01VEtrwjeestrMgp9txJ3J9y` (Sonnet) | new PR | briefed; next: blocking `image-scan` once Dockerfiles land |
-| Web end-to-end and accessibility in CI | session `session_01VEtrwkzfg6SpkZa1FqEhHG` (Sonnet) | new PR | briefed |
-| UAE PASS research | session `session_01VEtrwm3nwdJ2oaJpe96ktg` (Sonnet) | new PR | briefed |
-| Supplier security pack and data classification | session `session_01VEtrwkLjQQnbTcE4Tus4pP` (Sonnet) | new PR | briefed |
-| Rule-pack source data (Federal, Dubai) | session `session_01VEtrwmaVf2rkfKUpedjqVJ` (Sonnet) | new PR | briefed |
+| CI follow-ups (gating, docs, helm-check job) | session `session_01VEtrwjeestrMgp9txJ3J9y` (Sonnet) | next PR | to brief after #49 |
+| Party catalogue v2, appointments, dashboards, contract scope (L-038 to L-040) | session `session_01VEtrwnoHdUL2YgHqpwwyom` (Sonnet) | `claude/p1-party-model` | briefed, with two addenda |
+| ADR-0015 notifications and My Work inbox | session `session_01VEtrwihVkivsJKpZ5rBg7Y` (Sonnet) | new PR | running |
+| ADR-0016 search | session `session_01VEtrwnHunuwQJC82cBC5kv` (Sonnet) | new PR | running |
+| ADR-0017 document generation and exports | session `session_01VEtrwnQTSJpnrk2RH17LNL` (Sonnet) | new PR | running |
+| ADR-0018 observability | session `session_01VEtrwkv66nLFphwfT4yJNb` (Sonnet) | new PR | running |
+| ADR-0019 backup, DR and data lifecycle | session `session_01VEtrwmRh5VpXbgxgV1HHcD` (Sonnet) | new PR | pending (platform refused start); re-message |
+| API conventions (pagination, idempotency, concurrency, errors, a 422 business-rule code) | session `session_01VEtrwn3mypyHEAzTyeDdya` (Sonnet) | new PR | pending; re-message |
+| Design: document control (spec 02 R1) | session `session_01VEtrwk54pd4AnLQM4afvBN` (Sonnet) | new PR | pending; re-message |
+| Design: site meetings and daily logs (spec 03 R1) | session `session_01VEtrwikhzT58HehHcArVmw` (Sonnet) | new PR | pending; re-message |
+| Design: quality — WIR, NCR, snagging (spec 04 R1) | session `session_01VEtrwjKd8zJvU83akfUrHH` (Sonnet) | new PR | pending; re-message |
+| Design: live site progress report (U-16, L-025) | session `session_01VEtrwnAoA4n3j6tFPr1RZq` (Sonnet) | new PR | pending; re-message |
+| Design: basic forms builder (U-07) | session `session_01VEtrwjtULN42h4ajesg7Zo` (Sonnet) | new PR | pending; re-message |
+| Design: dashboards and scheduled reports (U-10) | session `session_01VEtrwo5WCYxwJiCT63EXAe` (Sonnet) | new PR | pending; re-message with the party catalogue |
+| Design: basic digital signatures (U-14 R1) | session `session_01VEtrwnY4q47VCvMbfTHmP2` (Sonnet) | new PR | pending; re-message |
+| Design: tenant onboarding and host admin | session `session_01VEtrwkeqaFwJmY2uNBRin3` (Sonnet) | new PR | pending; re-message |
 | ADR-0012 deployment targets | in-process worker (Sonnet) | `wip/adr-0012` | done; lands after #29 |
-| ADR-0013 event outbox | in-process worker (Sonnet) | `wip/adr-0013` | done (8dce097), re-check MERGE; lands with ADR-0012 after #29 |
-| Tenancy core fixes and identity index | in-process worker (Sonnet) | `wip/p3-tenancy-fix` | running |
-| Audit log fixes | in-process worker (Sonnet) | `wip/p3-audit-fix` | done (1b4eebf) |
-| Project structure (WBS and locations) | in-process worker and reviewer (Sonnet) | `wip/p3-project-structure` | built; independent review running |
-| Policy service | in-process worker (Sonnet) | `wip/p3-policy-service` | waits for #45, then regenerate |
-| Web app frame and UI kit | in-process worker and reviewer (Sonnet) | `wip/p3-web-frame` | built; independent review running |
-| Demo on Render and Neon | in-process worker and reviewer (Sonnet) | `wip/demo-render-neon` | built; security review running |
-| Outbox slice 1 | in-process worker (Sonnet) | `wip/p3-outbox` | running |
+| ADR-0013 event outbox | in-process worker (Sonnet) | `wip/adr-0013` | done (8dce097); lands with ADR-0012 |
+| API core: tenancy, identity index, audit log, project structure | in-process worker and reviewer (Sonnet) | `wip/p3-api-core` | 65b72d3; review FIX: race-test barrier, `removeUser` lock |
+| Policy service | in-process worker and reviewer (Sonnet) | `wip/p3-policy-service` | c0d5ffe; independent review running |
+| Outbox slice 1 | in-process worker and reviewer (Sonnet) | `wip/p3-outbox` | 7bdb300; re-check of the relay fix running |
+| Web app frame, UI kit and demo on Render and Neon | in-process worker and reviewer (Sonnet) | `wip/p3-web-demo` | d9edeba MERGE; leader applies three small fixes |
+| Helm chart for client production | in-process worker and reviewer (Sonnet) | `wip/helm-chart` | 4dca193; review fixes done; lands with web and demo |
 
 In-process workers live in this leader session's git worktrees (`.claude/worktrees/`). If this session ends, re-dispatch their tasks from the roadmap. Committed `wip/*` work is lost unless it was pushed through a PR.
 
