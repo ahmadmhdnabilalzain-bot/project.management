@@ -1,41 +1,35 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createCapturingLogger } from '../../../test/support/capturing-logger.js';
 import { SENSITIVE_FIELDS, isSensitiveKey, scrubLogObject } from './sensitive-data.js';
 
-/** Pinned copy of the S2 list. Pending leader ruling; it will point at the ADR once amended. */
-const EXPECTED_S2_KEYS = [
-  'amount',
-  'amounts',
-  'rate',
-  'rates',
-  'unitRate',
-  'unitPrice',
-  'price',
-  'boqPrice',
-  'lineAmount',
-  'contractRate',
-  'contractValue',
-  'contractSum',
-  'contractAmount',
-  'subcontractRate',
-  'subcontractValue',
-  'subcontractSum',
-  'ipcAmount',
-  'certifiedAmount',
-  'paymentAmount',
-  'variationValue',
-  'voValue',
-  'backchargeAmount',
-  'supplierQuote',
-  'quoteAmount',
-  'bondNumber',
-  'escrowAccount',
-  'escrowAccountNumber',
-];
+const ADR_PATH = resolve(
+  import.meta.dirname,
+  '../../../../../docs/decisions/0018-observability.md',
+);
+
+/** Keys in the first column of the S2 table in ADR-0018 "Amendment 1: the S2 key list". */
+function adrS2Keys(): string[] {
+  const text = readFileSync(ADR_PATH, 'utf8');
+  const section = text.indexOf('### Amendment 1: the S2 key list');
+  const start = section === -1 ? -1 : text.indexOf('| Keys | Source |', section);
+  if (start === -1) {
+    throw new Error('ADR-0018 Amendment 1 S2 key list table not found');
+  }
+  const keys: string[] = [];
+  for (const line of text.slice(start).split('\n').slice(2)) {
+    if (!line.startsWith('|')) {
+      break;
+    }
+    keys.push(...[...(line.split('|')[1] ?? '').matchAll(/`([^`]+)`/g)].map((m) => m[1] ?? ''));
+  }
+  return keys;
+}
 
 describe('S2 commercial field redaction (ADR-0018 O6)', () => {
-  it('lists exactly the pinned S2 keys', () => {
-    expect([...SENSITIVE_FIELDS.S2].sort()).toEqual([...EXPECTED_S2_KEYS].sort());
+  it('lists the same keys as the ADR-0018 Amendment 1 S2 table', () => {
+    expect([...SENSITIVE_FIELDS.S2].sort()).toEqual(adrS2Keys().sort());
   });
 
   it.each(SENSITIVE_FIELDS.S2)('classifies %s as sensitive, in any spelling', (key) => {

@@ -1,7 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import { createPool } from '../../src/platform/database/create-pool.js';
 import { Database } from '../../src/platform/database/database.js';
@@ -18,12 +17,12 @@ import {
 } from '../../src/platform/database/schema/index.js';
 import { POSTGRES_IMAGE } from './postgres-image.js';
 import { createPoolShutdownGuard } from './pool-shutdown.js';
+import { applyAllMigrations } from './apply-migrations.js';
 
 /** Keep in sync with infra/docker/docker-compose.yml. */
 const ROLES_SCRIPT = fileURLToPath(
   new URL('../../../../infra/docker/postgres/init/01-roles.sql', import.meta.url),
 );
-const MIGRATIONS_FOLDER = fileURLToPath(new URL('../../drizzle', import.meta.url));
 
 export const TENANT_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 export const TENANT_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -165,7 +164,7 @@ export async function startTenancyDatabase(): Promise<TenancyDatabase> {
       max: POOL_MAX,
     }),
   );
-  await migrate(drizzle(ownerPool), { migrationsFolder: MIGRATIONS_FOLDER });
+  await applyAllMigrations(ownerPool);
   const adminPool = shutdown.watch(
     new pg.Pool({ connectionString: container.getConnectionUri(), max: POOL_MAX }),
   );
