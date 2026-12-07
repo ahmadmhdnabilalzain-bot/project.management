@@ -1,0 +1,102 @@
+import { Injectable } from '@nestjs/common';
+import type { Participant, ParticipantStatus } from '@pm/contracts';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { participants, projects } from '../../../platform/database/schema/index.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { requireRow } from './require-row.js';
+
+type ParticipantRow = typeof participants.$inferSelect;
+
+export type ParticipantFields = Pick<
+  Participant,
+  'projectId' | 'organisationId' | 'partyType' | 'contractReference'
+>;
+
+export function toParticipant(row: ParticipantRow): Participant {
+  return {
+    id: row.id,
+    tenantId: row.tenantId,
+    projectId: row.projectId,
+    organisationId: row.organisationId,
+    partyType: row.partyType as Participant['partyType'],
+    status: row.status as ParticipantStatus,
+    invitedBy: row.invitedBy,
+    contractReference: row.contractReference,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+    version: row.version,
+    deletedAt: row.deletedAt?.toISOString() ?? null,
+  };
+}
+
+/** Every method runs inside the caller's tenant transaction, so RLS scopes it. */
+@Injectable()
+export class ParticipantRepository {
+  async insert(
+    tx: TenantTransaction,
+    tenantId: string,
+    actorUserId: string | null,
+    fields: ParticipantFields,
+  ): Promise<Participant> {
+    const [row] = await tx
+      .insert(participants)
+      .values({
+        ...fields,
+        tenantId,
+        status: 'invited',
+        invitedBy: actorUserId,
+        createdBy: actorUserId,
+        updatedBy: actorUserId,
+      })
+      .returning();
+    return toParticipant(requireRow(row));
+  }
+
+  async projectExists(tx: TenantTransaction, projectId: string): Promise<boolean> {
+    const rows = await tx
+      .select({ id: projects.id })
+      .from(projects)
+      .where(eq(projects.id, projectId));
+    return rows.length > 0;
+  }
+
+  async findById(tx: TenantTransaction, id: string): Promise<Participant | undefined> {
+    const [row] = await tx
+      .select()
+      .from(participants)
+      .where(and(eq(participants.id, id), isNull(participants.deletedAt)));
+    return row === undefined ? undefined : toParticipant(row);
+  }
+
+  async listByProject(tx: TenantTransaction, projectId: string): Promise<Participant[]> {
+    const rows = await tx
+      .select()
+      .from(participants)
+      .where(and(eq(participants.projectId, projectId), isNull(participants.deletedAt)))
+      .orderBy(asc(participants.createdAt), asc(participants.id));
+    return rows.map(toParticipant);
+  }
+
+  /** Compare-and-set on the status the caller read, so two racing transitions cannot both win. */
+  async transition(
+    tx: TenantTransaction,
+    id: string,
+    from: ParticipantStatus,
+    to: ParticipantStatus,
+    actorUserId: string | null,
+  ): Promise<Participant | undefined> {
+    const [row] = await tx
+      .update(participants)
+      .set({
+        status: to,
+        updatedBy: actorUserId,
+        updatedAt: sql`now()`,
+        version: sql`${participants.version} + 1`,
+      })
+      .where(
+        and(eq(participants.id, id), eq(participants.status, from), isNull(participants.deletedAt)),
+      )
+      .returning();
+    return row === undefined ? undefined : toParticipant(row);
+  }
+}

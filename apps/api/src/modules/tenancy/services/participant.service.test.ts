@@ -1,0 +1,157 @@
+import {
+  PARTICIPANT_TRANSITIONS,
+  PARTICIPANT_STATUSES,
+  type ParticipantTransition,
+} from '@pm/contracts';
+import { describe, expect, it, vi } from 'vitest';
+import { createStub } from '../../../../test/support/create-stub.js';
+import {
+  context,
+  createFakeDatabase,
+  createFakeLogger,
+  ID_1,
+  ID_3,
+  ID_4,
+  organisationFixture,
+  participantFixture,
+  uniqueViolation,
+} from '../../../../test/support/tenancy-fakes.js';
+import { HTTP_CONFLICT, TenancyNotFoundError } from '../domain/tenancy.errors.js';
+import type { OrganisationRepository } from '../repositories/organisation.repository.js';
+import type { ParticipantRepository } from '../repositories/participant.repository.js';
+import { ParticipantService } from './participant.service.js';
+
+function setup(
+  participants: Parameters<typeof createStub<ParticipantRepository>>[0],
+  organisations: Parameters<typeof createStub<OrganisationRepository>>[0] = {},
+) {
+  const { database } = createFakeDatabase();
+  const { logger } = createFakeLogger();
+  return new ParticipantService(
+    database,
+    createStub<ParticipantRepository>(participants),
+    createStub<OrganisationRepository>(organisations),
+    logger,
+  );
+}
+
+const invite = { projectId: ID_4, organisationId: ID_1, partyType: 'contractor' };
+
+describe('ParticipantService.invite', () => {
+  it('records the organisation, party type and inviter', async () => {
+    const insert = vi.fn().mockResolvedValue(participantFixture());
+    const service = setup(
+      { projectExists: () => Promise.resolve(true), insert },
+      { findById: () => Promise.resolve(organisationFixture()) },
+    );
+
+    await service.invite(context, invite);
+
+    expect(insert).toHaveBeenCalledWith(expect.anything(), context.tenantId, context.actorUserId, {
+      ...invite,
+      contractReference: null,
+    });
+  });
+
+  it('requires an existing project', async () => {
+    const service = setup({ projectExists: () => Promise.resolve(false) });
+
+    await expect(service.invite(context, invite)).rejects.toThrow('Project not found.');
+  });
+
+  it('requires an existing organisation', async () => {
+    const service = setup(
+      { projectExists: () => Promise.resolve(true) },
+      { findById: () => Promise.resolve(undefined) },
+    );
+
+    await expect(service.invite(context, invite)).rejects.toThrow('Organisation not found.');
+  });
+
+  it('rejects a party type outside the catalogue', async () => {
+    const service = setup({});
+
+    await expect(service.invite(context, { ...invite, partyType: 'owner' })).rejects.toMatchObject({
+      code: 'VALIDATION_FAILED',
+    });
+  });
+
+  it('turns a repeat of the same project, organisation and party type into DUPLICATE (R-22)', async () => {
+    const service = setup(
+      {
+        projectExists: () => Promise.resolve(true),
+        insert: () =>
+          Promise.reject(uniqueViolation('participants_project_organisation_party_unique')),
+      },
+      { findById: () => Promise.resolve(organisationFixture()) },
+    );
+
+    await expect(service.invite(context, invite)).rejects.toMatchObject({
+      rule: 'DUPLICATE',
+      status: HTTP_CONFLICT,
+    });
+  });
+});
+
+describe('ParticipantService lifecycle (spec 01 section 5.5)', () => {
+  const actions = [
+    'accept',
+    'suspend',
+    'remove',
+  ] as const satisfies readonly ParticipantTransition[];
+  const cases = actions.flatMap((action) =>
+    PARTICIPANT_STATUSES.map((status) => ({
+      action,
+      status,
+      allowed: (PARTICIPANT_TRANSITIONS[action].from as readonly string[]).includes(status),
+    })),
+  );
+
+  it.each(cases)(
+    '$action from $status is allowed: $allowed',
+    async ({ action, status, allowed }) => {
+      const target = PARTICIPANT_TRANSITIONS[action].to;
+      const transition = vi.fn().mockResolvedValue(participantFixture({ status: target }));
+      const service = setup({
+        findById: () => Promise.resolve(participantFixture({ status })),
+        transition,
+      });
+
+      const result = service[action](context, ID_3);
+
+      if (allowed) {
+        await expect(result).resolves.toMatchObject({ status: target });
+        expect(transition).toHaveBeenCalledWith(
+          expect.anything(),
+          ID_3,
+          status,
+          target,
+          context.actorUserId,
+        );
+      } else {
+        await expect(result).rejects.toMatchObject({
+          rule: 'ILLEGAL_TRANSITION',
+          status: HTTP_CONFLICT,
+        });
+        expect(transition).not.toHaveBeenCalled();
+      }
+    },
+  );
+
+  it('refuses when another request already moved the participant (compare-and-set lost)', async () => {
+    const service = setup({
+      findById: () => Promise.resolve(participantFixture({ status: 'invited' })),
+      transition: () => Promise.resolve(undefined),
+    });
+
+    await expect(service.accept(context, ID_3)).rejects.toMatchObject({
+      rule: 'ILLEGAL_TRANSITION',
+    });
+  });
+
+  it('reports an unknown participant as not found', async () => {
+    const service = setup({ findById: () => Promise.resolve(undefined) });
+
+    await expect(service.suspend(context, ID_3)).rejects.toBeInstanceOf(TenancyNotFoundError);
+  });
+});
