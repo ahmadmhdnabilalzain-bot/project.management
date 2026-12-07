@@ -1,0 +1,231 @@
+# PROVISIONAL: the authority-approvals design is still being written, so every field name here may change.
+# The Dubai approval trail from the approvals-and-inspections research (L-045): the consultant obtains the
+# design approvals, the contractor obtains the permit, the shoring and piling approvals and the structural
+# inspections. Register ids (DXB-nn) are the research document's row ids. References are obviously fake
+# (999- prefix). Authorities are record-only (L-040): the contractor's document controller uploads their
+# outcomes, and everyone on the project sees the comments.
+provisional_approvals:
+  approvals:
+    - id: 'apr-001'
+      register_id: 'DXB-07'
+      title: 'Preliminary (concept) design approval'
+      stage: 'design'
+      authority_company: 'auth-building-control'
+      applicant_company: 'lead-alder-finch'
+      applicant_role: 'consultant'
+      status: 'approved'
+      submitted_day: -930
+      decided_day: -905
+      reference: '999-DES-0001'
+      valid_until_day: -565
+      prerequisites: []
+      permit: null
+      stamped_by: []
+      uploaded_by: 'u-yusuf'
+    - id: 'apr-002'
+      register_id: 'DXB-09'
+      title: 'Civil defence final design approval (fire and life safety)'
+      stage: 'design'
+      authority_company: 'auth-civil-defence'
+      applicant_company: 'lead-alder-finch'
+      applicant_role: 'consultant'
+      status: 'approved'
+      submitted_day: -885
+      decided_day: -846
+      reference: '999-DES-0002'
+      valid_until_day: null
+      prerequisites:
+        - 'apr-001'
+      permit: null
+      stamped_by: []
+      uploaded_by: 'u-yusuf'
+    - id: 'apr-003'
+      register_id: 'DXB-10'
+      title: 'Utility building NOC (electricity and water)'
+      stage: 'design'
+      authority_company: 'auth-power-water'
+      applicant_company: 'mepc-cobalt-grove'
+      applicant_role: 'consultant'
+      status: 'approved'
+      submitted_day: -875
+      decided_day: -852
+      reference: '999-DES-0003'
+      valid_until_day: null
+      prerequisites:
+        - 'apr-001'
+      permit: null
+      stamped_by: []
+      uploaded_by: 'u-leyla'
+    - id: 'apr-004'
+      register_id: 'DXB-08'
+      title: 'Final design approval (architecture, structure, mechanical)'
+      stage: 'design'
+      authority_company: 'auth-building-control'
+      applicant_company: 'lead-alder-finch'
+      applicant_role: 'consultant'
+      status: 'approved'
+      submitted_day: -900
+      decided_day: -840
+      reference: '999-DES-0004'
+      valid_until_day: null
+      prerequisites:
+        - 'apr-001'
+        - 'apr-002'
+        - 'apr-003'
+      permit: null
+      stamped_by: []
+      uploaded_by: 'u-yusuf'
+    - id: 'apr-005'
+      register_id: 'DXB-16'
+      title: 'Building permit with demarcation certificate'
+      stage: 'pre_construction'
+      authority_company: 'auth-building-control'
+      applicant_company: 'gc-ironbark'
+      applicant_role: 'contractor'
+      status: 'approved'
+      submitted_day: -560
+      decided_day: -541
+      reference: '999-PRM-0005'
+      valid_until_day: 300
+      prerequisites:
+        - 'apr-004'
+      permit: 'prm-001'
+      stamped_by: []
+      uploaded_by: 'u-dina'
+    - id: 'apr-006'
+      register_id: 'DXB-17'
+      title: 'Site preparation and shoring permit'
+      stage: 'pre_construction'
+      authority_company: 'auth-building-control'
+      applicant_company: 'gc-ironbark'
+      applicant_role: 'contractor'
+      status: 'approved'
+      submitted_day: -538
+      decided_day: -530
+      reference: '999-PRM-0006'
+      valid_until_day: -300
+      prerequisites:
+        - 'apr-005'
+      permit: null
+      stamped_by: []
+      uploaded_by: 'u-dina'
+    - id: 'apr-007'
+      register_id: 'DXB-26'
+      title: 'Piling inspection and completion'
+      stage: 'construction'
+      authority_company: 'auth-building-control'
+      applicant_company: 'gc-ironbark'
+      applicant_role: 'contractor'
+      status: 'approved'
+      submitted_day: -470
+      decided_day: -466
+      reference: '999-INS-0007'
+      valid_until_day: null
+      prerequisites:
+        - 'apr-006'
+      permit: null
+      stamped_by:
+        - 'u-dina'
+        - 'u-ibrahim'
+      uploaded_by: 'u-dina'
+    - id: 'apr-008'
+      register_id: 'DXB-25'
+      title: 'Structural inspection before the foundation pour'
+      stage: 'construction'
+      authority_company: 'auth-building-control'
+      applicant_company: 'gc-ironbark'
+      applicant_role: 'contractor'
+      status: 'approved'
+      submitted_day: -412
+      decided_day: -410
+      reference: '999-INS-0008'
+      valid_until_day: -403
+      prerequisites:
+        - 'apr-007'
+      permit: null
+      stamped_by:
+        - 'u-dina'
+        - 'u-ibrahim'
+      uploaded_by: 'u-dina'
+    - id: 'apr-009'
+      register_id: 'DXB-25'
+      title: 'Structural inspection before the podium slab pour'
+      stage: 'construction'
+      authority_company: 'auth-building-control'
+      applicant_company: 'gc-ironbark'
+      applicant_role: 'contractor'
+      status: 'approved'
+      submitted_day: -255
+      decided_day: -252
+      reference: '999-INS-0009'
+      valid_until_day: -245
+      prerequisites:
+        - 'apr-008'
+      permit: null
+      stamped_by:
+        - 'u-dina'
+        - 'u-ibrahim'
+      uploaded_by: 'u-dina'
+    - id: 'apr-010'
+      register_id: 'DXB-31'
+      title: 'Civil defence installation inspection, fire alarm and smoke control first fix'
+      stage: 'construction'
+      authority_company: 'auth-civil-defence'
+      applicant_company: 'mep-palmcool'
+      applicant_role: 'contractor'
+      status: 'failed'
+      submitted_day: -9
+      decided_day: -4
+      reference: '999-INS-0010'
+      valid_until_day: null
+      prerequisites:
+        - 'apr-002'
+      permit: null
+      stamped_by: []
+      uploaded_by: 'u-reema'
+  authority_inspections:
+    - id: 'ai-001'
+      approval: 'apr-009'
+      authority_company: 'auth-building-control'
+      title: 'Structural inspection before the podium slab pour'
+      requested_by: 'u-dina'
+      attended_by:
+        - 'u-salma'
+        - 'u-faris'
+      authority_officer_ref: '999-OFFICER-0017'
+      scheduled_day: -252
+      inspected_day: -252
+      outcome: 'pass'
+      report_uploaded_day: -251
+      uploaded_by: 'u-dina'
+      comments: []
+    - id: 'ai-002'
+      approval: 'apr-010'
+      authority_company: 'auth-civil-defence'
+      title: 'Fire alarm and smoke control, first-fix installation inspection'
+      requested_by: 'u-reema'
+      attended_by:
+        - 'u-hamid'
+        - 'u-ibrahim'
+      authority_officer_ref: '999-OFFICER-0042'
+      scheduled_day: -4
+      inspected_day: -4
+      outcome: 'fail'
+      report_uploaded_day: -3
+      uploaded_by: 'u-reema'
+      comments:
+        - id: 'aic-001'
+          text: 'The fire alarm panel is not at the location shown on the approved fire alarm layout'
+          owner: 'u-hamid'
+          due_day: 6
+          status: 'open'
+        - id: 'aic-002'
+          text: 'Smoke damper access panels are missing in the L7 corridor ceiling'
+          owner: 'u-nuru'
+          due_day: 8
+          status: 'open'
+        - id: 'aic-003'
+          text: 'Fire stopping is missing at two riser penetrations on L8'
+          owner: 'u-faris'
+          due_day: 10
+          status: 'open'

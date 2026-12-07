@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://example.invalid/demo-seed.schema.json",
-  "title": "Demo seed dataset (Falcon Crest Tower)",
+  "title": "Demo seed dataset (Larkspur Heights Tower)",
   "description": "Schema for docs/design/demo-seed/*.yaml, merged into one document. Validated by scripts/check_demo_seed.py. The party_type enum is a copy of the type ids in docs/product/PARTIES.md (party catalogue v2, PR #62) and MUST follow that table. The role enum follows spec 01 section 3.4.2 plus the ids marked proposed in the checker. Update the enums, ROLE_TYPES and PARTY_CATALOGUE in the checker together.",
   "type": "object",
   "required": [
@@ -22,7 +22,13 @@
     "blockers",
     "contracts",
     "payments",
-    "permits"
+    "permits",
+    "provisional_organisation",
+    "provisional_staff_documents",
+    "provisional_approvals",
+    "provisional_tender",
+    "provisional_variations",
+    "provisional_assistant"
   ],
   "additionalProperties": false,
   "properties": {
@@ -192,6 +198,19 @@
               "fit_out",
               "civil",
               "other"
+            ]
+          },
+          "system": {
+            "enum": [
+              "fire",
+              "cctv_security",
+              "hvac",
+              "plumbing",
+              "electrical_boards",
+              "lifts",
+              "facade",
+              "waterproofing",
+              "ceilings"
             ]
           },
           "authority_kind": {
@@ -854,6 +873,1178 @@
         "additionalProperties": false
       },
       "minItems": 1
+    },
+    "provisional_organisation": {
+      "type": "object",
+      "properties": {
+        "positions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "company": {
+                "$ref": "#/$defs/id"
+              },
+              "department": {
+                "$ref": "#/$defs/text"
+              },
+              "title": {
+                "$ref": "#/$defs/text"
+              },
+              "person": {
+                "$ref": "#/$defs/person_name"
+              },
+              "persona": {
+                "$ref": "#/$defs/id_or_null"
+              },
+              "reports_to": {
+                "$ref": "#/$defs/id_or_null"
+              }
+            },
+            "required": [
+              "id",
+              "company",
+              "department",
+              "title",
+              "person",
+              "persona",
+              "reports_to"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "workers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "company": {
+                "$ref": "#/$defs/id"
+              },
+              "trade": {
+                "$ref": "#/$defs/text"
+              },
+              "person": {
+                "$ref": "#/$defs/person_name"
+              }
+            },
+            "required": [
+              "id",
+              "company",
+              "trade",
+              "person"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "positions",
+        "workers"
+      ],
+      "additionalProperties": false
+    },
+    "provisional_staff_documents": {
+      "type": "object",
+      "properties": {
+        "staff_documents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "holder": {
+                "$ref": "#/$defs/id"
+              },
+              "company": {
+                "$ref": "#/$defs/id"
+              },
+              "type": {
+                "type": "string",
+                "pattern": "^[PC]-[A-Z0-9-]{2,20}$"
+              },
+              "number": {
+                "$ref": "#/$defs/text"
+              },
+              "expiry_day": {
+                "$ref": "#/$defs/day"
+              },
+              "compliance": {
+                "enum": [
+                  "valid",
+                  "expiring_30",
+                  "expired"
+                ]
+              },
+              "visibility": {
+                "const": "employer_only"
+              }
+            },
+            "required": [
+              "id",
+              "holder",
+              "company",
+              "type",
+              "number",
+              "expiry_day",
+              "compliance",
+              "visibility"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "company_documents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "company": {
+                "$ref": "#/$defs/id"
+              },
+              "type": {
+                "type": "string",
+                "pattern": "^O-[A-Z0-9-]{2,20}$"
+              },
+              "number": {
+                "$ref": "#/$defs/text"
+              },
+              "expiry_day": {
+                "$ref": "#/$defs/day"
+              },
+              "compliance": {
+                "enum": [
+                  "valid",
+                  "expiring_30",
+                  "expired"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "company",
+              "type",
+              "number",
+              "expiry_day",
+              "compliance"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "pro_cases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "company": {
+                "$ref": "#/$defs/id"
+              },
+              "document": {
+                "$ref": "#/$defs/id"
+              },
+              "title": {
+                "$ref": "#/$defs/text"
+              },
+              "status": {
+                "enum": [
+                  "in_progress",
+                  "done"
+                ]
+              },
+              "shared_by": {
+                "$ref": "#/$defs/id"
+              },
+              "shared_day": {
+                "$ref": "#/$defs/day"
+              },
+              "pro_desk": {
+                "$ref": "#/$defs/text"
+              },
+              "pro_email": {
+                "$ref": "#/$defs/email"
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "$ref": "#/$defs/text"
+                    },
+                    "status": {
+                      "enum": [
+                        "done",
+                        "in_progress",
+                        "pending"
+                      ]
+                    },
+                    "day": {
+                      "$ref": "#/$defs/day"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "status",
+                    "day"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "id",
+              "company",
+              "document",
+              "title",
+              "status",
+              "shared_by",
+              "shared_day",
+              "pro_desk",
+              "pro_email",
+              "steps"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "staff_documents",
+        "company_documents",
+        "pro_cases"
+      ],
+      "additionalProperties": false
+    },
+    "provisional_approvals": {
+      "type": "object",
+      "properties": {
+        "approvals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "register_id": {
+                "type": "string",
+                "pattern": "^DXB-[0-9]{2}$"
+              },
+              "title": {
+                "$ref": "#/$defs/text"
+              },
+              "stage": {
+                "enum": [
+                  "design",
+                  "pre_construction",
+                  "construction"
+                ]
+              },
+              "authority_company": {
+                "$ref": "#/$defs/id"
+              },
+              "applicant_company": {
+                "$ref": "#/$defs/id"
+              },
+              "applicant_role": {
+                "enum": [
+                  "consultant",
+                  "contractor",
+                  "owner"
+                ]
+              },
+              "status": {
+                "enum": [
+                  "approved",
+                  "pending",
+                  "failed"
+                ]
+              },
+              "submitted_day": {
+                "$ref": "#/$defs/day"
+              },
+              "decided_day": {
+                "$ref": "#/$defs/day_or_null"
+              },
+              "reference": {
+                "$ref": "#/$defs/text"
+              },
+              "valid_until_day": {
+                "$ref": "#/$defs/day_or_null"
+              },
+              "prerequisites": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/id"
+                },
+                "minItems": 0
+              },
+              "permit": {
+                "$ref": "#/$defs/id_or_null"
+              },
+              "stamped_by": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/id"
+                },
+                "minItems": 0
+              },
+              "uploaded_by": {
+                "$ref": "#/$defs/id"
+              }
+            },
+            "required": [
+              "id",
+              "register_id",
+              "title",
+              "stage",
+              "authority_company",
+              "applicant_company",
+              "applicant_role",
+              "status",
+              "submitted_day",
+              "decided_day",
+              "reference",
+              "valid_until_day",
+              "prerequisites",
+              "permit",
+              "stamped_by",
+              "uploaded_by"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "authority_inspections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "approval": {
+                "$ref": "#/$defs/id"
+              },
+              "authority_company": {
+                "$ref": "#/$defs/id"
+              },
+              "title": {
+                "$ref": "#/$defs/text"
+              },
+              "requested_by": {
+                "$ref": "#/$defs/id"
+              },
+              "attended_by": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/id"
+                },
+                "minItems": 1
+              },
+              "authority_officer_ref": {
+                "$ref": "#/$defs/text"
+              },
+              "scheduled_day": {
+                "$ref": "#/$defs/day"
+              },
+              "inspected_day": {
+                "$ref": "#/$defs/day"
+              },
+              "outcome": {
+                "enum": [
+                  "pass",
+                  "pass_with_comments",
+                  "fail"
+                ]
+              },
+              "report_uploaded_day": {
+                "$ref": "#/$defs/day"
+              },
+              "uploaded_by": {
+                "$ref": "#/$defs/id"
+              },
+              "comments": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/id"
+                    },
+                    "text": {
+                      "$ref": "#/$defs/text"
+                    },
+                    "owner": {
+                      "$ref": "#/$defs/id"
+                    },
+                    "due_day": {
+                      "$ref": "#/$defs/day"
+                    },
+                    "status": {
+                      "enum": [
+                        "open",
+                        "closed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "text",
+                    "owner",
+                    "due_day",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "approval",
+              "authority_company",
+              "title",
+              "requested_by",
+              "attended_by",
+              "authority_officer_ref",
+              "scheduled_day",
+              "inspected_day",
+              "outcome",
+              "report_uploaded_day",
+              "uploaded_by",
+              "comments"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "approvals",
+        "authority_inspections"
+      ],
+      "additionalProperties": false
+    },
+    "provisional_tender": {
+      "type": "object",
+      "properties": {
+        "tender": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "title": {
+              "$ref": "#/$defs/text"
+            },
+            "run_by_company": {
+              "$ref": "#/$defs/id"
+            },
+            "stage": {
+              "enum": [
+                "awarded"
+              ]
+            },
+            "price_visibility": {
+              "const": "client_side_and_tender_consultant_only"
+            },
+            "issued_day": {
+              "$ref": "#/$defs/day"
+            },
+            "clarification_deadline_day": {
+              "$ref": "#/$defs/day"
+            },
+            "bid_deadline_day": {
+              "$ref": "#/$defs/day"
+            },
+            "bids_opened_day": {
+              "$ref": "#/$defs/day"
+            },
+            "evaluation_complete_day": {
+              "$ref": "#/$defs/day"
+            },
+            "owner_approval_day": {
+              "$ref": "#/$defs/day"
+            },
+            "award_day": {
+              "$ref": "#/$defs/day"
+            },
+            "technical_weight": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "commercial_weight": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "baseline_documents": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/id"
+              },
+              "minItems": 1
+            },
+            "addenda": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "day": {
+                    "$ref": "#/$defs/day"
+                  },
+                  "title": {
+                    "$ref": "#/$defs/text"
+                  }
+                },
+                "required": [
+                  "id",
+                  "day",
+                  "title"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1
+            },
+            "bidders": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "name": {
+                    "$ref": "#/$defs/company_name"
+                  },
+                  "company": {
+                    "$ref": "#/$defs/id_or_null"
+                  },
+                  "status": {
+                    "enum": [
+                      "awarded",
+                      "evaluated",
+                      "rejected_non_compliant"
+                    ]
+                  },
+                  "price_aed": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "programme_months": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "technical_score": {
+                    "type": "number"
+                  },
+                  "commercial_score": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "total_score": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "rank": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0
+                  },
+                  "note": {
+                    "$ref": "#/$defs/text"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "company",
+                  "status",
+                  "price_aed",
+                  "programme_months",
+                  "technical_score",
+                  "commercial_score",
+                  "total_score",
+                  "rank",
+                  "note"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "recommendation": {
+              "type": "object",
+              "properties": {
+                "bidder": {
+                  "$ref": "#/$defs/id"
+                },
+                "recommended_by": {
+                  "$ref": "#/$defs/id"
+                },
+                "day": {
+                  "$ref": "#/$defs/day"
+                },
+                "note": {
+                  "$ref": "#/$defs/text"
+                }
+              },
+              "required": [
+                "bidder",
+                "recommended_by",
+                "day",
+                "note"
+              ],
+              "additionalProperties": false
+            },
+            "owner_decision": {
+              "type": "object",
+              "properties": {
+                "decided_by": {
+                  "$ref": "#/$defs/id"
+                },
+                "day": {
+                  "$ref": "#/$defs/day"
+                },
+                "outcome": {
+                  "enum": [
+                    "approved",
+                    "rejected"
+                  ]
+                }
+              },
+              "required": [
+                "decided_by",
+                "day",
+                "outcome"
+              ],
+              "additionalProperties": false
+            },
+            "award": {
+              "type": "object",
+              "properties": {
+                "bidder": {
+                  "$ref": "#/$defs/id"
+                },
+                "company": {
+                  "$ref": "#/$defs/id"
+                },
+                "contract": {
+                  "$ref": "#/$defs/id"
+                },
+                "price_aed": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "day": {
+                  "$ref": "#/$defs/day"
+                }
+              },
+              "required": [
+                "bidder",
+                "company",
+                "contract",
+                "price_aed",
+                "day"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "id",
+            "title",
+            "run_by_company",
+            "stage",
+            "price_visibility",
+            "issued_day",
+            "clarification_deadline_day",
+            "bid_deadline_day",
+            "bids_opened_day",
+            "evaluation_complete_day",
+            "owner_approval_day",
+            "award_day",
+            "technical_weight",
+            "commercial_weight",
+            "baseline_documents",
+            "addenda",
+            "bidders",
+            "recommendation",
+            "owner_decision",
+            "award"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "tender"
+      ],
+      "additionalProperties": false
+    },
+    "provisional_variations": {
+      "type": "object",
+      "properties": {
+        "variations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "ref": {
+                "$ref": "#/$defs/text"
+              },
+              "contract": {
+                "$ref": "#/$defs/id"
+              },
+              "title": {
+                "$ref": "#/$defs/text"
+              },
+              "origin": {
+                "enum": [
+                  "contractor_request",
+                  "engineer_instruction",
+                  "proposal_request",
+                  "owner_request"
+                ]
+              },
+              "cause": {
+                "enum": [
+                  "delay_weather",
+                  "scope_change",
+                  "design_change",
+                  "site_condition",
+                  "delay_authority",
+                  "delay_owner_or_consultant",
+                  "statutory_change",
+                  "deviation_ratified",
+                  "other"
+                ]
+              },
+              "status": {
+                "enum": [
+                  "draft",
+                  "proposal_submitted",
+                  "under_assessment",
+                  "awaiting_owner",
+                  "approved",
+                  "rejected",
+                  "returned",
+                  "withdrawn"
+                ]
+              },
+              "has_cost": {
+                "type": "boolean"
+              },
+              "time_effect_days_claimed": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "time_effect_days_assessed": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "affects_completion": {
+                "type": "boolean"
+              },
+              "owner_approval_required": {
+                "type": "boolean"
+              },
+              "raised_by": {
+                "$ref": "#/$defs/id"
+              },
+              "raised_day": {
+                "$ref": "#/$defs/day"
+              },
+              "decided_by": {
+                "$ref": "#/$defs/id_or_null"
+              },
+              "decided_day": {
+                "$ref": "#/$defs/day_or_null"
+              },
+              "awaiting_owner_since_day": {
+                "$ref": "#/$defs/day_or_null"
+              },
+              "related": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[a-z_]+:[a-z][a-z0-9-]{1,40}$"
+              }
+            },
+            "required": [
+              "id",
+              "ref",
+              "contract",
+              "title",
+              "origin",
+              "cause",
+              "status",
+              "has_cost",
+              "time_effect_days_claimed",
+              "time_effect_days_assessed",
+              "affects_completion",
+              "owner_approval_required",
+              "raised_by",
+              "raised_day",
+              "decided_by",
+              "decided_day",
+              "awaiting_owner_since_day",
+              "related"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "variation_commercial": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "variation": {
+                "$ref": "#/$defs/id"
+              },
+              "contract": {
+                "$ref": "#/$defs/id"
+              },
+              "quoted_aed": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "assessed_aed": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "approved_aed": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "valuation_basis": {
+                "enum": [
+                  "lump_sum",
+                  "measured_rates",
+                  "daywork",
+                  "provisional_sum",
+                  "omission"
+                ]
+              },
+              "visible_to": {
+                "const": "contract_parties_only"
+              }
+            },
+            "required": [
+              "variation",
+              "contract",
+              "quoted_aed",
+              "assessed_aed",
+              "approved_aed",
+              "valuation_basis",
+              "visible_to"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "eot_claims": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "variation": {
+                "$ref": "#/$defs/id"
+              },
+              "delay_event": {
+                "$ref": "#/$defs/text"
+              },
+              "days_claimed": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "days_decided": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "responsible": {
+                "enum": [
+                  "neutral_event",
+                  "contractor",
+                  "owner_or_consultant"
+                ]
+              },
+              "status": {
+                "enum": [
+                  "claimed",
+                  "granted",
+                  "rejected"
+                ]
+              },
+              "decided_day": {
+                "$ref": "#/$defs/day_or_null"
+              }
+            },
+            "required": [
+              "id",
+              "variation",
+              "delay_event",
+              "days_claimed",
+              "days_decided",
+              "responsible",
+              "status",
+              "decided_day"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "deviations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "ref": {
+                "$ref": "#/$defs/text"
+              },
+              "title": {
+                "$ref": "#/$defs/text"
+              },
+              "source_kind": {
+                "enum": [
+                  "submittal_review",
+                  "substitution_request",
+                  "value_engineering",
+                  "technical_query",
+                  "unapproved_site"
+                ]
+              },
+              "source": {
+                "$ref": "#/$defs/ref"
+              },
+              "spec_section": {
+                "$ref": "#/$defs/text"
+              },
+              "category": {
+                "enum": [
+                  "material_substitution",
+                  "dimension_or_tolerance",
+                  "method",
+                  "performance",
+                  "finish_or_appearance",
+                  "quality_grade",
+                  "other"
+                ]
+              },
+              "severity": {
+                "enum": [
+                  "minor",
+                  "major",
+                  "critical"
+                ]
+              },
+              "affects_authority_approval": {
+                "type": "boolean"
+              },
+              "status": {
+                "enum": [
+                  "raised",
+                  "under_review",
+                  "awaiting_owner",
+                  "decided"
+                ]
+              },
+              "has_cost": {
+                "type": "boolean"
+              },
+              "owner_approval_required": {
+                "type": "boolean"
+              },
+              "raised_by": {
+                "$ref": "#/$defs/id"
+              },
+              "raised_day": {
+                "$ref": "#/$defs/day"
+              },
+              "reviewed_by": {
+                "$ref": "#/$defs/id_or_null"
+              },
+              "decision": {
+                "enum": [
+                  "accepted",
+                  "accepted_with_conditions",
+                  "rejected_rework",
+                  "ratified_as_variation",
+                  null
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "ref",
+              "title",
+              "source_kind",
+              "source",
+              "spec_section",
+              "category",
+              "severity",
+              "affects_authority_approval",
+              "status",
+              "has_cost",
+              "owner_approval_required",
+              "raised_by",
+              "raised_day",
+              "reviewed_by",
+              "decision"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "variations",
+        "variation_commercial",
+        "eot_claims",
+        "deviations"
+      ],
+      "additionalProperties": false
+    },
+    "provisional_assistant": {
+      "type": "object",
+      "properties": {
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "asker": {
+                "$ref": "#/$defs/id"
+              },
+              "question": {
+                "$ref": "#/$defs/text"
+              },
+              "answer_kind": {
+                "enum": [
+                  "records",
+                  "nothing_recorded"
+                ]
+              },
+              "query": {
+                "type": "object",
+                "properties": {
+                  "collection": {
+                    "type": "string",
+                    "pattern": "^[a-z_]+$"
+                  },
+                  "where": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "field": {
+                          "type": "string",
+                          "pattern": "^[a-z_]+$"
+                        },
+                        "op": {
+                          "enum": [
+                            "eq",
+                            "gte",
+                            "lte"
+                          ]
+                        },
+                        "value": {
+                          "type": [
+                            "string",
+                            "integer"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "field",
+                        "op",
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1
+                  }
+                },
+                "required": [
+                  "collection",
+                  "where"
+                ],
+                "additionalProperties": false
+              },
+              "expected_ids": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/id"
+                }
+              },
+              "expected_answer": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 600
+              }
+            },
+            "required": [
+              "id",
+              "asker",
+              "question",
+              "answer_kind",
+              "query",
+              "expected_ids",
+              "expected_answer"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 5
+        }
+      },
+      "required": [
+        "questions"
+      ],
+      "additionalProperties": false
     }
   },
   "$defs": {

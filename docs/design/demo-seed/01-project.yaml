@@ -11,7 +11,7 @@ project:
   aliases:
     - 'Larkspur Heights'
     - 'Larkspur Heights Residences'
-  description: 'Mid-rise residential tower, ground plus 22 floors over a two-level podium, Jumeirah Village Circle, Dubai.'
+  description: 'Residential building, ground plus 10 floors over a podium car park and one basement, about 140 apartments, Jumeirah Village Circle, Dubai.'
   city: 'Dubai'
   progress_pct: 54.5
   planned_pct: 60.9
@@ -48,7 +48,7 @@ work_packages:
     weight: 15
     planned_pct: 58
     actual_pct: 52
-    company: 'dom-palmcool-mep'
+    company: 'mep-palmcool'
   - id: 'wp-ceilings'
     name: 'Ceilings and partitions'
     weight: 8

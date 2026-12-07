@@ -31,6 +31,19 @@ Rules (each finding carries its rule id, so tests can pin each one):
   STORY     the template tells the agreed story (progress, submittals, RFIs,
             meetings, inspections, deliveries, milestones, blockers)
   MONEY     subcontract and supply money is visible only to its two parties (L-039)
+  IDENT     no realistic identifier: no Emirates ID pattern, no long digit runs, and every
+            document, approval and officer number starts with 999-
+
+The sections below ``provisional_*`` are models whose designs are not final (organisation chart,
+staff documents, authority approvals, tender, variations, assistant evaluation). Their field
+names may change, but they are checked now so the demo cannot drift from the data:
+
+  PROV-ORG        positions, workers, reporting lines, the persona links
+  PROV-DOCS       staff and company documents, expiry spread, compliance status, the PRO case
+  PROV-APPROVAL   the Dubai approval trail and the two authority inspections
+  PROV-TENDER     the completed tender, its comparison and the award (L-049)
+  PROV-VARIATION  variations, their money (kept apart), EOT claims, deviations (L-045)
+  PROV-ASSISTANT  sample assistant questions, re-run against the dataset (L-048)
 """
 
 from __future__ import annotations
@@ -147,6 +160,31 @@ EMAIL_RE = re.compile(r"[^\s@\"',;<>()\[\]]+@[^\s@\"',;<>()\[\]]+")
 FORBIDDEN_CATEGORIES = {"Cc", "Cf", "Co", "Cs", "Cn"}  # control, format (zero-width, bidi), private, unassigned
 HOST_PERSONA_ROLES = {"project_director", "lead_consultant_design_manager"}  # never an administrator role
 HOST_CLASSES = {"developer", "consultant"}  # L-043: the host is the project owner or the consultant
+
+# The reference G+10 project (owner instruction L-045) must have a subcontractor for each of these systems.
+REFERENCE_SYSTEMS = {"fire", "cctv_security", "hvac", "plumbing", "electrical_boards", "lifts", "facade", "waterproofing"}
+CONSULTANT_TYPES = {"lead_consultant", "design_subconsultant", "supervision_consultant"}
+SUBCONTRACTOR_TYPES = {"nominated_subcontractor", "domestic_subcontractor"}
+CONTRACTOR_TYPES = {"main_contractor", *SUBCONTRACTOR_TYPES}
+
+# Document type codes from docs/product/research/uae-staff-and-company-documents.md section 2.
+PERSON_DOC_CODES = {
+    "P-PASSPORT", "P-RESVISA", "P-EID", "P-WORKPERMIT", "P-EMPCONTRACT", "P-HEALTHINS", "P-MEDFIT", "P-ILOE",
+    "P-DRVLIC", "P-INDUCTION", "P-SAFETYTRAIN", "P-DEGREE", "C-SOE", "C-DM-ENG", "C-ADM-ENG", "C-DM-PCC",
+    "C-OHS-DM", "C-OSHAD", "C-NEBOSH", "C-IOSH", "C-CRANE", "C-RIGGER", "C-SIGNAL", "C-LIFTSUP", "C-FORKLIFT",
+    "C-MEWP", "C-SCAFFOLD", "C-SCAFINSP", "C-ELEC", "C-FIRE", "C-WELDER", "C-FIRSTAID", "C-FIREWARDEN",
+    "C-SURVEY", "C-LABTECH", "C-PMP",
+}
+COMPANY_DOC_CODES = {
+    "O-TRADE", "O-MOHRE-EST", "O-CLASS-DM", "O-CLASS-ADM", "O-DCD", "O-UTIL", "O-INS-PROJ", "O-INS-WORKER",
+    "O-INS-PI", "O-INS-DECENNIAL", "O-VAT", "O-ISO", "O-PERMIT",
+}
+EXPIRED_SHARE = (0.08, 0.12)   # about 10% of documents are expired
+EXPIRING_SHARE = (0.12, 0.18)  # about 15% expire within 30 days
+EXPIRING_DAYS = 30
+FAKE_NUMBER_RE = re.compile(r"^999-[A-Z][A-Z0-9-]*-\d{3,4}$")
+EID_RE = re.compile(r"784[-\s]?\d{4}[-\s]?\d{7}[-\s]?\d")  # the real Emirates ID layout
+LONG_DIGITS_RE = re.compile(r"\d{9,}")
 
 
 @dataclass(frozen=True)
@@ -883,16 +921,582 @@ def check_money(doc: dict) -> list[Finding]:
     return out
 
 
+# ---------------------------------------------------------------------------
+# Reference project, identifiers and the provisional sections.
+# ---------------------------------------------------------------------------
+def _prov(doc: dict, key: str) -> dict:
+    return doc.get(key) or {}
+
+
+def _provisional_collection(doc: dict, name: str) -> list[dict] | None:
+    """Find a collection by name at the top level or inside a ``provisional_*`` section."""
+    if isinstance(doc.get(name), list):
+        return doc[name]
+    for key, value in doc.items():
+        if key.startswith("provisional_") and isinstance(value, dict) and isinstance(value.get(name), list):
+            return value[name]
+    return None
+
+
+def check_reference_set(doc: dict) -> list[Finding]:
+    """L-045: the G+10 reference project has the full party set, with every system covered."""
+    out = []
+    companies = list(_items(doc, "companies"))
+    by_id = {c["id"]: c for c in companies}
+
+    if not any(c["party_type"] == "lead_consultant" for c in companies):
+        out.append(Finding("PARTY", "$.companies", "the reference project needs a main consultant"))
+    if not any(c["party_type"] == "design_subconsultant" and c.get("specialism") == "mep" for c in companies):
+        out.append(Finding("PARTY", "$.companies", "the reference project needs an MEP consultant (design sub-consultant, specialism mep)"))
+    direct = [c for c in companies if c["party_type"] == "main_contractor" and by_id.get(c.get("appointed_by", ""), {}).get("party_type") == "developer"]
+    if len(direct) < 2 or not any(c.get("specialism") == "mep" for c in direct):
+        out.append(Finding("PARTY", "$.companies", "the main contractor and the MEP contractor must both be appointed directly by the owner"))
+    covered = {c["system"] for c in companies if c["party_type"] in SUBCONTRACTOR_TYPES and "system" in c}
+    for missing in sorted(REFERENCE_SYSTEMS - covered):
+        out.append(Finding("PARTY", "$.companies", f"no subcontractor for the system {missing!r}"))
+    for i, company in enumerate(companies):
+        if "system" in company and company["party_type"] not in SUBCONTRACTOR_TYPES:
+            out.append(Finding("PARTY", f"$.companies[{i}].system", "only a subcontractor has a system"))
+        if company["party_type"] in SUBCONTRACTOR_TYPES:
+            appointer = by_id.get(company.get("appointed_by", ""), {})
+            allowed = {"main_contractor"} | ({"developer"} if company["party_type"] == "nominated_subcontractor" else set())
+            if appointer.get("party_type") not in allowed:
+                out.append(Finding("PARTY", f"$.companies[{i}].appointed_by", (
+                    f"a {company['party_type']} is appointed by a main contractor"
+                    + (" or nominated by the developer" if company["party_type"] == "nominated_subcontractor" else ""))))
+    return out
+
+
+def check_ident(doc: dict) -> list[Finding]:
+    """No identifier may look real: the demo is public and the data is invented."""
+    out = []
+    for path, text in _walk_strings(doc):
+        if EID_RE.search(text):
+            out.append(Finding("IDENT", path, "looks like an Emirates ID (784-...); use a 999- number"))
+        if LONG_DIGITS_RE.search(text):
+            out.append(Finding("IDENT", path, "contains a run of 9 or more digits"))
+    numbered = (("provisional_staff_documents", "staff_documents", "number"), ("provisional_staff_documents", "company_documents", "number"),
+                ("provisional_approvals", "approvals", "reference"), ("provisional_approvals", "authority_inspections", "authority_officer_ref"))
+    for section, collection, field in numbered:
+        for i, item in enumerate(_prov(doc, section).get(collection, [])):
+            if not FAKE_NUMBER_RE.match(item[field]):
+                out.append(Finding("IDENT", f"$.{section}.{collection}[{i}].{field}", f"{item[field]!r} must look like 999-CODE-0000"))
+    return out
+
+
+class _Ids:
+    """Id sets of the provisional collections, for reference checks."""
+
+    def __init__(self, doc: dict) -> None:
+        org, docs, appr = _prov(doc, "provisional_organisation"), _prov(doc, "provisional_staff_documents"), _prov(doc, "provisional_approvals")
+        var = _prov(doc, "provisional_variations")
+        self.companies = {c["id"] for c in _items(doc, "companies")}
+        self.personas = {p["id"] for p in _items(doc, "personas")}
+        self.positions = {p["id"] for p in org.get("positions", [])}
+        self.workers = {w["id"] for w in org.get("workers", [])}
+        self.staff_docs = {d["id"] for d in docs.get("staff_documents", [])}
+        self.approvals = {a["id"] for a in appr.get("approvals", [])}
+        self.permits = {p["id"] for p in _items(doc, "permits")}
+        self.documents = {d["id"] for d in _items(doc, "documents")}
+        self.contracts = {c["id"] for c in _items(doc, "contracts")}
+        self.variations = {v["id"] for v in var.get("variations", [])}
+        self.collections = {c: {i["id"] for i in _items(doc, c)} for c in COLLECTIONS}
+
+
+def check_prov_refs(doc: dict) -> list[Finding]:
+    """Every reference inside the provisional sections resolves (reported as REF)."""
+    out: list[Finding] = []
+    ids = _Ids(doc)
+
+    def need(path: str, value: str | None, valid: set[str], what: str) -> None:
+        if value is not None and value not in valid:
+            out.append(Finding("REF", path, f"{value!r} is not an id in {what}"))
+
+    org = _prov(doc, "provisional_organisation")
+    for i, p in enumerate(org.get("positions", [])):
+        base = f"$.provisional_organisation.positions[{i}]"
+        need(f"{base}.company", p["company"], ids.companies, "companies")
+        need(f"{base}.persona", p["persona"], ids.personas, "personas")
+        need(f"{base}.reports_to", p["reports_to"], ids.positions, "positions")
+    for i, w in enumerate(org.get("workers", [])):
+        need(f"$.provisional_organisation.workers[{i}].company", w["company"], ids.companies, "companies")
+    docs = _prov(doc, "provisional_staff_documents")
+    for i, d in enumerate(docs.get("staff_documents", [])):
+        base = f"$.provisional_staff_documents.staff_documents[{i}]"
+        need(f"{base}.holder", d["holder"], ids.positions | ids.workers, "positions or workers")
+        need(f"{base}.company", d["company"], ids.companies, "companies")
+    for i, d in enumerate(docs.get("company_documents", [])):
+        need(f"$.provisional_staff_documents.company_documents[{i}].company", d["company"], ids.companies, "companies")
+    for i, c in enumerate(docs.get("pro_cases", [])):
+        base = f"$.provisional_staff_documents.pro_cases[{i}]"
+        need(f"{base}.company", c["company"], ids.companies, "companies")
+        need(f"{base}.document", c["document"], ids.staff_docs, "staff documents")
+        need(f"{base}.shared_by", c["shared_by"], ids.personas, "personas")
+    appr = _prov(doc, "provisional_approvals")
+    for i, a in enumerate(appr.get("approvals", [])):
+        base = f"$.provisional_approvals.approvals[{i}]"
+        need(f"{base}.authority_company", a["authority_company"], ids.companies, "companies")
+        need(f"{base}.applicant_company", a["applicant_company"], ids.companies, "companies")
+        need(f"{base}.permit", a["permit"], ids.permits, "permits")
+        need(f"{base}.uploaded_by", a["uploaded_by"], ids.personas, "personas")
+        for j, ref in enumerate(a["prerequisites"]):
+            need(f"{base}.prerequisites[{j}]", ref, ids.approvals, "approvals")
+        for j, ref in enumerate(a["stamped_by"]):
+            need(f"{base}.stamped_by[{j}]", ref, ids.personas, "personas")
+    for i, a in enumerate(appr.get("authority_inspections", [])):
+        base = f"$.provisional_approvals.authority_inspections[{i}]"
+        need(f"{base}.approval", a["approval"], ids.approvals, "approvals")
+        need(f"{base}.authority_company", a["authority_company"], ids.companies, "companies")
+        for field in ("requested_by", "uploaded_by"):
+            need(f"{base}.{field}", a[field], ids.personas, "personas")
+        for j, ref in enumerate(a["attended_by"]):
+            need(f"{base}.attended_by[{j}]", ref, ids.personas, "personas")
+        for j, comment in enumerate(a["comments"]):
+            need(f"{base}.comments[{j}].owner", comment["owner"], ids.personas, "personas")
+    tender = _prov(doc, "provisional_tender").get("tender")
+    if tender:
+        base = "$.provisional_tender.tender"
+        need(f"{base}.run_by_company", tender["run_by_company"], ids.companies, "companies")
+        for j, ref in enumerate(tender["baseline_documents"]):
+            need(f"{base}.baseline_documents[{j}]", ref, ids.documents, "documents")
+        for j, b in enumerate(tender["bidders"]):
+            need(f"{base}.bidders[{j}].company", b["company"], ids.companies, "companies")
+        need(f"{base}.recommendation.recommended_by", tender["recommendation"]["recommended_by"], ids.personas, "personas")
+        need(f"{base}.owner_decision.decided_by", tender["owner_decision"]["decided_by"], ids.personas, "personas")
+        need(f"{base}.award.company", tender["award"]["company"], ids.companies, "companies")
+        need(f"{base}.award.contract", tender["award"]["contract"], ids.contracts, "contracts")
+    var = _prov(doc, "provisional_variations")
+    for i, v in enumerate(var.get("variations", [])):
+        base = f"$.provisional_variations.variations[{i}]"
+        need(f"{base}.contract", v["contract"], ids.contracts, "contracts")
+        for field in ("raised_by", "decided_by"):
+            need(f"{base}.{field}", v[field], ids.personas, "personas")
+        if v["related"]:
+            collection, _, target = v["related"].partition(":")
+            need(f"{base}.related", target, ids.collections.get(collection, set()), collection)
+    for i, c in enumerate(var.get("variation_commercial", [])):
+        need(f"$.provisional_variations.variation_commercial[{i}].variation", c["variation"], ids.variations, "variations")
+        need(f"$.provisional_variations.variation_commercial[{i}].contract", c["contract"], ids.contracts, "contracts")
+    for i, e in enumerate(var.get("eot_claims", [])):
+        need(f"$.provisional_variations.eot_claims[{i}].variation", e["variation"], ids.variations, "variations")
+    for i, d in enumerate(var.get("deviations", [])):
+        base = f"$.provisional_variations.deviations[{i}]"
+        collection, _, target = d["source"].partition(":")
+        need(f"{base}.source", target, ids.collections.get(collection, set()), collection)
+        for field in ("raised_by", "reviewed_by"):
+            need(f"{base}.{field}", d[field], ids.personas, "personas")
+    for i, q in enumerate(_prov(doc, "provisional_assistant").get("questions", [])):
+        need(f"$.provisional_assistant.questions[{i}].asker", q["asker"], ids.personas, "personas")
+    return out
+
+
+def check_prov_names(doc: dict) -> list[Finding]:
+    """A person appears once: sign-in personas, unlinked positions and workers never share a name."""
+    out, seen = [], {}
+    people = [(f"$.personas[{i}].name", p["name"]) for i, p in enumerate(_items(doc, "personas"))]
+    org = _prov(doc, "provisional_organisation")
+    people += [(f"$.provisional_organisation.positions[{i}].person", p["person"]) for i, p in enumerate(org.get("positions", [])) if not p["persona"]]
+    people += [(f"$.provisional_organisation.workers[{i}].person", w["person"]) for i, w in enumerate(org.get("workers", []))]
+    for path, name in people:
+        key = "".join(_tokens(fold(name)))
+        if key in seen:
+            out.append(Finding("UNIQUE", path, f"person name already used at {seen[key]}"))
+        seen[key] = path
+    return out
+
+
+def check_prov_org(doc: dict) -> list[Finding]:
+    out: list[Finding] = []
+    org = _prov(doc, "provisional_organisation")
+    positions, workers = org.get("positions", []), org.get("workers", [])
+    personas = {p["id"]: p for p in _items(doc, "personas")}
+    companies = {c["id"]: c for c in _items(doc, "companies")}
+    if not 55 <= len(positions) <= 70:
+        out.append(Finding("PROV-ORG", "$.provisional_organisation.positions", f"about 60 key positions are expected, found {len(positions)}"))
+    if not 35 <= len(workers) <= 45:
+        out.append(Finding("PROV-ORG", "$.provisional_organisation.workers", f"about 40 worker records are expected, found {len(workers)}"))
+    by_id = {p["id"]: p for p in positions}
+    linked: dict[str, str] = {}
+    for i, pos in enumerate(positions):
+        path = f"$.provisional_organisation.positions[{i}]"
+        company = companies.get(pos["company"])
+        if company and company["access_mode"] != "user":
+            out.append(Finding("PROV-ORG", f"{path}.company", "a record-only company has no organisation chart"))
+        if pos["persona"]:
+            persona = personas.get(pos["persona"])
+            if persona and (persona["company"] != pos["company"] or persona["name"] != pos["person"]):
+                out.append(Finding("PROV-ORG", f"{path}.persona", "the persona must be the same person, in the same company"))
+            if pos["persona"] in linked:
+                out.append(Finding("PROV-ORG", f"{path}.persona", f"persona already on position {linked[pos['persona']]}"))
+            linked[pos["persona"]] = pos["id"]
+        parent = by_id.get(pos["reports_to"]) if pos["reports_to"] else None
+        if pos["reports_to"] and parent and parent["company"] != pos["company"]:
+            out.append(Finding("PROV-ORG", f"{path}.reports_to", "a position reports to someone in the same company"))
+        hops, cursor = 0, pos
+        while cursor and cursor["reports_to"] and hops < 50:
+            cursor, hops = by_id.get(cursor["reports_to"]), hops + 1
+        if hops >= 50:
+            out.append(Finding("PROV-ORG", f"{path}.reports_to", "reporting lines contain a cycle"))
+    for missing in sorted(set(personas) - set(linked)):
+        out.append(Finding("PROV-ORG", f"$.personas.{missing}", "every sign-in persona is a position on the organisation chart"))
+    roots: dict[str, int] = {}
+    for pos in positions:
+        if not pos["reports_to"]:
+            roots[pos["company"]] = roots.get(pos["company"], 0) + 1
+    for cid, company in companies.items():
+        if company["access_mode"] != "user":
+            continue
+        if not any(p["company"] == cid for p in positions):
+            out.append(Finding("PROV-ORG", f"$.companies.{cid}", "a user company needs key positions on the chart"))
+        elif roots.get(cid, 0) != 1:
+            out.append(Finding("PROV-ORG", f"$.companies.{cid}", f"needs exactly one top position, has {roots.get(cid, 0)}"))
+    for i, worker in enumerate(workers):
+        company = companies.get(worker["company"])
+        if company and (company["access_mode"] != "user" or company["party_type"] not in CONTRACTOR_TYPES):
+            out.append(Finding("PROV-ORG", f"$.provisional_organisation.workers[{i}].company", "workers belong to a contractor or subcontractor"))
+    return out
+
+
+def _compliance(expiry_day: int) -> str:
+    return "expired" if expiry_day < 0 else ("expiring_30" if expiry_day <= EXPIRING_DAYS else "valid")
+
+
+def _check_spread(items: list[dict], label: str) -> list[Finding]:
+    out = []
+    if not items:
+        return [Finding("PROV-DOCS", label, "no documents")]
+    total = len(items)
+    expired = sum(i["compliance"] == "expired" for i in items) / total
+    expiring = sum(i["compliance"] == "expiring_30" for i in items) / total
+    if not EXPIRED_SHARE[0] <= expired <= EXPIRED_SHARE[1]:
+        out.append(Finding("PROV-DOCS", label, f"about 10% of documents should be expired, {expired:.1%} are"))
+    if not EXPIRING_SHARE[0] <= expiring <= EXPIRING_SHARE[1]:
+        out.append(Finding("PROV-DOCS", label, f"about 15% of documents should expire within {EXPIRING_DAYS} days, {expiring:.1%} do"))
+    return out
+
+
+def check_prov_docs(doc: dict) -> list[Finding]:
+    out: list[Finding] = []
+    section = _prov(doc, "provisional_staff_documents")
+    org = _prov(doc, "provisional_organisation")
+    holders = {p["id"]: p["company"] for p in org.get("positions", [])} | {w["id"]: w["company"] for w in org.get("workers", [])}
+    companies = {c["id"]: c for c in _items(doc, "companies")}
+    staff, firm = section.get("staff_documents", []), section.get("company_documents", [])
+    numbers: dict[str, str] = {}
+    for kind, items, codes in (("staff_documents", staff, PERSON_DOC_CODES), ("company_documents", firm, COMPANY_DOC_CODES)):
+        for i, d in enumerate(items):
+            path = f"$.provisional_staff_documents.{kind}[{i}]"
+            if d["type"] not in codes:
+                out.append(Finding("PROV-DOCS", f"{path}.type", f"{d['type']!r} is not a document code from the staff-documents research"))
+            if d["compliance"] != _compliance(d["expiry_day"]):
+                out.append(Finding("PROV-DOCS", f"{path}.compliance", f"{d['compliance']!r} does not match expiry_day {d['expiry_day']}"))
+            if d["number"] in numbers:
+                out.append(Finding("PROV-DOCS", f"{path}.number", f"number already used at {numbers[d['number']]}"))
+            numbers[d["number"]] = path
+    for i, d in enumerate(staff):
+        if holders.get(d["holder"]) not in (None, d["company"]):
+            out.append(Finding("PROV-DOCS", f"$.provisional_staff_documents.staff_documents[{i}].company", "a document belongs to the holder's employer"))
+    out += _check_spread(staff, "$.provisional_staff_documents.staff_documents")
+    out += _check_spread(firm, "$.provisional_staff_documents.company_documents")
+    for cid, company in companies.items():
+        if company["access_mode"] == "user" and company["party_type"] not in ("escrow_bank", "authority"):
+            if not any(d["company"] == cid and d["type"] == "O-TRADE" for d in firm):
+                out.append(Finding("PROV-DOCS", f"$.companies.{cid}", "every user company has a trade licence record"))
+    docs_by_id = {d["id"]: d for d in staff}
+    cases = section.get("pro_cases", [])
+    if not any(c["status"] == "in_progress" for c in cases):
+        out.append(Finding("PROV-DOCS", "$.provisional_staff_documents.pro_cases", "needs one PRO case in progress"))
+    for i, case in enumerate(cases):
+        path = f"$.provisional_staff_documents.pro_cases[{i}]"
+        target = docs_by_id.get(case["document"])
+        if target is None:
+            continue  # reported by REF
+        if target["company"] != case["company"]:
+            out.append(Finding("PROV-DOCS", f"{path}.document", "a PRO case is for a document of the same company"))
+        if target["compliance"] == "valid":
+            out.append(Finding("PROV-DOCS", f"{path}.document", "a PRO case is for a document that is expiring or expired"))
+        persona = next((p for p in _items(doc, "personas") if p["id"] == case["shared_by"]), None)
+        if persona and persona["company"] != case["company"]:
+            out.append(Finding("PROV-DOCS", f"{path}.shared_by", "shared by someone in the same company"))
+        order = {"done": 0, "in_progress": 1, "pending": 2}
+        ranks = [order[s["status"]] for s in case["steps"]]
+        if ranks != sorted(ranks):
+            out.append(Finding("PROV-DOCS", f"{path}.steps", "steps run in order: done, then in_progress, then pending"))
+        if case["status"] == "in_progress" and all(r == 0 for r in ranks):
+            out.append(Finding("PROV-DOCS", f"{path}.status", "a case in progress has an open step"))
+    return out
+
+
+def check_prov_approvals(doc: dict) -> list[Finding]:
+    out: list[Finding] = []
+    section = _prov(doc, "provisional_approvals")
+    approvals, inspections = section.get("approvals", []), section.get("authority_inspections", [])
+    companies = {c["id"]: c for c in _items(doc, "companies")}
+    permits = {p["id"]: p for p in _items(doc, "permits")}
+    by_id = {a["id"]: a for a in approvals}
+    required = {"DXB-07", "DXB-08", "DXB-09", "DXB-10", "DXB-16", "DXB-17", "DXB-25", "DXB-26"}
+    for missing in sorted(required - {a["register_id"] for a in approvals}):
+        out.append(Finding("PROV-APPROVAL", "$.provisional_approvals.approvals", f"the Dubai trail needs register item {missing}"))
+    for i, a in enumerate(approvals):
+        path = f"$.provisional_approvals.approvals[{i}]"
+        authority, applicant = companies.get(a["authority_company"]), companies.get(a["applicant_company"])
+        if authority and authority["party_type"] != "authority":
+            out.append(Finding("PROV-APPROVAL", f"{path}.authority_company", "must be an authority"))
+        if applicant:
+            if a["stage"] == "design" and applicant["party_type"] not in CONSULTANT_TYPES:
+                out.append(Finding("PROV-APPROVAL", f"{path}.applicant_company", "design approvals are obtained by the consultant"))
+            if a["applicant_role"] == "contractor" and applicant["party_type"] != "main_contractor":
+                out.append(Finding("PROV-APPROVAL", f"{path}.applicant_company", "a contractor applicant is a main contractor"))
+            if a["stage"] != "design" and a["applicant_role"] != "contractor":
+                out.append(Finding("PROV-APPROVAL", f"{path}.applicant_role", "permits and inspections are requested by the contractor"))
+        if a["status"] == "pending" and a["decided_day"] is not None:
+            out.append(Finding("PROV-APPROVAL", f"{path}.decided_day", "a pending approval has no decision day"))
+        if a["status"] != "pending" and (a["decided_day"] is None or a["decided_day"] < a["submitted_day"]):
+            out.append(Finding("PROV-APPROVAL", f"{path}.decided_day", "a decided approval has a decision day on or after submission"))
+        for ref in a["prerequisites"]:
+            pre = by_id.get(ref)
+            if pre and (pre["status"] != "approved" or pre["decided_day"] is None or a["decided_day"] is None or pre["decided_day"] > a["decided_day"]):
+                if not (a["status"] == "failed" and pre["status"] == "approved"):
+                    out.append(Finding("PROV-APPROVAL", f"{path}.prerequisites", f"{ref} must be approved before this one is decided"))
+        permit = permits.get(a["permit"]) if a["permit"] else None
+        if permit and permit["authority_company"] != a["authority_company"]:
+            out.append(Finding("PROV-APPROVAL", f"{path}.permit", "the permit record is from the same authority"))
+        if a["register_id"] in ("DXB-25", "DXB-26"):
+            stamp_types = {companies[c["company"]]["party_type"] for c in _items(doc, "personas") if c["id"] in a["stamped_by"]}
+            if not (stamp_types & {"main_contractor"} and stamp_types & CONSULTANT_TYPES):
+                out.append(Finding("PROV-APPROVAL", f"{path}.stamped_by", "an inspection request is stamped by the contractor and the consultant"))
+    design = [a for a in approvals if a["stage"] == "design" and a["decided_day"] is not None]
+    later = [a for a in approvals if a["stage"] != "design"]
+    if design and later and max(a["decided_day"] for a in design) >= min(a["submitted_day"] for a in later):
+        out.append(Finding("PROV-APPROVAL", "$.provisional_approvals.approvals", "design approvals are decided before any permit or inspection is requested"))
+    if len(inspections) != 2 or {i["outcome"] for i in inspections} != {"pass", "fail"}:
+        out.append(Finding("PROV-APPROVAL", "$.provisional_approvals.authority_inspections", "needs exactly two authority inspections, one passed and one failed"))
+    for i, ins in enumerate(inspections):
+        path = f"$.provisional_approvals.authority_inspections[{i}]"
+        approval = by_id.get(ins["approval"])
+        if approval:
+            if approval["authority_company"] != ins["authority_company"]:
+                out.append(Finding("PROV-APPROVAL", f"{path}.authority_company", "the inspection is by the authority of its approval"))
+            if (ins["outcome"] == "fail") != (approval["status"] == "failed"):
+                out.append(Finding("PROV-APPROVAL", f"{path}.approval", "a failed inspection belongs to a failed approval and a passed one does not"))
+        if not ins["scheduled_day"] == ins["inspected_day"] <= 0 or ins["report_uploaded_day"] < ins["inspected_day"]:
+            out.append(Finding("PROV-APPROVAL", path, "an inspection is held on its booked day, in the past, and its report is uploaded afterwards"))
+        if ins["outcome"] == "fail" and not ins["comments"]:
+            out.append(Finding("PROV-APPROVAL", f"{path}.comments", "a failed inspection carries the authority's comments"))
+        if ins["outcome"] == "pass" and ins["comments"]:
+            out.append(Finding("PROV-APPROVAL", f"{path}.comments", "a passed inspection has no open comments"))
+        for j, comment in enumerate(ins["comments"]):
+            if comment["status"] == "open" and comment["due_day"] < ins["inspected_day"]:
+                out.append(Finding("PROV-APPROVAL", f"{path}.comments[{j}].due_day", "a comment is due after the inspection"))
+    return out
+
+
+def _share(value: float) -> float:
+    return round(value, 1)
+
+
+def check_prov_tender(doc: dict) -> list[Finding]:
+    out: list[Finding] = []
+    tender = _prov(doc, "provisional_tender").get("tender")
+    if not tender:
+        return [Finding("PROV-TENDER", "$.provisional_tender", "the demo needs a completed tender")]
+    base = "$.provisional_tender.tender"
+    contracts = {c["id"]: c for c in _items(doc, "contracts")}
+    companies = {c["id"]: c for c in _items(doc, "companies")}
+    personas = {p["id"]: p for p in _items(doc, "personas")}
+    start_day = doc["project"]["start_day"]
+    chain = [tender["issued_day"], tender["clarification_deadline_day"], tender["bid_deadline_day"], tender["bids_opened_day"],
+             tender["evaluation_complete_day"], tender["owner_approval_day"], tender["award_day"], start_day]
+    if any(a >= b for a, b in zip(chain, chain[1:], strict=False)):
+        out.append(Finding("PROV-TENDER", base, "dates run in order: issued, clarifications close, bids due, bids opened (after the deadline), evaluation, owner approval, award, project start"))
+    if tender["technical_weight"] + tender["commercial_weight"] != 100:
+        out.append(Finding("PROV-TENDER", f"{base}.technical_weight", "weights add up to 100"))
+    for j, addendum in enumerate(tender["addenda"]):
+        if not tender["issued_day"] < addendum["day"] < tender["bid_deadline_day"]:
+            out.append(Finding("PROV-TENDER", f"{base}.addenda[{j}].day", "addenda are issued while the tender is open"))
+    bidders = {b["id"]: b for b in tender["bidders"]}
+    if len(bidders) != 3:
+        out.append(Finding("PROV-TENDER", f"{base}.bidders", "three bidders have distinct ids"))
+    compliant = [b for b in tender["bidders"] if b["status"] != "rejected_non_compliant"]
+    lowest = min((b["price_aed"] for b in compliant), default=None)
+    ranked = sorted(compliant, key=lambda b: -(b["total_score"] or 0))
+    for j, b in enumerate(tender["bidders"]):
+        path = f"{base}.bidders[{j}]"
+        if b["status"] == "rejected_non_compliant":
+            if b["commercial_score"] is not None or b["total_score"] is not None or b["rank"] is not None:
+                out.append(Finding("PROV-TENDER", path, "a non-compliant bid is not scored or ranked"))
+            continue
+        if lowest and b["commercial_score"] is not None and abs(b["commercial_score"] - _share(100 * lowest / b["price_aed"])) > 0.1:
+            out.append(Finding("PROV-TENDER", f"{path}.commercial_score", "commercial score is 100 times the lowest compliant price over this price"))
+        expected_total = (tender["technical_weight"] * b["technical_score"] + tender["commercial_weight"] * (b["commercial_score"] or 0)) / 100
+        if b["total_score"] is None or abs(b["total_score"] - expected_total) > 0.1:
+            out.append(Finding("PROV-TENDER", f"{path}.total_score", f"total score should be {expected_total:.1f} from the weights"))
+        if b["rank"] != ranked.index(b) + 1:
+            out.append(Finding("PROV-TENDER", f"{path}.rank", "rank follows the total score"))
+        if b["company"] is not None and b["id"] != tender["award"]["bidder"]:
+            out.append(Finding("PROV-TENDER", f"{path}.company", "only the winner is a company on the project; losing bidders never join it"))
+    existing = {"".join(_tokens(fold(c["name"]))) for c in companies.values()}
+    for j, b in enumerate(tender["bidders"]):
+        if b["company"] is None and "".join(_tokens(fold(b["name"]))) in existing:
+            out.append(Finding("PROV-TENDER", f"{base}.bidders[{j}].name", "a losing bidder is not a company of the project"))
+    rec, award, decision = tender["recommendation"], tender["award"], tender["owner_decision"]
+    if ranked and rec["bidder"] != ranked[0]["id"]:
+        out.append(Finding("PROV-TENDER", f"{base}.recommendation.bidder", "the consultant recommends the top-ranked bidder"))
+    winner = bidders.get(award["bidder"])
+    if award["bidder"] != rec["bidder"] or decision["outcome"] != "approved":
+        out.append(Finding("PROV-TENDER", f"{base}.award", "the award follows the recommendation and the owner's approval"))
+    if winner:
+        if winner["company"] != award["company"]:
+            out.append(Finding("PROV-TENDER", f"{base}.award.company", "the awarded company is the winning bidder"))
+        if winner["price_aed"] != award["price_aed"]:
+            out.append(Finding("PROV-TENDER", f"{base}.award.price_aed", "the awarded price is the winning bid"))
+    contract = contracts.get(award["contract"])
+    if contract:
+        if contract["kind"] != "main_contract" or set(contract["parties"]) != {award["company"], next((c["id"] for c in companies.values() if c["party_type"] == "developer"), "")}:
+            out.append(Finding("PROV-TENDER", f"{base}.award.contract", "the award creates the main contract between the developer and the winner"))
+        if contract["amount_aed"] != award["price_aed"]:
+            out.append(Finding("PROV-TENDER", f"{base}.award.contract", "the contract value equals the awarded price"))
+    if award["day"] != tender["award_day"] or decision["day"] != tender["owner_approval_day"] or rec["day"] != tender["evaluation_complete_day"]:
+        out.append(Finding("PROV-TENDER", base, "the recommendation, approval and award days match the tender dates"))
+    runner, approver = personas.get(rec["recommended_by"]), personas.get(decision["decided_by"])
+    if runner and runner["company"] != tender["run_by_company"]:
+        out.append(Finding("PROV-TENDER", f"{base}.recommendation.recommended_by", "the consultant running the tender recommends"))
+    if approver and companies.get(approver["company"], {}).get("party_type") != "developer":
+        out.append(Finding("PROV-TENDER", f"{base}.owner_decision.decided_by", "the owner decides"))
+    return out
+
+
+def check_prov_variations(doc: dict) -> list[Finding]:
+    out: list[Finding] = []
+    section = _prov(doc, "provisional_variations")
+    variations, commercial = section.get("variations", []), section.get("variation_commercial", [])
+    eots, deviations = section.get("eot_claims", []), section.get("deviations", [])
+    contracts = {c["id"]: c for c in _items(doc, "contracts")}
+    priced = {c["variation"]: c for c in commercial}
+    if len(priced) != len(commercial):
+        out.append(Finding("PROV-VARIATION", "$.provisional_variations.variation_commercial", "one commercial record per variation"))
+    for i, v in enumerate(variations):
+        path = f"$.provisional_variations.variations[{i}]"
+        contract = contracts.get(v["contract"])
+        if contract and contract["kind"] != "main_contract":
+            out.append(Finding("PROV-VARIATION", f"{path}.contract", "R1 variations are on the main contract"))
+        if v["has_cost"] != (v["id"] in priced):
+            out.append(Finding("PROV-VARIATION", f"{path}.has_cost", "has_cost is true exactly when a commercial record exists"))
+        if v["time_effect_days_assessed"] > v["time_effect_days_claimed"]:
+            out.append(Finding("PROV-VARIATION", f"{path}.time_effect_days_assessed", "the assessed days are not more than the claimed days"))
+        if v["time_effect_days_claimed"] > 0 and not v["affects_completion"]:
+            out.append(Finding("PROV-VARIATION", f"{path}.affects_completion", "a time effect means the completion date is affected"))
+        if v["status"] == "awaiting_owner":
+            if not v["owner_approval_required"] or v["decided_day"] is not None or v["awaiting_owner_since_day"] is None or v["awaiting_owner_since_day"] > 0:
+                out.append(Finding("PROV-VARIATION", path, "a variation awaiting the owner needs the owner step, no decision yet and a past start day"))
+        elif v["awaiting_owner_since_day"] is not None:
+            out.append(Finding("PROV-VARIATION", f"{path}.awaiting_owner_since_day", "only a variation awaiting the owner has a start day"))
+        if v["status"] == "approved" and (v["decided_by"] is None or v["decided_day"] is None):
+            out.append(Finding("PROV-VARIATION", path, "an approved variation records who decided and when"))
+        for field in ("title",):
+            if "AED" in v[field] or re.search(r"\d{4,}", v[field]):
+                out.append(Finding("PROV-VARIATION", f"{path}.{field}", "no money in text (L-039)"))
+    for i, c in enumerate(commercial):
+        path = f"$.provisional_variations.variation_commercial[{i}]"
+        variation = next((v for v in variations if v["id"] == c["variation"]), None)
+        if variation is None:
+            continue  # reported by REF
+        if variation["contract"] != c["contract"]:
+            out.append(Finding("PROV-VARIATION", f"{path}.contract", "the commercial record is on the variation's contract"))
+        if (c["approved_aed"] is not None) != (variation["status"] == "approved"):
+            out.append(Finding("PROV-VARIATION", f"{path}.approved_aed", "an approved value exists exactly for an approved variation"))
+        if c["approved_aed"] is not None and c["approved_aed"] > c["quoted_aed"]:
+            out.append(Finding("PROV-VARIATION", f"{path}.approved_aed", "the approved value is not above the quoted value"))
+    for i, e in enumerate(eots):
+        path = f"$.provisional_variations.eot_claims[{i}]"
+        variation = next((v for v in variations if v["id"] == e["variation"]), None)
+        if variation and e["days_decided"] != variation["time_effect_days_assessed"]:
+            out.append(Finding("PROV-VARIATION", f"{path}.days_decided", "the granted days match the variation's assessed days"))
+        if e["days_decided"] > e["days_claimed"] or (e["status"] == "granted") != (e["decided_day"] is not None):
+            out.append(Finding("PROV-VARIATION", path, "granted days are not above the claim, and a granted claim has a decision day"))
+    if not any(v["cause"] == "delay_weather" and v["status"] == "approved" for v in variations) or not eots:
+        out.append(Finding("PROV-VARIATION", "$.provisional_variations", "needs a variation after a heavy-rain stoppage, with its EOT claim"))
+    if sum(v["status"] == "awaiting_owner" for v in variations) != 1:
+        out.append(Finding("PROV-VARIATION", "$.provisional_variations.variations", "needs exactly one variation awaiting the owner's approval"))
+    if len(variations) != 2:
+        out.append(Finding("PROV-VARIATION", "$.provisional_variations.variations", "the demo shows two variations"))
+    if len(deviations) < 1:
+        out.append(Finding("PROV-VARIATION", "$.provisional_variations.deviations", "needs a specification deviation"))
+    for i, d in enumerate(deviations):
+        path = f"$.provisional_variations.deviations[{i}]"
+        if d["severity"] != "minor" and not d["owner_approval_required"]:
+            out.append(Finding("PROV-VARIATION", f"{path}.owner_approval_required", "a major or critical deviation reaches the owner (L-045)"))
+        if d["status"] == "decided" and d["decision"] is None:
+            out.append(Finding("PROV-VARIATION", f"{path}.decision", "a decided deviation has a decision"))
+        if d["status"] != "decided" and d["decision"] is not None:
+            out.append(Finding("PROV-VARIATION", f"{path}.decision", "an open deviation has no decision yet"))
+    return out
+
+
+def _matches(item: dict, cond: dict) -> bool:
+    value = item.get(cond["field"])
+    if cond["op"] == "eq":
+        return value == cond["value"]
+    if not isinstance(value, int) or isinstance(value, bool):
+        return False
+    return value >= cond["value"] if cond["op"] == "gte" else value <= cond["value"]
+
+
+def check_prov_assistant(doc: dict) -> list[Finding]:
+    """L-048: each sample question is re-run against the dataset, so the expected answer cannot drift."""
+    out: list[Finding] = []
+    questions = _prov(doc, "provisional_assistant").get("questions", [])
+    personas = {p["id"]: p for p in _items(doc, "personas")}
+    if not any(q["answer_kind"] == "nothing_recorded" for q in questions):
+        out.append(Finding("PROV-ASSISTANT", "$.provisional_assistant.questions", "needs a question whose honest answer is that nothing is recorded"))
+    for i, q in enumerate(questions):
+        path = f"$.provisional_assistant.questions[{i}]"
+        collection = _provisional_collection(doc, q["query"]["collection"])
+        if collection is None:
+            out.append(Finding("PROV-ASSISTANT", f"{path}.query.collection", f"unknown collection {q['query']['collection']!r}"))
+            continue
+        hits = [item for item in collection if all(_matches(item, c) for c in q["query"]["where"])]
+        if sorted(item["id"] for item in hits) != sorted(q["expected_ids"]):
+            out.append(Finding("PROV-ASSISTANT", f"{path}.expected_ids", f"the query returns {sorted(item['id'] for item in hits)}, not {sorted(q['expected_ids'])}"))
+        answer = q["expected_answer"]
+        if (q["answer_kind"] == "nothing_recorded") != (not q["expected_ids"]):
+            out.append(Finding("PROV-ASSISTANT", f"{path}.answer_kind", "nothing_recorded exactly when no record matches"))
+        if q["answer_kind"] == "nothing_recorded" and not ("no " in answer.lower() and "recorded" in answer.lower()):
+            out.append(Finding("PROV-ASSISTANT", f"{path}.expected_answer", "an empty answer says plainly that nothing is recorded"))
+        if "AED" in answer or re.search(r"\d{5,}", answer):
+            out.append(Finding("PROV-ASSISTANT", f"{path}.expected_answer", "expected answers carry no money (L-039)"))
+        if len(hits) > 5:
+            if str(len(hits)) not in answer:
+                out.append(Finding("PROV-ASSISTANT", f"{path}.expected_answer", f"a long list states its count ({len(hits)})"))
+        else:
+            for item in hits:
+                code = item.get("number") or item.get("ref")
+                if code and code not in answer:
+                    out.append(Finding("PROV-ASSISTANT", f"{path}.expected_answer", f"the answer names {code}"))
+        if q["query"]["collection"] == "staff_documents":
+            asker = personas.get(q["asker"], {})
+            if not any(c["field"] == "company" and c["op"] == "eq" and c["value"] == asker.get("company") for c in q["query"]["where"]):
+                out.append(Finding("PROV-ASSISTANT", f"{path}.query", "staff documents are private to the employer: the query is limited to the asker's own company (L-046)"))
+    return out
+
+
+PROVISIONAL_RULES = (check_prov_names, check_prov_org, check_prov_docs, check_prov_approvals, check_prov_tender,
+                     check_prov_variations, check_prov_assistant)
+
+
 def check_seed(doc: dict, schema: dict, deny_names: list[str]) -> list[Finding]:
     """Run every rule. Structural rules stop the run early because the rest assume the shapes."""
     findings = check_sync(schema) + validate_schema(doc, schema)
     findings += check_text(doc) + check_email(doc) + check_deny(doc, deny_names)
     if any(f.rule == "SCHEMA" for f in findings):
         return findings
-    findings += check_unique(doc) + check_refs(doc)
+    findings += check_unique(doc) + check_refs(doc) + check_prov_refs(doc) + check_ident(doc)
     if any(f.rule in ("UNIQUE", "REF") for f in findings):
         return findings
-    return findings + check_party(doc) + check_story(doc) + check_money(doc)
+    findings += check_party(doc) + check_reference_set(doc) + check_story(doc) + check_money(doc)
+    for rule in PROVISIONAL_RULES:
+        findings += rule(doc)
+    return findings
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -913,6 +1517,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"\n{len(findings)} finding(s) in {args.dir}", file=sys.stderr)
         return 1
     counts = ", ".join(f"{len(doc[c])} {c}" for c in ("companies", "personas", "submittals", "rfis", "tasks", "blockers"))
+    counts += f", {len(doc['provisional_organisation']['positions'])} positions, {len(doc['provisional_staff_documents']['staff_documents'])} staff documents"
     print(f"OK: demo seed in {args.dir} passes every rule ({counts})")
     return 0
 

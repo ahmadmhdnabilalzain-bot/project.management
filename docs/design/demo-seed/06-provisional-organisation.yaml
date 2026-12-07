@@ -1,0 +1,109 @@
+# PROVISIONAL (field names may change when the staff-documents and organisation-chart designs land).
+# Key positions for the project organisation chart (L-046) and worker records (L-026).
+# A position with a persona is someone a visitor can sign in as; the rest are named people only.
+# Workers are records only: they never sign in. All names are fictional.
+provisional_organisation:
+  positions:
+    - {id: 'pos-dev-sponsor', company: 'dev-cedar-plateau', department: 'Executive', title: 'Executive sponsor', person: 'Delphine Fairweather', persona: null, reports_to: null}
+    - {id: 'pos-dev-director', company: 'dev-cedar-plateau', department: 'Project management', title: 'Development director', person: 'Sami Al-Rahmani', persona: 'u-sami', reports_to: 'pos-dev-sponsor'}
+    - {id: 'pos-dev-pm', company: 'dev-cedar-plateau', department: 'Project management', title: 'Client project manager', person: 'Nadia Voss', persona: 'u-nadia', reports_to: 'pos-dev-director'}
+    - {id: 'pos-dev-eng', company: 'dev-cedar-plateau', department: 'Technical', title: 'Client technical engineer', person: 'Kasimir Quayle', persona: null, reports_to: 'pos-dev-pm'}
+    - {id: 'pos-dev-contracts', company: 'dev-cedar-plateau', department: 'Contracts', title: 'Contracts and legal manager', person: 'Rania Castellan', persona: null, reports_to: 'pos-dev-director'}
+    - {id: 'pos-dev-finance', company: 'dev-cedar-plateau', department: 'Finance', title: 'Finance manager', person: 'Yasmin Novakovic', persona: null, reports_to: 'pos-dev-sponsor'}
+    - {id: 'pos-dev-dc', company: 'dev-cedar-plateau', department: 'Document control', title: 'Document controller', person: 'Fadi Yorke', persona: null, reports_to: 'pos-dev-pm'}
+    - {id: 'pos-pmc-director', company: 'pmc-northgate', department: 'Project management', title: 'PMC project director', person: 'Tariq Bondarenko', persona: 'u-tariq', reports_to: null}
+    - {id: 'pos-pmc-pm', company: 'pmc-northgate', department: 'Project management', title: 'PMC project manager', person: 'Mei-Lin Okafor', persona: 'u-mei', reports_to: 'pos-pmc-director'}
+    - {id: 'pos-pmc-planner', company: 'pmc-northgate', department: 'Planning', title: 'Programme and planning manager', person: 'Mira Karimi', persona: null, reports_to: 'pos-pmc-pm'}
+    - {id: 'pos-pmc-cost', company: 'pmc-northgate', department: 'Cost control', title: 'Cost controller', person: 'Ursula Volkov', persona: null, reports_to: 'pos-pmc-pm'}
+    - {id: 'pos-pqs-lead', company: 'qs-brasswell', department: 'Cost and contracts', title: 'Lead quantity surveyor', person: 'Hana Petrovic', persona: 'u-hana', reports_to: null}
+    - {id: 'pos-pqs-qs', company: 'qs-brasswell', department: 'Cost and contracts', title: 'Quantity surveyor', person: 'Rashid Lindqvist', persona: 'u-rashid', reports_to: 'pos-pqs-lead'}
+    - {id: 'pos-arc-principal', company: 'lead-alder-finch', department: 'Design', title: 'Principal in charge', person: 'Cormac Hosseini', persona: null, reports_to: null}
+    - {id: 'pos-arc-design', company: 'lead-alder-finch', department: 'Design', title: 'Design manager', person: 'Anouk Farouk', persona: 'u-anouk', reports_to: 'pos-arc-principal'}
+    - {id: 'pos-arc-architect', company: 'lead-alder-finch', department: 'Design', title: 'Senior architect', person: 'Janine Thorne', persona: null, reports_to: 'pos-arc-design'}
+    - {id: 'pos-arc-dc', company: 'lead-alder-finch', department: 'Document control', title: 'Document controller', person: 'Yusuf Takahashi', persona: 'u-yusuf', reports_to: 'pos-arc-design'}
+    - {id: 'pos-str-lead', company: 'struct-ridgeline', department: 'Structural design', title: 'Lead structural engineer', person: 'Ines Calderon', persona: 'u-ines', reports_to: null}
+    - {id: 'pos-str-dc', company: 'struct-ridgeline', department: 'Document control', title: 'Document controller', person: 'Brahim Adeyemi', persona: 'u-brahim', reports_to: 'pos-str-lead'}
+    - {id: 'pos-mepc-principal', company: 'mepc-cobalt-grove', department: 'MEP design', title: 'Principal MEP engineer', person: 'Rurik Eastwood', persona: null, reports_to: null}
+    - {id: 'pos-mepc-design', company: 'mepc-cobalt-grove', department: 'MEP design', title: 'MEP design manager', person: 'Corin Abernathy', persona: 'u-corin', reports_to: 'pos-mepc-principal'}
+    - {id: 'pos-mepc-resident', company: 'mepc-cobalt-grove', department: 'MEP supervision', title: 'Resident MEP engineer', person: 'Yusra Pemberton', persona: null, reports_to: 'pos-mepc-principal'}
+    - {id: 'pos-mepc-dc', company: 'mepc-cobalt-grove', department: 'Document control', title: 'Document controller', person: 'Leyla Shevchenko', persona: 'u-leyla', reports_to: 'pos-mepc-design'}
+    - {id: 'pos-sup-resident', company: 'sup-keystone', department: 'Supervision', title: 'Resident engineer', person: 'Ibrahim Novak', persona: 'u-ibrahim', reports_to: null}
+    - {id: 'pos-sup-civil', company: 'sup-keystone', department: 'Supervision', title: 'Civil and structural inspector', person: 'Salma Reyes', persona: 'u-salma', reports_to: 'pos-sup-resident'}
+    - {id: 'pos-sup-mep', company: 'sup-keystone', department: 'Supervision', title: 'MEP inspector', person: 'Fergus Brennan', persona: null, reports_to: 'pos-sup-resident'}
+    - {id: 'pos-sup-dc', company: 'sup-keystone', department: 'Document control', title: 'Document controller', person: 'Margit Montrose', persona: null, reports_to: 'pos-sup-resident'}
+    - {id: 'pos-gc-director', company: 'gc-ironbark', department: 'Management', title: 'Project director', person: 'Uma Ximenes', persona: null, reports_to: null}
+    - {id: 'pos-gc-pm', company: 'gc-ironbark', department: 'Management', title: 'Project manager', person: 'Faris Delacroix', persona: 'u-faris', reports_to: 'pos-gc-director'}
+    - {id: 'pos-gc-cm', company: 'gc-ironbark', department: 'Construction', title: 'Construction manager', person: 'Beatrix Jovanovic', persona: null, reports_to: 'pos-gc-pm'}
+    - {id: 'pos-gc-planner', company: 'gc-ironbark', department: 'Planning', title: 'Planning engineer', person: 'Omar Whitfield', persona: 'u-omar', reports_to: 'pos-gc-pm'}
+    - {id: 'pos-gc-qs', company: 'gc-ironbark', department: 'Commercial', title: 'Quantity surveyor', person: 'Ignatius Uddin', persona: null, reports_to: 'pos-gc-pm'}
+    - {id: 'pos-gc-qaqc', company: 'gc-ironbark', department: 'Quality', title: 'QA/QC engineer', person: 'Dina Karlsson', persona: 'u-dina', reports_to: 'pos-gc-pm'}
+    - {id: 'pos-gc-hse', company: 'gc-ironbark', department: 'HSE', title: 'HSE manager', person: 'Philippa Greco', persona: null, reports_to: 'pos-gc-pm'}
+    - {id: 'pos-gc-surveyor', company: 'gc-ironbark', department: 'Site engineering', title: 'Surveyor', person: 'Wendell Salazar', persona: null, reports_to: 'pos-gc-cm'}
+    - {id: 'pos-gc-dc', company: 'gc-ironbark', department: 'Document control', title: 'Document controller', person: 'Dmitri Dunmore', persona: null, reports_to: 'pos-gc-pm'}
+    - {id: 'pos-gc-store', company: 'gc-ironbark', department: 'Stores', title: 'Storekeeper', person: 'Moussa Ferreira', persona: 'u-moussa', reports_to: 'pos-gc-cm'}
+    - {id: 'pos-gc-siteeng', company: 'gc-ironbark', department: 'Site engineering', title: 'Site engineer', person: 'Kiara Oyelowo', persona: null, reports_to: 'pos-gc-cm'}
+    - {id: 'pos-mep-pm', company: 'mep-palmcool', department: 'Management', title: 'MEP project manager', person: 'Reema Fitzgerald', persona: 'u-reema', reports_to: null}
+    - {id: 'pos-mep-siteeng', company: 'mep-palmcool', department: 'Site engineering', title: 'MEP site engineer', person: 'Tomas Haddad', persona: 'u-tomas', reports_to: 'pos-mep-pm'}
+    - {id: 'pos-mep-qaqc', company: 'mep-palmcool', department: 'Quality', title: 'MEP QA/QC engineer', person: 'Soren Ashworth', persona: null, reports_to: 'pos-mep-pm'}
+    - {id: 'pos-mep-hse', company: 'mep-palmcool', department: 'HSE', title: 'HSE officer', person: 'Anders Lamont', persona: null, reports_to: 'pos-mep-pm'}
+    - {id: 'pos-mep-dc', company: 'mep-palmcool', department: 'Document control', title: 'Document controller', person: 'Hedda Winslow', persona: null, reports_to: 'pos-mep-pm'}
+    - {id: 'pos-sentinel-vision-pm', company: 'nsc-sentinel-vision', department: 'Management', title: 'Subcontract project manager', person: 'Lucia Mbeki', persona: 'u-lucia', reports_to: null}
+    - {id: 'pos-sentinel-vision-foreman', company: 'nsc-sentinel-vision', department: 'Site', title: 'Foreman', person: 'Zaid Oyelaran', persona: 'u-zaid', reports_to: 'pos-sentinel-vision-pm'}
+    - {id: 'pos-sentinel-vision-eng', company: 'nsc-sentinel-vision', department: 'Site engineering', title: 'Site engineer', person: 'Petra Sandoval', persona: 'u-petra', reports_to: 'pos-sentinel-vision-pm'}
+    - {id: 'pos-meadowlark-ceilings-pm', company: 'dom-meadowlark-ceilings', department: 'Management', title: 'Subcontract project manager', person: 'Karim Ostrowski', persona: 'u-karim', reports_to: null}
+    - {id: 'pos-meadowlark-ceilings-foreman', company: 'dom-meadowlark-ceilings', department: 'Site', title: 'Foreman', person: 'Joon Abdullah', persona: 'u-joon', reports_to: 'pos-meadowlark-ceilings-pm'}
+    - {id: 'pos-emberline-fire-pm', company: 'dom-emberline-fire', department: 'Management', title: 'Subcontract project manager', person: 'Hamid Rousseau', persona: 'u-hamid', reports_to: null}
+    - {id: 'pos-emberline-fire-foreman', company: 'dom-emberline-fire', department: 'Site', title: 'Foreman', person: 'Ilse Mwangi', persona: 'u-ilse', reports_to: 'pos-emberline-fire-pm'}
+    - {id: 'pos-quillon-hvac-pm', company: 'dom-quillon-hvac', department: 'Management', title: 'Subcontract project manager', person: 'Dario Kowalczyk', persona: 'u-dario', reports_to: null}
+    - {id: 'pos-quillon-hvac-foreman', company: 'dom-quillon-hvac', department: 'Site', title: 'Foreman', person: 'Nuru Castellanos', persona: 'u-nuru', reports_to: 'pos-quillon-hvac-pm'}
+    - {id: 'pos-bluewren-plumbing-pm', company: 'dom-bluewren-plumbing', department: 'Management', title: 'Subcontract project manager', person: 'Selim Ivanova', persona: 'u-selim', reports_to: null}
+    - {id: 'pos-bluewren-plumbing-foreman', company: 'dom-bluewren-plumbing', department: 'Site', title: 'Foreman', person: 'Tamsin Boateng', persona: 'u-tamsin', reports_to: 'pos-bluewren-plumbing-pm'}
+    - {id: 'pos-amberfield-boards-pm', company: 'dom-amberfield-boards', department: 'Management', title: 'Subcontract project manager', person: 'Rafael Lindgren', persona: 'u-rafael', reports_to: null}
+    - {id: 'pos-amberfield-boards-foreman', company: 'dom-amberfield-boards', department: 'Site', title: 'Foreman', person: 'Yara Papadakis', persona: 'u-yara', reports_to: 'pos-amberfield-boards-pm'}
+    - {id: 'pos-skyhollow-lifts-pm', company: 'nsc-skyhollow-lifts', department: 'Management', title: 'Subcontract project manager', person: 'Emeka Halvorsen', persona: 'u-emeka', reports_to: null}
+    - {id: 'pos-skyhollow-lifts-foreman', company: 'nsc-skyhollow-lifts', department: 'Site', title: 'Foreman', person: 'Bettina Quraishi', persona: 'u-bettina', reports_to: 'pos-skyhollow-lifts-pm'}
+    - {id: 'pos-glasswing-facade-pm', company: 'dom-glasswing-facade', department: 'Management', title: 'Subcontract project manager', person: 'Anselm Dragomir', persona: 'u-anselm', reports_to: null}
+    - {id: 'pos-glasswing-facade-foreman', company: 'dom-glasswing-facade', department: 'Site', title: 'Foreman', person: 'Farida Nakamura', persona: 'u-farida', reports_to: 'pos-glasswing-facade-pm'}
+    - {id: 'pos-tidemark-wp-pm', company: 'dom-tidemark-wp', department: 'Management', title: 'Subcontract project manager', person: 'Oskar Mahfouz', persona: 'u-oskar', reports_to: null}
+    - {id: 'pos-tidemark-wp-foreman', company: 'dom-tidemark-wp', department: 'Site', title: 'Foreman', person: 'Wanjiru Eriksson', persona: 'u-wanjiru', reports_to: 'pos-tidemark-wp-pm'}
+  workers:
+    - {id: 'wrk-001', company: 'gc-ironbark', trade: 'Mason', person: 'Otto Ibarra'}
+    - {id: 'wrk-002', company: 'gc-ironbark', trade: 'Mason', person: 'Wilhelm Tanaka'}
+    - {id: 'wrk-003', company: 'gc-ironbark', trade: 'Carpenter', person: 'Darius Fischer'}
+    - {id: 'wrk-004', company: 'gc-ironbark', trade: 'Carpenter', person: 'Katya Rinaldi'}
+    - {id: 'wrk-005', company: 'gc-ironbark', trade: 'Steel fixer', person: 'Saskia Cortez'}
+    - {id: 'wrk-006', company: 'gc-ironbark', trade: 'Steel fixer', person: 'Zora Nightingale'}
+    - {id: 'wrk-007', company: 'gc-ironbark', trade: 'General labourer', person: 'Gideon Zielinski'}
+    - {id: 'wrk-008', company: 'gc-ironbark', trade: 'General labourer', person: 'Noor Kingsley'}
+    - {id: 'wrk-009', company: 'gc-ironbark', trade: 'Tower crane operator', person: 'Ulrich Vasquez'}
+    - {id: 'wrk-010', company: 'gc-ironbark', trade: 'Rigger', person: 'Bastian Haddad'}
+    - {id: 'wrk-011', company: 'mep-palmcool', trade: 'Electrician', person: 'Iris Sorensen'}
+    - {id: 'wrk-012', company: 'mep-palmcool', trade: 'Electrician', person: 'Pavel Eklund'}
+    - {id: 'wrk-013', company: 'mep-palmcool', trade: 'Pipefitter', person: 'Yannick Popescu'}
+    - {id: 'wrk-014', company: 'mep-palmcool', trade: 'Pipefitter', person: 'Farah Bellamy'}
+    - {id: 'wrk-015', company: 'mep-palmcool', trade: 'General labourer', person: 'Mustafa Maddox'}
+    - {id: 'wrk-016', company: 'mep-palmcool', trade: 'General labourer', person: 'Ulla Yardley'}
+    - {id: 'wrk-017', company: 'dom-emberline-fire', trade: 'Fire systems technician', person: 'Bruno Jorgensen'}
+    - {id: 'wrk-018', company: 'dom-emberline-fire', trade: 'Fire systems technician', person: 'Ingrid Ulloa'}
+    - {id: 'wrk-019', company: 'dom-emberline-fire', trade: 'Fire systems technician', person: 'Prisha Gutierrez'}
+    - {id: 'wrk-020', company: 'dom-quillon-hvac', trade: 'HVAC technician', person: 'Ximena Rahimi'}
+    - {id: 'wrk-021', company: 'dom-quillon-hvac', trade: 'HVAC technician', person: 'Eamon Demir'}
+    - {id: 'wrk-022', company: 'dom-quillon-hvac', trade: 'HVAC technician', person: 'Linnea Ortega'}
+    - {id: 'wrk-023', company: 'dom-quillon-hvac', trade: 'Duct fabricator', person: 'Stellan Abernethy'}
+    - {id: 'wrk-024', company: 'dom-bluewren-plumbing', trade: 'Plumber', person: 'Zeno Lockhart'}
+    - {id: 'wrk-025', company: 'dom-bluewren-plumbing', trade: 'Plumber', person: 'Greta Whitlock'}
+    - {id: 'wrk-026', company: 'dom-bluewren-plumbing', trade: 'Plumber', person: 'Nikolai Iyer'}
+    - {id: 'wrk-027', company: 'dom-amberfield-boards', trade: 'Electrician', person: 'Viktor Trevelyan'}
+    - {id: 'wrk-028', company: 'dom-amberfield-boards', trade: 'Electrician', person: 'Dalia Fontaine'}
+    - {id: 'wrk-029', company: 'dom-amberfield-boards', trade: 'Electrician', person: 'Kemal Qureshi'}
+    - {id: 'wrk-030', company: 'nsc-skyhollow-lifts', trade: 'Lift installer', person: 'Sunniva Costa'}
+    - {id: 'wrk-031', company: 'nsc-skyhollow-lifts', trade: 'Lift installer', person: 'Zdenek Nilsson'}
+    - {id: 'wrk-032', company: 'dom-glasswing-facade', trade: 'Glazing installer', person: 'Galina Brandt'}
+    - {id: 'wrk-033', company: 'dom-glasswing-facade', trade: 'Glazing installer', person: 'Nasser Kowalski'}
+    - {id: 'wrk-034', company: 'dom-glasswing-facade', trade: 'MEWP operator', person: 'Vaclav Vanterpool'}
+    - {id: 'wrk-035', company: 'dom-glasswing-facade', trade: 'MEWP operator', person: 'Cyrus Hargrave'}
+    - {id: 'wrk-036', company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', person: 'Jasmine Stanhope'}
+    - {id: 'wrk-037', company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', person: 'Quentin Elmasry'}
+    - {id: 'wrk-038', company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', person: 'Xavi Petrenko'}
+    - {id: 'wrk-039', company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', person: 'Elodie Bergstrom'}
+    - {id: 'wrk-040', company: 'dom-meadowlark-ceilings', trade: 'Ceiling fixer', person: 'Lars Marek'}

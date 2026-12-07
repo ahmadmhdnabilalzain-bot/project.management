@@ -311,7 +311,7 @@ class RuleTests(unittest.TestCase):
 
     # HOST (L-043) ---------------------------------------------------------
     def test_host_must_be_a_developer_or_consultant(self) -> None:
-        for host, persona in (("gc-ironbark", "u-faris"), ("nsc-sentinel-vision", "u-lucia"), ("dom-palmcool-mep", "u-reema")):
+        for host, persona in (("gc-ironbark", "u-faris"), ("nsc-sentinel-vision", "u-lucia"), ("dom-meadowlark-ceilings", "u-karim")):
             with self.subTest(host):
                 found = run(lambda d, h=host, p=persona: d["project"].update(host_company=h, host_persona=p))
                 self.assertTrue(any(f.rule == "PARTY" and "host" in f.path for f in found))
@@ -364,7 +364,7 @@ class RuleTests(unittest.TestCase):
         self.assertIn("PARTY", rules(found))
 
     def test_party_rejects_a_user_company_with_one_persona(self) -> None:
-        found = run(lambda d: by_id(d, "personas", "u-karim").update(company="dom-palmcool-mep"))
+        found = run(lambda d: by_id(d, "personas", "u-karim").update(company="mep-palmcool"))
         self.assertTrue(any(f.rule == "PARTY" and "personas" in f.message for f in found))
 
     def test_party_rejects_a_user_company_with_too_many_personas(self) -> None:
@@ -483,11 +483,11 @@ class RuleTests(unittest.TestCase):
                 self.assertIn("MONEY", rules(found))
 
     def test_money_rejects_a_client_side_party_on_a_subcontract(self) -> None:
-        found = run(lambda d: by_id(d, "contracts", "con-palmcool").update(parties=["dev-cedar-plateau", "dom-palmcool-mep"]))
+        found = run(lambda d: by_id(d, "contracts", "con-meadowlark").update(parties=["dev-cedar-plateau", "dom-meadowlark-ceilings"]))
         self.assertIn("MONEY", rules(found))
 
     def test_money_rejects_a_main_contract_between_the_wrong_parties(self) -> None:
-        found = run(lambda d: by_id(d, "contracts", "con-main").update(parties=["gc-ironbark", "dom-palmcool-mep"]))
+        found = run(lambda d: by_id(d, "contracts", "con-main").update(parties=["gc-ironbark", "dom-meadowlark-ceilings"]))
         self.assertIn("MONEY", rules(found))
 
     def test_money_still_allows_the_main_contract_roles(self) -> None:
@@ -499,6 +499,390 @@ class RuleTests(unittest.TestCase):
     def test_structural_errors_stop_the_run_before_the_story_rules(self) -> None:
         found = run(lambda d: d["rfis"][0].pop("subject"))
         self.assertEqual({"SCHEMA"}, rules(found))
+
+
+def prov(doc: dict, section: str, collection: str) -> list[dict]:
+    return doc[section][collection]
+
+
+def prov_item(doc: dict, section: str, collection: str, ident: str) -> dict:
+    return next(item for item in doc[section][collection] if item["id"] == ident)
+
+
+def has(findings: list[cds.Finding], rule: str, fragment: str = "") -> bool:
+    return any(f.rule == rule and fragment in f.path + " " + f.message for f in findings)
+
+
+ORG, DOCS, APPR, TENDER, VAR, ASSIST = (
+    "provisional_organisation", "provisional_staff_documents", "provisional_approvals",
+    "provisional_tender", "provisional_variations", "provisional_assistant",
+)
+
+
+class ReferenceProjectTests(unittest.TestCase):
+    """The G+10 reference project has the full party set (L-045)."""
+
+    def test_the_shipped_party_set_is_complete(self) -> None:
+        self.assertEqual([], cds.check_reference_set(DOC))
+        systems = {c["system"] for c in DOC["companies"] if "system" in c}
+        self.assertEqual(cds.REFERENCE_SYSTEMS | {"ceilings"}, systems)
+
+    def test_a_missing_mep_consultant_is_refused(self) -> None:
+        found = run(lambda d: by_id(d, "companies", "mepc-cobalt-grove").update(specialism="structural"))
+        self.assertTrue(has(found, "PARTY", "MEP consultant"))
+
+    def test_the_mep_contractor_must_be_appointed_by_the_owner(self) -> None:
+        found = run(lambda d: by_id(d, "companies", "mep-palmcool").update(appointed_by="gc-ironbark"))
+        self.assertTrue(has(found, "PARTY", "appointed directly by the owner"))
+
+    def test_every_system_needs_a_subcontractor(self) -> None:
+        found = run(lambda d: by_id(d, "companies", "dom-emberline-fire").update(system="ceilings"))
+        self.assertTrue(has(found, "PARTY", "'fire'"))
+
+    def test_a_subcontractor_is_appointed_by_a_contractor(self) -> None:
+        found = run(lambda d: by_id(d, "companies", "dom-quillon-hvac").update(appointed_by="pmc-northgate"))
+        self.assertTrue(has(found, "PARTY", "appointed by a main contractor"))
+
+    def test_a_system_on_a_non_subcontractor_is_refused(self) -> None:
+        found = run(lambda d: by_id(d, "companies", "gc-ironbark").update(system="facade"))
+        self.assertTrue(has(found, "PARTY", "only a subcontractor has a system"))
+
+
+class IdentifierTests(unittest.TestCase):
+    def test_a_realistic_emirates_id_is_refused_anywhere(self) -> None:
+        found = run(lambda d: by_id(d, "rfis", "rfi-001").update(subject="Check ID 784-1990-1234567-1 on the permit"))
+        self.assertTrue(has(found, "IDENT", "Emirates ID"))
+
+    def test_a_long_digit_run_is_refused(self) -> None:
+        found = run(lambda d: by_id(d, "rfis", "rfi-001").update(subject="Account 123456789012 is wrong"))
+        self.assertTrue(has(found, "IDENT", "9 or more digits"))
+
+    def test_a_document_number_without_the_999_prefix_is_refused(self) -> None:
+        found = run(lambda d: prov(d, DOCS, "staff_documents")[0].update(number="PP-0001"))
+        self.assertTrue(has(found, "IDENT", "999-CODE"))
+
+    def test_an_approval_reference_and_an_officer_reference_need_the_prefix(self) -> None:
+        found = run(lambda d: prov(d, APPR, "approvals")[0].update(reference="BP-2024-0001"))
+        self.assertTrue(has(found, "IDENT", "reference"))
+        found = run(lambda d: prov(d, APPR, "authority_inspections")[0].update(authority_officer_ref="Officer 17"))
+        self.assertTrue(has(found, "IDENT", "authority_officer_ref"))
+
+
+class OrganisationTests(unittest.TestCase):
+    def test_a_position_naming_a_missing_persona_is_a_reference_error(self) -> None:
+        found = run(lambda d: prov(d, ORG, "positions")[1].update(persona="u-ghost"))
+        self.assertTrue(has(found, "REF", "persona"))
+
+    def test_a_persona_link_must_be_the_same_person(self) -> None:
+        found = run(lambda d: prov_item(d, ORG, "positions", "pos-dev-director").update(person="Someone Else"))
+        self.assertTrue(has(found, "PROV-ORG", "same person"))
+
+    def test_a_persona_must_be_on_the_chart(self) -> None:
+        found = run(lambda d: prov_item(d, ORG, "positions", "pos-dev-director").update(persona=None, person="Sami Al-Rahmani"))
+        self.assertTrue(has(found, "PROV-ORG", "u-sami"))
+
+    def test_a_position_reports_within_its_company(self) -> None:
+        found = run(lambda d: prov_item(d, ORG, "positions", "pos-dev-pm").update(reports_to="pos-pmc-director"))
+        self.assertTrue(has(found, "PROV-ORG", "same company"))
+
+    def test_a_reporting_cycle_is_refused(self) -> None:
+        found = run(lambda d: prov_item(d, ORG, "positions", "pos-dev-sponsor").update(reports_to="pos-dev-pm"))
+        self.assertTrue(has(found, "PROV-ORG", "cycle"))
+
+    def test_a_company_needs_exactly_one_top_position(self) -> None:
+        found = run(lambda d: prov_item(d, ORG, "positions", "pos-dev-finance").update(reports_to=None))
+        self.assertTrue(has(found, "PROV-ORG", "exactly one top position"))
+
+    def test_too_few_positions_or_workers_are_refused(self) -> None:
+        doc = copy.deepcopy(DOC)
+        del prov(doc, ORG, "workers")[20:]
+        self.assertTrue(has(cds.check_prov_org(doc), "PROV-ORG", "worker records"))
+        doc = copy.deepcopy(DOC)
+        del prov(doc, ORG, "positions")[30:]
+        self.assertTrue(has(cds.check_prov_org(doc), "PROV-ORG", "key positions"))
+
+    def test_a_worker_for_a_record_only_company_is_refused(self) -> None:
+        found = run(lambda d: prov(d, ORG, "workers")[0].update(company="sup-sandridge-steel"))
+        self.assertTrue(has(found, "PROV-ORG", "contractor or subcontractor"))
+
+    def test_a_person_name_is_used_once(self) -> None:
+        found = run(lambda d: prov(d, ORG, "workers")[0].update(person=prov(d, ORG, "workers")[1]["person"]))
+        self.assertTrue(has(found, "UNIQUE", "person name"))
+
+
+class StaffDocumentTests(unittest.TestCase):
+    def test_the_expiry_spread_is_about_ten_and_fifteen_percent(self) -> None:
+        for kind in ("staff_documents", "company_documents"):
+            items = DOC[DOCS][kind]
+            expired = sum(i["compliance"] == "expired" for i in items) / len(items)
+            soon = sum(i["compliance"] == "expiring_30" for i in items) / len(items)
+            self.assertTrue(0.08 <= expired <= 0.12 and 0.12 <= soon <= 0.18, (kind, expired, soon))
+
+    def test_compliance_must_match_the_expiry_day(self) -> None:
+        found = run(lambda d: prov(d, DOCS, "staff_documents")[0].update(expiry_day=-5, compliance="valid"))
+        self.assertTrue(has(found, "PROV-DOCS", "does not match expiry_day"))
+
+    def test_every_document_valid_breaks_the_spread(self) -> None:
+        def all_valid(d: dict) -> None:
+            for item in prov(d, DOCS, "staff_documents"):
+                item.update(expiry_day=400, compliance="valid")
+        found = run(all_valid)
+        self.assertTrue(has(found, "PROV-DOCS", "expired"))
+        self.assertTrue(has(found, "PROV-DOCS", "within 30 days"))
+
+    def test_an_unknown_document_code_is_refused(self) -> None:
+        found = run(lambda d: prov(d, DOCS, "staff_documents")[0].update(type="P-MAGIC"))
+        self.assertTrue(has(found, "PROV-DOCS", "document code"))
+
+    def test_staff_documents_stay_with_the_employer(self) -> None:
+        found = run(lambda d: prov(d, DOCS, "staff_documents")[0].update(company="gc-ironbark"))
+        self.assertTrue(has(found, "PROV-DOCS", "holder's employer"))
+        self.assertTrue(all(d["visibility"] == "employer_only" for d in DOC[DOCS]["staff_documents"]))
+        found = run(lambda d: prov(d, DOCS, "staff_documents")[0].update(visibility="project"))
+        self.assertIn("SCHEMA", rules(found))
+
+    def test_a_duplicate_document_number_is_refused(self) -> None:
+        found = run(lambda d: prov(d, DOCS, "staff_documents")[1].update(number=prov(d, DOCS, "staff_documents")[0]["number"]))
+        self.assertTrue(has(found, "PROV-DOCS", "already used"))
+
+    def test_every_user_company_has_a_trade_licence(self) -> None:
+        found = run(lambda d: prov(d, DOCS, "company_documents").__setitem__(slice(None), [c for c in prov(d, DOCS, "company_documents") if c["type"] != "O-TRADE"]))
+        self.assertTrue(has(found, "PROV-DOCS", "trade licence"))
+
+    def test_the_pro_case_needs_an_expiring_document_of_the_same_company(self) -> None:
+        case = DOC[DOCS]["pro_cases"][0]
+        self.assertEqual("in_progress", case["status"])
+        valid = next(x for x in DOC[DOCS]["staff_documents"] if x["compliance"] == "valid" and x["company"] == case["company"])
+        found = run(lambda d: prov(d, DOCS, "pro_cases")[0].update(document=valid["id"]))
+        self.assertTrue(has(found, "PROV-DOCS", "expiring or expired"))
+        other = next(x for x in DOC[DOCS]["staff_documents"] if x["compliance"] != "valid" and x["company"] != case["company"])
+        found = run(lambda d: prov(d, DOCS, "pro_cases")[0].update(document=other["id"]))
+        self.assertTrue(has(found, "PROV-DOCS", "same company"))
+
+    def test_pro_steps_run_in_order(self) -> None:
+        found = run(lambda d: prov(d, DOCS, "pro_cases")[0]["steps"].reverse())
+        self.assertTrue(has(found, "PROV-DOCS", "in order"))
+
+    def test_the_pro_case_must_exist(self) -> None:
+        def finished(d: dict) -> None:
+            case = prov(d, DOCS, "pro_cases")[0]
+            case["status"] = "done"
+            for step in case["steps"]:
+                step["status"] = "done"
+        self.assertTrue(has(run(finished), "PROV-DOCS", "PRO case"))
+
+
+class ApprovalTrailTests(unittest.TestCase):
+    def test_a_design_approval_is_obtained_by_the_consultant(self) -> None:
+        found = run(lambda d: prov_item(d, APPR, "approvals", "apr-001").update(applicant_company="gc-ironbark"))
+        self.assertTrue(has(found, "PROV-APPROVAL", "consultant"))
+
+    def test_a_permit_is_requested_by_the_contractor(self) -> None:
+        found = run(lambda d: prov_item(d, APPR, "approvals", "apr-005").update(applicant_role="consultant", applicant_company="lead-alder-finch"))
+        self.assertTrue(has(found, "PROV-APPROVAL", "contractor"))
+
+    def test_the_authority_must_be_an_authority(self) -> None:
+        found = run(lambda d: prov_item(d, APPR, "approvals", "apr-001").update(authority_company="sup-keystone"))
+        self.assertTrue(has(found, "PROV-APPROVAL", "must be an authority"))
+
+    def test_a_prerequisite_is_decided_first(self) -> None:
+        found = run(lambda d: prov_item(d, APPR, "approvals", "apr-001").update(decided_day=-500))
+        self.assertTrue(has(found, "PROV-APPROVAL", "must be approved before"))
+
+    def test_design_approvals_precede_the_permit_and_inspections(self) -> None:
+        found = run(lambda d: prov_item(d, APPR, "approvals", "apr-005").update(submitted_day=-880))
+        self.assertTrue(has(found, "PROV-APPROVAL", "before any permit"))
+
+    def test_the_inspection_request_is_stamped_by_both_sides(self) -> None:
+        found = run(lambda d: prov_item(d, APPR, "approvals", "apr-009").update(stamped_by=["u-dina"]))
+        self.assertTrue(has(found, "PROV-APPROVAL", "stamped"))
+
+    def test_the_trail_needs_every_register_item(self) -> None:
+        found = run(lambda d: prov_item(d, APPR, "approvals", "apr-007").update(register_id="DXB-27"))
+        self.assertTrue(has(found, "PROV-APPROVAL", "DXB-26"))
+
+    def test_there_are_two_authority_inspections_one_passed_one_failed(self) -> None:
+        found = run(lambda d: prov_item(d, APPR, "authority_inspections", "ai-002").update(outcome="pass", comments=[]))
+        self.assertTrue(has(found, "PROV-APPROVAL", "one passed and one failed"))
+
+    def test_a_failed_inspection_carries_comments_and_a_passed_one_does_not(self) -> None:
+        found = run(lambda d: prov_item(d, APPR, "authority_inspections", "ai-002").update(comments=[]))
+        self.assertTrue(has(found, "PROV-APPROVAL", "carries the authority"))
+        found = run(lambda d: prov_item(d, APPR, "authority_inspections", "ai-001").update(comments=[{"id": "aic-009", "text": "Late comment", "owner": "u-dina", "due_day": 3, "status": "open"}]))
+        self.assertTrue(has(found, "PROV-APPROVAL", "no open comments"))
+
+    def test_a_failed_inspection_belongs_to_a_failed_approval(self) -> None:
+        found = run(lambda d: prov_item(d, APPR, "approvals", "apr-010").update(status="approved"))
+        self.assertTrue(has(found, "PROV-APPROVAL", "failed approval"))
+
+    def test_a_comment_owner_must_exist(self) -> None:
+        def ghost(d: dict) -> None:
+            prov_item(d, APPR, "authority_inspections", "ai-002")["comments"][0]["owner"] = "u-ghost"
+        self.assertTrue(has(run(ghost), "REF", "owner"))
+
+    def test_no_authority_inspection_is_booked_for_the_future(self) -> None:
+        self.assertTrue(all(i["inspected_day"] <= 0 for i in DOC[APPR]["authority_inspections"]))
+
+
+class TenderTests(unittest.TestCase):
+    def test_bids_open_only_after_the_deadline(self) -> None:
+        found = run(lambda d: d[TENDER]["tender"].update(bids_opened_day=d[TENDER]["tender"]["bid_deadline_day"] - 1))
+        self.assertTrue(has(found, "PROV-TENDER", "after the deadline"))
+
+    def test_the_award_precedes_the_project_start(self) -> None:
+        found = run(lambda d: d[TENDER]["tender"].update(award_day=d["project"]["start_day"] + 5))
+        self.assertTrue(has(found, "PROV-TENDER", "dates run in order"))
+
+    def test_there_are_three_bidders(self) -> None:
+        found = run(lambda d: d[TENDER]["tender"]["bidders"].pop())
+        self.assertIn("SCHEMA", rules(found))
+
+    def test_weights_add_up(self) -> None:
+        found = run(lambda d: d[TENDER]["tender"].update(commercial_weight=30))
+        self.assertTrue(has(found, "PROV-TENDER", "add up to 100"))
+
+    def test_a_score_must_follow_the_weights_and_the_prices(self) -> None:
+        found = run(lambda d: d[TENDER]["tender"]["bidders"][1].update(total_score=99.0))
+        self.assertTrue(has(found, "PROV-TENDER", "total score"))
+        found = run(lambda d: d[TENDER]["tender"]["bidders"][2].update(commercial_score=100.0))
+        self.assertTrue(has(found, "PROV-TENDER", "commercial score"))
+
+    def test_the_ranks_follow_the_scores(self) -> None:
+        def swap(d: dict) -> None:
+            bidders = d[TENDER]["tender"]["bidders"]
+            bidders[1]["rank"], bidders[2]["rank"] = 2, 1
+        self.assertTrue(has(run(swap), "PROV-TENDER", "rank"))
+
+    def test_a_non_compliant_bid_is_not_scored(self) -> None:
+        found = run(lambda d: d[TENDER]["tender"]["bidders"][0].update(total_score=70.0))
+        self.assertTrue(has(found, "PROV-TENDER", "not scored"))
+
+    def test_the_award_follows_the_recommendation_and_the_price(self) -> None:
+        found = run(lambda d: d[TENDER]["tender"]["recommendation"].update(bidder="bid-dunemark"))
+        self.assertTrue(has(found, "PROV-TENDER", "recommends the top-ranked"))
+        found = run(lambda d: d[TENDER]["tender"]["award"].update(price_aed=83000000))
+        self.assertTrue(has(found, "PROV-TENDER", "awarded price"))
+
+    def test_the_contract_value_equals_the_awarded_price(self) -> None:
+        found = run(lambda d: by_id(d, "contracts", "con-main").update(amount_aed=85000000))
+        self.assertTrue(has(found, "PROV-TENDER", "contract value"))
+
+    def test_a_losing_bidder_never_joins_the_project(self) -> None:
+        found = run(lambda d: d[TENDER]["tender"]["bidders"][2].update(company="gc-ironbark"))
+        self.assertTrue(has(found, "PROV-TENDER", "losing bidders never join"))
+        found = run(lambda d: d[TENDER]["tender"]["bidders"][0].update(name="Palmcool Building Services LLC"))
+        self.assertTrue(has(found, "PROV-TENDER", "not a company of the project"))
+
+    def test_the_owner_decides_and_the_tender_consultant_recommends(self) -> None:
+        found = run(lambda d: d[TENDER]["tender"]["owner_decision"].update(decided_by="u-faris"))
+        self.assertTrue(has(found, "PROV-TENDER", "the owner decides"))
+        found = run(lambda d: d[TENDER]["tender"]["recommendation"].update(recommended_by="u-faris"))
+        self.assertTrue(has(found, "PROV-TENDER", "consultant running the tender"))
+
+    def test_an_addendum_is_issued_while_the_tender_is_open(self) -> None:
+        found = run(lambda d: d[TENDER]["tender"]["addenda"][0].update(day=d[TENDER]["tender"]["bid_deadline_day"] + 3))
+        self.assertTrue(has(found, "PROV-TENDER", "addenda"))
+
+
+class VariationTests(unittest.TestCase):
+    def test_there_are_two_variations_and_a_deviation(self) -> None:
+        self.assertEqual(2, len(DOC[VAR]["variations"]))
+        self.assertEqual(1, len(DOC[VAR]["deviations"]))
+
+    def test_the_cost_flag_matches_the_commercial_record(self) -> None:
+        found = run(lambda d: prov_item(d, VAR, "variations", "var-001").update(has_cost=False))
+        self.assertTrue(has(found, "PROV-VARIATION", "has_cost"))
+        found = run(lambda d: prov(d, VAR, "variation_commercial").pop())
+        self.assertTrue(has(found, "PROV-VARIATION", "has_cost"))
+
+    def test_money_stays_out_of_the_visible_record_and_in_the_commercial_one(self) -> None:
+        found = run(lambda d: prov_item(d, VAR, "variations", "var-001").update(title="Dewatering for AED 162000"))
+        self.assertTrue(has(found, "PROV-VARIATION", "no money in text"))
+        found = run(lambda d: prov(d, VAR, "variation_commercial")[0].update(visible_to="project"))
+        self.assertIn("SCHEMA", rules(found))
+        self.assertTrue(all("quoted_aed" not in v for v in DOC[VAR]["variations"]))
+
+    def test_the_approved_value_exists_only_for_an_approved_variation(self) -> None:
+        found = run(lambda d: prov(d, VAR, "variation_commercial")[1].update(approved_aed=1000000))
+        self.assertTrue(has(found, "PROV-VARIATION", "approved value"))
+
+    def test_a_variation_awaiting_the_owner_has_the_owner_step(self) -> None:
+        found = run(lambda d: prov_item(d, VAR, "variations", "var-002").update(owner_approval_required=False))
+        self.assertTrue(has(found, "PROV-VARIATION", "awaiting the owner"))
+        found = run(lambda d: prov_item(d, VAR, "variations", "var-001").update(status="under_assessment"))
+        self.assertTrue(has(found, "PROV-VARIATION", "heavy-rain"))
+
+    def test_assessed_days_are_not_more_than_claimed(self) -> None:
+        found = run(lambda d: prov_item(d, VAR, "variations", "var-001").update(time_effect_days_assessed=5))
+        self.assertTrue(has(found, "PROV-VARIATION", "assessed days"))
+
+    def test_the_eot_claim_matches_the_variation(self) -> None:
+        found = run(lambda d: prov(d, VAR, "eot_claims")[0].update(days_decided=2))
+        self.assertTrue(has(found, "PROV-VARIATION", "granted days match"))
+
+    def test_a_major_deviation_reaches_the_owner(self) -> None:
+        found = run(lambda d: prov(d, VAR, "deviations")[0].update(owner_approval_required=False))
+        self.assertTrue(has(found, "PROV-VARIATION", "reaches the owner"))
+
+    def test_a_deviation_source_must_resolve(self) -> None:
+        found = run(lambda d: prov(d, VAR, "deviations")[0].update(source="submittals:sub-999"))
+        self.assertTrue(has(found, "REF", "source"))
+
+    def test_a_variation_is_on_the_main_contract(self) -> None:
+        found = run(lambda d: prov_item(d, VAR, "variations", "var-001").update(contract="con-meadowlark"))
+        self.assertTrue(has(found, "PROV-VARIATION", "main contract"))
+
+
+class AssistantTests(unittest.TestCase):
+    def test_there_are_five_questions_and_one_says_nothing_is_recorded(self) -> None:
+        questions = DOC[ASSIST]["questions"]
+        self.assertEqual(5, len(questions))
+        self.assertEqual(1, sum(q["answer_kind"] == "nothing_recorded" for q in questions))
+
+    def test_an_expected_answer_must_match_what_the_query_returns(self) -> None:
+        found = run(lambda d: prov_item(d, ASSIST, "questions", "aq-001").update(expected_ids=["wir-204"]))
+        self.assertTrue(has(found, "PROV-ASSISTANT", "query returns"))
+
+    def test_a_data_change_that_breaks_an_answer_is_caught(self) -> None:
+        found = run(lambda d: by_id(d, "inspections", "wir-205").update(scheduled_day=40))
+        self.assertTrue(has(found, "PROV-ASSISTANT", "aq-001") or has(found, "PROV-ASSISTANT", "questions[0]"))
+
+    def test_an_empty_result_must_be_an_honest_nothing_recorded(self) -> None:
+        found = run(lambda d: prov_item(d, ASSIST, "questions", "aq-005").update(expected_answer="Yes, one is booked on day 3."))
+        self.assertTrue(has(found, "PROV-ASSISTANT", "nothing is recorded"))
+
+    def test_nothing_recorded_must_match_an_empty_result(self) -> None:
+        found = run(lambda d: prov_item(d, ASSIST, "questions", "aq-001").update(answer_kind="nothing_recorded"))
+        self.assertTrue(has(found, "PROV-ASSISTANT", "nothing_recorded"))
+
+    def test_a_new_authority_inspection_next_week_breaks_the_empty_answer(self) -> None:
+        def book(d: dict) -> None:
+            prov_item(d, APPR, "authority_inspections", "ai-002").update(scheduled_day=3)
+        self.assertTrue(has(run(book), "PROV-ASSISTANT", "query returns"))
+
+    def test_an_answer_names_the_records_and_carries_no_money(self) -> None:
+        found = run(lambda d: prov_item(d, ASSIST, "questions", "aq-004").update(expected_answer="Yes, there is one, worth AED 1260000."))
+        self.assertTrue(has(found, "PROV-ASSISTANT", "no money"))
+        self.assertTrue(has(found, "PROV-ASSISTANT", "VAR-FC-002"))
+
+    def test_a_long_list_states_its_count(self) -> None:
+        found = run(lambda d: prov_item(d, ASSIST, "questions", "aq-003").update(expected_answer="Several documents expire soon."))
+        self.assertTrue(has(found, "PROV-ASSISTANT", "count"))
+
+    def test_staff_documents_are_limited_to_the_askers_company(self) -> None:
+        found = run(lambda d: prov_item(d, ASSIST, "questions", "aq-003").update(asker="u-reema"))
+        self.assertTrue(has(found, "PROV-ASSISTANT", "private to the employer"))
+
+    def test_an_unknown_collection_is_refused(self) -> None:
+        found = run(lambda d: prov_item(d, ASSIST, "questions", "aq-001")["query"].update(collection="ghosts"))
+        self.assertTrue(has(found, "PROV-ASSISTANT", "unknown collection"))
+
+    def test_the_query_operators(self) -> None:
+        item = {"n": 5}
+        self.assertTrue(cds._matches(item, {"field": "n", "op": "gte", "value": 5}))
+        self.assertFalse(cds._matches(item, {"field": "n", "op": "lte", "value": 4}))
+        self.assertFalse(cds._matches({"n": "x"}, {"field": "n", "op": "gte", "value": 1}))
+        self.assertFalse(cds._matches({"n": True}, {"field": "n", "op": "gte", "value": 0}))
 
 
 if __name__ == "__main__":
