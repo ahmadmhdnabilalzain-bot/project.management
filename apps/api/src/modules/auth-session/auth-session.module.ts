@@ -1,0 +1,165 @@
+import { type DynamicModule, Inject, Module, type OnApplicationShutdown } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
+import type { AuthConfig } from '../../config/index.js';
+import { Database } from '../../platform/database/database.js';
+import { AuthController } from './auth.controller.js';
+import { AUTH_CONFIG } from './auth-session.tokens.js';
+import { KeycloakOidcClient } from './adapters/keycloak-oidc-client.js';
+import { LocalKeyProvider } from './adapters/local-key-provider.js';
+import { LoggingAuditSink } from './adapters/logging-audit-sink.js';
+import { ValkeySessionStore } from './adapters/valkey-session-store.js';
+import { AUTH_AUDIT_SINK, type AuthAuditSink } from './ports/auth-audit.port.js';
+import { OIDC_CLIENT, type OidcClient } from './ports/oidc-client.port.js';
+import {
+  SESSION_KEY_PROVIDER,
+  type SessionKeyProvider,
+} from './ports/session-key-provider.port.js';
+import { SESSION_STORE, type SessionStore } from './ports/session-store.port.js';
+import { IdentityRepository } from './repositories/identity.repository.js';
+import { SessionKeyRepository } from './repositories/session-key.repository.js';
+import { AuthAuditService } from './services/auth-audit.service.js';
+import { AuthFlowService } from './services/auth-flow.service.js';
+import { DataKeyService } from './services/data-key.service.js';
+import { RateLimiter } from './services/rate-limiter.js';
+import { SessionAccessService } from './services/session-access.service.js';
+import { SessionService } from './services/session.service.js';
+
+/**
+ * The browser-session module (ADR-0011): sign-in as a confidential OIDC client, a
+ * server-side session behind an opaque cookie, logout and the device list. Registered
+ * only when the auth settings are configured (`config.auth !== null`), so existing
+ * deployments and tests that do not use it are unchanged.
+ *
+ * Slice 1 stops before token refresh, tenant switching, step-up and the web swap.
+ */
+@Module({})
+export class AuthSessionModule implements OnApplicationShutdown {
+  constructor(@Inject(SESSION_STORE) private readonly store: SessionStore) {}
+
+  static register(auth: AuthConfig): DynamicModule {
+    return {
+      module: AuthSessionModule,
+      controllers: [AuthController],
+      providers: [
+        { provide: AUTH_CONFIG, useValue: auth },
+        {
+          provide: SESSION_STORE,
+          inject: [PinoLogger],
+          useFactory: (logger: PinoLogger): SessionStore => {
+            logger.setContext('SessionStore');
+            return ValkeySessionStore.connect(auth.sessionValkeyUrl, (error) => {
+              logger.error({ err: error }, 'Session store connection error');
+            });
+          },
+        },
+        {
+          provide: SESSION_KEY_PROVIDER,
+          useFactory: (): SessionKeyProvider => new LocalKeyProvider(auth.localKeyEncryptionKey),
+        },
+        {
+          provide: OIDC_CLIENT,
+          useFactory: (): OidcClient =>
+            new KeycloakOidcClient({
+              issuer: auth.oidc.issuer,
+              clientId: auth.oidc.clientId,
+              clientSecret: auth.oidc.clientSecret,
+              clockLeewaySeconds: auth.clockLeewaySeconds,
+            }),
+        },
+        {
+          provide: AUTH_AUDIT_SINK,
+          inject: [PinoLogger],
+          useFactory: (logger: PinoLogger): AuthAuditSink => {
+            logger.setContext('AuthAudit');
+            return new LoggingAuditSink(logger);
+          },
+        },
+        {
+          provide: SessionKeyRepository,
+          inject: [Database],
+          useFactory: (db: Database) => new SessionKeyRepository(db.client),
+        },
+        {
+          provide: IdentityRepository,
+          inject: [Database],
+          useFactory: (db: Database) => new IdentityRepository(db.client),
+        },
+        {
+          provide: DataKeyService,
+          inject: [SessionKeyRepository, SESSION_KEY_PROVIDER],
+          useFactory: (repository: SessionKeyRepository, provider: SessionKeyProvider) =>
+            new DataKeyService(repository, provider),
+        },
+        {
+          provide: SessionService,
+          inject: [SESSION_STORE],
+          useFactory: (store: SessionStore) =>
+            new SessionService(store, {
+              idleSeconds: auth.idleSeconds,
+              absoluteSeconds: auth.absoluteSeconds,
+              maxSessionsPerIdentity: auth.maxSessionsPerIdentity,
+            }),
+        },
+        {
+          provide: AuthAuditService,
+          inject: [AUTH_AUDIT_SINK, SESSION_STORE],
+          useFactory: (sink: AuthAuditSink, store: SessionStore) =>
+            new AuthAuditService(sink, store),
+        },
+        {
+          provide: RateLimiter,
+          inject: [SESSION_STORE],
+          useFactory: (store: SessionStore) => new RateLimiter(store),
+        },
+        {
+          provide: SessionAccessService,
+          inject: [SessionService, AuthAuditService],
+          useFactory: (sessions: SessionService, audit: AuthAuditService) =>
+            new SessionAccessService(sessions, audit, auth.stepUpMaxAgeSeconds, auth.idleSeconds),
+        },
+        {
+          provide: AuthFlowService,
+          inject: [
+            SESSION_STORE,
+            SessionService,
+            OIDC_CLIENT,
+            DataKeyService,
+            IdentityRepository,
+            Database,
+            AuthAuditService,
+            PinoLogger,
+          ],
+          useFactory: (
+            store: SessionStore,
+            sessions: SessionService,
+            oidc: OidcClient,
+            dataKeys: DataKeyService,
+            identities: IdentityRepository,
+            database: Database,
+            audit: AuthAuditService,
+            logger: PinoLogger,
+          ) => {
+            logger.setContext('AuthFlow');
+            return new AuthFlowService({
+              store,
+              sessions,
+              oidc,
+              dataKeys,
+              identities,
+              database,
+              audit,
+              config: auth,
+              log: logger,
+            });
+          },
+        },
+      ],
+    };
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    if (this.store instanceof ValkeySessionStore) {
+      await this.store.quit();
+    }
+  }
+}

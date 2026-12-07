@@ -1,0 +1,195 @@
+import type { Jwk } from '../domain/jwt.js';
+import { z } from 'zod';
+import { JwtVerificationError, verifyRs256Jwt } from '../domain/jwt.js';
+import {
+  type IdentityClaims,
+  type IdpLogoutResult,
+  IdTokenInvalidError,
+  type OidcClient,
+  TokenExchangeError,
+} from '../ports/oidc-client.port.js';
+
+const REQUEST_TIMEOUT_MS = 5_000;
+const JWKS_TTL_MS = 10 * 60_000;
+/** A token naming an unknown key may trigger one refetch, at most this often (key rotation, not an amplifier). */
+const JWKS_MIN_REFETCH_MS = 60_000;
+
+export interface KeycloakOidcConfig {
+  /** Realm URL, for example `https://idp.example/realms/pm`. Pinned: it is also the expected `iss`. */
+  readonly issuer: string;
+  readonly clientId: string;
+  readonly clientSecret: string;
+  readonly clockLeewaySeconds: number;
+}
+
+const tokenResponseSchema = z.object({
+  id_token: z.string().min(1),
+  refresh_token: z.string().min(1),
+});
+const jwksSchema = z.object({ keys: z.array(z.record(z.string(), z.unknown())) });
+
+type FetchLike = typeof fetch;
+export interface KeycloakOidcDeps {
+  readonly fetch?: FetchLike;
+  readonly now?: () => number;
+}
+
+/**
+ * Keycloak adapter for `OidcClient`. Endpoints derive from the pinned realm URL with
+ * Keycloak's fixed paths, so no discovery document can redirect the flow elsewhere.
+ */
+export class KeycloakOidcClient implements OidcClient {
+  private readonly fetchImpl: FetchLike;
+  private readonly now: () => number;
+  private jwks: { keys: Jwk[]; fetchedAt: number } | undefined;
+
+  constructor(
+    private readonly config: KeycloakOidcConfig,
+    deps: KeycloakOidcDeps = {},
+  ) {
+    this.fetchImpl = deps.fetch ?? fetch;
+    this.now = deps.now ?? (() => Date.now());
+  }
+
+  private endpoint(name: 'auth' | 'token' | 'certs' | 'logout'): string {
+    return `${this.config.issuer}/protocol/openid-connect/${name}`;
+  }
+
+  authorizationUrl(input: {
+    state: string;
+    nonce: string;
+    codeChallenge: string;
+    redirectUri: string;
+  }): string {
+    const url = new URL(this.endpoint('auth'));
+    url.search = new URLSearchParams({
+      response_type: 'code',
+      client_id: this.config.clientId,
+      redirect_uri: input.redirectUri,
+      scope: 'openid',
+      state: input.state,
+      nonce: input.nonce,
+      code_challenge: input.codeChallenge,
+      code_challenge_method: 'S256',
+    }).toString();
+    return url.toString();
+  }
+
+  async exchangeCode(input: {
+    code: string;
+    codeVerifier: string;
+    redirectUri: string;
+  }): Promise<{ idToken: string; refreshToken: string }> {
+    let response: Response;
+    try {
+      response = await this.fetchImpl(this.endpoint('token'), {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+          accept: 'application/json',
+        },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          code: input.code,
+          redirect_uri: input.redirectUri,
+          code_verifier: input.codeVerifier,
+          client_id: this.config.clientId,
+          client_secret: this.config.clientSecret,
+        }),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+    } catch (error) {
+      throw new TokenExchangeError('The token endpoint could not be reached.', { cause: error });
+    }
+    if (!response.ok) {
+      throw new TokenExchangeError(`The token endpoint answered ${String(response.status)}.`);
+    }
+    const parsed = tokenResponseSchema.safeParse(await response.json().catch(() => null));
+    if (!parsed.success) {
+      throw new TokenExchangeError('The token response had no ID token or refresh token.');
+    }
+    return { idToken: parsed.data.id_token, refreshToken: parsed.data.refresh_token };
+  }
+
+  async verifyIdToken(idToken: string, expected: { nonce: string }): Promise<IdentityClaims> {
+    const attempt = (keys: Jwk[]) =>
+      verifyRs256Jwt(idToken, keys, {
+        issuer: this.config.issuer,
+        audience: this.config.clientId,
+        nowMs: this.now(),
+        leewaySeconds: this.config.clockLeewaySeconds,
+        nonce: expected.nonce,
+      });
+    try {
+      let claims;
+      try {
+        claims = attempt(await this.keys(false));
+      } catch (error) {
+        if (!(error instanceof JwtVerificationError) || error.reason !== 'unknown-key') {
+          throw error;
+        }
+        claims = attempt(await this.keys(true));
+      }
+      return {
+        iss: claims.iss,
+        sub: claims.sub,
+        sid: claims.sid ?? null,
+        acr: claims.acr ?? '0',
+        authTimeSeconds: claims.auth_time ?? claims.iat ?? Math.floor(this.now() / 1000),
+      };
+    } catch (error) {
+      if (error instanceof JwtVerificationError) {
+        throw new IdTokenInvalidError(error.reason, { cause: error });
+      }
+      throw new IdTokenInvalidError('keys-unavailable', { cause: error });
+    }
+  }
+
+  async endIdpSession(refreshToken: string): Promise<IdpLogoutResult> {
+    try {
+      const response = await this.fetchImpl(this.endpoint('logout'), {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          client_id: this.config.clientId,
+          client_secret: this.config.clientSecret,
+          refresh_token: refreshToken,
+        }),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+      if (response.status === 204 || response.status === 200) {
+        return 'ended';
+      }
+      if (response.status === 400) {
+        const body = (await response.json().catch(() => null)) as { error?: unknown } | null;
+        return body?.error === 'invalid_grant' ? 'already_ended' : 'failed';
+      }
+      return 'failed';
+    } catch {
+      return 'failed';
+    }
+  }
+
+  private async keys(forceRefetch: boolean): Promise<Jwk[]> {
+    const cached = this.jwks;
+    const age = cached === undefined ? Infinity : this.now() - cached.fetchedAt;
+    if (
+      cached !== undefined &&
+      age < JWKS_TTL_MS &&
+      !(forceRefetch && age >= JWKS_MIN_REFETCH_MS)
+    ) {
+      return cached.keys;
+    }
+    const response = await this.fetchImpl(this.endpoint('certs'), {
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      throw new Error(`The key endpoint answered ${String(response.status)}.`);
+    }
+    const parsed = jwksSchema.parse(await response.json());
+    const keys = parsed.keys.map((key) => key as Jwk);
+    this.jwks = { keys, fetchedAt: this.now() };
+    return keys;
+  }
+}

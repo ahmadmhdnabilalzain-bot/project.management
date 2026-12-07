@@ -1,4 +1,5 @@
 import type { ZodType } from 'zod';
+import { AUTH_ROUTES } from './auth/index.js';
 import { healthResponseSchema, readinessResponseSchema } from './health.js';
 import { openApiDocumentSchema } from './openapi-document.js';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from './problem.js';
@@ -73,4 +74,9 @@ export const openApiRoute = defineRoute({
 });
 
 /** Every route the API exposes. Add new contracts here so they appear in the OpenAPI document. */
-export const ALL_ROUTES: readonly RouteContract[] = [livenessRoute, readinessRoute, openApiRoute];
+export const ALL_ROUTES: readonly RouteContract[] = [
+  livenessRoute,
+  readinessRoute,
+  openApiRoute,
+  ...AUTH_ROUTES,
+];

@@ -6,6 +6,8 @@ import { AppModule } from '../src/app.module.js';
 import { configureHttpApp, createFastifyAdapter } from '../src/bootstrap/configure-http-app.js';
 import { loadConfig } from '../src/config/index.js';
 import { getRequestContext } from '../src/platform/context/request-context.js';
+import { InMemorySessionStore } from '../src/modules/auth-session/adapters/in-memory-session-store.js';
+import { SESSION_STORE } from '../src/modules/auth-session/ports/session-store.port.js';
 import { Database } from '../src/platform/database/database.js';
 
 const baseEnvironment = {
@@ -18,13 +20,26 @@ const baseEnvironment = {
   S3_SECRET_ACCESS_KEY: 'test-secret-value',
 };
 
+/** Browser-session settings (ADR-0011), for the tests that need the auth routes mounted. */
+const authEnvironment = {
+  PUBLIC_ORIGIN: 'https://app.example.test',
+  OIDC_ISSUER_URL: 'https://idp.example.test/realms/pm',
+  OIDC_CLIENT_ID: 'pm-web',
+  OIDC_CLIENT_SECRET: 'app-test-only-value',
+  SESSION_VALKEY_URL: 'redis://unused:6379',
+  SESSION_LOCAL_KEK: Buffer.alloc(32, 7).toString('base64'),
+  AUTH_IP_PEPPER: 'app-test-pepper-of-sixteen-chars',
+};
+
 async function startApp(options: {
   databaseUp: boolean;
   nodeEnv?: 'production' | 'test';
   trustProxyHops?: number;
+  auth?: boolean;
 }) {
   const config = loadConfig({
     ...baseEnvironment,
+    ...(options.auth === true ? authEnvironment : {}),
     NODE_ENV: options.nodeEnv ?? 'test',
     TRUST_PROXY_HOPS: String(options.trustProxyHops ?? 0),
   });
@@ -32,10 +47,13 @@ async function startApp(options: {
     ping: () =>
       options.databaseUp ? Promise.resolve() : Promise.reject(new Error('connection refused')),
   };
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(config)] })
+  let builder = Test.createTestingModule({ imports: [AppModule.register(config)] })
     .overrideProvider(Database)
-    .useValue(databaseStub)
-    .compile();
+    .useValue(databaseStub);
+  if (options.auth === true) {
+    builder = builder.overrideProvider(SESSION_STORE).useValue(new InMemorySessionStore());
+  }
+  const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication<NestFastifyApplication>(createFastifyAdapter(config));
   await configureHttpApp(app, config);
   // Test-only probe so tests can observe the address Fastify resolved for a request.
@@ -189,12 +207,14 @@ describe('OpenAPI', () => {
   });
 
   it('has a live route for every contract (the document cannot advertise a missing route)', async () => {
-    app = await startApp({ databaseUp: true });
+    app = await startApp({ databaseUp: true, auth: true });
     const fastify = app.getHttpAdapter().getInstance();
 
     for (const route of ALL_ROUTES) {
       const method = route.method.toUpperCase() as 'GET';
-      expect(fastify.hasRoute({ method, url: route.path }), `${method} ${route.path}`).toBe(true);
+      // OpenAPI writes path parameters as {name}; Fastify registers them as :name.
+      const url = route.path.replaceAll(/\{(\w+)\}/g, ':$1');
+      expect(fastify.hasRoute({ method, url }), `${method} ${route.path}`).toBe(true);
     }
   });
 

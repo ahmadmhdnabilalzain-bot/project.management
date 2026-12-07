@@ -1,0 +1,48 @@
+# auth-session
+
+The browser session module (ADR-0011, slice 1): sign-in as a confidential OIDC
+client, a server-side session behind an opaque cookie, logout, and the device
+list. Routes are written as `auth/*` and served under the global `/api` prefix.
+
+The module is registered only when the browser-session settings are present
+(`config.auth !== null`); see `docs/decisions/0011-browser-session-model-bff.md`
+for the design and the "Not in this slice" list below for what is missing.
+
+## Layout
+
+| Path | Role |
+| --- | --- |
+| `domain/` | Pure rules with no I/O: ids and hashing, store keys, cookies, CSRF, `return_to`, JWT verification, the session record schema. |
+| `ports/` | Interfaces the module depends on: `SessionStore`, `SessionKeyProvider`, `OidcClient`, `AuthAuditSink`. |
+| `adapters/` | Implementations: Valkey and in-memory stores, local key provider, Keycloak client, log-based audit sink. |
+| `repositories/` | Postgres access: wrapped data keys (`session_key`), identity lookups (definer functions). |
+| `services/` | Behaviour: session lifecycle and cap, login and logout flows, rate limiting, audit with caps, data keys. |
+| `auth.controller.ts` | HTTP only: cookies, headers, redirects. Every handler is `@Public()` and checks its own credentials. |
+| `testing/` | A fake identity provider and an in-memory wiring of the whole flow, for tests. |
+
+## Troubleshooting
+
+- **Every request returns 503 `SESSION_STORE_UNAVAILABLE`.** The session store is
+  unreachable or full. Check `SESSION_VALKEY_URL`, that the server runs
+  `maxmemory-policy noeviction`, and the `Session store connection error` log line.
+  The module never treats this as "signed out".
+- **503 `SESSION_KEY_UNAVAILABLE` or a login ending at `SESSION_STORE_UNAVAILABLE`.**
+  The key provider could not unwrap the data key. Check `SESSION_LOCAL_KEK` is the same on every replica.
+- **Redirected to `/login-failed?code=...`.** The code names the step that failed
+  (see `LOGIN_FAILED_CODES` in `@pm/contracts`). The log line `Login callback failed`
+  carries the internal reason, never shown to the browser.
+- **`IDENTITY_NOT_LINKED`.** The signed-in person has no identity row or no tenant.
+  Tenants are linked only when an invitation is accepted (ADR-0005 Amendment 1).
+- **A device was signed out unexpectedly.** The browser's next request returns
+  401 `SESSION_REVOKED`; the audit log has `auth.session.revoked` with the reason
+  (`cap_exceeded` after a sixth sign-in, `device_list` after a revoke).
+- **Auth events.** Each event is one structured log record with `audit: true` and the
+  event name in `event`. They carry `sidHash` (8 hex characters), `ipHash` and
+  `requestId`, never tokens, cookies, codes or state.
+
+## Not in this slice
+
+Token refresh and its failure audit, tenant switching and the project picker,
+step-up, back-channel logout, the credential-change events endpoint, stream
+binding, and the web app swap. The device-revoke endpoints check only the age of
+the last sign-in, not the ACR level, until step-up lands.

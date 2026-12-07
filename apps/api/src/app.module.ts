@@ -1,6 +1,7 @@
 import { type DynamicModule, Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { type AppConfig, ConfigModule } from './config/index.js';
+import { AuthSessionModule } from './modules/auth-session/index.js';
 import { AttachmentsModule } from './modules/attachments/attachments.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { OpenApiModule } from './modules/openapi/openapi.module.js';
@@ -29,6 +30,8 @@ export class AppModule {
         OpenApiModule,
         TenancyModule,
         ProjectStructureModule,
+        // Only when the browser-session settings are configured (ADR-0011).
+        ...(config.auth === null ? [] : [AuthSessionModule.register(config.auth)]),
       ],
       providers: [{ provide: APP_FILTER, useClass: ProblemDetailsFilter }],
     };

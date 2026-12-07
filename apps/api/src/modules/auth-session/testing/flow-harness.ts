@@ -1,0 +1,159 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import type { AuthConfig } from '../../../config/index.js';
+import type { Database } from '../../../platform/database/database.js';
+import { InMemorySessionStore } from '../adapters/in-memory-session-store.js';
+import { KeycloakOidcClient } from '../adapters/keycloak-oidc-client.js';
+import { LocalKeyProvider } from '../adapters/local-key-provider.js';
+import type { AuthAuditEvent } from '../ports/auth-audit.port.js';
+import type { IdentityRepository } from '../repositories/identity.repository.js';
+import type {
+  SessionKeyRepository,
+  SessionKeyRow,
+} from '../repositories/session-key.repository.js';
+import { AuthAuditService } from '../services/auth-audit.service.js';
+import { AuthFlowService } from '../services/auth-flow.service.js';
+import { DataKeyService } from '../services/data-key.service.js';
+import { SessionService } from '../services/session.service.js';
+import { FakeIdp } from './fake-idp.js';
+
+export const ISSUER = 'https://idp.example.test/realms/pm';
+export const CLIENT_ID = 'pm-web';
+
+/** In-memory stand-in for the identity tables: who is linked to which tenants. */
+export class FakeIdentities {
+  readonly identityBySubject = new Map<string, string>();
+  readonly tenantsByIdentity = new Map<string, string[]>();
+  readonly userByIdentityTenant = new Map<string, string>();
+
+  link(subject: string, tenantIds: string[]): string {
+    const identity = randomUUID();
+    this.identityBySubject.set(`${ISSUER}|${subject}`, identity);
+    this.tenantsByIdentity.set(identity, tenantIds);
+    for (const tenant of tenantIds) {
+      this.userByIdentityTenant.set(`${identity}|${tenant}`, randomUUID());
+    }
+    return identity;
+  }
+
+  findIdentityId(issuer: string, subject: string): Promise<string | null> {
+    return Promise.resolve(this.identityBySubject.get(`${issuer}|${subject}`) ?? null);
+  }
+  tenantsFor(identity: string): Promise<string[]> {
+    return Promise.resolve(this.tenantsByIdentity.get(identity) ?? []);
+  }
+  findUserIdInTenant(_tx: unknown, identity: string): Promise<string | null> {
+    for (const [key, user] of this.userByIdentityTenant) {
+      if (key.startsWith(`${identity}|`)) {
+        return Promise.resolve(user);
+      }
+    }
+    return Promise.resolve(null);
+  }
+}
+
+class MemoryKeyRepository {
+  rows: SessionKeyRow[] = [];
+  findActive(): Promise<SessionKeyRow | undefined> {
+    return Promise.resolve(this.rows[0]);
+  }
+  findByKid(kid: string): Promise<SessionKeyRow | undefined> {
+    return Promise.resolve(this.rows.find((r) => r.kid === kid));
+  }
+  insertActive(
+    kid: string,
+    wrappedDek: Buffer,
+    provider: string,
+  ): Promise<SessionKeyRow | undefined> {
+    const row = { kid, wrappedDek, provider };
+    this.rows.push(row);
+    return Promise.resolve(row);
+  }
+}
+
+export function testAuthConfig(overrides: Partial<AuthConfig> = {}): AuthConfig {
+  return {
+    publicOrigin: 'https://app.example.test',
+    oidc: { issuer: ISSUER, clientId: CLIENT_ID, clientSecret: 'test-only-value' },
+    sessionValkeyUrl: 'redis://unused',
+    keyProvider: 'local',
+    localKeyEncryptionKey: randomBytes(32),
+    ipPepper: 'a-test-pepper-of-sixteen-or-more',
+    idleSeconds: 1800,
+    absoluteSeconds: 43_200,
+    maxSessionsPerIdentity: 5,
+    stepUpMaxAgeSeconds: 300,
+    clockLeewaySeconds: 30,
+    maxPendingLoginTransactions: 10_000,
+    ...overrides,
+  };
+}
+
+/** The whole flow wired against in-memory fakes, for unit and HTTP tests (no Docker, no live IdP). */
+export function buildFlowHarness(configOverrides: Partial<AuthConfig> = {}) {
+  const clock = { nowMs: Date.UTC(2026, 11, 7, 12, 0, 0) };
+  const now = () => clock.nowMs;
+  const config = testAuthConfig(configOverrides);
+  const store = new InMemorySessionStore(now);
+  const idp = new FakeIdp({ issuer: ISSUER, clientId: CLIENT_ID, now });
+  const oidc = new KeycloakOidcClient(
+    {
+      issuer: ISSUER,
+      clientId: CLIENT_ID,
+      clientSecret: config.oidc.clientSecret,
+      clockLeewaySeconds: 30,
+    },
+    { fetch: idp.fetch, now },
+  );
+  const sessions = new SessionService(
+    store,
+    {
+      idleSeconds: config.idleSeconds,
+      absoluteSeconds: config.absoluteSeconds,
+      maxSessionsPerIdentity: config.maxSessionsPerIdentity,
+    },
+    now,
+  );
+  const keyRepository = new MemoryKeyRepository();
+  const dataKeys = new DataKeyService(
+    keyRepository as unknown as SessionKeyRepository,
+    new LocalKeyProvider(config.localKeyEncryptionKey),
+  );
+  const identities = new FakeIdentities();
+  const events: AuthAuditEvent[] = [];
+  const logs: { level: string; fields: Record<string, unknown>; message: string }[] = [];
+  const audit = new AuthAuditService({ record: (e) => events.push(e) }, store, now);
+  const database = {
+    withTenant: <T>(_tenant: string, fn: (tx: unknown) => Promise<T>) => fn({}),
+  } as unknown as Database;
+  const flow = new AuthFlowService({
+    store,
+    sessions,
+    oidc,
+    dataKeys,
+    identities: identities as unknown as IdentityRepository,
+    database,
+    audit,
+    config,
+    log: {
+      warn: (fields, message) => logs.push({ level: 'warn', fields, message }),
+      error: (fields, message) => logs.push({ level: 'error', fields, message }),
+    },
+    now,
+  });
+  return {
+    clock,
+    now,
+    config,
+    store,
+    idp,
+    oidc,
+    sessions,
+    dataKeys,
+    identities,
+    events,
+    logs,
+    audit,
+    flow,
+  };
+}
+export type FlowHarness = ReturnType<typeof buildFlowHarness>;

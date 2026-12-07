@@ -1,0 +1,51 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ValkeySessionStore } from '../src/modules/auth-session/adapters/valkey-session-store.js';
+import { sessionStoreContract } from '../src/modules/auth-session/adapters/session-store.contract.js';
+import { SessionStoreUnavailableError } from '../src/modules/auth-session/ports/session-store.port.js';
+import { startValkey, type ValkeyFixture } from './support/infrastructure.js';
+
+let valkey: ValkeyFixture;
+const stores: ValkeySessionStore[] = [];
+const connect = (url = valkey.url): ValkeySessionStore => {
+  const store = ValkeySessionStore.connect(url, () => undefined);
+  stores.push(store);
+  return store;
+};
+
+beforeAll(async () => {
+  valkey = await startValkey({ policy: 'noeviction', maxmemory: '64mb' });
+});
+
+afterAll(async () => {
+  await Promise.all(stores.map((store) => store.quit().catch(() => undefined)));
+  await valkey.stop();
+});
+
+sessionStoreContract('ValkeySessionStore', () =>
+  Promise.resolve({ store: connect(), now: () => Date.now() }),
+);
+
+describe('ValkeySessionStore failure behaviour (ADR-0011 D2)', () => {
+  it('rejects with SessionStoreUnavailableError when the server cannot be reached', async () => {
+    const store = connect('redis://127.0.0.1:1');
+    await expect(store.get('pm:sess:x')).rejects.toBeInstanceOf(SessionStoreUnavailableError);
+  });
+
+  it('answers 503-class errors, not silence, once a noeviction store is full', async () => {
+    const small = await startValkey({ policy: 'noeviction', maxmemory: '2mb' });
+    try {
+      const store = connect(small.url);
+      const filler = 'x'.repeat(100_000);
+      let failure: unknown;
+      for (let i = 0; i < 200 && failure === undefined; i += 1) {
+        failure = await store.put(`pm:fill:${String(i)}`, filler, Date.now() + 60_000).then(
+          () => undefined,
+          (error: unknown) => error,
+        );
+      }
+      expect(failure).toBeInstanceOf(SessionStoreUnavailableError);
+    } finally {
+      await small.stop();
+    }
+  });
+});

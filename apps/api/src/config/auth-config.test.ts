@@ -1,0 +1,123 @@
+import { randomBytes } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { ConfigValidationError, loadConfig } from './index.js';
+
+const base = { DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm', NODE_ENV: 'test' } as const;
+// Random per run, so no key-looking literal is committed.
+const kek = randomBytes(32).toString('base64');
+const auth = {
+  PUBLIC_ORIGIN: 'http://localhost:5173',
+  OIDC_ISSUER_URL: 'http://localhost:8081/realms/pm',
+  OIDC_CLIENT_ID: 'pm-web',
+  OIDC_CLIENT_SECRET: 'pm-web-dev-client-secret',
+  SESSION_VALKEY_URL: 'redis://localhost:6379',
+  SESSION_LOCAL_KEK: kek,
+  AUTH_IP_PEPPER: 'a-pepper-of-sixteen-chars-or-more',
+};
+
+describe('browser session configuration (ADR-0011)', () => {
+  it('leaves the module off when no variable is set', () => {
+    expect(loadConfig(base).auth).toBeNull();
+  });
+
+  it('builds the settings with the documented defaults', () => {
+    const config = loadConfig({ ...base, ...auth });
+
+    expect(config.auth).toMatchObject({
+      publicOrigin: 'http://localhost:5173',
+      idleSeconds: 1_800,
+      absoluteSeconds: 43_200,
+      maxSessionsPerIdentity: 5,
+      stepUpMaxAgeSeconds: 300,
+      clockLeewaySeconds: 30,
+      keyProvider: 'local',
+    });
+    expect(config.auth?.localKeyEncryptionKey).toHaveLength(32);
+  });
+
+  it('leaves the module off when only the OIDC client settings are present (the Helm chart today)', () => {
+    const config = loadConfig({
+      ...base,
+      OIDC_ISSUER_URL: auth.OIDC_ISSUER_URL,
+      OIDC_CLIENT_ID: auth.OIDC_CLIENT_ID,
+      OIDC_CLIENT_SECRET: auth.OIDC_CLIENT_SECRET,
+    });
+    expect(config.auth).toBeNull();
+  });
+
+  it('refuses a partial set and names every missing variable', () => {
+    const attempt = () => loadConfig({ ...base, PUBLIC_ORIGIN: auth.PUBLIC_ORIGIN });
+
+    expect(attempt).toThrow(ConfigValidationError);
+    expect(attempt).toThrow(/OIDC_ISSUER_URL[\s\S]*OIDC_CLIENT_SECRET[\s\S]*SESSION_VALKEY_URL/);
+  });
+
+  it.each([
+    ['a path', 'http://localhost:5173/app'],
+    ['a trailing slash', 'http://localhost:5173/'],
+  ])('refuses an origin with %s', (_label, origin) => {
+    expect(() => loadConfig({ ...base, ...auth, PUBLIC_ORIGIN: origin })).toThrow(
+      /PUBLIC_ORIGIN.*origin only/,
+    );
+  });
+
+  it('refuses a clock leeway above 60 seconds', () => {
+    expect(() => loadConfig({ ...base, ...auth, CLOCK_LEEWAY_SECONDS: '61' })).toThrow(
+      /CLOCK_LEEWAY_SECONDS/,
+    );
+  });
+
+  it('refuses an idle timeout longer than the absolute lifetime', () => {
+    expect(() =>
+      loadConfig({
+        ...base,
+        ...auth,
+        SESSION_IDLE_SECONDS: '3600',
+        SESSION_ABSOLUTE_SECONDS: '1800',
+      }),
+    ).toThrow(/SESSION_IDLE_SECONDS.*SESSION_ABSOLUTE_SECONDS/);
+  });
+
+  it('refuses a key-encryption key that is not 32 bytes', () => {
+    expect(() =>
+      loadConfig({ ...base, ...auth, SESSION_LOCAL_KEK: Buffer.from('short').toString('base64') }),
+    ).toThrow(/SESSION_LOCAL_KEK.*32 bytes/);
+  });
+
+  it('refuses a short address-hash pepper', () => {
+    expect(() => loadConfig({ ...base, ...auth, AUTH_IP_PEPPER: 'short' })).toThrow(
+      /AUTH_IP_PEPPER/,
+    );
+  });
+
+  describe('outside the local profile', () => {
+    const demo = {
+      ...base,
+      ...auth,
+      DEPLOYMENT_PROFILE: 'demo',
+      S3_REGION: 'auto',
+      S3_BUCKET: 'pm-files',
+      S3_ACCESS_KEY_ID: 'test-key-id',
+      S3_SECRET_ACCESS_KEY: 'test-secret-value',
+      PUBLIC_ORIGIN: 'https://demo.example.test',
+    };
+
+    it('accepts the local key provider in the demo profile', () => {
+      expect(loadConfig(demo).auth?.keyProvider).toBe('local');
+    });
+
+    it('requires https', () => {
+      expect(() => loadConfig({ ...demo, PUBLIC_ORIGIN: 'http://demo.example.test' })).toThrow(
+        /PUBLIC_ORIGIN.*https/,
+      );
+    });
+
+    it('refuses the local key provider and the dev client secret in production', () => {
+      const attempt = () =>
+        loadConfig({ ...demo, DEPLOYMENT_PROFILE: 'production', SESSION_KEY_PROVIDER: 'local' });
+
+      expect(attempt).toThrow(/SESSION_KEY_PROVIDER.*managed key provider/);
+      expect(attempt).toThrow(/OIDC_CLIENT_SECRET.*local-development default/);
+    });
+  });
+});

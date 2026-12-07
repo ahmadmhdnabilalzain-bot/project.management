@@ -1,0 +1,409 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { PROBLEM_CODES, type LoginFailedCode } from '@pm/contracts';
+import { DomainError } from '../../../platform/errors/domain-error.js';
+import type { AuthConfig } from '../../../config/index.js';
+import type { Database } from '../../../platform/database/database.js';
+import { MAX_TX_COOKIES, txCookieName } from '../domain/cookies.js';
+import {
+  newSessionId,
+  sessionHash,
+  sha256Hex,
+  sidHashPrefix,
+  timingSafeEqualStrings,
+} from '../domain/ids.js';
+import { storeKeys } from '../domain/keys.js';
+import {
+  LOGIN_TRANSACTION_TTL_SECONDS,
+  loginTransactionSchema,
+} from '../domain/login-transaction.js';
+import { safeReturnTo } from '../domain/return-to.js';
+import { type SessionRecord } from '../domain/session-record.js';
+import {
+  IdTokenInvalidError,
+  type IdpLogoutResult,
+  type OidcClient,
+  TokenExchangeError,
+} from '../ports/oidc-client.port.js';
+import { SessionKeyUnavailableError } from '../ports/session-key-provider.port.js';
+import { type SessionStore, SessionStoreUnavailableError } from '../ports/session-store.port.js';
+import type { IdentityRepository } from '../repositories/identity.repository.js';
+import type { AuthAuditService } from './auth-audit.service.js';
+import type { DataKeyService } from './data-key.service.js';
+import { decryptRefreshToken, encryptRefreshToken } from './refresh-token-crypto.js';
+import { RateLimitedError } from './rate-limiter.js';
+import type { SessionService } from './session.service.js';
+
+/** Pending-login caps (ADR-0011 D11). */
+const PENDING_PER_IP = 10;
+
+/** 503: too many logins are in flight; the caller retries shortly. */
+export class LoginBusyError extends DomainError {
+  constructor(readonly retryAfterSeconds = 30) {
+    super(PROBLEM_CODES.loginBusy, 503, 'Sign-in is busy. Try again shortly.');
+  }
+}
+
+export interface LoginStart {
+  readonly redirectUrl: string;
+  readonly txCookie: { readonly name: string; readonly value: string };
+}
+
+export type CallbackResult =
+  | {
+      readonly ok: true;
+      readonly redirectTo: string;
+      readonly sessionId: string;
+      readonly txCookieName: string;
+    }
+  | { readonly ok: false; readonly code: LoginFailedCode; readonly txCookieName: string | null };
+
+export interface CallerContext {
+  readonly ipHash: string;
+  readonly requestId?: string;
+}
+
+const randomToken = (bytes = 32): string => randomBytes(bytes).toString('base64url');
+
+/**
+ * The login, callback and logout flows of ADR-0011 D1 and D6. HTTP concerns (cookies,
+ * headers, redirects) stay in the controller; this class decides outcomes.
+ */
+export class AuthFlowService {
+  constructor(
+    private readonly deps: {
+      readonly store: SessionStore;
+      readonly sessions: SessionService;
+      readonly oidc: OidcClient;
+      readonly dataKeys: DataKeyService;
+      readonly identities: IdentityRepository;
+      readonly database: Database;
+      readonly audit: AuthAuditService;
+      readonly config: AuthConfig;
+      readonly log: {
+        warn(fields: Record<string, unknown>, message: string): void;
+        error(fields: Record<string, unknown>, message: string): void;
+      };
+      readonly now?: () => number;
+    },
+  ) {}
+
+  private now(): number {
+    return (this.deps.now ?? Date.now)();
+  }
+
+  private get redirectUri(): string {
+    return `${this.deps.config.publicOrigin}/api/auth/callback`;
+  }
+
+  async start(
+    input: { returnTo: string | undefined; transactionCookieCount: number },
+    caller: CallerContext,
+  ): Promise<LoginStart> {
+    if (input.transactionCookieCount >= MAX_TX_COOKIES) {
+      throw new RateLimitedError(60, 'client', 'login');
+    }
+    const state = randomToken();
+    const nonce = randomToken();
+    const codeVerifier = randomToken();
+    const txId = randomToken();
+    const txHash = sha256Hex(txId);
+    const nowMs = this.now();
+    const expireAtMs = nowMs + LOGIN_TRANSACTION_TTL_SECONDS * 1000;
+    const { config, store } = this.deps;
+
+    const reservation = await store.reservePendingLogin({
+      nowMs,
+      member: txHash,
+      expireAtMs,
+      globalCap: config.maxPendingLoginTransactions,
+      ipCap: PENDING_PER_IP,
+      globalKey: storeKeys.pendingLoginsGlobal,
+      ipKey: storeKeys.pendingLoginsFor(caller.ipHash),
+    });
+    if (reservation !== 'reserved') {
+      this.deps.log.warn({ reservation }, 'Pending login cap reached');
+      throw new LoginBusyError();
+    }
+    try {
+      await store.put(
+        storeKeys.loginTransaction(txHash),
+        JSON.stringify({
+          state,
+          nonce,
+          codeVerifier,
+          returnTo: safeReturnTo(input.returnTo),
+          createdAt: nowMs,
+          ipHash: caller.ipHash,
+        }),
+        expireAtMs,
+      );
+    } catch (error) {
+      await store
+        .releasePendingLogin({
+          member: txHash,
+          globalKey: storeKeys.pendingLoginsGlobal,
+          ipKey: storeKeys.pendingLoginsFor(caller.ipHash),
+        })
+        .catch(() => undefined);
+      throw error;
+    }
+    await this.deps.audit.record({
+      name: 'auth.login.started',
+      ipHash: caller.ipHash,
+      requestId: caller.requestId,
+      detail: { step_up: false },
+    });
+    return {
+      redirectUrl: this.deps.oidc.authorizationUrl({
+        state,
+        nonce,
+        codeChallenge: createHash('sha256').update(codeVerifier).digest('base64url'),
+        redirectUri: this.redirectUri,
+      }),
+      txCookie: { name: txCookieName(sha256Hex(state)), value: txId },
+    };
+  }
+
+  async callback(
+    input: {
+      readonly query: {
+        readonly code?: string | undefined;
+        readonly state?: string | undefined;
+        readonly error?: string | undefined;
+      };
+      readonly cookies: ReadonlyMap<string, string>;
+      readonly oldSessionId: string | undefined;
+      readonly userAgentLabel: string;
+    },
+    caller: CallerContext,
+  ): Promise<CallbackResult> {
+    const fail = async (
+      code: LoginFailedCode,
+      cookieName: string | null,
+      why?: string,
+    ): Promise<CallbackResult> => {
+      await this.deps.audit.record({
+        name: 'auth.login.failure',
+        ipHash: caller.ipHash,
+        requestId: caller.requestId,
+        detail: { code },
+      });
+      if (why !== undefined) {
+        this.deps.log.warn({ code, why }, 'Login callback failed');
+      }
+      return { ok: false, code, txCookieName: cookieName };
+    };
+
+    const { state, code, error } = input.query;
+    if (state === undefined || state === '') {
+      return fail('LOGIN_TRANSACTION_INVALID', null);
+    }
+    const cookieName = txCookieName(sha256Hex(state));
+    const txId = input.cookies.get(cookieName);
+    if (txId === undefined || txId === '') {
+      return fail('LOGIN_TRANSACTION_INVALID', cookieName);
+    }
+
+    let rawTx: string | null;
+    try {
+      const txHash = sha256Hex(txId);
+      rawTx = await this.deps.store.getAndDelete(storeKeys.loginTransaction(txHash));
+      await this.deps.store
+        .releasePendingLogin({
+          member: txHash,
+          globalKey: storeKeys.pendingLoginsGlobal,
+          ipKey: storeKeys.pendingLoginsFor(caller.ipHash),
+        })
+        .catch(() => undefined);
+    } catch (storeError) {
+      return fail('SESSION_STORE_UNAVAILABLE', cookieName, String(storeError));
+    }
+    const tx = loginTransactionSchema.safeParse(rawTx === null ? null : safeJson(rawTx));
+    if (!tx.success) {
+      return fail('LOGIN_TRANSACTION_INVALID', cookieName);
+    }
+    if (!timingSafeEqualStrings(state, tx.data.state)) {
+      return fail('STATE_MISMATCH', cookieName);
+    }
+    if (error !== undefined) {
+      // Logged (the provider's text is never shown to the browser), and nothing is exchanged.
+      return fail('IDP_ERROR', cookieName, `provider error: ${error.slice(0, 80)}`);
+    }
+    if (code === undefined || code === '') {
+      return fail('IDP_ERROR', cookieName, 'no authorization code');
+    }
+
+    try {
+      const tokens = await this.deps.oidc.exchangeCode({
+        code,
+        codeVerifier: tx.data.codeVerifier,
+        redirectUri: this.redirectUri,
+      });
+      const claims = await this.deps.oidc.verifyIdToken(tokens.idToken, { nonce: tx.data.nonce });
+
+      const identity = await this.deps.identities.findIdentityId(claims.iss, claims.sub);
+      const tenants = identity === null ? [] : await this.deps.identities.tenantsFor(identity);
+      if (identity === null || tenants.length === 0) {
+        return await fail('IDENTITY_NOT_LINKED', cookieName);
+      }
+      const activeTenantId = tenants.length === 1 ? (tenants[0] ?? null) : null;
+      const userId =
+        activeTenantId === null
+          ? null
+          : await this.deps.database.withTenant(activeTenantId, (tx2) =>
+              this.deps.identities.findUserIdInTenant(tx2, identity),
+            );
+
+      // Replace first: the browser's old session goes before the new one is written (D1 step 7).
+      if (input.oldSessionId !== undefined) {
+        const old = await this.deps.sessions.peek(input.oldSessionId);
+        if (old !== null) {
+          await this.deps.sessions.destroy(old.hash, old.record);
+        }
+      }
+
+      const sessionId = newSessionId();
+      const hash = sessionHash(sessionId);
+      const dataKey = await this.deps.dataKeys.activeKey();
+      const nowMs = this.now();
+      const record: SessionRecord = {
+        v: 1,
+        identityId: identity,
+        activeTenantId,
+        activeProjectId: null,
+        userId,
+        iss: claims.iss,
+        sub: claims.sub,
+        kcSid: claims.sid,
+        createdAt: nowMs,
+        lastSeenAt: nowMs,
+        absoluteExpiresAt: nowMs + this.deps.config.absoluteSeconds * 1000,
+        authTime: claims.authTimeSeconds * 1000,
+        acr: claims.acr,
+        rev: 0,
+        nextRevalidateAt: nowMs + 300_000,
+        deviceLabel: input.userAgentLabel,
+        ipHash: caller.ipHash,
+        refreshTokenEnc: encryptRefreshToken(tokens.refreshToken, dataKey.key, dataKey.kid, hash),
+      };
+      const evicted = await this.deps.sessions.create(record, hash);
+
+      await this.deps.audit.record({
+        name: 'auth.login.success',
+        sidHash: sidHashPrefix(hash),
+        iss: claims.iss,
+        sub: claims.sub,
+        identityId: identity,
+        ...(activeTenantId === null ? {} : { tenantId: activeTenantId }),
+        ipHash: caller.ipHash,
+        requestId: caller.requestId,
+        detail: { acr: claims.acr },
+      });
+      for (const evictedHash of evicted) {
+        await this.deps.audit.record({
+          name: 'auth.session.revoked',
+          sidHash: sidHashPrefix(evictedHash),
+          identityId: identity,
+          ipHash: caller.ipHash,
+          requestId: caller.requestId,
+          detail: { reason: 'cap_exceeded' },
+        });
+      }
+      return { ok: true, redirectTo: tx.data.returnTo, sessionId, txCookieName: cookieName };
+    } catch (failure) {
+      if (failure instanceof TokenExchangeError) {
+        return fail('TOKEN_EXCHANGE_FAILED', cookieName, failure.message);
+      }
+      if (failure instanceof IdTokenInvalidError) {
+        return fail('ID_TOKEN_INVALID', cookieName, failure.reason);
+      }
+      if (
+        failure instanceof SessionStoreUnavailableError ||
+        failure instanceof SessionKeyUnavailableError
+      ) {
+        this.deps.log.error(
+          { err: failure },
+          'Session store or key provider unavailable during login',
+        );
+        return fail('SESSION_STORE_UNAVAILABLE', cookieName);
+      }
+      this.deps.log.error({ err: failure }, 'Unexpected error during login callback');
+      return fail('LOGIN_FAILED', cookieName);
+    }
+  }
+
+  /**
+   * Ends the identity-provider session server to server, then always destroys the local
+   * one (ADR-0011 D6). A missing session is a success, so a second logout is harmless.
+   */
+  async logout(sessionId: string | undefined, caller: CallerContext): Promise<IdpLogoutResult> {
+    const found = sessionId === undefined ? null : await this.deps.sessions.peek(sessionId);
+    let outcome: IdpLogoutResult = 'already_ended';
+    if (found !== null) {
+      outcome = await this.endIdp(found.hash, found.record, caller);
+      await this.deps.sessions.destroy(found.hash, found.record);
+    }
+    await this.deps.audit.record({
+      name: 'auth.logout',
+      ...(found === null
+        ? {}
+        : {
+            sidHash: sidHashPrefix(found.hash),
+            iss: found.record.iss,
+            sub: found.record.sub,
+            identityId: found.record.identityId,
+            ...(found.record.activeTenantId === null
+              ? {}
+              : { tenantId: found.record.activeTenantId }),
+          }),
+      ipHash: caller.ipHash,
+      requestId: caller.requestId,
+      detail: { idp: outcome },
+    });
+    return outcome;
+  }
+
+  private async endIdp(
+    hash: string,
+    record: SessionRecord,
+    caller: CallerContext,
+  ): Promise<IdpLogoutResult> {
+    try {
+      const key = await this.deps.dataKeys.keyFor(record.refreshTokenEnc.kid);
+      if (key === undefined) {
+        throw new Error('data key missing');
+      }
+      const refreshToken = decryptRefreshToken(record.refreshTokenEnc, key, hash);
+      const outcome = await this.deps.oidc.endIdpSession(refreshToken);
+      if (outcome === 'failed') {
+        this.deps.log.error(
+          { sid: sidHashPrefix(hash) },
+          'Identity provider logout failed; local session destroyed',
+        );
+      }
+      return outcome;
+    } catch (error) {
+      // The local session is destroyed regardless; the failure is visible in the response and the log.
+      this.deps.log.error(
+        { err: error, sid: sidHashPrefix(hash) },
+        'Could not read the refresh token for logout',
+      );
+      await this.deps.audit.record({
+        name: 'auth.session.revoked',
+        sidHash: sidHashPrefix(hash),
+        ipHash: caller.ipHash,
+        requestId: caller.requestId,
+        detail: { reason: 'key_missing' },
+      });
+      return 'failed';
+    }
+  }
+}
+
+function safeJson(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
