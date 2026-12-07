@@ -115,7 +115,19 @@ When a job fails:
 - **`image-scan`:** bump the image tag in `docker-compose.yml`. If no fixed tag exists yet, record the CVE and an expiry in the PR. Do not add `.trivyignore` entries without one.
 - **`codeql`:** open the alert under Security, Code scanning. Fix it, or dismiss it with a written reason.
 
-Images are pinned by tag; digest pinning is a later task.
+Compose images are pinned by tag **and** `sha256` digest (the multi-arch index
+digest). To bump one, pick the new tag, read its index digest from the registry
+(`docker buildx imagetools inspect <image>:<tag>`), update both in
+`infra/docker/docker-compose.yml`, and let `image-scan` confirm it. Dependabot
+(`docker-compose` ecosystem, weekly) proposes these bumps. Trivy's version is
+pinned in the Makefile (`TRIVY_VERSION`) and must match `ci.yml`.
+
+`dependency-review` uses the action's `deny-licenses` option, which upstream has
+deprecated for possible removal in a later major release (see
+[actions/dependency-review-action#938](https://github.com/actions/dependency-review-action/issues/938)).
+The replacement is a config file (`config-file:`) with an `allow-licenses` list
+of the licences we accept. Switch when the option is removed or when the
+approved-licence list is decided.
 
 ### Private-repo fallback
 
