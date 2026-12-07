@@ -269,7 +269,7 @@ L-045: the consultant reviews a contractor's drawing against the drawings the au
 | `requirement_id` | uuid NOT NULL | Composite foreign key |
 | `document_version_id` | uuid NOT NULL | The stamped drawing or specification file (documents module) |
 | `drawing_id` | uuid NULL | The register row of design 02, when the file is a registered drawing |
-| `discipline_id` | uuid NOT NULL | Reference-list discipline (spec 01 §4.2) |
+| `discipline_id` | uuid NOT NULL | Reference-list discipline (spec 01 §4.2). The same uuid that PR #69 stores on `drawings.discipline_id`, so its review screen passes the `disciplineId` the port takes |
 | `authority_reference` | text NOT NULL | The authority's reference on the stamp |
 | `stamp_date` | date NOT NULL | |
 | `status` | text NOT NULL | `current` or `superseded` (a re-approval supersedes, never edits) |
@@ -381,7 +381,7 @@ The consultant and the developer see every visit and can **comment** on it (bind
 | `text`, `language` | text, char(2) | Under the platform money guard (the no-price rule of section 2.1). No CON id and no amount |
 | `converted_action_id` | uuid NULL | Set when the host turns it into an action |
 
-Comments are append-only and visible to every project member (A1). The **host may turn a consultant's or a developer's comment into a comment action** (section 2.6.3) with `POST .../comments/{commentId}:convert-to-action`, which sets an owner and a due date and stores `converted_action_id`. Permission `authority_inspection:comment` is in the baseline for every project role.
+Comments are append-only. **Reading** them is open to every project member under `authority_inspection:view` (A1). **Posting** needs `authority_inspection:comment`, which is **not** in the baseline: it is held by consultant-class roles, developer-class roles and the host's project roles. The **host may turn a consultant's or a developer's comment into a comment action** (section 2.6.3) with `POST .../comments/{commentId}:convert-to-action`, which sets an owner and a due date and stores `converted_action_id`. A contractor-class user who is not the host gets `403 FORBIDDEN` on `POST .../comments`.
 
 #### 2.6.4 `authority_penalties` (class WSH) and `authority_charges` (class PRV)
 
@@ -855,7 +855,7 @@ All routes sit under `/v1/projects/{projectId}` (R5). JSON is camelCase (R1). A 
 | `POST /authority-inspections/{inspectionId}:schedule`, `:mark-held`, `:cancel` | `authority_inspection:edit` | `If-Match`. `:cancel` needs `reason` |
 | `POST /authority-inspections/{inspectionId}:record-result` | `authority_inspection:record_result` | `If-Match`, `Idempotency-Key`. Body `result`, `authorityReference`, `reportDocumentVersionId`, `actions[]`. `422 AUTHORITY_REPORT_REQUIRED` |
 | `POST /authority-inspections/{inspectionId}:request-reinspection` | `authority_inspection:create` | `422 REINSPECTION_NOT_ALLOWED`. Returns the new inspection |
-| `POST /authority-inspections/{inspectionId}/comments`, `GET .../comments`, `POST .../comments/{commentId}:convert-to-action` | `authority_inspection:comment` (baseline); `authority_inspection:record_result` for the conversion | Any project member may comment. Only the host converts |
+| `POST /authority-inspections/{inspectionId}/comments`, `GET .../comments`, `POST .../comments/{commentId}:convert-to-action` | `authority_inspection:view` to read; `authority_inspection:comment` to post; `authority_inspection:record_result` for the conversion | Reading is open to every project member. Posting is for consultant-class, developer-class and the host's project roles (`403 FORBIDDEN` for any other contractor-class user). Only the host converts |
 | `POST /authority-inspections/{inspectionId}/attendees` | `authority_inspection:edit` | |
 | `POST /authority-inspections/{inspectionId}/actions`, `PATCH /authority-inspection-actions/{actionId}` | `authority_inspection:record_result`, `authority_inspection:action_done` | |
 | `POST /authority-inspection-actions/{actionId}:mark-done`, `:close` | `authority_inspection:action_done`, `authority_inspection:close_action` | `403 FORBIDDEN` when the closer is the one who marked it done |
@@ -987,6 +987,7 @@ Each criterion is a test in the slice that ships it (section 12). IDs are `AC-AA
 ### 10.3 Authority inspections
 
 - **AC-AA-15** Given a subcontractor, when it creates a visit for its package, then it is the host. When the consultant tries to create one, `403 FORBIDDEN`. Every project member sees the visit, the report and the comments, the owner included. A user of another project gets `404`.
+- **AC-AA-43** Given a contractor-class user who is not the host of a visit, when it posts a comment, then `403 FORBIDDEN`, and the same user can still read the comments.
 - **AC-AA-42** Given a consultant and a developer user, when each posts a comment on a visit, then both are stored with author organisation and user, every project member sees them, a price in the text is refused, and an outsider gets `404`. When the host converts the consultant's comment, an action with an owner and due date exists and the comment holds `convertedActionId`. A non-host cannot convert (`403 FORBIDDEN`).
 - **AC-AA-16** Given a result `passed`, `passed_with_comments`, `failed` or `violation_recorded` with no report, when the host records it, then `422 AUTHORITY_REPORT_REQUIRED`. A `not_held` result with a reason and no report is accepted.
 - **AC-AA-17** Given `passed_with_comments` with two comments, when the result is recorded, then two actions exist with owners and due dates, the requirement is `open_actions`, a new chain for the same type and location is `422 AUTHORITY_ACTIONS_OPEN`, and a re-inspection linked to the chain is accepted (spec 04 R-51 pattern).
@@ -1037,7 +1038,7 @@ The demo profile (`DEPLOYMENT_PROFILE=demo`, ADR-0012) loads synthetic data only
 
 **The project.** "Saffron Court Residences", a fictional residential G+10 in Dubai, attributes `projectType = residential`, `buildingClass = non_villa`, `storeysAboveGround = 11`, `basementLevels = 1`. The persona set of the existing seed applies (developer, PMC, lead consultant, supervision consultant, main contractor, a fire-fighting subcontractor, an MEP subcontractor, a ceilings subcontractor).
 
-**The proposed seed file.** `docs/design/demo-seed/06-authority-trail.yaml`, in the same small YAML subset, with `*_day` offsets from the clone day. It is **not added in this PR**: `scripts/check_demo_seed.py` and `seed.schema.json` would need to accept it. That change belongs to the demo-persona session (`claude/p3-demo-persona-entry`, `docs/design/demo-persona-entry.md`). Its content:
+**The proposed seed file.** `docs/design/demo-seed/06-authority-trail.yaml`, in the same small YAML subset, with `*_day` offsets from the clone day. It is **not added in this PR**: `scripts/check_demo_seed.py` and `seed.schema.json` would need to accept it. That change belongs to the demo dataset session (PR #95). Its content:
 
 | Group | Requirement (generic names) | Obtained by | State on clone day | Detail |
 | --- | --- | --- | --- | --- |
@@ -1155,7 +1156,7 @@ PR #82 follows up the quality design. It must make these changes so that authori
 
 | Resource | Actions | Proposed holders | Note |
 | --- | --- | --- | --- |
-| `authority_inspection` | `view`, `comment`, `create`, `edit`, `record_result`, `close_action`, `action_done` | `view` and `comment` in the §3.3.1 baseline for every project role. `create`, `edit`, `record_result` for the main contractor's PRO, project manager and QA/QC manager, and the same for a subcontractor for its package. `close_action` for the host's project manager. `action_done` by the action owner's organisation (A2) | Replaces the interim `wir:*` use of the quality design |
+| `authority_inspection` | `view`, `comment`, `create`, `edit`, `record_result`, `close_action`, `action_done` | `view` in the §3.3.1 baseline for every project role. `comment` is **not** in the baseline: add it to the consultant and developer templates and to the host's project roles. `create`, `edit`, `record_result` for the main contractor's PRO, project manager and QA/QC manager, and the same for a subcontractor for its package. `close_action` for the host's project manager. `action_done` by the action owner's organisation (A2) | Replaces the interim `wir:*` use of the quality design |
 | `soil_investigation` | `view`, `create`, `edit`, `witness` | `view` baseline. `create`, `edit`, `witness` for the lead and supervision consultant | |
 | `site_certified_item` | `view`, `create`, `edit` | `view` baseline. The rest for contractor and subcontractor safety and plant roles | |
 | `periodic_report` | `view`, `create`, `edit` | `view` baseline. The rest for the consultant resident engineer | |
