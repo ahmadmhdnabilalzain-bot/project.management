@@ -4,8 +4,9 @@
 - **Date:** 2026-12-07
 - **Ledger:** L-020 (multi-tenant SaaS), L-023 (all parties), L-026 (RBAC plus ABAC), L-031 (hosting per client), L-038 (each project is a different set of accounts), L-039 (subcontract money hidden), L-040 (authorities are record-only), L-042 (scope ends at handover), L-043 (the host is the consultant or the project owner).
 - **Builds on:** ADR-0005 and its Amendments 1 to 3 (PR #42), ADR-0005 Amendment 4 and `docs/product/PARTIES.md` (PR #62, party classes and types), ADR-0011 (browser sessions, merged), ADR-0012 (deployment targets, PR #52), ADR-0013 (outbox, PR #52), `docs/security/threat-model.md`, `docs/security/government-compliance.md`, spec 01 sections 3 to 5 and 8.1.
+- **Merged code wins.** The API core is in PR #78 (`apps/api/drizzle/0000` to `0004`, `apps/api/src/modules/tenancy/`). Where this design and that code differ on a name or a shape, the code is right and this design follows it (leader review of PR #70).
 - **Not covered here:** retention and deletion rules (ADR-0019, written in parallel), the demo persona entry (a separate design, L-041), the digital stamp and signatory detail (the digital signatures session), residents, buyers, tenants of units and facility management (L-042).
-- **Names marked "assumed"** (table, column and function names for code that is not merged yet) are my reading of the leader rulings. The slice that implements them reconciles them with the merged tenancy core. They are listed in section 17.
+- **Names marked "assumed"** (table, column and function names for code that is not merged yet) are my reading of the leader rulings. Names that exist in PR #78 are used as merged (`user_invitations`, `register_identity_tenant`, `unregister_identity_tenant`, `tenants_for_identity`, `STALE_VERSION`, `INVITATION_INVALID`). The rest are listed in section 17.
 
 ## 1. Summary
 
@@ -23,9 +24,9 @@ This design turns the leader's rulings into one onboarding path:
 | ID | Decision | Section |
 | --- | --- | --- |
 | TO-D1 | Tenants are provisioned by operators only. There is no public sign-up for a tenant. Spec 01 section 8.1 steps 1 and 2 (self sign-up) must change | 3 |
-| TO-D2 | Operators use a separate Keycloak realm, a separate origin, a separate session cookie and a separate database role (`pm_operator`, assumed) that has no table grants, only `EXECUTE` on narrow functions | 4 |
-| TO-D3 | An invitation token carries the tenant id in front of a 256-bit secret. The server sets the tenant context from the token before it looks anything up, so no fourth global table or cross-tenant lookup is needed | 6.2 |
-| TO-D4 | The token is derived by HMAC from the invitation id and a stored nonce, so the e-mail can be sent by a thin event and resent without storing a plaintext token | 6.2 |
+| TO-D2 | Operators use a separate Keycloak realm, a separate origin, a separate session cookie and a separate login role (`pm_operator`, assumed) that has no table grants, only `EXECUTE` on narrow functions. The registry functions are owned by a NOLOGIN role `pm_registry`, the same pattern as `pm_search_writer` | 4 |
+| TO-D3 | An invitation token is `<tenantId>.<secret>`, as merged (`InvitationTokens`). The server sets the tenant context from the token before it looks anything up, so no extra global table or cross-tenant lookup is needed | 6.2 |
+| TO-D4 | The secret is 32 random bytes and only its SHA-256 is stored. The raw token waits for the mail worker in a short-lived delivery row, encrypted under the key port. It is in no outbox payload, event or log | 6.2 |
 | TO-D5 | The first-admin invitation also needs a code that the operator passes to the customer on another channel | 6.4 |
 | TO-D6 | The host class is enforced in four layers: schema, service, a database check on the registry and a database check on the host participant | 3.5 |
 | TO-D7 | Export and offboarding run through the policy service per organisation. A guest organisation exports its own party data itself | 9.3 |
@@ -95,7 +96,7 @@ sequenceDiagram
     API-->>Op: 201 tenant id, invitation id, one-time out-of-band code
 ```
 
-1. **Transaction A, registry.** `registry_create_tenant` (assumed) is a `SECURITY DEFINER` function with a pinned `search_path = pg_catalog, pg_temp`, `EXECUTE` revoked from `PUBLIC` and granted to `pm_operator` only. It takes **no tenant argument**: it generates the id, because the tenant does not exist yet. It is the only registry function that creates a row. Every later registry function reads the tenant from `app.tenant_id` and raises if it is null, as Amendment 1 requires. The row starts as `provisioning`. A unique index on the hash of the idempotency key makes a repeat return the same row.
+1. **Transaction A, registry.** `registry_create_tenant` (assumed) is a `SECURITY DEFINER` function with a pinned `search_path = pg_catalog, pg_temp`, `EXECUTE` revoked from `PUBLIC` and granted to `pm_operator` only. It is **owned by the NOLOGIN role `pm_registry`**, and `tenants` gets `INSERT` and `UPDATE` policies `TO pm_registry` only, the `pm_search_writer` pattern. No `FORCE ROW LEVEL SECURITY` exception is added, and `pm_app` cannot write the registry. Any change to `pm_app`'s `SELECT` on `tenants` is a named migration (12.1). It takes **no tenant argument**: it generates the id, because the tenant does not exist yet. It is the only registry function that creates a row. Every later registry function reads the tenant from `app.tenant_id` and raises if it is null, as Amendment 1 requires. The row starts as `provisioning`. A unique index on the hash of the idempotency key makes a repeat return the same row.
 2. **Transaction B, tenant-scoped.** The service calls `withTenant(tenantId)` on the app pool. It inserts, in one transaction:
    - the `tenant_profile` row (3.6);
    - the tenant-owned `organisation` row (`tenant_owned = true`, kind `company`) with the licence data;
@@ -104,7 +105,7 @@ sequenceDiagram
    - the first admin's `users` row (`status = invited`, `identity_id` null), the membership and the `tenant_admin` role assignment;
    - the `invitation` row of purpose `first_admin` with its out-of-band code hash (6.4);
    - the audit event and the two outbox events, in the same transaction (ADR-0013).
-3. **Transaction C, registry.** `registry_set_status('active')` and `registry_set_setup_state('admin_invited')` on the operator pool inside a transaction that sets `app.tenant_id`.
+3. **Transaction C, registry.** `registry_set_status('active')` (with the setup state) on the operator pool inside a transaction that sets `app.tenant_id`. `registry_set_status` is a registered `SECURITY DEFINER` function with mutation tests (a fitness-registry entry, section 12.1). **It writes the tenant's audit row and its outbox row in the same transaction as the status change**, so a status change can never exist without its audit trail and event. While a tenant is `provisioning`, accepting any invitation of that tenant returns the same uniform `422 INVITATION_INVALID` as any invalid invitation.
 
 ### 3.3 Idempotency and failure
 
@@ -178,7 +179,7 @@ The demo persona entry is a different design and a different module. The rules t
 | Network | A separate hostname. In production it is reachable only from the operator network. No tenant-facing page links to it |
 | Session | A separate BFF session with its own cookie name (`__Host-pm_op_sid`, assumed), its own store key prefix and a 15-minute idle timeout. It reuses the ADR-0011 module, not its state |
 | Guard | A separate guard on `/operator/v1/**`. The tenant guard rejects operator sessions and the operator guard rejects tenant sessions (ADR-0011 D8 pattern: one guard, two credential paths, no confusion) |
-| Database | A separate pool with role `pm_operator` (assumed). It is created with SQL, has `NOBYPASSRLS`, owns nothing and has **no table grants**. It holds `EXECUTE` on the registry functions and on `operator_*` functions only. A fitness test lists its grants and fails on any table privilege (`rolbypassrls = false` is asserted for it too) |
+| Database | A separate pool with login role `pm_operator` (assumed). It is created with SQL, has `NOBYPASSRLS`, owns nothing and has **no table grants**. It holds `EXECUTE` on the registry functions and on `operator_*` functions only. The registry functions themselves are owned by the NOLOGIN role `pm_registry`, which is the only role with write policies on `tenants`. A fitness test lists its grants and fails on any table privilege (`rolbypassrls = false` is asserted for it too) |
 | Data shown | The operator console shows registry data and the provisioning state only: id, slug, name, status, host class, profile, region, setup state and timestamps. It shows no row counts and no tenant content. Usage figures come from observability metrics labelled by tenant, not from tenant tables |
 | Audit | Every operator action goes to the platform audit log, shipped to storage outside operator control (T-27 control 4, T-28), and to the tenant's own audit trail when it touches that tenant |
 
@@ -208,9 +209,9 @@ stateDiagram-v2
 | Scope | What the operator can do | Default duration |
 | --- | --- | --- |
 | `diagnose_metadata` | See logs, traces and metrics for the tenant. No tenant rows | 60 minutes |
-| `view_as_readonly` | The tenant UI as a fixed role `support_readonly`: `*:view` only. S2 to S4 fields are masked. No download, export, print or signature | 30 minutes, maximum 60 |
-| `sensitive_view` | As above plus unmasked S2 fields. S3 and S4 stay masked and are never available through this path | 30 minutes, maximum 60. Needs a stated reason and the tenant admin's explicit approval of this scope |
+| `view_as_readonly` | The tenant UI as a fixed role `support_readonly`: `*:view` only. S2 to S4 fields are masked. **Classes CON and PRV are excluded entirely**, as S3 and S4 already are: no row of them is returned and no total that includes them. No download, export, print or signature | 30 minutes, maximum 60 |
 
+- **A host's consent can never open another party's commercial data.** The tenant admin consents on behalf of the host organisation only, and L-039 puts subcontract money and party-private data (classes CON and PRV) beyond the host's authority. There is therefore no scope that unmasks them. This is enforced in the policy service for the `support_readonly` principal and tested (TO-T34).
 - **Writes by support are not part of this path.** A repair is a reviewed script or migration run by the deployer under change control.
 - **Both identities on every event.** An operator action inside a grant writes the audit event with the operator identity as actor and the tenant user (if any) as the context. The tenant sees a live banner ("Support access active, ends at HH:MM") and an entry in **Operator access** (permission `operator_access:view`).
 - **Time limits are enforced twice:** by the TTL of the support session in the store and by `expires_at` in the grant row, which the policy service checks on every request.
@@ -260,7 +261,7 @@ Subcontract money lives in the host tenant's database, in plaintext columns, bec
 
 ### 6.1 Model
 
-One `invitation` table (assumed, class TEN) serves three purposes. Every invitation is bound to **one tenant and one user row**.
+The merged `user_invitations` table (migration 0001, class TEN) is **extended** to serve three purposes, and no second invitation table is added. Every invitation is bound to **one tenant and one user row**. The columns below marked "new" come in a named migration (12.4).
 
 | Purpose | Created by | Effect on acceptance | Default lifetime |
 | --- | --- | --- | --- |
@@ -274,9 +275,11 @@ The lifetime is the spec 01 product default, configurable in `invitation_policy`
 | --- | --- |
 | `id`, `tenant_id`, `user_id`, `purpose`, `organisation_id`, `participant_id` (null unless `org_admin`) | `(tenant_id, user_id)` and `(tenant_id, organisation_id)` are composite foreign keys (Amendment 2) |
 | `status` | `pending`, `accepted`, `revoked`, `expired`. `expired` is also computed from `expires_at`, so a late sweeper never extends a token |
-| `token_nonce` (128 bits), `token_key_id`, `token_hash` | `token_hash` is the SHA-256 of the secret. Unique per `(tenant_id, token_hash)`. A resend writes a new nonce and hash, so the old token dies |
+| `token_hash` (merged) | The SHA-256 of the secret, unique, as merged. A resend writes a new hash, so the old token dies |
+| `purpose`, `status`, `organisation_id`, `participant_id` (new) | As in the purpose table above |
+| `invitation_deliveries` (new, separate short-lived table) | One row per send: `invitation_id`, the raw token encrypted under the key port (ADR-0011's wrapped data key, AES-256-GCM with the row id as additional data), `expires_at` (at most 1 hour), `attempt`. The mail worker decrypts it, sends the e-mail and **deletes the row**. An undelivered row is removed when it expires. A resend creates a new row |
 | `oob_code_hash`, `oob_attempts` | First-admin and, optionally, org-admin invitations (6.4). Hash with a per-row salt |
-| `recipient_email_enc`, `recipient_email_hmac` | The address is encrypted with the tenant data key (S1 personal contact data). The HMAC (a keyed hash, never a plain hash) deduplicates pending invitations. Both are erased 30 days after the invitation ends |
+| `recipient_email_enc`, `recipient_email_hmac` (new) | The address is encrypted with the tenant data key (S1 personal contact data). The HMAC (a keyed hash, never a plain hash) deduplicates pending invitations. Both are erased 30 days after the invitation ends |
 | `expires_at`, `max_expires_at`, `created_by`, `created_at` | |
 | `resend_count`, `last_sent_at`, `delivery_state` | `queued`, `sent`, `delayed`, `bounced`. `delayed` is shown for any throttling reason, without saying which |
 | `failed_attempts`, `locked_at` | Five failed accepts lock the invitation until a resend |
@@ -284,11 +287,10 @@ The lifetime is the spec 01 product default, configurable in `invitation_policy`
 
 ### 6.2 The token
 
-- **Format:** `pmi1.<tenantIdBase64Url>.<secretBase64Url>`. The `pmi1.` prefix lets secret scanners find leaked tokens. The tenant id is **not authority**: it only tells the server which tenant scope to open before it looks anything up.
-- **Secret:** `HMAC-SHA256(K_inv[kid], "pm-invitation" ‖ invitation_id ‖ nonce)`, 256 bits. `K_inv` comes from the secret port (ADR-0011 ports) and has a key id. A key is retired only after the longest possible invitation has expired.
-- **Why HMAC and not random:** the outbox carries thin events (ADR-0013 D6). The mail consumer receives `invitation_id` and recomputes the token. A resend is a new nonce. The database never holds a plaintext token and an event never carries one. A leak of the database alone yields no usable token. A leak of the database and `K_inv` yields the pending tokens only, which expire within 30 days.
-- **Rejected:** a random token stored encrypted under the tenant data key. It has the same exposure with more code.
-- **Lookup without a cross-tenant read.** The server parses the tenant id, calls `withTenant` for it and then looks the hash up under that tenant's row-level security. A token with a wrong tenant id finds nothing. A forged token for a victim tenant finds nothing, because it cannot know the secret. There is no `invitation → tenant` index, so the three-global-table rule holds.
+- **Format (as merged):** `<tenantId>.<secret>`, where the secret is 32 random bytes in base64url and only its SHA-256 is stored (`InvitationTokens`, `apps/api/src/modules/tenancy/services/invitation-tokens.ts`). The tenant id is **not authority**: it only tells the server which tenant scope to open before it looks anything up.
+- **Delivery without a raw token in events.** The outbox carries thin events (ADR-0013 D6), so `invitation.issued.v1` holds only the invitation id and attempt. The raw token goes to the mail worker through the short-lived, encrypted `invitation_deliveries` row (6.1), which the worker reads by invitation id, decrypts through the key port, uses and deletes. **No raw token ever appears in an outbox payload, an event, a log line or an audit event** (TO-T23).
+- **Rejected:** deriving the token by HMAC from a stored nonce (my first draft). The merged scheme is simpler, and the delivery row bounds how long any recoverable token exists to about an hour.
+- **Lookup without a cross-tenant read.** The server parses the tenant id, calls `withTenant` for it and then looks the hash up under that tenant's row-level security. A token with a wrong tenant id finds nothing. A forged token for a victim tenant finds nothing, because it cannot know the secret. There is no `invitation → tenant` index, so no global table is added.
 - **Constant time.** The path performs the same work (parse, tenant scope, indexed lookup, hash comparison with `timingSafeEqual`) for a malformed, unknown, expired, used and revoked token, and returns the same answer (6.6).
 
 ### 6.3 States
@@ -324,11 +326,11 @@ Acceptance needs five things together: **possession of the token**, **an authent
 **Server steps, one transaction under `withTenant(tenantId)`.**
 
 1. Re-read `pendingInvitation`, parse the tenant, open the tenant scope, load the invitation `FOR UPDATE`.
-2. Check: hash match, `status = pending`, `expires_at > now`, `locked_at` null, the tenant of the row equals the scope (it must, under row-level security), and the target user row has `identity_id IS NULL`. Any failure increments the counter and returns the uniform `410 INVITATION_INVALID`.
+2. Check: hash match, `status = pending`, `expires_at > now`, `locked_at` null, the tenant of the row equals the scope (it must, under row-level security), and the target user row has `identity_id IS NULL`. Any failure increments the counter and returns the uniform `422 INVITATION_INVALID`.
 3. **Step-up.** The policy metadata is `stepUp: { minAcr: 'pm-mfa', maxAuthAgeSeconds: 300 }` (ADR-0011 D5). Authentication strength is read only from tokens of the platform realm, never from a claim asserted by a customer's identity provider (T-43). A stale session returns `401 STEP_UP_REQUIRED` and the SPA runs the step-up flow, which keeps the same session and the pending invitation.
 4. **Out-of-band code**, when `oob_code_hash` is set: compare in constant time. Five wrong codes lock the invitation (`failed_attempts`). The code is not valid for any other invitation.
 5. **E-mail binding.** For a platform-realm identity with `email_verified = true`, the normalised e-mail must equal the invited one (`invitation_policy.email_binding`, default `enforce`). A mismatch is a failed attempt with the uniform answer. This is a **gate on a token holder**, not a way to find or merge identities: no step searches for an identity by e-mail, and nothing links by e-mail (ADR-0011 D7). Federated customer identity providers are out of R1 (6.7).
-6. **Link.** Set `users.identity_id` to the session's `identityId` (derived from the verified `iss` and `sub`, never from the request), call `link_identity_to_user(identityId)` (Amendment 1), set the user to `active`, mark the invitation `accepted` with `accepted_at` and `accepted_identity_id`, clear the encrypted e-mail, and activate the participant when `purpose = org_admin`. A unique `(tenant_id, identity_id)` makes a second link of the same identity to the same tenant fail with `409 IDENTITY_ALREADY_LINKED`. The identity's holder learns only that they already have a row there.
+6. **Link.** Set `users.identity_id` to the session's `identityId` (derived from the verified `iss` and `sub`, never from the request), call `register_identity_tenant(identityId)` (merged in migration 0001, reads `app.tenant_id` and checks that a live user of the tenant holds the identity), set the user to `active`, mark the invitation `accepted` with `accepted_at` and `accepted_identity_id`, clear the encrypted e-mail, and activate the participant when `purpose = org_admin`. A unique `(tenant_id, identity_id)` makes a second link of the same identity to the same tenant fail with `409 IDENTITY_ALREADY_LINKED`. The identity's holder learns only that they already have a row there.
 7. Write the audit events (`invitation.accepted`, `identity.linked`) and the outbox events, in the same transaction.
 8. After commit: rotate the session id (ADR-0011 D7), set `activeTenantId` and `userId`, return the next route (project picker, or the project when one participant is the only choice).
 
@@ -338,7 +340,7 @@ Acceptance needs five things together: **possession of the token**, **an authent
 
 ### 6.5 Resend, revoke, expire
 
-- **Resend** (`user:invite`): a new nonce and hash, `resend_count + 1`, a new `expires_at` of now plus the lifetime but never beyond `max_expires_at`. Limits: three resends per invitation per 24 hours, 60 seconds between resends. The old link stops working at once, which also answers "I sent it to the wrong address": revoke, then create a new invitation for the right one.
+- **Resend** (`user:invite`): a new token hash and delivery row, `resend_count + 1`, a new `expires_at` of now plus the lifetime but never beyond `max_expires_at`. Limits: three resends per invitation per 24 hours, 60 seconds between resends. The old link stops working at once, which also answers "I sent it to the wrong address": revoke, then create a new invitation for the right one.
 - **Change of address** is not allowed on an existing invitation. Revoke and create a new one. The e-mail-binding rule makes this the only safe option.
 - **Revoke** (`invitation:revoke`): `status = revoked`. It cannot revoke an accepted invitation. Removing an accepted person is `user:suspend`. Revoking the last open `first_admin` invitation of a tenant that has no active admin shows the operator a "no tenant admin" flag.
 - **Expiry:** enforced by `expires_at` in every query. A per-tenant sweeper marks rows `expired` and erases the encrypted address 30 days after the end. The sweeper runs under that tenant's scope (T-16).
@@ -355,7 +357,7 @@ Acceptance needs five things together: **possession of the token**, **an authent
 | E-mail sends to one recipient across the platform | 5 per 24 hours. The limiter is a Valkey counter keyed by an HMAC of the address. It stores no tenant data. Over the limit, the send is **silently delayed** and the inviter sees `delayed`. A visible refusal would tell the inviter that other tenants wrote to that person |
 | Failed attempts and replays | Audited. An alert fires above a threshold per tenant |
 
-**One answer for every invalid token.** Unknown, malformed, expired, used, revoked, locked, wrong tenant, wrong e-mail and wrong code all return `410 INVITATION_INVALID` with the same body and similar timing. The text tells the person to ask the sender for a new invitation. Creating an invitation for an address that already exists in the identity provider looks identical to creating one for a new address (T-12 control 1): the platform has no directory of addresses to search, and it never calls the identity provider to check.
+**One answer for every invalid token.** Unknown, malformed, expired, used, revoked, locked, wrong tenant, wrong e-mail and wrong code all return the merged uniform `422 INVITATION_INVALID` with the same body and similar timing. The text tells the person to ask the sender for a new invitation. Creating an invitation for an address that already exists in the identity provider looks identical to creating one for a new address (T-12 control 1): the platform has no directory of addresses to search, and it never calls the identity provider to check.
 
 ### 6.7 Threats and defences
 
@@ -366,7 +368,7 @@ Acceptance needs five things together: **possession of the token**, **an authent
 | Replay of an accepted token | Uniform refusal, audit, metric |
 | Guessing or enumeration | 256-bit secret, uniform answers, rate limits, locking, no e-mail directory |
 | Invitation to the wrong person | The accept page shows host, inviter and role. E-mail binding. A "this is not for me" action revokes the invitation and notifies the inviter |
-| A tenant admin poisoning someone's sign-in list | `createUser` and every admin route refuse an identity id (`400`). Only acceptance calls `link_identity_to_user`, and only with the session's own identity (Amendment 1, ADR-0011 D7). A test proves it (section 15) |
+| A tenant admin poisoning someone's sign-in list | `createUser` and every admin route refuse an identity id (`400`). Only acceptance calls `register_identity_tenant`, and only with the session's own identity (Amendment 1, ADR-0011 D7). A test proves it (section 15) |
 | A participant inviting into another party | `user:invite` is scoped to the inviter's own organisation (A2). The permission set offered is the party ceiling intersected with the inviter's own permissions (T-03) |
 | A tenant-controlled identity provider asserting e-mail or MFA claims | R1 accepts invitations only for platform-realm accounts. Federation needs its own review: binding is then by `iss` and `sub`, e-mail binding is off, and the platform challenges MFA itself (T-11, T-43) |
 | Cross-tenant token use | The tenant in the token sets the scope, the row must exist under it, and the bound user row belongs to that tenant. A token cannot be used in another tenant's scope |
@@ -407,9 +409,9 @@ The project's party catalogue is **PARTIES.md in PR #62**. The type lives on `pa
 | `appointedByParticipantId` | Defaults to the inviter's participant. The catalogue's "appointed by" rule must allow it, else `422 PARTY_TYPE_NOT_ALLOWED`. The **host admin may invite any type on behalf of the correct appointer**. Another participant may invite only types it may appoint (for example a main contractor appoints a domestic subcontractor, a lead consultant appoints a design sub-consultant). A nominated subcontractor is nominated by the client and contracted by the main contractor (Amendment 4) |
 | `organisationId` or `organisation{...}` | An existing organisation of this tenant, or the details of a new one |
 | `admin{email, displayName}` | Required for `access_mode = user`. Creates the user row (unlinked) and a `org_admin` invitation |
-| `accessMode` | Forced by the type: `record_only` for `authority` and (default) `escrow_bank` (L-040). A record-only party gets the organisation and the participant row and **no user and no invitation**. The main contractor's users maintain its records |
+| `accessMode` | **Derived from the R1-mode column of PARTIES.md for every type**, never chosen by the caller. At this review that makes `testing_lab`, `tpi_agency`, `master_developer`, `insurer_broker`, `bonding_bank`, `authority` and `escrow_bank` record-only (L-040). A change to a type's mode in PARTIES.md changes this with it. A record-only party gets the organisation and the participant row and **no user and no invitation**. The main contractor's users maintain its records |
 
-The inviter must hold every permission it delegates (T-03). The invited organisation lands with the **party-class ceiling only**, narrowed by its type. If the organisation already has an active admin on the project, a second appointment for it needs no new e-mail: the organisation admin confirms it in the app (`participant:accept`).
+The inviter must hold every permission it delegates (T-03). **No host approval is needed for a main contractor to invite its own subcontractors, suppliers and agencies** (its supply chain, L-039). The host sees the full participant list, can suspend any participant, and every invitation is audited with both identities. The invited organisation lands with the **party-class ceiling only**, narrowed by its type. If the organisation already has an active admin on the project, a second appointment for it needs no new e-mail: the organisation admin confirms it in the app (`participant:accept`).
 
 **A JV** (ADR-0005 Amendment 3): create an organisation with `kind = jv`, link its members (organisations of this tenant) and invite it as a participant of the appropriate type. JV staff are members of the JV organisation and act with `party_org_id` set to it. The effective-dated shares (`jv_venture`, `JvShare`) belong to spec 05 and are not built here.
 
@@ -550,7 +552,9 @@ All routes declare a permission or a documented exemption (R-1, AC-5). Request a
 | `POST /access-requests/:id/approve` | `operator_access:approve` | The second operator. Not the requester |
 | `POST /access-requests/:id/end` | `operator_access:request` | |
 
-### 11.2 Tenant plane (`/api`)
+### 11.2 Tenant plane
+
+The API itself serves `/v1/...`, and **project-owned routes are `/v1/projects/{projectId}/...`**. The paths in this section are written with the `/api` prefix of the BFF in front of it (ADR-0011): `/api/projects/:projectId/participants` is `/v1/projects/{projectId}/participants` on the API. Every `PATCH` carries the record's `row_version` and a stale one returns `409 STALE_VERSION` (merged).
 
 | Method and path | Permission | Notes |
 | --- | --- | --- |
@@ -583,7 +587,7 @@ Existing codes are used where they fit (`UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`
 | `HOST_PARTY_NOT_ALLOWED` | 422 | The host organisation or the project's host participant is not of class `developer` or `consultant` |
 | `PARTY_TYPE_NOT_AVAILABLE` | 422 | The party type exists but its release is later than the running release, or it is out of scope (L-042) |
 | `PARTY_TYPE_NOT_ALLOWED` | 422 | The inviter may not appoint that type, or the type breaks its class ceiling |
-| `INVITATION_INVALID` | 410 | Every invalid, expired, used, revoked, locked or mismatched invitation. One answer (6.6) |
+| `INVITATION_INVALID` | 422 | Merged. Every invalid, expired, used, revoked, locked or mismatched invitation, and any invitation of a tenant still `provisioning`. One answer (6.6) |
 | `IDENTITY_ALREADY_LINKED` | 409 | The accepting identity already has a user row in this tenant |
 | `LAST_TENANT_ADMIN` | 409 | The change would leave a tenant with no active admin |
 | `ORGANISATION_DUPLICATE` | 409 | Same `(emirate, trade_licence_no)` in this tenant. Carries the existing id |
@@ -602,7 +606,7 @@ Object-level misses follow R-38 and R-46: a path id that is not visible is `404 
 
 ## 12. Data model changes
 
-**No new global table.** The three global tables stay: the tenant registry, `identity_tenant` and the project-to-host-tenant index (Amendment 1).
+**No new global table in this design.** The global tables are four: the tenant registry, `identity_tenant`, the project-to-host-tenant index and `identity`, which ADR-0005 Amendment 1 (PR #42) defines and whose code arrives with the auth-session slice. This design adds none.
 
 ### 12.1 Registry and global functions
 
@@ -610,15 +614,15 @@ Object-level misses follow R-38 and R-46: a path id that is not visible is `404 
 | --- | --- |
 | `tenants` (the registry, assumed) | Add `slug`, `status`, `setup_state`, `host_class`, `deployment_profile`, `data_region`, `provisioning_key_hash`, `provisioned_by` (an operator reference, not a name), `status_changed_at`, `row_version`. Checks: `host_class IN ('developer','consultant')`; status and setup-state enums; unique `slug`; unique `provisioning_key_hash`. After the tenancy core lands, `pm_app` has no direct grant on it (functions only) |
 | New functions, all `SECURITY DEFINER`, `search_path = pg_catalog, pg_temp`, `EXECUTE` revoked from `PUBLIC` | `registry_create_tenant(...)` (operator, returns the new id, no tenant argument), `registry_set_status(p_status)`, `registry_set_setup_state(p_state)`, `registry_mark_ready()` (app, monotonic `admin_invited` to `ready`), `tenant_status()` (app, reads `app.tenant_id`, returns status, host class and profile only), `purge_tenant_global_rows()` (operator). Every one except creation reads `app.tenant_id` and raises when it is null |
-| Roles | `pm_operator` (created with SQL, `NOBYPASSRLS`, no table grants, `EXECUTE` on the operator functions). `pm_app` is unchanged |
-| Fitness test | Adds the new functions and the new role to the reviewed allow-list with a reason each (T-13). A function not on the list fails the test |
+| Roles | `pm_registry` (NOLOGIN, created with SQL, owns the registry functions, holds the only write policies on `tenants`). `pm_operator` (login, created with SQL, `NOBYPASSRLS`, no table grants, `EXECUTE` on the operator functions). `pm_app` keeps its grants. Any change to `pm_app`'s `SELECT` on `tenants` is its own named migration |
+| Fitness test | Adds every new function, including `registry_create_tenant` and `registry_set_status`, and the two roles to the reviewed allow-list with a reason each (T-13). Each registered function has a mutation test: changing its tenant check, its role check or its audit and outbox write makes a test fail. A function not on the list fails the test |
 
 ### 12.2 Tenant-scoped tables (class TEN unless noted)
 
 | Table | Purpose |
 | --- | --- |
 | `tenant_profile` | 3.6 |
-| `invitation` | 6.1 |
+| `user_invitations` (extended) and `invitation_deliveries` (new) | 6.1 |
 | `operator_access_grant` | 4.3: id, tenant, ticket reference, reason code, scope, requested by (operator reference), consenting user, second operator reference, `starts_at`, `expires_at`, `ended_at`, `status` |
 | `tenant_export` | 9.3: id, requesting organisation, status, manifest reference, expiry |
 
@@ -626,12 +630,24 @@ Object-level misses follow R-38 and R-46: a path id that is not visible is `404 
 
 | Table | Change |
 | --- | --- |
-| `users` | `status` (`invited`, `active`, `suspended`, `removed`). `identity_id` stays nullable. `(tenant_id, identity_id)` unique when present. **No server code path sets `identity_id` except invitation acceptance** (a lint rule and a test enforce it) |
+| `users` | `status` (`invited`, `active`, `suspended`, `removed`; migration in 12.4). `identity_id` stays nullable. `(tenant_id, identity_id)` unique when present. **No server code path sets `identity_id` except invitation acceptance** (a lint rule and a test enforce it) |
 | `organisation` | `kind` (`company`, `jv`), `access_mode` (`user`, `record_only`). `tenant_owned` and the licence fields as in spec 01 |
-| `participant` | `is_host`, `access_mode`, `appointed_by_participant_id`, `invitation_id`, status enum. Unique `(project_id, organisation_id, party_type)`. Partial unique index for `is_host`. Check that a host participant's class is `developer` or `consultant` |
+| `participant` | `is_host`, `access_mode`, `appointed_by_participant_id`, `invitation_id`, status enum. Unique `(project_id, organisation_id, party_type)`. Partial unique index for `is_host`. Check that a host participant's class is `developer` or `consultant`. **`project_members` requires `participants.access_mode = 'user'`**, enforced by a composite foreign key or a constraint trigger, so no user can be a member of a record-only participant. The 5-class `participants_party_type_valid` check is replaced (12.4) |
 | `projects` | Status `Setup`, `Active`, `OnHold`, `Closed`, `Archived` (spec 01 5.5). Unique `(tenant_id, normalised code)` |
 
 All new tables and columns follow the table-class rules (Amendment 2), composite tenant foreign keys, forced row-level security and the registry of table classes. The migrations are generated after the tenancy core, audit log and project structure slices merge, in that order (HANDOVER recommendation 1).
+
+### 12.4 Named migrations
+
+Numbers are taken at landing time, after the slices in HANDOVER recommendation 1. Each is one migration with a rollback note, as 0001 does.
+
+| Migration (name only) | Content |
+| --- | --- |
+| `tenant_registry_and_operator_roles` | Registry columns, the `pm_registry` and `pm_operator` roles, the `INSERT` and `UPDATE` policies `TO pm_registry` only, `registry_create_tenant`, `registry_set_status` (audit and outbox in the same transaction), `tenant_status`, `registry_mark_ready`, `purge_tenant_global_rows`, and their grants. Any change to `pm_app`'s `SELECT` on `tenants` is a separate migration of its own, named `tenants_app_select_change` |
+| `invitations_purpose_and_delivery` | Extends `user_invitations` (`purpose`, `status`, `organisation_id`, `participant_id`, out-of-band columns, counters, encrypted e-mail) and adds `invitation_deliveries` |
+| `users_status` | Adds `users.status` (`invited`, `active`, `suspended`, `removed`). Existing rows: a row with `identity_id` not null becomes `active`, a row with a null identity becomes `invited`, a soft-deleted row becomes `removed` |
+| `party_types_v2` | **Replaces the 5-class `participants_party_type_valid` check** (and `organisations_party_types_valid`) with the type catalogue of PARTIES.md, and adds `participants.is_host`, `access_mode`, `appointed_by_participant_id`, the host check and the `project_members` access-mode check. **Old rows map to the default type of their class** (PARTIES.md "Old ids"): `developer` stays `developer`, `consultant` becomes `lead_consultant`, `contractor` becomes `main_contractor`, `subcontractor` becomes `domestic_subcontractor`, `supplier` stays `supplier`. `party_class` is derived. An administrator can retype a participant afterwards (an audited change) |
+| `tenant_profile_and_access_grants` | `tenant_profile`, `operator_access_grant`, `tenant_export` |
 
 ## 13. Permissions
 
@@ -671,7 +687,7 @@ Thin events only (ADR-0013 D6): identifiers, enums, codes, versions and dates. N
 | --- | --- | --- | --- |
 | `tenant.provisioned.v1` | Transaction B commits | `host_class`, `deployment_profile`, `data_region` | Operator audit shipper, usage metering |
 | `tenant.status_changed.v1` | Registry status changes | `status`, `previous_status`, `reason_code`, `effective_at` | Session and stream layer (close streams), job runner (skip or pause), outbox relay, notifications |
-| `invitation.issued.v1` | Create or resend | `invitation_id`, `purpose`, `expires_at`, `attempt` | Notifications: recompute the token, render and send the S1 e-mail |
+| `invitation.issued.v1` | Create or resend | `invitation_id`, `purpose`, `expires_at`, `attempt` | Notifications: read and delete the delivery row, render and send the S1 e-mail |
 | `invitation.status_changed.v1` | Accepted, revoked, expired | `invitation_id`, `status` | Notifications (tell the inviter), My Work |
 | `user.status_changed.v1` | Invited, active, suspended, removed | `user_id`, `status` | Session layer (D12 cache), policy cache invalidation |
 | `project.created.v1` | Project insert | `emirate_profile`, `host_party_type` | Rules, calendars, dashboards |
@@ -690,7 +706,7 @@ Thin events only (ADR-0013 D6): identifiers, enums, codes, versions and dates. N
 | --- | --- | --- | --- |
 | S1 | Contracts: problem codes, event contracts, permission requests, party-type catalogue constants from PARTIES.md, host-class rules, uniform-error helper | PR #62 merged | Sonnet |
 | S2 | Registry columns and functions, `pm_operator` role, provisioning service and command-line job, idempotency, profile and region checks, rule-pack selection | Tenancy core, audit log | Sonnet |
-| S3 | `invitation` table, token derivation, create, resend, revoke, expiry sweeper, rate limits, the mail event and consumer hook | S1, outbox PR 1 and 2, notifications port | Sonnet |
+| S3 | Extend `user_invitations`, add `invitation_deliveries`, create, resend, revoke, expiry sweeper, rate limits, the mail event and consumer hook. Demo deployments send invitation e-mail to the sandbox only | S1, outbox PR 1 and 2, notifications port | Sonnet |
 | S4 | Accept flow: `pendingInvitation` in the session, step-up, e-mail binding, out-of-band code, link transaction, session rotation | S3, ADR-0011 session module, realm work (L-3) | Sonnet |
 | S5 | Organisation directory, project creation with host participant, participant invitations, record-only parties, JV organisation, organisation admin first run | S3, project structure | Sonnet |
 | S6 | Tenant resolver: status enforcement, picker and switcher integration, cache invalidation, background-job guards | S2, ADR-0011 | Sonnet |
@@ -712,10 +728,12 @@ Unit, integration (Testcontainers, runs in CI only), API and end-to-end tests. "
 | TO-T03 | A crash injected between transactions A and B leaves `provisioning`, and a repeat completes it without duplicates | Integration |
 | TO-T04 | `deploymentProfile` or region different from the deployment's is `DEPLOYMENT_PROFILE_MISMATCH`. Production refuses a non-UAE region | Integration |
 | TO-T05 | A contractor, subcontractor, supplier, verifier, financier, authority and operator class host is refused at schema, service, registry check and `participant` check. Each layer is tested alone by bypassing the one above it | Unit and integration |
-| TO-T06 | `pm_operator` has no table privileges, `rolbypassrls = false` for `pm_app` and `pm_operator`, and the function allow-list matches | Integration (fitness) |
+| TO-T06 | `pm_operator` has no table privileges, `rolbypassrls = false` for `pm_app`, `pm_operator` and `pm_registry`, only `pm_registry` has write policies on `tenants`, and the function allow-list matches. Mutation tests for `registry_create_tenant` and `registry_set_status` | Integration (fitness) |
+| TO-T06b | `registry_set_status` writes the audit row and the outbox row in its own transaction. A failure in either rolls the status back. Accepting an invitation while the tenant is `provisioning` returns the uniform `422 INVITATION_INVALID` | Integration |
+| TO-T06c | `PATCH` routes require `row_version` and return `409 STALE_VERSION` on a stale one | API |
 | TO-T07 | An operator session cannot call tenant routes and a tenant session cannot call operator routes | API |
 | TO-T08 | The operator console response contains no tenant row content | API |
-| TO-T09 | Token round trip: the HMAC token recomputed by the mailer equals the one the invitee presents. A resend kills the old token | Unit and integration |
+| TO-T09 | Token round trip: the mail worker decrypts the delivery row, sends, and deletes it. An expired undelivered row is removed. A resend kills the old token and creates a new delivery row | Unit and integration |
 | TO-T10 | **Cross-tenant:** a valid tenant-A token presented with tenant B's id returns `INVITATION_INVALID` and writes nothing in either tenant | Integration |
 | TO-T11 | **Cross-tenant:** a forged token naming tenant A with a random secret returns the same body and similar timing as an unknown token | Integration |
 | TO-T12 | **Poisoning:** `POST /users` with `identityId`, and any admin route that could set `identity_id`, is `400`. No code path other than acceptance writes `identity_id` (a lint rule plus a test) | API and lint |
@@ -734,13 +752,13 @@ Unit, integration (Testcontainers, runs in CI only), API and end-to-end tests. "
 | TO-T25 | Last tenant admin cannot be suspended or removed | API |
 | TO-T26 | Project creation inserts the host participant and calls `register_project_host` in one transaction. A fault leaves neither | Integration |
 | TO-T27 | The party catalogue matrix: every type refuses an appointer that PARTIES.md does not allow. `fm_operator` and types of later releases are refused | Unit |
-| TO-T28 | Record-only types create an organisation and a participant and no user and no invitation | API |
+| TO-T28 | **Every** record-only type in PARTIES.md creates an organisation and a participant and no user and no invitation. The database refuses a `project_members` row for a record-only participant. The test iterates the catalogue, so a new record-only type is covered automatically | API and integration |
 | TO-T29 | **Guest with several hosts:** one identity with user rows in tenants A and B gets both in the picker. No query reads two tenants' rows together (the query log shows one tenant context per statement) | Integration |
 | TO-T30 | Suspension: the next request is `TENANT_SUSPENDED` within the cache bound. The identity's other tenant still works. Streams close. Queued jobs skip | Integration |
 | TO-T31 | **Export visibility:** a host export contains no guest PRV row and no CON row of a contract the host is not a party to (seeded with a domestic subcontract price: assert the price and any sum with it are absent). A guest export contains its own party data only | Integration |
 | TO-T32 | Deletion removes the tenant's `identity_tenant` and project-index rows and leaves other tenants' rows. A restore re-applies the tombstone | Integration |
 | TO-T33 | Break-glass: no access without consent and a second operator. Expiry ends access on the next request. Every action carries both identities. The reconciler flags an unmatched session | Integration |
-| TO-T34 | `view_as_readonly` masks S2 to S4, refuses downloads, exports and signatures | API |
+| TO-T34 | `view_as_readonly` masks S2 to S4, refuses downloads, exports and signatures, and returns **no CON or PRV row** (seed a subcontract price and a party-private note and assert both are absent). A host's consent changes nothing here | API |
 | TO-T35 | Onboarding module and the demo module do not import each other (dependency rule) | Lint |
 | TO-T36 | Every new route declares a permission. Every new string exists in the catalogue. No (O) string in a tenant template | Boot test and contract test |
 | TO-T37 | End to end (Playwright, EN and AR, RTL): operator provisions, first admin accepts with code, creates a project, invites a contractor, the contractor accepts and lands on the picker. Axe checks pass on every screen in 10 | End to end |
@@ -765,12 +783,12 @@ Unit, integration (Testcontainers, runs in CI only), API and end-to-end tests. "
 
 ## 17. Deviations, assumptions and unverified facts
 
-1. **Names assumed.** `tenants` as the registry, `pm_operator`, the registry and operator function names, `tenant_profile`, `invitation`, `operator_access_grant`, `tenant_export`, `is_host`, `access_mode`, `kind`, `pendingInvitation`, and the `__Host-pm_op_sid` cookie. The tenancy core is not merged on `main` yet, so the first implementing slice reconciles them.
+1. **Names assumed.** `pm_operator`, `pm_registry`, the registry and operator function names other than the merged ones, `tenant_profile`, `invitation_deliveries`, `operator_access_grant`, `tenant_export`, `is_host`, `access_mode`, `kind`, `pendingInvitation`, and the `__Host-pm_op_sid` cookie. The merged names (PR #78) are used as merged, and the first implementing slice reconciles the rest.
 2. **`registry_create_tenant` takes no tenant argument but also does not read `app.tenant_id`,** because the tenant does not exist yet. I read the "no tenant argument on any write function" ruling as applying to writes on an existing tenant. Every other registry write function follows it. The leader confirms (question L-4).
-3. **A separate database role, `pm_operator`,** is my addition. The rulings name `pm_app` and `pm_migrator` only. It exists so a compromise of the app pool cannot create or suspend tenants.
+3. **`pm_registry` and `pm_operator`.** The leader review sets `pm_registry` (NOLOGIN) as the owner of the registry functions, with write policies on `tenants` for it only. I keep `pm_operator` as the login role that holds `EXECUTE` on them, so a compromise of the app pool cannot create or suspend tenants.
 4. **Spec 01 section 8.1 conflicts.** Steps 1 and 2 describe a main contractor's PM signing up and creating a tenant. L-043 and TO-D1 replace that with operator provisioning of a developer or consultant host. Spec 01 needs an edit.
 5. **ADR-0005 Amendment 3 conflicts** (7.3): "the host is the lead partner's tenant" no longer holds for a JV of contractors.
-6. **ADR-0011 extensions needed:** `pendingInvitation` in the login transaction and the session record, `invitation` in `POST /api/auth/login/start`, and the function name `link_identity_to_user` (Amendment 1) replacing the assumed `register_identity_tenant`.
+6. **ADR-0011 extensions needed:** `pendingInvitation` in the login transaction and the session record, `invitation` in `POST /api/auth/login/start`, and the merged function names `register_identity_tenant` and `unregister_identity_tenant`.
 7. **PARTIES.md and Amendment 4 are in PR #62, ADR-0012 and ADR-0013 in PR #52, Amendments 1 to 3 in PR #42.** None is on `main` yet. I read them from the PR branches. If they change, sections 3.5, 7.3 and 13 change with them.
 8. **ADR-0019 does not exist yet.** Section 9.4 states needs and questions only.
 9. **UNVERIFIED:** Keycloak 26.8.2 support for registration that is reachable only from an invitation (6.7). The behaviour of Keycloak sessions after a user is disabled in its console is already UNVERIFIED in ADR-0011 D5. The product defaults in this design (lifetimes, limits, 30-day periods) are proposals marked configurable. They are not legal requirements. No external source was consulted, because every constraint here comes from the repository's own documents.
@@ -792,9 +810,9 @@ Unit, integration (Testcontainers, runs in CI only), API and end-to-end tests. "
 - **L-1.** Is `design_subconsultant` excluded from hosting (3.5)? L-043 says "the consultant".
 - **L-2.** Extend ADR-0011 with `pendingInvitation` (6.4), or use the in-memory fallback?
 - **L-3.** Realm approach for invitation-only registration, and whether it needs a custom Keycloak authenticator (6.7). Also whether R1 supports federated customer identity providers at all (GOV-25 asks for SSO).
-- **L-4.** Confirm the reading of the "no tenant argument" ruling for `registry_create_tenant`, and the `pm_operator` role (17, items 2 and 3).
+- **L-4.** Confirm the reading of the "no tenant argument" ruling for `registry_create_tenant` (17, item 2). The role split is settled by the review (17, item 3).
 - **L-5.** Does the money-field encryption (5.3 options 3 and 4) need an ADR now, and is option 2 plus 3 the R1 stance?
 - **L-6.** ADR-0019 questions (9.4): who holds the archive, guest exports after the host's exit, and a guest's erasure right while the host's retention continues.
-- **L-7.** Should the main contractor's subcontractor invitations need host approval (7.3)? The design says no approval, with full host visibility of participants.
+- **L-7 (answered in the review).** A main contractor may invite its own subcontractors without host approval, because it is its own supply chain (L-039). The host sees the participant list, can suspend a participant, and every invitation is audited (7.3).
 - **L-8.** Should the operator plane be mountable at all in a client production deployment, or only a command-line job (4.1)? The design supports both.
 - **L-9.** Do the demo deployments need an onboarding demo (a prospect watching provisioning)? The design says no and keeps the modules apart (3.7). Tell the demo session if the owner wants it.
