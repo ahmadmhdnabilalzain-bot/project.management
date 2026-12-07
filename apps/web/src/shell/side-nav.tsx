@@ -1,30 +1,78 @@
 import { Link } from '@tanstack/react-router';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ChevronIcon, IconButton, MenuIcon } from '../components/ui';
+import { cx } from '../components/ui/class-names';
+import { useNavRegistry, type NavEntry } from './nav-registry';
+import { useCan } from './permissions';
 
 const linkClass =
-  'block rounded-md px-3 py-2 hover:bg-surface-muted aria-[current=page]:bg-brand-50 aria-[current=page]:font-semibold aria-[current=page]:text-brand-800';
+  'flex min-h-10 items-center gap-3 rounded-control px-3 py-2 hover:bg-surface-muted aria-[current=page]:bg-brand-50 aria-[current=page]:font-semibold aria-[current=page]:text-brand-800';
 
-/** Placeholder navigation: module links are added here as each R1 module lands. */
+/** Entries the user may see: those with no required permission, or whose permission `can` grants. */
+function useVisibleEntries(): readonly NavEntry[] {
+  const registry = useNavRegistry();
+  const can = useCan();
+  return registry
+    .entries()
+    .filter((entry) => entry.requiredPermission === undefined || can(entry.requiredPermission));
+}
+
+/**
+ * Side navigation, built only from registered entries (see {@link NavEntry}). On wide screens
+ * it collapses to an icon rail; on narrow screens it is a row above the content.
+ */
 export function SideNav() {
   const { t } = useTranslation('shell');
+  const entries = useVisibleEntries();
+  const [isCollapsed, setIsCollapsed] = useState(false);
+  const listId = useId();
+
   return (
     <nav
       aria-label={t('nav.label')}
-      className="border-b border-line bg-surface p-3 md:w-60 md:shrink-0 md:border-b-0 md:border-e"
+      className={cx(
+        'border-b border-line bg-surface p-3 md:border-b-0 md:border-e',
+        isCollapsed ? 'md:w-16' : 'md:w-60',
+        'md:shrink-0',
+      )}
     >
-      <ul className="flex gap-1 md:flex-col">
-        <li>
-          <Link to="/" className={linkClass} activeOptions={{ exact: true }}>
-            {t('nav.dashboard')}
-          </Link>
-        </li>
-        <li>
-          <Link to="/status" className={linkClass}>
-            {t('nav.status')}
-          </Link>
-        </li>
+      <div className="mb-2 hidden md:flex md:justify-end">
+        <IconButton
+          label={isCollapsed ? t('nav.expand') : t('nav.collapse')}
+          icon={
+            isCollapsed ? (
+              <ChevronIcon className="size-5 shrink-0 rtl:-scale-x-100" />
+            ) : (
+              <MenuIcon />
+            )
+          }
+          aria-expanded={!isCollapsed}
+          aria-controls={listId}
+          onClick={() => {
+            setIsCollapsed((collapsed) => !collapsed);
+          }}
+        />
+      </div>
+      <ul id={listId} className="flex gap-1 md:flex-col">
+        {entries.map((entry) => {
+          const label = t(entry.labelKey);
+          const Icon = entry.icon;
+          return (
+            <li key={entry.id}>
+              <Link
+                to={entry.to}
+                className={linkClass}
+                activeOptions={{ exact: entry.isExact ?? false }}
+                title={isCollapsed ? label : undefined}
+              >
+                <Icon />
+                <span className={cx(isCollapsed && 'md:sr-only')}>{label}</span>
+              </Link>
+            </li>
+          );
+        })}
       </ul>
-      <p className="mt-4 hidden px-3 text-sm text-ink-muted md:block">{t('nav.modulesSoon')}</p>
     </nav>
   );
 }

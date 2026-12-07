@@ -2,41 +2,33 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
-  Link,
   Outlet,
   type RouterHistory,
 } from '@tanstack/react-router';
-import { useTranslation } from 'react-i18next';
 import { AuthGate } from '../features/auth/auth-gate';
-import { DashboardPage } from '../features/dashboard/dashboard-page';
-import { StatusPage } from '../features/status/status-page';
+import { NotFoundPage } from '../routes/not-found-page';
 import { AppShell } from '../shell/app-shell';
-import { useDocumentTitle } from '../shell/use-document-title';
-import { RouteErrorPage } from './route-error-page';
+import { NavRegistryProvider } from '../shell/nav-registry';
+import { createAppNavRegistry } from './navigation';
+import { RouteError, RouteErrorPage } from './route-error-page';
+import { RoutePending } from './route-pending';
+
+/** Show the pending skeleton only for loads slower than this, so fast navigations do not flash. */
+const PENDING_DELAY_MS = 200;
+/** Once shown, keep the skeleton at least this long, so it does not flicker away. */
+const PENDING_MIN_MS = 300;
+
+const navRegistry = createAppNavRegistry();
 
 function RootLayout() {
   return (
     <AuthGate>
-      <AppShell>
-        <Outlet />
-      </AppShell>
+      <NavRegistryProvider registry={navRegistry}>
+        <AppShell>
+          <Outlet />
+        </AppShell>
+      </NavRegistryProvider>
     </AuthGate>
-  );
-}
-
-function NotFoundPage() {
-  const { t } = useTranslation('common');
-  useDocumentTitle(t('notFound.title'));
-  return (
-    <section aria-labelledby="not-found-title" className="flex flex-col items-start gap-4">
-      <h1 id="not-found-title" className="text-2xl font-semibold">
-        {t('notFound.title')}
-      </h1>
-      <p>{t('notFound.body')}</p>
-      <Link to="/" className="rounded-md bg-brand-700 px-4 py-2 text-white">
-        {t('notFound.action')}
-      </Link>
-    </section>
   );
 }
 
@@ -46,15 +38,15 @@ const rootRoute = createRootRoute({
   errorComponent: RouteErrorPage,
 });
 
-const dashboardRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/',
-  component: DashboardPage,
+// Page code is loaded on demand (`.lazy`): each page is its own chunk, so the initial bundle
+// holds only the frame. A feature route follows the same pattern: a route here, a `*.lazy.tsx` in `routes/`.
+const dashboardRoute = createRoute({ getParentRoute: () => rootRoute, path: '/' }).lazy(async () => {
+  const module = await import('../routes/home.lazy');
+  return module.homeLazyRoute;
 });
-const statusRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/status',
-  component: StatusPage,
+const statusRoute = createRoute({ getParentRoute: () => rootRoute, path: '/status' }).lazy(async () => {
+  const module = await import('../routes/status.lazy');
+  return module.statusLazyRoute;
 });
 
 const routeTree = rootRoute.addChildren([dashboardRoute, statusRoute]);
@@ -63,7 +55,11 @@ export function createAppRouter(options: { readonly history?: RouterHistory } = 
   return createRouter({
     routeTree,
     defaultPreload: 'intent',
-    defaultErrorComponent: RouteErrorPage,
+    // Every route gets an error boundary (inside the frame) and a pending skeleton.
+    defaultErrorComponent: RouteError,
+    defaultPendingComponent: RoutePending,
+    defaultPendingMs: PENDING_DELAY_MS,
+    defaultPendingMinMs: PENDING_MIN_MS,
     ...(options.history ? { history: options.history } : {}),
   });
 }

@@ -1,5 +1,10 @@
 {
   "title": "Dashboard",
   "welcome": "Welcome, {{name}}",
-  "placeholder": "Your projects, tasks and approvals will appear here."
+  "placeholder": "Your projects, tasks and approvals will appear here.",
+  "myWork": {
+    "title": "My work",
+    "emptyTitle": "Nothing needs your action",
+    "emptyBody": "Approvals, reviews and tasks assigned to you will appear here."
+  }
 }

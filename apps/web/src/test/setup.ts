@@ -5,6 +5,18 @@ import { afterEach, vi } from 'vitest';
 // jsdom does not implement scrolling; the router calls it on navigation.
 vi.stubGlobal('scrollTo', vi.fn());
 
+// jsdom has no modal <dialog>. Emulate showModal/close (open attribute, `close` event) so the
+// kit's Dialog can be tested; focus trapping and Escape are the browser's job and are covered by the e2e.
+if (typeof HTMLDialogElement.prototype.showModal !== 'function') {
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    this.removeAttribute('open');
+    this.dispatchEvent(new Event('close'));
+  };
+}
+
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
