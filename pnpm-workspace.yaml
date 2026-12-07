@@ -3,12 +3,13 @@ packages:
   - 'packages/*'
 
 # pnpm 12 fails installs that skip lifecycle scripts silently. None of these
-# packages needs its script here: esbuild/protobufjs only verify or optimise,
+# packages needs its script here: esbuild/protobufjs/msgpackr-extract only verify or optimise,
 # and cpu-features/ssh2 are optional native add-ons of Testcontainers' docker
 # client. Allow a script only after review; never flip these to true casually.
 allowBuilds:
   cpu-features: false
   esbuild: false
+  msgpackr-extract: false
   protobufjs: false
   ssh2: false
 
