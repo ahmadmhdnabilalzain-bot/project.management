@@ -1,0 +1,255 @@
+# Values for the pm-platform chart. Every key is validated by values.schema.json:
+# unknown keys are rejected and the external endpoints below are REQUIRED. The
+# defaults for those are empty on purpose, so `helm install` without them fails
+# at once instead of starting a half-configured system.
+#
+# This file never holds a secret VALUE. Every credential is a reference to a
+# Kubernetes Secret that already exists in the release namespace (created by the
+# client's own tooling: External Secrets, Vault agent, sealed secrets, kubectl).
+# A reference is {name, key}; the README lists the Secrets and keys.
+
+# -- Name overrides. The release name is used when both are empty.
+nameOverride: ""
+fullnameOverride: ""
+
+# -- Images. Build once, promote the same image (ADR-0012). `digest` wins over `tag`
+# (use it in production: sha256:...). An empty `tag` means the chart appVersion.
+image:
+  api:
+    # -- Registry path of the API image (also runs the migration Job). REQUIRED.
+    repository: ""
+    tag: ""
+    digest: ""
+  web:
+    # -- Registry path of the web image (SPA served by Caddy). REQUIRED. The image is
+    # built per deployment because the OIDC authority is a build argument
+    # (apps/web/Dockerfile, VITE_OIDC_AUTHORITY).
+    repository: ""
+    tag: ""
+    digest: ""
+  pullPolicy: IfNotPresent
+  # -- Names of image pull Secrets, e.g. [{name: registry-pull}].
+  pullSecrets: []
+
+# ----------------------------------------------------------------------------
+# External services. The chart ships no PostgreSQL, Keycloak, S3, Valkey or SMTP.
+# ----------------------------------------------------------------------------
+
+database:
+  # PostgreSQL 16 or newer with row-level security. Two different logins, two
+  # different Secrets, so the migrator login can be given to the Job alone.
+  app:
+    # -- Runtime login (role pm_app, no BYPASSRLS), URL form postgresql://...
+    # Goes to the API only. REQUIRED.
+    secretRef:
+      name: ""
+      key: DATABASE_URL
+  migrator:
+    # -- Schema-owner login (role pm_migrator), DIRECT connection, not a pooler.
+    # Goes to the migration Job ONLY. The API refuses to start if it sees it. REQUIRED.
+    secretRef:
+      name: ""
+      key: DATABASE_MIGRATION_URL
+  # -- TCP port of the PostgreSQL server in the URLs above. Only the NetworkPolicy
+  # reads it (egress to this port); the URLs themselves live in the Secrets.
+  port: 5432
+  # -- Connections in the API pool.
+  poolMax: 10
+
+objectStorage:
+  # -- S3 API endpoint URL. Leave empty for AWS S3 (the SDK picks the regional endpoint).
+  endpoint: ""
+  # -- Bucket name. REQUIRED. The bucket needs object lock for the audit anchor (ADR-0012).
+  bucket: ""
+  # -- Region. REQUIRED (any non-empty value for providers that ignore it).
+  region: ""
+  # -- Path-style addressing, needed by some S3-compatible stores.
+  forcePathStyle: false
+  credentialsSecretRef:
+    # -- Secret holding the access key pair. REQUIRED.
+    name: ""
+    accessKeyIdKey: S3_ACCESS_KEY_ID
+    secretAccessKeyKey: S3_SECRET_ACCESS_KEY
+
+oidc:
+  # -- OIDC issuer URL, e.g. https://id.client.example/realms/pm. REQUIRED. The origin is
+  # also added to the web edge's Content-Security-Policy.
+  issuerUrl: ""
+  # -- Client id of the API's (backend-for-frontend) confidential client. REQUIRED.
+  clientId: ""
+  clientSecretRef:
+    # -- Secret holding that client's secret. REQUIRED.
+    name: ""
+    key: OIDC_CLIENT_SECRET
+
+valkey:
+  # -- TCP port of Valkey in the URL below (NetworkPolicy egress only).
+  port: 6379
+  urlSecretRef:
+    # -- Secret holding the Valkey URL (redis:// or rediss://, with password). REQUIRED.
+    name: ""
+    key: VALKEY_URL
+
+smtp:
+  # -- SMTP relay host. REQUIRED.
+  host: ""
+  port: 587
+  # -- Use implicit TLS (port 465 style). STARTTLS is negotiated on 587 either way.
+  secure: false
+  # -- Sender address for system email.
+  from: ""
+  authSecretRef:
+    # -- Secret holding the SMTP login. REQUIRED.
+    name: ""
+    usernameKey: SMTP_USERNAME
+    passwordKey: SMTP_PASSWORD
+
+# ----------------------------------------------------------------------------
+# Application settings
+# ----------------------------------------------------------------------------
+
+config:
+  # -- API log level.
+  logLevel: info
+  # -- Proxies between the internet and the API whose X-Forwarded-For entries are
+  # trusted. Topology: ingress or route -> web edge (Caddy) -> API, so 2. Change
+  # it only if you add or remove a proxy in front; trusting more hops than exist
+  # lets a client spoof its address (ADR-0012, network rule).
+  trustProxyHops: 2
+
+# ----------------------------------------------------------------------------
+# Workloads
+# ----------------------------------------------------------------------------
+
+serviceAccount:
+  # -- Annotations for the ServiceAccount (for example a cloud workload identity).
+  annotations: {}
+
+api:
+  replicaCount: 2
+  # -- Container port. The API listens on PORT (3000 in the image).
+  port: 3000
+  resources:
+    requests:
+      cpu: 250m
+      memory: 384Mi
+    limits:
+      cpu: "1"
+      memory: 768Mi
+  # -- Spread replicas across nodes and zones. A labelSelector for this component is
+  # added automatically.
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: ScheduleAnyway
+    - maxSkew: 1
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: ScheduleAnyway
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  podDisruptionBudget:
+    # -- Voluntary disruptions allowed at once.
+    maxUnavailable: 1
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 75
+
+web:
+  replicaCount: 2
+  # -- Container port. The Caddy edge listens on PORT (10000 in the image).
+  port: 10000
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 500m
+      memory: 192Mi
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: ScheduleAnyway
+    - maxSkew: 1
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: ScheduleAnyway
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  podDisruptionBudget:
+    maxUnavailable: 1
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 75
+
+migration:
+  # -- Seconds the migration Job may run before it is failed.
+  activeDeadlineSeconds: 900
+  backoffLimit: 1
+  # -- Seconds a finished Job (and its pod) is kept before Kubernetes deletes it.
+  ttlSecondsAfterFinished: 3600
+  resources:
+    requests:
+      cpu: 100m
+      memory: 192Mi
+    limits:
+      cpu: 500m
+      memory: 384Mi
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# ----------------------------------------------------------------------------
+# Exposure. Only the web edge is exposed; the API is reachable only from the web
+# pods (NetworkPolicy), because the browser must see one origin (ADR-0011).
+# ----------------------------------------------------------------------------
+
+ingress:
+  # -- Create a Kubernetes Ingress (not on OpenShift when you use the Route below).
+  enabled: false
+  className: ""
+  annotations: {}
+  # -- Public host name. REQUIRED when enabled.
+  host: ""
+  tls:
+    enabled: true
+    # -- TLS Secret for the host. Empty lets the ingress controller use its default.
+    secretName: ""
+
+route:
+  # -- Create an OpenShift Route (edge TLS, plain HTTP redirected).
+  enabled: false
+  annotations: {}
+  # -- Public host name. Empty lets OpenShift generate one.
+  host: ""
+
+networkPolicy:
+  # -- Default-deny NetworkPolicy plus the allow rules below.
+  enabled: true
+  # -- Who may reach the web pods: the ingress controller. The default matches the
+  # OpenShift router namespace. On other clusters set the label of your ingress
+  # controller's namespace, for example kubernetes.io/metadata.name: ingress-nginx.
+  ingressFrom:
+    namespaceSelector:
+      matchLabels:
+        network.openshift.io/policy-group: ingress
+  # -- Ports of the cluster DNS service (53 on most clusters, 5353 on OpenShift).
+  dnsPorts: [53, 5353]
+  egress:
+    # -- CIDRs the API and the migration Job may reach outside the cluster (PostgreSQL,
+    # Valkey, S3, the OIDC issuer, SMTP). Give the client's real subnets. The chart
+    # fails when this is empty, unless allowAnyExternalEgress is true.
+    externalCidrs: []
+    # -- Explicit opt-in to any external address (0.0.0.0/0), still limited to the ports
+    # below. Use it only when the external services have no fixed addresses.
+    allowAnyExternalEgress: false
+    # The destination ports are NOT set here: they follow database.port, valkey.port,
+    # the ports of objectStorage.endpoint and oidc.issuerUrl (443 for https, 80 for http,
+    # unless the URL names one) and smtp.port. The migration Job gets database.port only.

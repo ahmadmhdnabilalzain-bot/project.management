@@ -177,6 +177,7 @@ export async function startTenancyDatabase(): Promise<TenancyDatabase> {
         throw error;
       },
     ),
+    STATEMENT_TIMEOUT_MS,
   );
   const concurrentDatabase = new Database(
     createPool(
@@ -190,6 +191,7 @@ export async function startTenancyDatabase(): Promise<TenancyDatabase> {
         throw error;
       },
     ),
+    STATEMENT_TIMEOUT_MS,
   );
   return {
     database,

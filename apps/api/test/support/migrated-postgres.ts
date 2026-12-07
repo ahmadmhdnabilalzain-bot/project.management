@@ -63,6 +63,7 @@ export async function startMigratedPostgres(): Promise<MigratedPostgres> {
             throw error;
           },
         ),
+        POOL_TIMEOUT_MS,
       );
       databases.push(database);
       return database;
