@@ -25,6 +25,34 @@ describe('mapExceptionToProblem', () => {
     expect(logLevel).toBe('warn');
   });
 
+  it.each([
+    [
+      'SCOPE_MISMATCH',
+      'The transaction is not scoped to the project being numbered. Open it with withScope.',
+    ],
+    ['STORAGE_INVARIANT', 'The record number could not be formed: allocation row out of range.'],
+  ])(
+    'hides the internal wording of a %s DomainError behind the generic 5xx detail and keeps the code',
+    (_reason, internalMessage) => {
+      const error = new DomainError(PROBLEM_CODES.internalError, 500, internalMessage);
+
+      const { problem, logLevel } = mapExceptionToProblem(error, context);
+
+      expect(problem.status).toBe(500);
+      expect(problem.code).toBe('INTERNAL_ERROR');
+      expect(problem.detail).not.toContain('withScope');
+      expect(problem.detail).not.toContain('allocation');
+      expect(problem.detail).toBe(mapExceptionToProblem(new Error('x'), context).problem.detail);
+      expect(logLevel).toBe('error');
+    },
+  );
+
+  it('still returns the safe message of a 4xx DomainError', () => {
+    const error = new DomainError(PROBLEM_CODES.notFound, 404, 'Project not found.');
+
+    expect(mapExceptionToProblem(error, context).problem.detail).toBe('Project not found.');
+  });
+
   it('maps a RequestValidationError to 400 with per-field errors', () => {
     const error = new RequestValidationError([{ path: 'name', message: 'Required' }]);
 
