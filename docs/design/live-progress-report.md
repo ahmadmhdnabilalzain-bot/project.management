@@ -312,7 +312,7 @@ Validation errors fail the commit with `BASELINE_IMPORT_INVALID` (non-decreasing
 Rules:
 
 1. **Precedence.** Weekly points for a scope replace the linear distribution of §3.3 for that scope's planned curve. Leaf-level dates still drive the per-activity timing figures and alerts of §4.
-2. **Handover date.** The handover milestone's planned date is the last week-ending date of the project timeline unless the contractor set it by hand. The baseline lock requires the two to agree (same week), or an explicit override reason.
+2. **Handover date.** The handover milestone's planned date is the last week-ending date of the project timeline unless the contractor set it by hand. The baseline lock requires the two to agree (same week), or an explicit override reason. **The contract-date ledger is not owned here.** The contract completion date and every approved EOT are owned by spec 05 and the variations and EOT design (PR #83). This module **reads** that ledger when it exists and **never writes** it. In R1 (no ledger yet) the baseline lock mode (`approve` or `acknowledge`, §3.2) is the only baseline control.
 3. **Progress against the baseline week by week.** Each weekly point of the series carries planned, claimed and certified values and the variance in points. A week after the data date carries the planned value only.
 4. **The series extends to the handover week.** It continues past the data date with planned values, and past the planned handover week only when the forecast date is later.
 
@@ -394,19 +394,21 @@ The countdown target is the milestone of kind `handover`, the taking-over certif
 
 ### 4.5 Delay cause, claim links and weather stoppages (L-045)
 
-**Every delay shows who caused it.** The `delay_event.cause_party` value set (spec 03 §4.3) is fixed for R1 as:
+**Every delay shows who caused it.** The `delay_event.cause_party` value set (spec 03 §4.3) is the leader's canonical set, fixed for R1 as:
 
 | `cause_party` | Meaning | `cause_org_id` |
 | --- | --- | --- |
-| `owner` | The owner or developer | optional |
+| `owner` | The owner. Owner and developer are one party type. | optional |
 | `consultant` | A consultant (lead, supervision, PMC or sub-consultant) | optional |
 | `main_contractor` | The main contractor | the participant organisation |
 | `mep_contractor` | The MEP contractor | the participant organisation |
 | `subcontractor` | A domestic or nominated subcontractor | required |
 | `authority` | An authority (record-only party, L-040) | optional, with the authority kind |
+| `supplier` | A supplier | optional |
+| `unknown` | The cause is not yet known. It is set later by a person, and the delay stays open meanwhile. | none |
 | `neutral` | No party is at fault | none |
 
-`neutral` requires `neutral_cause` (`weather`, `force_majeure`, `other`). Any other value forbids it. Whether `mep_contractor` is a distinct party type or a trade of a contractor-class participant follows the party model (PR #62), and the stored value maps to the participant's class when `cause_org_id` is set (open question Q-12). Cause is an attribution **record**, and the system does not decide entitlement.
+`neutral` requires `neutral_cause` (`weather`, `force_majeure`, `other`). Any other value forbids it. **There is no `mixed` value.** Concurrent causes are recorded as separate delay rows, each with one cause party, and the report counts each row once. Whether `mep_contractor` is a distinct party type or a trade of a contractor-class participant follows the party model (PR #62), and the stored value maps to the participant's class when `cause_org_id` is set (open question Q-12). Cause is an attribution **record**, and the system does not decide entitlement.
 
 **Links to EOT and variation records.** The EOT and variation records belong to the variations design and spec 05, which reference `delay_event` (glossary C-1). This module stores **no link and no id of a claim record** (leader ruling R7). It reads them through a port:
 
@@ -427,6 +429,8 @@ The result is **time only** (days and status, no amounts) and is filtered for th
 | `main_contractor`, `mep_contractor` | The main contractor's project manager, the supervision consultant, the PMC, the developer representative |
 | `consultant` | The lead and supervision consultant, the PMC, the developer representative, the main contractor's project manager |
 | `owner` | The developer representative, the PMC, the supervision consultant, the main contractor's project manager |
+| `supplier` | The main contractor's project manager, the supervision consultant, the PMC, the developer representative (a supplier's delay is site status and carries no price) |
+| `unknown` | The main contractor's project manager and the supervision consultant, who are asked to set the cause. The message says "Cause not yet known" and names no party. |
 | `authority` | The main contractor's project manager (who handles authority documents, L-040), the supervision consultant, the developer representative |
 | `neutral` | The main contractor's project manager, the supervision consultant, the developer representative. The message says "Weather (no party at fault)" and so on, and never names a party. |
 
