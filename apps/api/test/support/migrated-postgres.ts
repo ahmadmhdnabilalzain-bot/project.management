@@ -41,6 +41,8 @@ export async function startMigratedPostgres(): Promise<MigratedPostgres> {
     connectionString: urlFor('pm_migrator', 'pm_migrator_dev'),
     max: MIGRATION_POOL_MAX,
   });
+
+  ownerPool.on('error', onIdleClientError);
   await migrate(drizzle(ownerPool), { migrationsFolder: MIGRATIONS_FOLDER });
   await ownerPool.end();
 
@@ -48,6 +50,8 @@ export async function startMigratedPostgres(): Promise<MigratedPostgres> {
     connectionString: container.getConnectionUri(),
     max: MIGRATION_POOL_MAX,
   });
+
+  adminPool.on('error', onIdleClientError);
   const databases: Database[] = [];
   return {
     adminPool,

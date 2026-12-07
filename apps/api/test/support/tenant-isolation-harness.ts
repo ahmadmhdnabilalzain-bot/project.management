@@ -63,8 +63,10 @@ export async function startTenantIsolationHarness(): Promise<TenantIsolationHarn
     connectionString: urlFor('pm_migrator', 'pm_migrator_dev'),
     max: 2,
   });
+  ownerPool.on('error', onIdleClientError);
   await migrate(drizzle(ownerPool), { migrationsFolder: MIGRATIONS_FOLDER });
   const adminPool = new pg.Pool({ connectionString: container.getConnectionUri(), max: 2 });
+  adminPool.on('error', onIdleClientError);
   const admin = drizzle(adminPool);
   await admin.insert(tenants).values([
     { id: TENANT_A, name: 'Tenant A' },

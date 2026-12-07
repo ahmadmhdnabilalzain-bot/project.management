@@ -79,8 +79,10 @@ export async function startAuditHarness(): Promise<AuditHarness> {
     connectionString: urlFor('pm_migrator', 'pm_migrator_dev'),
     max: 2,
   });
+  ownerPool.on('error', onIdleClientError);
   await migrate(drizzle(ownerPool), { migrationsFolder: MIGRATIONS_FOLDER });
   const adminPool = new pg.Pool({ connectionString: container.getConnectionUri(), max: 2 });
+  adminPool.on('error', onIdleClientError);
   const database = new Database(
     createPool(
       {

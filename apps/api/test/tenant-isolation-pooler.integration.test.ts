@@ -116,8 +116,10 @@ beforeAll(async () => {
     connectionString: direct('pm_migrator', 'pm_migrator_dev'),
     max: FIXTURE_POOL_MAX,
   });
+  ownerPool.on('error', onIdleClientError);
   await migrate(drizzle(ownerPool), { migrationsFolder: MIGRATIONS_FOLDER });
   adminPool = new pg.Pool({ connectionString: postgres.getConnectionUri(), max: FIXTURE_POOL_MAX });
+  adminPool.on('error', onIdleClientError);
   const admin = drizzle(adminPool);
   await admin.insert(tenants).values([
     { id: TENANT_A, name: 'Tenant A' },
