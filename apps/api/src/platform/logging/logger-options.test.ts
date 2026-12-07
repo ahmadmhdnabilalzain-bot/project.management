@@ -192,6 +192,44 @@ describe('presigned URL redaction (threat model T-18, T-29)', () => {
     expect(JSON.stringify(lastLine())).not.toContain('SIG-123');
   });
 
+  it.each([
+    ['percent-encoded name', 'https://b.example/d?X%2DAmz%2DSignature=SIG-123&X-Amz-Expires=300'],
+    ['lowercase percent-encoding', 'https://b.example/d?x%2damz%2dsignature%3dSIG-123&a=1'],
+    [
+      'a presigned URL nested in another URL',
+      'https://app.example/go?next=https%3A%2F%2Fb.example%2Fd%3FX-Amz-Signature%3DSIG-123%26X-Amz-Expires%3D300',
+    ],
+    ['double-encoded', 'https://b.example/d?X%252DAmz%252DSignature%253DSIG-123'],
+    ['a bare query string', 'X-Amz-Signature=SIG-123&X-Amz-Expires=300'],
+    ['semicolon-separated parameters', 'https://b.example/d;X-Amz-Signature=SIG-123;a=1'],
+    ['an encoded dash inside the name', 'https://b.example/d?X-Amz-Security%2DToken=SIG-123'],
+    [
+      'several encoded dashes in the name',
+      'https://b.example/d?X%2DAmz%2DSigned%2DHeaders=SIG-123',
+    ],
+    [
+      'a double-encoded separator',
+      'https://app.example/go?next=https%253A%252F%252Fb%252Fd%253FX-Amz-Signature%253DSIG-123',
+    ],
+    ['a parameter at the start of a later line', 'first line\nX-Amz-Signature=SIG-123'],
+  ])('strips the signature when it is %s', (_form, url) => {
+    const { logger, lastLine } = createCapturingLogger();
+
+    logger.info({ url }, 'x');
+
+    expect(JSON.stringify(lastLine())).not.toContain('SIG-123');
+  });
+
+  it('keeps what follows an encoded parameter and the host and path', () => {
+    const { logger, lastLine } = createCapturingLogger();
+
+    logger.info({ url: 'https://b.example/doc.pdf?x%2Damz%2Dsignature%3DSIG-123&keep=1' }, 'x');
+
+    const line = JSON.stringify(lastLine());
+    expect(line).toContain('b.example/doc.pdf');
+    expect(line).toContain('keep=1');
+  });
+
   it('strips them from an error message and stack', () => {
     const { logger, lastLine } = createCapturingLogger();
 
