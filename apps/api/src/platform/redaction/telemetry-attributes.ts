@@ -81,6 +81,9 @@ function scrubPrimitive(value: unknown, key: string): AttributePrimitive | typeo
       ? DROP
       : scrubString(value).slice(0, MAX_ATTRIBUTE_VALUE_LENGTH);
   }
+  // Numbers and booleans skip the value blocklist by design: the blocklist looks for text shapes
+  // (tokens, emails, phone numbers, ids), and declared numeric attributes are S0 counts or codes
+  // (status code, attempt, token counts). A numeric attribute must never carry an identifier.
   if (typeof value === 'number' || typeof value === 'boolean') {
     return value;
   }
