@@ -1,0 +1,96 @@
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  foreignKey,
+  index,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { actorForeignKeys } from './actor-keys.js';
+import { actorColumns, envelopeColumns, tenantIdColumn, tenantPolicy } from './common.js';
+import { participants } from './participants.js';
+import { users } from './users.js';
+
+/**
+ * A user's seat on one project, acting for one participant (spec 01 §4.2
+ * `project_member`). The composite key to `participants` makes the database
+ * refuse a member whose project differs from the participant's project.
+ */
+export const projectMembers = pgTable(
+  'project_members',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantIdColumn(),
+    projectId: uuid('project_id').notNull(),
+    userId: uuid('user_id').notNull(),
+    participantId: uuid('participant_id').notNull(),
+    ...actorColumns(),
+    ...envelopeColumns(),
+  },
+  (table) => [
+    unique('project_members_tenant_id_id_unique').on(table.tenantId, table.id),
+    unique('project_members_project_user_unique').on(table.tenantId, table.projectId, table.userId),
+    index('project_members_tenant_id_idx').on(table.tenantId),
+    index('project_members_user_idx').on(table.tenantId, table.userId),
+    index('project_members_participant_idx').on(table.tenantId, table.participantId),
+    foreignKey({
+      name: 'project_members_participant_fk',
+      columns: [table.tenantId, table.projectId, table.participantId],
+      foreignColumns: [participants.tenantId, participants.projectId, participants.id],
+    }),
+    foreignKey({
+      name: 'project_members_user_fk',
+      columns: [table.tenantId, table.userId],
+      foreignColumns: [users.tenantId, users.id],
+    }),
+    ...actorForeignKeys(table, 'project_members'),
+    check('project_members_version_positive', sql`${table.version} >= 1`),
+    tenantPolicy(table),
+  ],
+).enableRLS();
+
+/**
+ * A role assigned to a project member, with optional ABAC conditions (spec 01
+ * §3.1, §3.2). `role_key` names a role template; the role catalogue is a later
+ * slice, so only its shape is checked here. `abac_conditions` is a JSON object
+ * whose condition codes (A1 to A8) the policy service interprets.
+ */
+export const projectMemberRoles = pgTable(
+  'project_member_roles',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantIdColumn(),
+    projectMemberId: uuid('project_member_id').notNull(),
+    roleKey: text('role_key').notNull(),
+    abacConditions: jsonb('abac_conditions')
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdBy: uuid('created_by'),
+  },
+  (table) => [
+    unique('project_member_roles_tenant_id_id_unique').on(table.tenantId, table.id),
+    index('project_member_roles_tenant_id_idx').on(table.tenantId),
+    index('project_member_roles_member_idx').on(table.tenantId, table.projectMemberId),
+    foreignKey({
+      name: 'project_member_roles_member_fk',
+      columns: [table.tenantId, table.projectMemberId],
+      foreignColumns: [projectMembers.tenantId, projectMembers.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'project_member_roles_created_by_fk',
+      columns: [table.tenantId, table.createdBy],
+      foreignColumns: [users.tenantId, users.id],
+    }),
+    check('project_member_roles_role_key_format', sql`${table.roleKey} ~ '^[a-z][a-z0-9_]*$'`),
+    check(
+      'project_member_roles_abac_is_object',
+      sql`jsonb_typeof(${table.abacConditions}) = 'object'`,
+    ),
+    tenantPolicy(table),
+  ],
+).enableRLS();
