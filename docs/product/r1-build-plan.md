@@ -8,6 +8,20 @@ The owner signed off R1 and said "the demo need to be perfect" (L-052), then add
 - **How to read a slice:** `Cov` is the R1 coverage row (`docs/product/r1-coverage.md`). `Demo` is a demo story id from section 5. `Class` is the table class (RULINGS §2). `-a` is API, migration and seed hook with an API-level end-to-end test. `-b` is the web screens with a Playwright test of the demo step. Each half ships alone: `-a` is reachable through the API, and `-b` only needs its own `-a` to be on main.
 - **A slice never edits:** `docs/LEDGER.md`, `docs/HANDOVER.md`, `docs/ROADMAP.md`, `docs/decisions/`, `docs/product/r1-coverage.md`. A needed change to those is written in the PR description for the leader.
 
+## 0. Leader rulings and status (2026-12-07)
+
+This section overrides anything below that disagrees with it.
+
+- **Accepted** as the build order. Each brief cites the slice id and its row here.
+- **Wave 0 is dispatched.** P-HOT went to a worker on 2026-12-07, and the P-CON design is being written. The remaining wave 0 slices are briefed as workers free up.
+- **Risk 3 is closed.** #140 makes the review stamp and the automatic transmittal R1 in design 02 (§2.4.4a and §2.8), and adds the pre-submission checks (§2.4.7).
+- **Migration lane (section 5).** P-MIG builds the draft lane as a spike first. The fixed merge order of RULINGS §7 stays until P-MIG has merged and its renumber script has renumbered at least one real migration.
+- **Overlapping owners (risk 5).** One owner each, recorded in RULINGS §5:
+  - `authority_inspections` belongs to the authority design (AA-4), and quality S4 reads it through the module's port;
+  - `project_person` belongs to staff documents SD-4;
+  - the shared AI tables belong to the project assistant AS-0, and AI hints AIH-1 adds only its own tables.
+- **Seed slot clashes** are fixed by seed wave 1 (gap A), which renumbers the files.
+
 ## 1. Platform prerequisites
 
 What each module needs, and what is still missing on `main`. `Main` means merged at `2369fb9`. `Open` means an open PR that the leader merges first.
@@ -369,7 +383,7 @@ All of these are fixed once, in P-HOT, before wave 1.
 
 | Hot spot | Problem | Fix |
 | --- | --- | --- |
-| `apps/api/src/app.module.ts` | Every module adds an import and an `imports` entry | Replace with `modules/registry.ts`: one import and one array entry per line, sorted. `.gitattributes` marks it `merge=union`. CI fails on a duplicate line. UNVERIFIED that union merge is safe for TypeScript imports, so the leader also checks it by hand |
+| `apps/api/src/app.module.ts` | Every module adds an import and an `imports` entry | Replace with `modules/registry.ts`: one import and one array entry per line, sorted. **Leader ruling: no `merge=union`**, because a union merge can silently produce duplicate or broken TypeScript. A one-line conflict in a sorted file is easy to resolve, and a unit test fails on an unsorted, duplicate or unregistered module |
 | `platform/database/table-classes.ts` (one `TABLE_CLASSES` map) | Every table is added here | Each module exports `<module>.table-classes.ts`. P-HOT composes them and the fitness test reads the composition. A duplicate table name across modules fails |
 | `packages/contracts/src/index.ts`, `routes.ts`, `problem.ts`, event contracts | Every module adds codes, routes and events | One folder per module (`contracts/src/<module>/`), one barrel line each. Problem codes stay in the module folder. `docs/api/conventions.md` §6.3 names one owner per code, so no two slices define the same code |
 | Permission catalogue (spec 01 §3.3, `packages/policy/generated`) | Designs request about 100 strings | P-CAT lands them all first. After that a slice that needs a string changes the catalogue in its own PR only if the leader approved the CR, and `scripts/gen_permission_catalogue.py` output is regenerated, never hand-edited |
