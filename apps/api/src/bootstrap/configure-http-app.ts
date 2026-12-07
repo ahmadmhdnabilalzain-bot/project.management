@@ -1,4 +1,5 @@
 import type { IncomingMessage } from 'node:http';
+import fastifyHelmet from '@fastify/helmet';
 import fastifySwagger from '@fastify/swagger';
 import fastifySwaggerUi from '@fastify/swagger-ui';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
@@ -21,7 +22,8 @@ export function createFastifyAdapter(): FastifyAdapter {
 
 /**
  * HTTP concerns shared by production and tests: echo the request id, open the
- * per-request logging context, and serve Swagger UI outside production.
+ * per-request logging context, set security headers, and serve Swagger UI
+ * outside production.
  * Call before `app.init()`.
  */
 export async function configureHttpApp(
@@ -36,6 +38,18 @@ export async function configureHttpApp(
     runWithRequestContext({ requestId: request.id }, done);
   });
 
+  // A JSON API renders nothing, so the policy is as strict as it gets: no
+  // resource may load and nothing may frame a response. Everything else keeps
+  // helmet's secure defaults (nosniff, HSTS, no x-powered-by, ...).
+  await app.register(fastifyHelmet, {
+    contentSecurityPolicy: {
+      useDefaults: false,
+      directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] },
+    },
+    frameguard: { action: 'deny' },
+    referrerPolicy: { policy: 'no-referrer' },
+  });
+
   if (config.swaggerUiEnabled) {
     const { document } = app.get(OpenApiService);
     // @fastify/swagger types its `document` against `openapi-types`; our document is
@@ -44,6 +58,9 @@ export async function configureHttpApp(
       mode: 'static',
       specification: { document: document as never },
     });
-    await app.register(fastifySwaggerUi, { routePrefix: '/docs' });
+    // Swagger UI needs scripts and styles to render, so its own routes (and only
+    // those) replace the strict policy with the plugin's CSP. This block does not
+    // run in production, where /docs does not exist.
+    await app.register(fastifySwaggerUi, { routePrefix: '/docs', staticCSP: true });
   }
 }
