@@ -1,3 +1,4 @@
+-- Draft migration P-KEY (the leader renumbers it at merge, RULINGS section 7).
 -- Platform crypto (P-KEY): per-person data keys, stored wrapped by the key port (ADR-0012 D-07).
 -- Prerequisite: role `pm_app` exists (infra/docker/postgres/init/01-roles.sql); `tenants` exists.
 -- Adds: `person_data_key` (class TEN). A person has one current key and any number of earlier
