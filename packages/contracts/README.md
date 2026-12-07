@@ -26,6 +26,17 @@ does this before dependent tasks).
 pnpm --filter @pm/contracts test
 ```
 
+## Adding a module's contracts
+
+A module keeps its contracts in its own folder, so parallel module PRs never edit the same file:
+
+1. Create `src/<module>/` with an `index.ts`. Put the module's route contracts, Zod schemas, problem codes and event contracts in files of that folder, and re-export them from `index.ts`.
+2. Add one line to the barrel `src/index.ts`, in alphabetical order: `export * from './<module>/index.js';`. That line is the only shared edit.
+3. Name the module's problem codes in the folder as `export const <NAME>_PROBLEM_CODES = { ... } as const`, with upper snake case values. A code in `problem.ts` (the shared catalogue, `PROBLEM_CODES`) is for conditions every module can raise. A condition that only one module raises lives in that module's folder.
+4. Write the tests beside the code (`src/<module>/*.test.ts`).
+
+`src/barrel.test.ts` fails when the folder lines are not sorted, name a folder twice or miss a folder that has an `index.ts`, and when the same problem code is defined twice across folders. Do not set `merge=union` on the barrel: a union merge can silently produce a duplicate or broken line.
+
 ## Adding a contract
 
 Define the Zod schema, add a `defineRoute(...)` entry in `routes.ts`, and append
