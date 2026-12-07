@@ -61,33 +61,50 @@ Requirement IDs follow `docs/product/README.md`: `BP-<section>.<subsection>.<n>`
 
 Per ADR-0005 and L-026: the **role grants actions**, **attribute conditions narrow scope**, and the policy service denies by default. **Labourers are personnel records, not users.** They never log in. Kiosk, QR or biometric touchpoints write attendance and sign-offs against the worker record.
 
-### 3.1 Permission catalogue (additions to the platform catalogue)
+### 3.1 Permission catalogue
 
-| Resource | Actions | Sensitivity |
+Spec 01 §3.3 owns the catalogue and its contract test (spec 01 R-34) requires every `resource:action` string used in a role template to exist there. This spec therefore uses the existing strings below as they are, and lists everything else as **proposals to spec 01 §13**.
+
+#### 3.1.1 Existing catalogue entries used by this spec
+
+| Permission | Meaning here | Sensitivity (spec 01) |
 | --- | --- | --- |
-| `worker` | create, view, edit, offboard, export | Personal data |
-| `worker.identity` | view_masked, view_full, edit | **High**: passport, UID, Emirates ID, visa, labour card |
-| `worker.document` | upload, view, edit, verify | High (files via ADR-0007, sensitive-download logging) |
-| `worker.certificate` | create, view, verify, revoke | Medium |
-| `wage` | view, edit | **High**: basic wage, allowances, deductions, gratuity |
-| `attendance` | view, correct, approve, integrate | Medium |
-| `timesheet` | allocate, approve, view | Medium |
-| `payroll` | prepare, review, approve, view, export | **High** |
-| `wps` | generate, submit, view_ack | **High** |
-| `camp` | manage, allocate, view | Medium |
-| `mr` | create, submit, review, approve, close | Commercial |
-| `rfq` | create, issue, evaluate, recommend, award | Commercial (supplier prices are confidential until award) |
-| `po` | create, submit, approve, issue, amend, cancel, close | Commercial |
-| `shipment` | create, update, view, close | Commercial |
-| `landed_cost` | view, finalise | Commercial |
-| `vendor` | create, view, prequalify, approve, suspend, score | Commercial |
-| `grn` | create, inspect, accept, reject | Medium |
-| `stock` | issue, transfer, adjust, count, view | Medium |
-| `pour` | request, approve, record, close | Medium |
-| `plant` | create, view, edit, hire, assign | Medium |
-| `plant.certificate` | upload, verify, view | Medium |
-| `booking` | request, approve, check_in, view | Low |
-| `lesson` | create, review, publish, view | Low |
+| `worker:view` | See a worker record. Identity fields (passport, Emirates ID, UID, labour card, visa file number, date of birth, IBAN) are **returned masked (last four characters) by default**; wage fields are omitted | S3/S4 fields masked or omitted server-side |
+| `worker:create`, `worker:edit` | Create and edit worker records, deployments and documents within scope | S3 |
+| `worker:view_identity` | Reveal unmasked identity fields. The caller supplies a reason code and every reveal is audited (R-2) | S3 |
+| `worker:view_wage` | See wage, allowance, deduction and gratuity fields. Spec 01 grants no role this in R1; Timekeeper/HR has no `worker:view_wage`. **R3 proposal:** grant it to Contractor HR (payroll preparers) and Finance in the R3 role templates | S4 |
+| `po:view`, `boq:view` | View purchase orders and BOQ. Spec 01 defines only `view` for these | S2 |
+
+#### 3.1.2 Proposed permission catalogue additions (for spec 01 §13)
+
+Default roles are the proposed R3 template grants. All are proposals until spec 01 accepts them.
+
+| Resource:action | Description | Default roles | Sensitivity |
+| --- | --- | --- | --- |
+| `worker:offboard` | End a worker's engagement and close deployments | Contractor/Subcontractor HR | S3 |
+| `worker:export` | Export worker lists. Identity stays masked unless the caller also holds `worker:view_identity` | Contractor HR | S3 |
+| `worker_document:view`, `:create`, `:edit`, `:verify` | Worker identity and permit documents; `verify` must be a different user from the creator (R-6) | HR (view, create, edit); HR supervisor (verify) | S3 |
+| `worker_certificate:view`, `:create`, `:verify`, `:revoke` | Skill and trade certificates | HR, HSE officer (view); Consultant inspector (verify) | S2 |
+| `competency_requirement:view`, `:edit` | Competency matrix: permit type or task to required certificate types | HSE officer (edit), Consultant (view) | S1 |
+| `attendance_device:view`, `:manage` | Attendance-device registry | Contractor HR, security supervisor | S2 |
+| `attendance:view`, `:correct`, `:approve` | Attendance events and days | Timekeeper (view, correct), PM (approve) | S2 |
+| `timesheet:view`, `:allocate`, `:approve` | Hours allocated to WBS or variation | Timekeeper (allocate), Site engineer (approve) | S2 |
+| `payroll:view`, `:prepare`, `:approve`, `:export` | Payroll runs. `prepare` and `approve` need different users (R-30) | HR (prepare), Finance (approve, export) | S4 |
+| `wps:generate`, `:submit`, `:view_ack` | SIF generation and bank submission. `submit` must differ from the approver (R-30) | HR (generate), Finance submitter (submit, view_ack) | S4 |
+| `camp:view`, `:manage` | Camp, beds, allocations, manifests | Camp boss (manage), HR | S2 |
+| `mr:view`, `:create`, `:submit`, `:review`, `:approve`, `:close` | Material requisitions | Site engineer (create, submit), QS (approve) | S2 |
+| `rfq:view`, `:create`, `:issue`, `:evaluate`, `:recommend`, `:award` | RFQs and comparative statements. Supplier prices are confidential until close | Procurement | S2 |
+| `po:create`, `:submit`, `:approve`, `:issue`, `:amend`, `:cancel`, `:close` | Purchase orders (extends existing `po:view`). Approval depends on value tier (R-20) | Procurement, Finance, PM, Developer approver | S2 |
+| `shipment:view`, `:create`, `:update`, `:close` | Shipments and customs tracking | Procurement | S2 |
+| `landed_cost:view`, `:finalise` | Landed-cost sheet | Procurement, QS | S2 |
+| `vendor:view`, `:create`, `:prequalify`, `:approve`, `:suspend`, `:score` | Vendor master and scorecards | Procurement, Consultant (view) | S2 |
+| `grn:view`, `:create`, `:inspect`, `:accept`, `:reject` | Goods received notes | Storekeeper | S1 |
+| `stock:view`, `:issue`, `:transfer`, `:adjust`, `:count` | Stock movements | Storekeeper | S1 |
+| `pour:view`, `:request`, `:approve`, `:record`, `:close` | Concrete pour requests and load logs | Site engineer, Consultant (approve) | S1 |
+| `plant:view`, `:create`, `:edit`, `:hire`, `:assign` | Plant register and hire | Plant manager | S1 |
+| `plant_certificate:view`, `:create`, `:verify` | Plant inspection certificates | Plant manager (create), Consultant (verify) | S1 |
+| `booking:view`, `:create`, `:approve`, `:check_in` | Site logistics booking (U-19, R2) | Foreman (create), Logistics controller (approve), Security (check_in) | S1 |
+| `lesson:view`, `:create`, `:review`, `:publish` | Lessons learned (U-30) | Any project user (create); PM (review, publish) | S1 |
 
 ### 3.2 Role matrix by party
 
@@ -125,13 +142,13 @@ Legend: **C** create, **V** view, **E** edit, **S** submit, **R** review, **A** 
 | Condition | Effect |
 | --- | --- |
 | Party and organisation | A subcontractor user sees only its own workers, plant, MRs and deliveries |
-| Sensitivity level | `worker.identity:view_full` and `wage:view` are separate grants. Holding `worker:view` never reveals identity numbers or wages |
+| Sensitivity level | `worker:view_identity` and `worker:view_wage` are separate grants. Holding `worker:view` alone returns masked identity fields and no wage fields |
 | Trade or discipline | A consultant MEP inspector verifies MEP-related certificates only |
 | Location | A storekeeper acts only on stores assigned to them |
 | Workflow state | A PO approver acts only when the PO is pending at their tier |
 | Value | PO and MIN approval tiers depend on value and quantity (R-20) |
 | Ownership | Timekeepers edit only crews they own until the attendance day is locked |
-| Separation of duties | The user who prepares a PO cannot approve it. The user who creates a worker cannot verify that worker's documents (R-6). The user who prepares a payroll run cannot approve it (R-30) |
+| Separation of duties | The user who prepares a PO cannot approve it. The user who creates a worker cannot verify that worker's documents (R-6). The user who prepares a payroll run cannot approve it, and the Finance user who approves it cannot be the Finance user who submits it to the bank (R-30) |
 
 ## 4. Domain model
 
@@ -144,6 +161,8 @@ All tenant-owned rows carry `tenant_id` and are protected by RLS (ADR-0005). "Ho
 | **Worker** | `employer_org_id`, `full_name` (en/ar), `nationality`, `trade_id`, `designation`, `status` (candidate, active, on_leave, absconded_reported, offboarded), `photo_doc_id`, `phone`, `iban_enc`, `emirates_id_enc`, `passport_enc`, `uid_enc`, `labour_card_no_enc`, `visa_file_no_enc`, `dob_enc`, `blind_index_passport`, `blind_index_eid` | `WRK-<employer>-<seq>` | Attach: yes. Link: deployments, permits, NCRs, incidents, cert, camp bed. Location: current deployment zone. Audit: yes, including every view of a decrypted field |
 | **WorkerDocument** | `worker_id`, `doc_type` (passport, residence_visa, emirates_id, labour_card, health_card, medical_fitness, health_insurance, other), `number_enc`, `issue_date`, `expiry_date`, `issuer`, `verification_status`, `verified_by` | `WDOC-<seq>` | Attach: the scan. Audit: yes |
 | **WorkerCertificate** | `worker_id`, `skill` (rigger, scaffolder, crane_operator, forklift, welder, …), `issuing_body`, `accreditation_body`, `cert_no`, `valid_from`, `valid_to`, `scope` (equipment class, welding process) | `WCERT-<seq>` | Attach: certificate. Link: permits (spec 04) |
+| **CompetencyRequirement** | `scope_kind` (permit_type, task, equipment_class), `scope_ref`, `required_cert_types[]`, `min_validity_days`, `effective_from` | `CREQ-<seq>` | Org-scoped. This is the "competency matrix" that spec 04 refers to; spec 04's permit checks read it (R-7) |
+| **AttendanceDevice** | `kind` (biometric, face, turnstile, kiosk), `vendor`, `serial_no`, `project_id`, `location_id`, `status`, `last_seen_ts`, `auth_list_synced_at` | `DEV-<proj>-<seq>` | Registry owned by this spec. Location: gate or zone. Audit: yes |
 | **Deployment** | `worker_id`, `project_id`, `organisation_id`, `trade`, `crew_id`, `start_date`, `end_date`, `induction_id` | `DEP-<proj>-<seq>` | Location: zone scope |
 | **AttendanceEvent** (append-only) | `worker_id`, `project_id`, `device_id`, `event_ts`, `direction` (in/out), `source` (biometric, face, turnstile, manual, kiosk), `confidence`, `raw_ref`, `idempotency_key` | UUID | Audit: yes. No attachments |
 | **AttendanceDay** | `worker_id`, `project_id`, `date`, `first_in`, `last_out`, `worked_minutes`, `status` (present, absent, leave, sick, holiday, rest_day), `locked_at` | `ATT-<proj>-<date>-<worker>` | Audit: corrections only |
@@ -240,13 +259,13 @@ stateDiagram-v2
     Draft --> Calculated: system computes lines
     Calculated --> InReview: [HR] submit
     InReview --> Calculated: [Finance] return with comments
-    InReview --> Approved: [Finance] approve
+    InReview --> Approved: [Finance approver] approve
     Approved --> SifGenerated: [HR] generate SIF
-    SifGenerated --> Submitted: [Finance] upload to bank
+    SifGenerated --> Submitted: [Finance submitter, not the approver] upload to bank
     Submitted --> Accepted: bank acknowledgement
     Submitted --> Rejected: bank or WPS rejection
     Rejected --> Calculated: [HR] correct and recompute
-    Accepted --> Closed: [Finance] close
+    Accepted --> Closed: [Finance submitter] close
     Closed --> [*]
 ```
 
@@ -255,7 +274,7 @@ stateDiagram-v2
 | SLA | Statutory due date is the 1st of the following month (R-31). Internal defaults: lines calculated by day 22, approved by day 26, submitted by day 28 |
 | Escalation | Not submitted by day 28: finance director notified daily. After the due date the escalation table in §7 applies and the dashboard shows the exposure |
 | Notifications | Rejection reasons are shown per worker line with the bank's code |
-| Audit | Run version, rule-pack version, SIF file hash, who approved, who submitted |
+| Audit | Run version, rule-pack version, SIF file hash, who approved, who submitted. Approver and submitter must differ (R-30) |
 
 ### 5.3 Material requisition (BP-9.1.1)
 
@@ -459,12 +478,12 @@ Rules are numbered and testable. Statutory parameters are read from rule packs (
 | ID | Rule |
 | --- | --- |
 | R-1 | A worker cannot be saved without employer, trade and at least one identity document type. Passport number, Emirates ID number and labour-card number are unique per tenant (checked via blind index, not decrypted values). |
-| R-2 | Identity fields (`passport`, `emirates_id`, `uid`, `labour_card_no`, `visa_file_no`, `dob`, `iban`) are stored with application-level field encryption (ADR-0005). They display masked (last four characters) unless the caller has `worker.identity:view_full`, supplies a reason code, and the view is logged. Exports contain masked values unless `worker.identity:view_full` and `worker:export` are both held. |
-| R-3 | Wage fields are never returned by an endpoint unless the caller holds `wage:view`. Search, lists, logs and AI context (ADR-0008) never include wage or identity values. |
+| R-2 | Identity fields (`passport`, `emirates_id`, `uid`, `labour_card_no`, `visa_file_no`, `dob`, `iban`) are stored with application-level field encryption (ADR-0005). `worker:view` returns them masked (last four characters), as spec 01 S3 requires. `worker:view_identity` reveals them, needs a reason code, and each reveal is logged. Exports contain masked values unless the caller holds both `worker:export` (proposed) and `worker:view_identity`. |
+| R-3 | Wage fields (basic, allowances, deductions, gratuity, bank account) are never returned by an endpoint unless the caller holds `worker:view_wage`. Search, lists, logs and AI context (ADR-0008) never include wage or identity values. |
 | R-4 | Expiry alerts fire at each configured offset (default 90, 60, 30 days), on the expiry date, then weekly while expired. An alert is idempotent: a document produces one alert per offset. |
-| R-5 | A worker with an expired residence visa, labour card, Emirates ID or medical fitness cannot be added to a permit-to-work roster, assigned to a crew for new work, or pass a gate scan (the gate shows "document expired", not a generic error). An authorised HR user can record a time-boxed exception with reason; it is audited and expires automatically. |
-| R-6 | The user who created a worker or document cannot verify it. Verification needs `worker.document:verify` from a different user. |
-| R-7 | A skill certificate is valid for a task only when its `scope` matches (for example, crane class or welding process) and today is within `valid_from` to `valid_to`. This is the check U-21 calls. |
+| R-5 | A worker with an expired residence visa, labour card, Emirates ID or medical fitness, or without a valid site induction, cannot be added to a permit-to-work roster, assigned to a crew for new work, or pass a gate scan (the gate shows the specific reason, for example "visa expired" or "induction missing", not a generic error). Induction is owned by spec 04 (`induction`, spec 04 R-33); this module only reads its validity. An authorised HR user can record a time-boxed exception with reason; it is audited and expires automatically. **Offline gate staleness:** a gate device holds a cached authorisation list. When the list is older than the tenant setting `gate.auth_list_max_age_minutes` (**product default 240 minutes, not a legal value**), the gate shows a warning and every scan is stored with `verification=unverified`; those scans appear in a review queue for the timekeeper and are never silently treated as authorised. |
+| R-6 | The user who created a worker or document cannot verify it. Verification needs `worker_document:verify` (proposed) from a different user. |
+| R-7 | A skill certificate is valid for a task only when its `scope` matches (for example, crane class or welding process) and today is within `valid_from` to `valid_to`. The required certificate types come from `CompetencyRequirement`. This is the check U-21 and spec 04 call. |
 | R-8 | A subcontractor's workers can be created and edited only by users of that subcontractor (ABAC party condition). The host contractor sees them read-only with masked identity. |
 | R-9 | A worker can have only one open deployment per project and cannot be deployed to two projects with overlapping dates unless the employer is shared and both are flagged as part-time. |
 | R-10 | Attendance events are append-only and idempotent on `idempotency_key` (device, worker, timestamp). Duplicate events inside the configured debounce window (default 60 seconds, same direction) collapse to one. |
@@ -495,10 +514,10 @@ Rules are numbered and testable. Statutory parameters are read from rule packs (
 
 | ID | Rule |
 | --- | --- |
-| R-27 | Deductions from wages (including mess deductions, loan recovery, damage recovery) are allowed only in the cases and up to the limits of Article 25 of Federal Decree-Law 33 of 2021. Each deduction needs a basis code and a signed consent or order attached. Any deduction above the legal limit blocks the payroll line. Article 25 limits are an **UNVERIFIED** rule-pack parameter until the Article text is transcribed (§7). |
+| R-27 | **Deductions** are allowed only in the cases of Federal Decree-Law 33 of 2021 Article 25(1), each with a basis code and the attachment named below, and within its limit. "Wage" means the basic wage plus cash allowances and in-kind benefits (Article 1 definition); percentages apply to the wage payable for the period. (a) **Loan recovery**: written consent, no interest. (b) **Recovery of amounts paid in excess of entitlement**: at most 20% of the wage. (c) Contributions to bonuses, pensions and insurance under legislation in force. (d) Savings Fund contributions or Fund loans approved by the Ministry. (e) **Instalments for a social project or any benefit or service provided by the employer and approved by the Ministry, with the worker's written agreement.** (f) **Violation fines** under the Ministry-approved penalty regulation: at most 5% of the wage. (g) **Debts due under a judgment**: at most a quarter (25%) of the wage, except alimony, which may exceed it; several debts are paid by privilege category. (h) **Damage recovery** for destroyed or lost employer property caused by the worker's mistake or breach of instructions: at most 5 days' wage per month; more only with court approval. Article 25(2): when several deductions or withholdings apply, **the total may not exceed 50% of the wage**. A payroll line breaching any per-case limit or the 50% cap is blocked, never silently reduced. **Mess and camp-food deductions** are allowed only as an Article 25(1)(e) service: the service must be Ministry-approved and the worker's written agreement is attached (`MessDeduction.consent_doc_id`). Without both, the deduction type is disabled. The monthly percentage that clause (a) refers to for loan instalments was not separately found in the text read; until the Executive Regulations are checked (Q-L4), loan instalments are limited only by the 50% cap. |
 | R-28 | **Hourly basic rate** `H = basic_monthly_wage ÷ 30 ÷ normal_daily_hours`. The divisor 30 follows Article 67 (a month is 30 days); `normal_daily_hours` is the contract's normal hours (default 8, Article 17; reduced by 2 per day in Ramadan, §7). The use of this divisor is a rule-pack parameter pending confirmation against the Executive Regulations (§7, UNVERIFIED). |
 | R-29 | **Overtime** (Article 19). Daytime overtime pay = `OT_hours × H × 1.25`. Overtime between 22:00 and 04:00 = `OT_hours × H × 1.50`; shift workers are excluded from the night uplift. Rest-day work (Article 19(4)) and public-holiday work (Article 28(2)) are compensated by a substitute day off **or** by `day_wage + 0.50 × basic_wage_for_that_day`, where `day_wage = basic_monthly_wage ÷ 30` and the uplift base is basic wage. Overtime per day ≤ 2 hours unless the Executive Regulation conditions apply, and total hours ≤ 144 per 3 weeks. Multipliers are minimums ("not less than"): contracts may pay more. Overlap of night and rest-day uplifts is not specified in the text read: the engine applies the higher single multiplier and flags the line for review (§13 Q-L2). |
-| R-30 | Payroll preparation, approval and submission need three distinct users (prepare, approve, submit), except in tenants with fewer than three finance/HR users, where two are enforced and the single-person case is blocked. |
+| R-30 | **Segregation of duties in payroll.** The user who prepares a run (HR), the Finance user who approves it, and the Finance user who submits the SIF to the bank must be three different people, with no tenant-size exception. The Finance approver and the Finance submitter are always different users. A tenant with fewer than two Finance users cannot submit a run until a second Finance user or an approved delegate exists. Delegation (U-03) does not let one person act as both approver and submitter on the same run. |
 | R-31 | Wage due date is the 1st day of the Gregorian month for the preceding month (Ministerial Resolution 340 of 2026). The system computes `days_late = submission_date − due_date` and surfaces the escalation steps of Annex 1 (§7). An establishment is compliant if at least 85% of total wages due are transferred by the due date; the dashboard shows this ratio per run. |
 | R-32 | **Annual leave** (Article 29): 30 days per year of service; 2 days per month of service for service of more than six months and less than one year; leave for parts of the last year if service ends before the balance is used. Accrual per day = `30 ÷ 365`. Unpaid leave days are excluded from the service term (Article 51(4)). Carry-forward and cash settlement follow the tenant policy within the Executive Regulations (§7). |
 | R-34 | **Sick leave** (Article 31): notification within 3 working days with a medical report from a licensed medical entity; no paid sick leave in the probation period; up to 90 days per year after probation: days 1–15 at full pay, days 16–45 at half pay, days 46–90 unpaid; no pay if the sickness resulted from misconduct as defined by the Executive Regulations (§7). Sick-leave day number is counted per calendar year of service anniversary (the year basis is **UNVERIFIED**, §13 Q-L3) and drives the pay fraction. |
@@ -556,6 +575,21 @@ Verification date for every entry below is **2026-12-07** unless stated. Status 
 | UR-20 | Federal | Incoterms 2020 are ICC rules (EXW, FCA, FAS, FOB, CFR, CIF, CPT, CIP, DAP, DPU, DDP), not UAE legislation. Listed from the standard's published structure; not checked against the ICC site in this session. | none | UNVERIFIED (not a statutory rule) | Reference list |
 | UR-21 | Federal | VAT on imports and recoverability, and the VAT TRN format used in vendor pre-qualification, are owned by spec 07 (finance and tax) and are not verified here. The vendor master stores the TRN as text with a validation hook. | none (see spec 07) | UNVERIFIED here | Owned by spec 07 |
 | UR-22 | Federal | Executive Regulations of the Labour Law (Cabinet Resolution 1 of 2022): overtime beyond 2 hours, categories excluded from working-hour limits, daily-wage and deduction mechanics, and misconduct definitions for unpaid sick leave. The MoHRE PDF of the law that was read includes an "Executive Regulation" section, but it was not transcribed. | MoHRE publication (UR-1) lists Executive Regulation articles (for example Art. 19 carrying forward annual leaves, Art. 29 deductions from end-of-service benefits), 2026-12-07 | **UNVERIFIED** (not transcribed) | Yes, once transcribed |
+| UR-23 | Federal | Wage deductions (Art. 25): only the listed cases; loan recovery needs written consent and carries no interest; overpayment recovery at most 20% of the wage; violation fines at most 5%; judgment debts at most 25% (alimony excepted); damage recovery at most 5 days' wage per month; services approved by the Ministry need written agreement; total deductions at most 50% of the wage. "Wage" is defined in Art. 1 as basic wage plus cash allowances and in-kind benefits. | MoHRE law text (URL in UR-1), Art. 25(1)(a)-(h) and 25(2), 2026-12-07 | VERIFIED (Executive Regulation detail on loan instalment percentage not read) | Yes: `labour.deduction.overpayment_max=0.20`, `violation_max=0.05`, `judgment_max=0.25`, `damage_max_days=5`, `total_max=0.50` |
+
+### 7.1 Personal-data (PDPL) controls
+
+These controls are design requirements. The statutory details (lawful bases, consent for biometrics, retention periods, subject rights, breach-notification timelines, cross-border conditions) were not read in full and remain **UNVERIFIED** (UR-15, Q-L7). No legal default is invented.
+
+| Control | Requirement |
+| --- | --- |
+| Encryption at rest | Identity, wage and bank fields use application-level field encryption with managed KMS keys (ADR-0005); files use encrypted storage and short-lived signed URLs (ADR-0007) |
+| Data minimisation | Collect only the fields a purpose needs. Gate and attendance events keep a worker reference, not images or templates. Emirates ID scans for passes keep only the fields needed (R-45) |
+| UAE residency | All data, backups and logs stay in the UAE region (ADR-0005). No transfer outside the UAE, including to AI models, without explicit tenant opt-in and a documented basis (ADR-0008) |
+| Retention | Retention period is a **tenant-configurable rule** per data class (worker documents, attendance, payroll, visitor passes, biometric references). The platform ships no legal default; an empty value means "retain until the tenant sets a rule" and raises an onboarding warning. Purge runs under legal-hold checks (ADR-0007) |
+| Breach workflow | A security incident can be raised against any record set. The workflow records detection time, affected workers, containment, notification decision and notices to the regulator and affected people, with the timeline fields set by the verified rule (Q-L7). Every step is audited |
+| Subject-access export | HR can produce, for one worker, a structured export (JSON and PDF) of the personal data held, including the audit of who viewed identity fields. The export is itself logged and follows the same masking and permission rules |
+| Biometric data | Biometric templates and face images are sensitive. They are stored on the device or vendor system by default; enabling platform storage is a tenant opt-in. The lawful basis for processing biometrics stays an open item (Q-L7, UNVERIFIED) |
 
 ## 8. Screens and user journeys
 
@@ -619,6 +653,8 @@ All reports export to PDF and Excel, are filterable by project, location, party 
 | Lessons-learned digest | PMs | Published lessons by category and tag | PDF | No |
 
 ## 10. Integrations
+
+**Ownership.** Spec 06 owns the attendance-device registry (`AttendanceDevice`, §4.1). Spec 01 owns the ingest API that devices and kiosk apps call (authentication, idempotency, rate limits). Spec 04 uses the same devices for toolbox-talk and induction attendance and records only the device id.
 
 | System | Direction | Data | Format / protocol | Notes |
 | --- | --- | --- | --- | --- |
@@ -684,8 +720,8 @@ This module has no R1 capability. The earliest release for each capability is sh
 
 | ID | Criterion |
 | --- | --- |
-| AC-7 | **Given** a user with `worker:view` but without `worker.identity:view_full` **when** they open a worker **then** passport and Emirates ID show only the last four characters, and the API response contains no unmasked value (R-2). |
-| AC-8 | **Given** a user with `view_full` **when** they reveal a passport number with a reason **then** an audit row records user, worker, field, reason and time. |
+| AC-7 | **Given** a user with `worker:view` but without `worker:view_identity` **when** they open a worker **then** passport and Emirates ID show only the last four characters, no wage field is present, and the API response contains no unmasked value (R-2, R-3). |
+| AC-8 | **Given** a user with `worker:view_identity` **when** they reveal a passport number with a reason code **then** an audit row records user, worker, field, reason and time. |
 | AC-9 | **Given** a worker with a residence visa expiring in 90 days **when** the daily job runs **then** exactly one alert is sent to HR and the foreman, and re-running the job sends none (R-4). |
 | AC-10 | **Given** a worker whose visa expired yesterday **when** a permit roster is built **then** the worker cannot be added and the message states which document expired (R-5). |
 | AC-11 | **Given** a worker created by user A **when** user A tries to verify the worker's passport **then** the action is refused (R-6). |
@@ -699,7 +735,7 @@ This module has no R1 capability. The earliest release for each capability is sh
 | AC-19 | **Given** a worker with 40 days of sick leave in the year after probation **when** the pay is computed **then** 15 days are paid in full, 25 days at half pay (R-34). |
 | AC-20 | **Given** an approved payroll run **when** the SIF is generated **then** the SCR total equals the sum of fixed and variable amounts in all EDR lines and the EDR count equals the number of EDR lines, or generation fails with the failing check named (§10.1). |
 | AC-21 | **Given** a payroll run not submitted by the 1st of the next month **when** the dashboard loads **then** it shows days late and the next escalation step from §7 UR-11. |
-| AC-22 | **Given** a mess deduction above the legal limit **when** payroll lines are calculated **then** the line is blocked with the limit and basis (R-27). |
+| AC-22 | **Given** a worker whose wage for the period is 3,000 AED (daily wage 100) with these proposed deductions: recovery of overpaid amounts 600 (20%), violation fine 150 (5%), damage recovery 500 (5 days), judgment debt 750 (25%) **when** payroll lines are calculated **then** each deduction is within its own limit, but the total of 2,000 AED (66.7%) exceeds the 50% cap of 1,500 AED, so the line is blocked with "total deductions 2,000 exceed 50% cap 1,500" and no deduction is applied until the user removes or defers at least 500 AED (R-27, Article 25(2)). A damage recovery of 600 (6 days) is blocked on its own as above 5 days' wage. |
 
 ### 12.3 R3: procurement, inventory, plant and others
 
@@ -721,6 +757,10 @@ This module has no R1 capability. The earliest release for each capability is sh
 | AC-36 | **Given** a vendor with 12 NCRs and late deliveries **when** the quarterly scorecard runs **then** the score uses R-49 weights and falls below 70, moving the vendor to re-evaluation. |
 | AC-37 | **Given** a lesson without a root cause **when** the reviewer tries to publish **then** publishing is refused (R-46). |
 | AC-38 | **Given** a subcontractor user **when** they list workers **then** only their organisation's workers appear, with masked identity (R-8). |
+| AC-39 | **Given** a payroll run approved by Finance user F1 **when** F1 tries to submit the SIF to the bank **then** the action is refused with "approver cannot submit"; a different Finance user F2 can submit (R-30). |
+| AC-40 | **Given** a gate device whose cached authorisation list is older than `gate.auth_list_max_age_minutes` **when** a worker scans **then** the gate shows a staleness warning and the scan is stored as unverified and appears in the timekeeper review queue (R-5). |
+| AC-41 | **Given** a worker with valid documents but no valid induction (spec 04) **when** the worker scans at the gate **then** the gate shows "induction missing" (R-5). |
+| AC-42 | **Given** a mess deduction with no Ministry-approved service flag or no written agreement **when** payroll lines are calculated **then** the deduction is blocked (R-27). |
 
 ## 13. Open questions
 
@@ -758,7 +798,7 @@ This module has no R1 capability. The earliest release for each capability is sh
 | Q-L1 | Obtain the official Central Bank / MoHRE WPS SIF specification and current agent-bank variations (UR-12). |
 | Q-L2 | Confirm how night and rest-day or holiday uplifts combine, and the daily/hourly wage divisor, in the Executive Regulations (UR-22, R-28, R-29). |
 | Q-L3 | Confirm the year basis for the 90-day sick-leave allowance and the misconduct cases (UR-7, UR-22, R-34). |
-| Q-L4 | Transcribe Article 25 deduction limits and Executive Regulation rules on carry-forward and cash settlement of annual leave (R-27, R-32). |
+| Q-L4 | Article 25 deduction limits are now transcribed from the MoHRE text (R-27). Still open: the Executive Regulation rules for loan-instalment percentages, and for carry-forward and cash settlement of annual leave (R-32). |
 | Q-L5 | Obtain the Cabinet public-holiday calendar for each year (UR-5). |
 | Q-L6 | Verify camp accommodation standards (UR-14), customs systems for emirates other than Dubai (UR-18), and the crane inspection interval and accepted bodies per emirate (UR-19). |
 | Q-L7 | Read the Personal Data Protection Law and its Executive Regulations fully for lawful basis, consent for biometrics, retention periods, subject rights, breach-notification timelines and cross-border rules (UR-15). |
