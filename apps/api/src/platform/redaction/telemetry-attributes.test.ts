@@ -109,10 +109,14 @@ describe('scrubAttributes', () => {
     expect((out['error.type'] as string).length).toBe(MAX_ATTRIBUTE_VALUE_LENGTH);
   });
 
-  it('drops object values and keeps primitive array items', () => {
+  it('drops object values, and a whole array when one item cannot be exported', () => {
     expect(
-      scrubAttributes({ 'pm.consumer': { a: 1 }, 'pm.event.type': ['a.b.v1', {}, 3] }),
-    ).toEqual({ 'pm.event.type': ['a.b.v1', 3] });
+      scrubAttributes({
+        'pm.consumer': { a: 1 },
+        'pm.event.type': ['a.b.v1', {}, 3],
+        'pm.attempt': [1, 2],
+      }),
+    ).toEqual({ 'pm.attempt': [1, 2] });
   });
 
   it('never throws and only returns declared keys, for random keys and values', () => {

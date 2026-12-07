@@ -12,6 +12,7 @@
  */
 
 import { REDACTED, isSensitiveKey, scrubString } from './sensitive-data.js';
+import { isBlockedValue } from './value-blocklist.js';
 
 /** Only S0 attributes may be declared. */
 export type AttributeDataClass = 'S0';
@@ -71,55 +72,73 @@ export function isAllowedAttribute(key: string): boolean {
   return ALLOWED_KEYS.has(key);
 }
 
-function scrubPrimitive(value: unknown): AttributePrimitive | undefined {
+/** Marks a value that must not be exported; the attribute is dropped and counted. */
+const DROP = Symbol('drop');
+
+function scrubPrimitive(value: unknown): AttributePrimitive | typeof DROP {
   if (typeof value === 'string') {
-    return scrubString(value).slice(0, MAX_ATTRIBUTE_VALUE_LENGTH);
+    return isBlockedValue(value) ? DROP : scrubString(value).slice(0, MAX_ATTRIBUTE_VALUE_LENGTH);
   }
   if (typeof value === 'number' || typeof value === 'boolean') {
     return value;
   }
-  return undefined;
+  return DROP;
 }
 
-function scrubAttributeValue(value: unknown): AttributeValue | undefined {
-  if (Array.isArray(value)) {
-    const items = (value as readonly unknown[]).flatMap((item) => {
-      const scrubbed = scrubPrimitive(item);
-      return scrubbed === undefined ? [] : [scrubbed];
-    });
-    return items;
+function scrubAttributeValue(value: unknown): AttributeValue | typeof DROP {
+  if (!Array.isArray(value)) {
+    return scrubPrimitive(value);
   }
-  return scrubPrimitive(value);
+  const items = (value as readonly unknown[]).map(scrubPrimitive);
+  // One bad item drops the whole attribute: a partly blocked list is not worth the risk.
+  return items.some((item) => item === DROP) ? DROP : (items as AttributePrimitive[]);
+}
+
+export interface FilteredAttributes {
+  readonly attributes: Record<string, AttributeValue>;
+  /** Keys removed: undeclared keys, blocked values and values of a type that cannot be exported. */
+  readonly dropped: number;
 }
 
 /**
- * Returns a copy of `attributes` holding only declared keys.
+ * Keeps only declared keys, and only values that pass the value blocklist.
  *
  * - An undeclared key is dropped, whatever its value.
  * - A declared key that the shared classifier also calls sensitive is blanked
  *   (defence in depth: it cannot happen while the list is S0 only).
- * - Strings are scrubbed of presigned-URL parameters and cut to 256 characters.
- *   Numbers and booleans pass through. Arrays keep their primitive items.
- *   Any other value (objects, functions, symbols, null) is dropped.
+ * - A string that matches the value blocklist (bearer token, JWT, email, UAE phone, IBAN,
+ *   presigned signature) drops its attribute, in an array too.
+ * - Other strings are scrubbed of presigned-URL parameters and cut to 256 characters.
+ *   Numbers and booleans pass through. Any other value (objects, functions, symbols,
+ *   null) is dropped.
  *
- * Never throws, whatever the input.
+ * Never throws, whatever the input. `dropped` feeds `pm.telemetry.attributes_dropped`.
  */
+export function filterAttributes(
+  attributes: Readonly<Record<string, unknown>>,
+): FilteredAttributes {
+  const result: Record<string, AttributeValue> = {};
+  let dropped = 0;
+  for (const key of Object.keys(attributes)) {
+    if (!isAllowedAttribute(key)) {
+      dropped += 1;
+    } else if (isSensitiveKey(key)) {
+      result[key] = REDACTED;
+    } else {
+      const value = scrubAttributeValue(attributes[key]);
+      if (value === DROP) {
+        dropped += 1;
+      } else {
+        result[key] = value;
+      }
+    }
+  }
+  return { attributes: result, dropped };
+}
+
+/** The attributes of {@link filterAttributes}, without the count. */
 export function scrubAttributes(
   attributes: Readonly<Record<string, unknown>>,
 ): Record<string, AttributeValue> {
-  const result: Record<string, AttributeValue> = {};
-  for (const key of Object.keys(attributes)) {
-    if (!isAllowedAttribute(key)) {
-      continue;
-    }
-    if (isSensitiveKey(key)) {
-      result[key] = REDACTED;
-      continue;
-    }
-    const value = scrubAttributeValue(attributes[key]);
-    if (value !== undefined) {
-      result[key] = value;
-    }
-  }
-  return result;
+  return filterAttributes(attributes).attributes;
 }

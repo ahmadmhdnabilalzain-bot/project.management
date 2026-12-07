@@ -433,7 +433,8 @@ including signature checks) use Testcontainers like the rest of `test:integratio
 ### Telemetry startup
 
 - The API starts with `node --import ./dist/platform/telemetry/register.js dist/main.js` (the `start` script, the Dockerfile and the Render demo already do). The loader reads the config module and, when `TELEMETRY_MODE` is not `off`, registers the OpenTelemetry provider with the process-role resource, the head sampler (a remote `traceparent` that says "sampled" is re-decided by `TELEMETRY_TRACE_SAMPLE_RATIO`), async context and W3C Trace Context (no baggage). `OTEL_SERVICE_NAME` and other stray `OTEL_*` variables are not read.
-- Slice 2 attaches no exporter: with the mode on, nothing is exported and the process prints a `TelemetryWarning` at start. Exporters arrive in slice 3, behind the attribute allow-list.
+- Spans go to the configured exporter (`otlp` over `http/protobuf` or `http/json`, or `console`) only through `ScrubbingSpanExporter`, behind a bounded batch processor. The wrapper hands the exporter a copy of each span (the original is never changed): only declared attribute keys survive, a value that looks like a bearer token, JWT, email, UAE phone number, IBAN or presigned signature drops its attribute, the status message and exception messages are removed, and the span name must be a route template or becomes `{METHOD} unmatched`. A test sends canaries to a local collector and checks the bytes on the wire.
+- Dropped attributes are reported through the wrapper's `onDropped` callback. The `pm.telemetry.attributes_dropped` counter that reads it arrives with the metric views.
 - If telemetry is on and the loader did not run, startup stops with "telemetry enabled but SDK not registered (is `--import` missing?)". For a local `tsx` run, leave `TELEMETRY_MODE` at its default `off`.
 - `main.ts` flushes the SDK on shutdown (bounded to 5 seconds). The startup log line shows `telemetryMode`.
 
