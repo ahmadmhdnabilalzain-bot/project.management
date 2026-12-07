@@ -201,6 +201,73 @@ drizzle-kit (`pnpm --filter @pm/api db:migrate`) and must point at the
 - Client errors caused by malformed requests (bad JSON, body too large, wrong media type, ...) get fixed, generic wording in `detail`. Framework messages are never echoed; the original error is in the logs under the same `requestId`.
 - `/health` is liveness (no dependency checks). `/ready` is readiness: it returns 503 with `{"status":"not_ready"}` when the database is unreachable or does not answer within `READINESS_TIMEOUT_MS`, and logs the cause.
 
+## Web app
+
+`apps/web` (`@pm/web`) is the React/Vite client: app shell, English and Arabic
+(with full right-to-left layout) and Keycloak sign-in. Stack: Vite, React,
+TanStack Router and Query, Tailwind CSS v4, i18next, `oidc-client-ts`.
+
+```bash
+docker compose -f infra/docker/docker-compose.yml up -d --wait keycloak
+pnpm --filter @pm/web dev       # http://127.0.0.1:5173 (strict port)
+```
+
+An anonymous visit redirects to Keycloak. Sign in with the **dev-only** realm
+user below, which exists only in the local `pm-dev` realm
+(`infra/docker/keycloak/import/pm-dev-realm.json`, imported on first Keycloak start):
+
+| Realm | Client | Username | Password |
+| --- | --- | --- | --- |
+| `pm-dev` | `pm-web` (public, PKCE) | `dev.user` | `dev-only-password` |
+
+The standalone `pnpm --filter @pm/web ...` commands (lint, typecheck, test, e2e) read `@pm/contracts` from its `dist`, so run `pnpm --filter @pm/contracts build` first. The root commands (`pnpm lint`, `pnpm test`, ...) build it for you.
+
+To re-import the realm after editing the JSON, wipe the Keycloak volume:
+`docker compose -f infra/docker/docker-compose.yml down -v`, then start it again.
+
+| Task | Command |
+| --- | --- |
+| Unit and accessibility tests | `pnpm --filter @pm/web test` |
+| End-to-end smoke (needs Keycloak and a Chromium; run once: `pnpm --filter @pm/web exec playwright install chromium`) | `pnpm --filter @pm/web e2e` |
+| Production build, then the 200 KB gzip initial-JS budget check | `pnpm --filter @pm/web build` |
+| Lint, including the physical-direction check | `pnpm --filter @pm/web lint` |
+
+The e2e test runs locally only. It signs in through Keycloak, checks the
+shell, switches to Arabic (`dir=rtl`), runs axe (including colour contrast) in
+both directions, and signs out. CI e2e arrives with the staging environment.
+
+### Configuration
+
+Read once at startup in `apps/web/src/config/env.ts` and validated with Zod; a
+missing or invalid value stops the app with a message naming the key. Every
+`VITE_*` value is **public** (Vite inlines it into the bundle): never put a
+secret here.
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `VITE_OIDC_AUTHORITY` | production | Keycloak realm URL. Development default: `http://127.0.0.1:8080/realms/pm-dev`. |
+| `VITE_OIDC_CLIENT_ID` | production | Public OIDC client id. Development default: `pm-web`. |
+| `VITE_API_BASE_PATH` | production | Path the browser calls the API on. Development default: `/api`. |
+
+In development, Vite proxies `/api/*` to the API on `127.0.0.1:3000` (stripping
+`/api`), so no CORS is needed. See `apps/web/.env.example`.
+
+### Rules the web app enforces
+
+- **Tokens stay in memory.** The access, refresh and ID tokens are never written to `localStorage`, `sessionStorage` or a cookie. A reload signs in again silently through Keycloak's session. Only the short-lived sign-in request state (no tokens) uses `sessionStorage`.
+- **Logical CSS only.** Use `ms-*`, `me-*`, `ps-*`, `pe-*`, `start-*`, `end-*`, `text-start`, `text-end`, `rounded-s|e`, never `ml-`, `pr-`, `left-`, `text-left` and friends. `pnpm lint` fails otherwise, so the same markup mirrors for Arabic. A deliberate exception needs `physical-direction-ok: <reason>` on the line.
+- **Strings live in locale files.** Add a key to both `src/locales/en/<namespace>.json` and `src/locales/ar/<namespace>.json`; a test fails if the key sets differ.
+- **Numbers and dates** go through `src/i18n/format.ts` (`en-AE` / `ar-AE`, Latin digits by default, UAE time zone).
+- **Fonts are self-hosted** (Inter and Noto Sans Arabic, OFL-licensed). No runtime font CDN.
+
+### Web app troubleshooting
+
+| Symptom | Likely cause and fix |
+| --- | --- |
+| The web app shows "Application cannot start" | A `VITE_*` value is missing or invalid in a production build. The message names each key; see **Web app** above. |
+| Sign-in fails with "Invalid parameter: redirect_uri" | The page is not on `http://127.0.0.1:5173` or `http://localhost:5173`, the only redirect URIs the dev realm allows. Vite uses a strict port for this reason. |
+| Keycloak shows no `pm-dev` realm | The realm is imported only when Keycloak starts with an empty data volume. Run `docker compose -f infra/docker/docker-compose.yml down -v`, then start Keycloak again. |
+
 ## Troubleshooting
 
 | Symptom | Likely cause and fix |
