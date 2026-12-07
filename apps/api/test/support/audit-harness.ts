@@ -9,6 +9,7 @@ import { verifyChain } from '../../src/platform/audit/chain-verifier.js';
 import { createPool } from '../../src/platform/database/create-pool.js';
 import { Database } from '../../src/platform/database/database.js';
 import { POSTGRES_IMAGE } from './postgres-image.js';
+import { createPoolShutdownGuard } from './pool-shutdown.js';
 
 /** Keep in sync with infra/docker/docker-compose.yml. */
 const ROLES_SCRIPT = fileURLToPath(
@@ -74,12 +75,17 @@ export async function startAuditHarness(): Promise<AuditHarness> {
     .start();
   const urlFor = (role: string, password: string): string =>
     `postgres://${role}:${password}@${container.getHost()}:${String(container.getPort())}/${container.getDatabase()}`;
-  const ownerPool = new pg.Pool({
-    connectionString: urlFor('pm_migrator', 'pm_migrator_dev'),
-    max: 2,
-  });
+  const shutdown = createPoolShutdownGuard();
+  const ownerPool = shutdown.watch(
+    new pg.Pool({
+      connectionString: urlFor('pm_migrator', 'pm_migrator_dev'),
+      max: 2,
+    }),
+  );
   await migrate(drizzle(ownerPool), { migrationsFolder: MIGRATIONS_FOLDER });
-  const adminPool = new pg.Pool({ connectionString: container.getConnectionUri(), max: 2 });
+  const adminPool = shutdown.watch(
+    new pg.Pool({ connectionString: container.getConnectionUri(), max: 2 }),
+  );
   const database = new Database(
     createPool(
       {
@@ -88,9 +94,7 @@ export async function startAuditHarness(): Promise<AuditHarness> {
         connectTimeoutMs: 5_000,
         statementTimeoutMs: 20_000,
       },
-      (error) => {
-        throw error;
-      },
+      shutdown.onIdleClientError,
     ),
     20_000,
   );
@@ -133,6 +137,7 @@ export async function startAuditHarness(): Promise<AuditHarness> {
       }
     },
     async stop() {
+      shutdown.beginShutdown();
       await database.onApplicationShutdown();
       await ownerPool.end();
       await adminPool.end();
