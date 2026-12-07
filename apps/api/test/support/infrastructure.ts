@@ -1,11 +1,10 @@
 import { fileURLToPath } from 'node:url';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import { drizzle } from 'drizzle-orm/node-postgres';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import { GenericContainer, type StartedTestContainer, Wait } from 'testcontainers';
 import { POSTGRES_IMAGE } from './postgres-image.js';
 import { createPoolShutdownGuard } from './pool-shutdown.js';
+import { applyAllMigrations } from './apply-migrations.js';
 
 /** Keep both images in sync with infra/docker/docker-compose.yml. */
 const VALKEY_IMAGE = 'valkey/valkey:9.2.1-alpine';
@@ -13,7 +12,6 @@ const VALKEY_PORT = 6379;
 const ROLES_SCRIPT = fileURLToPath(
   new URL('../../../../infra/docker/postgres/init/01-roles.sql', import.meta.url),
 );
-const MIGRATIONS_FOLDER = fileURLToPath(new URL('../../drizzle', import.meta.url));
 
 /** The dev passwords 01-roles.sql sets; the integration tests run that same script. */
 export const DEV_PASSWORDS = {
@@ -46,7 +44,7 @@ export async function startPostgres(): Promise<PostgresFixture> {
     new pg.Pool({ connectionString: urlFor('pm_migrator'), max: 2 }),
   );
   try {
-    await migrate(drizzle(ownerPool), { migrationsFolder: MIGRATIONS_FOLDER });
+    await applyAllMigrations(ownerPool);
   } finally {
     await ownerPool.end();
   }

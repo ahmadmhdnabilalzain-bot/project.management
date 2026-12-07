@@ -1,0 +1,640 @@
+{
+  "description": "Shared conformance vectors for the @pm/forms expression engine (design forms-builder.md section 2.5, 3.4). The API, the web app and the mobile app run these in their own suites, so a divergence is a failing test. `expect.value` is the result (null is 'unanswered'), `expect.error` is an EXPR_* code. `fields` maps a field key, or 'section.field' for a projection, to its answer. `limits` overrides expression budgets.",
+  "version": 1,
+  "vectors": [
+    { "id": "lit-int", "expr": "42", "expect": { "value": 42 } },
+    { "id": "lit-decimal", "expr": "12.5", "expect": { "value": 12.5 } },
+    { "id": "lit-string", "expr": "'abc'", "expect": { "value": "abc" } },
+    {
+      "id": "lit-string-escapes",
+      "expr": "'it\\'s a \\\\ b'",
+      "expect": { "value": "it's a \\ b" }
+    },
+    { "id": "lit-true", "expr": "true", "expect": { "value": true } },
+    { "id": "lit-false", "expr": "false", "expect": { "value": false } },
+    { "id": "lit-list", "expr": "[1, 2, 3]", "expect": { "value": [1, 2, 3] } },
+    { "id": "lit-empty-list", "expr": "[]", "expect": { "value": [] } },
+    { "id": "arith-precedence", "expr": "1 + 2 * 3 - 4 / 2", "expect": { "value": 5 } },
+    { "id": "arith-parens", "expr": "(1 + 2) * 3", "expect": { "value": 9 } },
+    { "id": "arith-modulo", "expr": "10 % 4", "expect": { "value": 2 } },
+    {
+      "id": "arith-negative-modulo",
+      "expr": "-7 % 3",
+      "expect": { "value": -1 },
+      "note": "remainder keeps the sign of the dividend"
+    },
+    { "id": "arith-unary-minus", "expr": "-2 * -3", "expect": { "value": 6 } },
+    { "id": "arith-double-minus", "expr": "--4", "expect": { "value": 4 } },
+    {
+      "id": "arith-negative-zero",
+      "expr": "0 * -1",
+      "expect": { "value": 0 },
+      "note": "negative zero is normalised so hashes are stable"
+    },
+    { "id": "arith-left-assoc-sub", "expr": "10 - 3 - 2", "expect": { "value": 5 } },
+    { "id": "arith-left-assoc-div", "expr": "100 / 10 / 5", "expect": { "value": 2 } },
+    {
+      "id": "arith-binary-float",
+      "expr": "0.1 + 0.2",
+      "expect": { "value": 0.30000000000000004 },
+      "note": "doubles, documented: exact decimals are R2 (FQ-6)"
+    },
+    { "id": "arith-large", "expr": "999999999999999 + 1", "expect": { "value": 1000000000000000 } },
+    {
+      "id": "div-zero",
+      "expr": "1 / 0",
+      "expect": { "value": null },
+      "note": "fails closed to null, never Infinity"
+    },
+    { "id": "mod-zero", "expr": "5 % 0", "expect": { "value": null } },
+    { "id": "div-zero-null-propagates", "expr": "(1 / 0) + 1", "expect": { "value": null } },
+    { "id": "concat", "expr": "'a' + 'b'", "expect": { "value": "ab" } },
+    { "id": "concat-number-is-error", "expr": "'a' + 1", "expect": { "error": "EXPR_TYPE" } },
+    { "id": "minus-text-is-error", "expr": "'a' - 1", "expect": { "error": "EXPR_TYPE" } },
+    { "id": "cmp-lt", "expr": "1 < 2", "expect": { "value": true } },
+    { "id": "cmp-le-equal", "expr": "2 <= 2", "expect": { "value": true } },
+    { "id": "cmp-gt", "expr": "3 > 4", "expect": { "value": false } },
+    { "id": "cmp-ge", "expr": "4 >= 4", "expect": { "value": true } },
+    { "id": "cmp-text-order", "expr": "'abc' < 'abd'", "expect": { "value": true } },
+    {
+      "id": "cmp-date-order",
+      "expr": "'2026-01-31' < '2026-02-01'",
+      "expect": { "value": true },
+      "note": "civil dates compare as text"
+    },
+    { "id": "eq-number", "expr": "1 == 1", "expect": { "value": true } },
+    { "id": "eq-text", "expr": "'a' == 'a'", "expect": { "value": true } },
+    { "id": "neq-text", "expr": "'a' != 'b'", "expect": { "value": true } },
+    { "id": "eq-mixed-types-is-error", "expr": "1 == '1'", "expect": { "error": "EXPR_TYPE" } },
+    {
+      "id": "cmp-boolean-order-is-error",
+      "expr": "true < false",
+      "expect": { "error": "EXPR_TYPE" }
+    },
+    {
+      "id": "chained-comparison-is-error",
+      "expr": "1 < 2 < 3",
+      "expect": { "error": "EXPR_TYPE" },
+      "note": "(1 < 2) < 3 compares a boolean with a number"
+    },
+    { "id": "and-both", "expr": "true && true", "expect": { "value": true } },
+    { "id": "and-word", "expr": "true and false", "expect": { "value": false } },
+    { "id": "or-word", "expr": "false or true", "expect": { "value": true } },
+    { "id": "not-word", "expr": "not false", "expect": { "value": true } },
+    { "id": "not-symbol", "expr": "!true", "expect": { "value": false } },
+    {
+      "id": "or-short-circuits",
+      "expr": "true || unknown_field",
+      "expect": { "value": true },
+      "note": "the right side is never evaluated"
+    },
+    { "id": "and-short-circuits", "expr": "false && unknown_field", "expect": { "value": false } },
+    { "id": "and-needs-boolean", "expr": "1 && true", "expect": { "error": "EXPR_TYPE" } },
+    {
+      "id": "precedence-and-over-or",
+      "expr": "true || false && false",
+      "expect": { "value": true }
+    },
+    { "id": "precedence-not-over-eq", "expr": "!false == true", "expect": { "value": true } },
+    { "id": "null-add", "expr": "a + 1", "fields": { "a": null }, "expect": { "value": null } },
+    {
+      "id": "null-multiply",
+      "expr": "a * b",
+      "fields": { "a": null, "b": 3 },
+      "expect": { "value": null }
+    },
+    {
+      "id": "null-compare-lt",
+      "expr": "a < 1",
+      "fields": { "a": null },
+      "expect": { "value": false }
+    },
+    {
+      "id": "null-compare-eq",
+      "expr": "a == 1",
+      "fields": { "a": null },
+      "expect": { "value": false }
+    },
+    {
+      "id": "null-compare-neq-is-false",
+      "expr": "a != 1",
+      "fields": { "a": null },
+      "expect": { "value": false },
+      "note": "comparisons with null are false, including !="
+    },
+    { "id": "null-not", "expr": "!a", "fields": { "a": null }, "expect": { "value": true } },
+    { "id": "null-or", "expr": "a || true", "fields": { "a": null }, "expect": { "value": true } },
+    {
+      "id": "null-and",
+      "expr": "a && true",
+      "fields": { "a": null },
+      "expect": { "value": false }
+    },
+    { "id": "null-negate", "expr": "-a", "fields": { "a": null }, "expect": { "value": null } },
+    {
+      "id": "null-in",
+      "expr": "a in [1, 2]",
+      "fields": { "a": null },
+      "expect": { "value": false }
+    },
+    {
+      "id": "null-text-plus-null",
+      "expr": "a + 'x'",
+      "fields": { "a": null },
+      "expect": { "value": null }
+    },
+    {
+      "id": "null-type-still-checked",
+      "expr": "a - 'x'",
+      "fields": { "a": null },
+      "expect": { "error": "EXPR_TYPE" },
+      "note": "a wrong operand type is an error even beside a null"
+    },
+    { "id": "in-hit", "expr": "2 in [1, 2, 3]", "expect": { "value": true } },
+    { "id": "in-miss", "expr": "5 in [1, 2, 3]", "expect": { "value": false } },
+    {
+      "id": "in-text",
+      "expr": "status in ['open', 'closed']",
+      "fields": { "status": "open" },
+      "expect": { "value": true }
+    },
+    {
+      "id": "in-multi-choice",
+      "expr": "'a' in picks",
+      "fields": { "picks": ["a", "b"] },
+      "expect": { "value": true }
+    },
+    { "id": "in-needs-list", "expr": "1 in 2", "expect": { "error": "EXPR_TYPE" } },
+    {
+      "id": "ref-field",
+      "expr": "bar_dia_mm >= 12",
+      "fields": { "bar_dia_mm": 16 },
+      "expect": { "value": true }
+    },
+    { "id": "ref-unknown", "expr": "nope + 1", "expect": { "error": "EXPR_UNKNOWN_REF" } },
+    {
+      "id": "ref-projection-sum",
+      "expr": "sum(lap_tests.lap_mm)",
+      "fields": { "lap_tests.lap_mm": [100, null, 250] },
+      "expect": { "value": 350 }
+    },
+    {
+      "id": "ref-projection-unknown",
+      "expr": "lap_tests.lap_mm",
+      "expect": { "error": "EXPR_UNKNOWN_REF" }
+    },
+    { "id": "fn-abs", "expr": "abs(-3.5)", "expect": { "value": 3.5 } },
+    { "id": "fn-abs-null", "expr": "abs(a)", "fields": { "a": null }, "expect": { "value": null } },
+    { "id": "fn-min", "expr": "min(4, 2, 9)", "expect": { "value": 2 } },
+    { "id": "fn-max", "expr": "max(4, 2, 9)", "expect": { "value": 9 } },
+    {
+      "id": "fn-min-null",
+      "expr": "min(4, a)",
+      "fields": { "a": null },
+      "expect": { "value": null }
+    },
+    { "id": "fn-min-no-args", "expr": "min()", "expect": { "error": "EXPR_ARITY" } },
+    { "id": "fn-round-half-up", "expr": "round(2.5, 0)", "expect": { "value": 3 } },
+    { "id": "fn-round-half-away-negative", "expr": "round(-2.5, 0)", "expect": { "value": -3 } },
+    { "id": "fn-round-digits", "expr": "round(3.14159, 2)", "expect": { "value": 3.14 } },
+    {
+      "id": "fn-round-binary-double",
+      "expr": "round(1.005, 2)",
+      "expect": { "value": 1 },
+      "note": "the double nearest 1.005 is below it: documented, exact decimals are R2"
+    },
+    { "id": "fn-round-digits-range", "expr": "round(1, 7)", "expect": { "error": "EXPR_RANGE" } },
+    {
+      "id": "fn-round-digits-fraction",
+      "expr": "round(1, 1.5)",
+      "expect": { "error": "EXPR_RANGE" }
+    },
+    { "id": "fn-sum-empty", "expr": "sum(xs)", "fields": { "xs": [] }, "expect": { "value": 0 } },
+    {
+      "id": "fn-sum-skips-null",
+      "expr": "sum(xs)",
+      "fields": { "xs": [1, null, 2, 3] },
+      "expect": { "value": 6 }
+    },
+    { "id": "fn-sum-no-args", "expr": "sum()", "expect": { "error": "EXPR_ARITY" } },
+    { "id": "fn-sum-not-list", "expr": "sum(1)", "expect": { "error": "EXPR_TYPE" } },
+    { "id": "fn-sum-null", "expr": "sum(a)", "fields": { "a": null }, "expect": { "value": null } },
+    {
+      "id": "fn-count",
+      "expr": "count(xs)",
+      "fields": { "xs": [1, null, 2, 3] },
+      "expect": { "value": 3 },
+      "note": "counts answered elements"
+    },
+    {
+      "id": "fn-avg",
+      "expr": "avg(xs)",
+      "fields": { "xs": [1, null, 2, 3] },
+      "expect": { "value": 2 }
+    },
+    {
+      "id": "fn-avg-empty",
+      "expr": "avg(xs)",
+      "fields": { "xs": [] },
+      "expect": { "value": null }
+    },
+    {
+      "id": "fn-count-where-list",
+      "expr": "count_where(results, 'fail')",
+      "fields": { "results": ["pass", "fail", "na", "fail"] },
+      "expect": { "value": 2 }
+    },
+    {
+      "id": "fn-count-where-scalar-hit",
+      "expr": "count_where(item, 'yes')",
+      "fields": { "item": "yes" },
+      "expect": { "value": 1 }
+    },
+    {
+      "id": "fn-count-where-scalar-miss",
+      "expr": "count_where(item, 'yes')",
+      "fields": { "item": "no" },
+      "expect": { "value": 0 }
+    },
+    {
+      "id": "fn-count-where-null-subject",
+      "expr": "count_where(item, 'yes')",
+      "fields": { "item": null },
+      "expect": { "value": 0 }
+    },
+    {
+      "id": "fn-is-answered-null",
+      "expr": "is_answered(a)",
+      "fields": { "a": null },
+      "expect": { "value": false }
+    },
+    {
+      "id": "fn-is-answered-value",
+      "expr": "is_answered(a)",
+      "fields": { "a": 0 },
+      "expect": { "value": true }
+    },
+    {
+      "id": "fn-is-answered-empty-list",
+      "expr": "is_answered(xs)",
+      "fields": { "xs": [] },
+      "expect": { "value": false }
+    },
+    {
+      "id": "fn-is-answered-list-of-nulls",
+      "expr": "is_answered(xs)",
+      "fields": { "xs": [null, null] },
+      "expect": { "value": false }
+    },
+    {
+      "id": "fn-is-answered-list",
+      "expr": "is_answered(xs)",
+      "fields": { "xs": [null, 1] },
+      "expect": { "value": true }
+    },
+    {
+      "id": "fn-coalesce-first",
+      "expr": "coalesce(a, b, 7)",
+      "fields": { "a": null, "b": 5 },
+      "expect": { "value": 5 }
+    },
+    {
+      "id": "fn-coalesce-none",
+      "expr": "coalesce(a, b)",
+      "fields": { "a": null, "b": null },
+      "expect": { "value": null }
+    },
+    {
+      "id": "fn-if-true",
+      "expr": "if(x > 1, 'big', 'small')",
+      "fields": { "x": 2 },
+      "expect": { "value": "big" }
+    },
+    {
+      "id": "fn-if-false-branch-lazy",
+      "expr": "if(true, 1, unknown_field)",
+      "expect": { "value": 1 },
+      "note": "only the chosen branch is evaluated"
+    },
+    {
+      "id": "fn-if-null-condition",
+      "expr": "if(a, 1, 2)",
+      "fields": { "a": null },
+      "expect": { "value": 2 }
+    },
+    {
+      "id": "fn-if-non-boolean-condition",
+      "expr": "if(1, 2, 3)",
+      "expect": { "error": "EXPR_TYPE" }
+    },
+    { "id": "fn-len-text", "expr": "len('h\u00e9llo')", "expect": { "value": 5 } },
+    {
+      "id": "fn-len-emoji-counts-code-points",
+      "expr": "len('a\ud83d\ude00b')",
+      "expect": { "value": 3 }
+    },
+    {
+      "id": "fn-len-list",
+      "expr": "len(xs)",
+      "fields": { "xs": [null, 1] },
+      "expect": { "value": 2 }
+    },
+    { "id": "fn-len-null", "expr": "len(a)", "fields": { "a": null }, "expect": { "value": null } },
+    { "id": "fn-len-number", "expr": "len(1)", "expect": { "error": "EXPR_TYPE" } },
+    {
+      "id": "fn-contains-hit",
+      "expr": "contains('concrete cover', 'cover')",
+      "expect": { "value": true }
+    },
+    {
+      "id": "fn-contains-is-not-a-pattern",
+      "expr": "contains('a.c', '.')",
+      "expect": { "value": true }
+    },
+    {
+      "id": "fn-contains-pattern-chars-literal",
+      "expr": "contains('abc', 'a.c')",
+      "expect": { "value": false }
+    },
+    {
+      "id": "fn-contains-null",
+      "expr": "contains(a, 'x')",
+      "fields": { "a": null },
+      "expect": { "value": false }
+    },
+    {
+      "id": "date-diff",
+      "expr": "date_diff_days('2026-03-01', '2026-02-01')",
+      "expect": { "value": 28 }
+    },
+    {
+      "id": "date-diff-negative",
+      "expr": "date_diff_days('2026-02-01', '2026-03-01')",
+      "expect": { "value": -28 }
+    },
+    {
+      "id": "date-diff-leap-year",
+      "expr": "date_diff_days('2024-03-01', '2024-02-01')",
+      "expect": { "value": 29 }
+    },
+    {
+      "id": "date-diff-century-not-leap",
+      "expr": "date_diff_days('1900-03-01', '1900-02-01')",
+      "expect": { "value": 28 }
+    },
+    {
+      "id": "date-diff-year-2000-leap",
+      "expr": "date_diff_days('2000-03-01', '2000-02-01')",
+      "expect": { "value": 29 }
+    },
+    {
+      "id": "date-diff-field",
+      "expr": "date_diff_days(due, start)",
+      "fields": { "due": "2026-02-10", "start": "2026-01-11" },
+      "expect": { "value": 30 }
+    },
+    {
+      "id": "date-diff-null",
+      "expr": "date_diff_days(due, '2026-01-01')",
+      "fields": { "due": null },
+      "expect": { "value": null }
+    },
+    {
+      "id": "date-diff-invalid",
+      "expr": "date_diff_days('2026-02-30', '2026-01-01')",
+      "expect": { "error": "EXPR_TYPE" },
+      "note": "30 February is not a civil date"
+    },
+    {
+      "id": "date-diff-bad-text",
+      "expr": "date_diff_days('tomorrow', '2026-01-01')",
+      "expect": { "error": "EXPR_TYPE" }
+    },
+    { "id": "date-add", "expr": "add_days('2026-01-31', 1)", "expect": { "value": "2026-02-01" } },
+    {
+      "id": "date-add-negative",
+      "expr": "add_days('2026-03-01', -1)",
+      "expect": { "value": "2026-02-28" }
+    },
+    {
+      "id": "date-add-leap",
+      "expr": "add_days('2024-02-28', 1)",
+      "expect": { "value": "2024-02-29" }
+    },
+    {
+      "id": "date-add-year-boundary",
+      "expr": "add_days('2026-12-31', 1)",
+      "expect": { "value": "2027-01-01" }
+    },
+    {
+      "id": "date-add-null",
+      "expr": "add_days(a, 1)",
+      "fields": { "a": null },
+      "expect": { "value": null }
+    },
+    {
+      "id": "date-add-fraction",
+      "expr": "add_days('2026-01-01', 1.5)",
+      "expect": { "error": "EXPR_RANGE" }
+    },
+    {
+      "id": "date-add-out-of-range",
+      "expr": "add_days('9999-12-31', 1)",
+      "expect": { "error": "EXPR_RANGE" }
+    },
+    {
+      "id": "date-add-huge",
+      "expr": "add_days('2026-01-01', 99999999)",
+      "expect": { "error": "EXPR_RANGE" }
+    },
+    {
+      "id": "date-compare-with-computed",
+      "expr": "add_days('2026-01-01', 10) == '2026-01-11'",
+      "expect": { "value": true }
+    },
+    { "id": "err-unknown-fn", "expr": "nope(1)", "expect": { "error": "EXPR_UNKNOWN_FN" } },
+    {
+      "id": "err-unknown-fn-constructor",
+      "expr": "constructor('x')",
+      "expect": { "error": "EXPR_UNKNOWN_FN" }
+    },
+    { "id": "err-arity-abs", "expr": "abs(1, 2)", "expect": { "error": "EXPR_ARITY" } },
+    { "id": "err-arity-if", "expr": "if(true, 1)", "expect": { "error": "EXPR_ARITY" } },
+    { "id": "err-syntax-trailing", "expr": "1 2", "expect": { "error": "EXPR_SYNTAX" } },
+    { "id": "err-syntax-unclosed-paren", "expr": "(1 + 2", "expect": { "error": "EXPR_SYNTAX" } },
+    {
+      "id": "err-syntax-unterminated-string",
+      "expr": "'abc",
+      "expect": { "error": "EXPR_SYNTAX" }
+    },
+    { "id": "err-syntax-empty", "expr": "", "expect": { "error": "EXPR_SYNTAX" } },
+    {
+      "id": "err-syntax-exponent",
+      "expr": "1e9",
+      "expect": { "error": "EXPR_SYNTAX" },
+      "note": "there is no exponent notation"
+    },
+    { "id": "err-syntax-power", "expr": "2 ** 3", "expect": { "error": "EXPR_SYNTAX" } },
+    { "id": "err-syntax-assignment", "expr": "a = 1", "expect": { "error": "EXPR_SYNTAX" } },
+    { "id": "err-syntax-increment", "expr": "a++", "expect": { "error": "EXPR_SYNTAX" } },
+    { "id": "err-syntax-index", "expr": "a['b']", "expect": { "error": "EXPR_SYNTAX" } },
+    { "id": "err-syntax-member-call", "expr": "a.b.c", "expect": { "error": "EXPR_SYNTAX" } },
+    { "id": "err-syntax-template", "expr": "`x`", "expect": { "error": "EXPR_SYNTAX" } },
+    { "id": "err-syntax-arrow", "expr": "(x) => x", "expect": { "error": "EXPR_SYNTAX" } },
+    {
+      "id": "err-syntax-double-quote",
+      "expr": "\"abc\"",
+      "expect": { "error": "EXPR_SYNTAX" },
+      "note": "strings use single quotes"
+    },
+    { "id": "err-syntax-bad-escape", "expr": "'a\\tb'", "expect": { "error": "EXPR_SYNTAX" } },
+    {
+      "id": "err-syntax-number-too-long",
+      "expr": "1234567890123456",
+      "expect": { "error": "EXPR_SYNTAX" }
+    },
+    {
+      "id": "err-syntax-too-many-decimals",
+      "expr": "1.1234567",
+      "expect": { "error": "EXPR_SYNTAX" }
+    },
+    {
+      "id": "err-syntax-bidi-in-string",
+      "expr": "'\u202eabc'",
+      "expect": { "error": "EXPR_SYNTAX" }
+    },
+    {
+      "id": "err-syntax-non-nfc-string",
+      "expr": "'e\u0301'",
+      "expect": { "error": "EXPR_SYNTAX" }
+    },
+    {
+      "id": "err-syntax-unicode-identifier",
+      "expr": "\u00e9 + 1",
+      "expect": { "error": "EXPR_SYNTAX" }
+    },
+    { "id": "err-syntax-keyword-as-value", "expr": "in", "expect": { "error": "EXPR_SYNTAX" } },
+    { "id": "err-syntax-keyword-after-dot", "expr": "a.in", "expect": { "error": "EXPR_SYNTAX" } },
+    {
+      "id": "hostile-ref-constructor",
+      "expr": "constructor",
+      "expect": { "error": "EXPR_UNKNOWN_REF" }
+    },
+    {
+      "id": "hostile-ref-__proto__",
+      "expr": "__proto__",
+      "expect": { "error": "EXPR_UNKNOWN_REF" }
+    },
+    {
+      "id": "hostile-ref-prototype",
+      "expr": "prototype",
+      "expect": { "error": "EXPR_UNKNOWN_REF" }
+    },
+    { "id": "hostile-ref-tostring", "expr": "toString", "expect": { "error": "EXPR_UNKNOWN_REF" } },
+    { "id": "hostile-ref-valueof", "expr": "valueOf", "expect": { "error": "EXPR_UNKNOWN_REF" } },
+    {
+      "id": "hostile-ref-hasownproperty",
+      "expr": "hasOwnProperty",
+      "expect": { "error": "EXPR_UNKNOWN_REF" }
+    },
+    { "id": "hostile-ref-this", "expr": "this", "expect": { "error": "EXPR_UNKNOWN_REF" } },
+    {
+      "id": "hostile-ref-globalthis",
+      "expr": "globalThis",
+      "expect": { "error": "EXPR_UNKNOWN_REF" }
+    },
+    { "id": "hostile-ref-process", "expr": "process", "expect": { "error": "EXPR_UNKNOWN_REF" } },
+    { "id": "hostile-ref-window", "expr": "window", "expect": { "error": "EXPR_UNKNOWN_REF" } },
+    { "id": "hostile-ref-self", "expr": "self", "expect": { "error": "EXPR_UNKNOWN_REF" } },
+    { "id": "hostile-ref-require", "expr": "require", "expect": { "error": "EXPR_UNKNOWN_REF" } },
+    { "id": "hostile-ref-module", "expr": "module", "expect": { "error": "EXPR_UNKNOWN_REF" } },
+    { "id": "hostile-ref-exports", "expr": "exports", "expect": { "error": "EXPR_UNKNOWN_REF" } },
+    { "id": "hostile-ref-eval", "expr": "eval", "expect": { "error": "EXPR_UNKNOWN_REF" } },
+    { "id": "hostile-ref-function", "expr": "Function", "expect": { "error": "EXPR_UNKNOWN_REF" } },
+    {
+      "id": "hostile-call-constructor",
+      "expr": "constructor('x')",
+      "expect": { "error": "EXPR_UNKNOWN_FN" }
+    },
+    {
+      "id": "hostile-call-__proto__",
+      "expr": "__proto__('x')",
+      "expect": { "error": "EXPR_UNKNOWN_FN" }
+    },
+    {
+      "id": "hostile-call-tostring",
+      "expr": "toString('x')",
+      "expect": { "error": "EXPR_UNKNOWN_FN" }
+    },
+    {
+      "id": "hostile-call-hasownproperty",
+      "expr": "hasOwnProperty('x')",
+      "expect": { "error": "EXPR_UNKNOWN_FN" }
+    },
+    { "id": "hostile-call-eval", "expr": "eval('x')", "expect": { "error": "EXPR_UNKNOWN_FN" } },
+    {
+      "id": "hostile-call-function",
+      "expr": "Function('x')",
+      "expect": { "error": "EXPR_UNKNOWN_FN" }
+    },
+    {
+      "id": "hostile-call-require",
+      "expr": "require('x')",
+      "expect": { "error": "EXPR_UNKNOWN_FN" }
+    },
+    {
+      "id": "hostile-call-import",
+      "expr": "import('x')",
+      "expect": { "error": "EXPR_UNKNOWN_FN" }
+    },
+    {
+      "id": "hostile-call-settimeout",
+      "expr": "setTimeout('x')",
+      "expect": { "error": "EXPR_UNKNOWN_FN" }
+    },
+    { "id": "hostile-call-fetch", "expr": "fetch('x')", "expect": { "error": "EXPR_UNKNOWN_FN" } },
+    { "id": "budget-depth-ok", "expr": "((((((((((((((1))))))))))))))", "expect": { "value": 1 } },
+    {
+      "id": "budget-steps",
+      "expr": "sum(xs)",
+      "fields": {
+        "xs": [
+          1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+          1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
+        ]
+      },
+      "limits": { "maxSteps": 50 },
+      "expect": { "error": "EXPR_BUDGET" }
+    },
+    {
+      "id": "budget-list-literal",
+      "expr": "[1, 2, 3]",
+      "limits": { "maxListLength": 2 },
+      "expect": { "error": "EXPR_BUDGET" }
+    },
+    {
+      "id": "budget-string",
+      "expr": "'abcd' + 'efgh'",
+      "limits": { "maxStringLength": 7 },
+      "expect": { "error": "EXPR_BUDGET" }
+    },
+    {
+      "id": "budget-length",
+      "expr": "1 + 1",
+      "limits": { "maxExpressionLength": 4 },
+      "expect": { "error": "EXPR_TOO_LONG" }
+    },
+    {
+      "id": "budget-nodes",
+      "expr": "1 + 2 + 3",
+      "limits": { "maxNodes": 4 },
+      "expect": { "error": "EXPR_TOO_COMPLEX" }
+    },
+    {
+      "id": "budget-depth",
+      "expr": "(((1 + 2) + 3) + 4)",
+      "limits": { "maxDepth": 3 },
+      "expect": { "error": "EXPR_TOO_DEEP" }
+    }
+  ]
+}
