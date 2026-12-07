@@ -63,6 +63,7 @@ export async function startEventsFixture(): Promise<EventsFixture> {
   };
   const database = new Database(
     createPool({ url: postgres.urlFor('pm_app'), ...poolSettings }, onError),
+    poolSettings.statementTimeoutMs,
   );
   const relayPool = createPool({ url: postgres.urlFor('pm_relay'), ...poolSettings }, onError);
   const connection = new Redis(valkey.url, { maxRetriesPerRequest: null });

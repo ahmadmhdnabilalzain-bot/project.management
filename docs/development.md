@@ -19,6 +19,7 @@ is [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md).
 - **pnpm 12.26.0**, pinned by the `packageManager` field. With Corepack: `corepack enable`. Corepack then selects the right version automatically.
 - **Docker** with the Compose plugin: needed for the local stack and for the integration tests (Testcontainers).
 - **make** (optional but convenient). Every target is a thin wrapper over a `pnpm` or `docker compose` command.
+- **Python 3.13 with the dev packages** for `make governance` (the Render Blueprint validator needs `pyyaml` and `jsonschema`). Install them from the hash-pinned lock file: `python3 -m pip install --require-hashes -r requirements-dev.txt`. `make governance` stops with that one command if they are missing. To change a dependency, edit `requirements-dev.in` and regenerate the lock with `pip-compile --generate-hashes --allow-unsafe --strip-extras -o requirements-dev.txt requirements-dev.in` (pip-tools). Use a virtual environment if your system Python is externally managed.
 
 ## One-command setup
 
@@ -72,7 +73,7 @@ data, run `docker compose -f infra/docker/docker-compose.yml down -v`.
 - **`pm_migrator`** owns the schema and runs migrations. It is never used by the running API.
 - **`pm_app`** is the runtime role. It has no `BYPASSRLS`, owns nothing and cannot run DDL, so row-level security always applies to it.
 - Both roles are created by `infra/docker/postgres/init/01-roles.sql`, the same script the integration tests run. A real environment provisions them through infrastructure; the first migration grants privileges to `pm_app` and fails loudly if the role does not exist.
-- Tenant-owned queries go through `Database.withTenant(tenantId, fn)`, which opens a transaction and binds `app.tenant_id` for that transaction only. A query with no tenant context returns no rows.
+- Tenant-owned queries go through `Database.withTenant(tenantId, fn)`, which opens a transaction and binds `app.tenant_id` and `statement_timeout` (from `DATABASE_STATEMENT_TIMEOUT_MS`) for that transaction only. A query with no tenant context returns no rows.
 
 ### Project structure
 
@@ -152,6 +153,7 @@ the PR against its base and gates the heavy jobs. No third-party action is used.
 | `code` | any changed file is not under `docs/` and does not end in `.md` | `lint`, `typecheck`, `test`, `build`, `codeql` |
 | `deps` | a `package.json`, `pnpm-lock.yaml` or `pnpm-workspace.yaml` changed anywhere | `dependency-audit` (also runs when `code` is true) |
 | `docker` | anything under `infra/docker/` or `.github/workflows/` changed | `compose-images`, `image-scan-dev-stack` |
+| `helm` | anything under `infra/helm/`, `scripts/tests/check_helm*`, `.github/workflows/`, or the `Makefile` changed | `helm-check` |
 
 `markdown-lint`, `governance`, `secret-scan`, `workflow-lint` and
 `dependency-review` always run. Pushes to `main` and scheduled runs set every
@@ -302,8 +304,12 @@ message listing **every** problem. Nothing else in the code reads `process.env`.
 | `DATABASE_POOL_MAX` | no | `10` | Maximum pooled connections, 1 to 100. |
 | `DATABASE_CONNECT_TIMEOUT_MS` | no | `5000` | Time allowed to obtain a connection, 100 to 60000. |
 | `DATABASE_STATEMENT_TIMEOUT_MS` | no | `10000` | Server-side limit for one statement, 100 to 300000. |
-| `TRUST_PROXY_HOPS` | no | `0` | Reverse proxies whose `X-Forwarded-For` entries are trusted: `0` to `2`. Use `1` behind the ALB. Anything else is rejected at startup. With `0` the header is ignored for the client address. With `1` or more the network must let only the load balancer reach the API, or a direct client could forge the header. |
+| `TRUST_PROXY_HOPS` | no | `0` | Reverse proxies whose `X-Forwarded-For` entries are trusted: `0` to `5`. Use `1` behind the ALB and as the start on the Render demo (`2` only if the first-deploy check shows Render's edge address). Anything else is rejected at startup. With `0` the header is ignored for the client address. With `1` or more the network must let only the load balancer reach the API, or a direct client could forge the header. |
 | `READINESS_TIMEOUT_MS` | no | `2000` | Upper bound for the `/ready` database check, 100 to 30000. A hung database returns 503 within this time. |
+| `DEPLOYMENT_PROFILE` | no | `local` | `local`, `demo` or `production`. Logged at startup; `demo` marks a synthetic-data-only deployment. Any other value stops startup. |
+| `S3_ENDPOINT` | no | none | `http(s)` endpoint of an S3-compatible store (Cloudflare R2, MinIO). Omit for AWS S3. |
+| `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | together | none | Generic S3 settings. If any `S3_*` variable is set, all four are required; blank means unset. Configuration only: no upload code reads them yet. |
+| `S3_FORCE_PATH_STYLE` | no | `false` | `true` or `false`; `true` for MinIO-style path addressing. |
 | `VALKEY_URL` | no | none | Valkey (Redis protocol) URL for the event relay and workers: `redis://` or `rediss://`. |
 | `EVENTS_RELAY_DATABASE_URL` | no | none | Postgres URL for the relay role `pm_relay`. Never `pm_app`: the relay reads and updates outbox rows of every tenant through its own role-targeted policies. |
 | `EVENTS_RELAY_BATCH_SIZE` | no | `200` | Outbox rows claimed per cycle, 1 to 1000. |
@@ -590,6 +596,7 @@ secret here.
 | `VITE_OIDC_AUTHORITY` | production | Keycloak realm URL. Development default: `http://127.0.0.1:8080/realms/pm-dev`. |
 | `VITE_OIDC_CLIENT_ID` | production | Public OIDC client id. Development default: `pm-web`. |
 | `VITE_API_BASE_PATH` | production | Path the browser calls the API on. Development default: `/api`. |
+| `VITE_DEPLOYMENT_PROFILE` | no | Build-time `local` (default), `demo` or `production`. `demo` shows the permanent "Demo: synthetic data only" banner (English and Arabic). Any other value stops the app with a message naming the key. |
 
 In development, Vite proxies `/api/*` to the API on `127.0.0.1:3000` (stripping
 `/api`), so no CORS is needed. See `apps/web/.env.example`.
@@ -623,3 +630,23 @@ In development, Vite proxies `/api/*` to the API on `127.0.0.1:3000` (stripping
 | `ERR_PNPM_IGNORED_BUILDS` after adding a dependency | pnpm 12 stops on dependency install scripts that have not been reviewed. Decide in `allowBuilds` in `pnpm-workspace.yaml`. |
 | ESLint reports a type error about a workspace package | Packages are consumed from `dist`. Run `pnpm build` (Turborepo does this for you when you use `pnpm lint`, `pnpm typecheck` or `pnpm test`). |
 | A `pm_*` volume holds stale data after schema changes in dev | `docker compose -f infra/docker/docker-compose.yml down -v`, then `make dev-up` and migrate again. |
+
+## Deployment
+
+The demo environment runs on Render (compute) and Neon (PostgreSQL). The runbook is
+[deployment/demo-render-neon.md](deployment/demo-render-neon.md); the Blueprint is
+`render.yaml`. Build the container images locally with `make docker-build-api` and
+`make docker-build-web` (they need Docker). The API reads `DEPLOYMENT_PROFILE`
+(`local`, `demo` or `production`, default `local`) and the optional generic S3 settings
+`S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` and
+`S3_FORCE_PATH_STYLE` (all-or-nothing); the web build reads `VITE_DEPLOYMENT_PROFILE`.
+Demo data is synthetic only.
+
+The client-production Helm chart (`infra/helm/pm-platform`) is checked by the
+`helm-check` job, which is not a required check. It installs helm 3.22.2 and
+kubeconform 0.8.0 from their official releases, verifies each SHA-256 against the
+release checksum file, then runs `CI=true make helm-check` (helm lint, a render with
+`ci/ci-values.yaml`, strict kubeconform validation, and the restricted-v2 and
+secret-scope assertions). Locally, install both tools (versions at the top of the
+`Makefile`) and run `make helm-check`; without them the checks skip, and with `CI=true`
+they fail.
