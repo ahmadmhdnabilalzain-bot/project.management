@@ -1,6 +1,5 @@
 // Shared building blocks, in alphabetical order.
 export * from './health.js';
-export * from './money-guard/index.js';
 export * from './openapi-document.js';
 export * from './openapi.js';
 export * from './problem.js';
@@ -10,5 +9,6 @@ export * from './routes.js';
 // one line here (see README.md, "Adding a module's contracts"). `barrel.test.ts` fails when this
 // list is unsorted, names a folder twice, or misses a folder that has an `index.ts`.
 export * from './events/index.js';
+export * from './money-guard/index.js';
 export * from './project-structure/index.js';
 export * from './tenancy/index.js';
