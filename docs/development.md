@@ -93,6 +93,111 @@ not skip when Docker is missing: a silent skip would hide a broken tenant
 isolation check. They do not touch the `make dev-up` database. With no Docker,
 run `pnpm --filter @pm/api test:unit` and rely on CI for the integration tests.
 
+## CI security checks
+
+Five jobs close threat-model gap T-34 (decision D-15). They run next to the
+eight required jobs and are **not required checks yet**; the leader adds them
+once they are stable. Tool versions and checksums are pinned in
+`.github/workflows/ci.yml` and `.github/workflows/codeql.yml`.
+
+| Job | Runs on | Blocks | Run locally |
+| --- | --- | --- | --- |
+| `dependency-audit` (ci.yml) | PR, push to `main` | HIGH or CRITICAL advisories in `pnpm-lock.yaml`. Lower severities are printed, not blocking. | `pnpm audit --audit-level=high` |
+| `dependency-review` (ci.yml) | PR only | New dependencies with a HIGH+ advisory, or an AGPL, GPL or SSPL licence (the code is proprietary, L-021). | Not possible: needs GitHub's dependency graph. Check licences with `pnpm licenses list`. |
+| `codeql` (codeql.yml) | PR, push to `main`, weekly | Alerts from the `security-extended` JavaScript/TypeScript queries. Results also appear under Security, Code scanning. | Not practical: use the CodeQL CLI only to reproduce one alert. |
+| `sbom` (ci.yml) | push to `main` | Nothing. Uploads a CycloneDX SBOM (`sbom-cyclonedx`) as a workflow artifact kept 30 days. | `trivy fs --format cyclonedx --output sbom.cdx.json .` |
+| `image-scan-dev-stack` (ci.yml) | PR, push to `main` | **Nothing (informational, never a required check).** Scans the third-party dev-stack images in `infra/docker/docker-compose.yml` for fixable HIGH or CRITICAL findings, uploads SARIF to code scanning (one category per image) and writes a per-image count table to the job summary. A pull or scan error still fails the job. | `docker compose -f infra/docker/docker-compose.yml config --images` lists the images; scan each with `trivy image --severity HIGH,CRITICAL --ignore-unfixed <image>`. |
+
+When a job fails:
+
+- **`dependency-audit`:** run `pnpm why <package>` to find the parent, upgrade it or add an `overrides` entry (`pnpm-workspace.yaml`) in a reviewed PR. Never lower `--audit-level` to get green.
+- **`dependency-review`:** the job summary names the package and licence or advisory. Replace the dependency. A licence exception needs an ADR.
+- **`image-scan-dev-stack`:** it never blocks. Read the job summary and the code-scanning alerts (tool Trivy). Findings clear when Dependabot proposes a rebuilt image digest. Bump the pinned tag and digest deliberately in a reviewed PR.
+- **`codeql`:** open the alert under Security, Code scanning. Fix it, or dismiss it with a written reason.
+
+Compose images are pinned by tag **and** `sha256` digest (the multi-arch index
+digest). To bump one, pick the new tag, read its index digest from the registry
+(`docker buildx imagetools inspect <image>:<tag>`), update both in
+`infra/docker/docker-compose.yml`, and let `image-scan-dev-stack` report on it. Dependabot
+(`docker-compose` ecosystem, weekly) proposes these bumps. Trivy's version is
+pinned in the Makefile (`TRIVY_VERSION`) and must match `ci.yml`.
+
+`dependency-review` uses the action's `deny-licenses` option, which upstream has
+deprecated for possible removal in a later major release (see
+[actions/dependency-review-action#938](https://github.com/actions/dependency-review-action/issues/938)).
+The replacement is a config file (`config-file:`) with an `allow-licenses` list
+of the licences we accept. Switch when the option is removed or when the
+approved-licence list is decided.
+
+### Which CI jobs run on a pull request
+
+Most pull requests change only documents, and CI capacity is limited, so a
+`changes` job (`scripts/ci_changes.py`, in both `ci.yml` and `codeql.yml`) diffs
+the PR against its base and gates the heavy jobs. No third-party action is used.
+
+| Flag | True when | Jobs it gates |
+| --- | --- | --- |
+| `code` | any changed file is not under `docs/` and does not end in `.md` | `lint`, `typecheck`, `test`, `build`, `codeql` |
+| `deps` | a `package.json`, `pnpm-lock.yaml` or `pnpm-workspace.yaml` changed anywhere | `dependency-audit` (also runs when `code` is true) |
+| `docker` | anything under `infra/docker/` or `.github/workflows/` changed | `compose-images`, `image-scan-dev-stack` |
+
+`markdown-lint`, `governance`, `secret-scan`, `workflow-lint` and
+`dependency-review` always run. Pushes to `main` and scheduled runs set every
+flag, so nothing is skipped there.
+
+The gate **fails closed**. GitHub counts a job skipped by `if` as a pass for a
+required check, so a wrong skip would let an unchecked change merge. Each gated
+job therefore runs unless `changes` succeeded *and* said the group is not
+needed: `!cancelled() && (needs.changes.result != 'success' || <flag> == 'true')`.
+An empty diff counts as code, `git diff` runs with `--no-renames` (a file moved
+into `docs/` still shows its deleted code path), and any error in the script
+makes the gated jobs run. Job ids never change, so required checks still report.
+Run `python3 -m unittest scripts/tests/test_ci_changes.py` to test the rules.
+
+### What `secret-scan` scans
+
+`secret-scan` (gitleaks 8.30.1) scans by event, because gitleaks' default scope
+is `git log -p --all`, which covers every fetched branch. A false positive on one
+open PR's branch would then turn the required check red on every other PR.
+
+- **Pull request:** only the PR's own commits, `base.sha..head.sha`.
+- **Push to `main`:** the full history of `main` only, never other branches.
+
+A secret committed to a PR and then removed in a later commit is still found,
+because the PR's commits are scanned, not its final tree. Rotate it, then clean
+the history. Never add an allowlist entry for a real secret.
+
+### Dev-stack version pins
+
+Postgres and Keycloak major versions are upgraded by hand, together with
+everything that depends on them. `scripts/check_postgres_pin.py` (part of
+`make governance` and the CI `governance` job) fails when the Postgres tag in
+`infra/docker/docker-compose.yml` differs from `POSTGRES_IMAGE` in
+`apps/api/test/tenant-isolation.integration.test.ts`. Dependabot ignores major
+bumps of those two images for the same reason. A Keycloak major also changes the
+realm import in `infra/docker/keycloak/import/`.
+
+### Image scanning policy
+
+- `image-scan-dev-stack` covers third-party, dev-only images that we never ship. Their findings clear only when upstream rebuilds and change daily, so the job reports and never blocks. It must not be added to the required checks.
+- The job name `image-scan` is reserved for the images **we build and ship**. It is added with the first Dockerfiles.
+- When it exists it blocks on HIGH or CRITICAL findings that have a fix available (`ignore-unfixed`).
+- An exception is allowed only as an entry in `.trivyignore.yaml` with a `statement` (the reason) and an `expired_at` date at most 30 days out. A bare `.trivyignore` list is not allowed.
+- `sbom` shows as *skipped* on pull requests because it runs only on pushes to `main`: one SBOM per merged commit. Its artifact appears on the `main` run.
+
+### Private-repo fallback
+
+The repo is public until the build is finished (L-008). `dependency-review` and
+`codeql` use GitHub code scanning and the dependency graph, which need GitHub
+Advanced Security on a private repo. If the repo goes private without it, replace
+them (this is not implemented yet):
+
+- `codeql` with Semgrep Community Edition (`semgrep scan --config p/typescript --config p/security-audit --error`), which runs without a GitHub licence.
+- `dependency-review` with `osv-scanner` on `pnpm-lock.yaml` for advisories, plus a licence check with `pnpm licenses list --json` against the same AGPL, GPL and SSPL deny list.
+
+`dependency-audit` and `sbom` need no GitHub licence and keep
+working unchanged.
+
 ## Migrations
 
 Migrations are forward-only SQL files in `apps/api/drizzle/`, generated by
@@ -126,7 +231,7 @@ so the owner sees no tenant rows without a tenant context. Consequences:
 
 - Provisioning tenants and seeding fixtures needs a privileged role (the Postgres superuser locally; a dedicated provisioning role will arrive with tenant onboarding), never `pm_app` or `pm_migrator`.
 - A **cross-tenant data migration** (backfill, merge, repair) needs a role that has been explicitly granted `BYPASSRLS` for that operation, reviewed in the PR and revoked afterwards.
-- An integration test (the RLS fitness function) fails if any table in `public` has RLS enabled but not forced, or has a `tenant_id` column without RLS.
+- An integration test (the RLS fitness function) fails if any application table lacks `ENABLE` and `FORCE` RLS (with or without a `tenant_id` column), or if any policy's `USING` or `WITH CHECK` does not reference `app.tenant_id`. The only exemption is the reviewed allowlist at the top of that test, with a reason per entry.
 
 ## Environment variables (API)
 
@@ -145,6 +250,7 @@ message listing **every** problem. Nothing else in the code reads `process.env`.
 | `DATABASE_POOL_MAX` | no | `10` | Maximum pooled connections, 1 to 100. |
 | `DATABASE_CONNECT_TIMEOUT_MS` | no | `5000` | Time allowed to obtain a connection, 100 to 60000. |
 | `DATABASE_STATEMENT_TIMEOUT_MS` | no | `10000` | Server-side limit for one statement, 100 to 300000. |
+| `TRUST_PROXY_HOPS` | no | `0` | Reverse proxies whose `X-Forwarded-For` entries are trusted: `0` to `2`. Use `1` behind the ALB. Anything else is rejected at startup. With `0` the header is ignored for the client address. With `1` or more the network must let only the load balancer reach the API, or a direct client could forge the header. |
 | `READINESS_TIMEOUT_MS` | no | `2000` | Upper bound for the `/ready` database check, 100 to 30000. A hung database returns 503 within this time. |
 
 With `NODE_ENV=production` the API refuses to start if `DATABASE_URL` uses the
@@ -160,6 +266,8 @@ drizzle-kit (`pnpm --filter @pm/api db:migrate`) and must point at the
 - Logs are JSON, one object per line: `timestamp` (UTC ISO 8601), `level`, `service`, `version`, `message`, `requestId`, plus `tenantId` once a tenant is bound. `authorization`, `cookie`, `password` and token fields are redacted by the logger.
 - Every response carries `x-request-id`. Send your own `x-request-id` (letters, digits, `.`, `_`, `-`, up to 128 characters) to correlate a call end to end; anything else is replaced with a generated id.
 - Errors are `application/problem+json` (RFC 9457) with a stable `code` and the same `requestId`. Take the `requestId` from the response and search the logs for it to find the full error, including the stack trace, which is never sent to clients.
+- **No CORS.** The web app and the API share one origin (Vite proxy in development, ALB path routing in AWS; threat model D-03), so the API sends no `Access-Control-Allow-*` headers and does not register `@fastify/cors`. A test covers a cross-origin request and a preflight. Do not add CORS to make a cross-origin call work; route it through the same origin instead.
+- Logs are scrubbed before they are written: field names in data classes S3 and S4 (identity documents, contact details, injury data, wages, bank details, and `*_enc` columns) are blanked at any depth, and the value of every `X-Amz-*` query parameter in a presigned URL is stripped. Database errors are logged without `detail`, `where`, `hint` or bound parameter values, and neither the logs nor any response ever carry them. Log errors under the `err` key so the error serializer applies.
 - Responses carry security headers from `@fastify/helmet` (strict `default-src 'none'` CSP, `nosniff`, HSTS, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`). Only `/docs` (Swagger UI, never present in production) gets a relaxed CSP.
 - Client errors caused by malformed requests (bad JSON, body too large, wrong media type, ...) get fixed, generic wording in `detail`. Framework messages are never echoed; the original error is in the logs under the same `requestId`.
 - `/health` is liveness (no dependency checks). `/ready` is readiness: it returns 503 with `{"status":"not_ready"}` when the database is unreachable or does not answer within `READINESS_TIMEOUT_MS`, and logs the cause.

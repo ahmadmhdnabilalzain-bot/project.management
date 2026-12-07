@@ -57,6 +57,7 @@ The owner's standing requirement: any failure can be diagnosed from logs, IDs, a
 - **MUST** use levels consistently: `error` = needs action; `warn` = degraded but handled; `info` = business/lifecycle events; `debug` = developer detail, off by default.
 - **MUST** log at boundaries (request in/out, job start/finish, outbound call result) and on every error, with enough context to reproduce: inputs' identifiers (not payloads), operation, duration, error `code`, `cause` chain.
 - **MUST NOT** log secrets, tokens, passwords, full payment data, or PII (emails, names, addresses, free-text user content). Redact at the logger, not by caller discipline.
+- **MUST NOT** bind personal data (S3 or S4 fields) to child loggers: pino applies its bindings formatter to the root logger only, so redaction there is partial.
 - **MUST** generate or accept a correlation ID at the edge, propagate it through every layer and outbound call, and return it to the client (e.g. `X-Request-Id`, and in Problem Details `requestId`).
 - **MUST** use a stable error-code catalog (e.g. `PROJECT_NOT_FOUND`) documented in one place; the same condition always yields the same code.
 - **MUST** expose liveness and readiness endpoints for every deployed service (`/healthz`, `/readyz`); readiness checks real dependencies.
