@@ -9,7 +9,8 @@ export interface PoolSettings {
 
 /**
  * Builds a pool with every wait bounded (Standards §4): connecting, running a
- * statement, and holding an idle client all have explicit timeouts.
+ * statement (client side; the server side is `withTenant`), and holding an idle
+ * client all have explicit timeouts.
  */
 export function createPool(
   settings: PoolSettings,
@@ -19,8 +20,9 @@ export function createPool(
     connectionString: settings.url,
     max: settings.poolMax,
     connectionTimeoutMillis: settings.connectTimeoutMs,
-    statement_timeout: settings.statementTimeoutMs,
-    // Client-side guard slightly above the server-side statement timeout.
+    // No `statement_timeout` startup parameter: PgBouncer in transaction mode (Neon's pooled
+    // endpoint) rejects it. The server-side bound is set per transaction by `withTenant` and
+    // per role in infra/neon/01-app-roles.sql. This client-side guard sits slightly above it.
     query_timeout: settings.statementTimeoutMs + 1_000,
     idleTimeoutMillis: 30_000,
     application_name: 'pm-api',

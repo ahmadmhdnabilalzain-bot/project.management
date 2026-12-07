@@ -1,0 +1,956 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/demo-seed.schema.json",
+  "title": "Demo seed dataset (Falcon Crest Tower)",
+  "description": "Schema for docs/design/demo-seed/*.yaml, merged into one document. Validated by scripts/check_demo_seed.py. The party_type enum is a copy of the type ids in docs/product/PARTIES.md (party catalogue v2, PR #62) and MUST follow that table. The role enum follows spec 01 section 3.4.2 plus the ids marked proposed in the checker. Update the enums, ROLE_TYPES and PARTY_CATALOGUE in the checker together.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "project",
+    "work_packages",
+    "milestones",
+    "companies",
+    "personas",
+    "documents",
+    "submittals",
+    "rfis",
+    "meetings",
+    "actions",
+    "inspections",
+    "deliveries",
+    "tasks",
+    "blockers",
+    "contracts",
+    "payments",
+    "permits"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "project": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/project_name"
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/project_name"
+          },
+          "minItems": 0
+        },
+        "description": {
+          "$ref": "#/$defs/text"
+        },
+        "city": {
+          "const": "Dubai"
+        },
+        "progress_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "planned_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "start_day": {
+          "$ref": "#/$defs/day"
+        },
+        "handover_day": {
+          "$ref": "#/$defs/day"
+        },
+        "currency": {
+          "const": "AED"
+        },
+        "host_company": {
+          "$ref": "#/$defs/id"
+        },
+        "host_persona": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "aliases",
+        "description",
+        "city",
+        "progress_pct",
+        "planned_pct",
+        "start_day",
+        "handover_day",
+        "currency",
+        "host_company",
+        "host_persona"
+      ],
+      "additionalProperties": false
+    },
+    "work_packages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "name": {
+            "$ref": "#/$defs/text"
+          },
+          "weight": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "planned_pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "actual_pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "company": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "required": ["id", "name", "weight", "planned_pct", "actual_pct", "company"],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "milestones": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "name": {
+            "$ref": "#/$defs/text"
+          },
+          "baseline_day": {
+            "$ref": "#/$defs/day"
+          },
+          "forecast_day": {
+            "$ref": "#/$defs/day"
+          },
+          "actual_day": {
+            "$ref": "#/$defs/day_or_null"
+          },
+          "status": {
+            "enum": ["achieved", "on_track", "slipping"]
+          }
+        },
+        "required": ["id", "name", "baseline_day", "forecast_day", "actual_day", "status"],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "companies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "name": {
+            "$ref": "#/$defs/company_name"
+          },
+          "party_type": {
+            "$ref": "#/$defs/party_type"
+          },
+          "access_mode": {
+            "enum": ["user", "record"]
+          },
+          "appointed_by": {
+            "$ref": "#/$defs/id"
+          },
+          "specialism": {
+            "enum": [
+              "architecture",
+              "structural",
+              "geotechnical",
+              "mep",
+              "facade",
+              "acoustic",
+              "vertical_transport",
+              "fire_life_safety",
+              "sustainability",
+              "bim",
+              "fit_out",
+              "civil",
+              "other"
+            ]
+          },
+          "authority_kind": {
+            "enum": [
+              "municipality",
+              "civil_defence",
+              "utility",
+              "telecom",
+              "planning_or_free_zone",
+              "other"
+            ]
+          }
+        },
+        "required": ["id", "name", "party_type", "access_mode"],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "personas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "company": {
+            "$ref": "#/$defs/id"
+          },
+          "role": {
+            "$ref": "#/$defs/role"
+          },
+          "name": {
+            "$ref": "#/$defs/person_name"
+          },
+          "email": {
+            "$ref": "#/$defs/email"
+          }
+        },
+        "required": ["id", "company", "role", "name", "email"],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "documents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "kind": {
+            "enum": ["drawing", "specification", "document"]
+          },
+          "number": {
+            "$ref": "#/$defs/text"
+          },
+          "title": {
+            "$ref": "#/$defs/text"
+          },
+          "discipline": {
+            "enum": ["architecture", "structure", "mep", "elv", "planning", "management"]
+          },
+          "revision": {
+            "$ref": "#/$defs/text"
+          },
+          "status": {
+            "enum": ["wip", "shared", "published", "archived"]
+          },
+          "owner_company": {
+            "$ref": "#/$defs/id"
+          },
+          "issued_day": {
+            "$ref": "#/$defs/day"
+          },
+          "superseded_by": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "number",
+          "title",
+          "discipline",
+          "revision",
+          "status",
+          "owner_company",
+          "issued_day"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "submittals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "number": {
+            "$ref": "#/$defs/text"
+          },
+          "kind": {
+            "enum": ["MAS", "shop_drawing", "MS", "RAMS"]
+          },
+          "title": {
+            "$ref": "#/$defs/text"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "submitted",
+              "contractor_check",
+              "returned_incomplete",
+              "in_review",
+              "review_a",
+              "review_b",
+              "b_acknowledged",
+              "developer_approval",
+              "review_c",
+              "review_d",
+              "closed_approved"
+            ]
+          },
+          "review_code": {
+            "enum": ["A", "B", "C", "D", null]
+          },
+          "contractor_company": {
+            "$ref": "#/$defs/id"
+          },
+          "subcontractor_company": {
+            "$ref": "#/$defs/id_or_null"
+          },
+          "reviewer_company": {
+            "$ref": "#/$defs/id"
+          },
+          "submitted_day": {
+            "$ref": "#/$defs/day_or_null"
+          },
+          "required_on_site_day": {
+            "$ref": "#/$defs/day"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "comment_actions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/id"
+                },
+                "text": {
+                  "$ref": "#/$defs/text"
+                },
+                "status": {
+                  "enum": ["open", "closed"]
+                }
+              },
+              "required": ["id", "text", "status"],
+              "additionalProperties": false
+            },
+            "minItems": 0
+          },
+          "resubmission_blocked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "kind",
+          "title",
+          "status",
+          "review_code",
+          "contractor_company",
+          "subcontractor_company",
+          "reviewer_company",
+          "submitted_day",
+          "required_on_site_day",
+          "revision",
+          "comment_actions",
+          "resubmission_blocked"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "rfis": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "number": {
+            "$ref": "#/$defs/text"
+          },
+          "subject": {
+            "$ref": "#/$defs/text"
+          },
+          "status": {
+            "enum": ["open", "answered", "closed"]
+          },
+          "raised_by": {
+            "$ref": "#/$defs/id"
+          },
+          "addressed_company": {
+            "$ref": "#/$defs/id"
+          },
+          "raised_day": {
+            "$ref": "#/$defs/day"
+          },
+          "response_due_day": {
+            "$ref": "#/$defs/day"
+          },
+          "answered_day": {
+            "$ref": "#/$defs/day_or_null"
+          },
+          "critical_path": {
+            "type": "boolean"
+          },
+          "cost_impact": {
+            "type": "boolean"
+          },
+          "time_impact": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "subject",
+          "status",
+          "raised_by",
+          "addressed_company",
+          "raised_day",
+          "response_due_day",
+          "answered_day",
+          "critical_path",
+          "cost_impact",
+          "time_impact"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "meetings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "number": {
+            "$ref": "#/$defs/text"
+          },
+          "title": {
+            "$ref": "#/$defs/text"
+          },
+          "status": {
+            "enum": ["held", "scheduled"]
+          },
+          "held_day": {
+            "$ref": "#/$defs/day_or_null"
+          },
+          "scheduled_day": {
+            "$ref": "#/$defs/day"
+          },
+          "minutes_status": {
+            "enum": ["issued", "draft", null]
+          },
+          "chair": {
+            "$ref": "#/$defs/id"
+          },
+          "attendees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/id"
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title",
+          "status",
+          "held_day",
+          "scheduled_day",
+          "minutes_status",
+          "chair",
+          "attendees"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "code": {
+            "$ref": "#/$defs/text"
+          },
+          "title": {
+            "$ref": "#/$defs/text"
+          },
+          "origin_meeting": {
+            "$ref": "#/$defs/id"
+          },
+          "owner": {
+            "$ref": "#/$defs/id"
+          },
+          "due_day": {
+            "$ref": "#/$defs/day"
+          },
+          "priority": {
+            "enum": ["low", "medium", "high"]
+          },
+          "status": {
+            "enum": ["open", "closed"]
+          },
+          "closed_day": {
+            "$ref": "#/$defs/day_or_null"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "title",
+          "origin_meeting",
+          "owner",
+          "due_day",
+          "priority",
+          "status",
+          "closed_day"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "inspections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "number": {
+            "$ref": "#/$defs/text"
+          },
+          "title": {
+            "$ref": "#/$defs/text"
+          },
+          "status": {
+            "enum": ["submitted", "scheduled", "inspected", "closed"]
+          },
+          "requested_by": {
+            "$ref": "#/$defs/id"
+          },
+          "inspector": {
+            "$ref": "#/$defs/id"
+          },
+          "scheduled_day": {
+            "$ref": "#/$defs/day_or_null"
+          },
+          "outcome": {
+            "enum": ["pass", "pass_with_comments", "fail", null]
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title",
+          "status",
+          "requested_by",
+          "inspector",
+          "scheduled_day",
+          "outcome"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "deliveries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "material": {
+            "$ref": "#/$defs/text"
+          },
+          "supplier_company": {
+            "$ref": "#/$defs/id"
+          },
+          "buyer_company": {
+            "$ref": "#/$defs/id"
+          },
+          "expected_day": {
+            "$ref": "#/$defs/day"
+          },
+          "received_day": {
+            "$ref": "#/$defs/day_or_null"
+          },
+          "status": {
+            "enum": ["received", "expected", "late", "rejected"]
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 0
+          },
+          "unit": {
+            "$ref": "#/$defs/text"
+          }
+        },
+        "required": [
+          "id",
+          "material",
+          "supplier_company",
+          "buyer_company",
+          "expected_day",
+          "received_day",
+          "status",
+          "quantity",
+          "unit"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "title": {
+            "$ref": "#/$defs/text"
+          },
+          "assignee": {
+            "$ref": "#/$defs/id"
+          },
+          "due_day": {
+            "$ref": "#/$defs/day"
+          },
+          "status": {
+            "enum": ["open", "done"]
+          },
+          "priority": {
+            "enum": ["low", "medium", "high"]
+          },
+          "linked_ref": {
+            "$ref": "#/$defs/ref"
+          }
+        },
+        "required": ["id", "title", "assignee", "due_day", "status", "priority", "linked_ref"],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "blockers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "title": {
+            "$ref": "#/$defs/text"
+          },
+          "blocked_company": {
+            "$ref": "#/$defs/id"
+          },
+          "blocked_ref": {
+            "$ref": "#/$defs/ref"
+          },
+          "blocking_company": {
+            "$ref": "#/$defs/id"
+          },
+          "blocking_ref": {
+            "$ref": "#/$defs/ref"
+          },
+          "raised_day": {
+            "$ref": "#/$defs/day"
+          },
+          "needed_by_day": {
+            "$ref": "#/$defs/day"
+          },
+          "status": {
+            "enum": ["open", "resolved"]
+          },
+          "severity": {
+            "enum": ["low", "medium", "high"]
+          },
+          "impact": {
+            "$ref": "#/$defs/text"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "blocked_company",
+          "blocked_ref",
+          "blocking_company",
+          "blocking_ref",
+          "raised_day",
+          "needed_by_day",
+          "status",
+          "severity",
+          "impact"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "contracts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "kind": {
+            "enum": [
+              "main_contract",
+              "consultant_agreement",
+              "nominated_subcontract",
+              "domestic_subcontract",
+              "supply_order"
+            ]
+          },
+          "title": {
+            "$ref": "#/$defs/text"
+          },
+          "amount_aed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "parties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/id"
+            },
+            "minItems": 2,
+            "maxItems": 2,
+            "uniqueItems": true
+          },
+          "contract_roles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "company": {
+                  "$ref": "#/$defs/id"
+                },
+                "role": {
+                  "enum": ["pmc", "pqs", "engineer", "administrator"]
+                }
+              },
+              "required": ["company", "role"],
+              "additionalProperties": false
+            },
+            "minItems": 0
+          }
+        },
+        "required": ["id", "kind", "title", "amount_aed", "parties", "contract_roles"],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "payments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "contract": {
+            "$ref": "#/$defs/id"
+          },
+          "period": {
+            "$ref": "#/$defs/text"
+          },
+          "amount_aed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "status": {
+            "enum": ["draft", "submitted", "certified", "paid"]
+          }
+        },
+        "required": ["id", "contract", "period", "amount_aed", "status"],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "permits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "authority_company": {
+            "$ref": "#/$defs/id"
+          },
+          "kind": {
+            "enum": ["building_permit", "noc", "inspection_certificate"]
+          },
+          "number": {
+            "$ref": "#/$defs/text"
+          },
+          "title": {
+            "$ref": "#/$defs/text"
+          },
+          "status": {
+            "enum": ["approved", "pending", "expired"]
+          },
+          "expiry_day": {
+            "$ref": "#/$defs/day_or_null"
+          },
+          "uploaded_by": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "required": [
+          "id",
+          "authority_company",
+          "kind",
+          "number",
+          "title",
+          "status",
+          "expiry_day",
+          "uploaded_by"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,40}$"
+    },
+    "id_or_null": {
+      "type": ["string", "null"],
+      "pattern": "^[a-z][a-z0-9-]{1,40}$"
+    },
+    "ref": {
+      "type": "string",
+      "pattern": "^[a-z_]+:[a-z][a-z0-9-]{1,40}$"
+    },
+    "day": {
+      "type": "integer",
+      "minimum": -2000,
+      "maximum": 2000
+    },
+    "day_or_null": {
+      "type": ["integer", "null"],
+      "minimum": -2000,
+      "maximum": 2000
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+    },
+    "project_name": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 60
+    },
+    "company_name": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 80
+    },
+    "person_name": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 60
+    },
+    "email": {
+      "type": "string",
+      "pattern": "^[a-z0-9.]+@([a-z0-9]+\\.)?example\\.com$",
+      "maxLength": 80
+    },
+    "party_type": {
+      "enum": [
+        "developer",
+        "pmc",
+        "cost_consultant",
+        "escrow_bank",
+        "lead_consultant",
+        "design_subconsultant",
+        "supervision_consultant",
+        "enabling_contractor",
+        "main_contractor",
+        "nominated_subcontractor",
+        "domestic_subcontractor",
+        "supplier",
+        "manpower_agency",
+        "testing_lab",
+        "tpi_agency",
+        "commissioning_agent",
+        "authority",
+        "fm_operator"
+      ]
+    },
+    "role": {
+      "enum": [
+        "project_director",
+        "developer_representative",
+        "project_manager",
+        "site_engineer",
+        "foreman",
+        "planner",
+        "quantity_surveyor",
+        "qa_qc_engineer",
+        "hse_officer",
+        "contractor_document_controller",
+        "surveyor",
+        "storekeeper",
+        "timekeeper_hr",
+        "resident_engineer",
+        "inspector",
+        "lead_consultant_design_manager",
+        "consultant_document_controller",
+        "subcontractor_pm",
+        "subcontractor_foreman",
+        "cost_consultant_lead",
+        "cost_consultant_qs",
+        "design_engineer"
+      ]
+    }
+  }
+}

@@ -7,21 +7,21 @@ import type { Database } from '../src/platform/database/database.js';
 import { projects } from '../src/platform/database/schema/index.js';
 import { createLoggerOptions } from '../src/platform/logging/logger-options.js';
 import {
-  type DatabaseFixture,
-  startDatabaseFixture,
+  startTenantIsolationHarness,
   TENANT_A,
-} from './support/database-fixture.js';
+  type TenantIsolationHarness,
+} from './support/tenant-isolation-harness.js';
 
 let database: Database;
-let fixture: DatabaseFixture;
+let harness: TenantIsolationHarness;
 
 beforeAll(async () => {
-  fixture = await startDatabaseFixture();
-  ({ database } = fixture);
+  harness = await startTenantIsolationHarness();
+  ({ database } = harness);
 });
 
 afterAll(async () => {
-  await fixture.stop();
+  await harness.stop();
 });
 
 describe('logging a real database error (threat model T-29)', () => {

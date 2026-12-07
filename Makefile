@@ -5,6 +5,8 @@ ACTIONLINT_VERSION        := 1.7.12
 ZIZMOR_VERSION            := 1.33.1
 GITLEAKS_VERSION          := 8.30.1
 TRIVY_VERSION             := 0.77.0
+HELM_VERSION              := 3.22.2
+KUBECONFORM_VERSION       := 0.8.0
 
 .DEFAULT_GOAL := help
 .PHONY: help install dev-up dev-down lint typecheck test build lint-md governance lint-workflows secret-scan check
@@ -38,12 +40,17 @@ build: ## Build every package and app
 lint-md: ## Lint markdown with markdownlint-cli2
 	npx --yes markdownlint-cli2@$(MARKDOWNLINT_CLI2_VERSION)
 
-governance: ## Run governance unit tests, the docs checker, the permission catalogue, traceability and Postgres pin checks
+governance: ## Run governance unit tests, the docs checker, the permission catalogue, traceability, Postgres pin, Render blueprint and demo seed checks
+	@python3 -c "import yaml, jsonschema" 2>/dev/null || { echo "ERROR: missing Python dev dependencies. Run: python3 -m pip install --require-hashes -r requirements-dev.txt" >&2; exit 1; }
 	python3 -m unittest discover -s scripts/tests -v
 	python3 scripts/check_governance.py
 	python3 scripts/check_permission_catalogue.py
+	python3 scripts/gen_permission_catalogue.py --check
 	python3 scripts/sync_traceability.py --check
 	python3 scripts/check_postgres_pin.py
+	python3 -m unittest discover -s infra/render -p 'test_*.py' -v
+	python3 infra/render/validate-blueprint.py
+	python3 scripts/check_demo_seed.py
 
 lint-workflows: ## Lint workflows with actionlint and zizmor (skipped if not installed)
 	@if command -v actionlint >/dev/null 2>&1; then \
@@ -67,4 +74,24 @@ secret-scan: ## Scan git history for secrets with gitleaks (skipped if not insta
 		echo "SKIP gitleaks: not installed (need $(GITLEAKS_VERSION); https://github.com/gitleaks/gitleaks/releases)"; \
 	fi
 
+.PHONY: docker-build-api docker-build-web
+
+docker-build-api: ## Build the API container image (context: repo root; tag pm-api:local)
+	docker build -f apps/api/Dockerfile -t pm-api:local .
+
+docker-build-web: ## Build the web image (SPA + Caddy edge); set VITE_OIDC_AUTHORITY and VITE_DEPLOYMENT_PROFILE
+	docker build -f apps/web/Dockerfile \
+		--build-arg VITE_OIDC_AUTHORITY=$${VITE_OIDC_AUTHORITY:-http://127.0.0.1:8080/realms/pm-dev} \
+		--build-arg VITE_DEPLOYMENT_PROFILE=$${VITE_DEPLOYMENT_PROFILE:-local} \
+		-t pm-web:local .
+
 check: lint-md governance lint-workflows secret-scan lint typecheck test build ## Run every check (docs, workflows, secrets and code)
+
+.PHONY: helm-check
+
+# Renders infra/helm/pm-platform and asserts restricted-v2 settings, secret scoping and schema
+# strictness. Needs helm 3 ($$HELM_BIN or PATH) and kubeconform ($$KUBECONFORM_BIN or PATH).
+# Locally a missing binary skips those checks; with CI=true it fails.
+# CI pins helm $(HELM_VERSION) and kubeconform $(KUBECONFORM_VERSION) with checksums (job helm-check).
+helm-check: ## Lint and render the Helm chart; assert restricted-v2, schema and secret scoping
+	python3 -m unittest discover -s scripts/tests -p 'check_helm*.py' -v
