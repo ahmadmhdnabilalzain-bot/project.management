@@ -17,13 +17,21 @@ function runBoot(options: {
   readonly systemDark?: boolean;
   readonly storageThrows?: boolean;
   readonly noMatchMedia?: boolean;
-}): string | null {
-  const { stored, systemDark = false, storageThrows = false, noMatchMedia = false } = options;
+  readonly chrome?: string | null;
+}): { readonly theme: string | null; readonly chromeColour: string | null } {
+  const {
+    stored,
+    systemDark = false,
+    storageThrows = false,
+    noMatchMedia = false,
+    chrome = CHROME_META,
+  } = options;
   const run = (win: Window, doc: Document): void => {
     // The repository's own script, run in a sandbox that has only the `window` and `document` given.
     runInNewContext(BOOT, { window: win, document: doc });
   };
   const doc = document.implementation.createHTMLDocument('boot');
+  if (chrome !== null) doc.head.innerHTML = chrome;
   const win = {
     localStorage: {
       getItem: (key: string): string | null => {
@@ -36,8 +44,16 @@ function runBoot(options: {
       : (query: string) => ({ matches: systemDark && query === '(prefers-color-scheme: dark)' }),
   } as unknown as Window;
   run(win, doc);
-  return doc.documentElement.getAttribute('data-theme');
+  return {
+    theme: doc.documentElement.getAttribute('data-theme'),
+    chromeColour: doc.querySelector('meta[name="theme-color"]')?.getAttribute('content') ?? null,
+  };
 }
+
+/** The real browser-chrome tag from index.html, so the test follows any change to it. */
+const CHROME_META = /<meta name="theme-color"[^>]*>/.exec(HTML)?.[0] ?? '';
+const attribute = (name: string): string =>
+  new RegExp(`${name}="([^"]+)"`).exec(CHROME_META)?.[1] ?? '';
 
 afterEach(() => {
   document.documentElement.removeAttribute('data-theme');
@@ -58,23 +74,39 @@ describe('public/theme-boot.js', () => {
   ] as const)(
     'with the choice "%s" and system dark = %s it agrees with resolveTheme',
     (stored, systemDark) => {
-      expect(runBoot({ stored, systemDark })).toBe(
+      expect(runBoot({ stored, systemDark }).theme).toBe(
         resolveTheme(stored satisfies ThemePreference, systemDark),
       );
     },
   );
 
   it('follows the system when nothing is stored', () => {
-    expect(runBoot({ systemDark: true })).toBe('dark');
-    expect(runBoot({ systemDark: false })).toBe('light');
+    expect(runBoot({ systemDark: true }).theme).toBe('dark');
+    expect(runBoot({ systemDark: false }).theme).toBe('light');
   });
 
   it('ignores an unknown stored value', () => {
-    expect(runBoot({ stored: 'sunlit', systemDark: true })).toBe('dark');
+    expect(runBoot({ stored: 'sunlit', systemDark: true }).theme).toBe('dark');
   });
 
   it('falls back to the system when storage throws, and to light when there is no matchMedia', () => {
-    expect(runBoot({ storageThrows: true, systemDark: true })).toBe('dark');
-    expect(runBoot({ storageThrows: true, noMatchMedia: true })).toBe('light');
+    expect(runBoot({ storageThrows: true, systemDark: true }).theme).toBe('dark');
+    expect(runBoot({ storageThrows: true, noMatchMedia: true }).theme).toBe('light');
+  });
+
+  it("sets the browser chrome colour to the chosen theme's canvas from the tag's data attributes", () => {
+    expect(CHROME_META).not.toBe('');
+    expect(runBoot({ stored: 'dark' }).chromeColour).toBe(attribute('data-dark'));
+    expect(runBoot({ stored: 'light', systemDark: true }).chromeColour).toBe(
+      attribute('data-light'),
+    );
+    expect(runBoot({ systemDark: true }).chromeColour).toBe(attribute('data-dark'));
+  });
+
+  it('still sets the theme when the page has no theme-color tag', () => {
+    expect(runBoot({ stored: 'dark', chrome: null })).toEqual({
+      theme: 'dark',
+      chromeColour: null,
+    });
   });
 });
