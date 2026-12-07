@@ -1,6 +1,7 @@
 import type { EventEnvelope } from '@pm/contracts';
 import { Queue } from 'bullmq';
 import type { Redis } from 'ioredis';
+import { MAX_DELIVERY_ATTEMPTS } from '../consumers/retry-policy.js';
 import { queueNameFor } from '../subscriptions.js';
 import type { ValkeyInspector, ValkeyMemoryReport } from './valkey.js';
 import { parseInfo, toMemoryReport } from './valkey.js';
@@ -12,12 +13,12 @@ export interface EventPublisher {
 }
 
 /**
- * Job options of every consumer queue (ADR-0013 D5). `custom` backoff needs the
- * worker's `settings.backoffStrategy` (the consumer runtime slice). The completed
+ * Job options of every consumer queue (ADR-0013 D5). `custom` backoff is
+ * implemented by each consumer worker's `settings.backoffStrategy` (`consumers/retry-policy.ts`). The completed
  * window is what lets BullMQ drop a duplicate publish after a relay crash.
  */
 export const EVENT_JOB_OPTIONS = {
-  attempts: 8,
+  attempts: MAX_DELIVERY_ATTEMPTS,
   backoff: { type: 'custom' },
   removeOnComplete: { age: 3_600, count: 10_000 },
   removeOnFail: { age: 2_592_000, count: 10_000 },
