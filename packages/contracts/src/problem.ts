@@ -7,6 +7,8 @@ import { z } from 'zod';
 export const PROBLEM_CODES = {
   badRequest: 'BAD_REQUEST',
   validationFailed: 'VALIDATION_FAILED',
+  /** 422: an id in the request body names something that is missing or hidden for this tenant. */
+  referenceInvalid: 'REFERENCE_INVALID',
   /** 401: no or invalid credentials. */
   unauthorized: 'UNAUTHORIZED',
   /**
@@ -16,6 +18,10 @@ export const PROBLEM_CODES = {
    */
   forbidden: 'FORBIDDEN',
   notFound: 'NOT_FOUND',
+  /** 409: the request clashes with the current state of the resource (duplicate, illegal transition). */
+  conflict: 'CONFLICT',
+  /** 409: optimistic concurrency, the caller's `version` is no longer current (spec 01 R-5). */
+  staleVersion: 'STALE_VERSION',
   methodNotAllowed: 'METHOD_NOT_ALLOWED',
   payloadTooLarge: 'PAYLOAD_TOO_LARGE',
   uriTooLong: 'URI_TOO_LONG',
