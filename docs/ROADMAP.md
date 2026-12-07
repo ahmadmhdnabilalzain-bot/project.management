@@ -5,6 +5,10 @@ lists a goal, deliverables and exit criteria. A phase is `done` only when its
 exit criteria are met, its PRs are merged and `docs/HANDOVER.md` is updated
 (L-010).
 
+Product scope and releases (R1–R5) are defined in `docs/product/VISION.md`.
+Phases deliver those releases. Phases with no dependency between them run in
+parallel.
+
 Allowed status values: `planned`, `in progress`, `blocked`, `done`. CI checks
 this file's structure.
 
@@ -14,68 +18,128 @@ this file's structure.
 
 **Goal:** make the repository self-describing and safe to work in from any Claude account.
 
-**Deliverables:**
+**Delivered** (PR #1): `CLAUDE.md` with the auto-imported handover, ledger, roadmap, ADR-0001 to ADR-0003, engineering standards, agent playbook, repo hygiene, and CI (markdown lint, governance checker with tests, gitleaks history scan, actionlint and zizmor), all green on GitHub.
 
-- [x] `CLAUDE.md` operating manual that auto-imports the handover
-- [x] `docs/LEDGER.md` with the owner's instructions L-001 to L-013
-- [x] `docs/HANDOVER.md` in SBAR format, plus this roadmap
-- [x] ADR-0001 to ADR-0003 (ADR practice, agent orchestration, repo as source of truth)
-- [x] `docs/ENGINEERING_STANDARDS.md` and `docs/AGENT_PLAYBOOK.md`
-- [x] Repo hygiene: `.gitignore`, `.editorconfig`, `.gitattributes`, PR and issue templates, Dependabot for Actions, `SECURITY.md`
-- [x] CI: markdown lint, governance checker with unit tests, gitleaks secret scan, actionlint and zizmor
-- [x] `main` protected: required CI checks, linear history, no force-push
+**Carried over:** protecting `main` with required checks. The GitHub API proxy in Claude sessions refuses this, so it is an owner action (see `docs/HANDOVER.md`).
 
-**Exit criteria:** every deliverable is merged to `main` with green CI, and the handover is updated.
+## Phase 1 — Product specification
 
-## Phase 1 — Product discovery & specification
+**Status:** in progress
 
-**Status:** blocked
-
-**Blocked on:** business direction from the owner (open questions in `docs/HANDOVER.md` › Assessment).
-
-**Goal:** a product brief precise enough to drive architecture and break into parallel work.
+**Goal:** module specifications precise enough to build from, covering 100% of the owner's blueprint (L-014) and the upgrades (L-015).
 
 **Deliverables:**
 
-- `docs/product/BRIEF.md`: problem statement, target users and personas, MVP scope, non-goals, success metrics
-- MVP feature list as user stories, each with testable acceptance criteria
-- A competitive scan of 5–8 comparable products: how they position themselves, their pricing, and the gaps we can exploit
-- Owner sign-off on the brief, recorded in the ledger
+- [x] `docs/product/VISION.md`: parties, principles, release strategy (R1–R5)
+- [x] `docs/product/UPGRADES.md`: U-01 to U-37
+- [x] Blueprint stored verbatim at `docs/product/source/`
+- [ ] Seven module specs in `docs/product/modules/` (01–07), each following `TEMPLATE.md`, written in parallel by Sonnet sessions
+- [ ] `docs/product/TRACEABILITY.md`: every blueprint item (BP ID) mapped to a module spec and release (Haiku session)
+- [ ] Leader review of every spec, and owner sign-off on the R1 scope, recorded in the ledger
 
-**Exit criteria:** the owner has confirmed the brief and every MVP story has acceptance criteria.
+**Exit criteria:** every BP item is traced to a spec and release, every R1 capability has acceptance criteria, and the owner has confirmed the R1 scope.
 
 ## Phase 2 — Architecture & scaffolding
 
-**Status:** planned
+**Status:** in progress
 
-**Goal:** a running, deployable skeleton with production-grade tooling.
+**Goal:** a running skeleton with production-grade tooling, on the stack in ADR-0004.
 
 **Deliverables:**
 
-- ADRs for the stack, hosting, data store, authentication, multi-tenancy model and observability
-- System architecture diagram and initial data model
-- Monorepo scaffolding with typed config, lint and format, unit and integration test harness
-- CI extended with typecheck, lint, tests and build, all made required checks on `main`
-- Preview or staging deploy pipeline, plus structured logging, error tracking and a health endpoint
+- [x] ADR-0004 (stack), ADR-0005 (tenancy and access), ADR-0006 (rule packs), ADR-0007 (attachments pipeline), ADR-0008 (AI boundary)
+- [ ] Monorepo foundation: pnpm and Turborepo, `apps/api` (NestJS/Fastify, health endpoint, config validation, structured logging, OpenAPI), `packages/contracts`, `packages/config`, Drizzle with a first migration and an RLS isolation test, Docker Compose dev stack, CI jobs for lint, typecheck, test and build (Sonnet session)
+- [ ] `apps/web` shell: Vite, React, router, Tailwind, English and Arabic with RTL switch, auth via Keycloak (next wave, after the foundation merges)
+- [ ] Hosting ADR (UAE region), and a staging environment with a deploy pipeline
 
-**Exit criteria:** an empty app deploys to staging from `main` through CI, and its health check is green.
+**Exit criteria:** `make check` and CI are green on code jobs, the dev stack starts with one command, and an empty app deploys to staging.
 
-## Phase 3 — MVP feature delivery
-
-**Status:** planned
-
-**Goal:** implement the MVP stories from Phase 1.
-
-**Deliverables:** to be split into parallel workstreams of 3–10 workers once Phase 1 is done. Each story ships with tests, docs and observability.
-
-**Exit criteria:** every MVP story passes its acceptance criteria in staging.
-
-## Phase 4 — Hardening & launch readiness
+## Phase 3 — Platform core
 
 **Status:** planned
 
-**Goal:** confidence to put real users on the product.
+**Goal:** the shared engine every module stands on (spec 01).
 
-**Deliverables:** security review (threat model, OWASP ASVS checks), performance budgets verified, WCAG 2.2 AA audit, end-to-end tests for the critical journeys, runbooks, backup and restore drill, and launch checklist.
+**Deliverables:** tenants and organisations; multi-party projects with participants; project hierarchy (WBS/LBS down to unit); identity and SSO; the RBAC and ABAC policy service (L-026); documents and attachments with the processing pipeline (ADR-0007); the approval and workflow engine with SLAs (U-03); the My Work inbox (U-04); notifications (in-app, email); audit log; search (U-02); the rules module with Federal and Dubai packs (ADR-0006); bilingual UI shell; dashboard framework; basic forms builder (U-07).
 
-**Exit criteria:** launch checklist signed off by the leader and the business go-ahead given by the owner.
+**Exit criteria:** a demo project with all four party types runs an attachment-rich approval end to end, with audit trail and correct isolation proven by tests.
+
+## Phase 4 — R1: Document control, approvals & authorities
+
+**Status:** planned
+
+**Goal:** spec 02 delivered on the platform core. Can run in parallel with Phase 5.
+
+**Deliverables:** CDE and drawing register with revisions and QR currency check (U-06); submittals (MAS, SD, MS/RAMS); RFIs with SLA; instructions and correspondence; transmittals; drawing pins (U-05); NOC and authority lifecycle tracker with expiry alerts.
+
+**Exit criteria:** acceptance criteria in spec 02 for R1 pass in staging.
+
+## Phase 5 — R1: Site operations
+
+**Status:** planned
+
+**Goal:** specs 03 and 04 (R1 parts) delivered. Can run in parallel with Phase 4.
+
+**Deliverables:** daily site reports with weather auto-capture (U-17); **live site progress report in government formats** (L-025, U-16); **weekly site meetings** with MoM and action tracking (L-024, U-15); QA/QC (ITP, WIR, MIR, NCR, lab tests); HSE core (observations, TBT, PTW, incidents, midday-break compliance); snagging; developer and consultant monitoring dashboards.
+
+**Exit criteria:** acceptance criteria in specs 03 and 04 for R1 pass in staging.
+
+## Phase 6 — R1 hardening & pilot
+
+**Status:** planned
+
+**Goal:** confidence to put a real project on R1.
+
+**Deliverables:** threat model and security review (OWASP ASVS), performance budgets verified, WCAG 2.2 AA audit, end-to-end tests for critical journeys, backup and restore drill, runbooks, a pilot with a live project, and a feedback loop.
+
+**Exit criteria:** the pilot project uses R1 daily for two weeks with no Sev-1 issues, and the owner gives the go-ahead.
+
+## Phase 7 — R2: Planning, commercial & mobile
+
+**Status:** planned
+
+**Goal:** release R2 (specs 03 planning parts and 05, plus mobile).
+
+**Deliverables:** P6 (XER) and MSP import, baselines, lookahead, EVM; BOQ and estimation; contracts, IPCs, variations, EOT claims with an evidence chain (U-23); subcontracts and back-charges; bonds, insurance and risk register; native offline-first mobile apps (sync-engine ADR first); push and WhatsApp notifications; data import kit (U-12); public API (U-13).
+
+**Exit criteria:** R2 acceptance criteria pass, and the mobile apps work offline in a basement test.
+
+## Phase 8 — R3: Resources & supply chain
+
+**Status:** planned
+
+**Goal:** release R3 (spec 06).
+
+**Deliverables:** workforce compliance and expiry alerts, attendance and productivity, payroll with UAE labour-law rules and WPS SIF generation, procurement (MR, RFQ, PO), imports and customs with landed cost, inventory and 3-way match, concrete logs, plant and fleet, camps and transport, vendor scorecards (U-27).
+
+**Exit criteria:** R3 acceptance criteria pass, and the WPS SIF files validate against the bank format.
+
+## Phase 9 — R4: Finance, compliance & closeout
+
+**Status:** planned
+
+**Goal:** release R4 (specs 07 and the remaining parts of 04 and 05).
+
+**Deliverables:** project accounting and committed cost, IFRS 15, VAT engine (FTA rules, reverse charge), corporate-tax tagging, multi-currency, PDC register, sustainability tracking, T&C, handover and warranties, DLP helpdesk, disputes vault, developer escrow and sales, ERP connectors.
+
+**Exit criteria:** R4 acceptance criteria pass, and tax outputs are reviewed by a qualified UAE tax professional.
+
+## Phase 10 — R5: AI assistant
+
+**Status:** planned
+
+**Goal:** the Claude-based helper agent (L-017) under ADR-0008.
+
+**Deliverables:** drawing reading, BOQ extraction, submittal-versus-spec checks, bilingual drafting, natural-language questions over data, photo understanding, contract Q&A (U-31 to U-37), each with an evaluation set.
+
+**Exit criteria:** every capability meets its evaluation thresholds, and tenant opt-in and data-residency terms are in place.
+
+## Phase 11 — Integrations & scale
+
+**Status:** planned
+
+**Goal:** fit into enterprise ecosystems and scale.
+
+**Deliverables:** two-way P6 sync, BIM viewers and clash issues (IFC), biometric and gate hardware, UAE PASS signing, BI connector, IoT and telematics (U-22), dedicated-tenant deployments.
+
+**Exit criteria:** defined per integration when the phase is planned.

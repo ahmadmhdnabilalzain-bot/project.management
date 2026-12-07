@@ -1,11 +1,15 @@
 # project.management
 
-A project-management product. It is built by an AI engineering team (a leading
-Claude session that delegates to Claude workers) under the owner's business
-direction.
+A construction project-management platform for the UAE market, meant to be the
+one tool a construction site needs. Developers, consultants, contractors and
+subcontractors all work on the same project record, from tender to the end of
+the defects liability period. See [`docs/product/VISION.md`](docs/product/VISION.md).
 
-> **Status:** Phase 0 (foundation & governance) is complete. Phase 1 (product
-> discovery) is waiting on business direction. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
+It is built by an AI engineering team (a leading Claude session that delegates
+to Claude workers) under the owner's business direction.
+
+> **Status:** Phase 0 is complete. Phase 1 (product specification) and Phase 2
+> (architecture and scaffolding) are in progress. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Start here
 
@@ -29,6 +33,6 @@ unit tests, and workflow lint. Run `make help` to list the individual targets.
 
 ## Licence
 
-No licence has been chosen yet, so all rights are reserved by default even
-though the repository is public. The owner is deciding this (see
-[`docs/HANDOVER.md`](docs/HANDOVER.md)).
+Proprietary. All rights reserved (L-021). The repository is public during the
+build (L-008), but no licence is granted to use, copy, modify or distribute
+the code.

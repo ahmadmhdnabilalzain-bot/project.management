@@ -7,8 +7,8 @@ Claude account that picks up this project. Read it in full, then follow
 ## Project
 
 - **Repository:** `ahmadmhdnabilalzain-bot/project.management`. It stays public until the build is finished (L-008).
-- **Product:** a project-management product. Business scope is set by the owner (see the handover).
-- **Stack:** not chosen yet. It will be decided by ADR in Phase 2 (`docs/ROADMAP.md`).
+- **Product:** a UAE construction project-management platform, meant to be the only tool a site needs (L-014, L-016). It is multi-tenant SaaS (L-020) shared by developers, consultants, contractors and subcontractors (L-023). Start with `docs/product/VISION.md`.
+- **Stack:** a TypeScript modular monolith (NestJS API, React/Vite web, Expo mobile, PostgreSQL with RLS, Keycloak). See ADR-0004 to ADR-0008 in `docs/decisions/`.
 
 ## Operating rules
 
@@ -24,6 +24,17 @@ there. If this summary and the ledger disagree, the ledger wins.
 7. **Ledger.** Append every new owner instruction to `docs/LEDGER.md` verbatim, in the same PR as the work it triggers [L-011]. The ledger is append-only: supersede an entry, never edit it.
 8. **Standards.** Every change meets `docs/ENGINEERING_STANDARDS.md`: organised, tested, observable and easy to troubleshoot [L-012].
 9. **Public repo.** Never commit secrets, tokens, credentials or personal data. That includes the owner's email address [L-008].
+
+## If you are a worker session
+
+If your first message is a task brief from the leader, you are a **worker**,
+not the leader. The operating rules above describe the leader's duties.
+Workers:
+
+- do only the briefed task, touching only the files the brief lets you own;
+- never merge PRs, never start sub-sessions or sub-agents, and never edit `docs/LEDGER.md`, `docs/HANDOVER.md`, `docs/ROADMAP.md` or `docs/decisions/` unless the brief says so;
+- push only to the branch named in the brief, open a draft PR, mark it ready for review when it is done and CI is green, then stop;
+- report deviations, unverified facts and open questions in the PR description.
 
 ## Workflow
 

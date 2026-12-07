@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-07 — Phase 0 closed by the leading session (`session_01VEtrwmMHAftPqPrYpHp3np`)
+**Last updated:** 2026-12-07 — Phase 1 and Phase 2 kicked off by the leading session (`session_01VEtrwmMHAftPqPrYpHp3np`)
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -9,55 +9,69 @@ History belongs in git and the ledger, not here.
 
 ## Situation
 
-- **Phase 0 (Foundation & governance) is done.** The repo has its operating manual, ledger, roadmap, ADRs, standards and CI, all merged to `main`.
-- **Phase 1 (Product discovery) is blocked** until the owner gives business direction (see Recommendation).
-- No workers are running and no PRs are open.
+- **Product decided:** a UAE construction project-management platform, meant to be the only tool a site needs. It is multi-tenant SaaS for developers, consultants, contractors and subcontractors (L-014 to L-026). The owner's blueprint is in `docs/product/source/`, and the vision, release plan (R1–R5) and upgrades are in `docs/product/`.
+- **Phase 0 done** (PR #1). **Phase 1** (module specs) and **Phase 2** (monorepo foundation) are in progress with 9 parallel worker sessions (see Active work).
+- **Owner action pending:** protect `main` (see Assessment).
 
 ## Background
 
-- **Owner model:** the owner gives business direction only. The leading Claude session makes all technical decisions, delegates to Haiku and Sonnet workers (at most 10 in parallel, checked about every 5 minutes), and reviews and merges green PRs without asking. Full rules: `CLAUDE.md` and `docs/LEDGER.md` (L-001 to L-013).
-- **Repo:** public until the build is finished (L-008). `main` is the trunk and every change lands by squash-merged PR.
-- **Key decisions:** ADR-0001 (we use ADRs), ADR-0002 (agent orchestration model), ADR-0003 (the repo holds all project state). See `docs/decisions/README.md`.
-- **CI** (`.github/workflows/ci.yml`): `markdown-lint`, `governance` (structure checks for these docs, plus unit tests), `secret-scan` (gitleaks over full history), `workflow-lint` (actionlint and zizmor). Run the same checks locally with `make check`.
-- **Tooling found useful (L-009):**
-  - Agent tool with `model: haiku|sonnet` for in-checkout workers.
-  - `create_session` / `send_message` / `list_events` (claude-code-remote) for long-running remote sub-sessions.
-  - Skills: `platform-skills:github-actions`, `platform-skills:zizmor` for CI, `doc-authoring-skills:write-adr` for ADRs, `soundcheck:*` and `backend-design:*` for security and backend review, `ui-consistency:*` and `web-vitals-auditor:*` for frontend work.
+- **Owner model:** the owner gives business direction only. The leading Claude session makes all technical decisions, delegates to Haiku and Sonnet workers (at most 10 in parallel, checked about every 5 minutes), and reviews and merges green PRs without asking. Full rules: `CLAUDE.md` and `docs/LEDGER.md`.
+- **Key product rules:**
+  - R1 serves contractor, consultant and developer approval loops (L-023).
+  - Weekly site meetings (L-024) and a live progress report in government formats (L-025) are in R1.
+  - Access is role-based (RBAC) plus context-based (ABAC) for all site staff except labourers (L-026).
+  - Attachments go on every record (L-016).
+  - A Claude helper agent comes later (L-017).
+  - The code is proprietary (L-021).
+- **Architecture:** ADR-0004 (TypeScript modular monolith: NestJS/Fastify, Postgres with RLS, Drizzle, BullMQ/Valkey, S3, Keycloak, React/Vite, Expo), ADR-0005 (tenancy, RBAC+ABAC, UAE residency), ADR-0006 (regulatory rule packs), ADR-0007 (attachments pipeline), ADR-0008 (AI boundary).
+- **CI** (required once `main` is protected): `markdown-lint`, `governance`, `secret-scan` (gitleaks), `workflow-lint`. Code jobs are added by the Phase 2 foundation PR. Run locally with `make check`.
+- **Environment quirks:**
+  - The `one-shot-prompting` plugin's hook blocks any Bash command containing the words "secret" or "credentials" (a regex precedence bug). Write file contents with the Write and Edit tools.
+  - The GitHub proxy refuses branch-protection API calls.
+- **Tooling (L-009):**
+  - Agent tool (`model: haiku|sonnet`) for in-checkout workers.
+  - `create_session` and `list_events` for remote worker sessions.
+  - Skills: `platform-skills:github-actions` and `platform-skills:zizmor` for CI; `doc-authoring-skills:write-adr`; `soundcheck:*` and `backend-design:*` for security and backend; `ui-consistency:*` and `web-vitals-auditor:*` for frontend; `claude-api` for the AI phase.
   - Playwright MCP for end-to-end checks.
-  - Not yet authorised in this account: CodeRabbit and Context7 MCP servers (each needs a sign-in on claude.ai before use).
 
 ## Assessment
 
-- **Done:** governance and CI foundation (see `docs/ROADMAP.md` › Phase 0).
-- **Risks and gaps:**
-  - The product scope is undefined, so no stack or architecture decision should be made yet.
-  - The repo has no licence, so by default it is "all rights reserved" even though it is public. The owner should decide (see open questions).
-- **Open questions for the owner (business only):**
-  1. Who is the product for? For example: software teams, agencies, construction, internal company use, freelancers.
-  2. What core problem must version 1 solve better than existing tools, and which tools are we competing with?
-  3. What does the MVP include? Pick the must-have capabilities (tasks/boards, Gantt/timeline, time tracking, resource planning, client portal, AI assistance, and so on).
-  4. Platforms: web only, or also mobile apps? Is there a target launch date?
-  5. Business model: SaaS subscription, one-off licence, or internal tool? Single-tenant or multi-tenant?
-  6. Licence: keep the code proprietary even while the repo is public, or open-source it (which licence)?
+- **Risks:**
+  - **Scope.** This is effectively Procore, Aconex, Primavera reporting and a construction ERP in one, so it is a multi-year build. We mitigate by shipping R1 to a pilot first (Phase 6) and holding later releases to the same bar.
+  - **The "government standard" progress report (L-025)** is not yet pinned to a specific format. Spec 03 will research RERA/DLD, DM/DDA and DMT requirements. An owner-supplied template would remove the guesswork.
+  - **Payroll/WPS and VAT/corporate-tax engines** are regulated outputs. They need verified rule packs (ADR-0006) and professional review before go-live.
+  - **AI data residency** (ADR-0008) is unverified. It must be settled before the AI phase.
+- **Open owner actions:**
+  1. Protect `main` in GitHub: Settings › Branches › Add rule for `main`. Require status checks `markdown-lint`, `governance`, `secret-scan` and `workflow-lint`; require linear history; block force pushes; do not allow bypassing.
+  2. Optionally, fix the plugin hook regex to `git\s+(add|commit).*(\.env|credentials|secret)`.
+  3. Share the government progress-report template, if you have one (L-025).
 
 ## Recommendation
 
-1. Get the owner's answers to the open questions above and record each one verbatim in `docs/LEDGER.md`.
-2. Run Phase 1: turn the answers into `docs/product/BRIEF.md` (problem, personas, MVP scope with acceptance criteria, non-goals, success metrics) plus a short competitive scan. Use Sonnet workers for research and drafting; the leader reviews.
-3. Run Phase 2: stack and architecture ADRs, monorepo scaffolding and code CI (typecheck, lint, test, build). Then extend the required checks on `main`.
+1. Monitor the wave-1 sessions every ~5 minutes. Review each PR against its brief, `modules/TEMPLATE.md` and the standards, then merge when it is green.
+2. When the foundation PR merges, dispatch wave 2: the `apps/web` shell (i18n and RTL, Keycloak login) and the hosting ADR with a staging environment.
+3. When all seven specs are merged, reconcile them: cross-module links, the permission catalogue, a consistent entity glossary. Ask the owner to sign off the R1 scope, then plan Phase 3 tasks in detail.
 
 ## Active work
 
 | Item | Owner (model) | Branch / PR | Status |
 | --- | --- | --- | --- |
-| *(none)* | — | — | — |
+| Spec 01 platform core | worker session (Sonnet) | `claude/p1-spec-01-platform-core` | dispatched |
+| Spec 02 document control & approvals | worker session (Sonnet) | `claude/p1-spec-02-document-control` | dispatched |
+| Spec 03 planning, progress & meetings | worker session (Sonnet) | `claude/p1-spec-03-planning-progress-meetings` | dispatched |
+| Spec 04 quality, HSE & handover | worker session (Sonnet) | `claude/p1-spec-04-quality-hse-handover` | dispatched |
+| Spec 05 commercial & contracts | worker session (Sonnet) | `claude/p1-spec-05-commercial-contracts` | dispatched |
+| Spec 06 resources & supply chain | worker session (Sonnet) | `claude/p1-spec-06-resources-supply-chain` | dispatched |
+| Spec 07 finance & tax | worker session (Sonnet) | `claude/p1-spec-07-finance-tax` | dispatched |
+| Blueprint traceability matrix | worker session (Haiku) | `claude/p1-traceability` | dispatched |
+| Monorepo foundation (Phase 2) | worker session (Sonnet) | `claude/p2-monorepo-foundation` | dispatched |
 
 ## How to resume
 
 1. Read `CLAUDE.md` (it loads automatically, together with this file).
 2. Sync and look at recent history: `git fetch origin && git log --oneline -15 origin/main`.
 3. List open PRs: `gh api "repos/ahmadmhdnabilalzain-bot/project.management/pulls?state=open" --jq '.[] | "#\(.number) \(.head.ref) \(.title)"'`.
-4. Check every row in **Active work**. A sub-session or branch with no live owner gets re-dispatched or closed, and the table gets updated.
+4. Check every row in **Active work**. Find worker sessions with `list_sessions` (titles start with `P1`/`P2`). A row with no live session and no PR gets re-dispatched using the brief pattern in `docs/AGENT_PLAYBOOK.md`.
 5. Read the newest entries at the end of `docs/LEDGER.md` for instructions that came after this update.
-6. Find the current phase in `docs/ROADMAP.md` and continue from **Recommendation** above.
+6. Find the current phases in `docs/ROADMAP.md` and continue from **Recommendation** above.
 7. Before pushing anything, run `make check`.
