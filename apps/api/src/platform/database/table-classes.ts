@@ -15,5 +15,6 @@ export type TableClass = 'TEN' | 'WSH' | 'GRT' | 'PRV' | 'CON' | 'TND';
  * `UNCLASSIFIED_PENDING` list in `test/support/reviewed-table-classes.ts`.
  */
 export const TABLE_CLASSES: Readonly<Record<string, TableClass>> = {
+  person_data_key: 'TEN',
   record_number_counter: 'WSH',
 };

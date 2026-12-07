@@ -1,0 +1,127 @@
+import { randomBytes } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { ConfigValidationError, loadConfig } from './load-config.js';
+
+const ROOT_KEY = randomBytes(32).toString('base64');
+
+const base = {
+  DATABASE_URL: 'postgres://pm_app:S3cure-pw@db.internal:5432/pm',
+  DEPLOYMENT_PROFILE: 'local',
+} as const;
+
+const productionBase = {
+  ...base,
+  NODE_ENV: 'production',
+  DEPLOYMENT_PROFILE: 'production',
+  TELEMETRY_MODE: 'off',
+  S3_REGION: 'auto',
+  S3_BUCKET: 'pm-files',
+  S3_ACCESS_KEY_ID: 'test-key-id',
+  S3_SECRET_ACCESS_KEY: 'test-secret-value',
+} as const;
+
+function issuesOf(environment: Record<string, string | undefined>) {
+  try {
+    loadConfig(environment);
+  } catch (error) {
+    if (error instanceof ConfigValidationError) {
+      return error.issues;
+    }
+    throw error;
+  }
+  return [];
+}
+
+describe('key provider configuration', () => {
+  it('defaults to no provider', () => {
+    expect(loadConfig(base).crypto).toEqual({ provider: null, developmentRootKey: null });
+  });
+
+  it.each(['local', 'demo'])(
+    'accepts the development provider with a root key in the %s profile',
+    (profile) => {
+      const config = loadConfig({
+        ...base,
+        DEPLOYMENT_PROFILE: profile,
+        S3_REGION: 'auto',
+        S3_BUCKET: 'b',
+        S3_ACCESS_KEY_ID: 'i',
+        S3_SECRET_ACCESS_KEY: 's',
+        CRYPTO_KEY_PROVIDER: 'development',
+        CRYPTO_DEV_ROOT_KEY: ROOT_KEY,
+      });
+
+      expect(config.crypto.provider).toBe('development');
+      expect(Buffer.from(config.crypto.developmentRootKey ?? []).toString('base64')).toBe(ROOT_KEY);
+    },
+  );
+
+  it('refuses to start in the production profile with the development provider', () => {
+    const issues = issuesOf({
+      ...productionBase,
+      CRYPTO_KEY_PROVIDER: 'development',
+      CRYPTO_DEV_ROOT_KEY: ROOT_KEY,
+    });
+
+    expect(issues).toHaveLength(1);
+    expect(issues[0]?.variable).toBe('CRYPTO_KEY_PROVIDER');
+    expect(issues[0]?.problem).toContain('production profile');
+  });
+
+  it('treats an unset DEPLOYMENT_PROFILE outside tests as production, so the development provider is refused there too', () => {
+    const issues = issuesOf({
+      DATABASE_URL: base.DATABASE_URL,
+      NODE_ENV: 'development',
+      S3_REGION: 'auto',
+      S3_BUCKET: 'b',
+      S3_ACCESS_KEY_ID: 'i',
+      S3_SECRET_ACCESS_KEY: 's',
+      TELEMETRY_MODE: 'off',
+      CRYPTO_KEY_PROVIDER: 'development',
+      CRYPTO_DEV_ROOT_KEY: ROOT_KEY,
+    });
+
+    expect(issues.map((issue) => issue.variable)).toEqual(['CRYPTO_KEY_PROVIDER']);
+  });
+
+  it('requires a root key for the development provider', () => {
+    expect(
+      issuesOf({ ...base, CRYPTO_KEY_PROVIDER: 'development' }).map((issue) => issue.variable),
+    ).toEqual(['CRYPTO_DEV_ROOT_KEY']);
+  });
+
+  it('refuses a root key with no provider, instead of ignoring it', () => {
+    expect(
+      issuesOf({ ...base, CRYPTO_DEV_ROOT_KEY: ROOT_KEY }).map((issue) => issue.variable),
+    ).toEqual(['CRYPTO_DEV_ROOT_KEY']);
+  });
+
+  it('refuses an unknown provider', () => {
+    expect(
+      issuesOf({ ...base, CRYPTO_KEY_PROVIDER: 'aws-kms' }).map((issue) => issue.variable),
+    ).toEqual(['CRYPTO_KEY_PROVIDER']);
+  });
+
+  it.each([
+    ['too short', randomBytes(16).toString('base64')],
+    ['too long', randomBytes(33).toString('base64')],
+    ['not base64', 'this is not base64 at all!!'],
+    ['url-safe alphabet', randomBytes(32).toString('base64url')],
+  ])('refuses a root key that is %s, and does not echo it', (_name, value) => {
+    const issues = issuesOf({
+      ...base,
+      CRYPTO_KEY_PROVIDER: 'development',
+      CRYPTO_DEV_ROOT_KEY: value,
+    });
+
+    const keyIssue = issues.find((issue) => issue.variable === 'CRYPTO_DEV_ROOT_KEY');
+    expect(keyIssue?.problem).toContain('base64');
+    expect(JSON.stringify(issues)).not.toContain(value);
+  });
+
+  it('treats blank values as unset', () => {
+    expect(
+      loadConfig({ ...base, CRYPTO_KEY_PROVIDER: ' ', CRYPTO_DEV_ROOT_KEY: '' }).crypto.provider,
+    ).toBeNull();
+  });
+});
