@@ -11,5 +11,7 @@ allowBuilds:
   esbuild: false
   protobufjs: false
   ssh2: false
-  # Optional agent-skills installer script; not needed to build or run anything.
-  '@tanstack/react-router': false
+
+permissions:
+  '@tanstack/react-router':
+    skills: false
