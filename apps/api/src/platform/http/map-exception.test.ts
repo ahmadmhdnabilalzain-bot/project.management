@@ -58,29 +58,53 @@ describe('mapExceptionToProblem', () => {
     expect(JSON.stringify([notFound, badRequest])).not.toContain('internal: field x');
   });
 
+  it.each([
+    [401, 'UNAUTHORIZED', 'Unauthorized'],
+    [403, 'FORBIDDEN', 'Forbidden'],
+    [413, 'PAYLOAD_TOO_LARGE', 'Payload Too Large'],
+    [414, 'URI_TOO_LONG', 'URI Too Long'],
+    [415, 'UNSUPPORTED_MEDIA_TYPE', 'Unsupported Media Type'],
+  ])('maps a %i HttpException to its own code and title', (status, code, title) => {
+    const { problem } = mapExceptionToProblem(new HttpException('framework text', status), context);
+
+    expect(problem).toMatchObject({
+      status,
+      code,
+      title,
+      type: expect.stringContaining('urn:problem:') as unknown,
+    });
+    expect(problem.detail).not.toContain('framework text');
+  });
+
   describe('Fastify client errors', () => {
     const fastifyError = (code: string, statusCode: number, message: string) =>
       Object.assign(new Error(message), { code, statusCode });
 
     it.each([
-      ['FST_ERR_CTP_INVALID_JSON_BODY', 400, 'The request body is not valid JSON.'],
-      ['FST_ERR_CTP_EMPTY_JSON_BODY', 400, 'The request body must not be empty.'],
+      ['FST_ERR_CTP_INVALID_JSON_BODY', 400, 'BAD_REQUEST', 'The request body is not valid JSON.'],
+      ['FST_ERR_CTP_EMPTY_JSON_BODY', 400, 'BAD_REQUEST', 'The request body must not be empty.'],
       [
         'FST_ERR_CTP_INVALID_CONTENT_LENGTH',
         400,
+        'BAD_REQUEST',
         'The Content-Length header does not match the request body.',
       ],
-      ['FST_ERR_CTP_BODY_TOO_LARGE', 413, 'The request body is too large.'],
-      ['FST_ERR_CTP_INVALID_MEDIA_TYPE', 415, 'The request media type is not supported.'],
-      ['FST_ERR_BAD_URL', 400, 'The request URL is malformed.'],
-      ['FST_ERR_INVALID_URL', 400, 'The request URL is malformed.'],
-      ['FST_ERR_MAX_PARAM_LENGTH', 414, 'A URL parameter is too long.'],
-    ])('maps %s to fixed wording (%i)', (code, status, detail) => {
-      const leaky = fastifyError(code, status, 'Unexpected token } in JSON at position 41');
+      ['FST_ERR_CTP_BODY_TOO_LARGE', 413, 'PAYLOAD_TOO_LARGE', 'The request body is too large.'],
+      [
+        'FST_ERR_CTP_INVALID_MEDIA_TYPE',
+        415,
+        'UNSUPPORTED_MEDIA_TYPE',
+        'The request media type is not supported.',
+      ],
+      ['FST_ERR_BAD_URL', 400, 'BAD_REQUEST', 'The request URL is malformed.'],
+      ['FST_ERR_INVALID_URL', 400, 'BAD_REQUEST', 'The request URL is malformed.'],
+      ['FST_ERR_MAX_PARAM_LENGTH', 414, 'URI_TOO_LONG', 'A URL parameter is too long.'],
+    ])('maps %s to fixed wording and its own code (%i %s)', (fastifyCode, status, code, detail) => {
+      const leaky = fastifyError(fastifyCode, status, 'Unexpected token } in JSON at position 41');
 
       const { problem, logLevel } = mapExceptionToProblem(leaky, context);
 
-      expect(problem).toMatchObject({ status, detail, code: 'BAD_REQUEST', requestId: 'req-1' });
+      expect(problem).toMatchObject({ status, detail, code, requestId: 'req-1' });
       expect(JSON.stringify(problem)).not.toContain('position 41');
       expect(logLevel).toBe('warn');
     });
@@ -144,6 +168,29 @@ describe('mapExceptionToProblem', () => {
     expect(serialised).not.toContain('/srv/app');
     expect(serialised).not.toContain('stack');
     expect(logLevel).toBe('error');
+  });
+
+  it('never returns database error detail or bound parameter values', () => {
+    const pgError = Object.assign(new Error('duplicate key value violates unique constraint "k"'), {
+      code: '23505',
+      detail: 'Key (passport)=(DETAIL-VALUE) already exists.',
+      where: 'WHERE-VALUE',
+      hint: 'HINT-VALUE',
+    });
+    const queryError = Object.assign(
+      new Error('Failed query: insert into workers values ($1)\nparams: PARAM-VALUE', {
+        cause: pgError,
+      }),
+      { params: ['PARAM-VALUE'] },
+    );
+
+    const { problem } = mapExceptionToProblem(queryError, context);
+
+    const body = JSON.stringify(problem);
+    for (const leaked of ['DETAIL-VALUE', 'WHERE-VALUE', 'HINT-VALUE', 'PARAM-VALUE', '23505']) {
+      expect(body).not.toContain(leaked);
+    }
+    expect(problem).toMatchObject({ status: 500, code: 'INTERNAL_ERROR' });
   });
 
   it('treats non-Error throwables as a generic 500', () => {
