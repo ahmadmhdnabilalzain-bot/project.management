@@ -7,13 +7,21 @@ import { z } from 'zod';
  */
 const positiveInt = z.number().int().positive().max(10_000_000);
 
+/**
+ * Hard caps on what configuration may raise the budgets to. The parser recurses once per
+ * nesting level, so an unbounded `maxDepth` would turn a configuration mistake into a stack
+ * overflow on tenant input. An override above a cap throws at start-up.
+ */
+export const MAX_DEPTH_CAP = 64;
+export const MAX_EXPRESSION_LENGTH_CAP = 10_000;
+
 export const exprLimitsSchema = z.strictObject({
   /** Characters in one expression. */
-  maxExpressionLength: positiveInt.default(500),
+  maxExpressionLength: positiveInt.max(MAX_EXPRESSION_LENGTH_CAP).default(500),
   /** AST nodes in one expression. */
   maxNodes: positiveInt.default(200),
   /** Nesting depth, both of the parser's recursion and of the finished tree. */
-  maxDepth: positiveInt.default(16),
+  maxDepth: positiveInt.max(MAX_DEPTH_CAP).default(16),
   /** Interpreter steps in one evaluation. */
   maxSteps: positiveInt.default(10_000),
   /** Elements of a list literal or a projection. */
