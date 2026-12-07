@@ -291,6 +291,8 @@ The reviewer applies mutation checks: drop the `BlockerVisibility` argument, let
 
 ### 11.2 Catalogue requests (spec 01 section 3.3 and 3.4)
 
+The leader accepted `blocker:view`, `blocker:create`, `blocker:edit`, `blocker:assign` and `blocker:close` (L-045 message). They go into the spec 01 catalogue follow-up after PR #62, and they do not block this PR.
+
 | ID | Request |
 | --- | --- |
 | BR-1 | Add the resource `blocker` with the standard actions `view`, `create`, `edit`, `assign`, `close`. Owner spec 01, release R1, project scoped. Notes: `edit` and `close` carry the blocking-side and blocked-side rules of section 4 |
