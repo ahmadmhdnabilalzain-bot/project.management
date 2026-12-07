@@ -205,7 +205,7 @@ describe('consumer workers against real Valkey and PostgreSQL', () => {
 
     const raw = new Queue(queueNameFor(consumer.name), { connection: fixture.connection });
     rawQueues.push(raw);
-    await raw.add(envelope.eventType, envelope, { jobId: `${envelope.eventId}:again` });
+    await raw.add(envelope.eventType, envelope, { jobId: `${envelope.eventId}-again` });
 
     await waitFor('the duplicate acknowledged', () =>
       metrics.read(EVENT_METRICS.consumerOutcomesTotal, {
