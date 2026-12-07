@@ -5,6 +5,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import { GenericContainer, type StartedTestContainer, Wait } from 'testcontainers';
 import { POSTGRES_IMAGE } from './postgres-image.js';
+import { createPoolShutdownGuard } from './pool-shutdown.js';
 
 /** Keep both images in sync with infra/docker/docker-compose.yml. */
 const VALKEY_IMAGE = 'valkey/valkey:9.2.1-alpine';
@@ -40,17 +41,23 @@ export async function startPostgres(): Promise<PostgresFixture> {
     .start();
   const urlFor = (role: DevRole): string =>
     `postgres://${role}:${DEV_PASSWORDS[role]}@${container.getHost()}:${String(container.getPort())}/${container.getDatabase()}`;
-  const ownerPool = new pg.Pool({ connectionString: urlFor('pm_migrator'), max: 2 });
+  const shutdown = createPoolShutdownGuard();
+  const ownerPool = shutdown.watch(
+    new pg.Pool({ connectionString: urlFor('pm_migrator'), max: 2 }),
+  );
   try {
     await migrate(drizzle(ownerPool), { migrationsFolder: MIGRATIONS_FOLDER });
   } finally {
     await ownerPool.end();
   }
-  const adminPool = new pg.Pool({ connectionString: container.getConnectionUri(), max: 4 });
+  const adminPool = shutdown.watch(
+    new pg.Pool({ connectionString: container.getConnectionUri(), max: 4 }),
+  );
   return {
     urlFor,
     adminPool,
     stop: async () => {
+      shutdown.beginShutdown();
       await adminPool.end();
       await container.stop();
     },

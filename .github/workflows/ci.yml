@@ -68,22 +68,29 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
+      # Same order as `make governance`. The dev dependencies come first: some
+      # tests skip when PyYAML or jsonschema is missing, and a skipped test in CI
+      # that runs locally is a gap.
+      - name: Install Python dev dependencies (hash-pinned)
+        run: python3 -m pip install --require-hashes -r requirements-dev.txt
       - name: Unit tests
         run: python3 -m unittest discover -s scripts/tests -v
       - name: Check handover/ledger docs
         run: python3 scripts/check_governance.py
       - name: Check permission catalogue
         run: python3 scripts/check_permission_catalogue.py
+      - name: Check generated permission catalogue is in sync
+        run: python3 scripts/gen_permission_catalogue.py --check
       - name: Check traceability matrix is in sync
         run: python3 scripts/sync_traceability.py --check
       - name: Check Postgres pins agree
         run: python3 scripts/check_postgres_pin.py
-      - name: Install Python dev dependencies (hash-pinned)
-        run: python3 -m pip install --require-hashes -r requirements-dev.txt
       - name: Blueprint validator unit tests
         run: python3 -m unittest discover -s infra/render -p 'test_*.py' -v
       - name: Validate render.yaml against the vendored Blueprint schema
         run: python3 infra/render/validate-blueprint.py
+      - name: Check the synthetic demo dataset
+        run: python3 scripts/check_demo_seed.py
 
   edge-config:
     name: edge-config
