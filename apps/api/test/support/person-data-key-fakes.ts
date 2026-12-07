@@ -1,56 +1,105 @@
-import type { TenantTransaction } from '../../src/platform/database/tenant-transaction.js';
-import { createStub } from './create-stub.js';
 import type {
   DestroyResult,
   NewDataKey,
   PersonDataKeyStore,
   StoredDataKey,
 } from '../../src/platform/crypto/person-data-key-store.js';
+import type { TenantTransaction } from '../../src/platform/database/tenant-transaction.js';
+import { createStub } from './create-stub.js';
 
 /**
- * An in-memory {@link PersonDataKeyStore} for unit tests, with the same semantics as the
- * Drizzle one: one row per subject, insert-if-absent, destroy tombstones and never deletes.
- * Keys are sequential UUIDs so tests are deterministic. Lives under test/ so it never ships in the build.
+ * An in-memory {@link PersonDataKeyStore} for unit tests, with the same semantics as the Drizzle
+ * one: versions per person with at most one current, insert-current-if-absent, retire, re-wrap,
+ * and destroy tombstoning every version (or writing a tombstone for a person with no key) and
+ * never deleting. Key ids come from the caller. Lives under test/ so it never ships in the build.
  */
 export class InMemoryPersonDataKeyStore implements PersonDataKeyStore {
-  readonly rows = new Map<string, StoredDataKey>();
-  private counter = 0;
+  /** Every version, in insertion order. Tests read and edit it directly. */
+  rows: StoredDataKey[] = [];
+  private tombstones = 0;
 
-  findBySubject(_tx: TenantTransaction, subjectId: string): Promise<StoredDataKey | null> {
-    return Promise.resolve(this.rows.get(subjectId) ?? null);
+  findCurrent(_tx: TenantTransaction, subjectId: string): Promise<StoredDataKey | null> {
+    return Promise.resolve(
+      this.rows.find((row) => row.subjectId === subjectId && row.isCurrent) ?? null,
+    );
   }
 
   findByKeyId(_tx: TenantTransaction, keyId: string): Promise<StoredDataKey | null> {
-    return Promise.resolve([...this.rows.values()].find((row) => row.keyId === keyId) ?? null);
+    return Promise.resolve(this.rows.find((row) => row.keyId === keyId) ?? null);
   }
 
-  insertIfAbsent(_tx: TenantTransaction, key: NewDataKey): Promise<boolean> {
-    if (this.rows.has(key.subjectId)) {
+  listLive(_tx: TenantTransaction, subjectId: string): Promise<readonly StoredDataKey[]> {
+    return Promise.resolve(
+      this.rows.filter((row) => row.subjectId === subjectId && row.destroyedAt === null),
+    );
+  }
+
+  insertCurrentIfAbsent(_tx: TenantTransaction, key: NewDataKey): Promise<boolean> {
+    if (this.rows.some((row) => row.subjectId === key.subjectId && row.isCurrent)) {
       return Promise.resolve(false);
     }
-    this.counter += 1;
-    this.rows.set(key.subjectId, {
+    this.rows.push({
       subjectId: key.subjectId,
-      keyId: `00000000-0000-4000-8000-${String(this.counter).padStart(12, '0')}`,
+      keyId: key.keyId,
+      isCurrent: true,
       wrapped: { wrappingKeyId: key.wrappingKeyId, bytes: key.wrappedBytes },
       destroyedAt: null,
     });
     return Promise.resolve(true);
   }
 
-  destroy(_tx: TenantTransaction, subjectId: string): Promise<DestroyResult> {
-    const row = this.rows.get(subjectId);
+  retireCurrent(_tx: TenantTransaction, subjectId: string): Promise<StoredDataKey | null> {
+    const index = this.rows.findIndex(
+      (row) => row.subjectId === subjectId && row.isCurrent && row.destroyedAt === null,
+    );
+    const row = this.rows[index];
     if (row === undefined) {
-      this.counter += 1;
-      const keyId = `00000000-0000-4000-8000-${String(this.counter).padStart(12, '0')}`;
-      this.rows.set(subjectId, { subjectId, keyId, wrapped: null, destroyedAt: new Date(0) });
-      return Promise.resolve({ outcome: 'tombstoned_without_key', keyId });
+      return Promise.resolve(null);
     }
-    if (row.destroyedAt !== null) {
-      return Promise.resolve({ outcome: 'already_destroyed', keyId: null });
+    this.rows[index] = { ...row, isCurrent: false };
+    return Promise.resolve(row);
+  }
+
+  updateWrapped(
+    _tx: TenantTransaction,
+    keyId: string,
+    wrapped: { readonly wrappingKeyId: string; readonly bytes: Uint8Array },
+  ): Promise<boolean> {
+    const index = this.rows.findIndex((row) => row.keyId === keyId && row.destroyedAt === null);
+    const row = this.rows[index];
+    if (row === undefined) {
+      return Promise.resolve(false);
     }
-    this.rows.set(subjectId, { ...row, wrapped: null, destroyedAt: new Date(0) });
-    return Promise.resolve({ outcome: 'destroyed', keyId: row.keyId });
+    this.rows[index] = { ...row, wrapped };
+    return Promise.resolve(true);
+  }
+
+  destroy(_tx: TenantTransaction, subjectId: string): Promise<DestroyResult> {
+    const mine = this.rows.filter((row) => row.subjectId === subjectId);
+    if (mine.length === 0) {
+      this.tombstones += 1;
+      const keyId = `00000000-0000-4000-8000-${String(this.tombstones).padStart(12, '0')}`;
+      this.rows.push({
+        subjectId,
+        keyId,
+        isCurrent: true,
+        wrapped: null,
+        destroyedAt: new Date(0),
+      });
+      return Promise.resolve({ outcome: 'tombstoned_without_key', keyIds: [keyId] });
+    }
+    const keyIds: string[] = [];
+    this.rows = this.rows.map((row) => {
+      if (row.subjectId !== subjectId || row.destroyedAt !== null) {
+        return row;
+      }
+      keyIds.push(row.keyId);
+      return { ...row, wrapped: null, destroyedAt: new Date(0) };
+    });
+    return Promise.resolve({
+      outcome: keyIds.length === 0 ? 'already_destroyed' : 'destroyed',
+      keyIds,
+    });
   }
 }
 

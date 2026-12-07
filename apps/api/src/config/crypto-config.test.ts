@@ -34,7 +34,11 @@ function issuesOf(environment: Record<string, string | undefined>) {
 
 describe('key provider configuration', () => {
   it('defaults to no provider', () => {
-    expect(loadConfig(base).crypto).toEqual({ provider: null, developmentRootKey: null });
+    expect(loadConfig(base).crypto).toEqual({
+      provider: null,
+      developmentRootKey: null,
+      developmentRetiredRootKeys: [],
+    });
   });
 
   it.each(['local', 'demo'])(
@@ -123,5 +127,41 @@ describe('key provider configuration', () => {
     expect(
       loadConfig({ ...base, CRYPTO_KEY_PROVIDER: ' ', CRYPTO_DEV_ROOT_KEY: '' }).crypto.provider,
     ).toBeNull();
+  });
+
+  describe('retired root keys (rotation)', () => {
+    const OLD_1 = randomBytes(32).toString('base64');
+    const OLD_2 = randomBytes(32).toString('base64');
+    const withProvider = {
+      ...base,
+      CRYPTO_KEY_PROVIDER: 'development',
+      CRYPTO_DEV_ROOT_KEY: ROOT_KEY,
+    };
+
+    it('reads a comma-separated list, newest first, ignoring blanks', () => {
+      const config = loadConfig({
+        ...withProvider,
+        CRYPTO_DEV_RETIRED_ROOT_KEYS: ` ${OLD_1}, ${OLD_2},`,
+      });
+
+      expect(
+        config.crypto.developmentRetiredRootKeys.map((key) => Buffer.from(key).toString('base64')),
+      ).toEqual([OLD_1, OLD_2]);
+    });
+
+    it('refuses any bad entry without echoing it', () => {
+      const bad = randomBytes(16).toString('base64');
+      const issues = issuesOf({ ...withProvider, CRYPTO_DEV_RETIRED_ROOT_KEYS: `${OLD_1},${bad}` });
+
+      expect(issues.map((issue) => issue.variable)).toEqual(['CRYPTO_DEV_RETIRED_ROOT_KEYS']);
+      expect(JSON.stringify(issues)).not.toContain(bad);
+      expect(JSON.stringify(issues)).not.toContain(OLD_1);
+    });
+
+    it('refuses retired keys without the development provider', () => {
+      expect(
+        issuesOf({ ...base, CRYPTO_DEV_RETIRED_ROOT_KEYS: OLD_1 }).map((i) => i.variable),
+      ).toEqual(['CRYPTO_DEV_RETIRED_ROOT_KEYS']);
+    });
   });
 });

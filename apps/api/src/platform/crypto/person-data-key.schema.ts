@@ -1,7 +1,9 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   customType,
+  uniqueIndex,
   pgPolicy,
   pgTable,
   primaryKey,
@@ -24,7 +26,11 @@ export const WRAPPED_KEY_MIN_BYTES = 16;
 export const WRAPPED_KEY_MAX_BYTES = 512;
 
 /**
- * One data key per person record, stored wrapped by the key port (D-07 envelope encryption).
+ * Data keys per person record, stored wrapped by the key port (D-07 envelope encryption). A person
+ * has one **current** key and any number of earlier **versions** (`rotate`): new writes seal under
+ * the current key, and a read finds its key by the key id inside the envelope, so old values stay
+ * readable until they are re-sealed. There is no tenant-level key: each person's keys are wrapped
+ * by the deployment's master key, with tenant, person and key id bound in the wrap context.
  * `subject_id` is the opaque id of the person record (`person_record.id` once M11 lands, a signer
  * for the signatures module). There is deliberately no foreign key to it: this table belongs to
  * the platform and must not depend on a module's table.
@@ -38,9 +44,10 @@ export const WRAPPED_KEY_MAX_BYTES = 512;
  * gets nothing.
  *
  * **Crypto-shredding** (PDPL erasure): `PersonDataKeys.destroy` sets `wrapped_key` and
- * `wrapping_key_id` to NULL and stamps `destroyed_at`. The row stays as a tombstone, so an
- * erased person can never be handed a fresh key by accident, and the ciphertexts that named
- * `key_id` become unreadable for good. No row is ever deleted and no other column ever changes.
+ * `wrapping_key_id` to NULL and stamps `destroyed_at` on **every version** of the person. The rows
+ * stay as tombstones, so an erased person can never be handed a fresh key by accident, and the
+ * ciphertexts that named any `key_id` become unreadable for good. No row is ever deleted. A
+ * trigger (migration) makes the tombstone one-way: once `destroyed_at` is set, no column changes.
  */
 export const personDataKey = pgTable(
   'person_data_key',
@@ -55,12 +62,22 @@ export const personDataKey = pgTable(
     wrappingKeyId: text('wrapping_key_id'),
     /** The wrapped data key. NULL once destroyed. */
     wrappedKey: bytea('wrapped_key'),
+    /** The key new values are sealed under. Exactly one row per person is current. */
+    isCurrent: boolean('is_current').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     destroyedAt: timestamp('destroyed_at', { withTimezone: true }),
   },
   (table) => [
-    primaryKey({ name: 'person_data_key_pk', columns: [table.tenantId, table.subjectId] }),
+    primaryKey({
+      name: 'person_data_key_pk',
+      columns: [table.tenantId, table.subjectId, table.keyId],
+    }),
     unique('person_data_key_key_id_uq').on(table.tenantId, table.keyId),
+    // At most one current key per person. A tombstoned person keeps its current row, which is
+    // what stops a new key from being created for them.
+    uniqueIndex('person_data_key_current_uq')
+      .on(table.tenantId, table.subjectId)
+      .where(sql`${table.isCurrent}`),
     check(
       'person_data_key_state',
       sql`(${table.destroyedAt} is null and ${table.wrappedKey} is not null and ${table.wrappingKeyId} is not null)

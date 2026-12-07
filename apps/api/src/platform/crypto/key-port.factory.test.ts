@@ -7,8 +7,13 @@ import { createKeyPort, type KeyPortSettings, UnconfiguredKeyPort } from './key-
 const development: CryptoConfig = {
   provider: 'development',
   developmentRootKey: new Uint8Array(32).fill(4),
+  developmentRetiredRootKeys: [],
 };
-const none: CryptoConfig = { provider: null, developmentRootKey: null };
+const none: CryptoConfig = {
+  provider: null,
+  developmentRootKey: null,
+  developmentRetiredRootKeys: [],
+};
 
 const settings = (
   deploymentProfile: KeyPortSettings['deploymentProfile'],
@@ -44,7 +49,13 @@ describe('createKeyPort', () => {
   it('refuses a development provider without a root key', () => {
     expect(
       reasonOf(() =>
-        createKeyPort(settings('local', { provider: 'development', developmentRootKey: null })),
+        createKeyPort(
+          settings('local', {
+            provider: 'development',
+            developmentRootKey: null,
+            developmentRetiredRootKeys: [],
+          }),
+        ),
       ),
     ).toBe(CRYPTO_ERROR_REASONS.providerNotConfigured);
   });
@@ -60,6 +71,7 @@ describe('createKeyPort', () => {
         () => port.publicKey('seal.t.1'),
         () => port.wrapDataKey(new Uint8Array(32), 'ctx'),
         () => port.unwrapDataKey({ wrappingKeyId: 'x', bytes: new Uint8Array(60) }, 'ctx'),
+        () => port.rewrapDataKey({ wrappingKeyId: 'x', bytes: new Uint8Array(60) }, 'ctx'),
       ]) {
         await expect(call()).rejects.toMatchObject({
           reason: CRYPTO_ERROR_REASONS.providerNotConfigured,
@@ -68,4 +80,18 @@ describe('createKeyPort', () => {
       }
     },
   );
+
+  it('passes the retired roots to the adapter, so keys wrapped before a rotation still unwrap', async () => {
+    const before = createKeyPort(settings('local', development));
+    const wrapped = await before.wrapDataKey(new Uint8Array(32).fill(1), 'ctx');
+    const after = createKeyPort(
+      settings('local', {
+        provider: 'development',
+        developmentRootKey: new Uint8Array(32).fill(9),
+        developmentRetiredRootKeys: [new Uint8Array(32).fill(4)],
+      }),
+    );
+
+    expect(await after.unwrapDataKey(wrapped, 'ctx')).toEqual(new Uint8Array(32).fill(1));
+  });
 });

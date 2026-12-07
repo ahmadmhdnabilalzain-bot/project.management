@@ -52,4 +52,13 @@ export interface KeyPort {
 
   /** Reverses `wrapDataKey`. Rejects with a {@link CryptoError} when the context, the key id or the bytes do not match. */
   unwrapDataKey(wrapped: WrappedDataKey, context: string): Promise<Uint8Array>;
+
+  /**
+   * Master-key rotation (ADR-0012 `rotate`, ADR-0019 D5.3 "new key version, re-wrap lazily"):
+   * returns the same data key wrapped under the provider's **current** wrapping key. A key that is
+   * already wrapped under it comes back unchanged. The plain key never leaves the provider where
+   * the provider can re-wrap internally (a KMS `ReEncrypt`). Fails like `unwrapDataKey`, and fails
+   * with `UNKNOWN_WRAPPING_KEY` once the retired key it needs has been dropped.
+   */
+  rewrapDataKey(wrapped: WrappedDataKey, context: string): Promise<WrappedDataKey>;
 }

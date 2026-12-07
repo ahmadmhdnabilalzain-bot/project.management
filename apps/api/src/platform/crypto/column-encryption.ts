@@ -4,6 +4,8 @@ import { CryptoError } from './crypto.errors.js';
 import { type FieldBinding, openField, parseEnvelope, sealField } from './field-envelope.js';
 import { type PersonDataKeys, wipe } from './person-data-keys.js';
 
+const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export interface EncryptInput {
   /** The person whose key seals the value (`person_record.id`). Created on first use. */
   readonly subjectId: string;
@@ -27,8 +29,8 @@ export interface DecryptInput {
  * stored form; this service decides nothing about who may read.
  *
  * Logs carry identifiers only: operation, table, column, row id and key id. Never plaintext,
- * key material or ciphertext. A failed authentication is logged at `error` (an integrity
- * fault: a tampered or misplaced value) and rethrown unchanged.
+ * key material or ciphertext. Every failure with a crypto reason (malformed envelope, failed
+ * authentication, unknown or destroyed key) is logged at `error` and rethrown unchanged.
  */
 export class ColumnEncryption {
   constructor(
@@ -37,44 +39,44 @@ export class ColumnEncryption {
   ) {}
 
   async encrypt(tx: TenantTransaction, input: EncryptInput): Promise<Uint8Array> {
-    const key = await this.keys.forSubject(tx, input.subjectId);
+    let keyId: string | undefined;
     try {
-      const envelope = sealField({
-        keyId: key.keyId,
-        key: key.material,
-        plaintext: input.plaintext,
-        binding: input.binding,
-      });
-      this.logger.debug(
-        { operation: 'encrypt', ...input.binding, keyId: key.keyId },
-        'Field sealed',
-      );
-      return envelope;
-    } finally {
-      wipe(key);
+      const key = await this.keys.forSubject(tx, input.subjectId);
+      keyId = key.keyId;
+      try {
+        const envelope = sealField({
+          keyId: key.keyId,
+          key: key.material,
+          plaintext: input.plaintext,
+          binding: input.binding,
+        });
+        this.logger.debug({ operation: 'encrypt', ...input.binding, keyId }, 'Field sealed');
+        return envelope;
+      } finally {
+        wipe(key);
+      }
+    } catch (error) {
+      this.logFailure('encrypt', input.binding, keyId, error);
+      throw error;
     }
   }
 
   async decrypt(tx: TenantTransaction, input: DecryptInput): Promise<Uint8Array> {
-    const envelope = parseEnvelope(input.envelope);
-    const key = await this.keys.byKeyId(tx, envelope.keyId);
+    let keyId: string | undefined;
     try {
-      const plaintext = openField({ envelope, key: key.material, binding: input.binding });
-      this.logger.debug(
-        { operation: 'decrypt', ...input.binding, keyId: key.keyId },
-        'Field opened',
-      );
-      return plaintext;
-    } catch (error) {
-      if (error instanceof CryptoError) {
-        this.logger.error(
-          { operation: 'decrypt', ...input.binding, keyId: key.keyId, reason: error.reason },
-          'Field decryption failed',
-        );
+      const envelope = parseEnvelope(input.envelope);
+      keyId = envelope.keyId;
+      const key = await this.keys.byKeyId(tx, envelope.keyId);
+      try {
+        const plaintext = openField({ envelope, key: key.material, binding: input.binding });
+        this.logger.debug({ operation: 'decrypt', ...input.binding, keyId }, 'Field opened');
+        return plaintext;
+      } finally {
+        wipe(key);
       }
+    } catch (error) {
+      this.logFailure('decrypt', input.binding, keyId, error);
       throw error;
-    } finally {
-      wipe(key);
     }
   }
 
@@ -98,5 +100,31 @@ export class ColumnEncryption {
     } finally {
       plaintext.fill(0);
     }
+  }
+
+  /**
+   * A malformed, tampered, misplaced or unreadable value, a missing or destroyed key: each is an
+   * integrity or erasure signal that needs a look, so it is logged at `error` with identifiers
+   * only (operation, table, column, row id, key id, reason), then rethrown by the caller. The
+   * key id comes from stored bytes, so it is logged only when it has the shape of one.
+   */
+  private logFailure(
+    operation: 'encrypt' | 'decrypt',
+    binding: FieldBinding,
+    keyId: string | undefined,
+    error: unknown,
+  ): void {
+    if (!(error instanceof CryptoError)) {
+      return;
+    }
+    this.logger.error(
+      {
+        operation,
+        ...binding,
+        ...(keyId !== undefined && UUID_SHAPE.test(keyId) ? { keyId } : {}),
+        reason: error.reason,
+      },
+      'Field encryption failed',
+    );
   }
 }

@@ -1,5 +1,5 @@
 {
-  "id": "2d35b971-9740-4f2a-8b56-a4cddabe5b2f",
+  "id": "b08a4015-92f8-4362-b52a-a7c5da917963",
   "prevId": "630f2155-ce44-4524-8792-215376ac1c6e",
   "version": "7",
   "dialect": "postgresql",
@@ -3281,6 +3281,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "is_current": {
+          "name": "is_current",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3295,7 +3302,30 @@
           "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "person_data_key_current_uq": {
+          "name": "person_data_key_current_uq",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "subject_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"person_data_key\".\"is_current\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "person_data_key_tenant_id_tenants_id_fk": {
           "name": "person_data_key_tenant_id_tenants_id_fk",
@@ -3316,7 +3346,8 @@
           "name": "person_data_key_pk",
           "columns": [
             "tenant_id",
-            "subject_id"
+            "subject_id",
+            "key_id"
           ]
         }
       },

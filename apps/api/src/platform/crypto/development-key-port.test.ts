@@ -136,3 +136,57 @@ describe('DevelopmentKeyPort data-key wrapping', () => {
     );
   });
 });
+
+describe('DevelopmentKeyPort master-key rotation (key ring)', () => {
+  const retired = new DevelopmentKeyPort(rootKey(1));
+
+  it('wraps under the current root and unwraps a key wrapped under a retired one', async () => {
+    const wrappedOld = await retired.wrapDataKey(DATA_KEY, CONTEXT);
+    const rotated = new DevelopmentKeyPort(rootKey(2), [rootKey(1)]);
+
+    expect(await rotated.unwrapDataKey(wrappedOld, CONTEXT)).toEqual(DATA_KEY);
+    expect((await rotated.wrapDataKey(DATA_KEY, CONTEXT)).wrappingKeyId).toBe(
+      rotated.wrappingKeyId,
+    );
+    expect(rotated.wrappingKeyId).not.toBe(retired.wrappingKeyId);
+  });
+
+  it('rewraps a retired-root key under the current root, keeping the same data key and owner', async () => {
+    const wrappedOld = await retired.wrapDataKey(DATA_KEY, CONTEXT);
+    const rotated = new DevelopmentKeyPort(rootKey(2), [rootKey(1)]);
+
+    const rewrapped = await rotated.rewrapDataKey(wrappedOld, CONTEXT);
+
+    expect(rewrapped.wrappingKeyId).toBe(rotated.wrappingKeyId);
+    expect(await rotated.unwrapDataKey(rewrapped, CONTEXT)).toEqual(DATA_KEY);
+    expect(await reasonOf(rotated.unwrapDataKey(rewrapped, `${CONTEXT}x`))).toBe(
+      CRYPTO_ERROR_REASONS.unwrapFailed,
+    );
+    // Once re-wrapped, the retired root is no longer needed.
+    expect(await new DevelopmentKeyPort(rootKey(2)).unwrapDataKey(rewrapped, CONTEXT)).toEqual(
+      DATA_KEY,
+    );
+  });
+
+  it('returns a key already under the current root unchanged, but still authenticates it', async () => {
+    const current = new DevelopmentKeyPort(rootKey(2), [rootKey(1)]);
+    const wrapped = await current.wrapDataKey(DATA_KEY, CONTEXT);
+
+    expect(await current.rewrapDataKey(wrapped, CONTEXT)).toBe(wrapped);
+    expect(await reasonOf(current.rewrapDataKey(wrapped, `${CONTEXT}x`))).toBe(
+      CRYPTO_ERROR_REASONS.unwrapFailed,
+    );
+  });
+
+  it('fails with UNKNOWN_WRAPPING_KEY once the retired root is dropped before a rewrap', async () => {
+    const wrappedOld = await retired.wrapDataKey(DATA_KEY, CONTEXT);
+
+    expect(
+      await reasonOf(new DevelopmentKeyPort(rootKey(2)).rewrapDataKey(wrappedOld, CONTEXT)),
+    ).toBe(CRYPTO_ERROR_REASONS.unknownWrappingKey);
+  });
+
+  it('refuses a retired root that is not 32 bytes', () => {
+    expect(() => new DevelopmentKeyPort(rootKey(2), [new Uint8Array(8)])).toThrow(CryptoError);
+  });
+});

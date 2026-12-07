@@ -28,27 +28,42 @@ const SIGN_DOMAIN = 'pm.key-port.dev.sign.v1';
  *
  * A data key is wrapped with AES-256-GCM under the derived wrapping key, a fresh random nonce
  * and the owner `context` as authenticated data.
+ *
+ * **Key ring (master-key rotation).** The adapter holds the current root and any number of
+ * retired roots. Each root has its own wrapping key and fingerprint (`wrappingKeyId`). Wrapping
+ * always uses the current root. Unwrapping accepts any root in the ring, found by the id stored
+ * with the wrapped key, and `rewrapDataKey` moves a key to the current root. Signing keys derive
+ * from the current root, so rotating the root changes what `publicKey(keyRef)` returns for a
+ * name: that is acceptable for this development adapter only, because signature verification
+ * reads the public keys stored when each key was created, never this adapter.
  */
 export class DevelopmentKeyPort implements KeyPort {
   readonly providerId = 'development';
 
-  /** A fingerprint of the root key: loggable, and stored with each wrapped key to spot a root-key mix-up. */
+  /** A fingerprint of the current root key: loggable, and stored with each wrapped key to find its root again. */
   readonly wrappingKeyId: string;
 
-  private readonly wrappingKey: Uint8Array;
+  private readonly wrappingKeys = new Map<string, Uint8Array>();
 
+  /**
+   * @param rootKey the current root, used to wrap and to sign
+   * @param retiredRootKeys earlier roots, kept only so data keys wrapped under them still unwrap
+   */
   constructor(
     private readonly rootKey: Uint8Array,
+    retiredRootKeys: readonly Uint8Array[] = [],
     private readonly randomBytes: (size: number) => Uint8Array = nodeRandomBytes,
   ) {
-    if (rootKey.length !== DEVELOPMENT_ROOT_KEY_BYTES) {
-      throw new CryptoError(
-        CRYPTO_ERROR_REASONS.invalidDataKey,
-        `The development root key must be ${String(DEVELOPMENT_ROOT_KEY_BYTES)} bytes.`,
-      );
+    for (const root of [rootKey, ...retiredRootKeys]) {
+      if (root.length !== DEVELOPMENT_ROOT_KEY_BYTES) {
+        throw new CryptoError(
+          CRYPTO_ERROR_REASONS.invalidDataKey,
+          `A development root key must be ${String(DEVELOPMENT_ROOT_KEY_BYTES)} bytes.`,
+        );
+      }
+      this.wrappingKeys.set(rootFingerprint(root), deriveKey(root, WRAP_DOMAIN, AES_KEY_BYTES));
     }
-    this.wrappingKeyId = `dev:${createHash('sha256').update(rootKey).digest('hex').slice(0, 16)}`;
-    this.wrappingKey = this.derive(WRAP_DOMAIN, AES_KEY_BYTES);
+    this.wrappingKeyId = rootFingerprint(rootKey);
   }
 
   sign(keyRef: KeyRef, message: Uint8Array): Promise<Uint8Array> {
@@ -67,10 +82,10 @@ export class DevelopmentKeyPort implements KeyPort {
     }
     const nonce = this.randomBytes(GCM_NONCE_BYTES);
     const { ciphertext, tag } = aesGcmSeal(
-      this.wrappingKey,
+      this.currentWrappingKey(),
       nonce,
       dataKey,
-      this.wrapAssociatedData(context),
+      this.wrapAssociatedData(this.wrappingKeyId, context),
     );
     const bytes = new Uint8Array(nonce.length + ciphertext.length + tag.length);
     bytes.set(nonce, 0);
@@ -80,7 +95,8 @@ export class DevelopmentKeyPort implements KeyPort {
   }
 
   unwrapDataKey(wrapped: WrappedDataKey, context: string): Promise<Uint8Array> {
-    if (wrapped.wrappingKeyId !== this.wrappingKeyId) {
+    const wrappingKey = this.wrappingKeys.get(wrapped.wrappingKeyId);
+    if (wrappingKey === undefined) {
       return Promise.reject(
         new CryptoError(
           CRYPTO_ERROR_REASONS.unknownWrappingKey,
@@ -99,7 +115,12 @@ export class DevelopmentKeyPort implements KeyPort {
     const tag = wrapped.bytes.subarray(GCM_NONCE_BYTES + AES_KEY_BYTES);
     try {
       return Promise.resolve(
-        aesGcmOpen(this.wrappingKey, nonce, { ciphertext, tag }, this.wrapAssociatedData(context)),
+        aesGcmOpen(
+          wrappingKey,
+          nonce,
+          { ciphertext, tag },
+          this.wrapAssociatedData(wrapped.wrappingKeyId, context),
+        ),
       );
     } catch (error) {
       return Promise.reject(
@@ -112,8 +133,34 @@ export class DevelopmentKeyPort implements KeyPort {
     }
   }
 
-  private wrapAssociatedData(context: string): Uint8Array {
-    return encodeLengthPrefixed([WRAP_DOMAIN, this.wrappingKeyId, context]);
+  async rewrapDataKey(wrapped: WrappedDataKey, context: string): Promise<WrappedDataKey> {
+    if (wrapped.wrappingKeyId === this.wrappingKeyId) {
+      // Still authenticate it, so a tampered key is never reported as "already current".
+      const plain = await this.unwrapDataKey(wrapped, context);
+      plain.fill(0);
+      return wrapped;
+    }
+    const plain = await this.unwrapDataKey(wrapped, context);
+    try {
+      return await this.wrapDataKey(plain, context);
+    } finally {
+      plain.fill(0);
+    }
+  }
+
+  private currentWrappingKey(): Uint8Array {
+    const key = this.wrappingKeys.get(this.wrappingKeyId);
+    if (key === undefined) {
+      throw new CryptoError(
+        CRYPTO_ERROR_REASONS.storageInvariant,
+        'The current wrapping key is missing.',
+      );
+    }
+    return key;
+  }
+
+  private wrapAssociatedData(wrappingKeyId: string, context: string): Uint8Array {
+    return encodeLengthPrefixed([WRAP_DOMAIN, wrappingKeyId, context]);
   }
 
   private signingSeed(keyRef: KeyRef): Uint8Array {
@@ -123,10 +170,14 @@ export class DevelopmentKeyPort implements KeyPort {
         'A key reference is 1 to 128 lower-case letters, digits, dots, colons, underscores or hyphens.',
       );
     }
-    return this.derive(`${SIGN_DOMAIN}:${keyRef}`, ED25519_SEED_BYTES);
+    return deriveKey(this.rootKey, `${SIGN_DOMAIN}:${keyRef}`, ED25519_SEED_BYTES);
   }
+}
 
-  private derive(info: string, length: number): Uint8Array {
-    return new Uint8Array(hkdfSync('sha256', this.rootKey, new Uint8Array(0), info, length));
-  }
+function rootFingerprint(root: Uint8Array): string {
+  return `dev:${createHash('sha256').update(root).digest('hex').slice(0, 16)}`;
+}
+
+function deriveKey(root: Uint8Array, info: string, length: number): Uint8Array {
+  return new Uint8Array(hkdfSync('sha256', root, new Uint8Array(0), info, length));
 }

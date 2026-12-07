@@ -184,4 +184,159 @@ describe('ColumnEncryption', () => {
     expect(logged).toContain(key.keyId);
     expect(calls.length).toBeGreaterThan(0);
   });
+
+  describe('error logging (identifiers only)', () => {
+    function withErrorSpy() {
+      const store = new InMemoryPersonDataKeyStore();
+      const error = vi.fn();
+      const quiet = { info: vi.fn(), debug: vi.fn() };
+      const keys = new PersonDataKeys(
+        new DevelopmentKeyPort(new Uint8Array(32).fill(5)),
+        store,
+        quiet,
+      );
+      return {
+        encryption: new ColumnEncryption(keys, { debug: vi.fn(), error }),
+        keys,
+        error,
+        tx: transactionForTenant(TENANT),
+      };
+    }
+    const lastLogged = (error: ReturnType<typeof vi.fn>): Record<string, unknown> =>
+      (error.mock.calls.at(-1)?.[0] ?? {}) as Record<string, unknown>;
+
+    it('logs a malformed envelope at error with the binding and the reason, never the bytes', async () => {
+      const { encryption, error, tx } = withErrorSpy();
+      const junk = new Uint8Array([1, 200, 7, 7, 7]);
+
+      expect(await reasonOf(encryption.decrypt(tx, { envelope: junk, binding: BINDING }))).toBe(
+        CRYPTO_ERROR_REASONS.envelopeMalformed,
+      );
+
+      expect(lastLogged(error)).toMatchObject({
+        operation: 'decrypt',
+        ...BINDING,
+        reason: CRYPTO_ERROR_REASONS.envelopeMalformed,
+      });
+      expect(JSON.stringify(error.mock.calls)).not.toContain(Buffer.from(junk).toString('hex'));
+    });
+
+    it('logs an unsupported version at error', async () => {
+      const { encryption, error, tx } = withErrorSpy();
+      const stored = await encryption.encryptText(tx, {
+        subjectId: PERSON,
+        text: SECRET,
+        binding: BINDING,
+      });
+      const future = stored.slice();
+      future[0] = 2;
+
+      await reasonOf(encryption.decrypt(tx, { envelope: future, binding: BINDING }));
+
+      expect(lastLogged(error)).toMatchObject({
+        reason: CRYPTO_ERROR_REASONS.envelopeUnsupportedVersion,
+      });
+    });
+
+    it('logs DATA_KEY_NOT_FOUND with the key id the envelope named', async () => {
+      const writer = withErrorSpy();
+      const stored = await writer.encryption.encryptText(writer.tx, {
+        subjectId: PERSON,
+        text: SECRET,
+        binding: BINDING,
+      });
+      const reader = withErrorSpy();
+
+      await reasonOf(reader.encryption.decrypt(reader.tx, { envelope: stored, binding: BINDING }));
+
+      expect(lastLogged(reader.error)).toMatchObject({
+        reason: CRYPTO_ERROR_REASONS.dataKeyNotFound,
+      });
+      expect(String(lastLogged(reader.error)['keyId'])).toMatch(/^[0-9a-f-]{36}$/);
+    });
+
+    it('logs DATA_KEY_DESTROYED on a read after erasure, and on a write for an erased person', async () => {
+      const { encryption, keys, error, tx } = withErrorSpy();
+      const stored = await encryption.encryptText(tx, {
+        subjectId: PERSON,
+        text: SECRET,
+        binding: BINDING,
+      });
+      await keys.destroy(tx, PERSON);
+
+      await reasonOf(encryption.decrypt(tx, { envelope: stored, binding: BINDING }));
+      expect(lastLogged(error)).toMatchObject({
+        operation: 'decrypt',
+        reason: CRYPTO_ERROR_REASONS.dataKeyDestroyed,
+      });
+
+      await reasonOf(
+        encryption.encryptText(tx, { subjectId: PERSON, text: SECRET, binding: BINDING }),
+      );
+      expect(lastLogged(error)).toMatchObject({
+        operation: 'encrypt',
+        reason: CRYPTO_ERROR_REASONS.dataKeyDestroyed,
+      });
+      expect(JSON.stringify(error.mock.calls)).not.toContain(SECRET);
+    });
+
+    it('does not log a garbled key id from a tampered envelope', async () => {
+      const { encryption, error, tx } = withErrorSpy();
+      const stored = await encryption.encryptText(tx, {
+        subjectId: PERSON,
+        text: SECRET,
+        binding: BINDING,
+      });
+      const tampered = stored.slice();
+      tampered[2] = 0x7b; // a brace in the key id: log-injection shaped
+
+      await reasonOf(encryption.decrypt(tx, { envelope: tampered, binding: BINDING }));
+
+      expect(lastLogged(error)).not.toHaveProperty('keyId');
+    });
+  });
+
+  describe('after a data-key rotation', () => {
+    it('reads values sealed under the old version, seals new ones under the new version', async () => {
+      const { encryption, keys, tx } = setup();
+      const old = await encryption.encryptText(tx, {
+        subjectId: PERSON,
+        text: 'before',
+        binding: BINDING,
+      });
+
+      const { keyId } = await keys.rotate(tx, PERSON);
+      const fresh = await encryption.encryptText(tx, {
+        subjectId: PERSON,
+        text: 'after',
+        binding: { ...BINDING, rowId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd' },
+      });
+
+      expect(await encryption.decryptText(tx, { envelope: old, binding: BINDING })).toBe('before');
+      expect(
+        await encryption.decryptText(tx, {
+          envelope: fresh,
+          binding: { ...BINDING, rowId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd' },
+        }),
+      ).toBe('after');
+      expect(new TextDecoder().decode(fresh.subarray(2, 38))).toBe(keyId);
+      expect(new TextDecoder().decode(old.subarray(2, 38))).not.toBe(keyId);
+    });
+
+    it('erasure makes values from every version unreadable', async () => {
+      const { encryption, keys, tx } = setup();
+      const old = await encryption.encryptText(tx, {
+        subjectId: PERSON,
+        text: 'before',
+        binding: BINDING,
+      });
+      await keys.rotate(tx, PERSON);
+
+      await keys.destroy(tx, PERSON);
+
+      expect(await reasonOf(encryption.decrypt(tx, { envelope: old, binding: BINDING }))).toBe(
+        CRYPTO_ERROR_REASONS.dataKeyDestroyed,
+      );
+    });
+  });
 });

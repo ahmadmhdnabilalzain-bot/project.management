@@ -17,6 +17,9 @@ export interface KeyPortSettings {
 export class UnconfiguredKeyPort implements KeyPort {
   readonly providerId = 'unconfigured';
 
+  rewrapDataKey(_wrapped: WrappedDataKey, _context: string): Promise<WrappedDataKey> {
+    return Promise.reject(notConfigured());
+  }
   sign(_keyRef: KeyRef, _message: Uint8Array): Promise<Uint8Array> {
     return Promise.reject(notConfigured());
   }
@@ -45,7 +48,11 @@ function notConfigured(): CryptoError {
  * same fail-closed pattern as the `DEPLOYMENT_PROFILE` check in `app-config.ts`.
  */
 export function createKeyPort(settings: KeyPortSettings): KeyPort {
-  const { provider, developmentRootKey } = settings.crypto;
+  const {
+    provider,
+    developmentRootKey,
+    developmentRetiredRootKeys: retiredRootKeys,
+  } = settings.crypto;
   if (provider === null) {
     return new UnconfiguredKeyPort();
   }
@@ -61,5 +68,5 @@ export function createKeyPort(settings: KeyPortSettings): KeyPort {
       'The development key provider needs CRYPTO_DEV_ROOT_KEY.',
     );
   }
-  return new DevelopmentKeyPort(developmentRootKey);
+  return new DevelopmentKeyPort(developmentRootKey, retiredRootKeys);
 }
