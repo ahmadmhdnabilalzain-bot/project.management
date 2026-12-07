@@ -4,6 +4,8 @@ export {
   type InspectionFilter,
   type InspectionInvolvement,
   inspectionVisibility,
+  inspectionVisibilityWithin,
+  type InspectionScope,
   type InspectionVisibility,
   visibleInspections,
 } from './inspection-visibility.js';

@@ -4,6 +4,7 @@ import {
   type InspectionCaller,
   type InspectionInvolvement,
   inspectionVisibility,
+  inspectionVisibilityWithin,
   visibleInspections,
 } from './inspection-visibility.js';
 
@@ -18,6 +19,8 @@ const request: InspectionInvolvement = {
   counterpartOrgId: CONSULTANT,
   packageOrgId: SUBCONTRACTOR,
 };
+
+const ALLOWED = { canView: true, inScope: true } as const;
 
 const caller = (organisationId: string, clientSide = false): InspectionCaller => ({
   organisationId,
@@ -67,7 +70,7 @@ describe('inspection visibility (the party matrix)', () => {
         [request.ownerOrgId, request.counterpartOrgId, request.packageOrgId].includes(
           filter.involvedOrgId,
         );
-      expect(canSeeInspection(who, request)).toBe(viaFilter);
+      expect(canSeeInspection(ALLOWED, who, request)).toBe(viaFilter);
     }
   });
 
@@ -77,5 +80,43 @@ describe('inspection visibility (the party matrix)', () => {
       seesEveryRowStatus: false,
     });
     expect(visibleInspections(caller(DEVELOPER, true)).seesEveryRowStatus).toBe(true);
+  });
+
+  describe('as a narrowing filter ANDed with canView and withScope', () => {
+    it('shows_nothing_to_a_user_of_an_involved_organisation_who_is_outside_the_zone_scope', () => {
+      const outsideZone = { canView: true, inScope: false } as const;
+      expect(inspectionVisibilityWithin(outsideZone, caller(CONTRACTOR), request)).toBe('hidden');
+      expect(canSeeInspection(outsideZone, caller(CONTRACTOR), request)).toBe(false);
+    });
+
+    it('shows_nothing_without_the_view_permission_even_to_an_involved_organisation', () => {
+      const noPermission = { canView: false, inScope: true } as const;
+      expect(inspectionVisibilityWithin(noPermission, caller(CONSULTANT), request)).toBe('hidden');
+    });
+
+    it('shows_nothing_to_the_client_side_outside_its_scope_or_without_permission', () => {
+      expect(
+        inspectionVisibilityWithin(
+          { canView: true, inScope: false },
+          caller(DEVELOPER, true),
+          request,
+        ),
+      ).toBe('hidden');
+      expect(
+        inspectionVisibilityWithin(
+          { canView: false, inScope: true },
+          caller(DEVELOPER, true),
+          request,
+        ),
+      ).toBe('hidden');
+    });
+
+    it('passes_the_organisation_answer_through_when_permission_and_scope_allow', () => {
+      expect(inspectionVisibilityWithin(ALLOWED, caller(CONTRACTOR), request)).toBe('full');
+      expect(inspectionVisibilityWithin(ALLOWED, caller(DEVELOPER, true), request)).toBe(
+        'status_and_result',
+      );
+      expect(inspectionVisibilityWithin(ALLOWED, caller(OTHER_SUB), request)).toBe('hidden');
+    });
   });
 });
