@@ -38,13 +38,14 @@ build: ## Build every package and app
 lint-md: ## Lint markdown with markdownlint-cli2
 	npx --yes markdownlint-cli2@$(MARKDOWNLINT_CLI2_VERSION)
 
-governance: ## Run governance unit tests, the docs checker, the permission catalogue, traceability and Postgres pin checks
+governance: ## Run governance unit tests, the docs checker, the permission catalogue, traceability, Postgres pin and demo seed checks
 	python3 -m unittest discover -s scripts/tests -v
 	python3 scripts/check_governance.py
 	python3 scripts/check_permission_catalogue.py
 	python3 scripts/gen_permission_catalogue.py --check
 	python3 scripts/sync_traceability.py --check
 	python3 scripts/check_postgres_pin.py
+	python3 scripts/check_demo_seed.py
 
 lint-workflows: ## Lint workflows with actionlint and zizmor (skipped if not installed)
 	@if command -v actionlint >/dev/null 2>&1; then \
