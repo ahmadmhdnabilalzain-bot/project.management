@@ -1,5 +1,5 @@
 {
-  "id": "e1c5ee8d-a457-4b60-b7ca-7afed9cae3d2",
+  "id": "472b66b8-03f7-4b4c-94fe-e228dcb01b4b",
   "prevId": "e89ad9c1-eac2-41a0-99ea-674008ee31a6",
   "version": "7",
   "dialect": "postgresql",
@@ -387,14 +387,16 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "outbox_event_project_id_projects_id_fk": {
-          "name": "outbox_event_project_id_projects_id_fk",
+        "outbox_event_tenant_project_fk": {
+          "name": "outbox_event_tenant_project_fk",
           "tableFrom": "outbox_event",
           "tableTo": "projects",
           "columnsFrom": [
+            "tenant_id",
             "project_id"
           ],
           "columnsTo": [
+            "tenant_id",
             "id"
           ],
           "onDelete": "restrict",
@@ -425,11 +427,10 @@
         "tenant_isolation": {
           "name": "tenant_isolation",
           "as": "PERMISSIVE",
-          "for": "ALL",
+          "for": "INSERT",
           "to": [
             "pm_app"
           ],
-          "using": "\"outbox_event\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid",
           "withCheck": "\"outbox_event\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid"
         },
         "relay_select": {
@@ -548,7 +549,16 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "projects_tenant_id_id_uq": {
+          "name": "projects_tenant_id_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      },
       "policies": {
         "tenant_isolation": {
           "name": "tenant_isolation",

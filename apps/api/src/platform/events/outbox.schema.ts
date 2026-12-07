@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   check,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -33,7 +34,7 @@ export const outboxEvent = pgTable(
     tenantId: uuid('tenant_id')
       .notNull()
       .references(() => tenants.id, { onDelete: 'restrict' }),
-    projectId: uuid('project_id').references(() => projects.id, { onDelete: 'restrict' }),
+    projectId: uuid('project_id'),
     eventType: text('event_type').notNull(),
     aggregateType: text('aggregate_type').notNull(),
     aggregateId: uuid('aggregate_id').notNull(),
@@ -55,6 +56,12 @@ export const outboxEvent = pgTable(
     quarantinedAt: timestamp('quarantined_at', { withTimezone: true }),
   },
   (table) => [
+    // Composite FK: the project must belong to the same tenant. (MATCH SIMPLE: not checked when project_id is null.)
+    foreignKey({
+      name: 'outbox_event_tenant_project_fk',
+      columns: [table.tenantId, table.projectId],
+      foreignColumns: [projects.tenantId, projects.id],
+    }).onDelete('restrict'),
     unique('outbox_event_seq_uq').on(table.seq),
     unique('outbox_event_one_per_change').on(
       table.aggregateType,
@@ -88,11 +95,11 @@ export const outboxEvent = pgTable(
     index('outbox_event_project_id_idx')
       .on(table.projectId)
       .where(sql`${table.projectId} is not null`),
-    // Producers (runtime role): rows for the bound tenant only. One equality, no OR.
+    // Producers (runtime role) may only INSERT, for the bound tenant. One equality, no OR.
+    // No SELECT, UPDATE or DELETE policy or grant exists for pm_app.
     pgPolicy('tenant_isolation', {
-      for: 'all',
+      for: 'insert',
       to: 'pm_app',
-      using: sql`${table.tenantId} = ${currentTenantId}`,
       withCheck: sql`${table.tenantId} = ${currentTenantId}`,
     }),
     // Relay role: reads and leases every tenant's rows. Its reach is this table only (no other grant).

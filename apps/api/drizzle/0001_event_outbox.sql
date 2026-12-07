@@ -61,7 +61,8 @@ ALTER TABLE "outbox_event" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "outbox_event" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "inbox_event" ADD CONSTRAINT "inbox_event_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "outbox_event" ADD CONSTRAINT "outbox_event_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "outbox_event" ADD CONSTRAINT "outbox_event_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "projects" ADD CONSTRAINT "projects_tenant_id_id_uq" UNIQUE("tenant_id","id");--> statement-breakpoint
+ALTER TABLE "outbox_event" ADD CONSTRAINT "outbox_event_tenant_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "inbox_event_tenant_id_idx" ON "inbox_event" USING btree ("tenant_id");--> statement-breakpoint
 CREATE INDEX "inbox_event_processed_at_idx" ON "inbox_event" USING btree ("processed_at");--> statement-breakpoint
 CREATE INDEX "outbox_event_unpublished_idx" ON "outbox_event" USING btree ("seq") WHERE "outbox_event"."published_at" is null and "outbox_event"."quarantined_at" is null;--> statement-breakpoint
@@ -70,7 +71,7 @@ CREATE INDEX "outbox_event_published_at_idx" ON "outbox_event" USING btree ("pub
 CREATE INDEX "outbox_event_tenant_id_idx" ON "outbox_event" USING btree ("tenant_id");--> statement-breakpoint
 CREATE INDEX "outbox_event_project_id_idx" ON "outbox_event" USING btree ("project_id") WHERE "outbox_event"."project_id" is not null;--> statement-breakpoint
 CREATE POLICY "tenant_isolation" ON "inbox_event" AS PERMISSIVE FOR ALL TO "pm_app" USING ("inbox_event"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK ("inbox_event"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "tenant_isolation" ON "outbox_event" AS PERMISSIVE FOR ALL TO "pm_app" USING ("outbox_event"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK ("outbox_event"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "outbox_event" AS PERMISSIVE FOR INSERT TO "pm_app" WITH CHECK ("outbox_event"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "relay_select" ON "outbox_event" AS PERMISSIVE FOR SELECT TO "pm_relay" USING (true);--> statement-breakpoint
 CREATE POLICY "relay_update" ON "outbox_event" AS PERMISSIVE FOR UPDATE TO "pm_relay" USING (true) WITH CHECK (true);
 --> statement-breakpoint

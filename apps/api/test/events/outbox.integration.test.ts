@@ -158,6 +158,49 @@ describe('emit is atomic with the business change (ET-01)', () => {
   });
 });
 
+describe('outbox_event project reference stays inside the tenant', () => {
+  it('refuses an event under tenant A that names a tenant B project, and writes no row', async () => {
+    const { rows } = await postgres.adminPool.query<{ id: string }>(
+      `insert into projects (tenant_id, name) values ($1, 'B / Foreign') returning id`,
+      [TENANT_B],
+    );
+    const foreignProjectId = rows[0]?.id ?? '';
+    const before = await outboxCount();
+
+    const attempt = database.withTenant(TENANT_A, (tx) =>
+      outbox.emit(tx, workflowClosedV1, {
+        aggregateId: crypto.randomUUID(),
+        aggregateVersion: 1,
+        payload: payload(),
+        actor: { type: 'system' },
+        projectId: foreignProjectId,
+      }),
+    );
+
+    expect(await failureMessage(attempt)).toMatch(/outbox_event_tenant_project_fk/);
+    expect(await outboxCount()).toBe(before);
+  });
+
+  it('accepts a project of the same tenant', async () => {
+    const { rows } = await postgres.adminPool.query<{ id: string }>(
+      `insert into projects (tenant_id, name) values ($1, 'A / Own') returning id`,
+      [TENANT_A],
+    );
+
+    await expect(
+      database.withTenant(TENANT_A, (tx) =>
+        outbox.emit(tx, workflowClosedV1, {
+          aggregateId: crypto.randomUUID(),
+          aggregateVersion: 1,
+          payload: payload(),
+          actor: { type: 'system' },
+          projectId: rows[0]?.id ?? '',
+        }),
+      ),
+    ).resolves.toBeTypeOf('string');
+  });
+});
+
 describe('outbox_event access with the real roles (ET-02, ET-03)', () => {
   it('pm_app cannot insert a row for another tenant', async () => {
     const attempt = database.withTenant(TENANT_A, (tx) =>

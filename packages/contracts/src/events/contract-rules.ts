@@ -15,6 +15,7 @@ export interface ContractViolation {
     | 'missing-sensitivity'
     | 'sensitivity-too-high'
     | 'unbounded-string'
+    | 'unconstrained-type'
     | 'denied-field-name'
     | 'money-field'
     | 'envelope-field'
@@ -28,8 +29,10 @@ const DENIED_WORDS: ReadonlySet<string> = new Set([
   'passport',
   'iban',
   'wage',
+  'salary',
   'dob',
   'phone',
+  'mobile',
   'email',
   'name',
   'address',
@@ -77,6 +80,16 @@ interface SchemaDef {
   readonly type: string;
   readonly innerType?: SchemaLike;
   readonly element?: SchemaLike;
+  readonly options?: readonly SchemaLike[];
+  readonly left?: SchemaLike;
+  readonly right?: SchemaLike;
+  readonly keyType?: SchemaLike;
+  readonly valueType?: SchemaLike;
+  readonly items?: readonly SchemaLike[];
+  readonly rest?: SchemaLike | null;
+  readonly in?: SchemaLike;
+  readonly out?: SchemaLike;
+  readonly getter?: () => SchemaLike;
   readonly shape?: Readonly<Record<string, SchemaLike>>;
   readonly catchall?: SchemaLike;
   readonly format?: string;
@@ -84,7 +97,17 @@ interface SchemaDef {
 
 const defOf = (schema: SchemaLike): SchemaDef => schema.def;
 
-const WRAPPER_TYPES: ReadonlySet<string> = new Set(['optional', 'nullable', 'default', 'readonly']);
+/** Types that wrap exactly one inner schema and add no data of their own. */
+const WRAPPER_TYPES: ReadonlySet<string> = new Set([
+  'optional',
+  'nullable',
+  'default',
+  'prefault',
+  'nonoptional',
+  'readonly',
+  'catch',
+]);
+const UNCONSTRAINED_TYPES: ReadonlySet<string> = new Set(['any', 'unknown']);
 
 /** Splits `workerId`, `worker_id` and `worker-id` into lowercase words. */
 function wordsOf(name: string): string[] {
@@ -93,17 +116,6 @@ function wordsOf(name: string): string[] {
     .split(/[\s_-]+/)
     .filter((word) => word !== '')
     .map((word) => word.toLowerCase());
-}
-
-function unwrap(schema: SchemaLike): SchemaLike {
-  let current = schema;
-  for (;;) {
-    const def = defOf(current);
-    if (!WRAPPER_TYPES.has(def.type) || def.innerType === undefined) {
-      return current;
-    }
-    current = def.innerType;
-  }
 }
 
 /** The sensitivity annotation, looked up on the field and then on each wrapped schema. */
@@ -160,80 +172,141 @@ function isPersonPointing(name: string): boolean {
   );
 }
 
-function collectFields(
-  schema: SchemaLike,
-  prefix: string,
-  out: { path: string; name: string; schema: SchemaLike }[],
+/** What the walker collects while it descends through every schema node. */
+interface WalkState {
+  readonly contract: string;
+  readonly violations: ContractViolation[];
+  readonly fieldNames: string[];
+  readonly seen: Set<SchemaLike>;
+}
+
+function report(
+  state: WalkState,
+  path: string,
+  rule: ContractViolation['rule'],
+  detail: string,
 ): void {
-  const base = unwrap(schema);
-  const def = defOf(base);
-  if (def.type === 'array' && def.element !== undefined) {
-    collectFields(def.element, prefix, out);
-    return;
+  state.violations.push({ contract: state.contract, path, rule, detail });
+}
+
+/** The child schemas of a node, with the path segment each adds. */
+function childrenOf(def: SchemaDef): { schema: SchemaLike; segment: string }[] {
+  const children: { schema: SchemaLike; segment: string }[] = [];
+  const add = (schema: SchemaLike | null | undefined, segment: string): void => {
+    if (schema !== undefined && schema !== null) {
+      children.push({ schema, segment });
+    }
+  };
+  if (WRAPPER_TYPES.has(def.type)) {
+    add(def.innerType, '');
   }
-  if (def.type !== 'object' || def.shape === undefined) {
-    return;
+  add(def.element, '[]');
+  (def.options ?? []).forEach((option, index) => {
+    add(option, `|${String(index)}`);
+  });
+  add(def.left, '&0');
+  add(def.right, '&1');
+  add(def.keyType, '{key}');
+  add(def.valueType, '{value}');
+  (def.items ?? []).forEach((item, index) => {
+    add(item, `[${String(index)}]`);
+  });
+  add(def.rest, '[...]');
+  add(def.in, '|in');
+  add(def.out, '|out');
+  if (def.type === 'lazy' && def.getter !== undefined) {
+    add(def.getter(), '(lazy)');
   }
-  for (const [name, field] of Object.entries(def.shape)) {
-    const path = prefix === '' ? name : `${prefix}.${name}`;
-    out.push({ path, name, schema: field });
-    collectFields(field, path, out);
+  return children;
+}
+
+function checkObjectFields(def: SchemaDef, path: string, state: WalkState): void {
+  if (def.catchall === undefined || defOf(def.catchall).type !== 'never') {
+    report(
+      state,
+      path,
+      'payload-not-strict',
+      'an object must reject unknown fields (z.strictObject)',
+    );
+  }
+  for (const [name, field] of Object.entries(def.shape ?? {})) {
+    const fieldPath = path === '' ? name : `${path}.${name}`;
+    state.fieldNames.push(name);
+    const sensitivity = sensitivityOf(field);
+    if (sensitivity === undefined) {
+      report(
+        state,
+        fieldPath,
+        'missing-sensitivity',
+        'annotate the field with .meta({ sensitivity: "S0" | "S1" })',
+      );
+    } else if (typeof sensitivity !== 'string' || !ALLOWED_SENSITIVITY.has(sensitivity)) {
+      report(
+        state,
+        fieldPath,
+        'sensitivity-too-high',
+        'only S0 and S1 data may travel in an event',
+      );
+    }
+    for (const found of namingViolations(name)) {
+      report(state, fieldPath, found.rule, found.detail);
+    }
+    walk(field, fieldPath, state);
   }
 }
 
-function fieldViolations(
-  contract: string,
-  field: { path: string; name: string; schema: SchemaLike },
-): ContractViolation[] {
-  const violations: ContractViolation[] = [];
-  const add = (rule: ContractViolation['rule'], detail: string): void => {
-    violations.push({ contract, path: field.path, rule, detail });
-  };
-  const sensitivity = sensitivityOf(field.schema);
-  if (sensitivity === undefined) {
-    add('missing-sensitivity', 'annotate the field with .meta({ sensitivity: "S0" | "S1" })');
-  } else if (typeof sensitivity !== 'string' || !ALLOWED_SENSITIVITY.has(sensitivity)) {
-    add('sensitivity-too-high', 'only S0 and S1 data may travel in an event');
+/**
+ * Visits a schema and every schema reachable from it: wrappers, arrays, unions
+ * (including discriminated ones), intersections, records, tuples, lazy and piped
+ * schemas. The string and type rules apply at every depth, so a free-text string
+ * cannot hide inside an array, a union member or a record value.
+ */
+function walk(schema: SchemaLike, path: string, state: WalkState): void {
+  if (state.seen.has(schema)) {
+    return;
   }
-  if (defOf(unwrap(field.schema)).type === 'string' && !isBoundedString(unwrap(field.schema))) {
-    add(
+  state.seen.add(schema);
+  const def = defOf(schema);
+  if (UNCONSTRAINED_TYPES.has(def.type)) {
+    report(
+      state,
+      path,
+      'unconstrained-type',
+      `z.${def.type}() accepts anything: spell the shape out`,
+    );
+  } else if (def.type === 'string' && !isBoundedString(schema)) {
+    report(
+      state,
+      path,
       'unbounded-string',
       'a string needs .max(N), a format or an enum: free text is not allowed',
     );
+  } else if (def.type === 'object') {
+    checkObjectFields(def, path, state);
   }
-  for (const found of namingViolations(field.name)) {
-    add(found.rule, found.detail);
+  for (const child of childrenOf(def)) {
+    walk(child.schema, `${path}${child.segment}`, state);
   }
-  return violations;
 }
 
 export function findContractViolations(contract: EventContract): ContractViolation[] {
-  const violations: ContractViolation[] = [];
-  const payloadDef = defOf(contract.payload);
-  if (payloadDef.catchall === undefined || defOf(payloadDef.catchall).type !== 'never') {
-    violations.push({
-      contract: contract.type,
-      path: '',
-      rule: 'payload-not-strict',
-      detail: 'the producer schema must reject unknown fields (z.strictObject)',
-    });
-  }
-  const fields: { path: string; name: string; schema: SchemaLike }[] = [];
-  collectFields(contract.payload, '', fields);
-  for (const field of fields) {
-    violations.push(...fieldViolations(contract.type, field));
-  }
-  if (fields.some((field) => isPersonPointing(field.name))) {
+  const state: WalkState = {
+    contract: contract.type,
+    violations: [],
+    fieldNames: [],
+    seen: new Set(),
+  };
+  walk(contract.payload, '', state);
+  if (state.fieldNames.some((name) => isPersonPointing(name))) {
     const typeWords = wordsOf(contract.type.replaceAll('.', '_'));
-    const s3 = S3_WORDS.filter((word) => typeWords.includes(word));
-    for (const word of s3) {
-      violations.push({
-        contract: contract.type,
-        path: '',
-        rule: 'event-type-names-s3-fact',
-        detail: `the type names an S3 fact ("${word}") while the payload points at a person`,
-      });
+    for (const word of S3_WORDS.filter((candidate) => typeWords.includes(candidate))) {
+      report(
+        state,
+        '',
+        'event-type-names-s3-fact',
+        `the type names an S3 fact ("${word}") while the payload points at a person`,
+      );
     }
   }
-  return violations;
+  return state.violations;
 }
