@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-07, evening. The owner answered the business questions (L-030 to L-034): government clients likely, no single cloud (demos on Render and Neon, production per client), labourers report through foremen, no anonymous drawing view, and speed first. The spec-edit pass and Phase 3 platform core run in parallel. Leading session: `session_01VEtrwmMHAftPqPrYpHp3np`.
+**Last updated:** 2026-12-07, night. Merged tonight: spec-edit 02, 04 and 05 (#34, #37, #38), CI security jobs (#27), the government progress-report research (#33) and the owner answers with government compliance (#46). Review is no longer serial: every PR and local slice gets its own independent reviewer agent in parallel, and idle remote sessions get new work as soon as their PR merges. Leading session: `session_01VEtrwmMHAftPqPrYpHp3np`.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -20,6 +20,7 @@ History belongs in git and the ledger, not here.
   - the threat model with D-01 to D-16 and the QR rulings (#19, #28);
   - leader governance PRs (#21, #31);
   - the spec-edit pass for specs 01, 03 and 07 (#40, #35, #36), each after an independent review.
+  - spec-edit 02, 04 and 05 (#34, #37, #38), CI security jobs (#27), the government progress-report research (#33), and the owner answers with `docs/security/government-compliance.md` (#46).
 - **Owner answers, 2026-12-07** (ledger L-030 to L-034):
   - Government entities such as RTA and DEWA are likely clients (L-030).
   - No single cloud. Demos run on Render and Neon, and each signed client gets its own hosting (L-031). ADR-0012 replaces AWS-only hosting, and the demo environment replaces AWS staging.
@@ -43,6 +44,14 @@ History belongs in git and the ledger, not here.
   - Policy: a new condition A9 "own crew" for foreman templates fails closed until crews exist (spec 06, R2). Party ceilings and the (T) and (G) scope marks are enforced. There is no `POLICY_DENIED` problem code.
   - Attendance: toolbox-talk attendance recorded by the presenter is `presenter_asserted` and needs no co-sign. Only `source = manual` site attendance needs a supervisor co-sign. A minimal worker deployment record moves to R2 because R2 kiosk sign-on needs it (listed as a release change for the owner's sign-off).
   - Audit log: append-only triggers block UPDATE, DELETE and TRUNCATE for every role, including a superuser in replica mode. All hashed values are canonicalised (lowercase UUIDs, whole milliseconds, compressed IPv6).
+
+  - Identity discovery (ADR-0005 Amendment 1, ADR-0011): a narrow `identity_tenant(identity_id, tenant_id)` index owned by `pm_migrator`. It is written only by a SECURITY DEFINER function using the transaction's tenant, and read only through `tenants_for_identity()`, which returns tenant ids. The tenant registry and this index are the only global tables. The session holds `identityId`, `activeTenantId` and that tenant's `userId`.
+  - Errors: an id in the URL path that is missing or hidden returns 404 `NOT_FOUND`; an id in the request body returns 422 `REFERENCE_INVALID`. The stale-version code is `STALE_VERSION`. Auth uses the existing `UNAUTHORIZED`.
+  - Party scope: table classes TEN, WSH, GRT and PRV. Grant rows are readable within the project (WSH) and written only through SECURITY DEFINER functions that check the owner or originator grant. A JV is an organisation of type `jv`, and its staff act as the JV organisation.
+  - Party ceilings: default grants must fit the party ceiling, with the §3.3.1 baseline implicit. Spec 01 reconciles the 51 remaining violations (PR #45).
+  - Project hierarchy: codes are uppercase-normalised, unique per parent, depth 32 at most. Subtree queries use `starts_with`, never `LIKE`, because it is leakproof under RLS.
+  - ADR-0011: refresh successes are not audited (volume) but failures are. Data keys are created pooler-safe with a partial unique index and `ON CONFLICT`.
+  - Demo database: no startup parameters through the Neon pooler. Statement timeouts are set per role and per transaction.
 
 ## Background
 
@@ -116,11 +125,13 @@ History belongs in git and the ledger, not here.
 
 ## Recommendation
 
-1. As each worker reports a PR or a local `wip/*` branch, verify it against its brief. Get an independent Sonnet reviewer for code and ADRs, and merge on green, pinned to the reviewed SHA. In-process work lands through the leader branch, one PR at a time, in this order:
-   - tenancy core, then audit log, then project structure (each regenerates its migration after the previous merge);
-   - policy service (add `python3 scripts/gen_permission_catalogue.py --check` to `make governance` and CI when it lands);
-   - web frame, then the demo deployment.
-   Each code slice gets an independent Sonnet reviewer with mutation checks before it lands.
+1. Landing plan. In-process slices land through the leader branch, so they are bundled into a few PRs, each after its independent review:
+   - API core: tenancy (with fixes and the identity index), audit log (with fixes) and project structure, migrations renumbered 0001 to 0003, plus a composite `(tenant_id, project_id)` FK for the hierarchy;
+   - web frame plus demo deployment;
+   - ADR-0011 (#29), then ADR-0012 and ADR-0013 together;
+   - policy service, after spec 01 (#45) merges and the catalogue is regenerated (then add `gen_permission_catalogue.py --check` to `make governance` and CI);
+   - outbox slice 1.
+   Remote sessions open their own PRs in parallel and merge on green after review.
 2. ADR order: #29 (ADR-0011) after its fixes, then ADR-0012 (`wip/adr-0012`, done), then ADR-0013 (`wip/adr-0013`, done, under independent review), then ADR-0014 (approval engine, being written).
 3. Spec-edit pass: merge 02, 04, 05 and 06 when their review fixes are green, then the spec 01 catalogue follow-up. Then ask the owner to sign off R1, including G-24 and the minimal deployment record in R2, and record it.
 4. When #27 is green with the image bumps, merge it. Then add its new checks and the code checks to the ruleset (owner action 1).
@@ -147,28 +158,30 @@ History belongs in git and the ledger, not here.
 
 | Item | Owner (model) | Branch / PR | Status |
 | --- | --- | --- | --- |
-| Specs, foundation, glossary, catalogue, integration map, ADR-0009, ADR-0010, threat model, API hardening 1 and 2, web shell, spec-edit 01/03/07 | worker sessions | PRs #3–#32, #35, #36, #40 | merged |
-| Spec-edit 02 | session `session_01VEtrwkK2xAxuoeDg4txExz` (Sonnet) | PR #34 | review passed; merging main |
-| Spec-edit 04 | session `session_01VEtrwirrKisBhFkoLYmE2z` (Sonnet) | PR #38 | review fix: `presenter_asserted`, no co-sign |
-| Spec-edit 05 | session `session_01VEtrwk2pdM7rnX5zNM5ADj` (Sonnet) | PR #37 | review fix: ADR-0013 reference, three event rows |
-| Spec-edit 06 | session `session_01VEtrwmaKVHHV8GifFnu1tJ` (Sonnet) | PR #39 | review fix: minimal deployment R2, `presenter_asserted` |
-| Spec 01 catalogue and rulings follow-up | session `session_01VEtrwkskhpiFXBKig7MaZJ` (Sonnet) | new PR | briefed |
-| CI security jobs | session `session_01VEtrwjeestrMgp9txJ3J9y` (Sonnet) | PR #27 | applying the image-scan ruling |
-| ADR-0011 backend-for-frontend, review fixes | session `session_01VEtrwo4QTdzNQkkJU6bcw2` (Sonnet) | PR #29 | fixes in progress |
-| RLS fitness and redaction follow-up from #32's review | session `session_01VEtrwitjvb1Lx3zykshf5q` (Sonnet) | PR #41 (draft) | in progress |
-| ADR-0005 (D-05 party scope, JV, directory) and ADR-0007 (D-16) amendments | session `session_01VEtrwj29vJYUWxvsMwKWH9` (Sonnet) | its branch | briefed |
-| ADR-0014 approval and workflow engine | session `session_01VEtrwnnE8D5hXz8EhfBbBK` (Sonnet) | its branch | briefed; draft until 0013 lands |
-| `@pm/rules` rule-pack engine (ADR-0006) | session `session_01VEtrwnjYtYpB9ML2z8Jw6e` (Sonnet) | its branch | briefed |
-| Attachments storage slice 1 | session `session_01VEtrwjA6fEZcvmEoh81E4S` (Sonnet) | `claude/p3-attachments-storage` | pending: start refused by the session cap; message it when a slot frees |
+| Specs, foundation, glossary, catalogue, integration map, ADR-0009, ADR-0010, threat model, API hardening, web shell, spec-edit 01–05 and 07, CI security, progress-report research, governance | worker sessions | PRs #3–#38, #40, #46 | merged |
+| Spec 01 catalogue, ceilings and rulings | session `session_01VEtrwkskhpiFXBKig7MaZJ` (Sonnet) | PR #45 | reconciling party ceilings |
+| Spec-edit 06 | session `session_01VEtrwmaKVHHV8GifFnu1tJ` (Sonnet) | PR #39 | waits for #45 (catalogue names) |
+| Spec 03 corrections from the research | session `session_01VEtrwkK2xAxuoeDg4txExz` (Sonnet) | new PR | briefed |
+| ADR-0011 backend-for-frontend | session `session_01VEtrwo4QTdzNQkkJU6bcw2` (Sonnet) | PR #29 | review FIX: rate limits, problem codes, pooler-safe keys, identity discovery |
+| ADR-0005 and ADR-0007 amendments | session `session_01VEtrwj29vJYUWxvsMwKWH9` (Sonnet) | PR #42 | review FIX: renumber, policy scope, grant write path, D-16, JV |
+| RLS fitness and redaction follow-up | session `session_01VEtrwitjvb1Lx3zykshf5q` (Sonnet) | PR #41 | independent review running |
+| ADR-0014 approval and workflow engine | session `session_01VEtrwnnE8D5hXz8EhfBbBK` (Sonnet) | PR #43 | draft until ADR-0013 lands |
+| `@pm/rules` rule-pack engine | session `session_01VEtrwnjYtYpB9ML2z8Jw6e` (Sonnet) | PR #44 | in progress |
+| Attachments storage slice 1 | session `session_01VEtrwjA6fEZcvmEoh81E4S` (Sonnet) | `claude/p3-attachments-storage` | nudged to start after the cap refusal |
+| CI follow-ups (compose comment, cooldown, Dependabot SARIF, CodeQL actions) | session `session_01VEtrwjeestrMgp9txJ3J9y` (Sonnet) | new PR | briefed; next: blocking `image-scan` once Dockerfiles land |
+| Web end-to-end and accessibility in CI | session `session_01VEtrwkzfg6SpkZa1FqEhHG` (Sonnet) | new PR | briefed |
+| UAE PASS research | session `session_01VEtrwm3nwdJ2oaJpe96ktg` (Sonnet) | new PR | briefed |
+| Supplier security pack and data classification | session `session_01VEtrwkLjQQnbTcE4Tus4pP` (Sonnet) | new PR | briefed |
+| Rule-pack source data (Federal, Dubai) | session `session_01VEtrwmaVf2rkfKUpedjqVJ` (Sonnet) | new PR | briefed |
 | ADR-0012 deployment targets | in-process worker (Sonnet) | `wip/adr-0012` | done; lands after #29 |
-| ADR-0013 event outbox | in-process worker (Sonnet) | `wip/adr-0013` | done; independent review running |
-| Tenancy core | in-process worker (Sonnet) | `wip/p3-tenancy-core` | applying rulings (re-invite, problem codes) |
-| Audit log | in-process worker (Sonnet) | `wip/p3-audit-log` | done; lands after tenancy |
-| Policy service | in-process worker (Sonnet) | `wip/p3-policy-service` | applying five security fixes and rulings |
-| Project structure (WBS and locations) | in-process worker (Sonnet) | `wip/p3-project-structure` | running |
-| Web app frame and UI kit | in-process worker (Sonnet) | `wip/p3-web-frame` | running |
-| Demo on Render and Neon | in-process worker (Sonnet) | `wip/demo-render-neon` | running |
-| Government progress-report research | owner's local session (L-027, L-028) | PR #33 | research running |
+| ADR-0013 event outbox | in-process worker (Sonnet) | `wip/adr-0013` | done (8dce097), re-check MERGE; lands with ADR-0012 after #29 |
+| Tenancy core fixes and identity index | in-process worker (Sonnet) | `wip/p3-tenancy-fix` | running |
+| Audit log fixes | in-process worker (Sonnet) | `wip/p3-audit-fix` | done (1b4eebf) |
+| Project structure (WBS and locations) | in-process worker and reviewer (Sonnet) | `wip/p3-project-structure` | built; independent review running |
+| Policy service | in-process worker (Sonnet) | `wip/p3-policy-service` | waits for #45, then regenerate |
+| Web app frame and UI kit | in-process worker and reviewer (Sonnet) | `wip/p3-web-frame` | built; independent review running |
+| Demo on Render and Neon | in-process worker and reviewer (Sonnet) | `wip/demo-render-neon` | built; security review running |
+| Outbox slice 1 | in-process worker (Sonnet) | `wip/p3-outbox` | running |
 
 In-process workers live in this leader session's git worktrees (`.claude/worktrees/`). If this session ends, re-dispatch their tasks from the roadmap. Committed `wip/*` work is lost unless it was pushed through a PR.
 
