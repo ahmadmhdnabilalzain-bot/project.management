@@ -8,7 +8,7 @@ all of them together, on purpose (a Dependabot bump of only one is wrong).
 
 What it compares (digest suffixes are ignored, only the tag counts):
   * infra/docker/docker-compose.yml: the `image: postgres:<tag>[@sha256:...]` line.
-  * apps/api/test/tenant-isolation.integration.test.ts: the
+  * apps/api/test/support/database-fixture.ts (shared by every integration test): the
     `const POSTGRES_IMAGE = 'postgres:<tag>'` constant.
 
 Exit status:
@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 
 COMPOSE_FILE = "infra/docker/docker-compose.yml"
-TEST_FILE = "apps/api/test/tenant-isolation.integration.test.ts"
+TEST_FILE = "apps/api/test/support/database-fixture.ts"
 
 COMPOSE_PIN = re.compile(r"^\s*image:\s*['\"]?postgres:([^@\s'\"]+)(?:@\S+)?['\"]?\s*$", re.MULTILINE)
 TEST_PIN = re.compile(r"""POSTGRES_IMAGE\s*=\s*['"]postgres:([^@\s'"]+)(?:@[^'"]*)?['"]""")
