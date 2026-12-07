@@ -8,7 +8,7 @@
 // throwaway ES256 key whose private half is discarded; a later byte change must fail the tests,
 // so regenerating them is a deliberate, reviewed act (delete the file first).
 import { generateKeyPairSync, sign } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 
 import {
   INTENT_TEXTS,
@@ -32,7 +32,12 @@ const label = (text) => sha256Hex(new TextEncoder().encode(text));
 
 function generateIntentLock() {
   const path = new URL('intent-texts.lock.json', fixtures);
-  const lock = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {};
+  let lock = {};
+  try {
+    lock = JSON.parse(readFileSync(path, 'utf8'));
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error; // a first run has no lock yet
+  }
   for (const entry of INTENT_TEXTS) {
     const id = `${entry.code}@${entry.version}`;
     const hash = sha256Hex(canonicalBytes({ textEn: entry.textEn, textAr: entry.textAr }));
@@ -197,7 +202,8 @@ function generateGolden() {
     publicKey: ecPublicJwkSchema.parse(publicKey.export({ format: 'jwk' })),
     vectors,
   };
-  writeFileSync(path, `${JSON.stringify(golden, null, 2)}\n`);
+  // Flag 'wx' fails if the file exists: no check-then-write race, and no silent overwrite.
+  writeFileSync(path, `${JSON.stringify(golden, null, 2)}\n`, { flag: 'wx' });
 }
 
 const mode = process.argv[2];
