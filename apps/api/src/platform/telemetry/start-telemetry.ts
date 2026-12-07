@@ -1,8 +1,9 @@
 import { context, propagation, trace } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { W3CTraceContextPropagator } from '@opentelemetry/core';
-import { TracerProvider } from '@opentelemetry/sdk-trace';
+import { BatchSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace';
 import type { AppConfig } from '../../config/index.js';
+import { createSpanExporter } from './exporters.js';
 import { buildResource } from './resource.js';
 import { buildSampler } from './sampler.js';
 
@@ -29,22 +30,26 @@ const SHUTDOWN_TIMEOUT_MS = 5_000;
  *
  * - `off`: nothing is started, every API call stays a no-op, and no global is touched.
  * - `otlp` and `console`: registers the provider with the resource, the head sampler, async
- *   context and the W3C Trace Context propagator (no baggage). No span exporter is attached yet:
- *   exporters arrive in slice 3 together with the span scrubbing wrapper, so nothing leaves the
- *   process before the allow-list is in front of it.
+ *   context and the W3C Trace Context propagator (no baggage). Spans go to the configured
+ *   exporter only through the scrubbing wrapper, so nothing leaves the process unfiltered.
  */
 export function startTelemetry(config: AppConfig): TelemetryHandle {
   if (config.telemetry.mode === 'off') {
     return NOOP_HANDLE;
   }
-  process.emitWarning(
-    'telemetry is enabled but no exporter is wired yet (ADR-0018 slice 3): nothing is exported',
-    'TelemetryWarning',
-  );
   const provider = new TracerProvider({
     resource: buildResource(config),
     sampler: buildSampler(config.telemetry.traceSampleRatio),
-    spanProcessors: [],
+    // Bounded queue and batch size; export is asynchronous, so requests never wait on it.
+    spanProcessors: [
+      new BatchSpanProcessor({
+        exporter: createSpanExporter(config.telemetry),
+        maxQueueSize: 2_048,
+        maxExportBatchSize: 512,
+        scheduledDelayMillis: 5_000,
+        exportTimeoutMillis: 5_000,
+      }),
+    ],
   });
   context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
   propagation.setGlobalPropagator(new W3CTraceContextPropagator());
