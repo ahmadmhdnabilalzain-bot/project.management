@@ -92,8 +92,8 @@ Each blocker and each delay record (the daily-log hindrance, design 03 section 2
 
 | Blocking participant type | `cause_class` |
 | --- | --- |
-| `developer`, `pmc`, `cost_consultant` (the owner side) | `owner` |
-| `lead_consultant`, `design_subconsultant`, `supervision_consultant` | `consultant` |
+| `developer`, `pmc`, `cost_consultant` (the owner side; the PMC and PQS mapping to `owner` is leader-confirmed) | `owner` |
+| `lead_consultant`, `mep_consultant` (consultant class, consultancy tier, appointed directly by the owner, party catalogue on `main`), `design_subconsultant`, `supervision_consultant` | `consultant` |
 | `main_contractor`, `enabling_contractor` | `main_contractor` |
 | the MEP contractor type (a contractor the owner appoints directly for the MEP package) | `mep_contractor` |
 | `nominated_subcontractor`, `domestic_subcontractor` | `subcontractor` |
@@ -126,7 +126,7 @@ The classes come from the designs that own the subjects (documents: submittal, R
 
 **How a GRT blocker is protected.** The raiser must hold a grant on the subject, so a subject that the caller cannot see is `422 REFERENCE_INVALID`. At raise the Blockers service writes grants on the blocker through `grantRecordParty`: `copy` to every organisation that holds a grant on the subject, and `addressee` and `copy` to the blocked, blocking and proxy organisations and to the oversight organisations of section 3 (they receive the blocker's S0 title and fields, never the subject's content, which stays under the subject's own policy). A later change to the subject's grants reaches the blocker through a consumer of the tenancy grant-change event (event request in section 11.3). The sibling `grt_blocker_updates` is a family child.
 
-**Reads.** All reads, lists, counts, search hydration and the port go through the view `blockers_all`, a `security_invoker` `UNION ALL` of `blockers` and `grt_blockers`, so each branch applies its own policies as the caller. Writes go to the table that the registry names for the source type. A convergent raise, the unique index and every acceptance test run against both branches.
+**Reads.** All reads, lists, counts, search hydration and the port go through the view `blockers_all`, a `security_invoker` `UNION ALL` of `blockers` and `grt_blockers`, so each branch applies its own policies as the caller. Writes go to the table that the registry names for the source type. A convergent raise, the unique index and every acceptance test run against both branches. **Consumers of blocker events** (the planner for notifications, search hydration, the dashboards and My Work) read through `blockers_all` and the `Blockers` port, never the base tables `blockers` and `grt_blockers`, so a GRT blocker is always read under its own policies. A fitness test fails the build if a consumer module references either base table.
 
 **Fitness tests.** (1) Every allow-listed source type has a declared class, and the build fails if one does not. (2) The declared class equals the class that the registry records for the subject's table, so a type that moves from WSH to GRT fails until this table changes. (3) A raise for a WSH subject writes only `blockers`, and one for a GRT subject writes only `grt_blockers`, with the grants above. (4) The view `blockers_all` is `security_invoker` (a test reads it as an organisation that holds no grant and gets no `grt_blockers` row).
 
