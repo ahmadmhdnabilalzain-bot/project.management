@@ -140,7 +140,7 @@ The WSH tables are visible to everyone on the project with `plant:view`, except 
 
 The predicate `visiblePlant(caller)` is also a database policy on the three narrowing WSH tables, `plant_timesheets`, `plant_breakdowns` and `plant_condition_reports`, so a query that skips the service layer still cannot read them. The **policy set per narrowing table is exactly two**: the PERMISSIVE `tenant_project_scope TO pm_app` of ADR-0005 for the needed commands, and the RESTRICTIVE `visible_plant FOR SELECT TO pm_app` below (plus, for each job role that reads the table, its named per-command policy of section 2.2.1). Permissive policies are OR-ed with it and would narrow nothing, so the narrowing is **one RESTRICTIVE policy `TO pm_app` per table with a single predicate and no `OR`** (R9). It reads `app.party_org_id` (the organisation the caller acts for, ADR-0005) and matches it to a visibility-set column. There is no `participants` join.
 
-Each of the three tables carries `visible_org_ids uuid[] NOT NULL`, filled by the plant handler at insert from the asset: the owner, hirer and user organisations, plus the coordinator organisations of the project (the main contractor and the HSE participant's organisation, resolved from the project's participant rows). The coordinator roles are therefore handled **inside the one predicate**, as members of the set. For `plant_condition_reports` the set also holds **the consultant organisations of the project when the asset's category is a lifting category** (section 2.2, V-1), so the consultant sees those reports and no others. The handler refreshes every set when the asset's organisations, the asset's category or the coordinator and consultant participants change (E-07, and a category `PATCH`). A test adds a participant **after** rows exist and shows the existing rows become visible to it, and a test removes one and shows they stop. The set holds organisation ids only, never a contract id or an amount.
+Each of the three tables carries `visible_org_ids uuid[] NOT NULL`, filled by the plant handler at insert from the asset: the owner, hirer and user organisations, plus the coordinator organisations of the project (the main contractor and the HSE participant's organisation, resolved from the project's participant rows). The coordinator roles are therefore handled **inside the one predicate**, as members of the set. For `plant_condition_reports` the set also holds **the consultant organisations of the project when the asset's category is a lifting category** (section 2.2, V-1), so the consultant sees those reports and no others. The handler refreshes every set when the asset's organisations, the asset's category or the coordinator and consultant participants change (E-07, and a category `PATCH`). A test adds a participant **after** rows exist and shows the existing rows become visible to it, and a test removes one and shows they stop. **"Consultant organisations"** are the organisations of the project's participants whose party type maps to the consultant class: the lead consultant, the supervision consultant, the MEP consultant, the PMC and the invited design sub-consultants. The set is therefore deterministic from the participant rows. The set holds organisation ids only, never a contract id or an amount.
 
 ```sql
 CREATE POLICY visible_plant ON plant_timesheets
@@ -177,22 +177,23 @@ CREATE POLICY charge_writer_select ON hire_order_amendments AS PERMISSIVE FOR SE
 CREATE POLICY charge_writer_select ON plant_timesheets AS PERMISSIVE FOR SELECT TO plant_charge_writer USING (P);
 CREATE POLICY charge_writer_select ON plant_assets AS PERMISSIVE FOR SELECT TO plant_charge_writer USING (P);
 CREATE POLICY charge_writer_insert ON hire_timesheet_charges AS PERMISSIVE FOR INSERT TO plant_charge_writer WITH CHECK (P);
-GRANT SELECT (id, tenant_id, project_id, contract_id, asset_id, basis, rate_minor, currency, wet_or_dry,
-              minimum_hours_per_period, monthly_divisor_days, standby_rate_pct, breakdown_free_hours,
-              from_date, planned_to, status, deleted_at) ON hire_orders TO plant_charge_writer;
 ```
 
-The restrictive policies `contract_isolation` (on CON tables) and `visible_plant` (on the three narrowing tables) are written `AS RESTRICTIVE ... TO pm_app`, so no job role is bound by them. The policy count per role is the number of its listed tables (one `SELECT` policy each) plus one `INSERT` policy on its one target. The **grants are column-limited and list exactly the CON inputs each role reads**, and each entry is in the fitness registry:
+The column grants are **not** repeated in SQL here: the table below is the single source, and the migration and the fitness entry are generated from it. The example policies above are generated per role from the registry. The restrictive policies `contract_isolation` (on CON tables) and `visible_plant` (on the three narrowing tables) are written `AS RESTRICTIVE ... TO pm_app`, so no job role is bound by them. The policy count per role is the number of its listed tables (one `SELECT` policy each) plus one `INSERT` policy on its one target. The **grants are column-limited and list exactly the CON inputs each role reads**, and each entry is in the fitness registry:
 
 | Role | Table | Columns granted `SELECT` (the whole set, and no other column) |
 | --- | --- | --- |
-| `plant_charge_writer` | `hire_orders` | `id`, `contract_id`, `asset_id`, `basis`, `rate_minor`, `currency`, `wet_or_dry`, `minimum_hours_per_period`, `monthly_divisor_days`, `standby_rate_pct`, `breakdown_free_hours`, `from_date`, `planned_to`, `status` |
-| `plant_charge_writer` | `hire_order_amendments` | `order_id`, `contract_id`, `amendment_kind`, `effective_from`, `new_planned_to`, `new_rate_minor` |
-| `plant_accrual_writer` | `hire_timesheet_charges` | `order_id`, `contract_id`, `work_date`, `charge_minor`, `currency` |
-| `plant_accrual_writer` | `hire_adjustments` | `order_id`, `contract_id`, `amount_minor`, `currency`, `status` |
-| `plant_accrual_writer` | `hire_orders` | `id`, `contract_id`, `asset_id`, `currency`, `status` |
-| `plant_idle_cost_writer` | `hire_orders` | `id`, `contract_id`, `asset_id`, `basis`, `rate_minor`, `currency`, `monthly_divisor_days`, `standby_rate_pct`, `from_date`, `planned_to`, `status` |
-| `plant_idle_cost_writer` | `hire_order_amendments` | `order_id`, `contract_id`, `amendment_kind`, `effective_from`, `new_planned_to`, `new_rate_minor` |
+| `plant_charge_writer` | `hire_orders` | `id`, `tenant_id`, `project_id`, `deleted_at`, `contract_id`, `asset_id`, `basis`, `rate_minor`, `currency`, `wet_or_dry`, `minimum_hours_per_period`, `monthly_divisor_days`, `standby_rate_pct`, `breakdown_free_hours`, `from_date`, `planned_to`, `status` |
+| `plant_charge_writer` | `hire_order_amendments` | `tenant_id`, `project_id`, `deleted_at`, `order_id`, `contract_id`, `amendment_kind`, `effective_from`, `new_planned_to`, `new_rate_minor` |
+| `plant_accrual_writer` | `hire_timesheet_charges` | `tenant_id`, `project_id`, `deleted_at`, `order_id`, `contract_id`, `work_date`, `charge_minor`, `currency` |
+| `plant_accrual_writer` | `hire_adjustments` | `tenant_id`, `project_id`, `deleted_at`, `order_id`, `contract_id`, `adjustment_kind`, `amount_minor`, `currency`, `status` |
+| `plant_accrual_writer` | `hire_orders` | `id`, `tenant_id`, `project_id`, `deleted_at`, `contract_id`, `asset_id`, `currency`, `status`, `cost_code_id` |
+| `plant_idle_cost_writer` | `hire_orders` | `id`, `tenant_id`, `project_id`, `deleted_at`, `contract_id`, `asset_id`, `basis`, `rate_minor`, `currency`, `monthly_divisor_days`, `standby_rate_pct`, `from_date`, `planned_to`, `status` |
+| `plant_idle_cost_writer` | `hire_order_amendments` | `tenant_id`, `project_id`, `deleted_at`, `order_id`, `contract_id`, `amendment_kind`, `effective_from`, `new_planned_to`, `new_rate_minor` |
+
+**Why `tenant_id`, `project_id` and `deleted_at` are in every list.** On PostgreSQL 16 a role with a column-limited `SELECT` fails on a `WHERE tenant_id = ...` or `WHERE deleted_at IS NULL` if those columns are not granted, and the `TO <role>` policy `P` itself reads `tenant_id` and `project_id`. Every CON table a role reads therefore grants those filter columns, and the same rule holds for any other filter column a role's query uses. **Where the accrual writer gets its inputs:** `adjustment_kind` is read from `hire_adjustments` (it decides whether a row counts as hire, fuel or other in the accrual), and `cost_code_id` is read from `hire_orders`, where the hirer sets it when the order is approved (section 2.11). **`INSERT ... RETURNING` and `ON CONFLICT` read target-table columns**, so each writer's target table also gets a column-limited `SELECT` on `id` and its unique-key columns (for example `tenant_id`, `order_id`, `timesheet_id`, `calc_version` on `hire_timesheet_charges`), listed in the same fitness entry. The writers use no other `RETURNING` column.
+
+**The WSH reads by the job roles have no column list**, because a WSH table carries no money (R7): `plant_timesheets`, `plant_assets` and `plant_alert_events` are granted whole-table `SELECT` to the roles that need them, under the `TO <role>` policy. **The job runner reaches each job role through its own separate pooled connection, never through `SET ROLE`**, so a `pm_app` connection can never become a job role and a job connection never holds `pm_app` privileges.
 
 The `INSERT` grants are `INSERT` on the one target table of each role (the writers' target tables are `hire_timesheet_charges`, `hire_accruals` and `plant_idle_cost_alerts`). The fitness entry of each role records **its column set and its policy set**. Each role is a **dedicated `NOLOGIN`, `NOBYPASSRLS` role that does not inherit `pm_app`** (it is not a member of it), reached only by the core job runner. Each `TO <role>` policy is PERMISSIVE for its one command, with `USING (P)` for `SELECT` and `WITH CHECK (P)` for `INSERT`, where `P` tests `tenant_id` and `project_id`. Mutation tests add one column grant outside a role's set and show the fitness check fails.
 
@@ -380,6 +381,7 @@ The notice period of the contract is a CON term, so it is checked only on the hi
 | `mobilisation_minor`, `demobilisation_minor` | bigint NOT NULL DEFAULT 0 | One-off charges |
 | `from_date`, `planned_to` | date NOT NULL | Contract dates. Never copied to a WSH row (P-4) |
 | `notice_days_for_offhire` | smallint NOT NULL DEFAULT 0 | |
+| `cost_code_id` | uuid NULL | Spec 07 `cost_code`, set by the hirer at approval. The accrual copies it |
 | `reconcile_tolerance_minor` | bigint NOT NULL DEFAULT 0 | An invoice line within this difference is treated as matched |
 | `status` | text NOT NULL | `draft`, `submitted`, `approved`, `on_hire`, `off_hire_pending`, `off_hired`, `closed`, `cancelled` |
 | `workflow_instance_id` | uuid NULL | `06.hire_order` |
@@ -799,7 +801,7 @@ Payloads are thin: identifiers, status and small enumerations. A consumer that n
 | E-04 | `document.ready.v1` | Photos and certificate files are ready, so the photo-count and certificate checks run without reading files |
 | E-67, E-68 | `vendor_invoice.received.v1`, `vendor_invoice.matched.v1` | Raises a work item (E-03, `commercialScope = contract`) for the hirer's contract-party users, carrying ids only and no amount. Writes no plant record and no CON row (R3) |
 | E-02 | `workflow.sla_breached.v1` | Marks a requisition, lift plan or reconciliation overdue |
-| E-07, E-08 | `participant.status_changed.v1`, `project.status_changed.v1` | A suspended participant cannot start new actions. A closed project is read-only |
+| E-07, E-08 | `participant.status_changed.v1`, `project.status_changed.v1` | A suspended participant cannot start new actions. A closed project is read-only. **On E-07 the consumer also rebuilds `visible_org_ids` on `plant_condition_reports`, `plant_timesheets` and `plant_breakdowns` for the project.** Tenancy emits E-07 when a participant is created or activated, as well as on later changes (request EV-6) |
 
 Consumers dedupe on `event_id` and are idempotent (Std §11). Poison messages go to the dead-letter path (ADR-0013). The E-67 and E-68 consumers are **not** CON writers and never run under an order's contract scope. They only raise a work item through the ADR-0015 planner for the hirer's contract-party users, with ids only and `commercialScope = contract`. The hirer's QS creates the reconciliation draft in their own party transaction (`POST /hire-orders/{id}/reconciliations`), choosing the order. There is no intake job role.
 
@@ -919,6 +921,7 @@ New identifiers: engine template keys `06.plant_requisition`, `06.hire_order`, `
 
 | # | Request |
 | --- | --- |
+| EV-6 | Tenancy emits E-07 `participant.status_changed.v1` when a participant is **created or activated**, not only on later status changes, so consumers (plant `visible_org_ids`) can rebuild on a new participant |
 | EV-1 | Add `plant_asset.status_changed.v1`, `lift_plan.status_changed.v1` and `weather_hold.changed.v1` to the catalogue, thin, no amounts |
 | EV-2 | Move E-59 to R2 (T-5) |
 | EV-3 | Confirm E-60 stays thin. The accrual amount is fetched through the contract-scoped plant cost read, as the map says |
