@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   inviteParticipantSchema,
+  PARTY_TYPE_CATALOGUE,
   PARTICIPANT_TRANSITIONS,
   type Participant,
   type ParticipantTransition,
@@ -59,7 +60,10 @@ export class ParticipantService {
             'The organisation does not act as this party type.',
           );
         }
-        return this.participants.insert(tx, context.tenantId, context.actorUserId, fields);
+        return this.participants.insert(tx, context.tenantId, context.actorUserId, {
+          ...fields,
+          accessMode: fields.accessMode ?? PARTY_TYPE_CATALOGUE[fields.partyType].defaultAccessMode,
+        });
       });
       this.logger.info(
         {
@@ -67,6 +71,8 @@ export class ParticipantService {
           participantId: created.id,
           projectId: created.projectId,
           partyType: created.partyType,
+          partyClass: created.partyClass,
+          accessMode: created.accessMode,
           actorUserId: context.actorUserId,
         },
         'Participant invited',

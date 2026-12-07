@@ -65,7 +65,7 @@ beforeAll(async () => {
   database = fixture.database;
   await fixture.adminExec(
     `insert into organisations (id, tenant_id, legal_name_en, party_types) values
-       ($1, $3, 'Org A', '{contractor}'), ($2, $4, 'Org B', '{contractor}')`,
+       ($1, $3, 'Org A', '{main_contractor}'), ($2, $4, 'Org B', '{main_contractor}')`,
     [ORG_A, ORG_B, TENANT_A, TENANT_B],
   );
   await fixture.adminExec(

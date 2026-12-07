@@ -55,6 +55,13 @@ export class ProjectMemberService {
         if (participant === undefined) {
           throw referenceInvalid('participant');
         }
+        if (participant.accessMode === 'record_only') {
+          // R-62: nobody from a record-only party logs in. The composite key to participants is the backstop.
+          throw new TenancyRuleError(
+            TENANCY_RULES.recordOnlyParticipant,
+            'A record-only party has no users.',
+          );
+        }
         if (participant.status !== 'active') {
           throw new TenancyRuleError(
             TENANCY_RULES.participantNotActive,

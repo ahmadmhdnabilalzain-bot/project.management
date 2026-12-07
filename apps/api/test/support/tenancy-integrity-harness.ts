@@ -33,7 +33,7 @@ export const unique = (label: string) => `${label} ${String(++counter)}`;
 export async function activeParticipantOn(serial: Database) {
   const organisation = await organisationsOn(serial).create(contextA, {
     legalNameEn: unique('Org'),
-    partyTypes: ['subcontractor', 'consultant'],
+    partyTypes: ['domestic_subcontractor', 'lead_consultant'],
   });
   const user = await usersOn(serial).createUser(contextA, { displayName: unique('User') });
   await usersOn(serial).addMembership(contextA, {
@@ -43,7 +43,7 @@ export async function activeParticipantOn(serial: Database) {
   const invited = await participantsOn(serial).invite(contextA, {
     projectId: A.project,
     organisationId: organisation.id,
-    partyType: 'subcontractor',
+    partyType: 'domestic_subcontractor',
   });
   const participant = await participantsOn(serial).accept(contextA, invited.id);
   return { organisation, user, participant };

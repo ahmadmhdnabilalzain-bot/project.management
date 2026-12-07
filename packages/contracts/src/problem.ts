@@ -17,6 +17,8 @@ export const PROBLEM_CODES = {
   projectCodeMissing: 'PROJECT_CODE_MISSING',
   /** 422: the same person may not take both parts of a maker-checker pair (device enrol and approve). */
   segregationOfDuties: 'SEGREGATION_OF_DUTIES',
+  /** 422: a record-only party (authority, master developer, FM operator, or any party set record-only) has no users, so nobody can be seated for it (spec 01 R-62). */
+  recordOnlyParticipant: 'RECORD_ONLY_PARTICIPANT',
   /** 422: a `clientId` was repeated with a different body (docs/api/conventions.md §4.5). */
   clientIdReused: 'CLIENT_ID_REUSED',
   /** 422: the record's state does not allow this transition (for example approving an active device). */

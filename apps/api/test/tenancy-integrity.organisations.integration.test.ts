@@ -60,7 +60,7 @@ describe('organisation PATCH, identity and party types', () => {
 
   it('a trade licence number is unique per emirate among live organisations (409)', async () => {
     const licence = unique('LIC');
-    const base = { partyTypes: ['contractor' as const], tradeLicenceNo: licence };
+    const base = { partyTypes: ['main_contractor' as const], tradeLicenceNo: licence };
     const first = await organisationsOn(serial).create(contextA, {
       ...base,
       legalNameEn: unique('Lic'),
@@ -118,14 +118,14 @@ describe('organisation PATCH, identity and party types', () => {
   it('invite refuses a party type the organisation does not declare (422 VALIDATION_FAILED)', async () => {
     const organisation = await organisationsOn(serial).create(contextA, {
       legalNameEn: unique('Only contractor'),
-      partyTypes: ['contractor'],
+      partyTypes: ['main_contractor'],
     });
 
     await expect(
       participantsOn(serial).invite(contextA, {
         projectId: A.project,
         organisationId: organisation.id,
-        partyType: 'consultant',
+        partyType: 'lead_consultant',
       }),
     ).rejects.toMatchObject({ code: 'VALIDATION_FAILED', status: HTTP_UNPROCESSABLE });
   });

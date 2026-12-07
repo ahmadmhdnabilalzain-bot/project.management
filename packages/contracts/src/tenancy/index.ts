@@ -1,19 +1,21 @@
 import { z } from 'zod';
+import {
+  accessModeSchema,
+  authorityKindSchema,
+  checkPartyAppointment,
+  PARTY_TYPE_CATALOGUE,
+  partyClassSchema,
+  partyTierSchema,
+  partyTypeSchema,
+  specialismSchema,
+} from './party-catalogue.js';
 
 /**
  * Tenancy contracts (spec 01 §3, §4.2, §5.5): organisations, users, memberships,
  * project participants and project members. Money-free, personal-data-light.
  */
 
-export const PARTY_TYPES = [
-  'developer',
-  'consultant',
-  'contractor',
-  'subcontractor',
-  'supplier',
-] as const;
-export const partyTypeSchema = z.enum(PARTY_TYPES);
-export type PartyType = z.infer<typeof partyTypeSchema>;
+export * from './party-catalogue.js';
 
 export const PARTICIPANT_STATUSES = ['invited', 'active', 'suspended', 'removed'] as const;
 export const participantStatusSchema = z.enum(PARTICIPANT_STATUSES);
@@ -206,14 +208,46 @@ export type Membership = z.infer<typeof membershipSchema>;
 
 // --- Participant ------------------------------------------------------------
 
+const APPOINTMENT_REFUSALS = {
+  ACCESS_MODE_NOT_ALLOWED: {
+    field: 'accessMode',
+    message: 'This party type cannot have this access mode.',
+  },
+  SPECIALISM_NOT_ALLOWED: {
+    field: 'specialism',
+    message: 'This party type does not take this specialism.',
+  },
+  AUTHORITY_KIND_NOT_ALLOWED: {
+    field: 'authorityKind',
+    message: 'Only an authority takes an authority kind.',
+  },
+} as const;
+
 export const inviteParticipantSchema = z
   .object({
     projectId: idSchema,
     organisationId: idSchema,
     partyType: partyTypeSchema,
+    /** Omitted: the catalogue default of the type (R1). Must be a mode the type allows. */
+    accessMode: accessModeSchema.optional(),
+    /** `design_subconsultant`, `nominated_subcontractor` and `domestic_subcontractor` only. */
+    specialism: specialismSchema.nullable().default(null),
+    /** `authority` only. */
+    authorityKind: authorityKindSchema.nullable().default(null),
     contractReference: nonBlank.nullable().default(null),
   })
-  .strict();
+  .strict()
+  .superRefine((value, ctx) => {
+    const problem = checkPartyAppointment({
+      partyType: value.partyType,
+      accessMode: value.accessMode ?? PARTY_TYPE_CATALOGUE[value.partyType].defaultAccessMode,
+      specialism: value.specialism,
+      authorityKind: value.authorityKind,
+    });
+    if (problem === undefined) return;
+    const refusal = APPOINTMENT_REFUSALS[problem];
+    ctx.addIssue({ code: 'custom', path: [refusal.field], message: refusal.message });
+  });
 export type InviteParticipantInput = z.input<typeof inviteParticipantSchema>;
 
 export const participantSchema = z.object({
@@ -222,6 +256,13 @@ export const participantSchema = z.object({
   projectId: idSchema,
   organisationId: idSchema,
   partyType: partyTypeSchema,
+  /** Derived from `partyType`, never written (R-55). */
+  partyClass: partyClassSchema,
+  /** Derived from `partyType`, never written (spec 01 §3.7). */
+  tier: partyTierSchema,
+  accessMode: accessModeSchema,
+  specialism: specialismSchema.nullable(),
+  authorityKind: authorityKindSchema.nullable(),
   status: participantStatusSchema,
   invitedBy: idSchema.nullable(),
   contractReference: z.string().nullable(),

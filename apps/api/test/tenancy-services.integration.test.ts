@@ -37,7 +37,7 @@ afterAll(async () => {
 describe('table constraints', () => {
   it('R-22: one participant per project, organisation and party type', async () => {
     const duplicate = adminPool.query(
-      `insert into participants (tenant_id, project_id, organisation_id, party_type) values ('${TENANT_A}', '${A.project}', '${A.organisation}', 'contractor')`,
+      `insert into participants (tenant_id, project_id, organisation_id, party_type) values ('${TENANT_A}', '${A.project}', '${A.organisation}', 'main_contractor')`,
     );
     const otherPartyType = adminPool.query(
       `insert into participants (tenant_id, project_id, organisation_id, party_type) values ('${TENANT_A}', '${A.project}', '${A.organisation}', 'supplier') returning id`,
@@ -168,7 +168,7 @@ describe('tenancy services against the real database', () => {
     const created = await organisationsService().create(contextA, {
       legalNameEn: 'Gulf Consultants',
       legalNameAr: 'الخليج للاستشارات',
-      partyTypes: ['consultant'],
+      partyTypes: ['lead_consultant'],
       emirate: 'dubai',
       licenceExpiry: '2027-03-31',
     });
@@ -181,7 +181,7 @@ describe('tenancy services against the real database', () => {
 
     const updated = await organisationsService().update(contextA, created.id, {
       legalNameEn: 'Gulf Consultants LLC',
-      partyTypes: ['consultant', 'contractor'],
+      partyTypes: ['lead_consultant', 'main_contractor'],
       expectedVersion: 1,
     });
     expect(updated).toMatchObject({
@@ -193,7 +193,7 @@ describe('tenancy services against the real database', () => {
     await expect(
       organisationsService().update(contextA, created.id, {
         legalNameEn: 'Stale',
-        partyTypes: ['consultant'],
+        partyTypes: ['lead_consultant'],
         expectedVersion: 1,
       }),
     ).rejects.toMatchObject({ rule: 'STALE_VERSION', code: 'STALE_VERSION' });
@@ -211,7 +211,7 @@ describe('tenancy services against the real database', () => {
     const users = usersService();
     const organisation = await organisationsService().create(contextA, {
       legalNameEn: 'Sub Works LLC',
-      partyTypes: ['subcontractor'],
+      partyTypes: ['domestic_subcontractor'],
     });
     const person = await createLinkedUser(
       users,
@@ -231,7 +231,7 @@ describe('tenancy services against the real database', () => {
     const participant = await participantsService().invite(contextA, {
       projectId: A.project,
       organisationId: organisation.id,
-      partyType: 'subcontractor',
+      partyType: 'domestic_subcontractor',
     });
     expect(participant).toMatchObject({ status: 'invited', invitedBy: A.user });
     await expect(
@@ -261,7 +261,7 @@ describe('tenancy services against the real database', () => {
       participantsService().invite(contextA, {
         projectId: A.project,
         organisationId: organisation.id,
-        partyType: 'subcontractor',
+        partyType: 'domestic_subcontractor',
       }),
     ).rejects.toMatchObject({ rule: 'DUPLICATE' });
     expect(await participantsService().suspend(contextA, participant.id)).toMatchObject({
@@ -275,7 +275,7 @@ describe('tenancy services against the real database', () => {
     const reinvite = {
       projectId: A.project,
       organisationId: organisation.id,
-      partyType: 'subcontractor',
+      partyType: 'domestic_subcontractor',
     };
     const second = await participantsService().invite(contextA, reinvite);
     expect(second).toMatchObject({ status: 'invited' });
@@ -291,14 +291,14 @@ describe('tenancy services against the real database', () => {
       participantsService().invite(contextB, {
         projectId: A.project,
         organisationId: B.organisation,
-        partyType: 'consultant',
+        partyType: 'lead_consultant',
       }),
     ).rejects.toMatchObject({ rule: 'REFERENCE_INVALID', status: 422 });
     await expect(
       participantsService().invite(contextB, {
         projectId: B.project,
         organisationId: A.organisation,
-        partyType: 'consultant',
+        partyType: 'lead_consultant',
       }),
     ).rejects.toMatchObject({ rule: 'REFERENCE_INVALID', status: 422 });
   });
