@@ -1,25 +1,25 @@
 # Party catalogue (v2 party model)
 
 - **Status:** Draft, proposed by the party-model worker. Release assignments are **proposed, owner sign-off** (business question h). Access modes for authorities and the escrow bank are **owner to confirm** (business question i).
-- **Ledger:** L-023 (all parties), L-026 (RBAC plus ABAC), L-038 (every party on a UAE project, each with its own dashboard; being recorded in leader PR #52).
+- **Ledger:** L-023 (all parties), L-026 (RBAC plus ABAC), L-038 (every party on a UAE project, each with its own dashboard), L-039 (commercial values follow the contract, site status follows the project), L-040 (authorities are record-only, and the owner's four-tier permission hierarchy). The leader records them in the ledger.
 - **Decisions recorded in:** `docs/decisions/0005-multi-tenancy-access-control-and-data-residency.md`, Amendment 4. Spec 01 sections 2, 3.4.1, 3.4.5, 3.6, 4.2, 5.5, 6 and 8.8 carry the rules.
 - **Reading order:** section 1 is the model in one page. Section 2 is the catalogue, one table per tier. Section 3 is the dashboard widget catalogue. Section 4 is commercial visibility. Section 5 is the UAE references. Section 6 lists the changes each module spec must make. Section 7 is the self-check.
 
 ## 1. The model in one page
 
 1. **Party class** is the access ceiling. There are nine: `developer`, `consultant`, `contractor`, `subcontractor`, `supplier` (the five existing ids, unchanged) and `verifier`, `financier`, `authority`, `operator` (new, because no existing ceiling fits). Spec 01 section 3.4.1 holds one ceiling column per class.
-2. **Party type** is the specific appointment, such as `pmc` or `nominated_subcontractor`. Each type belongs to exactly one class, inherits its ceiling and may only **narrow** it (spec 01 section 3.4.5). Specialisms and authority kinds are **attributes** of a type, not new types.
+2. **Party type** is the specific appointment, such as `pmc` or `nominated_subcontractor`. Each type belongs to exactly one class, inherits its ceiling and may only **narrow** it (spec 01 section 3.4.5). Specialisms and authority kinds are **attributes** of a type, not new types. Each type also has one of the owner's four **tiers** (section 1.2), which is a dashboard and reporting attribute and grants nothing.
 3. **Appointment.** The type lives on `participant`, which is per project. One organisation may hold several participant rows on one project (for example lead consultant and supervision consultant). A user acts as one participant at a time and can switch.
-4. **Contract scope.** Every commercial record carries a `contract_id`. A user sees it only if their participant is one of the two contracting parties or holds a role on that contract (table class `CON`, ADR-0005 Amendment 4).
+4. **Two visibility rules (L-039).** *Commercial values follow the contract:* every commercial record carries a `contract_id`, and a user sees it only if their participant is one of the two contracting parties or holds a role on that contract (table class `CON`, ADR-0005 Amendment 4). *Site status follows the project:* delays, progress, manpower, NCRs, WIRs, HSE events and snags stay visible up the chain (class WSH). A record that mixes both is split.
 5. **Dashboards.** One dashboard engine. Each party type has a default template of widgets. The landing page is the template filtered by the user's effective permissions.
-6. **Access mode.** A party is either a **platform user** (people log in) or **record-only** (the project team tracks its permits, certificates and decisions on its behalf, and nobody from it logs in). In R1 authorities and the escrow bank are record-only.
+6. **Access mode.** A party is either a **platform user** (people log in) or **record-only** (nobody from it logs in and it has no dashboard). **Authorities are record-only (L-040):** the main contractor uploads and maintains their permits, NOCs, inspection results and completion certificates, because government will not use an app it has not approved. The escrow bank is record-only by default (owner to confirm). Labs and TPI agencies log in and upload only for the requests assigned to them.
 
 ### 1.1 Class and type map
 
 | Class (ceiling) | Types |
 | --- | --- |
-| `developer` | `developer` |
-| `consultant` | `pmc`, `cost_consultant`, `lead_consultant`, `design_subconsultant` (attribute `specialism`), `supervision_consultant` |
+| `developer` | `developer`, `pmc`, `cost_consultant` (act for the client under delegated authority, L-040) |
+| `consultant` | `lead_consultant`, `design_subconsultant` (attribute `specialism`), `supervision_consultant` |
 | `contractor` | `main_contractor`, `enabling_contractor` |
 | `subcontractor` | `nominated_subcontractor`, `domestic_subcontractor` |
 | `supplier` | `supplier`, `manpower_agency` |
@@ -28,11 +28,35 @@
 | `authority` | `authority` (attribute `authority_kind`) |
 | `operator` | `fm_operator` |
 
+**Why PMC and PQS are in the `developer` class (L-040).** The owner places them in the ownership tier: they act for the client and approve budgets, IPCs, variations and milestones. In class `consultant` they would be capped at reviewer powers. In class `developer` they inherit the client ceiling, narrowed per type, and their authority is bounded by a **delegation record** on their `contract_party` role (`delegation_ref`, `approval_limit_minor`). The client keeps final approval wherever the contract says so (an approval step addressed to the client's own participant). Class plus narrowing means a type never exceeds its class ceiling. The cost of the choice: the `developer` ceiling gains `submittal:review` and `submittal:reject`.
+
+### 1.2 The owner's tiers (L-040)
+
+| Tier | Owner's entities | Types | Primary system interaction |
+| --- | --- | --- | --- |
+| Ownership | Client, PMC, Cost Consultant (PQS), Escrow Bank | `developer`, `pmc`, `cost_consultant`, `escrow_bank` | Approves budgets, IPCs, variations and high-level milestones |
+| Consultancy | Lead Consultant, Architect, Structural, MEP, Specialists | `lead_consultant`, `design_subconsultant` (specialisms), `supervision_consultant` | Reviews drawings, MAS, RFIs, WIRs and NCRs. Issues Engineer's Instructions |
+| Execution | Enabling Contractor, Main Contractor, MEP, NSCs, Subcontractors | `enabling_contractor`, `main_contractor`, `nominated_subcontractor`, `domestic_subcontractor` (specialism `mep`, among others) | Submits schedules, WIRs, material requests, manpower logs and IPC claims |
+| Verification | 3rd-Party Labs, TPI Agencies, Authorities (DM, DCD, DEWA) | `testing_lab`, `tpi_agency`, `authority` | Uploads test certificates, inspection tags, permits and NOCs |
+| Not in the owner's table (**proposed**) | | `supplier`, `manpower_agency` to execution. `commissioning_agent` to verification. `fm_operator` to verification (it takes over during testing and commissioning and runs the DLP), or a handover note with no tier. Owner to confirm | |
+
+**Interaction terms mapped to the catalogue.**
+
+| Owner's term | Platform record | Spec |
+| --- | --- | --- |
+| MAS (material approval submittal) | `submittal` of kind MAS (review codes A to D). The `mir` is the inspection of material delivered to site, a different record | 02 §5.3 (`submittal`), 04 §5.2 (`mir`) |
+| Engineer's Instruction (EI) | `instruction` of kind EI (and AI), `EI-<project>-<seq>`, with cost, time and scope effect flags. Exists in spec 02 §5.5 for the consultancy tier. **Check:** the permission catalogue has no `instruction` resource, so the spec 02 permission table uses a name that spec 01 §3.3 does not define. The spec-edit pass must add it or map it | 02 §3.1, §4.1, §5.5 |
+| Inspection tags (TPI) | `plant_certificate` and the crane and hoist inspection records | 06 §5.9 (plant and certificate), 04 |
+| Manpower logs | `man_hours`, `attendance_day` and the daily manpower in the DSR | 06 (workforce), 04 `man_hours`, 03 DSR |
+| Test certificates | `labtest` | 04 §5.4 |
+| Permits and NOCs | `noc` | 02 §5.1 |
+
 **Old ids.** The ids `consultant`, `contractor` and `subcontractor` become class ids. Existing rows migrate to the **default type of their class**, so old data stays valid: `consultant` to `lead_consultant`, `contractor` to `main_contractor`, `subcontractor` to `domestic_subcontractor`, and `developer` and `supplier` to themselves. The migration sets `party_type`, and `party_class` is derived. An administrator can retype a participant afterwards (an audited change).
 
 **Attributes.**
 
-- `specialism` (only on `design_subconsultant`): `structural`, `geotechnical`, `facade`, `acoustic`, `vertical_transport`, `fire_life_safety`, `sustainability`, `bim`. `bim` also covers the BIM Manager. The structural and geotechnical consultants are design sub-consultants with these specialisms. A project may hold several rows, one per firm.
+- `specialism` on `design_subconsultant`: `architecture`, `structural`, `geotechnical`, `mep`, `facade`, `acoustic`, `vertical_transport`, `fire_life_safety`, `sustainability`, `bim`. `bim` also covers the BIM Manager. A project may hold several rows, one per firm.
+- `specialism` on `nominated_subcontractor` and `domestic_subcontractor`: `mep`, `facade`, `fit_out`, `civil`, `other`.
 - `authority_kind`: `municipality`, `civil_defence`, `utility`, `telecom`, `planning_or_free_zone`, `other`. The authority itself is a named organisation (see the table in 2.4).
 
 ## 2. Catalogue by tier
@@ -41,41 +65,41 @@ Column notes. **Appointed by** is the `appointed_by_participant_id` (the partici
 
 ### 2.1 Client and financial tier
 
-| Type id | Name (en / ar) | Class | Appointed by | Counterparty | R1 mode | What it does on the platform | Default widgets | Financial visibility | Release |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `developer` | Developer / Client (Employer) / المطور (صاحب العمل) | `developer` | none (project owner) | main contractor, lead consultant, PMC, cost consultant | user | Approves, monitors, instructs variations, pays. Escrow, sales and handover are spec 05 R4 | W01, W02, W03, W04, W13, W14, W15, W29, W12, W22, W09 | Contracts where it is the employer side: main contract, consultant agreements, PMC and PQS appointments. Not downstream subcontract terms | R1 |
-| `pmc` | Project Management Consultant (PMC) / مستشار إدارة المشروع | `consultant` | `developer` | `developer` | user | The client's representative. Manages the lead consultant and the main contractor, reviews and certifies on the client's behalf | W01, W02, W32, W03, W04, W05, W06, W14, W15, W22, W09 | Contract role `pmc` on the main contract and on the consultant agreements it manages. Sees certified amounts, not contractor cost build-ups | R1 |
-| `cost_consultant` | Cost Consultant / Quantity Surveyor (PQS) / مستشار التكاليف (مساح الكميات) | `consultant` | `developer` | `developer` | user | Independent of the contractor. Verifies valuations, IPCs and variations for the client | W01, W32, W14, W15, W29, W30, W17 | Contract role `pqs` on the main contract and on each NSC subcontract it is asked to value. Full read of valuations on those contracts | R1 |
-| `escrow_bank` | Escrow Account Trustee / Bank / بنك حساب الضمان (الأمين) | `financier` | `developer` (by the escrow agreement) | `developer` | **record** | Releases buyer funds against certified milestones. The project team records the milestone certificates submitted to it and its release decisions | W26 (team view) | Read-only on the milestone and progress certificates submitted for escrow release, and nothing else (when guest access exists, R5) | R1 record, R4 guest read (escrow module is spec 05 R4) |
+| Type id | Name (en / ar) | Class | Tier | Appointed by | Counterparty | R1 mode | What it does on the platform | Default widgets | Financial visibility | Release |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `developer` | Developer / Client (Employer) / المطور (صاحب العمل) | `developer` | ownership | none (project owner) | main contractor, lead consultant, PMC, cost consultant | user | Approves, monitors, instructs variations, pays. Escrow, sales and handover are spec 05 R4 | W01, W02, W03, W04, W13, W14, W15, W29, W12, W22, W09, W33, W34 | Contracts where it is the employer side: main contract, consultant agreements, PMC and PQS appointments. Not downstream subcontract terms | R1 |
+| `pmc` | Project Management Consultant (PMC) / مستشار إدارة المشروع | `developer` | ownership | `developer` | `developer` | user | The client's representative. Manages the lead consultant and the main contractor, reviews and certifies on the client's behalf | W01, W02, W32, W03, W04, W05, W06, W14, W15, W22, W09, W33, W34 | Contract role `pmc` on the main contract and on the consultant agreements it manages, within its delegation (`delegation_ref`, `approval_limit_minor`). Sees certified amounts on those contracts, never contractor cost build-ups or subcontract values (L-039) | R1 |
+| `cost_consultant` | Cost Consultant / Quantity Surveyor (PQS) / مستشار التكاليف (مساح الكميات) | `developer` | ownership | `developer` | `developer` | user | Independent of the contractor. Verifies valuations, IPCs and variations for the client | W01, W32, W14, W15, W29, W30, W17 | Contract role `pqs` on the main contract and on the consultant agreements it values. Full read of valuations on those contracts. **Never** sees domestic subcontract, supplier or manpower-agency values (L-039). The NSC amounts inside the IPC follow the NSC exception (4.3) | R1 |
+| `escrow_bank` | Escrow Account Trustee / Bank / بنك حساب الضمان (الأمين) | `financier` | ownership | `developer` (by the escrow agreement) | `developer` | **record** (default, **owner to confirm**) | Releases buyer funds against certified milestones. The developer's team uploads the bank's milestone release confirmations and records the milestone certificates submitted to it | none (record-only, no dashboard; W26 is on the developer's dashboard) | Read-only on the milestone and progress certificates submitted for escrow release, and nothing else (when guest access exists, R5) | R1 record, R4 guest read (escrow module is spec 05 R4) |
 
 ### 2.2 Design and specialist engineering tier
 
-| Type id | Name (en / ar) | Class | Appointed by | Counterparty | R1 mode | What it does on the platform | Default widgets | Financial visibility | Release |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `lead_consultant` | Lead Design Consultant / Engineer of Record (EoR) / الاستشاري الرئيسي (مهندس السجل) | `consultant` | `developer` | `developer` | user | Registered with the municipality. Issues design, reviews submittals and RFIs, coordinates sub-consultants, approves drawings | W01, W02, W27, W06, W05, W07, W08, W22, W03 | Its own consultant agreement only. Contract role `engineer` on the main contract if the contract names it | R1 |
-| `design_subconsultant` | Design sub-consultant (structural, geotechnical, facade, acoustic, vertical transport, fire and life safety, sustainability, BIM) / استشاري تخصصي | `consultant` | `lead_consultant` | `lead_consultant` | user | Designs and reviews inside its `specialism`. Scope is limited by A3 (discipline) | W01, W02, W27, W06, W05, W07 (own discipline) and W28 (sustainability) | Its own agreement with the lead consultant. Sees no client or contractor commercial records | R1 |
-| `supervision_consultant` | Supervision Consultant / استشاري الإشراف | `consultant` | `developer` | `developer` | user | Site supervision. Inspects, signs off WIRs and MIRs, raises NCRs, verifies snags. Often the lead consultant (two rows, one organisation), sometimes a separate firm | W01, W02, W07, W08, W11, W04, W22, W09, W10 | Contract role `engineer` or `administrator` on the main contract when named. Certifies quantities, not rates | R1 |
+| Type id | Name (en / ar) | Class | Tier | Appointed by | Counterparty | R1 mode | What it does on the platform | Default widgets | Financial visibility | Release |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `lead_consultant` | Lead Design Consultant / Engineer of Record (EoR) / الاستشاري الرئيسي (مهندس السجل) | `consultant` | consultancy | `developer` | `developer` | user | Registered with the municipality. Issues design, reviews submittals and RFIs, coordinates sub-consultants, approves drawings. May file design-stage permit applications (for example the building permit) through the narrowed `noc` grant (UNVERIFIED, section 5). Issues Engineer's Instructions | W01, W02, W27, W06, W05, W07, W08, W22, W03, W33 | Its own consultant agreement only. Contract role `engineer` on the main contract if the contract names it | R1 |
+| `design_subconsultant` | Design sub-consultant (structural, geotechnical, facade, acoustic, vertical transport, fire and life safety, sustainability, BIM) / استشاري تخصصي | `consultant` | consultancy | `lead_consultant` | `lead_consultant` | user | Designs and reviews inside its `specialism`. Scope is limited by A3 (discipline) | W01, W02, W27, W06, W05, W07 (own discipline) and W28 (sustainability) | Its own agreement with the lead consultant. Sees no client or contractor commercial records | R1 |
+| `supervision_consultant` | Supervision Consultant / استشاري الإشراف | `consultant` | consultancy | `developer` | `developer` | user | Site supervision. Inspects, signs off WIRs and MIRs, raises NCRs, verifies snags. Often the lead consultant (two rows, one organisation), sometimes a separate firm | W01, W02, W07, W08, W11, W04, W22, W09, W10, W33 | Contract role `engineer` or `administrator` on the main contract when named. Certifies quantities, not rates | R1 |
 
 ### 2.3 Execution and supply-chain tier
 
-| Type id | Name (en / ar) | Class | Appointed by | Counterparty | R1 mode | What it does on the platform | Default widgets | Financial visibility | Release |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `enabling_contractor` | Enabling Works Contractor (demolition, excavation, shoring and piling) / مقاول الأعمال التمهيدية | `contractor` | `developer` | `developer` | user | Executes before or beside the main contract under its own contract with the client. Same site workflows as a main contractor, scoped to its works | W01, W02, W03, W04, W07, W05, W06, W10, W19, W14 | Its own contract (two parties: client and itself). Nothing about the main contract | R2 |
-| `main_contractor` | Main Contractor / المقاول الرئيس | `contractor` | `developer` | `developer` | user | Delivers the works. Submits, requests inspections, applies for payment, manages subcontractors and suppliers | W01, W02, W03, W04, W05, W06, W07, W08, W10, W14, W15, W17, W18, W19, W20, W30 | Main contract, every subcontract and supply order it signs, and its own back-charges. Never the client's other contracts | R1 |
-| `nominated_subcontractor` | Nominated Subcontractor (NSC) / مقاول من الباطن معيّن | `subcontractor` | `developer` (nominates), then `main_contractor` (contracts) | `main_contractor` | user | Chosen by the client, managed under the main contractor. Lifecycle: nominated, then contracted (spec 01 section 5.5) | W01, W02, W03, W07, W05, W06, W10, W19, W14 (own account), W18 | Its own subcontract and payment applications. The client sees the nomination, the NSC contract sum, the amounts certified for it in the IPC and its evidence-of-payment status (**proposed, owner to confirm**, section 4.3) | R1 (login). Nomination and subcontract workflow R2 (spec 05) |
-| `domestic_subcontractor` | Domestic Subcontractor / مقاول من الباطن | `subcontractor` | `main_contractor` | `main_contractor` | user | Hired and managed by the main contractor. Works inside its packages | W01, W02, W03, W07, W05, W06, W10, W19, W14 (own account) | Its own subcontract only. The client and consultants never see its prices | R1 |
-| `supplier` | Supplier / Vendor / المورد | `supplier` | `main_contractor` or `domestic_subcontractor` (the buyer) | the buyer | user (R3) | Delivers bulk materials and long-lead equipment. Receives purchase orders, submits material submittals and delivery notes | W01, W20, W06, W14 (own orders) | Its own purchase orders and invoices only | R3 (existing rule) |
-| `manpower_agency` | Manpower Supply Agency / وكالة توريد العمالة | `supplier` | `main_contractor` or a subcontractor | the hirer | user (R3) | Licensed temporary labour. Maintains its workers' records and certificates, receives deployments and timesheet confirmations | W01, W19 (own workers) | Its own supply agreement, timesheets and invoices. Wages of its workers stay private to the agency (class PRV, spec 06) | R3 (spec 06 labour is R2 for the contractor side) |
+| Type id | Name (en / ar) | Class | Tier | Appointed by | Counterparty | R1 mode | What it does on the platform | Default widgets | Financial visibility | Release |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `enabling_contractor` | Enabling Works Contractor (demolition, excavation, shoring and piling) / مقاول الأعمال التمهيدية | `contractor` | execution | `developer` | `developer` | user | Executes before or beside the main contract under its own contract with the client. Same site workflows as a main contractor, scoped to its works | W01, W02, W03, W04, W07, W05, W06, W10, W19, W14 | Its own contract (two parties: client and itself). Nothing about the main contract | R2 |
+| `main_contractor` | Main Contractor / المقاول الرئيس | `contractor` | execution | `developer` | `developer` | user | Delivers the works. Submits, requests inspections, applies for payment, manages subcontractors and suppliers | W01, W02, W03, W04, W05, W06, W07, W08, W10, W14, W15, W17, W18, W19, W20, W30, W33, W34 | Main contract, every subcontract and supply order it signs, and its own back-charges. Never the client's other contracts | R1 |
+| `nominated_subcontractor` | Nominated Subcontractor (NSC) / مقاول من الباطن معيّن | `subcontractor` | execution | `developer` (nominates), then `main_contractor` (contracts) | `main_contractor` | user | Chosen by the client, managed under the main contractor. Lifecycle: nominated, then contracted (spec 01 section 5.5) | W01, W02, W03, W07, W05, W06, W10, W19, W14 (own account), W18 | Its own subcontract and payment applications. The client sees the nomination, the NSC contract sum, the amounts certified for it in the IPC and its evidence-of-payment status (**proposed, owner to confirm**, section 4.3) | R1 (login). Nomination and subcontract workflow R2 (spec 05) |
+| `domestic_subcontractor` | Domestic Subcontractor / مقاول من الباطن | `subcontractor` | execution | `main_contractor` | `main_contractor` | user | Hired and managed by the main contractor. Works inside its packages | W01, W02, W03, W07, W05, W06, W10, W19, W14 (own account) | Its own subcontract only. The client and consultants never see its prices | R1 |
+| `supplier` | Supplier / Vendor / المورد | `supplier` | execution (proposed) | `main_contractor` or `domestic_subcontractor` (the buyer) | the buyer | user (R3) | Delivers bulk materials and long-lead equipment. Receives purchase orders, submits material submittals and delivery notes | W01, W20, W06, W14 (own orders) | Its own purchase orders and invoices only | R3 (existing rule) |
+| `manpower_agency` | Manpower Supply Agency / وكالة توريد العمالة | `supplier` | execution (proposed) | `main_contractor` or a subcontractor | the hirer | user (R3) | Licensed temporary labour. Maintains its workers' records and certificates, receives deployments and timesheet confirmations | W01, W19 (own workers) | Its own supply agreement, timesheets and invoices. Wages of its workers stay private to the agency (class PRV, spec 06) | R3 (spec 06 labour is R2 for the contractor side) |
 
 ### 2.4 Inspection, testing and regulatory tier
 
-| Type id | Name (en / ar) | Class | Appointed by | Counterparty | R1 mode | What it does on the platform | Default widgets | Financial visibility | Release |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `testing_lab` | Third-party testing laboratory (cubes, compaction, tensile strength, water) / مختبر فحص مستقل | `verifier` | `main_contractor` or `developer` | the appointer | **record** in R1, user in R2 | Issues test results against samples. R1: the contractor or supervisor records the report and attaches the certificate. R2: the lab uploads results itself | W23, W01 | Its own order only | R2 (login). R1 record |
-| `tpi_agency` | Third-party inspection agency (TPI): cranes, hoists, operator licences / جهة تفتيش مستقلة | `verifier` | `main_contractor` | `main_contractor` | **record** in R1, user in R2 | Inspects and certifies plant and operators. Spec 06 plant certificates | W23 (inspections), W10, W01 | Its own order only | R2 |
-| `commissioning_agent` | Independent Commissioning Agent (CxA) for LEED, Estidama or Al Sa'fat MEP verification / وكيل التشغيل التجريبي المستقل | `verifier` | `developer` | `developer` | user | Verifies MEP commissioning, witnesses tests, raises deficiencies. Spec 04 tests and commissioning | W24, W28, W11, W01 | Its own appointment only | R3 |
-| `authority` | Government authority or utility (see list below) / جهة حكومية أو شركة مرافق | `authority` | `main_contractor` or `lead_consultant` (the applicant) | none | **record** | Issues permits, NOCs, inspections results and completion certificates. The project team tracks each application, fee and decision | W12 (team view) | None. Fees appear on the NOC record only to parties with `noc:view_fee` | R1 record. Guest portal later (R5, owner to confirm) |
-| `fm_operator` | Facilities Management (FM) operator / مشغل إدارة المرافق | `operator` | `developer` | `developer` | user | Takes over during testing and commissioning, runs the defects liability period (DLP), receives O&M manuals and the handover pack | W25, W24, W11, W01, W21 | Its own FM agreement only | R3 |
+| Type id | Name (en / ar) | Class | Tier | Appointed by | Counterparty | R1 mode | What it does on the platform | Default widgets | Financial visibility | Release |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `testing_lab` | Third-party testing laboratory (cubes, compaction, tensile strength, water) / مختبر فحص مستقل | `verifier` | verification | `main_contractor` or `developer` | the appointer | user (R2) | Logs in and uploads test certificates only for the requests assigned to it (A2, A6). Until R2 the contractor or supervisor records the report and attaches the certificate | W23, W01 | Its own order only | R2 (login). R1 record |
+| `tpi_agency` | Third-party inspection agency (TPI): cranes, hoists, operator licences / جهة تفتيش مستقلة | `verifier` | verification | `main_contractor` | `main_contractor` | user (R2) | Logs in and uploads inspection tags (plant and equipment certificates) only for the requests assigned to it. Spec 06 plant certificates. Until R2 the contractor records them | W23 (inspections), W10, W01 | Its own order only | R2 |
+| `commissioning_agent` | Independent Commissioning Agent (CxA) for LEED, Estidama or Al Sa'fat MEP verification / وكيل التشغيل التجريبي المستقل | `verifier` | verification (proposed) | `developer` | `developer` | user | Verifies MEP commissioning, witnesses tests, raises deficiencies. Spec 04 tests and commissioning | W24, W28, W11, W01 | Its own appointment only | R3 |
+| `authority` | Government authority or utility (see list below) / جهة حكومية أو شركة مرافق | `authority` | verification | `main_contractor` or `lead_consultant` (the applicant) | none | **record** (L-040: never invited, never logs in) | Issues permits, NOCs, inspection results and completion certificates. **The main contractor's users upload and maintain every authority record** (permit, NOC, inspection result, completion certificate), naming the issuing authority and the uploader. Authority certificates and NOCs are handover prerequisites (section 6, spec 04) | none (no dashboard; W12 and W34 are on the contractor's and developer's dashboards) | None. Fees appear on the NOC record only to parties with `noc:view_fee` | R1 record. Guest portal later (R5, owner to confirm) |
+| `fm_operator` | Facilities Management (FM) operator / مشغل إدارة المرافق | `operator` | verification (proposed) | `developer` | `developer` | user | Takes over during testing and commissioning, runs the defects liability period (DLP), receives O&M manuals and the handover pack | W25, W24, W11, W01, W21, W34 | Its own FM agreement only | R3 |
 
 **Authorities covered** (each is an organisation with `party_type = authority` and an `authority_kind`): Dubai Municipality (DM, `municipality`), Department of Municipalities and Transport Abu Dhabi (DMT, `municipality`), Trakhees (`planning_or_free_zone`), Dubai Civil Defence (DCD, `civil_defence`), Abu Dhabi Civil Defence (ADCD, `civil_defence`), DEWA and ADDC (`utility`), Etisalat and du (`telecom`). Other authorities (for example RTA, RERA for escrow and registration) use `other` until a kind is justified.
 
@@ -115,33 +139,71 @@ A widget declares the permissions it needs (all of them) and the data scope it r
 | W29 | Cost against budget | `budget:view` | the participant's own budget (PRV) |
 | W30 | Delay events and EoT claims | `eot_claim:view` | `CON` |
 | W32 | Approval queue with SLA clock | `approval_step:review` | steps assigned to the user or role (A6) |
+| W33 | Delays by package or subcontractor | `delay_event:view` | WSH, project-wide (L-039). Shows the time and impact only. No amount, rate or margin-derivable field |
+| W34 | Handover dossier checklist (authority certificates and NOCs) | `closeout:view` | project (spec 04 handover prerequisites) |
+
+**Aggregate rule (R-65).** A widget computed over contract-scoped rows includes only the contracts the viewer's participant is a party to. W14, W15, W17, W18, W20, W26, W29 and W30 are CON. A consultant, PMC, cost consultant or client aggregate (totals, S-curve, earned value, cost reports, exports, search snippets, notifications, audit views) never includes subcontract, supplier or manpower-agency values. Test idea: seed one domestic subcontract with a price, sign in as each of consultant, PMC, PQS and client, request every dashboard, export, search and audit view, and assert that the price, any sum containing it and any count of its priced lines is absent.
 
 **Landing rule.** On entering a project the dashboard is the party-type template (the widget ids in the tables above) minus every widget whose permissions the user lacks. The user may personalise (reorder, hide, add from the catalogue) **only within what their permissions allow**. A widget is never shown with partial data to hide its permission gap.
 
 **Project picker.** After login the picker lists every project the identity participates in. It is built from the tenants returned by `tenants_for_identity()` and, in each tenant, the user's `participant` rows through their memberships. Each entry shows project name, host organisation, and **the user's party type on that project** (and the organisation, when the user belongs to several). A user with two participants on one project (for example lead and supervision consultant of the same organisation) sees both and switches between them; the dashboard, My Work and permissions follow the chosen participant. The last choice is remembered per project.
 
-## 4. Commercial visibility (contract scope)
+## 4. Commercial visibility and site status
 
-### 4.1 Rule
+### 4.1 Two rules (L-039)
 
-1. Every commercial record carries `contract_id`: spec 05 contracts, payment applications, IPCs, variations, back-charges and final accounts, and spec 07 invoices, payments and retention on those contracts.
-2. A contract has **exactly two contracting participants** (employer side and contractor side) and **zero or more contract roles**: `engineer` or `certifier`, `pmc`, `pqs`, `administrator`.
-3. A user sees a contract-scoped record only if their **participant** is a contracting party or holds a role on that contract, **and** they hold the permission.
-4. Upstream parties do not see downstream terms. The client never sees main contractor to domestic subcontractor prices.
-5. Each organisation's internal finance (payroll, accounting, tax, margins; specs 06 and 07) is private to that organisation (class PRV) and is not a contract record.
+> The owner: "the reason their financials are not connected is because simply a consultant shouldn't know how much margin is the main contractor making from the subcontractors. However, if there is a delay from subcontractor on site, the consultant should be aware of it along with the client."
 
-### 4.2 Who holds what
+1. **Commercial values follow the contract (class `CON`).** Every commercial record carries `contract_id`: spec 05 contracts, payment applications, IPCs, variations, EoT claims, back-charges and final accounts, and spec 07 invoices, payments and retention on those contracts. A contract has **exactly two contracting participants** (employer side and contractor side) and **zero or more contract roles**: `engineer` or `certifier`, `pmc`, `pqs`, `administrator`. A user sees a contract-scoped record only if their **participant** is a contracting party or holds a role on that contract, **and** they hold the permission. Prices, rates, contract sums, certified amounts, priced variations and anything from which the main contractor's margin can be derived (dashboard totals, cost reports, earned-value and S-curve widgets, exports, search snippets, notifications, audit views) are visible only to those parties.
+2. **Site status follows the project (class WSH).** Subcontractor programme status, delays and slippage, delay notices, look-ahead progress, daily reports, manpower on site, NCRs, WIRs, HSE events and snags remain visible up the chain to the main contractor, the consultants (lead, supervision, PMC) and the client, under their normal permissions. **A delay raised by or attributed to a subcontractor reaches the consultant and the client.** The record is the spec 03 `delay_event`. The notification goes to the project's consultants and client when the event is created or its cause party is a subcontractor. The widget is **W33 "Delays by package or subcontractor"** on the default dashboards of the developer, PMC, lead consultant, supervision consultant and main contractor.
+3. **Records that mix both are split** (4.2).
+4. Each organisation's internal finance (payroll, accounting, tax, margins; specs 06 and 07) is private to that organisation (class PRV).
+
+### 4.2 The split pattern (ADR-0005 Amendment 4)
+
+A record with time **and** money is two rows written in one transaction and linked by id. The **WSH row** holds the time, the impact, the cause, the evidence and the status, and **never** an amount, a rate or a margin-derivable field. The **CON row** holds the cost and has the `contract_id`. The consultant reads the first and gets `404 NOT_FOUND` for the second. Record types that need it are in the impact list (section 6): spec 03 `delay_event`, spec 05 EoT claims, variations and back-charges, and spec 06 labour costs.
+
+### 4.3 Who holds what
 
 - **Contract records** live in the **project's host tenant** (ADR-0005). They are class `CON`.
 - **Each party's own ledger** (its books, payroll, tax, bank profile) lives in **that party's own tenant**, if it has one, and is never joined to the host tenant by the database. The two sides meet through exports and projections (the pattern of ADR-0005 Amendment 3, partner statement). A party with no tenant of its own keeps only what it needs as PRV rows in the host tenant, owned by its organisation.
 
-### 4.3 Special cases
+### 4.4 Visibility matrix
+
+R = reads under its normal permissions. C = reads only the contracts it is a party to or holds a role on (class `CON`). Y = reads the project-wide record (WSH). N = no access. "Lead or supervision consultant" is one column. The NSC column shows the NSC as a subcontractor on its own contract. Proposed, owner to confirm where marked.
+
+| Record family | Client | PMC | PQS | Lead or supervision consultant | Main contractor | NSC | Domestic subcontractor | Supplier |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Main contract, IPCs and certified amounts (client to main contractor) | C | C (delegated) | C | C if named `engineer` | C | N, except its own certified amounts | N | N |
+| Variations priced on the main contract | C | C | C | C if named `engineer` | C | N | N | N |
+| Subcontract prices, payment applications, retention (main contractor to domestic subcontractor) | N | N | N | N | C | N | C (own) | N |
+| NSC contract sum, certified amounts in the IPC, evidence of payment (**proposed, owner to confirm**) | C (exception) | C (exception) | C (exception) | N | C | C (own) | N | N |
+| Full main contractor to NSC account | N | N | N | N | C | C (own) | N | N |
+| Supply orders and invoices (main contractor or subcontractor to supplier) | N | N | N | N | C | C (own orders) | C (own orders) | C (own) |
+| Manpower agency supply agreements and rates | N | N | N | N | C | C (own) | C (own) | N |
+| Cost vs budget, margin, cash-flow, earned-value cost | C (client's own budget) | C | C | N | C (own) | N | N | N |
+| Programme, look-ahead, progress and S-curve by percent complete (no money) | Y | Y | Y | Y | Y | Y (own packages) | Y (own packages) | N |
+| Delay events, delay notices and "Delays by package or subcontractor" (time only) | Y | Y | Y | Y | Y | Y (own) | Y (own) | N |
+| Time and impact part of a delay or EoT claim | Y | Y | Y | Y | Y | Y (own) | Y (own) | N |
+| Cost part of a delay or EoT claim | C | C | C | N | C | C (own) | C (own) | N |
+| Daily reports, manpower on site, attendance counts | Y | Y | Y | Y | Y | Y (own) | Y (own) | N |
+| WIRs, MIRs, NCRs, snags | Y | Y | Y | Y | Y | Y (own) | Y (own) | Y (own MIR, NCR) |
+| HSE observations, permits to work, incidents (no personal data) | Y | Y | Y | Y | Y | Y (own) | Y (own) | N |
+| Submittals (MAS), RFIs, Engineer's Instructions | Y | Y | Y (view) | Y | Y | Y (own) | Y (own) | Y (own MAS) |
+| Authority records: permits, NOCs, completion certificates (uploaded by the main contractor) | Y | Y | Y | Y | Y | N | N | N |
+| NOC fees (`noc:view_fee`) | R | R | N | R | R | N | N | N |
+| Handover dossier checklist | Y | Y | N | Y | Y | N | N | N |
+| Test certificates and inspection tags (labs and TPI) | Y | Y | N | Y | Y | Y (own) | Y (own) | N |
+
+Rows marked Y show **no amounts**. Where a family mixes time and money, the time part is Y and the money part is C (4.2).
+
+### 4.5 Special cases
 
 | Case | Rule | Status |
 | --- | --- | --- |
-| NSC (nominated subcontractor) | The client sees the nomination, the NSC contract sum, the amounts certified for the NSC inside the main contractor's IPC, and the evidence-of-payment status. It does not see the full main contractor to NSC account (valuation detail, back-charges, retention terms) | **Proposed, owner to confirm.** FIDIC 1999 Red Book clause 5 has four sub-clauses: 5.1 (definition), 5.2 (objection to nomination), 5.3 (payments to nominated Subcontractors) and 5.4 (evidence of payments). The structure is confirmed by the table of contents in the FIDIC users' guide ([Totterdill, chapter 13](https://www.emerald.com/books/book/15018/chapter/86160471/Chapter-13-Clause-5-RB-Nominated-Subcontractors)). **UNVERIFIED:** the wording of 5.3 and 5.4 (that the Engineer may ask for evidence that the NSC was paid and that the Employer may pay direct on non-payment). FIDIC texts are paid and were not read |
-| Escrow bank | Read-only on the milestone and progress certificates submitted for escrow release, and nothing else | Proposed. See section 5 for the law |
-| Employer-side roles | `pmc` and `pqs` see the contracts they hold a role on, not every contract of the client | Proposed |
+| NSC (nominated subcontractor) | The client, the PMC and the PQS see the nomination, the NSC contract sum, the amounts certified for the NSC inside the main contractor's IPC and the evidence-of-payment status. They do not see the full main contractor to NSC account (valuation detail, back-charges, retention terms) | **Proposed, owner to confirm.** FIDIC 1999 Red Book clause 5 has four sub-clauses: 5.1 (definition), 5.2 (objection to nomination), 5.3 (payments to nominated Subcontractors) and 5.4 (evidence of payments). The structure is confirmed by the table of contents in the FIDIC users' guide ([Totterdill, chapter 13](https://www.emerald.com/books/book/15018/chapter/86160471/Chapter-13-Clause-5-RB-Nominated-Subcontractors)). **UNVERIFIED:** the wording of 5.3 and 5.4. FIDIC texts are paid and were not read |
+| Escrow bank | Record-only by default. The developer's team uploads its milestone release confirmations. If it gets guest access later it reads only the milestone and progress certificates submitted for escrow release | Proposed, owner to confirm. See section 5 for the law |
+| Employer-side roles | `pmc` and `pqs` see the contracts they hold a role on, within the client's delegation, not every contract of the client | Proposed |
 | Same organisation in two roles | Each participant row has its own contract roles. The organisation does not merge them | Rule |
 
 ## 5. UAE references
@@ -154,6 +216,7 @@ Every claim below has a source or is marked UNVERIFIED. "Accessed" is 2026-12-07
 | Abu Dhabi escrow | Law No. 3 of 2015 regulates off-plan sales and requires a dedicated escrow account with an approved trustee. Law No. 2 of 2025 amended it, and withdrawals wait for 20 per cent completion unless ADREC approves earlier access (Decision No. 24 of 2025) | Search results from law firms ([A&O Shearman](https://www.aoshearman.com/en/insights/abu-dhabis-new-escrow-and-off-plan-sales-regime-from-momentum-to-regulated-delivery), [Al Tamimi](https://www.tamimi.com/law-update/the-real-estate-issue/articles/abu-dhabi-administrative-resolution-no-24-of-2025-new-mechanism-allows-qualifying-developers-earlier-access-to-escrow-funds/)) and the regulator news item ([DMT](https://www.dmt.gov.ae/en/Media-Centre/News/DMT-Issues-Regulatory-Decisions-to-Enhance-Transparency-and-Governance-in-Real-Estate-Sector)) | **UNVERIFIED** against the official gazette text. The regulator news page was not read |
 | NSC under FIDIC | See section 4.3 | FIDIC 1999 Red Book clause 5 | UNVERIFIED (wording) |
 | Authorities | DM, DMT, Trakhees, DCD, ADCD, DEWA, ADDC, Etisalat and du as permit and certificate issuers | Integration map and `docs/product/modules/02-document-control-and-approvals.md` section 5.1 (NOC lifecycle) | Names are as used in the owner's list. Official pages for each were **not** re-verified in this PR. UNVERIFIED |
+| Design-stage approvals (for example the building permit) by the registered consultant | In practice the registered design consultant often applies for the building permit and other design-stage approvals, and the main contractor is responsible for the construction-stage NOCs and permits and for uploading authority records (L-040) | Owner's words (L-040) and general practice | **UNVERIFIED** on an official authority site (for example Dubai Municipality building permit guidance). The model allows it as a narrowed grant (`noc:create`, `edit`, `submit` for `lead_consultant` only) and does not change who is primarily responsible |
 | Engineer of Record registration with the municipality | The lead consultant is registered with the municipality | Owner's list | UNVERIFIED. The exact registry and its rules differ by emirate and need the local session to confirm on the official sites |
 | Green building schemes | Al Sa'fat (Dubai) and Estidama (Abu Dhabi) are the green-building rating systems that a commissioning agent verifies | Owner's list | UNVERIFIED |
 
@@ -178,6 +241,16 @@ The leader dispatches follow-ups from this list. This PR edits only spec 01. Sec
 | 06 Resources and supply chain | 3.2 (role matrix) and vendor sections (5.10, 6.4) | `supplier` and `manpower_agency` are party types. Manpower agency labour records and deployment (minimal deployment record is already planned for R2). Supplier access starts in R3 |
 | 06 | 5.9 (plant and certificate) | TPI is a `verifier` participant that certifies plant and operators |
 | 07 Finance and tax | 3.1 and sections 5.1, 5.2 | Invoices, payments and retention carry `contract_id`. A party's internal books are PRV in its own tenant. Payment records between contract parties are `CON` |
+| 03 | `delay_event` (section 4) and the delay notice | **Split pattern (L-039).** The time, impact, cause and evidence stay a WSH record visible up the chain. Any cost or claim amount moves to a CON row in spec 05. Add the notification to the project's consultants and client when a delay is attributed to a subcontractor, and the widget W33 |
+| 05 | EoT claims, variations, back-charges (sections 5.5, 5.7) | **Split pattern.** The time and impact part of an EoT claim or priced variation is WSH. The cost part is a CON row with `contract_id`. Subcontractor variations never expose their price upward |
+| 05 | Contract roles | `contract_party` gains `delegation_ref` and `approval_limit_minor` for the `pmc` and `pqs` roles. The approval engine addresses the client's own participant for final approval where the contract says so |
+| 06 | Labour costs (workforce, payroll, rates) | **Split pattern.** Man-hours and attendance counts on site are WSH and visible up the chain. Wages, rates and agency charges are CON or PRV and never reach the consultant or the client |
+| 07 | Dashboards, cost reports, earned value | Aggregates exclude contract values the viewer is not a party to (R-65). Add the leak test to the finance acceptance criteria |
+| 02 | Section 5.5 `instruction` | The Engineer's Instruction exists. The permission catalogue has no `instruction` resource, so add it (or map it to `correspondence`) when spec 02 is edited. Issuing is a consultancy-tier act. MAS is `submittal` of kind MAS |
+| 02 | Section 5.1 and 6.1 (NOC lifecycle) | `noc:create`, `edit`, `submit`, `record_decision` and `close` belong to the contractor class (main contractor primarily responsible). The lead consultant has the narrowed `create`, `edit`, `submit` for design-stage approvals (UNVERIFIED). Each authority record names the issuing `authority` participant and the uploader. Authority participants are never invited |
+| 04 | Handover (sections 5.7, 5.8, 6.7) | **Handover dossier checklist (L-040).** Per project and emirate profile, a list of the authority certificates and NOCs required (for example civil defence completion certificate, utility connection approvals, municipality completion certificate). Handover completion is **blocked** until each item is uploaded by the main contractor or **waived with a reason** by a named approver. Add widget W34. The list per emirate is rule-pack data (ADR-0006), UNVERIFIED until the local session confirms it on official sites |
+| 04 and 06 | Lab and TPI (sections 5.4, 6.2, 5.9) | `testing_lab` and `tpi_agency` log in (verification tier). They create records only for requests assigned to them (A2, A6). Inspection tags map to `plant_certificate` |
+| 06 | Manpower logs (attendance, daily manpower) | Execution tier uploads them. Counts are WSH, money is CON or PRV |
 | All | permission tables | New resources are not added by this model. The ceilings per class are in spec 01 section 3.4.1. Roles that list a new class must stay inside that class's ceiling |
 
 ## 7. Self-check: every party of the owner's list appears
@@ -189,6 +262,9 @@ The leader dispatches follow-ups from this list. This PR edits only spec 01. Sec
 | Cost Consultant / Quantity Surveyor (PQS) | `cost_consultant` |
 | Escrow Account Trustee / Bank | `escrow_bank` |
 | Lead Design Consultant / Engineer of Record (EoR) | `lead_consultant` |
+| Architect | `design_subconsultant`, specialism `architecture` |
+| MEP consultant | `design_subconsultant`, specialism `mep` |
+| MEP subcontractor | `domestic_subcontractor` or `nominated_subcontractor`, specialism `mep` |
 | Structural consultant | `design_subconsultant`, specialism `structural` |
 | Geotechnical consultant | `design_subconsultant`, specialism `geotechnical` |
 | Facade | `design_subconsultant`, specialism `facade` |
@@ -214,5 +290,6 @@ The main contractor, who anchors the execution tier, is `main_contractor`. 18 ty
 ## 8. Open questions for the owner
 
 - **h. Releases per party type.** The release column in section 2 is a proposal. Sign it off with the R1 scope.
-- **i. Authority and escrow bank logins.** R1 treats them as record-only (no login). Do you want a read-only guest login for them later, and from which release?
+- **i. Escrow bank login.** Default: record-only, the developer's team uploads the bank's milestone release confirmations. Do you want a read-only guest login for the bank later, and from which release? (Authorities are settled by L-040: record-only, uploaded by the main contractor.)
+- **Tiers outside the owner's table.** The tier of `supplier`, `manpower_agency`, `commissioning_agent` and `fm_operator` is proposed, because the owner's table does not list them.
 - **NSC visibility.** Confirm that the client sees the nomination, the NSC contract sum, the amounts certified for the NSC and the evidence-of-payment status, and not the full main contractor to NSC account.
