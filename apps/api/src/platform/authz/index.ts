@@ -1,0 +1,13 @@
+export { AuthzModule } from './authz.module.js';
+export { AUTHZ_OPTIONS, PolicyGuard } from './policy.guard.js';
+export {
+  REQUIRE_PERMISSION_KEY,
+  RequirePermission,
+  type PermissionRequirement,
+  type ResourceResolver,
+} from './require-permission.decorator.js';
+export {
+  getRequestPrincipal,
+  type PrincipalRequest,
+  type RequestPrincipal,
+} from './request-principal.js';

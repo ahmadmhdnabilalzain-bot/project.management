@@ -222,6 +222,9 @@ importers:
       '@pm/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@pm/policy':
+        specifier: workspace:*
+        version: link:../../packages/policy
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)
