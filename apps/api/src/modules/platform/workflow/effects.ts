@@ -1,0 +1,171 @@
+import {
+  type EventContract,
+  workflowClosedV1,
+  workflowReturnedV1,
+  workflowSlaBreachedV1,
+  workflowStepDecidedV1,
+  workflowStepOpenedV1,
+  workflowStepReminderDueV1,
+} from '@pm/contracts';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type { EventActor, Outbox } from '../../../platform/events/outbox.js';
+import type { WorkflowEffect, WorkflowState } from './domain/index.js';
+import type { WorkItemGateway } from './persistence/work-item-gateway.js';
+import type { ClassKey } from './persistence/tables.js';
+
+export interface EffectContext {
+  readonly key: ClassKey;
+  readonly after: WorkflowState;
+  readonly effects: readonly WorkflowEffect[];
+  /** Who caused the transition: a person, or the system for a timer. */
+  readonly actor: EventActor;
+}
+
+/**
+ * Turns the pure core's effects into the writes that belong in the same transaction (ADR-0014
+ * D4, D8): work items through the definer functions, and thin events through the outbox. The
+ * engine sends NO notification itself; the ADR-0015 planner turns these events into notices.
+ *
+ * Events carry ids, outcome codes, dates and counts only (D6). An event about a CON instance is
+ * NOT emitted in slice 1: its existence would tell a non-party that a contract record changed
+ * (R9), and the event registry has no CON-class workflow event type yet. Slice 2 adds those
+ * types, registered as CON, with the first commercial consumer.
+ */
+export class EffectApplier {
+  constructor(
+    private readonly outbox: Outbox,
+    private readonly workItems: WorkItemGateway,
+  ) {}
+
+  async apply(tx: TenantTransaction, context: EffectContext): Promise<void> {
+    for (const effect of context.effects) {
+      await this.applyOne(tx, context, effect);
+    }
+  }
+
+  private async applyOne(
+    tx: TenantTransaction,
+    context: EffectContext,
+    effect: WorkflowEffect,
+  ): Promise<void> {
+    const { after } = context;
+    switch (effect.type) {
+      case 'step_opened': {
+        const step = stepOf(after, effect.stepId);
+        for (const owner of new Map(step.candidates.map((c) => [c.userId, c])).values()) {
+          await this.workItems.open(tx, {
+            key: context.key,
+            instanceId: after.id,
+            stepId: step.id,
+            stepKey: step.key,
+            recordType: after.recordType,
+            recordId: after.recordId,
+            ownerOrganisationId: owner.organisationId,
+            ownerUserId: owner.userId,
+            dueAt: step.dueAt,
+          });
+        }
+        await this.emitStep(tx, context, workflowStepOpenedV1, step.id, {
+          due_at: step.dueAt === null ? null : step.dueAt.toISOString(),
+        });
+        return;
+      }
+      case 'step_decided': {
+        const step = stepOf(after, effect.stepId);
+        await this.workItems.close(tx, step.id, 'closed');
+        const decision = after.decisions.find((d) => d.id === effect.decisionId);
+        await this.emitStep(tx, context, workflowStepDecidedV1, step.id, {
+          outcome: decision?.outcome ?? step.outcome,
+          decided_by: decision?.actorId === null ? 'system' : 'user',
+        });
+        return;
+      }
+      case 'step_cancelled':
+        await this.workItems.close(tx, effect.stepId, 'cancelled');
+        return;
+      case 'reminder_due':
+        await this.emitStep(tx, context, workflowStepReminderDueV1, effect.stepId, {});
+        return;
+      case 'sla_breached':
+        await this.emitStep(tx, context, workflowSlaBreachedV1, effect.stepId, {
+          escalation_level: effect.level,
+        });
+        return;
+      case 'returned':
+        await this.emitInstance(tx, context, workflowReturnedV1, { outcome: effect.outcome });
+        return;
+      case 'closed':
+        await this.emitInstance(tx, context, workflowClosedV1, {
+          outcome: after.closeOutcome,
+          decisive_outcome: after.decisiveOutcome,
+          closed_by: after.closedBy ?? 'user',
+        });
+        return;
+      case 'step_skipped':
+      case 'step_unassignable':
+        // Nothing to hand out and nothing to announce: the plan and the step row record it.
+        return;
+    }
+  }
+
+  private async emitStep(
+    tx: TenantTransaction,
+    context: EffectContext,
+    contract: EventContract,
+    stepId: string,
+    extra: Readonly<Record<string, unknown>>,
+  ): Promise<void> {
+    if (context.key.recordClass === 'con') {
+      return;
+    }
+    const step = stepOf(context.after, stepId);
+    await this.outbox.emit(tx, contract, {
+      aggregateId: step.id,
+      aggregateVersion: step.rowVersion,
+      projectId: context.after.projectId,
+      actor: context.actor,
+      payload: {
+        workflow_instance_id: context.after.id,
+        record_ref: { type: context.after.recordType, id: context.after.recordId },
+        template_key: context.after.templateKey,
+        step_id: step.id,
+        step_key: step.key,
+        cycle: step.cycle,
+        ...extra,
+      },
+    });
+  }
+
+  private async emitInstance(
+    tx: TenantTransaction,
+    context: EffectContext,
+    contract: EventContract,
+    extra: Readonly<Record<string, unknown>>,
+  ): Promise<void> {
+    if (context.key.recordClass === 'con') {
+      return;
+    }
+    const { after } = context;
+    await this.outbox.emit(tx, contract, {
+      aggregateId: after.id,
+      aggregateVersion: after.rowVersion,
+      projectId: after.projectId,
+      actor: context.actor,
+      payload: {
+        workflow_instance_id: after.id,
+        record_ref: { type: after.recordType, id: after.recordId },
+        template_key: after.templateKey,
+        cycle: after.cycle,
+        ...extra,
+      },
+    });
+  }
+}
+
+function stepOf(state: WorkflowState, stepId: string): WorkflowState['steps'][number] {
+  const step = state.steps.find((candidate) => candidate.id === stepId);
+  if (step === undefined) {
+    throw new Error(`Effect names step ${stepId}, which is not in the instance's current cycle.`);
+  }
+  return step;
+}

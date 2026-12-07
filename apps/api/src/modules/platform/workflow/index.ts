@@ -1,0 +1,16 @@
+export * from './domain/index.js';
+export { InstanceBusyError, InstanceRepository } from './persistence/instance-repository.js';
+export { TemplateRepository, type StoredTemplate } from './persistence/template-repository.js';
+export { WorkItemGateway } from './persistence/work-item-gateway.js';
+export type * from './ports.js';
+export {
+  WorkflowEngineService,
+  type DecideCommand,
+  type InstanceCommand,
+  type ResubmitCommand,
+  type SubmitCommand,
+  type TimerOutcome,
+  type WorkflowEngineOptions,
+  type WorkflowSnapshot,
+} from './workflow-engine.service.js';
+export { TimerSweeper, DueTimerFinder } from './timer-sweeper.js';

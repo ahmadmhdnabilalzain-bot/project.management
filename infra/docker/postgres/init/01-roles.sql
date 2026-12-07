@@ -22,10 +22,23 @@ CREATE ROLE pm_app LOGIN PASSWORD 'pm_app_dev'
 CREATE ROLE pm_relay LOGIN PASSWORD 'pm_relay_dev'
   NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
 
+-- The workflow timer tick (ADR-0014 D4): finds due timers across tenants through its own
+-- read-only policy on workflow_timer and holds no privilege on any other table.
+CREATE ROLE pm_timer LOGIN PASSWORD 'pm_timer_dev'
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+
+-- Owner of the workflow work-item SECURITY DEFINER functions (leader ruling R10): NOLOGIN, so
+-- nobody can connect as it, and it holds privileges on the work-item tables only.
+CREATE ROLE pm_workflow_definer NOLOGIN
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+-- The migrator hands function ownership to it (ALTER FUNCTION ... OWNER TO needs SET ROLE on the
+-- new owner), so it is a member; the definer role is not a member of anything.
+GRANT pm_workflow_definer TO pm_migrator;
+
 SELECT format('ALTER DATABASE %I OWNER TO pm_migrator', current_database()) \gexec
-SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app, pm_relay', current_database()) \gexec
+SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app, pm_relay, pm_timer', current_database()) \gexec
 
 ALTER SCHEMA public OWNER TO pm_migrator;
 -- Defence in depth: only the schema owner may create objects, whatever the server default.
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-GRANT USAGE ON SCHEMA public TO pm_app, pm_relay;
+GRANT USAGE ON SCHEMA public TO pm_app, pm_relay, pm_timer;

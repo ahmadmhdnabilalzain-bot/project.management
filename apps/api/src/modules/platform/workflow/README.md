@@ -1,0 +1,91 @@
+# Approval and workflow engine (ADR-0014), slice 1
+
+The engine core, the service layer and the persistence. There are **no HTTP routes** yet: slice 2
+adds them with the first consumer (document control, `docs/design/02-document-control.md`).
+
+## Layout
+
+| Path                                 | What it is                                                                                                                                                                                                                                  | Touches the database?                                                                   |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `domain/`                            | The pure core. Definitions, validation, conditions, and the state machine: `startWorkflow`, `decideStep`, `recallWorkflow`, `withdrawReturned`, `resubmitWorkflow`, `fireTimer`. A transition returns the new state plus a list of effects. | No. Time, ids, calendar and assignees are injected, so every rule is a plain unit test. |
+| `persistence/schema/`                | Drizzle tables, one family per record class, and the RLS policies.                                                                                                                                                                          | Defines it.                                                                             |
+| `persistence/instance-repository.ts` | Loads and locks one instance with its steps, decisions and timers; writes what a transition changed, with `row_version` checks.                                                                                                             | Yes, through the caller's transaction.                                                  |
+| `persistence/template-repository.ts` | Publishes and loads immutable template versions.                                                                                                                                                                                            | Yes.                                                                                    |
+| `persistence/work-item-gateway.ts`   | The only way to create and close work items (two SECURITY DEFINER functions).                                                                                                                                                               | Yes.                                                                                    |
+| `effects.ts`                         | Turns the core's effects into work items and thin outbox events.                                                                                                                                                                            | Yes.                                                                                    |
+| `workflow-engine.service.ts`         | The shell: lock, run the core, save, effects, module hook, audit.                                                                                                                                                                           | Yes.                                                                                    |
+| `timer-sweeper.ts`                   | Lists due timers as `pm_timer`, then fires each as `pm_app` under the timer's own scope.                                                                                                                                                    | Yes.                                                                                    |
+| `ports.ts`                           | What a record module gives the engine: `lockRecord`, `classify`, `assertCanRead`, `onClosed`.                                                                                                                                               | No.                                                                                     |
+
+## Record classes and tables
+
+The class of the **record** decides which family holds its instance (ADR-0005 Amendments 2 and 4):
+
+| Class | Instance, step, decision tables                                       | Visible to                                                 |
+| ----- | --------------------------------------------------------------------- | ---------------------------------------------------------- |
+| WSH   | `workflow_instance`, `workflow_step`, `workflow_decision`             | The whole project                                          |
+| GRT   | `grt_workflow_instance`, `grt_workflow_step`, `grt_workflow_decision` | Organisations holding a `record_party_grant` on the record |
+| CON   | `con_workflow_instance`, `con_workflow_step`, `con_workflow_decision` | Participants on the contract (`contract_party`)            |
+
+Read across classes only through the `security_invoker` views `workflow_instance_all`,
+`workflow_step_all`, `workflow_decision_all` and `work_item_all`: each branch applies the caller's own
+class policy. Money exists only in `con_workflow_instance.facts_commercial` (reserved; slice 1 stores
+nothing in it, because the core keeps amounts out of its state). Table names come from the closed map in
+`persistence/tables.ts`.
+
+Every policy is `TO pm_app` (or a named role). The project policy `tenant_project_scope` is PERMISSIVE;
+the class policies are RESTRICTIVE, so they AND with it. No policy contains `OR`.
+
+## Lock order (identical on every path)
+
+1. the record: `module.lockRecord`
+2. the instance row (`FOR UPDATE`; the tick uses `NOWAIT` and skips a busy instance)
+3. the instance's timers
+4. work items (inside the definer functions)
+5. outbox rows
+6. the module's `onClosed` hook, when the instance closes
+7. the audit chain, **last**
+
+`workflow-engine.service.test.ts` pins this order; `test/workflow-engine.concurrency.integration.test.ts`
+proves it against Postgres (25 decide-versus-recall races, exactly one winner, no deadlock).
+
+## Rules worth knowing before you call the service
+
+* **Resubmission** runs on the **then-current published** template version (ADR-0014 D3); the caller
+  cannot name an older one. Only a member of the submitting organisation may resubmit (`FORBIDDEN`
+  otherwise), and recall and withdraw need the submitter themselves.
+* **Signatures**: a decision that carries `signatureEventId` is checked by the `SignatureVerifier`
+  port (actor, step, cycle, unused; a missing or hidden event is `REFERENCE_INVALID`). With no
+  verifier configured the decision is refused, never trusted. A unique index also lets a signature
+  event sign one decision only. The signature service itself lands with U-14.
+* **Commercial block**: accepted only for a record of class CON.
+
+## Troubleshooting
+
+* **`STEP_NOT_OPEN` (409)**: the step is not open (decided, cancelled, or never opened) or the instance
+  is closed or returned. Look at `workflow_step.status` and `workflow_instance.status`.
+* **`STALE_VERSION` (409)**: the `row_version` the caller sent no longer matches. Compare it with
+  `workflow_instance.row_version` or `workflow_step.row_version`.
+* **404 on a record you can see in the admin database**: a class policy hides it from this caller. Check
+  `record_party_grant` (GRT) or `contract_party` (CON) for the caller's organisation or participant, and
+  that the transaction was opened with `withScope`, not `withTenant`.
+* **A timer that never fires**: `select * from workflow_timer where status = 'pending'`. The tick lists
+  only rows with `fire_at <= now()`. A timer whose scope lost access to its instance stays pending and is
+  reported as `no_access`; fix the grant or contract membership.
+* **No notification arrived**: the engine sends none. Look for the event in `outbox_event`
+  (`workflow.step_opened.v1`, ...) and then at the ADR-0015 planner.
+* **No event for a commercial instance**: by design in slice 1, see the PR notes.
+* A `permission denied` on `work_item` means a code path tried to write it directly. Use
+  `WorkItemGateway`.
+
+## Running the integration tests without Docker
+
+Point the harness at a local PostgreSQL 16 superuser:
+
+```sh
+PM_LOCAL_PG_SOCKET=/tmp PM_LOCAL_PG_PORT=54329 \
+  npx vitest run test/workflow-engine.flow.integration.test.ts --no-file-parallelism
+```
+
+It rebuilds the database `pm_workflow_test` and the roles from `infra/docker/postgres/init/01-roles.sql`.
+In CI the same tests run on the Testcontainers harness.

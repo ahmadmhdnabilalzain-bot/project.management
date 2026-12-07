@@ -43,6 +43,9 @@ export const validPayload = () => ({
   record_ref: { type: 'submittal', id: crypto.randomUUID() },
   template_key: '02.submittal_review',
   outcome: 'approved' as const,
+  // Optional in the contract, but the canary test compares the stored keys with the whole shape.
+  decisive_outcome: 'approved' as const,
+  closed_by: 'user' as const,
   cycle: 1,
 });
 

@@ -62,7 +62,11 @@ describe('row-level security fitness function on the event tables', () => {
       policyAllowlist: {},
     });
 
-    expect(violations.map((violation) => `${violation.table}.${violation.detail}`)).toEqual([
+    // Only the event tables are under test here; other modules' reviewed policies are not.
+    const eventViolations = violations.filter(
+      (violation) => violation.table === 'public.outbox_event',
+    );
+    expect(eventViolations.map((violation) => `${violation.table}.${violation.detail}`)).toEqual([
       expect.stringContaining('public.outbox_event.policy "relay_select" USING'),
       expect.stringContaining('public.outbox_event.policy "relay_update" USING'),
       expect.stringContaining('public.outbox_event.policy "relay_update" WITH CHECK'),
