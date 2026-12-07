@@ -36,6 +36,13 @@
       "when": 1796665902180,
       "tag": "0004_event_outbox",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796673931997,
+      "tag": "0006_record_number_counter",
+      "breakpoints": true
     }
   ]
 }
