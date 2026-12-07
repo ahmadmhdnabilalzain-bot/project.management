@@ -294,3 +294,157 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Interpretation:** Speed is the priority. The leader keeps the worker capacity of L-029 (up to 20) full with independent tasks at all times, dispatches the next wave as soon as a worker finishes, and reviews in parallel. When the cloud platform refuses to start more remote sessions, the leader fills the remaining capacity with in-process workers in separate git worktrees.
 - **Enforced in:** `docs/HANDOVER.md` › Background and Active work; `docs/AGENT_PLAYBOOK.md`
 - **Status:** active
+
+### L-035 — 2026-12-07 — More sub-sessions
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np` (two messages)
+- **Verbatim:** "you wanna add more sub sessions?" / "why very few sub sessions running?"
+- **Interpretation:** The owner sees too few worker sessions running. The leader must open more remote sub-sessions in parallel, within L-029, and explain any limit that stops it.
+- **Enforced in:** `docs/HANDOVER.md` › Active work
+- **Status:** active
+
+### L-036 — 2026-12-07 — Run more sub-sessions in parallel
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np`
+- **Verbatim:** "run more sub sessions in parallel. this is so slow this way"
+- **Interpretation:** Same direction as L-034 and L-035: speed comes from parallel remote sub-sessions, not one at a time.
+- **Enforced in:** `docs/HANDOVER.md` › Active work
+- **Status:** active
+
+### L-037 — 2026-12-07 — Open 10 to 20 sub-sessions at once
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np`
+- **Verbatim:** "when i am saying run more sub sessions in parallel, i mean open 10-20 not just one additional"
+- **Interpretation:** The leader keeps 10 to 20 remote sub-sessions open at the same time. In-process agent workers are extra, not part of that count. This clarifies L-029 and L-034. When the cloud platform refuses to start a session, the session stays pending and the leader messages it again as soon as capacity frees. It is never re-created. The leader archives sessions whose PRs have merged, to free capacity.
+- **Enforced in:** `docs/HANDOVER.md` › Background and Active work
+- **Status:** active
+
+### L-038 — 2026-12-07 — Every project party has its own dashboard; financials separated
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np` (one message; Markdown list markers adapted, words unchanged)
+- **Verbatim:** the owner's message, quoted in full:
+
+  > there are things to consider also in this app.
+  > when someone opens the app which will be project based (each project is different set of accounts). all the below need to have their own dashboard depending on what is related to them. and financial matters, they are separated of course.
+  >
+  > 1\. Client & Financial Tier
+  >
+  > - Developer / Client (Employer): The entity funding and owning the project (e.g., Emaar, Aldar, or a private investor).
+  > - Project Management Consultant (PMC): Hired by the client to act as their representative, overseeing budgets, schedules, and managing both the Lead Consultant and Main Contractor (e.g., Turner, Mace, Hill International).
+  > - Cost Consultant / Quantity Surveyor (PQS): An independent firm appointed by the client (e.g., Rider Levett Bucknall, Faithful+Gould) to verify valuations, Interim Payment Certificates (IPCs), and variation orders.
+  > - Escrow Account Trustee / Bank: In UAE off-plan developments, a RERA-approved bank monitors construction milestones before releasing buyer funds to the developer/contractor.
+  >
+  > 2\. Design & Specialist Engineering Tier
+  > In the UAE, the "Main Consultant" is usually the Lead Design Consultant or Engineer of Record (EoR) legally registered with the local municipality. They coordinate several sub-consultants:
+  >
+  > - Structural & Geotechnical Consultants: Handle soil investigation, shoring, piling, and structural framing.
+  > - Specialist Sub-Consultants: Dedicated firms for Facade Engineering, Acoustic Design, Vertical Transportation (Elevators), Fire & Life Safety (FLS) (critical for Civil Defense approvals), Sustainability/Green Building (Al Sa'fat / Estidama), and BIM Managers.
+  > - Supervision Consultant: Sometimes the design consultant stays on for site supervision; other times, a separate firm is hired solely to inspect site works and sign off on WIRs (Work Inspection Requests).
+  >
+  > 3\. Execution & Supply Chain Tier
+  >
+  > - Enabling Works Contractor: Often appointed before the Main Contractor to handle demolition, excavation, shoring, and piling so the site is ready when the main contract is awarded.
+  > - Nominated Subcontractors (NSCs): Specialist subcontractors chosen directly by the Client (common in the UAE for HVAC chillers, elevators, BMS, or high-end joinery) but legally managed under the Main Contractor.
+  > - Domestic Subcontractors: Subcontractors hired directly by the Main Contractor (e.g., waterproofing, tiling, painting, aluminum & glass).
+  > - Suppliers & Vendors: Manufacturers and traders supplying bulk materials (ready-mix concrete, rebar, tiles) or long-lead equipment (generators, switchgear).
+  > - Manpower Supply Agencies: Licensed labor supply companies providing temporary skilled/unskilled workers during peak construction phases.
+  >
+  > 4\. Inspection, Testing & Regulatory Tier
+  > In the UAE, independent verification is legally mandatory before closing out work:
+  >
+  > - Third-Party Testing Laboratories: Municipality-accredited labs (e.g., Wimpey, TUV, SGS) hired to test concrete cubes, soil compaction, steel tensile strength, and water quality.
+  > - Third-Party Inspection Agencies (TPI): Certify heavy lifting equipment (tower cranes, hoists) and operator licenses before they can operate on site.
+  > - Independent Commissioning Agent (CxA): Required for green building certifications (LEED/Estidama/Al Sa'fat) to verify that MEP systems perform as designed.
+  > - Government Authorities & Utilities: The municipal bodies (DM, DMT, Trakhees), Civil Defense (DCD/ADCD), and utility providers (DEWA, ADDC, Etisalat/du) that issue permits and final completion certificates.
+  > - Facilities Management (FM) Operator: Brought in during the final months (testing & commissioning) to take over building operations and manage the Defects Liability Period (DLP).
+
+- **Interpretation:**
+  - Every party on a UAE project is represented on the platform.
+  - A project has its own set of participating organisations and user accounts. A project is hosted by one tenant, and other organisations join it as participants (ADR-0005).
+  - The party type belongs to the organisation's appointment on that project (`participant`), so the same company can hold different roles on different projects.
+  - Party types are grouped into party classes that carry the permission ceiling. A type can only narrow its class's ceiling.
+  - On opening the app, the user picks a project and lands on the dashboard for their organisation's party type on that project. It shows only what relates to them.
+  - Commercial data is separated by contract: only the contracting parties and the contract's certifiers see it. Each organisation's internal finance stays private, and every project is separate.
+  - Release staging per party is open owner question h.
+- **Enforced in:**
+  - in progress, PR by session `session_01VEtrwnoHdUL2YgHqpwwyom`: `docs/product/PARTIES.md`, spec 01 party classes and appointments, and ADR-0005 Amendment 2 (contract-scoped commercial visibility);
+  - `docs/ROADMAP.md` › Phase 1.
+- **Status:** active
+
+### L-039 — 2026-12-07 — Subcontract money hidden, subcontractor delays visible
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np`
+- **Verbatim:** "the reason their financials are not connected is because simply a consultant shouldnt now how much margin is the main contractor making from the sub contractors. however, if there is a delay from sub contractor on site, the consultant should be aware of it along with the client"
+- **Interpretation:** The contract chain hides money, not site status.
+  - The following are visible only to that subcontract's parties and its contract roles: prices, rates, contract sums, payment applications, certified amounts and anything from which the main contractor's margin on a subcontract can be derived. That includes derived totals in dashboards, reports, exports, search and notifications.
+  - Subcontractor delays and other site status remain visible to the main contractor, the consultants and the client under their normal permissions. Site status covers programme, delay events, daily reports, manpower, quality and HSE events.
+  - A record that carries both time and money is split: the time part is project-visible, and the cost part is contract-scoped.
+- **Enforced in:** in progress, the PR of L-038: ADR-0005 Amendment 2 and the visibility matrix in `docs/product/PARTIES.md`
+- **Status:** active
+
+### L-040 — 2026-12-07 — Authorities never log in; the main contractor uploads their documents
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np` (one message with an attached image, transcribed below)
+- **Verbatim:** "for the authorities, the main contractor is responsible for the documents upload since the government wont simply use an app that is not approved by them. however, we added that section because its required for the project and its matters in the handover"
+
+  The attached image, "Summary Hierarchy for Software Permissions":
+
+  | Tier | Entities | Primary System Interaction |
+  | --- | --- | --- |
+  | Ownership | Client, PMC, Cost Consultant (PQS), Escrow Bank | Approves budgets, IPCs, variations, and high-level milestones |
+  | Consultancy | Lead Consultant, Architect, Structural, MEP, Specialists | Reviews drawings, MAS, RFIs, WIRs, NCRs; issues Engineer's Instructions |
+  | Execution | Enabling Contractor, Main Contractor, MEP, NSCs, Subcontractors | Submits schedules, WIRs, material requests, manpower logs, IPC claims |
+  | Verification | 3rd-Party Labs, TPI Agencies, Authorities (DM/DCD/DEWA) | Uploads test certificates, inspection tags, permits, and NOCs |
+
+- **Interpretation:**
+  - Government authorities and utilities are record-only parties. They never log in.
+  - The main contractor's users upload and maintain the authority records: permits, NOCs, inspection results and completion certificates. Each record names the issuing authority.
+  - Authority certificates are handover prerequisites: the handover dossier tracks each required certificate until it is uploaded or waived with a reason.
+  - Every party type carries one of the owner's four permission tiers: Ownership, Consultancy, Execution, Verification. PMC and PQS sit in the Ownership tier and act for the client.
+  - Testing laboratories and TPI agencies log in to upload their certificates.
+  - Whether the escrow bank logs in is still open owner question i.
+- **Enforced in:** in progress, the PR of L-038: `docs/product/PARTIES.md`, spec 01, and the spec 04 handover change in its impact list
+- **Status:** active
+
+### L-041 — 2026-12-07 — Everything on the project lives in the app; demo persona entry; review chain; AI hints; chat; client oversight
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np` (one dictated message)
+- **Verbatim:** the owner's message, quoted in full:
+
+  > Yeah, so basically, when someone enters to the app, the project name will be there. I mean, it will be, let's say, we'll say enter the project name because till now we don't have a client. I mean, still to sell the system to, but it will be good for the demo. So you enter the project name and then enter. Once you enter, you will see uh, like buttons to select. What are you, like a client, main contractor, subcontractor, whatever? So it goes like one after one. So once you reach, like let's say you clicked as a subcontractor, a list of different subcontractors will show, and then you will press on that, and then it will open. Then you will select your role. This is for the for again so that we can demonstrate it to clients, so I can sell the system. So you will select the role. Let's say he said project manager from the subcontractor side for, let's say, security and CCTV. So he will enter inside, and then once he's in, and since he is in high position, then supposedly it will show all the stuff related. So all the related documents to him in terms of the drawings, the specifications, the stuff like that, the task, that like the progress report for him also. Where is he now? Where did he reach? What is pending? The inventory and the site. Did the material arrive or not? If there are notes related to him from the weekly meeting, if there is, let's say, an issue related to the main contractor on site, like let's say something in the ceiling that because of it he's not able to fix his system. So everything, like literally everything related to the project, you need to help me with that. I cannot label every single case scenario, but you have to assume that the target of this app is that literally everything related to the project will be there. So there's no need for someone to check his email. There's no need for someone to call another department or call his office or anything. Every little thing will be included in the project. Approvals will be on the app. Approvals when it comes, into, for example, a subcontractor submitted a drawing, then they can even stamp it there. We should have that option. Then once it's, let's say, submitted with the stamp, then the main contractor will see it. If he approves it, then it goes to the consultants. He checks the drawing. He can put notes in the system about the drawing. Like let's say he had comments, like that's approved with comments or rejected or whatever. So if he says approved with comments, those comments automatically are assigned in that contractor handling those drawings. So he cannot resubmit again unless he checklist that all those has been sorted with the justification. So the drawings will be submitted again after he does the revision. And it would be really useful if the AI that we're going to be integrating, I think we will use Fable 5.2 for that. It will look at those drawings as well and give hints. I don't want it to give the whole comments list or whatever, but it can give hints to whoever is uploading or reviewing or whatever. Maybe there's a mistake somewhere that the guy didn't notice, so it will help him in that. And when it comes to also inspection reports or whatever, every booked meeting, inspection, whatever, it's all in the system, and it will show to whoever is related to that exact inspection. And there should be chat within the app itself. So a contractor can text the consultant, a consultant can text the client. Well, the client won't be on site all the time, but that's why it's a cloud thing. So he can be in the office and then he checks what's going on the site. So the app should be more than enough for him to understand what's going on site, what issues are there, what's happening, the progress, how long still for the handover, are they following the timeline. Of course, all the stuff that will be assigned in the beginning of the project should be already injected, and they are monitored and checked, and the system should mention when there's a delay or something. And it's not only about the drawings. There are many BOQs, there are many specifications. Everything is dealt in the same way. So you have an idea about what's going on and what is needed. What you will need to do is upgrade it to the max so it covers all the points. Because as I told you, I can't mention them one by one.
+
+- **Interpretation:**
+  - **Goal of the product.** Everything about a project lives in the platform, so nobody needs email, phone calls or a visit to another office for project matters (strengthens L-014 and L-016). The leader fills the gaps the owner cannot list, through a gap analysis of specs 01–07 recorded as new upgrades.
+  - **Demo entry, for selling.** On the demo deployment only (`DEPLOYMENT_PROFILE=demo`), a visitor types a project name, picks a party (client, main contractor, subcontractor and so on), picks a company from that party's list, picks a role, and enters as a seeded synthetic persona. The server refuses this flow in every other profile. Production uses real sign-in and the project picker (L-038).
+  - **Role dashboard.** After entry, the person sees everything related to them on that project: drawings, specifications and other documents; their tasks; their progress against the plan and what is pending; material deliveries and site inventory for their scope; weekly-meeting notes and actions for them; inspections and meetings they are part of; and blocking issues between parties (for example a ceiling not ready that stops a subcontractor's CCTV install). It follows the dashboard engine of L-038 and the visibility rules of L-039.
+  - **Submittal review chain.** The submitter (for example a subcontractor) uploads a drawing with its company stamp. The main contractor reviews it, then the consultant. Reviewers mark up the drawing and add notes, and the consultant returns a review code (approved, approved with comments, rejected and the like). Each comment becomes an action assigned to the submitting contractor. The next revision cannot be submitted until every action is closed with a justification. The same engine handles drawings, specifications, BOQs and material submittals.
+  - **AI hints.** An AI model (the owner proposes Claude Fable 5.2) reads submitted drawings and gives short hints to the uploader and the reviewers about possible mistakes. It never writes the review and never decides. Where drawings are processed is a residency question (owner question k).
+  - **Inspections and meetings** are in the system and shown to the people involved in each one.
+  - **In-app chat.** A contractor can message the consultant, and the consultant can message the client. Who may message whom is owner question j.
+  - **Client remote oversight.** The client sees from the office what is happening on site: issues, progress, time left to handover and whether the programme is on track. The baseline programme and milestones are loaded at project start, and the system flags delays.
+- **Enforced in:** in progress: the L-041 gap analysis (new upgrades U-38 onwards), the demo persona entry design, ADR-0020 (in-app chat), the ADR-0008 amendment (AI review hints), and addenda to the document control, signatures, dashboards, meetings, quality and progress-report design sessions. See `docs/HANDOVER.md` › Active work and `docs/ROADMAP.md`.
+- **Status:** active
+
+### L-042 — 2026-12-07 — Scope ends at handover: no rentals, no residents, no facility management
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np` (answer to handover owner question e, occupant defect reporting)
+- **Verbatim:** "residents? what do you mean? this app is for the period projects starting till handover. doesnt cover rentals. we dont do facility management"
+- **Interpretation:** The platform covers a construction project from its start to handover. It has no features for residents, tenants, buyers or rentals, and no facility-management features. Occupant defect reporting by unit QR is out of scope, so the unit QR and every "pending owner decision (occupant defect reporting)" item are removed from the specs and ADR-0010. The FM operator from L-038 is at most a named recipient of handover documents (O&M manuals, as-built drawings, training records), not a user with FM features. Whether the close-out after the taking-over certificate stays in scope (defects the contractor fixes during the defects liability period, the final account, the last retention release and the performance-bond return, all listed in the owner's blueprint §15.4) is asked as a follow-up question.
+- **Enforced in:** in progress: the spec 01, 02 and 04 and ADR-0010 edits that drop the unit QR and occupant items; `docs/HANDOVER.md` › owner questions (e closed, l opened).
+- **Status:** active
+
+### L-043 — 2026-12-07 — The host of a project is the consultant or the project owner
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np` (answer to handover owner question g, hosting per client)
+- **Verbatim:** "the host will be either the consultant or the owner of the project"
+- **Interpretation:** The organisation that hosts a project on the platform, and in whose tenant and client deployment the project lives, is either the consultant (including a PMC) or the project owner (the developer or client). Contractors, subcontractors, suppliers and the other parties take part as guests on the host's project and never host one. Tenant onboarding and host administration accept only a developer-side or consultant-side organisation as the host. Who runs the servers day to day (the host's own IT or us on the host's behalf) is not settled by this answer and is asked as a follow-up, because a host that runs the database itself could technically read the subcontract money that L-039 hides from it.
+- **Enforced in:** in progress: the tenant onboarding and host admin design; ADR-0005 (host tenant); ADR-0012 (client production); `docs/HANDOVER.md` › owner questions (g narrowed).
+- **Status:** active
+
+### L-044 — 2026-12-07 — Derive the parties from how UAE construction projects run, for every project type
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np` (answer to handover owner question h, which parties come in R1)
+- **Verbatim:** "for the parties you need to know the progress in UAE for construction of any of project (residential, industrial, commercial)"
+- **Interpretation:** The owner does not list the parties. The leader derives them from how a construction project progresses in the UAE, from start to handover, for residential, industrial and commercial projects: the stages, the approvals in each emirate, who takes part at each stage and what passes between them. The party catalogue (PARTIES.md, L-038 to L-040) and the R1 party scope follow from that research. Question h is now the leader's to settle and is no longer an owner question.
+- **Enforced in:** in progress: research `docs/product/research/uae-project-lifecycle.md`; then the party catalogue v2 (PR #62) and the R1 scope sign-off.
+- **Status:** active
