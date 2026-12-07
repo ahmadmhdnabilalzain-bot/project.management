@@ -95,7 +95,7 @@ Legend: **C** create, **V** view, **E** edit (own drafts), **S** submit, **R** r
 | `insurance_policy` | P | V | V | C, E, V | V (own policy) |
 | `risk` | P | V, C, E (own risks) | V, C, E | C, E, V | – |
 | `tender` and `rate_buildup` | O | – | – | C, E, V, A (bid approval) | – |
-| `rfq` | O | – | – | C, E, V, A | V, S quote (invited only) |
+| `rfq` | O | – | – | C, E, V, A | V, S quotation (invited only) |
 | `bid_decision` | O | – | – | C, E, V, A | – |
 | `feasibility_model` | O | C, E, V, A | – | – | – |
 | `escrow_account` and drawdown | P | C, E, S, V, A | V, R, A (certify completion) | V (milestones only) | – |
@@ -760,9 +760,8 @@ Rules added in the reconciliation pass (glossary and integration map):
 | --- | --- | --- |
 | R-40 | An `rfq` has a `purpose` of `tender`, `purchase` or `subcontract`, and an award publishes E-48 with that purpose. Only a `subcontract` award can create a `subcontract` | Award a `purchase` RFQ, expect no subcontract |
 | R-41 | A letter flagged as a contractual notice (E-15) creates or updates one `contract_notice`. A notice window counts as met only when a `contract_notice` with a served date exists inside it | Issue a flagged letter inside and outside the window |
-| R-42 | A `contract_event` for taking-over or the end of the defects liability period is entered by hand in R2 and R3. From R4, E-37 to E-39 create it and a manual entry for the same event is rejected | R4: manual entry after E-37, expect rejection |
+| R-42 | A `contract_event` for taking-over or the end of the defects liability period is entered by hand in R2 and R3. From R4, E-37 to E-39 supersede a manual entry for the same event | R4: E-37 arrives after a manual entry, expect the event record to supersede it |
 | R-43 | Cash-flow inputs from other modules arrive as events (E-24, E-52, E-53, E-65, E-66, E-70). The forecast does not call other modules. Invoice and PDC data are read through port P-08 | Block the event feed and check the forecast marks the inputs as stale |
-| R-44 | An `eot_claim` references `delay_event_ids` and creates no delay event. A claim with no linked delay event is rejected | Create a claim with no delay event |
 | R-45 | An approved `variation_order` publishes E-44. A `variation_instruction` can reference only a spec 02 `instruction` with a cost or time effect | Reference an instruction with no effect |
 
 ### 6.5 EOT and prolongation formulas
@@ -943,7 +942,7 @@ Dashboards (U-10): commercial KPI (value, certified, paid, retention, variations
 
 ### 10.1 Events and ports
 
-Event names and numbers are from `docs/product/INTEGRATION_MAP.md`. Amounts in events are `*_minor` integers with a `currency` code.
+Event names and numbers are from `docs/product/INTEGRATION_MAP.md`. Amounts in events are `*_minor` integers with a `currency` code. Events in this spec are carried by the event transport decided in ADR-0013 (transactional outbox). This spec defines names and payloads only.
 
 #### Events this spec produces
 
@@ -972,8 +971,11 @@ Event names and numbers are from `docs/product/INTEGRATION_MAP.md`. Amounts in e
 | E-23 `delay_event.logged` | 03 | Opens the EOT workflow and starts the notice clock |
 | E-24 `schedule.version_locked`, E-52 `payroll_run.approved`, E-53 `po.status_changed`, E-70 `cost_actuals.updated` | 03, 06, 07 | Cash-flow forecast inputs |
 | E-29 `mir.result_recorded` | 04 | MIR condition for materials on site |
+| E-32 `ncr.backcharge_requested` (R2) | 04 | Creates a `back_charge` in state `Raised` from an NCR |
 | E-33 `incident.reported` | 04 | Offers to open an `insurance_claim` linked to the incident |
 | E-36 `snag_list.closed`, E-37 `toc.certified`, E-38 `toc.accepted`, E-39 `dlc.certified` | 04 | Unit handover prerequisite, bond and retention release (R4) |
+| E-58 `vendor.status_changed` (R3) | 06 | RFQ invitations and subcontract awards only to approved vendors (BP-2.2.3) |
+| E-61 `min.backcharge_flagged` (R3) | 06 | Creates a back-charge candidate in state `Raised` from a material issue note |
 | E-65 `payment.recorded`, E-66 `pdc.status_changed` | 07 | `Paid` on IPCs, certificates and instalments, pay-when-paid release, forecast |
 | E-01 `workflow.closed`, E-07 `participant.status_changed` | 01 | Record outcomes from the approval engine, contract party checks |
 
@@ -1092,3 +1094,4 @@ This module group starts in R2. The criteria below apply to the earliest release
 | Q-T15 | Converted tender budget | A won tender is converted to a project budget (workflow 5.1, section 6.2), but the integration map defines no event or port that hands the snapshot to spec 07's budget. Define the seam |
 | Q-T16 | Release mismatch in the permission catalogue | Spec 01 §3.3 lists `mobilisation` as R4 and `feasibility_model` as R2. This spec has `mobilisation` in R2 and `feasibility_model` in R4. Correct the catalogue or move the capability |
 | Q-T17 | Identifiers for the new entities | `NTC-<contract>-<seq>` for `contract_notice` and `CEV-<contract>-<seq>` for `contract_event` are proposed here. No prefix collides in integration map section 3.4. Confirm |
+| Q-T18 | EOT claims without a delay event | A claim should reference `delay_event_ids` (integration map G-37). Whether a claim with no linked delay event (for example one driven by a variation) must be rejected is not decided. It is not a rule here |
