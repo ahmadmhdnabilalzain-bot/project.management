@@ -48,10 +48,11 @@ The reference of a delivery is `DEL-<project code>-<seq>` from `NumberingService
 
 | Table | Class | Purpose | Key columns and constraints |
 | --- | --- | --- | --- |
-| `approved_materials` | WSH | Projection of the approved material facts, kept fresh from the thin event `submittal.approved.v1` (E-11) and from `ApprovedSamples` (MS-2). One row per approved submittal. | `submittal_id` (plain uuid), `source_kind` (`mas`, `material_sample`), `submittal_ref`, `material_name`, `spec_section`, `brand`, `model`, `wbs_node_id`, `discipline_id`, `approved_code` (`A`, `B`), `approved_revision_no`, `approved_at`, `status` (`current`, `superseded`, `withdrawn`). `UNIQUE (tenant_id, project_id, submittal_id)`. No price field. |
+| `approved_materials` | WSH, **insert-only publication** | The approved material facts, published when a submittal is approved. One row per approved revision. A **registered, fitness-listed publication** and the **second sanctioned R9 exception**, the same pattern as the approved-sample publication (RULINGS §6, material samples): it is written only by the definer `publish_approved_material(...)` that the documents approval hook calls in the approval transaction, and never by a request or a consumer. | `submittal_id` (plain uuid), `source_kind` (`mas`, `material_sample`), `submittal_ref`, `material_name`, `spec_section`, `brand`, `model`, `wbs_node_id`, `discipline_id`, `approved_code` (`A`, `B`), `approved_revision_no`, `approved_at`. `UNIQUE (tenant_id, project_id, submittal_id, approved_revision_no)`. No price field. No UPDATE or DELETE grant. |
+| `approved_material_retractions` | WSH, insert-only | **Takedown** of a published approval (withdrawn or superseded), an insert-only retraction row written by a definer, as in the sample publication. The current approval of a submittal is its highest revision with no retraction. | `approved_material_id`, `reason` (`superseded`, `withdrawn`), `retracted_at`. `UNIQUE (tenant_id, project_id, approved_material_id)`. |
 | `deliveries` | WSH | The delivery note. | `ref`, `holder_org_id` (the receiving organisation), `supplier_name`, `supplier_org_id` NULL, `package_wbs_node_id`, `delivery_note_no` NULL, `po_ref` NULL (free text, no amount), `expected_on` date, `received_on` date NULL, `status` (`expected`, `received`, `cancelled`), `cancel_reason` NULL, `created_by`. `UNIQUE (tenant_id, project_id, ref)`. |
 | `delivery_lines` | WSH | One material on one note. | `delivery_id`, `line_no`, `description`, `uom`, `expected_qty`, `received_qty` NULL, `batch_no` NULL, `submittal_id` NULL (plain uuid of the linked MAS or sample submittal), `approved_material_id` NULL (set when that submittal is approved), `mir_request_id` NULL (plain uuid, owned by quality), `line_state` (3.1), `disposition` NULL (`returned`, `scrapped`), `disposition_reason` NULL. `UNIQUE (delivery_id, line_no)`. |
-| `site_stock_balances` | WSH | The running balance. One row per holder and approved material. | `holder_org_id`, `approved_material_id`, `uom`, `on_hand` `CHECK (on_hand >= 0)`, `awaiting_inspection`, `quarantined`. `UNIQUE (tenant_id, project_id, holder_org_id, approved_material_id)`. The unit is fixed by the first receipt. |
+| `site_stock_balances` | WSH | The running balance. One row per holder and approved material. **Only lines with an approved material are stock**: a line with no approved material has no balance row, and its quarantine status lives only on the delivery line. | `holder_org_id`, `approved_material_id`, `uom`, `on_hand` `CHECK (on_hand >= 0)`, `awaiting_inspection`, `quarantined`. `UNIQUE (tenant_id, project_id, holder_org_id, approved_material_id)`. The unit is fixed by the first receipt. |
 | `site_stock_ledger` | WSH, append-only | Every movement. | `balance_id`, `movement_type` (`receipt`, `issue`, `adjustment`), `qty_delta` (signed, `CHECK (qty_delta <> 0)`), `uom`, `delivery_line_id` NULL, `issued_to_org_id` NULL, `issued_to_wbs_node_id` NULL, `location_node_id` NULL, `inspection_ref` NULL, `adjustment_kind` NULL, `reason` NULL, `actor_user_id`, `actor_org_id`, `occurred_on`, `recorded_at`. `CHECK` that an adjustment has a kind and a reason of at least 10 characters. |
 | `delivery_attachments` | uses the attachments module | The delivery note photo and goods photos. | Role `delivery_note` and `delivery_photo` on a delivery (L-016, ADR-0007). A delivery with a received quantity needs at least one `delivery_note` attachment (3.2). |
 
@@ -89,7 +90,7 @@ The delivery header is `expected`, `received` or `cancelled`. A header shows **l
 | DR-1 | A delivery names its holder organisation and package. The holder is the organisation that receives the goods. |
 | DR-2 | Receiving needs a received quantity per line and at least one `delivery_note` attachment. A quantity above the expected quantity by more than the project tolerance (default 5%) is accepted and flagged `overDelivered`. It is not an error, because site reality wins. |
 | DR-3 | A line links to a visible MAS or `material_sample` submittal. The log reads the submittal's reference, title and review code through the documents port. A viewer who cannot read the submittal sees "linked submittal (restricted)". |
-| DR-4 | **Approval state** of a line is computed: `approved` (the linked submittal has a `current` row in `approved_materials`), `awaiting` (linked, not yet approved), `none` (no link, shown as the warning "no approved submittal") or `superseded` (the approved revision was replaced or withdrawn, shown as a warning). |
+| DR-4 | **Approval state** of a line is computed: `approved` (the linked submittal has a published approval in `approved_materials` with no retraction), `awaiting` (linked, not yet approved), `none` (no link, shown as the warning "no approved submittal") or `superseded` (the approval was retracted, replaced or withdrawn, shown as a warning). |
 | DR-5 | A line is sent for MIR through a quality port (6.3). The MIR checks brand, model and batch against the approved material (spec 04 R-11, MS-10). A mismatch cannot be approved. |
 | DR-6 | MIR approved and the line has an approved material: the line is `accepted` and one `receipt` ledger row is written. MIR approved with no approved material: the line is `inspected_unlinked` and nothing enters stock. Linking an approved material later completes it. |
 | DR-7 | MIR rejected: the line is `quarantined` and its quantity counts in `quarantined`, never in `on_hand` (R-13 holds by construction). The storekeeper disposes of it as `returned` or `scrapped` with a reason. A new MIR after rectification moves it back to `awaiting_inspection`. |
@@ -110,6 +111,13 @@ An issue takes quantity out of a balance for a package and location: `issued_to_
 An adjustment has a kind (`count_correction`, `damage_write_off`, `returned_to_supplier`, `found_stock`, `issue_correction`, `other`) and a reason. It needs `site_stock:adjust`. It is refused with 422 `STOCK_INSUFFICIENT` when it would make the balance negative.
 
 Every write that changes a balance runs in one transaction that takes `SELECT ... FOR UPDATE` on the balance row, inserts the ledger row, updates the balance and checks the `CHECK`. Lock order is delivery line first, then balance. The module does not use the ADR-0014 engine, so its lock hook is not involved. Writes accept an `Idempotency-Key` (R6), because storekeepers work on poor connections and retry.
+
+### 3.6 Balance rows, counters and relinking
+
+- **Creating the row.** The zero-balance row is created at **receive** or at the **MIR request**, whichever comes first, with `INSERT ... ON CONFLICT DO NOTHING` on `(tenant_id, project_id, holder_org_id, approved_material_id)`, and then `SELECT ... FOR UPDATE` on it. Two first receipts of the same material cannot race, and neither can lose a counter update.
+- **The counters** move in the same transaction as the line state: `awaiting_inspection` rises when a linked line is received and falls when its MIR result arrives or the line is cancelled; `quarantined` rises on a rejected MIR and falls on disposal; `on_hand` rises only on the receipt row.
+- **Linking later.** Linking a material to a received line adds its quantity to the new balance's `awaiting_inspection` (or `quarantined`, or writes the receipt if the line is `inspected_unlinked`) and takes the line's quantity out of no balance, because an unlinked line was in none. **Changing a link** subtracts the quantity from the old balance's counter and adds it to the new one, in one transaction, locking the two balance rows in id order. A line that is already `accepted` cannot be relinked (`422 LINE_ALREADY_ACCEPTED`), because its receipt is in the ledger. **Unlinking** is allowed only before acceptance and subtracts from the counter.
+- **Drift job** (7.3) checks all three: `on_hand` against the ledger sum, and `awaiting_inspection` and `quarantined` against the sum of the line quantities in those states for that balance.
 
 ## 4. Permissions and visibility
 
@@ -152,7 +160,7 @@ Routes sit under `/v1/projects/{projectId}` (R5). Lists are cursor-paginated wit
 | `POST /site-stock/{balanceId}:issue` | `site_stock:issue` | `STOCK_INSUFFICIENT`. |
 | `POST /site-stock/{balanceId}:adjust` | `site_stock:adjust` | `ADJUSTMENT_REASON_REQUIRED`, `STOCK_INSUFFICIENT`. |
 
-**New stable codes** (422 unless stated): `DELIVERY_NOTE_REQUIRED`, `DELIVERY_NOT_EXPECTED`, `LINE_NOT_RECEIVED`, `LINE_NOT_QUARANTINED`, `STOCK_INSUFFICIENT`, `UOM_MISMATCH`, `ADJUSTMENT_REASON_REQUIRED`. `STALE_VERSION` is 409. Each has one owner in `docs/api/conventions.md` §6.3, which this module's slice D2 updates.
+**New stable codes** (422 unless stated): `DELIVERY_NOTE_REQUIRED`, `DELIVERY_NOT_EXPECTED`, `LINE_ALREADY_ACCEPTED`, `LINE_NOT_RECEIVED`, `LINE_NOT_QUARANTINED`, `STOCK_INSUFFICIENT`, `UOM_MISMATCH`, `ADJUSTMENT_REASON_REQUIRED`. `STALE_VERSION` is 409. Each has one owner in `docs/api/conventions.md` §6.3, which this module's slice D2 updates.
 
 ## 6. Events, ports and neighbours
 
@@ -160,8 +168,7 @@ Routes sit under `/v1/projects/{projectId}` (R5). Lists are cursor-paginated wit
 
 | Event | From | Effect |
 | --- | --- | --- |
-| E-11 `submittal.approved.v1` | documents | Fetches the approved facts through the documents read port and upserts `approved_materials`. A superseding revision marks the old row `superseded`. A withdrawn approval marks it `withdrawn`. |
-| `approved_sample.published.v1` and `approved_sample.withdrawn.v1` (material samples, MS-2) | material samples | Same effect for a `material_sample` source. |
+| `approved_materials.published.v1` and `approved_materials.retracted.v1` (thin, raised by the publication definers) | documents and material samples | Re-evaluate the approval state of linked lines and relink counters (3.6). They write nothing to the publication, which only the definers write. |
 | E-29 `mir.result_recorded.v1` | quality | Moves the line (DR-6, DR-7) and writes the receipt, in one transaction, idempotent on `(delivery_line_id)`. |
 
 ### 6.2 Produced (thin, ids only, ADR-0013)
@@ -173,7 +180,7 @@ Routes sit under `/v1/projects/{projectId}` (R5). Lists are cursor-paginated wit
 | To | Request |
 | --- | --- |
 | `docs/design/04-quality.md` (EV-4) | Publish E-29 in R1, with the MIR result, the request id and the line reference. Offer `MaterialInspections.createDraft(tx, { deliveryLineId, submittalId, quantity, uom, deliveryRef })`, which creates a draft MIR prefilled from the approved material. Quality keeps the quarantine **flag** out of its own tables: this module owns it. |
-| `docs/design/02-document-control.md` | A public read for the approved facts of a submittal by id (`ApprovedMaterials.get`), so the projection needs no table read. |
+| `docs/design/02-document-control.md` | Call `publish_approved_material` and `retract_approved_material` from the approval hook, in the approval transaction. Register both definers in the fitness list (RULINGS §6 and §3). |
 | `docs/design/blocker-register.md` | Accept `delivery` as a linkable record kind, so a late delivery can be the blocking record of a blocker (the demo's blk-004). |
 | `docs/design/dashboards-and-reports.md` | W46 and the W39 change (section 7.1). Done in this PR. |
 
@@ -191,8 +198,8 @@ Audit entries hold ids and hashes only: `delivery.created`, `delivery.received`,
 ### 7.3 Observability and troubleshooting
 
 - RED metrics per route. Gauges `deliveries_late` and `deliveries_awaiting_inspection` per project, with no quantity labels.
-- **Drift job** (nightly, registered job role): for every balance, `on_hand` must equal the sum of its ledger `qty_delta`. A mismatch raises an alert and a blocker-free ops ticket. It never repairs silently.
-- **Why is my quantity not in stock?** Check in order: the line state; the MIR result; whether the line is `inspected_unlinked`; whether the linked submittal is `current` in `approved_materials`; the E-29 consumer lag and the dead-letter queue. The module README carries this list.
+- **Drift job** (nightly, registered job role): for every balance, `on_hand` must equal the sum of its ledger `qty_delta`, and `awaiting_inspection` and `quarantined` must equal the sum of its lines' quantities in those states (3.6). A mismatch raises an alert and a blocker-free ops ticket. It never repairs silently.
+- **Why is my quantity not in stock?** Check in order: the line state; the MIR result; whether the line is `inspected_unlinked`; whether the linked submittal has a published approval with no retraction in `approved_materials`; the publication definer ran in the approval transaction, the E-29 consumer lag and the dead-letter queue. The module README carries this list.
 
 ### 7.4 Threat summary
 
@@ -203,7 +210,7 @@ Audit entries hold ids and hashes only: `delivery.created`, `delivery.received`,
 | Double receipt | One receipt per line, partial unique index, idempotent consumer. |
 | Cross-subcontractor leak | A2 filter on every read and on the project total. Leak test AL-13 of the dashboards design. |
 | Money in the log | No money columns, a schema lint, the money guard on free text. |
-| A fake approved material | The approved facts come only from E-11 and the samples port, never from a request body. |
+| A fake approved material | The approved facts come only from the publication definer, called by the documents approval hook, never from a request body or a consumer. |
 
 ## 8. Acceptance criteria
 
@@ -212,7 +219,8 @@ The three lines of `docs/product/gap-analysis-L041.md` §5.5 for U-51 are AC-U51
 | ID | Criterion | Test |
 | --- | --- | --- |
 | AC-U51-1 | A delivery line names an approved MAS (or an approved sample), or it shows the warning "no approved submittal". | Receive a line with no link: its `approvalState` is `none` and the warning shows. Link an approved MAS: the state is `approved` and the warning is gone. |
-| AC-U51-2 | A rejected MIR marks the batch quarantined (spec 04 R-13). | Reject the line's MIR: the line is `quarantined`, `quarantined` rises, `onHand` is unchanged, and an issue of that quantity returns 422 `STOCK_INSUFFICIENT`. |
+| AC-U51-2 | A rejected MIR marks the batch quarantined (spec 04 R-13). | Reject the MIR of a line with an approved material: the line is `quarantined`, the balance's `quarantined` rises, `onHand` is unchanged, and an issue of that quantity returns 422 `STOCK_INSUFFICIENT`. For a line with **no** approved material, the line is `quarantined` and no balance row exists or changes: its status lives only on the line. |
+| AC-U51-11 | Counters follow relinking and never drift. | Link, change and unlink a material on a received line: each counter equals the sum of its lines, and the drift job reports nothing. Two first receipts of one material at once create one balance row and lose no quantity. |
 | AC-U51-3 | Quantities are project-visible, and no price is shown. | Every response and export of this module is scanned for the money schema lint list. A subcontractor sees only its own rows (A2). Consultants and the host see all rows. |
 | AC-U51-4 | On hand equals accepted receipts minus issues plus or minus adjustments, per holder and approved material. | Property test: random sequences of receive, issue and adjust leave `on_hand` equal to the ledger sum. |
 | AC-U51-5 | Quantity enters stock only when the MIR is approved. | A received line is `awaiting_inspection` and adds nothing to `on_hand`. Approving its MIR adds exactly the received quantity, once, even when E-29 is delivered twice. |
@@ -239,7 +247,7 @@ The seed is `docs/design/demo-seed/04-operations.yaml`. This design does not edi
 | `dl-005` (door frames, rejected) | Submittal `sub-013`, line state `quarantined`, MIR `inspections:mir-302` with outcome `fail`, 48 nos in quarantine. |
 | New `dl-006` | Reinforcement steel, grade and origin, holder `gc-ironbark`, submittal `sub-012` (`closed_approved`, code A), received day `-8`, 12,000 kg, line state `accepted`, MIR `inspections:mir-303`. This gives stock a real source. |
 | New `inspections` | `mir-301` (status `scheduled`, scheduled day `+1`, for `dl-004`), `mir-302` (status `inspected`, outcome `fail`, for `dl-005`), `mir-303` (status `closed`, outcome `pass`, for `dl-006`). Requested by `u-dina`, inspected by `u-salma`. They also appear on the combined calendar (dashboards section 11). |
-| New `site_stock` list | One balance: holder `gc-ironbark`, material `sub-012`, unit `kg`, on hand `9200`, quarantined `0`. No balance for `mep-palmcool` (its MIR is pending) or for `dl-005` (quarantined). |
+| New `site_stock` list | Three balances: holder `gc-ironbark`, material `sub-012`, unit `kg`, on hand `9200`; holder `mep-palmcool`, material `sub-014`, unit `m`, on hand `0`, awaiting inspection `420`; holder `gc-ironbark`, material `sub-013`, unit `nos`, on hand `0`, quarantined `48` (`dl-005`, whose line has an approved material). `dl-001`, `dl-002` and `dl-003` have no approved material and so no balance row. |
 | New `site_stock_ledger` | Four rows on that balance: `receipt +12000` (day `-8`, `dl-006`), `issue -2500` to `wp-structure` (day `-5`), `issue -400` to `wp-structure` (day `-2`), `adjustment +100` (day `-1`, kind `count_correction`, reason "Recount after the weighbridge ticket"). On hand is 12000 - 2500 - 400 + 100 = 9200. |
 | Checker rules | Every delivery line with a null submittal has `line_state` in `expected`, `received` or `inspected_unlinked`. Every ledger sum equals its balance. No key named like a price or value. A subcontractor-only delivery has a holder that is that subcontractor. |
 
@@ -262,7 +270,7 @@ R3 adds the goods received note, shipment and PO (spec 06). The mapping:
 
 | Slice | Scope | Depends on |
 | --- | --- | --- |
-| D1 | `approved_materials` projection, E-11 and samples consumers, tables and RLS. | Documents read port, material samples S-slice |
+| D1 | `approved_materials` and retractions as a fitness-registered publication, the definers (with mutation tests), tables and RLS. | The documents approval hook, material samples S-slice |
 | D2 | Deliveries and lines, receive, cancel, numbering, attachments, error codes, list routes. | D1, NumberingService, attachments slice 2 |
 | D3 | Link material, request MIR, E-29 consumer, receipt, quarantine, dispose. | D2, quality's E-29 and `createDraft` |
 | D4 | Ledger, balances, issue, adjust, locking, idempotency, drift job. | D3 |
@@ -274,6 +282,6 @@ R3 adds the goods received note, shipment and PO (spec 06). The mapping:
 
 | ID | Question | Default here |
 | --- | --- | --- |
-| DS-Q1 | May the approved facts (material, brand, model, code) sit in a WSH projection, visible project-wide, when the submittal itself is GRT? | Yes. Design 04 holds the same facts for the MIR check, and no price is held. The leader confirms. |
+| DS-Q1 | May the approved facts sit in a WSH table, visible project-wide, when the submittal is GRT? | **Closed by the leader.** Yes, as a registered, fitness-listed, insert-only publication with insert-only retractions, written by a definer. It is the second sanctioned R9 exception (RULINGS §6, as for approved samples). |
 | DS-Q2 | Should a large adjustment need a co-signer (for example a site manager)? | No in R1. Every adjustment is reasoned and audited. Add a threshold if a pilot asks. |
 | DS-Q3 | Should expected deliveries appear on the combined calendar (dashboards section 11)? | Not in R1. The calendar has five source kinds, and a delivery is not an invitation. |
