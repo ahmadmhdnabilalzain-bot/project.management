@@ -26,7 +26,7 @@ TEST = "const POSTGRES_IMAGE = '{image}';\n"
 
 def build_tree(root: Path, compose_tag="18.7-alpine", digest="", test_image="postgres:18.7-alpine") -> None:
     (root / "infra/docker").mkdir(parents=True)
-    (root / "apps/api/test").mkdir(parents=True)
+    (root / "apps/api/test/support").mkdir(parents=True)
     (root / cpp.COMPOSE_FILE).write_text(COMPOSE.format(tag=compose_tag, digest=digest), encoding="utf-8")
     (root / cpp.TEST_FILE).write_text(TEST.format(image=test_image), encoding="utf-8")
 
