@@ -1,6 +1,6 @@
 # Design 04: HSE incidents, R1
 
-- **Status:** Draft for the leader's review
+- **Status:** Draft, revised after the leader's review of PR #91 (FIX round 1)
 - **Implements:** site incident handling, owner instruction L-047 ("Even incidents on site need to have the ability to be handled."). Spec 04 §5.6 (incident and statutory notification), §6.5 (R-36 to R-39), §3.5 (field sensitivity), §7 (UAE-5, UAE-6, UAE-7) and BP-7.3.3, BP-7.3.4
 - **Reads with:** spec 01 §3.2 (ABAC A1 to A9), §3.3 (catalogue), R-38, R-46, R-54; `docs/security/data-classification.md`; `docs/security/threat-model.md`; `docs/product/INTEGRATION_MAP.md` (E-03, E-19, E-33, ports P-04, P-06); ADR-0005 with Amendments 2 and 4 (PR #62); ADR-0006 (rule packs); ADR-0007; ADR-0013; ADR-0014 (PR #43); ADR-0015 (PR #59); ADR-0017 (PR #60); `docs/api/conventions.md`; `docs/design/04-quality.md` (PR #82, the format and the shared pieces); `docs/design/blocker-register.md` (the `Blockers` port)
 - **Binding inputs:** ledger L-016, L-023, L-026, L-032, L-039, L-040, L-046, L-047, and the leader rulings R1 to R9
@@ -13,13 +13,13 @@ This is a technical design, not a spec. It decides how spec 04's R1 incident sco
 | # | Decision | Why |
 | --- | --- | --- |
 | H-1 | One module `hse` in `apps/api/src/modules/hse/`, split by feature: `incidents`, `notices`, `investigations`, `actions`, `statistics`. One public entry point (`index.ts`). No module imports its internals (Std §2). Observations and permits to work are not in it. | Std §2, L-032 |
-| H-2 | An incident is the **event** (`incidents`, class WSH). Each injured person is an anonymous **case** (`incident_cases`, WSH). The person's identity and the medical details are in two **PRV** tables that only the employer reads, plus explicit access rows. Statistics count cases. | Spec 04 §3.5: identity and health data private to the employer and named HSE roles. LTIFR and TRIR count injuries, not events |
+| H-2 | An incident is the **event** (`incidents`, class WSH). Each injured person is an anonymous **case** (`incident_cases`, WSH). The person's identity, the medical details, the witness statements and the notice forms are in four **PRV** tables that only the employer reads by default, plus explicit access rows that the employer widens by user or by role. Statistics count cases. | Spec 04 §3.5: identity and health data private to the employer and named HSE roles. LTIFR and TRIR count injuries, not events |
 | H-3 | Nothing decides that a deadline was missed. A statutory notice row holds the computed deadline and a recorded sent time. The API returns a **display state** computed at read time, worded as data ("the computed deadline has passed and no sent time is recorded"). There is no `Overdue` state. | Task rule; deviation from spec 04 §5.6 (D-1) |
-| H-4 | Deadlines are rule-pack data per jurisdiction (ADR-0006). Verified entries are seeded with their source. Anything unconfirmed ships empty and is completed by a named person, with a source, before it counts. | ADR-0006, spec 04 §7 seeding policy |
+| H-4 | Deadlines are rule-pack data per jurisdiction (ADR-0006). Only the two entries the leader's review confirmed (MoHRE 48 hours and DDA Circular 636) are seeded, with their source. Everything else, the Dubai Municipality entries included, ships empty and UNVERIFIED and is completed by a named person, with a source, before it counts. | ADR-0006, spec 04 §7 seeding policy |
 | H-5 | Money is a CON sibling (`incident_costs`), guarded by the `contract_party` policy. WSH rows carry the bare flag `has_cost` and no amount, and events and notifications carry none (R7, R9). | L-039 |
 | H-6 | A work stoppage after an incident is a blocker, raised through the `Blockers` port with reason `safety_hold`. The incident stores only a link (`incident_stoppages`). | R8, L-041 |
 | H-7 | Statistics are computed on read from `incident_cases` and `man_hours`. No KPI is stored or edited. Every figure carries its normaliser, its definition version and a `provisional` flag. | Spec 04 R-38, R-39 |
-| H-8 | Decisions go through the ADR-0014 engine (`04.incident`, `04.incident_investigation`, `04.incident_action`). Notifications go through the ADR-0015 planner. Generated forms and reports go through ADR-0017 jobs. Numbers come from `NumberingService.allocateNumber`. No local copy of any of them. | R8 |
+| H-8 | Decisions go through the ADR-0014 engine (`04.incident` and `04.incident_action`). Notifications go through the ADR-0015 planner. Generated forms and reports go through ADR-0017 jobs. Numbers come from `NumberingService.allocateNumber`. No local copy of any of them. | R8 |
 | H-9 | The foreman reports for a labourer or a crew. Labourers have no login and there is no kiosk or QR incident report. | L-032, spec 04 §3 |
 | H-10 | Errors follow R3 and R4: `409` only for `STALE_VERSION`, `STEP_NOT_OPEN` and `IDEMPOTENCY_IN_PROGRESS`, every other rule is `422` with its own code, a hidden path id is `404 NOT_FOUND`, a hidden body id is `422 REFERENCE_INVALID`. | `docs/api/conventions.md` |
 | H-11 | The free-text fields of the WSH tables are not search-indexed, and a guard rail rejects a text that looks like an Emirates ID or an amount. The structural split (H-2, H-5) is the control. | Threat T-02 family, R7 |
@@ -71,15 +71,15 @@ Fetched on 2026-12-07 from the official pages named. "Verified" means the text w
 
 | Id | Jurisdiction | Obligation | Source | Status |
 | --- | --- | --- | --- | --- |
-| N-1 | Federal (MoHRE) | All establishments report work injuries and occupational diseases to MoHRE. In case of an injury or death at the workplace the employer informs MoHRE **within 48 hours from the incident**. Channels: the MoHRE website, MoHRE-approved business service centres, the MoHRE app, other channels MoHRE specifies. Establishments with 50 or more workers keep a system for monitoring injuries and diseases, and exposure and injury records for at least five years after the worker's service ends | [u.ae, health and safety at the workplace](https://u.ae/en/information-and-services/jobs/workplace-regulations/health-and-safety-at-workplace) (page "updated 24 Sep 2026") | Verified. Which injury classes count (does a first-aid-only case?) is **UNVERIFIED**: Ministerial Resolution No. 657 of 2022 on handling work injuries is listed on that page and was not read |
-| N-2 | Dubai Municipality (DM) | The contractor informs the Concerned Authority, the engineer and the Specialised Department immediately. Police on 999 for a serious accident or a lost-time injury that needs hospital transfer. Civil Defence on 997 and Police on 999 for a **fire, explosion, collapse of a structure or scaffold, or breakdown of a crane or other machinery** that may endanger employees. DM on 800900. Contractor and subcontractors then submit a written accident report **within 72 hours of its occurrence** on the DM-approved form (clause 2-4-5). The contractor keeps a site accident record for **five years** from the accident. A full investigation report goes to the Specialised Department on the approved forms (clause 2-4-6), with **no time limit stated** | DM, Safety Guide for Construction Works PDF, [dmpmedia.dm.gov.ae](https://dmpmedia.dm.gov.ae/uploads/2026/07/Safety-Guide-for-Construction-Works.pdf), clauses 2-4-5 and 2-4-6. The PDF text read on 2026-12-07 is headed "Code of Construction Safety Practice". Which document it is, and its date, is not confirmed. Decree No. (19) of 2025 on [dlp.dubai.gov.ae](https://dlp.dubai.gov.ae/Legislation%20Reference/2025/Decree%20No.%20(19)%20of%202025%20Concerning%20Safety%20in%20Construction%20Work.html) is the governing law | Verified as text. Document identity and currency **UNVERIFIED**, so a person confirms it before the entry is seeded. Whether a first-aid-only case or a near miss needs the written report is **UNVERIFIED** |
-| N-3 | Dubai Development Authority (DDA) zones | For a work-related **fatality, major injury or dangerous occurrence**: notify DDA immediately on 800-4-DDA (332), submit the Site Accident Report **within 1 working day**, and the Site Accident Investigation Report with documents **within 5 working days**. Failure leads to enforcement against the consultant and contractor | [DDA Circular 636, 17 October 2025](https://dda.gov.ae/-/media/A2371911433A46DF8D796EE42E1585F8.pdf) and the [Site Accident Investigation Report form](https://dda.gov.ae/-/media/1FC4C14F7D084AFBAC1B0F68D91B80CC.pdf) | Verified. DDA does not define "major injury" in the circular, so the mapping of "major injury" to a class is **UNVERIFIED**. The weekend and holiday calendar that defines a DDA "working day" is **UNVERIFIED** |
+| N-1 | Federal (MoHRE) | All establishments report work injuries and occupational diseases to MoHRE. In case of an injury or death at the workplace the employer informs MoHRE **within 48 hours from the incident**. Channels: the MoHRE website, MoHRE-approved business service centres, the MoHRE app, other channels MoHRE specifies. Establishments with 50 or more workers keep a system for monitoring injuries and diseases, and exposure and injury records for at least five years after the worker's service ends | [u.ae, health and safety at the workplace](https://u.ae/en/information-and-services/jobs/workplace-regulations/health-and-safety-at-workplace) (page "updated 24 Sep 2026") | Verified (confirmed in the leader's review). Which injury classes count (does a first-aid-only case?) is **UNVERIFIED**: Ministerial Resolution No. 657 of 2022 on handling work injuries is listed on that page and was not read |
+| N-2 | Dubai Municipality (DM) | The contractor informs the Concerned Authority, the engineer and the Specialised Department immediately. Police on 999 for a serious accident or a lost-time injury that needs hospital transfer. Civil Defence on 997 and Police on 999 for a **fire, explosion, collapse of a structure or scaffold, or breakdown of a crane or other machinery** that may endanger employees. DM on 800900. Contractor and subcontractors then submit a written accident report **within 72 hours of its occurrence** on the DM-approved form (clause 2-4-5). The contractor keeps a site accident record for **five years** from the accident. A full investigation report goes to the Specialised Department on the approved forms (clause 2-4-6), with **no time limit stated** | DM, Safety Guide for Construction Works PDF, [dmpmedia.dm.gov.ae](https://dmpmedia.dm.gov.ae/uploads/2026/07/Safety-Guide-for-Construction-Works.pdf), clauses 2-4-5 and 2-4-6. The PDF text read on 2026-12-07 is headed "Code of Construction Safety Practice". Which document it is, and its date, is not confirmed. Decree No. (19) of 2025 on [dlp.dubai.gov.ae](https://dlp.dubai.gov.ae/Legislation%20Reference/2025/Decree%20No.%20(19)%20of%202025%20Concerning%20Safety%20in%20Construction%20Work.html) is the governing law | **Pending confirmation. Not seeded.** The text was read, but the document identity and currency are UNVERIFIED, so every Dubai Municipality entry ships empty until a person confirms the document. Whether a first-aid-only case or a near miss needs the written report is also UNVERIFIED |
+| N-3 | Dubai Development Authority (DDA) zones | For a work-related **fatality, major injury or dangerous occurrence**: notify DDA immediately on 800-4-DDA (332), submit the Site Accident Report **within 1 working day**, and the Site Accident Investigation Report with documents **within 5 working days**. Failure leads to enforcement against the consultant and contractor | [DDA Circular 636, 17 October 2025](https://dda.gov.ae/-/media/A2371911433A46DF8D796EE42E1585F8.pdf) and the [Site Accident Investigation Report form](https://dda.gov.ae/-/media/1FC4C14F7D084AFBAC1B0F68D91B80CC.pdf) | Verified (confirmed in the leader's review). DDA does not define "major injury" in the circular, so the mapping of "major injury" to a class is **UNVERIFIED**. The weekend and holiday calendar that defines a DDA "working day" is **UNVERIFIED** |
 | N-4 | Abu Dhabi (OSHAD-SF, Abu Dhabi Public Health Centre) | Incident notification and reporting timelines under the OSHAD-SF mechanism for incident reporting | None read. `oshad.ae` was not reachable. A secondary source said 24 hours for serious incidents, which is not used | **UNVERIFIED. No entry is seeded.** The project administrator enters recipient, deadline and source (section 2.2) |
 | N-5 | Civil Defence, other emirates | Fire and explosion notification | Only the DM text above (997). No emirate-specific Civil Defence text was read | **UNVERIFIED** outside Dubai. The 997 call is shown as an immediate action where N-2 applies |
 | N-6 | Sharjah and the northern emirates | Incident reporting rules | A Sharjah code of practice exists (SPSA OSHJ-Cop-17, title seen in a search result only). Nothing read | **UNVERIFIED**, no entry |
 | N-7 | Insurers | Notice period of an insurance policy after an incident | Policy terms | Not a statute. Tenant data (U-87), **UNVERIFIED**, no default |
 
-Consequence for the product: R1 ships **two verified seeded packs** (federal MoHRE and the Dubai pack, once its text is confirmed) and one verified DDA entry, and **empty, tenant-completed** entries for Abu Dhabi and everything else, exactly as spec 04 §7 UAE-6 requires. An empty entry shows "No verified deadline is configured for this authority. Enter one with its source" and creates no countdown.
+Consequence for the product: R1 seeds **only** the federal MoHRE entry and the two DDA entries. The Dubai Municipality entries, Abu Dhabi and everything else ship **empty and tenant-completed**, exactly as spec 04 §7 UAE-6 requires. When a person confirms the DM document, the entries are seeded by a reviewed rule-pack change with the source, and nothing else in this design moves. An empty entry shows "No verified deadline is configured for this authority. Enter one with its source" and creates no countdown.
 
 ### 2.2 The rule-pack entries
 
@@ -88,12 +88,12 @@ Rule keys live in the `rules` module (ADR-0006), effective-dated, with source, v
 | Key | Jurisdiction | Applies to (cases and event classes) | Trigger | Duration | Recipient and channel |
 | --- | --- | --- | --- | --- | --- |
 | `hse.incident.notify.mohre` | Federal | Cases of class medical treatment, restricted work, lost time, fatality. First aid: configurable, default off, **UNVERIFIED** | `occurred_at` | 48 hours (elapsed, calendar) | MoHRE: website, service centre or app |
-| `hse.incident.notify.dm.immediate` | Dubai | Fatality, lost time needing hospital transfer, and the occurrence types fire, explosion, structural collapse, scaffold collapse, crane or machinery breakdown | `occurred_at` | Immediate. No hours | Police 999, Civil Defence 997 where N-2 applies, DM 800900. Shown as a call to make, with a recorded time |
-| `hse.incident.notify.dm.written` | Dubai | Accidents (cases of any injury class above first aid, dangerous occurrence, property damage). First aid and near miss: **UNVERIFIED**, default off | `occurred_at` | 72 hours (elapsed, calendar) | DM Specialised Department, the DM-approved form |
+| `hse.incident.notify.dm.immediate` (**empty, UNVERIFIED, not seeded**) | Dubai | Fatality, lost time needing hospital transfer, and the occurrence types fire, explosion, structural collapse, scaffold collapse, crane or machinery breakdown | `occurred_at` | Immediate. No hours | Police 999, Civil Defence 997 where N-2 applies, DM 800900. Shown as a call to make, with a recorded time |
+| `hse.incident.notify.dm.written` (**empty, UNVERIFIED, not seeded**) | Dubai | Accidents (cases of any injury class above first aid, dangerous occurrence, property damage). First aid and near miss: **UNVERIFIED**, default off | `occurred_at` | 72 hours (elapsed, calendar) | DM Specialised Department, the DM-approved form |
 | `hse.incident.notify.dda.report` | DDA zones | Fatality, dangerous occurrence. "Major injury" mapped to lost time: **UNVERIFIED** | `occurred_at` | 1 working day | DDA Compliance, form or e-mail |
 | `hse.incident.notify.dda.investigation` | DDA zones | Same as above | `occurred_at` | 5 working days | DDA Compliance, the investigation form |
 | `hse.incident.notify.abu_dhabi` | Abu Dhabi | **UNVERIFIED** | | **Empty** | |
-| `hse.incident.retention.site_record` | Dubai | The site accident record | `occurred_at` | 5 years | Not a notice. Sets `retain_until` (section 8.6) |
+| `hse.incident.retention.site_record` (**empty, UNVERIFIED, not seeded**) | Dubai | The site accident record | `occurred_at` | 5 years | Not a notice. Sets `retain_until` (section 8.6) |
 
 Each entry has a structured value: `{ recipient, appliesTo: { caseClasses[], eventClasses[], occurrenceTypes[] }, trigger, duration: { unit: hours or working_days or immediate, amount }, calendarKey?, channels[], formRef? }`. The use case that classifies an incident calls `Rules.resolve(keys, { jurisdictions, at })` and snapshots, on each notice row, the `rule_key`, `rule_pack_version`, `source_url` and the resolved parameters. A later pack change never rewrites a stored notice. A project administrator may add a project-level entry for an UNVERIFIED authority with `source_url` and `verified_by`, which the rules module records. Statutory rules are not tenant-overridable; the project entry is data entry for a rule the pack does not yet hold (ADR-0006).
 
@@ -119,7 +119,7 @@ Everything in section 2.1 of `docs/design/04-quality.md` applies unchanged: `ten
 
 Two additions for this module:
 
-- **PRV tables** follow Amendment 2's private class as the handover states it: readable only by named participants, with a grant table written only through a registered `SECURITY DEFINER` function. This design adds **one** such function to the fitness registry (T-1). The policy has no `OR`: access is decided by one `EXISTS` on the grant table, and the employer's own grant row is inserted at creation (R9).
+- **PRV tables** follow Amendment 2's private class as the handover states it: readable only by named participants, with a grant table written only through a registered `SECURITY DEFINER` function. This design adds **one** such function to the fitness registry (T-1, properties in section 3.4). The policy has no `OR`: access is decided by one `EXISTS` on the grant table, and the employer's own grant row is inserted at creation (R9).
 - **Class tags** are in the registry the schema code and the fitness test read.
 
 ### 3.2 Table classes
@@ -127,12 +127,11 @@ Two additions for this module:
 | Table | Class | Holds |
 | --- | --- | --- |
 | `incidents`, `incident_cases`, `incident_class_history`, `incident_authority_notices`, `incident_investigations`, `incident_causes`, `incident_actions`, `incident_stoppages`, `man_hours` | WSH | Site status, anonymous case facts, notices, investigation and actions. No name, no medical value, no amount |
-| `incident_statements` | WSH with A8 (restricted until close) and field encryption of the witness name (S3) | Witness statements and investigation drafts |
-| `incident_persons`, `incident_medical` | PRV | Identity and medical details of an injured person (S3, health flag) |
-| `incident_person_access` | GRT | Who may read a person row or a medical row |
+| `incident_persons`, `incident_medical`, `incident_statements`, `incident_notice_forms` | PRV | Identity and medical details of an injured person (S3, health flag), witness statements and drafts (S3), and the submitted or generated authority forms (identity and medical content) |
+| `incident_private_access` | GRT | Who may read which private row (section 3.4) |
 | `incident_costs` | CON (`contract_id NOT NULL`) | Cost and claim entries |
 
-A fitness test fails the build if: a WSH table has a `*_minor` or `currency` column; a WSH or GRT table has a column that names a person (`name`, `emirates_id`, `passport`, `phone`, `photo`); a WSH table references a PRV or CON table; a PRV table has an `OR` in its policy; or a `SECURITY DEFINER` function exists that is not in the registry.
+A fitness test fails the build if: a WSH table has a `*_minor` or `currency` column; a WSH or GRT table has a column that names a person (`name`, `emirates_id`, `passport`, `phone`, `photo`); a WSH table references a PRV or CON table; a PRV table has an `OR` in its policy; a PRV table is referenced by a WSH table; or a `SECURITY DEFINER` function exists that is not in the registry or lacks any of the four properties of section 3.4.
 
 ### 3.3 `incidents` (WSH)
 
@@ -181,43 +180,62 @@ Indexes: `(tenant_id, project_id, status)`, `(tenant_id, project_id, class, occu
 
 `incident_persons` (PRV, one row per case, `case_id` unique) holds `full_name`, `nationality`, `contact`, `identity_document_ref` and `photo_attachment_link_id`, each field-encrypted (S3, per-tenant data key, blind index for lookup only on `identity_document_ref`). `incident_medical` (PRV, one row per case) holds `injury_nature`, `body_part`, `treatment_level` (`none`, `first_aid`, `clinic`, `hospital`), `treatment_notes`, `medical_basis_for_lost_days`, `fit_to_return_on`. All S3 and marked `health_flag boolean NOT NULL DEFAULT true CHECK (health_flag)`. The flag has the meaning proposed by the staff-documents research: the value is health data, visible only to the employing organisation and the named roles, never exported unless the tenant enables it, never offline, never indexed, never given to AI, never opened by support without approval (data-classification, handling for S3 at `SENSITIVE`).
 
-`incident_person_access` (GRT) is the **only** thing the PRV policies read:
+`incident_statements` (PRV) and `incident_notice_forms` (PRV) are described in sections 3.7 and 3.6. All four PRV tables are decided by one grant table.
+
+`incident_private_access` (GRT) is the **only** thing the PRV policies read:
 
 | Column | Notes |
 | --- | --- |
-| `incident_case_id`, `grantee_participant_id`, `scope` | `scope` is `identity` or `medical`. Unique on the three |
-| `basis` | `employer`, `site_coordination`, `consultant_hse`, `employer_grant`. Why the row exists |
-| `granted_by`, `granted_at` | |
+| `incident_id`, `case_id` | `case_id` is set for `identity` and `medical`, NULL for `statement` and `notice_form` |
+| `scope` | `identity`, `medical`, `statement`, `notice_form` |
+| `principal_key` | `participant:<uuid>`, `user:<uuid>` or `role:<uuid>`: who the row grants to. A user grant names one person, a role grant every holder of that project role, a participant grant everyone in the participant |
+| `basis` | `employer` (the default row) or `grant` (a widening) |
+| `granted_by`, `granted_at`, `expires_on` NULL | A grant may expire. Revoking sets `revoked_at` and never deletes (audit) |
+
+Unique on `(incident_id, case_id, scope, principal_key)` where not revoked. The session carries `app.principal_keys`, a comma-separated list of the caller's participant key, user key and the keys of the project roles the caller holds, set by the session setup from the policy service (request T-8).
 
 ```sql
--- incident_persons: one predicate, no OR. incident_medical is identical with scope = 'medical'.
+-- incident_persons: one predicate, no OR. incident_medical, incident_statements and
+-- incident_notice_forms are identical apart from the scope (and, for the last two, no case_id).
 CREATE POLICY prv_access ON incident_persons
   AS RESTRICTIVE FOR ALL
   USING (
         tenant_id  = nullif(current_setting('app.tenant_id',  true), '')::uuid
     AND project_id = nullif(current_setting('app.project_id', true), '')::uuid
     AND EXISTS (
-          SELECT 1 FROM incident_person_access a
-           WHERE a.tenant_id        = incident_persons.tenant_id
-             AND a.incident_case_id = incident_persons.case_id
-             AND a.scope            = 'identity'
-             AND a.grantee_participant_id
-                 = nullif(current_setting('app.participant_id', true), '')::uuid)
+          SELECT 1 FROM incident_private_access a
+           WHERE a.tenant_id    = incident_persons.tenant_id
+             AND a.incident_id  = incident_persons.incident_id
+             AND a.case_id      = incident_persons.case_id
+             AND a.scope        = 'identity'
+             AND a.revoked_at IS NULL
+             AND coalesce(a.expires_on, 'infinity'::date) >= current_date
+             AND a.principal_key = ANY (
+                   string_to_array(coalesce(current_setting('app.principal_keys', true), ''), ',')))
   )
   WITH CHECK (<the same predicate>);
 ```
 
-**Default access rows**, created in the same transaction as the case by the registered function `hse_record_incident_person` (the reporter may belong to another organisation than the employer, so the reporter cannot insert the PRV rows under its own session):
+**Default access is the employer only.** At creation the registered function writes one row per scope for the employer's participant (`participant:<employer>`, `basis employer`): `identity` and `medical` for each case, `statement` and `notice_form` for the incident. That is the employer's HSE manager and its medical or HR officer, further narrowed by the permissions below. **Nobody else gets a default row**, not the main contractor, not the consultant, not the investigator. The leader ruled this (review of PR #91); it replaces the earlier default grants to the main contractor and the consultant HSE adviser that spec 04 §3.5 suggests, which is a deviation from the spec (D-5).
 
-| Grantee | Scope | Basis | Why |
-| --- | --- | --- | --- |
-| The employer's participant | identity, medical | `employer` | The employer's HSE manager and its medical or HR officer (spec 04 §3.5) |
-| The main contractor's participant (when it is not the employer) | identity | `site_coordination` | It notifies authorities and investigates on site. **Proposal, see B-1** |
-| The project's consultant participant | identity | `consultant_hse` | Spec 04 §3.5 names the consultant HSE adviser. A tenant setting `hse.consultant_sees_identity`, default on, can tighten it |
+**Widening.** The employer's HSE manager (permission request C-7) grants further access, per scope and per case, to a **user** (for example the investigator), to a **role** (for example the consultant HSE adviser role on the project, or the main contractor's HSE manager role) or to a whole participant, with an optional expiry and a recorded purpose. A grant is written by the same registered function in grant mode. When the investigator is not from the employer's organisation, nothing is readable by them until the employer's HSE manager grants it, and the investigation screen says so. A revoke is the same function.
 
-The function checks that the caller holds `incident:create` on the project, takes the employer participant from `employer_org_id`, and writes the person, medical and access rows. It reads and returns nothing. A later grant to another participant (for example a hospital liaison) is `incident_person_access` written by the employer's HSE manager through a second route, which calls the same function in grant mode. Every grant, every unmasked read and every refusal is audited with the reader, purpose and time (spec 04 §3.5).
+Every grant, every unmasked read and every refusal is audited with the reader, purpose and time (spec 04 §3.5). The permission is checked on top of the row: reading identity needs `incident:view_person`, reading medical needs the medical action of request C-1, reading a statement needs `incident:investigate`, and A7 (S3 clearance) applies. The database policy is the enforcement, the permission is the application check.
 
-The permission is also checked on top of the row: reading identity needs `incident:view_person`, reading medical needs the medical action in request C-1 (section 12.3), and A7 (sensitivity clearance S3) applies. The database policy is the enforcement, the permission is the application check.
+#### The registered function `hse_record_incident_person`
+
+The reporter may belong to another organisation than the employer, and a grant is written by the employer's HSE manager for another participant's principal, so neither can insert PRV rows under its own session. One `SECURITY DEFINER` function does it. It has the four properties the fitness registry requires, each tested:
+
+| Property | How |
+| --- | --- |
+| Pinned search path | `SET search_path = pg_catalog, pg_temp` on the function, and every object schema-qualified in the body. Test: a hostile schema with a same-named table or function earlier in a session `search_path` changes nothing |
+| `EXECUTE` revoked from `PUBLIC` | `REVOKE ALL ON FUNCTION ... FROM PUBLIC`, then `GRANT EXECUTE` to the application role `pm_app` only. Test: another role gets a permission error |
+| No tenant argument | The function takes `incident_id`, a mode (`record_person`, `grant`, `revoke`) and the payload. Tenant and project come only from `current_setting('app.tenant_id')` and `current_setting('app.project_id')` inside the body, so a caller cannot name another tenant. Test: a call with a forged tenant in the payload is refused and writes nothing |
+| Fitness-registry entry | The registry lists the function, its owner role, its callers and its tests. The fitness test fails the build on any `SECURITY DEFINER` function not in the registry, and on a registered one that loses a property |
+
+**Caller check, inside the function.** Mode `record_person`: the incident exists in the session's tenant and project, is `reported` or `classified`, was reported by `app.user_id`, and the `app.participant_id` is an active participant of the project. Mode `grant` and `revoke`: the caller holds an `employer` row for the scope on that incident (read from `incident_private_access`) and the application layer has already checked the grant permission of request C-7. The function raises a fixed error code that the use case maps to `403 FORBIDDEN` or `404 NOT_FOUND`. It reads and returns nothing but the ids it wrote.
+
+**Mutation tests** (the slice is not accepted without them): remove the search-path pin, the `REVOKE ... FROM PUBLIC`, the reporter check, the project-membership check or the employer-row check in grant mode, or add a tenant argument, and in each case a named test fails.
 
 **Staff documents, by reference.** When the injured person has a staff record in the staff-documents design, `staff_person_id` on the case points at it, and the investigation screen asks the design's read port for the person's **readiness categories only** (induction, role competency, right to work, shown as `valid` or `expired`, never a document or number). That answers "was the injured person inducted and competent for this task?" without copying the file. The port is `StaffReadiness.statusFor(tx, staffPersonId, asOf)`. It is **assumed, not read** (T-2), and the screen works without it.
 
@@ -238,12 +256,14 @@ The permission is also checked on top of the row: reading identity needs `incide
 | `due_at` | timestamptz NULL | Computed in application code with the rule's calendar. NULL when there is no verified deadline |
 | `calendar_verified` | boolean NOT NULL | False for the working-day case in N-3 |
 | `status` | text NOT NULL | `pending`, `sent`, `not_required`, `superseded` |
-| `sent_at`, `sent_by`, `method`, `reference_no` | | `reference_no` and the submitted form are class I: shown in full to `incident:notify_authority` holders, the project manager and the consultant HSE adviser, others see status and `due_at` only (spec 04 §3.5) |
+| `sent_at`, `sent_by`, `method`, `reference_no` | | `reference_no` is class I: shown in full to `incident:notify_authority` holders, the project manager and the consultant HSE adviser, others see status and `due_at` only (spec 04 §3.5). The form itself is PRV |
 | `not_required_reason`, `decided_by`, `decided_at` | | Required for `not_required`. `CHECK ((status = 'not_required') = (not_required_reason IS NOT NULL))` |
-| `form_attachment_link_id` | uuid NULL | The submitted form, attached to the **PRV person row** of the lead case, not to the incident, because a form carries identity and medical data (section 8.4) |
+| `has_form` | boolean NOT NULL DEFAULT false | True when a form exists in the PRV table `incident_notice_forms`. A bare flag, never an id of a PRV row |
 | `superseded_by` | uuid NULL | Set when a reclassification or a corrected `occurred_at` recomputes |
 
 `CHECK (status <> 'sent' OR sent_at IS NOT NULL)`. A partial unique index `(tenant_id, project_id, incident_id, rule_key) WHERE status IN ('pending','sent','not_required')` allows one live row per rule.
+
+`incident_notice_forms` (PRV, one row per notice and version): `notice_id`, `incident_id`, `version`, `source` (`generated`, `uploaded`), `attachment_link_id` (the file, role `authority_form`), `generated_by`, `generated_at`, `sent_copy` boolean. A generated form is a document job output (section 8.4) stored here, never on the WSH notice. Readable only through `incident_private_access` scope `notice_form`. The WSH notice shows `has_form` and nothing else.
 
 **Display state**, computed by the read model and never stored: `no_verified_deadline` (`due_at` NULL), `sent` (with `sentAfterComputedDeadline` true or false, as data), `not_required`, `upcoming`, `due_soon` (inside the last 20% of the interval, configurable), `computed_deadline_passed`. The API field is `displayState`. No text says "late", "overdue" or "breach".
 
@@ -253,7 +273,7 @@ The permission is also checked on top of the row: reading identity needs `incide
 
 `incident_causes` (WSH): `investigation_id`, `kind` (`immediate`, `contributing`, `root`), `category` (`task_or_method`, `people_or_competence`, `equipment_or_material`, `site_conditions`, `supervision_or_planning`, `management_system`, `design`, `third_party`, `other`), `statement` (guarded text), `position`. The category list is project configuration and is **not** a statutory classification. R-16-style rule: at least one `root` cause and one `contributing` cause are needed to submit a `full` investigation; a `basic` one needs one `root`. A near miss needs one cause to close, the rest is optional.
 
-`incident_statements` (WSH with A8): `investigation_id`, `witness_kind` (`person`, `anonymous`), `witness_name` (encrypted S3, NULL for anonymous), `witness_org_id`, `statement`, `language`, `taken_by`, `taken_at`, `confidentiality` (`restricted` until the incident closes, then `internal`). Readable only by the investigator, the HSE manager and the consultant HSE adviser while restricted (A8 access list from `incident:investigate` holders on the project), hidden from everyone else until close (spec 04 §3.5). After close the statement is still restricted to `incident:investigate` holders.
+`incident_statements` (**PRV**, S3, field-encrypted): `incident_id`, `investigation_id`, `witness_kind` (`person`, `anonymous`), `witness_name` (NULL for anonymous), `witness_org_id`, `statement`, `language`, `taken_by`, `taken_at`. There is **no confidentiality flag and no flip at close**: a statement is private for its whole life and readable only through `incident_private_access` scope `statement`. The employer holds the default row and widens it to the investigator, the HSE manager or the consultant HSE adviser by user or role (section 3.4). The investigation's non-private facts (status, method, causes) stay WSH.
 
 ### 3.8 `incident_actions` (WSH)
 
@@ -338,8 +358,8 @@ Parallel to the states: authority notice rows (section 3.6), the work stoppage (
 | **Assign investigator** | `incident:investigate` (HSE manager assigns, the investigator accepts) | A participant of the project holding `incident:investigate` | `investigating`. Work item. Statements become writable |
 | **Record notice sent** | `incident:notify_authority` (the HSE manager) | Notice `pending`. `sent_at` not before the incident's `occurred_at`. Method and, for written reports, a reference number or an attachment | `sent`. Audit. Display state turns `sent`. Never changes the incident status |
 | **Mark notice not required** | `incident:notify_authority` | Reason | `not_required`, decider and reason recorded |
-| **Submit investigation** | The investigator (`incident:investigate`) | Cause rules of section 3.7. Every `corrective` and `preventive` action proposed has an owner and a due date | Engine instance `04.incident_investigation`. For a serious class (lost time, fatality, dangerous occurrence) the consultant HSE adviser reviews (outcomes `approved`, `revise_and_resubmit`). **Product policy, not a statutory rule** (B-3). Others are accepted by the HSE manager |
-| **Accept investigation** | Engine decision `approved` | The `actor_not` constraint (section 4.4) | `actions_open`. Statements stay restricted |
+| **Submit investigation** | Engine step `submit_investigation` of `04.incident`, `incident:investigate` | Cause rules of section 3.7. Every `corrective` and `preventive` action proposed has an owner and a due date | For a serious class (lost time, fatality, dangerous occurrence) the step `review` opens for the consultant HSE adviser (outcomes `approved`, `revise_and_resubmit`). **Product policy, not a statutory rule** (B-3). For other classes the `review` step is skipped by the template rule (section 5.1) and the HSE manager accepts at `close` |
+| **Accept investigation** | Engine decision `approved` at `review`, or at `submit_investigation` when `review` is skipped | The `actor_not` constraint (section 4.4) | `actions_open`. Statements stay restricted |
 | **Complete an action** | The action's owner (`incident_action` complete, request C-3) | A6 (assigned), A2 | `done`. Work item to the verifier |
 | **Verify an action** | Engine step `verify` of `04.incident_action` (`incident:investigate` or `incident:close`) | Verifier is not the person who completed it (section 4.4) | `verified`, or `revise_and_resubmit` returns it to `open` |
 | **Close** | Engine step `close`, `incident:close` (the HSE manager). | See the close check below | Freezes `lost_days_total` and the cases' `lost_days`, sets `retain_until`, clears any active stoppage record only if it is already resumed, E-33 close marker (section 8.1), feeds the KPIs |
@@ -365,7 +385,7 @@ A closed incident is immutable apart from a reopen. The notices keep their snaps
 | Rule | Where it is enforced |
 | --- | --- |
 | The person who verifies an action is not the person who completed it | Same-row `CHECK`, the engine `actor_not` on `04.incident_action`, and the domain guard. Refusal is `403 FORBIDDEN` (R3, spec 01 R-54) |
-| For a serious class, the person who closes is not the investigator, and the consultant reviewer is not from the investigator's organisation | Engine `actor_not: ["step:investigation.submitter"]` on `close`, and a guard on the review step |
+| For a serious class, the person who closes is not the investigator, and the consultant reviewer is not from the investigator's organisation | Engine template rule `actor_not` on `close` naming the step `submit_investigation` of the same instance (section 5.1), and a domain guard on `review`. Both steps are in one instance, so no cross-instance reference is needed |
 | `man_hours` confirmation by a different user from the entry | Same-row `CHECK` |
 | A person cannot decide a notice `not_required` for their own report when the class is fatality | Guard (the project manager decides) |
 
@@ -375,9 +395,10 @@ A closed incident is immutable apart from a reopen. The notices keep their snaps
 
 | Template key | One instance is | Steps | Cycle means |
 | --- | --- | --- | --- |
-| `04.incident` | one incident | `classify`: `incident:investigate`, assignee rule the HSE officer for the location (A4), SLA 2 working hours, outcome `classified`. `close`: `incident:close`, outcome `approved`, constraint for serious classes (section 4.4). Deemed outcomes are not used (section 5.4) | 1 |
-| `04.incident_investigation` | one investigation | `review` (serious classes only): the consultant HSE adviser (`incident:investigate`, party class consultant), outcomes `approved`, `revise_and_resubmit`. SLA 3 working days | Submission n |
-| `04.incident_action` | one action | `verify`: `incident:investigate` or `incident:close`, constraint `actor_not: ["instance.submitter"]`, outcomes `approved`, `revise_and_resubmit`. Timers: reminder at 80% and escalation to the HSE manager at due date | Round n |
+| `04.incident` | one incident | `classify`: `incident:investigate`, assignee rule the HSE officer for the location (A4), SLA 2 working hours, outcome `classified`. `submit_investigation`: `incident:investigate`, outcome `submitted`. `review`: `incident:investigate` with party class consultant, outcomes `approved`, `revise_and_resubmit`, SLA 3 working days, **declared with the template rule `when: facts.serious = true`**. `close`: `incident:close`, outcome `approved`, **template rule `actor_not: ["step:submit_investigation.actor"]` when `facts.serious = true`**. Deemed outcomes are not used (section 5.4) | Submission n (a `revise_and_resubmit` at `review` returns to `submit_investigation`) |
+| `04.incident_action` | one action | `verify`: `incident:investigate` or `incident:close`, rule `actor_not: ["instance.submitter"]`, outcomes `approved`, `revise_and_resubmit`. Timers: reminder at 80% and escalation to the HSE manager at due date | Round n |
+
+The two rules in bold are **requests to ADR-0014** (ER-H1 and ER-H2, section 12.2): a step that exists only when a fact holds, and a constraint that names a step of the same instance. They replace the earlier cross-instance reference. If the ADR cannot express them, the module's domain guard enforces both and the mutation test covers the guard.
 
 Facts passed to the engine are identifiers and small enumerations only: project id, location id, class, `serious` boolean, `party_class` of the owner organisation. No personal data and no free text (ADR-0014 D1). The module's `RecordStateHandler` runs inside the engine's transaction and writes the tables of section 3, so an incident and its workflow cannot disagree. Handlers are idempotent on replay with the same `Idempotency-Key`.
 
@@ -439,7 +460,7 @@ KPIs are computed on read by one query over `incident_cases` joined to `incident
 
 ### 7.1 Conventions
 
-As in `docs/design/04-quality.md` section 5.1: base path `/v1/projects/{projectId}/...` for every route including engine decisions (R5), `camelCase` JSON, RFC 9457 Problem Details with `code` and `requestId`, contracts in `packages/contracts` with `defineRoute`, keyset pagination (`cursor`, `limit` up to 100), the platform idempotency store (`Idempotency-Key` required on every state-changing `POST`, R6), `If-Match` and `ETag` on `PATCH`, `PUT`, `DELETE` of versioned records, `428 PRECONDITION_REQUIRED` when missing, `409 STALE_VERSION` when stale, `rowVersion` in responses and never in request bodies (R2). Every route declares its `resource:action`, and a route without one fails startup. A path or scoping-query id that is missing or hidden is `404 NOT_FOUND` with an identical body, a body id that is missing or hidden is `422 REFERENCE_INVALID` (R4), a forbidden action on a visible object is `403 FORBIDDEN`, a schema failure is `400 VALIDATION_FAILED`.
+As in `docs/design/04-quality.md` section 5.1: base path `/v1/projects/{projectId}/...` for every route including engine decisions (R5), `camelCase` JSON, RFC 9457 Problem Details with `code` and `requestId`, contracts in `packages/contracts` with `defineRoute`, keyset pagination (`cursor`, `limit` up to 100), the platform idempotency store (`Idempotency-Key` required on every state-changing `POST`, R6), `If-Match` and `ETag` on `PATCH`, `PUT`, `DELETE` of versioned records, `428 PRECONDITION_REQUIRED` when missing, `409 STALE_VERSION` when stale, `rowVersion` in responses and never in request bodies (R2). **Every state-changing `POST` on an existing record also requires `If-Match`**: classify and every engine decision (the incident's `ETag`), reclassify, void, reopen, add a case, cause, statement, action, cost entry or link, record a notice sent or not required, submit, mark done, effectiveness, stoppage, resume, grant and revoke access, and request a form. A child-creating `POST` carries the parent incident's `ETag`, a sub-action carries the `ETag` of the record it changes. A missing header is `428 PRECONDITION_REQUIRED`, a stale one is `409 STALE_VERSION`. Only `POST /incidents` and `POST /man-hours` (new records) are exempt, and they use the `Idempotency-Key` alone. Every route declares its `resource:action`, and a route without one fails startup. A path or scoping-query id that is missing or hidden is `404 NOT_FOUND` with an identical body, a body id that is missing or hidden is `422 REFERENCE_INVALID` (R4), a forbidden action on a visible object is `403 FORBIDDEN`, a schema failure is `400 VALIDATION_FAILED`.
 
 Logging: structured JSON with `requestId`, `tenantId`, `userId`, `projectId`, incident id and rule key. **Never a person, summary or statement text** (Std §5). Metrics: RED per route, a counter per rejected rule code, a gauge `hse_notices_computed_deadline_passed` (count only, labelled by authority, no identifiers), and a histogram of time from `occurred_at` to classification.
 
@@ -467,14 +488,15 @@ Paths omit the prefix.
 | `GET` and `PUT /incidents/{id}/investigation` | `incident:view`, `incident:investigate` | 200 | `STALE_VERSION` |
 | `POST /incidents/{id}/investigation/submit` | `incident:investigate` | 200 | `INCIDENT_ROOT_CAUSE_REQUIRED`, `INCIDENT_NOT_CLASSIFIED` |
 | `POST /incidents/{id}/investigation/causes` | `incident:investigate` | 201 | `REFERENCE_INVALID`, `PERSONAL_IDENTIFIER_IN_TEXT` |
-| `GET` and `POST /incidents/{id}/statements` | `incident:investigate` | 200, 201 | `NOT_FOUND` for a caller outside the A8 list |
+| `GET` and `POST /incidents/{id}/statements` | `incident:investigate` | 200, 201 | `NOT_FOUND` for a caller with no `statement` access row (never `403`) |
 | `GET` and `POST /incidents/{id}/actions` | `incident:view`, `incident:investigate` | 200, 201 | `REFERENCE_INVALID`, `MONEY_IN_TEXT`, `INCIDENT_NOT_CLASSIFIED` |
 | `POST /incidents/{id}/actions/{actionId}/done` | the complete action of request C-3 | 200 | `FORBIDDEN`, `STALE_VERSION` |
 | `POST /incidents/{id}/actions/{actionId}/effectiveness` | `incident:investigate` | 200 | `INCIDENT_ACTION_NOT_VERIFIED` |
 | `POST /incidents/{id}/stoppage`, `POST /incidents/{id}/stoppage/resume` | `incident:edit`, then the resume action of request C-4 | 201, 200 | `REFERENCE_INVALID`, `INCIDENT_STOPPAGE_NOT_ACTIVE`, `INCIDENT_STOPPAGE_ALREADY_ACTIVE` |
 | `GET` and `PUT /incidents/{id}/cost-entries` | the cost actions of request C-5 | 200 | `NOT_FOUND` for a caller outside the contract chain (never `403`: the existence of an amount is hidden) |
+| `POST /incidents/{id}/access-grants`, `DELETE /incidents/{id}/access-grants/{grantId}` | the grant action of request C-7 | 201, 204 | `REFERENCE_INVALID`, `FORBIDDEN`, `STALE_VERSION`, `PRECONDITION_REQUIRED` |
 | `POST /incidents/{id}/links` | `incident:edit` | 201 | `REFERENCE_INVALID`. Creates a `record_link` to a permit, observation, NCR or blocker |
-| `POST /incidents/{id}/forms` | `incident:export` plus `incident:view_person` | 202 with a job id (ADR-0017) | `FORBIDDEN`, `INCIDENT_NOT_CLASSIFIED` |
+| `POST /incidents/{id}/forms`, `GET /incidents/{id}/notices/{noticeId}/forms` | `incident:export` plus `incident:view_person`, and a `notice_form` access row | 202 with a job id (ADR-0017), 200 | `FORBIDDEN`, `INCIDENT_NOT_CLASSIFIED` |
 | `GET`, `POST`, `PATCH /man-hours` | `man_hours:view`, `man_hours:create` | 200, 201 | `STALE_VERSION`, `MAN_HOURS_PERIOD_DUPLICATE`, `MAN_HOURS_SOURCE_NOTE_REQUIRED`, `FORBIDDEN` (confirm own entry) |
 | `GET /hse/kpis` | `hsekpi:view` | 200 | `VALIDATION_FAILED` |
 | `GET /hse/days-since-lost-time` | `hsekpi:view` | 200 | none |
@@ -557,11 +579,11 @@ Engine-sourced steps appear in My Work at once (ADR-0014 D7). Module tasks go ou
 
 Attachments follow ADR-0007 and L-016. Roles used: `incident_photo`, `scene_evidence`, `medical_certificate`, `authority_form`, `capa_proof`, `statement_scan`, `investigation_report`. Attachments **inherit the parent's visibility** (spec 01 R-17), which creates a leak if a medical certificate is attached to the incident. Therefore:
 
-- `medical_certificate`, the person's `photo` and `authority_form` attach to the **PRV person or medical row**, not to the incident. They are readable only by those with an access row.
+- `medical_certificate` and the person's `photo` attach to the **PRV person or medical row**, `statement_scan` to the PRV statement row, and `authority_form` to the PRV `incident_notice_forms` row, never to the incident or to the WSH notice. They are readable only by those with the matching access row.
 - `incident_photo`, `scene_evidence` and `capa_proof` attach to the WSH incident or action. The upload form warns not to photograph faces (S3 "photos of faces").
 - Original files are never modified. EXIF and server receipt time are kept (ADR-0007).
 
-Document jobs (ADR-0017): the **authority form** for a notice is produced from the unmasked data by the HSE manager, with `dataClass: health`, `commercialScope: none`, stored on the PRV row and expiring from the download link quickly. The **incident register**, **monthly HSE report** and **KPI sheet** are `commercialScope: none` and contain only WSH data (masked references, no names, no medical values). A cost report would declare `commercialScope: contract` and is itself CON.
+Document jobs (ADR-0017): the **authority form** for a notice is produced from the unmasked data by the HSE manager, with `dataClass: health`, `commercialScope: none`, stored in `incident_notice_forms` and with a short-lived download link. The **incident register**, **monthly HSE report** and **KPI sheet** are `commercialScope: none` and contain only WSH data (masked references, no names, no medical values). A cost report would declare `commercialScope: contract` and is itself CON.
 
 ### 8.5 The owner dashboard and the progress report
 
@@ -599,9 +621,9 @@ The shared predicate `visibleIncidents(caller)` is used by every list, detail, s
 | Who | Sees | Why |
 | --- | --- | --- |
 | HSE roles and the PM of the **main contractor**, the **consultant class** (RE, HSE adviser, PMC) and the **developer class** | Every incident of the project: class, status, date, location, employer organisation and trade of each case, lost days, notices (status and deadline), investigation status, actions, stoppage. No identity, no medical, no statement, no cost | Site status is visible up the chain (L-039). Spec 04 §3.2 gives all three `V` |
-| A subcontractor's roles | Incidents where its organisation is the reporter's, the employer of a case, or the owner of an action, and every blocker it is party to. The project figures of section 6.2 | A2. A subcontractor never sees an incident that does not involve it (matches spec 04 §3.2, "own") |
-| The injured person's employer (participant with an access row) | Identity and medical details of its own cases, with `incident:view_person` and the medical action | Section 3.4 |
-| The main contractor, the consultant HSE adviser | Identity (not medical) through the default access rows | Section 3.4. Proposals B-1 |
+| A subcontractor's roles | The incidents **involving** it: its organisation is the reporter's, the employer of a case, the owner of an action, or a party to the incident's stoppage blocker (leader ruling). Every blocker it is party to. The project figures of section 6.2 | A2. A subcontractor never sees an incident that does not involve it (matches spec 04 §3.2, "own") |
+| The injured person's employer (the default access row) | Identity, medical details, statements and forms of its own cases, with `incident:view_person`, the medical action and `incident:investigate` | Section 3.4 |
+| Anyone else (the main contractor, the investigator, the consultant HSE adviser) | Nothing private until the employer's HSE manager grants it by user or role, per scope, with an expiry and a purpose | Section 3.4, leader ruling |
 | Authorities, laboratories, record-only parties | Nothing. They never log in (L-040) | |
 | The party that bears a cost under a contract | Its own `incident_costs` rows | Section 3.9 |
 
@@ -612,23 +634,23 @@ The shared predicate `visibleIncidents(caller)` is used by every list, detail, s
 | Id | Criterion |
 | --- | --- |
 | AC-H1 | A subcontractor foreman reports a near miss for the ceiling crew from a phone: the incident is `reported`, `reportedBy` is the foreman, `reportedOnBehalfOf` is the crew label, and no labourer account exists. A request carrying a name in the summary field in the Emirates ID format is refused with `PERSONAL_IDENTIFIER_IN_TEXT` and creates nothing |
-| AC-H2 | Classification as lost time with one case creates the notices of the jurisdictions that have verified rules (the MoHRE 48-hour row, and the Dubai written-report row or the DDA rows when the project's jurisdiction says so), each with `dueAt` computed from `occurredAt`, a snapshot of the rule key and pack version, and the work items for the HSE manager. For an Abu Dhabi project the incident carries a `no_verified_deadline` notice row and a banner, and no countdown |
+| AC-H2 | Classification as lost time with one case creates the notices of the jurisdictions that have seeded rules (the MoHRE 48-hour row, and the two DDA rows when the project's jurisdiction is a DDA zone), each with `dueAt` computed from `occurredAt`, a snapshot of the rule key and pack version, and the work items for the HSE manager. For a Dubai Municipality, Abu Dhabi or other project the incident carries a `no_verified_deadline` notice row for each empty rule and a banner, and no countdown for it |
 | AC-H3 | A notice whose `dueAt` has passed and which has no `sentAt` shows `displayState: computed_deadline_passed`. No status of the incident changes, nothing is blocked, and no response or notification text contains "overdue", "late" or "breach" |
 | AC-H4 | Closing with a pending notice returns `INCIDENT_NOTICE_PENDING` listing the notice ids. After the HSE manager records `sent` (or decides `not_required` with a reason) the close succeeds. A project rule with an empty UNVERIFIED entry never blocks close |
 | AC-H5 | Reclassifying a case from medical treatment to lost time appends history with the reason, supersedes the old notices, creates the new ones, and re-emits E-33. Nothing is deleted |
-| AC-H6 | The injured person's identity and medical rows are readable only through an `incident_person_access` row. A forged `participant_id`, a user of another project, and a user whose organisation has no row all read zero rows from the PRV tables at the database level, and `GET .../person` returns `404` |
-| AC-H7 | The consultant HSE adviser reads identity and not medical (default grants). The employer's HSE manager reads both. Every unmasked read writes an audit entry with the purpose |
+| AC-H6 | The injured person's identity and medical rows are readable only through an `incident_private_access` row. A forged `participant_id`, a user of another project, and a user whose participant, user and roles have no grant row all read zero rows from the four PRV tables at the database level, and `GET .../person`, `.../statements` and `.../forms` return `404`. A revoked or expired grant stops reading on the next request |
+| AC-H7 | Right after the report only the employer's participant can read identity, medical, statements and forms. The employer's HSE manager grants identity to the consultant HSE adviser **role**, and the investigator, a **user**, gets the statements. Each then reads exactly the granted scope and nothing else. Every unmasked read and every grant writes an audit entry with the purpose |
 | AC-H8 | Every list, detail, search result, notification, event payload, export and log line for the incident carries no name, no medical value and no amount. A test greps the outputs of a seeded incident for the seeded person's name and amount |
 | AC-H9 | A report with `workStopped` raises one blocker with reason `safety_hold`, source the incident, and the same blocker is returned by a second report of the same stop (convergent under 20 parallel requests). The consultant and the client see the blocker with its time impact and no amount. Resume calls `Blockers.resolve`, the blocked side confirms, and the incident closes only after the resume |
 | AC-H10 | A linked active permit gets a "review the linked permit" work item at classification of a lost-time, fatality or dangerous occurrence incident. The permit's status is unchanged |
 | AC-H11 | An action cannot be verified by the user who completed it (`403 FORBIDDEN`, through the `CHECK`, the engine constraint and the guard, and a mutation check that removing any one of the three fails a test). Close with an unverified corrective or preventive action returns `INCIDENT_ACTIONS_OPEN` |
 | AC-H12 | Cost isolation by actor: the consultant reads zero `incident_costs` rows and gets `404` on the cost route even with a forged permission. A subcontractor sees only its own subcontract's rows. The WSH incident exposes only `hasCost` |
-| AC-H13 | For a lost-time incident the consultant HSE adviser reviews the investigation, and the closer is not the investigator. For a near miss the HSE manager accepts it alone |
+| AC-H13 | For a lost-time incident the step `review` opens for the consultant HSE adviser, and the closer is not the user who submitted the investigation (template rule and guard, each mutation-tested). For a near miss `review` is skipped and the HSE manager accepts it alone |
 | AC-H14 | LTIFR and TRIR match golden vectors for a fixture (cases, hours, normalisers), show the normaliser and the definition version, are `provisional` when a month has no hours or an incident is open, and are not shown as a rate when `H` is zero. A fatality case counts in TRIR and not in LTIFR in the default definition |
 | AC-H15 | Days since the last lost-time incident is computed from Asia/Dubai dates, resets on a lost-time or fatality case, and shows the days since project start with a label when there is none. The owner dashboard port returns it with no personal data |
 | AC-H16 | A subcontractor's HSE representative sees its own incidents and the project figures, and gets `404` for another subcontractor's incident from every path |
-| AC-H17 | The authority form job output is stored on the PRV row, is not reachable by a user without an access row, and the incident register job contains no PRV or CON data |
-| AC-H18 | A deliberately stale `If-Match` on a classification edit returns `409 STALE_VERSION`. A repeated report with the same `Idempotency-Key` returns the same incident |
+| AC-H17 | The authority form job output is stored in `incident_notice_forms`, the WSH notice shows only `hasForm`, the form is not reachable by a user without a `notice_form` grant, and the incident register job contains no PRV or CON data |
+| AC-H18 | A state-changing `POST` on an existing record without `If-Match` returns `428 PRECONDITION_REQUIRED`, and a deliberately stale one returns `409 STALE_VERSION`. A repeated report with the same `Idempotency-Key` returns the same incident |
 | AC-H19 | Reopen after close restores editable lost days, audits the reason, and the KPI figures change on the next read with no stored value to correct |
 
 ### 10.2 Demo seed
@@ -689,7 +711,7 @@ man_hours:
   - { company: 'dom-meadowlark-ceilings', month_offset: -2, hours: 9400, source_note: 'Demo timesheet total' }
 ```
 
-What the demo shows: the owner dashboard reads "35 days since the last lost-time incident", LTIFR and TRIR with their normalisers, marked provisional for the latest month; one closed near miss and one lost-time incident closed with a verified corrective and preventive action; the project timeline shows a two-day stoppage that the consultant and the client saw with no amount; the HSE manager persona shows the MoHRE notice recorded as sent; a persona outside the employer sees only `Worker A-1`. The demo project is in a jurisdiction with the federal MoHRE rule only, so no unverified authority row appears. The schema addition for these collections goes through the demo-seed owner (`seed.schema.json` and `scripts/check_demo_seed.py`).
+What the demo shows: the owner dashboard reads "35 days since the last lost-time incident", LTIFR and TRIR with their normalisers, marked provisional for the latest month; one closed near miss and one lost-time incident closed with a verified corrective and preventive action; the project timeline shows a two-day stoppage that the consultant and the client saw with no amount; the HSE manager persona shows the MoHRE notice recorded as sent; a persona outside the employer sees only `Worker A-1`. The demo project is in a jurisdiction with the federal MoHRE rule only, so no empty authority row appears. The schema addition for these collections goes through the demo-seed owner (`seed.schema.json` and `scripts/check_demo_seed.py`).
 
 ## 11. Slice plan
 
@@ -701,9 +723,9 @@ Dependencies from other slices: tenancy core, audit log, project structure, the 
 | --- | --- | --- |
 | S1 Foundation | Module skeleton, registry entries and class tags for every table, `visibleIncidents`, problem codes in `packages/contracts`, the two guards, a fake `NumberingService` | Unit: visibility predicate against the party matrix, guard tables in English and Arabic. Integration: two-tenant isolation, generated route policy test, fitness tests of section 3.2 |
 | S2 Report and cases | `incidents`, `incident_cases`, `incident_class_history`, report route, immediate actions, work items, E-03 | Unit: report rules. Integration: foreman path, idempotent replay, idempotency under 20 parallel requests |
-| S3 Private data | `incident_persons`, `incident_medical`, `incident_person_access`, the registered function, field encryption, the PRV policies, person and medical routes, audit of every read | Database-level tests: forged participant, other project, no row. Mutation: remove the `EXISTS`, the scope test or the function check and a test fails. Registry fitness: exactly one new definer function |
-| S4 Rules and notices | Rule-pack entries (verified seeds, empty UNVERIFIED ones), `incident_authority_notices`, working-day calendar, display state, record sent and not required, reminders and timers, project-rule entry | Golden vectors per rule version and calendar. Property test: no state ever reads "overdue". A reclassification supersedes and recomputes |
-| S5 Workflow, investigation, actions | Registrations `04.incident`, `04.incident_investigation`, `04.incident_action`, state handlers, investigation, causes, statements (A8), actions, verification, effectiveness, close check, reopen, void | Property tests for segregation with delegation. Mutation: remove the `actor_not`, the domain guard or the `CHECK` and each fails. Outbox in the same transaction (kill after commit, replay) |
+| S3 Private data | `incident_persons`, `incident_medical`, `incident_statements`, `incident_notice_forms`, `incident_private_access`, the registered function with its four properties, field encryption, the PRV policies, person, medical, statement, form and grant routes, audit of every read | Database-level tests: forged participant, other project, no row. Mutation: remove the `EXISTS`, the scope test, the search-path pin, the `REVOKE ... FROM PUBLIC`, the reporter check or the employer-row check, or add a tenant argument, and a named test fails. Registry fitness: exactly one new definer function, with all four properties |
+| S4 Rules and notices | Rule-pack entries (seeds for MoHRE and DDA only, empty UNVERIFIED entries for the rest, the DM ones included), `incident_authority_notices`, working-day calendar, display state, record sent and not required, reminders and timers, project-rule entry | Golden vectors per rule version and calendar. Property test: no state ever reads "overdue". A reclassification supersedes and recomputes |
+| S5 Workflow, investigation, actions | Registrations `04.incident` (with the conditional `review` step) and `04.incident_action`, state handlers, investigation, causes, statements (PRV), actions, verification, effectiveness, close check, reopen, void | Property tests for segregation with delegation. Mutation: remove the `actor_not`, the domain guard or the `CHECK` and each fails. Outbox in the same transaction (kill after commit, replay) |
 | S6 Stoppage and links | `incident_stoppages`, `Blockers` calls, resume, `record_link` to permits and observations, permit-review work item | Convergent raise, consultant sees the blocker and no amount, resume closes the loop |
 | S7 Costs | `incident_costs` (CON), `contract_isolation`, cost routes, `has_cost` consistency | Cost isolation by actor, `has_cost` cannot drift, no `*_minor` on a WSH table, policy in both `USING` and `WITH CHECK` |
 | S8 Statistics | `man_hours`, KPI read model, days since, `HseReadPort`, P-06 provider, document jobs (register, monthly report, authority form) | Golden vectors, provisional logic, query-count and `EXPLAIN` evidence, a seeded-incident output grep for name and amount (AC-H8) |
@@ -715,7 +737,7 @@ Dependencies from other slices: tenancy core, audit log, project structure, the 
 
 | # | Question |
 | --- | --- |
-| B-1 | A subcontractor's worker is injured. The main contractor needs the name to notify authorities and investigate. This design gives the main contractor the **identity** (not the medical details) by default, and the employer the identity and the medical details. Is that right, or should the main contractor see only an anonymous reference until the employer releases the name? |
+| B-1 | Settled by the leader's review: default access to identity is the employer only, widened by the employer's HSE manager by user or role. Owner to confirm only that a main contractor who must notify authorities for a subcontractor's worker is comfortable asking that employer for the grant |
 | B-2 | LTIFR in the default definition counts lost-time cases and not fatalities, following spec 04 R-38. Many companies include fatalities in LTI. Which should the default be? It is one configuration value |
 | B-3 | For a serious incident (lost time, fatality, dangerous occurrence) the design makes the consultant's HSE adviser review the investigation before the contractor closes it. This is product policy, not a statutory rule. Keep, or leave the investigation to the contractor alone? |
 | B-4 | Spec 04 and upgrade U-87 put dangerous occurrence, property damage and environmental incidents in R2. L-047 asks for incidents to be handled, so R1 here includes them as three more class values. Confirm, or hold them for R2? |
@@ -725,13 +747,14 @@ Dependencies from other slices: tenancy core, audit log, project structure, the 
 
 | # | Question |
 | --- | --- |
-| T-1 | One new `SECURITY DEFINER` function, `hse_record_incident_person`, writes the PRV rows and the grant rows. This follows the grant-function pattern of Amendment 2 as the handover describes it. Confirm that the registry accepts it, or give another way for a reporter in one organisation to create a private row for another organisation's employee |
+| T-1 | One new `SECURITY DEFINER` function, `hse_record_incident_person`, with the four properties and the caller check of section 3.4 and mutation tests. Confirm that the registry accepts it |
 | T-2 | The PRV class and its grant semantics are read from the handover and PR #62, which is not merged. The staff-documents branch and its `StaffReadiness.statusFor` port were not available. Section 3 follows both as assumed |
 | T-3 | The `Blockers` source list needs `incident`. Interim: `manual` with `refType` and `refId` |
 | T-4 | The project needs a `jurisdictions[]` attribute (federal, an emirate, a free zone such as DDA) for `Rules.resolve`. Which spec or slice owns it? Until it exists the HSE module takes it from a project setting |
 | T-5 | The working-day calendar key `uae.working_week` is not in any rule pack. Who owns it and verifies it (DDA "working day")? |
-| T-6 | ADR-0014 needs a conditional step (`review` only when `facts.serious`) and a handler refusal that rolls the decision back with a problem code. Both are used here as in `docs/design/04-quality.md` section 4.3 |
-| T-7 | The engine's `close` needs a constraint that refers to another instance's step actor (`step:investigation.submitter`). If it cannot, the domain guard alone enforces it and the mutation test covers the guard |
+| T-6 | ER-H1, a request to ADR-0014: a template rule that makes a step exist only when a fact holds (`when: facts.serious = true`), and a handler refusal that rolls the decision back with a problem code (as in `docs/design/04-quality.md` section 4.3) |
+| T-7 | ER-H2, a request to ADR-0014: a template constraint `actor_not` that names a step of the same instance (`step:submit_investigation.actor`). The design no longer needs a cross-instance reference |
+| T-8 | Session setup must set `app.principal_keys` (participant, user and held-role keys) for the PRV policies. Which slice owns it? It extends the session variables of Amendment 2 |
 
 ### 12.3 Catalogue requests (resource and action, written separately; nothing here is used as a permission until added)
 
@@ -742,9 +765,10 @@ Dependencies from other slices: tenancy core, audit log, project structure, the 
 | C-3 | resource `incident_action`, action `complete` | The owner of a corrective action, who may be a subcontractor foreman or site engineer, marks it done without holding `incident:edit` | `incident:edit` for the HSE roles only |
 | C-4 | resource `incident`, action `resume_work` | Resuming work after a stoppage needs the main contractor HSE manager or PM, and should not ride on `incident:edit` | `incident:edit` |
 | C-5 | resource `incident_cost`, actions `view` and `edit` | Cost and claim entries are CON. The developer and contractor classes hold them, scoped by contract. The consultant class must not | None. The cost routes are not built until it lands |
-| C-6 | Ceiling check | The subcontractor class needs `incident:create` and `incident:view` for own incidents under A2, and must not receive `incident:view_person` for another organisation's cases | None |
+| C-6 | Ceiling check | The subcontractor class needs `incident:create` and `incident:view` for the incidents involving it under A2, and must not receive `incident:view_person` for another organisation's cases | None |
+| C-7 | resource `incident_access`, actions `grant` and `revoke` | The employer's HSE manager widens or withdraws access to the private tables by user, role or participant (section 3.4). Held by the HSE manager of any party class for its own employees' cases only | None. Grants cannot be built until it lands |
 
-New identifiers: template keys `04.incident`, `04.incident_investigation`, `04.incident_action` (the first exists in the integration map), `IACT` for the numbering type, and the rule keys of section 2.2. The `containsPersonalIdentifier` guard is a platform function next to `containsMonetaryAmount`.
+New identifiers: template keys `04.incident` (exists in the integration map) and `04.incident_action`, `IACT` for the numbering type, and the rule keys of section 2.2. The `containsPersonalIdentifier` guard is a platform function next to `containsMonetaryAmount`.
 
 ### 12.4 Event and port requests
 
@@ -760,8 +784,10 @@ New identifiers: template keys `04.incident`, `04.incident_investigation`, `04.i
 - **D-1 Deviation from spec 04 §5.6.** The states `NotificationPending`, `Notified` and `Overdue` are replaced by parallel notice rows and a computed display state. The system must never decide that a deadline was missed (task rule), and a state `Overdue` would be that decision. R-37 (close blocked until a required notice has `sent_at`) is kept, widened to accept a recorded `not_required` decision.
 - **D-2 Deviation from spec 04 R-36 and U-87.** Dangerous occurrence, property damage and environmental are in R1 (B-4).
 - **D-3 Addition.** A case-level model (`incident_cases`) and a PRV split. Spec 04 §4 lists one `incident` entity with masked persons. The split is needed so a database policy can enforce the privacy (H-2).
+- **D-5 Deviation from spec 04 §3.5.** Spec 04 lists the consultant HSE adviser and the investigator as default readers of identity and witness statements. The leader's review makes the employer the only default reader and every wider access an explicit, audited grant.
+- **D-6 Rule seeds.** Only MoHRE and DDA entries are seeded. The Dubai Municipality entries, and the five-year site-record rule, wait for a person to confirm the document.
 - **D-4 Addition.** `reported_kind`, `potential_severity` and `occurrence_type` columns, the cause categories, and the consultant review of serious investigations are product design, not statute.
-- **U-1** DM clauses 2-4-5 and 2-4-6 were read from a PDF headed "Code of Construction Safety Practice" at the URL named in N-2. Its document identity and date are not confirmed.
+- **U-1** DM clauses 2-4-5 and 2-4-6 were read from a PDF headed "Code of Construction Safety Practice" at the URL named in N-2. Its document identity and date are not confirmed, so no DM entry is seeded.
 - **U-2** The MoHRE 48-hour rule and the five-year records rule are verified on the u.ae page. Which classes count, and Ministerial Resolution No. 657 of 2022, are not read.
 - **U-3** DDA Circular 636 is read in full. "Major injury" and the DDA working-day calendar are not defined in it.
 - **U-4** No OSHAD, Sharjah, Civil Defence (outside DM's text) or police-for-fatality rule was read. No default is seeded for any of them (N-4 to N-6).
