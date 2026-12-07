@@ -11,12 +11,12 @@ project:
   aliases:
     - 'Larkspur Heights'
     - 'Larkspur Heights Residences'
-  description: 'Mid-rise residential tower, ground plus 22 floors over a two-level podium, Jumeirah Village Circle, Dubai.'
+  description: 'Residential building, ground plus 10 floors over a podium car park and one basement, about 140 apartments, Jumeirah Village Circle, Dubai.'
   city: 'Dubai'
   progress_pct: 54.5
   planned_pct: 60.9
-  start_day: -520
-  handover_day: 420
+  start_day: -380
+  handover_day: 290
   currency: 'AED'
 work_packages:
   - id: 'wp-substructure'
@@ -48,7 +48,7 @@ work_packages:
     weight: 15
     planned_pct: 58
     actual_pct: 52
-    company: 'dom-palmcool-mep'
+    company: 'mep-palmcool'
   - id: 'wp-ceilings'
     name: 'Ceilings and partitions'
     weight: 8
@@ -76,43 +76,43 @@ work_packages:
 milestones:
   - id: 'ms-excavation'
     name: 'Excavation and piling complete'
-    baseline_day: -400
-    forecast_day: -400
-    actual_day: -402
+    baseline_day: -294
+    forecast_day: -294
+    actual_day: -296
     status: 'achieved'
   - id: 'ms-podium'
     name: 'Podium slab complete'
-    baseline_day: -250
-    forecast_day: -250
-    actual_day: -247
+    baseline_day: -188
+    forecast_day: -188
+    actual_day: -185
     status: 'achieved'
   - id: 'ms-topping-out'
     name: 'Tower topping out'
-    baseline_day: -40
-    forecast_day: -40
-    actual_day: -38
+    baseline_day: -38
+    forecast_day: -38
+    actual_day: -36
     status: 'achieved'
   - id: 'ms-enclosure'
     name: 'Building enclosure (facade closed)'
-    baseline_day: 30
-    forecast_day: 58
+    baseline_day: 12
+    forecast_day: 32
     actual_day: null
     status: 'slipping'
   - id: 'ms-mep-first-fix'
     name: 'MEP first fix complete'
-    baseline_day: 70
-    forecast_day: 70
+    baseline_day: 41
+    forecast_day: 41
     actual_day: null
     status: 'on_track'
   - id: 'ms-civil-defence'
     name: 'Civil defence pre-handover inspection'
-    baseline_day: 330
-    forecast_day: 330
+    baseline_day: 226
+    forecast_day: 226
     actual_day: null
     status: 'on_track'
   - id: 'ms-handover'
     name: 'Handover to developer'
-    baseline_day: 420
-    forecast_day: 420
+    baseline_day: 290
+    forecast_day: 290
     actual_day: null
     status: 'on_track'
