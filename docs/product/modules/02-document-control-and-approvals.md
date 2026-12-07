@@ -689,7 +689,7 @@ Each criterion is a testable Given, When, Then.
 6. Typical RFI and submittal review times in current contracts: 7 or 14 days, and calendar or working days?
 7. Will customers need authority-issued permit fees reimbursed through the developer? This affects the finance link in R4.
 8. Is an Abu Dhabi or Sharjah customer expected in the first year?
-9. Unit QR codes for occupant defect reporting are pending an owner decision (spec 04, ADR-0010). This spec issues QR tokens for drawings only and is not changed by that decision.
+9. Out of scope (L-042): the platform ends at handover; there is no occupant or unit-QR defect reporting. This spec issues QR tokens for drawings only.
 
 ### 13.2 For the leader (technical)
 

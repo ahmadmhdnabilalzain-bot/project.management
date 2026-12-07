@@ -11,7 +11,13 @@ export interface CardProps {
   readonly children: ReactNode;
 }
 
-export function Card({ title, headingLevel = SECTION_HEADING_LEVEL, actions, className, children }: CardProps) {
+export function Card({
+  title,
+  headingLevel = SECTION_HEADING_LEVEL,
+  actions,
+  className,
+  children,
+}: CardProps) {
   const titleId = useId();
   const Container = title ? 'section' : 'div';
   return (

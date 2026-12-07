@@ -40,14 +40,18 @@ const rootRoute = createRootRoute({
 
 // Page code is loaded on demand (`.lazy`): each page is its own chunk, so the initial bundle
 // holds only the frame. A feature route follows the same pattern: a route here, a `*.lazy.tsx` in `routes/`.
-const dashboardRoute = createRoute({ getParentRoute: () => rootRoute, path: '/' }).lazy(async () => {
-  const module = await import('../routes/home.lazy');
-  return module.homeLazyRoute;
-});
-const statusRoute = createRoute({ getParentRoute: () => rootRoute, path: '/status' }).lazy(async () => {
-  const module = await import('../routes/status.lazy');
-  return module.statusLazyRoute;
-});
+const dashboardRoute = createRoute({ getParentRoute: () => rootRoute, path: '/' }).lazy(
+  async () => {
+    const module = await import('../routes/home.lazy');
+    return module.homeLazyRoute;
+  },
+);
+const statusRoute = createRoute({ getParentRoute: () => rootRoute, path: '/status' }).lazy(
+  async () => {
+    const module = await import('../routes/status.lazy');
+    return module.statusLazyRoute;
+  },
+);
 
 const routeTree = rootRoute.addChildren([dashboardRoute, statusRoute]);
 

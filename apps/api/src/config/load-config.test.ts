@@ -175,7 +175,9 @@ describe('production configuration guard', () => {
   });
 
   it('treats a blank migration URL in production as unset', () => {
-    expect(() => loadConfig({ ...production, DATABASE_URL: runtimeUrl, DATABASE_MIGRATION_URL: '' })).not.toThrow();
+    expect(() =>
+      loadConfig({ ...production, DATABASE_URL: runtimeUrl, DATABASE_MIGRATION_URL: '' }),
+    ).not.toThrow();
   });
 
   it('allows the migration URL outside production (local development and tests)', () => {

@@ -77,7 +77,9 @@ describe('withTenant', () => {
   it('returns the callback result', async () => {
     const { database } = createFakeDatabase();
 
-    await expect(withTenant(database, TENANT_ID, () => Promise.resolve(42), OPTIONS)).resolves.toBe(42);
+    await expect(withTenant(database, TENANT_ID, () => Promise.resolve(42), OPTIONS)).resolves.toBe(
+      42,
+    );
   });
 
   it('exposes the tenant to the logging context while the callback runs, then clears it', async () => {
@@ -103,9 +105,9 @@ describe('withTenant', () => {
     async (tenantId) => {
       const { database, beginTransaction } = createFakeDatabase();
 
-      await expect(withTenant(database, tenantId, () => Promise.resolve(), OPTIONS)).rejects.toBeInstanceOf(
-        InvalidTenantIdError,
-      );
+      await expect(
+        withTenant(database, tenantId, () => Promise.resolve(), OPTIONS),
+      ).rejects.toBeInstanceOf(InvalidTenantIdError);
       expect(beginTransaction).not.toHaveBeenCalled();
     },
   );

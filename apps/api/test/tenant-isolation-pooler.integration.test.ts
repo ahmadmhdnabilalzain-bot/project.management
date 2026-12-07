@@ -14,6 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPool } from '../src/platform/database/create-pool.js';
 import { Database } from '../src/platform/database/database.js';
 import { projects, tenants } from '../src/platform/database/schema/index.js';
+import { POSTGRES_IMAGE } from './support/postgres-image.js';
 
 /**
  * Row-level security must keep holding when the runtime connects through
@@ -30,8 +31,6 @@ import { projects, tenants } from '../src/platform/database/schema/index.js';
  * Needs Docker (like the other integration tests, it does not skip without it).
  */
 
-/** Keep in sync with infra/docker/docker-compose.yml. */
-const POSTGRES_IMAGE = 'postgres:18.7-alpine';
 /** Pinned by digest; the same image is used by no other part of the stack. */
 const PGBOUNCER_IMAGE =
   'edoburu/pgbouncer:v1.26.1-p0@sha256:488422e38cff912895d0d65d8963fcd306e6ac589a724398b6eb8e294e94d624';
@@ -342,6 +341,8 @@ describe('statement timeout through PgBouncer in transaction mode', () => {
 
     const bare = await shortTimeout.client.execute(sql`show statement_timeout`);
 
-    expect(bare.rows).not.toEqual([{ statement_timeout: `${String(SHORT_STATEMENT_TIMEOUT_MS)}ms` }]);
+    expect(bare.rows).not.toEqual([
+      { statement_timeout: `${String(SHORT_STATEMENT_TIMEOUT_MS)}ms` },
+    ]);
   });
 });

@@ -1,0 +1,103 @@
+import { EVENT_CONTRACTS, type EventContract } from '@pm/contracts';
+import { createSubscriptionLookup, type SubscriptionLookup } from '../subscriptions.js';
+import type { ConsumerHandler } from './handler.js';
+
+/** `module.kebab-name`: unique, stable and lowercase (ADR-0013 D4). It names the queue and the inbox rows. */
+export const CONSUMER_NAME_PATTERN =
+  /^[a-z][a-z0-9]*(-[a-z0-9]+)*(\.[a-z][a-z0-9]*(-[a-z0-9]+)*)+$/;
+
+const DEFAULT_CONCURRENCY = 8;
+const DEFAULT_MAX_ATTEMPTS = 8;
+
+/** Who a handler acts as. The allow-list of capabilities belongs to the policy service. */
+export type ConsumerRunAs =
+  { readonly systemCapability: string } | { readonly originalActor: true };
+
+export interface ConsumerSpec {
+  readonly name: string;
+  /** Exact event types, no wildcards. */
+  readonly subscribes: readonly string[];
+  /**
+   * `'none'`: the handler is correct for any arrival order (ADR-0013 D5). Per-aggregate
+   * ordering is built when the first consumer needs it.
+   */
+  readonly ordering: 'none';
+  readonly runAs: ConsumerRunAs;
+  readonly concurrency?: number;
+  readonly maxAttempts?: number;
+  readonly handler: ConsumerHandler;
+}
+
+export interface ConsumerDefinition extends Required<Omit<ConsumerSpec, 'handler'>> {
+  readonly handler: ConsumerHandler;
+}
+
+export interface DefineConsumerOptions {
+  /** The contract registry subscriptions are checked against. Defaults to every registered contract. */
+  readonly contracts?: readonly EventContract[];
+}
+
+/**
+ * Declares a consumer. Misdeclaration is a programming error, so it throws at
+ * start-up rather than failing later in a queue: a bad name, an unregistered or
+ * duplicated subscription, or an ordering mode this slice does not build.
+ */
+export function defineConsumer(
+  spec: ConsumerSpec,
+  options: DefineConsumerOptions = {},
+): ConsumerDefinition {
+  const contracts = options.contracts ?? EVENT_CONTRACTS;
+  if (!CONSUMER_NAME_PATTERN.test(spec.name)) {
+    throw new Error(`Consumer name "${spec.name}" must look like "module.kebab-name".`);
+  }
+  if (spec.subscribes.length === 0) {
+    throw new Error(`Consumer "${spec.name}" subscribes to nothing.`);
+  }
+  if (new Set(spec.subscribes).size !== spec.subscribes.length) {
+    throw new Error(`Consumer "${spec.name}" lists an event type twice.`);
+  }
+  spec.subscribes.forEach((eventType) => {
+    if (!contracts.some((contract) => contract.type === eventType)) {
+      throw new Error(
+        `Consumer "${spec.name}" subscribes to "${eventType}", which has no registered contract.`,
+      );
+    }
+  });
+  const ordering: string = spec.ordering;
+  if (ordering !== 'none') {
+    throw new Error(
+      `Consumer "${spec.name}" asks for ordering "${ordering}", which is not built yet (ADR-0013 D5).`,
+    );
+  }
+  const concurrency = spec.concurrency ?? DEFAULT_CONCURRENCY;
+  const maxAttempts = spec.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
+  [concurrency, maxAttempts].forEach((value) => {
+    if (!Number.isInteger(value) || value < 1) {
+      throw new Error(`Consumer "${spec.name}" needs positive integer concurrency and attempts.`);
+    }
+  });
+  return Object.freeze({ ...spec, concurrency, maxAttempts });
+}
+
+/**
+ * Every consumer of the process, checked for unique names. The relay and the worker
+ * both build their subscription lookup from it, so they cannot disagree.
+ */
+export function createConsumerRegistry(consumers: readonly ConsumerDefinition[]): {
+  readonly consumers: readonly ConsumerDefinition[];
+  readonly subscriptions: SubscriptionLookup;
+  find(name: string): ConsumerDefinition | undefined;
+} {
+  const names = new Set<string>();
+  consumers.forEach((consumer) => {
+    if (names.has(consumer.name)) {
+      throw new Error(`Consumer "${consumer.name}" is declared twice.`);
+    }
+    names.add(consumer.name);
+  });
+  return {
+    consumers,
+    subscriptions: createSubscriptionLookup(consumers),
+    find: (name) => consumers.find((consumer) => consumer.name === name),
+  };
+}
