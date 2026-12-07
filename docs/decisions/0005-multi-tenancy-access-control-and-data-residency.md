@@ -76,7 +76,7 @@ Spec 01 sections 4.2 and 4.5 say that organisation and user data are global and 
 1. **The login is global.** There is one identity-provider account (one `identity_id`) per person across all host tenants.
 2. **Directory rows are tenant-scoped.** `user`, `organisation` and `membership` rows are class TEN (Amendment 2): each has `tenant_id` and forced row-level security. A person who works for several host tenants has one identity and **one user row per tenant**. `users.identity_id` is **nullable until the person's first sign-in** (an invited user has no identity yet), and `(tenant_id, identity_id)` is unique when present.
 3. **An organisation's identity is `(emirate, trade_licence_no)`**, unique per tenant when present. It is a lookup key only and shares no data. **It is never compared across tenants.** It replaces the `registry_key` idea. An external organisation invited into a host tenant's project gets an organisation row in that tenant, and the participant row points at it.
-4. **`pm_app` never reads across tenants.** There are exactly **three global tables**: the **tenant registry**, `identity_tenant`, and the **project-to-host-tenant index** (ADR-0011 D7). None is ever read with a direct `SELECT` by `pm_app`. `identity_tenant` and the project index are narrow indexes with the same access pattern: owned by `pm_migrator`, written by a `SECURITY DEFINER` function that uses the transaction's tenant, and read through a `SECURITY DEFINER` function that returns ids only. The tenant registry is reached only through narrow functions too. All three tables and all the functions go on the reviewed allow-list of the RLS fitness test, with their reasons (threat T-13 allows no unlisted `SECURITY DEFINER` function).
+4. **`pm_app` never reads across tenants.** There are exactly **three global tables**: the **tenant registry**, `identity_tenant`, and the **project-to-host-tenant index** (ADR-0011 D7). None is ever read with a direct `SELECT` by `pm_app`. `identity_tenant` and the project index are narrow indexes with the same access pattern: owned by `pm_migrator`, written by a `SECURITY DEFINER` function that uses the transaction's tenant, and read through a `SECURITY DEFINER` function that returns ids only. The tenant registry is reached only through narrow `SECURITY DEFINER` functions that follow the same rules: `search_path = pg_catalog, pg_temp`, `EXECUTE` revoked from `PUBLIC`, and no tenant argument on any write function (the tenant comes from `app.tenant_id`). All three tables and all the functions go on the reviewed allow-list of the RLS fitness test, with their reasons (threat T-13 allows no unlisted `SECURITY DEFINER` function).
 5. **Identity discovery** uses the mechanism in the next section. The login path (ADR-0011) finds the tenants of an identity without a cross-tenant read.
 6. **Cross-tenant views** (one person's My Work across host tenants) are built later at the identity layer. A request fans out to each tenant under that tenant's own scope and the results merge outside the database. A database read across tenants is never allowed.
 
@@ -106,7 +106,7 @@ REVOKE ALL ON FUNCTION link_identity_to_user(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION link_identity_to_user(uuid) TO pm_app;
 ```
 
-- **Linking.** An identity is linked to a tenant user only by its holder. The verified token's `sub` is bound when the holder accepts a single-use invitation. The invitation token is stored as a SHA-256 hash, expires, and is consumed on use. Admins never supply identity ids, and there is no email auto-linking. The link sets `users.identity_id` and inserts the `identity_tenant` row in one transaction. This closes a tenant poisoning another person's sign-in tenant list: no admin can add a tenant to someone else's list or attach someone else's login to a user row.
+- **Linking.** An identity is linked to a tenant user only by its holder. **`createUser` takes no identity id** (a strict schema rejects one with `400`), and `users.identity_id` stays null until the holder accepts. The verified token's `sub` is bound when the holder accepts a single-use invitation. The invitation is **bound to one tenant and one user**: accepting it can link only that user row, in that tenant. The invitation token is stored as a SHA-256 hash, expires, and is consumed on use. Admins never supply identity ids, and there is no email auto-linking. The link sets `users.identity_id` and inserts the `identity_tenant` row in one transaction. This closes a tenant poisoning another person's sign-in tenant list: no admin can add a tenant to someone else's list or attach someone else's login to a user row.
 - **The read path** is one function that returns tenant ids and nothing else:
 
 ```sql
@@ -123,7 +123,43 @@ GRANT EXECUTE ON FUNCTION tenants_for_identity(uuid) TO pm_app;
 
 - Every `SECURITY DEFINER` function pins `search_path` with `pg_temp` last, as the PostgreSQL documentation requires ([CREATE FUNCTION, "Writing SECURITY DEFINER Functions Safely"](https://www.postgresql.org/docs/current/sql-createfunction.html), accessed 2026-12-07). `EXECUTE` is revoked from `PUBLIC` and granted to the named role only.
 - **Everything else** (tenant name, the user row, memberships) is read per tenant, under row-level security, after the caller picks a tenant from that list.
-- **Project to host tenant.** ADR-0011 (D7) needs the host tenant of a project before a tenant context exists. The project-to-host-tenant index uses the same pattern as `identity_tenant`: owned by `pm_migrator`, no grants to `pm_app`, written by a `SECURITY DEFINER` function that uses the transaction's tenant in the same transaction as the project row, and read through one `SECURITY DEFINER` function that returns only the host tenant id for a project id.
+- **Project to host tenant.** ADR-0011 (D7) needs the host tenant of a project before a tenant context exists. The project-to-host-tenant index follows the same rules as `identity_tenant`:
+  - it is owned by `pm_migrator`, with no grants to `pm_app`;
+  - the write function takes **no tenant argument**, reads `nullif(current_setting('app.tenant_id', true), '')::uuid`, and **raises if that is null**;
+  - it runs in the same transaction as the project row;
+  - the read function returns ids only, with `search_path = pg_catalog, pg_temp`;
+  - `EXECUTE` is revoked from `PUBLIC` and granted to `pm_app`.
+
+```sql
+CREATE FUNCTION register_project_host(p_project_id uuid)
+  RETURNS void
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+  v_tenant_id uuid := nullif(current_setting('app.tenant_id', true), '')::uuid;
+BEGIN
+  IF v_tenant_id IS NULL THEN
+    RAISE EXCEPTION 'tenant context is required';
+  END IF;
+  INSERT INTO public.project_host_tenant (project_id, tenant_id)
+  VALUES (p_project_id, v_tenant_id);
+END
+$$;
+
+CREATE FUNCTION host_tenant_for_project(p_project_id uuid)
+  RETURNS uuid
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = pg_catalog, pg_temp
+AS $$
+  SELECT tenant_id FROM public.project_host_tenant WHERE project_id = p_project_id
+$$;
+
+REVOKE ALL ON FUNCTION register_project_host(uuid)    FROM PUBLIC;
+REVOKE ALL ON FUNCTION host_tenant_for_project(uuid)  FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION register_project_host(uuid)   TO pm_app;
+GRANT EXECUTE ON FUNCTION host_tenant_for_project(uuid) TO pm_app;
+```
 
 #### Trade-offs against a true global directory
 
