@@ -11,6 +11,7 @@ import { AuditModule } from './platform/audit/audit.module.js';
 import { DatabaseModule } from './platform/database/database.module.js';
 import { ProblemDetailsFilter } from './platform/http/problem-details.filter.js';
 import { LoggingModule } from './platform/logging/logging.module.js';
+import { NumberingModule } from './platform/numbering/numbering.module.js';
 
 /** Root module. One Nest module per bounded context is added to `imports` as modules land. */
 @Module({})
@@ -23,6 +24,7 @@ export class AppModule {
         LoggingModule,
         DatabaseModule,
         AuditModule,
+        NumberingModule,
         AuthzModule,
         HealthModule,
         AttachmentsModule,

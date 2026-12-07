@@ -6,6 +6,8 @@
 - **Binding inputs:** L-038 to L-049 (read from the leader branch, PR #86, until it merges), the research `docs/product/research/uae-approvals-and-inspections.md` (cited below as "research"), points 4 to 6 of `docs/product/research/uae-g10-project-organisation.md` (cited as "G10 research"), `docs/product/research/uae-project-lifecycle.md` (cited as "lifecycle")
 - **Leader rulings applied:** R1 to R9 as given in the brief (camelCase JSON and snake_case columns, `row_version` in `If-Match`, 409 only for `STALE_VERSION`, `STEP_NOT_OPEN` and `IDEMPOTENCY_IN_PROGRESS`, 404 and `REFERENCE_INVALID`, project routes, one idempotency store, no money outside CON, shared pieces only, one class per table)
 
+**Two kinds of host.** This design uses "host" in two senses and keeps them apart. The **host** (also written **tenant host**) is the organisation that hosts the tenant and the project, the consultant (including a PMC) or the project owner (L-043). It sets project attributes, assigns the obtainer of a requirement, requests waivers and receives gate and clock notifications. The **visit host** is the party that receives one authority inspection visit on site, a contractor-side organisation (the main contractor, or a subcontractor for its package) and the user acting for it. It requests and schedules the visit, records the result, raises and closes comment actions. The `host_org_id` and `host_user_id` columns and the `hostOrgId` event field of `authority_inspections` name the visit host. Where this text says only "host", it means the tenant host.
+
 This is a technical design, not a spec. It decides how the owner's approvals-and-inspections instruction (L-045) is built in R1. It changes no spec, ADR or catalogue. Everything it needs from them is listed in section 13 as a request. No permission string or event is used as if it existed: where a string is not in spec 01 §3.3 today it is written as a request in section 13.4.
 
 ## 0. Decisions in one page
@@ -18,7 +20,7 @@ This is a technical design, not a spec. It decides how the owner's approvals-and
 | AA-4 | Four **stage gates**, a closed list in code: `permit_application`, `site_start`, `completion_request`, `handover`. The rule pack decides which requirement belongs to which gate. A gate with a requirement that is missing, expired or has open comment actions refuses the command it guards with `422 MANDATORY_APPROVAL_MISSING` | The owner's "mandatory fields" must stop the next step, not only turn a dashboard tile red |
 | AA-5 | A requirement has a **stored decision** (`open`, `not_applicable`, `waived`, `withdrawn`, plus an acceptance flag) and a **computed state** (`missing`, `met`, `expired`, `open_actions`, and so on) derived from its evidence (a document, a permit, an inspection or a soil record). The state is never stored on the requirement. A sibling table `stage_gate_status` holds the last computed gate result so that a change is detected and published once | R9: derived rows live in a sibling table. No second source of truth |
 | AA-6 | A requirement can be **waived** only through an ADR-0014 instance (`02.authority_waiver`), with a reason and a developer-side approver. A waiver is shown, never hidden. The gate counts it as met, and the owner's dashboard lists it | L-040: tracked "until it is uploaded or waived with a reason" |
-| AA-7 | An **authority inspection visit** is its own record (`authority_inspections`), not an external-record row of quality. It carries the request, the scheduled date, the host, attendees, the result, the uploaded report, comments turned into actions (the R-51 pattern), a re-inspection chain and penalty child records. Class **WSH**: every project member sees it, owner included (L-045). Section 13.2 lists what PR #82 removes from the quality design | One entity, one owner, one visibility rule |
+| AA-7 | An **authority inspection visit** is its own record (`authority_inspections`), not an external-record row of quality. It carries the request, the scheduled date, the visit host, attendees, the result, the uploaded report, comments turned into actions (the R-51 pattern), a re-inspection chain and penalty child records. Class **WSH**: every project member sees it, owner included (L-045). Section 13.2 lists what PR #82 removes from the quality design | One entity, one owner, one visibility rule |
 | AA-8 | **Money** (a fine, a late-request or repeat-inspection fee) lives in `authority_charges`, class **PRV**, owned by the paying organisation and read only with `noc:view_fee`. The WSH penalty row says that a penalty exists and what it did (a stop-work period, a violation) and holds no amount (R7, R9). The amount is not CON unless a later back-charge (spec 05, R2) allocates it to a contract, and that back-charge is its own CON row that points at the penalty | Same pattern as `permit_fees` in design 02 |
 | AA-9 | A **casting window** (a structural no-objection that is valid for a stated period) is data: a row created when the result is recorded, with its end computed from the `authority.clock.casting_window` rule and the rule-pack pin stored. An expired window is **never** a reason to refuse recording a pour that has happened. It sets a flag, notifies and raises a constraint. A per-project setting can make a *new pour request* refuse (`CASTING_WINDOW_NOT_OPEN`), default off | A system must record facts. A refusal after the concrete is in the formwork falsifies the record |
 | AA-10 | **Statutory clocks** are rule-pack entries (`authority.clock.*`) and runtime rows (`statutory_clocks`). All date arithmetic goes through P-12 (`Calendar`, `Rules`). A lapsed clock alerts and flags. It never cancels a permit: only the authority does | The platform tracks authority processes; it does not define the law (spec 02 §7) |
@@ -38,7 +40,7 @@ This is a technical design, not a spec. It decides how the owner's approvals-and
 | Per-emirate and per-free-zone list of required approvals, NOCs, permits, certificates and inspections, generated for each project from the rule pack, each with its authority, stage, gate, obtained-by party, reference number and expiry | L-045, research sections 2 to 5 and 8 (findings 2 to 4) | 2.3, 2.4, 3 |
 | Mandatory documents attached and referenced: reference number, issue date, expiry, file | L-045, spec 02 R-1 to R-7 | 2.4 |
 | Four stage gates that block the next command while a mandatory item is missing, expired or has open comments | L-045, research finding 4 | 2.5, 5.1 |
-| Authority inspection visits with a scheduled date, host, attendees, result, uploaded report, comment actions, re-inspection and penalties | L-045, research section 6 | 2.6, 3.2 |
+| Authority inspection visits with a scheduled date, visit host, attendees, result, uploaded report, comment actions, re-inspection and penalties | L-045, research section 6 | 2.6, 3.2 |
 | Casting window as data, with alerts and a constraint | Research finding 4 (DDA structural inspection) | 2.6.5 |
 | Handover gate port: building completion certificate, civil defence certificate and utility connections recorded | L-040, L-045, spec 04 R-45, research finding 5 | 5.2 |
 | Soil investigation record | L-045, research finding 3 and 7 | 2.7 |
@@ -315,7 +317,7 @@ An item with `status: informational` is computed and shown and is never counted 
 
 ### 2.6 Authority inspection visits
 
-An authority (municipality, civil defence, the health and safety authority, a utility) inspects the site. The authority never logs in (L-040). The organisation that hosts the visit records it and uploads the authority's report. Everyone on the project sees the visit, the report and the comments, **including the owner** (L-045). The class is WSH. **There is no involved-parties narrowing here**: any project member with the view permission sees every row, because the policy service applies A1 only, and a user outside the project gets `404` (this repeats quality design section 2.5.1, which this design supersedes).
+An authority (municipality, civil defence, the health and safety authority, a utility) inspects the site. The authority never logs in (L-040). The visit host (the organisation that receives the visit on site) records it and uploads the authority's report. Everyone on the project sees the visit, the report and the comments, **including the owner** (L-045). The class is WSH. **There is no involved-parties narrowing here**: any project member with the view permission sees every row, because the policy service applies A1 only, and a user outside the project gets `404` (this repeats quality design section 2.5.1, which this design supersedes).
 
 #### 2.6.1 `authority_inspections` (class WSH)
 
@@ -328,7 +330,7 @@ An authority (municipality, civil defence, the health and safety authority, a ut
 | `initiator` | text NOT NULL | `requested` (a project party asked for it) or `unannounced` (the authority came) |
 | `requested_at`, `requested_by_user_id` | | Null for an unannounced visit |
 | `scheduled_start`, `scheduled_end` | timestamptz | The scheduled date and time. For an unannounced visit, the time it began |
-| `host_org_id`, `host_user_id` | uuid NOT NULL | The organisation and user hosting the visit on our side. `host_org_id` equals `owner_org_id`. Any contractor-side party (the main contractor, or a subcontractor for its package) can host |
+| `host_org_id`, `host_user_id` | uuid NOT NULL | The organisation and user hosting the visit on our side. `host_org_id` equals `owner_org_id`. Any contractor-side party (the main contractor, or a subcontractor for its package) can visit host |
 | `status` | text NOT NULL | `requested`, `scheduled`, `held`, `result_recorded`, `cancelled` (section 3.2) |
 | `result` | text NULL | `passed`, `passed_with_comments`, `failed`, `violation_recorded`, `not_held`. Set with `status = result_recorded`. `CHECK ((result IS NULL) = (status <> 'result_recorded'))` |
 | `result_recorded_at`, `result_recorded_by` | | |
@@ -364,11 +366,11 @@ One row per authority comment, the R-51 pattern.
 | `due_on` | date NOT NULL | |
 | `status` | text NOT NULL | `open`, `done`, `closed` |
 | `done_at`, `done_by` | | The owner marks it done |
-| `closed_at`, `closed_by` | | The host closes it after confirming with the authority. `CHECK ((closed_by IS NULL) = (closed_at IS NULL))` |
+| `closed_at`, `closed_by` | | The visit host closes it after confirming with the authority. `CHECK ((closed_by IS NULL) = (closed_at IS NULL))` |
 | `verified_by_inspection_id` | uuid NULL | The re-inspection that confirmed it. Composite foreign key |
 | `workflow_instance_id` | uuid NULL | Plain id (ADR-0014 timers) |
 
-**Rules.** The host who closes an action is a different user from the one who marked it done (`403 FORBIDDEN`, spec 01 R-54). An action does not close a chain by itself: a chain with `passed_with_comments` is complete only when every action is closed, and the state of the requirement stays `open_actions` until then. While any action of a chain is open, a **new chain** for the same `inspection_type` and location is refused with `422 AUTHORITY_ACTIONS_OPEN` (`params.openCount`, `params.chainRootId`). A **re-inspection linked to that chain is always allowed**, because it is how the actions are verified. This follows spec 04 R-51, which blocks the next WIR and not the verification.
+**Rules.** The visit host who closes an action is a different user from the one who marked it done (`403 FORBIDDEN`, spec 01 R-54). An action does not close a chain by itself: a chain with `passed_with_comments` is complete only when every action is closed, and the state of the requirement stays `open_actions` until then. While any action of a chain is open, a **new chain** for the same `inspection_type` and location is refused with `422 AUTHORITY_ACTIONS_OPEN` (`params.openCount`, `params.chainRootId`). A **re-inspection linked to that chain is always allowed**, because it is how the actions are verified. This follows spec 04 R-51, which blocks the next WIR and not the verification.
 
 #### 2.6.7 `authority_inspection_comments` (class WSH)
 
@@ -379,9 +381,9 @@ The consultant and the developer see every visit and can **comment** on it (bind
 | `inspection_id` | uuid NOT NULL | Composite foreign key |
 | `author_org_id`, `author_user_id` | uuid NOT NULL | `author_org_id` equals `owner_org_id` |
 | `text`, `language` | text, char(2) | Under the platform money guard (the no-price rule of section 2.1). No CON id and no amount |
-| `converted_action_id` | uuid NULL | Set when the host turns it into an action |
+| `converted_action_id` | uuid NULL | Set when the visit host turns it into an action |
 
-Comments are append-only. **Reading** them is open to every project member under `authority_inspection:view` (A1). **Posting** needs `authority_inspection:comment`, which is **not** in the baseline: it is held by consultant-class roles, developer-class roles and the host's project roles. The **host may turn a consultant's or a developer's comment into a comment action** (section 2.6.3) with `POST .../comments/{commentId}:convert-to-action`, which sets an owner and a due date and stores `converted_action_id`. A contractor-class user who is not the host gets `403 FORBIDDEN` on `POST .../comments`.
+Comments are append-only. **Reading** them is open to every project member under `authority_inspection:view` (A1). **Posting** needs `authority_inspection:comment`, which is **not** in the baseline: it is held by consultant-class roles, developer-class roles and the visit host's project roles. The **visit host may turn a consultant's or a developer's comment into a comment action** (section 2.6.3) with `POST .../comments/{commentId}:convert-to-action`, which sets an owner and a due date and stores `converted_action_id`. A contractor-class user who is not the visit host gets `403 FORBIDDEN` on `POST .../comments`.
 
 #### 2.6.4 `authority_penalties` (class WSH) and `authority_charges` (class PRV)
 
@@ -640,13 +642,13 @@ A requirement has no state machine of its own: its state is computed (section 2.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Requested: host requests a visit
-    [*] --> Held: authority came unannounced (host records it)
+    [*] --> Requested: visit host requests a visit
+    [*] --> Held: authority came unannounced (visit host records it)
     Requested --> Scheduled: authority confirms a date
-    Requested --> Cancelled: host cancels with reason
-    Scheduled --> Cancelled: host cancels with reason
+    Requested --> Cancelled: visit host cancels with reason
+    Scheduled --> Cancelled: visit host cancels with reason
     Scheduled --> Held: visit took place
-    Held --> ResultRecorded: host records result and uploads report
+    Held --> ResultRecorded: visit host records result and uploads report
     Scheduled --> ResultRecorded: not held (reason, no report)
     ResultRecorded --> [*]
     Cancelled --> [*]
@@ -654,18 +656,18 @@ stateDiagram-v2
 
 | Transition | Who | Permission | ABAC and rule |
 | --- | --- | --- | --- |
-| Create (Requested) | A contractor-side host: the main contractor, or a subcontractor for its package | `authority_inspection:create` **(request)**, interim `wir:create` | A1, A2. The inspection type must exist in the project's jurisdiction or be `other`. `requirement_id` is optional |
+| Create (Requested) | A contractor-side visit host: the main contractor, or a subcontractor for its package | `authority_inspection:create` **(request)**, interim `wir:create` | A1, A2. The inspection type must exist in the project's jurisdiction or be `other`. `requirement_id` is optional |
 | Create (Held, unannounced) | Same | Same | `initiator = unannounced`. `scheduled_start` is the time the visit began |
-| Schedule | Host | `authority_inspection:edit` **(request)**, interim `wir:edit` | Host only until a result is recorded. `scheduled_start` required |
-| Cancel | Host | Same | Not after `held`. Reason required |
-| Mark held | Host | Same | |
-| Record result | Host | `authority_inspection:record_result` **(request)**, interim `wir:edit` | Result other than `not_held` needs `report_document_version_id` (`422 AUTHORITY_REPORT_REQUIRED`). `passed_with_comments` needs at least one comment action. `not_held` needs a reason and no report. Audited with the file hash |
-| Add an attendee | Host | `authority_inspection:edit` | |
-| Raise a comment action | Host | `authority_inspection:record_result` | Part of recording the result, or added later while the chain is open |
+| Schedule | Visit host | `authority_inspection:edit` **(request)**, interim `wir:edit` | Visit host only until a result is recorded. `scheduled_start` required |
+| Cancel | Visit host | Same | Not after `held`. Reason required |
+| Mark held | Visit host | Same | |
+| Record result | Visit host | `authority_inspection:record_result` **(request)**, interim `wir:edit` | Result other than `not_held` needs `report_document_version_id` (`422 AUTHORITY_REPORT_REQUIRED`). `passed_with_comments` needs at least one comment action. `not_held` needs a reason and no report. Audited with the file hash |
+| Add an attendee | Visit host | `authority_inspection:edit` | |
+| Raise a comment action | Visit host | `authority_inspection:record_result` | Part of recording the result, or added later while the chain is open |
 | Mark an action done | The action's owner | `authority_inspection:action_done` **(request)** | A2 on `assigned_org`, the action's owner organisation |
-| Close an action | Host | `authority_inspection:close_action` **(request)** | A different user from the one who marked it done (`403 FORBIDDEN`, spec 01 R-54) |
-| Request a re-inspection | Host | `authority_inspection:create` | Only when the original result is `failed`, `passed_with_comments` or `violation_recorded` (`422 REINSPECTION_NOT_ALLOWED`). Creates a new row with `original_inspection_id`, `chain_root_id` and `attempt_no + 1` |
-| Record a penalty | Host | `authority_inspection:record_result` | Needs a result recorded. The notice file is required |
+| Close an action | Visit host | `authority_inspection:close_action` **(request)** | A different user from the one who marked it done (`403 FORBIDDEN`, spec 01 R-54) |
+| Request a re-inspection | Visit host | `authority_inspection:create` | Only when the original result is `failed`, `passed_with_comments` or `violation_recorded` (`422 REINSPECTION_NOT_ALLOWED`). Creates a new row with `original_inspection_id`, `chain_root_id` and `attempt_no + 1` |
+| Record a penalty | Visit host | `authority_inspection:record_result` | Needs a result recorded. The notice file is required |
 | Record a charge (the amount) | The penalised or paying organisation | `noc:view_fee` and `noc:edit` | PRV. Section 2.6.4 |
 | View | Every project member | `authority_inspection:view` **(request, baseline)**, interim `wir:view` | A1 only. No other narrowing (L-045). A caller outside the project gets `404` |
 
@@ -709,7 +711,7 @@ This module registers two record types at boot with `registerRecordType` and nev
 | Template key | One instance is | Steps | Cycle means |
 | --- | --- | --- | --- |
 | `02.authority_waiver` | One waiver request on a requirement | `approve`: `noc:approve`, assignee rule `role_in_participant` with the contract role `employer`, outcomes `approved`, `rejected`. Constraint `actor_not: ["instance.submitter"]`. SLA 3 working days, escalation to the PMC. The reason travels in the record, not in the facts | 1 |
-| `04.authority_action` | One comment action | `fix` (assignee the action's owner, `authority_inspection:action_done`), then `confirm` (the host, `authority_inspection:close_action`, `actor_not: ["step:fix.actor"]`). SLA from `due_on`. Breach escalates to the host's project manager, then to the consultant resident engineer | Round n: a rejected `confirm` returns the action to `fix` |
+| `04.authority_action` | One comment action | `fix` (assignee the action's owner, `authority_inspection:action_done`), then `confirm` (the visit host, `authority_inspection:close_action`, `actor_not: ["step:fix.actor"]`). SLA from `due_on`. Breach escalates to the visit host's project manager, then to the consultant resident engineer | Round n: a rejected `confirm` returns the action to `fix` |
 
 Facts handed to the engine are identifiers and small enumerations only (ADR-0014 D1): `requirementId`, `severity`, `stage`, `gate`, `authorityKind`. No free text, no personal data, no amount.
 
@@ -855,7 +857,7 @@ All routes sit under `/v1/projects/{projectId}` (R5). JSON is camelCase (R1). A 
 | `POST /authority-inspections/{inspectionId}:schedule`, `:mark-held`, `:cancel` | `authority_inspection:edit` | `If-Match`. `:cancel` needs `reason` |
 | `POST /authority-inspections/{inspectionId}:record-result` | `authority_inspection:record_result` | `If-Match`, `Idempotency-Key`. Body `result`, `authorityReference`, `reportDocumentVersionId`, `actions[]`. `422 AUTHORITY_REPORT_REQUIRED` |
 | `POST /authority-inspections/{inspectionId}:request-reinspection` | `authority_inspection:create` | `422 REINSPECTION_NOT_ALLOWED`. Returns the new inspection |
-| `POST /authority-inspections/{inspectionId}/comments`, `GET .../comments`, `POST .../comments/{commentId}:convert-to-action` | `authority_inspection:view` to read; `authority_inspection:comment` to post; `authority_inspection:record_result` for the conversion | Reading is open to every project member. Posting is for consultant-class, developer-class and the host's project roles (`403 FORBIDDEN` for any other contractor-class user). Only the host converts |
+| `POST /authority-inspections/{inspectionId}/comments`, `GET .../comments`, `POST .../comments/{commentId}:convert-to-action` | `authority_inspection:view` to read; `authority_inspection:comment` to post; `authority_inspection:record_result` for the conversion | Reading is open to every project member. Posting is for consultant-class, developer-class and the visit host's project roles (`403 FORBIDDEN` for any other contractor-class user). Only the visit host converts |
 | `POST /authority-inspections/{inspectionId}/attendees` | `authority_inspection:edit` | |
 | `POST /authority-inspections/{inspectionId}/actions`, `PATCH /authority-inspection-actions/{actionId}` | `authority_inspection:record_result`, `authority_inspection:action_done` | |
 | `POST /authority-inspection-actions/{actionId}:mark-done`, `:close` | `authority_inspection:action_done`, `authority_inspection:close_action` | `403 FORBIDDEN` when the closer is the one who marked it done |
@@ -986,13 +988,13 @@ Each criterion is a test in the slice that ships it (section 12). IDs are `AC-AA
 
 ### 10.3 Authority inspections
 
-- **AC-AA-15** Given a subcontractor, when it creates a visit for its package, then it is the host. When the consultant tries to create one, `403 FORBIDDEN`. Every project member sees the visit, the report and the comments, the owner included. A user of another project gets `404`.
-- **AC-AA-43** Given a contractor-class user who is not the host of a visit, when it posts a comment, then `403 FORBIDDEN`, and the same user can still read the comments.
-- **AC-AA-42** Given a consultant and a developer user, when each posts a comment on a visit, then both are stored with author organisation and user, every project member sees them, a price in the text is refused, and an outsider gets `404`. When the host converts the consultant's comment, an action with an owner and due date exists and the comment holds `convertedActionId`. A non-host cannot convert (`403 FORBIDDEN`).
-- **AC-AA-16** Given a result `passed`, `passed_with_comments`, `failed` or `violation_recorded` with no report, when the host records it, then `422 AUTHORITY_REPORT_REQUIRED`. A `not_held` result with a reason and no report is accepted.
+- **AC-AA-15** Given a subcontractor, when it creates a visit for its package, then it is the visit host. When the consultant tries to create one, `403 FORBIDDEN`. Every project member sees the visit, the report and the comments, the owner included. A user of another project gets `404`.
+- **AC-AA-43** Given a visit and a contractor-class user whose organisation is not that visit's visit host (and who holds no consultant-class, developer-class or visit-host project role), when the user posts a comment on the visit, then `403 FORBIDDEN`, and the same user can still read the comments.
+- **AC-AA-42** Given a consultant and a developer user, when each posts a comment on a visit, then both are stored with author organisation and user, every project member sees them, a price in the text is refused, and an outsider gets `404`. When the visit host converts the consultant's comment, an action with an owner and due date exists and the comment holds `convertedActionId`. A user who is not the visit host cannot convert (`403 FORBIDDEN`).
+- **AC-AA-16** Given a result `passed`, `passed_with_comments`, `failed` or `violation_recorded` with no report, when the visit host records it, then `422 AUTHORITY_REPORT_REQUIRED`. A `not_held` result with a reason and no report is accepted.
 - **AC-AA-17** Given `passed_with_comments` with two comments, when the result is recorded, then two actions exist with owners and due dates, the requirement is `open_actions`, a new chain for the same type and location is `422 AUTHORITY_ACTIONS_OPEN`, and a re-inspection linked to the chain is accepted (spec 04 R-51 pattern).
-- **AC-AA-18** Given an action marked done by user A, when user A tries to close it, then `403 FORBIDDEN`. When another host user closes it and all actions of the chain are closed, the requirement becomes `met`.
-- **AC-AA-19** Given a result `failed`, then no casting window exists, the screen offers a re-inspection, an NCR and a blocker, and none is created until the host chooses.
+- **AC-AA-18** Given an action marked done by user A, when user A tries to close it, then `403 FORBIDDEN`. When another visit host user closes it and all actions of the chain are closed, the requirement becomes `met`.
+- **AC-AA-19** Given a result `failed`, then no casting window exists, the screen offers a re-inspection, an NCR and a blocker, and none is created until the visit host chooses.
 - **AC-AA-20** Given a re-inspection request from a `passed` visit, then `422 REINSPECTION_NOT_ALLOWED`. From a `failed` visit it creates a row with `attempt_no + 1` and the same `chain_root_id`.
 
 ### 10.4 Casting windows and clocks
@@ -1073,7 +1075,7 @@ The demo profile (`DEPLOYMENT_PROFILE=demo`, ADR-0012) loads synthetic data only
 | Ref | Authority (generic) | Type and place | Timeline | Result | Detail |
 | --- | --- | --- | --- | --- | --- |
 | `AIN-1` | Building control authority | Structural inspection before a pour, level 8 slab | Requested day -4 by the main contractor, scheduled and held day -2 | `passed` day -2, report uploaded | An open casting window to day +5 (7 calendar days), alert 48 hours before. Contractor and consultant engineers listed as attendees |
-| `AIN-2` | Civil defence authority | Fire-fighting systems installation inspection, levels 1 to 5 | Requested day -6, held day -4, hosted by the fire-fighting subcontractor | `failed` day -4, report uploaded, three comments | Action 1 (fire subcontractor) done day -2, waiting for the host to close. Action 2 (fire subcontractor) open, due day +3. Action 3 (main contractor) open and overdue since day -1, escalated. A violation notice `APN-1` issued to the subcontractor, amount recorded (invented) in `authority_charges`. A re-inspection is **not** seeded: the demo script creates it live |
+| `AIN-2` | Civil defence authority | Fire-fighting systems installation inspection, levels 1 to 5 | Requested day -6, held day -4, visit host is the fire-fighting subcontractor | `failed` day -4, report uploaded, three comments | Action 1 (fire subcontractor) done day -2, waiting for the visit host to close. Action 2 (fire subcontractor) open, due day +3. Action 3 (main contractor) open and overdue since day -1, escalated. A violation notice `APN-1` issued to the subcontractor, amount recorded (invented) in `authority_charges`. A re-inspection is **not** seeded: the demo script creates it live |
 
 **What a visitor sees.** The developer's persona sees both inspections, their reports and comments, the gate board (`permit_application` and `site_start` open, `completion_request` blocked by the failed inspection and two missing items, `handover` blocked by five items), the waived roads approval, and `APN-1` with "amount held by the penalised organisation". The fire subcontractor's persona also sees the amount. The consultant's persona sees the penalty without the amount. The main contractor's PRO sees the requirement board with the unassigned banner cleared and uploads the missing completion items. Dates are offsets, every name is fictional, emails are on `example.com`, and there are no real authority names, form numbers or reference formats.
 
@@ -1156,7 +1158,7 @@ PR #82 follows up the quality design. It must make these changes so that authori
 
 | Resource | Actions | Proposed holders | Note |
 | --- | --- | --- | --- |
-| `authority_inspection` | `view`, `comment`, `create`, `edit`, `record_result`, `close_action`, `action_done` | `view` in the §3.3.1 baseline for every project role. `comment` is **not** in the baseline: add it to the consultant and developer templates and to the host's project roles. `create`, `edit`, `record_result` for the main contractor's PRO, project manager and QA/QC manager, and the same for a subcontractor for its package. `close_action` for the host's project manager. `action_done` by the action owner's organisation (A2) | Replaces the interim `wir:*` use of the quality design |
+| `authority_inspection` | `view`, `comment`, `create`, `edit`, `record_result`, `close_action`, `action_done` | `view` in the §3.3.1 baseline for every project role. `comment` is **not** in the baseline: add it to the consultant and developer templates and to the visit host's project roles. `create`, `edit`, `record_result` for the main contractor's PRO, project manager and QA/QC manager, and the same for a subcontractor for its package. `close_action` for the visit host's project manager. `action_done` by the action owner's organisation (A2) | Replaces the interim `wir:*` use of the quality design |
 | `soil_investigation` | `view`, `create`, `edit`, `witness` | `view` baseline. `create`, `edit`, `witness` for the lead and supervision consultant | |
 | `site_certified_item` | `view`, `create`, `edit` | `view` baseline. The rest for contractor and subcontractor safety and plant roles | |
 | `periodic_report` | `view`, `create`, `edit` | `view` baseline. The rest for the consultant resident engineer | |
@@ -1191,7 +1193,7 @@ PR #82 follows up the quality design. It must make these changes so that authori
 | T-4 | Should the DM site reviewing file (11-3-1) gate anything? | Advisory in R1. The research does not say at which Dubai BPS step the file is attached |
 | T-5 | Where does the project's building-authority jurisdiction live, and who may change it? | A project attribute set by the host (section 13.4). A change re-runs the generator and withdraws nothing that has evidence |
 | T-6 | A dedicated permission for charges? | `noc:view_fee` is reused. A fine is more sensitive than a permit fee, so `authority_charge:view` is preferable once the catalogue allows it |
-| T-7 | How is a mistaken inspection result corrected? | A `:void` command with a reason by the host's project manager, audited, that reverts the requirement state and supersedes any casting window. Not built here, because it is not specified by the owner |
+| T-7 | How is a mistaken inspection result corrected? | A `:void` command with a reason by the visit host's project manager, audited, that reverts the requirement state and supersedes any casting window. Not built here, because it is not specified by the owner |
 | T-8 | The demo project is a G+22 today | Add a second, G+10 sandbox project, or re-shape the existing one. The authority trail of section 11 works for either |
 | T-9 | The cast date | `cast_on` is entered by the contractor. When quality's pour record exists, take it from there (event request to quality) |
 
@@ -1264,7 +1266,7 @@ Jurisdictions: `emirate:dubai` (Dubai Municipality, DM) and `free_zone:dubai:dda
 | `safety_plan_approval` | DXB-24 | Contractor safety plan approved by the consultant, safety officer qualifications. `needsAcceptance: true` | document | BC / SS | `main_contractor` | required | VERIFIED (Safety Guide). PARTIAL (DDA officer notice) | + |
 | inspection type `structural_pour` | DXB-25 | Structural inspection before each pour. Creates a casting window | inspection | CN / - | `main_contractor` | informational (per pour) | PARTIAL (the no-objection exists on the DDA page, the one-week window is from a third-party form only), PARTIAL (DM through Dubai BPS) | + |
 | inspection types `piling`, `shoring`, `demolition` | DXB-26 | Shoring, piling and demolition inspections | inspection | CN / - | `main_contractor` | informational | VERIFIED (DDA) | + |
-| inspection types `periodic_site`, `hse_site` | DXB-27, 28 | DM periodic and unannounced inspections, health and safety inspections | inspection | CN / - | `main_contractor` hosts | informational | VERIFIED (Local Order 3 of 1999 Art. 27, Decree 19 of 2025) | + |
+| inspection types `periodic_site`, `hse_site` | DXB-27, 28 | DM periodic and unannounced inspections, health and safety inspections | inspection | CN / - | `main_contractor` is the visit host | informational | VERIFIED (Local Order 3 of 1999 Art. 27, Decree 19 of 2025) | + |
 | recurring certificates | DXB-29 | Cranes, rigging, hoists, scaffolds, pressure vessels (Appendix B.2) | record | CN / - | `main_contractor` | informational | VERIFIED (Safety Guide 2-15) | + |
 | clock `accident_written_report` | DXB-30 | Accident notification, written report within 72 hours | clock | CN / - | `main_contractor` | informational | VERIFIED (Safety Guide 2-4-5) | spec 04 |
 | `civil_defence_installation_inspection` | DXB-31 | Civil Defence installation inspections and product conformity | inspection | TC / CR | `main_contractor` or the fire-fighting subcontractor | required | PARTIAL | + |

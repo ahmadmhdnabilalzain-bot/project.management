@@ -5,6 +5,11 @@ import type { z } from 'zod';
 import { getRequestContext } from '../context/request-context.js';
 import type { TenantTransaction } from '../database/tenant-transaction.js';
 import { type Clock, systemClock } from './clock.js';
+import {
+  assertConEventCarriesNoMoney,
+  EVENT_SCOPE_CLASSES,
+  type EventScopeClass,
+} from './consumers/event-scope.js';
 import { EVENT_ERROR_CODES, EventError } from './errors.js';
 import { outboxEvent } from './outbox.schema.js';
 
@@ -37,6 +42,8 @@ export interface EmitInput<TContract extends EventContract> {
 export interface OutboxOptions {
   readonly contracts?: readonly EventContract[];
   readonly clock?: Clock;
+  /** The class of each event type, for the CON money guard. Defaults to `EVENT_SCOPE_CLASSES`. */
+  readonly eventScopes?: Readonly<Record<string, EventScopeClass>>;
 }
 
 /**
@@ -45,16 +52,19 @@ export interface OutboxOptions {
  * the business change commits. It never talks to Valkey.
  *
  * It refuses to run outside a tenant transaction, refuses an event type that is
- * not in the contract registry, and validates the payload against its strict zod
+ * not in the contract registry, refuses a CON-class event whose contract carries
+ * money (ADR-0005 R9), and validates the payload against its strict zod
  * contract before the insert.
  */
 export class Outbox {
   private readonly contracts: readonly EventContract[];
   private readonly clock: Clock;
+  private readonly eventScopes: Readonly<Record<string, EventScopeClass>>;
 
   constructor(options: OutboxOptions = {}) {
     this.contracts = options.contracts ?? EVENT_CONTRACTS;
     this.clock = options.clock ?? systemClock;
+    this.eventScopes = options.eventScopes ?? EVENT_SCOPE_CLASSES;
   }
 
   /** Returns the new event's id. */
@@ -66,6 +76,7 @@ export class Outbox {
     if (!this.contracts.includes(contract)) {
       throw new EventError(EVENT_ERROR_CODES.eventTypeUnregistered);
     }
+    assertConEventCarriesNoMoney(contract, this.eventScopes);
     const tenantId = await boundTenantId(tx);
     const parsed = contract.payload.safeParse(input.payload);
     if (!parsed.success) {
