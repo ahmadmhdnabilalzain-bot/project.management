@@ -45,7 +45,7 @@ reference. **Release** is the earliest planned delivery.
 | U-25 | **Bid/no-bid scoring and win/loss analytics** on tenders | Better tender selection | R2 |
 | U-26 | **Joint-venture projects** with JV partner shares in cost and revenue | Common on UAE mega-projects | R4 |
 | U-27 | **Vendor and subcontractor scorecards** built from real performance data (NCRs, delays, safety) | Objective pre-qualification | R3 |
-| U-28 | **COBie / FM handover export** of assets, warranties and O&M data | Clean handover to facility management | R4 |
+| U-28 | **COBie handover export** of assets, warranties and O&M data | Clean handover to the project owner (no facility-management features, L-042) | R4 |
 | U-29 | **Embodied-carbon dashboard** for concrete and steel from delivery data, with EPD references | Green-building credits and client reporting | R4 |
 | U-30 | **Lessons-learned library** across projects | Organisational memory | R3 |
 
