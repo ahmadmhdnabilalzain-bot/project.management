@@ -118,7 +118,7 @@ config:
   trustProxyHops: 2
   # -- Telemetry export (ADR-0018). Production has no default, so the chart sets it on
   # purpose. Only `off` is accepted until the collector configuration ships (slice 7).
-  telemetryMode: off
+  telemetryMode: "off"
 
 # ----------------------------------------------------------------------------
 # Workloads
