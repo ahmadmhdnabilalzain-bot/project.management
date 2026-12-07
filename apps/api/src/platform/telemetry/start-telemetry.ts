@@ -1,12 +1,12 @@
 import { context, metrics, propagation, trace } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { W3CTraceContextPropagator } from '@opentelemetry/core';
-import { BatchSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace';
+import { BatchSpanProcessor, type SpanExporter, TracerProvider } from '@opentelemetry/sdk-trace';
 import type { AppConfig } from '../../config/index.js';
 import { registerInstrumentations } from '@opentelemetry/instrumentation';
 import { createSpanExporter } from './exporters.js';
 import { buildInstrumentations } from './instrumentations.js';
-import { createMetrics } from './metrics/meter-provider.js';
+import { createMetrics, type Metrics } from './metrics/meter-provider.js';
 import { buildResource } from './resource.js';
 import { buildSampler } from './sampler.js';
 
@@ -23,6 +23,24 @@ let active: TelemetryHandle = NOOP_HANDLE;
 /** Flushes and stops the SDK started by `startTelemetry`, if any. */
 export function shutdownTelemetry(): Promise<void> {
   return active.shutdown();
+}
+
+/**
+ * The span exporter with the drop counter wired in: every attribute the allow-list, the value
+ * blocklist or a scrub failure removes adds to `pm.telemetry.attributes_dropped{trace}`.
+ */
+export function createTraceExporter(
+  config: AppConfig['telemetry'],
+  meters: Pick<Metrics, 'countDropped'>,
+  inner?: SpanExporter,
+): SpanExporter {
+  return createSpanExporter(
+    config,
+    (count) => {
+      meters.countDropped('trace', count);
+    },
+    inner,
+  );
 }
 
 /** Bound on the final flush so a stuck backend cannot hold the process open (ADR-0018 O3). */
@@ -49,9 +67,7 @@ export function startTelemetry(config: AppConfig): TelemetryHandle {
     // Bounded queue and batch size; export is asynchronous, so requests never wait on it.
     spanProcessors: [
       new BatchSpanProcessor({
-        exporter: createSpanExporter(config.telemetry, (count) => {
-          meters.countDropped('trace', count);
-        }),
+        exporter: createTraceExporter(config.telemetry, meters),
         maxQueueSize: 2_048,
         maxExportBatchSize: 512,
         scheduledDelayMillis: 5_000,
