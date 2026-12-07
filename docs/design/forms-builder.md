@@ -43,7 +43,7 @@ L-042 to L-044 end the product's scope at handover, so there is no resident, occ
 R1 delivers "basic" forms (spec 01 §8.7) plus two items the specs need earlier than the spec says:
 
 - **Field types:** text, number with unit, date and date-time, choice (single and multiple) with English and Arabic labels, check (Yes, No, N/A with optional note and photos), attachment (photo or file), signature (U-14 basic), location (LBS node with an optional drawing pin), and info (static text). Sections and **repeating sections**. Required flags.
-- **Logic:** `visible_when`, `required_when` and cross-field `rules` through the expression language. This is "conditional logic", which spec 01 §8.7 lists under R2. Spec 04 R-7 ("N/A needs a reason") and §13.2 question 1 need it in R1, and one engine costs less than two. See section 8.5 and question FQ-1.
+- **Logic:** `visibleWhen`, `requiredWhen` and cross-field `rules` through the expression language. This is "conditional logic", which spec 01 §8.7 lists under R2. Spec 04 R-7 ("N/A needs a reason") and §13.2 question 1 need it in R1, and one engine costs less than two. See section 8.5 and question FQ-1.
 - **Computed fields** (read-only values from other answers, for example a total or a pass flag). Same engine, same budgets. Spec 01 §8.7 also lists them under R2. They ship in the same slice as conditions (FS-2) and are switched on for R1 only if the leader confirms FQ-1. If not, the evaluator still ships and the definition lint rejects `computed` until R2. There is no half-enabled feature flag in either case.
 - **Workflow:** a standalone submission can route through ADR-0014. An embedded form follows its host.
 - **Platform:** versioning, project overrides, publish, retire, revoke, audit, search, export, reporting port, idempotent create and submit, and the field-level draft merge that makes R2 offline possible.
@@ -78,13 +78,14 @@ The forms builder does **not** replace typed records that other specs own: the D
 | --- | --- | --- |
 | `form_definition` | The logical form: stable `key`, kind, origin (`system` or `tenant`), status | TEN |
 | `form_version_draft` | A mutable working copy of one definition, with `row_version` | TEN |
-| `form_version` | An immutable published definition document. Scope is tenant-wide or one project (an override) | TEN (see FQ-5) |
+| `form_version` | An immutable published definition document. Scope is tenant-wide or one project (an override) | TEN, with a **registry exception**: override rows carry a `project_id` and are readable by SQL from every project of the host tenant, and the policy service alone limits them by project and party (see FQ-5) |
 | `form_version_counter` | Gap-free version numbers per definition and scope | TEN |
-| `form_submission` | The submission header and the mutable draft answers | GRT |
+| `form_submission` | The submission header and the mutable draft answers. For a form with `commercialScope: none` | GRT |
 | `form_submission_revision` | One immutable submitted revision | GRT (child of `form_submission`) |
 | `form_answer_index` | Derived typed rows for reporting, rebuildable | GRT (child of `form_submission`) |
+| `con_form_submission`, `con_form_submission_revision`, `con_form_answer_index` | The same three tables for a form with `commercialScope: contract` (section 2.4.7). Identical columns plus `contract_id` | CON (ADR-0005 Amendment 4, PR #62) |
 
-Attachments are not a forms table. They are `attachment_link` rows owned by ADR-0007 (section 2.4.6). Signatures are `signature_event` rows owned by U-14. The idempotency store is the platform's (ADR-0014 D8).
+Attachments are not a forms table. They are `attachment_link` rows owned by ADR-0007 (section 2.4.6). Signatures are `signature_event` rows owned by U-14. The idempotency store is the single platform store of `docs/api/conventions.md` (PR #71), section 5.3.
 
 Every table has `tenant_id` as the first column of each unique index and each foreign key, composite foreign keys, `ENABLE` plus `FORCE ROW LEVEL SECURITY`, and the common envelope of design 02 §2.1 (`id`, audit columns, `row_version`). The fitness tests for RLS and the registry apply unchanged.
 
@@ -107,10 +108,12 @@ stateDiagram-v2
 | --- | --- | --- | --- | --- |
 | Draft | no | n/a | no | Lives in `form_version_draft`, mutable, never referenced by a submission |
 | Published | yes | continue | yes | Immutable |
-| Retired | no (hidden from pickers) | continue | yes, for the **retirement grace** (product default (configurable): 30 days, at least the 7 days of OFF-1), then `409 FORM_VERSION_RETIRED` | Replaced by a newer version |
-| Revoked | no | cannot submit | no, `409 FORM_VERSION_REVOKED` | For a version that is wrong in a way that matters (a missing safety item). A reason is mandatory. The user can **rebase** the draft onto the current version (section 4.5) |
+| Retired | no (hidden from pickers) | continue | yes, for the **retirement grace** (product default (configurable): 30 days, at least the 7 days of OFF-1), then `422 FORM_VERSION_RETIRED` | Replaced by a newer version |
+| Revoked | no | cannot submit | no, `422 FORM_VERSION_REVOKED` | For a version that is wrong in a way that matters (a missing safety item). A reason is mandatory. The user can **rebase** the draft onto the current version (section 4.5) |
 
-**Immutability is enforced in three places.** The application never updates a published row. The application role has `INSERT` and `SELECT` on `form_version` and `UPDATE` only on the status columns, through a `SECURITY DEFINER` function. A trigger rejects any `UPDATE` that changes a column other than `status`, `retired_at`, `retired_by`, `revoked_at`, `revoked_by` and `status_reason`, and rejects `DELETE`. The fitness test lists the table as append-only. `UPDATE` of a published definition returns `409 FORM_VERSION_IMMUTABLE` (AC-45).
+**Immutability is enforced in three places.** The application never updates a published row. The application role has `INSERT` and `SELECT` on `form_version` and `UPDATE` only on the status columns, through a `SECURITY DEFINER` function. A trigger rejects any `UPDATE` that changes a column other than `status`, `retired_at`, `retired_by`, `revoked_at`, `revoked_by` and `status_reason`, and rejects `DELETE`. The fitness test lists the table as append-only. `UPDATE` of a published definition returns `422 FORM_VERSION_IMMUTABLE` (AC-45).
+
+**The status function is a `SECURITY DEFINER` function and gets the full checklist** (the same one as the search writer in ADR-0016): a pinned `search_path` (`pg_catalog`, then the schema), `EXECUTE` revoked from `PUBLIC` and granted only to the application's runtime role, **no tenant argument** (the tenant is read from the transaction setting, so a caller cannot name another tenant), an entry in the fitness registry's definer list, and mutation tests that remove each guard and expect a failing test.
 
 **Version numbers** are gap-free per definition and scope, taken under the row lock of `form_version_counter` in the publishing transaction, the same pattern as design 02 §2.2.
 
@@ -122,7 +125,7 @@ stateDiagram-v2
 
 **Who authors.** L-043 makes the host of a project the consultant or the project owner, and contractors and other parties guests. In R1 the host's tenant and project administrators author and publish forms, and the project admin may grant a guest's project manager `form_template:create` and `edit` at project scope. A contractor's own private forms (organisation-owned templates) need the R2 PRV table (question FQ-5).
 
-**Who may do what** (catalogue names from spec 01 §3.3, additions in section 8.4): `form_template:create` and `edit` change drafts, `form_template:publish` publishes, `form_template:retire` retires and revokes. A definition marked `critical: true` (the seeded WIR and PTW forms) needs a publisher who is **not the last editor** of the draft, enforced server-side with `409 SEGREGATION_OF_DUTIES` (the code ADR-0014 introduces). Every state change is audited.
+**Who may do what** (catalogue names from spec 01 §3.3, additions in section 8.4): `form_template:create` and `edit` change drafts, `form_template:publish` publishes, `form_template:retire` retires and revokes. A definition marked `critical: true` (the seeded WIR and PTW forms) needs a publisher who is **not the last editor** of the draft, enforced server-side with `422 SEGREGATION_OF_DUTIES` (the code ADR-0014 introduces, which that ADR gives as 409: under ruling R3 it is a business rule and so 422, an alignment ADR-0014 needs). Every state change is audited.
 
 ### 2.4 The definition document
 
@@ -135,6 +138,7 @@ A definition is one JSON document, at most 256 KiB, with this shape. The example
   "title": { "en": "Reinforcement inspection", "ar": "فحص حديد التسليح" },
   "kind": "checklist",
   "critical": true,
+  "commercialScope": "none",
   "bind": { "mode": "embedded", "host": "wir", "slots": ["requester", "inspector"] },
   "audience": { "parties": ["contractor", "subcontractor", "consultant"] },
   "facts": ["overall_result"],
@@ -144,20 +148,20 @@ A definition is one JSON document, at most 256 KiB, with this shape. The example
       "title": { "en": "General", "ar": "عام" },
       "fields": [
         { "key": "location", "type": "location", "label": { "en": "Location", "ar": "الموقع" },
-          "required": true, "primary_location": true },
+          "required": true, "primaryLocation": true },
         { "key": "cover_ok", "type": "check", "label": { "en": "Concrete cover as per drawing", "ar": "الغطاء الخرساني حسب المخطط" },
-          "required": true, "note": "required_on_fail", "photos": { "max": 5 }, "na_requires_reason": true,
-          "reportable": true, "pass_value": "yes" },
+          "required": true, "note": "required_on_fail", "photos": { "max": 5 }, "naRequiresReason": true,
+          "reportable": true, "passValue": "yes" },
         { "key": "bar_dia_mm", "type": "number", "label": { "en": "Bar diameter", "ar": "قطر الحديد" },
-          "unit": "mm", "scale": 0, "min": "6", "max": "40", "required_when": "cover_ok == 'yes'" }
+          "unit": "mm", "scale": 0, "min": "6", "max": "40", "requiredWhen": "cover_ok == 'yes'" }
       ]
     },
     {
       "key": "lap_tests",
       "title": { "en": "Lap length checks", "ar": "فحوص طول الوصلة" },
-      "repeat": { "min": 0, "max": 50, "row_label_field": "member_ref" },
+      "repeat": { "min": 0, "max": 50, "rowLabelField": "member_ref" },
       "fields": [
-        { "key": "member_ref", "type": "text", "label": { "en": "Member", "ar": "العنصر" }, "max_length": 40, "required": true },
+        { "key": "member_ref", "type": "text", "label": { "en": "Member", "ar": "العنصر" }, "maxLength": 40, "required": true },
         { "key": "lap_mm", "type": "number", "label": { "en": "Lap length", "ar": "طول الوصلة" }, "unit": "mm", "scale": 0 }
       ]
     },
@@ -173,7 +177,7 @@ A definition is one JSON document, at most 256 KiB, with this shape. The example
             { "key": "rejected", "label": { "en": "Rejected", "ar": "مرفوض" } }
           ], "required": true, "fact": true, "reportable": true },
         { "key": "inspector_signature", "type": "signature", "label": { "en": "Inspector", "ar": "المفتش" },
-          "methods": ["drawn", "typed"], "signer_permission": "wir:inspect", "required": true }
+          "methods": ["drawn", "typed"], "signerPermission": "wir:inspect", "required": true }
       ],
       "rules": [
         { "expr": "overall_result != 'approved' || cover_ok != 'no'",
@@ -190,56 +194,68 @@ A definition is one JSON document, at most 256 KiB, with this shape. The example
 - Reserved words are rejected as keys: `true`, `false`, `and`, `or`, `not`, `in`, every function name of section 2.5.3, and `__proto__`, `constructor`, `prototype`. (The evaluator would never resolve them to a host object anyway, section 2.5.7.)
 - **A field key is its identity across versions.** A later version may add, hide or relabel fields, but a key must keep its type (and for choices, an option key keeps its meaning). A changed type needs a new key. Publish compares against every earlier version of the same definition, including retired ones, and project overrides must also satisfy the lineage of the tenant definition. Reports then aggregate by key across versions (section 4.3).
 - **Every user-visible text is `{ "en": "...", "ar": "..." }` and both are mandatory.** Publish fails when one is missing or blank. There is no silent fallback from Arabic to English (Standards §1). Labels are at most 200 characters, help text at most 1,000, plain text with line breaks only. They are never parsed as Markdown or HTML (section 7).
+- **JSON property names in definitions, answers and API bodies are camelCase** (`visibleWhen`, `rowId`, `lbsNodeId`), matching `@pm/contracts`. Field, section, option and definition **keys are data** chosen by authors and keep the lower_snake pattern above. Database columns are snake_case.
 - Option keys follow the field key pattern, are unique within the field, and are never reused. A removed option is marked `retired: true`: it stays valid for old submissions and disappears from pickers.
 
 #### 2.4.2 Field types
 
-All fields share: `key`, `type`, `label`, optional `help`, `required` (boolean) or `required_when` (expression), optional `visible_when`, `reportable` (default false for text, true for the others), `searchable` (default false), `sensitivity` (`S0` or `S1`, default `S1`), `fact` (default false, section 6.3), `primary_location` (location fields only, at most one per definition).
+All fields share: `key`, `type`, `label`, optional `help`, `required` (boolean) or `requiredWhen` (expression), optional `visibleWhen`, `reportable` (default false for text, true for the others), `searchable` (default false), `sensitivity` (`S0` or `S1`, default `S1`), `fact` (default false, section 6.3), `primaryLocation` (location fields only, at most one per definition).
 
 | Type | Attributes | Answer (wire form) | Notes |
 | --- | --- | --- | --- |
-| `text` | `multiline`, `max_length` (default 500, at most 10,000), `format`: `plain` or `identifier` | string | `identifier` allows letters, digits and `. _ / -`. **No custom regular expressions** (section 7). Leading and trailing whitespace is trimmed, and control characters except line breaks are rejected. |
+| `text` | `multiline`, `maxLength` (default 500, at most 10,000), `format`: `plain` or `identifier` | string | `identifier` allows letters, digits and `. _ / -`. **No custom regular expressions** (section 7). Leading and trailing whitespace is trimmed, and control characters except line breaks are rejected. |
 | `number` | `scale` (0 to 6), `min`, `max` (decimal strings), `unit` from the platform unit catalogue | decimal string such as `"12.50"` | Units are keys (`mm`, `m`, `m2`, `m3`, `kg`, `t`, `mpa`, `c`, `bp`, `pct_points` and so on) with English and Arabic names from the i18n catalogue. `bp` means **basis points**: stored as an integer, shown as a percentage (leader ruling). A number has no currency. |
-| `date` | `min`, `max` (civil dates), `not_future` | `YYYY-MM-DD` | A civil date in the site's time zone, Asia/Dubai, with no time zone conversion. |
-| `datetime` | `min`, `max` (instants), `not_future` | UTC instant `YYYY-MM-DDTHH:mm:ss.sssZ`, whole milliseconds | Displayed and entered in Asia/Dubai. `not_future` is checked **on the server only**, against the server's receive time plus a 5-minute skew allowance, because a device clock is untrusted. |
-| `choice` | `options[]`, `multiple`, `min_selected`, `max_selected` (at most 100 options) | option key, or a sorted array of option keys when `multiple` | `allow_other` free text is R2. |
-| `check` | `allow_na`, `na_requires_reason`, `pass_value` (`yes` or `no`, default `yes`), `note`: `off`, `optional`, `required_on_fail`, `required_on_na`, `photos`: `{ "max": 0..10 }` | `{ "value": "yes" or "no" or "na", "note"?: string, "photos"?: [attachment ids] }` | The WIR line item (spec 04 R-7: N/A needs a reason). `pass_value` makes pass rate and failure counts well defined for reports, and for the NCR draft from a checklist failure that spec 04 §11 lists as an AI opportunity. |
-| `attachment` | `accept`: `image` or `any`, `min`, `max` (at most 20), `require_geotag` | array of `document_version` ids | Photos, files, drawings. Geotag evidence (U-18, spec 04 R-9) is read from the document's processing metadata (event E-04 carries `exif_*`). |
-| `signature` | `methods`: `drawn` and `typed`, `signer_permission`, `signer_party` | `{ "signature_event_id": uuid }` | U-14 basic. The platform signature service creates the event. The signer is the current user, and must hold `signer_permission`. Section 2.4.5. |
-| `location` | `min_depth` (an LBS depth), `allow_pin` | `{ "lbs_node_id": uuid, "drawing_pin_id"?: uuid }` | Mirrors `location_ref` (spec 01 §4.2). Both ids are validated as visible to the caller (section 3.2). |
+| `date` | `min`, `max` (civil dates), `notFuture` | `YYYY-MM-DD` | A civil date in the site's time zone, Asia/Dubai, with no time zone conversion. |
+| `datetime` | `min`, `max` (instants), `notFuture` | UTC instant `YYYY-MM-DDTHH:mm:ss.sssZ`, whole milliseconds | Displayed and entered in Asia/Dubai. `notFuture` is checked **on the server only**, against the server's receive time plus a 5-minute skew allowance, because a device clock is untrusted. |
+| `choice` | `options[]`, `multiple`, `minSelected`, `maxSelected` (at most 100 options) | option key, or a sorted array of option keys when `multiple` | `allowOther` free text is R2. |
+| `check` | `allowNa`, `naRequiresReason`, `passValue` (`yes` or `no`, default `yes`), `note`: `off`, `optional`, `required_on_fail`, `required_on_na`, `photos`: `{ "max": 0..10 }` | `{ "value": "yes" or "no" or "na", "note"?: string, "photos"?: [attachment ids] }` | The WIR line item (spec 04 R-7: N/A needs a reason). `passValue` makes pass rate and failure counts well defined for reports, and for the NCR draft from a checklist failure that spec 04 §11 lists as an AI opportunity. |
+| `attachment` | `accept`: `image` or `any`, `min`, `max` (at most 20), `requireGeotag` | array of `document_version` ids | Photos, files, drawings. Geotag evidence (U-18, spec 04 R-9) is read from the document's processing metadata (event E-04 carries `exif_*`). |
+| `signature` | `methods`: `drawn` and `typed`, `signerPermission`, `signerParty` | `{ "signatureEventId": uuid }` | U-14 basic. The platform signature service creates the event. The signer is the current user, and must hold `signerPermission`. Section 2.4.5. |
+| `location` | `minDepth` (an LBS depth), `allowPin` | `{ "lbsNodeId": uuid, "drawingPinId"?: uuid }` | Mirrors `location_ref` (spec 01 §4.2). Both ids are validated as visible to the caller (section 3.2). |
 | `computed` | `result`: `number`, `text`, `boolean`, `date`; `scale`; `expr` | the same wire form as its result type, **written by the server** | Read-only. Section 2.5.5. |
 | `info` | none besides `label` and `help` | none | Instruction text. Not stored, not indexed. |
 
-**Sections** have `key`, `title`, optional `visible_when`, optional `rules` (cross-field validations, each an expression that must be true plus a bilingual message), and optional `repeat` (`min`, `max` at most 200, `row_label_field`). One level of repetition only (nested repeaters are R2). A repeating section's answer is an array of rows, each `{ "row_id": uuid, ...field answers }`. **`row_id` is generated by the client** so that two devices editing the same list merge by row (section 5.3). Rows are ordered by array position.
+**Sections** have `key`, `title`, optional `visibleWhen`, optional `rules` (cross-field validations, each an expression that must be true plus a bilingual message), and optional `repeat` (`min`, `max` at most 200, `rowLabelField`). One level of repetition only (nested repeaters are R2). A repeating section's answer is an array of rows, each `{ "rowId": uuid, ...field answers }`. **`rowId` is generated by the client** so that two devices editing the same list merge by row (section 5.3). Rows are ordered by array position.
 
 #### 2.4.3 Binding and audience
 
-`bind` is either `{ "mode": "standalone", "workflow_template_key"?: string }` or `{ "mode": "embedded", "host": record type, "slots": [...] }`. `audience.parties` is a ceiling: only these party types may fill the form (the policy service enforces the party ceiling, ADR-0014 D6 and spec 01 §3). The policy decision still applies on top. `facts` lists field keys exposed to the workflow (section 6.3).
+`bind` is either `{ "mode": "standalone", "workflowTemplateKey"?: string }` or `{ "mode": "embedded", "host": record type, "slots": [...] }`. `audience.parties` is a ceiling: only these party types may fill the form (the policy service enforces the party ceiling, ADR-0014 D6 and spec 01 §3). The policy decision still applies on top. `facts` lists field keys exposed to the workflow (section 6.3). `commercialScope` is described in section 2.4.7.
 
 #### 2.4.4 Answers document
 
-A revision's `answers` is `{ "schema": 1, "values": { "<field key>": <answer>, ... } }`. `values` is **strict**: an unknown key is a validation error, and so is a value for a field that `visible_when` hides (section 3.2). Computed fields are written by the server and included, so reports and hashes see them.
+A revision's `answers` is `{ "schema": 1, "values": { "<field key>": <answer>, ... } }`. `values` is **strict**: an unknown key is a validation error, and so is a value for a field that `visibleWhen` hides (section 3.2). Computed fields are written by the server and included, so reports and hashes see them.
 
 #### 2.4.5 Signatures
 
-A `signature` field holds a `signature_event_id`. The platform signature service (U-14) creates the event with `user`, `record`, `version hash`, `method`, `time`, IP, device and geo (spec 01 §4.2) and, for a drawn signature, stores the stroke image as a document (ADR-0007) with role `signature`. Spec 01 R-25 says a signature binds user, record, document hash, time and method, and that editing the record afterwards invalidates it. Forms applies that rule as follows:
+A `signature` field holds a `signatureEventId`. Signing follows the **challenge-and-commit model** of the digital-signatures design (PR #72): the signatures module owns the challenge, the step-up and the evidence, and the record's module only supplies the subject through `SignableRecordPort.load(recordRef, expectedVersion, actor)`. Spec 01 R-25 says a signature binds user, record, document hash, time and method, and that editing the record afterwards invalidates it. Forms applies that as follows, with the **submit-time snapshot** as the signed subject and not a separate draft hash:
 
-1. The client freezes the draft with `POST .../prepare-signature`. The server validates the draft, computes `content_hash = SHA-256(JCS(definition_version_id, values without signature fields))` (JCS is RFC 8785 canonical JSON, section 3.3), stores it on the draft and returns it.
-2. The signature service creates the event for `(record: form_submission revision, version hash: content_hash, method)`. The client puts the id into the signature field.
-3. Any later change to a non-signature answer clears `content_hash` and removes **all** signature answers in the draft after a confirmation in the UI. This is deterministic and reported, never silent.
-4. Submit re-computes `content_hash` and checks that every signature event carries it, that its user held `signer_permission` and the party ceiling, and that no event is reused. Otherwise `422 FORM_SIGNATURE_STALE`.
+1. **Lock.** `POST /v1/projects/{projectId}/form-submissions/{id}/lock` (with `If-Match`) validates the draft in mode `submit` except for the signature fields, then **locks the draft**: `PATCH` returns `422 FORM_SUBMISSION_LOCKED` until it is unlocked. The lock records the `rowVersion` it froze.
+2. **Load.** The signatures module creates a challenge and calls `SignableRecordPort.load(recordRef, expectedVersion, actor)` on the locked draft. Forms returns the **canonical snapshot** that submit would store as the revision (the pinned version id, the values without signature fields, computed values included, the attachment manifest of `documentVersionId` and SHA-256 pairs, the DSL and engine versions) and its digest, `snapshot_sha256 = SHA-256(JCS(snapshot))` (RFC 8785, section 3.3). A `rowVersion` that differs from `expectedVersion` is `409 STALE_VERSION`. If any field in the snapshot is masked for the signer the challenge is refused (R1 forms hold S0 and S1 data only, so this cannot happen).
+3. **Step-up and commit.** The user completes the step-up and commits the mark with an `Idempotency-Key`. The result is a signature event that is **unbound** until a record action consumes it. The client puts its id in the signature field of the locked draft, which the lock permits for signature fields only.
+4. **Submit consumes.** Submit re-builds the snapshot from the locked draft and checks that each signature's subject digest equals `snapshot_sha256`, that its signer held `signerPermission` and the party ceiling, and that no event is reused. Then it creates the immutable revision whose stored `answers` are **exactly the signed snapshot** plus the signature ids, and marks the signatures bound. Any mismatch is `422 FORM_SIGNATURE_STALE`.
+5. **Unlock.** `POST .../unlock` discards the lock. Unbound signatures on that draft are withdrawn through the signatures module (they expire after 30 minutes in any case, PR #72) and the signature answers are cleared. This is deterministic and shown to the user in a confirmation, never silent.
 
-Keyboard users cannot draw. The typed method (the user's name, confirmed) is the accessible alternative that WCAG 2.2 SC 2.5.7 requires wherever a drag or path gesture is the only path, so a form that allows `drawn` must also allow `typed`. The definition lint enforces it.
+A signature is therefore always over what was stored, because the stored revision is built from the snapshot that was signed. Keyboard users cannot draw: the typed method (the user's name, confirmed) is the accessible alternative that WCAG 2.2 SC 2.5.7 requires wherever a drag or path gesture is the only path, so a form that allows `drawn` must also allow `typed`. The definition lint enforces it. **There is no offline signing in R1.** A signature needed at sync time needs a fresh step-up online (section 5.3).
 
 #### 2.4.6 Attachments
 
-Photos and files are attached through the ADR-0007 pipeline: a presigned upload, then `confirm`, then malware scan, then `document.ready` (E-04). The attachment link is `attachment_link(record_type = 'form_submission', record_id, document_version_id, role = 'form_field', slot = '<field key>' or '<field key>/<row_id>')`. ADR-0007 and spec 01 define `attachment_link` with `role` only, so **request FR-2 asks for a nullable `slot` column** (the other option, packing the slot into `role`, would break the role vocabulary). Forms validates on every save that each referenced `document_version` is linked to this submission with that slot, is visible to the caller and, at submit, is `ready` (clean). A reference that does not exist or that the caller may not see returns `422 REFERENCE_INVALID`, never a hint which of the two it was.
+Photos and files are attached through the ADR-0007 pipeline: a presigned upload, then `confirm`, then malware scan, then `document.ready` (E-04). The attachment link is `attachment_link(record_type = 'form_submission', record_id, document_version_id, role = 'form_field', slot = '<field key>' or '<field key>/<rowId>')`. ADR-0007 and spec 01 define `attachment_link` with `role` only, so **request FR-2 asks for a nullable `slot` column** (the other option, packing the slot into `role`, would break the role vocabulary). Forms validates on every save that each referenced `document_version` is linked to this submission with that slot, is visible to the caller and, at submit, is `ready` (clean). A reference that does not exist or that the caller may not see returns `422 REFERENCE_INVALID`, never a hint which of the two it was.
+
+#### 2.4.7 Commercial scope (money, L-039)
+
+Money is contract-scoped: the consultant and the client must not see the main contractor's subcontract prices (L-039), and anything derived from a contract-scoped (CON) record is itself CON (leader ruling R7). A definition therefore declares **`commercialScope: none | contract`**, default `none`, the same word ADR-0017 uses for document jobs.
+
+- **`none`** (the default, and every seeded form): the form carries no amounts. Its submissions, revisions and index rows are GRT. The lint rejects money units and money-named fields (section 2.6, item 10) as a best effort backed by the author's declaration. Free text can still hold a price, so notes on a `none` form are treated like any other WSH or GRT text (a leak by the author, not by the platform).
+- **`contract`**: the form needs a **contract reference**. The submission is created with a `contractId` (a body id, validated: missing or hidden is `422 REFERENCE_INVALID`). It is written to the **CON sibling tables** (`con_form_submission` and its children, section 2.2) with `contract_id`, under the `contract_party` policy of ADR-0005 Amendment 4. A user sees it only if they are a member of that contract.
+- **Everything derived from a contract form is CON:** its revisions, its answer-index rows, its search entries, its events and its notifications. Until the CON policy lands, a `contract` form is **kept out of search and out of aggregates** (fail closed, as ADR-0016 does for CON records), and **FE-1 and FE-2 for it are CON events** that carry no amounts and are delivered only to contract-scoped consumers. A WSH or GRT row or event never carries a CON id or an amount, at most a `hasCost` flag.
+- **Embedded forms inherit the host record's class.** A form embedded in a CON host record is stored in the CON tables with the host's `contractId`. The definition's own `commercialScope` must match the host's class, and registering a host (`registerFormHost`) fails at startup if a `contract` form is allowed on a WSH or GRT host or the reverse.
+- No R1 seeded form is `contract`. The first one is expected with spec 05 in R2, so R1 ships the attribute, the CON tables and the guards (as design 02 does for priced content), and one test form.
 
 ### 2.5 The expression language
 
 #### 2.5.1 Name and scope
 
-The evaluator is **`@pm/forms/expr`: an in-house Pratt parser and a tree-walking interpreter, with no runtime dependencies.** It is used for `visible_when`, `required_when`, `rules` and `computed.expr`. It is not a general scripting language: an expression is one pure expression, and a definition cannot define functions, variables or loops.
+The evaluator is **`@pm/forms/expr`: an in-house Pratt parser and a tree-walking interpreter, with no runtime dependencies.** It is used for `visibleWhen`, `requiredWhen`, `rules` and `computed.expr`. It is not a general scripting language: an expression is one pure expression, and a definition cannot define functions, variables or loops.
 
 #### 2.5.2 Grammar
 
@@ -275,9 +291,9 @@ There is **no** property access beyond the one projection `rows.field`, no index
 #### 2.5.4 Semantics
 
 - **Values** are numbers (IEEE doubles, always finite), strings, booleans, civil dates, lists of those, and `null` for "unanswered". Nothing else exists, in particular no objects and no functions.
-- **Null propagation:** arithmetic on `null` gives `null`. Comparisons with `null` are false, including `!=`. `&&`, `||` and `!` treat `null` as false. A `null` `required_when` or `visible_when` means false. A `null` computed result means "unanswered". The rule is documented once and tested with vectors.
+- **Null propagation:** arithmetic on `null` gives `null`. Comparisons with `null` are false, including `!=`. `&&`, `||` and `!` treat `null` as false. A `null` `requiredWhen` or `visibleWhen` means false. A `null` computed result means "unanswered". The rule is documented once and tested with vectors.
 - **Errors fail closed.** Division or modulo by zero gives `null`, never `Infinity`. A type mismatch such as `'a' - 1` is an error at **publish** (the type checker runs over the definition) and, if it somehow occurs at run time, yields `EXPR_TYPE` and the submission is rejected with `VALIDATION_FAILED`. An unknown field or function is a publish error.
-- **Numbers** are doubles inside the evaluator and are **rounded to the target field's scale** when a computed value is written (half away from zero, product default). R1 expressions do not handle money. Exact decimal arithmetic would be needed for that, and it is an R2 decision tied to a `money` type (question FQ-6).
+- **Numbers** are doubles inside the evaluator and are **rounded to the target field's scale** when a computed value is written (half away from zero on the double, product default). `round(x, d)` works on the binary double, not on the decimal text, so `round(1.005, 2)` gives `1` (that is `1.00`): the double nearest to 1.005 is slightly below it. This is documented in the builder's function help and pinned by a vector. Exact decimal rounding needs the R2 decimal arithmetic (question FQ-6). R1 expressions do not handle money. Exact decimal arithmetic would be needed for that, and it is an R2 decision tied to a `money` type (question FQ-6).
 - **Deterministic and total:** the same definition and answers give the same result on the server, the web and the phone. It cannot read the clock, the locale or the environment.
 
 #### 2.5.5 Computed fields and ordering
@@ -341,10 +357,12 @@ Publishing runs these checks, and every failure is reported with a path and a co
 3. Every label and message has English and Arabic text.
 4. Every expression: parse, type check, budget check, references exist, projections refer to repeating sections, no cycles.
 5. `bind`, `audience.parties` and `facts` are valid. A fact refers to a `choice`, `check`, `number` or `date` field. **A free-text field can never be a fact** (section 6.3).
-6. `signer_permission` and `workflow_template_key` exist (a permission in the spec 01 §3.3 catalogue, a template key registered with the engine). Startup registration fails on a missing permission, as ADR-0014 D1 does.
+6. `signerPermission` and `workflowTemplateKey` exist (a permission in the spec 01 §3.3 catalogue, a template key registered with the engine). Startup registration fails on a missing permission, as ADR-0014 D1 does.
 7. A `signature` field that allows `drawn` also allows `typed` (SC 2.5.7).
 8. `sensitivity` is `S0` or `S1` (FD-10). A `computed` field is rejected until its release is enabled (section 1.2).
-9. At most one `primary_location`, and every `require_geotag` attachment field is `accept: image`.
+9. At most one `primaryLocation`, and every `requireGeotag` attachment field is `accept: image`.
+10. `commercialScope` is `none` or `contract`. A `contract` form carries a contract reference (section 2.4.7). On a `none` form the lint **rejects money units** (any unit of the money family, and `money` itself in R2) and **fields whose key or label looks like money** (for example `price`, `amount`, `cost`, `rate`, `ipc`, `variation`, in English or Arabic). This is best effort: it backs the author's declaration and cannot prove it.
+11. Labels, messages, option names and defaults contain no bidirectional override or isolate characters (section 3.3).
 
 ### 2.7 Limits
 
@@ -393,22 +411,23 @@ validate(compiled, values, mode, refs) -> { ok, values, issues }      mode = 'dr
 2. **Resolve:** compute visibility, then required flags, then computed values in dependency order, then evaluate `rules`.
 3. **Hidden values:** a non-empty value for a hidden field is an error (`FIELD_HIDDEN`). The client clears hidden values itself when it hides a field, so a mismatch means a bug or tampering. Nothing is silently dropped.
 4. **Mode `draft`:** steps 1 and 3 and the `rules` that do not depend on missing data. Required is not enforced, so a partial form saves.
-5. **Mode `submit`:** everything, including required fields, `min_rows`, signature freshness and referenced documents being `ready`.
-6. **References** (`lbs_node_id`, `drawing_pin_id`, attachment ids, `signature_event_id`) are checked by the **server only**, through ports, because they need the caller's visibility. The shared package defines their shape and the server adds the lookup (the client may pre-check shape).
+5. **Mode `submit`:** everything, including required fields, `minRows`, signature freshness and referenced documents being `ready`.
+6. **References** (`lbsNodeId`, `drawingPinId`, attachment ids, `signatureEventId`) are checked by the **server only**, through ports, because they need the caller's visibility. The shared package defines their shape and the server adds the lookup (the client may pre-check shape).
 
-**Error mapping** (leader rulings, Standards §4 and §9):
+**Error mapping** (leader rulings R3 and R4, Standards §4 and §9). **409 is only for the concurrent-change family** (`STALE_VERSION`, `STEP_NOT_OPEN`, `IDEMPOTENCY_IN_PROGRESS`). Every other business rule is `422` with its own stable top-level code:
 
 | Condition | Status and code |
 | --- | --- |
 | Body fails the structure or a field rule (type, range, length, unknown key, hidden value, missing required at submit, rule violation, limit exceeded) | `400 VALIDATION_FAILED`, with `errors[]` |
-| A reference in the body is missing **or** hidden from the caller (`lbs_node_id`, `drawing_pin_id`, attachment, signature event, host record) | `422 REFERENCE_INVALID`, one code, no distinction between missing and hidden |
-| Stale signature (`content_hash` changed) | `422 FORM_SIGNATURE_STALE` |
-| Version retired past grace, revoked, or not published | `409 FORM_VERSION_RETIRED`, `409 FORM_VERSION_REVOKED`, `409 FORM_VERSION_NOT_PUBLISHED` |
-| Optimistic check failure | `409 STALE_VERSION` (ADR-0014 D8), or `409 FORM_FIELD_CONFLICT` for a field-level draft conflict |
-| Illegal state (edit of a submitted revision, host slot locked) | `409 FORM_SUBMISSION_LOCKED` |
-| A record the caller may not know exists | `404` (decision D-04), a record they see but may not act on is `403` |
+| A reference in the body is missing **or** hidden from the caller (`lbsNodeId`, `drawingPinId`, attachment, signature event, host record) | `422 REFERENCE_INVALID`, one code, no distinction between missing and hidden |
+| Stale signature (`snapshot_sha256` changed) | `422 FORM_SIGNATURE_STALE` |
+| Version retired past grace, revoked, or not published | `422 FORM_VERSION_RETIRED`, `422 FORM_VERSION_REVOKED`, `422 FORM_VERSION_NOT_PUBLISHED` |
+| Optimistic check failure (`If-Match` does not match `row_version`, including a field-level draft conflict) | `409 STALE_VERSION`. A field conflict adds a `conflicts[]` extension member with, per key, the server value and the client value |
+| Illegal state (edit of a submitted revision, locked draft, host slot locked) | `422 FORM_SUBMISSION_LOCKED` |
+| An id in the **path** (or a query string that scopes a read) is missing or hidden | `404 NOT_FOUND`, with no form-specific `*_NOT_FOUND` code (R4) |
+| The caller sees the record but lacks the permission | `403 FORBIDDEN` |
 
-Each `errors[]` entry has `path`, `message` and, as **request FR-6** asks, a machine `code` so the web can attach a localised message. Paths use row ids, not positions: `values.lap_tests.<row_id>.lap_mm`, so a reorder does not move the error. Server messages are safe and contain no internals (Standards §4).
+Each `errors[]` entry has `path`, `message` and, as **request FR-6** asks, a machine `code` so the web can attach a localised message. Paths use row ids, not positions: `values.lap_tests.<rowId>.lap_mm`, so a reorder does not move the error. Server messages are safe and contain no internals (Standards §4).
 
 ### 3.3 Canonical forms
 
@@ -417,8 +436,8 @@ Each `errors[]` entry has `path`, `message` and, as **request FR-6** asks, a mac
 | Numbers | A decimal string matching `^-?[0-9]{1,15}(\.[0-9]{1,6})?$`, at most `scale` decimals, no exponent, no leading `+`, no `-0`. The client accepts Arabic-Indic digits and the Arabic decimal separator when typing and converts them to ASCII before sending, because the web default is Latin digits in both languages (`apps/web/src/i18n/format.ts`). Strings, not JSON numbers, avoid float error (`1.005` times 1000 is not an integer in a double) and make hashes stable. |
 | Basis points | `unit: bp`, `scale: 0`, an integer string. 12.5 percent is `"1250"`. |
 | Dates | `date` is `YYYY-MM-DD` and is never shifted by a time zone. `datetime` is a UTC instant, whole milliseconds. Rendering and entry use Asia/Dubai, which has no daylight saving. |
-| Strings | NFC-normalised, trimmed, no control characters except line breaks. |
-| Hashing | `content_hash` and `answers_hash` are SHA-256 over the JSON Canonicalization Scheme, RFC 8785 (<https://www.rfc-editor.org/rfc/rfc8785>): sorted keys, no insignificant whitespace. Because numbers are strings, there is no number-formatting ambiguity. ADR-0013 D3 already fixes one shared canonicaliser in `packages/contracts` with a test vector. `@pm/forms` must not import `packages/contracts` (contracts imports forms types), so the canonicaliser is **passed in** to the hashing function, and the forms conformance vectors include the ADR-0013 vector to prove both agree (request FR-6). |
+| Strings | NFC-normalised, trimmed, no control characters except line breaks, and **no bidirectional override or isolate characters** (U+202A to U+202E and U+2066 to U+2069) in labels, messages and answers. A label that needs mixed-direction text relies on `dir="auto"` and `<bdi>` in the renderer, never on embedded controls. A string with one is `400 VALIDATION_FAILED` (`BIDI_CONTROL`). Plain right-to-left letters and the implicit marks LRM, RLM and ALM stay allowed. |
+| Hashing | `snapshot_sha256` and `answers_hash` are SHA-256 over the JSON Canonicalization Scheme, RFC 8785 (<https://www.rfc-editor.org/rfc/rfc8785>): sorted keys, no insignificant whitespace. Because numbers are strings, there is no number-formatting ambiguity. ADR-0013 D3 already fixes one shared canonicaliser in `packages/contracts` with a test vector. `@pm/forms` must not import `packages/contracts` (contracts imports forms types), so the canonicaliser is **passed in** to the hashing function, and the forms conformance vectors include the ADR-0013 vector to prove both agree (request FR-6). |
 
 ### 3.4 Shared conformance vectors
 
@@ -446,14 +465,15 @@ PostgreSQL documents the JSONB type and its indexing trade-offs at <https://www.
 | `id`, `tenant_id`, `project_id`, `owner_org_id`, envelope columns | `owner_org_id` is the filling organisation. Composite foreign keys start with `tenant_id` |
 | `definition_id`, `version_id` | The pinned version. Composite foreign key `(tenant_id, version_id)` |
 | `host_type`, `host_id`, `slot` | All null (standalone) or all set (embedded). `CHECK` for that. Unique `(tenant_id, host_type, host_id, slot)` for embedded |
-| `ref` | `FRM-<project>-<seq>`, standalone only, assigned **at submit** through `allocateNumber` (spec 01 numbering rule, design 02 §2.2). Drafts show `DRAFT-<first 8 id chars>` |
+| `client_id` | The client-chosen UUID of a create (offline devices generate it). **Unique per `(tenant_id, created_by, client_id)`**, never a primary key, so a client-chosen value that equals a hidden row of another user cannot collide with it and a create always looks like "new" (the server's own `id` is generated by the server). A replay of the same user's `client_id` is the idempotent replay of ruling R6 |
+| `ref` | `FRM-<project>-<seq>`, standalone only, assigned **at submit** through `NumberingService.allocateNumber` (spec 01 numbering rule, design 02 §2.2, ruling R8). Drafts show `DRAFT-<first 8 id chars>` |
 | `client_ref` | The temporary number an offline device showed (OFF-8), returned with the final number |
 | `status` | `draft`, `submitted`, `in_review`, `returned`, `approved`, `recorded`, `withdrawn` (standalone) or `draft`, `submitted`, `locked` (embedded). `CHECK` list |
 | `current_revision_no` | 0 while the first revision is a draft |
 | `draft_values` | JSONB, the mutable draft answers (null once submitted and until reopened) |
-| `draft_field_rev` | JSONB map from field key (or `key/row_id/field`) to the `row_version` at which it last changed, for field-level merge (section 5.3) |
-| `content_hash` | The hash a signature must carry (section 2.4.5), null until `prepare-signature` |
-| `location_id` | The `primary_location` field's `lbs_node_id`, for filters and My Work, typed and indexed |
+| `draft_field_rev` | JSONB map from field key (or `key/rowId/field`) to the `row_version` at which it last changed, for field-level merge (section 5.3) |
+| `locked_snapshot_sha256`, `locked_row_version` | Set while the draft is locked for signing (section 2.4.5), null otherwise |
+| `location_id` | The `primaryLocation` field's `lbsNodeId`, for filters and My Work, typed and indexed |
 | `submitted_at`, `submitted_by` | Last submit |
 | `row_version` | Optimistic concurrency |
 
@@ -465,12 +485,14 @@ PostgreSQL documents the JSONB type and its indexing trade-offs at <https://www.
 | `version_id` | The version this revision used (a returned form that was rebased can use a newer one) |
 | `answers` | JSONB `{ "schema": 1, "values": {...} }`, validated with mode `submit` |
 | `dsl_schema`, `engine_semver` | The DSL number and the expression-engine version used, so an old revision can always be re-evaluated with the semantics it was written under |
-| `content_hash`, `answers_hash` | Section 2.4.5 and 3.3 |
+| `snapshot_sha256`, `answers_hash` | The digest of the signed snapshot, and of the whole answers document with signature ids (section 2.4.5 and 3.3) |
 | `submitted_by`, `acting_for`, `submitted_at`, `captured_at`, `clock_skew_flag` | Device capture time versus server time. The server time is authoritative |
 
 **`form_answer_index`** (class GRT child, derived, `reportable` fields only): `tenant_id`, `project_id`, `submission_id`, `revision_no`, `definition_id`, `version_id`, `field_key`, `row_id` (nullable), `value_key` (choice option or check value), `value_num` (numeric), `value_date`, `value_ts`, `value_text` (short text only, at most 200 characters, for `searchable` and `reportable` text). Multi-select choices write one row per option. Only the **latest submitted revision** of each submission is indexed. History is read from `form_submission_revision`. Indexes: `(tenant_id, project_id, definition_id, field_key, value_key)`, `(tenant_id, project_id, field_key, value_num) WHERE value_num IS NOT NULL`, `(tenant_id, project_id, field_key, value_date) WHERE value_date IS NOT NULL`, and `(tenant_id, submission_id)` for the foreign key (Standards §8).
 
 The index is written **in the submitting transaction**, in the same statement batch as the revision, so a report never disagrees with the legal record. A rebuild job (`reindex(definition)`) regenerates it from revisions, idempotently, after a change to the index shape.
+
+**Attachments of a submitted revision are locked.** Once a revision exists, the `attachment_link` rows of that revision cannot be unlinked or re-slotted. The attachments module checks a lock flag the forms module sets in the submitting transaction (request FR-2), so a signed or approved record cannot lose its evidence. Adding more attachments to a closed record follows the attachments rules, not this lock.
 
 **Table registry.** Every table above is declared with its class. The GRT children name their parent (`form_submission`) so the restrictive policy checks the parent's grant, which is the registry dependency design 02 §9.3 (D-2) already asks the tenancy slice for. A GRT table needs the deferred constraint trigger that fails the commit when a record has no `originator` grant (Amendment 2), and `form_submission` gets it.
 
@@ -494,11 +516,15 @@ It reads `form_answer_index` joined to `form_submission` **under the caller's RL
 
 **Dashboards.** Spec 01 §9 owns dashboards. Forms provides the port, plus these canned metrics for R1: submissions by status and age, pass rate per `check` field, failed-item counts, and submit-to-approval turnaround. Widgets store a saved aggregate query, never data.
 
+**Contract-scoped forms are not aggregated.** A `commercialScope: contract` form (section 2.4.7) is excluded from `FormsReadPort.aggregate` and from dashboards until the CON policy lands. The test for it is the consultant's dashboard, which must count no contract-scoped rows.
+
 **Performance gate.** The index table grows by (reportable fields) per submission. A 40-item WIR adds about 40 rows, so a tenant with 100,000 WIRs holds about 4 million rows. FS-4 measures the aggregate queries with `EXPLAIN (ANALYZE)` on a seeded dataset with the party policy on (the same gate ADR-0005 Amendment 2 sets), and decides between a covering index and monthly partitions with evidence.
 
 ### 4.4 Search
 
 Each searchable submission registers with the search module (ADR-0016) like any record type: outbox event types plus a projection function returning a `SearchableRecord` (title from the definition title and `ref`, `ref`, status, location path, and the S0 or S1 text of fields flagged `searchable`). **Never indexed:** `check` notes by default, any field of class S2 to S4 (none exist in R1), signatures, attachment ids. Attachment text arrives through the documents pipeline. ADR-0016 puts the policy in the query path, so a hit is shown only if the caller may open the submission.
+
+The search projection of a `contract` form is **not registered** until the CON policy lands (ADR-0016 keeps CON records out of the index and fails a registration that does otherwise).
 
 ### 4.5 When a definition changes
 
@@ -515,7 +541,7 @@ Published versions never change, and a submission keeps the version it used (AC-
 | Remove an option | None. Mark it `retired: true` so old answers stay valid | History stays | Allowed as `retired` only |
 | Change a field's type or an option's meaning | n/a | Would corrupt aggregation | **Rejected at publish.** Use a new key |
 
-**Rebase** is the only migration, and it applies to **drafts**, never to submitted revisions. `POST /v1/form-submissions/{id}/rebase` with a target version copies answers by key where the key and the type match, lists the keys it dropped and the new required fields still empty, and asks the user to confirm. A submitted revision is never rewritten, because the hash, the signatures and the approval pinned it. A **returned** submission opens revision n+1 on the version the cycle uses (embedded forms follow the host's choice, standalone ones follow the engine's per-cycle pinning in ADR-0014 D3), and the user may rebase it before resubmitting. When a version is revoked, rebase is the way out.
+**Rebase** is the only migration, and it applies to **drafts**, never to submitted revisions. `POST /v1/projects/{projectId}/form-submissions/{id}/rebase` with a target version copies answers by key where the key and the type match, lists the keys it dropped and the new required fields still empty, and asks the user to confirm. A submitted revision is never rewritten, because the hash, the signatures and the approval pinned it. A **returned** submission opens revision n+1 on the version the cycle uses (embedded forms follow the host's choice, standalone ones follow the engine's per-cycle pinning in ADR-0014 D3), and the user may rebase it before resubmitting. When a version is revoked, rebase is the way out.
 
 **Data fixes** are new revisions, never edits. An administrator cannot rewrite a submitted answer.
 
@@ -546,35 +572,42 @@ The renderer lives in `apps/web/src/features/forms/` and is a **route-level chun
 
 ### 5.2 Print and PDF
 
-A submission prints through the document-generation service (ADR-0017, in progress on a draft branch). Forms supplies a **typed render model** (resolved labels in the chosen language, formatted values, attachment thumbnails, signature images) and no HTML. The generation service owns escaping, fonts and bidi. This design does not depend on its choices.
+A submission prints through the document-generation service (ADR-0017, PR #60). The print job declares `commercialScope` from the definition, so a `contract` form's rendition is a CON object. Forms supplies a **typed render model** (resolved labels in the chosen language, formatted values, attachment thumbnails, signature images) and no HTML. The generation service owns escaping, fonts and bidi. This design does not depend on its choices.
 
 ### 5.3 Offline and mobile (R2), designed in now
 
 Requirements are OFF-1 to OFF-8 (spec 01 §8.10) and L-041: forms work offline, with queued submission and idempotency. R1 is online-only (spec 04 §13.2 question 4), but R1's API and data model are shaped so R2 adds a transport, not a redesign.
 
-**Definitions cache forever.** A published version is immutable, so `GET /v1/form-versions/{id}` is served with a strong `ETag` (its SHA-256) and `Cache-Control: private, immutable`. The device keeps every version it has pinned. `GET /v1/projects/{projectId}/forms?changed_since=` returns only the small index (key, version id, status, etag) so the device learns about newer, retired and revoked versions (OFF-2).
+**Definitions cache forever.** A published version is immutable, so `GET /v1/form-versions/{id}` is served with a strong `ETag` (its SHA-256) and `Cache-Control: private, immutable`. The device keeps every version it has pinned. `GET /v1/projects/{projectId}/forms?changedSince=` returns only the small index (key, version id, status, etag) so the device learns about newer, retired and revoked versions (OFF-2).
 
 **Compile on the device.** `@pm/forms` runs unchanged in the Expo app, including `resolve()`, so conditional logic, computed values and validation work with no network. `z.config({ jitless: true })` is set at app start. Hermes' behaviour with the validator and the interpreter is **an R2 spike item** (acceptance: the shared conformance vectors pass on a device, and the 5 ms p95 budget holds).
 
 **Drafts and field-level merge (OFF-6).** The API for edits is a patch of **fields**, not the whole document:
 
 ```text
-PATCH /v1/form-submissions/{id}/draft
-If-Match: <row_version>
-{ "base_row_version": 12,
-  "set":   { "cover_ok": {...}, "lap_tests/<row_id>/lap_mm": "480" },
-  "remove": ["lap_tests/<row_id>"] }
+PATCH /v1/projects/{projectId}/form-submissions/{id}/draft
+If-Match: "12"
+{ "set":    { "cover_ok": {...}, "lap_tests/<rowId>/lap_mm": "480" },
+  "remove": ["lap_tests/<rowId>"] }
 ```
 
-The server compares each touched key with `draft_field_rev`. Keys changed since `base_row_version` by someone else conflict, all others merge. A conflict returns `409 FORM_FIELD_CONFLICT` with, per conflicting key, the server value and the client value, so the UI can ask the user to choose (OFF-6: overlapping edits show both values). Rows merge by `row_id`, so two devices adding rows to the same list both keep their rows. **Computed fields are never merged**, they are recomputed.
+The row version the client based its edit on travels **only in `If-Match`** (ruling R2: no version fields in request bodies, responses carry `rowVersion` and an `ETag`). The server compares each touched key with `draft_field_rev`. Keys changed since that version by someone else conflict, all others merge and the response returns the new `rowVersion`. A conflict returns `409 STALE_VERSION` with a `conflicts[]` member that lists, per conflicting key, the server value and the client value, so the UI can ask the user to choose (OFF-6: overlapping edits show both values). Rows merge by `rowId`, so two devices adding rows to the same list both keep their rows. **Computed fields are never merged**, they are recomputed.
 
-**Command queue.** Each offline action is a queued command with a client-generated `Idempotency-Key`: create (the submission `id` is generated on the device, so create is naturally idempotent, ADR-0014 D8 pattern with the key stored in the platform's idempotency table), patch, prepare-signature, submit. Commands replay in order, survive restart and reboot (OFF-3), and report progress and errors (OFF-4). The same key with the same body returns the stored response. The same key with a different body is `422 IDEMPOTENCY_KEY_REUSED`.
+**Command queue.** Each offline action is a queued command with a client-generated `Idempotency-Key`: create, patch, lock, submit. Commands replay in order, survive restart and reboot (OFF-3), and report progress and errors (OFF-4). Idempotency uses the **one platform store** (`docs/api/conventions.md`, PR #71, ruling R6):
 
-**Attachments first.** A photo captured offline is stored locally and the answer holds a placeholder `local:<uuid>`. Upload is chunked and resumable (OFF-5, ADR-0007), and the queue rewrites placeholders to `document_version` ids when `confirm` succeeds. A `submit` command waits for the uploads it references. The server re-checks that every referenced document is `ready`.
+- scope is `(tenant_id, user_id, key)`, where `user_id` is the tenant-scoped user from the session and never the global identity;
+- the fingerprint is the method, the route template and the body hash, and a different fingerprint under the same key is `422 IDEMPOTENCY_KEY_REUSED`;
+- **only 2xx responses are stored and replayed**, so a 4xx is evaluated again on every retry (a draft that failed validation can be fixed and resent under the same key);
+- the order is authenticate, authorise, replay lookup, then state checks;
+- a concurrent duplicate waits on the unique index under a bounded `lock_timeout` and, if that expires, gets `409 IDEMPOTENCY_IN_PROGRESS` with `Retry-After`.
 
-**Signatures offline.** The signature service must be able to create an event offline and have it accepted on sync with its true device time, or `submit` waits until online. That is a request to the U-14 owner (FR-7). Until it is answered, an offline form can be filled and saved but not signed, and the UI says so.
+Create is also made idempotent by the client-chosen `clientId` (section 4.2).
 
-**On sync the server decides.** It re-validates with mode `submit` against the pinned version. A revoked version returns `409 FORM_VERSION_REVOKED` and the app offers **rebase** onto the current version. A retired version still submits within the grace period (30 days, longer than the 7-day offline requirement). If the host record changed while offline, the host guard returns `409 FORM_SUBMISSION_LOCKED` and the user sees the OFF-7 options: discard or copy to a new draft. Numbers are assigned on sync, and the response maps `client_ref` to `ref` (OFF-8). Device capture time is stored beside the server time, and a large difference sets `clock_skew_flag` (default 10 minutes), because a device clock is untrusted evidence (U-18).
+**Attachments first.** A photo captured offline is stored locally and the answer holds a placeholder `local:<uuid>`. Upload is chunked and resumable (OFF-5, ADR-0007), and the queue rewrites placeholders to `document_version` ids when `confirm` succeeds. A `submit` command waits for the uploads it references and for any signature step. The server re-checks that every referenced document is `ready`.
+
+**Signatures offline.** There is **no offline signing in R1 or R2**. A form that needs a signature can be filled and saved offline, and on sync the user locks it and signs with a **fresh step-up online** (section 2.4.5). The queued `submit` waits for that and the UI says so. A signature taken at sync is never created with a device time (device time is metadata only, PR #72).
+
+**On sync the server decides.** It re-validates with mode `submit` against the pinned version. A revoked version returns `422 FORM_VERSION_REVOKED` and the app offers **rebase** onto the current version. A retired version still submits within the grace period (30 days, longer than the 7-day offline requirement). If the host record changed while offline, the host guard returns `422 FORM_SUBMISSION_LOCKED` and the user sees the OFF-7 options: discard or copy to a new draft. Numbers are assigned on sync, and the response maps `client_ref` to `ref` (OFF-8). Device capture time is stored beside the server time, and a large difference sets `clock_skew_flag` (default 10 minutes), because a device clock is untrusted evidence (U-18).
 
 **Local storage** is chosen by the R2 spike ADR (ADR-0004). The requirement from this design is that drafts and queued attachments are encrypted at rest on the device and cleared on sign-out or remote wipe, since a lost phone carries project records.
 
@@ -609,7 +642,7 @@ registerFormHost({
 })
 ```
 
-The host decides whether a slot is editable in the host's current state (for a WIR, the requester's slot locks once the WIR is `Scheduled`, and the inspector may not be the requester: spec 04 R-8 and R-54). It also supplies resource attributes (project, organisation, discipline, location) for the policy call. A denial is `409 FORM_SUBMISSION_LOCKED` when the caller may act but the state forbids it, and `404` when the caller may not know the host exists.
+The host decides whether a slot is editable in the host's current state (for a WIR, the requester's slot locks once the WIR is `Scheduled`, and the inspector may not be the requester: spec 04 R-8 and R-54). It also supplies resource attributes (project, organisation, discipline, location) for the policy call. A denial is `422 FORM_SUBMISSION_LOCKED` when the caller may act but the state forbids it, and `404` when the caller may not know the host exists.
 
 ### 6.2 Workflow binding (ADR-0014)
 
@@ -623,17 +656,17 @@ FormsPort.submitSlot(tx, { hostRef, slot, actor, idempotencyKey })
 
 The WIR's `Draft -> Submitted` transition calls it for the requester slot, `Scheduled -> Inspected` for the inspector slot. If validation fails the host transition fails with `VALIDATION_FAILED` and nothing changes (spec 04 R-7, AC-6). The host stores `revisionId` and `contentHash` with its own record. A host that returns a record to its author calls `FormsPort.reopenSlot(tx, ...)`, which opens revision n+1 from the last answers (a returned WIR becomes `Draft` with its checklist editable again).
 
-**Standalone, no workflow.** `bind.workflow_template_key` absent: submit moves the submission to `recorded`. It is a signed, immutable record with no approval, which is right for many checklists.
+**Standalone, no workflow.** `bind.workflowTemplateKey` absent: submit moves the submission to `recorded`. It is a signed, immutable record with no approval, which is right for many checklists.
 
 **Standalone, with a workflow.** The forms module registers the record type `form_submission` with the engine at boot (`registerRecordType`, ADR-0014 D1) and starts and resubmits through the engine port in the submitting transaction.
 
 | Engine concept | Forms mapping |
 | --- | --- |
 | `templateKey` | The system key `01.form_submission` (a one-step review) by default. A definition may name another key, for example one a tenant cloned and edited with `workflow_template:*`. **Request FR-3** asks the engine to allow tenant-defined keys under a registered record type |
-| `facts` | `form_key`, `form_version`, and the fields the definition lists in `facts`, as flat keys `f_<field key>` with string, number or boolean values, at most 20 facts of at most 64 characters. The engine's `when` conditions can then route on them, for example a high risk rating adds a step. **Request FR-3** also asks for a dynamic-key facts schema |
+| `facts` | `formKey`, `formVersion`, and the fields the definition lists in `facts`, as flat keys `f_<field key>` with string, number or boolean values, at most 20 facts of at most 64 characters. The engine's `when` conditions can then route on them, for example a high risk rating adds a step. **Request FR-3** also asks for a dynamic-key facts schema |
 | Cycle n | Revision n. The revision row is created **before** `start` or `resubmit` and the unique `(submission, revision_no)` keeps the two aligned (design 02 §4.3) |
 | `RecordStateHandler` | Sets `in_review`, `returned`, `approved` and `withdrawn` on the submission inside the engine's transaction. Grants the step's organisation `reviewer`. Idempotent and never calls the engine's write API. It needs `onStepOpened` and `onStepDecided` hooks (design 02 request ER-6) |
-| Decision `form_data` | The decision body of ADR-0014 D1 has an untyped `form_data` and a `signature_event_id`. Forms asks that `form_data` be a **reference to a `form_submission` id** (a reviewer's own checklist, validated by the forms module through `FormsPort.assertSubmitted`) and never a payload, so the engine stays free of module data (Q-9). **Request FR-3.** R1 builds the standalone single-step review only. Reviewer-filled step forms are R2 |
+| Decision `form_data` | The decision body of ADR-0014 D1 has an untyped `form_data` and a `signatureEventId`. Forms asks that `form_data` be a **reference to a `form_submission` id** (a reviewer's own checklist, validated by the forms module through `FormsPort.assertSubmitted`) and never a payload, so the engine stays free of module data (Q-9). **Request FR-3.** R1 builds the standalone single-step review only. Reviewer-filled step forms are R2 |
 | Work items | The engine's `work_item` rows serve the reviewer. The author's returned form appears through the engine's `awaiting_resubmission` ball in court |
 | Facts hygiene | Facts are ids, enums, numbers and booleans, size capped, never free text or personal data (ADR-0014 D1, thin events) |
 
@@ -652,7 +685,7 @@ The audit service records identifiers and hashes only, never answer values (spec
 | `form.version_published` | Publish | Definition and version ids, scope, `derived_from`, document hash |
 | `form.version_retired`, `form.version_revoked` | Retire or revoke | Version id, reason code |
 | `form.submission_created` | First save | Submission id, definition and version ids, host reference |
-| `form.submission_submitted` | Submit | Submission, revision number, `content_hash`, `answers_hash`, version id, actor, `acting_for` |
+| `form.submission_submitted` | Submit | Submission, revision number, `snapshot_sha256`, `answers_hash`, version id, actor, `acting_for` |
 | `form.submission_reopened`, `form.submission_withdrawn` | Return and withdraw | Ids, revision number, actor |
 | `form.draft_rebased` | Rebase | From and to version ids, count of dropped keys |
 | `form.export_requested` | Export | Definition id, filter hash, row count, format, actor |
@@ -680,7 +713,7 @@ A short STRIDE-style threat model for the feature, as Standards §7 requires for
 | ID | Threat | Mitigation | Test |
 | --- | --- | --- | --- |
 | FT-1 | **Script execution through a definition** (an expression, a label, a rule) | No `eval`, `Function`, `vm`, dynamic import or `require` in `@pm/forms`. Closed grammar and function whitelist. Map-based name lookup, so prototype names are unknown names (section 2.5.7). Budgets. Publish-time checks | Hostile corpus, fuzz, source scan, canary on `Object.prototype` |
-| FT-2 | **HTML or script injection through labels, help text, notes, answers** (stored XSS) | Labels and answers are plain text, never parsed as Markdown or HTML. The web renders them as React text nodes. `dangerouslySetInnerHTML`, `innerHTML` and `insertAdjacentHTML` are banned in `features/forms` by ESLint. The strict CSP of Standards §7 applies. The PDF service gets typed data, not markup. Exports neutralise formulas (section 6.5) | A test renders `<img src=x onerror=...>` and `javascript:` strings in every label and answer and asserts they appear as text. Lint rule test |
+| FT-2 | **HTML or script injection through labels, help text, notes, answers** (stored XSS) and **bidi spoofing** | Labels and answers are plain text, never parsed as Markdown or HTML. The web renders them as React text nodes. `dangerouslySetInnerHTML`, `innerHTML` and `insertAdjacentHTML` are banned in `features/forms` by ESLint. The strict CSP of Standards §7 applies. The PDF service gets typed data, not markup. Exports neutralise formulas (section 6.5). **Bidirectional override and isolate characters (U+202A to U+202E, U+2066 to U+2069) are rejected** in labels and answers, so a value cannot visually reorder neighbouring text | A test renders `<img src=x onerror=...>` and `javascript:` strings in every label and answer and asserts they appear as text. A vector with each rejected control. Lint rule test |
 | FT-3 | **Regular-expression denial of service** | No tenant-supplied regular expressions. `format` is a closed set. Our own patterns are anchored, bounded and run after the length check | Pattern table review, adversarial-length tests |
 | FT-4 | **Resource exhaustion**: a huge definition, answer, expression, row count or publish and autosave flood | Limits (section 2.7) and budgets (section 2.5.6), body limit, per-user and per-tenant rate limits, bounded repeater and list sizes, expression step ceilings | Limit tests at the boundary and one past it, a load test of autosave |
 | FT-5 | **Prototype pollution and key smuggling** | `values` is strict, unknown keys fail. Keys `__proto__`, `constructor` and `prototype` are rejected in definitions and in answers. Parsed JSON is copied into `Map`s or null-prototype objects before use, never merged with `Object.assign` or spread into a normal object | Vector with `JSON.parse('{"__proto__":{...}}')`, assert `({}).polluted === undefined` |
@@ -688,12 +721,13 @@ A short STRIDE-style threat model for the feature, as Standards §7 requires for
 | FT-7 | **Weakening a safety checklist by editing the form** | Publish permission, a different publisher for `critical` forms, immutable versions, audit of every publish, revoke with reason, diff view of the two versions in the builder | Four-eyes test, immutability trigger test |
 | FT-8 | **Tampering after submit** | Immutable revisions (no `UPDATE`, no `DELETE`), content and answer hashes, signatures bound to the content hash, hash-chained audit | Trigger tests, hash vectors, signature-stale test |
 | FT-9 | **Spoofed computed or hidden values from a modified client** | The server recomputes computed fields, and rejects values for hidden fields and unknown keys. Server validation is authoritative | Vectors where a tampered client sends wrong computed values |
-| FT-10 | **Replay and duplicate submission** (offline retries, double taps) | `Idempotency-Key` on create, submit and patch, client-generated ids, unique constraints, `STALE_VERSION` | Concurrency test with 20 parallel submits of one key, real PostgreSQL (CI) |
+| FT-10 | **Replay and duplicate submission** (offline retries, double taps) | The platform idempotency store (ruling R6: scope `(tenant_id, user_id, key)`, fingerprint check, 2xx only, bounded wait then `409 IDEMPOTENCY_IN_PROGRESS`), the per-user `clientId` on create, unique constraints, `STALE_VERSION`. A client-chosen id that matches a hidden row looks exactly like a new create | Concurrency test with 20 parallel submits of one key, a colliding `clientId` from another user, real PostgreSQL (CI) |
 | FT-11 | **Formula injection in exports** | Section 6.5 | Payload corpus test on CSV and XLSX output |
-| FT-12 | **Forged signature or signature reuse** | The signature service binds user, record and hash. Submit re-checks hash, signer permission and party, and that the event is unused | Stale, reused and wrong-signer tests |
+| FT-12 | **Forged signature or signature reuse** | Challenge-and-commit (PR #72): the signatures module owns the challenge, step-up and evidence, forms supplies the locked snapshot through `SignableRecordPort.load(recordRef, expectedVersion, actor)`. Submit checks that each signature's subject digest equals the digest of the snapshot it stores, the signer's permission and party, and that the event is unused | Stale, reused and wrong-signer tests, a test that the stored revision equals the signed snapshot byte for byte |
 | FT-13 | **Personal or commercial data in free text** (a user types an Emirates ID into a note) | R1 forms are S0 and S1 only by design. Definitions warn authors in the builder not to ask for identity or wage data. Logs never include answer values. Search indexes only `searchable` fields. A tenant policy and training, not detection, is the control. Detection (pattern scanning) is a later option, not claimed | Log redaction test (values never in logs), search projection test |
 | FT-14 | **Lost or shared device holding offline drafts** (R2) | Encrypted local store, cleared on sign-out and remote wipe, the sign-on rules of ADR-0010 and ADR-0011 | R2 spike acceptance |
 | FT-15 | **Supply chain** | Zero runtime dependencies beyond `zod` in `@pm/forms`. `signature_pad` is loaded lazily and pinned. Lockfile, audit and dependency updates as in Standards §7 | CI audit |
+| FT-16 | **A price leaks through a non-contract form** (L-039, ruling R7) | `commercialScope: none` is the default and the lint rejects money units and money-named fields. A `contract` form lives in CON tables, is excluded from search and aggregates until the CON policy lands, and its events are CON events. Embedded forms inherit the host's class. Free text on a `none` form is the author's responsibility and is called out in the builder | Test that a consultant's dashboard counts no contract-scoped rows, startup test that a mismatched host class fails, lint vectors for money-named fields in English and Arabic |
 
 ## 8. Data model summary, API, events, requests
 
@@ -703,26 +737,29 @@ Resource-oriented, versioned `/v1`, camelCase JSON, paginated lists with a hard 
 
 | Method and path | Purpose | Permission |
 | --- | --- | --- |
-| `GET /v1/form-definitions` | List definitions visible to the caller (tenant and project) | `form_template:view` |
+| `GET /v1/form-definitions` | List tenant-level definitions visible to the caller (tenant-owned configuration, not project-owned) | `form_template:view` |
 | `POST /v1/form-definitions` | Create a definition with its first draft (or clone a system or tenant version) | `form_template:create` |
-| `GET /v1/form-definitions/{id}/draft`, `PUT ...` | Read and replace the draft (`If-Match: row_version`) | `form_template:edit` |
+| `GET /v1/form-definitions/{id}/draft`, `PUT ...` | Read and replace the draft (`If-Match`) | `form_template:edit` |
 | `POST /v1/form-definitions/{id}/lint` | Run the publish checks without publishing | `form_template:edit` |
 | `POST /v1/form-definitions/{id}/versions` | Publish the draft (`Idempotency-Key`) | `form_template:publish` |
 | `POST /v1/form-versions/{id}/retire`, `.../revoke` | Retire or revoke with a reason | `form_template:retire` |
 | `GET /v1/form-versions/{id}` | One immutable version (cacheable, section 5.3) | `form_template:view` |
-| `GET /v1/projects/{projectId}/forms` | Forms a project can use, resolved versions, `changed_since` | `form_template:view` |
-| `POST /v1/projects/{projectId}/form-submissions` | Create a draft (standalone: definition key. Embedded: host ref and slot) | `form_submission:create` |
-| `GET /v1/form-submissions/{id}` | Header, current draft or revision, grants-filtered | `form_submission:view` |
-| `PATCH /v1/form-submissions/{id}/draft` | Field-level patch (section 5.3) | `form_submission:edit` |
-| `POST /v1/form-submissions/{id}/prepare-signature` | Freeze and return `content_hash` | `form_submission:edit` |
-| `POST /v1/form-submissions/{id}/submit` | Submit (`Idempotency-Key`), standalone only. Embedded submit is the host's transition | `form_submission:submit` |
-| `POST /v1/form-submissions/{id}/rebase` | Rebase a draft onto another version | `form_submission:edit` |
-| `POST /v1/form-submissions/{id}/withdraw` | Withdraw | `form_submission:withdraw` |
-| `GET /v1/projects/{projectId}/form-submissions` | Filtered list (definition, status, location, date, typed field filters on `reportable` fields). Keyset pagination | `form_submission:view` |
-| `GET /v1/form-submissions/{id}/revisions` | Revision history | `form_submission:view` |
+| `POST /v1/projects/{projectId}/form-definitions/{id}/overrides` | Create a project override draft from a version | `form_template:create` |
+| `GET /v1/projects/{projectId}/forms` | Forms a project can use, resolved versions, `changedSince` | `form_template:view` |
+| `POST /v1/projects/{projectId}/form-submissions` | Create a draft (body: `definitionKey` for standalone, or `host` and `slot` for embedded, `clientId`, `contractId` for a contract form) | `form_submission:create` |
+| `GET /v1/projects/{projectId}/form-submissions` | Filtered list (definition, status, location, date, typed filters on `reportable` fields). Keyset pagination | `form_submission:view` |
+| `GET /v1/projects/{projectId}/form-submissions/{id}` | Header, current draft or revision, grants-filtered. Response has `rowVersion` and an `ETag` | `form_submission:view` |
+| `PATCH /v1/projects/{projectId}/form-submissions/{id}/draft` | Field-level patch (`If-Match`, section 5.3) | `form_submission:edit` |
+| `POST /v1/projects/{projectId}/form-submissions/{id}/lock`, `.../unlock` | Lock the draft for signing and return the snapshot digest, or unlock (section 2.4.5) | `form_submission:edit` |
+| `POST /v1/projects/{projectId}/form-submissions/{id}/submit` | Submit (`Idempotency-Key`), standalone only. Embedded submit is the host's transition | `form_submission:submit` |
+| `POST /v1/projects/{projectId}/form-submissions/{id}/rebase` | Rebase a draft onto another version | `form_submission:edit` |
+| `POST /v1/projects/{projectId}/form-submissions/{id}/withdraw` | Withdraw | `form_submission:withdraw` |
+| `GET /v1/projects/{projectId}/form-submissions/{id}/revisions` | Revision history | `form_submission:view` |
 | `POST /v1/projects/{projectId}/form-exports` | Start an export job | `form_submission:export` |
 
-Decisions on a routed submission use the engine's endpoints (`POST /v1/workflow/steps/{stepId}/decisions`), not a forms endpoint. The module-facing port (`FormsPort`: `createSlot`, `submitSlot`, `reopenSlot`, `assertSubmitted`, `registerFormHost`) and `FormsReadPort` are TypeScript ports (ADR-0004), not HTTP.
+Request and response JSON is camelCase (`projectId`, `rowVersion`, `lbsNodeId`), database columns are snake_case (ruling R1). Optimistic concurrency uses `If-Match` with `row_version`, never a body field (R2).
+
+Decisions on a routed submission use the engine's endpoint, project-scoped like every project-owned route (ruling R5): `POST /v1/projects/{projectId}/workflow/steps/{stepId}/decisions`. There is no forms decision endpoint. The module-facing port (`FormsPort`: `createSlot`, `submitSlot`, `reopenSlot`, `assertSubmitted`, `registerFormHost`) and `FormsReadPort` are TypeScript ports (ADR-0004), not HTTP.
 
 ### 8.2 Events
 
@@ -730,15 +767,15 @@ Thin, outbox-delivered (ADR-0013: ids and status, S0 and S1 only, at-least-once,
 
 | Working id | Event | Producer | Payload | Consumers |
 | --- | --- | --- | --- | --- |
-| FE-1 | `form_submission.submitted.v1` | forms | `submission_id`, `revision_no`, `definition_key`, `version_id`, `host_ref?`, `slot?`, `project_id`, `location_id?`, declared `facts` | Search projection, dashboards and KPI projections (spec 01 §9, spec 04 §9), notification templates, host modules that listen instead of calling |
-| FE-2 | `form_submission.status_changed.v1` | forms | `submission_id`, `status`, `revision_no` | Same. Fired for `returned`, `approved`, `recorded`, `withdrawn` |
-| FE-3 | `form_version.published.v1` | forms | `definition_key`, `version_id`, `scope`, `project_id?` | Tenant admin notification, search configuration, offline cache hint |
+| FE-1 | `form_submission.submitted.v1` | forms | `submissionId`, `revisionNo`, `definitionKey`, `versionId`, `hostRef?`, `slot?`, `projectId`, `locationId?`, declared `facts`. For a `contract` form it is a **CON event** (`contractId`, no amounts, contract-scoped consumers only, section 2.4.7) | Search projection, dashboards and KPI projections (spec 01 §9, spec 04 §9), the notification planner (ADR-0015, no direct sends), host modules that listen instead of calling |
+| FE-2 | `form_submission.status_changed.v1` | forms | `submissionId`, `status`, `revisionNo` (CON rules as FE-1). Fired for `returned`, `approved`, `recorded`, `withdrawn` | Same |
+| FE-3 | `form_version.published.v1` | forms | `definitionKey`, `versionId`, `scope`, `projectId?` | Tenant admin notification through the planner, search configuration, offline cache hint |
 
 The engine's own events (`workflow.closed` E-01, `workflow.returned` E-72, `workflow.sla_breached` E-02, `work_item.*` E-03) are consumed, not redefined.
 
 ### 8.3 Error codes
 
-Added to the catalogue in `packages/contracts/src/problem.ts` (Standards §5): `FORM_DEFINITION_INVALID`, `FORM_VERSION_NOT_PUBLISHED`, `FORM_VERSION_IMMUTABLE`, `FORM_VERSION_RETIRED`, `FORM_VERSION_REVOKED`, `FORM_SUBMISSION_LOCKED`, `FORM_FIELD_CONFLICT`, `FORM_SIGNATURE_STALE`, `FORM_LIMIT_EXCEEDED`, `FORM_NOT_FOUND`, and the shared `REFERENCE_INVALID`. Reused from ADR-0014: `STALE_VERSION`, `SEGREGATION_OF_DUTIES`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`. Expression errors (`EXPR_*`) appear as field-error codes inside `VALIDATION_FAILED` or `FORM_DEFINITION_INVALID`, never as their own HTTP codes.
+Added to the catalogue in `packages/contracts/src/problem.ts` (Standards §5), all `422` unless stated: `FORM_DEFINITION_INVALID`, `FORM_VERSION_NOT_PUBLISHED`, `FORM_VERSION_IMMUTABLE`, `FORM_VERSION_RETIRED`, `FORM_VERSION_REVOKED`, `FORM_SUBMISSION_LOCKED`, `FORM_SIGNATURE_STALE`, `FORM_LIMIT_EXCEEDED` (`400`, inside `VALIDATION_FAILED`). There is **no** `FORM_NOT_FOUND` and no `FORM_FIELD_CONFLICT`: a path id is `404 NOT_FOUND` and a draft conflict is `409 STALE_VERSION` with `conflicts[]` (rulings R3 and R4). Reused: `REFERENCE_INVALID` (already in `@pm/contracts`), `STALE_VERSION`, `SEGREGATION_OF_DUTIES`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`, `IDEMPOTENCY_IN_PROGRESS` (`409`), `FORBIDDEN`, `NOT_FOUND`.
 
 ### 8.4 Requests to other owners
 
@@ -747,21 +784,22 @@ I cannot edit the specs, the glossary, the integration map or the ADRs. These ar
 | ID | To | Request |
 | --- | --- | --- |
 | FR-1 | Spec 01 §3.3 permission catalogue | Add `form_template:retire`, and `form_submission:edit`, `export`, `withdraw`. State which party types hold them by default |
-| FR-2 | ADR-0007 and spec 01 `attachment_link` | Add a nullable `slot` column (the form field or row) and the role value `form_field`. Expose the document's geotag evidence (EXIF location and time) to forms for `require_geotag` |
-| FR-3 | ADR-0014 owner | (a) Allow tenant-defined template keys under a registered record type. (b) Allow a dynamic facts schema with flat keys: `form_key`, `form_version`, and `f_` followed by a field key. (c) Type decision `form_data` as a `form_submission` id. (d) Hooks `onStepOpened` and `onStepDecided` (design 02's ER-6 covers the hooks) |
+| FR-2 | ADR-0007 and spec 01 `attachment_link` | Add a nullable `slot` column (the form field or row) and the role value `form_field`. Expose the document's geotag evidence (EXIF location and time) to forms for `requireGeotag`. Let a module **lock the links of a submitted revision** against unlinking and re-slotting through a flag set in the submitting transaction |
+| FR-3 | ADR-0014 owner | (a) Allow tenant-defined template keys under a registered record type. (b) Allow a dynamic facts schema with flat keys: `formKey`, `formVersion`, and `f_` followed by a field key. (c) Type decision `form_data` as a `form_submission` id. (d) Hooks `onStepOpened` and `onStepDecided` (design 02's ER-6 covers the hooks) |
 | FR-4 | Integration map | Allocate E-ids for FE-1 to FE-3. Add template key `01.form_submission` to §2, a port row for `FormsPort` and `FormsReadPort`, and the gaps closed by this design (G-12 for forms) |
-| FR-5 | Numbering owner | `FRM-<project>-<seq>` as a standalone submission number, through `allocateNumber` |
+| FR-5 | Numbering owner | `FRM-<project>-<seq>` as a standalone submission number, through `NumberingService.allocateNumber` (ruling R8) |
 | FR-6 | `packages/contracts` | An optional machine `code` on each `errors[]` entry of Problem Details, and the new codes of section 8.3. Export the RFC 8785 canonicaliser so the API can pass it to `@pm/forms` hashing, with the shared test vector |
-| FR-7 | Digital-signatures design (U-14) | A `SignaturePort` with `create(tx, recordRef, versionHash, method, image?)` and `verify`, event creation with a device time offline, and the rule that a signature is bound to the revision's `content_hash` |
+| FR-7 | Digital-signatures design (U-14, PR #72) | Align with the challenge-and-commit model: forms implements `SignableRecordPort.load(recordRef, expectedVersion, actor)` on a **locked** draft and returns the snapshot that submit stores, so the **submit-time snapshot is the signed subject**. The signatures module owns challenges, step-up, evidence and withdrawal of unbound signatures. There is no offline signing in R1: a signature at sync needs a fresh step-up online. Confirm the snapshot schema version and the attachment manifest shape forms returns |
 | FR-8 | Policy service (`@pm/policy`) | Resource attributes for forms (`definition_key`, `slot`, host reference), the host guard hook, and the party ceiling from `audience.parties` |
 | FR-9 | Dashboards and reports owner (U-10) | Consume `FormsReadPort.aggregate` and the canned metrics of section 4.3. Own the export writers and the rules of section 6.5 |
 | FR-10 | Search owner (ADR-0016) | Register `form_submission` with the projection of section 4.4 |
-| FR-11 | Tenancy slice (ADR-0005 Amendment 2) | Registry support for GRT children of a polymorphic parent, and a ruling on question FQ-5 (a TEN table with a nullable `project_id`) |
+| FR-11 | Tenancy slice (ADR-0005 Amendments 2 and 4) | Registry support for GRT and CON children of a polymorphic parent, a **registry exception** for `form_version` (TEN with a nullable `project_id`, readable by SQL across the host tenant's projects) and a ruling on question FQ-5, the CON sibling tables of section 2.2, and registering `form_version`'s status function in the definer list |
 | FR-12 | Spec editors | The spec edits of section 8.5 |
+| FR-13 | Blockers, notifications, document jobs owners (R8) | Forms uses the `Blockers` port (PR #79) if a failed checklist item must appear in the blocker register, the ADR-0015 planner for every notification with no direct sends (PR #59) and ADR-0017 document jobs with `commercialScope` (PR #60). It builds none of them locally |
 
 ### 8.5 Spec edits this design needs
 
-1. **Spec 01 §8.7.** Move conditional logic (`visible_when`, `required_when`, `rules`) and basic computed fields to R1, or confirm that R1 forms are static plus the N/A-reason rule. Add the field types of section 2.4.2, the answer and hash rules, the S0 and S1 restriction, and the embedded and standalone shapes. (Question FQ-1.)
+1. **Spec 01 §8.7.** Move conditional logic (`visibleWhen`, `requiredWhen`, `rules`) and basic computed fields to R1, or confirm that R1 forms are static plus the N/A-reason rule. Add the field types of section 2.4.2, the answer and hash rules, the S0 and S1 restriction, and the embedded and standalone shapes. (Question FQ-1.)
 2. **Spec 01 §4.2.** Add `form_version`, `form_submission_revision` and `form_answer_index`, and the `slot` on `attachment_link`.
 3. **Spec 01 §3.3.** FR-1.
 4. **Spec 04 §13.2 question 1** is answered by this design: the R1 forms builder supports conditional logic, mandatory items, per-item results, signatures and photos (section 1.2). Spec 04 §3.4's organisation-owned checklist templates move to R2 (question FQ-5).
@@ -791,10 +829,10 @@ Slices are small PRs, each under about 400 changed lines of non-generated code w
 | Slice | Delivers | Depends on | Tests |
 | --- | --- | --- | --- |
 | **FS-1** `@pm/forms` DSL | Package scaffold, DSL Zod schema, limits, key and lineage rules, bilingual text rule, publish lint (without expressions), dependency-cruiser and ESLint guards | none | Golden valid and invalid definitions, one test per lint rule, boundary tests at each limit and one past, property tests on key patterns |
-| **FS-2** Expression engine | Tokenizer, Pratt parser, type checker, interpreter, budgets, dependency graph and cycle check | FS-1 | The proof of concept's suite grown into the real one: hostile corpus, fuzz with fixed seeds, source scan, determinism property, budget tests, null-semantics vectors, a performance test that fails above the budget, mutation testing of the semantics |
+| **FS-2** Expression engine | Tokenizer, Pratt parser, type checker, interpreter, budgets, dependency graph and cycle check | FS-1 | **The proof of concept lands first, as the opening commit of the slice** (the `expr` module and the 9-test suite as written), then grows into the real suite: hostile corpus, fuzz with fixed seeds, source scan, determinism property, budget tests, null-semantics vectors, a performance test that fails above the budget, mutation testing of the semantics |
 | **FS-3** Compile, resolve, validate, hash | Zod leaf compile, `resolve`, `validate` (draft and submit), canonical forms, JCS hashing, JSON Schema export, shared conformance vectors | FS-1, FS-2 | Vector suite, property tests (resolve is idempotent, computed fields are stable, hidden fields reject values), a pollution test, `z.toJSONSchema` snapshot |
 | **FS-4** Storage and definitions API | Migrations (`form_definition`, `form_version_draft`, `form_version`, counters), RLS and registry, publish, retire, revoke, resolution order, immutability trigger, seeding job, audit, contracts and OpenAPI | FS-1, FS-3, tenancy and audit slices | RLS fitness and cross-tenant tests, immutability trigger tests, concurrent publish yields gap-free numbers (real PostgreSQL), lineage rejection, four-eyes test, AC-45 |
-| **FS-5** Submissions API | `form_submission`, `form_submission_revision`, `form_answer_index`, create, patch with field merge, prepare-signature, submit, rebase, idempotency, references (attachments, pins, signatures), index writes, audit, events, numbering | FS-4, attachments slice, signature port, outbox | Field-merge and conflict tests, 20 parallel identical-key submits, revision append-only trigger test, index equals a rebuild from revisions, `REFERENCE_INVALID` and cross-party tests, hash and stale-signature tests, a failing audit write aborts the submit |
+| **FS-5** Submissions API | `form_submission`, `form_submission_revision`, `form_answer_index`, create, patch with field merge, lock, submit, rebase, idempotency, references (attachments, pins, signatures), index writes, audit, events, numbering | FS-4, attachments slice, signature port, outbox | Field-merge and conflict tests (`If-Match` only, `409 STALE_VERSION` with `conflicts[]`), a colliding `clientId` from another user, idempotency tests for 2xx-only replay and `IDEMPOTENCY_IN_PROGRESS`, lock and signing tests with a stub `SignableRecordPort`, 20 parallel identical-key submits, revision append-only trigger test, index equals a rebuild from revisions, `REFERENCE_INVALID` and cross-party tests, hash and stale-signature tests, a failing audit write aborts the submit |
 | **FS-6** Web renderer | `features/forms` renderer, all field types, error summary, repeat sections, RTL, lazy signature pad, loading, empty and error states, i18n strings | FS-3, the web frame and UI kit | Component tests, axe checks in the existing Playwright setup, keyboard-only E2E, Arabic and English rendering with the `<bdi>` cases, bundle budget check, input latency on a 500-field form, the shared vectors |
 | **FS-7** Builder | List editor, bilingual label editor, expression helper, live preview, lint on save, version diff | FS-4, FS-6 | E2E: author, preview, publish, fill, submit. Lint messages shown in both languages |
 | **FS-8** Embedding and workflow | `registerFormHost`, `FormsPort`, standalone `01.form_submission` registration and state handler, grants, seeded WIR, MIR and PTW checklists, first host (WIR) end to end | FS-5, ADR-0014 engine slices, spec 04 WIR slice | Host-guard tests, WIR submit with an incomplete checklist fails (AC-6), returned WIR opens revision 2 with revision 1 intact, maker-checker through the engine |
@@ -803,16 +841,19 @@ Slices are small PRs, each under about 400 changed lines of non-generated code w
 
 **New acceptance criteria proposed for spec 01 §12 (FB-AC):**
 
-1. **FB-AC-1** Given a published version 1 with a `visible_when` rule hiding a field, when a client sends a value for the hidden field, then the request fails with `VALIDATION_FAILED` (`FIELD_HIDDEN`) and nothing is saved.
+1. **FB-AC-1** Given a published version 1 with a `visibleWhen` rule hiding a field, when a client sends a value for the hidden field, then the request fails with `VALIDATION_FAILED` (`FIELD_HIDDEN`) and nothing is saved.
 2. **FB-AC-2** Given a `computed` field, when a client sends a different value, then the stored value is the server's.
-3. **FB-AC-3** Given a signed draft, when any non-signature answer changes, then all signatures are cleared, and submitting with a stale signature fails with `FORM_SIGNATURE_STALE`.
-4. **FB-AC-4** Given two devices editing different fields of one draft, then both edits are kept. Given both editing the same field, then `FORM_FIELD_CONFLICT` returns both values.
-5. **FB-AC-5** Given 20 parallel submits with one `Idempotency-Key`, then exactly one revision exists and all 20 responses are identical.
+3. **FB-AC-3** Given a draft locked for signing, when anyone patches it, then the patch fails with `FORM_SUBMISSION_LOCKED`. Given a signature over the locked snapshot, when submit stores the revision, then the stored answers equal the signed snapshot byte for byte. Given a signature whose subject digest differs, then submit fails with `FORM_SIGNATURE_STALE`. Unlocking withdraws the unbound signatures.
+4. **FB-AC-4** Given two devices editing different fields of one draft, then both edits are kept. Given both editing the same field, then `409 STALE_VERSION` returns both values in `conflicts[]`.
+5. **FB-AC-5** Given 20 parallel submits with one `Idempotency-Key`, then exactly one revision exists, and the others get the stored 2xx response or `409 IDEMPOTENCY_IN_PROGRESS` with `Retry-After`. Given the same key with a different body, then `422 IDEMPOTENCY_KEY_REUSED`. Given a first attempt that failed with a 4xx, then the retry is evaluated again.
 6. **FB-AC-6** Given a submission pinned to version 1 and a version 2 that renames a field label, then the submission renders and exports with version 1's labels, and reports aggregate by key across both.
 7. **FB-AC-7** Given an expression containing `constructor.constructor('return process')()`, when an author publishes, then publish fails with `FORM_DEFINITION_INVALID` and no version is created.
 8. **FB-AC-8** Given a text answer `=HYPERLINK("http://x","y")`, when exported to CSV and XLSX, then the CSV cell starts with a single quote and the XLSX cell has no formula element.
 9. **FB-AC-9** Given a revoked version and a draft pinned to it, when the user submits, then the result is `FORM_VERSION_REVOKED`, and rebase onto the current version keeps the answers whose keys and types match and lists the rest.
 10. **FB-AC-10** Given a subcontractor, when it requests a dashboard aggregate over a form, then only submissions it may see are counted.
+11. **FB-AC-11** Given a `contract` form and a consultant who is not a member of the contract, when the consultant lists submissions, searches, or opens a dashboard, then no row of that form is returned or counted, and the events of that form are not delivered to non-contract consumers.
+12. **FB-AC-12** Given a label or an answer containing U+202E, when it is saved, then the request fails with `VALIDATION_FAILED` (`BIDI_CONTROL`).
+13. **FB-AC-13** Given a client-chosen `clientId` that equals another user's create, then the response is identical to a fresh create and neither user sees the other's submission.
 
 ## 10. Open questions
 
@@ -820,7 +861,7 @@ Slices are small PRs, each under about 400 changed lines of non-generated code w
 
 | ID | Question | Recommendation |
 | --- | --- | --- |
-| FQ-1 | Spec 01 §8.7 puts conditional logic and calculated fields in R2, but spec 04 R-7 and §13.2 need conditions in R1. Does R1 ship `visible_when`, `required_when`, `rules` and `computed`? | Ship conditions and rules in R1 (one engine, needed for N/A reasons). Computed fields share the engine, so ship them too unless the leader prefers a smaller pilot. Edit spec 01 §8.7 either way |
+| FQ-1 | Spec 01 §8.7 puts conditional logic and calculated fields in R2, but spec 04 R-7 and §13.2 need conditions in R1. Does R1 ship `visibleWhen`, `requiredWhen`, `rules` and `computed`? | Ship conditions and rules in R1 (one engine, needed for N/A reasons). Computed fields share the engine, so ship them too unless the leader prefers a smaller pilot. Edit spec 01 §8.7 either way |
 | FQ-2 | Should R1 forms be allowed to hold S2 to S4 fields? | No. Reject at publish until an ADR defines field encryption, masking and view logging |
 | FQ-3 | Four-eyes on publishing `critical` forms: a different publisher from the last editor, or a workflow approval of the publish itself? | Different publisher in R1, a workflow publish approval later if tenants ask |
 | FQ-4 | What happens to tenants that forked a system form when a new system version ships? | Show "update available" with a version diff. Never merge. Confirm |
@@ -836,7 +877,7 @@ Slices are small PRs, each under about 400 changed lines of non-generated code w
 Repository documents:
 
 - `docs/product/UPGRADES.md` (U-01 to U-14), `docs/product/modules/01-platform-core.md` (§3.3, §3.5, §4.2, §8.7, §8.9, §8.10, R-23 to R-25, AC-43 to AC-45), `docs/product/modules/04-quality-hse-and-handover.md` (§2.1, §4.1, §5.2, §5.5, §5.8, §6.1 to §6.4, §13.2), `docs/product/INTEGRATION_MAP.md` (§1, §2, E-01 to E-72), `docs/product/GLOSSARY.md` (form template and submission).
-- `docs/decisions/0004`, `0005` (and Amendments 1 to 3 in PR #42), `0007`, `0013`, ADR-0014 (PR #43), ADR-0016 (draft branch `claude/p3-adr-0016-search`), design 02 (draft branch `claude/p4-design-document-control`) for the table conventions this design follows.
+- `docs/decisions/0004`, `0005` (and Amendments 1 to 3 in PR #42), `0007`, `0013`, ADR-0014 (PR #43), ADR-0016 (draft branch `claude/p3-adr-0016-search`), the digital-signatures design (PR #72), `docs/api/conventions.md` (PR #71), ADR-0005 Amendment 4 (PR #62), ADR-0017 (PR #60), the Blockers design (PR #79), design 02 (draft branch `claude/p4-design-document-control`) for the table conventions this design follows.
 - `packages/contracts/src/problem.ts`, `apps/web/src/i18n/format.ts`, `apps/web/package.json`, `apps/web/scripts/check-physical-direction.mjs`.
 
 External sources, checked on 2026-12-07:
