@@ -214,11 +214,11 @@ Every non-success response from a domain route is `application/problem+json` (RF
 | `instance` | string | The request path without the query string. Use `requestId` (next row), not `instance`, to find the exact occurrence in the logs |
 | `code` | string | The stable `SCREAMING_SNAKE_CASE` code of section 6.3. **The only member clients branch on** |
 | `requestId` | string | Equals the `X-Request-Id` response header (Standards §5) |
-| `errors` | array | Present only for `VALIDATION_FAILED`: `{ path, code, message }` per failing field |
+| `errors` | array | Present for `VALIDATION_FAILED`, and for the 422 codes that section 6.3 marks as carrying it (for example `TEMPLATE_INVALID` and `PRE_SUBMISSION_CHECK_FAILED`): `{ path, code, message }` per failing item |
 | `params` | object | Optional. Machine-readable, rule-specific values, for example `{ "currentRowVersion": 8 }` or `{ "openCount": 3 }`. Values are strings, numbers or booleans; keys are camelCase; **no free text, no hidden ids, no personal data**. Never localised |
 | Registered extensions | | `acr` and `maxAge` on `STEP_UP_REQUIRED` (ADR-0011). A new extension member is added to `problemDetailsSchema` first |
 
-Field errors: `path` is the dot-separated path in the request (`items.3.quantity`, `""` for the whole body, `cursor` or `filter[status]` for query parts). `code` is a stable field-level code (`REQUIRED`, `TOO_SMALL`, `TOO_BIG`, `INVALID_FORMAT`, `INVALID_ENUM_VALUE`, `UNKNOWN_KEY`, `INVALID_TYPE`, `CURSOR_INVALID`), mapped from the Zod issue code so clients can localise and highlight without parsing `message`. `message` is localised and safe.
+Field errors: `path` is the dot-separated path in the request (`items.3.quantity`, `""` for the whole body, `cursor` or `filter[status]` for query parts). `code` is a stable field-level code (`REQUIRED`, `TOO_SMALL`, `TOO_BIG`, `INVALID_FORMAT`, `INVALID_ENUM_VALUE`, `UNKNOWN_KEY`, `INVALID_TYPE`, `CURSOR_INVALID`), mapped from the Zod issue code so clients can localise and highlight without parsing `message`. `message` is localised and safe. A 422 code that carries `errors[]` lists its own item codes in section 6.3 (for example `TITLE_BLOCK_FIELD_MISSING` under `PRE_SUBMISSION_CHECK_FAILED`). They follow the same rules: stable, `SCREAMING_SNAKE_CASE`, and never free text.
 
 ### 6.2 Business-rule failures: one specific code per rule
 
