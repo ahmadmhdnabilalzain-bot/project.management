@@ -43,6 +43,13 @@
       "when": 1796670634161,
       "tag": "0005_attachments",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796676498816,
+      "tag": "0006_record_number_counter",
+      "breakpoints": true
     }
   ]
 }
