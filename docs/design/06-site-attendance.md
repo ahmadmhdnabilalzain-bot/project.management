@@ -1,0 +1,615 @@
+# Design 06: Site attendance from devices, R1
+
+- **Status:** Draft for leader review
+- **Implements:** ledger L-053 ("attendance that is linked into devices they have on site. make sure its also built"), `docs/design/RULINGS.md` §6 "Device attendance" (on the leader branch until PR #114 merges), and ADR-0010 Amendment 1. It turns the target design of ADR-0010 D1 to D5 into R1 tables, routes, jobs and tests. R1 sign-off item 36.
+- **Reads with:** ADR-0010 (D1 to D5 and Amendment 1); spec 06 §4.1 (`attendance_device`, `attendance_event`, `worker`, `deployment`), R-5, R-10, R-51 to R-62, AC-12, AC-40, AC-41 and AC-44 to AC-57; spec 04 R-32 and R-33; spec 01 §10 (ingest) and OFF-9 (clock skew); ADR-0005 Amendments 2 and 4 (classes TEN, WSH, GRT, PRV; the grant functions); ADR-0013 (outbox); ADR-0015 (planner); ADR-0017 (document jobs); ADR-0018 (observability); `docs/api/conventions.md`; `docs/design/staff-and-company-documents.md` (`project_person`, `person_site_status`, the threshold of 5); `docs/design/03-meetings-and-daily-logs.md` (manpower lines).
+- **Binding inputs:** L-026, L-032, L-040, L-046, L-053 and the leader rulings of `docs/design/RULINGS.md` (R1 to R10 and §6).
+- **Parallel work:** a code worker builds slice 1 (registry, enrolment and signed ingest) from ADR-0010 as it stands. Section 12 lists every shape in this design that goes beyond the ADR, marked **(Δ)**, so that worker can reconcile.
+
+This is a technical design, not a spec or an ADR. It changes no catalogue and no integration map. Everything it needs from them is in section 14. No permission, event or error code is used as if it already existed: new ones are marked **(requested)** or **(new)**.
+
+## 0. Decisions in one page
+
+| # | Decision | Why |
+| --- | --- | --- |
+| AD-1 | One module `attendance` in `apps/api/src/modules/attendance/`, split into `devices`, `enrolment`, `ingest`, `adapters`, `kiosk`, `presence`, `review` and `imports`. One public `index.ts` (Std §2). Spec 06's `workforce` module owns the registry entity, and this module implements it. | One owner for the device path |
+| AD-2 | **Two steps on ingest.** The verifier checks the credential and writes a row to `attendance_inbox`. A `SECURITY DEFINER` function then applies the batch to `attendance_events`. Neither the API role nor the adapters write events directly. | Replays are idempotent in the inbox. A bug in a route cannot forge an event |
+| AD-3 | **Events are class GRT with two grantees**: the organisation that owns the device (`originator`) and the worker's employer (`addressee`), written through the platform grant function. Review decisions are a GRT sibling. The registry, the settings and the headcount projection are WSH. Credentials and the inbox are readable by no party. The vendor mapping and the imports are PRV, readable only by the device owner. | Leader ruling §6. Rows with a named worker are personal data |
+| AD-4 | **Headcounts for everyone else.** A viewer who is neither the device owner nor the employer reads `attendance_headcount` (WSH): a per-employer count for an employer with at least 5 people on the project. All smaller employers fold into one pooled row, shown only if it holds at least 5. The threshold is the staff-documents rule, tenant-configurable upward only. | Same rule as `org_status_count`. Small cells leak a person's presence |
+| AD-5 | **No biometric data and no money.** No table here has a template, image, embedding, raw sample or amount column. A fitness test enforces both. Payroll reads attendance later through its own CON or PRV records. | A3 of the amendment. R7 and R9 |
+| AD-6 | **Enrolment needs two people.** A device is created `pending` with a one-time code, and a different user activates it through a definer function that checks the separation. Tenants cannot turn it off for biometric, face, turnstile or kiosk devices. | D1, spec 06 R-54 |
+| AD-7 | **The R1 kiosk is an installable web route in kiosk mode** with a non-extractable WebCrypto key pair in IndexedDB. Its registry credential class is `managed_web` **(Δ)**. A key held by a browser is weaker than a hardware-attested one, and the registry says so. | A1 and A6 of the amendment |
+| AD-8 | **Offline buffer and replay.** The kiosk signs each event at capture, queues it in IndexedDB (cap 10,000, refuses visibly when full), and uploads in order in batches of at most 200. Replay is idempotent on (`device_id`, `device_seq`). | D4, A4 |
+| AD-9 | **No attendance day in R1.** Presence, muster, late and absent are computed on read from confirmed events. `attendance_day`, timesheets and payroll stay R3. | RULINGS §6, spec 06 R-51 |
+| AD-10 | **Unverified never counts.** An unverified event is excluded from presence counts, the muster, manpower and headcounts until a reviewer confirms it. It is shown in its own "pending review" bucket. | Spec 06 R-51 |
+| AD-11 | **The muster counts only `device_verified` and `attended_qr`.** A card or an unattended QR proves possession, so it never makes a worker "accounted for". | D3, spec 06 R-56 |
+| AD-12 | **Manpower reaches the daily log through a port**, `AttendanceManpower.get`, and a draft line carries `source = attendance_derived`. The reporting organisation can edit it. | Design 03 reserved this field for R3. It is pulled to R1 |
+| AD-13 | **Errors follow R1 to R6.** `409` only for `STALE_VERSION`, `STEP_NOT_OPEN` and `IDEMPOTENCY_IN_PROGRESS`. Every other business rule is `422` with its own code. A hidden path id is `404 NOT_FOUND`, a hidden body id is `422 REFERENCE_INVALID`, a refused separation-of-duties check is `403 FORBIDDEN`. Devices get a generic `401` and the reason goes to the audit log. | RULINGS §4, D5 |
+| AD-14 | **The demo simulator posts through the real ingest route** with synthetic device keys, only under `DEPLOYMENT_PROFILE=demo`. | A5 of the amendment |
+
+## 1. Scope
+
+### 1.1 In scope for R1
+
+| Capability | Source | Section |
+| --- | --- | --- |
+| Device registry for the kinds `kiosk`, `qr_scanner`, `handheld`, `biometric`, `face`, `turnstile` and `card_reader`, with a location and an owner organisation | Spec 06 §4.1 | 2.4 |
+| Enrolment with a one-time code and two-person activation, credential rotation, revocation within 60 seconds, "report lost" | D1, R-54, R-55 | 3 |
+| Signed ingest over HTTP for managed web kiosks (signature tier) and vendor terminals (HMAC tier), with a quarantine path for revoked devices | D1, A2 | 4, 7 |
+| Pull mode for an edge gateway or a vendor API, a CSV import with a batch co-sign, and the adapter port | A2 | 5 |
+| Events with idempotency, skew flag, derived assurance and the review queue | A4, R-51 to R-56 | 2.5, 6 |
+| The kiosk route: clock in or out, toolbox talk and induction sign-on, offline buffer, authorisation list | D3, D4 | 8 |
+| Live on-site list, muster list, late and absent views, per-employer headcounts, manpower for the daily log and the dashboards | L-053, RULINGS §6 | 9 |
+| Audit events, metrics, notifications, retention | D5, ADR-0018, ADR-0015 | 10, 11 |
+| The demo story and the simulator | A5 | 13 |
+
+### 1.2 Deferred or owned elsewhere
+
+| Item | Where |
+| --- | --- |
+| `attendance_day`, `time_allocation`, timesheets, overtime, payroll, WPS | Spec 06, R3 |
+| Weighbridge, GPS, vehicle and visitor gate passes, the Emirates ID reader | Spec 06 R3 and later |
+| A brand-specific vendor adapter | Added per client behind the same port |
+| Native Android or iOS kiosk with hardware key attestation | A later release (revisit trigger of the amendment) |
+| Worker photos at the kiosk | Not in R1 (question AQ-3) |
+| Biometric lawful basis under the PDPL | UNVERIFIED, spec 06 Q-L7. This design stores no biometric data |
+
+### 1.3 Non-goals
+
+- The platform never matches a face or a fingerprint, and it never stores one.
+- A kiosk never takes a hazard, incident or defect report (R-57).
+- A worker never signs from a personal phone (R-58).
+- A party other than the device owner and the employer never sees a named event.
+
+## 2. Data model
+
+### 2.1 Conventions that apply to every table below
+
+- **Tenancy.** Every table has `tenant_id uuid NOT NULL` and, except `device_credentials`, `project_id uuid NOT NULL`. Row-level security is `ENABLE` plus `FORCE`. Each table has one class in the registry (R9). Policies never use `OR`. The participant, organisation and project come from the `app.*` settings the request context sets once per transaction. Modules never set them.
+- **Names.** Columns are `snake_case`. JSON is `camelCase` (R1). Enumerations are `text` with a `CHECK`.
+- **Envelope.** `id uuid`, `created_at`, `created_by` (null for a device or a job), `row_version integer NOT NULL DEFAULT 1` where a row is edited. Concurrency uses `If-Match` and `rowVersion` (R2).
+- **Composite foreign keys** carry `(tenant_id, project_id, id)`.
+- **No biometric column and no money column.** The fitness test of section 11 fails the build if a column or an ingest schema field is named like a template, image, embedding, fingerprint, face, iris, wage, rate or amount.
+- **Time.** `timestamptz` in UTC. A local day is the Asia/Dubai calendar day. `device_time` is stored as received and never rewritten.
+- **Append-only.** `attendance_events`, `attendance_event_decisions` and `attendance_inbox` take no `UPDATE` or `DELETE` from any role except the retention job (section 11), and a trigger blocks them for everyone else.
+
+### 2.2 Table classes
+
+| Table | Class | Who reads | Who writes |
+| --- | --- | --- | --- |
+| `attendance_settings` | WSH | Every project party | `attendance_device:manage` holders, through the route |
+| `attendance_devices` | WSH | Every project party (no secret, no worker) | Route for name and location. Status columns only through the definer functions |
+| `device_credentials` (spec 01) | TEN, policy `TO pm_ingest` only | The verifier | The enrolment and rotation definers |
+| `attendance_inbox` | TEN, policy `TO pm_ingest` and `TO pm_attendance_def` only | The apply function | The verifier |
+| `attendance_events` | GRT | The device owner and the employer, by grant | The apply function only |
+| `attendance_event_decisions` | GRT (sibling of the events, same two grantees) | Same | The review definer |
+| `attendance_headcount` | WSH | Every project party | The apply function only |
+| `attendance_device_worker_map` | PRV (owner = the device owner) | The device owner | `attendance_device:manage` holders |
+| `attendance_imports` | PRV (owner = the device owner) | The device owner | The import route and the co-sign definer |
+| `attendance_auth_list_issues` | WSH | Every project party (metadata only, no list content) | The list builder job |
+
+`attendance_review_queue_view` and `attendance_event_state_view` are `security_invoker` views over the tables above. They are not tables and have no class.
+
+Two points follow from R9. First, a derived row never moves to a table of another class: the headcount is WSH and holds counts only, and the named events stay GRT. Second, an event holds no amount, so no CON sibling exists.
+
+### 2.3 Roles
+
+| Role | Kind | Holds |
+| --- | --- | --- |
+| `pm_app` | Request role | `SELECT` on the WSH and GRT tables above. `INSERT` and `UPDATE` on `attendance_settings` and on the non-status columns of `attendance_devices`. `EXECUTE` on the definer functions. Nothing on `device_credentials`, `attendance_inbox` or the vendor secret columns |
+| `pm_ingest` | `NOLOGIN`, used with `SET LOCAL ROLE` by the verifier | `SELECT` on `device_credentials` and `attendance_devices`. `INSERT` on `attendance_inbox`. Policies carry only the tenant and project predicate read from the transaction |
+| `pm_attendance_def` | `NOLOGIN`, owner of the definer functions | The grants each function needs, and one policy `TO pm_attendance_def` per table with the tenant and project predicate only (the ADR-0016 condition h pattern) |
+| `pm_attendance_pull` | Registered job role | Pull-mode polling (section 5.2) |
+| `pm_attendance_authlist` | Registered job role | Builds authorisation lists (section 8.4) |
+| `pm_attendance_retention` | Registered job role | The retention purge (section 11) |
+| `pm_attendance_demo` | Registered job role, demo profile only | The simulator (section 13) |
+
+Each definer function pins `search_path`, revokes `EXECUTE` from `PUBLIC`, takes no tenant argument, is listed in the fitness registry and has mutation tests (R10).
+
+### 2.4 Devices and settings (WSH)
+
+#### `attendance_devices`
+
+| Column | Notes |
+| --- | --- |
+| `id`, `tenant_id`, `project_id`, `ref` | `DEV-<project>-<seq>` through `NumberingService.allocateNumber` |
+| `kind` | `kiosk`, `qr_scanner`, `handheld`, `biometric`, `face`, `turnstile`, `card_reader` (the last is **(Δ)**: spec 06 lists six kinds) |
+| `vendor`, `model`, `serial_no` | Free entry, not searched |
+| `location_id` | The gate or zone (spec 01 location tree) |
+| `owner_org_id` **(Δ)** | The organisation that runs the device. It is the `originator` grantee of every event. Defaults to the enroller's organisation. Must be a contractor-side party or the host |
+| `mode` **(Δ)** | `unattended` or `attended` |
+| `credential_class` | `managed_web` **(Δ)**, `managed`, `vendor_hmac`, `vendor_pull` **(Δ)** |
+| `status` | `pending`, `active`, `revoked`, `lost` |
+| `enrolled_by`, `approved_by`, `activated_at`, `revoked_at`, `revoked_reason` | `approved_by` differs from `enrolled_by` (a `CHECK` and the definer) |
+| `last_seq` **(Δ)** | Highest `device_seq` accepted, for gap detection |
+| `last_seen_at`, `auth_list_synced_at`, `app_version` | From the heartbeat |
+| `is_simulated` **(Δ)** | True only for demo devices the simulator drives. A production configuration validator refuses a tenant that holds one |
+| `row_version` | |
+
+Unique `(tenant_id, project_id, serial_no)` where `serial_no` is not null. A device cannot move: relocating is revoke and re-enrol (D1).
+
+#### `attendance_settings` (one row per project) **(Δ)**
+
+`shift_start_local time`, `late_grace_minutes int`, `absent_after_minutes int`, `max_skew_seconds int` (product default 300), `auth_list_max_age_minutes int` (product default 240, spec 06 R-5), `velocity_window_minutes int`, `debounce_seconds int` (default 60, R-10), `headcount_threshold int` (default 5, tenant-configurable upward only, a `CHECK` of at least 5), `heartbeat_missed_minutes int` (default 15), `event_buffer_cap int` (default 10000). Every default is a product default, not a legal value. None of them holds a wage.
+
+### 2.5 Events (GRT)
+
+#### `attendance_events`
+
+| Column | Notes |
+| --- | --- |
+| `id`, `tenant_id`, `project_id`, `ref` | `ATT-<project>-<seq>` |
+| `device_id`, `device_seq bigint` **(Δ)** | Unique `(tenant_id, project_id, device_id, device_seq)`: the idempotency key (A4) |
+| `worker_id` | Composite foreign key to spec 06 `worker`. Null when the reference could not be resolved (reason `WORKER_UNMAPPED`) |
+| `employer_org_id`, `device_owner_org_id` **(Δ)** | Copied at write time from the worker's `project_person` row and from the device. They are the two grantees |
+| `direction` | `in` or `out` |
+| `verification_method` | `device_verified`, `card`, `qr`, `manual` |
+| `assurance` | `device_verified`, `attended_qr`, `unattended_qr`, `vendor_asserted`, derived by the apply function (A4). `presenter_asserted` never appears here |
+| `source` | `kiosk`, `terminal`, `adapter_push`, `adapter_pull`, `csv_import`, `manual` |
+| `verification` | `verified`, `unverified` |
+| `unverified_reason` | `LIST_STALE`, `LATE_FROM_REVOKED_DEVICE`, `WORKER_NOT_DEPLOYED`, `WORKER_UNMAPPED`, `VELOCITY_FLAG`, `CLOCK_SKEW`, `SEQ_GAP`, `IMPORT_PENDING_COSIGN`, `MANUAL_PENDING_COSIGN` |
+| `verification_hint` | `would_pass` or `would_fail:<reason code>` (D4), set on sync |
+| `device_time`, `received_at`, `skew_ms`, `clock_skew` | `device_time` as sent. `received_at` by the server. `skew_ms` is the batch skew (A4) |
+| `debounced` | True for the later of two same-direction events inside the debounce window |
+| `confidence numeric(4,3) NULL` | Vendor match confidence, 0 to 1 |
+| `batch_id`, `import_id NULL` | Link to the upload batch and the CSV import |
+| `cosigned_by NULL` | Required for `source = manual` and for an event of an imported batch |
+| `created_at` | |
+
+Indexes: `(tenant_id, project_id, worker_id, device_time)`, `(tenant_id, project_id, device_id, device_seq)` unique, and a partial `(tenant_id, project_id, received_at) WHERE verification = 'unverified'` for the review queue. There is no `raw_ref` and no payload column: the signed canonical bytes live only in the inbox and are purged with it (section 11).
+
+#### `attendance_event_decisions` (GRT)
+
+`event_id`, `decision` (`confirmed`, `rejected`), `reason`, `decided_by`, `decided_at`, `bulk_id NULL`, `hint_at_decision`. Insert-only. The same two grantees as the event. The **effective state** of an event is `attendance_event_state_view`: its own `verification`, overridden by its latest decision. A rejected event never counts.
+
+#### Grants
+
+The apply function writes two `record_party_grant` rows per event through the platform grant function (ADR-0005 Amendment 2, called `grantRecordParty` here, the exact name belongs to the tenancy slice): `record_type = 'attendance_event'`, the device owner as `originator` and the employer as `addressee`. If both are one organisation, the second insert is skipped. A decision gets the same two grants with `record_type = 'attendance_event_decision'`. Nothing else writes these grants, and a participant removed from the project loses them in the same transaction.
+
+```sql
+-- GRT policy for attendance_events (SELECT only; pm_app holds no write grant)
+CREATE POLICY party_isolation ON attendance_events
+  AS RESTRICTIVE FOR SELECT TO pm_app
+  USING (
+        tenant_id  = nullif(current_setting('app.tenant_id',  true), '')::uuid
+    AND project_id = nullif(current_setting('app.project_id', true), '')::uuid
+    AND EXISTS (
+          SELECT 1 FROM record_party_grant g
+           WHERE g.tenant_id   = attendance_events.tenant_id
+             AND g.project_id  = attendance_events.project_id
+             AND g.record_type = 'attendance_event'
+             AND g.record_id   = attendance_events.id
+             AND g.org_id      = nullif(current_setting('app.party_org_id', true), '')::uuid)
+  );
+
+-- The apply function's own role sees only the tenant and project
+CREATE POLICY apply_scope ON attendance_events
+  AS PERMISSIVE FOR INSERT TO pm_attendance_def
+  WITH CHECK (
+        tenant_id  = nullif(current_setting('app.tenant_id',  true), '')::uuid
+    AND project_id = nullif(current_setting('app.project_id', true), '')::uuid);
+```
+
+### 2.6 The headcount projection (WSH)
+
+#### `attendance_headcount`
+
+`id`, `tenant_id`, `project_id`, `day date`, `employer_org_id uuid NULL`, `is_pool boolean`, `on_site_count int`, `present_today_count int`, `total_deployed int`, `computed_at`. It names nobody. **Rule:** a row exists for an employer only if that employer has at least `headcount_threshold` workers deployed on the project. All smaller employers fold into one pooled row (`employer_org_id` null, `is_pool` true, labelled "other employers"), shown only if the pool holds at least the threshold. Counts use only effective-verified events. The apply function recomputes the rows of the affected employer and of the pool in the same transaction as each batch. No other code writes it. The device owner and the employer do not read it for their own workers: they read the named views of section 9.
+
+### 2.7 The minimal worker deployment record
+
+Spec 06's `deployment` is the **`project_person`** roster of the staff-documents design (its question T-4, answered the way that design proposes): `worker_id`, `project_id`, `employer_org_id`, `from_date`, `to_date`, `status` (`planned`, `active`, `ended`). Attendance reads it, and writes nothing to it. A worker is "deployed" when a row is `active` on the project for the event date. This design adds no `deployment` table. A zone-level location is not part of R1 (spec 06 §4.1 edit). The identity-light `worker` core (name, employer, trade, status; no wage, no identifier) is pulled to R1 by the staff-documents design, and attendance needs nothing else of it.
+
+### 2.8 Vendor mapping and imports (PRV)
+
+- **`attendance_device_worker_map`**: `device_id`, `external_person_id` (the terminal's own person or badge number), `worker_id`, `mapped_by`. Unique `(tenant_id, device_id, external_person_id)`. Owner organisation is the device owner. A terminal that cannot hold the platform's worker handle sends its own id, and this table resolves it. An unmapped id is stored unverified with `WORKER_UNMAPPED`.
+- **`attendance_imports`**: `id`, `device_id`, `file_hash` (unique per device), `row_count`, `uploaded_by`, `status` (`pending_cosign`, `approved`, `rejected`), `cosigned_by`, `column_mapping_id`. Owner organisation is the device owner.
+
+## 3. Enrolment, activation, rotation and revocation
+
+### 3.1 Enrolment flow
+
+1. A user with `attendance_device:manage` creates the device (`POST /attendance/devices`). It is `pending`. The response shows a one-time enrolment code, valid 15 minutes. Only `SHA-256(code)` and the expiry are stored on `device_credentials`.
+2. The person at the device opens `/kiosk/enrol`, enters the code, and the browser generates an ECDSA P-256 key pair with `extractable: false` and stores it in IndexedDB. The device calls `POST /attendance/enrol` with the code and the public key. The route is rate-limited per source IP and per code. A wrong or expired code is `422 ENROLMENT_CODE_INVALID` **(new)** with one uniform body for both cases.
+3. The device stays `pending`. A different user holding `attendance_device:approve` calls `POST /attendance/devices/{id}/approve`. The definer `attendance_activate_device` refuses when `app.user_id = enrolled_by` (`403 FORBIDDEN`, audited) and refuses a device whose enrolment has not arrived (`422 DEVICE_NOT_ENROLLED` **(new)**). It sets `status = active` and writes `device.activated` with both users.
+4. A vendor terminal on the HMAC tier gets a per-device secret shown **once**, at creation, encrypted under the environment's KMS key (ADR-0010 D1). A terminal in pull mode gets its vendor connection secret stored the same way and readable only by `pm_attendance_pull`. A CSV-only terminal needs no credential, only a registry row and a column mapping.
+
+### 3.2 States
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending: create
+    pending --> active: enrolled, then approved by a different user
+    pending --> revoked: cancelled
+    active --> revoked: revoke
+    active --> lost: report lost
+    lost --> revoked: confirm
+    revoked --> [*]
+```
+
+### 3.3 Rotation, revocation and loss
+
+- **Rotation.** A managed web key rotates every 12 months or on demand. The device signs a rotation request with the old key and the new public key. Both keys verify for 7 days. An HMAC secret rotates with a 24-hour dual-valid window. The registry owner is warned 30 days ahead (`device.key_expiring`).
+- **Revocation.** `POST /attendance/devices/{id}/revoke` sets `revoked` through the definer `attendance_revoke_device`. The verifier reads the credential state with a cache of at most 30 seconds, so the effect is within 60 seconds (R-55). A revoked device may call only `POST /attendance/quarantine-ingest`. Every other device route returns `403 DEVICE_REVOKED` **(new)**.
+- **Report lost.** Sets `lost` and revokes at once. The kiosk wipes its local queue's key material and its cached list when it next contacts the server and learns the state. Until then the cache stays encrypted under a non-extractable key.
+- **Heartbeat.** `device.heartbeat_missed` fires when a device has been silent for `heartbeat_missed_minutes` during site hours. The registry owner is notified through the planner.
+
+## 4. Signed ingest
+
+### 4.1 Verification order
+
+1. **Authenticate.** The verifier reads `keyid`, resolves the credential by `device_id`, and checks the state (`active`, or revoked for the quarantine route only). A failure is a generic `401` with a request id. The reason (`DEVICE_UNKNOWN`, `SIGNATURE_INVALID`, `REPLAY_DETECTED`, `CLOCK_SKEW`) goes to `device.auth_failed` in the audit log (D5).
+2. **Signature.** Managed web: RFC 9421 over `@method`, `@target-uri` and `content-digest`, with `created` within ±5 minutes, a `nonce` kept for 10 minutes, `alg=ecdsa-p256-sha256` and a fixed `tag`. WebCrypto already returns the raw `r||s` form, so the DER conversion of D1 applies only to native clients. HMAC tier: a MAC over device id, `seq`, timestamp and nonce, with the secret decrypted for at most 5 minutes.
+3. **Resolve tenant, project and location** from the credential. The `projectId` in the path must equal the device's project, otherwise `404 NOT_FOUND`. The body never names a tenant.
+4. **Scope.** A device credential can do only these things: ingest and quarantine-ingest, send a heartbeat, rotate its key, and read its authorisation list and the open toolbox-talk sessions of its own location.
+5. **Replay and state.** The idempotency check is the unique key on the inbox (A4), not the request `Idempotency-Key`. A device event batch has no `Idempotency-Key` header. This is a deviation from R6 for device routes: the inbox key is the idempotency store (question AQ-4).
+6. **Write the inbox rows** (one per event), then call `attendance_apply_batch(batchId)`.
+
+### 4.2 The apply function
+
+`attendance_apply_batch` runs as `pm_attendance_def` in the same transaction and, for each inbox row in `device_seq` order:
+
+1. Computes the batch skew (`sentAtDeviceTime - received_at`) and sets `clock_skew` if it exceeds `max_skew_seconds`.
+2. Detects a gap or reuse of `device_seq` against `last_seq`: a gap stores the event flagged `SEQ_GAP`, and a reuse with a different payload is `422 SEQUENCE_REUSED` **(new)** and is audited.
+3. Resolves the worker from the handle or from `attendance_device_worker_map`, and the employer from the worker's active `project_person` row. An unresolved reference is unverified with `WORKER_UNMAPPED`. A resolved worker with no active deployment is unverified with `WORKER_NOT_DEPLOYED`.
+4. Derives `assurance` (A4).
+5. Sets `verification`: `unverified` with the first matching reason from `LIST_STALE` (the device reported a list older than `auth_list_max_age_minutes`, or an unknown age), `LATE_FROM_REVOKED_DEVICE`, `CLOCK_SKEW`, `SEQ_GAP`, `VELOCITY_FLAG`, or a pending co-sign. Otherwise `verified`. The skew and velocity flags never reject an event.
+6. Marks `debounced` against the worker's previous same-direction event inside `debounce_seconds`.
+7. On sync after a stale list, attaches `verification_hint` (`would_pass` or `would_fail:<reason>`) from the worker's `person_site_status` as of the event time. The event stays unverified until a person decides (D4). Nothing is auto-promoted.
+8. Inserts the event, writes the two grants and the audit event, and refreshes `attendance_headcount` for the employer and the pool.
+
+Every event is accepted or stored with a reason. **No event is dropped silently.** A duplicate returns the stored result.
+
+## 5. Adapters and imports
+
+### 5.1 The port
+
+```ts
+// apps/api/src/modules/attendance/adapters/attendance-device-adapter.port.ts
+export interface NormalisedAttendanceEvent {
+  readonly deviceId: string;
+  readonly deviceSeq: bigint;
+  readonly workerRef: string;            // platform handle, or the terminal's own person id
+  readonly deviceTime: string;           // ISO 8601 UTC
+  readonly direction: 'in' | 'out';
+  readonly verificationMethod: 'device_verified' | 'card' | 'qr' | 'manual';
+  readonly confidence?: number;          // 0..1, optional
+  readonly listState?: 'fresh' | 'stale'; // managed devices only (D4)
+}
+
+export interface AttendanceDeviceAdapter {
+  readonly key: string;                  // 'generic-push', 'csv', 'pull:<vendor>'
+  // Turns a vendor payload into normalised events. Pure: no I/O, no table access.
+  normalise(payload: unknown, device: RegisteredDevice): readonly NormalisedAttendanceEvent[];
+}
+```
+
+`normalise` is pure. The `AttendanceIngest` service owns credentials, idempotency, skew, assurance and writes. An adapter has no way to set `verification`, `assurance` or a flag. A contract test per adapter feeds it a recorded vendor payload and asserts the normalised events.
+
+### 5.2 Push mode
+
+The generic push protocol is the ingest route of section 4 with the HMAC tier. It is documented as a public contract (`docs/api/attendance-push.md`, written in slice 5): the batch shape, the MAC input, the response codes and a worked example for a terminal or gateway integrator. A brand-specific adapter for a client's terminal is a small `normalise` function behind the same route.
+
+### 5.3 Pull mode
+
+A registered job role `pm_attendance_pull` runs a job per active `vendor_pull` device, every minute by default (`attendance.pull_interval_seconds`, product default). It calls the gateway or vendor API with the stored connection secret, passes the vendor cursor, normalises the records, and submits them to `AttendanceIngest` as `source = adapter_pull`. The cursor is stored with the device. A failed pull never loses a record: the cursor moves only after a successful apply. A device with no successful pull for `heartbeat_missed_minutes` raises `device.heartbeat_missed`.
+
+### 5.4 CSV import
+
+`POST /attendance/imports` takes `text/csv` (at most 2 MB) and a `columnMappingId` for a device. The mapping names the columns for the terminal's person id, record number (used as `device_seq`), time, direction and optional confidence, with a time zone and a date format. The route validates every row before storing any (`422 IMPORT_MAPPING_INVALID` **(new)** with `params.row`), refuses a file whose hash was imported for the device (`422 IMPORT_DUPLICATE_FILE` **(new)**), and creates an `attendance_imports` row `pending_cosign` with events `unverified` (`IMPORT_PENDING_COSIGN`). A different user holding `attendance_event:approve` co-signs the batch (`POST /attendance/imports/{id}/cosign`), and the definer marks the events `verified` with `assurance = vendor_asserted`. The importer can never co-sign (`403 FORBIDDEN`). A rejected batch rejects all its events.
+
+## 6. The review queue
+
+The queue is `attendance_review_queue_view`: events whose effective state is `unverified`, grouped by reason, oldest first, with the `verification_hint`. A reviewer holds `attendance_review:decide` (R-52).
+
+- A decision on `LATE_FROM_REVOKED_DEVICE` needs a security supervisor who is not the device's enroller.
+- A bulk decision is allowed only for `LIST_STALE` events whose hint is `would_pass` (R-52).
+- An item ages on a 3 working day SLA (product default) and then escalates through the ADR-0015 planner. The queue publishes a My Work item through E-03.
+- Each decision writes `attendance.review_decided` and an `attendance_event_decisions` row with its two grants. Confirming a `CLOCK_SKEW` event keeps its device time.
+- Unverified events never feed headcounts, presence, muster or manpower until confirmed (AD-10).
+
+## 7. API
+
+### 7.1 Conventions
+
+Base path `/v1/projects/{projectId}` for every route (R5). `camelCase` JSON, RFC 9457 Problem Details with `code` and `requestId`, contracts in `packages/contracts` with `defineRoute`. A path id that is missing or hidden is `404 NOT_FOUND`. A body id is `422 REFERENCE_INVALID`. Edits need `If-Match` (R2). Staff routes honour `Idempotency-Key` (R6). Device routes use the inbox key. Lists are cursor-paged. A device response never carries a worker name outside the authorisation list.
+
+### 7.2 Device-facing routes
+
+Paths omit the prefix. The caller is a device credential, not a user.
+
+| Method and path | Credential | Success | Problem codes |
+| --- | --- | --- | --- |
+| `POST /attendance/enrol` | One-time code | 201 with the device id and state `pending` | `ENROLMENT_CODE_INVALID`, `VALIDATION_FAILED`, `RATE_LIMITED` |
+| `POST /attendance/ingest` | Device signature or HMAC | 200 with one result per event (`accepted`, `duplicate`, `unverified` with its reason) | `VALIDATION_FAILED`, `SEQUENCE_REUSED`, `DEVICE_REVOKED`, `RATE_LIMITED`, generic `UNAUTHORIZED` |
+| `POST /attendance/quarantine-ingest` | A revoked or lost device | 200 with every event stored `unverified`, reason `LATE_FROM_REVOKED_DEVICE` | `VALIDATION_FAILED`, `RATE_LIMITED`, generic `UNAUTHORIZED` |
+| `POST /attendance/heartbeat` | Device | 200 with `serverTime`, device state and `settingsVersion` | `DEVICE_REVOKED`, generic `UNAUTHORIZED` |
+| `GET /attendance/devices/{deviceId}/authorisation-list` | Device | 200 with the list of section 8.4. `Cache-Control: no-store` | `NOT_FOUND`, `DEVICE_REVOKED` |
+| `GET /attendance/devices/{deviceId}/open-sessions` | Device | 200 with the open toolbox-talk and induction sessions at the device's location | `NOT_FOUND`, `DEVICE_REVOKED` |
+| `POST /attendance/devices/{deviceId}/rotate-key` | Device (old key) | 200 | `SIGNATURE_INVALID` via generic `UNAUTHORIZED` |
+
+The ingest body is `{ batchId, sentAtDeviceTime, events: [NormalisedEvent...] }` with at most 200 events and 16 KB per event. The schema is strict: an unknown key is `400 VALIDATION_FAILED`.
+
+### 7.3 Staff routes
+
+| Method and path | Permission | Success | Problem codes |
+| --- | --- | --- | --- |
+| `GET /attendance/devices`, `GET /attendance/devices/{deviceId}` | `attendance_device:view` | 200 | `NOT_FOUND` |
+| `POST /attendance/devices` | `attendance_device:manage` | 201 with the one-time code | `REFERENCE_INVALID`, `VALIDATION_FAILED`, `DEVICE_KIND_UNSUPPORTED` **(new)** |
+| `PATCH /attendance/devices/{deviceId}` | `attendance_device:manage` | 200 (name, location only while `pending`) | `STALE_VERSION`, `DEVICE_STATE_INVALID` **(new)** |
+| `POST /attendance/devices/{deviceId}/enrolment-code` | `attendance_device:manage` | 200 with a fresh code | `DEVICE_STATE_INVALID` |
+| `POST /attendance/devices/{deviceId}/approve` | `attendance_device:approve` | 200 `active` | `FORBIDDEN` (enroller), `DEVICE_NOT_ENROLLED`, `DEVICE_STATE_INVALID` |
+| `POST /attendance/devices/{deviceId}/revoke`, `.../report-lost` | `attendance_device:manage` | 200 | `DEVICE_STATE_INVALID`, `STALE_VERSION` |
+| `GET`, `PUT /attendance/devices/{deviceId}/worker-map` | `attendance_device:view`, `attendance_device:manage` | 200 | `REFERENCE_INVALID`, `VALIDATION_FAILED` |
+| `GET`, `PUT /attendance/settings` | `attendance_device:view`, `attendance_device:manage` | 200 | `STALE_VERSION`, `VALIDATION_FAILED` (a threshold below 5) |
+| `GET /attendance/events` | `attendance_event:view` | 200 page of named events the caller's organisation is granted | `VALIDATION_FAILED` |
+| `GET /attendance/presence` | `attendance_event:view` | 200 live on-site list (section 9.1) | |
+| `GET /attendance/muster` | `attendance_event:view` | 200 muster list (section 9.2) | |
+| `GET /attendance/late`, `GET /attendance/absent` | `attendance_event:view` | 200 (section 9.3) | |
+| `GET /attendance/headcount` | `attendance_headcount:view` **(requested)** | 200 per-employer counts with the threshold rule | |
+| `GET /attendance/manpower` | `attendance_event:view` | 200 headcount by trade for a date (section 9.5) | `VALIDATION_FAILED` |
+| `GET /attendance/review-queue` | `attendance_review:view` | 200 | |
+| `POST /attendance/review-queue/decisions` | `attendance_review:decide` | 200 with the decisions | `FORBIDDEN` (the supervisor rule), `ATTENDANCE_BULK_NOT_ALLOWED` **(new)**, `REFERENCE_INVALID` |
+| `POST /attendance/events` | `attendance_event:create` | 201 a manual event, `unverified` until co-signed | `REFERENCE_INVALID`, `VALIDATION_FAILED`, `ATTENDANCE_EVENT_IN_FUTURE` **(new)** |
+| `POST /attendance/events/{eventId}/cosign` | `attendance_event:approve` | 200 | `FORBIDDEN` (creator), `NOT_FOUND` |
+| `POST /attendance/imports` | `attendance_event:create` | 201 `pending_cosign` | `IMPORT_MAPPING_INVALID`, `IMPORT_DUPLICATE_FILE`, `VALIDATION_FAILED` |
+| `POST /attendance/imports/{importId}/cosign`, `.../reject` | `attendance_event:approve` | 200 | `FORBIDDEN` (uploader), `NOT_FOUND` |
+| `POST /attendance/muster/export` | `attendance_event:view` | 202 with a document job (ADR-0017) | `RATE_LIMITED` |
+
+### 7.4 Error codes
+
+All new codes use the `SCREAMING_SNAKE_CASE` form and each has one owner, this module (`docs/api/conventions.md` §6.3): `ENROLMENT_CODE_INVALID` (422), `DEVICE_NOT_ENROLLED` (422), `DEVICE_STATE_INVALID` (422), `DEVICE_KIND_UNSUPPORTED` (422), `DEVICE_REVOKED` (403), `SEQUENCE_REUSED` (422), `IMPORT_MAPPING_INVALID` (422), `IMPORT_DUPLICATE_FILE` (422), `ATTENDANCE_BULK_NOT_ALLOWED` (422), `ATTENDANCE_EVENT_IN_FUTURE` (422). None is a 409.
+
+## 8. The R1 kiosk: an installable web route
+
+### 8.1 Route and install
+
+The kiosk is the web route `/kiosk` of `apps/web`. It is a progressive web app with a manifest (`display: fullscreen`) and a service worker that caches the application shell only, never an API response, a list or a queue. The tablet is locked to it by the operating system (Android screen pinning, or iPad Guided Access), described in the site runbook. A browser tab that is not enrolled shows only the enrolment screen. The route needs no login in `unattended` mode. In `attended` mode a staff member signs in on the device first (section 8.2).
+
+### 8.2 Screens
+
+| Screen | Behaviour |
+| --- | --- |
+| Enrol | Enter the one-time code. The key pair is generated here (non-extractable). Shows `pending` until a second person approves |
+| Scan | The camera reads the gate-card QR (D2). A worker can never be looked up by typing a name or number (R-57). Each scan makes one event |
+| Result | A masked form: short display name, trade, employer, a pass or fail verdict in colour **and** an icon, and for a failure the document type, for example "visa expired". Never an ID number, date, document image, wage or phone. Clears after 5 seconds (product default). No photo in R1 (question AQ-3) |
+| Sessions | The open toolbox-talk and induction sessions of this device's location. A signature is accepted only while the session is open, at this location, for a worker deployed on the project (spec 04 R-32) |
+| Status | The buffer count, the list age, a stale-list warning and a clear message when the buffer is full. The device refuses a scan with a visible message and never drops an event |
+
+In `attended` mode every scan shows the name, trade and employer to the signed-in staff member, who taps **Confirm**. The event then carries `assurance = attended_qr`. Without a photo this is a weaker check than ADR-0010 D3 describes, and the registry says so (question AQ-3).
+
+### 8.3 Local storage
+
+IndexedDB holds four stores: `keys` (the non-extractable ECDSA P-256 pair, and a non-extractable AES-GCM key for the cache), `queue` (signed events, in capture order), `list` (the encrypted authorisation list and its metadata) and `counter` (the `device_seq`). The device stores only SHA-256 hashes of card tokens mapped to worker handles, never a raw token (D2). Each event is signed at capture over device id, `device_seq`, handle, direction, `device_time`, method and `listState`, so an event stays provable after a long offline spell.
+
+The sequence counter is written in the same IndexedDB transaction as the queued event. A heartbeat returns the server's `lastSeq`, and the kiosk raises its counter to at least that value, so a cleared browser store cannot restart a sequence. A device whose store was cleared and that cannot recover its key must re-enrol.
+
+### 8.4 The authorisation list
+
+`GET /attendance/devices/{deviceId}/authorisation-list` is the one scoped read a device credential has (ST-12). The job role `pm_attendance_authlist` builds it from the active `project_person` rows of the project and their `person_site_status` and induction state, through a policy `TO pm_attendance_authlist` with the tenant and project predicate. Per worker the list holds:
+
+| Field | Notes |
+| --- | --- |
+| `workerHandle` | Opaque: `HMAC-SHA256(per-project key, worker id)`, 16 bytes, base64url. Never an Emirates ID, passport number or worker id |
+| `verdict` | `pass`, `caution` or `fail`, from the status (`cleared`, `conditional`, `blocked`). A `caution` or `fail` carries a `reasonType` (a document type label), never a date or number |
+| `displayName`, `trade`, `employerName` | Short display strings. No photo in R1 |
+
+The response carries `issuedAt` and a `listVersion`, and a row in `attendance_auth_list_issues` records the issue (counts only). The kiosk encrypts the list under its AES-GCM key. **Staleness** is the monotonic time since receipt (`performance.now()` from the receipt within one page lifetime). After a page reload or a reboot the age is unknown and counts as stale until the next sync (R-5). When the age exceeds `auth_list_max_age_minutes` the screen warns, and every event is stored with `listState = stale`, which the server turns into `unverified` with `LIST_STALE`. Whether a physical gate admits or denies on a stale list is a site policy outside this design (ADR-0010 D4).
+
+### 8.5 Upload and replay
+
+The kiosk uploads when online, oldest first, in batches of at most 200, each batch signed (RFC 9421) with `sentAtDeviceTime`. It deletes from the queue only events the server answered `accepted`, `duplicate` or `unverified`, never on a network error. On `DEVICE_REVOKED` it switches the remaining queue to `quarantine-ingest`. A `429` is retried with the `Retry-After` delay and jitter. The queue cap is `event_buffer_cap`.
+
+## 9. Presence, muster, late, absent and manpower
+
+All views are computed on read from effective-verified events (AD-9, AD-10). The **effective time** of an event is its `device_time`. The effective status of an event is its own `verification`, overridden by its latest decision. A `debounced` event does not change presence.
+
+### 9.1 Live on-site list
+
+`GET /attendance/presence`. A worker is **on site** when the last effective-verified, non-debounced event of the Asia/Dubai day is `in`. The list shows worker display name, trade, employer, gate, time in and an assurance badge. A separate **pending review** bucket counts the unverified events by reason and is never added to the on-site count. Visibility is the grant: the device owner sees every worker its devices recorded, and an employer sees its own workers. No other party gets this route's rows (RLS returns none).
+
+```sql
+-- sketch: the last verified event per worker today, as the caller sees it (GRT policy applies)
+SELECT DISTINCT ON (worker_id) worker_id, direction, device_time, device_id, assurance
+  FROM attendance_event_state_view
+ WHERE tenant_id = $1 AND project_id = $2
+   AND effective_status = 'verified' AND NOT debounced
+   AND device_time >= $3 AND device_time < $4
+ ORDER BY worker_id, device_time DESC;
+```
+
+### 9.2 Muster list
+
+`GET /attendance/muster`. The muster is the on-site list limited to workers whose last event has `assurance` in (`device_verified`, `attended_qr`). Those are **accounted for**. A worker whose last event is `unattended_qr` or `vendor_asserted` is shown in a separate "present, low assurance, not counted" list, because a card or a QR proves possession, not identity (D3, R-56). The muster groups by employer so a supervisor can call each company. `POST /attendance/muster/export` makes a PDF through an ADR-0017 document job. The gate console can hold a snapshot for a power cut (question AQ-2).
+
+### 9.3 Late and absent
+
+Late and absent are measured against `attendance_settings` and the working-day calendar of spec 01 (the calendar is rule-pack data, not code).
+
+- **Late:** the worker's first effective-verified `in` of the day is later than `shift_start_local + late_grace_minutes`.
+- **Absent:** the worker is `active` on `project_person` for the day, the day is a working day, and there is no effective-verified `in` by `shift_start_local + absent_after_minutes`. Leave and rest-day status arrive with attendance days in R3, so R1 shows "no event", not a reason.
+
+An employer sees its own workers. The device owner sees every worker deployed on the project, because it runs the gate. Both views are built by a definer function that applies this rule, since an absent worker has no event row to grant. The thresholds are product defaults, not legal values.
+
+### 9.4 Headcount for every other party
+
+`GET /attendance/headcount` reads `attendance_headcount` (section 2.6). A consultant, the developer or another contractor sees "on site now" and "present today" per employer with at least the threshold of people, and one pooled "other employers" row if the pool holds at least the threshold. A viewer who is neither the device owner nor the employer reads no named event at all.
+
+### 9.5 Manpower for the daily log
+
+The port `AttendanceManpower.get(projectId, date, reportingOrgId)` returns, per trade, the count of distinct workers of the reporting organisation with an effective-verified `in` on that date. The daily-log editor (design 03) calls it and pre-fills `dsr_manpower_lines` with `source = attendance_derived`. The reporting organisation can override a figure, and the override is flagged. A main contractor that owns the gate can request each subcontractor's counts separately, because it is the device owner. Hours need first-in and last-out per day, which is the R3 attendance day, so R1 reports headcount only, as design 03 does today.
+
+### 9.6 Dashboards and reports
+
+Inputs to the dashboards design: "on site now" and "present today" (headcount rows, so safe for every party), "late today" and "absent today" (own organisation or device owner), "review queue depth" (device owner), and "devices offline" (registry, every party). Reports: the muster PDF, and the weekly extract for the meeting agenda through port P-06 (counts only, filtered to what the viewer may see).
+
+## 10. Audit, metrics, notifications and logs
+
+### 10.1 Audit events
+
+One vocabulary from ADR-0010 D5, written to `audit_event` with identifiers and hashes only: `device.enrol_requested`, `device.enrol_approved`, `device.activated`, `device.key_rotated`, `device.secret_rotated`, `device.revoked`, `device.lost_reported`, `device.wipe_acked`, `device.auth_failed` (sampled over a rate), `device.heartbeat_missed`, `device.heartbeat_recovered`, `attendance.event_accepted`, `attendance.event_unverified`, `attendance.event_rejected`, `attendance.review_decided`, `attendance.import_created`, `attendance.import_cosigned`, `kiosk.tbt_signed`, `kiosk.induction_signed`, `kiosk.lookup_denied`. Every entry carries `request_id`, `tenant_id`, `project_id`, `actor_kind` (`user`, `device`, `adapter`, `worker_via_device`), `device_id`, an opaque `worker_ref` (never a name), `outcome`, `reason_code`, `server_ts` and `device_ts`. A refused separation-of-duties check is audited with both user ids.
+
+### 10.2 Metrics with explicit attribute keys (ADR-0018)
+
+Every key is listed here and nowhere else may a new one appear. There is no device id, tenant id, worker id or employer id attribute (cardinality, ADR-0018 O5).
+
+| Metric | Type | Attributes (closed lists) |
+| --- | --- | --- |
+| `pm.attendance.ingest.events` | counter | `pm.attendance.outcome` (`accepted`, `duplicate`, `unverified`, `rejected`), `pm.attendance.reason` (the reason codes of section 2.5 and `none`), `pm.attendance.credential_class` |
+| `pm.attendance.ingest.batch.size` | histogram | `pm.attendance.credential_class` |
+| `pm.attendance.ingest.duration` | histogram, ms | `pm.attendance.credential_class` |
+| `pm.attendance.ingest.replay_lag` | histogram, seconds | `pm.attendance.credential_class` (receive time minus device time) |
+| `pm.attendance.skew` | histogram, seconds | `pm.attendance.credential_class` |
+| `pm.attendance.auth_failed` | counter | `pm.attendance.auth_reason` (`device_unknown`, `signature_invalid`, `replay_detected`, `clock_skew`, `device_revoked`) |
+| `pm.attendance.review.queue_depth` | gauge | `pm.attendance.reason` |
+| `pm.attendance.review.age` | histogram, hours | `pm.attendance.reason` |
+| `pm.attendance.devices` | gauge | `pm.attendance.device_status`, `pm.attendance.credential_class` |
+| `pm.attendance.devices.silent` | gauge | `pm.attendance.credential_class` |
+| `pm.attendance.pull.records` | counter | `pm.attendance.outcome` |
+| `pm.attendance.import.rows` | counter | `pm.attendance.outcome` |
+
+Service levels (product defaults, not contracts): p95 ingest of a 200-event batch under 500 ms, and review-queue age over the 3 working day SLA raises an alert to the device owner.
+
+### 10.3 Notifications
+
+Through the ADR-0015 planner only: `attendance.review_overdue` (the reviewers), `device.heartbeat_missed` and `device.heartbeat_recovered` (the registry owner), `device.key_expiring` (30 days ahead), `attendance.import_pending_cosign` (holders of `attendance_event:approve`), `device.pending_approval` (holders of `attendance_device:approve`). A notification carries identifiers and counts, never a worker name.
+
+### 10.4 Logs
+
+Structured JSON with `requestId`, `tenantId`, `projectId`, `deviceId`, `batchId`, rule key and reason code. Never a worker name, a card token, a signature, a secret or an enrolment code (Std §5).
+
+## 11. Retention, fitness registry and tests
+
+### 11.1 Retention
+
+- The inbox holds the signed canonical bytes for 90 days after the batch is applied (product default), then the retention job role `pm_attendance_retention` purges the payload and keeps the key, the hash and the status. An event row holds every field the inbox held, so nothing is lost.
+- Events, decisions and their grants are kept until the tenant's retention rule for attendance applies. The platform ships no legal default (spec 06 §7.1). An empty rule keeps them. The retention job deletes events, decisions and grants together, never one without the others.
+- The unit test for the trigger that blocks `UPDATE` and `DELETE` has one allowed path, the retention role, and a mutation test proves every other role is refused. Question AQ-1.
+
+### 11.2 Fitness registry entries
+
+| Entry | Kind | Constraint |
+| --- | --- | --- |
+| `attendance_events`, `attendance_event_decisions` | GRT tables | Restrictive policy with the grant semi-join. `pm_app` holds `SELECT` only |
+| `attendance_headcount`, `attendance_devices`, `attendance_settings`, `attendance_auth_list_issues` | WSH tables | No named-worker column. No column of a banned name |
+| `attendance_device_worker_map`, `attendance_imports` | PRV tables | Restrictive policy on `app.party_org_id` |
+| `device_credentials`, `attendance_inbox` | TEN, restricted | A policy `TO pm_ingest` and `TO pm_attendance_def` only. `pm_app` holds no grant |
+| `attendance_apply_batch`, `attendance_activate_device`, `attendance_revoke_device`, `attendance_decide_events`, `attendance_cosign_import` | Definer functions | Pinned `search_path`. `EXECUTE` revoked from `PUBLIC`. No tenant argument. A dedicated `NOLOGIN` owner |
+| `pm_attendance_pull`, `pm_attendance_authlist`, `pm_attendance_retention`, `pm_attendance_demo` | Registered job roles | Each has mutation tests. `pm_attendance_demo` exists only when the profile is `demo` |
+| Ingest schemas, adapters and attendance tables | Banned-name scan | No field or column named like a template, image, embedding, fingerprint, face, iris, wage, rate or amount |
+
+### 11.3 Mutation tests
+
+Each test removes or weakens one control and must make a named test fail.
+
+| ID | Mutation | Test that must fail |
+| --- | --- | --- |
+| AM-1 | Drop the employer grant | The employer cannot read its own worker's events |
+| AM-2 | Drop the device-owner grant | The gate operator cannot read the events its devices recorded |
+| AM-3 | Grant a third organisation | A consultant reads a named event |
+| AM-4 | Remove the threshold in the headcount refresh | An employer with 3 people appears as a row |
+| AM-5 | Drop the pool minimum | A pooled row with 2 people appears |
+| AM-6 | Let the enroller approve | Self-approval succeeds |
+| AM-7 | Skip the signature check on the quarantine route | An unsigned batch is stored |
+| AM-8 | Make revocation use a stale cache longer than 30 seconds | A revoked device writes a verified event at 70 seconds |
+| AM-9 | Remove the unique key on (`device_id`, `device_seq`) | A replay doubles an event |
+| AM-10 | Rewrite `device_time` on skew | The stored time differs from the sent time |
+| AM-11 | Count an unverified event in a headcount | The on-site count rises with a pending event |
+| AM-12 | Count `unattended_qr` in the muster | A card-only worker is "accounted for" |
+| AM-13 | Allow `UPDATE` on `attendance_events` for `pm_app` | A direct update succeeds |
+| AM-14 | Add a `template` column | The banned-name scan fails the build |
+| AM-15 | Start the simulator outside the demo profile | Startup fails, and the production validator fails |
+| AM-16 | Let a CSV import co-sign by its uploader | The batch counts without a second person |
+
+### 11.4 Test lists
+
+- **Unit:** the assurance derivation table; skew computation for live and replayed batches; debounce; velocity; the threshold and pool fold; effective time and effective state; the canonical event payload and signature; the RFC 9421 base string; the HMAC input; the CSV mapping and the time-zone parsing; the sequence-gap rule.
+- **Integration** (Testcontainers, CI only): tenant and party isolation for all six policies; the apply function end to end; revocation timing; quarantine; grants written and removed with a participant; the retention path; cross-tenant device credential attempts; a 200-event batch under load.
+- **Contract:** each adapter against a recorded payload; the ingest and every staff route against the OpenAPI document; problem codes.
+- **End to end** (Playwright): enrol a kiosk with two users, scan, go offline, scan twelve, reconnect, see replay with no duplicates; muster view; the consultant sees headcounts and no names.
+- **Accessibility and field:** the kiosk at 200% zoom, with a screen reader on the result screen, with large touch targets and sunlight contrast (spec 04 §8).
+
+## 12. Slice plan
+
+Each slice is one PR with its migration, code and tests, and leaves the build green. A slice does not start before the previous slice's migration is on main (RULINGS §7).
+
+| Slice | Delivers | Tests |
+| --- | --- | --- |
+| 1 (running now) | `attendance_devices`, `device_credentials`, enrolment, two-person activation, the verifier, `attendance_inbox`, `POST /attendance/enrol`, `POST /attendance/ingest` for the HMAC and signature tiers, rotation and revocation | Replay, skew, revoked device, tenant derivation, AM-6, AM-7, AM-8 |
+| 2 | `attendance_events`, `attendance_event_decisions`, `attendance_headcount`, the apply, review and grant functions, idempotency, skew and velocity flags, the review queue and its routes, manual events and co-sign | AM-1 to AM-5, AM-9 to AM-13 |
+| 3 | The kiosk route, IndexedDB queue, WebCrypto keys, the authorisation list job, `listState`, open sessions for toolbox talks | Offline and replay end to end, staleness, buffer-full refusal, no lookup by typing |
+| 4 | Presence, muster, late, absent, headcount and manpower routes, the `AttendanceManpower.get` port, the muster export job | AM-11, AM-12, the threshold and pool tests, manpower into the daily log |
+| 5 | The adapter port, the generic push contract and document, pull mode, the CSV import and mapping, the vendor worker map | AM-16, adapter contract tests, pull cursor tests |
+| 6 | The demo simulator, the seed additions and the demo story (section 13) | AM-15, a scripted demo run asserted end to end |
+| 7 | The web screens: registry, enrolment approval, review queue, live list, muster, late and absent, headcount tiles | Accessibility and Playwright flows |
+
+### 12.1 What goes beyond ADR-0010 as slice 1 builds it (Δ)
+
+The code worker for slice 1 reads ADR-0010 as it stands. These are the shapes this design adds. None changes a name or meaning the ADR already fixes, and slice 1 should keep its shapes stable. Each is a small addition to reconcile at the slice 1 review.
+
+| Δ | Addition | Where |
+| --- | --- | --- |
+| 1 | `credential_class` gains `managed_web` and `vendor_pull` | `attendance_devices` (2.4) |
+| 2 | `kind` gains `card_reader` | 2.4 |
+| 3 | `owner_org_id`, `mode`, `last_seq`, `is_simulated` on the registry row | 2.4 |
+| 4 | The ingest batch carries `sentAtDeviceTime` and each event carries `deviceSeq` and `listState` (**new** to A4) | 4, 5.1 |
+| 5 | The inbox is keyed on (`device_id`, `device_seq`), not on a request `Idempotency-Key` | 4.1 |
+| 6 | A separate `quarantine-ingest` route for revoked devices | 3.3, 7.2 |
+| 7 | The enrolment code hash and expiry live on `device_credentials` | 3.1 |
+
+## 13. The demo story
+
+The simulator (A5) runs a scripted workday for the seeded project **Larkspur Heights Tower**, with the synthetic workers of `docs/design/demo-seed/06-provisional-organisation.yaml` (40 workers). It exists only under `DEPLOYMENT_PROFILE=demo`, posts through the real ingest route with synthetic device keys, and marks its devices `is_simulated`. The scenario loops every 20 minutes of wall time, so a prospect sees activity at any hour.
+
+### 13.1 Seeded devices
+
+| Device | Kind and class | Owner | Behaviour |
+| --- | --- | --- | --- |
+| Main gate turnstile | `turnstile`, `vendor_hmac`, push | The main contractor (Ironbark) | Verifies workers by face on the device (`device_verified`). Goes quiet for 25 minutes in the script, buffers 40 punches, then replays them in order, including 3 it already sent |
+| Service gate kiosk | `kiosk`, `managed_web`, unattended | The main contractor | Gate-card scans (`unattended_qr`). Its clock runs 12 minutes fast from the second loop, so its events appear in the review queue flagged `CLOCK_SKEW` |
+| Camp-gate export terminal | `card_reader`, CSV only | The MEP contractor (Palmcool) | Not simulated live. One CSV import sits `pending_cosign` so the co-sign flow can be shown |
+
+### 13.2 Script and what each persona sees
+
+1. **Morning.** About 30 workers of ten employers punch in across both gates. One worker punches at both gates within the velocity window and gets `VELOCITY_FLAG`.
+2. **The main contractor's security supervisor** sees the live on-site list, the muster list (face-verified workers accounted for, card-only workers in the low-assurance list), late workers after the grace period, and absent workers.
+3. **The turnstile's replay** appears: events with old device times are accepted, three duplicates change nothing, and the replay lag metric moves.
+4. **The skewed kiosk** shows 6 events in the review queue with `CLOCK_SKEW`. A reviewer confirms them and the headcount rises.
+5. **The consultant and the developer** see headcounts only: Ironbark (10 deployed) and Palmcool (6 deployed) have their own rows, and the other eight employers (2 to 4 people each, 24 in total) fold into one "other employers" row. No name appears. The developer dashboard shows "on site now".
+6. **A subcontractor foreman** sees only the company's own workers' events.
+7. **The daily site report** for the day shows manpower lines pre-filled from attendance, marked `attendance_derived`.
+8. **A revoked device:** the supervisor revokes the service-gate kiosk, and a late upload lands in quarantine with `LATE_FROM_REVOKED_DEVICE`.
+
+The seed additions are provisional (a file `11-provisional-attendance.yaml`, added in slice 6 and checked by `scripts/check_demo_seed.py`): the devices, the scenario script and the fixed random seed. The demo banner stays (L-041), and no biometric data, photo or real identifier exists anywhere in it.
+
+## 14. Spec, catalogue and design changes, and requests
+
+| Where | Change | Status |
+| --- | --- | --- |
+| Spec 06, spec 04 | Release moves and rules R-59 to R-62, citing ADR-0010 Amendment 1 | Done in this PR |
+| ADR-0010 | Amendment 1 appended | Done in this PR |
+| `docs/product/r1-scope-signoff.md` | Item 36 row | Done in this PR |
+| Spec 01 §3.3 catalogue | Add `attendance_headcount:view` **(requested)** for every project role. Grant `attendance_device:manage` to the contractor's security supervisor and HR, `attendance_device:approve` to a different role, `attendance_review:decide` to the timekeeper and the security supervisor (R-52), `attendance_event:view` to the device owner's security, timekeeper and HSE roles | Request to the leader |
+| Spec 01 §10 and §4.2 | Credential classes `managed_web` and `vendor_pull` on the credential record | Request |
+| `docs/product/INTEGRATION_MAP.md` | Register the port `AttendanceManpower.get`, the events `attendance.event_recorded` and `attendance.device_status_changed` (thin, identifiers only), and the `AttendanceDeviceAdapter` port | Request |
+| `docs/api/conventions.md` §6.3 | Add the codes of section 7.4 with this module as owner | Request |
+| `docs/design/03-meetings-and-daily-logs.md` | `dsr_manpower_lines.source = attendance_derived` is R1 (it said R3) and the daily-log editor calls `AttendanceManpower.get` | Follow-up |
+| `docs/design/staff-and-company-documents.md` | Question T-4: spec 06's `deployment` is `project_person`, as that design proposes | Confirmed here |
+| Dashboards design | The tile inputs of section 9.6 | Follow-up |
+| ADR-0018 | Register the `pm.attendance.*` keys of section 10.2 | Follow-up |
+
+## 15. Open questions
+
+UNVERIFIED legal items stay as they are.
+
+| # | Question | Proposal |
+| --- | --- | --- |
+| AQ-1 | Retention of attendance events and their grants. Spec 06 §7.1 ships no legal default | Keep until the tenant's rule applies. Purge the inbox payload after 90 days. Ask counsel (Q-L7) |
+| AQ-2 | Must the muster list work on a gate console with no network during an evacuation? | Yes: the console caches a snapshot every minute. It is a second slice-4 item if the leader agrees |
+| AQ-3 | Worker photo at an attended kiosk (ADR-0010 D3 allows it for attended profiles). PDPL basis is UNVERIFIED (Q-L7) | No photo in R1. `attended_qr` then rests on a staff member seeing a name. Revisit after the PDPL review |
+| AQ-4 | Device routes use the inbox key (`device_id`, `device_seq`) as the idempotency store, not the R6 `Idempotency-Key` store | Accepted deviation for device routes only. Staff routes use R6 |
+| AQ-5 | May the host (a consultant or the owner) own a device? It would then be the `originator` grantee | Allow it, because a host may run a gate for a client with no main contractor yet |
+| AQ-6 | `card` mapped to `vendor_asserted`, and `qr` at an attended kiosk mapped to `attended_qr` (A4). No `unattended_card` value exists | Keep the five values of D3 and accept that a card is possession only |
+| AQ-7 | Biometric lawful basis, consent, retention and IP in logs under the PDPL | UNVERIFIED (Q-L7). This design stores no biometric data. It cannot settle the client's own device processing |
+| AQ-8 | Hours on site (first in, last out) | R3 with the attendance day. R1 shows headcount |
+| AQ-9 | The late and absent thresholds (`shift_start_local`, grace, cutoff) | Product defaults per project. No legal value is invented |
