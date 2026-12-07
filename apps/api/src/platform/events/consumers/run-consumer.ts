@@ -37,6 +37,12 @@ export interface ConsumerRuntime {
   readonly contracts?: readonly EventContract[];
 }
 
+/** What the queue worker knows about this delivery and the wrapper does not. */
+export interface DeliveryContext {
+  /** 1-based attempt number, logged as `attempt` (ADR-0013 D9). */
+  readonly attempt?: number;
+}
+
 /** The inbox's own foreign key to `tenants`; a violation means the tenant no longer exists. */
 const FOREIGN_KEY_VIOLATION = '23503';
 const INBOX_TENANT_CONSTRAINT_PREFIX = 'inbox_event_tenant_id';
@@ -58,6 +64,7 @@ export async function runConsumerDelivery(
   runtime: ConsumerRuntime,
   consumer: ConsumerDefinition,
   raw: unknown,
+  delivery: DeliveryContext = {},
 ): Promise<DeliveryOutcome> {
   const metrics = runtime.metrics ?? new InMemoryEventMetrics();
   const startedAt = runtime.clock.now().getTime();
@@ -82,7 +89,14 @@ export async function runConsumerDelivery(
         outcome: 'tenant_gone',
       });
       runtime.logger.warn(
-        logFields(consumer, envelope, runtime.clock, startedAt, EVENT_ERROR_CODES.tenantGone),
+        logFields(
+          consumer,
+          envelope,
+          runtime.clock,
+          startedAt,
+          EVENT_ERROR_CODES.tenantGone,
+          delivery,
+        ),
         'tenant no longer exists; the event is acknowledged and dropped',
       );
       return 'tenant_gone';
@@ -95,7 +109,7 @@ export async function runConsumerDelivery(
     });
     runtime.logger.error(
       {
-        ...logFields(consumer, envelope, runtime.clock, startedAt, code),
+        ...logFields(consumer, envelope, runtime.clock, startedAt, code, delivery),
         cause: errorClassName(error),
         ...driverFacts(error),
       },
@@ -174,11 +188,13 @@ function logFields(
   clock: Clock,
   startedAt: number,
   code: string,
+  delivery: DeliveryContext,
 ): Record<string, unknown> {
   return {
     service: 'worker',
     consumer: consumer.name,
     code,
+    ...(delivery.attempt === undefined ? {} : { attempt: delivery.attempt }),
     durationMs: clock.now().getTime() - startedAt,
     ...(envelope === undefined
       ? {}
