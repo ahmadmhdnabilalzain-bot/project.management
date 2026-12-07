@@ -22,7 +22,7 @@ Principles applied (from `VISION.md`): 1 attachable, 2 linkable, 3 located, 4 au
 
 ## 2. Scope by release
 
-Releases follow the table in `VISION.md`. Nothing in R1 is moved out. Proposed changes are in section 13.
+Releases follow the table in `VISION.md`. Nothing in R1 is moved out. One release change comes from a leader ruling (ADR-0010 decision D6, integration map G-26): the device credential model, the ingest API and kiosk mode ship in R2 with the worker slice, and biometric, face and turnstile adapters stay in R3. The BP-17.3.3 row and the `attendance_device` catalogue entries show it. Other proposed changes are in section 13.
 
 | Capability | Blueprint ref / Upgrade | Release | Notes |
 | --- | --- | --- | --- |
@@ -39,14 +39,14 @@ Releases follow the table in `VISION.md`. Nothing in R1 is moved out. Proposed c
 | Offline-first sync (DSRs, WIRs, NCRs, snags, observations) | BP-17.2.2 | R2 | Requirements only (section 8.10). Technology chosen by the R2 spike ADR |
 | ERP and accounting connectors (SAP, Oracle Fusion, Dynamics 365, Odoo) | BP-17.3.1 | R4 | Via public API and webhooks (U-13) from R2. Native connectors in R4 per VISION |
 | Planning and BIM interoperability (P6, MS Project, ACC, Procore, Aconex) | BP-17.3.2 | R2 (P6, MSP, Procore and Aconex import via U-12), R4 (ACC and ERP-grade sync) | Schedule import detail is spec 03. BIM viewing is spec 02 |
-| Hardware: biometric devices, weighbridges, GPS trackers, QR scanners | BP-17.3.3 | R1 (QR scanning only), R3 (the rest) | Device ingest API is defined here. Device logic is spec 06 |
+| Hardware: biometric devices, weighbridges, GPS trackers, QR scanners | BP-17.3.3 | R1 (QR scanning by signed-in users only), R2 (device credentials, signed ingest API, kiosk mode), R3 (biometric, face and turnstile adapters, weighbridges, GPS) | Credential model and ingest API are defined here (section 10, ADR-0010). The device registry and device logic are spec 06 (`workforce`). Hardware scanners are peripherals on an authenticated console |
 | Immutable audit trail: history, timestamps, IP and device, digital signatures (UAE PASS readiness) | BP-17.3.4 | R1 (audit, basic signatures), R4 (UAE PASS) | Audit is a platform guarantee for every module |
 | Universal attachments, previews, OCR, bulk upload | U-01 | R1 | ADR-0007. Voice notes and video included |
 | Universal search | U-02 | R1 | Postgres full text first (ADR-0004) |
 | Configurable approval engine | U-03 | R1 | Section 5.1 |
 | My Work inbox | U-04 | R1 | Section 5.2 |
-| Drawing pins (platform part) | U-05 | R1 | Pin data model here. Drawing register and revisions are spec 02 |
-| QR codes (platform part) | U-06 | R1 | Generic QR resolver here. Drawing currency check is spec 02 |
+| Drawing pins (platform part) | U-05 | R1 | The `drawing_pin` entity and its lifecycle are owned by spec 02 (glossary C-3). The platform keeps `location_ref.drawing_pin_id` and the carry-forward rule in section 8.9 |
+| QR codes (platform part) | U-06 | R1 | Generic QR resolver here. Every scan needs sign-in (section 8.9). Drawing currency check is spec 02 |
 | Forms builder | U-07 | R1 (basic), R2 (advanced) | Section 8.7 |
 | Party portals and secure transmittal links | U-08 | R1 | Section 3.6 |
 | Notifications hub | U-09 | R1 (in-app, email), R2 (push, WhatsApp Business) | Section 5.3 |
@@ -66,7 +66,8 @@ BP coverage: §1 has 7 bullets (BP-1.1.1 to BP-1.1.4, BP-1.2.1 to BP-1.2.3). §1
 ### 3.1 Model (ADR-0005)
 
 - Identity is global: one login, many memberships. Authorisation is **RBAC for actions plus ABAC for scope** (L-026). Deny by default. One policy service evaluates every request (R-1).
-- **Labourers are records, not users.** They are personnel records managed by authorised staff. Attendance and sign-offs are recorded at kiosks, QR or biometric points against the worker record without a login. Everyone else on site, including foremen, storekeepers and inspectors, is a user.
+- **Labourers are records, not users.** They are personnel records managed by authorised staff. From R2, attendance and sign-offs are recorded at enrolled kiosks, QR or biometric devices against the worker record without a login (device model in section 10 and ADR-0010). In R1 the presenter records toolbox-talk attendance. Everyone else on site, including foremen, storekeepers and inspectors, is a user.
+- **Labourers report hazards through their foreman.** Every group of labourers has a foreman, who raises the observation or incident for the crew. No kiosk or QR touchpoint lets a labourer report a hazard, an incident or a defect.
 - A role is a named set of `resource:action` permissions. A **role assignment** binds a user to a role in a scope (tenant or project) with optional ABAC conditions.
 - Scope levels: **tenant** (organisation-wide, for example user administration), **group** (consolidated views), **project** (most permissions).
 
@@ -76,7 +77,7 @@ BP coverage: §1 has 7 bullets (BP-1.1.1 to BP-1.1.4, BP-1.2.1 to BP-1.2.3). §1
 | --- | --- | --- |
 | A1 | Project membership | User acts only on projects they are a member of |
 | A2 | Party and organisation | Subcontractor sees only records where `owner_org` or `assigned_org` is its own |
-| A3 | Discipline or trade | MEP engineer acts on `discipline = MEP` |
+| A3 | Discipline or trade | MEP engineer acts on `discipline_id` = MEP. Site crews are scoped by `trade_id`. Both come from the reference lists in section 4.2 |
 | A4 | Location scope | Acts only inside assigned plots, zones or buildings (LBS subtree) |
 | A5 | Record ownership | Edit own drafts only (`created_by = me`) |
 | A6 | Workflow state and assignment | Reviewer acts only when the step is open and assigned to them or their role |
@@ -126,8 +127,8 @@ Non-standard actions are kept only where the act is distinct in law or in contra
 | `webhook` | `view`, `create`, `edit` (T) | 01 | R2 | U-13 |
 | `import_job` | `create`, `view`, `commit` | 01 | R2 | U-12 |
 | `signature` | `create`, `verify` | 01 | R1 | U-14 |
-| `drawing_pin` | `view`, `create`, `edit` | 01 | R1 | U-05 |
-| `qr_code` | `view`, `generate`, `scan` | 01 | R1 | U-06 |
+| `drawing_pin` | `view`, `create`, `edit` | 02 | R1 | U-05. Owned by spec 02 (glossary C-3): the pin anchors to a `drawing` and survives revisions |
+| `qr_code` | `view`, `generate`, `scan`, `revoke` | 01 | R1 | U-06. `scan` governs the signed-in redirect. `revoke` retires a token and is audited (ADR-0010 D2) |
 | `portal_link` | `create`, `revoke`, `view` | 01 | R1 | Secure external links (U-08). Spec 02 external transmittal links use `portal_link:create` |
 | `drawing` | `view`, `create`, `edit`, `submit`, `approve`, `publish`, `download`, `manage_register` | 02 | R1 | `publish` moves a revision to the Published container. `manage_register` administers the register and its numbering scheme |
 | `transmittal` | `view`, `create`, `edit`, `send`, `acknowledge`, `void` | 02 | R1 | Formal issue of documents between parties |
@@ -167,52 +168,53 @@ Non-standard actions are kept only where the act is distinct in law or in contra
 | `closeout` | `view`, `create`, `edit` | 04 | R4 | Close-out items |
 | `dlp` | `view`, `create`, `edit`, `classify`, `close` | 04 | R4 | Defects liability helpdesk tickets |
 | `cobie` | `export` | 04 | R4 | COBie handover export (U-28) |
-| `boq` | `view`, `create`, `edit` | 05 | R2 | S2 |
-| `rate_buildup` | `view`, `create`, `edit` | 05 | R2 | Owner organisation only (S1) |
-| `tender` | `view`, `create`, `edit`, `submit`, `approve` | 05 | R2 | S1. `approve` is bid approval |
-| `bid_decision` | `view`, `create`, `approve` | 05 | R2 | Bid or no-bid scorecard (S1) |
-| `rfq` | `view`, `create`, `edit`, `submit`, `approve`, `close`, `issue`, `evaluate`, `recommend`, `award` | 05 | R2 | One RFQ resource for tender and procurement. 05 defines the first six actions. 06 (R3) adds `issue`, `evaluate`, `recommend`, `award`. Supplier prices are confidential until close (S2) |
-| `contract` | `view`, `create`, `edit`, `approve`, `close` | 05 | R2 | Contract register (S2) |
-| `ipc` | `view`, `create`, `edit`, `submit`, `review`, `certify`, `approve`, `export` | 05 | R2 | `certify` is the consultant certification. `approve` is the developer payment approval |
-| `subcontract` | `view`, `create`, `edit`, `approve`, `close` | 05 | R2 | S2 |
-| `subcontract_payment` | `view`, `create`, `edit`, `submit`, `review`, `approve` | 05 | R2 | Subcontract payment certificates |
-| `variation` | `view`, `create`, `edit`, `submit`, `review`, `approve`, `reject`, `instruct` | 05 | R2 | `instruct` issues a variation instruction |
-| `eot_claim` | `view`, `create`, `edit`, `submit`, `review`, `approve`, `reject` | 05 | R2 | Extension of time claims |
-| `back_charge` | `view`, `create`, `edit`, `approve`, `close`, `respond` | 05 | R2 | `respond` is the subcontractor response |
-| `bond` | `view`, `create`, `edit`, `close` | 05 | R2 | Bonds and guarantees |
+| `boq` | `view`, `create`, `edit` | 05 (`boq`) | R2 | S2 |
+| `rate_buildup` | `view`, `create`, `edit` | 05 (`boq`) | R2 | Owner organisation only (S1) |
+| `tender` | `view`, `create`, `edit`, `submit`, `approve` | 05 (`boq`) | R2 | S1. `approve` is bid approval |
+| `bid_decision` | `view`, `create`, `approve` | 05 (`boq`) | R2 | Bid or no-bid scorecard (S1) |
+| `rfq` | `view`, `create`, `edit`, `submit`, `approve`, `close`, `issue`, `evaluate`, `recommend`, `award` | 05 (`boq`) | R2 | One RFQ engine owned by 05 `boq`, with `purpose` = `tender`, `purchase` or `subcontract` (leader ruling, integration map G-39). 05 defines the first six actions. 06 `supply-chain` (R3) adds `issue`, `evaluate`, `recommend`, `award`. Supplier prices are confidential until close (S2) |
+| `contract` | `view`, `create`, `edit`, `approve`, `close` | 05 (`contracts`) | R2 | Contract register (S2) |
+| `ipc` | `view`, `create`, `edit`, `submit`, `review`, `certify`, `approve`, `export` | 05 (`contracts`) | R2 | `certify` is the consultant certification. `approve` is the developer payment approval |
+| `subcontract` | `view`, `create`, `edit`, `approve`, `close` | 05 (`contracts`) | R2 | S2 |
+| `subcontract_payment` | `view`, `create`, `edit`, `submit`, `review`, `approve` | 05 (`contracts`) | R2 | Subcontract payment certificates |
+| `variation` | `view`, `create`, `edit`, `submit`, `review`, `approve`, `reject`, `instruct` | 05 (`contracts`) | R2 | `instruct` issues a variation instruction |
+| `eot_claim` | `view`, `create`, `edit`, `submit`, `review`, `approve`, `reject` | 05 (`contracts`) | R2 | Extension of time claims |
+| `back_charge` | `view`, `create`, `edit`, `approve`, `close`, `respond` | 05 (`contracts`) | R2 | `respond` is the subcontractor response |
+| `bond` | `view`, `create`, `edit`, `close` | 05 (`contracts`) | R2 | Bonds and guarantees |
 | `insurance_policy` | `view`, `create`, `edit` | 05 | R2 | Policy numbers are S2 |
 | `risk` | `view`, `create`, `edit`, `close` | 05 | R2 | Risk register |
 | `dispute_matter` | `view`, `create`, `edit`, `close` | 05 | R4 | Disputes vault (own side only) |
 | `feasibility_model` | `view`, `create`, `edit`, `approve` | 05 | R2 | Developer pro-forma (S1) |
 | `mobilisation` | `view`, `create`, `edit`, `approve` | 05 | R4 | Handover certificate and facilities |
-| `escrow_account` | `view`, `create`, `edit` | 05 | R4 | Escrow account set-up (S2) |
-| `escrow_drawdown` | `view`, `create`, `submit`, `approve`, `certify` | 05 | R4 | `certify` is the consultant certification of completion percentage |
-| `sales_contract` | `view`, `create`, `edit`, `approve` | 05 | R4 | Off-plan sales contracts. Buyer personal data is S3 |
-| `buyer_instalment` | `view`, `create`, `edit` | 05 | R4 | Collections |
-| `buyer_handover` | `view`, `create`, `edit`, `close` | 05 | R4 | Customisation, snag appointment, handover |
+| `escrow_account` | `view`, `create`, `edit` | 05 (`contracts`) | R4 | Escrow account set-up (S2) |
+| `escrow_drawdown` | `view`, `create`, `submit`, `approve`, `certify` | 05 (`contracts`) | R4 | `certify` is the consultant certification of completion percentage |
+| `sales_contract` | `view`, `create`, `edit`, `approve` | 05 (`contracts`) | R4 | Off-plan sales contracts. Buyer personal data is S3 |
+| `buyer_instalment` | `view`, `create`, `edit` | 05 (`contracts`) | R4 | Collections |
+| `buyer_handover` | `view`, `create`, `edit`, `close` | 05 (`contracts`) | R4 | Customisation, snag appointment, handover |
 | `jv_venture` | `view`, `create`, `edit`, `approve` | 05 | R4 | Joint ventures and shares (S1) |
 | `cashflow_forecast` | `view`, `create`, `edit`, `export` | 05 | R2 | Forecast versions (S1) |
-| `worker` | `view`, `create`, `edit`, `view_identity`, `view_wage`, `offboard`, `export` | 06 | R1 (`offboard`, `export`: R3) | Personnel records (S3 and S4). Labourers have no login |
-| `worker_document` | `view`, `create`, `edit`, `verify` | 06 | R3 | `verify` must be a different user from the creator |
-| `worker_certificate` | `view`, `create`, `verify`, `revoke` | 06 | R3 | Skill and trade certificates |
-| `competency_requirement` | `view`, `edit` | 06 | R3 | Competency matrix (S1) |
-| `attendance_device` | `view`, `manage` | 06 | R3 | Device registry |
-| `attendance` | `view`, `correct`, `approve` | 06 | R3 | Attendance events and days |
-| `timesheet` | `view`, `allocate`, `approve` | 06 | R3 | Hours allocated to WBS or variation |
-| `payroll` | `view`, `prepare`, `approve`, `export` | 06 | R3 | S4. `prepare` and `approve` need different users |
-| `wps` | `generate`, `submit`, `view_ack` | 06 | R3 | SIF generation and bank submission (S4) |
-| `camp` | `view`, `manage` | 06 | R3 | Camps, beds, manifests |
-| `mr` | `view`, `create`, `submit`, `review`, `approve`, `close` | 06 | R3 | Material requisitions |
-| `po` | `view`, `create`, `submit`, `approve`, `issue`, `amend`, `cancel`, `close` | 06 | R3 | Purchase orders. Approval depends on value tier |
-| `shipment` | `view`, `create`, `edit`, `close` | 06 | R3 | Shipments and customs tracking |
-| `landed_cost` | `view`, `finalise` | 06 | R3 | Landed-cost sheet |
-| `vendor` | `view`, `create`, `prequalify`, `approve`, `suspend`, `score` | 06 | R3 | Vendor master and scorecards |
-| `grn` | `view`, `create`, `inspect`, `accept`, `reject` | 06 | R3 | Goods received notes |
-| `stock` | `view`, `issue`, `transfer`, `adjust`, `count` | 06 | R3 | Stock movements |
-| `pour` | `view`, `create`, `approve`, `record`, `close` | 06 | R3 | Concrete pour requests and load logs. `create` requests a pour |
-| `plant` | `view`, `create`, `edit`, `hire`, `assign` | 06 | R3 | Plant register and hire |
-| `plant_certificate` | `view`, `create`, `verify` | 06 | R3 | Plant inspection certificates |
-| `booking` | `view`, `create`, `approve`, `check_in` | 06 | R2 | Site logistics booking (U-19) |
+| `worker` | `view`, `create`, `edit`, `view_identity`, `view_wage`, `offboard`, `export` | 06 (`workforce`) | R2 (`offboard`, `export`: R3) | Personnel records (S3 and S4). Labourers have no login. The minimal worker core (name, employer, trade, status) ships in R2, and until then R1 spec 04 records use named-person fields (ADR-0010 D6, G-26) |
+| `worker_document` | `view`, `create`, `edit`, `verify` | 06 (`workforce`) | R3 | `verify` must be a different user from the creator |
+| `worker_certificate` | `view`, `create`, `verify`, `revoke` | 06 (`workforce`) | R3 | Skill and trade certificates |
+| `competency_requirement` | `view`, `edit` | 06 (`workforce`) | R3 | Competency matrix (S1) |
+| `attendance_device` | `view`, `manage`, `approve` | 06 (`workforce`) | R2 | Device registry (06) and device credentials (01). `approve` activates a pending device and must be a different user from the enroller (ADR-0010 D1). Moved from R3 to R2 with the kiosk (D6) |
+| `attendance_review` | `view`, `decide` | 06 (`workforce`) | R2 | Review queue for unverified device events. `decide` confirms or rejects an event. Decisions on events from a revoked device need a security supervisor who is not the device enroller (ADR-0010 D4) |
+| `attendance` | `view`, `correct`, `approve` | 06 (`workforce`) | R3 | Attendance events and days |
+| `timesheet` | `view`, `allocate`, `approve` | 06 (`workforce`) | R3 | Hours allocated to WBS or variation |
+| `payroll` | `view`, `prepare`, `approve`, `export` | 06 (`workforce`) | R3 | S4. `prepare` and `approve` need different users |
+| `wps` | `generate`, `submit`, `view_ack` | 06 (`workforce`) | R3 | SIF generation and bank submission (S4) |
+| `camp` | `view`, `manage` | 06 (`workforce`) | R3 | Camps, beds, manifests |
+| `mr` | `view`, `create`, `submit`, `review`, `approve`, `close` | 06 (`supply-chain`) | R3 | Material requisitions |
+| `po` | `view`, `create`, `submit`, `approve`, `issue`, `amend`, `cancel`, `close` | 06 (`supply-chain`) | R3 | Purchase orders. Approval depends on value tier |
+| `shipment` | `view`, `create`, `edit`, `close` | 06 (`supply-chain`) | R3 | Shipments and customs tracking |
+| `landed_cost` | `view`, `finalise` | 06 (`supply-chain`) | R3 | Landed-cost sheet |
+| `vendor` | `view`, `create`, `prequalify`, `approve`, `suspend`, `score` | 06 (`supply-chain`) | R3 | Vendor master and scorecards |
+| `grn` | `view`, `create`, `inspect`, `accept`, `reject` | 06 (`supply-chain`) | R3 | Goods received notes |
+| `stock` | `view`, `issue`, `transfer`, `adjust`, `count` | 06 (`supply-chain`) | R3 | Stock movements |
+| `pour` | `view`, `create`, `approve`, `record`, `close` | 06 (`supply-chain`) | R3 | Concrete pour requests and load logs. `create` requests a pour |
+| `plant` | `view`, `create`, `edit`, `hire`, `assign` | 06 (`supply-chain`) | R3 | Plant register and hire |
+| `plant_certificate` | `view`, `create`, `verify` | 06 (`supply-chain`) | R3 | Plant inspection certificates |
+| `booking` | `view`, `create`, `approve`, `check_in` | 06 (`supply-chain`) | R2 | Site logistics booking (U-19) |
 | `lesson` | `view`, `create`, `review`, `publish` | 06 | R3 | Lessons learned (U-30) |
 | `budget` | `view`, `edit`, `approve`, `override` | 07 | R4 | `override` allows over-commitment with a reason |
 | `commitment` | `view` | 07 | R4 | Committed cost |
@@ -338,9 +340,9 @@ These roles come from the "roles by party" tables and default-role columns of sp
 | Cost controller | Contractor | 07 (R4) | `budget:view`, `budget:edit`, `commitment:view`, `actual:view`, `forecast:view`, `forecast:submit`, `wip:view`, `ct:tag` | A1 (assigned projects). No `margin:view` by default |
 | HR officer | Contractor, Subcontractor | 06 (R3) | `worker:view`, `worker:create`, `worker:edit`, `worker:view_identity`, `worker:offboard`, `worker:export`, `worker_document:view`, `worker_document:create`, `worker_document:edit`, `worker_certificate:view`, `worker_certificate:create`, `attendance_device:view`, `attendance_device:manage`, `camp:view`, `lesson:view`, `lesson:create`, `document:view`, `document:create` | A1, A2, S3 clearance |
 | Contractor HR (payroll) | Contractor | 06 (R3) | `worker:view_wage`, `payroll:view`, `payroll:prepare`, `wps:generate` | A1, S4 clearance. Must differ from the payroll approver |
-| HR supervisor | Contractor | 06 (R3) | `worker:view`, `worker_document:view`, `worker_document:verify` | A1, S3 clearance. Must differ from the document creator |
+| HR supervisor | Contractor | 06 (R3) | `worker:view`, `worker_document:view`, `worker_document:verify`, `worker_certificate:revoke` | A1, S3 clearance. Must differ from the document creator. Default holder of `worker_certificate:revoke` (counterpart of the inspector's `verify`, spec 06) |
 | Camp boss | Contractor | 06 (R3) | `camp:view`, `camp:manage` | A1, A4 |
-| Security supervisor | Contractor | 06 (R3) | `attendance_device:view`, `attendance_device:manage`, `booking:view`, `booking:check_in` | A1 |
+| Security supervisor | Contractor | 06 (R2 for the device and review rows, R3 for the rest) | `attendance_device:view`, `attendance_device:manage`, `attendance_review:view`, `attendance_review:decide`, `booking:view`, `booking:check_in` | A1. Decides `LATE_FROM_REVOKED_DEVICE` events only if not the device enroller (ADR-0010 D4) |
 | Procurement officer | Contractor | 06 (R3) | `rfq:view`, `rfq:create`, `rfq:edit`, `rfq:submit`, `rfq:issue`, `rfq:evaluate`, `rfq:recommend`, `rfq:award`, `po:view`, `po:create`, `po:submit`, `po:issue`, `po:amend`, `po:cancel`, `po:close`, `mr:close`, `shipment:view`, `shipment:create`, `shipment:edit`, `shipment:close`, `landed_cost:view`, `landed_cost:finalise`, `vendor:view`, `vendor:create`, `vendor:prequalify`, `vendor:suspend`, `vendor:score`, `mr:view`, `mr:review` | A1, S2 clearance. The preparer of a PO cannot approve it |
 | Plant manager | Contractor | 06 (R3) | `plant:view`, `plant:create`, `plant:edit`, `plant:hire`, `plant:assign`, `plant_certificate:view`, `plant_certificate:create`, `booking:view` | A1 |
 | Logistics controller | Contractor | 06 (R2) | `booking:view`, `booking:approve` | A1, A4 |
@@ -351,6 +353,8 @@ These roles come from the "roles by party" tables and default-role columns of sp
 | Sales manager | Developer | 05 (R4) | `sales_contract:view`, `sales_contract:create`, `sales_contract:edit`, `sales_contract:approve`, `buyer_instalment:view`, `buyer_instalment:create`, `buyer_instalment:edit` | A1. Buyer data is S3 |
 | Handover manager | Developer | 05 (R4) | `buyer_handover:view`, `buyer_handover:create`, `buyer_handover:edit`, `buyer_handover:close`, `snag:view`, `snag:create`, `snag:close` | A1, A4 |
 | Legal officer | Any | 05 (R4) | `dispute_matter:view`, `dispute_matter:create`, `dispute_matter:edit`, `dispute_matter:close`, `contract:view`, `document:view`, `document:download` | A1, A2. Own side only (S2) |
+| Tax officer | Developer, Contractor | 07 (R4) | `trn:view`, `trn:verify`, `trn:override`, `taxinvoice:view`, `taxinvoice:create`, `vat:view`, `vatreturn:prepare`, `rcm:review`, `report:view`, `report:export` | A1, S2 clearance, own legal entity. Default holder of `trn:override`. An override needs a reason and a second approver (spec 07 R-17) |
+| Treasury officer | Contractor | 07 (R4) | `pdc:view`, `pdc:create`, `pdc:edit` | A1, S2 clearance, own legal entity. Registers and updates post-dated cheques (spec 07 J-5) |
 | Permits liaison (PRO) | Contractor | 02 (R1) | `noc:view`, `noc:create`, `noc:edit`, `noc:submit`, `noc:record_decision`, `noc:close`, `noc:view_fee`, `document:view`, `document:create`, `document:download`, `drawing:view`, `drawing:download` | A1 |
 | Platform administrator | Platform staff | 01 (R1) | `rulepack:view`, `rulepack:admin` | Group (G). Not a tenant role |
 
@@ -361,7 +365,7 @@ Each row adds the listed strings to the role of the same name in 3.4.2. The rele
 | Role (3.4.2) | Release | Added explicit permissions |
 | --- | --- | --- |
 | Project manager (PM), Contractor | R1 | `progress:view`, `progress:edit`, `progress_report:submit`, `progress_report:record_submission`, `report_profile:view`, `evidence:view_original`, `labtest:view`, `ncr:view_cost`, `incident:notify_authority`, `hsekpi:view`, `hsekpi:export` |
-| Project manager (PM), Contractor | R2 | `contract:view`, `contract:create`, `contract:edit`, `contract:close`, `boq:view`, `ipc:view`, `subcontract:view`, `subcontract_payment:view`, `subcontract_payment:approve`, `variation:view`, `variation:create`, `variation:edit`, `variation:submit`, `eot_claim:view`, `eot_claim:create`, `eot_claim:edit`, `eot_claim:submit`, `back_charge:view`, `risk:view`, `risk:create`, `risk:edit`, `risk:close`, `bond:view`, `insurance_policy:view`, `schedule:view`, `schedule:import`, `evm:view_progress`, `evm:view_cost`, `delay_event:view`, `delay_event:create`, `delay_event:edit`, `delay_event:link_evidence`, `booking:view`, `booking:create` |
+| Project manager (PM), Contractor | R2 | `contract:view`, `contract:create`, `contract:edit`, `contract:close`, `boq:view`, `ipc:view`, `subcontract:view`, `subcontract_payment:view`, `subcontract_payment:approve`, `variation:view`, `variation:create`, `variation:edit`, `variation:submit`, `eot_claim:view`, `eot_claim:create`, `eot_claim:edit`, `eot_claim:submit`, `back_charge:view`, `risk:view`, `risk:create`, `risk:edit`, `risk:close`, `bond:view`, `insurance_policy:view`, `schedule:view`, `schedule:import`, `evm:view_progress`, `evm:view_cost`, `delay_event:view`, `delay_event:create`, `delay_event:edit`, `delay_event:link_evidence`, `booking:view`, `booking:create`, `attendance_device:view`, `attendance_device:approve` |
 | Project manager (PM), Contractor | R3 | `attendance:approve`, `lesson:view`, `lesson:create`, `lesson:review`, `lesson:publish`, `po:view`, `po:approve`, `mr:view` |
 | Project manager (PM), Contractor | R4 | `budget:view`, `commitment:view`, `actual:view`, `forecast:view`, `forecast:submit`, `wip:view`, `taxinvoice:create`, `taxinvoice:view`, `trn:view`, `pdc:view`, `toc:view`, `toc:create`, `toc:submit`, `tc:view`, `tc:create`, `tc:execute`, `green:view`, `green:create`, `green:edit`, `waste:view`, `waste:create`, `envlog:view`, `envlog:create`, `warranty:view`, `warranty:create`, `warranty:edit`, `closeout:view`, `closeout:create`, `closeout:edit`, `dlp:view`, `dlp:edit`, `dlp:close` |
 | Project director, Developer | R1 | `progress:view`, `minutes:view`, `minutes:comment`, `minutes:approve`, `report_profile:view`, `hsekpi:view`, `ncr:view_cost` |
@@ -383,6 +387,7 @@ Each row adds the listed strings to the role of the same name in 3.4.2. The rele
 | HSE officer | R1 | `incident:view_person`, `tbt:view_attendance`, `hsekpi:view`, `hsekpi:export` |
 | HSE officer | R3 | `worker_certificate:view`, `competency_requirement:view`, `competency_requirement:edit` |
 | Timekeeper / HR | R1 | `tbt:view_attendance` |
+| Timekeeper / HR | R2 | `attendance_review:view`, `attendance_review:decide` |
 | Timekeeper / HR | R3 | `attendance:view`, `attendance:correct`, `timesheet:view`, `timesheet:allocate` |
 | Storekeeper | R3 | `grn:view`, `grn:create`, `grn:inspect`, `grn:accept`, `grn:reject`, `stock:view`, `stock:issue`, `stock:transfer`, `stock:adjust`, `stock:count`, `mr:view`, `po:view`, `shipment:view`, `booking:view` |
 | Resident engineer (RE), Consultant | R1 | `progress:view`, `progress:verify`, `progress_report:certify`, `report_profile:view`, `wir:release_hold`, `ncr:accept_capa`, `ncr:view_cost`, `labtest:view`, `labtest:review`, `ptw:suspend`, `evidence:view_original`, `hsekpi:view`, `incident:view`, `tbt:view` |
@@ -397,8 +402,8 @@ Each row adds the listed strings to the role of the same name in 3.4.2. The rele
 | Subcontractor PM | R4 | `commitment:view`, `actual:view`, `taxinvoice:create`, `taxinvoice:view`, `trn:view`, `pdc:view`, `pdc:create`, `pdc:edit`, `tc:view`, `tc:create`, `tc:execute`, `warranty:view`, `warranty:create`, `warranty:edit`, `dlp:view`, `dlp:edit`, `green:view`, `green:create`, `green:edit`, `waste:view`, `waste:create`, `envlog:view`, `envlog:create`, `dispute_matter:view`, `dispute_matter:create`, `dispute_matter:edit` |
 | Tenant admin | R1 | `report_profile:view`, `report_profile:edit` |
 | Read-only auditor | R1 | `progress:view`, `report_profile:view`, `minutes:view`, `labtest:view`, `hsekpi:view` |
-| Project manager (PM), Contractor and Tenant admin | R1 | `attachment:remove`, `portal_link:view`, `portal_link:create`, `portal_link:revoke`, `qr_code:generate`, `rulepack:view`, `signature:verify`, `noc:view_fee` (PM only) |
-| Document controller | R1 | `attachment:remove`, `drawing:publish`, `portal_link:view`, `portal_link:create`, `portal_link:revoke`, `qr_code:generate`, `signature:verify` |
+| Project manager (PM), Contractor and Tenant admin | R1 | `attachment:remove`, `portal_link:view`, `portal_link:create`, `portal_link:revoke`, `qr_code:generate`, `qr_code:revoke`, `rulepack:view`, `signature:verify`, `noc:view_fee` (PM only) |
+| Document controller | R1 | `attachment:remove`, `drawing:publish`, `portal_link:view`, `portal_link:create`, `portal_link:revoke`, `qr_code:generate`, `qr_code:revoke`, `signature:verify` |
 | Project director, Developer | R1 (02) | `noc:approve`, `noc:view_fee`, `portal_link:view`, `portal_link:create` |
 | Subcontractor PM | R1 (02) | `portal_link:view`, `portal_link:create` |
 | Resident engineer (RE), Consultant | R1 (02) | `noc:view_fee`, `portal_link:view`, `portal_link:create` |
@@ -407,7 +412,7 @@ Each row adds the listed strings to the role of the same name in 3.4.2. The rele
 
 The 3.4.2 QS row is a Contractor role. The consultant counterpart is the Consultant quantity surveyor in 3.4.3.
 
-Two catalogue actions have no default holder because the proposing specs name none: `trn:override` (spec 07 says it needs a reason and a second approver) and `worker_certificate:revoke` (spec 06). A tenant grants them explicitly. Everything else in the catalogue is held by at least one default role.
+Every catalogue action now has a default holder. Where the proposing spec named no role, the holder is a leader-set default that a tenant can change: `trn:override` goes to the Tax officer (spec 07 says the Tax officer "verifies or overrides with reason" and R-17 adds a second approver), and `worker_certificate:revoke` goes to the HR supervisor, the counterpart of the inspector's `verify` (spec 06 names no revoker).
 
 ### 3.5 Field-sensitivity classes
 
@@ -438,18 +443,20 @@ Every business entity carries these columns. Entities listed in 4.4 additionally
 | `id` (UUID) | Primary key |
 | `tenant_id` | Host tenant for RLS (ADR-0005) |
 | `project_id` | Project scope where applicable |
-| `ref` | Human-readable reference, for example `RFI-DXB123-0042` |
+| `ref` | Human-readable reference, for example `RFI-DXB123-0042`. The scope token rule is in 4.3 |
 | `created_at`, `created_by`, `updated_at`, `updated_by` | Provenance |
-| `version` | Optimistic concurrency counter |
+| `row_version` | Optimistic concurrency counter. The bare word "version" is not used for it (glossary C-14): `document_version` is a file version, `revision` is a controlled drawing or submittal revision, `template_version` is a template or rule pack version |
 | `deleted_at` | Soft delete (retention applies) |
 | `owner_org_id` | Organisation that owns the record (drives A2) |
+
+**Money fields (glossary C-33).** Every amount is stored as `<name>_minor`, an integer in minor units, plus a `currency` code. When the currency is not AED, the AED amount is stored beside it. Amount fields carry no currency-named suffix, and there are no floating-point or decimal "amount" columns for money. Specs 03, 05, 06 and 07 follow this rule.
 
 ### 4.2 Core entities
 
 | Entity | Key fields | Notes |
 | --- | --- | --- |
-| `tenant` | name, plan, region, retention policy, default locale, enabled features | One subscribing company account. Host of projects |
-| `organisation` | legal name (en, ar), trade licence no., licence expiry, emirate, TRN, party types, parent org | Can exist in many tenants' projects as a participant. Trade licence expiry feeds spec 05 and 06 checks |
+| `tenant` | name, plan, deployment reference, retention policy, default locale, enabled features | One subscribing company account. Host of projects. Where and how a tenant is hosted is decided per client and recorded in ADR-0012, not here |
+| `organisation` | legal name (en, ar), trade licence no., licence expiry, emirate, TRN, party types, parent org, `tenant_owned` flag | Can exist in many tenants' projects as a participant. It owns the licence number, the licence expiry and the TRN value (glossary C-13, integration map G-38). TRN verification state is owned by spec 07 `party_tax_profile`, and spec 06 `vendor` and spec 07 `legal_entity` hold only an `organisation_id`. `tenant_owned` marks organisations that belong to the tenant itself (glossary C-28). Licence expiry raises `organisation.licence_status_changed` (section 10, R2) |
 | `user` | global identity id, display name, locale, mobile, MFA status | Global (one login). Not tenant-owned |
 | `membership` | user, organisation, job title, status | Links a user to a company |
 | `project` | name (en, ar), code, emirate profile, hosting tenant, status, start and end dates, default calendar, currency | A project is hosted by one tenant (ADR-0005) |
@@ -457,23 +464,28 @@ Every business entity carries these columns. Entities listed in 4.4 additionally
 | `project_member` | project, user, participant, role assignments, ABAC conditions | |
 | `role`, `permission` | name, scope, permission set | Templates plus custom roles |
 | `lbs_node` | project, parent, level type (plot, zone, building, floor, unit), code, name (en, ar), geo reference | Location hierarchy. Arbitrary depth, standard level types |
-| `wbs_node` | project, parent, code, name, cost code, discipline | Work structure used by planning and cost |
-| `calendar` | scope (tenant, project), working days, working hours, exceptions, holiday pack ref | Section 6.6 |
-| `workflow_template` | name, scope, applies-to record type, steps, version | Section 5.1 |
-| `workflow_instance` | template version, record, current step, status, cycle number | |
+| `wbs_node` | project, parent, code, name, `cost_code_id`, `discipline_id` | Work structure used by planning and cost. Spec 03 adds its progress fields in a one-to-one `wbs_progress_config` table. `cost_code_id` is a foreign key to spec 07 `cost_code` (glossary C-2) |
+| `discipline`, `trade` | code, name (en, ar), status | Two reference lists owned by spec 01 (glossary C-15). `discipline` is a design discipline (architecture, structure, MEP). `trade` is a site trade. Other records hold `discipline_id` or `trade_id`, never free text or a `trade_code` |
+| `calendar` | scope (tenant, project), `kind`, working days, working hours, exceptions, holiday pack ref | Section 6.6. `kind` is `project`, `schedule`, `banking` or `booking` (integration map G-43). Other specs hold a `calendar_ref` and never their own calendar tables |
+| `workflow_template` | name, `template_key`, scope, applies-to record type, steps, `calendar_ref`, `template_version` | Section 5.1. `template_key` is `<spec>.<record_type>` |
+| `workflow_instance` | `template_key`, `template_version`, record, current step, status, cycle number | All approvals in specs 02 to 07 run on this entity (glossary C-21). Domain tables store the outcome written by the engine (review code, certified amount) and a `workflow_instance_id`, with no parallel approval tables |
 | `workflow_step` | instance, step index, mode (serial or parallel group), assignee rule, due at, status | |
 | `document`, `document_version`, `blob` | See ADR-0007 | Content-addressed blobs |
 | `attachment_link` | record type, record id, document version, role | Polymorphic |
 | `record_link` | from type and id, to type and id, link type | Bidirectional (principle 2) |
-| `location_ref` | record, lbs node, optional drawing pin | Principle 3 |
-| `drawing_pin` | sheet document version, x, y, record ref, carry-forward flag | U-05 |
-| `notification`, `notification_pref` | recipient, channel, template, status, quiet hours | |
-| `form_template`, `form_submission` | fields JSON schema, logic, version, answers | U-07 |
+| `location_ref` | record, `lbs_node_id`, optional `drawing_pin_id` | Principle 3. `drawing_pin_id` is a foreign key to spec 02 `drawing_pin`, which spec 02 owns (glossary C-3). `location_id` on any record always points to an `lbs_node`. A meeting venue, a geo point and an address are separate fields (glossary C-30) |
+| `my_work_item` | recipient, `record_ref`, assignee, organisation, `due_at`, `location_id`, `ball_in_court_since`, state | The My Work read model (section 5.2). Built from `work_item.upserted` and `work_item.closed` events. A module that does not publish them cannot appear |
+| `notification`, `notification_pref` | recipient, channel, template, status, quiet hours | The platform message only. The statutory incident notice in spec 04 is `incident_authority_notice` (glossary C-27) |
+| `form_template`, `form_submission` | fields JSON schema, logic, `template_version`, answers | U-07 |
 | `signature_event` | user, record, version hash, method, time, IP, device, geo | U-14 |
-| `audit_event` | actor, action, record, before and after hash, time, IP, device, app version | Append-only |
+| `audit_event` | actor, action, record, before and after hash, time, IP, device, app version | Append-only. Holds identifiers and hashes only, never personal-data values (R-37) |
+| `access_log` | request id, tenant (if resolved), actor kind, token or link reference, outcome, reason code, server time, truncated IP, user-agent class | Append-only, partitioned by day, tenant-configurable retention. High-volume reads such as QR scans and external-link access go here, so they do not flood `audit_event` (ADR-0010 D5) |
+| `qr_token` | token hash (unique), class (`general` or `gate_card`), key id, tenant, target kind, target id, state, issued by and at, revoked by and at | R-24. Only the SHA-256 hash is stored. The token itself is never stored |
+| `device_credential` | `device_id` (reference to the spec 06 registry), tenant, project, location, kind, credential class (`managed` or `vendor_hmac`), public key (managed) or KMS-envelope-encrypted HMAC secret (vendor), state, rotation times, attestation record | R2. Spec 01 owns the credential and the ingest API. Spec 06 owns the registry row (section 10, ADR-0010 D1) |
 | `api_key`, `webhook_subscription` | scope, rate limit, events, secret hash | U-13 |
 | `import_job` | source, mapping, row results | U-12 |
-| `rule_entry` | key, jurisdiction, value, effective range, source URL, verified date | ADR-0006 |
+| `rule_pack` | jurisdiction, `rule_pack_version`, effective range, status | A versioned set of rule entries (glossary C-26). Calculated records store the `rule_pack_version` they used, and `rule_version` in other specs is `rule_pack_version` |
+| `rule_entry` | rule pack, key, value, effective range, source URL, verified date | ADR-0006. Child of `rule_pack` |
 
 ### 4.3 Hierarchy and numbering
 
@@ -489,7 +501,7 @@ tenant
 
 - A project belongs to exactly one emirate profile. A building can override the profile where a free-zone authority applies (for example DDA or Trakhees). Override is stored as `jurisdiction_override`.
 - **WBS versus LBS.** The **LBS** answers *where*: plot, zone, building, floor, unit. It is a tree of physical places. The **WBS** answers *what*: scope packages, trades and cost codes. It is a tree of work. They are independent and cross-linked: a progress or cost record carries both a WBS node and an LBS node, for example "blockwork (WBS 3.2.1) on level 7, Tower B (LBS)". Neither tree is derived from the other.
-- **Numbering:** `<TYPE>-<PROJECT_CODE>-<SEQ>`, with the type codes owned by each spec (`RFI`, `SUB`, `NCR`, `WIR`, `DSR`, `MOM` and so on). Sequences are per project and type, gap-free per transaction, never reused. A rejected draft keeps its number. Tenants can configure a prefix and padding, not reset a sequence.
+- **Numbering:** `<TYPE>-<SCOPE>-<SEQ>`. The scope token is the project code by default (`RFI-DXB123-0042`). A record that belongs to a wider or narrower scope uses that scope in its place: a tenant, an organisation, a contract or a legal entity (glossary C-23). Every ID format states its scope. A bare `<TYPE>-<seq>` is allowed only for system tables. The type codes are owned by each spec and are unique across specs (`RFI`, `SUB` for a submittal, `NCR`, `WIR`, `DSR`, `MOM`, `SCT` for a subcontract, `TMT` for a transmittal, `FAS` for a facility asset, and so on). `TRN` is reserved for the tax registration number. Sequences are per scope and type, gap-free per transaction, never reused. A rejected draft keeps its number. Tenants can configure a prefix and padding, not reset a sequence.
 - **Identifiers** of external references (authority permit numbers) are stored as separate fields, never as the primary key.
 
 ### 4.4 Which entities take attachments, links, location and audit
@@ -534,7 +546,7 @@ Template concepts:
 
 Rules of the engine:
 
-- A template is versioned. A running instance is pinned to the template version it started on.
+- A template is versioned (`template_version`). A running instance is pinned to the template version it started on. Each template has a `template_key` of the form `<spec>.<record_type>`, and a domain module registers its record types against those keys. The engine publishes `workflow.closed` and `workflow.sla_breached` (event names and webhook aliases are in section 10). Domain tables keep only the outcome and a `workflow_instance_id`.
 - Steps may cross organisations (contractor, then consultant, then developer). Each step's assignee must be a project member with the required permission and ABAC scope.
 - A step can only be acted on by its assignee, a delegate, or a user with `approval_step:reassign` (A6).
 - **Delegation:** a user delegates for a date range to another eligible user. The delegate sees the step, acts, and the audit shows "acted for". Delegation cannot give permissions the delegate lacks. Out-of-office auto-delegation uses the same mechanism.
@@ -543,7 +555,7 @@ Rules of the engine:
 - **For information:** a step whose outcome is `for_information` records that the assignee has received and read the record. It carries no decision, does not block, and the chain moves to the next step. If it is the final step, the record ends in `Noted` (an informational close, with no approval implied).
 - **Recall:** the author may recall a record from `InReview` to `Withdrawn` only while no step has recorded a decision (including `for_information`). After the first decision the author can only wait for the outcome or ask the assignee to return it (R-35).
 - **Clock pause:** the clock pauses when the ball is with the submitter (for example clarification requested) and resumes on return, if the template says so.
-- **Concurrency:** two assignees acting at once on a parallel group is safe: each write is an idempotent step outcome guarded by `version` (R-5).
+- **Concurrency:** two assignees acting at once on a parallel group is safe: each write is an idempotent step outcome guarded by `row_version` (R-5).
 
 ```mermaid
 stateDiagram-v2
@@ -588,9 +600,10 @@ stateDiagram-v2
 ### 5.2 My Work inbox (U-04)
 
 - A per-user queue assembled from open workflow steps, assigned actions (RFI responses, NCR actions, snags, meeting actions), mentions and expiries.
+- **Work item sources (integration map G-12).** Spec 01 publishes a work item for every open approval step the engine assigns (template key `<spec>.<record_type>`, section 5.1) and for each notice that needs action (for example an expiring licence). Every other spec publishes work items for its own assigned tasks and names its template keys in its section 5.
 - Columns: record ref, title, project, type, ball-in-court since, due, overdue flag, location. Filters: project, type, due, overdue, "delegated to me".
 - Sorting default: overdue first, then due soonest. Bulk actions only where safe (acknowledge, delegate).
-- It reads from domain modules through a published `workItem` event. A module that does not publish work items cannot appear in My Work.
+- It reads from domain modules through the events `work_item.upserted` and `work_item.closed` (section 10), which build the `my_work_item` read model. A module that does not publish work items cannot appear in My Work.
 - Counts are served from a materialised read model refreshed within 5 seconds of a change.
 
 ### 5.3 Notifications (U-09)
@@ -658,7 +671,7 @@ stateDiagram-v2
 | R-2 | RLS: a query without tenant context returns zero rows. Tenant A can never read tenant B rows | Integration test with two tenants |
 | R-3 | A subcontractor sees only records where `owner_org` or `assigned_org` is its own, or records explicitly shared | Policy matrix test |
 | R-4 | S2 to S4 fields are masked or omitted server-side for users without clearance, and each privileged view is logged | Contract test on response body |
-| R-5 | Optimistic concurrency: an update with a stale `version` is rejected with `409` and code `STALE_VERSION` | API test |
+| R-5 | Optimistic concurrency: an update with a stale `row_version` is rejected with `409` and code `STALE_ROW_VERSION` | API test |
 | R-6 | A workflow step can only be completed by its assignee, delegate or a user with `approval_step:reassign`, and only while the record is in the matching state | Policy test |
 | R-7 | Delegation cannot exceed the delegator's own permissions, and a delegate must be eligible for the step | Unit test |
 | R-8 | Resubmission increments the cycle and never edits an earlier cycle's decisions or comments | Property test |
@@ -676,12 +689,12 @@ stateDiagram-v2
 | R-20 | A labourer cannot hold a login. A `worker` record never has a `user_id` | Constraint test |
 | R-21 | Role assignments and ABAC changes are audited and take effect within 60 seconds of change, including cached sessions | Latency test |
 | R-22 | A project is hosted by exactly one tenant, and each participant belongs to the project at most once per party type | DB constraint test |
-| R-23 | A drawing pin must refer to an existing sheet version. On a new revision, pins carry forward or are flagged `needs_review` if the target region changed | Integration test with spec 02 |
-| R-24 | QR code payloads contain only an opaque token. The resolver checks permission and never exposes data to an unauthenticated caller beyond "sign in" and, for printed drawings, the current-revision status | Security test |
+| R-23 | A drawing pin is owned by spec 02 and anchors to a `drawing`, which is stable across revisions. On a new revision, pins carry forward at the same coordinates or are flagged `needs_review` if the target region changed. The platform stores only `location_ref.drawing_pin_id` | Integration test with spec 02 |
+| R-24 | **Every QR scan needs sign-in.** A QR code encodes only an opaque token: 128 bits from a CSPRNG, then a truncated HMAC-SHA256 tag, a one-byte key id and a one-byte class marker (nothing in it names a tenant, project, drawing or worker). Only SHA-256 of the token is stored, with a unique index, and lookup is by hash. Gate cards use a separate token class and tag key, so a drawing token is never accepted at a kiosk and a gate card never resolves as a drawing. A signed-out scan shows a sign-in prompt only, for every target kind and for printed drawings too: no drawing number, no status, no target name. A signed-in scan shows the target only if the policy service allows it (role and project access), and an authenticated response is always a superset of the anonymous one. A revoked, expired, unknown or malformed token gets one uniform response: same status, same body, and a minimum response latency. The resolver uses its own narrow database role and rate limits in the in-region resolver, and every response is `no-store`. Tokens are revoked with `qr_code:revoke` and reissued rather than edited. The unit QR for occupant defect reporting stays a sign-in prompt only: **pending owner decision (occupant defect reporting)** | Security test, resolver tenant-isolation test (AC-52, AC-53) |
 | R-25 | A signature binds user, record, document hash, time and method. Editing the record after signature invalidates the signature and requires a new one | Unit test |
 | R-26 | Notification delivery is idempotent per (recipient, event, channel). Mandatory classes cannot be fully disabled | Unit test |
 | R-27 | Domain modules never hard-code statutory values. They call the rules module with jurisdiction and date | Static check |
-| R-28 | Every computation using a rule stores the rule-pack version it used | Schema test |
+| R-28 | Every computation that uses a rule stores the `rule_pack_version` it used | Schema test |
 | R-29 | Bulk import never commits partially: a validation failure rolls the whole job back unless the user chooses "commit valid rows", which is audited | Import test |
 | R-30 | API keys are shown once, stored hashed, scoped, rate-limited and revocable | Security test |
 | R-31 | Webhook deliveries are signed (HMAC), retried with exponential backoff and jitter, and disabled after repeated failure with notice | Integration test |
@@ -690,10 +703,20 @@ stateDiagram-v2
 | R-34 | Every `resource:action` string in a role template exists in the permission catalogue. A role template cannot be installed or saved otherwise | Contract test over all templates, plus `scripts/check_permission_catalogue.py` over every module spec |
 | R-35 | The author can recall a record only while no step has recorded a decision. A recall cancels open steps and stops clocks | Workflow test |
 | R-36 | Delegation follows at most 3 hops. If the delegate has an active delegation, the step goes to the delegate's delegate. A loop or a chain longer than 3 hops sends the step to the escalation target and is reported to the delegator | Unit test |
+| R-37 | The audit log stores identifiers and hashes only, never personal-data values (names, ID numbers, contact details, free text). PDPL erasure pseudonymises the data subject in the business tables and leaves the audit chain unchanged, so erasure never edits the audit log. Counsel confirms this reading before go-live (section 7 rule 6, UNVERIFIED) | Schema test that no audit column can hold a personal value. Erasure test: erase a subject, then verify the audit chain |
+| R-38 | A request for an object outside the caller's tenant, party or project returns `404` with the same body as a missing record, never `403`. `403` with `POLICY_DENIED` is returned only when the object is visible to the caller but the action is not allowed. Both outcomes write an audit event | API test (AC-1 to AC-3) |
+| R-39 | Device ingest (signature profile, managed tier). Every request is signed with HTTP Message Signatures (RFC 9421). The covered components are `@method`, `@target-uri` (or `@authority` plus `@path`) and `content-digest` (RFC 9530, sha-256). The parameters are `created` within 5 minutes of server time, `nonce`, `keyid`, `alg=ecdsa-p256-sha256` and a fixed application `tag`. A request missing a covered component is rejected. Nonces are kept for at least twice the `created` window | Ingest test (AC-49) |
+| R-40 | ECDSA signatures use the raw 64-byte `r` and `s` form. The client converts the DER form that Android Keystore and Secure Enclave return, and the verifier rejects DER input | Unit test with a DER signature |
+| R-41 | Each attendance event is also signed at capture time over device id, a per-device monotonic `seq`, worker handle, direction, `device_ts`, idempotency key and `assurance`. The server detects `seq` gaps and reuse per device and flags the batch `SEQ_GAP` | Ingest test with a gap and a reused `seq` |
+| R-42 | Key attestation (Android Key Attestation or Apple App Attest) is required at enrolment for the managed tier. A device without a hardware-backed keystore uses the gateway tier. A new device is `pending` until a user holding `attendance_device:approve`, who is not the enroller, activates it. Tenants cannot disable this for turnstile, biometric, face or kiosk devices | Enrolment test |
+| R-43 | Device revocation takes effect within 60 seconds. The verifier reads the device record on every request or caches it for at most 30 seconds. A revoked key may use only the quarantine-only path: its events are stored `unverified` with reason `LATE_FROM_REVOKED_DEVICE` and go to the review queue. Every other endpoint returns `DEVICE_REVOKED`. Nothing is silently dropped | Revocation test (AC-50, AC-51) |
+| R-44 | The tenant for a device request comes from the device record, never from the request body, and the device may write only for its own project. A worker reference that is not deployed on that project is stored `unverified` with reason `WORKER_NOT_DEPLOYED` | Tenant-isolation test |
+| R-45 | Vendor HMAC tier (restricted). A per-device HMAC-SHA256 secret is shown once and stored envelope-encrypted under a KMS key that is separate from the field-encryption key. The verifier holds the decrypted secret in memory for at most 5 minutes. The MAC covers device id, `seq`, timestamp and nonce, and events carry `assurance = vendor_asserted` | Security test |
 
 ### 6.6 Business calendars and working days
 
 - A **calendar** defines working days, working hours, breaks and exceptions. There is a tenant default and a project calendar that overrides it. Each calendar references a **holiday pack** from the rules module.
+- **Calendar kinds (integration map G-43).** Every calendar has a `kind`: `project`, `schedule` (calendars imported with a planning file, spec 03), `banking` (bank holidays, spec 07) or `booking` (logistics slots, spec 06). Spec 01 owns the calendar table and the service. Other specs hold a `calendar_ref` and never keep their own calendar tables.
 - The calendar service answers: `isWorkingDay`, `addBusinessTime(start, duration)`, `businessTimeBetween(a, b)`. It is the only code that calculates SLA due dates.
 - **Company calendars are configurable.** Defaults come from the emirate profile, and a company may define its own week. This matters because the UAE federal government week and private-sector weeks differ (section 7, rule 1).
 - Hijri-aware holidays: the holiday pack stores each holiday as a rule (fixed Gregorian date or Hijri date) plus the actual announced Gregorian dates once published. Moon-sighting dates vary, so announced dates are data entered by a platform admin as soon as the authority announces them, and calendars update without a release.
@@ -709,20 +732,33 @@ stateDiagram-v2
 The `rules` module exposes this contract. Business modules depend only on it.
 
 ```text
-rules.get(key, { jurisdiction, at, projectId? }) -> { value, packVersion, source }
+rules.get(key, { jurisdiction, at, projectId? }) -> { value, rulePackVersion, source }
 rules.list(prefix, { jurisdiction, at }) -> RuleEntry[]
 rules.listVersions(key, jurisdiction) -> RuleVersion[]
 ```
 
 | Requirement | Detail |
 | --- | --- |
-| Entry shape | `key`, `jurisdiction` (`federal`, `dubai`, `abu_dhabi`, `sharjah`, `dda`, `trakhees`, and so on), `value` (typed JSON), `effective_from`, `effective_to`, `source_url`, `verified_on`, `verified_by` |
+| Entry shape | A `rule_pack` (jurisdiction, `rule_pack_version`, effective range) holds `rule_entry` children: `key`, `jurisdiction` (`federal`, `dubai`, `abu_dhabi`, `sharjah`, `dda`, `trakhees`, and so on), `value` (typed JSON), `effective_from`, `effective_to`, `source_url`, `verified_on`, `verified_by` |
 | Resolution | Most specific jurisdiction wins (free zone over emirate over federal), then the entry effective at `at` |
 | Contract versus statutory | Tenants may override entries flagged `contractual_default` per project. `statutory` entries cannot be overridden |
 | Change process | A pack change is a reviewed data migration with a source URL. It is never a silent edit |
-| Reproducibility | A caller that computes something stores `packVersion` with the result (R-28) |
+| Reproducibility | A caller that computes something stores `rule_pack_version` with the result (R-28). Publishing a reviewed pack raises `rule_pack.published` (section 10), and each consumer then invalidates its cache. Calculations already stored keep the pack version they used |
 | Missing rule | `rules.get` raises `RULE_NOT_FOUND`. There is no default value |
-| Platform-owned keys in R1 | `calendar.weekend_days`, `calendar.public_holidays`, `calendar.working_hours.default`, `retention.defaults`, `locale.*` |
+| Platform-owned keys in R1 | `calendar.weekend_days`, `calendar.public_holidays`, `calendar.working_hours.default`, `retention.defaults`, `locale.*`, `organisation.licence_alert_days` (section 6.10) |
+
+### 6.10 Organisation licence expiry alerts (integration map G-14)
+
+The `organisation` record holds the trade licence number and expiry date. Specs 05, 06 and 07 check them, so the platform raises one event instead of each spec polling.
+
+| Item | Rule |
+| --- | --- |
+| Alert offsets | Rule-pack key `organisation.licence_alert_days`, a list of days before expiry. Product default (configurable): `[30]`, the offset used in the integration map example. It is not a legal value |
+| Evaluation | A daily job checks every organisation against its licence expiry date in the tenant's default calendar |
+| Event | `organisation.licence_status_changed` with `organisation_id`, `licence_no`, `status` (`valid`, `expiring`, `expired`) and `expiry_date`. It is raised when an alert offset is crossed and when the expiry date is reached. Release R2 (the first consumers are in specs 05 and 06) |
+| Consumers | Spec 05 `contracts` (subcontract award and certification check, 05 R-21), spec 06 `supply-chain` (vendor moves to Suspended), spec 07 (payee check, 07 R-30) |
+| Notification | The organisation admin and the project managers of projects the organisation is on receive an in-app and email notice at each status change (section 5.3) |
+| Renewal | Editing the expiry date to a future date returns the status to `valid` and raises the event again. The edit is audited |
 
 ## 7. UAE regulatory rules
 
@@ -823,19 +859,23 @@ See section 9.
 
 ### 8.9 Drawing pins and QR codes (platform parts of U-05 and U-06)
 
-**Drawing pins (U-05):**
+**Drawing pins (U-05).** Spec 02 owns the `drawing_pin` entity, its coordinates and its revision lifecycle (glossary C-3). The platform keeps only `location_ref.drawing_pin_id`.
 
-- A pin stores sheet version, normalised x and y (0 to 1), and the record it belongs to.
 - Pins appear on the sheet viewer and on the record. Clicking one opens the record.
 - When spec 02 issues a new revision of the sheet, pins carry forward at the same coordinates. If the revision's content changed in that region, the pin is flagged `needs_review` and the owner is notified (R-23). Pins never block a revision.
 - A pin supports a numbered marker, a short label and a status colour.
 
-**QR codes (U-06):**
+**QR codes (U-06).** The token and resolver rules are in R-24. Summary of the behaviour:
 
-- The platform provides a generic **QR resolver**: `/q/<token>`. A token maps to a typed target (room or area, asset, material batch, printed drawing). Tokens are random, non-guessable and revocable (R-24).
-- Scanning opens the target if the user is signed in and permitted. A printed-drawing QR first shows the current-revision status (owned by spec 02), then the link.
-- Generation: single and batch, as PDF label sheets with human-readable text in Arabic and English.
-- Scanning works in R1 from the phone camera or in-app scanner. Hardware scanners (R3) use the same resolver.
+- **Every scan needs sign-in.** The platform provides one **QR resolver** per deployment at `https://<resolver-host>/q/<token>`, so printed labels never depend on a tenant's DNS (deployment and hosting are decided in ADR-0012). A signed-out scan shows a sign-in prompt only, for every target (room or area, asset, plant, material batch, purchase order, unit, site incident, worker gate card) and for printed drawings. There is no anonymous status page and no anonymous drawing number.
+- **Signed in.** The target opens only if the policy service allows it for the user's role and project access (`qr_code:scan` governs the redirect). A printed-drawing QR then shows the drawing number, revision and currency status (owned by spec 02) and a link to the current revision, only to a user who may see that drawing. An old print keeps resolving, so a permitted user sees "superseded".
+- **Tenant scoping.** The resolver has no tenant context. It reads one narrow database view, `qr_public_status` (token hash, token class, tenant id, target kind, and a minimal projection with no business data), through its own database role. After the lookup it sets the tenant from the token record, then evaluates the signed-in user through the normal policy service. The host or subdomain is never trusted to choose the tenant.
+- **Logging.** Every scan writes to `access_log` with outcome `anonymous_prompt`, `signed_in_redirect`, `invalid`, `revoked` or `rate_limited`. A burst of invalid tokens or a token scanned from many networks raises `qr.scan_anomaly` in `audit_event`.
+- **Labels.** Generation is single or batch, as PDF label sheets with human-readable text in Arabic and English. Reprinting a drawing label issues a new token for the same target, and old prints keep resolving. Reprinting a worker gate card issues a new token and revokes the old one at once.
+- **Site incident QR.** It leads to sign-in. No anonymous incident or hazard write exists. A labourer tells the foreman, who raises the record (section 3.1).
+- **Unit QR for occupant defect reporting.** **Pending owner decision (occupant defect reporting).** Until it is decided, the unit QR gives a sign-in prompt only, and no anonymous defect submission is allowed.
+- **Hardware scanners** are peripherals on an authenticated console or an enrolled kiosk. They have no credential of their own.
+- Scanning works in R1 from the phone camera or the in-app scanner, for signed-in users.
 
 ### 8.10 Offline-first requirements for R2 mobile (BP-17.2.1, BP-17.2.2)
 
@@ -848,7 +888,7 @@ Requirements only. Technology is chosen in the R2 spike ADR.
 | OFF-3 | Writes made offline are queued in order, shown as "pending sync", and survive app restart and device reboot |
 | OFF-4 | Sync is automatic when connectivity returns, resumable per item and per file, and shows progress and errors |
 | OFF-5 | Large media upload is chunked, resumable and background-capable, on Wi-Fi only if the user chooses |
-| OFF-6 | Conflict detection is per record using `version`. Non-overlapping field edits merge. Overlapping edits show both values and require the user to choose. A workflow step already completed by someone else is never overwritten |
+| OFF-6 | Conflict detection is per record using `row_version`. Non-overlapping field edits merge. Overlapping edits show both values and require the user to choose. A workflow step already completed by someone else is never overwritten |
 | OFF-7 | Records approved, closed or signed on the server while the user was offline cannot be changed by the queued edit. The user sees "this record changed" with options (discard, copy to new draft) |
 | OFF-8 | Reference numbers are assigned on sync. Offline drafts get a temporary local number, and the final number is shown after sync and mapped in any printed copy |
 | OFF-9 | Timestamps record both device time and server receipt time. A large clock skew (more than 5 minutes) is flagged in the audit entry |
@@ -857,6 +897,7 @@ Requirements only. Technology is chosen in the R2 spike ADR.
 | OFF-12 | Signatures captured offline carry device time and are verified against the record hash on sync (R-25) |
 | OFF-13 | Photo and video capture preserves EXIF and a device-signed capture time (U-18) |
 | OFF-14 | The user can see storage used, last sync time and pending items, and can clear the cache safely |
+| OFF-15 | Data classes on the device (threat model D-10). Sensitivity class S3 (personal data such as identity numbers, injury details) and S4 (wages, bank details) are never stored offline: an offline copy omits or masks those fields, as the server already does for users without clearance (R-4). Class S2 (commercial) data is stored offline only when the user's role needs it and the device has passed attestation. S0 and S1 data may be stored. The cache is encrypted (OFF-10) |
 
 ### 8.11 Bilingual UI and multilingual content (BP-17.1.1, BP-17.1.2, U-11)
 
@@ -892,7 +933,7 @@ Dashboard rules: widgets are permission-filtered, so a subcontractor never sees 
 | System | Data | Direction | Format | Release |
 | --- | --- | --- | --- | --- |
 | Public REST API (U-13) | All entities by permission | In and out | OpenAPI 3.1, JSON, RFC 9457 errors | R2 (R1 internal but documented) |
-| Webhooks (U-13) | Events such as `record.submitted`, `step.overdue`, `document.ready` | Out | JSON, HMAC signature, retry | R2 |
+| Webhooks (U-13) | An allow-listed subset of the events in 10.1, under the alias names in 10.1 (for example `record.submitted`, `step.overdue`, `document.ready`) | Out | JSON, HMAC signature, retry | R2 |
 | Identity provider | Login, MFA, SSO federation | In | OIDC and SAML via Keycloak | R1 |
 | UAE PASS | Identity and signing | In | OIDC via Keycloak brokering | R4 |
 | Email | Notifications, scheduled reports | Out | SMTP or provider API | R1 |
@@ -901,9 +942,43 @@ Dashboard rules: widgets are permission-filtered, so a subcontractor never sees 
 | Import kit (U-12) | Excel templates for users, organisations, LBS, WBS, documents index, snag lists. Importers from Procore and Aconex | In | XLSX, CSV, vendor exports | R2 |
 | ERP connectors (SAP, Oracle Fusion, Dynamics 365, Odoo) | Master data, cost postings | Both | API, file | R4 |
 | Planning and BIM tools | Schedules (XER, XML, MPP), models (IFC) | In | XER, XML, MPP, IFC | R2 and later, owned by specs 02 and 03 |
-| Hardware | Attendance, weighbridge, GPS, scanner events | In | Device ingest API with device keys | R3 |
+| Hardware (BP-17.3.3) | Attendance, weighbridge, GPS and scanner events | In | Signed device ingest API: per-device keys, request and event signing, and a restricted HMAC tier for vendor terminals (10.2) | R2 (credentials, ingest API, kiosk mode), R3 (biometric, face and turnstile adapters, weighbridge, GPS) |
 | Rules module (internal) | Calendars, retention, locale | Internal | Section 6.9 | R1 |
 | AI module (internal, ADR-0008) | Documents and record text for the assistant | Internal | Through permission-checked read API | R5 |
+
+### 10.1 Events published by the platform and webhook aliases (integration map G-13)
+
+Internal events are named `<aggregate>.<past_tense_verb>`, lowercase, dot separated. The names below are canonical. The producer owns the schema. Payloads carry identifiers and facts, not whole records, and the envelope is defined in `docs/product/INTEGRATION_MAP.md` section 0. Event transport is a transactional outbox, to be fixed by the future ADR-0013. This spec does not design it.
+
+| ID | Canonical event | Webhook alias (U-13) | Trigger | Payload summary | Release |
+| --- | --- | --- | --- | --- | --- |
+| E-01 | `workflow.closed` | none | Final step outcome recorded (approved, approved with comments, rejected, noted, withdrawn) | `workflow_instance_id`, `record_ref`, `template_key`, `template_version`, `outcome`, `cycle`, `duration`, `closed_by` | R1 |
+| E-02 | `workflow.sla_breached` | `step.overdue` | A step passes its due time | `workflow_instance_id`, `record_ref`, `step`, `overdue_by`, `escalation_target` | R1 |
+| E-03 | `work_item.upserted`, `work_item.closed` | none | A task appears, changes owner or due date, or is done | `work_item_id`, `record_ref`, `assignee`, `organisation`, `due_at`, `location`, `ball_in_court_since` | R1 |
+| E-04 | `document.ready` | `document.ready` | A file leaves scanning and processing cleanly | `document_version_id`, `sha256`, `mime`, `exif`, `received_at`, `page_count`, `ocr_status` | R1 |
+| E-05 | `organisation.licence_status_changed` | none | Licence expiry reached or an alert offset crossed (section 6.10) | `organisation_id`, `licence_no`, `status`, `expiry_date` | R2 |
+| E-06 | `rule_pack.published` | none | A reviewed rule-pack migration is applied | `keys[]`, `jurisdiction`, `effective_from`, `rule_pack_version` | R1 |
+| E-07 | `participant.status_changed` | none | Participant invited, accepted, suspended or removed | `project_id`, `organisation_id`, `party_type`, `status` | R1 |
+| E-08 | `project.status_changed` | none | Project activated, held, closed or archived | `project_id`, `status`, `effective_at` | R1 |
+| none | `workflow.submitted` (audit action, section 5.1) | `record.submitted` | A record is submitted into a workflow | `workflow_instance_id`, `record_ref`, `template_key`, `cycle` | R2 (webhook) |
+
+The `workflow.*` audit action names in section 5.1 (`workflow.submitted`, `workflow.step_approved`, `workflow.returned`, `workflow.resubmitted`, `workflow.noted`, `workflow.recalled`, `workflow.reassigned`) are written to `audit_event`. Only `workflow.closed` and `workflow.sla_breached` are also cross-module events. A webhook alias is the only difference between the two vocabularies. A tenant webhook receives only the events its subscriber may see (R-3, R-31).
+
+### 10.2 Device credential model and ingest API (ADR-0010 D1, release R2)
+
+Spec 01 owns the `device_credential` record and the ingest API. Spec 06 (`workforce`) owns the registry row, referenced by `device_id`. The ingest rules are R-39 to R-45.
+
+- **Identity.** Every device that calls the ingest API has its own identity, bound to one tenant, one project and one location. There are no shared tenant keys and no mutual TLS.
+- **Managed tier** (our kiosk app, handhelds, edge gateways): an ECDSA P-256 key pair generated in the platform keystore and non-exportable, key attestation at enrolment, signed requests (R-39, R-40) and individually signed events (R-41). There are no bearer tokens in transit.
+- **Gateway tier.** A terminal that cannot sign is polled over the LAN by an enrolled edge gateway, which forwards signed events. This is the preferred path for vendor terminals.
+- **Vendor HMAC tier** (restricted, fallback): a per-device HMAC secret (R-45). Events carry `assurance = vendor_asserted`. A tenant may add an IP allow-list and a tighter rate limit.
+- **Enrolment.** A user with `attendance_device:manage` creates the registry entry (`pending`). The platform shows a one-time enrolment code, valid 15 minutes (product default (configurable)). A different user with `attendance_device:approve` activates the device (R-42).
+- **Rotation.** Managed keys rotate every 12 months (product default (configurable)) or on demand. The device signs a rotation request with the old key and the new public key, and both are accepted for 7 days. HMAC secrets rotate with a 24-hour window where both are valid. The registry owner is warned 30 days ahead.
+- **Revocation and loss.** Revocation takes effect within 60 seconds (R-43). "Report lost" revokes at once and queues a wipe for a managed device. A revoked key may use only the quarantine-only path.
+- **Liveness.** Every device sends a heartbeat. No contact for longer than a tenant-configurable threshold (product default (configurable): 15 minutes during site hours) raises `device.heartbeat_missed` to the registry owner.
+- **Peripherals are not devices.** An Emirates ID reader or keyboard-wedge scanner attaches to an authenticated console or an enrolled kiosk and has no credential of its own.
+- **Other devices.** Weighbridges and GPS trackers (R3 and R4) enrol through the same protocol and have their own registries in their own modules.
+- **Audit.** Security-relevant device events go to `audit_event`: `device.enrol_requested`, `device.enrol_approved`, `device.activated`, `device.key_rotated`, `device.secret_rotated`, `device.relocated`, `device.revoked`, `device.lost_reported`, `device.wipe_acked`, `device.auth_failed` (reasons `DEVICE_UNKNOWN`, `SIGNATURE_INVALID`, `REPLAY_DETECTED`, `CLOCK_SKEW`, `DEVICE_REVOKED`, with a generic 401 to the caller), `device.heartbeat_missed` and `device.heartbeat_recovered`. Attendance event semantics, assurance levels, offline staleness and the review queue are in spec 06 and ADR-0010 D3 and D4.
 
 API requirements (U-13): per-tenant API keys with scopes, rate limits per key, cursor pagination, idempotency keys on writes, ETags, filtering and sorting conventions, versioning in the path, a sandbox tenant, and a changelog. Breaking changes need a deprecation period (product default (configurable): at least 6 months).
 
@@ -929,9 +1004,9 @@ Platform rules for AI (ADR-0008): requests run as the calling user, so the permi
 
 ### Tenancy and access
 
-- **AC-1** Given two tenants each with a project, when a user of tenant A calls any list or get endpoint with an ID from tenant B, then the API returns `404` and no tenant B data (R-2).
+- **AC-1** Given two tenants each with a project, when a user of tenant A calls any list or get endpoint with an ID from tenant B, then the API returns `404` with the same body as a missing record, and no tenant B data (R-2, R-38).
 - **AC-2** Given a subcontractor user on a project, when they list RFIs, then only RFIs owned by or assigned to the subcontractor's organisation are returned (R-3).
-- **AC-3** Given a user with the `foreman` role and zone scope "Tower B", when they open an NCR in Tower A, then the API returns `403` with code `POLICY_DENIED` and an audit event is written.
+- **AC-3** Given a user with the `foreman` role and zone scope "Tower B", when they open an NCR in Tower A, then the API returns `404`, because the NCR is outside the foreman's scope and must not be revealed, and an audit event is written (R-38). Given the same foreman opens an NCR in Tower B that they can view but may not close, when they try to close it, then the API returns `403` with code `POLICY_DENIED` and an audit event is written.
 - **AC-4** Given a role without S4 clearance, when a worker record is fetched, then wage fields are absent from the response body (R-4).
 - **AC-5** Given a new route without a declared permission, when the service starts, then startup fails naming the route (R-1).
 - **AC-6** Given an attempt to create a user for a worker record, then the system rejects it with `WORKER_CANNOT_HAVE_LOGIN` (R-20).
@@ -967,7 +1042,7 @@ Platform rules for AI (ADR-0008): requests run as the calling user, so the permi
 - **AC-20** Given a user whose access to a record is removed, when they request one of its attachments, then the download is denied (R-17).
 - **AC-21** Given a new version of a document, when it is uploaded, then the old version remains retrievable and unchanged (R-13).
 - **AC-22** Given a drawing pin on sheet revision B, when revision C is issued, then the pin appears on revision C, or is flagged `needs_review` if its region changed (R-23).
-- **AC-23** Given a printed-drawing QR code and a signed-out phone, when scanned, then only the sign-in prompt and the current-revision status are shown (R-24).
+- **AC-23** Given a printed-drawing QR code and a signed-out phone, when it is scanned, then only the sign-in prompt is shown: no drawing number, no revision and no status (R-24). Given a signed-in user whose role and project access allow the drawing, when they scan it, then they see the revision and its currency status and a link to the current revision. Given a signed-in user without access to that drawing, then they see "no access" and no drawing data.
 
 ### Audit, signatures and notifications
 
@@ -1009,6 +1084,22 @@ Platform rules for AI (ADR-0008): requests run as the calling user, so the permi
 - **AC-47 (API key scope and revocation)** Given an API key scoped to `rfi:view`, when it calls an endpoint that creates an RFI, then the API returns `403`. Given the key is revoked, then the next request returns `401` within 60 seconds, and the key value is never shown again after creation (R-30).
 - **AC-48 (webhook signing and retry)** Given a subscription to `record.submitted`, when the event fires, then the request carries an HMAC signature that the receiver can verify with the secret. Given the receiver returns `500`, then the platform retries with exponential backoff and jitter up to the maximum attempt count, then marks the subscription failing and notifies the tenant admin (R-31).
 
+### Devices and QR (ADR-0010, release R2 for devices, R1 for QR)
+
+- **AC-49 (replay and signature profile)** Given a managed device with a valid signed request, when the same request is sent again with the same `nonce`, then it is rejected with `REPLAY_DETECTED`. Given a request whose `created` is more than 5 minutes from server time, then it is rejected with `CLOCK_SKEW`. Given a request without `content-digest` among its covered components, then it is rejected with `SIGNATURE_INVALID` (R-39).
+- **AC-50 (revocation within 60 seconds)** Given an active device that a user revokes at time t, when the device sends a normal ingest request at t plus 60 seconds or later, then the response is `DEVICE_REVOKED` and an audit event is written (R-43).
+- **AC-51 (late event from a revoked device)** Given an attendance event signed by a device before it was revoked and uploaded after, when it arrives on the quarantine-only path, then it is stored `unverified` with reason `LATE_FROM_REVOKED_DEVICE`, it appears in the review queue, and it is not counted until a user with `attendance_review:decide` confirms it (R-43).
+- **AC-52 (uniform token response)** Given a QR token that is malformed, unknown, expired or revoked, when each is scanned by a signed-out phone, then all four get the same status code and the same body, and responses do not differ in time by more than the configured latency floor (R-24).
+- **AC-53 (resolver tenant isolation)** Given a valid token of tenant A, when it is scanned in a signed-in session of tenant B, then the user sees only "no access" and no tenant A data. Given the resolver's database role, when it queries any table other than the `qr_public_status` view, then the database refuses (R-24).
+- **AC-54 (signature form and sequence)** Given a request signed with a DER-encoded ECDSA signature, then it is rejected (R-40). Given an uploaded batch whose per-device `seq` has a gap or a reused value, then the batch is flagged `SEQ_GAP` (R-41).
+- **AC-55 (two-person activation)** Given a device `pending` that the same user enrolled, when that user tries to approve it, then the approval is refused and audited. Given a different user with `attendance_device:approve`, when they approve it, then the device becomes `active` (R-42).
+- **AC-56 (device and tenant binding)** Given a device enrolled for project P of tenant A, when it submits an event whose body names tenant B or project Q, then the server ignores the body and applies tenant A and project P, and an event for a worker not deployed on P is stored `unverified` with reason `WORKER_NOT_DEPLOYED` (R-44).
+
+### Audit, erasure and offline data classes
+
+- **AC-57 (audit holds no personal data)** Given a worker whose personal data is erased on a PDPL request, when erasure runs, then the business tables pseudonymise the subject, and the audit chain still verifies. No audit column holds a name, an ID number or a contact detail (R-37).
+- **AC-58 (offline data classes)** Given a signed-in user on an attested device who syncs a record with S3 and S4 fields, when the offline copy is written, then those fields are omitted or masked. Given a user whose role does not need S2 data, then S2 fields are not stored on the device. Given a device that has not passed attestation, then no S2 data is stored (OFF-15).
+
 ## 13. Open questions
 
 ### For the owner (business)
@@ -1020,6 +1111,7 @@ Platform rules for AI (ADR-0008): requests run as the calling user, so the permi
 5. **WhatsApp Business in R2:** is a business account available for sending notifications, and are customers comfortable with confidential notices going through it?
 6. **UAE PASS:** which customers require legally strong signatures before R4?
 7. **Release change proposal:** consider bringing **advanced forms (U-07)** forward to R1 only if the pilot's paper forms are blocking. We have not moved it.
+8. **Occupant defect reporting (unit QR). Pending owner decision (occupant defect reporting).** May a building occupant report a defect from a unit QR, and who is the occupant in the product (a party type, a buyer, or a guest)? Until you decide, the unit QR gives a sign-in prompt only (section 8.9).
 
 ### For the leader (technical)
 
@@ -1028,8 +1120,11 @@ Platform rules for AI (ADR-0008): requests run as the calling user, so the permi
 3. The default retention (10 years) and the hard-coded product defaults in section 8.6 should become rule-pack or tenant settings keys. Confirm key names with the Phase 3 `rules` module.
 4. **Decided by the leader:** OWASP ASVS 5.0.0 Level 2 for the whole platform, plus the Level 3 requirements for authentication, access control and tenant isolation, session management, audit logging, and approval and signature integrity.
 5. Search: confirm Postgres FTS with an Arabic configuration meets the AC-29 relevance bar. The ADR-0004 revisit trigger applies.
-6. The sync engine spike (R2) must satisfy OFF-1 to OFF-14. Add them to the spike's acceptance list.
+6. The sync engine spike (R2) must satisfy OFF-1 to OFF-15. Add them to the spike's acceptance list.
 7. Verify the UNVERIFIED rules in section 7 (rule 3 effective date and holiday-transfer power, rule 5 detail, rules 6, 7, 8 and 9) from primary sources, ideally with a UAE legal adviser.
+8. **Counsel check (PDPL erasure).** R-37 says the audit log keeps identifiers and hashes only, so erasure pseudonymises business tables and never edits the audit chain. Counsel confirms this before go-live. The legal deadlines stay UNVERIFIED (section 7 rule 6).
+9. **Attendance release.** The catalogue keeps `attendance` (view, correct, approve) at R3 while `attendance_device` and `attendance_review` are R2 (ADR-0010 D6). Kiosk clock-in in R2 writes attendance events, so spec 06 should confirm which `attendance` actions need R2.
+10. **Defaults set here without a spec statement.** Two catalogue actions had no stated holder, so this spec sets them: `trn:override` to the Tax officer and `worker_certificate:revoke` to the HR supervisor (section 3.4.4). `attendance_device:approve` goes to the Contractor project manager, which is a role other than the enroller roles (HR officer and Security supervisor).
 
 ### Non-functional requirements
 
@@ -1059,8 +1154,8 @@ All values are targets for R1 pilot scale unless noted. They are proposals for l
 | Security | Encryption | TLS 1.2 or higher in transit. Encryption at rest for database and objects. Field encryption for S3 and S4 with managed KMS keys | Config audit |
 | Security | Testing | Dependency and secret scanning in CI. Annual third-party penetration test and before go-live | Reports |
 | Security | Session | Idle timeout 30 minutes (web), refresh token rotation, device list with revoke | Test |
-| Data residency | All customer data, backups, logs and files in a UAE cloud region. Processing outside the UAE only with explicit tenant opt-in (ADR-0005, ADR-0008) | 100% | Infrastructure review |
-| Audit log retention | Audit events kept for the life of the tenant plus 10 years after closure (product default until the legal retention rule is verified, section 7 rules 7 and 8). Never purged while on legal hold | Configurable upward only | Retention test |
+| Data residency | Production customer data, backups, logs and files stay in the UAE, on the provider each client chooses for its own deployment (hosting is owned by ADR-0012). Demos use synthetic data only. Processing outside the UAE only with explicit tenant opt-in (ADR-0005, ADR-0008). This spec assumes no single cloud provider or region | 100% of production data | Infrastructure review per deployment |
+| Audit log retention | Audit events kept for the life of the tenant plus 10 years after closure (product default until the legal retention rule is verified, section 7 rules 7 and 8). The log holds identifiers and hashes only, so PDPL erasure never edits it (R-37). Never purged while on legal hold | Configurable upward only | Retention test |
 | Audit log integrity | Append-only. Hash chain per tenant to make tampering detectable | Verified daily by a job | Integrity job report |
 | Accessibility | WCAG 2.2 Level AA on web | AA | Automated and manual checks |
 | Browser and device | Latest two versions of Chrome, Edge, Safari and Firefox. iOS and Android phones from the last 4 years | Supported list | Playwright matrix |
