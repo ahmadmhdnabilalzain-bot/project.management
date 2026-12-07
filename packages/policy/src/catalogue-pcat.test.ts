@@ -6,6 +6,7 @@ import {
   PARTY_CEILINGS,
   PERMISSION_SCOPES,
   PERMISSIONS,
+  SEPARATION_OF_DUTIES_PERMISSIONS,
   type Permission,
 } from './generated/catalogue.js';
 import { ROLE_GRANTS, ROLE_IDS, type RoleId } from './generated/role-grants.js';
@@ -167,6 +168,141 @@ describe('permission catalogue, P-CAT landing', () => {
         expect(PARTY_CEILINGS.consultant, permission).not.toContain(permission);
       }
       expect(PARTY_CEILINGS.developer).not.toContain('lift_plan:view');
+    });
+  });
+
+  describe('NCR cost decision (quality design request I, pending #139)', () => {
+    it('is held by contractor QA/QC and developer roles, and by no consultant or subcontractor role', () => {
+      const ids = holders('ncr:decide_cost');
+      expect(ids).toEqual(
+        expect.arrayContaining([
+          'qa_qc_manager',
+          'qa_qc_engineer',
+          'developer_representative',
+          'project_director',
+        ]),
+      );
+      for (const id of ids) {
+        expect(partiesOf(id), id).not.toContain('consultant');
+        expect(partiesOf(id), id).not.toContain('subcontractor');
+      }
+      expect(PARTY_CEILINGS.consultant).not.toContain('ncr:decide_cost');
+      expect(PARTY_CEILINGS.subcontractor).not.toContain('ncr:decide_cost');
+      expect(PARTY_CEILINGS.developer).not.toContain('ncr:edit');
+    });
+
+    it('replaces ncr:decide_backcharge, which no longer exists', () => {
+      expect(PERMISSIONS as readonly string[]).not.toContain('ncr:decide_backcharge');
+    });
+  });
+
+  describe('subcontract money stays on the contractor side (L-055, RULINGS section 8)', () => {
+    const isSubcontractMoney = (p: string) =>
+      p.startsWith('subcontract:') || p.startsWith('subcontract_payment:');
+    const employerOrAdvisory = ['developer', 'consultant'];
+
+    type Grants = Readonly<
+      Record<string, { parties: readonly string[]; permissions: readonly string[] }>
+    >;
+    const offenders = (grants: Grants) =>
+      Object.entries(grants)
+        .filter(([, role]) => role.parties.some((party) => employerOrAdvisory.includes(party)))
+        .filter(([, role]) => role.permissions.some(isSubcontractMoney))
+        .map(([id]) => id);
+
+    it('no developer-side or consultant-side role holds a subcontract or subcontract_payment string', () => {
+      expect(offenders(ROLE_GRANTS)).toEqual([]);
+    });
+
+    it('the check bites: a consultant QS gaining subcontract_payment:view is found', () => {
+      const qs = ROLE_GRANTS.consultant_quantity_surveyor;
+      const mutated: Grants = {
+        ...ROLE_GRANTS,
+        consultant_quantity_surveyor: {
+          ...qs,
+          permissions: [...qs.permissions, 'subcontract_payment:view'],
+        },
+      };
+      expect(offenders(mutated)).toEqual(['consultant_quantity_surveyor']);
+    });
+
+    it('no developer or consultant ceiling holds one either', () => {
+      for (const party of employerOrAdvisory as ('developer' | 'consultant')[]) {
+        expect(PARTY_CEILINGS[party].filter(isSubcontractMoney), party).toEqual([]);
+      }
+    });
+  });
+
+  describe('escrow is out of scope (L-055)', () => {
+    it('has no escrow_account or escrow_drawdown string in the catalogue or any role', () => {
+      expect(PERMISSIONS.filter((p) => p.startsWith('escrow_'))).toEqual([]);
+      for (const id of ROLE_IDS) {
+        expect(
+          ROLE_GRANTS[id].permissions.filter((p) => p.startsWith('escrow_')),
+          id,
+        ).toEqual([]);
+      }
+    });
+  });
+
+  describe('deliveries and site stock party table (design section 4)', () => {
+    const deliveryStrings = [
+      'delivery:view',
+      'delivery:create',
+      'delivery:edit',
+      'site_stock:view',
+      'site_stock:issue',
+      'site_stock:adjust',
+    ] as Permission[];
+
+    it('gives the contractor and subcontractor classes all six strings', () => {
+      for (const party of ['contractor', 'subcontractor'] as const) {
+        expect(PARTY_CEILINGS[party], party).toEqual(expect.arrayContaining(deliveryStrings));
+      }
+    });
+
+    it('gives the consultant and developer classes the two view strings only', () => {
+      for (const party of ['consultant', 'developer'] as const) {
+        const held = PARTY_CEILINGS[party].filter(
+          (p) => p.startsWith('delivery:') || p.startsWith('site_stock:'),
+        );
+        expect([...held].sort(), party).toEqual(['delivery:view', 'site_stock:view']);
+      }
+    });
+
+    it('gives the supplier and verifier classes nothing', () => {
+      for (const party of ['supplier', 'verifier'] as const) {
+        const held = PARTY_CEILINGS[party].filter(
+          (p) => p.startsWith('delivery:') || p.startsWith('site_stock:'),
+        );
+        expect(held, party).toEqual([]);
+      }
+    });
+
+    it('gives the cost consultant (PQS) role no delivery or stock string', () => {
+      const perms = ROLE_GRANTS.consultant_quantity_surveyor.permissions;
+      expect(perms.filter((p) => p.startsWith('delivery:') || p.startsWith('site_stock:'))).toEqual(
+        [],
+      );
+    });
+
+    it('scopes subcontractor holders to their own organisation (A2)', () => {
+      for (const id of ROLE_IDS) {
+        const held = ROLE_GRANTS[id].permissions.some((p) => p.startsWith('delivery:'));
+        if (held && partiesOf(id).includes('subcontractor')) {
+          expect(ROLE_GRANTS[id].abac as readonly string[], id).toContain('A2');
+        }
+      }
+    });
+
+    it('puts calendar:view in the baseline (dashboards design request 5)', () => {
+      expect(BASELINE_PERMISSIONS).toContain('calendar:view');
+    });
+  });
+
+  describe('chat export separation of duties (ADR-0020 D8, R-54)', () => {
+    it('lists chat_message:export among the maker-checker permissions', () => {
+      expect(SEPARATION_OF_DUTIES_PERMISSIONS).toContain('chat_message:export');
     });
   });
 });

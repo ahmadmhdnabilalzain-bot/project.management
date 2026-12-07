@@ -1,4 +1,4 @@
-import { Link, type LinkProps } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronIcon } from './icons';
@@ -6,7 +6,7 @@ import { ChevronIcon } from './icons';
 export interface BreadcrumbItem {
   readonly label: string;
   /** Omit on the current page: it renders as text with `aria-current="page"`. */
-  readonly to?: LinkProps['to'];
+  readonly to?: string;
 }
 
 export interface PageHeaderProps {

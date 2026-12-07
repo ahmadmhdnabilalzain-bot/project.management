@@ -565,7 +565,7 @@ stateDiagram-v2
 
 | Transition | Role allowed | SLA clock | Notifications | Audit detail |
 | --- | --- | --- | --- | --- |
-| MilestoneDue → CompletionCertified | Consultant (`escrow_drawdown:certify`) | Tenant target | Developer finance | Certified percentage, inspection date, evidence (photos, report). Source is E-21 `progress_report.certified` (the certified spec 03 `progress_report`, glossary C-16) or E-22 `milestone.certified` for a stage. The drawdown stores `progress_report_id` and `milestone_id` |
+| MilestoneDue → CompletionCertified | Consultant (escrow is out of scope, L-055: no permission string) | Tenant target | Developer finance | Certified percentage, inspection date, evidence (photos, report). Source is E-21 `progress_report.certified` (the certified spec 03 `progress_report`, glossary C-16) or E-22 `milestone.certified` for a stage. The drawdown stores `progress_report_id` and `milestone_id` |
 | → RequestDrafted | Developer finance | None | Developer project director | Amount computed from the stage schedule and the rule pack |
 | → SubmittedToTrustee | Developer finance | Authority or trustee turnaround | Consultant | Submission package, reference |
 | → Released | Developer finance | None | Developer, contractor (milestone visible) | Release amount, date, bank reference. Publishes E-49 `escrow_drawdown.released` |
@@ -590,7 +590,7 @@ Every approval above runs on the platform approval engine (glossary C-21). The r
 | Back-charge | `05.backcharge` | NoticeIssued, Agreed, Disputed, Deemed | Contractor issues, subcontractor responds. Response window with deemed acceptance | Proposed |
 | Bond acceptance and release | `05.bond` | Issued, Accepted, Released | Beneficiary (developer). Single step | Proposed |
 | Tender bid or no-bid, award | `05.bid_decision` | BidNoBid, MarkupReview | Approver inside the contractor organisation. Single step, internal visibility | Proposed |
-| Escrow drawdown | `05.escrow_drawdown` | CompletionCertified, RequestDrafted | Consultant certifies completion (`escrow_drawdown:certify`), developer drafts and approves. Serial | Proposed (R4) |
+| Escrow drawdown | `05.escrow_drawdown` | CompletionCertified, RequestDrafted | Consultant certifies completion (escrow is out of scope, L-055: no permission string), developer drafts and approves. Serial | Proposed (R4) |
 
 ## 6. Business rules and validations
 

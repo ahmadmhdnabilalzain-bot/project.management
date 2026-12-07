@@ -86,9 +86,10 @@ describe('per-string A5 and the presenter rule', () => {
 });
 
 describe('separation of duties R-54', () => {
-  it('lists exactly the seven maker-checker permissions', () => {
+  it('lists exactly the eight maker-checker permissions', () => {
     expect([...SEPARATION_OF_DUTIES_PERMISSIONS].sort()).toEqual([
       'attendance_event:approve',
+      'chat_message:export',
       'journal:approve',
       'ncr:close',
       'payment:approve',
