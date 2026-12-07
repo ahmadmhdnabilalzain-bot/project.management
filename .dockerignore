@@ -1,0 +1,41 @@
+# Shared by every image built from the repository root (apps/api/Dockerfile,
+# apps/web/Dockerfile, infra/render/keycloak/Dockerfile). Keep the context small
+# and keep anything local out of image layers.
+
+# Version control and local tooling
+.git
+.gitignore
+.claude
+.github
+.vscode
+.idea
+
+# Installed and generated in the build stages, never copied from the host
+**/node_modules
+**/dist
+**/build
+**/coverage
+**/.turbo
+**/.cache
+**/*.tsbuildinfo
+apps/web/test-results
+apps/web/playwright-report
+
+# Environment files and key material: never part of a build context
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+
+# Not needed to build or run any image
+docs
+scripts
+infra/docker/docker-compose.yml
+infra/docker/postgres
+infra/neon
+*.md
+!packages/**/README.md
+Makefile
