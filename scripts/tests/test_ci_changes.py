@@ -1,0 +1,113 @@
+"""Unit tests for scripts/ci_changes.py. The git call is replaced by a fake runner."""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import ci_changes  # noqa: E402
+
+
+def fake_git(paths: list[str]):
+    def run(command, **_kwargs):
+        stdout = "\0".join(paths) + ("\0" if paths else "")
+        return subprocess.CompletedProcess(command, 0, stdout=stdout, stderr="")
+
+    return run
+
+
+def failing_git(command, **_kwargs):
+    raise subprocess.CalledProcessError(128, command)
+
+
+PR_ENV = {"GITHUB_EVENT_NAME": "pull_request", "BASE_SHA": "abc123"}
+
+
+class ClassifyTests(unittest.TestCase):
+    def test_docs_only_pr_needs_no_code_jobs(self):
+        flags = ci_changes.classify(["docs/product/VISION.md", "docs/decisions/0012.md"])
+        self.assertEqual(flags, {"code": False, "docker": False, "deps": False})
+
+    def test_markdown_outside_docs_counts_as_a_document(self):
+        self.assertFalse(ci_changes.classify(["README.md", "apps/api/README.md"])["code"])
+
+    def test_a_non_document_file_makes_it_a_code_pr(self):
+        self.assertTrue(ci_changes.classify(["docs/a.md", "apps/api/src/main.ts"])["code"])
+
+    def test_non_markdown_file_under_docs_is_still_a_document(self):
+        self.assertFalse(ci_changes.classify(["docs/diagrams/flow.svg"])["code"])
+
+    def test_scripts_and_makefile_are_code(self):
+        self.assertTrue(ci_changes.classify(["Makefile"])["code"])
+        self.assertTrue(ci_changes.classify(["scripts/check_governance.py"])["code"])
+
+    def test_empty_diff_fails_closed_to_everything(self):
+        self.assertEqual(ci_changes.classify([]), {"code": True, "docker": True, "deps": True})
+
+    def test_docker_flag_for_compose_and_workflows(self):
+        self.assertTrue(ci_changes.classify(["infra/docker/docker-compose.yml"])["docker"])
+        self.assertTrue(ci_changes.classify([".github/workflows/ci.yml"])["docker"])
+        self.assertFalse(ci_changes.classify([".github/dependabot.yml"])["docker"])
+        self.assertFalse(ci_changes.classify(["infra/other/x.tf"])["docker"])
+
+    def test_deps_flag_for_manifests_at_any_depth(self):
+        for path in ("package.json", "apps/api/package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"):
+            with self.subTest(path=path):
+                self.assertTrue(ci_changes.classify([path])["deps"])
+        self.assertFalse(ci_changes.classify(["apps/api/src/package.json.ts"])["deps"])
+
+    def test_lockfile_only_pr_is_code_and_deps(self):
+        flags = ci_changes.classify(["pnpm-lock.yaml"])
+        self.assertTrue(flags["code"])
+        self.assertTrue(flags["deps"])
+
+
+class DecideTests(unittest.TestCase):
+    def test_push_runs_everything(self):
+        flags = ci_changes.decide({"GITHUB_EVENT_NAME": "push"}, run=failing_git)
+        self.assertEqual(flags, {"code": True, "docker": True, "deps": True})
+
+    def test_schedule_runs_everything(self):
+        flags = ci_changes.decide({"GITHUB_EVENT_NAME": "schedule"}, run=failing_git)
+        self.assertTrue(all(flags.values()))
+
+    def test_pull_request_uses_the_diff(self):
+        flags = ci_changes.decide(PR_ENV, run=fake_git(["docs/x.md"]))
+        self.assertEqual(flags, {"code": False, "docker": False, "deps": False})
+
+    def test_renames_are_split_so_a_code_file_moved_into_docs_still_counts(self):
+        # With --no-renames git reports both the deleted code path and the new docs path.
+        flags = ci_changes.decide(PR_ENV, run=fake_git(["apps/api/src/a.ts", "docs/a.ts.md"]))
+        self.assertTrue(flags["code"])
+
+    def test_missing_event_name_is_an_error(self):
+        with self.assertRaises(ci_changes.ChangesError):
+            ci_changes.decide({}, run=fake_git([]))
+
+    def test_pull_request_without_base_sha_is_an_error(self):
+        with self.assertRaises(ci_changes.ChangesError):
+            ci_changes.decide({"GITHUB_EVENT_NAME": "pull_request"}, run=fake_git([]))
+
+    def test_git_failure_is_an_error_not_an_empty_diff(self):
+        with self.assertRaises(ci_changes.ChangesError):
+            ci_changes.decide(PR_ENV, run=failing_git)
+
+    def test_git_is_called_with_no_renames_and_nul_separation(self):
+        seen = {}
+
+        def run(command, **kwargs):
+            seen["command"] = command
+            return subprocess.CompletedProcess(command, 0, stdout="docs/a.md\0", stderr="")
+
+        ci_changes.decide(PR_ENV, run=run)
+        self.assertIn("--no-renames", seen["command"])
+        self.assertIn("-z", seen["command"])
+        self.assertEqual(seen["command"][-2:], ["abc123", "HEAD"])
+
+
+if __name__ == "__main__":
+    unittest.main()
