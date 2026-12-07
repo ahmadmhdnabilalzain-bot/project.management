@@ -6,10 +6,33 @@ ZIZMOR_VERSION            := 1.33.1
 GITLEAKS_VERSION          := 8.30.1
 
 .DEFAULT_GOAL := help
-.PHONY: help lint-md governance lint-workflows secret-scan check
+.PHONY: help install dev-up dev-down lint typecheck test build lint-md governance lint-workflows secret-scan check
+
+COMPOSE := docker compose -f infra/docker/docker-compose.yml
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
+
+install: ## Install dependencies from the lockfile (pnpm, frozen)
+	pnpm install --frozen-lockfile
+
+dev-up: ## Start the local stack (postgres, valkey, minio, keycloak, mailpit, gotenberg)
+	$(COMPOSE) up -d --wait
+
+dev-down: ## Stop the local stack (data volumes are kept; add `-v` by hand to wipe them)
+	$(COMPOSE) down
+
+lint: ## ESLint and Prettier across the monorepo
+	pnpm lint
+
+typecheck: ## TypeScript type-check across the monorepo
+	pnpm typecheck
+
+test: ## Unit and integration tests (integration needs Docker)
+	pnpm test
+
+build: ## Build every package and app
+	pnpm build
 
 lint-md: ## Lint markdown with markdownlint-cli2
 	npx --yes markdownlint-cli2@$(MARKDOWNLINT_CLI2_VERSION)
@@ -40,4 +63,4 @@ secret-scan: ## Scan git history for secrets with gitleaks (skipped if not insta
 		echo "SKIP gitleaks: not installed (need $(GITLEAKS_VERSION); https://github.com/gitleaks/gitleaks/releases)"; \
 	fi
 
-check: lint-md governance lint-workflows secret-scan ## Run every check
+check: lint-md governance lint-workflows secret-scan lint typecheck test build ## Run every check (docs, workflows, secrets and code)
