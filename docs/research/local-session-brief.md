@@ -64,6 +64,13 @@ Goal: for each system a UAE site is likely to install, know whether and how our 
 
 4. Keep every branch with an open PR, every branch with no PR at all, and `main`. Workers are still pushing to those.
 
+Then dismiss these CodeQL alerts as false positives. Cloud sessions get HTTP 403 on code-scanning calls. Find each alert by its file under the repository's Security tab, or with `gh api "repos/ahmadmhdnabilalzain-bot/project.management/code-scanning/alerts?state=open"`, then run `gh api -X PATCH .../code-scanning/alerts/<n> -f state=dismissed -f dismissed_reason="false positive" -f dismissed_comment="<reason>"`:
+
+- `packages/signature-core/src/hash.ts`, two alerts, "password hashed insecurely" (PR #148). Reason: the tainted value is the authentication-assurance label `pm-password` (ADR-0011 D5), which is hashed as signature evidence. No password is handled.
+- `apps/api/src/modules/attendance-devices/strict-json.ts`, "remote property injection" (PR #132). Reason: the parser builds objects with `Object.fromEntries`, so no prototype is written through a user key. Dismiss it only if the code still uses `Object.fromEntries`. If not, report it and leave it open.
+
+Report each alert number you dismissed.
+
 Also confirm, without changing anything, that the `main-protection` ruleset requires these eight checks: `markdown-lint`, `governance`, `secret-scan`, `workflow-lint`, `lint`, `typecheck`, `test` and `build`.
 
 ### Part D: deliver
@@ -81,6 +88,7 @@ Also confirm, without changing anything, that the `main-protection` ruleset requ
    - the shared-host and AI-location answer for government clients;
    - the attendance fit scores;
    - the deleted branches;
+   - the CodeQL alerts dismissed;
    - what the ruleset shows.
 6. When CI is green, mark the PR ready for review, then stop. Do not merge. The leading session reviews and merges it.
 

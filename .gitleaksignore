@@ -5,3 +5,6 @@ f7f89c3778cace23d2e0849892b0d52bc67017e3:docs/design/02-document-control.md:gene
 
 # PR #107: generic-api-key false positive on a fake idempotency key in a unit-test fixture in commit 7b479fa, replaced in the next commit. The squash merge never puts this commit on main.
 7b479fa7dee4dfdbc2faf3f81e87e38036047eba:apps/api/src/platform/idempotency/idempotency.service.test.ts:generic-api-key:18
+
+# PR #164: generic-api-key false positive on the prose stack line in commit e3e8a36 ("Valkey, S3-compatible storage and Keycloak"), reworded in the next commit. The squash merge never puts this commit on main.
+e3e8a36858d3acd48e3dc1e8150b8d9a9828ecfe:docs/HANDOVER.md:generic-api-key:81
