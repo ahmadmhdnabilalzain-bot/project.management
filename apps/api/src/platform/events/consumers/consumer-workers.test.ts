@@ -64,7 +64,7 @@ function harness(
         record.closeCalls += 1;
         const fails = closeFails instanceof Set ? closeFails.has(queueName) : closeFails;
         if (fails) {
-          return Promise.reject(new TypeError('close failed'));
+          return Promise.reject(new TypeError('close failed postgres://user:pw@host/db'));
         }
         record.closed = true;
         return Promise.resolve();
@@ -179,6 +179,20 @@ describe('ConsumerWorkers', () => {
     expect(error).toBeInstanceOf(AggregateError);
     expect((error as AggregateError).errors).toHaveLength(2);
     expect((error as AggregateError).message).toContain('2 of 3');
+    // The aggregate holds sanitised errors only: no message, stack or cause of the originals.
+    const carried = (error as AggregateError).errors as Error[];
+    expect(carried.map((item) => item.message)).toEqual([
+      'alpha.first: TypeError',
+      'gamma.third: TypeError',
+    ]);
+    expect(carried.every((item) => item.cause === undefined)).toBe(true);
+    const serialised = JSON.stringify([
+      carried.map((item) => [item.message, item.stack, item.cause]),
+      (error as AggregateError).message,
+      logs,
+    ]);
+    expect(serialised).not.toContain('postgres://');
+    expect(serialised).not.toContain('user:pw');
     // All three closes were awaited, not just the first to fail.
     expect(created.map((worker) => worker.closeCalls)).toEqual([1, 1, 1]);
     expect(created.map((worker) => worker.closed)).toEqual([false, true, false]);

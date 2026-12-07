@@ -128,14 +128,16 @@ export class ConsumerWorkers {
   async close(): Promise<void> {
     const entries = this.workers.splice(0);
     const results = await Promise.allSettled(entries.map((entry) => entry.worker.close()));
-    const failures: unknown[] = [];
+    const failures: Error[] = [];
     results.forEach((result, index) => {
       const entry = entries[index];
       if (result.status === 'fulfilled' || entry === undefined) {
         return;
       }
       this.workers.push(entry);
-      failures.push(result.reason);
+      // Never the raw reason: its message can carry a connection string, and whoever catches
+      // the aggregate may serialise `.errors`. Only the consumer and the error class travel on.
+      failures.push(new Error(`${entry.consumer}: ${errorClassName(result.reason)}`));
       this.dependencies.logger.error(
         { service: 'worker', consumer: entry.consumer, cause: errorClassName(result.reason) },
         'worker close failed',
