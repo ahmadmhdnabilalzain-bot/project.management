@@ -14,6 +14,8 @@ export const EVENT_ERROR_CODES = {
   dbUnavailable: 'DB_UNAVAILABLE',
   valkeyUnavailable: 'VALKEY_UNAVAILABLE',
   tenantGone: 'TENANT_GONE',
+  /** BullMQ failed the job because its worker stopped renewing the lock (a stall), not because a handler threw. */
+  jobStalled: 'JOB_STALLED',
   /** Producer misuse: `emit` called outside a tenant transaction, or for an unregistered type. */
   outboxOutsideTenantTransaction: 'OUTBOX_OUTSIDE_TENANT_TRANSACTION',
   eventTypeUnregistered: 'EVENT_TYPE_UNREGISTERED',
