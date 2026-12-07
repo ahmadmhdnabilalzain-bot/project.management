@@ -27,7 +27,7 @@ Requirement IDs follow `docs/product/README.md`: `BP-<section>.<subsection>.<n>`
 
 | Capability | Blueprint ref / Upgrade | Release | Notes |
 | --- | --- | --- | --- |
-| Worker master profile: passport, UID, Emirates ID, residency visa, MoHRE labour card / work permit, occupational health card | BP-8.1.1 | R2, R3 | R2: the identity-light worker core (name, employer, trade, status; no wage, no ID number). R3: identity documents and numbers. Encrypted, masked, audited (§3, §4, §7). G-26 |
+| Worker master profile: passport, UID, Emirates ID, residency visa, MoHRE labour card / work permit, occupational health card | BP-8.1.1 | R2, R3 | R2: the identity-light worker core (name, employer, trade, status; no wage, no ID number) and a minimal `deployment` roster record (worker, project, site or zone, valid from and to, status). R3: identity documents and numbers. Encrypted, masked, audited (§3, §4, §7). G-26 |
 | Document-expiry alerts at 90/60/30 days (visa, Emirates ID, medical fitness, health insurance DHA/DoH) | BP-8.1.2 | R3 | Alert offsets are rule-pack parameters (default 90/60/30). Blocks permit rosters on expiry (R-5) |
 | Skill and trade certifications (riggers, scaffolders, crane operators, forklift drivers, welders) | BP-8.1.3 | R3 | Feeds U-21. Until R3, R2 permit checks use manually entered permit-holder competency (spec 04 §2) |
 | Biometric and facial-recognition gate integration, multi-site real-time sync | BP-8.2.1 | R2, R3 | R2: device registry, enrolment, ingest, kiosk and QR-scanner attendance (ADR-0010). R3: biometric, face and turnstile adapters and multi-site sync. Biometric data is PDPL sensitive data, §7 |
@@ -79,23 +79,25 @@ Spec 01 §3.3 owns the catalogue and its contract test (spec 01 R-34) requires e
 
 Adopted into spec 01 §3.3 on 2026-12-07.
 
-#### 3.1.3 Catalogue requests (to spec 01 §3.3)
+#### 3.1.3 Names adopted by spec 01 for the device work
 
-ADR-0010 needs three names that the catalogue does not yet hold, and moves the device permissions to R2. These are requests, not decisions.
+Spec 01 §3.3 (PR #45) adopted the names that ADR-0010 needs, so there are no open catalogue requests from this spec.
 
-| Request | Reason |
+| Name in spec 01 | Used here |
 | --- | --- |
-| New action `qr_code:revoke` on the existing `qr_code` resource | Revoke a lost gate card or a printed QR token (ADR-0010 D2). Spec 01 owns `qr_code` |
-| New action `attendance_device:approve` on `attendance_device` | Second approver at device activation; never the enroller (R-54) |
-| New resource `attendance_review` with action `decide` | Decide unverified attendance events in the review queue (R-52). Default grant: timekeeper and security supervisor templates |
-| Release of `attendance_device` and `attendance_review`: R3 to R2 | ADR-0010 D6: registry, enrolment and kiosk or QR attendance ship in R2 |
-| Default grant of `attendance_device:approve` to a role other than the enroller's (security supervisor) | Two-person activation |
+| `qr_code:revoke` | Revoke a lost gate card or a printed QR token (R-58) |
+| `attendance_device:view`, `:manage`, `:approve` (R2) | Registry, enrolment and the second approver at activation, never the enroller (R-54) |
+| `attendance_review:view`, `:decide` (R2) | Review queue for unverified attendance events (R-52) |
+| `attendance_event:view`, `:create`, `:approve` (R2) | Manual or corrective events; `approve` is the supervisor co-sign for `source = manual` (R-53) |
+| `attendance_day:view`, `:correct`, `:approve` (R3) | Days built from confirmed events (R-51) |
 
 ### 3.2 Role matrix by party
 
+Column headings use the role names settled in spec 01 §3.4 (PR #45). The other 06 roles are Camp boss, HR supervisor, Security supervisor and Logistics controller; their grants are in spec 01 §3.4. In the diagrams of §5, "HR" means HR officer or Contractor HR (payroll), "Finance approver" means Finance manager, and "Finance submitter" means WPS submitter.
+
 Legend: **C** create, **V** view, **E** edit, **S** submit, **R** review, **A** approve or reject, **X** close, **P** export. A dash means no access. "Own" means the record belongs to the user's own organisation (ABAC party condition). "Masked" means identity numbers show the last four characters only.
 
-| Capability | Contractor HR / timekeeper | Contractor PM / site engineer | Contractor storekeeper | Contractor procurement | Contractor finance | Contractor plant manager | Subcontractor foreman / PM | Consultant RE / inspector | Developer PM |
+| Capability | Timekeeper / HR, HR officer, Contractor HR (payroll) | Project manager, Site engineer | Storekeeper | Procurement officer | Finance manager, WPS submitter | Plant manager | Subcontractor PM, Subcontractor foreman, HR officer (subcontractor) | Resident engineer (RE), Inspector | Project director, Developer representative, Developer finance |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Worker profile | C V E P | V (masked) | – | – | – | – | C V E (own) | V (headcount, trade, certificates only) | V (headcount only) |
 | Worker identity (full) | V E (needs reason, audited) | – | – | – | – | – | V (own, needs reason) | – | – |
@@ -159,8 +161,8 @@ Conventions applied from `docs/product/GLOSSARY.md`:
 | **`worker_certificate`** | R3 | `worker_id`, `skill` (rigger, scaffolder, crane_operator, forklift, welder, …), `issuing_body`, `accreditation_body`, `cert_no`, `valid_from`, `valid_to`, `scope` (equipment class, welding process) | `WCERT-<employer>-<seq>` | Attach: certificate. Link: `ptw` (spec 04) |
 | **`competency_requirement`** | R3 | `scope_kind` (ptw_type, task, equipment_class), `scope_ref`, `required_cert_types[]`, `min_validity_days`, `effective_from` | `CREQ-<tenant>-<seq>` | Org-scoped. The "competency matrix" that spec 04 refers to; read through port P-02 (R-7) |
 | **`attendance_device`** | **R2** (registry, kiosk, QR scanner, handheld); R3 (biometric, face, turnstile adapters) | `kind` (biometric, face, turnstile, kiosk, qr_scanner, handheld), `vendor`, `serial_no`, `project_id`, `location_id`, `status` (pending, active, revoked, lost), `activated_by`, `approved_by`, `revoked_at`, `credential_class` (managed, vendor_hmac), `last_seen_ts`, `auth_list_synced_at` | `DEV-<project>-<seq>` | Registry owned by this spec. The credential record (`device_credential`: key, state, rotation times) is owned by spec 01 and is not part of this entity. Location: gate or zone. Audit: yes |
-| **`deployment`** | R3 (R2 for the kiosk and TBT roster) | `worker_id`, `project_id`, `organisation_id`, `trade_id`, `crew_id`, `start_date`, `end_date`, `induction_id` (spec 04 `induction`) | `DEP-<project>-<seq>` | Location: `location_id` scope |
-| **`attendance_event`** (append-only) | **R2** | `worker_id`, `project_id`, `device_id`, `event_ts` (server receipt), `device_ts`, `direction` (in/out), `source` (biometric, face, turnstile, qr, kiosk, manual), `assurance` (`device_verified`, `attended_qr`, `unattended_qr`, `vendor_asserted`, `presenter_asserted`), `verification` (`verified`, `unverified`), `unverified_reason`, `verification_hint`, `cosigned_by` (required for `source = manual`), `confidence`, `raw_ref`, `idempotency_key` | UUID | Audit: yes. No attachments |
+| **`deployment`** | **R2** minimal roster record; R3 planning | R2 minimal roster record: `worker_id`, `project_id`, `location_id` (site or zone), `valid_from`, `valid_to`, `status`. R3 adds `organisation_id`, `trade_id`, `crew_id`, `induction_id` (spec 04 `induction`) and deployment planning. The R2 record exists so kiosk sign-on knows which workers are deployed to the site (leader ruling) | `DEP-<project>-<seq>` | Location: `location_id` scope |
+| **`attendance_event`** (append-only) | **R2** | `worker_id`, `project_id`, `device_id`, `event_ts` (server receipt), `device_ts`, `direction` (in/out), `source` (biometric, face, turnstile, qr, kiosk, manual), `assurance` (`device_verified`, `attended_qr`, `unattended_qr`, `vendor_asserted`, `presenter_asserted`: an authenticated user action recorded by the toolbox-talk presenter (spec 04 R-32), not a device event, needing no co-sign and never accepted for safety-critical rosters (R-56); `source` stays unset for those entries), `verification` (`verified`, `unverified`), `unverified_reason`, `verification_hint`, `cosigned_by` (required for `source = manual`), `confidence`, `raw_ref`, `idempotency_key` | UUID | Audit: yes. No attachments |
 | **`attendance_day`** | R3 | `worker_id`, `project_id`, `date`, `first_in`, `last_out`, `worked_minutes`, `status` (present, absent, leave, sick, holiday, rest_day), `locked_at`. Built only from `verified` events (R-51) | `ATT-<project>-<date>-<worker>` | Audit: corrections only |
 | **`time_allocation`** | R3 | `attendance_day_id`, `wbs_node_id` or `variation_id`, `minutes`, `allocated_by` | `TA-<project>-<seq>` | Link: WBS (spec 03), VO (spec 05) |
 | **`productivity_norm`** | R3 | `trade_id`, `activity_code`, `uom`, `output_per_manhour`, `source`, `effective_from` | `NORM-<tenant>-<seq>` | Org-scoped library |
@@ -586,10 +588,10 @@ These rules apply from the release in which each device class ships (R2 for kios
 | --- | --- |
 | R-51 | An `attendance_event` with `verification = unverified` never feeds `attendance_day`, `time_allocation` or payroll (WPS) until a reviewer confirms it. A rejected event never counts. |
 | R-52 | Deciding an unverified event needs `attendance_review:decide`. Confirm or reject each needs a reason and is audited. A decision on `LATE_FROM_REVOKED_DEVICE` needs a security supervisor who is not the device's enroller. Bulk decisions are allowed only for `LIST_STALE` events whose `verification_hint` is `would_pass`. Items age on a 3 working day SLA (product default) and then escalate. |
-| R-53 | An event with `source = manual` (a foreman or timekeeper entering attendance for a worker) needs a supervisor co-sign by a different user before it counts. |
+| R-53 | An event with `source = manual` (a foreman or timekeeper entering attendance for a worker) needs a supervisor co-sign (`attendance_event:approve`) by a different user before it counts. `presenter_asserted` is an authenticated user action recorded by the toolbox-talk presenter (spec 04 R-32). It is not a device event, needs no co-sign, and is never accepted for safety-critical rosters (R-56). |
 | R-54 | **Two-person activation.** A user with `attendance_device:manage` creates the registry entry (`status = pending`) and gets a one-time enrolment code valid 15 minutes (product default). A different user holding `attendance_device:approve` must approve before the device becomes `active`. The enroller can never approve. Tenants cannot disable this for devices of kind turnstile, biometric, face or kiosk. |
 | R-55 | **Revocation** takes effect within 60 seconds. A revoked device may use only the quarantine-only ingest path: its events are stored `unverified` with reason `LATE_FROM_REVOKED_DEVICE` and go to the review queue; `device_ts` is not trusted. Every other call returns `DEVICE_REVOKED`. No event is dropped silently. |
-| R-56 | **Anti-spoofing flags.** A per-worker velocity check (the same worker at two sites, or in twice without an out, within a tenant-configurable window) flags the event for review (`VELOCITY_FLAG`) and does not reject it. Device-versus-server clock skew over 5 minutes is flagged. Events with `assurance = unattended_qr` are accepted for attendance but never suffice for a safety-critical roll call: permit team lists and musters read `device_verified` or `attended_qr` only. |
+| R-56 | **Anti-spoofing flags.** A per-worker velocity check (the same worker at two sites, or in twice without an out, within a tenant-configurable window) flags the event for review (`VELOCITY_FLAG`) and does not reject it. Device-versus-server clock skew over 5 minutes is flagged. Events with `assurance = unattended_qr` or `presenter_asserted` are accepted for attendance but never suffice for a safety-critical roll call: permit team lists and musters read `device_verified` or `attended_qr` only. |
 | R-57 | **Kiosk scope.** An enrolled kiosk allows clock-in and clock-out, signing an open toolbox talk or induction for its project and location, and showing the worker's own pass verdict. It does not allow lookup by a typed name or number, viewing any list, editing, uploading or exporting, and **no hazard, incident or defect reporting**: the foreman raises the hazard observation for the crew. The kiosk shows only the masked form (short display name, trade, employer, verdict, and for a failure the document type, for example "visa expired"). It never shows ID numbers, dates, document images, wages, bank details or phone, and clears after 5 seconds (product default). |
 | R-58 | **QR touchpoint.** A QR touchpoint is a registered scanner device reading the worker's card. A worker scanning with an unregistered personal phone is not accepted. An anonymous scan of any QR reveals nothing except a sign-in prompt (ADR-0010 D2). The gate card is a separate token class, and a lost card is revoked at once (`qr_code:revoke`, requested in §3.1.3). Offline gates keep accepting it until their cached list refreshes, up to `gate.auth_list_max_age_minutes` (R-5). |
 
@@ -828,7 +830,7 @@ This module has no R1 capability. The earliest release for each capability is sh
 | AC-47 | **Given** worker W clocked in at gate A at 08:00 **when** W scans in at gate B at 08:05, inside the velocity window **then** the event is stored with `VELOCITY_FLAG`, queued for review and not rejected (R-56). |
 | AC-48 | **Given** a foreman enters a manual attendance event **when** no different supervisor has co-signed it **then** the event does not count and is absent from every `attendance_day` (R-53, R-51). |
 | AC-49 | **Given** an enrolled kiosk **when** a user types a worker name or number **then** no lookup occurs and `kiosk.lookup_denied` is audited; and no screen offers hazard, incident or defect reporting (R-57). |
-| AC-50 | **Given** a roll call that reads safety-critical assurance **when** a worker has only an `unattended_qr` event **then** the worker is not shown as present (R-56). |
+| AC-50 | **Given** a roll call that reads safety-critical assurance **when** a worker has only an `unattended_qr` or `presenter_asserted` event **then** the worker is not shown as present (R-56). |
 | AC-51 | **Given** an unverified event for a worker-day **when** the attendance day is built or a payroll run is calculated (from R3) **then** the event is excluded until a reviewer confirms it (R-51). |
 
 ### 12.2 R3: workforce
@@ -897,7 +899,7 @@ This module has no R1 capability. The earliest release for each capability is sh
 
 | ID | Question or proposal |
 | --- | --- |
-| Q-T1 | **Closed by the leader's G-26 ruling (ADR-0010 D6).** The worker core (identity-light) and kiosk and QR attendance with the device registry and ingest ship in R2. Certificates, documents, biometric adapters and payroll stay R3; until then spec 04 uses manually entered competency for U-21 in R2. |
+| Q-T1 | **Closed by the leader's G-26 ruling (ADR-0010 D6).** The worker core (identity-light) and kiosk and QR attendance with the device registry and ingest ship in R2. A minimal `deployment` roster record also ships in R2 (leader ruling: technical dependency of kiosk sign-on). Certificates, documents, biometric adapters and payroll stay R3; until then spec 04 uses manually entered competency for U-21 in R2. |
 | Q-T2 | U-19 (R2) needs a logistics-resource master and an unrelated plant register before R3. Proposal: introduce `logistics_resource` and a minimal `plant_asset` with certificate in R2, extended in R3. |
 | Q-T3 | Field encryption design for blind indexes (HMAC with a per-tenant key) and key rotation for worker identity fields. Needs an ADR extension to ADR-0005. |
 | Q-T4 | **Closed.** Spec 01 §3.3 owns the catalogue and adopted the entries in §3.1.2. Open requests are in §3.1.3. |
