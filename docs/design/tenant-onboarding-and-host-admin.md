@@ -12,7 +12,7 @@
 
 This design turns the leader's rulings into one onboarding path:
 
-1. A **platform operator** (a person on a separate operator plane) provisions a **tenant** for a **host**. The host is an organisation of party class `developer` or `consultant` and nobody else (L-043). Provisioning writes the registry row, the tenant defaults, the first admin's user row (unlinked) and one first-admin invitation, in a way that can be repeated safely.
+1. A **platform operator** (a person on a separate operator plane) provisions a **tenant** for a **host**. The host is the project owner or developer, or a consultant (including a PMC), with the exact types listed in 3.5, and nobody else (L-043, L-045). Provisioning writes the registry row, the tenant defaults, the first admin's user row (unlinked) and one first-admin invitation, in a way that can be repeated safely.
 2. The first admin **accepts an invitation**: a single-use token bound to one tenant and one user row, a second-channel code, a signed-in identity and a fresh MFA. Acceptance is the only way a login is linked to a tenant user (ADR-0005 Amendment 1, ADR-0011 D7). The link and the `identity_tenant` row are written in one transaction.
 3. The host admin sets up the **organisation directory**, creates **projects** and **invites the other parties** by party type from the catalogue in PR #62. Guests join the host's project. They never host one.
 4. One person can hold **one identity and one user row in each host tenant**. The project picker (ADR-0011) lists all of an identity's projects across tenants without any read across tenants.
@@ -28,7 +28,7 @@ This design turns the leader's rulings into one onboarding path:
 | TO-D3 | An invitation token is `<tenantId>.<secret>`, as merged (`InvitationTokens`). The server sets the tenant context from the token before it looks anything up, so no extra global table or cross-tenant lookup is needed | 6.2 |
 | TO-D4 | The secret is 32 random bytes and only its SHA-256 is stored. The raw token waits for the mail worker in a short-lived delivery row, encrypted under the key port. It is in no outbox payload, event or log | 6.2 |
 | TO-D5 | The first-admin invitation also needs a code that the operator passes to the customer on another channel | 6.4 |
-| TO-D6 | The host class is enforced in four layers: schema, service, a database check on the registry and a database check on the host participant | 3.5 |
+| TO-D6 | The host rule (the types in 3.5) is enforced in four layers: schema, service, a database check on the registry and a database check on the host participant | 3.5 |
 | TO-D7 | Export and offboarding run through the policy service per organisation. A guest organisation exports its own party data itself | 9.3 |
 | TO-D8 | Support access to a tenant is an `operator_access_grant`, a tenant-scoped row that the tenant admin can see and revoke | 4.3 |
 
@@ -365,6 +365,8 @@ Acceptance needs five things together: **possession of the token**, **an authent
 
 **Demo deployments send invitation e-mail to the mail sandbox only** (ADR-0012). The mail worker reads the validated `DEPLOYMENT_PROFILE`: in `demo` the transport is bound to the sandbox host at start-up and no recipient address can override it. Production and local profiles never use the sandbox transport. The worker refuses to start if the transport and the profile disagree.
 
+**An address that already belongs to a user of this tenant (single and batch routes).** Creating an invitation for an address that matches (by the keyed hash) an existing user row of the same tenant, in any organisation, is refused with **`422 INVITATION_EMAIL_IN_USE`**. The route that creates invitations for a tenant's users (`user:invite_batch` for batches, `user:invite` for single invitations by a tenant admin) belongs to a caller who can already see the tenant directory, so the answer reveals nothing new. An **organisation admin** who invites with `user:invite` does not see other organisations' users, so for that caller the same code is returned **without** saying which organisation or person holds the address (the body is identical for every cause). The platform still learns nothing across tenants: the check reads only this tenant's rows under row-level security. To put an existing user into another organisation of the tenant, a tenant admin adds a membership (not an invitation). Open question L-11 asks whether the organisation-admin case should be accepted.
+
 **One answer for every invalid token.** Unknown, malformed, expired, used, revoked, locked, wrong tenant, wrong e-mail and wrong code all return the merged uniform `422 INVITATION_INVALID` with the same body and similar timing. The text tells the person to ask the sender for a new invitation. Creating an invitation for an address that already exists in the identity provider looks identical to creating one for a new address (T-12 control 1): the platform has no directory of addresses to search, and it never calls the identity provider to check.
 
 ### 6.7 Threats and defences
@@ -388,27 +390,32 @@ Acceptance needs five things together: **possession of the token**, **an authent
 
 A host or an organisation admin often has to bring on 50 to 200 people at once. The batch route uses the **same invitation engine** as the single route (6.1 to 6.7). It adds no second path for tokens, links or acceptance.
 
-**Request.** `POST /api/users/batch-invitations` (permission **`user:invite_batch`**, held by tenant admins only, plus `role:assign` for the roles named), with one `Idempotency-Key`:
+**Request.** `POST /api/users/batch-invitations` (permission **`user:invite_batch`**, held by tenant admins only), with one `Idempotency-Key`. Each row may name roles under **exactly the rule of the single route** (6.7, 7.3): the roles a row may carry are the party ceiling intersected with the inviter's own permissions, and the batch asks for no permission beyond that.
 
-- as a JSON array of **up to 200 rows**: `{ email, displayName, organisationId, roleKeys[], jobTitle?, locale? }`; or
+- as a JSON array of rows: `{ email, displayName, organisationId, roleKeys[], jobTitle?, locale? }`; or
 - as a CSV upload (`multipart/form-data`, UTF-8, one header row with those column names, at most 200 data rows and 256 KB).
 
-More than 200 rows is `422 VALIDATION_FAILED`. The invitation purpose is `member`. Organisation-admin invitations for new parties keep their own route (7.3) and use the same engine, so a participant batch (several organisations in one request) follows the same rules and limits.
+The invitation purpose is `member`. A batch of new organisations is not part of this route (7.3 invites organisations one by one).
 
-**Validate every row first, then commit all or nothing.**
+**Status codes.** A failure of the **shape** of the request is `400 VALIDATION_FAILED` with the standard `errors[]` paths (`rows.17.email`): a bad schema, bad address syntax, **more than 200 rows**, a file that is too large or not UTF-8, a missing CSV header, and a cell that starts with `=`, `+`, `-`, `@`, tab or carriage return (refused, because the value is exported later, T-41). A **per-row business refusal** keeps its own code in that row's entry of the `rows` extension member (for example `FORBIDDEN`, `REFERENCE_INVALID` or `INVITATION_EMAIL_IN_USE`), and is never rewritten as a validation failure.
 
-1. **Validation pass, no writes. Per-row checks run for every row** (when the batch is within its allowance; a batch over an allowance is refused before row validation by step 2, which keeps one code for that case). For each row: the strict schema, address syntax and normalisation, a duplicate address inside the batch, the inviter's authority over the organisation (A2) and over each role (the inviter holds every permission it delegates, T-03, and the party ceiling applies), and a CSV cell that starts with `=`, `+`, `-`, `@`, tab or carriage return (refused, because the value is exported later, T-41). A row whose address already belongs to a user of another organisation of the tenant is **not** reported as an error that reveals it, and follows the single-route rule in 6.6.
-2. **Batch allowance, checked for the whole batch before any write.** Batches have **their own allowance**, separate from the single-invitation limits of 6.6 (30 per inviter per hour stays as it is for single invitations). All values are configuration: **at most 200 rows per batch, 3 batches per inviter per hour, and 1,000 invitations per tenant per day**. A batch that would exceed **any** of the three is **refused whole with one code, `422 INVITATION_BATCH_LIMIT_EXCEEDED`**, and the problem body carries the allowance in a `params` extension member (`limit`, `window`, `used`, `requested` and which of the three tripped). Nothing is written and nothing counts against the allowance for a refused batch. The per-recipient e-mail limit of 6.6 still applies at send time through the planner. A refusal is not a `429`: the caller is allowed to retry once the window has passed, but the rule is a business limit, so it is a `422` like the other closed-state refusals.
-3. **Any failure in 1 or 2** returns `422 VALIDATION_FAILED` and writes nothing. The problem body has the standard `errors[]` with the path of each offending field (`rows.17.email`) and a `rows` extension member that lists **the result of every row** (`ok` or the error code), so one round trip shows all problems. A rejected batch is not stored by the idempotency store (only 2xx responses are), so a corrected resubmission with the same key runs normally.
-4. **Commit pass, one transaction** under `withTenant`: create every unlinked user row, membership, role assignment and invitation (with its delivery row), then the audit events and outbox events. A failure at commit (for example a unique-constraint race) rolls back the whole batch and returns the same `422` shape. Nothing is ever half created.
+**Validate every row, check the allowance, then commit all or nothing.**
 
-**Response.** `201` with `batchId` and one result per row, in input order: `{ row, status: 'queued', userId, invitationId }`, or `{ row, status: 'no_action' }` for the not-revealed case above. It carries no token and no address. Replaying the same `Idempotency-Key` with the same body returns the same response. The same key with a different body is `422 IDEMPOTENCY_KEY_REUSED`.
+1. **Parse and shape pass, no writes.** Parse the JSON or CSV and apply the shape rules above. Any shape failure is `400 VALIDATION_FAILED`, which wins over everything below, because the rows cannot be trusted until they parse.
+2. **Per-row business pass, no writes, for every row.** The inviter's authority over the organisation (A2) and over each role, `REFERENCE_INVALID` for an organisation of another tenant or one that is not visible, a duplicate address inside the batch, and an address already used in this tenant (`INVITATION_EMAIL_IN_USE`, the one rule in 6.6). Every row is checked, so one response lists every problem.
+3. **Allowance check, after the per-row pass.** Batches have **their own allowance**, separate from the single-invitation limits of 6.6, which stay at 30 per inviter per hour and are not used by batch rows. All values are configuration: **at most 200 rows per batch, 3 batches per inviter per hour, and 1,000 invitations per tenant per day**. A batch over the hourly batch count or the daily total is refused whole with **`422 INVITATION_BATCH_LIMIT_EXCEEDED`**. Its problem body carries **both** `params` (`limit`, `window`, `used`, `requested` and which allowance tripped) **and** `rows` (the result of every row from step 2), so a caller learns the allowance and the row problems in one response. This is a `422`, not a `429`: it is a business limit, and the caller may retry after the window.
+4. **Outcome.** If step 3 tripped, the answer is `INVITATION_BATCH_LIMIT_EXCEEDED` (with `rows`). Otherwise, if any row was refused in step 2, the answer is **`422 INVITATION_BATCH_REJECTED`** with `rows`. Otherwise the batch commits. Nothing is written for a refused batch, and a refused batch counts nothing against any allowance.
+5. **Commit, one transaction** under `withTenant`: first take the allowance by **incrementing an atomic counter row in this same transaction** (a tenant-scoped `invitation_batch_allowance` row per scope and window, updated with `count = count + n WHERE count + n <= limit` and checked for exactly one updated row), then create every unlinked user row, membership, role assignment and invitation (with its delivery row), the audit events and the outbox events. Because the counter moves in the commit transaction, **a refused or rolled-back batch counts nothing**, and two concurrent batches cannot both pass the limit. A failure at commit (the counter, or a unique-constraint race) rolls back the whole batch and returns the matching answer above. Nothing is ever half created.
 
-**Audit.** One `invitation.created` audit event **per row**, each carrying the `batchId` (identifiers and hashes only, R-37), and one `invitation.batch_submitted` summary event with the row count. A batch can therefore be traced and a single row revoked later with the ordinary revoke action.
+**Response.** `201` with `batchId` and one result per row, in input order: `{ row, status: 'queued', userId, invitationId }`. It carries no token and no address.
+
+**Idempotency.** The `Idempotency-Key` fingerprint covers **the parsed, canonicalised rows** (addresses normalised, role keys sorted, fields in a fixed order, row order kept), not the raw bytes. The same rows sent as JSON or as CSV therefore give the same fingerprint. A replay with the same fingerprint returns the stored `201`. The same key with different rows is `422 IDEMPOTENCY_KEY_REUSED`. Only 2xx responses are stored (3.3), so a refused batch can be corrected and resubmitted with the same key.
+
+**Audit.** One `invitation.created` audit event **per row**, each carrying the `batchId` (identifiers and hashes only, R-37), and one **`invitation.batch_submitted`** event carrying the `batchId` and the row count and nothing else. A single row can be revoked later with the ordinary revoke action.
 
 **E-mail goes through the planner.** Each row emits `invitation.issued.v1`. The notifications module (ADR-0015, PR #59) consumes it and **its planner decides when and how each e-mail is sent**, including spreading a batch over time and the per-recipient limits of 6.6. The tenancy module **never calls a mail transport directly**, for a batch or a single invitation, and in demo deployments the planner's transport is the sandbox (6.6). A row's delivery state is shown afterwards in the user list (`queued`, `sent`, `delayed`, `bounced`).
 
-**Tests (section 15.2):** TO-T39 to TO-T47.
+**Tests (section 15.2):** TO-T39 to TO-T48.
 
 ## 7. Organisations, parties and projects
 
@@ -618,7 +625,9 @@ Existing codes are used where they fit (`UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`
 
 | Code | Status | When |
 | --- | --- | --- |
-| `INVITATION_BATCH_LIMIT_EXCEEDED` | 422 | A batch is over its row limit, the inviter's hourly batch count or the tenant's daily total. The `params` member says which allowance and the figures (6.8) |
+| `INVITATION_EMAIL_IN_USE` | 422 | The address belongs to a user of this tenant, on the single or the batch route (6.6) |
+| `INVITATION_BATCH_REJECTED` | 422 | A batch has per-row business refusals. The `rows` member carries each row's own code (6.8) |
+| `INVITATION_BATCH_LIMIT_EXCEEDED` | 422 | A batch is over its row limit, the inviter's hourly batch count or the tenant's daily total. The `params` member says which allowance and the figures, and `rows` carries the per-row results (6.8) |
 | `HOST_PARTY_NOT_ALLOWED` | 422 | Only the consultant (including a PMC) or the project owner can host. The host organisation or the project's host participant is of any other type, a contractor among them (L-043) |
 | `PARTY_TYPE_NOT_AVAILABLE` | 422 | The party type exists but its release is later than the running release, or it is out of scope (L-042) |
 | `PARTY_TYPE_NOT_ALLOWED` | 422 | The inviter may not appoint that type, or the type breaks its class ceiling |
@@ -660,6 +669,7 @@ Object-level misses follow R-38 and R-46: a path id that is not visible is `404 
 | `user_invitations` (extended) and `invitation_deliveries` (new) | 6.1 |
 | `operator_access_grant` | 4.3: id, tenant, ticket reference, reason code, scope, requested by (operator reference), consenting user, second operator reference, `starts_at`, `expires_at`, `ended_at`, `status` |
 | `tenant_export` | 9.3: id, requesting organisation, status, manifest reference, expiry |
+| `invitation_batch_allowance` | 6.8: one atomic counter row per scope (inviter and hour, tenant and day) and window, incremented in the batch's commit transaction |
 
 ### 12.3 Changes to existing tables
 
@@ -667,7 +677,7 @@ Object-level misses follow R-38 and R-46: a path id that is not visible is `404 
 | --- | --- |
 | `users` | `status` (`invited`, `active`, `suspended`, `removed`; migration in 12.4). `identity_id` stays nullable. `(tenant_id, identity_id)` unique when present. **No server code path sets `identity_id` except invitation acceptance** (a lint rule and a test enforce it) |
 | `organisation` | `kind` (`company`, `jv`), `access_mode` (`user`, `record_only`, and the value `tender_guest` that PR #92 reserves for tender bidders until award). `tenant_owned` and the licence fields as in spec 01 |
-| `participant` | `is_host`, `access_mode`, `appointed_by_participant_id`, `invitation_id`, status enum. Unique `(project_id, organisation_id, party_type)`. Partial unique index for `is_host`. Check that a host participant's class is `developer` or `consultant`. **`project_members` requires `participants.access_mode = 'user'`**, enforced by a composite foreign key or a constraint trigger, so no user can be a member of a record-only participant. The 5-class `participants_party_type_valid` check is replaced (12.4) |
+| `participant` | `is_host`, `access_mode`, `appointed_by_participant_id`, `invitation_id`, status enum. Unique `(project_id, organisation_id, party_type)`. Partial unique index for `is_host`. Check that a host participant is one of the host types of 3.5 (with the MEP and owner-appointment condition). **`project_members` requires `participants.access_mode = 'user'`**, enforced by a composite foreign key or a constraint trigger, so no user can be a member of a record-only participant. The 5-class `participants_party_type_valid` check is replaced (12.4) |
 | `projects` | Status `Setup`, `Active`, `OnHold`, `Closed`, `Archived` (spec 01 5.5). Unique `(tenant_id, normalised code)` |
 
 All new tables and columns follow the table-class rules (Amendment 2), composite tenant foreign keys, forced row-level security and the registry of table classes. The migrations are generated after the tenancy core, audit log and project structure slices merge, in that order (HANDOVER recommendation 1).
@@ -682,7 +692,7 @@ Numbers are taken at landing time, after the slices in HANDOVER recommendation 1
 | `invitations_purpose_and_delivery` | Extends `user_invitations` (`purpose`, `status`, `organisation_id`, `participant_id`, out-of-band columns, counters, encrypted e-mail) and adds `invitation_deliveries` |
 | `users_status` | Adds `users.status` (`invited`, `active`, `suspended`, `removed`). Existing rows: a row with `identity_id` not null becomes `active`, a row with a null identity becomes `invited`, a soft-deleted row becomes `removed` |
 | `party_types_v2` | **Replaces the 5-class `participants_party_type_valid` check** (and `organisations_party_types_valid`) with the type catalogue of PARTIES.md, and adds `participants.is_host`, `access_mode`, `appointed_by_participant_id`, the host check and the `project_members` access-mode check. **Old rows map to the default type of their class** (PARTIES.md "Old ids"): `developer` stays `developer`, `consultant` becomes `lead_consultant`, `contractor` becomes `main_contractor`, `subcontractor` becomes `domestic_subcontractor`, `supplier` stays `supplier`. `party_class` is derived. An administrator can retype a participant afterwards (an audited change) |
-| `tenant_profile_and_access_grants` | `tenant_profile`, `operator_access_grant`, `tenant_export` |
+| `tenant_profile_and_access_grants` | `tenant_profile`, `operator_access_grant`, `tenant_export`, `invitation_batch_allowance` |
 
 ## 13. Permissions
 
@@ -732,7 +742,7 @@ Thin events only (ADR-0013 D6): identifiers, enums, codes, versions and dates. N
 
 ### 14.2 Audit actions (identifiers and hashes only, R-37)
 
-`tenant.provisioned`, `tenant.status_changed`, `tenant.profile_changed`, `invitation.created`, `invitation.resent`, `invitation.revoked`, `invitation.accepted`, `invitation.failed_attempt`, `invitation.replay_attempt`, `invitation.expired`, `invitation.reported_misdirected`, `identity.linked`, `participant.invited`, `participant.status_changed`, `project.created`, `operator.access_requested`, `operator.access_consented`, `operator.access_started`, `operator.access_ended`, `operator.access_denied`, `tenant.export_requested`, `tenant.offboarding_requested`, `tenant.deleted`. An operator action writes both the platform audit log and, when it touches a tenant, that tenant's audit trail with both identities.
+`tenant.provisioned`, `tenant.status_changed`, `tenant.profile_changed`, `invitation.created`, `invitation.batch_submitted`, `invitation.resent`, `invitation.revoked`, `invitation.accepted`, `invitation.failed_attempt`, `invitation.replay_attempt`, `invitation.expired`, `invitation.reported_misdirected`, `identity.linked`, `participant.invited`, `participant.status_changed`, `project.created`, `operator.access_requested`, `operator.access_consented`, `operator.access_started`, `operator.access_ended`, `operator.access_denied`, `tenant.export_requested`, `tenant.offboarding_requested`, `tenant.deleted`. An operator action writes both the platform audit log and, when it touches a tenant, that tenant's audit trail with both identities.
 
 ## 15. Slice plan and tests
 
@@ -800,15 +810,16 @@ Unit, integration (Testcontainers, runs in CI only), API and end-to-end tests. "
 | TO-T35 | Onboarding module and the demo module do not import each other (dependency rule) | Lint |
 | TO-T36 | Every new route declares a permission. Every new string exists in the catalogue. No (O) string in a tenant template | Boot test and contract test |
 | TO-T38 | **Demo e-mail:** with `DEPLOYMENT_PROFILE=demo` an invitation e-mail reaches the sandbox transport and no other, whatever the recipient address. A start-up with a demo profile and a real transport fails. A production profile with the sandbox transport fails | Integration |
-| TO-T39 | **Batch atomicity:** a batch with one invalid row among 200 writes nothing (no user, invitation, audit or outbox row) and returns every row's result. A fault injected at commit rolls back all rows | Integration |
+| TO-T39 | **Batch atomicity:** a batch with one refused row among 200 writes nothing (no user, invitation, audit, outbox or counter change) and returns `INVITATION_BATCH_REJECTED` with every row's result. A fault injected at commit rolls back all rows and the allowance counter | Integration |
 | TO-T40 | A batch of 200 valid rows creates 200 users and 200 invitations, one audit event per row with the same `batchId`, and no raw token in any response, log or event | Integration |
 | TO-T41 | The same `Idempotency-Key` and body replays the stored 201. The same key with another body is `IDEMPOTENCY_KEY_REUSED`. A rejected batch is not stored and a corrected resubmission succeeds | API |
-| TO-T42 | **Batch allowance:** a 201-row batch, a fourth batch by one inviter within the hour and a batch that would take the tenant over 1,000 in a day are each refused whole with `INVITATION_BATCH_LIMIT_EXCEEDED` and a `params` member naming the allowance, and nothing is written or counted. A refused batch leaves the single-invitation limit (30 per hour) untouched, and batch rows do not use it. Time is injected for the window edges | API |
-| TO-T47 | Only a holder of `user:invite_batch` can call the batch route. An organisation admin who holds `user:invite` is refused with `FORBIDDEN`. A tenant admin who holds it can send, and per-row checks (organisation scope, role set, address, formula cell) still reject bad rows with their row paths | API and policy |
-| TO-T43 | A duplicate address inside the batch, a role the inviter does not hold, an organisation outside the inviter's scope and a CSV formula cell are each rejected with the right row path | API |
-| TO-T44 | An address that belongs to a user of another organisation in the tenant gives `no_action` and nothing that tells the batch inviter it exists elsewhere (byte-identical to the single route) | API |
+| TO-T42 | **Batch allowance:** a fourth batch by one inviter within the hour and a batch that would take the tenant over 1,000 in a day are each refused whole with `INVITATION_BATCH_LIMIT_EXCEEDED`, with `params` naming the allowance **and** `rows` carrying the per-row results (including a row refused in the same request). A refused or rolled-back batch leaves every counter unchanged, two concurrent batches cannot both pass the limit, and batch rows leave the single-invitation limit (30 per hour) untouched. Time is injected for the window edges | Integration |
+| TO-T43 | Shape failures are `400 VALIDATION_FAILED` with row paths: 201 rows, bad syntax, a CSV formula cell, a non-UTF-8 file and a missing header. Per-row business refusals keep their own codes in `rows`: a role the inviter does not hold (`FORBIDDEN`), an organisation of another tenant (`REFERENCE_INVALID`), a duplicate address inside the batch, an address already used in the tenant (`INVITATION_EMAIL_IN_USE`) | API |
+| TO-T44 | `INVITATION_EMAIL_IN_USE` (6.6) is returned by the single route and the batch route for an address of any organisation in the tenant, never reads another tenant's rows, and for an organisation admin on the single route the body is identical whichever organisation holds the address | API |
 | TO-T45 | The tenancy module has no import of a mail transport. E-mails for a batch are produced only through `invitation.issued.v1` and the ADR-0015 planner (dependency rule and an integration test with a fake planner) | Lint and integration |
 | TO-T46 | The CSV parser handles a byte-order mark, quoted commas, Arabic names and right-to-left text, and rejects a non-UTF-8 file and a missing header | Unit |
+| TO-T47 | Only a holder of `user:invite_batch` can call the batch route. An organisation admin who holds `user:invite` is refused with `FORBIDDEN`. A tenant admin who holds it can send, and the per-row checks still run for every row | API and policy |
+| TO-T48 | The idempotency fingerprint is over the parsed rows: the same rows as JSON and as CSV replay the same stored response, a reordered row set is a different fingerprint, and a changed value is `IDEMPOTENCY_KEY_REUSED` | API |
 | TO-T37 | End to end (Playwright, EN and AR, RTL): operator provisions, first admin accepts with code, creates a project, invites a contractor, the contractor accepts and lands on the picker. Axe checks pass on every screen in 10 | End to end |
 
 ## 16. Threat model mapping
@@ -855,6 +866,7 @@ Unit, integration (Testcontainers, runs in CI only), API and end-to-end tests. "
 
 ### For the leader (technical)
 
+- **L-11.** Under 6.6, an organisation admin who invites an address that belongs to another organisation of the tenant gets `INVITATION_EMAIL_IN_USE`, which tells them that address exists elsewhere in the tenant. The design returns an identical body whichever organisation holds it. Accept this, or make the organisation-admin case a silent no-op?
 - **L-10 (answered by the leader).** Single invitations keep 30 per inviter per hour. Batches have a separate configurable allowance (200 rows per batch, 3 batches per inviter per hour, 1,000 invitations per tenant per day), and only tenant admins hold the batch permission (6.8).
 - **L-2.** Extend ADR-0011 with `pendingInvitation` (6.4), or use the in-memory fallback?
 - **L-3.** Realm approach for invitation-only registration, and whether it needs a custom Keycloak authenticator (6.7). Also whether R1 supports federated customer identity providers at all (GOV-25 asks for SSO).
