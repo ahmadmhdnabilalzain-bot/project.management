@@ -264,6 +264,13 @@ Field errors: `path` is the dot-separated path in the request (`items.3.quantity
 | `URI_TOO_LONG` | 414 | | Main |
 | `UNSUPPORTED_MEDIA_TYPE` | 415 | | Main |
 | `HAS_CHILDREN` | 422 | The record has children and cannot be archived (spec 01 R-50) | Spec 01 |
+| `OUTCOME_NOT_ALLOWED` | 422 | The chosen outcome is not allowed on this workflow step | ADR-0014 |
+| `CLARIFICATION_LIMIT_REACHED` | 422 | The step has used its allowed clarification requests for this cycle | ADR-0014 |
+| `RECALL_NOT_ALLOWED` | 422 | A decision exists, so the record can no longer be recalled | ADR-0014 |
+| `TEMPLATE_INVALID` | 422 | A workflow template failed publish validation. `errors[]` lists the failures | ADR-0014 |
+| `PREVIOUS_INSTANCE_NOT_CLOSED` | 422 | A new workflow instance can follow only a closed instance of the same record | ADR-0014 |
+| `DELEGATION_EXCEEDS_AUTHORITY` | 422 | The delegator lacks, or the delegate cannot hold, a delegated permission | ADR-0014 |
+| `DELEGATION_NOT_ELIGIBLE` | 422 | The delegate is not in the step's organisation | ADR-0014 |
 | `UPLOAD_INCOMPLETE` | 422 | `complete` was called but the object is not in storage | Proposed (ADR-0007 module) |
 | `REFERENCE_INVALID` | 422 | A body reference is missing or hidden | Main |
 | `IDEMPOTENCY_KEY_REUSED` | 422 | The key was used with a different request | Proposed |
