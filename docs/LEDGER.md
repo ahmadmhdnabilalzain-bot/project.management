@@ -230,3 +230,11 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Interpretation:** Every site person except labourers is a user: site and project staff of all parties (engineers, foremen, supervisors, QA/QC, HSE, surveyors, storekeepers, timekeepers, document controllers, consultants' inspectors, developer reps). **Actions** are granted by role (RBAC). **Visibility and actionable scope** are narrowed by logical context (ABAC): project membership, organisation, discipline or trade, location (zone, building, floor), record ownership, workflow state and field sensitivity (for example, wages are hidden from site engineers). Labourers are not users: they are managed records (profile, documents, attendance, certifications) and may interact only through kiosk, QR or biometric touchpoints without a login. Least privilege and deny by default.
 - **Enforced in:** ADR-0005; module spec `docs/product/modules/01-platform-core.md` › permissions
 - **Status:** active
+
+### L-027 — 2026-12-07 — No government template; research it online with the owner's local browsing session
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np` (reply to the open owner action in the handover)
+- **Verbatim:** "i dont have the government process. you have to find that info online. i have a local session that i can send him to browse for you. give me a prompt to paste there. it can also do the github setting things."
+- **Interpretation:** The owner has no government progress-report template. The leader owns finding the official UAE requirements online (L-025). The owner runs a local Claude session with a real browser and admin access to the repository. The leader briefs it with a worker prompt to (a) research official government sources that cloud sessions cannot reach and deliver the findings as a PR, and (b) apply repository settings the cloud proxy refuses (branch protection, merge settings, security features, deleting merged branches).
+- **Enforced in:** `docs/HANDOVER.md` › Assessment and Background; research PR `docs/product/research/government-progress-reporting.md`
+- **Status:** active
