@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Amended 2026-12-07 (owner rulings):** (1) Drawing QR: drawings open as they are, but only for the right roles with real-world authority. There is no anonymous drawing-status view, and an anonymous scan reveals nothing for every target (D2). (2) Hazard reporting: labourers do not report hazards from a kiosk. The foreman raises the observation for the crew (D3, Consequences). (3) Unit or occupant QR: pending owner decision (occupant defect reporting).
+- **Amended 2026-12-07 (L-042):** the platform ends at handover. Target T4 (unit QR for defects) is withdrawn: no unit QR codes are issued, and no occupant or FM identity exists.
 - **Date:** 2026-12-07
 - **Deciders:** leader session. Drafted by a worker session; revised after leader review of PR #14.
 
@@ -43,7 +44,7 @@ STRIDE-style, kept short. The detailed model lives in `docs/security/threat-mode
 | T1 | Printed-drawing QR currency check | 02 §6.4 R-34, R-35, R-20, §12.2 AC-17, AC-18; 01 §8.9, R-24, AC-23 | Signed-in site user with a role and project access. An anonymous scan gets a sign-in prompt only (owner ruling) | Anonymous: nothing. Signed in, if the policy service allows: drawing number, revision, status (Current, Superseded by X, Withdrawn, Archived), successor revision and date | Access-log entry | No. R1 is online-only. Never served from a cache |
 | T2 | Generic QR resolver for rooms, assets, material batches, plant, POs, worker gate cards, units | 01 §8.9, R-24; 04 §4.1 `asset.qr`, §8.1 inspection journey (QR at location); 06 §4.3 `PlantAsset.qr_code`, §8.1 receive, issue and certify journeys, §8.2 | Anonymous gets a sign-in prompt. A signed-in user gets the target if permitted | Anonymous: nothing. Signed in: the target, per the policy service | Via the normal forms, never via the scan | No in R1. Signed-in offline use arrives with native apps (01 §8.10) |
 | T3 | Site QR to report an incident | 04 §5.6 (state diagram, report row), §8.1 incident journey | Any user. Spec 04 §8.1 says "anyone", §5.6 says "any user" (conflict, see D2) | Nothing before sign-in | Draft incident after sign-in | No in R1 |
-| T4 | Unit QR for defects (DLP helpdesk) | 04 §5.9, §8.1 handover journey | Developer, FM or occupant. The occupant identity is undefined in spec 01. Pending owner decision (occupant defect reporting) | Nothing before sign-in | Helpdesk ticket after sign-in | No |
+| T4 | Withdrawn (L-042): unit QR for defects (DLP helpdesk) | 04 §5.9, §8.1 handover journey | Withdrawn (L-042). No unit QR codes are issued and no occupant or FM identity exists | Withdrawn | Withdrawn | Withdrawn |
 | T5 | Secure external transmittal link | 02 §5.5 (U-08), R-36, `external_link` in §4.1; 01 §3.6 | Occasional recipient (authority, supplier, neighbour consultant), holding a bearer link | Files in that transmittal only, within the sensitivity cap | First-open, download and acknowledgement receipts | No |
 | T6 | Labourer toolbox-talk (TBT) attendance at a kiosk, QR or biometric touchpoint | 04 §2.1 (BP-7.3.1), §6.4 R-32, §8.1 TBT journey, §10, §12.4 AC-20, §13.2 item 3; 01 §3.1 | Labourer, through a registered device | Pass verdict and minimal display fields (D3) | `AttendanceEvent`-class record against the worker, with device id | Yes (D4) |
 | T7 | Labourer induction attendance and result at a kiosk | 04 §3 (intro), §4.1 `induction`, R-33; §10 | Labourer, through a registered device | Same as T6 | Induction attendance on the worker record. The induction result stays an authenticated staff action | Yes |
@@ -109,7 +110,7 @@ Withdrawn and Archived are drawing statuses, not token states. A revoked token (
 **Conflicts this resolves.**
 
 - Spec 04 §8.1 says "anyone scans the site QR and reports", §5.6 says "any user". Decision: the site QR leads to sign-in. No anonymous incident write exists in R1. A labourer who witnesses an incident or a hazard tells the foreman, who raises the observation or incident for the crew (owner ruling: every group of labourers has a foreman). No kiosk or QR touchpoint lets a labourer report a hazard.
-- Occupant defect logging by unit QR (T4): occupants are not a party type in spec 01. Pending owner decision (occupant defect reporting). Until decided, the unit QR gives a sign-in prompt only and anonymous defect submission is not allowed.
+- Withdrawn (L-042): occupant defect logging by unit QR (T4). The platform ends at handover, so no unit QR codes are issued and no occupant or FM identity exists.
 
 ### D3. Kiosk interactions for labourers
 
@@ -227,7 +228,7 @@ D1, D3 and D4 describe the target design and apply from the release in which eac
 
 ## Open questions
 
-- **For the owner (business):** pending owner decision (occupant defect reporting). Who counts as an "occupant" for unit-QR defect logging, and should that be an invited guest account or anonymous submission with email verification? The owner has already ruled on the other two questions: no anonymous drawing view, and no labourer hazard reports from a kiosk.
+- **For the owner (business):** Withdrawn (L-042). The occupant question is closed: the platform ends at handover. The owner has already ruled on the other two questions: no anonymous drawing view, and no labourer hazard reports from a kiosk.
 - **Legal (UNVERIFIED):** biometric lawful basis and consent, retention of IP data in access logs, and display of worker photos at kiosks all depend on the PDPL reading in spec 06 Q-L7.
 
 ## Required spec changes
@@ -250,7 +251,7 @@ For the leader's reconciliation pass. Nothing in the specs was edited by this AD
 | 02 | §13.2 item 2 | Close the question: the anonymous-access position is D2, and resolution is on the platform resolver host in the UAE region |
 | 04 | §6.4 R-32, §8.1 TBT journey | Define a "QR touchpoint" as a registered scanner device reading the worker card (D3). Add the `assurance` field to the recorded attendance. Reference device id and assurance in the audit entry |
 | 04 | §5.6, §8.1 incident journey | Resolve "anyone scans the site QR" versus "any user": the site QR opens sign-in. No anonymous incident write in R1 |
-| 04 | §5.9, §8.1 handover journey, §5.6 | Unit QR: sign-in prompt only, pending owner decision (occupant defect reporting). Hazards and incidents: the foreman raises the observation for the crew; no labourer touchpoint reports them |
+| 04 | §5.9, §8.1 handover journey, §5.6 | Unit QR: withdrawn (L-042). Hazards and incidents: the foreman raises the observation for the crew; no labourer touchpoint reports them |
 | 04 | §10 integrations row, §13.2 item 3 | Cite ADR-0010 as the owner of the device and QR design. Replace "R1 (QR and kiosk)" with the D6 ruling: R1 TBT attendance is presenter-recorded, and kiosk sign-on ships in R2 with the worker slice. Update §2.1 (BP-7.3.1) and R-32 the same way. Answer item 3: registry in spec 06, credentials and ingest in spec 01 |
 | 04 | §6.4 R-33, §5.5 PTW team lists (U-21) | State that safety-critical rosters accept `device_verified` or `attended_qr` only (D3) |
 | 06 | §4.1 `AttendanceDevice` | Add kinds `qr_scanner` and `handheld` (spec 04 and D3 need them), plus `status` values `pending`, `active`, `revoked`, `lost`, `activated_by`, `approved_by`, `revoked_at`, `credential_class` (`managed` or `vendor_hmac`). Keep `device_credential` out of this entity (spec 01 owns it) |
