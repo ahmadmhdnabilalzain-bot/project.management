@@ -1,0 +1,449 @@
+{
+  "keyId": "golden-key-1",
+  "publicKey": {
+    "kty": "EC",
+    "crv": "P-256",
+    "x": "ulZJ881SYrIQQ4LRAXp_NZgKu5ByfDkm50ddOB-I9iY",
+    "y": "qKKTzULA7tc-yowOlhWqGhe3XP0qE0s8LG4GE5jnJl4"
+  },
+  "vectors": [
+    {
+      "name": "approvalEnglish",
+      "statementInput": {
+        "kind": "signature",
+        "tenantId": "0b0c0d0e-1111-4222-8333-444455556666",
+        "projectId": "5f1d0000-aaaa-4bbb-8ccc-111122223333",
+        "context": {
+          "workflowInstanceId": "7e900000-1111-4222-8333-666677778888",
+          "stepId": "d1f30000-1111-4222-8333-999900001111",
+          "cycle": 1,
+          "outcome": "approved_with_comments"
+        },
+        "subject": {
+          "recordType": "submittal",
+          "recordId": "9a2e0000-1111-4222-8333-aaaabbbbcccc",
+          "ref": "SUB-DXB123-0042",
+          "version": {
+            "scheme": "rowVersion",
+            "value": 7
+          },
+          "snapshotSchemaVersion": 1,
+          "snapshotSha256": "7783d47a378f6c3ca8d1b29aa1b688ff6b14d26bd3bf8bae14785138db1eff0c",
+          "attachments": [
+            {
+              "documentVersionId": "c4d10000-1111-4222-8333-ddddeeeeffff",
+              "sha256": "13015a3cf02c05dafbefab3b331350db348e70e86f4e43e73f325473957f0a5c",
+              "role": "submittal_file"
+            }
+          ]
+        },
+        "signer": {
+          "userId": "a1b20000-1111-4222-8333-000011112222",
+          "idpIssuer": "https://idp.example.test/realms/pm",
+          "idpSub": "subject-0001",
+          "organisationId": "33aa0000-1111-4222-8333-333344445555",
+          "roleKey": "consultant_resident_engineer",
+          "actingForUserId": null,
+          "snapshotHmac": "920d4a5e378c67b45de22a0d7ef75b1b9218071f817875d91ba0be9cb1712c81"
+        },
+        "intent": {
+          "code": "approve_record",
+          "localeShown": "en"
+        },
+        "mark": {
+          "kind": "drawn",
+          "sha256": "13b2503dfdc3a033ac08e71b2e4c66f9c8880d105f604150136d591a285ece7e"
+        },
+        "signedAt": "2026-12-07T14:03:11.482Z"
+      },
+      "statement": {
+        "v": 1,
+        "level": "basic",
+        "tenantId": "0b0c0d0e-1111-4222-8333-444455556666",
+        "projectId": "5f1d0000-aaaa-4bbb-8ccc-111122223333",
+        "context": {
+          "workflowInstanceId": "7e900000-1111-4222-8333-666677778888",
+          "stepId": "d1f30000-1111-4222-8333-999900001111",
+          "cycle": 1,
+          "outcome": "approved_with_comments"
+        },
+        "signer": {
+          "userId": "a1b20000-1111-4222-8333-000011112222",
+          "idpIssuer": "https://idp.example.test/realms/pm",
+          "idpSub": "subject-0001",
+          "organisationId": "33aa0000-1111-4222-8333-333344445555",
+          "roleKey": "consultant_resident_engineer",
+          "actingForUserId": null,
+          "snapshotHmac": "920d4a5e378c67b45de22a0d7ef75b1b9218071f817875d91ba0be9cb1712c81"
+        },
+        "intent": {
+          "code": "approve_record",
+          "version": 1,
+          "textEn": "I confirm that I reviewed this record in the version identified above and approve it on behalf of my organisation.",
+          "textAr": "أُقِرّ بأنني راجعت هذا السجل بالنسخة المحددة أعلاه وأوافق عليه نيابةً عن جهتي.",
+          "localeShown": "en"
+        },
+        "mark": {
+          "kind": "drawn",
+          "sha256": "13b2503dfdc3a033ac08e71b2e4c66f9c8880d105f604150136d591a285ece7e"
+        },
+        "signedAt": "2026-12-07T14:03:11.482Z",
+        "kind": "signature",
+        "subject": {
+          "recordType": "submittal",
+          "recordId": "9a2e0000-1111-4222-8333-aaaabbbbcccc",
+          "ref": "SUB-DXB123-0042",
+          "version": {
+            "scheme": "rowVersion",
+            "value": 7
+          },
+          "snapshotSchemaVersion": 1,
+          "snapshotSha256": "7783d47a378f6c3ca8d1b29aa1b688ff6b14d26bd3bf8bae14785138db1eff0c",
+          "attachments": [
+            {
+              "documentVersionId": "c4d10000-1111-4222-8333-ddddeeeeffff",
+              "sha256": "13015a3cf02c05dafbefab3b331350db348e70e86f4e43e73f325473957f0a5c",
+              "role": "submittal_file"
+            }
+          ]
+        }
+      },
+      "canonicalStatement": "{\"context\":{\"cycle\":1,\"outcome\":\"approved_with_comments\",\"stepId\":\"d1f30000-1111-4222-8333-999900001111\",\"workflowInstanceId\":\"7e900000-1111-4222-8333-666677778888\"},\"intent\":{\"code\":\"approve_record\",\"localeShown\":\"en\",\"textAr\":\"أُقِرّ بأنني راجعت هذا السجل بالنسخة المحددة أعلاه وأوافق عليه نيابةً عن جهتي.\",\"textEn\":\"I confirm that I reviewed this record in the version identified above and approve it on behalf of my organisation.\",\"version\":1},\"kind\":\"signature\",\"level\":\"basic\",\"mark\":{\"kind\":\"drawn\",\"sha256\":\"13b2503dfdc3a033ac08e71b2e4c66f9c8880d105f604150136d591a285ece7e\"},\"projectId\":\"5f1d0000-aaaa-4bbb-8ccc-111122223333\",\"signedAt\":\"2026-12-07T14:03:11.482Z\",\"signer\":{\"actingForUserId\":null,\"idpIssuer\":\"https://idp.example.test/realms/pm\",\"idpSub\":\"subject-0001\",\"organisationId\":\"33aa0000-1111-4222-8333-333344445555\",\"roleKey\":\"consultant_resident_engineer\",\"snapshotHmac\":\"920d4a5e378c67b45de22a0d7ef75b1b9218071f817875d91ba0be9cb1712c81\",\"userId\":\"a1b20000-1111-4222-8333-000011112222\"},\"subject\":{\"attachments\":[{\"documentVersionId\":\"c4d10000-1111-4222-8333-ddddeeeeffff\",\"role\":\"submittal_file\",\"sha256\":\"13015a3cf02c05dafbefab3b331350db348e70e86f4e43e73f325473957f0a5c\"}],\"recordId\":\"9a2e0000-1111-4222-8333-aaaabbbbcccc\",\"recordType\":\"submittal\",\"ref\":\"SUB-DXB123-0042\",\"snapshotSchemaVersion\":1,\"snapshotSha256\":\"7783d47a378f6c3ca8d1b29aa1b688ff6b14d26bd3bf8bae14785138db1eff0c\",\"version\":{\"scheme\":\"rowVersion\",\"value\":7}},\"tenantId\":\"0b0c0d0e-1111-4222-8333-444455556666\",\"v\":1}",
+      "statementSha256": "6fd50e2bc954ae2e98440ff390d9856cc45a3958b0f31c0926fb80d23cf4a166",
+      "envelopeInput": {
+        "statementSha256": "6fd50e2bc954ae2e98440ff390d9856cc45a3958b0f31c0926fb80d23cf4a166",
+        "auth": {
+          "authTime": "2026-12-07T14:01:00.000Z",
+          "acr": "pm-mfa",
+          "issuerClass": "platform",
+          "stepupRef": null
+        },
+        "channelSha256": "9a65387167ea4ec85e69edba1544032282e3fc1b680b08ae850d03ed83b8f004",
+        "columnsHmac": {
+          "ipEnc": "bb9af5d1915da1fbc132ced081325efcd2e63e4804f96890f42e9739677237a4",
+          "ipTrunc": "7486a4db46bc3fdb75b83094bf232615a4e6d39618cd2c6f9bb7345876d7b1a0",
+          "geoEnc": null,
+          "signerSnapshotEnc": "16a0eeb0791b6c92451fd284dd9f599e0a7dbe7f6ebea6e2d2d06c7f74aec112",
+          "installIdHmac": "1e142e6277b12b7e1110478a24caee8f006a9349e86970c890203d6266209463",
+          "deviceTime": "4a191740c057d9467dd4e0a47f71e6459a2ce4295da704ce0bc5f898133f965e"
+        },
+        "prevEvidenceSha256": null,
+        "keyId": "golden-key-1"
+      },
+      "envelope": {
+        "v": 1,
+        "statementSha256": "6fd50e2bc954ae2e98440ff390d9856cc45a3958b0f31c0926fb80d23cf4a166",
+        "auth": {
+          "authTime": "2026-12-07T14:01:00.000Z",
+          "acr": "pm-mfa",
+          "issuerClass": "platform",
+          "stepupRef": null
+        },
+        "channelSha256": "9a65387167ea4ec85e69edba1544032282e3fc1b680b08ae850d03ed83b8f004",
+        "columnsHmac": {
+          "ipEnc": "bb9af5d1915da1fbc132ced081325efcd2e63e4804f96890f42e9739677237a4",
+          "ipTrunc": "7486a4db46bc3fdb75b83094bf232615a4e6d39618cd2c6f9bb7345876d7b1a0",
+          "geoEnc": null,
+          "signerSnapshotEnc": "16a0eeb0791b6c92451fd284dd9f599e0a7dbe7f6ebea6e2d2d06c7f74aec112",
+          "installIdHmac": "1e142e6277b12b7e1110478a24caee8f006a9349e86970c890203d6266209463",
+          "deviceTime": "4a191740c057d9467dd4e0a47f71e6459a2ce4295da704ce0bc5f898133f965e"
+        },
+        "prevEvidenceSha256": null,
+        "seal": {
+          "alg": "ES256",
+          "kid": "golden-key-1"
+        }
+      },
+      "canonicalEnvelope": "{\"auth\":{\"acr\":\"pm-mfa\",\"authTime\":\"2026-12-07T14:01:00.000Z\",\"issuerClass\":\"platform\",\"stepupRef\":null},\"channelSha256\":\"9a65387167ea4ec85e69edba1544032282e3fc1b680b08ae850d03ed83b8f004\",\"columnsHmac\":{\"deviceTime\":\"4a191740c057d9467dd4e0a47f71e6459a2ce4295da704ce0bc5f898133f965e\",\"geoEnc\":null,\"installIdHmac\":\"1e142e6277b12b7e1110478a24caee8f006a9349e86970c890203d6266209463\",\"ipEnc\":\"bb9af5d1915da1fbc132ced081325efcd2e63e4804f96890f42e9739677237a4\",\"ipTrunc\":\"7486a4db46bc3fdb75b83094bf232615a4e6d39618cd2c6f9bb7345876d7b1a0\",\"signerSnapshotEnc\":\"16a0eeb0791b6c92451fd284dd9f599e0a7dbe7f6ebea6e2d2d06c7f74aec112\"},\"prevEvidenceSha256\":null,\"seal\":{\"alg\":\"ES256\",\"kid\":\"golden-key-1\"},\"statementSha256\":\"6fd50e2bc954ae2e98440ff390d9856cc45a3958b0f31c0926fb80d23cf4a166\",\"v\":1}",
+      "evidenceSha256": "3ff8fe7c03655b387a026da150f53da16265804cb6a14121c76081e56e727b66",
+      "sealMessageHex": "706d2e7369676e61747572652e7631003ff8fe7c03655b387a026da150f53da16265804cb6a14121c76081e56e727b66",
+      "sealSignature": "HSFA6-r5rhl3IvWR8fSNMWTHvPVbpXX3jtCfZVnn5mAxQNnLPZnTntA2Oy3yoE3rh0S3HAlnDu93zEn8Fd85Xw"
+    },
+    {
+      "name": "contractCertificationArabic",
+      "statementInput": {
+        "kind": "signature",
+        "tenantId": "0b0c0d0e-1111-4222-8333-444455556666",
+        "projectId": "5f1d0000-aaaa-4bbb-8ccc-111122223333",
+        "contractId": "1c0a0000-aaaa-4bbb-8ccc-444455556666",
+        "context": {
+          "workflowInstanceId": "7e900000-1111-4222-8333-666677778888",
+          "stepId": "d1f30000-1111-4222-8333-999900001111",
+          "cycle": 2,
+          "outcome": "certified"
+        },
+        "subject": {
+          "recordType": "ipc",
+          "recordId": "9a2e0000-1111-4222-8333-aaaabbbbcccc",
+          "ref": "IPC-DXB123-0007",
+          "version": {
+            "scheme": "rowVersion",
+            "value": 3
+          },
+          "snapshotSchemaVersion": 1,
+          "snapshotSha256": "7906901a90edc63624707fa4716d797fb1a3ea45b571938d6479631eec54d95a",
+          "attachments": []
+        },
+        "signer": {
+          "userId": "a1b20000-1111-4222-8333-000011112222",
+          "idpIssuer": "https://idp.example.test/realms/pm",
+          "idpSub": "subject-0001",
+          "organisationId": "33aa0000-1111-4222-8333-333344445555",
+          "roleKey": "consultant_resident_engineer",
+          "actingForUserId": "a1b20000-1111-4222-8333-999988887777",
+          "snapshotHmac": "920d4a5e378c67b45de22a0d7ef75b1b9218071f817875d91ba0be9cb1712c81"
+        },
+        "intent": {
+          "code": "certify",
+          "localeShown": "ar"
+        },
+        "mark": {
+          "kind": "none",
+          "sha256": null
+        },
+        "signedAt": "2026-12-07T10:15:00.000Z"
+      },
+      "statement": {
+        "v": 1,
+        "level": "basic",
+        "tenantId": "0b0c0d0e-1111-4222-8333-444455556666",
+        "projectId": "5f1d0000-aaaa-4bbb-8ccc-111122223333",
+        "contractId": "1c0a0000-aaaa-4bbb-8ccc-444455556666",
+        "context": {
+          "workflowInstanceId": "7e900000-1111-4222-8333-666677778888",
+          "stepId": "d1f30000-1111-4222-8333-999900001111",
+          "cycle": 2,
+          "outcome": "certified"
+        },
+        "signer": {
+          "userId": "a1b20000-1111-4222-8333-000011112222",
+          "idpIssuer": "https://idp.example.test/realms/pm",
+          "idpSub": "subject-0001",
+          "organisationId": "33aa0000-1111-4222-8333-333344445555",
+          "roleKey": "consultant_resident_engineer",
+          "actingForUserId": "a1b20000-1111-4222-8333-999988887777",
+          "snapshotHmac": "920d4a5e378c67b45de22a0d7ef75b1b9218071f817875d91ba0be9cb1712c81"
+        },
+        "intent": {
+          "code": "certify",
+          "version": 1,
+          "textEn": "I certify, on behalf of my organisation, that I reviewed this record in the version identified above and that it is correct to the best of my knowledge.",
+          "textAr": "أشهد، نيابةً عن جهتي، بأنني راجعت هذا السجل بالنسخة المحددة أعلاه وأنه صحيح بحسب علمي.",
+          "localeShown": "ar"
+        },
+        "mark": {
+          "kind": "none",
+          "sha256": null
+        },
+        "signedAt": "2026-12-07T10:15:00.000Z",
+        "kind": "signature",
+        "subject": {
+          "recordType": "ipc",
+          "recordId": "9a2e0000-1111-4222-8333-aaaabbbbcccc",
+          "ref": "IPC-DXB123-0007",
+          "version": {
+            "scheme": "rowVersion",
+            "value": 3
+          },
+          "snapshotSchemaVersion": 1,
+          "snapshotSha256": "7906901a90edc63624707fa4716d797fb1a3ea45b571938d6479631eec54d95a",
+          "attachments": []
+        }
+      },
+      "canonicalStatement": "{\"context\":{\"cycle\":2,\"outcome\":\"certified\",\"stepId\":\"d1f30000-1111-4222-8333-999900001111\",\"workflowInstanceId\":\"7e900000-1111-4222-8333-666677778888\"},\"contractId\":\"1c0a0000-aaaa-4bbb-8ccc-444455556666\",\"intent\":{\"code\":\"certify\",\"localeShown\":\"ar\",\"textAr\":\"أشهد، نيابةً عن جهتي، بأنني راجعت هذا السجل بالنسخة المحددة أعلاه وأنه صحيح بحسب علمي.\",\"textEn\":\"I certify, on behalf of my organisation, that I reviewed this record in the version identified above and that it is correct to the best of my knowledge.\",\"version\":1},\"kind\":\"signature\",\"level\":\"basic\",\"mark\":{\"kind\":\"none\",\"sha256\":null},\"projectId\":\"5f1d0000-aaaa-4bbb-8ccc-111122223333\",\"signedAt\":\"2026-12-07T10:15:00.000Z\",\"signer\":{\"actingForUserId\":\"a1b20000-1111-4222-8333-999988887777\",\"idpIssuer\":\"https://idp.example.test/realms/pm\",\"idpSub\":\"subject-0001\",\"organisationId\":\"33aa0000-1111-4222-8333-333344445555\",\"roleKey\":\"consultant_resident_engineer\",\"snapshotHmac\":\"920d4a5e378c67b45de22a0d7ef75b1b9218071f817875d91ba0be9cb1712c81\",\"userId\":\"a1b20000-1111-4222-8333-000011112222\"},\"subject\":{\"attachments\":[],\"recordId\":\"9a2e0000-1111-4222-8333-aaaabbbbcccc\",\"recordType\":\"ipc\",\"ref\":\"IPC-DXB123-0007\",\"snapshotSchemaVersion\":1,\"snapshotSha256\":\"7906901a90edc63624707fa4716d797fb1a3ea45b571938d6479631eec54d95a\",\"version\":{\"scheme\":\"rowVersion\",\"value\":3}},\"tenantId\":\"0b0c0d0e-1111-4222-8333-444455556666\",\"v\":1}",
+      "statementSha256": "d66566751b428bfc2eaea91dd1e6df221b8bb14189ba996c7f0cce2af2cd405a",
+      "envelopeInput": {
+        "statementSha256": "d66566751b428bfc2eaea91dd1e6df221b8bb14189ba996c7f0cce2af2cd405a",
+        "auth": {
+          "authTime": "2026-12-07T14:01:00.000Z",
+          "acr": "pm-mfa",
+          "issuerClass": "platform",
+          "stepupRef": null
+        },
+        "channelSha256": "9a65387167ea4ec85e69edba1544032282e3fc1b680b08ae850d03ed83b8f004",
+        "columnsHmac": {
+          "ipEnc": "bb9af5d1915da1fbc132ced081325efcd2e63e4804f96890f42e9739677237a4",
+          "ipTrunc": "7486a4db46bc3fdb75b83094bf232615a4e6d39618cd2c6f9bb7345876d7b1a0",
+          "geoEnc": null,
+          "signerSnapshotEnc": "16a0eeb0791b6c92451fd284dd9f599e0a7dbe7f6ebea6e2d2d06c7f74aec112",
+          "installIdHmac": "1e142e6277b12b7e1110478a24caee8f006a9349e86970c890203d6266209463",
+          "deviceTime": "4a191740c057d9467dd4e0a47f71e6459a2ce4295da704ce0bc5f898133f965e"
+        },
+        "prevEvidenceSha256": "c362f8e2f39bb44286c7c76e5ad495f79363d3f44ae96c320a5938290075d5ff",
+        "keyId": "golden-key-1"
+      },
+      "envelope": {
+        "v": 1,
+        "statementSha256": "d66566751b428bfc2eaea91dd1e6df221b8bb14189ba996c7f0cce2af2cd405a",
+        "auth": {
+          "authTime": "2026-12-07T14:01:00.000Z",
+          "acr": "pm-mfa",
+          "issuerClass": "platform",
+          "stepupRef": null
+        },
+        "channelSha256": "9a65387167ea4ec85e69edba1544032282e3fc1b680b08ae850d03ed83b8f004",
+        "columnsHmac": {
+          "ipEnc": "bb9af5d1915da1fbc132ced081325efcd2e63e4804f96890f42e9739677237a4",
+          "ipTrunc": "7486a4db46bc3fdb75b83094bf232615a4e6d39618cd2c6f9bb7345876d7b1a0",
+          "geoEnc": null,
+          "signerSnapshotEnc": "16a0eeb0791b6c92451fd284dd9f599e0a7dbe7f6ebea6e2d2d06c7f74aec112",
+          "installIdHmac": "1e142e6277b12b7e1110478a24caee8f006a9349e86970c890203d6266209463",
+          "deviceTime": "4a191740c057d9467dd4e0a47f71e6459a2ce4295da704ce0bc5f898133f965e"
+        },
+        "prevEvidenceSha256": "c362f8e2f39bb44286c7c76e5ad495f79363d3f44ae96c320a5938290075d5ff",
+        "seal": {
+          "alg": "ES256",
+          "kid": "golden-key-1"
+        }
+      },
+      "canonicalEnvelope": "{\"auth\":{\"acr\":\"pm-mfa\",\"authTime\":\"2026-12-07T14:01:00.000Z\",\"issuerClass\":\"platform\",\"stepupRef\":null},\"channelSha256\":\"9a65387167ea4ec85e69edba1544032282e3fc1b680b08ae850d03ed83b8f004\",\"columnsHmac\":{\"deviceTime\":\"4a191740c057d9467dd4e0a47f71e6459a2ce4295da704ce0bc5f898133f965e\",\"geoEnc\":null,\"installIdHmac\":\"1e142e6277b12b7e1110478a24caee8f006a9349e86970c890203d6266209463\",\"ipEnc\":\"bb9af5d1915da1fbc132ced081325efcd2e63e4804f96890f42e9739677237a4\",\"ipTrunc\":\"7486a4db46bc3fdb75b83094bf232615a4e6d39618cd2c6f9bb7345876d7b1a0\",\"signerSnapshotEnc\":\"16a0eeb0791b6c92451fd284dd9f599e0a7dbe7f6ebea6e2d2d06c7f74aec112\"},\"prevEvidenceSha256\":\"c362f8e2f39bb44286c7c76e5ad495f79363d3f44ae96c320a5938290075d5ff\",\"seal\":{\"alg\":\"ES256\",\"kid\":\"golden-key-1\"},\"statementSha256\":\"d66566751b428bfc2eaea91dd1e6df221b8bb14189ba996c7f0cce2af2cd405a\",\"v\":1}",
+      "evidenceSha256": "5dfd363b38a514a3f4779facb4b5882cc2d3eb3b53016f532e48e7c0cd6af5e7",
+      "sealMessageHex": "706d2e7369676e61747572652e7631005dfd363b38a514a3f4779facb4b5882cc2d3eb3b53016f532e48e7c0cd6af5e7",
+      "sealSignature": "rMK2qNIZcddJLDC7gAy5jkaJ42iCbrflh_onxD5YCweMrxIDVLVgxqH91RXoyEWFK41pm1E0nuXlVy_F4kJKiQ"
+    },
+    {
+      "name": "stampApplication",
+      "statementInput": {
+        "kind": "stamp_application",
+        "tenantId": "0b0c0d0e-1111-4222-8333-444455556666",
+        "projectId": "5f1d0000-aaaa-4bbb-8ccc-111122223333",
+        "context": {
+          "workflowInstanceId": "7e900000-1111-4222-8333-666677778888",
+          "stepId": "d1f30000-1111-4222-8333-999900001111",
+          "cycle": 1,
+          "outcome": "approved"
+        },
+        "subject": {
+          "documentVersionId": "c4d10000-1111-4222-8333-ddddeeeeffff",
+          "sourceSha256": "29d1283686193dc1461a7deac4f53d9bc5402a28b95d854f69e94986756fd0a9",
+          "revision": 2,
+          "reviewStep": "submission"
+        },
+        "stamp": {
+          "stampId": "5a000000-1111-4222-8333-777788889999",
+          "stampVersionId": "5b000000-1111-4222-8333-777788889999",
+          "imageSha256": "b2ed2c8684af9050e37bedfa07bc8fcfc33824d767631aa6f5461542aae65be8",
+          "reviewStep": "submission",
+          "documentVersionId": "c4d10000-1111-4222-8333-ddddeeeeffff",
+          "sourceSha256": "29d1283686193dc1461a7deac4f53d9bc5402a28b95d854f69e94986756fd0a9"
+        },
+        "signer": {
+          "userId": "a1b20000-1111-4222-8333-000011112222",
+          "idpIssuer": "https://idp.example.test/realms/pm",
+          "idpSub": "subject-0001",
+          "organisationId": "33aa0000-1111-4222-8333-333344445555",
+          "roleKey": "consultant_resident_engineer",
+          "actingForUserId": null,
+          "snapshotHmac": "920d4a5e378c67b45de22a0d7ef75b1b9218071f817875d91ba0be9cb1712c81"
+        },
+        "intent": {
+          "code": "apply_stamp",
+          "localeShown": "en"
+        },
+        "mark": {
+          "kind": "none",
+          "sha256": null
+        },
+        "signedAt": "2026-12-07T11:00:00.000Z"
+      },
+      "statement": {
+        "v": 1,
+        "level": "basic",
+        "tenantId": "0b0c0d0e-1111-4222-8333-444455556666",
+        "projectId": "5f1d0000-aaaa-4bbb-8ccc-111122223333",
+        "context": {
+          "workflowInstanceId": "7e900000-1111-4222-8333-666677778888",
+          "stepId": "d1f30000-1111-4222-8333-999900001111",
+          "cycle": 1,
+          "outcome": "approved"
+        },
+        "signer": {
+          "userId": "a1b20000-1111-4222-8333-000011112222",
+          "idpIssuer": "https://idp.example.test/realms/pm",
+          "idpSub": "subject-0001",
+          "organisationId": "33aa0000-1111-4222-8333-333344445555",
+          "roleKey": "consultant_resident_engineer",
+          "actingForUserId": null,
+          "snapshotHmac": "920d4a5e378c67b45de22a0d7ef75b1b9218071f817875d91ba0be9cb1712c81"
+        },
+        "intent": {
+          "code": "apply_stamp",
+          "version": 1,
+          "textEn": "I confirm that I am authorised to apply my organisation's stamp to the file version identified above, and I apply it.",
+          "textAr": "أُقِرّ بأنني مفوَّض بوضع ختم جهتي على نسخة الملف المحددة أعلاه، وأضعه عليها.",
+          "localeShown": "en"
+        },
+        "mark": {
+          "kind": "none",
+          "sha256": null
+        },
+        "signedAt": "2026-12-07T11:00:00.000Z",
+        "kind": "stamp_application",
+        "subject": {
+          "documentVersionId": "c4d10000-1111-4222-8333-ddddeeeeffff",
+          "sourceSha256": "29d1283686193dc1461a7deac4f53d9bc5402a28b95d854f69e94986756fd0a9",
+          "revision": 2,
+          "reviewStep": "submission"
+        },
+        "stamp": {
+          "stampId": "5a000000-1111-4222-8333-777788889999",
+          "stampVersionId": "5b000000-1111-4222-8333-777788889999",
+          "imageSha256": "b2ed2c8684af9050e37bedfa07bc8fcfc33824d767631aa6f5461542aae65be8",
+          "reviewStep": "submission",
+          "documentVersionId": "c4d10000-1111-4222-8333-ddddeeeeffff",
+          "sourceSha256": "29d1283686193dc1461a7deac4f53d9bc5402a28b95d854f69e94986756fd0a9"
+        }
+      },
+      "canonicalStatement": "{\"context\":{\"cycle\":1,\"outcome\":\"approved\",\"stepId\":\"d1f30000-1111-4222-8333-999900001111\",\"workflowInstanceId\":\"7e900000-1111-4222-8333-666677778888\"},\"intent\":{\"code\":\"apply_stamp\",\"localeShown\":\"en\",\"textAr\":\"أُقِرّ بأنني مفوَّض بوضع ختم جهتي على نسخة الملف المحددة أعلاه، وأضعه عليها.\",\"textEn\":\"I confirm that I am authorised to apply my organisation's stamp to the file version identified above, and I apply it.\",\"version\":1},\"kind\":\"stamp_application\",\"level\":\"basic\",\"mark\":{\"kind\":\"none\",\"sha256\":null},\"projectId\":\"5f1d0000-aaaa-4bbb-8ccc-111122223333\",\"signedAt\":\"2026-12-07T11:00:00.000Z\",\"signer\":{\"actingForUserId\":null,\"idpIssuer\":\"https://idp.example.test/realms/pm\",\"idpSub\":\"subject-0001\",\"organisationId\":\"33aa0000-1111-4222-8333-333344445555\",\"roleKey\":\"consultant_resident_engineer\",\"snapshotHmac\":\"920d4a5e378c67b45de22a0d7ef75b1b9218071f817875d91ba0be9cb1712c81\",\"userId\":\"a1b20000-1111-4222-8333-000011112222\"},\"stamp\":{\"documentVersionId\":\"c4d10000-1111-4222-8333-ddddeeeeffff\",\"imageSha256\":\"b2ed2c8684af9050e37bedfa07bc8fcfc33824d767631aa6f5461542aae65be8\",\"reviewStep\":\"submission\",\"sourceSha256\":\"29d1283686193dc1461a7deac4f53d9bc5402a28b95d854f69e94986756fd0a9\",\"stampId\":\"5a000000-1111-4222-8333-777788889999\",\"stampVersionId\":\"5b000000-1111-4222-8333-777788889999\"},\"subject\":{\"documentVersionId\":\"c4d10000-1111-4222-8333-ddddeeeeffff\",\"reviewStep\":\"submission\",\"revision\":2,\"sourceSha256\":\"29d1283686193dc1461a7deac4f53d9bc5402a28b95d854f69e94986756fd0a9\"},\"tenantId\":\"0b0c0d0e-1111-4222-8333-444455556666\",\"v\":1}",
+      "statementSha256": "c8af81d39192dcb0ccd305ee7909c08acbc8009e4d1d6da438552b2f8743abf5",
+      "envelopeInput": {
+        "statementSha256": "c8af81d39192dcb0ccd305ee7909c08acbc8009e4d1d6da438552b2f8743abf5",
+        "auth": {
+          "authTime": "2026-12-07T14:01:00.000Z",
+          "acr": "pm-mfa",
+          "issuerClass": "platform",
+          "stepupRef": null
+        },
+        "channelSha256": "9a65387167ea4ec85e69edba1544032282e3fc1b680b08ae850d03ed83b8f004",
+        "columnsHmac": {
+          "ipEnc": "bb9af5d1915da1fbc132ced081325efcd2e63e4804f96890f42e9739677237a4",
+          "ipTrunc": "7486a4db46bc3fdb75b83094bf232615a4e6d39618cd2c6f9bb7345876d7b1a0",
+          "geoEnc": null,
+          "signerSnapshotEnc": "16a0eeb0791b6c92451fd284dd9f599e0a7dbe7f6ebea6e2d2d06c7f74aec112",
+          "installIdHmac": "1e142e6277b12b7e1110478a24caee8f006a9349e86970c890203d6266209463",
+          "deviceTime": "4a191740c057d9467dd4e0a47f71e6459a2ce4295da704ce0bc5f898133f965e"
+        },
+        "prevEvidenceSha256": "839cbfc48de94342ae9bdb972299b9d60804e97faf9adb620139e7d7334ebb53",
+        "keyId": "golden-key-1"
+      },
+      "envelope": {
+        "v": 1,
+        "statementSha256": "c8af81d39192dcb0ccd305ee7909c08acbc8009e4d1d6da438552b2f8743abf5",
+        "auth": {
+          "authTime": "2026-12-07T14:01:00.000Z",
+          "acr": "pm-mfa",
+          "issuerClass": "platform",
+          "stepupRef": null
+        },
+        "channelSha256": "9a65387167ea4ec85e69edba1544032282e3fc1b680b08ae850d03ed83b8f004",
+        "columnsHmac": {
+          "ipEnc": "bb9af5d1915da1fbc132ced081325efcd2e63e4804f96890f42e9739677237a4",
+          "ipTrunc": "7486a4db46bc3fdb75b83094bf232615a4e6d39618cd2c6f9bb7345876d7b1a0",
+          "geoEnc": null,
+          "signerSnapshotEnc": "16a0eeb0791b6c92451fd284dd9f599e0a7dbe7f6ebea6e2d2d06c7f74aec112",
+          "installIdHmac": "1e142e6277b12b7e1110478a24caee8f006a9349e86970c890203d6266209463",
+          "deviceTime": "4a191740c057d9467dd4e0a47f71e6459a2ce4295da704ce0bc5f898133f965e"
+        },
+        "prevEvidenceSha256": "839cbfc48de94342ae9bdb972299b9d60804e97faf9adb620139e7d7334ebb53",
+        "seal": {
+          "alg": "ES256",
+          "kid": "golden-key-1"
+        }
+      },
+      "canonicalEnvelope": "{\"auth\":{\"acr\":\"pm-mfa\",\"authTime\":\"2026-12-07T14:01:00.000Z\",\"issuerClass\":\"platform\",\"stepupRef\":null},\"channelSha256\":\"9a65387167ea4ec85e69edba1544032282e3fc1b680b08ae850d03ed83b8f004\",\"columnsHmac\":{\"deviceTime\":\"4a191740c057d9467dd4e0a47f71e6459a2ce4295da704ce0bc5f898133f965e\",\"geoEnc\":null,\"installIdHmac\":\"1e142e6277b12b7e1110478a24caee8f006a9349e86970c890203d6266209463\",\"ipEnc\":\"bb9af5d1915da1fbc132ced081325efcd2e63e4804f96890f42e9739677237a4\",\"ipTrunc\":\"7486a4db46bc3fdb75b83094bf232615a4e6d39618cd2c6f9bb7345876d7b1a0\",\"signerSnapshotEnc\":\"16a0eeb0791b6c92451fd284dd9f599e0a7dbe7f6ebea6e2d2d06c7f74aec112\"},\"prevEvidenceSha256\":\"839cbfc48de94342ae9bdb972299b9d60804e97faf9adb620139e7d7334ebb53\",\"seal\":{\"alg\":\"ES256\",\"kid\":\"golden-key-1\"},\"statementSha256\":\"c8af81d39192dcb0ccd305ee7909c08acbc8009e4d1d6da438552b2f8743abf5\",\"v\":1}",
+      "evidenceSha256": "260225163120fca2f9dc1b7077e40d8be7e06d96f603ab26ef7dd767a014a316",
+      "sealMessageHex": "706d2e7369676e61747572652e763100260225163120fca2f9dc1b7077e40d8be7e06d96f603ab26ef7dd767a014a316",
+      "sealSignature": "rWu8-c8MBx_1lQDO-_50Zan8jqSSc2c8JoBZCfkcZNaiH1t2WplJunEs200ivZVe3NEs8itrUMXaWd4EAmDGzQ"
+    }
+  ]
+}

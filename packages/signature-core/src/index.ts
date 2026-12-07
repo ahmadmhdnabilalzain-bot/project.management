@@ -1,0 +1,91 @@
+export { canonicalBytes, canonicalize } from './canonical.js';
+export { SignatureCoreError, type SignatureCoreErrorCode } from './errors.js';
+export { fromBase64Url, sha256, sha256Hex, toBase64Url, toHex, hmacSha256Hex } from './hash.js';
+export {
+  INTENT_CODES,
+  INTENT_TEXTS,
+  findIntentText,
+  latestIntentText,
+  type IntentCode,
+  type IntentText,
+  type StatementKind,
+} from './intents.js';
+export {
+  STATEMENT_VERSION,
+  buildStatement,
+  canonicalStatementBytes,
+  hashStatement,
+  parseStatement,
+  safeParseStatement,
+  statementSchema,
+  type Attachment,
+  type RecordSubject,
+  type SignatureStatementInput,
+  type StampStatementInput,
+  type Statement,
+  type StatementInput,
+  type StatementParseResult,
+} from './statement.js';
+export {
+  ACR_ORDER,
+  ENVELOPE_VERSION,
+  SEAL_ALGORITHM,
+  acrRank,
+  buildEnvelope,
+  canonicalEnvelopeBytes,
+  envelopeSchema,
+  evidenceDigest,
+  hashChannelFields,
+  hashEnvelope,
+  parseEnvelope,
+  safeParseEnvelope,
+  type ChannelFields,
+  type ColumnsHmac,
+  type Envelope,
+  type EnvelopeInput,
+  type EnvelopeParseResult,
+} from './envelope.js';
+export {
+  SEAL_DOMAIN,
+  SEAL_SIGNATURE_LENGTH,
+  checkSeal,
+  ecPublicJwkSchema,
+  sealEnvelope,
+  sealMessage,
+  type EcPublicJwk,
+  type SealCheck,
+  type SealKeyPort,
+  type SealedEvidence,
+} from './seal.js';
+export { verifySignature } from './verify.js';
+export {
+  FINDING_CODES,
+  VERIFIER_VERSION,
+  type AnchorVerdict,
+  type AttachmentCheck,
+  type ChainLink,
+  type ColumnCheck,
+  type Finding,
+  type FindingCode,
+  type KeyStatus,
+  type Lifecycle,
+  type Lookup,
+  type NoteCode,
+  type RenditionCheck,
+  type Requirement,
+  type StepId,
+  type StoredKey,
+  type UnavailableStep,
+  type Verdict,
+  type VerificationResult,
+  type VerifyInput,
+} from './verify-types.js';
+export {
+  BUNDLE_VERSION,
+  buildBundle,
+  bundleSchema,
+  verifyBundle,
+  type BundleSource,
+  type EvidenceBundle,
+} from './bundle.js';
+export { EXIT_NOT_VALID, EXIT_USAGE, EXIT_VALID, runCli, type CliIo } from './cli-run.js';

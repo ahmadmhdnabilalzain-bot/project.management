@@ -1,0 +1,147 @@
+/** Inputs and results of the verifier (design section 5.4). No I/O: every lookup is handed in. */
+
+/**
+ * A lookup the platform performed before calling the verifier. `unavailable`
+ * (storage down) makes the verdict `indeterminate`; `skipped` means the caller
+ * cannot perform it at all (an offline bundle) and the step is listed as skipped.
+ */
+export type Lookup<T> =
+  | { readonly status: 'ok'; readonly value: T }
+  | { readonly status: 'unavailable'; readonly reason: string }
+  | { readonly status: 'skipped' };
+
+export type KeyStatus = 'active' | 'retired' | 'compromised';
+
+export interface StoredKey {
+  readonly kid: string;
+  /** The stored public key (a P-256 JWK). Validated by the verifier, not trusted. */
+  readonly publicKey: unknown;
+  readonly status: KeyStatus;
+  /** Set when the status is `compromised`. */
+  readonly compromisedAt: string | null;
+}
+
+/** The audit module's verdict-only answer (design section 4.7). It never returns a row. */
+export type AnchorVerdict = 'match' | 'mismatch' | 'missing';
+
+export interface ChainLink {
+  readonly evidenceSha256: string;
+  readonly prevEvidenceSha256: string | null;
+}
+
+export interface AttachmentCheck {
+  /** Current blob SHA-256 per signed `documentVersionId`; null when the blob is gone. */
+  readonly blobSha256: Readonly<Record<string, string | null>>;
+  /** Every attachment currently on the record, to detect additions after signing. */
+  readonly currentDocumentVersionIds: readonly string[];
+}
+
+export interface RenditionCheck {
+  readonly storedSha256: string;
+  readonly blobSha256: string | null;
+  readonly anchor: AnchorVerdict;
+}
+
+export interface ColumnCheck {
+  /** The tenant data key for the column HMACs. Present only on the platform. */
+  readonly hmacKey: Uint8Array;
+  /** The stored bytes of each evidence column, keyed like `columnsHmac`; null for an absent value. */
+  readonly storedBytes: Readonly<Record<string, Uint8Array | null>>;
+}
+
+export interface Requirement {
+  /** The template minimum as stored with the signature event. */
+  readonly levelMin: 'basic' | 'advanced' | 'qualified';
+  readonly acrMin: string;
+}
+
+export interface Lifecycle {
+  readonly revokedAt: string | null;
+  readonly supersededBySignatureId: string | null;
+}
+
+export interface VerifyInput {
+  /** The stored `statement_json`, parsed from JSON but otherwise untrusted. */
+  readonly statement: unknown;
+  readonly statementSha256: string;
+  /** The stored envelope, parsed from JSON but otherwise untrusted. */
+  readonly envelope: unknown;
+  readonly evidenceSha256: string;
+  readonly sealSignature: Uint8Array;
+  readonly requirement: Requirement;
+  readonly lifecycle: Lifecycle;
+  readonly columns: Lookup<ColumnCheck>;
+  readonly key: Lookup<StoredKey | null>;
+  readonly chain: Lookup<readonly ChainLink[]>;
+  readonly subjectSnapshot: Lookup<Uint8Array>;
+  readonly attachments: Lookup<AttachmentCheck>;
+  readonly anchor: Lookup<AnchorVerdict>;
+  /** `ok` with null when the signature has no rendition. */
+  readonly rendition: Lookup<RenditionCheck | null>;
+  /** Time is an input: an RFC 3339 UTC instant with milliseconds. */
+  readonly verifiedAt: string;
+}
+
+export const FINDING_CODES = [
+  'STATEMENT_INVALID',
+  'STATEMENT_HASH_MISMATCH',
+  'EVIDENCE_INVALID',
+  'EVIDENCE_HASH_MISMATCH',
+  'COLUMN_HMAC_MISMATCH',
+  'KEY_UNKNOWN',
+  'SEAL_INVALID',
+  'KEY_COMPROMISED',
+  'CHAIN_BROKEN',
+  'SUBJECT_SNAPSHOT_MISMATCH',
+  'ATTACHMENT_HASH_MISMATCH',
+  'ATTACHMENTS_ADDED_AFTER',
+  'ANCHOR_MISSING',
+  'ANCHOR_MISMATCH',
+  'LEVEL_BELOW_REQUIRED',
+  'RENDITION_MISMATCH',
+  'RENDITION_ANCHOR_MISSING',
+  'BUNDLE_INVALID',
+] as const;
+
+export type FindingCode = (typeof FINDING_CODES)[number];
+
+export interface Finding {
+  readonly code: FindingCode;
+  /** `informational` findings never make a signature invalid. */
+  readonly severity: 'integrity' | 'informational';
+  /** Safe diagnostic text: names fields and kinds, never statement content. */
+  readonly detail: string;
+}
+
+export type NoteCode = 'KEY_COMPROMISED_ANCHORED' | 'LIVE_STATUS_NOT_CHECKED';
+
+export type StepId =
+  | 'statement'
+  | 'evidence'
+  | 'seal'
+  | 'chain'
+  | 'subject'
+  | 'attachments'
+  | 'anchor'
+  | 'level'
+  | 'rendition';
+
+export type Verdict = 'valid' | 'superseded' | 'revoked' | 'invalid' | 'indeterminate';
+
+export interface UnavailableStep {
+  readonly step: StepId;
+  readonly reason: string;
+}
+
+export interface VerificationResult {
+  readonly verdict: Verdict;
+  readonly findings: readonly Finding[];
+  readonly notes: readonly NoteCode[];
+  readonly keyId: string | null;
+  readonly skippedSteps: readonly StepId[];
+  readonly unavailableSteps: readonly UnavailableStep[];
+  readonly verifiedAt: string;
+  readonly verifierVersion: string;
+}
+
+export const VERIFIER_VERSION = '1.0.0';
