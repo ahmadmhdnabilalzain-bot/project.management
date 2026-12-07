@@ -1,5 +1,7 @@
 -- Attachments metadata (ADR-0007 slice 1): one tenant-scoped table, ENABLE + FORCE RLS,
 -- one equality tenant policy, GRANTs to the runtime role pm_app (which must already exist).
+-- Object keys are t/<tenant_id>/<stage>/<uuid> (random, no content hash, D-16); the key is stored
+-- in storage_key and switches from the pending to the stored stage when an upload is confirmed.
 -- Rollback/restore: the table is new and nothing else references it, so rolling back means
 -- DROP TABLE "attachments" (object-storage objects under t/<tenant_id>/ stay and need a
 -- bucket-side cleanup) or restoring the pre-migration backup.

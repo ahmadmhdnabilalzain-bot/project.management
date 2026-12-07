@@ -16,6 +16,8 @@ export const PROBLEM_CODES = {
    */
   forbidden: 'FORBIDDEN',
   notFound: 'NOT_FOUND',
+  /** 422: an id in the request body names an object that does not exist or is not visible. */
+  referenceInvalid: 'REFERENCE_INVALID',
   methodNotAllowed: 'METHOD_NOT_ALLOWED',
   payloadTooLarge: 'PAYLOAD_TOO_LARGE',
   uriTooLong: 'URI_TOO_LONG',

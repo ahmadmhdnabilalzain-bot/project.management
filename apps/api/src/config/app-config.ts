@@ -60,7 +60,8 @@ const baseEnvSchema = z.object({
   TRUST_PROXY_HOPS: integerVariable(0, 2).default(0),
   READINESS_TIMEOUT_MS: integerVariable(100, 30_000).default(2_000),
   /** Where this process runs. Dev-only shortcuts (for example marking an attachment clean) need `local`. */
-  DEPLOYMENT_PROFILE: z.enum(DEPLOYMENT_PROFILES).default('production'),
+  /** Defaults to `production` when NODE_ENV is production and to `local` otherwise (see `effectiveProfile`). */
+  DEPLOYMENT_PROFILE: z.enum(DEPLOYMENT_PROFILES).optional(),
   // Object storage: any S3-compatible endpoint (MinIO, Cloudflare R2, AWS S3). All provider
   // differences live in these values, never in code (ADR-0007, L-031).
   STORAGE_ENDPOINT_URL: z.url({ protocol: /^https?$/ }).optional(),
@@ -94,14 +95,17 @@ const MIGRATION_OWNER_ROLE = 'pm_migrator';
  */
 export const envSchema = baseEnvSchema.superRefine((env, context) => {
   // Storage is all-or-nothing: a half-configured bucket must fail at startup, not on first upload.
+  // Fail closed: every profile except `local` (and always NODE_ENV=production) needs storage.
   const configured = STORAGE_CREDENTIAL_VARIABLES.filter((name) => env[name] !== undefined);
-  if (configured.length > 0) {
+  const storageRequired = env.NODE_ENV === 'production' || effectiveProfile(env) !== 'local';
+  if (configured.length > 0 || storageRequired) {
     for (const name of STORAGE_CREDENTIAL_VARIABLES) {
       if (env[name] === undefined) {
         context.addIssue({
           code: 'custom',
           path: [name],
-          message: 'is required when any other STORAGE_* credential variable is set',
+          message:
+            'is required: set all STORAGE_* credential variables together, and always outside the local profile',
         });
       }
     }
@@ -109,7 +113,7 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
   if (env.NODE_ENV !== 'production') {
     return;
   }
-  if (env.DEPLOYMENT_PROFILE === 'local') {
+  if (effectiveProfile(env) === 'local') {
     context.addIssue({
       code: 'custom',
       path: ['DEPLOYMENT_PROFILE'],
@@ -144,6 +148,13 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
 });
 
 export type Env = z.infer<typeof envSchema>;
+
+export type DeploymentProfile = (typeof DEPLOYMENT_PROFILES)[number];
+
+/** The profile in force: explicit, else `production` under NODE_ENV=production, else `local`. */
+function effectiveProfile(env: Pick<Env, 'NODE_ENV' | 'DEPLOYMENT_PROFILE'>): DeploymentProfile {
+  return env.DEPLOYMENT_PROFILE ?? (env.NODE_ENV === 'production' ? 'production' : 'local');
+}
 
 /** Connection settings for one S3-compatible bucket. */
 export interface StorageConfig {
@@ -183,8 +194,8 @@ export interface AppConfig {
   /** Upper bound for the readiness probe's dependency checks. */
   readonly readinessTimeoutMs: number;
   /** `local` enables dev-only shortcuts; never valid together with `NODE_ENV=production`. */
-  readonly deploymentProfile: Env['DEPLOYMENT_PROFILE'];
-  /** `undefined` when no bucket is configured: every attachment upload and download then answers 503. */
+  readonly deploymentProfile: DeploymentProfile;
+  /** `undefined` only in the `local` profile with no bucket: attachment routes then answer 503. */
   readonly storage: StorageConfig | undefined;
   readonly attachments: AttachmentConfig;
   readonly database: {
@@ -224,7 +235,7 @@ export function toAppConfig(env: Env): AppConfig {
     swaggerUiEnabled: !isProduction,
     trustProxyHops: env.TRUST_PROXY_HOPS,
     readinessTimeoutMs: env.READINESS_TIMEOUT_MS,
-    deploymentProfile: env.DEPLOYMENT_PROFILE,
+    deploymentProfile: effectiveProfile(env),
     storage: toStorageConfig(env),
     attachments: {
       maxSizeBytes: env.ATTACHMENT_MAX_SIZE_BYTES,

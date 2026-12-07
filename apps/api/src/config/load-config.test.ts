@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { ConfigValidationError, loadConfig } from './load-config.js';
 
+/** Object storage is mandatory in production (attachments); dummy values, never real credentials. */
+const storageEnvironment = {
+  STORAGE_BUCKET: 'pm-files',
+  STORAGE_ACCESS_KEY_ID: 'test-key-id',
+  STORAGE_SECRET_ACCESS_KEY: 'test-secret-value',
+} as const;
+
 const validEnvironment = {
   DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
 } as const;
@@ -41,7 +48,11 @@ describe('loadConfig', () => {
   });
 
   it('disables Swagger UI in production', () => {
-    const config = loadConfig({ ...validEnvironment, NODE_ENV: 'production' });
+    const config = loadConfig({
+      ...validEnvironment,
+      ...storageEnvironment,
+      NODE_ENV: 'production',
+    });
 
     expect(config.isProduction).toBe(true);
     expect(config.swaggerUiEnabled).toBe(false);
@@ -113,7 +124,7 @@ describe('TRUST_PROXY_HOPS', () => {
 });
 
 describe('production configuration guard', () => {
-  const production = { NODE_ENV: 'production' } as const;
+  const production = { NODE_ENV: 'production', ...storageEnvironment } as const;
 
   it('accepts the runtime role with a real password, including on localhost', () => {
     expect(() =>

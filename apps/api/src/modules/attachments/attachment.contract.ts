@@ -70,7 +70,9 @@ export const createAttachmentRoute = defineRoute({
     201: { description: 'Upload slot issued.', schema: uploadSlotSchema },
     413: problem('The file is larger than allowed.'),
     415: problem('The file type is not accepted.'),
-    422: problem('The record or filename is not valid.'),
+    422: problem(
+      'REFERENCE_INVALID: the record does not exist or cannot be attached to. VALIDATION_FAILED: the filename is unusable.',
+    ),
   },
 });
 

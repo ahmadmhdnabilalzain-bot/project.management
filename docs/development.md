@@ -247,8 +247,8 @@ binds `DenyAllAttachmentAccessPolicy` and `UnauthenticatedCallerResolver`, so ev
 
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
-| `DEPLOYMENT_PROFILE` | no | `production` | `local`, `demo`, `staging` or `production`. `local` enables dev-only shortcuts and is refused with `NODE_ENV=production`. |
-| `STORAGE_BUCKET` | with the two below | none | Bucket name. Set `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY_ID` and `STORAGE_SECRET_ACCESS_KEY` together or not at all. With none set, uploads and downloads answer `503`. |
+| `DEPLOYMENT_PROFILE` | no | `production` if `NODE_ENV=production`, else `local` | `local`, `demo`, `staging` or `production`. `local` enables dev-only shortcuts and is refused with `NODE_ENV=production`. Every profile except `local` needs the `STORAGE_*` credentials or the API refuses to start. |
+| `STORAGE_BUCKET` | with the two below | none | Bucket name. Set `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY_ID` and `STORAGE_SECRET_ACCESS_KEY` together. Required outside the `local` profile and under `NODE_ENV=production` (startup fails, naming each missing variable). In `local` with none set, uploads and downloads answer `503`. |
 | `STORAGE_ACCESS_KEY_ID` | with the bucket | none | Access key id. |
 | `STORAGE_SECRET_ACCESS_KEY` | with the bucket | none | Secret key. Never logged. The local MinIO password is refused in production. |
 | `STORAGE_ENDPOINT_URL` | no | AWS S3 | Endpoint of any S3-compatible service (MinIO, Cloudflare R2). |
@@ -267,6 +267,13 @@ export DEPLOYMENT_PROFILE=local STORAGE_ENDPOINT_URL=http://localhost:9000 \
   STORAGE_ACCESS_KEY_ID=minio_dev STORAGE_SECRET_ACCESS_KEY=minio_dev_password
 ```
 
+**Implementation notes, slice 1** (decisions and deferrals, so slice 2 starts from facts):
+
+- **Key layout.** ADR-0007 describes content-addressed storage. Slice 1 uses `t/<tenant>/<stage>/<uuid>` instead: a random key carries no content hash, so it is no existence oracle and allows no dedup, inside or across tenants (D-16). Content hashing, if wanted, is slice 2's SHA-256 recompute and lives in the database, never in the key.
+- **Error mapping.** An attachment id in the URL that is missing or hidden is `404 NOT_FOUND` (D-04). A `recordId` in the request body that the caller cannot attach to is `422 REFERENCE_INVALID`.
+- **Deferred to slice 2:** the per-tenant data key through the key-management port (D-07); the SHA-256 recompute; the `locked/<version_id>` stage for S3 object lock; EXIF stripping (T-19); a sweeper for abandoned `pending_upload` rows and orphaned `pending` objects; project scope (a nullable `project_id` with a composite `(tenant_id, project_id)` foreign key, before the policy service lands).
+- **Migration follow-ups.** `0001` is renumbered when the API core slice lands. Any foreign key on `uploaded_by` to a tenant-scoped `users` table must be composite `(tenant_id, id)`.
+
 **Tests.** Unit tests (service rules, state machine, filename handling, HTTP surface, presigned
 URL shape) run without Docker. `attachments.integration.test.ts` (row-level security, constraints,
 optimistic transitions) and `s3-object-storage.integration.test.ts` (the adapter against MinIO,
@@ -274,7 +281,7 @@ including signature checks) use Testcontainers like the rest of `test:integratio
 
 **Troubleshooting.**
 
-- `503` with "File storage is not available": no `STORAGE_*` variables are set.
+- `503` with "File storage is not available": local profile with no `STORAGE_*` variables set.
 - `503` with "temporarily unavailable": the provider call failed; the log line carries the SDK error as `cause` and the operation name (`head`, `copy`, ...). Check the endpoint, the path-style flag and the credentials.
 - The client's `PUT` gets `403 SignatureDoesNotMatch`: it must send exactly the returned `content-type` and `content-length`, and not after the URL expired.
 - `complete` answers `422` and the attachment is `rejected`: the stored size or type differs from the declaration. Request a new slot.

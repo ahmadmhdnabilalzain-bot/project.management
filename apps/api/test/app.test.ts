@@ -10,6 +10,10 @@ import { Database } from '../src/platform/database/database.js';
 const baseEnvironment = {
   DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
   LOG_LEVEL: 'silent',
+  // Dummy values: storage is mandatory when NODE_ENV=production.
+  STORAGE_BUCKET: 'pm-files',
+  STORAGE_ACCESS_KEY_ID: 'test-key-id',
+  STORAGE_SECRET_ACCESS_KEY: 'test-secret-value',
 };
 
 async function startApp(options: {

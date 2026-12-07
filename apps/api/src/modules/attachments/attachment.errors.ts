@@ -12,7 +12,7 @@ export class AttachmentNotFoundError extends DomainError {
 export class AttachmentRecordInvalidError extends DomainError {
   constructor() {
     super(
-      PROBLEM_CODES.validationFailed,
+      PROBLEM_CODES.referenceInvalid,
       422,
       'The record does not exist or you cannot attach files to it.',
     );

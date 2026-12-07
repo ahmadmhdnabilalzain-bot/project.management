@@ -27,6 +27,10 @@ export function testConfig(overrides: Record<string, string> = {}): AppConfig {
     DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
     LOG_LEVEL: 'silent',
     NODE_ENV: 'test',
+    // Dummy values: any non-local profile requires storage. Services under test get an injected fake.
+    STORAGE_BUCKET: 'pm-files',
+    STORAGE_ACCESS_KEY_ID: 'test-key-id',
+    STORAGE_SECRET_ACCESS_KEY: 'test-secret-value',
     ...overrides,
   });
 }

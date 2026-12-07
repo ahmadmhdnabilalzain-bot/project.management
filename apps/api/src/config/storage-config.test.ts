@@ -13,7 +13,7 @@ describe('storage and attachment configuration', () => {
     const config = loadConfig(base);
 
     expect(config.storage).toBeUndefined();
-    expect(config.deploymentProfile).toBe('production');
+    expect(config.deploymentProfile).toBe('local');
     expect(config.attachments).toMatchObject({ urlTtlSeconds: 300, maxSizeBytes: 104_857_600 });
     expect(config.attachments.allowedContentTypes).toContain('application/pdf');
     expect(config.attachments.allowedContentTypes).not.toContain('text/html');
@@ -43,6 +43,28 @@ describe('storage and attachment configuration', () => {
 
     expect(attempt).toThrow(ConfigValidationError);
     expect(attempt).toThrow(/STORAGE_ACCESS_KEY_ID[\s\S]*STORAGE_SECRET_ACCESS_KEY/);
+  });
+
+  it.each(['demo', 'staging', 'production'] as const)(
+    'refuses to start in the %s profile without storage, naming every variable',
+    (profile) => {
+      const attempt = () => loadConfig({ ...base, DEPLOYMENT_PROFILE: profile });
+
+      expect(attempt).toThrow(
+        /STORAGE_BUCKET[\s\S]*STORAGE_ACCESS_KEY_ID[\s\S]*STORAGE_SECRET_ACCESS_KEY/,
+      );
+    },
+  );
+
+  it('refuses NODE_ENV=production without storage, and defaults that profile to production', () => {
+    expect(() => loadConfig({ ...base, NODE_ENV: 'production' })).toThrow(/STORAGE_BUCKET/);
+    expect(loadConfig({ ...base, ...storage, NODE_ENV: 'production' }).deploymentProfile).toBe(
+      'production',
+    );
+  });
+
+  it('starts in the local profile without storage', () => {
+    expect(loadConfig({ ...base, DEPLOYMENT_PROFILE: 'local' }).storage).toBeUndefined();
   });
 
   it('refuses the local profile in production', () => {

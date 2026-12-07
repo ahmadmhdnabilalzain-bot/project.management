@@ -199,7 +199,7 @@ describe('attachments HTTP API: upload, confirm, scan, download', () => {
     });
 
     expect(response.statusCode).toBe(422);
-    expect(response.json<{ code: string }>().code).toBe('VALIDATION_FAILED');
+    expect(response.json<{ code: string }>().code).toBe('REFERENCE_INVALID');
   });
 
   it.each([
