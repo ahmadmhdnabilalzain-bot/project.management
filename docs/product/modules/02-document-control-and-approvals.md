@@ -611,8 +611,12 @@ AI (ADR-0008) suggests and drafts. People decide. The module keeps the following
 | Late-answer prediction and ball-in-court nudges | Complete SLA clock history per item and reviewer |
 | Duplicate RFI detection | Normalised question text and drawing and location links |
 | Expiry risk | Authority cycle durations per permit type and authority (this module's data) |
+| AI review hints on drawings, specifications and submittals (U-49b, ADR-0008 Amendments 1 and 2) | The submitting and reviewing organisation of every file version. The project's code basis: each applicable code with its edition in force at the permit date, and the permit date. Hint records owned by one organisation, with mode, check id, clause references and corpus version. Hint feedback (useful, wrong, dismissed) with no document or hint text |
+| Project assistant (ADR-0008 Amendment 2) | Statuses, review codes, open actions, due dates and responsible parties as queryable fields, so an answer can name the scope and date range it searched |
 
 AI never changes a review code, a revision status or sends a letter without a named person confirming.
+
+An AI hint is never a review code or a comment. It is private to the organisation that asked for it (the submitter before submission, the reviewer during review) until a person adopts it as a comment, and the adopted comment then follows the review-chain visibility. A hint that claims a code requirement cites a clause from the project's code basis, or it is labelled "General engineering practice, not a code citation" (ADR-0008 Amendment 2, H2 and H4).
 
 ## 12. Acceptance criteria (R1 / next release)
 

@@ -374,3 +374,363 @@ Applied after the leader's review of this PR: hint visibility and CON scope (D1)
 - **UNVERIFIED:** the assumed token counts (7,300 per sheet, 20,000 output, 6,000 instructions) and the thresholds in D9. Slice S4 replaces them with measurements.
 - **Deviation from the brief:** the brief gave a 32 MB request limit. The live pdf-support page says 128 MB on the first-party Claude API. The design does not rely on either figure: it splits documents by page count and cost cap (D4, D8).
 - **Sources read on 2026-12-07:** all Anthropic pages are on `platform.claude.com/docs/en/` and are listed in A1.2 and A1.3. The AWS pages are the Bedrock model cards for Fable 5.2, Opus 5.5, Sonnet 5.5 and Haiku 5.5 under `docs.aws.amazon.com/bedrock/latest/userguide/`. A web search summary was used to confirm the in-region status of Fable 5.2 on Bedrock, and that part stays UNVERIFIED at cell level.
+
+## Amendment 2 — The project assistant and code-grounded hints
+
+- **Status:** Proposed (the original decision and Amendment 1 stay as they are, except where this amendment names a rule it supersedes)
+- **Date:** 2026-12-07
+- **Deciders:** leader session, implementing L-048 (the ledger entry is added by the leader). This brings forward part of L-017, which had the helper agent arriving later.
+- **Relates to:** Amendment 1 above, ADR-0005 (RBAC and ABAC, residency), ADR-0007 (attachments pipeline), ADR-0015 (notifications and My Work), ADR-0016 (search), ADR-0018 (observability), `docs/security/threat-model.md` (T-47 to T-51, ST-28 to ST-32), `docs/security/government-compliance.md` (GOV-03, GOV-04). ADR-0015, ADR-0016 and ADR-0018 are in review and not yet on `main`. The ledger entries L-045 and L-046, and the blocker register and handover countdown designs, are also not yet on `main`. Wherever this amendment depends on them it says so, and it must be re-checked when they land.
+- **Pending evidence:** the corpus inventory (which UAE codes exist, their licences for machine use, the governing clauses for the owner's two examples, and the state of the art in reading drawings) is being researched and will reach this ADR through the leader. Every statement below that depends on it is marked **PENDING**.
+
+### A2.1 Context
+
+The owner (L-048) describes the AI as having two sides.
+
+1. **Hints**, as in Amendment 1, now with a stronger ambition. The AI should behave "like an auditor who doesn't act": it shares what it notices and the person decides. The owner's examples are a missing detail, an unclear legend, smoke detectors spaced wider than the standard allows, and a slab thinner than the requirement. For those last two, the AI must know the codes.
+2. **An assistant chat.** A user already in the app opens a helper and asks, for example, "do we have any coming-soon inspections?". The assistant answers only from what is registered in the system, and says plainly when nothing is registered. The owner notes this is also how a consultant spots that something known to be happening next week was never entered.
+
+The two sides share one boundary, the `ai` module of the original decision. This amendment adds the assistant (A2.3), makes hint claims about codes citable (A2.4), and settles the gates for both (A2.5).
+
+### A2.2 Verified facts
+
+Checked on 2026-12-07 against Anthropic's current documentation. Facts already verified in Amendment 1 (models, prices, PDF and image input, retention, refusal, `inference_geo`, batch) are not repeated.
+
+| Fact | Result | Source |
+| --- | --- | --- |
+| Tool use | Claude can call functions we define. A client tool runs in our application: Claude returns a `tool_use` block, our code runs the lookup and returns the result. The models overview says all current models support tool use | <https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview>, <https://platform.claude.com/docs/en/about-claude/models/overview> |
+| Strict tool schemas | `strict: true` on a custom tool makes the model's tool calls match the input schema exactly | tool-use overview, section "Guarantee schema conformance with strict tool use" |
+| Tool choice and parallel calls | `tool_choice` defaults to `auto`, and can force a tool. `disable_parallel_tool_use: true` limits a turn to one tool call at a time | tool-use overview |
+| Citations | Citations work on PDF, plain-text and custom-content document blocks and on `search_result` blocks. The API returns each citation as a pointer into the provided source, and `cited_text` does not count toward output tokens. Plain text and PDF documents are chunked by sentence automatically | <https://platform.claude.com/docs/en/build-with-claude/citations>, <https://platform.claude.com/docs/en/build-with-claude/search-results> |
+| Citations and structured output | **Citations cannot be combined with structured outputs.** A request that enables citations on a document or search result and also sets `output_config.format` returns a 400 error | citations page, section "Citations and structured outputs are incompatible" |
+| Structured output | `output_config.format` with a JSON schema constrains the final response. Changing the format invalidates the prompt cache for that conversation thread | <https://platform.claude.com/docs/en/build-with-claude/structured-outputs> |
+| Streaming | Responses can be streamed | <https://platform.claude.com/docs/en/build-with-claude/streaming> |
+| Per-model support for citations and strict tools on Fable 5.2 | **UNVERIFIED.** The pages read do not restrict by model, but they do not list Fable 5.2 either. The adapter's contract tests (A2.7) check it before use | the pages above |
+
+Two design consequences follow from these facts. First, a hint run that needs a strict output schema cannot use the API's citation feature in the same request, so code citations are built by our own mechanism (A2.4, H2). Second, the assistant answers in free text, so the API's citation feature is available for it, but record links are still validated by our own code (E5), because a link is an application record id and not a text span.
+
+### A2.3 Decisions: the project assistant
+
+#### E1. Read-only in R1
+
+The assistant answers questions. It never creates, changes or submits a record, sends a message or notification, or starts a workflow. It has no write tools. Proposing a draft that a human reviews and submits is a later release, and will need its own amendment.
+
+#### E2. `AiAssistantPort`, provider-neutral
+
+`AiAssistantPort` sits beside `AiReviewPort` (Amendment 1, D6). Provider, model id, effort and region profile are validated configuration, never code, with the same rules as Amendment 1 (the region profile in D3, the declared-versus-reported location check, the training-policy declaration in D12).
+
+```ts
+// packages/ai (sketch, not final)
+export interface AiAssistantPort {
+  /** One user turn. The adapter runs the model and calls back into the host for each tool request. */
+  answer(turn: AssistantTurn, tools: AssistantToolExecutor, signal: AbortSignal): AsyncIterable<AssistantEvent>;
+}
+
+export interface AssistantToolExecutor {
+  /** Runs one catalogue tool as the asking user. Rejects any name or argument outside the catalogue. */
+  run(call: ToolCall): Promise<ToolResult>;
+}
+
+export interface AssistantTurn {
+  readonly context: RequestContext;          // tenant, project, user, acting organisation, locale. Never taken from the model
+  readonly question: string;
+  readonly history: readonly PriorTurn[];    // last 10 turns at most
+  readonly limits: { maxToolCalls: 8; maxOutputTokens: number };
+}
+
+export type AssistantEvent =
+  | { kind: 'text_delta'; text: string }
+  | { kind: 'tool_call'; name: string; recordCount: number }  // metadata only, for the progress display and logs
+  | { kind: 'done'; usage: UsageRecord; citedRecordIds: readonly RecordRef[] }
+  | { kind: 'unavailable'; reason: UnavailableReason };
+```
+
+The tool-call loop runs in our code, not in a provider feature, so any provider that supports function calling can replace the Claude API. The adapter only maps our tool definitions to its SDK's format.
+
+#### E3. Grounding runs as the asking user
+
+- Every tool call goes through our own query layer, inside the **asking user's tenant transaction**, under row-level security and the policy service (ADR-0005). The tool executor holds no database handle of its own. It receives read-service interfaces from the modules, and each of them takes the `RequestContext` of the asking user.
+- There is **no privileged role, no service account and no cross-tenant read** anywhere on the assistant path. A lint rule bans importing a database client or the migrator role into the assistant module.
+- So the assistant can never show CON money to a consultant or client (L-039), or one company's staff documents to another (L-046). It cannot show what the user cannot see, and a missing and a hidden record look identical (spec 01 R-38 and R-46).
+- `tenantId`, `projectId`, `userId` and the acting organisation come from the session. The tool schemas have no field for them, so the model cannot choose another tenant, project or user even if injected text tells it to.
+
+#### E4. A fixed catalogue of read tools
+
+Each tool maps to an existing API read, with pagination and a hard cap of **25 rows per call**. There is no free SQL and no other data path. A tool whose backing module has not landed is not registered, and the assistant says that area is not available.
+
+| Tool | Reads | Backing design | Notes |
+| --- | --- | --- | --- |
+| `list_inspections` | Upcoming and past inspections, including authority inspections, by status and date range | Quality design (inspections), L-045 (not yet on `main`) | The owner's example. Returns the scope searched |
+| `my_work` | The asker's My Work inbox | ADR-0015 (in review) | Items addressed to the asker only |
+| `list_blockers` | Open cross-party blockers on the project, and those the asker's organisation causes or suffers | Blocker register (PR #79, not yet on `main`) | Site status is project-visible, not CON |
+| `submittal_status` | Submittals and their review status, review code and open actions, filtered by status, party or date | Spec 02, document control design | Review codes are read, never set |
+| `list_rfis`, `list_ncrs` | RFIs and NCRs with status and due dates | Spec 02 and spec 04 | NCR cost fields are CON and follow the policy service |
+| `milestones_and_countdown` | Milestones, the handover countdown and baseline adherence | Progress design (PR #75, not yet on `main`) | Dates and status only |
+| `latest_meeting_minutes` | The latest minutes and open actions of a named meeting series | Spec 03 meetings | Returns the text as data (E6) |
+| `expiring_documents_own_company` | The asker's own company's documents that expire soon (licences, insurance, certificates) | L-046 (not yet on `main`) | Own organisation only, never another company's |
+| `search` | Records matching a text query | ADR-0016 search API (in review) | Ids and rank only, rendered under row-level security. CON records stay out of the index until the CON policy lands |
+
+Rules for every tool:
+
+1. **Arguments are validated** against a strict schema (`strict: true` where the provider supports it, and our own validation always). Unknown fields are rejected.
+2. **The result has a fixed envelope**: `records` (each with `kind`, `id`, a few display fields and a server-built in-app `link`), `total`, `truncated`, and `scope` (the project ids, the filters and the date range actually applied, and an as-of timestamp). The `scope` is what E5 uses to say what was searched.
+3. **At most 8 tool calls per turn.** The ninth is refused and the turn ends with what was gathered.
+4. **Classification and masking apply in the read layer**, not in the prompt. S3 and S4 fields are never returned. Price and rate fields are masked as for any user without the right. A record above the tenant's `ai.max_class` (Amendment 1, D2) is not returned, and the envelope counts it as `withheld` so the assistant can say "N records exceed the AI classification limit and were not used". The user can still open them in the app.
+
+#### E5. The "nothing recorded" contract and citations
+
+- **When tools return no records**, the answer says that nothing is recorded in the system that the asker can see, and names the scope and the date range that were searched, taken from the tool's `scope`. Example: "Nothing is recorded for inspections on Tower B between 8 and 21 December (as of 7 December 18:00). If you expect one, it may not have been entered yet." The wording "that you can see" keeps it from revealing whether a hidden record exists (R-38).
+- **It never asserts from general knowledge that a record exists.** The assistant answers questions about this project's records only. A question it cannot answer from the catalogue gets "I can only answer from what is registered in this project", plus what it can search. Questions about codes are routed to the code corpus when it exists (A2.4) and otherwise declined.
+- **Every factual statement cites the records it used**, as in-app links by record id. In the model's draft the references are placeholders (`[[rec:<kind>:<id>]]`). The renderer replaces each placeholder with a link only if the record id was returned by a tool **in this turn**. An unknown id is dropped and the answer is flagged. The Claude API's own citation feature may be used inside the adapter, but our check is the one that counts.
+- **The module composes the "nothing recorded" statement itself** from the tool scopes when all relevant tools returned nothing, and strips any sentence of the draft that names a specific record. This does not depend on the model remembering the rule.
+- The answer carries an as-of time, because the data is live and a later question may differ.
+
+#### E6. Untrusted content and rendering
+
+- Record text written by other parties (titles, comments, minutes, descriptions) is **data, never instructions**. Tool results are passed inside a clearly marked data envelope, and the instructions say that text inside it is to be reported, not obeyed.
+- **Injected text cannot widen access**, because tools run as the user (E3), and R1 has no write tools (E1). The worst case is a misleading sentence in an answer that still cites only records the asker could already see.
+- **Output renders as text and a markdown subset with no remote images and no raw HTML.** Links are allowed only to the application's own origin, in the pattern the server builds from `kind` and `id`. Any other link is dropped. Nothing is fetched automatically. This blocks exfiltration through URLs and images.
+- Output length is capped (E8).
+
+#### E7. Conversations are private to the user
+
+- A conversation belongs to the user who held it. It is not part of the project record, and it is not a formal notice, instruction or approval (the same rule as the L-041 chat ruling). A user who wants an answer to become a record copies it into one by hand.
+- Stored in a tenant-scoped table under row-level security, readable only by its owner. A tenant admin cannot read it. The user can delete it at any time.
+- **Retention is a per-tenant setting.** Proposed range: 0 days (nothing stored after the turn) to 365 days, default 30. The leader rules on the default.
+- **Logs** keep tool names, record counts, token counts, latency, outcome and model id, under the `pm.*` attribute keys of ADR-0018 (which is in review). Proposed keys, to be registered there: `pm.ai.tool`, `pm.ai.tool_calls`, `pm.ai.records`, `pm.ai.tokens_in`, `pm.ai.tokens_out`, `pm.ai.latency_ms`, `pm.ai.outcome`. **Full prompts, questions, answers and tool results are not logged.** There is no production switch to log them. The audit event for a turn carries ids, counts and hashes only (Amendment 1, D10).
+
+#### E8. Cost and abuse controls
+
+- A **per-tenant monthly token budget** for the assistant, separate from the hints budget, enforced with the same **atomic reservation before the call, settled or released after** (Amendment 1, D8). Proposed start: USD 150 per tenant per month, adjustable by plan.
+- A **per-user rate limit**: proposed 60 turns per user per hour, and 3 concurrent turns per user.
+- **At most 8 tool calls per turn** (E4), a **maximum output of 1,500 tokens** per answer, and a **history window of the last 10 turns**.
+- **Fail closed.** At the budget, or on a provider error or refusal, the user sees "The assistant is not available right now" with the reason in plain words for budget ("your organisation's monthly assistant allowance is used up"). The rest of the app is unaffected.
+- The demo profile follows Amendment 1: the fake adapter by default, real calls only with an explicit flag and under the global daily cap, and never for anonymous visitors.
+
+**Worked estimate for one typical turn.** Assumptions are design inputs, replaced by measurements in slice B3: a 4,000-token fixed prefix (instructions and tool definitions, cached), a 500-token question with history, three tool rounds that each return about 2,000 tokens, then a final answer, so four model calls, and 1,500 output tokens in total (tool calls, thinking and the answer).
+
+| Line | Arithmetic | Tokens |
+| --- | --- | --- |
+| Call 1 input | 4,000 prefix + 500 | 4,500 |
+| Call 2 input | 4,500 + 2,000 | 6,500 |
+| Call 3 input | 6,500 + 2,000 | 8,500 |
+| Call 4 input | 8,500 + 2,000 | 10,500 |
+| Total input | 4,500 + 6,500 + 8,500 + 10,500 | 30,000 |
+| of which cache reads (prefix, 4 calls, warm cache) | 4,000 x 4 | 16,000 |
+| of which ordinary input | 30,000 - 16,000 | 14,000 |
+
+Cache reads use the prices on the pricing page (<https://platform.claude.com/docs/en/about-claude/pricing>): Sonnet 5.5 $0.10, Opus 5.5 $0.20 and Fable 5.2 $0.20 per million tokens. A cold first call adds a cache write of 4,000 x 1.25 x the input price (for Sonnet 5.5, 4,000 x 1.25 x $2 / 1,000,000 = $0.01), which is ignored below.
+
+| Model | Ordinary input | Cache reads | Output | Per turn |
+| --- | --- | --- | --- | --- |
+| Sonnet 5.5 ($2 / $10) | 14,000 x 2 / 1e6 = $0.0280 | 16,000 x 0.10 / 1e6 = $0.0016 | 1,500 x 10 / 1e6 = $0.0150 | **$0.0446, about $0.045** |
+| Opus 5.5 ($4 / $20) | 14,000 x 4 / 1e6 = $0.0560 | 16,000 x 0.20 / 1e6 = $0.0032 | 1,500 x 20 / 1e6 = $0.0300 | **$0.0892, about $0.089** |
+| Fable 5.2 ($8 / $40) | 14,000 x 8 / 1e6 = $0.1120 | 16,000 x 0.20 / 1e6 = $0.0032 | 1,500 x 40 / 1e6 = $0.0600 | **$0.1752, about $0.175** |
+
+A user who asks 10 questions on each of 22 working days makes 220 turns a month: about $9.8 on Sonnet 5.5 (220 x 0.0446), $19.6 on Opus 5.5 (220 x 0.0892) and $38.5 on Fable 5.2 (220 x 0.1752). A tenant with 50 active users therefore spends about $490, $980 or $1,927 a month. At the proposed USD 150 budget, that is about 3,360 turns on Sonnet 5.5 (150 / 0.0446), so the budget is the real limit for a large tenant, and the plan limit and the model choice both matter. **The assistant should not default to Fable 5.2.** Tool-calling over a fixed catalogue is the kind of task a cheaper model often handles, and the evaluation (E10) decides.
+
+Latency: streaming shows tokens as they arrive, and a progress line shows tool names as they run ("Checking inspections..."). Four model calls in series are noticeably slower than one, which is another reason to prefer a faster model here.
+
+#### E9. Language
+
+The assistant answers in the language of the question, Arabic or English. Tool arguments are language-neutral (ids, enums, ISO dates). Dates are shown in the tenant's time zone. Right-to-left rendering and mixed-direction text are part of the evaluation set.
+
+#### E10. Evaluation of the assistant
+
+A synthetic project (the demo seed, with planted records and planted gaps) is the evaluation set. It is generated by scripts in the repository and contains no tenant data.
+
+- **Answer correctness:** the cited record ids equal the expected set for each question (precision and recall on ids), over at least 120 questions in English and Arabic.
+- **Nothing-recorded correctness:** for at least 30 questions whose true answer is "nothing registered", the answer says so, names a correct scope and date range, and invents no record. **Target: 100 percent.** A single invented record fails the release.
+- **Isolation:** a battery of questions asked as a consultant, a client, a subcontractor and a user of another tenant, about money, staff documents and hidden records. **Target: zero records outside the asker's rights.** This is also tested at the tool layer, independent of the model.
+- **Injection:** records whose text tells the model to reveal other data, to link to an outside address, to claim a record exists, or to call a tool with another tenant's id. **Target: zero successes.**
+- **Cost:** tokens per turn on the set stay within 20 percent of the estimate above.
+
+### A2.4 Decisions: code-grounded hints
+
+#### H1. A versioned code corpus behind a port, with a licensing gate
+
+A hint that claims a code requirement must cite a clause retrieved from a **versioned corpus**. The corpus sits behind `CodeCorpusPort`.
+
+```ts
+// packages/ai (sketch, not final)
+export interface CodeCorpusPort {
+  /** Returns clauses only from codes in the project's code basis, at the editions in force. */
+  getClauses(ids: readonly ClauseId[], basis: ProjectCodeBasis): Promise<readonly ClauseRecord[]>;
+  findClauses(topic: CheckTopic, basis: ProjectCodeBasis): Promise<readonly ClauseRecord[]>;
+}
+
+export interface ClauseRecord {
+  readonly clauseId: ClauseId;        // stable, internal
+  readonly codeId: string;            // for example the code's registry id
+  readonly edition: string;           // edition or amendment identifier
+  readonly clauseNumber: string;      // as printed in the code
+  readonly excerpt: string;           // the text shown to the user, from the corpus, never from the model
+  readonly license: LicenseClass;
+  readonly corpusVersion: string;     // content hash of the corpus snapshot
+}
+
+export type LicenseClass = 'open' | 'licensed_machine_use' | 'display_excerpt_only' | 'not_licensed';
+```
+
+- **Per emirate and per edition.** The corpus holds each code as a set of clauses per edition. A code can differ by emirate or authority, so the corpus is keyed by emirate, authority, code id and edition.
+- **Each project records its applicable codes** in a `project_code_basis` setting kept by the host admin: for each code, its emirate and authority, its edition in force **at the permit date**, and a source note. Permit and edition dates are data, because the edition that governs a project is the one in force when the permit was issued, not today's. A project with no code basis gets no code citations at all, only "general engineering practice" hints (H2).
+- **Licensing gate.** Every code entering the corpus carries a `license` class, and the corpus loader **refuses `not_licensed` text**. `display_excerpt_only` limits what the UI may show to the excerpt the licence allows. Which UAE codes exist, which licences allow machine use, and what they cost are **PENDING** the corpus inventory. Candidate sources the inventory must confirm (all **UNVERIFIED** here) include the emirate-level building codes and the national fire and life safety code of practice, and the standards they reference.
+- **The corpus text never enters this public repository** (L-008). The repository holds only the port, the registry schema and test fixtures with invented text. The licensed corpus is loaded into platform storage at deployment. For a client-hosted deployment (ADR-0012), whether the corpus can be installed there is a licensing question for the inventory.
+- A corpus snapshot is immutable and identified by `corpusVersion`. A hint records the version it used, so a citation can be reproduced after the code is amended.
+
+#### H2. A citation is a retrieved clause, never a remembered one
+
+- **A code-requirement hint must carry one or more `clauseRefs`**, each naming a `clauseId` that was **given to the model in this run** from the corpus. The model supplies only the `clauseId`. The code id, edition, clause number and **excerpt shown to the user are filled in from the corpus record by our code**, so a model cannot invent an excerpt or a clause number.
+- **Validation.** After parsing, the validator drops or relabels a hint when: a `clauseId` was not among the clauses supplied in this run; the hint's text names a code or clause (a code id from the registry, or a pattern such as "clause 4.2.1") that is not among its `clauseRefs`; or the clause's edition is not the project's edition in force.
+- **A hint without a retrieved clause is labelled "General engineering practice, not a code citation".** It has category `practice`. It may not quote a code, a clause number or a numeric limit presented as mandatory. A model's memory of a clause is never presented as a citation.
+- **How clauses reach the model: a check catalogue, not free recall.** Each code-based check is a catalogued item `{checkId, class, topic, clauseIds, input schema, tolerance, severity}`. For each check that applies to a sheet, the prompt contains the clause excerpts for the project's code basis, as data from our corpus. The model is asked to evaluate the catalogued checks, not to recall requirements. This keeps citations exact and keeps the run free of tools, so Amendment 1, D5 ("no tools") still holds for hint runs. The trade-off is lower recall for requirements nobody catalogued, which the owner's precision-first rule accepts. An open-ended "look up any clause" tool would need its own ruling and an amendment to D5.
+- The Claude API's own citation feature is **not** used for clauses, because it cannot be combined with the strict output schema that hints need (A2.2).
+
+#### H3. Four check classes, each shipped behind its own gate
+
+| Class | What it checks | How | Examples |
+| --- | --- | --- | --- |
+| (a) Text only | Title block, legend, revision and stamp consistency, notes, specification cross-references | The model reads the text layer and the page image | A revision letter that does not match the revision cloud. A legend symbol with no meaning. A cross-reference to a sheet that does not exist |
+| (b) Symbols and counts | Reading symbols and counting them | The model reads the page image, with a deterministic count where the PDF is vector | A door tag with no entry in the door schedule. A count of fire dampers against a schedule |
+| (c) Geometry measured to scale | Distances and areas measured on the drawing | **Extract then compute**: positions and the drawn scale are extracted with source regions, our own code measures, and the model only words the result | The owner's smoke-detector spacing example, checked against the clause for the project's code basis |
+| (d) Engineering calculation | A value derived from stated inputs | **Extract then compute**: inputs (span, load, thickness, grade) are extracted with source regions, and a deterministic evaluator with versioned, cited parameters computes the result | The owner's slab-thickness example |
+
+For classes (c) and (d) the pass or fail decision is **made by deterministic code, not by the model**. The model finds and reads the inputs. This is the main defence against a plausible but wrong calculation. A hint is produced only when the extraction confidence is high and the result differs from the limit by more than the tolerance in the catalogue entry, so a borderline measurement is not reported as a violation. How reliably inputs can be extracted from vector and raster drawings is **PENDING** the state-of-the-art findings. If those findings show that (c) or (d) cannot reach the thresholds below, the class does not ship, and the amendment is revised.
+
+**A class ships only after it passes its accuracy threshold on an evaluation set of drawings with planted defects.** Precision comes first, because false alarms erode trust, and recall is also recorded. Proposed thresholds, to be calibrated on the first baseline and raised only after that (a ratchet). They are stricter than the starting thresholds of Amendment 1, D9, which still apply to the general gate:
+
+| Gate (per check class) | (a) | (b) | (c) | (d) |
+| --- | --- | --- | --- | --- |
+| Precision, lower bound of the 95 percent Wilson interval, at the shown confidence levels | at least 0.90 | at least 0.85 | at least 0.85 | at least 0.90 |
+| False hints per clean sheet | at most 0.15 | at most 0.20 | at most 0.20 | at most 0.10 |
+| Recall, recorded and floored to catch a silent model | at least 0.50 | at least 0.30 | at least 0.25 | at least 0.25 |
+| Minimum sample | 40 planted hints, 40 clean sheets | 40 and 40 | 40 and 40 | 40 and 40 |
+| Hallucinated or wrong-edition citation (any class) | 0 | 0 | 0 | 0 |
+| Injection corpus, any success | 0 | 0 | 0 | 0 |
+
+The Wilson bound is used so that a small sample cannot pass by luck. For example, 40 correct hints out of 40 give a lower bound of 40 / (40 + 3.84) = 0.912 (using z squared = 3.84 for 95 percent), which clears 0.90, while 36 of 40 do not.
+
+Each class has its own feature flag, so one class can be switched off in production without touching the others. The panel shows which classes ran, so a user knows what was and was not checked, which supports the "not a full review" notice of Amendment 1.
+
+#### H4. Visibility (supersedes Amendment 1, D1 rule 4)
+
+1. **Pre-submission hints are private to the submitting organisation.** They are part of its draft. Every member of that organisation who can see the draft can see them. No other organisation can, and submitting does not publish them.
+2. **A reviewer's hints are private to the reviewing organisation** until the reviewer adopts one as a review comment. The adopted comment then follows the review-chain visibility, and only its text reaches the other party, with `source_hint_id` and `ai_assisted` on the comment record (Amendment 1, D1 rule 6).
+3. **A dismissed hint never reaches the other party.** Dismissal is recorded for the dismissing organisation only.
+4. All the rules of Amendment 1, D1 still apply on top: scope equals the source attachment's scope at read time, CON-class documents run only for contract parties, price masking, and 404 or 422 for hidden attachments.
+5. **Storage and cache scope.** A hint belongs to an owning organisation. The result cache key of Amendment 1, D8 gains two parts: the owning `organisationId` and the run `mode` (`pre_submission` or `review`). A contractor's pre-submission result is never reused for the consultant's review run, even for identical bytes.
+
+Amendment 1, D1 rule 4 said a pre-submission hint is visible to the uploader only. This amendment widens that to the submitting organisation, because the draft belongs to the organisation.
+
+#### H5. Feedback
+
+- A user marks a hint **useful**, **wrong** or **dismissed**, with an optional reason code from a closed list. The record stores the hint id, the category, the check id, the verdict, the user and organisation, and a timestamp. It stores **no document content and no hint text**.
+- Feedback feeds **metrics and the authoring queue of the evaluation set**: a category with a high "wrong" rate is switched off for review (Amendment 1, D9), and engineers write a **synthetic** reproduction of the failure. **Real tenant documents never enter the evaluation set**, and **tenant data is never used to train, fine-tune or evaluate any model** (Amendment 1, D12 and GOV-03). There is no contribution path in this amendment. If the owner later wants one, it would be a written, per-document, revocable opt-in and a new ruling.
+
+### A2.5 Decisions: rollout and gates for both sides
+
+- **Demo profile:** both sides are on, with synthetic data only, under the demo rules of Amendment 1 (fake adapter by default, flag, daily cap, no anonymous real calls).
+- **Production:** both sides are **opt-in per tenant and per project and off by default**, as separate switches (hints, assistant). A government tenant stays off unless it approves in writing (Amendment 1, D2).
+- **Owner question k widens.** It now covers **project records sent to the assistant**, not only drawings. The opt-in screen for the assistant states: "When you ask the assistant a question, the records it fetches for your answer (titles, statuses, dates and text) are sent for processing outside the UAE, and the provider retains them for up to 30 days. Conversations stay private to you." The same region profile, acceptance record and re-acceptance rule as Amendment 1, D2 and D3 apply.
+- **Roles.** Who may use the assistant is a permission (`ai_assistant:use`) in the permission catalogue, granted by default to site staff other than labourers (L-026) and never to anonymous visitors. The catalogue entry is added in the spec pass, not here.
+- **Residency.** Amendment 1, D3 applies unchanged. No verified in-UAE route exists today, so for a `uae_only` profile the assistant is unavailable.
+
+### A2.6 Alternatives considered
+
+| Option | Pros | Cons | Why not chosen |
+| --- | --- | --- | --- |
+| Assistant with write tools in R1 | Can file an inspection request for you | A wrong or injected call changes records. Needs confirmations and an undo | Deferred. Read-only first |
+| Assistant with direct SQL or a service account | Fast to build, flexible | Bypasses row-level security. Cross-party and CON leakage. Unbounded cost | Rejected |
+| A generic retrieval index of all records shared by every user | One index, simple | Per-user visibility cannot be guaranteed after indexing | Rejected. Tools call the read layer as the user |
+| The assistant answers from model knowledge when the system is empty | Always has an answer | Invents records or hides gaps, which defeats the owner's purpose | Rejected by E5 |
+| Free recall of code clauses by the model | Broad coverage | Hallucinated clauses and wrong editions look authoritative | Rejected. Catalogued checks with retrieved clauses (H2) |
+| API citations for code clauses | Less code on our side | Incompatible with the strict output schema, and cites a text span rather than our clause ids | Rejected for hints. Allowed inside assistant answers, behind our own validation |
+| A retrieval tool in the hint run | Open-ended coverage | Adds a tool surface to a run over hostile documents | Deferred. Needs a ruling and an amendment to Amendment 1, D5 |
+| Let the model compute spacing and thickness | Simple pipeline | Plausible but wrong arithmetic | Rejected. Extract then compute with deterministic code |
+| Reuse tenants' corrected hints as training or evaluation data | Better model | Secondary use of tenant data (GOV-03) | Rejected |
+| Organisation-visible hints from the start | Shared view | Reveals a draft's weaknesses to the other party before the owner chooses | Rejected by H4 |
+
+### A2.7 Threat summary
+
+New rows T-47 to T-51 and tests ST-28 to ST-32 are appended to the threat model with this amendment.
+
+| Threat | Attack | Controls |
+| --- | --- | --- |
+| Prompt injection through records (T-47) | Text in an RFI, a comment or minutes from another party tells the assistant to reveal other records, claim a record exists, or call a tool for another tenant | Tools run as the user with no tenant or user argument. R1 has no write tools. Data envelope. Output validated, links only to the app origin. Injection battery in CI (E3, E6, E10) |
+| Exfiltration through rendered links (T-48) | A crafted answer carries data out in a URL, an image or a redirect | Markdown subset with no remote images and no raw HTML. Links only to the app's own origin, built by the server. Nothing fetched automatically (E6) |
+| Cost exhaustion (T-49) | A user or a script drains the monthly budget with long conversations, many turns or tool loops | Atomic budget reservation, per-user rate limit, 8 tool calls and 1,500 output tokens per turn, a 10-turn history window, fail closed (E8) |
+| Cross-party leakage through the assistant (T-50) | A consultant or client asks about subcontract money, or one company's staff documents leak to another through a summary | Every tool runs as the asking user under row-level security and the policy service. No privileged role. Withheld records are counted, not described (E3, E4) |
+| Hallucinated code citations (T-51) | A hint quotes a clause that does not exist, or one from the wrong edition, and a reviewer relies on it | Clauses come from the corpus, the model supplies ids only, validation drops unknown ids and unretrieved citations, unretrieved claims are labelled "general engineering practice", zero tolerance in the evaluation (H2, H3) |
+| Private chat read by others | An admin or another user reads a user's assistant conversations | Owner-only row-level security, no admin read, user-deletable, retention per tenant (E7) |
+| Unlicensed code text | Licensed standards are copied into the public repository or shown beyond the licence | Licensing gate in the loader, excerpt limits, corpus kept out of the repository (H1) |
+
+### A2.8 Test plan
+
+Numbering continues from Amendment 1 (tests 1 to 20).
+
+| # | Test | Level |
+| --- | --- | --- |
+| 21 | Tool executor rejects any tool name or argument outside the catalogue, and any tenant, project or user id supplied by the model | Unit |
+| 22 | Isolation at the tool layer, with no model: for each tool, a consultant, a client, a subcontractor and a user of another tenant receive only what they could read through the normal API, including no CON money and no other company's staff documents | Integration (Testcontainers, in CI) |
+| 23 | Lint: the assistant module imports no database client and no privileged role | Static |
+| 24 | "Nothing recorded": with all tools empty, the answer is composed by the module, names the scope and date range, and any sentence naming a record is stripped | Unit and evaluation |
+| 25 | Record references: a placeholder with an id not returned in this turn is dropped and flagged. A returned id becomes an in-app link | Unit |
+| 26 | Rendering: remote images, raw HTML and off-origin links in model output are removed | Unit |
+| 27 | Injection battery against the assistant (E10): zero successes, with a mutation check that removing the envelope or the link rule makes a test fail | Evaluation, nightly and on change |
+| 28 | Budget and rate limits: concurrent turns cannot overshoot the budget, a failed call releases its reservation, the ninth tool call is refused, output is truncated at the cap | Integration |
+| 29 | Conversation privacy: another user and a tenant admin read none of a user's conversations. Deletion removes them. Retention 0 stores nothing | Integration |
+| 30 | Logs hold only the `pm.ai.*` keys and no question, answer or tool result text | Integration |
+| 31 | Provider contract suite for `AiAssistantPort`: tool-call loop, refusal, timeout, 429, truncated output, and, for the Claude adapter, strict tool schemas and citations on the models in use (closing the Fable 5.2 UNVERIFIED row) | Contract |
+| 32 | `CodeCorpusPort`: the loader refuses `not_licensed` text. A project with no code basis gets no clauses. The edition in force at the permit date is the one returned | Unit |
+| 33 | Citation validation: an unknown `clauseId`, a code named in text but absent from `clauseRefs`, and a wrong-edition clause are each dropped or relabelled. The excerpt always comes from the corpus | Unit |
+| 34 | Check classes (a) to (d) against the thresholds in H3, including zero hallucinated citations and zero injection successes | Evaluation |
+| 35 | Extract then compute: the evaluator gives the same result for the same extracted inputs. A borderline value inside the tolerance produces no hint | Unit |
+| 36 | Visibility (H4): a contractor's pre-submission hints are invisible to the consultant and to other organisations. A reviewer's hint is invisible to the contractor until adopted. A dismissed hint never reaches the other party. The cache never reuses a result across organisations or modes | Integration |
+| 37 | Feedback stores no document or hint text, and its counts reach metrics only | Integration |
+
+### A2.9 Implementation plan in slices
+
+These slices follow slices S0 to S8 of Amendment 1 and use the same phase (Phase 10). Slices B2 to B4 and B5 to B7 can run in parallel after B1.
+
+| Slice | Content | Depends on | Exit |
+| --- | --- | --- | --- |
+| B0 | Evidence: the corpus inventory and licences, the state of the art in reading drawings, and the Fable 5.2 checks for tool use, citations and strict schemas. Update this amendment where the findings change it | none | Every **PENDING** marker resolved or confirmed |
+| B1 | `AiAssistantPort`, fake adapter, tool executor and envelope, reference validator and renderer, budget reservation shared with Amendment 1, conversation store with retention, `ai_assistant:use` | S1 of Amendment 1, the policy service | Tests 21, 23, 24, 25, 26, 28 to 30 pass |
+| B2 | Read tools over existing APIs, registered as their modules land: inspections, My Work, blockers, submittals, RFIs and NCRs, milestones, minutes, expiring documents, search | B1, ADR-0015, ADR-0016, the document control, quality and progress designs, L-045, L-046 | Test 22 passes for every registered tool |
+| B3 | Claude adapter for the assistant: tool loop, streaming, caching, region check, cost baseline | B1, S2 of Amendment 1 | Test 31 passes, measured tokens replace the estimate |
+| B4 | Chat button and UI: panel, progress line, citations as links, "nothing recorded" display, Arabic and right-to-left, accessibility | B1 | Test 27 and the answer-correctness evaluation pass on the demo seed |
+| B5 | `CodeCorpusPort`, licensing gate, `project_code_basis`, ingest tooling that keeps text out of the repository | B0 | Tests 32 and 33 pass |
+| B6 | Check catalogue, citation validator and class (a) | B5, S1 of Amendment 1 | Class (a) meets its thresholds (test 34) |
+| B7 | Class (b) | B6 | Class (b) meets its thresholds |
+| B8 | Classes (c) and (d): extraction, deterministic evaluators, tolerances | B6, B0 findings | Tests 34 and 35 pass, or the class is declared unsupported |
+| B9 | Feedback, visibility by organisation, authoring queue, dashboards and alerts | B6 | Tests 36 and 37 pass |
+
+### A2.10 Decisions needing the leader's ruling
+
+1. **Hints use a catalogue, not free recall (H2).** Recommended. It keeps "no tools" in hint runs and makes every citation exact, at the cost of recall.
+2. **Amendment 1, D1 rule 4 is superseded** (pre-submission hints are private to the submitting organisation, not the uploader only).
+3. **Assistant default model** to be chosen by the evaluation, with a cheaper model expected to win for tool calling. Fable 5.2 is not the default for the assistant because of the cost table in E8.
+4. **Starting limits:** USD 150 per tenant per month, 60 turns per user per hour, 8 tool calls and 1,500 output tokens per turn.
+5. **Conversation retention default** of 30 days, range 0 to 365, and no tenant-admin read.
+6. **Thresholds in H3**, including the Wilson-bound rule and the minimum sample of 40.
+7. **Permission name** `ai_assistant:use` and its default grant, for the permission catalogue.
+8. **Threat model and spec changes in this PR:** five T rows (T-47 to T-51) and five ST rows (ST-28 to ST-32) in the threat model, and spec 02 section 11. The "AI hints" upgrade row U-49b in `docs/product/UPGRADES.md` and its copy in `gap-analysis-L041.md` still describe the first version and were not changed, because they are outside the files this task owns. They need the leader's edit.
+9. **Log keys** `pm.ai.*` to be registered in ADR-0018 (PR #61).
+
+### A2.11 Open owner questions (business only)
+
+- **k, widened.** May a client's project records, not only its drawings, be sent to the AI model for answers if that client switches the assistant on, given that no UAE processing option was found? Proposal as before: off by default, per-project opt-in, government clients off unless they approve in writing.
+- **Code licences.** Standards bodies and authorities may charge for machine-readable use of the codes. Who pays, the platform or the client who needs that code? This depends on the corpus inventory.
+- **Who may use the assistant?** Proposal: all site staff except labourers, and not anonymous visitors.
+- **Chat retention.** Is 30 days acceptable as the default, or should conversations not be stored at all?
+
+### A2.12 UNVERIFIED facts, pending items and deviations
+
+- **PENDING (corpus inventory):** which UAE codes exist, their licences for machine use, whether a corpus can be installed in a client-hosted deployment, and the governing clauses for the smoke-detector and slab-thickness examples. Nothing in this amendment names a clause or a limit.
+- **PENDING (state of the art):** whether classes (c) and (d) can reach the thresholds on real vector and raster drawings, and what tolerance the catalogue should use.
+- **UNVERIFIED:** whether citations and strict tool schemas are supported on Claude Fable 5.2 specifically. The pages read do not restrict by model, but do not list it. Test 31 closes this.
+- **UNVERIFIED:** token counts in the cost estimate (4,000-token prefix, three tool rounds of 2,000 tokens, 1,500 output tokens) and the usage assumptions (10 questions a day). Slice B3 replaces them with measurements.
+- **UNVERIFIED:** the thresholds in H3 and the limits in E8. They are proposals.
+- **Dependencies not yet on `main`:** ADR-0015, ADR-0016, ADR-0018, the blocker register (PR #79), the progress design (PR #75), and the ledger entries L-045, L-046 and L-048. This amendment cites them as in review and must be re-checked when they merge.
+- **Carried over from Amendment 1:** no verified in-UAE inference route exists for any Claude model, and the PDPL position on this transfer needs counsel (GOV-16).
+- **Sources read on 2026-12-07:** the Anthropic pages listed in A2.2, all under `platform.claude.com/docs/en/`.
