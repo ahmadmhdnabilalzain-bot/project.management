@@ -30,3 +30,4 @@ context, together with the reasoning and trade-offs behind it (see ADR-0001).
 | [0017](0017-document-generation-and-exports.md) | Document generation and exports | Proposed |
 | [0018](0018-observability.md) | Observe the platform with OpenTelemetry and redact by allow-list inside each process | Proposed |
 | [0019](0019-backup-dr-and-data-lifecycle.md) | Back up, recover and retire data: backup, disaster recovery and the tenant data lifecycle | Proposed |
+| [0020](0020-in-app-chat.md) | Build in-app chat on PostgreSQL with signal-only real-time delivery and a policy-evaluated reach rule | Proposed |

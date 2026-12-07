@@ -178,7 +178,10 @@ describe('invitation acceptance and user removal keep the index in step', () => 
     expect(await tenantsOf(LINKED)).toEqual([]);
 
     const { token } = await users().inviteUser(contextB, user.id);
-    await users().acceptInvitation(createVerifiedPrincipal(LINKED), token);
+    await users().acceptInvitation(
+      createVerifiedPrincipal({ identityId: LINKED, keycloakSubject: LINKED }),
+      token,
+    );
     expect(await tenantsOf(LINKED)).toEqual([TENANT_B]);
     await expect(users().inviteUser(contextB, user.id)).rejects.toMatchObject({
       rule: 'DUPLICATE',
@@ -214,7 +217,10 @@ describe('invitation acceptance and user removal keep the index in step', () => 
     const { token } = await users().inviteUser(contextA, user.id);
     // Another live user of tenant A already holds this identity, so the link is refused.
     await expect(
-      users().acceptInvitation(createVerifiedPrincipal(NEW_IDENTITY), token),
+      users().acceptInvitation(
+        createVerifiedPrincipal({ identityId: NEW_IDENTITY, keycloakSubject: NEW_IDENTITY }),
+        token,
+      ),
     ).rejects.toMatchObject({
       rule: 'DUPLICATE',
     });

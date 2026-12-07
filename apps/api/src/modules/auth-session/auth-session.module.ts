@@ -1,12 +1,14 @@
 import { type DynamicModule, Inject, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import type { AuthConfig } from '../../config/index.js';
+import { type AppConfig, APP_CONFIG, type AuthConfig } from '../../config/index.js';
+import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
 import { AuthController } from './auth.controller.js';
 import { AUTH_CONFIG } from './auth-session.tokens.js';
 import { KeycloakOidcClient } from './adapters/keycloak-oidc-client.js';
 import { LocalKeyProvider } from './adapters/local-key-provider.js';
-import { LoggingAuditSink } from './adapters/logging-audit-sink.js';
+import { SecurityLogAuditSink } from './adapters/security-log-audit-sink.js';
+import { DatabaseTenantAuditChain } from './adapters/tenant-audit-chain.js';
 import { ValkeySessionStore } from './adapters/valkey-session-store.js';
 import { AUTH_AUDIT_SINK, type AuthAuditSink } from './ports/auth-audit.port.js';
 import { OIDC_CLIENT, type OidcClient } from './ports/oidc-client.port.js';
@@ -54,7 +56,18 @@ export class AuthSessionModule implements OnApplicationShutdown {
         },
         {
           provide: SESSION_KEY_PROVIDER,
-          useFactory: (): SessionKeyProvider => new LocalKeyProvider(auth.localKeyEncryptionKey),
+          inject: [PinoLogger, APP_CONFIG],
+          useFactory: (logger: PinoLogger, app: AppConfig): SessionKeyProvider => {
+            logger.setContext('SessionKeyProvider');
+            if (app.deploymentProfile === 'production') {
+              // ADR-0011 provider requirement 4: production should use a managed provider. The
+              // local one is the only adapter so far, so it starts with a warning, never silently.
+              logger.warn(
+                'The local session key provider is in use in the production profile: the key-encryption key is held in process memory. Replace it with a managed key provider.',
+              );
+            }
+            return new LocalKeyProvider(auth.localKeyEncryptionKey);
+          },
         },
         {
           provide: OIDC_CLIENT,
@@ -71,7 +84,7 @@ export class AuthSessionModule implements OnApplicationShutdown {
           inject: [PinoLogger],
           useFactory: (logger: PinoLogger): AuthAuditSink => {
             logger.setContext('AuthAudit');
-            return new LoggingAuditSink(logger);
+            return new SecurityLogAuditSink(logger);
           },
         },
         {
@@ -102,9 +115,28 @@ export class AuthSessionModule implements OnApplicationShutdown {
         },
         {
           provide: AuthAuditService,
-          inject: [AUTH_AUDIT_SINK, SESSION_STORE],
-          useFactory: (sink: AuthAuditSink, store: SessionStore) =>
-            new AuthAuditService(sink, store),
+          inject: [AUTH_AUDIT_SINK, SESSION_STORE, Database, AuditWriter, PinoLogger],
+          useFactory: (
+            sink: AuthAuditSink,
+            store: SessionStore,
+            database: Database,
+            writer: AuditWriter,
+            logger: PinoLogger,
+          ) => {
+            logger.setContext('AuthAuditChain');
+            return new AuthAuditService(
+              sink,
+              store,
+              () => Date.now(),
+              new DatabaseTenantAuditChain(database, writer),
+              (error, event) => {
+                logger.error(
+                  { err: error, event: event.name },
+                  'Could not append an auth event to the tenant audit log',
+                );
+              },
+            );
+          },
         },
         {
           provide: RateLimiter,

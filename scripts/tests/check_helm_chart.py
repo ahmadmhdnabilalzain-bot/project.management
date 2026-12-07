@@ -276,7 +276,7 @@ class Rendered(unittest.TestCase):
             self.assertIs(account.get("automountServiceAccountToken"), False)
 
     def test_probes_use_the_real_health_endpoints(self) -> None:
-        expected = {"api": ("/health", "/ready"), "web": ("/healthz", "/healthz")}
+        expected = {"api": ("/api/health", "/api/ready"), "web": ("/healthz", "/healthz")}
         for obj in self.objs:
             if obj["kind"] != "Deployment":
                 continue

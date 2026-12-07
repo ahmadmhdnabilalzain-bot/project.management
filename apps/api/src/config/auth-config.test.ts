@@ -112,12 +112,29 @@ describe('browser session configuration (ADR-0011)', () => {
       );
     });
 
-    it('refuses the local key provider and the dev client secret in production', () => {
-      const attempt = () =>
-        loadConfig({ ...demo, DEPLOYMENT_PROFILE: 'production', SESSION_KEY_PROVIDER: 'local' });
+    it('refuses the dev client secret in production', () => {
+      expect(() =>
+        loadConfig({
+          ...demo,
+          DEPLOYMENT_PROFILE: 'production',
+          OIDC_CLIENT_SECRET: 'pm-web-dev-client-secret',
+        }),
+      ).toThrow(/OIDC_CLIENT_SECRET.*local-development default/);
+    });
 
-      expect(attempt).toThrow(/SESSION_KEY_PROVIDER.*managed key provider/);
-      expect(attempt).toThrow(/OIDC_CLIENT_SECRET.*local-development default/);
+    it('requires the whole module in demo and production, so it is never silently off', () => {
+      const {
+        PUBLIC_ORIGIN: _o,
+        SESSION_VALKEY_URL: _v,
+        SESSION_LOCAL_KEK: _k,
+        AUTH_IP_PEPPER: _p,
+        ...partial
+      } = demo;
+      for (const DEPLOYMENT_PROFILE of ['demo', 'production']) {
+        expect(() => loadConfig({ ...partial, DEPLOYMENT_PROFILE })).toThrow(
+          /PUBLIC_ORIGIN.*every profile except local/,
+        );
+      }
     });
   });
 });

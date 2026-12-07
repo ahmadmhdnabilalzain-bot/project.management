@@ -257,7 +257,11 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
 
 function checkAuthConfig(env: Env, context: z.core.$RefinementCtx): void {
   const anyAuth = AUTH_SWITCH_KEYS.some((key) => env[key] !== undefined);
-  if (!anyAuth) {
+  // Like object storage, sign-in is mandatory outside the local profile (and always under
+  // NODE_ENV=production): a demo or production deployment with the module silently off would
+  // serve an API nobody can sign in to.
+  const authRequired = env.NODE_ENV === 'production' || effectiveProfile(env) !== 'local';
+  if (!anyAuth && !authRequired) {
     return;
   }
   for (const key of AUTH_REQUIRED_KEYS) {
@@ -265,7 +269,9 @@ function checkAuthConfig(env: Env, context: z.core.$RefinementCtx): void {
       context.addIssue({
         code: 'custom',
         path: [key],
-        message: 'is required: set the browser-session variables together (ADR-0011)',
+        message: authRequired
+          ? 'is required in every profile except local: the browser-session module must be configured (ADR-0011)'
+          : 'is required: set the browser-session variables together (ADR-0011)',
       });
     }
   }
@@ -312,13 +318,9 @@ function checkAuthConfig(env: Env, context: z.core.$RefinementCtx): void {
     });
   }
   if (effectiveProfile(env) === 'production') {
-    // 'local' is the only key-provider adapter today, so every production start is refused
-    // until a managed one (cloud KMS, HSM) is added to SESSION_KEY_PROVIDER.
-    context.addIssue({
-      code: 'custom',
-      path: ['SESSION_KEY_PROVIDER'],
-      message: 'must not be "local" in the production profile: use a managed key provider',
-    });
+    // 'local' is the only key-provider adapter today, so it cannot be refused here without making
+    // production impossible to deploy. AuthSessionModule logs a warning at every production start
+    // until a managed adapter (cloud KMS, HSM) lands (ADR-0011 provider requirement 4).
     if (
       env.OIDC_CLIENT_SECRET !== undefined &&
       DEV_DEFAULT_OIDC_SECRETS.has(env.OIDC_CLIENT_SECRET)

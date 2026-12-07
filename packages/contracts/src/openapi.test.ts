@@ -12,6 +12,10 @@ describe('buildOpenApiDocument', () => {
     expect(document.info).toEqual(info);
   });
 
+  it('declares the /api server, so route paths are relative to it', () => {
+    expect(document['servers']).toEqual([{ url: '/api' }]);
+  });
+
   it('emits one path per route contract', () => {
     expect(Object.keys(document.paths).sort()).toEqual([
       '/auth/callback',

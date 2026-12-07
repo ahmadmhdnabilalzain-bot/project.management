@@ -54,9 +54,9 @@ describe('Button', () => {
   });
 
   it('gives_links_the_same_look_through_buttonStyles', () => {
-    expect(buttonStyles('primary')).toContain('bg-brand-700');
+    expect(buttonStyles('primary')).toContain('bg-accent');
     expect(buttonStyles('secondary', 'sm')).toContain('min-h-8');
-    expect(buttonStyles('danger')).toContain('bg-danger-700');
+    expect(buttonStyles('danger')).toContain('border-critical');
   });
 
   it('renders_in_arabic_without_changing_behaviour', async () => {

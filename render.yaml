@@ -97,6 +97,27 @@ services:
           type: keyvalue
           name: pm-demo-valkey
           property: connectionString
+      # Browser sessions (ADR-0011). All seven are required in the demo profile: the API refuses
+      # to start without them, so sign-in is never silently off.
+      - key: PUBLIC_ORIGIN
+        sync: false # https://<web host>, no path, no trailing slash
+      - key: OIDC_ISSUER_URL
+        sync: false # https://<auth host>/realms/pm-demo
+      - key: OIDC_CLIENT_ID
+        value: pm-web
+      - key: OIDC_CLIENT_SECRET
+        sync: false # the confidential client's secret from the Keycloak realm
+      # The demo shares one Valkey (noeviction) between BullMQ and sessions; the module's pending
+      # login caps and rate limits protect it (ADR-0011 D11). Client production uses its own.
+      - key: SESSION_VALKEY_URL
+        fromService:
+          type: keyvalue
+          name: pm-demo-valkey
+          property: connectionString
+      - key: SESSION_LOCAL_KEK
+        sync: false # base64 of 32 random bytes, e.g. `openssl rand -base64 32`
+      - key: AUTH_IP_PEPPER
+        generateValue: true
       # Generic S3 API (Cloudflare R2 for the demo). Set all of the first four or leave all
       # blank; the API refuses a partial set at startup. Attachments are not built yet.
       - key: S3_ENDPOINT

@@ -90,6 +90,29 @@ valkey:
     name: ""
     key: VALKEY_URL
 
+# Browser sessions (ADR-0011). All of it is REQUIRED: the API refuses to start in a deployed
+# profile without it, so sign-in is never silently off.
+session:
+  # -- The one public origin of the web app and the API, e.g. https://pm.client.example (no path,
+  # no trailing slash). REQUIRED. Cookies, CSRF checks and the OIDC redirect URI derive from it.
+  publicOrigin: ""
+  valkeyUrlSecretRef:
+    # -- Secret holding the URL of the session Valkey (redis:// or rediss://). A separate instance
+    # from `valkey` (maxmemory-policy noeviction, AOF on); it listens on `valkey.port`. REQUIRED.
+    name: ""
+    key: SESSION_VALKEY_URL
+  keyEncryptionKeySecretRef:
+    # -- Secret holding the session key-encryption key: base64 of 32 random bytes. The only key
+    # provider today is `local`, which keeps it in process memory; a managed provider replaces it.
+    # REQUIRED.
+    name: ""
+    key: SESSION_LOCAL_KEK
+  ipPepperSecretRef:
+    # -- Secret holding the pepper (16 or more characters) for the keyed hash of client addresses
+    # in auth audit events. REQUIRED.
+    name: ""
+    key: AUTH_IP_PEPPER
+
 smtp:
   # -- SMTP relay host. REQUIRED.
   host: ""

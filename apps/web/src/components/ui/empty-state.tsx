@@ -23,11 +23,11 @@ export function EmptyState({
 }: EmptyStateProps) {
   return (
     <div className={cx('flex flex-col items-center gap-3 px-4 py-10 text-center', className)}>
-      <span className="text-ink-muted">{icon ?? <InboxIcon />}</span>
-      <Heading level={headingLevel} className="text-lg font-semibold">
+      <span className="text-text-muted">{icon ?? <InboxIcon />}</span>
+      <Heading level={headingLevel} className="text-lg">
         {title}
       </Heading>
-      {description && <p className="max-w-prose text-ink-muted">{description}</p>}
+      {description && <p className="max-w-prose text-text-muted">{description}</p>}
       {action}
     </div>
   );

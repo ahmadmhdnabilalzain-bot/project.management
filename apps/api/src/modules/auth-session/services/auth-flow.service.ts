@@ -295,6 +295,7 @@ export class AuthFlowService {
         sub: claims.sub,
         identityId: identity,
         ...(activeTenantId === null ? {} : { tenantId: activeTenantId }),
+        ...(userId === null ? {} : { userId }),
         ipHash: caller.ipHash,
         requestId: caller.requestId,
         detail: { acr: claims.acr },

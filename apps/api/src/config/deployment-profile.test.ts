@@ -1,3 +1,4 @@
+import { authTestEnvironment } from './auth-test-environment.js';
 import { describe, expect, it } from 'vitest';
 import { ConfigValidationError, loadConfig } from './load-config.js';
 
@@ -26,6 +27,7 @@ describe('DEPLOYMENT_PROFILE in production', () => {
     DATABASE_URL: 'postgres://pm_app:S3cure-pw@db.internal:5432/pm',
     NODE_ENV: 'production',
     ...storageEnvironment,
+    ...authTestEnvironment,
   } as const;
 
   it('refuses to start when NODE_ENV=production and the profile is not set', () => {
@@ -98,6 +100,7 @@ describe('SECURITY_LOG_CLIENT_IP', () => {
     S3_BUCKET: 'pm',
     S3_ACCESS_KEY_ID: 'k',
     S3_SECRET_ACCESS_KEY: 's',
+    ...authTestEnvironment,
   };
 
   it('defaults to true in production and false in local and demo', () => {

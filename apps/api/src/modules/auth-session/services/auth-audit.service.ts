@@ -2,6 +2,8 @@ import { storeKeys } from '../domain/keys.js';
 import {
   type AuthAuditEvent,
   type AuthAuditSink,
+  TENANT_CHAIN_EVENTS,
+  type TenantAuditChain,
   UNAUTHENTICATED_EVENTS,
 } from '../ports/auth-audit.port.js';
 import type { SessionStore } from '../ports/session-store.port.js';
@@ -22,11 +24,15 @@ export class AuthAuditService {
     private readonly sink: AuthAuditSink,
     private readonly store: SessionStore,
     private readonly now: () => number = () => Date.now(),
+    private readonly chain?: TenantAuditChain,
+    private readonly onChainFailure: (error: unknown, event: AuthAuditEvent) => void = () =>
+      undefined,
   ) {}
 
   async record(event: AuthAuditEvent): Promise<void> {
     if (!UNAUTHENTICATED_EVENTS.has(event.name)) {
       this.sink.record(event);
+      await this.appendToTenantChain(event);
       return;
     }
     const windowIndex = Math.floor(this.now() / WINDOW_MS);
@@ -45,5 +51,21 @@ export class AuthAuditService {
     const repeats = this.suppressed.get(tally);
     this.suppressed.delete(tally);
     this.sink.record(repeats === undefined ? event : { ...event, repeatCount: repeats });
+  }
+
+  /** Once a tenant is known the event also goes to its audit chain. A failure is reported, never silent. */
+  private async appendToTenantChain(event: AuthAuditEvent): Promise<void> {
+    if (
+      this.chain === undefined ||
+      event.tenantId === undefined ||
+      !TENANT_CHAIN_EVENTS.has(event.name)
+    ) {
+      return;
+    }
+    try {
+      await this.chain.record(event.tenantId, event);
+    } catch (error) {
+      this.onChainFailure(error, event);
+    }
   }
 }

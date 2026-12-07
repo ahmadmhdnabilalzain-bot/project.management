@@ -7,7 +7,7 @@ import { useNavRegistry, type NavEntry } from './nav-registry';
 import { useCan } from './permissions';
 
 const linkClass =
-  'flex min-h-10 items-center gap-3 rounded-control px-3 py-2 hover:bg-surface-muted aria-[current=page]:bg-brand-50 aria-[current=page]:font-semibold aria-[current=page]:text-brand-800';
+  'flex min-h-11 items-center gap-3 rounded-control px-3 py-2 font-medium text-text-muted transition-colors duration-(--dur-fast) ease-out hover:bg-surface-2 hover:text-text aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent-text';
 
 /** Entries the user may see: those with no required permission, or whose permission `can` grants. */
 function useVisibleEntries(): readonly NavEntry[] {
@@ -32,7 +32,7 @@ export function SideNav() {
     <nav
       aria-label={t('nav.label')}
       className={cx(
-        'border-b border-line bg-surface p-3 md:border-b-0 md:border-e',
+        'border-b border-divider bg-canvas p-3 md:border-b-0 md:border-e',
         isCollapsed ? 'md:w-16' : 'md:w-60',
         'md:shrink-0',
       )}

@@ -30,6 +30,8 @@ export interface AuthAuditEvent {
   readonly iss?: string;
   readonly sub?: string;
   readonly identityId?: string;
+  /** The user row in `tenantId`, when known; it is the actor of the tenant audit-chain entry. */
+  readonly userId?: string;
   /** Keyed hash of the client address (PDPL: no raw addresses). */
   readonly ipHash: string;
   readonly tenantId?: string;
@@ -49,4 +51,19 @@ export interface AuthAuditEvent {
  */
 export interface AuthAuditSink {
   record(event: AuthAuditEvent): void;
+}
+
+/**
+ * Events that, once a tenant is known, are also appended to that tenant's hash-chained audit log
+ * (leader ruling on ADR-0011 D11). The rest have no tenant or are not tenant records.
+ */
+export const TENANT_CHAIN_EVENTS: ReadonlySet<AuthEventName> = new Set([
+  'auth.login.success',
+  'auth.logout',
+  'auth.session.revoked',
+]);
+
+/** Appends an auth event to a tenant's audit chain (its own transaction, the tenant's context). */
+export interface TenantAuditChain {
+  record(tenantId: string, event: AuthAuditEvent): Promise<void>;
 }

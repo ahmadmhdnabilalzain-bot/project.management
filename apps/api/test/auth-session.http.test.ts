@@ -68,8 +68,6 @@ async function start(env: Record<string, string> = {}) {
     })
     .compile();
   app = moduleRef.createNestApplication<NestFastifyApplication>(createFastifyAdapter(config));
-  // The production prefix change is a separate PR; the module's routes are written as `auth/*`.
-  app.setGlobalPrefix('api');
   await configureHttpApp(app, config);
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
@@ -275,7 +273,7 @@ describe('auth-session HTTP API', () => {
       expect(sessions).toHaveLength(2);
       expect(sessions.filter((d) => d.current)).toHaveLength(1);
       expect(sessions.every((d) => /^[A-Za-z0-9_-]{16}$/.test(d.sessionRef))).toBe(true);
-      expect(response.body).not.toMatch(/ip|__Host|pm:sess/i);
+      expect(response.body).not.toMatch(/ipHash|"ip"|__Host|pm:sess/);
     });
 
     it('requires a session', async () => {

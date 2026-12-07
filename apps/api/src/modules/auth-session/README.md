@@ -10,15 +10,15 @@ for the design and the "Not in this slice" list below for what is missing.
 
 ## Layout
 
-| Path | Role |
-| --- | --- |
-| `domain/` | Pure rules with no I/O: ids and hashing, store keys, cookies, CSRF, `return_to`, JWT verification, the session record schema. |
-| `ports/` | Interfaces the module depends on: `SessionStore`, `SessionKeyProvider`, `OidcClient`, `AuthAuditSink`. |
-| `adapters/` | Implementations: Valkey and in-memory stores, local key provider, Keycloak client, log-based audit sink. |
-| `repositories/` | Postgres access: wrapped data keys (`session_key`), identity lookups (definer functions). |
-| `services/` | Behaviour: session lifecycle and cap, login and logout flows, rate limiting, audit with caps, data keys. |
-| `auth.controller.ts` | HTTP only: cookies, headers, redirects. Every handler is `@Public()` and checks its own credentials. |
-| `testing/` | A fake identity provider and an in-memory wiring of the whole flow, for tests. |
+| Path                 | Role                                                                                                                          |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `domain/`            | Pure rules with no I/O: ids and hashing, store keys, cookies, CSRF, `return_to`, JWT verification, the session record schema. |
+| `ports/`             | Interfaces the module depends on: `SessionStore`, `SessionKeyProvider`, `OidcClient`, `AuthAuditSink`.                        |
+| `adapters/`          | Implementations: Valkey and in-memory stores, local key provider, Keycloak client, log-based audit sink.                      |
+| `repositories/`      | Postgres access: wrapped data keys (`session_key`), identity lookups (definer functions).                                     |
+| `services/`          | Behaviour: session lifecycle and cap, login and logout flows, rate limiting, audit with caps, data keys.                      |
+| `auth.controller.ts` | HTTP only: cookies, headers, redirects. Every handler is `@Public()` and checks its own credentials.                          |
+| `testing/`           | A fake identity provider and an in-memory wiring of the whole flow, for tests.                                                |
 
 ## Troubleshooting
 

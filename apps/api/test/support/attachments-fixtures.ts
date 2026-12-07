@@ -1,3 +1,4 @@
+import { authTestEnvironment } from '../../src/config/auth-test-environment.js';
 import { vi } from 'vitest';
 import { type AppConfig, loadConfig } from '../../src/config/index.js';
 import type {
@@ -32,6 +33,10 @@ export function testConfig(overrides: Record<string, string> = {}): AppConfig {
     S3_BUCKET: 'pm-files',
     S3_ACCESS_KEY_ID: 'test-key-id',
     S3_SECRET_ACCESS_KEY: 'test-secret-value',
+    // Sign-in is mandatory outside the local profile (ADR-0011); the module itself is never started here.
+    ...(overrides['DEPLOYMENT_PROFILE'] !== undefined && overrides['DEPLOYMENT_PROFILE'] !== 'local'
+      ? authTestEnvironment
+      : {}),
     ...overrides,
   });
 }
