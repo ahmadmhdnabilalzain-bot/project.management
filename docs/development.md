@@ -154,6 +154,19 @@ into `docs/` still shows its deleted code path), and any error in the script
 makes the gated jobs run. Job ids never change, so required checks still report.
 Run `python3 -m unittest scripts/tests/test_ci_changes.py` to test the rules.
 
+### What `secret-scan` scans
+
+`secret-scan` (gitleaks 8.30.1) scans by event, because gitleaks' default scope
+is `git log -p --all`, which covers every fetched branch. A false positive on one
+open PR's branch would then turn the required check red on every other PR.
+
+- **Pull request:** only the PR's own commits, `base.sha..head.sha`.
+- **Push to `main`:** the full history of `main` only, never other branches.
+
+A secret committed to a PR and then removed in a later commit is still found,
+because the PR's commits are scanned, not its final tree. Rotate it, then clean
+the history. Never add an allowlist entry for a real secret.
+
 ### Dev-stack version pins
 
 Postgres and Keycloak major versions are upgraded by hand, together with
