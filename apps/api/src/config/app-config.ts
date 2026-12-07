@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 
@@ -64,6 +65,7 @@ const baseEnvSchema = z.object({
    * Unset means true in `production` and false in `local` and `demo` (see `toAppConfig`).
    */
   SECURITY_LOG_CLIENT_IP: z.preprocess(blankToUndefined, z.enum(['true', 'false']).optional()),
+  ...telemetryEnvShape,
   APP_VERSION: z.string().min(1).default('0.0.0-dev'),
   /**
    * Defaults to `local` under NODE_ENV=test and to `production` otherwise (see `effectiveProfile`):
@@ -154,6 +156,7 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
       }
     }
   }
+  checkTelemetryEnv(env, effectiveProfile(env), context);
   const leaseMs = env.EVENTS_RELAY_LEASE_SECONDS * 1_000;
   if (leaseMs < env.EVENTS_RELAY_PUBLISH_TIMEOUT_MS + RELAY_LEASE_MARGIN_MS) {
     context.addIssue({
@@ -262,6 +265,8 @@ export interface AppConfig {
   readonly logLevel: Env['LOG_LEVEL'];
   /** Security-event log lines carry the client IP. Never ordinary lines, spans, metrics or audit. */
   readonly securityLogClientIp: boolean;
+  /** OpenTelemetry settings (ADR-0018). */
+  readonly telemetry: ReturnType<typeof toTelemetryConfig>;
   readonly server: { readonly host: string; readonly port: number };
   /** Swagger UI is served outside production only. */
   readonly swaggerUiEnabled: boolean;
@@ -342,6 +347,7 @@ export function toAppConfig(env: Env): AppConfig {
       env.SECURITY_LOG_CLIENT_IP === undefined
         ? effectiveProfile(env) === 'production'
         : env.SECURITY_LOG_CLIENT_IP === 'true',
+    telemetry: toTelemetryConfig(env, effectiveProfile(env)),
     server: { host: env.HOST, port: env.PORT },
     swaggerUiEnabled: !isProduction,
     trustProxyHops: env.TRUST_PROXY_HOPS,

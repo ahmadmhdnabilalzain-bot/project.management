@@ -234,7 +234,8 @@
       "additionalProperties": false,
       "properties": {
         "logLevel": { "enum": ["fatal", "error", "warn", "info", "debug", "trace", "silent"] },
-        "trustProxyHops": { "type": "integer", "minimum": 0, "maximum": 2 }
+        "trustProxyHops": { "type": "integer", "minimum": 0, "maximum": 2 },
+        "telemetryMode": { "enum": ["off"] }
       }
     },
     "serviceAccount": {

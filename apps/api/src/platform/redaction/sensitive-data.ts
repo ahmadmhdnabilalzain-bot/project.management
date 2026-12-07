@@ -1,7 +1,7 @@
 /**
  * Log scrubbing for the sensitive data classes in spec 01 §3.5 and threat model
- * T-29. Logs are retained, copied and searched widely, so nothing in S3 (personal
- * data) or S4 (wages and bank details) may reach them, whoever calls the logger.
+ * T-29. Logs are retained, copied and searched widely, so nothing in S2 (commercial),
+ * S3 (personal data) or S4 (wages and bank details) may reach them, whoever calls the logger.
  */
 
 import { stdSerializers } from 'pino';
@@ -10,6 +10,41 @@ export const REDACTED = '[redacted]';
 
 /** Field names per data class. Matching ignores case and separators (`emirates_id` = `emiratesId`). */
 export const SENSITIVE_FIELDS = {
+  /**
+   * S2 commercial data (spec 01 section 3.5, spec 05 section 3.3): rates, prices, contract and
+   * variation values, certified and payment amounts, back-charges, supplier quotes, bond and
+   * escrow account numbers. A unit test pins this list so a change is deliberate. The leader will
+   * add the ruled list to ADR-0018, and the test will then compare against the ADR.
+   */
+  S2: [
+    'amount',
+    'amounts',
+    'rate',
+    'rates',
+    'unitRate',
+    'unitPrice',
+    'price',
+    'boqPrice',
+    'lineAmount',
+    'contractRate',
+    'contractValue',
+    'contractSum',
+    'contractAmount',
+    'subcontractRate',
+    'subcontractValue',
+    'subcontractSum',
+    'ipcAmount',
+    'certifiedAmount',
+    'paymentAmount',
+    'variationValue',
+    'voValue',
+    'backchargeAmount',
+    'supplierQuote',
+    'quoteAmount',
+    'bondNumber',
+    'escrowAccount',
+    'escrowAccountNumber',
+  ],
   /** S3 personal data: identity documents, contact details, injury and face data. */
   S3: [
     'emiratesId',
@@ -48,7 +83,7 @@ export const SENSITIVE_FIELDS = {
 const normalise = (key: string): string => key.toLowerCase().replaceAll(/[^a-z0-9]/g, '');
 
 const SENSITIVE_KEYS: ReadonlySet<string> = new Set(
-  [...SENSITIVE_FIELDS.S3, ...SENSITIVE_FIELDS.S4].map(normalise),
+  [...SENSITIVE_FIELDS.S2, ...SENSITIVE_FIELDS.S3, ...SENSITIVE_FIELDS.S4].map(normalise),
 );
 
 /**
@@ -61,7 +96,7 @@ const SENSITIVE_KEYS: ReadonlySet<string> = new Set(
  */
 export const SENSITIVE_FIELD_SERIALIZERS: Readonly<Record<string, () => string>> =
   Object.fromEntries(
-    [...SENSITIVE_FIELDS.S3, ...SENSITIVE_FIELDS.S4].flatMap((field) => {
+    [...SENSITIVE_FIELDS.S2, ...SENSITIVE_FIELDS.S3, ...SENSITIVE_FIELDS.S4].flatMap((field) => {
       const snake = field.replaceAll(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
       return [field, snake, field.toLowerCase()].map((spelling) => [spelling, () => REDACTED]);
     }),
