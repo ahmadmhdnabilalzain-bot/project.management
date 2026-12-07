@@ -88,21 +88,38 @@ export class ScrubbingSpanExporter implements SpanExporter {
     private readonly reportFailure: ReportScrubFailure = reportScrubFailure,
   ) {}
 
+  /** A callback that throws must never escape `export()` or turn a clean span into a dropped one. */
+  private readonly safeDropped = (count: number): void => {
+    try {
+      this.onDropped(count);
+    } catch (error) {
+      this.safeReport(error);
+    }
+  };
+
+  private safeReport(error: unknown): void {
+    try {
+      this.reportFailure(error);
+    } catch {
+      // Nothing is left to tell: the data is already dropped, and the caller is not to be hurt.
+    }
+  }
+
   export(spans: ReadableSpan[], resultCallback: (result: ExportResult) => void): void {
     const scrubbed: ReadableSpan[] = [];
     for (const span of spans) {
       try {
-        scrubbed.push(scrubSpan(span, this.onDropped));
+        scrubbed.push(scrubSpan(span, this.safeDropped));
       } catch (error) {
-        this.onDropped(1);
-        this.reportFailure(error);
+        this.safeDropped(1);
+        this.safeReport(error);
       }
     }
     try {
       this.inner.export(scrubbed, resultCallback);
     } catch (error) {
       // The inner exporter threw before it could call back: the batch processor must still hear.
-      this.reportFailure(error);
+      this.safeReport(error);
       resultCallback({ code: ExportResultCode.FAILED });
     }
   }

@@ -109,6 +109,15 @@ describe('scrubAttributes', () => {
     expect((out['error.type'] as string).length).toBe(MAX_ATTRIBUTE_VALUE_LENGTH);
   });
 
+  it('numeric and boolean values skip the value blocklist by design', () => {
+    // A number that happens to look like an Emirates ID is kept: numeric declared attributes are
+    // S0 counts and codes, and the blocklist is for text. Documented in telemetry-attributes.ts.
+    expect(scrubAttributes({ 'pm.attempt': 784199012345671 })).toEqual({
+      'pm.attempt': 784199012345671,
+    });
+    expect(scrubAttributes({ 'pm.attempt': '784199012345671' })).toEqual({});
+  });
+
   it('drops object values, and a whole array when one item cannot be exported', () => {
     expect(
       scrubAttributes({

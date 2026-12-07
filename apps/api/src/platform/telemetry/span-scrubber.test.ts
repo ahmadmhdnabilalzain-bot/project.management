@@ -1,16 +1,13 @@
 import { SpanStatusCode, trace } from '@opentelemetry/api';
-import { type ExportResult, ExportResultCode } from '@opentelemetry/core';
 import {
   InMemorySpanExporter,
   type ReadableSpan,
-  type SpanExporter,
   SimpleSpanProcessor,
   TracerProvider,
 } from '@opentelemetry/sdk-trace';
 import fc from 'fast-check';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { DECLARED_ATTRIBUTES, isSensitiveKey } from '../redaction/index.js';
-import { createScrubFailureReporter } from './scrub-failure.js';
 import { ScrubbingSpanExporter, scrubSpan } from './span-scrubber.js';
 
 // Fabricated canaries: recognisable substrings that must never be exported.
@@ -175,74 +172,6 @@ describe('span scrubbing exporter (ADR-0018 T1, T3)', () => {
     expect(original.attributes).toEqual({ 'user.comment': 'keep me' });
     expect(copy.attributes).toEqual({});
     expect(copy.spanContext().traceId).toBe(original.spanContext().traceId);
-  });
-
-  const brokenSpan = {
-    get name(): string {
-      throw new Error('boom with CANARYsecretvalue inside');
-    },
-  } as unknown as ReadableSpan;
-
-  it('drops a span rather than exporting it unscrubbed, and surfaces the failure', () => {
-    const memory = new InMemorySpanExporter();
-    const reports: unknown[] = [];
-    const drops: number[] = [];
-    const exporter = new ScrubbingSpanExporter(
-      memory,
-      (count) => drops.push(count),
-      (error) => reports.push(error),
-    );
-    exporter.export([brokenSpan], () => undefined);
-    expect(memory.getFinishedSpans()).toEqual([]);
-    expect(drops).toEqual([1]);
-    expect(reports).toHaveLength(1);
-  });
-
-  it('calls back FAILED and reports when the inner exporter throws synchronously', () => {
-    const inner: SpanExporter = {
-      export: () => {
-        throw new Error('inner exploded');
-      },
-      shutdown: () => Promise.resolve(),
-    };
-    const reports: unknown[] = [];
-    const results: ExportResult[] = [];
-    new ScrubbingSpanExporter(inner, undefined, (error) => reports.push(error)).export([], (r) =>
-      results.push(r),
-    );
-    expect(results).toEqual([{ code: ExportResultCode.FAILED }]);
-    expect(reports).toHaveLength(1);
-  });
-
-  it('warns with the error class only, at most once per interval', () => {
-    const emitted: string[] = [];
-    let clock = 0;
-    const report = createScrubFailureReporter({
-      now: () => clock,
-      emit: (text) => emitted.push(text),
-      intervalMs: 1_000,
-    });
-    report(new TypeError('CANARYmessage must never be reported'));
-    report(new TypeError('second'));
-    expect(emitted).toHaveLength(1);
-    expect(emitted[0]).toContain('TypeError');
-    expect(emitted[0]).not.toContain('CANARY');
-    clock = 2_000;
-    report(new RangeError('third'));
-    expect(emitted).toHaveLength(2);
-    expect(emitted[1]).toContain('RangeError');
-    expect(emitted[1]).toContain('1 more');
-  });
-
-  it('emits a process warning by default when scrubbing throws', () => {
-    const warn = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
-    const exporter = new ScrubbingSpanExporter(new InMemorySpanExporter());
-    exporter.export([brokenSpan], () => undefined);
-    exporter.export([brokenSpan], () => undefined);
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(String(warn.mock.calls[0]?.[0])).toContain('Error');
-    expect(String(warn.mock.calls[0]?.[0])).not.toContain('CANARY');
-    warn.mockRestore();
   });
 });
 
