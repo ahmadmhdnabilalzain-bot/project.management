@@ -167,3 +167,13 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 
 - **AI hint gate.** The leader signs every gate record. There is no co-signer, and O-2 is closed. Class (b) ships to production once its gate passes. The gate's evaluation set grows to at least 100 planted hints and 100 clean sheets per class, written from cited code clauses and real-format drawings by a worker who never sees the prompts. The ADR-0008 H3 thresholds are minimums. Any change to the model, prompt, effort, catalogue or corpus needs a new run, and the startup validator still refuses a stale record.
 - **Staff document check.** Uploading a document runs the `DocumentFieldCheck` job. It extracts fields from the attachment, compares them with the entered fields, and writes `document_check_notes` rows (PRV, same class and visibility as the document). The job and its notes never change the document's clearance, never block a write, and never return a 4xx. A failed or unavailable check writes a note saying the check did not run, never a silent pass. `verification_mode`, peer verification and `self_attested` are removed from the design. The extraction runs through the ADR-0008 boundary with redaction, and the model's location is not a constraint (L-055 k). Government tenants follow the same AI switch rule as hints (RULINGS §8).
+
+## 11. Rulings sent to workers on 2026-12-07, 23:25 UTC
+
+- **Schema snapshot test and the draft lane (#152, raised on #162).** `schema-snapshot.test.ts` must not fail just because a slice adds its table as a draft, and it must not stop guarding the snapshot either.
+  - When `apps/api/drizzle/drafts/` holds drafts, the test reads the table names each draft creates or alters (`CREATE TABLE` and `ALTER TABLE`, schema-qualified or bare) and leaves exactly those tables out of the comparison.
+  - Every other table must still match the latest snapshot exactly.
+  - With no drafts, the test is unchanged.
+  - Tests cover four cases: a draft-owned table is ignored; a table changed with no draft still fails; a draft naming an unknown table fails with a message naming it; and an empty `drafts/` keeps the strict comparison.
+  - A slice never hides its table from `schema/index.ts`. The renumber script regenerates the snapshot from that file.
+- **CodeQL false positives.** An alert whose source is a product constant or a test fixture is dismissed with a written reason by someone with security-events access. At present that is the owner's local session (local-session brief, Part C). Code is never renamed or reshaped only to quiet the scanner. CodeQL is not a required check.
