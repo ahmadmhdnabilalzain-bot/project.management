@@ -38,6 +38,27 @@ class ClassifyTests(unittest.TestCase):
     def test_a_non_document_file_makes_it_a_code_pr(self):
         self.assertTrue(ci_changes.classify(["docs/a.md", "apps/api/src/main.ts"])["code"])
 
+    def test_yaml_and_json_under_docs_are_code_because_prettier_reads_them(self):
+        for path in ("docs/design/demo-seed/01-project.yaml", "docs/design/demo-seed/seed.schema.json", "docs/x.yml"):
+            with self.subTest(path=path):
+                self.assertTrue(ci_changes.classify([path])["code"])
+
+    def test_an_unknown_file_type_or_no_extension_under_docs_is_code(self):
+        self.assertTrue(ci_changes.classify(["docs/Makefile"])["code"])
+        self.assertTrue(ci_changes.classify(["docs/tool.sh"])["code"])
+        self.assertTrue(ci_changes.classify(["docs/design/demo-seed/deny-list"])["code"])
+
+    def test_inert_assets_under_docs_are_documents(self):
+        for path in ("docs/a.png", "docs/design/demo-seed/deny-list.txt", "docs/spec.PDF", "docs/img/a b.svg"):
+            with self.subTest(path=path):
+                self.assertFalse(ci_changes.classify([path])["code"])
+
+    def test_an_inert_asset_outside_docs_is_code(self):
+        self.assertTrue(ci_changes.classify(["apps/web/public/logo.svg"])["code"])
+
+    def test_docs_yaml_mixed_with_markdown_runs_code_jobs(self):
+        self.assertTrue(ci_changes.classify(["docs/a.md", "docs/design/demo-seed/02-parties.yaml"])["code"])
+
     def test_non_markdown_file_under_docs_is_still_a_document(self):
         self.assertFalse(ci_changes.classify(["docs/diagrams/flow.svg"])["code"])
 
