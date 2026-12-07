@@ -31,7 +31,7 @@ interface CreatedWorker {
   failedListener?: (job: QueueJob | undefined, error: Error) => void;
 }
 
-function harness(memory = GOOD_POLICY) {
+function harness(memory = GOOD_POLICY, failOnQueue?: string) {
   const created: CreatedWorker[] = [];
   const logs: { level: string; fields: Record<string, unknown>; message: string }[] = [];
   const log =
@@ -40,6 +40,9 @@ function harness(memory = GOOD_POLICY) {
       logs.push({ level, fields: { ...fields }, message });
     };
   const workerFactory: QueueWorkerFactory = (queueName, process, options) => {
+    if (queueName === failOnQueue) {
+      throw new Error('cannot create the worker');
+    }
     const record: CreatedWorker = { queueName, process, options, closed: false };
     created.push(record);
     const worker: QueueWorker = {
@@ -119,6 +122,14 @@ describe('ConsumerWorkers', () => {
     await expect(workers.start()).rejects.toThrow(/already started/);
     await workers.close();
     expect(created.every((worker) => worker.closed)).toBe(true);
+  });
+
+  it('closes the workers it already started when a later consumer fails to start, and can start again', async () => {
+    const { workers, created } = harness(GOOD_POLICY, 'events.beta.second');
+    await expect(workers.start()).rejects.toThrow('cannot create the worker');
+    expect(created.map((worker) => worker.queueName)).toEqual(['events.alpha.first']);
+    expect(first(created).closed).toBe(true);
+    await expect(workers.start()).rejects.toThrow('cannot create the worker');
   });
 
   it('refuses a Valkey that is not noeviction before it creates any worker', async () => {
