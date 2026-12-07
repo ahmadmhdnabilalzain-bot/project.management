@@ -52,14 +52,14 @@ Release assignment follows the table in `VISION.md`, as changed by L-045 and L-0
 | Certification cycle: contractor → consultant → developer, with payment due date and late-payment alerts | BP-11.1.2e | R2 | Workflow 5.3. Payment period and suspension notice period come from the contract, not code |
 | Subcontract agreements: lump sum, re-measured, labour-only, with scope matrix | BP-11.2.1 | R2 | Scope matrix says who supplies materials, scaffolding, cranage and power |
 | Subcontract payment certificates with retention, advance recovery and pay-when-paid linkage | BP-11.2.2 | R2 | Workflow 5.4. Pay-when-paid enforceability is UNVERIFIED (UAE-11), so the feature is off by default |
-| Contra-charges (back-charges) with automated deduction | BP-11.2.3 | R2 | Workflow 5.7. Links NCR, DSR, material issue note, DLP ticket and safety fines |
+| Contra-charges (back-charges) with automated deduction | BP-11.2.3 | R2 | Workflow 5.7. Links NCR, DSR, material issue note and safety fines |
 | Change register: variation requests, instructions, quotations and agreed values, with the owner's approval where the contract reserves it | BP-11.3.1 | R1, R2 | R1: the register and the approval chain (contractor, consultant, owner), as records. R2: valuation of an approved variation into an IPC (section 6.1, R-6). Workflow 5.5 |
 | EOT record and decision, then prolongation claims linked to delay events and the critical path | BP-11.3.2 | R1, R2 | R1: the EOT record, the delay events it relies on, the responsible party, the days decided and the owner's acceptance. R2: notice clocks, the claim bundle, prolongation formulas (section 6.5) and applying an approved EOT to the completion date. Workflow 5.6. Delay events and their evidence chain (U-23) are owned by spec 03 |
 | Specification-deviation register: a record of every departure from the approved specifications, drawings and bills of quantities, with the owner's approval where the contract reserves it | L-045 | R1 | Section 4 and the variations design. A deviation with a cost or time effect converts to a variation. The cost part is contract-scoped (L-039) |
 | Contract notices register: notices served, who they were served on, deadline clocks, proof | Supports BP-11.3.1 and BP-11.3.2 (glossary C-19) | R2 | `contract_notice` is owned here. Letters flagged as contractual notices (E-15) create or update it. In R1 the EOT record and the variation record hold the notice date, the clause reference and who was served as plain fields entered by hand, with no clock (section 5.6) |
 | Bonds register: tender, performance, advance-payment (amortising) and retention bonds | BP-14.1.1 | R2 | Single register with expiry and extension tracking |
 | Tender or bid bond tracking | BP-14.1.1a | R2 | Typical 2–5% is a tenant default, not a rule |
-| Performance bond tracking | BP-14.1.1b | R2 | Typical 10% of contract sum, valid to taking-over or DLP end per contract |
+| Performance bond tracking | BP-14.1.1b | R2 | Typical 10% of contract sum, valid to taking-over per contract |
 | Advance payment guarantee that amortises as the advance is recovered | BP-14.1.1c | R2 | Reduction formula in section 6.1 and rule R-26 |
 | Retention bond used in place of cash retention | BP-14.1.1d | R2 | Linked to the retention ledger. Cash retention is reduced when a retention bond is accepted |
 | Project insurance policies (CAR, TPL, workmen's compensation and employer's liability, plant, PI) | BP-14.2.1 | R2 | Policy register with insured parties, limits, deductibles and periods |
@@ -73,7 +73,7 @@ Release assignment follows the table in `VISION.md`, as changed by L-045 and L-0
 | Cash-flow forecasting from schedule, IPCs, payment terms and PDCs | U-24 | R2 | Contractor and developer views. PDC maturities from spec 07 |
 | Bid/no-bid scoring and win/loss analytics | U-25 | R2 | Weighted scorecard with knock-out criteria |
 | Joint-venture projects with partner shares in cost and revenue | U-26 | R4 | Hosted by the lead partner's tenant, partners join as participants (ADR-0005) |
-| Final account, last retention release and return of the performance bond after handover | Supports BP-11.1.2d | Not included now | The year after handover (defects liability period, final account, last retention release, bond return) is not included now. It is decided per customer (L-049). Retention is held during construction (section 6.1). Defects after handover (spec 04) are logged only by the developer's or consultant's team |
+| Final account and release of retention | Supports BP-11.1.2d | Out of scope | There is no post-handover phase (L-049). The platform ends at handover (L-042). Retention is held during construction (section 6.1) |
 | Pre-qualification inputs for subcontract awards | Supports BP-2.2.3 | R3 | Vendor scorecards are U-27 (spec 06). RFQ invitations may only go to vendors with a valid trade licence |
 
 ## 3. Users, roles and permissions
@@ -130,7 +130,7 @@ Notes:
 
 | Class | Examples | Who may see | Handling |
 | --- | --- | --- | --- |
-| **S2 Commercial** (class from spec 01 section 3.5) | Contract rates, IPC lines and amounts, VO values, subcontract rates and values, back-charge amounts, supplier quotes, bond numbers, escrow account details, buyer prices | Roles with commercial clearance, inside their organisation or contract scope | Masked (`••••`) otherwise. Every view of an S2 export is logged |
+| **S2 Commercial** (class from spec 01 section 3.5) | Contract rates, IPC lines and amounts, VO values, subcontract rates and values, back-charge amounts, supplier quotes, bond numbers, escrow account details | Roles with commercial clearance, inside their organisation or contract scope | Masked (`••••`) otherwise. Every view of an S2 export is logged |
 | **S1 Party-internal** (class from spec 01 section 3.5) | Tender margin, profit percentage, head-office overhead, internal rate build-up and its cost inputs, bid/no-bid scores, other bidders' prices, JV partner internal costs, notes marked internal | Owning organisation only. Margin fields also need `margin:view` (defined in spec 01 section 3.3, owned by spec 07) | Hidden from the developer, consultant and subcontractor. Never exported with client reports. Access is logged |
 | **S0 Public within project** | Status, dates, EOT days, bond and insurance expiry dates | Anyone with `view` on the record | Normal audit |
 
@@ -150,7 +150,7 @@ Adopted into spec 01 §3.3 on 2026-12-07. This spec uses only the strings in tha
 | Request | Reason | Interim position |
 | --- | --- | --- |
 | New resource `contract_notice` with `view`, `create`, `edit` | Notices are a new entity (glossary C-19) | Covered by `contract:view` and `contract:edit` until the catalogue has it |
-| New resource `contract_event` with `view`, `create` | Manual taking-over and DLP-end events (integration map G-09) | Covered by `contract:edit` |
+| New resource `contract_event` with `view`, `create` | Manual taking-over events (integration map G-09) | Covered by `contract:edit` |
 | Rename `rate_buildup` to `rate_build_up` | Canonical table name (glossary C-32). The `sales_contract` entry no longer applies (L-049) | The catalogue name stays in use here |
 | Correct the release column: `mobilisation` is R2 here and `feasibility_model` is R4 here | The catalogue lists `mobilisation` as R4 and `feasibility_model` as R2 | No release moves in this edit (question Q-T16) |
 
@@ -182,7 +182,7 @@ Conventions that apply to every entity below:
 | `contract` | `contracts` | `CTR-<project>-<seq>` | form (FIDIC 2017 Red, Yellow, Silver, FIDIC 1999 books, government forms, bespoke), contract-form attribute (decides who acts as the Engineer and which example periods apply), parties, value, currency, commencement, time for completion, defects notification period, LD rate and cap, retention terms, advance terms, payment terms, governing law, forum. The Engineer's authority limit and the owner-approval threshold are contract data, held in the per-contract approval policy that the variations design defines (`contract_approval_policies`) | Yes | Yes | – | Yes |
 | `contract_term` | `contracts` | `CTM-<contract>-<key>` | key, value, effective-from, source clause reference, source page, verified-by (published as E-41) | Yes | Yes | – | Yes |
 | `contract_notice` | `contracts` | `NTC-<contract>-<seq>` | clause reference (entered by the user), notice kind, deadline clock (a contract term, never a code value), served date, **served on** (one or more of: the Engineer, the employer, another party named in the contract), proof, source `letter_id` (spec 02), linked record (variation, delay event or EOT claim), status | Yes | Yes | – | Yes |
-| `contract_event` | `contracts` | `CEV-<contract>-<seq>` | event type (taking-over. The defects-liability-end type is not included now, L-049), date, source (manual in R2 and R3, E-37 and E-38 from R4), evidence | Yes | Yes | – | Yes |
+| `contract_event` | `contracts` | `CEV-<contract>-<seq>` | event type (taking-over), date, source (manual in R2 and R3, E-37 and E-38 from R4), evidence | Yes | Yes | – | Yes |
 | `ipc` | `contracts` | `IPC-<contract>-<nn>` | period end, cumulative figures (`_minor`), deductions, net, status, due date, `workflow_instance_id` | Yes | Yes | Yes (lines) | Yes |
 | `ipc_line` | `contracts` | `IPC-<contract>-<nn>-<line>` | `boq_item_id`, previous quantity, this-period quantity, cumulative quantity, `rate_minor`, value, evidence links | Yes | Yes | Yes | Yes |
 | `mos_entry` | `contracts` | `MOS-<contract>-<seq>` | material, invoice value, MOS %, delivered, incorporated, insured, storage `lbs_node_id`, MIR reference (spec 04) | Yes | Yes | Yes | Yes |
@@ -190,7 +190,7 @@ Conventions that apply to every entity below:
 | `retention_ledger` | `contracts` | `RET-<contract>` | retained to date, cap, releases, retention bond link | – | Yes | – | Yes |
 | `subcontract` | `contracts` | `SCT-<contract>-<seq>` | subcontractor (`organisation_id`), value, type (lump sum, re-measured, labour-only), scope matrix, pay-when-paid mode, retention, advance | Yes | Yes | Yes | Yes |
 | `sub_payment` (subcontract payment certificate) | `contracts` | `SPC-<subcontract>-<nn>` | same structure as `ipc`, plus pay-when-paid state, `workflow_instance_id` | Yes | Yes | Yes | Yes |
-| `back_charge` | `contracts` | `BC-<project>-<seq>` | subcontractor, cause, evidence, `amount_minor`, notice date, agreed amount, status | Yes | Yes (`ncr`, `dsr`, `min` (material issue note), `dlp_ticket`) | Yes | Yes |
+| `back_charge` | `contracts` | `BC-<project>-<seq>` | subcontractor, cause, evidence, `amount_minor`, notice date, agreed amount, status | Yes | Yes (`ncr`, `dsr`, `min` (material issue note)) | Yes | Yes |
 | `potential_variation` | `contracts` | `PVR-<contract>-<seq>` | description, estimated cost and time, early-warning date, `contract_notice_id` | Yes | Yes | Yes | Yes |
 | `variation_instruction` | `contracts` | `VI-<contract>-<seq>` | `instruction_id` (spec 02 `instruction`, which must carry a cost or time effect), issuer, date, basis | Yes | Yes | Yes | Yes |
 | `variation_order` | `contracts` | `VO-<contract>-<seq>` | proposal cost, proposal time, assessed value, agreed value, status, `workflow_instance_id` | Yes | Yes | Yes | Yes |
@@ -230,7 +230,6 @@ erDiagram
     SUB_PAYMENT }o--o| IPC : pay_when_paid_on
     BACK_CHARGE }o--|| SUBCONTRACT : charged_to
     BACK_CHARGE }o--o| NCR : caused_by
-    BACK_CHARGE }o--o| DLP_TICKET : caused_by
     DELAY_EVENT ||--o{ EOT_CLAIM : supports
     CONTRACT_NOTICE }o--o| LETTER : sourced_from
     EOT_CLAIM }o--o{ BOND : forces_extension_of
@@ -241,7 +240,7 @@ erDiagram
     ESCROW_DRAWDOWN }o--|| MILESTONE : stage
 ```
 
-`DELAY_EVENT`, `PROGRESS_REPORT`, `MILESTONE`, `INSTRUCTION`, `LETTER`, `NCR`, `DLP_TICKET` and `INCIDENT` are owned by specs 02, 03 and 04. They appear only as link targets.
+`DELAY_EVENT`, `PROGRESS_REPORT`, `MILESTONE`, `INSTRUCTION`, `LETTER`, `NCR` and `INCIDENT` are owned by specs 02, 03 and 04. They appear only as link targets.
 
 ### 4.1 Module split
 
@@ -444,7 +443,7 @@ A potential variation can be prompted by an answered RFI with a cost or time fla
 stateDiagram-v2
     [*] --> DelayEventLogged
     DelayEventLogged --> NoticeServed: notice of claim served
-    DelayEventLogged --> Lapsed: notice window missed
+    DelayEventLogged --> Lapsed: notice window missed (R2)
     NoticeServed --> ClaimSubmitted: fully detailed claim
     ClaimSubmitted --> UnderAssessment: consultant assesses
     UnderAssessment --> Determined: consultant determines
@@ -490,7 +489,7 @@ stateDiagram-v2
 
 | Transition | Role allowed | SLA clock | Notifications | Audit detail |
 | --- | --- | --- | --- | --- |
-| Raised → NoticeIssued | Contractor site manager or QS | Notice period per subcontract | Subcontractor, consultant (view) | Cause, evidence (photos, NCR, DSR, material issue note, DLP ticket), costed amount and its basis. A confirmed defect from a DLP ticket can raise an NCR in spec 04 |
+| Raised → NoticeIssued | Contractor site manager or QS | Notice period per subcontract | Subcontractor, consultant (view) | Cause, evidence (photos, NCR, DSR, material issue note), costed amount and its basis |
 | NoticeIssued → Agreed or Disputed | Subcontractor | Response window per subcontract | Contractor QS | Response and comments |
 | NoticeIssued → Deemed | System | Window ends | Both | `Deemed` status needs a subcontract term that allows it. Otherwise the record stays open |
 | Agreed or Deemed → Applied | System at SPC certification | Next SPC | Subcontractor | Amount deducted, SPC reference. Publishes E-46 `backcharge.applied` |
@@ -519,7 +518,7 @@ stateDiagram-v2
 | Accepted → ExtensionDue | System | Alerts at 90, 60 and 30 days before expiry (tenant-configurable) and a daily alert from 14 days | Contractor finance, commercial manager, developer | Days to expiry, required validity |
 | ExtensionDue → Accepted | Contractor finance | Before expiry | Developer | New expiry and amendment attached |
 | Accepted → ReductionRequested | System or contractor | After an IPC that recovers the advance | Developer | Computed reduced value (rule R-26) |
-| Accepted → Released | Developer | Per `contract_event` (taking-over). Return of a bond after handover, at the end of the defects liability period, is not included now and is decided per customer (L-049) | Contractor | Release letter attached. The `contract_event` is recorded by hand. E-37 `toc.certified` and E-38 `toc.accepted` supersede the manual record from R4 |
+| Accepted → Released | Developer | Per `contract_event` (taking-over). There is no bond return after handover (L-049) | Contractor | Release letter attached. The `contract_event` is recorded by hand. E-37 `toc.certified` and E-38 `toc.accepted` supersede the manual record from R4 |
 | Accepted → Called | Developer | None | All | Demand letter attached. A call opens a dispute matter task |
 
 ### 5.9 Dispute matter (R4)
@@ -639,7 +638,7 @@ Retention is held during construction. Its release after taking-over is part of 
 
 VAT is computed on the tax invoice by the VAT engine in spec 07. This module delivers `Net(n)`, the retention movement and the period's VAT-relevant components (work, MOS, VO, retention) in structured form. The time-of-supply treatment is UNVERIFIED here and owned by spec 07.
 
-Retention release and bond return after handover are not included now (L-049). The taking-over `contract_event` is entered by hand in R2 and R3 and comes from E-37 and E-38 from R4 (integration map G-09). The end of the defects liability period is not recorded now.
+There is no retention release or bond return after handover (L-049). The taking-over `contract_event` is entered by hand in R2 and R3 and comes from E-37 and E-38 from R4 (integration map G-09).
 
 ### 6.2 Tender, rate build-up and markup (BP-2.2)
 
@@ -744,7 +743,7 @@ Rules added in the reconciliation pass (glossary and integration map):
 | --- | --- | --- |
 | R-40 | An `rfq` has a `purpose` of `tender`, `purchase` or `subcontract`, and an award publishes E-48 with that purpose. Only a `subcontract` award can create a `subcontract` | Award a `purchase` RFQ, expect no subcontract |
 | R-41 | A letter flagged as a contractual notice (E-15) creates or updates one `contract_notice`. A notice window counts as met only when a `contract_notice` with a served date exists inside it | Issue a flagged letter inside and outside the window |
-| R-42 | A `contract_event` for taking-over is entered by hand in R2 and R3. From R4, E-37 and E-38 supersede a manual entry for the same event. The end of the defects liability period is not recorded now (L-049) | R4: E-37 arrives after a manual entry, expect the event record to supersede it |
+| R-42 | A `contract_event` for taking-over is entered by hand in R2 and R3. From R4, E-37 and E-38 supersede a manual entry for the same event. | R4: E-37 arrives after a manual entry, expect the event record to supersede it |
 | R-43 | Cash-flow inputs from other modules arrive as events (E-24, E-52, E-53, E-65, E-66, E-70). The forecast does not call other modules. Invoice and PDC data are read through port P-08 | Block the event feed and check the forecast marks the inputs as stale |
 | R-45 | An approved `variation_order` publishes E-44. A `variation_instruction` can reference only a spec 02 `instruction` with a cost or time effect | Reference an instruction with no effect |
 
@@ -813,20 +812,21 @@ Withdrawn under L-049: unit handover to a buyer is not part of the platform. The
 
 ### 6.9 Delay cause classes
 
-A delay event is owned by spec 03 and carries a cause class. The EOT record reads it. The classes below are what the commercial side needs. Spec 03 holds the field and its code list, and the two lists are kept in step (question Q-T20).
+A delay event is owned by spec 03 and carries a cause. The EOT record reads it. The cause set below is the canonical set ruled by the leader, and spec 03 holds the field (question Q-T20).
 
-| Class | Examples | Usual result under a FIDIC-style contract |
+| Cause | Examples | Usual result under a FIDIC-style contract |
 | --- | --- | --- |
-| Employer | Late access, late employer-supplied items, late employer decisions | Time, and cost if the contract allows |
-| Consultant or Engineer | Late design information, late approvals or responses | Time, and cost if the contract allows |
-| Contractor | Own planning, resources, workmanship | No relief. Delay damages apply |
-| Subcontractor | A subcontractor's own delay | No relief against the employer unless the contract says so. The time effect is visible to the consultant and the client (L-039), the money is not |
-| Authority | A municipality, civil defence, or a utility such as DEWA delaying a permit, inspection or connection | Time. Cost depends on the contract. FIDIC 2017 sub-clause 8.6 is reported to cover private utilities |
-| Weather, neutral | Weather that is exceptionally adverse against climatic data | Time only under FIDIC. The reading is evidence (section 6.5) |
-| Force majeure | An event that meets the contract's definition | Time, not cost. A higher bar than weather |
-| Variation | A change that adds work | Time and cost through the variation |
+| `owner` | Late access, late owner-supplied items, late owner decisions. The owner and the developer are one party type | Time, and cost if the contract allows |
+| `consultant` | Late design information, late approvals or responses | Time, and cost if the contract allows |
+| `main_contractor` | Own planning, resources, workmanship | No relief. Delay damages apply |
+| `mep_contractor` | The separately appointed MEP contractor's own delay | No relief for its own delay. Other contractors' relief follows the contract |
+| `subcontractor` | A subcontractor's own delay | No relief against the employer unless the contract says so. The time effect is visible to the consultant and the client (L-039), the money is not |
+| `supplier` | Late or defective supply | As for the party that engaged the supplier |
+| `authority` | A municipality, civil defence, or a utility such as DEWA delaying a permit, inspection or connection | Time. Cost depends on the contract. FIDIC 2017 sub-clause 8.6 is reported to cover private utilities |
+| `neutral` | A cause no party controls. It carries `neutral_cause` = `weather`, `force_majeure` or `other` | Time only for weather (the reading is evidence, section 6.5) and for force majeure, which has a higher bar |
+| `unknown` | Cause not yet established | None until the cause is set |
 
-The class is a fact entered and evidenced by the person who logs the delay. It does not decide entitlement. Time entitlement is decided in the EOT record (R-50). A concurrent delay is left to the contract's particular conditions and to the assessor, and the system does not apportion it.
+There is no mixed cause. Concurrent causes are logged as separate rows. The cause is a fact entered and evidenced by the person who logs the delay. It does not decide entitlement. Time entitlement is decided in the EOT record (R-50). The system does not apportion concurrent delay.
 
 ## 7. UAE regulatory rules
 
@@ -984,7 +984,7 @@ Event names and numbers are from `docs/product/INTEGRATION_MAP.md`. Amounts in e
 | E-29 `mir.result_recorded` | 04 | MIR condition for materials on site |
 | E-32 `ncr.backcharge_requested` (R2) | 04 | Creates a `back_charge` in state `Raised` from an NCR |
 | E-33 `incident.reported` | 04 | Offers to open an `insurance_claim` linked to the incident |
-| E-37 `toc.certified`, E-38 `toc.accepted` | 04 | Taking-over `contract_event` (R4). E-36 (snag list closed) is no longer consumed here, and E-39 (defects liability certificate) is not used now (L-049) |
+| E-37 `toc.certified`, E-38 `toc.accepted` | 04 | Taking-over `contract_event` (R4). E-36 (snag list closed) is no longer consumed here, and E-39 is not used (L-049) |
 | E-58 `vendor.status_changed` (R3) | 06 | RFQ invitations and subcontract awards only to approved vendors (BP-2.2.3) |
 | E-61 `min.backcharge_flagged` (R3) | 06 | Creates a back-charge candidate in state `Raised` from a material issue note |
 | E-65 `payment.recorded`, E-66 `pdc.status_changed` | 07 | `Paid` on IPCs and certificates, pay-when-paid release, forecast |
