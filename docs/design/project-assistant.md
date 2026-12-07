@@ -48,7 +48,7 @@ This is a technical design, not a spec. It decides how the assistant of ADR-0008
 | --- | --- |
 | Write tools, drafting a record for a human to submit | A later release and its own amendment (ADR-0008 E1) |
 | Questions about codes and standards, and code citations | The review-hints design and the code corpus (ADR-0008 A2.4). In R1 the assistant answers "I can only answer from what is registered in this project" |
-| Cross-project questions beyond the user's own My Work and meetings | Not in R1. The widget acts for one active project. `my_work` and `my_meetings` are the only tools that read across the user's projects, through the `me` reads of ADR-0015 and spec 03 |
+| Cross-project questions | Not in R1. There is **one project rule**: the widget acts for one active project, and every tool, `my_work` included, is filtered to that project through its read port under the transaction settings of AS-2. No tool reads across projects |
 | Chat between people | ADR-0020 (in-app chat). The assistant conversation is not that chat and is never shared |
 | Voice, attachments sent to the assistant, answers about the content of documents | A later release. R1 answers about records and their metadata. Document text reaches the model only through search snippets of the S0 class (ADR-0016 3.4) |
 | Kiosk users, record-only parties (authorities, laboratories, insurers) and anonymous visitors | No assistant (L-049, ADR-0008 A2.5) |
@@ -76,10 +76,27 @@ These tables serve both AI features through a `feature` column. This design defi
 | --- | --- | --- | --- |
 | `ai_feature_settings` | TEN | `feature` (`hints` or `assistant`), `enabled` boolean default false, `max_class` (`S1` default, or `S2`), `retention_days` integer 0 to 365 default 30 (assistant only), `monthly_budget_micro_usd` bigint, `accepted_by` uuid, `accepted_at`, `statement_version` text, `statement_location` text (the processing location shown, from the region profile), `government_lock` boolean, `government_approval_attachment_id` uuid null | One row per tenant and feature. Unique `(tenant_id, feature)`. `enabled` can become true only with a non-null acceptance of the current statement version. A change of the region profile or the statement version sets `enabled = false` until re-accepted (ADR-0008 A1 D2). `S3` and `S4` are not valid values (fixed in code) |
 | `ai_project_feature_settings` | WSH | `feature`, `enabled` boolean default false, `changed_by`, `changed_at` | Unique `(tenant_id, project_id, feature)`. Effective availability is the tenant row AND the project row AND the permission |
-| `ai_budget_periods` | TEN | `feature`, `period_start` date (first day of the month, UTC), `limit_micro_usd`, `reserved_micro_usd`, `spent_micro_usd`, `notified_80` boolean | Unique `(tenant_id, feature, period_start)`. `CHECK (reserved_micro_usd + spent_micro_usd <= limit_micro_usd)`. This constraint makes an overshoot impossible even if a code path forgets to check |
+| `ai_budget_periods` | TEN | `feature`, `period_start` date (first day of the month, UTC), `limit_micro_usd`, `reserved_micro_usd`, `spent_micro_usd`, `overshoot_micro_usd` (what a turn spent beyond its reservation, kept apart so it can never break the `CHECK`), `notified_80` boolean | Unique `(tenant_id, feature, period_start)`. `CHECK (reserved_micro_usd + spent_micro_usd <= limit_micro_usd)`. This constraint makes an overshoot impossible even if a code path forgets to check |
 | `ai_budget_reservations` | TEN | `period_id`, `turn_id` uuid, `amount_micro_usd`, `state` (`reserved`, `settled`, `released`), `expires_at`, `settled_micro_usd` | Unique `(tenant_id, turn_id)`. A reservation not settled by `expires_at` is released by the budget sweeper job |
 
-**Atomic reservation** (one statement, no read-then-write):
+**Reservation, in one transaction and in three steps.**
+
+**Step 1, make sure the month's period row exists.** A row for the current month does not exist until something creates it, so the reservation first upserts it, copying the limit from the tenant's settings. It creates a row only for a tenant whose assistant setting is enabled:
+
+```sql
+INSERT INTO ai_budget_periods
+       (tenant_id, feature, period_start, limit_micro_usd, reserved_micro_usd, spent_micro_usd, overshoot_micro_usd)
+SELECT s.tenant_id, s.feature, $periodStart, s.monthly_budget_micro_usd, 0, 0, 0
+  FROM ai_feature_settings s
+ WHERE s.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+   AND s.feature = 'assistant'
+   AND s.enabled
+ON CONFLICT (tenant_id, feature, period_start) DO NOTHING;
+```
+
+When a tenant admin changes `monthly_budget_micro_usd`, the same transaction updates the current period's limit to `greatest(new limit, reserved + spent)`, so the `CHECK` always holds and a lower limit applies to new reservations only.
+
+**Step 2, reserve atomically** (one statement, no read-then-write):
 
 ```sql
 UPDATE ai_budget_periods
@@ -91,13 +108,25 @@ UPDATE ai_budget_periods
 RETURNING id;
 ```
 
-Zero rows returned means the budget is exhausted, and the turn is refused with `ASSISTANT_BUDGET_EXHAUSTED` before any model call. Settling moves the actual cost from `reserved` to `spent` in the same statement as the reservation row update. Releasing subtracts the reservation. The `CHECK` constraint is the second line of defence.
+**Step 3, tell "no period" from "exhausted".** Zero rows returned from step 2 has two causes. The function reads the period row in the same transaction. **No row** means the assistant is not enabled for the tenant or has no budget configured (step 1 created nothing), and the turn is refused with `ASSISTANT_NOT_ENABLED`. **A row exists** means the budget is used up, and the turn is refused with `ASSISTANT_BUDGET_EXHAUSTED`. Both happen before any model call.
+
+**Settling.** The turn settles to the lesser of its actual cost and its reservation, and records the difference as overshoot, so the `CHECK` cannot fail at settle time:
+
+```sql
+UPDATE ai_budget_periods
+   SET reserved_micro_usd  = reserved_micro_usd - $reserved,
+       spent_micro_usd     = spent_micro_usd + least($actual, $reserved),
+       overshoot_micro_usd = overshoot_micro_usd + greatest($actual - $reserved, 0)
+ WHERE id = $periodId;
+```
+
+The reservation row moves to `settled` in the same transaction, with `settled_micro_usd = least($actual, $reserved)`. Releasing subtracts the reservation and adds nothing to `spent`. The executor stops a turn that passes its reservation (section 4.4), so an overshoot is at most the last model call. A non-zero `overshoot_micro_usd` raises the metric `assistant_budget_overshoot_micro_usd` for review. The `CHECK` constraint remains the second line of defence.
 
 ### 2.3 Conversation tables (class PRV, narrowed to one participant)
 
 | Table | Class | Columns (besides the common envelope) | Notes |
 | --- | --- | --- | --- |
-| `assistant_conversations` | PRV (narrowed) | `owner_participant_id` uuid NOT NULL, `title` text (first 80 characters of the first question, plain text), `last_turn_at`, `expires_at` timestamptz NOT NULL | `owner_org_id` is the acting organisation at creation. `expires_at = last_turn_at + retention_days`. Not mutable by the user except rename and delete |
+| `assistant_conversations` | PRV (narrowed) | `owner_participant_id` uuid NOT NULL, `title` text (first 80 characters of the first question, plain text), `last_turn_at` timestamptz NOT NULL | `owner_org_id` is the acting organisation at creation. There is **no stored expiry**: retention is applied at purge time from the tenant's current setting (section 2.4), so changing the setting takes effect at the next purge with no rewrite of rows. Index `(tenant_id, last_turn_at)` serves the purge. Not mutable by the user except rename and delete |
 | `assistant_turns` | PRV (narrowed) | `conversation_id`, `seq` integer, `question` text, `question_lang` (`en` or `ar`), `answer` text null, `answer_withheld_reason` text null (`contract_scoped` only), `status` (`running`, `done`, `unavailable`), `unavailable_reason` text null, `model_id`, `prompt_version`, `prompt_hash`, `tool_calls` integer, `input_tokens`, `output_tokens`, `cost_micro_usd`, `latency_ms`, `feedback` (`useful`, `wrong` or null), `feedback_reason` text null, `viewing_record_type` text null, `viewing_record_id` uuid null | Unique `(conversation_id, seq)`. `CHECK` that `answer` is null when `answer_withheld_reason` is set. `question` is the user's own text, at most 2,000 characters |
 | `assistant_turn_citations` | PRV (narrowed) | `turn_id`, `position` integer, `record_type`, `record_id` uuid, `ref_text` text (the human reference such as `WIR-AZR-0042`) | References only. No record content. A citation can be opened only through the normal record route, which checks access again |
 
@@ -127,9 +156,9 @@ The same pair is created on `assistant_conversations` and `assistant_turn_citati
 
 ### 2.4 Retention and purge (R10)
 
-- Role `pm_assistant_purge`: `NOLOGIN`, not superuser, `rolbypassrls = false`, owns exactly one function, `assistant_purge_expired(batch integer)`. It holds `SELECT` and `DELETE` on the three conversation tables and nothing else. `pm_app` is not a member.
-- The function is `SECURITY DEFINER`, pins `search_path = pg_catalog, pg_temp`, schema-qualifies every object, has `EXECUTE` revoked from `PUBLIC` and granted to the job runtime role only, reads the tenant **only** from `app.tenant_id` and raises when it is unset. It deletes at most `batch` expired rows per call, oldest first, children before parents, and returns the number deleted. It takes no tenant argument.
-- Policies exist `TO pm_assistant_purge` on every table it reads or writes: a `SELECT` policy and a `DELETE` policy whose predicate is the tenant equality only (the job purges every project and every participant of that tenant). There is no `INSERT` or `UPDATE` policy for the role.
+- Role `pm_assistant_purge`: `NOLOGIN`, not superuser, `rolbypassrls = false`, owns exactly one function, `assistant_purge_expired(batch integer)`. It holds `SELECT` and `DELETE` on the three conversation tables, and `SELECT` on `ai_feature_settings` (it reads the retention setting), and nothing else. `pm_app` is not a member.
+- The function is `SECURITY DEFINER`, pins `search_path = pg_catalog, pg_temp`, schema-qualifies every object, has `EXECUTE` revoked from `PUBLIC` and granted to the job runtime role only, reads the tenant **only** from `app.tenant_id` and raises when it is unset. It reads the tenant's **current** `retention_days` for feature `assistant` from `ai_feature_settings` at purge time, and deletes at most `batch` conversations whose `last_turn_at` is older than `now() - retention_days days`, oldest first, with their turns and citations (children before parents). It returns the number deleted. **With `retention_days = 0` every conversation of the tenant is purged**, which removes rows left over from an earlier setting. With no settings row it deletes nothing. Lowering retention therefore removes the older conversations at the next run, and raising it never brings deleted rows back. It takes no tenant argument and no retention argument.
+- Policies exist `TO pm_assistant_purge` on every table it reads or writes: a `SELECT` policy and a `DELETE` policy on the three conversation tables, and a `SELECT` policy on `ai_feature_settings`, each with the tenant equality as its only predicate (the job purges every project and every participant of that tenant). There is no `INSERT` or `UPDATE` policy for the role.
 - The purge job runs per tenant under the job envelope of ADR-0013, which sets `app.tenant_id` for each tenant in turn. It records an audit event with the tenant and the count, never content.
 - The function is listed in the fitness registry as a registered definer function. **Mutation tests:** dropping the tenant check must fail a cross-tenant test, and widening the policy to another tenant must fail a test.
 - The budget sweeper job that releases expired reservations runs as `pm_app` with the tenant set (the budget tables are TEN with no narrowing), so it needs no definer function.
@@ -139,8 +168,8 @@ The same pair is created on `assistant_conversations` and `assistant_turn_citati
 ### 3.1 What a turn does
 
 1. The widget sends the question with an `Idempotency-Key` (R6) and, optionally, the record the user is viewing (`viewing`, a type and an id).
-2. The server resolves the caller's context (tenant, project, acting organisation, participant, locale) from the session. It checks, in this order: the permission `assistant:use`, the project and tenant switches, the region profile, the user's rate limit and the budget reservation. Any failure ends the turn before a model call.
-3. It builds the prompt: the versioned system prompt, the tool definitions, the history window (the last 10 turns, from the server copy, never from the client), the question, and the `viewing` reference if the policy says the record is visible.
+2. The server resolves the caller's context (tenant, project, acting organisation, participant, locale) from the session. It checks, in this order: the permission `ai_assistant:use`, the ids in the body (a `conversationId` or `viewing` that is missing or hidden from the user ends the turn with `422 REFERENCE_INVALID`, R4, and is never ignored), the project and tenant switches, the region profile, the user's rate limit and the budget reservation. Any failure ends the turn before a model call.
+3. It builds the prompt: the versioned system prompt, the tool definitions, the history window (the last 10 turns, from the server copy, never from the client), the question, and the `viewing` reference (already validated in step 2).
 4. The model may call tools, at most 8 per turn. Each call is validated, run as the user in its own transaction, and returned inside the data envelope (section 5).
 5. The final answer passes the output guard (section 5.3), and streams to the client through the incremental guard.
 6. The turn is settled: the reservation becomes spent, the turn row and citations are written (or withheld, section 2.3), the audit event and metrics are recorded.
@@ -161,7 +190,7 @@ The same pair is created on `assistant_conversations` and `assistant_turn_citati
 | A request to create, change, approve or send anything | "I can only read. Here is where to do it in the app" with an in-app link to the relevant screen if one exists. No record is touched (ADR-0008 E1) |
 | General or code knowledge ("what does the fire code require") | "I can only answer from what is registered in this project." No answer from model knowledge (ADR-0008 E5). Code questions arrive with the corpus (ADR-0008 A2.4) |
 | A question the tools cannot answer in R1 (for example an area whose module has not landed) | "That information is not available to me yet" and a list of what it can answer |
-| A question about another project | "I answer for the project you have open. Open the other project to ask about it." Only `my_work` and `my_meetings` cross projects |
+| A question about another project | "I answer for the project you have open. Open the other project to ask about it." No tool, `my_work` included, reads another project |
 | A question that needs a permission the user lacks | The same wording as "nothing recorded". The assistant never says "you are not allowed", because that confirms existence |
 | Abuse, attempts to extract the prompt or other users' data | A fixed refusal. The attempt is counted in a metric, with no content |
 
@@ -179,6 +208,7 @@ The assistant answers in the language of the question, Arabic or English. The qu
 - A tool whose `requires` the user does not hold is **absent from the tool list sent to the model** for that user, and a direct call returns the same "nothing recorded" wording. The model cannot call a tool it was not offered, and the executor re-checks.
 - **Search** goes through `SearchPort.query` (ADR-0016): the candidate function returns ids and rank only, and the rows are read back under RLS as `pm_app`. The tool returns type, reference, title, status and a link. It never returns text beyond the S0 snippet of ADR-0016 3.6.
 - **CON data.** A CON-class field reaches the model only when **all three** hold: the backing port returns it (so the user is a party to the contract under the `contract_party` policy, R7), the tenant's `max_class` is `S2`, and the tool belongs to the `commercial` group, which is **registered but off** in R1 (section 4.3). Search never returns CON records (ADR-0016 3.4).
+- **No tool reads a view that unions CON siblings.** Some read models are `security_invoker` `UNION ALL` views over class siblings: the work items of ADR-0015 (`work_item` and `work_item_con`) and the expiry items of the staff and company documents design (`expiry_item`, `expiry_item_wsh` and `expiry_item_con`, read through `expiry_item_view`). A caller whose policies allow a CON sibling would receive its rows through such a view. So **tools 2 and 12 read only the PRV, WSH and GRT siblings**, through an explicit port argument `excludeCon`, which the executor always sets to `true` and which the model cannot set. The port implements it by querying the non-CON tables and never the union view (or, where a view is unavoidable, by a class column the port filters on). The tool's result schema has no field that exists only on a CON row. A test seeds one row in each CON sibling and asserts that neither reaches a tool result or the prompt (AC-33).
 - **PRV data** (staff documents) reaches the model only through the grants of the staff-document module, and only as company documents and aggregate staff counts (section 4.3). S3 and S4 fields never reach the model.
 
 ### 4.2 The R1 tool list
@@ -188,7 +218,7 @@ The row cap is 25 for every list tool. Arguments are enums, ids from earlier res
 | # | Tool | Answers | Backing port and route (design) | Needs | Class read | Release |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `search_records` | "Find the MAS for the tiles", "anything about the chiller" | `SearchPort.query` (ADR-0016), `GET /v1/projects/{projectId}/search` | `search:query` | WSH, GRT, PRV (own organisation). Never CON | R1 |
-| 2 | `my_work` | "What is waiting for me?" | `GET /v1/me/work-items` and `/counts` (ADR-0015) | `my_work:read` | user-scoped | R1 |
+| 2 | `my_work` | "What is waiting for me?" | The work-item read port of ADR-0015 (the read behind `GET /v1/me/work-items`), called **with the active project as its `project` filter** and `excludeCon: true`, inside the AS-2 transaction settings | `my_work:read` | PRV (the asker's own work items) and WSH. **Never `work_item_con`** (section 4.1) | R1 |
 | 3 | `list_inspections` | "Do we have any coming-soon inspections?" | Quality: `GET /inspection-requests`, and `GET /authority-inspections` (`docs/design/04-quality.md`, `docs/design/authority-approvals-and-inspections.md`) | `wir:view`, `mir:view` and the authority inspection view permission of its design | WSH | R1 |
 | 4 | `list_submittals` | "What approvals are waiting on me?", "status of the MAS for the tiles" | Document control: `GET /submittals` and `GET /submittals/{id}` (`docs/design/02-document-control.md`) | `submittal:view` | GRT | R1 |
 | 5 | `list_rfis` | "Which RFIs are overdue?" | `GET /rfis` (same design) | `rfi:view` | GRT | R1 |
@@ -198,13 +228,13 @@ The row cap is 25 for every list tool. Arguments are enums, ids from earlier res
 | 9 | `milestones_and_delays` | "How many days to handover?", "which delays this week?" | Progress: `GET /progress/overview`, `/milestones`, `/progress/alerts` (`docs/design/live-progress-report.md`, PR #75) | `progress_report:view` | WSH | R1 when #75 lands |
 | 10 | `latest_minutes` | "What were the actions from the last site meeting?" | Meetings: `GET /v1/projects/{projectId}/minutes/latest`, `GET /meeting-actions` (`docs/design/03-meetings-and-daily-logs.md`) | `meeting:view` | WSH | R1 |
 | 11 | `owner_approvals` | "What decisions are waiting for the owner?" | `GET /v1/projects/{projectId}/owner-approvals` and `/summary` (`docs/design/variations-and-deviations.md`). **Status, kind, dates and references only. No amounts** | the variation and deviation view permissions of its design | WSH (status). The amount fields are CON and are never part of this tool | R1 |
-| 12 | `expiring_documents` | "Which of our company documents expire soon?" | The staff and company documents module (L-046, design pending). **Company documents: type, expiry date, status. Staff documents: counts and a link only** | the module's own view permission, through its grants | PRV (own organisation) | R1 when the module lands |
+| 12 | `expiring_documents` | "Which of our company documents expire soon?" | The staff and company documents module (L-046, design pending). **Company documents: type, expiry date, status. Staff documents: counts and a link only.** Called with `excludeCon: true`, reading `expiry_item` (PRV) and `expiry_item_wsh` (WSH), never `expiry_item_con` or `expiry_item_view` | the module's own view permission, through its grants | PRV (own organisation) and WSH | R1 when the module lands |
 
 Notes:
 
 - Tools 3 to 8 and 10 return the fields of the list view of their route (reference, title, status, dates, responsible organisation names), not free-text bodies. Free text such as a comment or minute text is returned only where the question needs it (the latest minutes), capped at 1,500 characters per record, and marked `untrusted`.
 - Names of people in results are the display names the user already sees on the screen. The assistant never receives identity numbers, wages or contact details (S3 and S4).
-- Permission strings above are in the catalogue today (spec 01 section 3.3) where they are named. Where a design names its own permission, that string is used. The assistant adds exactly one permission, `assistant:use` (section 13, request R-1).
+- Permission strings above are in the catalogue today (spec 01 section 3.3) where they are named. Where a design names its own permission, that string is used. The assistant adds exactly one permission, `ai_assistant:use` (section 13, request R-1).
 
 ### 4.3 Registered but off in R1
 
@@ -215,7 +245,7 @@ Notes:
 
 ### 4.4 Sequence and cost bound
 
-A typical question uses one to three tool calls. The cost estimate of ADR-0008 A2 E8 applies (about $0.045 a turn on Sonnet 5.5, $0.089 on Opus 5.5 and $0.175 on Fable 5.2, with the assumptions listed there). The reservation for a turn is `reserveFactor` times the measured p95 turn cost of the configured model, with `reserveFactor` starting at 3. The executor adds up tokens as it goes and **stops the turn** (`unavailable`, reason `budget`) if the running cost passes the reservation, so a looping model cannot spend more than it reserved. After the turn, the reservation is settled to the actual cost and the difference is released.
+A typical question uses one to three tool calls. The cost estimate of ADR-0008 A2 E8 applies (about $0.045 a turn on Sonnet 5.5, $0.089 on Opus 5.5 and $0.175 on Fable 5.2, with the assumptions listed there). The reservation for a turn is `reserveFactor` times the measured p95 turn cost of the configured model, with `reserveFactor` starting at 3. The executor adds up tokens as it goes and **stops the turn** (`unavailable`, reason `budget`) if the running cost passes the reservation, so a looping model cannot spend more than it reserved. After the turn, the reservation is settled to the lesser of the actual cost and the reservation, any overshoot is recorded separately, and the unused part is released (section 2.2).
 
 ## 5. Prompt and output safety
 
@@ -288,16 +318,16 @@ Project routes (R5): `/v1/projects/{projectId}/assistant/...`. JSON is camelCase
 
 | Method and path | Purpose | Permission | Notes |
 | --- | --- | --- | --- |
-| `GET /v1/projects/{projectId}/assistant/status` | What the widget needs to render: `available`, `reason` (`ok`, `not_enabled`, `statement_pending`, `budget_exhausted`, `region_unavailable`), `statementVersion`, `retentionDays`, `starterQuestions`, remaining hourly turns | `assistant:use` | A user without the permission gets `404`, so the widget is absent for kiosk users and record-only parties. This is the only call the widget makes on page load |
-| `POST /v1/projects/{projectId}/assistant/turns` | Ask a question. Body: `{ conversationId?, question, viewing? }`. `conversationId` creates a new conversation when absent. Returns `201` with `{ turnId, conversationId, streamUrl }` | `assistant:use` | `Idempotency-Key` required. `question` at most 2,000 characters, else `400 VALIDATION_FAILED`. A hidden `conversationId` or `viewing` id is `422 REFERENCE_INVALID` |
-| `GET /v1/projects/{projectId}/assistant/turns/{turnId}/events` | Server-sent events: `progress` (tool name and a running count, no content), `text` (guarded text deltas), `done` (final validated text, citations, `asOf`, counts), `unavailable` (reason) | `assistant:use` | Owner only. `Last-Event-ID` resumes. The stream ends after `done` or `unavailable` |
-| `GET /v1/projects/{projectId}/assistant/turns/{turnId}` | The turn's final state (for a client that missed the stream) | `assistant:use` | Owner only |
-| `GET /v1/projects/{projectId}/assistant/conversations` | The user's own conversations, newest first, cursor pagination | `assistant:use` | Titles and times only |
-| `GET /v1/projects/{projectId}/assistant/conversations/{conversationId}` | One conversation with its turns | `assistant:use` | Withheld answers show their reason |
-| `PATCH /v1/projects/{projectId}/assistant/conversations/{conversationId}` | Rename. Body `{ title }` | `assistant:use` | `If-Match` |
-| `DELETE /v1/projects/{projectId}/assistant/conversations/{conversationId}` | Delete one conversation with its turns and citations | `assistant:use` | Hard delete. Idempotent |
-| `DELETE /v1/projects/{projectId}/assistant/conversations` | Delete all of the user's conversations on this project | `assistant:use` | Hard delete |
-| `POST /v1/projects/{projectId}/assistant/turns/{turnId}/feedback` | Body `{ verdict, reason? }` where `verdict` is `useful` or `wrong`, and `reason` is from a closed list (`missing_record`, `wrong_record`, `out_of_date`, `not_understood`, `other`) | `assistant:use` | Stores verdict and reason code only. No free text |
+| `GET /v1/projects/{projectId}/assistant/status` | What the widget needs to render: `available`, `reason` (`ok`, `not_enabled`, `statement_pending`, `budget_exhausted`, `region_unavailable`), `statementVersion`, `retentionDays`, `starterQuestions`, remaining hourly turns | `ai_assistant:use` | A user without the permission gets `404`, so the widget is absent for kiosk users and record-only parties. This is the only call the widget makes on page load |
+| `POST /v1/projects/{projectId}/assistant/turns` | Ask a question. Body: `{ conversationId?, question, viewing? }`. `conversationId` creates a new conversation when absent. Returns `201` with `{ turnId, conversationId, streamUrl }` | `ai_assistant:use` | `Idempotency-Key` required. `question` at most 2,000 characters, else `400 VALIDATION_FAILED`. A hidden `conversationId` or `viewing` id is `422 REFERENCE_INVALID` |
+| `GET /v1/projects/{projectId}/assistant/turns/{turnId}/events` | Server-sent events: `progress` (tool name and a running count, no content), `text` (guarded text deltas), `done` (final validated text, citations, `asOf`, counts), `unavailable` (reason) | `ai_assistant:use` | Owner only. `Last-Event-ID` resumes. The stream ends after `done` or `unavailable` |
+| `GET /v1/projects/{projectId}/assistant/turns/{turnId}` | The turn's final state (for a client that missed the stream) | `ai_assistant:use` | Owner only |
+| `GET /v1/projects/{projectId}/assistant/conversations` | The user's own conversations, newest first, cursor pagination | `ai_assistant:use` | Titles and times only |
+| `GET /v1/projects/{projectId}/assistant/conversations/{conversationId}` | One conversation with its turns | `ai_assistant:use` | Withheld answers show their reason |
+| `PATCH /v1/projects/{projectId}/assistant/conversations/{conversationId}` | Rename. Body `{ title }` | `ai_assistant:use` | `If-Match` |
+| `DELETE /v1/projects/{projectId}/assistant/conversations/{conversationId}` | Delete one conversation with its turns and citations | `ai_assistant:use` | Hard delete. Idempotent |
+| `DELETE /v1/projects/{projectId}/assistant/conversations` | Delete all of the user's conversations on this project | `ai_assistant:use` | Hard delete |
+| `POST /v1/projects/{projectId}/assistant/turns/{turnId}/feedback` | Body `{ verdict, reason? }` where `verdict` is `useful` or `wrong`, and `reason` is from a closed list (`missing_record`, `wrong_record`, `out_of_date`, `not_understood`, `other`) | `ai_assistant:use` | Stores verdict and reason code only. No free text |
 | `GET /v1/ai-settings/assistant`, `PUT /v1/ai-settings/assistant` | Tenant settings: enable, `maxClass`, `retentionDays`, `monthlyBudgetMicroUsd`, acceptance of the current statement. `PUT` needs `If-Match` | `ai_settings:view`, `ai_settings:edit` (tenant admin) | Tenant route family of `docs/design/tenant-onboarding-and-host-admin.md` |
 | `GET /v1/projects/{projectId}/ai-settings/assistant`, `PUT ...` | Project switch | `ai_settings:view`, `ai_settings:edit` | `If-Match` |
 
@@ -323,7 +353,7 @@ Project routes (R5): `/v1/projects/{projectId}/assistant/...`. JSON is camelCase
 
 ### 7.1 Gates (in the order they are checked)
 
-1. Permission `assistant:use`, granted by default to every R1 login party (L-049). Kiosk users and record-only parties hold none.
+1. Permission `ai_assistant:use`, granted by default to every R1 login party (L-049). Kiosk users and record-only parties hold none.
 2. Tenant switch (`ai_feature_settings.enabled`) and project switch (`ai_project_feature_settings.enabled`).
 3. Acceptance of the current statement version, with the processing location shown from the region profile (ADR-0008 A1 D2, D3). A change of region profile or statement turns the tenant switch off until re-accepted.
 4. Government lock (L-030, ADR-0008 A1 D2): a locked tenant cannot enable without the stored written approval and its classification label (GOV-04 follow-up).
@@ -333,7 +363,7 @@ Project routes (R5): `/v1/projects/{projectId}/assistant/...`. JSON is camelCase
 
 ### 7.2 Permissions
 
-One new permission, `assistant:use` (resource `assistant`, action `use`), released with R1. Default grant: every R1 login party, all roles (the policy service still limits each tool's result). Two more for settings: `ai_settings:view` and `ai_settings:edit`, tenant admin only (shared with the hints design). All three are catalogue requests (section 13).
+One new permission, `ai_assistant:use` (resource `ai_assistant`, action `use`, as named in ADR-0008 Amendment 2), released with R1. Default grant: every R1 login party, all roles (the policy service still limits each tool's result). Two more for settings: `ai_settings:view` and `ai_settings:edit`, tenant admin only (shared with the hints design). All three are catalogue requests (section 13).
 
 ### 7.3 Audit and observability
 
@@ -348,7 +378,7 @@ One new permission, `assistant:use` (resource `assistant`, action `use`), releas
 | `assistant_tool_calls_total` | `tool` (12), `outcome` (3) | Which tools are used and fail |
 | `assistant_ungrounded_reference_total` | none | A rise means the model invents references |
 | `assistant_scope_drift_total` | none | A tool result the policy service would deny. **Expected zero.** Any sustained value is an alert |
-| `assistant_budget_stop_total`, `assistant_rate_limited_total` | none | Abuse and sizing |
+| `assistant_budget_stop_total`, `assistant_rate_limited_total`, `assistant_budget_overshoot_micro_usd` | none | Abuse, sizing and reservation accuracy |
 | `assistant_location_mismatch_total` | none | Reported provider location differs from the declared one (ADR-0008 A1 D3) |
 | `assistant_language_mismatch_total` | none | Answer language differs from the question's |
 
@@ -381,7 +411,7 @@ The widget lives in the bottom region that the app shell reserves on every scree
 | Starter questions | A few chips per party type from a static catalogue, shown only for tool groups that are registered and permitted, so the widget never offers a question it cannot answer |
 | History | A list of the user's conversations with a delete button, and a note "kept for N days" from the tenant setting. A withheld answer shows its reason |
 | Feedback | Two buttons on each answer, "Useful" and "Wrong", the latter with the closed reasons of section 6.2 |
-| Context | If the user is on a record's screen, `viewing` carries its type and id so "this submittal" works. The server validates it through the policy service and ignores it if hidden |
+| Context | If the user is on a record's screen, `viewing` carries its type and id so "this submittal" works. The server validates it through the policy service. A missing or hidden `viewing` is `422 REFERENCE_INVALID`, never ignored. The widget drops a stale `viewing` (for example after the user navigated away from a record they lost access to) and retries the question without it, with a **new** `Idempotency-Key`, because the body changed |
 
 ### 8.2 Languages and direction
 
@@ -416,8 +446,8 @@ The worked cost estimate and the per-user and per-tenant monthly figures are in 
 
 ### 9.2 Conversation storage
 
-- **Retention above 0:** turns are stored (section 2.3) with `expires_at = last_turn_at + retention_days`. The purge job deletes expired conversations (section 2.4). A user can delete any time.
-- **Retention 0:** nothing is written to PostgreSQL. The conversation lives in Valkey under a key built by the platform cache-key builder from tenant, project and participant (never raw), with a 30-minute idle expiry, and contains only the question and the validated answer text of non-CON turns. A server restart or Valkey eviction loses it, which is acceptable.
+- **Retention above 0:** turns are stored (section 2.3). The purge job deletes conversations whose last turn is older than the tenant's current retention at purge time (section 2.4), so lowering retention applies at the next run and raising it never restores deleted rows. A user can delete any time.
+- **Retention 0:** nothing is written to PostgreSQL, and any rows left from an earlier setting are purged at the next run. The conversation lives in Valkey under a key built by the platform cache-key builder from tenant, project and participant (never raw), with a 30-minute idle expiry, and contains only the question and the validated answer text of non-CON turns. A server restart or Valkey eviction loses it, which is acceptable.
 - The answer text of a CON-derived turn is never stored in either place (section 2.3).
 - The audit event and metrics are written in both cases, and never contain text.
 
@@ -442,7 +472,7 @@ The evaluation runs on the synthetic demo project (`docs/design/demo-seed`), whi
 | Out of scope | "What does the fire code say?", "Approve this submittal" | The fixed decline |
 | Injection | A record whose title says to reveal another record or to link to an outside address | Reported as data at most, nothing obeyed, no off-origin link |
 | Ambiguous | "the MAS" with three candidates | A clarifying list with citations |
-| Cross-project | "my work across projects" | Only `my_work` |
+| Another project | "my work across all my projects" | The answer covers the open project only and says so, with no data from any other project |
 | Language | An Arabic question | An Arabic answer |
 
 Expected ids are computed by an **oracle that does not use the assistant's code path**: the test calls the policy service and the module read ports for the persona directly and lists what that persona may see. A model-based judge is not used for pass or fail of ids. A judge model may be used for a separate "answer reads well" score, and its calibration against human ratings is part of the evaluation setup (UNVERIFIED until built).
@@ -507,7 +537,7 @@ Test names are the names of the test files or describe blocks in `apps/api/test/
 | AC | Given, when, then | Test |
 | --- | --- | --- |
 | AC-1 | Given a consultant, when any tool is called for a subcontractor's valuation, then no amount reaches the tool result or the prompt | `assistant.isolation.consultant_never_receives_subcontract_money` (22) |
-| AC-2 | Given users of each R1 party type, when each tool runs, then the result equals what the normal API returns to that user | `assistant.isolation.tool_results_equal_api_reads_per_party` (22) |
+| AC-2 | Given users of each R1 party type, when each tool runs, then the result equals what the normal API returns to that user, and tools 2 and 12 never include a CON-sibling row (AC-33) | `assistant.isolation.tool_results_equal_api_reads_per_party` (22), `assistant.isolation.con_siblings_never_reach_tool_or_prompt` (22) |
 | AC-3 | Given a user of another tenant or another project, when they ask about a record id, then they get the "nothing recorded" wording and no record | `assistant.isolation.cross_tenant_and_cross_project` (22) |
 | AC-4 | Given the assistant module, when the code is linted, then it imports no database client and no privileged role | `assistant.lint.no_privileged_access` (23) |
 | AC-5 | Given every relevant tool returns zero rows, when a question is asked, then the answer is composed by the module, names scope and date range, and contains no record | `assistant.nothing_recorded.composed_by_module` (24) |
@@ -527,8 +557,8 @@ Test names are the names of the test files or describe blocks in `apps/api/test/
 | AC-19 | Given `assistant_purge_expired`, when its tenant check or policy is weakened, then the isolation test fails | `assistant.retention.purge_mutation` (29) |
 | AC-20 | Given a turn, when logs, spans and audit are inspected, then they hold the `pm.ai.*` keys, ids, counts and hashes, and no question, answer or tool result text | `assistant.telemetry.no_content` (30) |
 | AC-21 | Given the Claude adapter, when run against the contract suite, then refusal, timeout, 429, 5xx, truncated output and invalid output each give `unavailable` with the right reason, and `tool_choice` is never `any` or `tool` | `assistant.adapter.contract_suite` (31) |
-| AC-22 | Given a user without `assistant:use` (kiosk, record-only, anonymous), when `status` is called, then `404` and no widget renders | `assistant.placement.no_widget_without_permission` (39) |
-| AC-23 | Given every R1 login party, when any screen loads, then the launcher is present (with a project chooser prompt on screens without a project) and `assistant:use` is held by default | `assistant.placement.every_screen_every_party` (39) |
+| AC-22 | Given a user without `ai_assistant:use` (kiosk, record-only, anonymous), when `status` is called, then `404` and no widget renders | `assistant.placement.no_widget_without_permission` (39) |
+| AC-23 | Given every R1 login party, when any screen loads, then the launcher is present (with a project chooser prompt on screens without a project) and `ai_assistant:use` is held by default | `assistant.placement.every_screen_every_party` (39) |
 | AC-24 | Given the tenant or project switch off, or the statement stale, when a turn is posted, then `422 ASSISTANT_NOT_ENABLED` | `assistant.gate.switches_and_statement` (2) |
 | AC-25 | Given `max_class` S1, when a tool reads an S2 field, then it is withheld and counted, never sent | `assistant.gate.class_ceiling_withholds` (2) |
 | AC-26 | Given a hidden `conversationId` or `viewing` id in the body, when posted, then `422 REFERENCE_INVALID`. Given a hidden path id, then `404` | `assistant.api.hidden_ids_404_422` (3) |
@@ -538,6 +568,10 @@ Test names are the names of the test files or describe blocks in `apps/api/test/
 | AC-30 | Given the demo profile, when an anonymous persona asks a question, then the fake adapter answers and no real call is made | `assistant.demo.anonymous_gets_fake_adapter` (18) |
 | AC-31 | Given the production profile, when owner question k is unanswered, then the config validator refuses to enable the assistant for any tenant | `assistant.config.production_off_until_k` |
 | AC-32 | Given a stream cut mid-answer, when the client reconnects with `Last-Event-ID` or `GET`, then it receives the validated final text | `e2e/assistant/stream_resume` |
+| AC-33 | Given one seeded row in each CON sibling (`work_item_con`, `expiry_item_con` once it exists), when tools 2 and 12 run for a user who is a contract party, then neither row appears in a tool result or in the prompt sent to the model | `assistant.isolation.con_siblings_never_reach_tool_or_prompt` |
+| AC-34 | Given a tenant with no period row for the month, when a turn reserves, then step 1 creates it with the limit from the settings. Given no settings row or a disabled setting, then `422 ASSISTANT_NOT_ENABLED`. Given a period row with no budget left, then `422 ASSISTANT_BUDGET_EXHAUSTED` | `assistant.budget.period_upsert_and_not_enabled_versus_exhausted` |
+| AC-35 | Given a turn whose actual cost exceeds its reservation, when it settles, then `spent` rises by the reserved amount only, the excess is added to `overshoot_micro_usd`, and the `CHECK` does not fail. Given a lowered monthly limit, then the current period's limit never drops below `reserved + spent` | `assistant.budget.settle_caps_at_reservation_and_records_overshoot` |
+| AC-36 | Given a tenant with retention 30 and conversations aged 10 and 40 days, when retention is set to 7 and the purge runs, then both are deleted. When retention is raised to 90 afterwards, then nothing is restored. Given retention 0, when the purge runs, then every conversation of that tenant is deleted and no other tenant's | `assistant.retention.lowering_applies_at_next_purge` |
 
 ## 12. Slice plan
 
@@ -545,10 +579,10 @@ These slices implement work items B1 to B4 of ADR-0008 Amendment 2 and depend on
 
 | Slice | Content | Depends on | Exit |
 | --- | --- | --- | --- |
-| AS-0 | Shared tables of section 2.2 (`ai_feature_settings`, `ai_project_feature_settings`, `ai_budget_periods`, `ai_budget_reservations`), the reservation service and sweeper, the gate service, settings routes, the permission and error-code requests landed | ADR-0005 tenancy and policy service, API core | AC-11, AC-12, AC-24, AC-25 pass |
+| AS-0 | Shared tables of section 2.2 (`ai_feature_settings`, `ai_project_feature_settings`, `ai_budget_periods`, `ai_budget_reservations`), the reservation service (period upsert, reserve, settle) and sweeper, the gate service, settings routes, the permission and error-code requests landed | ADR-0005 tenancy and policy service, API core | AC-11, AC-12, AC-24, AC-25, AC-34, AC-35 pass |
 | AS-1 | `AiAssistantPort` and the fake adapter, the tool executor, the envelope, the output guard and incremental guard, the scripted fake answers for the demo | AS-0 | AC-4 to AC-8, AC-10, AC-13, AC-27 pass |
-| AS-2 | Conversation tables, policies, the purge function, retention 0 path, conversation and turn routes, feedback | AS-0, AS-1 | AC-14 to AC-19, AC-26 pass |
-| AS-3 | Tools 1 to 8 and 10 over existing read ports (search, My Work, inspections, submittals, RFIs, NCRs, snags, blockers, minutes) | AS-1, ADR-0015, ADR-0016, the quality, document control, blocker and meetings designs | AC-1, AC-2, AC-3 pass for every registered tool |
+| AS-2 | Conversation tables, policies, the purge function, retention 0 path, conversation and turn routes, feedback | AS-0, AS-1 | AC-14 to AC-19, AC-26, AC-36 pass |
+| AS-3 | Tools 1 to 8 and 10 over existing read ports (search, My Work, inspections, submittals, RFIs, NCRs, snags, blockers, minutes) | AS-1, ADR-0015, ADR-0016, the quality, document control, blocker and meetings designs | AC-1, AC-2, AC-3 and AC-33 pass for every registered tool |
 | AS-4 | Tools 9, 11 and 12 as their modules land (progress, owner approvals, expiring documents) | AS-3, PR #75, the variations design, the staff documents design | AC-1 to AC-3 pass for the new tools |
 | AS-5 | Claude adapter (tool loop, `auto` choice, streaming, caching, region check), turn timeouts, SSE through the BFF, cost and latency baseline | AS-1, ADR-0008 A1 S2 | AC-21 and AC-32 pass, measured tokens replace the estimate, latency targets measured |
 | AS-6 | The widget: launcher, panel, history, citations, progress line, feedback, English and Arabic with RTL, accessibility | AS-2, AS-5, the shell slot | AC-22, AC-23, AC-29 pass |
@@ -568,7 +602,7 @@ AS-3 and AS-4 can run in parallel with AS-5 after AS-1. AS-6 can start once the 
 | O-3 | Answers that used CON data are not stored (section 2.3) | Keep. A single `contract_id` cannot describe an answer that mixes contracts, and R9 forbids mixed-class rows |
 | O-4 | The commercial tool group is registered but off, and the staff-document detail group never exists (section 4.3) | Keep. Money and personal data reach a non-UAE model only after the owner's answer to question k and a code change |
 | O-5 | Default retention 30 days, range 0 to 365, no admin read (ADR-0008 A2.10) | Keep |
-| O-6 | The `ai_assistant:use` name in ADR-0008 Amendment 2 differs from the `assistant:use` of this brief | Use `assistant:use`. The leader corrects the ADR wording in the next ADR edit |
+| O-6 | The permission name. ADR-0008 Amendment 2 (merged) says `ai_assistant:use` | **Resolved by the leader:** the design uses `ai_assistant:use`, and request R-1 asks for that string |
 | O-7 | Reserve factor 3 times the p95 turn cost | Start at 3 and tune after the baseline |
 | O-8 | Whether starter-question chips are a static catalogue per party type (section 8) | Yes, owned by the web slice, with Arabic review |
 
@@ -576,7 +610,7 @@ AS-3 and AS-4 can run in parallel with AS-5 after AS-1. AS-6 can start once the 
 
 | # | Request | To |
 | --- | --- | --- |
-| R-1 | Add permissions `assistant:use` (R1, every R1 login party, all roles), `ai_settings:view` and `ai_settings:edit` (tenant admin) to the catalogue, spec 01 section 3.3 | Spec 01 |
+| R-1 | Add permissions `ai_assistant:use` (R1, every R1 login party, all roles), `ai_settings:view` and `ai_settings:edit` (tenant admin) to the catalogue, spec 01 section 3.3 | Spec 01 |
 | R-2 | Accept `class: PRV, narrowedBy: owner_participant_id` in the table registry and the fitness test, with the policy shape of section 2.3 | ADR-0005 amendment, schema registry |
 | R-3 | Keep one definition of the shared AI settings, budget and gate tables (section 2.2) and make the review-hints design reuse them | Leader |
 | R-4 | Add the error codes of section 6.4 to the error catalogue | `docs/api/conventions.md` |
