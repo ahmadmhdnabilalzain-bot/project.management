@@ -1,7 +1,9 @@
 export { decide } from './decide.js';
 export {
   BASELINE_PERMISSIONS,
+  PARTY_CEILING_RESOURCES,
   PARTY_CEILINGS,
+  PERMISSION_SCOPES,
   PERMISSIONS,
   type Permission,
 } from './generated/catalogue.js';
@@ -19,5 +21,6 @@ export {
   type Sensitivity,
   type WorkflowContext,
 } from './model.js';
+export { requiresParentWriteAction } from './parent-rule.js';
 export { validateAssignment } from './validate.js';
 export type { AbacCode, RoleDefinition, RoleParty } from './types.js';

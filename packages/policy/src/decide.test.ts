@@ -98,7 +98,7 @@ describe('decide: RBAC and visibility mapping (D-04)', () => {
 describe('decide: party role (ABAC)', () => {
   it('denies a contractor role held by a consultant organisation', () => {
     const p = principal([assignment('site_engineer')], 'consultant');
-    expect(run(p, 'rfi:create')).toMatchObject({ reason: ReasonCode.PartyRoleMismatch });
+    expect(run(p, 'submittal:view')).toMatchObject({ reason: ReasonCode.PartyRoleMismatch });
   });
 
   it('accepts either listed party of a two-party role', () => {

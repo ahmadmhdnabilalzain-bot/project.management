@@ -165,6 +165,44 @@ def parse_catalogue_order(text: str) -> list[str]:
     return ordered
 
 
+ACTION_MARK_RE = re.compile(r"`([a-z][a-z0-9_]*)`(?:\s*\(([^`)]*)\))?")
+
+
+def scope_mark(annotation: str | None) -> str | None:
+    """Map a catalogue annotation to a scope kind: (T), (G), (T and project), (T, or project ...)."""
+    if annotation is None:
+        return None
+    note = annotation.strip()
+    if note == "T":
+        return "tenant"
+    if note == "G":
+        return "group"
+    if note.startswith("T and project") or note.startswith("T, or project"):
+        return "tenant_or_project"
+    return None
+
+
+def parse_scope_marks(text: str) -> dict[str, str]:
+    """Pairs whose catalogue cell carries a (T) or (G) scope mark. Unmarked pairs are project-scoped."""
+    lines = text.splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith(cpc.CATALOGUE_HEADING))
+    marks: dict[str, str] = {}
+    for line in lines[start + 1 :]:
+        if line.startswith(cpc.CATALOGUE_END_PREFIX) or (line.startswith("#") and not line.startswith("####")):
+            break
+        if not line.startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) < 2 or set(cells[0]) <= {"-", " "} or cells[0].lower() == "resource":
+            continue
+        for resource in cpc.CELL_TOKEN_RE.findall(cells[0]):
+            for action, annotation in ACTION_MARK_RE.findall(cells[1]):
+                mark = scope_mark(annotation or None)
+                if mark is not None:
+                    marks[f"{resource}:{action}"] = mark
+    return marks
+
+
 def parse_baseline(lines: list[str]) -> list[str]:
     block = section(lines, BASELINE_HEADING, (BASELINE_END_PREFIX,))
     pairs: list[str] = []
@@ -181,7 +219,7 @@ def parse_baseline(lines: list[str]) -> list[str]:
     return pairs
 
 
-def parse_party_ceilings(lines: list[str]) -> dict[str, list[str]]:
+def parse_party_ceilings(lines: list[str]) -> tuple[dict[str, list[str]], list[str]]:
     block = section(lines, PARTY_HEADING, (cpc.PARTY_END_PREFIX, "###"))
     rows = table_rows(block)
     if not rows:
@@ -196,15 +234,17 @@ def parse_party_ceilings(lines: list[str]) -> dict[str, list[str]]:
             f"party template header must name the four parties, got {header}"
         )
     ceilings: dict[str, list[str]] = {party: [] for party in PARTY_COLUMNS.values()}
+    covered: list[str] = []
     for number, cells in rows[1:]:
         resource_match = re.fullmatch(r"`([a-z][a-z0-9_]*)`", cells[0])
         if not resource_match or len(cells) != len(header):
             raise SpecError(f"line {number}: unreadable party template row")
+        covered.append(resource_match.group(1))
         for index, party in columns.items():
             for action in (a.strip() for a in cells[index].split(",")):
                 if action and action != "none":
                     ceilings[party].append(f"{resource_match.group(1)}:{action}")
-    return ceilings
+    return ceilings, covered
 
 
 def abbreviation_of(name: str) -> str | None:
@@ -335,7 +375,13 @@ def repr_ts(item: str) -> str:
     return f"'{item}'"
 
 
-def render_catalogue(pairs: list[str], baseline: list[str], ceilings: dict[str, list[str]]) -> str:
+def render_catalogue(
+    pairs: list[str],
+    baseline: list[str],
+    ceilings: dict[str, list[str]],
+    covered: list[str],
+    marks: dict[str, str],
+) -> str:
     out = [HEADER, "\n"]
     out.append("/** Every `resource:action` permission in the spec 01 section 3.3 catalogue. */\n")
     out.append(ts_list(pairs, "", "export const PERMISSIONS = ", " as const;"))
@@ -349,7 +395,17 @@ def render_catalogue(pairs: list[str], baseline: list[str], ceilings: dict[str, 
     out.append("} as const satisfies Record<\n")
     out.append("  'developer' | 'consultant' | 'contractor' | 'subcontractor',\n")
     out.append("  readonly string[]\n")
-    out.append(">;\n")
+    out.append(">;\n\n")
+    out.append("/** Resources that have a 3.4.1 row. Only these are subject to the party ceiling. */\n")
+    out.append(ts_list(covered, "", "export const PARTY_CEILING_RESOURCES: readonly string[] = ", ";"))
+    out.append("\n/** Spec 01 3.3 scope marks: (T) tenant, (T and project) either, (G) group. Unmarked = project. */\n")
+    out.append("export const PERMISSION_SCOPES: Readonly<\n")
+    out.append("  Partial<Record<Permission, 'tenant' | 'tenant_or_project' | 'group'>>\n")
+    out.append("> = {\n")
+    for pair in pairs:
+        if pair in marks:
+            out.append(f"  '{pair}': '{marks[pair]}',\n")
+    out.append("};\n")
     return "".join(out)
 
 
@@ -408,7 +464,8 @@ def generate(root: Path) -> dict[str, str]:
         raise SpecError(
             f"baseline permissions not in the catalogue: {', '.join(unknown_baseline)}"
         )
-    ceilings = parse_party_ceilings(lines)
+    ceilings, covered = parse_party_ceilings(lines)
+    marks = parse_scope_marks(text)
     for party, actions in ceilings.items():
         bad = [a for a in actions if a not in catalogue]
         if bad:
@@ -419,7 +476,7 @@ def generate(root: Path) -> dict[str, str]:
     apply_additions(lines, roles)
     resolve_aliases(roles)
     return {
-        str(OUT_DIR / CATALOGUE_OUT): render_catalogue(pairs, baseline, ceilings),
+        str(OUT_DIR / CATALOGUE_OUT): render_catalogue(pairs, baseline, ceilings, covered, marks),
         str(OUT_DIR / ROLES_OUT): render_roles(roles, baseline, catalogue),
     }
 

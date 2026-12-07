@@ -127,7 +127,7 @@ describe('review fix 3: only the party "any" is unrestricted', () => {
 
   it('a platform flag never widens a contractor role to another party', () => {
     const p = principal([assignment('site_engineer')], 'consultant', { platformStaff: true });
-    expect(run(p, 'rfi:create').reason).toBe(ReasonCode.PartyRoleMismatch);
+    expect(run(p, 'submittal:view').reason).toBe(ReasonCode.PartyRoleMismatch);
   });
 });
 

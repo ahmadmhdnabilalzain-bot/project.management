@@ -1,4 +1,10 @@
-import { PERMISSIONS, type Permission } from './generated/catalogue.js';
+import {
+  PARTY_CEILING_RESOURCES,
+  PARTY_CEILINGS,
+  PERMISSION_SCOPES,
+  PERMISSIONS,
+  type Permission,
+} from './generated/catalogue.js';
 import { ROLE_GRANTS } from './generated/role-grants.js';
 import {
   type DecideInput,
@@ -31,6 +37,9 @@ const EDIT_ACTIONS = new Set(['edit', 'delete']);
 /** Order matters: a later failure means the assignment got further, so it is the better explanation. */
 const STAGES = [
   ReasonCode.NoGrant,
+  ReasonCode.PartyCeiling,
+  ReasonCode.TenantScopeRequired,
+  ReasonCode.GroupScopeUnsupported,
   ReasonCode.OutOfScope,
   ReasonCode.PartyRoleMismatch,
   ReasonCode.OrgMismatch,
@@ -72,6 +81,29 @@ function visibilityPermission(permission: Permission): Permission | undefined {
 function scopeApplies(assignment: RoleAssignment, resource: ResourceContext): boolean {
   if (assignment.scope.level === 'tenant') return true;
   return resource.projectId !== undefined && resource.projectId === assignment.scope.projectId;
+}
+
+/**
+ * Spec 01 3.4.1: a party can never receive an action outside its template, whatever a
+ * role grants. Applies to the four party types and only to resources with a 3.4.1 row.
+ */
+function exceedsPartyCeiling(principal: Principal, permission: Permission): boolean {
+  if (!Object.hasOwn(PARTY_CEILINGS, principal.partyType)) return false;
+  if (!PARTY_CEILING_RESOURCES.includes(split(permission).resource)) return false;
+  const ceiling = PARTY_CEILINGS[principal.partyType as keyof typeof PARTY_CEILINGS];
+  return !(ceiling as readonly string[]).includes(permission);
+}
+
+/**
+ * Spec 01 3.3 scope marks. A (T) permission needs a tenant-scope assignment.
+ * Group scope (G) is not modelled yet, so a (G) permission always denies: fail closed.
+ */
+function scopeMarkFailure(assignment: RoleAssignment, permission: Permission): Failure | null {
+  const mark = PERMISSION_SCOPES[permission];
+  if (mark === 'group') return ReasonCode.GroupScopeUnsupported;
+  if (mark === 'tenant' && assignment.scope.level !== 'tenant')
+    return ReasonCode.TenantScopeRequired;
+  return null;
 }
 
 /** Only the party `any` is unrestricted. Every other party must match the principal. */
@@ -175,6 +207,9 @@ function evaluate(
 ): Failure | null {
   const role = roleOf(assignment);
   if (role === undefined || !grants(assignment, permission)) return ReasonCode.NoGrant;
+  if (exceedsPartyCeiling(principal, permission)) return ReasonCode.PartyCeiling;
+  const markFailure = scopeMarkFailure(assignment, permission);
+  if (markFailure !== null) return markFailure;
   const inapplicable = applicabilityFailure(
     principal,
     assignment,

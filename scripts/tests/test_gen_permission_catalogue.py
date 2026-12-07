@@ -173,6 +173,33 @@ class GenerateTests(unittest.TestCase):
             gen.generate(root)
 
 
+class ScopeAndCeilingTests(unittest.TestCase):
+    def render(self, spec: str) -> str:
+        return gen.generate(make_tree(spec))[str(gen.OUT_DIR / gen.CATALOGUE_OUT)]
+
+    def test_scope_marks_are_extracted(self) -> None:
+        spec = SPEC.replace(
+            "| `rfi` | `view`, `create`, `respond` |",
+            "| `rfi` | `view`, `create` (T), `respond` (T and project) |",
+        ).replace("| `noc` | `view`, `view_fee` |", "| `noc` | `view` (G), `view_fee` (soft) |")
+        out = self.render(spec)
+        self.assertIn("'rfi:create': 'tenant'", out)
+        self.assertIn("'rfi:respond': 'tenant_or_project'", out)
+        self.assertIn("'noc:view': 'group'", out)
+        self.assertNotIn("'noc:view_fee':", out)
+        self.assertNotIn("'rfi:view':", out)
+
+    def test_ceiling_resources_list_every_row_even_when_all_parties_get_none(self) -> None:
+        spec = SPEC.replace(
+            "| `rfi` | view | view, respond | view, create | none | A1, A2 |",
+            "| `rfi` | view | view, respond | view, create | none | A1, A2 |\n"
+            "| `noc` | none | none | none | none | A1 |",
+        )
+        out = self.render(spec)
+        self.assertIn("PARTY_CEILING_RESOURCES", out)
+        self.assertIn("'noc'", out.split("PARTY_CEILING_RESOURCES")[1])
+
+
 class MainTests(unittest.TestCase):
     def test_write_then_check_is_clean_and_edit_is_drift(self) -> None:
         root = make_tree(SPEC)

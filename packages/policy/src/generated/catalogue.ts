@@ -833,3 +833,44 @@ export const PARTY_CEILINGS = {
   'developer' | 'consultant' | 'contractor' | 'subcontractor',
   readonly string[]
 >;
+
+/** Resources that have a 3.4.1 row. Only these are subject to the party ceiling. */
+export const PARTY_CEILING_RESOURCES: readonly string[] = [
+  'document',
+  'drawing',
+  'transmittal',
+  'submittal',
+  'rfi',
+  'correspondence',
+  'noc',
+  'dsr',
+  'progress_report',
+  'meeting',
+  'minutes',
+  'meeting_action',
+  'wir',
+  'mir',
+  'ncr',
+  'ptw',
+  'hse_observation',
+  'snag',
+  'dashboard',
+  'report',
+  'ball_in_court',
+  'audit_log',
+];
+
+/** Spec 01 3.3 scope marks: (T) tenant, (T and project) either, (G) group. Unmarked = project. */
+export const PERMISSION_SCOPES: Readonly<
+  Partial<Record<Permission, 'tenant' | 'tenant_or_project' | 'group'>>
+> = {
+  'tenant:admin': 'tenant',
+  'organisation:admin': 'tenant',
+  'user:admin': 'tenant',
+  'role:edit': 'tenant',
+  'role:assign': 'tenant_or_project',
+  'calendar:edit': 'tenant_or_project',
+  'rulepack:admin': 'group',
+  'api_key:revoke': 'tenant',
+  'webhook:edit': 'tenant',
+};
