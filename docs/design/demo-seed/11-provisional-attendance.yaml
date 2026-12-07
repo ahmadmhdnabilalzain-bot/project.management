@@ -35,7 +35,7 @@ provisional_attendance:
       device_class: 'csv_only'
       transport: 'csv_import'
       owner_company: 'mep-palmcool'
-      verification: 'card_scan'
+      verification: 'card'
       simulated: false
       behaviour: 'csv_pending_cosign'
   scenario:

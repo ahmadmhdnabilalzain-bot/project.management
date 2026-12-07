@@ -3484,7 +3484,7 @@
                 "$ref": "#/$defs/id"
               },
               "verification": {
-                "enum": ["device_verified", "unattended_qr", "card_scan"]
+                "enum": ["device_verified", "unattended_qr", "card"]
               },
               "simulated": {
                 "type": "boolean"

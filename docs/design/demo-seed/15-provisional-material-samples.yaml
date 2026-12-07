@@ -1,5 +1,5 @@
 # PROVISIONAL: the material samples model belongs to docs/design/material-samples.md (sections 2, 3 and 10), so field names may change.
-# U-100: three approved and published samples and one still in review (the design's slot-06 file is moved to this slot, 13).
+# U-100: three approved and published samples and one still in review (the design's file is moved to slot 15, because slots 06, 12 and 13 are taken).
 # Approved samples carry photos as submitted and photos as approved (synthetic placeholder references, never real product photos,
 # no brand logos and no price). The client sees only the approved samples, in the approved gallery. The sample in review is not
 # published, so it is absent from the register and invisible to the client personas. The tile is reviewed by the lead consultant.
