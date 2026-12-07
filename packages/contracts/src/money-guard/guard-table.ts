@@ -31,6 +31,11 @@ export interface GuardRow {
   readonly token: string;
   /** False for ISO codes that collide with ordinary upper-case words when lower-cased. */
   readonly caseInsensitive: boolean;
+  /**
+   * False when a dash glued to the token is usually part of a code, not a minus sign ("DH-12").
+   * The token then needs a space or colon before a sign. Defaults to true.
+   */
+  readonly bareDashMatches?: boolean;
   /** Texts that MUST be refused: each contains the token next to a number. */
   readonly positives: readonly string[];
   /** Texts that MUST pass: the token without a number, glued to a longer word, or beside a unit. */
@@ -45,7 +50,17 @@ const row = (
   caseInsensitive: boolean,
   positives: readonly string[],
   negatives: readonly string[],
-): GuardRow => ({ id, description, script, token, caseInsensitive, positives, negatives });
+  bareDashMatches?: boolean,
+): GuardRow => ({
+  id,
+  description,
+  script,
+  token,
+  caseInsensitive,
+  positives,
+  negatives,
+  ...(bareDashMatches === undefined ? {} : { bareDashMatches }),
+});
 
 /** An ISO-style three-letter code row. */
 const isoCode = (
@@ -65,8 +80,25 @@ export const GUARD_TABLE: readonly GuardRow[] = [
     'latin',
     'A\\.?E\\.?D',
     true,
-    ['AED 500', 'aed500', 'Allow AED 450/m2', '1,200 AED', 'A.E.D 75', 'AED: 1.5'],
-    ['amounts are in AED', 'AEDs are tracked elsewhere', 'PAED 5'],
+    [
+      'AED 500',
+      'aed500',
+      'Allow AED 450/m2',
+      '1,200 AED',
+      'A.E.D 75',
+      'AED: 1.5',
+      'AED-500',
+      'AED - 500',
+      'AED – 500',
+      'AED—500',
+      'AED ~500',
+      'AED ≈ 500',
+      'AED >500',
+      'AED #500',
+      '(AED) 500',
+      '500/- AED',
+    ],
+    ['amounts are in AED', 'AEDs are tracked elsewhere', 'PAED 5', 'AED-DOC-0012', 'AED-A5'],
   ),
   isoCode('MG-002', 'USD', true, ['USD 2000', '2000 usd', 'USD2,000'], ['USDA 5', 'the USD rate']),
   isoCode('MG-003', 'EUR', true, ['EUR 90', '90 EUR'], ['EUROPE 5', 'EUR only']),
@@ -89,6 +121,7 @@ export const GUARD_TABLE: readonly GuardRow[] = [
     true,
     ['Dhs 5', 'Dhs. 5,000', '5 Dhs', '5000 Dhs.'],
     ['Dhs only', 'Dhsx 5'],
+    false,
   ),
   row(
     'MG-014',
@@ -98,6 +131,7 @@ export const GUARD_TABLE: readonly GuardRow[] = [
     true,
     ['Dh 5', '5 Dh', 'Dh. 50', 'Dh50'],
     ['Abu Dhabi 2030', 'Dhuhr prayer 5', 'Dh', 'DH-12', 'Madh 5'],
+    false,
   ),
   row(
     'MG-015',

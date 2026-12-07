@@ -22,8 +22,12 @@ const ARABIC_LETTER = '[\\u0621-\\u064A\\u0671-\\u06D3\\u06FA-\\u06FF]';
 /** Arabic one-letter prefixes (wa, fa, bi, ka, li) and the article: "بالدرهم" is still "dirham". */
 const ARABIC_PREFIX = '(?:[وفبكل]{1,2}(?:ال)?|ال)?';
 
-/** Between a token and the number after it: spaces, a colon, an equals sign or a bracket, then a sign. */
-const SEPARATOR_BEFORE_NUMBER = '(?:[\\s:=(]+[-+\\u2212]?\\s?)?';
+/** What may sit between a token and its number: spaces, a colon, equals, a bracket, or an approximation or comparison mark. */
+const SEPARATOR_CHARS = '[\\s:=(~\\u2248<>#]';
+/** A sign or dash before the number: hyphen, plus, minus, en dash, em dash ("AED-500", "AED \u2013 500"). */
+const SIGN = '[-+\\u2212\\u2013\\u2014]\\s?';
+/** A closing bracket after the token: "(AED) 500". */
+const CLOSE_BRACKET = '\\)?';
 
 /**
  * A whole number: digits with `.` or `,` groups. The report covers all of it, not just a digit.
@@ -65,8 +69,13 @@ function compileRow(row: GuardRow, magnitudes: readonly MagnitudeRow[]): RegExp 
   const token = tokenSource(row);
   const magnitude =
     magnitudes.length === 0 ? '' : `(?:\\s{0,3}(?:${magnitudes.map(magnitudeSource).join('|')}))?`;
-  const tokenThenNumber = `${token}${SEPARATOR_BEFORE_NUMBER}${NUMBER}`;
-  const numberThenToken = `(?:(?<![\\d.,])${NUMBER}|\\d)\\)?${magnitude}\\s{0,3}${token}`;
+  // A bare dash right after "Dh" or "Dhs" is a drawing code ("DH-12"), so those rows need a space first.
+  const separator =
+    row.bareDashMatches === false
+      ? `(?:${SEPARATOR_CHARS}+(?:${SIGN})?)?`
+      : `${SEPARATOR_CHARS}*(?:${SIGN})?`;
+  const tokenThenNumber = `${token}${CLOSE_BRACKET}${separator}${NUMBER}`;
+  const numberThenToken = `(?:(?<![\\d.,])${NUMBER}|\\d)(?:\\)|/-)?${magnitude}\\s{0,3}${token}`;
   return new RegExp(`(?:${tokenThenNumber}|${numberThenToken})`, row.caseInsensitive ? 'iu' : 'u');
 }
 

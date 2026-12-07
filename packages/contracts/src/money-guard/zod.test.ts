@@ -53,4 +53,12 @@ describe('moneyFreeText', () => {
   it('is skipped for an optional field that is absent', () => {
     expect(schema.safeParse({ title: 'ok' }).success).toBe(true);
   });
+
+  it('leaves CON fields exempt: a field not wrapped in the helper accepts an amount', () => {
+    // A CON contract (variation_commercial, tender_bid_commercial and so on) never wraps its text
+    // in `moneyFreeText`; the amount belongs there (conventions section 7.8).
+    const conSchema = z.object({ costNote: z.string() });
+    expect(conSchema.safeParse({ costNote: 'AED 450/m2 agreed' }).success).toBe(true);
+    expect(schema.safeParse({ title: 'AED 450/m2 agreed' }).success).toBe(false);
+  });
 });

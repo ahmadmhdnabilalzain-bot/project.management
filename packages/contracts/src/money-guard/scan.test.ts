@@ -91,6 +91,37 @@ describe('Arabic and mixed-direction text', () => {
   });
 });
 
+describe('dashes, marks and brackets between a token and its number', () => {
+  it.each([
+    'AED-500',
+    'AED - 500',
+    'AED \u2013 500',
+    'AED\u2014500',
+    'AED \u2212500',
+    'AED ~500',
+    'AED \u2248 500',
+    'AED <500',
+    'AED >500',
+    'AED #500',
+    '(AED) 500',
+    '500/- AED',
+    '500/-AED',
+    '$-5',
+    'USD\u2013250',
+    'Dh -5',
+    'Dhs - 5',
+  ])('refuses %s', (text) => {
+    expect(refused(text)).toBe(true);
+  });
+
+  it.each(['AED-DOC-0012', 'AED-A5', 'DH-12', 'DHS-12', 'AED / DOC', 'AED (see note)'])(
+    'passes %s',
+    (text) => {
+      expect(scanForMoney(text)).toEqual({ clean: true });
+    },
+  );
+});
+
 describe('where the match is reported', () => {
   it('reports the rule and a range into the original text', () => {
     const text = 'Allow AED 450/m2 for the slab';
