@@ -56,7 +56,7 @@ describe('storage and attachment configuration', () => {
   );
 
   it('refuses NODE_ENV=production without storage, and without an explicit profile', () => {
-    const production = { ...base, NODE_ENV: 'production' } as const;
+    const production = { ...base, NODE_ENV: 'production', TELEMETRY_MODE: 'off' } as const;
 
     expect(() => loadConfig({ ...production, DEPLOYMENT_PROFILE: 'production' })).toThrow(
       /S3_BUCKET/,
@@ -71,7 +71,7 @@ describe('storage and attachment configuration', () => {
   });
 
   it('fails closed: with no NODE_ENV and no profile it behaves as production', () => {
-    const unset = { DATABASE_URL: base.DATABASE_URL };
+    const unset = { DATABASE_URL: base.DATABASE_URL, TELEMETRY_MODE: 'off' };
 
     expect(() => loadConfig(unset)).toThrow(/S3_BUCKET/);
     expect(loadConfig({ ...unset, ...storage }).deploymentProfile).toBe('production');

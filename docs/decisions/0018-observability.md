@@ -361,6 +361,37 @@ One request is followed by three ids that a person can hold: the **request id** 
 
 **Residency.** Production telemetry stays in the deployment's region. A telemetry backend outside the UAE is allowed only if the tenant opted in, and it enters the vendor register (T-32, ST-20). The infrastructure check that fails a deployment outside its approved region also covers the collector's export endpoint.
 
+## Amendments
+
+### Amendment 1: the S2 key list (2026-12-07)
+
+This amendment completes item 4 of "What never enters telemetry". That item said a later slice adds an explicit S2 key list to the shared classifier. Slice 2 (#136) adds it. This table is the source of truth, and the test `s2-keys.test.ts` compares the classifier against it.
+
+S2 is the commercial class of spec 01 §3.5 ("rates, BOQ prices, contract values, IPC amounts"). Spec 05 §3.3 lists its members: contract rates, IPC lines and amounts, VO values, subcontract rates and values, back-charge amounts, supplier quotes, bond numbers and escrow account details. L-039 adds certified amounts and payment applications on subcontracts.
+
+Matching ignores case and separators, so `unit_rate`, `unitRate` and `UNIT-RATE` all match.
+
+| Keys | Source |
+| --- | --- |
+| `amount`, `amounts` | 01 §3.5 (IPC amounts), 05 §3.3 |
+| `rate`, `rates`, `unitRate` | 01 §3.5, 05 §3.3 (contract rates) |
+| `price`, `unitPrice`, `boqPrice`, `lineAmount` | 01 §3.5 (BOQ prices), 05 §3.3 (IPC lines) |
+| `contractRate`, `contractValue`, `contractSum`, `contractAmount` | 01 §3.5 (contract values), 05 §3.3 |
+| `subcontractRate`, `subcontractValue`, `subcontractSum` | 05 §3.3, L-039 |
+| `ipcAmount`, `certifiedAmount`, `paymentAmount` | 01 §3.5, 05 §3.3, L-039 |
+| `variationValue`, `voValue` | 05 §3.3 (VO values) |
+| `backchargeAmount` | 05 §3.3 (back-charge amounts) |
+| `supplierQuote`, `quoteAmount` | 05 §3.3 (supplier quotes) |
+| `bondNumber` | 05 §3.3 (bond numbers) |
+| `escrowAccount`, `escrowAccountNumber` | 05 §3.3 (escrow account details) |
+
+Rules:
+
+- **The bare words stay on the list.** `amount`, `rate` and `price` are blanked wherever they appear, including in fields that are not commercial. A false blank costs a debugging minute, but a missed amount leaks subcontract money (L-039). Non-commercial fields use a more specific name, such as `rateLimit`, `itemCount` or `retryAfterMs`.
+- **The list is defence in depth.** The control is still that bodies, payloads and record content never reach telemetry (item 4). A new commercial field whose name is not on the list is not thereby allowed into telemetry.
+- **Adding a name.** A module that adds a CON field with a new money-bearing name adds it to this table and to the classifier in the same PR. The drift test fails if the two differ.
+- **Values are a later slice.** Slice 3 adds a value canary for declared keys, and a value-pattern blocklist in the exporter wrapper. Slice 4 adds the metric-label allow-list.
+
 ## Threat model for this decision
 
 STRIDE-style rows for what this ADR adds. They extend T-29 and T-27 and are numbered OB-n here until the threat model adopts them (follow-up).

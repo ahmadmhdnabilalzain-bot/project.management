@@ -310,6 +310,12 @@ message listing **every** problem. Nothing else in the code reads `process.env`.
 | `PORT` | no | `3000` | TCP port, 1 to 65535. |
 | `LOG_LEVEL` | no | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`. |
 | `SECURITY_LOG_CLIENT_IP` | no | `true` in `production`, `false` in `local` and `demo` | `true` or `false` (blank means unset). Security-event log lines (failed sign-in, rate-limit rejection, policy denial, signature or QR verification failure), written by `securityEvent`, carry the client IP only when this is true. The client IP is personal data (ADR-0018 O6, T11): it is never on ordinary request lines, spans, metrics or the audit log. Any other value stops startup naming the variable. |
+| `TELEMETRY_MODE` | in production | `off` in `local` and `demo` (in `demo`, `otlp` when the endpoint is set) | `off`, `otlp` or `console` (`console` is refused in production). There is no default in the production profile: startup fails naming the key unless it is set, so `off` is a deliberate choice. The Helm chart sets `off` until the collector assets ship. ADR-0018 O3. |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | when mode is `otlp` | none | `http` or `https` URL. In production it must be `https`, except for a `localhost` sidecar. |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | no | `http/protobuf` | `http/protobuf` or `http/json`. gRPC is not supported. |
+| `OTEL_EXPORTER_OTLP_HEADERS` | no | none | `name=value,name2=value2`. A secret: never logged and never echoed in a startup error. |
+| `TELEMETRY_TRACE_SAMPLE_RATIO` | no | `1` (`local`, `demo`), `0.1` (`production`) | Head sampling ratio for root spans, 0 to 1. |
+| `TELEMETRY_METRIC_INTERVAL_MS` | no | `30000` | 5000 to 300000. |
 | `APP_VERSION` | no | `0.0.0-dev` | Version stamped on every log line and the OpenAPI document. Set to the release or commit in deployments. |
 | `DATABASE_POOL_MAX` | no | `10` | Maximum pooled connections, 1 to 100. |
 | `DATABASE_CONNECT_TIMEOUT_MS` | no | `5000` | Time allowed to obtain a connection, 100 to 60000. |
@@ -423,6 +429,13 @@ including signature checks) use Testcontainers like the rest of `test:integratio
 - All redaction lives in `apps/api/src/platform/redaction/`: `sensitive-data.ts` (the S3 and S4 field classifier, `isSensitiveKey`, presigned-URL `scrubString` and the error sanitiser) and `telemetry-attributes.ts` (the attribute allow-list). `platform/logging/sensitive-data.ts` only re-exports it, so logs and telemetry cannot diverge. Import from `platform/redaction` in new code.
 - Telemetry is deny by default. `scrubAttributes(attrs)` drops every key not in `DECLARED_ATTRIBUTES` and scrubs the values of the rest.
 - To declare a new attribute key: add a row (key, class `S0`, what it holds and why it is safe) to the allow-list table in `docs/decisions/0018-observability.md`, add the same key to `DECLARED_ATTRIBUTES`, and run `pnpm --filter @pm/api run test:unit`. A test compares the code list with the ADR table and fails if they differ. Only `S0` keys are accepted, and project keys carry the `pm.` prefix.
+
+### Telemetry startup
+
+- The API starts with `node --import ./dist/platform/telemetry/register.js dist/main.js` (the `start` script, the Dockerfile and the Render demo already do). The loader reads the config module and, when `TELEMETRY_MODE` is not `off`, registers the OpenTelemetry provider with the process-role resource, the head sampler (a remote `traceparent` that says "sampled" is re-decided by `TELEMETRY_TRACE_SAMPLE_RATIO`), async context and W3C Trace Context (no baggage). `OTEL_SERVICE_NAME` and other stray `OTEL_*` variables are not read.
+- Slice 2 attaches no exporter: with the mode on, nothing is exported and the process prints a `TelemetryWarning` at start. Exporters arrive in slice 3, behind the attribute allow-list.
+- If telemetry is on and the loader did not run, startup stops with "telemetry enabled but SDK not registered (is `--import` missing?)". For a local `tsx` run, leave `TELEMETRY_MODE` at its default `off`.
+- `main.ts` flushes the SDK on shutdown (bounded to 5 seconds). The startup log line shows `telemetryMode`.
 
 ### Audit log
 
