@@ -15,7 +15,7 @@ This is a technical design, not a spec. It decides how the L-046 scope is built.
 | SD-1 | **One document engine.** `person_document` serves everyone (users and workers who are not users) and `company_document` serves companies. Both are driven by a `document_type` reference table seeded from the research catalogue. There is no separate engine for certificates: a certificate is a person document whose type has `domain = competency`. | Leader decision 1. One lifecycle, one expiry clock, one PRO flow |
 | SD-2 | **A `person_record` per employing organisation.** Every compliance row points at `person_record`, which points at exactly one of a `user` or a `worker`. The employer on the work permit owns it. | Avoids polymorphic foreign keys on four tables. Handles an agency worker or a user with two employers |
 | SD-3 | **Staff documents are class PRV, owned by the employing organisation, with no project line.** The host tenant holds the rows (guests have no tenant in R1). A host administrator, a tenant administrator and every other party read zero rows. Passports, Emirates ID, visas and labour cards are S3. A `health` flag marks medical fitness and health insurance. Wage and bank data are not modelled here. | Leader decision 2. ADR-0005 Amendment 2 (PRV without project line for organisation-wide data) |
-| SD-4 | **Other parties see a compliance status, never a document.** Two WSH projections, `person_site_status` and `person_competency_flag`, written only by one registered `SECURITY DEFINER` function that reads the PRV rows. A third, `org_compliance_flag`, does the same for company documents. A fixed column allow-list stops any date or number leaking into them. | Leader decision 3 |
+| SD-4 | **Other parties see a compliance status, never a document, and a named person's status only through a grant.** A named person's status is personal data, so `person_site_status` and `person_competency_flag` are class **GRT**, granted to the employer, the project host and the main contractor for its own subcontractors' staff (section 3.2). Every other party sees **aggregate counts only**, from the WSH table `org_status_count`. All of them, and the company-level `org_compliance_flag` (WSH), are written only by one registered `SECURITY DEFINER` pair that reads the PRV rows and also writes the grants. A fixed column allow-list stops any date or number leaking into them. | Leader decision 3 and ruling B3 (N4) |
 | SD-5 | **Immigration documents never show a date.** `conditional` is driven by competency certificates and unverified documents, not by an immigration document nearing expiry. The employer is warned by the watchtower; other parties learn only that the person is `blocked` once a right-to-work document is not valid. | Leader decision 3 ("no number and no date"). A `conditional` caused by a near visa expiry would leak timing |
 | SD-6 | **One expiry watchtower** for staff documents, company documents, authority permits, third-party plant certificates, bonds and insurance. Items are projected into three sibling tables by class (`expiry_item` PRV, `expiry_item_wsh`, `expiry_item_con`), read together through one `security_invoker` view. One hourly sweep per tenant emits thin alert events. Alert offsets are tenant-configurable defaults, not legal deadlines. Fines and grace periods come from rule-pack data. | Leader decision 4, R7, R9 |
 | SD-7 | **Alerts go only through the ADR-0015 planner.** This module registers notification types and recipient resolvers and has no send call. | Leader decision 4, R8 |
@@ -100,7 +100,8 @@ This is a technical design, not a spec. It decides how the L-046 scope is built.
 | `pro_case`, `pro_case_item`, `pro_case_event` | PRV | A company's PRO work |
 | `project_person` | WSH | Who an organisation has on a project (R1 roster) |
 | `person_induction_state` | WSH | Induction validity from spec 04 (E-35), no dates beyond `valid_until` |
-| `person_site_status`, `person_competency_flag`, `org_compliance_flag` | WSH | The projections other parties read. Written only by the definer function (section 4) |
+| `person_site_status`, `person_competency_flag` | GRT | A named person's status. Readable only by the organisations granted in `record_party_grant` (section 3.2). Written only by the definer function (section 4) |
+| `org_status_count`, `org_compliance_flag` | WSH | Aggregate counts per employer and status, and company document flags. No named person. Written only by the definer functions |
 | `expiry_item_wsh` | WSH | Clock rows for permits (spec 02) and plant certificates (spec 06), project-visible, no amount |
 | `expiry_item_con` | CON (`contract_id NOT NULL`) | Clock rows for bonds and insurance (spec 05, R2). Created when spec 05 ships |
 | `project_position`, `position_holder` | WSH | The organisation chart |
@@ -193,7 +194,7 @@ Unique `(tenant_id, owner_org_id, user_id)` and `(tenant_id, owner_org_id, worke
 | `ref` | text | `PDOC-<org>-<seq>` from `NumberingService.allocateNumber` (R8). Gap-free is not required |
 | `person_id` | uuid | Composite FK to `person_record` |
 | `document_type_id` | uuid | Must be `subject_kind = person` (`422 DOCUMENT_TYPE_NOT_APPLICABLE`) |
-| `state` | text | `draft`, `pending_verification`, `verified`, `rejected`, `superseded`, `archived` (section 3.5) |
+| `state` | text | `draft`, `pending_verification`, `verified`, `rejected`, `superseded`, `archived`, `purged` (sections 3.5 and 3.7) |
 | `supersedes_id` | uuid NULL | The earlier document this one renews. Same person and same type, enforced by composite FK and `CHECK` |
 | `number_enc` | bytea NULL | Application-level field encryption (ADR-0005 envelope, per-tenant data key). **S3** |
 | `number_mask` | text NULL | Server-computed mask (`••••1234`) for the default read. Spec 06 R-2 allows the last four characters. The full number is returned only through a reveal (section 3.4) |
@@ -215,7 +216,7 @@ Columns: `id`, `tenant_id`, `owner_org_id` (the company), `ref` (`CDOC-<org>-<se
 
 For a type with `expiry_source = organisation_licence` (the trade licence) the expiry stays owned by `organisation` (glossary C-13, spec 06 R-48): the row holds the scan and `expiry_date` is NULL, and the watchtower reads the date through the organisation read port and re-evaluates on E-05 `organisation.licence_status_changed`. No second copy of the date exists.
 
-### 2.5 The status projections (WSH)
+### 2.5 The status projections (GRT and WSH)
 
 #### `project_person` (the R1 roster)
 
@@ -246,7 +247,23 @@ Unique `(tenant_id, project_id, subject_kind, user_id, worker_id)` with nulls no
 
 `id`, `tenant_id`, `project_id`, `organisation_id`, `document_type_code`, `valid boolean`, `valid_until date NULL`, `computed_at`. One row per company type that the host requires of a participant of that party type (trade licence, classification, insurance, civil defence approval, utility enrolment). Insurance shows `valid` and `valid_until` only, never a premium or a limit. The U-72 mobilisation gate (R2) reads it.
 
-**The column allow-list.** The three projection tables may hold exactly the columns above. The fitness test fails the build if any other column appears, and in particular any `date` or `timestamptz` column other than `valid_until` (on the two flag tables), `computed_at`, `created_at` and `from_date` or `to_date` on `project_person`. This is what stops a visa expiry date from reaching a WSH table (mutation M6, section 4.4).
+#### `org_status_count` (WSH)
+
+`id`, `tenant_id`, `project_id`, `employer_org_id`, `cleared_count`, `conditional_count`, `blocked_count`, `computed_at`. One row per employer per project, maintained by the same function. It names nobody. A count below 3 is shown as "fewer than 3" by the API (a planning default) so a one-person subcontractor's status is not read from a count. Consultants, the PMC, the PQS, the developer (when not the host) and unrelated subcontractors read this table only.
+
+#### Grants of a named status
+
+`person_site_status` and `person_competency_flag` are class GRT (ADR-0005 Amendment 2, section 4). Their rows carry the policy of that section: the project predicate plus a semi-join to `record_party_grant` for `app.party_org_id`, with `record_type` of `person_site_status` or `person_competency_flag`. For each row the refresh function writes these grants, and nothing else writes them:
+
+| Grantee | Role | Source of the grant |
+| --- | --- | --- |
+| The employing organisation | `originator` | `employer_org_id` |
+| The project host's organisation | `reviewer` | The host participant of the project (consultant or project owner, L-043) |
+| The organisation that contracted the employer on this project, and that organisation's own contracting parent up to the main contractor | `reviewer` | `participant.contracted_by_participant_id` of the employer's participant (spec 01 §5.5, Amendment 4). A main contractor is therefore granted its own staff and its subcontractors' staff for site access control. A subcontractor is never granted another subcontractor's staff |
+
+The grant set is recomputed on every refresh and when a participant is removed or re-contracted (the existing "removing an organisation revokes its grants in the same transaction" rule). A consultant that is not the host, the PMC, the PQS and the developer when it is not the host hold no grant, so they read counts only. This answers the leader's ruling on who sees a named person (B3).
+
+**The column allow-list.** The projection tables (the four of this section) may hold exactly the columns above. The fitness test fails the build if any other column appears, and in particular any `date` or `timestamptz` column other than `valid_until` (on `person_competency_flag` and `org_compliance_flag`), `computed_at`, `created_at` and `from_date` or `to_date` on `project_person`. This is what stops a visa expiry date from reaching a WSH table (mutation M6, section 4.4).
 
 ### 2.6 Expiry items (derived, three siblings)
 
@@ -292,6 +309,18 @@ Index `(tenant_id, next_alert_at) WHERE next_alert_at IS NOT NULL` on each table
 
 Append-only (`INSERT` and `SELECT` grants only): `id`, `case_id`, `kind` (`created`, `assigned`, `status_changed`, `note`, `item_added`, `item_removed`, `renewal_uploaded`, `closed`), `actor_user_id`, `from_status`, `to_status`, `note` (S1, 1,000 characters), `created_at`. This is the case timeline. A document view is an audit event, not a timeline entry.
 
+### 2.8 The organisation chart (WSH)
+
+#### `project_position`
+
+`id`, `tenant_id`, `project_id`, `participant_id` (composite FK), `staff_role_id`, `department_code NULL`, `slot_label NULL` (to tell two site engineers apart), `title_en NULL`, `title_ar NULL` (overrides the role name), `sort_order`, `row_version`. One row is one seat on the chart.
+
+#### `position_holder`
+
+`id`, `tenant_id`, `project_id`, `position_id`, `holder_kind` (`user` or `contact`), `user_id NULL`, `contact_name NULL`, `contact_work_phone NULL`, `contact_work_email NULL` (a named person who has no account, for example an authority case officer or an owner's signatory), `valid_from`, `valid_to NULL`, `is_primary`, `contact_visibility` (`project`, `organisation`, `hidden`, default `project`), `row_version`. Exactly one of `user_id` or `contact_name`. At most one primary holder per position at a time (`422 POSITION_HOLDER_CONFLICT`). **No personal phone or personal email column exists.** Work contact fields are returned only as `contact_visibility` allows, masked server-side otherwise.
+
+The chart holds a name, a company, a position and a work contact. It never joins `person_document` or `person_site_status`.
+
 ### 2.9 Entity relationships
 
 ```mermaid
@@ -308,18 +337,6 @@ erDiagram
     project_position ||--o{ position_holder : "held by"
 ```
 
-### 2.8 The organisation chart (WSH)
-
-#### `project_position`
-
-`id`, `tenant_id`, `project_id`, `participant_id` (composite FK), `staff_role_id`, `department_code NULL`, `slot_label NULL` (to tell two site engineers apart), `title_en NULL`, `title_ar NULL` (overrides the role name), `sort_order`, `row_version`. One row is one seat on the chart.
-
-#### `position_holder`
-
-`id`, `tenant_id`, `project_id`, `position_id`, `holder_kind` (`user` or `contact`), `user_id NULL`, `contact_name NULL`, `contact_work_phone NULL`, `contact_work_email NULL` (a named person who has no account, for example an authority case officer or an owner's signatory), `valid_from`, `valid_to NULL`, `is_primary`, `contact_visibility` (`project`, `organisation`, `hidden`, default `project`), `row_version`. Exactly one of `user_id` or `contact_name`. At most one primary holder per position at a time (`422 POSITION_HOLDER_CONFLICT`). **No personal phone or personal email column exists.** Work contact fields are returned only as `contact_visibility` allows, masked server-side otherwise.
-
-The chart holds a name, a company, a position and a work contact. It never joins `person_document` or `person_site_status`.
-
 ## 3. Classification, visibility and handling
 
 ### 3.1 Classes of data
@@ -331,7 +348,8 @@ The chart holds a name, a company, a position and a work contact. It never joins
 | Employment contract file | S3 for the file | PRV | The employing organisation. Wage fields inside it are S4 and out of scope: a scan that contains pay terms is classified by its most sensitive content, and the upload screen warns the uploader to use the offer-letter page without pay terms where possible. Open point O-5 |
 | Role certificates and training records | S1 | PRV | The employing organisation |
 | Company document files | S1 | PRV | The employing organisation |
-| Compliance status, competency flag, company flag | S0 within the project | WSH | Holders of `compliance_status:view` (section 3.3) |
+| Named person status and competency flag | Personal data, not public: S1 handling for a named person | GRT | The granted organisations only (section 3.2), with `compliance_status:view` |
+| Status counts per employer, company flag | S0 within the project | WSH | Holders of `compliance_status:view_counts` (requested) |
 | Organisation chart | S0 for roles and companies, S1 for work contacts | WSH | Participants, by visibility (section 7.3) |
 | Wages, bank data | S4 | Not modelled here | No role holds `worker:view_wage` in R1 |
 
@@ -344,21 +362,23 @@ The tenant ceiling of data classification §3 applies. A `SENSITIVE` tenant bloc
 | Employing organisation: HR officer, timekeeper | Yes. Number masked by default, reveal with a reason | Yes, for its own people | Yes |
 | Employing organisation: HSE manager | Competency certificates and training. Not identity, immigration or health documents | Yes | Yes |
 | Employing organisation: PRO | Only the documents named on a case assigned to it, while the case is open (A10) | Own cases only | Yes |
-| Employing organisation: project manager | No document. Status of its own people | Yes | Yes |
-| Host contractor (main contractor HSE, permits liaison) | **No document.** Status of every person of every organisation on the project, competency flags for types it requires, company flags | Yes | Yes |
-| Consultants, PMC, PQS, developer | No document. Status counts and the named list only if the role holds `compliance_status:view`. The default grant is the supervision consultant's HSE adviser and the PMC's HSE adviser | Per grant | Yes |
-| Another guest organisation (a different subcontractor) | Nothing | Nothing | Per section 7.3 |
+| Employing organisation: project manager | No document. Status of its own people | Yes (originator grant) | Yes |
+| Project host (consultant or project owner) | **No document.** | Named status of every person on the project, by grant, with `compliance_status:view` | Yes |
+| Main contractor | **No document.** | Named status of its own staff and of the staff of the subcontractors it contracted (site access control), by grant | Yes |
+| Consultants that are not the host, PMC, PQS, developer when not the host | No document | **Counts only** (`org_status_count`) and company flags. No named row | Yes |
+| Another guest organisation (a different subcontractor, a supplier) | Nothing | **Zero named rows.** Counts only, if it holds `compliance_status:view_counts` | Per section 7.3 |
 | Host tenant administrator, platform support | **Nothing.** `tenant:admin` and `organisation:admin` carry no document permission. Support "view as" is read-only, consented and audited (ADR-0005 Amendment 2 §6), and a `SENSITIVE` ceiling forbids it | Nothing | Yes |
 
 A caller outside the predicate gets `404 NOT_FOUND`, never `403` (R4, threat D-04). A caller who can see the record but may not do the action gets `403 FORBIDDEN`.
 
 ### 3.3 What a non-employer reads
 
-- **`person_site_status`:** `status` and the four category flags. A `false` category tells the host which kind of gap exists (right to work, insurance, induction, role competency) and nothing more.
+- **`person_site_status`** (grantees only): `status` and the four category flags. A `false` category tells the host which kind of gap exists (right to work, insurance, induction, role competency) and nothing more.
 - **`person_competency_flag`:** a type, a valid flag and `valid_until`. For example "crane operator certificate: valid until 2027-02-28". It carries no certificate number.
 - **Immigration documents:** only as `right_to_work_ok`. No number, no date, no document type beyond the category.
 - **`org_compliance_flag`:** a company type, a valid flag and `valid_until`.
-- The status is **S0 within the project** (research §4.5). It names a person (`user_id` or `worker_id`) because a gate must say who. Counsel is asked whether naming a person with a "blocked" status needs a legal basis (question C-2).
+- A named status is **personal data**, so it is not visible to every project member (ruling B3). The research (§4.5) called a status S0 within the project. That holds for the counts and the company flags only. A named status names a person (`user_id` or `worker_id`) because a gate must say who, and only the granted organisations of section 2.5 read it.
+- **Inference note (N3).** A grantee sees the status flip from `cleared` to `blocked`. That reveals the day a right-to-work document stopped being valid, so it lets the grantee infer the expiry day of an immigration document, even though no date is stored. This is accepted for the granted organisations, who need it for site access, and it is the reason section 2.5 limits the grant. Counsel is asked in C-2.
 
 ### 3.4 Handling rules for the S3 and `health` data
 
@@ -372,7 +392,7 @@ A caller outside the predicate gets `404 NOT_FOUND`, never `403` (R4, threat D-0
 | Export | `person_document:export` (requested) plus `worker:view_identity`, audited, through ADR-0017 with a label. Exports hold masked numbers unless the caller holds both. A `health` row is excluded unless the tenant allows it |
 | Offline and devices | Never stored offline (OFF-15). Never shown at a kiosk (ADR-0010 D3): a kiosk may say "document problem" and nothing more |
 | AI | Excluded from AI context by default (data classification §4.1, proposed). The status projection may be used where ADR-0008 allows S0 |
-| Notifications and email | No document type for a `health` document, no number, no date, no person name in an email (ADR-0015 D6). In-app rows are ids and are rendered through `describe` after a fresh authorisation check |
+| Notifications and email | An email about a staff document names no document type (for any document, not only `health`), no action, no offset, no date, no number and no person name. It is the generic line of section 5.4 with a case reference and a sign-in deep link (ADR-0015 D6). In-app rows are ids and are rendered through `describe` after a fresh authorisation check |
 | Backups | Encrypted, UAE only, key held outside DBA control (T-15) |
 
 ### 3.5 Document lifecycle
@@ -403,6 +423,23 @@ stateDiagram-v2
 
 The documents of this design are **not indexed** in the search module in R1 (ADR-0016): S3 and PRV rows are not searchable text. A person is found by name through the normal user and worker search. Nothing in this design sends a document to a model.
 
+### 3.7 Retention, erasure and backups
+
+Every article-level claim about the federal personal data law (Federal Decree-Law No. 45 of 2021) is **UNVERIFIED** (research §4.5, §8: the article text returned HTTP 403, and the executive regulations may not exist). The mechanics below are designed to work whatever counsel decides, and the open points are listed for counsel in section 16.3 (C-1 to C-5).
+
+| Step | Rule |
+| --- | --- |
+| Offboarding | `person_record.status = offboarded` archives every open document (`state = archived`) and stops every alert and open case item. A **retention clock** starts: `retain_until = offboarded_at + retention period`. The period is a tenant setting. Product defaults, not legal values: copies of passport and Emirates ID, 1 year; other personal documents, 2 years; records linked to health and safety, **5 years floor** (see below). Counsel confirms the periods (question O-4) |
+| Purge | A purge job runs daily per tenant. For each document past `retain_until` it deletes the scan (through the ADR-0007 purge path, honouring legal hold) and sets `number_enc`, `number_mask` and `number_blind_idx` to `NULL`. It keeps a **tombstone row**: `id`, `ref`, `person_id`, `document_type_id`, `state = 'purged'`, `purged_at`, and no S3 data. A tombstone proves a document existed and was removed. A person record past all retention is pseudonymised the same way (ADR-0005, spec 01 R-37). Purge is batched with `SKIP LOCKED`, idempotent and audited by ids |
+| Legal hold | A document under legal hold (spec 01 R-16) is never purged. A hold blocks the job and is shown on the document |
+| Erasure request | An employee or the employer files an erasure request (`POST .../people/{personId}/erasure-requests`, a command under `worker:offboard` or an administrator permission). It never deletes at once. The server lists, per document, whether it can be purged now or is retained, and the **reason** where retained: `safety_record_floor` (the 5-year floor for exposure and injury records, **[V]** on the u.ae health and safety page for establishments of 50 or more workers), `legal_hold`, or `retention_not_elapsed`. Purgeable documents go in the next purge. Counsel confirms which reasons are lawful (C-5) |
+| Audit log | Identifiers and hashes only (D-14, spec 01 R-37). It never holds a number, a name or a date of a document, so an erasure never edits it. A purged document leaves its audit events with ids and the hash chain intact |
+| Backups | Backups are encrypted per tenant. A purged row stays in a backup until the backup expires, so backup retention is bounded (ADR-0019, PR #73, in review: the tenant data lifecycle). **Crypto-shredding:** destroying a tenant's wrapped data key makes `number_enc` in every backup unreadable. A single person's erasure in a backup is not possible, so the design relies on backup expiry for individual erasure and on key destruction for a whole tenant. This design takes ADR-0019 as the owner of both and adds no mechanism of its own |
+| Classification rules | The data classification retention rows (`docs/security/data-classification.md` §4.1, "Retention") apply: S3 retention period UNVERIFIED, erasure pseudonymises the business record and never edits the audit log |
+| Demo | Synthetic data only. The sandbox is deleted on expiry |
+
+A `purged` state is added to the `state` set of `person_document` and `company_document`.
+
 ## 4. The status projection function
 
 ### 4.1 Who writes the projection
@@ -425,7 +462,8 @@ BEGIN
   -- 1. the person must belong to the calling organisation and be on this project
   -- 2. evaluate the requirement rows for the person's role, profile and regime
   -- 3. count only state = 'verified' and validity in ('valid','expiring')
-  -- 4. upsert person_site_status and person_competency_flag, project-scoped
+  -- 4. upsert person_site_status and person_competency_flag, project-scoped, plus the
+  --    record_party_grant rows of section 2.5 and org_status_count
   -- 5. write an audit event with ids and the new status only
   -- 6. emit compliance.person_site_status_changed.v1 through emitEvent when the status changed
 END $$;
@@ -471,9 +509,9 @@ An immigration or insurance document nearing expiry does **not** make the status
 | Field | Value |
 | --- | --- |
 | Function | `compliance.refresh_person_site_status(uuid, uuid)` and `compliance.refresh_org_compliance_flags(uuid, uuid)` |
-| Reason | The only writers of the three WSH status projections. They read PRV documents as the employing organisation and write WSH rows as the project, which no single session context allows |
+| Reason | The only writers of the status projections (GRT, WSH) and of their `record_party_grant` rows. They read PRV documents as the employing organisation and write project-scoped rows, which no single session context allows |
 | Conditions | `SECURITY DEFINER`, owner `pm_migrator`, `search_path = pg_catalog, pg_temp`, `EXECUTE` revoked from `PUBLIC` and granted to `pm_app`, no tenant argument, raises when `app.party_org_id` or `app.project_id` does not match, returns `void`, audits and emits in the same transaction |
-| Table checks | Registry classes for the three projection tables are WSH. `pm_app` holds `SELECT` only. The column allow-list of section 2.5 holds. No policy contains `OR` |
+| Table checks | Registry classes: `person_site_status` and `person_competency_flag` GRT, `org_status_count` and `org_compliance_flag` WSH. `pm_app` holds `SELECT` only on all four and no write grant on `record_party_grant` rows of these record types. The grant policy references `app.party_org_id`. The column allow-list of section 2.5 holds. No policy contains `OR`. The function maps `record_type` through a fixed allow-list of these two types |
 | Scope | These two functions are the only `SECURITY DEFINER` functions of this design. The PRO case grant (A10) is enforced in the policy service and a query helper, with no definer function |
 
 **Mutation tests.** Each mutation is applied to the function or its migration, and the named test must then fail. A mutation that survives is a test gap and blocks the merge.
@@ -491,8 +529,11 @@ An immigration or insurance document nearing expiry does **not** make the status
 | M9 | Let an immigration near-expiry set `conditional` | The test "visa expires in 20 days: still `cleared`, other parties see no change" fails |
 | M10 | Write `person_competency_flag` rows for a `health` type or an `identity` type | The test "only competency-domain types appear" fails |
 | M11 | Skip the audit write | The test "a status change leaves one audit event with ids only" fails |
+| M12 | Write a grant for an organisation other than the employer, the host and the contracting chain | The test "an unrelated subcontractor, a non-host consultant and the PMC read zero named rows, by id and by list" fails |
+| M13 | Drop the revocation of grants when a participant is removed or re-contracted | The test "a removed main contractor reads no named row" fails |
+| M14 | Make `org_status_count` carry a name or an id of a person | The column allow-list test fails |
 
-**Other tests for this section.** Two-tenant isolation. A host contractor reads the status of a subcontractor's person and gets no PRV row, by id or by list. A tenant administrator reads zero `person_document` rows. A direct `SELECT` on `person_document` by a user of another organisation returns zero rows. The member of a different subcontractor reads no flag of the first one's staff when the project predicate and the `compliance_status:view` rule say so.
+**Other tests for this section.** Two-tenant isolation. A grantee reads the status of a subcontractor's person and gets no PRV row, by id or by list. A tenant administrator reads zero `person_document` rows. A direct `SELECT` on `person_document` by a user of another organisation returns zero rows. The member of a different subcontractor reads no flag of the first one's staff when the project predicate and the `compliance_status:view` rule say so.
 
 ### 4.5 Why a function and not a trigger
 
@@ -514,7 +555,7 @@ A trigger on `person_document` would run in the writer's context, which holds on
 
 ### 5.2 Offsets
 
-`computeAlertSchedule` reads the resolved offsets of section 2.3, for example `{90, 60, 30, 7}`, an alert on the expiry date, and `expired_repeat_days` after expiry. **These are app defaults** that the tenant and the organisation edit. They are not legal deadlines. The only legal text the research found on timing is "renewal allowed up to six months before expiry" for the Emirates ID ([V], u.ae Emirates ID page), which is a permission and not a deadline. The system never states a statutory renewal deadline unless a verified rule-pack entry provides one.
+`computeAlertSchedule` reads the resolved offsets of section 2.3, for example `{90, 60, 30, 7}`, an alert on the expiry date, and `expired_repeat_days` after expiry. **These are app defaults** that the tenant and the organisation edit. They are not legal deadlines. The only text the research found on timing is "renewal allowed up to six months before expiry" for the Emirates ID (**SN**, the u.ae page was unreachable on re-check, UNVERIFIED), which is a permission and not a deadline. The system never states a statutory renewal deadline unless a verified rule-pack entry provides one.
 
 ### 5.3 Idempotency
 
@@ -524,16 +565,17 @@ An alert is identified by `(item, due_on, offset)`. `last_alert_offset_days` and
 
 Registered with `registerNotificationType` (ADR-0015 D1). Every `paramsSchema` carries S0 values only.
 
-| Type key | Class | Recipients | Params |
-| --- | --- | --- | --- |
-| `compliance.document_expiring` | `deadline` | Members of the owning organisation who hold the type's permission and whose organisation role is in `document_type.alert_audience` | `offsetDays`, `itemKind`, a type label **only when the type is not `health`** |
-| `compliance.document_expired` | `deadline` | Same, plus the organisation's PRO pool | Same |
-| `compliance.pro_case_assigned` | `assignment` | The assigned PRO, or the PRO pool | `caseRef` |
-| `compliance.pro_case_status_changed` | `outcome` | The initiator | `caseRef`, `status` |
-| `compliance.person_blocked` | `deadline` | Holders of `compliance_status:view` on the host side and the employer's project manager | `statusCode` only. The person's name is rendered in-app by `describe` after the check. It is never in an email (ADR-0015 D6) |
-| `compliance.chart_gap` | `activity` | The host project manager and the participant's administrator | `roleCode`, `participantRef` |
+| Type key | Class | Recipients | In-app params (`params`) | Email params (`emailParams`) |
+| --- | --- | --- | --- | --- |
+| `compliance.document_expiring` | `deadline` | Members of the owning organisation who hold the type's permission and whose organisation role is in `document_type.alert_audience` | `offsetDays`, `itemKind`, a type label only when the type is not `health` | none |
+| `compliance.document_expired` | `deadline` | The same members. The PRO pool receives a **separate** row of type `compliance.pro_action_needed` | As above | none |
+| `compliance.pro_action_needed` | `assignment` | The organisation's PRO pool, planned only when the expired document is named on an open case or the organisation has set a PRO pool and the item is in the PRO's `alert_audience` (the explicit rule that lets it plan) | `caseRef` if a case exists. **No type, no action** | none |
+| `compliance.pro_case_assigned` | `assignment` | The assigned PRO, or the PRO pool | `caseRef` | `caseRef` |
+| `compliance.pro_case_status_changed` | `outcome` | The initiator | `caseRef`, `status` | `caseRef` |
+| `compliance.person_blocked` | `deadline` | The grantees of the status row (section 3.2) | `statusCode` only. The person's name is rendered in-app by `describe` after the check | none |
+| `compliance.chart_gap` | `activity` | The host project manager and the participant's administrator | `roleCode`, `participantRef` | none |
 
-`class` is the ADR-0015 class. An alert on a document is `deadline` (in-app locked on, email default on). The email body holds a type label (never for `health`), a reference number, an offset and a deep link that needs sign-in (ADR-0015 D6, no magic links). It holds no person name, no number and no date. Staff alerts never reach another organisation. The planner's plan-time check runs `canView` per recipient, so a user who lost the permission after the event gets nothing.
+`class` is the ADR-0015 class. An alert on a document is `deadline` (in-app locked on, email default on). **Email rules (leader ruling B1).** An email about a staff document is the generic line "You have a compliance item to review", a case reference where a case exists, and a sign-in deep link (ADR-0015 D6, no magic links). The document type, the offset, the requested action and the target date stay in-app only. Each email-rendered type therefore declares an `emailParams` set that holds none of them (the table above: empty, or `caseRef` and `status` only), and the registry refuses a type whose `emailParams` accepts a field marked S1 or above. The hostile-fixture template test renders every type and fails if a type label, action, offset or date appears in an email body or subject. Staff alerts never reach another organisation. The planner's plan-time check runs `canView` per recipient, so a user who lost the permission after the event gets nothing.
 
 A notification for an expiring document of a person goes to the people who handle it, **not to the person**, unless the person is a user with an account and the organisation setting `notify_subject` is on (default off, because some employers do not want staff to see a renewal queue they have not started). Question O-6.
 
@@ -544,9 +586,9 @@ None of these are in code. They are rule-pack entries (ADR-0006) resolved by `Ru
 | Proposed key | Candidate fact | Tag in the research |
 | --- | --- | --- |
 | `labour.expiry.alert_days` | 90, 60, 30 (spec 06 BP-8.1.2 default) | Product default |
-| `fine.emirates_id.late_renewal` | AED 20 a day after a month, capped at AED 1,000 | **[V]** u.ae Emirates ID page |
+| `fine.emirates_id.late_renewal` | AED 20 a day after a month, capped at AED 1,000 | **SN** (secondary sources). The u.ae Emirates ID page the research cites was unreachable on re-check, so this is UNVERIFIED against a primary page |
 | `fine.work_permit.late` | AED 200 a month, capped at AED 2,000, since Cabinet Resolution No. 21 of 2020 | **SN**. An older 2017 report says AED 100 a day. UNVERIFIED which is current |
-| `fine.iloe.not_subscribed` and `fine.iloe.unpaid` | AED 400 and AED 200 | **[V]** dubai.ae ILOE page |
+| `fine.iloe.not_subscribed` and `fine.iloe.unpaid` | AED 400 and AED 200 | **[V]** on the dubai.ae ILOE page only. The u.ae page differs and is not used |
 | `fine.residence_visa.overstay` and its grace | AED 50 a day after a grace of 10, 30 or 60 days | **SN**, sources disagree. UNVERIFIED |
 | `fine.trade_licence.late` | AED 200 to 250 a month, grace not codified | **SN**. Free zones differ |
 
@@ -637,7 +679,7 @@ An open case that names a document sets `muted_by_case_id` on its `expiry_item`,
 
 ### 6.7 Email, later
 
-When email arrives it is an ADR-0015 notification email for the type `compliance.pro_case_assigned`: a case reference, the action, the target date and a **deep link that needs sign-in**. It carries no document, no number and no person name (ADR-0015 D6). A PRO who has no account, such as an outside typing centre, would receive a case-scoped link built on the U-08 portal link service (spec 02: token stored as a hash, expiry default 14 days, hard maximum 90, revocable, rate limited, audited, neutral page for every failure), limited to the items of one case and to a view-and-upload action. That is a later release and needs its own design. R1 stores no PRO email address of its own: a PRO is a user, and the user's address is the one the identity provider holds.
+When email arrives it is an ADR-0015 notification email for the type `compliance.pro_case_assigned`: the generic line, a case reference and a **deep link that needs sign-in**. The action and the target date stay in-app. It carries no document, no number and no person name (ADR-0015 D6). A PRO who has no account, such as an outside typing centre, would receive a case-scoped link built on the U-08 portal link service (spec 02: token stored as a hash, expiry default 14 days, hard maximum 90, revocable, rate limited, audited, neutral page for every failure), limited to the items of one case and to a view-and-upload action. That is a later release and needs its own design. R1 stores no PRO email address of its own: a PRO is a user, and the user's address is the one the identity provider holds.
 
 ### 6.8 Cost of delay
 
@@ -732,9 +774,9 @@ Company documents mirror this shape: `GET`, `POST /v1/organisations/{organisatio
 
 | Method and path | Permission | Notes |
 | --- | --- | --- |
-| `GET /v1/projects/{projectId}/compliance/people` | `compliance_status:view` | Lists `person_site_status` rows: person label (rendered by `describe`), employer, `status`, the four category flags, `computedAt`. Filters `employerOrgId`, `status`, `category`. Cursor pagination. A person never appears with a date or a number |
-| `GET /v1/projects/{projectId}/compliance/people/{statusId}` | `compliance_status:view` | One row, with its competency flags (type, `valid`, `validUntil`) |
-| `GET /v1/projects/{projectId}/compliance/summary` | `compliance_status:view` | Counts by status and by employer, for the dashboard widget. Counts per employer are computed over the rows the caller may read |
+| `GET /v1/projects/{projectId}/compliance/people` | `compliance_status:view` and a grant | Lists `person_site_status` rows: person label (rendered by `describe`), employer, `status`, the four category flags, `computedAt`. Filters `employerOrgId`, `status`, `category`. Cursor pagination. A person never appears with a date or a number |
+| `GET /v1/projects/{projectId}/compliance/people/{statusId}` | `compliance_status:view` and a grant | One row, with its competency flags (type, `valid`, `validUntil`) |
+| `GET /v1/projects/{projectId}/compliance/summary` | `compliance_status:view_counts` | Counts by status and by employer from `org_status_count`, for the dashboard widget. Counts under 3 are shown as "fewer than 3". No named row |
 | `GET /v1/projects/{projectId}/compliance/organisations` | `compliance_status:view` | `org_compliance_flag` rows: company, type, `valid`, `validUntil` |
 | `GET`, `POST /v1/projects/{projectId}/people` and `PATCH`, `DELETE .../{projectPersonId}` | `worker:view`, `worker:create` | The R1 roster (`project_person`). A subcontractor's staff are created by that subcontractor only (A2, spec 06 R-8). The host reads them |
 
@@ -793,7 +835,7 @@ Nothing here is used as a permission until it is added.
 | `person_document` | `view`, `create`, `edit`, `verify`, `export`, `view_health` | R1 | (T) none, org-owned | Domains `identity`, `immigration`, `employment`, `insurance`, `medical`, `licence`, `training`. `view_health` is needed in addition for `health` rows |
 | `person_certificate` | `view`, `create`, `edit`, `verify` | R1 | org-owned | Domain `competency` |
 | `company_document` | `view`, `create`, `edit`, `verify` | R1 | org-owned | |
-| `compliance_status` | `view` | R1 | (G) project | The WSH projections |
+| `compliance_status` | `view`, `view_counts` | R1 | (G) project | `view` reads named GRT rows and needs a grant. `view_counts` reads the WSH counts and company flags |
 | `compliance_settings` | `view`, `edit` | R1 | (T) | Tenant and organisation settings |
 | `document_type` | `view`, `edit` | R1 | (T) | |
 | `document_requirement` | `view`, `edit` | R1 | (T) | |
@@ -808,7 +850,7 @@ The domain-to-permission mapping lives in the module's policy registration, not 
 
 - **A10 "case grant"** (requested): the record is named by a live `pro_case_item` of an open case assigned to the principal (section 6.4). Attached only to the `pro` role's `person_document:view`, `person_document:create`, `company_document:view` and `pro_case:process`.
 - **Role `pro` (company)**, scope `organisation`: `pro_case:view`, `pro_case:process`, `pro_case:create`, `person_document:view`, `person_document:create`, `company_document:view`, all with A2 and A10 as above. No project permission.
-- **Existing roles that gain grants** (suggested): HR officer and Timekeeper/HR (contractor and subcontractor): all `person_document`, `person_certificate`, `company_document`, `pro_case:create`, `pro_case:view`, `worker:view_identity` (already), `expiry_watch:view`. HSE manager and HSE officer: `person_certificate:view`, `person_certificate:create`, `expiry_watch:view`, `compliance_status:view` (their project), `pro_case:create`. Project manager (all contractors and subcontractors): `compliance_status:view` (own organisation's people), `expiry_watch:view`, `pro_case:create`, `org_chart:view`, `position:edit` (own participant). Host contractor HSE manager: `compliance_status:view` for the project. Supervision consultant HSE adviser and PMC HSE adviser: `compliance_status:view`. Tenant admin and organisation admin: **none of the document permissions**.
+- **Existing roles that gain grants** (suggested): HR officer and Timekeeper/HR (contractor and subcontractor): all `person_document`, `person_certificate`, `company_document`, `pro_case:create`, `pro_case:view`, `worker:view_identity` (already), `expiry_watch:view`. HSE manager and HSE officer: `person_certificate:view`, `person_certificate:create`, `expiry_watch:view`, `compliance_status:view_counts` and, for its own people, `compliance_status:view`, `pro_case:create`. Project manager (all contractors and subcontractors): `compliance_status:view` (own organisation's people), `expiry_watch:view`, `pro_case:create`, `org_chart:view`, `position:edit` (own participant). Host contractor HSE manager: `compliance_status:view` (the grants decide which rows it reads). Supervision consultant HSE adviser and PMC HSE adviser: `compliance_status:view_counts` only, unless that organisation is the project host. Tenant admin and organisation admin: **none of the document permissions**.
 - **Separation of duties:** `person_document:verify` must be held by a different user from the creator unless the organisation is self-attested (spec 06 R-6). The same for `company_document:verify`.
 
 ## 10. Events
@@ -823,6 +865,8 @@ New events follow ADR-0013 D6: thin, S0 and S1 fields only, every field annotate
 | EV-S4 | `compliance.person_site_status_changed.v1` | `refresh_person_site_status` | `projectId`, `employerOrgId`, `subjectKind`, `userId` or `workerId`, `status`, `categoriesFailed[]` | The planner (`compliance.person_blocked`), the dashboards cache, spec 04 R2 permit rosters |
 | EV-S5 | `compliance.pro_case.status_changed.v1` | compliance | `caseId`, `ownerOrgId`, `status`, `requestedAction`, `assignedProUserId?` | The planner, the E-03 work-item publisher |
 | EV-S6 | `compliance.org_chart.changed.v1` | org-chart | `projectId`, `participantId` | The dashboards cache, the gap notifier |
+
+EV-S5 is PRV-scoped: its consumers are the planner and the E-03 publisher for the **owning organisation only**. No task title, work item or email renders `requestedAction` for a non-employer consumer, and the hostile-fixture test asserts it.
 
 **Consumed:** E-35 `induction.status_changed` (spec 04) into `person_induction_state`; E-05 `organisation.licence_status_changed` (spec 01) for organisation-backed company documents; `membership` activation and deactivation (spec 01) to create and offboard person records for users; E-59 and spec 05 bond and insurance changes as those sources register; E-03 is **published** for My Work tasks (verification waiting, case assigned, case target near).
 
@@ -870,14 +914,15 @@ Each criterion is testable. AC-SD numbers are local to this design.
 - AC-SD-8: A visa with 20 days left leaves the status `cleared` and changes nothing the host can see. The employer's watchtower shows it as expiring.
 - AC-SD-9: A crane operator whose certificate is within its alert window is `conditional` with `competencyOk` true and a `validUntil` shown. The same certificate after expiry is `blocked`.
 - AC-SD-10: The projection tables contain no number and no immigration date: a schema test reads their column list against the allow-list and fails on any addition.
+- AC-SD-11a: An unrelated subcontractor, a non-host consultant, the PMC and a supplier each read zero named status rows, by id (`404`) and by list, and read counts only. The host reads the named rows of every employer. The main contractor reads its own staff and its subcontractors' staff, not another main contractor's.
 - AC-SD-11: A person with no `project_person` row on a project has no status there, and a consumer that reads a missing row treats it as not cleared.
-- AC-SD-12: The mutation tests M1 to M11 of section 4.4 each fail the suite when applied.
+- AC-SD-12: The mutation tests M1 to M14 of section 4.4 each fail the suite when applied.
 
 ### 12.3 Expiry watchtower
 
 - AC-SD-13: A document with expiry in 90, 60, 30 and 7 days produces one alert at each offset, one on the expiry date, and a repeat every 7 days while expired. Running the sweep twice in a row produces no second alert.
 - AC-SD-14: Changing the tenant default offsets changes the next alert and does not change past ones. An organisation's own list overrides the tenant's.
-- AC-SD-15: An alert reaches only members of the owning organisation in the type's audience. A user of another organisation gets no notification, no count and no digest line. An email for an expiring `health` document names no type.
+- AC-SD-15: An alert reaches only members of the owning organisation in the type's audience. A user of another organisation gets no notification, no count and no digest line. No email names a document type, an action, an offset or a date, for any document. The PRO pool's expired-document row carries no type and no action.
 - AC-SD-16: A permit from spec 02 and a staff document appear in one calendar for a user who may see both, and a CON item (a bond) appears only for a member of its contract.
 - AC-SD-17: An unverified fine rule shows "rule not verified". A verified [V] entry (Emirates ID late renewal) shows its source.
 
@@ -1000,7 +1045,7 @@ The demo persona entry design lists personas as `user`. The seeder creates a use
 - **Spec 02:** `permit` registers as an `ExpirySource` (WSH). The permits-liaison rename. The U-08 portal link is reused later for an external PRO.
 - **Spec 04:** keeps `induction`. E-35 is consumed. The permit roster check in R2 reads `person_site_status`.
 - **Spec 05:** `bond` and `insurance_policy` register as `ExpirySource` of class CON in R2.
-- **Dashboards (PR #76):** add widgets for the compliance summary (W-C1, over `compliance/summary`), the expiry watch (W-C2, over `expiry-watch/summary` for the employer) and the organisation chart (W-C3). They are requests to the leader to place in PARTIES.md. The status widgets need `compliance_status:view`, and the employer widgets need `expiry_watch:view`.
+- **Dashboards (PR #76):** add widgets for the compliance summary (W-C1, over `compliance/summary`, counts only), the expiry watch (W-C2, over `expiry-watch/summary` for the employer) and the organisation chart (W-C3). They are requests to the leader to place in PARTIES.md. The status widgets need `compliance_status:view_counts` (a named list widget needs `view` and a grant), and the employer widgets need `expiry_watch:view`.
 - **ADR-0006:** the rule-pack keys of section 5.5.
 - **ADR-0015:** the six types of section 5.4.
 - **INTEGRATION_MAP:** E-ids for EV-S1 to EV-S6 and the consumed events.
@@ -1014,7 +1059,7 @@ The demo persona entry design lists personas as `user`. The seeder creates a use
 | SD-1 | `document_type`, `staff_role`, `document_requirement`, settings, seed catalogue, registry entries | API core (tenancy), policy service | Catalogue seed matches the research counts (49), locked fields, RLS two-tenant |
 | SD-2 | `person_record`, `person_document`, scan link, encryption, masked read, reveal, verification, renewal | SD-1, attachments (ADR-0007), the key port | AC-SD-1 to AC-SD-6, a hostile fixture that searches logs for a number, composite-FK checks |
 | SD-3 | `company_document`, the organisation-backed trade licence | SD-2, spec 01 organisation | The licence expiry is read from `organisation`, never copied |
-| SD-4 | `project_person`, `person_induction_state`, the refresh functions, projections, consumer | SD-2, E-35, outbox | AC-SD-7 to AC-SD-12, M1 to M11, the allow-lists |
+| SD-4 | `project_person`, `person_induction_state`, the refresh functions, projections, grants, counts, consumer | SD-2, E-35, outbox, `record_party_grant` | AC-SD-7 to AC-SD-12, M1 to M14, the allow-lists |
 | SD-5 | `expiry_item` tables, `ExpirySource`, clock, sweep, planner types, calendar | SD-2, ADR-0015 | AC-SD-13 to AC-SD-17, property tests, sweep crash and redelivery |
 | SD-6 | PRO role, A10, cases, inbox, share action, renewal | SD-2, SD-5, spec 01 role changes | AC-SD-18 to AC-SD-23, A10 mutation: remove the case-status predicate and the closed-case test fails |
 | SD-7 | `project_position`, `position_holder`, chart, gaps, export | SD-1, participant | AC-SD-24 to AC-SD-27, the no-join static check |
@@ -1074,8 +1119,9 @@ Every handler logs a `requestId`, the module and ids. No log holds a number, a n
 | # | Question |
 | --- | --- |
 | C-1 | Which exception under Federal Decree-Law No. 45 of 2021 covers processing needed for statutory employer duties (permits, insurance, safety), and does the employing organisation act as the controller with the platform as processor? The research marks every article-level claim UNVERIFIED because the article text returned HTTP 403 |
-| C-2 | Does naming a person with a `blocked` status to a host contractor need a legal basis or a data-sharing clause, and is the category `insurance` (health insurance) personal health data? |
+| C-2 | Does naming a person with a `blocked` status to the granted organisations (the host and the contracting chain) need a legal basis or a data-sharing clause? Does the status flip let a grantee infer an immigration expiry day, and is that acceptable for site access control? Is the category `insurance` (health insurance) personal health data? |
 | C-3 | Do the executive regulations of the PDPL exist yet? The research found only a single secondary source (3 December 2026) saying not |
+| C-5 | Which reasons may justify retaining a document after an erasure request (the 5-year safety-record floor, legal hold, an employer's statutory record duty), and are the product-default retention periods of section 3.7 acceptable? The retention periods and every PDPL article-level claim in this design are UNVERIFIED until counsel confirms |
 | C-4 | Does an employer's storage of scans of identity documents conflict with the rule against withholding a worker's documents (Article 13, Federal Decree-Law No. 33 of 2021, per commentary)? |
 
 ### 16.4 Leader questions on the chart
@@ -1101,10 +1147,11 @@ Every handler logs a `requestId`, the module and ids. No log holds a number, a n
 
 These are carried from the research with their labels. None is built as a rule.
 
+- The Emirates ID renewal window and late fine: **SN** (secondary sources). The u.ae page was unreachable, so both are UNVERIFIED. The ILOE fines are **[V]** on the dubai.ae page only.
 - Residence visa validity and renewal timing: UNVERIFIED (the u.ae pages returned 404). Grace period and fine for overstay: **SN**, sources disagree.
 - The current work-permit late fine (AED 200 a month or AED 100 a day): **SN**, UNVERIFIED which is current. Work permit validity of two years and the renewal fee range: **[V]**.
 - Dubai Law No. 7 of 2025 (contractor register and professional competency certificates), DM engineer accreditation grades, individual electrician rules, scaffolder card scheme, fire technician certification, and welder qualification: **SN** or UNVERIFIED. They are seeded as `basis = unverified` with `severity = advisory`.
-- Verified in the research and used as seed with their labels: the Dubai OHS practitioner scheme DM-HSD-S3 (two-year certificate, **[V]**), DDA Circular 614 of 2025 for crane operators, supervisors, riggers and signalmen (**[V]**), the Emirates ID renewal window and fine (**[V]**), mandatory health insurance for all private-sector employers from 1 January 2025 (**[V]**), the Dubai project insurance resolution (Executive Council Resolution No. 28 of 2022, **[V]**), the federal health and safety officer rule for 100 or more workers (Ministerial Resolution No. 44 of 2022, **[V]** via u.ae), and the five-year record retention for establishments of 50 or more workers (**[V]**).
+- Verified in the research and used as seed with their labels: the Dubai OHS practitioner scheme DM-HSD-S3 (two-year certificate, **[V]**), DDA Circular 614 of 2025 for crane operators, supervisors, riggers and signalmen (**[V]**), mandatory health insurance for all private-sector employers from 1 January 2025 (**[V]**), the Dubai project insurance resolution (Executive Council Resolution No. 28 of 2022, **[V]**), the federal health and safety officer rule for 100 or more workers (Ministerial Resolution No. 44 of 2022, **[V]** via u.ae), and the five-year record retention for establishments of 50 or more workers (**[V]**).
 - PDPL article text, executive regulations, sensitive-data scope, lawful basis and retention: UNVERIFIED (research §4.5 and §8).
 - Whether any government system exposes an API to check a document's validity: none found. Manual entry only in R1. UNVERIFIED.
 - Arabic names of types, roles and statuses are drafts for an Arabic reviewer.
