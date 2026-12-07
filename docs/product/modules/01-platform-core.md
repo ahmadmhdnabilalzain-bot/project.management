@@ -92,7 +92,7 @@ Format `resource:action`. Standard actions: `view`, `create`, `edit`, `delete` (
 | `tenant` | `view`, `admin` (T) | Subscription, branding, retention policy |
 | `organisation` | `view`, `create`, `edit`, `admin` (T) | Company records, trade licences |
 | `user` | `view`, `invite`, `edit`, `suspend`, `admin` (T) | Memberships |
-| `role` | `view`, `create`, `edit`, `assign` (T) | Custom roles |
+| `role` | `view`, `create`, `edit` (T), `assign` (T, or project when held in project scope) | Custom roles. A project manager holds `role:assign` only for their own project (A1) |
 | `project` | `view`, `create`, `edit`, `archive`, `admin` | Settings, calendars, hierarchy |
 | `participant` | `view`, `invite`, `edit`, `remove` | Parties on a project |
 | `lbs` | `view`, `edit` | Location hierarchy |
@@ -106,8 +106,11 @@ Format `resource:action`. Standard actions: `view`, `create`, `edit`, `delete` (
 | `form_template` | `view`, `create`, `edit`, `publish` | Forms builder |
 | `form_submission` | `view`, `create`, `submit`, `approve` | |
 | `notification_pref` | `view`, `edit` | Own preferences |
-| `dashboard` | `view`, `create`, `edit`, `share` | Includes portfolio (G) |
+| `dashboard` | `view`, `create`, `edit`, `share`, `export` | Includes portfolio (G). `export` produces Excel or PDF (section 9) |
+| `report` | `view`, `export` | Standard reports (section 9). Export obeys sensitivity classes |
 | `report_schedule` | `view`, `create`, `edit` | Emailed reports |
+| `my_work` | `read` | Own My Work inbox (section 5.2) |
+| `ball_in_court` | `read` | Ball-in-court view across the project (section 5.1). Result rows are still filtered by A2 |
 | `search` | `query` | Results filtered by per-record `view` |
 | `audit_log` | `view`, `export` | Admin and compliance roles |
 | `api_key` | `view`, `create`, `revoke` (T) | U-13 |
@@ -117,10 +120,11 @@ Format `resource:action`. Standard actions: `view`, `create`, `edit`, `delete` (
 | `drawing_pin` | `view`, `create`, `edit` | U-05 |
 | `qr_code` | `view`, `generate`, `scan` | U-06 |
 | `portal_link` | `create`, `revoke`, `view` | Secure external links (U-08) |
-| `drawing` | `view`, `create`, `edit`, `submit`, `approve`, `download` | Owned by spec 02 |
+| `drawing` | `view`, `create`, `edit`, `submit`, `approve`, `download`, `manage_register` | Owned by spec 02. `manage_register` administers the drawing register (numbering, disciplines, status codes) |
+| `transmittal` | `view`, `create`, `edit`, `send`, `acknowledge`, `void` | Owned by spec 02. Formal issue of documents between parties |
 | `submittal` | `view`, `create`, `edit`, `submit`, `review`, `approve`, `reject`, `close` | Spec 02 |
 | `rfi` | `view`, `create`, `edit`, `submit`, `respond`, `close`, `reopen` | Spec 02 |
-| `correspondence` | `view`, `create`, `edit`, `send`, `acknowledge` | Letters, instructions, transmittals. Spec 02 |
+| `correspondence` | `view`, `create`, `edit`, `send`, `acknowledge` | Letters and instructions. Spec 02 |
 | `noc` | `view`, `create`, `edit`, `submit`, `record_decision`, `close` | Authority tracker. Spec 02 |
 | `dsr` | `view`, `create`, `edit`, `submit`, `review`, `approve`, `export` | Daily site reports. Spec 03 |
 | `progress_report` | `view`, `edit`, `publish`, `export` | Live progress report, government formats. Spec 03 |
@@ -136,58 +140,82 @@ Format `resource:action`. Standard actions: `view`, `create`, `edit`, `delete` (
 | `tbt` | `view`, `create`, `edit`, `record_attendance` | Toolbox talks. Spec 04 |
 | `snag` | `view`, `create`, `edit`, `assign`, `fix`, `verify`, `close` | Spec 04 |
 | `worker` | `view`, `create`, `edit`, `view_identity`, `view_wage` | Personnel records. Sensitivity S3 and S4. Spec 06 |
-| `boq`, `contract`, `ipc`, `po`, `invoice` | `view` plus module actions | Sensitivity S2. Defined in specs 05 to 07, only listed here so role templates can reference them |
+| `boq`, `contract`, `ipc`, `po`, `invoice` | `view` | Sensitivity S2. Only `view` is defined here. Specs 05 to 07 add their own actions to this catalogue. No role template in this spec grants more than `view` on them |
 
-Entries owned by other specs are authoritative here for naming. A spec that needs a new resource proposes it through §13.
+Entries owned by other specs are authoritative here for naming. A spec that needs a new resource or action proposes it through §13. Rule R-34 requires every `resource:action` string in a role template to exist in this catalogue, and a test enforces it.
+
+#### 3.3.1 Baseline permissions
+
+Every project role below also holds this explicit baseline. It is listed once to avoid repeating it in every row and is expanded into each role at install time.
+
+`search:query`, `my_work:read`, `notification_pref:view`, `notification_pref:edit`, `attachment:view`, `attachment:add`, `drawing_pin:view`, `qr_code:view`, `qr_code:scan`, `signature:create`, `dashboard:view`.
+
+`attachment:add` and `signature:create` apply only to records on which the role has another action that writes or decides (A6 still applies).
 
 ### 3.4 Role templates
 
-Templates are installed on project creation and may be cloned and edited by the host tenant. Cell values: **V** view, **C** create, **E** edit, **S** submit, **R** review or respond, **A** approve or reject, **X** close, **P** export, **–** none. ABAC: see the column to the right.
+Templates are installed on project creation and may be cloned and edited by the host tenant. Every cell below is an explicit list of actions on the resource named in the row. Read `submittal` with cell `view, approve` as the strings `submittal:view` and `submittal:approve`. Every string must exist in the catalogue (R-34). The baseline in 3.3.1 is added to every role.
 
-#### 3.4.1 Party-type templates (default for a user whose role is "member")
+#### 3.4.1 Party-type templates
 
-| Resource | Developer rep | Consultant | Contractor | Subcontractor | Default ABAC |
+These are the defaults for any member of a participant organisation who holds no more specific site role. They set the ceiling for the party: a site role in 3.4.2 can only receive actions that its party template also grants.
+
+| Resource | Developer | Consultant | Contractor | Subcontractor | Default ABAC |
 | --- | --- | --- | --- | --- | --- |
-| `document` | V P | V C E P | V C E P | V C (own) | A1, A2, A8 |
-| `drawing` | V | V C E A | V C S | V (issued for construction) | A1, A2, A3 |
-| `submittal` | V A | V R A | V C S | V C S (own packages) | A1, A2, A3, A6 |
-| `rfi` | V R | V R X | V C S X | V C S | A1, A2, A3, A6 |
-| `correspondence` | V C | V C | V C | V C (to contractor only) | A1, A2 |
-| `noc` | V | V | V C E S | – | A1 |
-| `dsr` | V | V R A | V C S | V C S (own crews) | A1, A2, A4 |
-| `progress_report` | V P | V P | V E P | V (own scope) | A1, A2 |
-| `meeting` | V | V C E | V C E | V | A1 |
-| `wir`, `mir` | V | V R A | V C S | V C S | A1, A2, A3, A4, A6 |
-| `ncr` | V | V C E X | V R | V R | A1, A2, A4 |
-| `ptw`, `hse_observation` | V | V C | V C E A X | V C | A1, A2, A4 |
-| `snag` | V C | V C A X | V E X | V E | A1, A2, A4 |
-| `dashboard` | V (portfolio G) | V | V | V (own) | A1, A2 |
-| `audit_log` | – | – | – | – | Admin only |
+| `document` | view, download, export | view, create, edit, download, export | view, create, edit, download, export | view, create, download | A1, A2, A8 |
+| `drawing` | view, download | view, create, edit, approve, download | view, create, submit, download | view, download | A1, A2, A3 |
+| `transmittal` | view | view, create, send, acknowledge | view, create, send, acknowledge | view, acknowledge | A1, A2 |
+| `submittal` | view, approve | view, review, approve, reject | view, create, edit, submit | view, create, edit, submit | A1, A2, A3, A6 |
+| `rfi` | view, respond | view, respond, close | view, create, edit, submit, close, reopen | view, create, edit, submit | A1, A2, A3, A6 |
+| `correspondence` | view, create, edit, send, acknowledge | view, create, edit, send, acknowledge | view, create, edit, send, acknowledge | view, create, edit, send, acknowledge | A1, A2 |
+| `noc` | view | view | view, create, edit, submit, record_decision, close | none | A1 |
+| `dsr` | view, export | view, review, approve, export | view, create, edit, submit, export | view, create, edit, submit | A1, A2, A4 |
+| `progress_report` | view, export | view, export | view, edit, export | view | A1, A2 |
+| `meeting` | view, acknowledge | view, create, edit, publish_minutes, acknowledge | view, create, edit, publish_minutes, acknowledge | view, acknowledge | A1 |
+| `meeting_action` | view | view, create, edit, close | view, create, edit, close | view, edit | A1, A2 |
+| `wir` | view | view, inspect, approve, reject | view, create, edit, submit, close | view, create, edit, submit | A1, A2, A3, A4, A6 |
+| `mir` | view | view, inspect, approve, reject | view, create, edit, submit, close | view, create, edit, submit | A1, A2, A3, A4, A6 |
+| `ncr` | view | view, create, edit, issue, verify, close, reopen | view, respond | view, respond | A1, A2, A4 |
+| `ptw` | view | view | view, create, edit, submit, approve, suspend, close | view, create, edit, submit | A1, A2, A4 |
+| `hse_observation` | view | view, create | view, create, edit, assign, close | view, create | A1, A2, A4 |
+| `snag` | view, create | view, create, assign, verify, close | view, create, edit, assign, fix, close | view, edit, fix | A1, A2, A4 |
+| `dashboard` | export | export | create, edit, share, export | none | A1, A2 |
+| `report` | view, export | view, export | view, export | view | A1, A2 |
+| `ball_in_court` | read | read | read | read | A2 |
+| `audit_log` | none | none | none | none | Admin roles only |
 
 #### 3.4.2 Site-role templates
 
-| Role | Party | Key permissions | ABAC scope |
+Each row lists the role's explicit `resource:action` strings beyond the baseline, then its ABAC scope. Where a row says "own", the ABAC condition named narrows the permission to the user's own organisation, crew or records.
+
+| Role | Party | Explicit permissions | ABAC scope |
 | --- | --- | --- | --- |
-| Project manager (PM) | Contractor | All R1 resources at C E S X P; `participant:invite`; `role:assign` for project | A1 |
-| Project director | Developer | V on all, A on `submittal`, `rfi` escalations, `progress_report:publish` | A1, A8 |
-| Site engineer | Contractor / Sub | `dsr`, `wir`, `rfi`, `snag`, `drawing_pin` C E S | A1, A2, A3, A4 |
-| Foreman | Contractor / Sub | `dsr` C E (own crew), `snag:fix`, `tbt:record_attendance`, `worker:view` (no identity) | A1, A2, A4, A5 |
-| Planner | Contractor | `progress_report` E P, `wbs` E, `calendar` E | A1 |
-| Quantity surveyor (QS) | Contractor / Consultant | `boq`, `ipc`, `contract` per specs 05 and 07; V on `dsr` | A1, A2, S2 clearance |
-| QA/QC engineer | Contractor | `itp`, `wir`, `mir`, `ncr` C E S X (contractor side) | A1, A3, A4 |
-| HSE officer | Contractor | `hse_observation`, `ptw`, `incident`, `tbt` C E A X | A1, A4 |
-| Document controller | Contractor / Consultant | `document` C E P, `drawing`, `correspondence`, transmittals, register admin | A1, A2 |
-| Surveyor | Contractor | `lbs` V, `dsr` C (survey entries), `drawing_pin` C | A1, A4 |
-| Storekeeper | Contractor | `mir` C S, store records (spec 06) | A1, A4 |
-| Timekeeper / HR | Contractor | `worker` C E, `worker:view_identity` | A1, S3 clearance |
-| Resident engineer (RE) | Consultant | `dsr:approve`, `wir:inspect`, `wir:approve`, `submittal:approve`, `ncr:issue`, `rfi:respond` | A1, A3, A4 |
-| Inspector | Consultant | `wir:inspect`, `mir:inspect`, `ncr:issue`, `snag:verify` | A1, A3, A4, A6 |
-| Lead consultant / design manager | Consultant | `drawing:approve`, `submittal:approve`, `rfi:respond` | A1, A3 |
-| Developer rep | Developer | V on all non-S3; A on assigned steps; `meeting` V | A1, A6, A8 |
-| Subcontractor PM | Subcontractor | C S on own packages, `participant` V | A1, A2 |
-| Subcontractor foreman | Subcontractor | As Foreman, own crews only | A1, A2, A4, A5 |
-| Tenant admin | Any host | `tenant:admin`, `user:admin`, `role:assign` (T), `audit_log:view` | Tenant |
-| Read-only auditor | Any | V on all except S3 and S4, `audit_log:view` | A1 |
+| Project manager (PM) | Contractor | `project:view`, `project:edit`, `participant:view`, `participant:invite`, `participant:edit`, `participant:remove`, `role:view`, `role:assign`, `lbs:view`, `lbs:edit`, `wbs:view`, `wbs:edit`, `calendar:view`, `calendar:edit`, `document:view`, `document:create`, `document:edit`, `document:download`, `document:export`, `workflow_template:view`, `workflow_template:create`, `workflow_template:edit`, `workflow_template:publish`, `approval_step:review`, `approval_step:approve`, `approval_step:reject`, `approval_step:delegate`, `approval_step:reassign`, `form_template:view`, `form_template:create`, `form_template:edit`, `form_template:publish`, `form_submission:view`, `form_submission:create`, `form_submission:submit`, `form_submission:approve`, `dashboard:create`, `dashboard:edit`, `dashboard:share`, `dashboard:export`, `report:view`, `report:export`, `report_schedule:view`, `report_schedule:create`, `report_schedule:edit`, `ball_in_court:read`, `drawing:view`, `drawing:create`, `drawing:submit`, `drawing:download`, `transmittal:view`, `transmittal:create`, `transmittal:edit`, `transmittal:send`, `transmittal:acknowledge`, `submittal:view`, `submittal:create`, `submittal:edit`, `submittal:submit`, `submittal:close`, `rfi:view`, `rfi:create`, `rfi:edit`, `rfi:submit`, `rfi:close`, `rfi:reopen`, `correspondence:view`, `correspondence:create`, `correspondence:edit`, `correspondence:send`, `correspondence:acknowledge`, `noc:view`, `noc:create`, `noc:edit`, `noc:submit`, `noc:record_decision`, `noc:close`, `dsr:view`, `dsr:create`, `dsr:edit`, `dsr:submit`, `dsr:export`, `progress_report:view`, `progress_report:edit`, `progress_report:export`, `meeting:view`, `meeting:create`, `meeting:edit`, `meeting:publish_minutes`, `meeting:acknowledge`, `meeting_action:view`, `meeting_action:create`, `meeting_action:edit`, `meeting_action:close`, `itp:view`, `itp:create`, `itp:edit`, `itp:submit`, `wir:view`, `wir:create`, `wir:edit`, `wir:submit`, `wir:close`, `mir:view`, `mir:create`, `mir:edit`, `mir:submit`, `mir:close`, `ncr:view`, `ncr:respond`, `hse_observation:view`, `hse_observation:create`, `hse_observation:edit`, `hse_observation:assign`, `hse_observation:close`, `ptw:view`, `ptw:create`, `ptw:edit`, `ptw:submit`, `snag:view`, `snag:create`, `snag:edit`, `snag:assign`, `snag:fix`, `snag:close` | A1 |
+| Project director | Developer | `project:view`, `participant:view`, `lbs:view`, `wbs:view`, `calendar:view`, `document:view`, `document:download`, `document:export`, `drawing:view`, `drawing:download`, `transmittal:view`, `submittal:view`, `submittal:approve`, `rfi:view`, `rfi:respond`, `correspondence:view`, `correspondence:create`, `correspondence:edit`, `correspondence:send`, `correspondence:acknowledge`, `noc:view`, `dsr:view`, `dsr:export`, `progress_report:view`, `progress_report:export`, `meeting:view`, `meeting:acknowledge`, `meeting_action:view`, `wir:view`, `mir:view`, `ncr:view`, `hse_observation:view`, `ptw:view`, `snag:view`, `snag:create`, `approval_step:review`, `approval_step:approve`, `approval_step:reject`, `approval_step:delegate`, `ball_in_court:read`, `dashboard:create`, `dashboard:share`, `dashboard:export`, `report:view`, `report:export`, `report_schedule:view`, `report_schedule:create`, `report_schedule:edit` | A1, A6, A8 |
+| Developer representative | Developer | `project:view`, `document:view`, `document:download`, `drawing:view`, `drawing:download`, `transmittal:view`, `submittal:view`, `submittal:approve`, `rfi:view`, `correspondence:view`, `noc:view`, `dsr:view`, `progress_report:view`, `progress_report:export`, `meeting:view`, `meeting:acknowledge`, `meeting_action:view`, `wir:view`, `mir:view`, `ncr:view`, `hse_observation:view`, `ptw:view`, `snag:view`, `snag:create`, `approval_step:review`, `approval_step:approve`, `approval_step:reject`, `ball_in_court:read`, `dashboard:export`, `report:view`, `report:export` | A1, A6, A8 |
+| Site engineer | Contractor, Subcontractor | `lbs:view`, `document:view`, `document:create`, `document:download`, `drawing:view`, `drawing:download`, `drawing_pin:create`, `drawing_pin:edit`, `submittal:view`, `submittal:create`, `submittal:edit`, `submittal:submit`, `rfi:view`, `rfi:create`, `rfi:edit`, `rfi:submit`, `dsr:view`, `dsr:create`, `dsr:edit`, `dsr:submit`, `wir:view`, `wir:create`, `wir:edit`, `wir:submit`, `mir:view`, `mir:create`, `mir:edit`, `mir:submit`, `ncr:view`, `ncr:respond`, `snag:view`, `snag:create`, `snag:edit`, `snag:fix`, `hse_observation:view`, `hse_observation:create`, `meeting:view`, `meeting_action:view`, `meeting_action:edit`, `form_submission:view`, `form_submission:create`, `form_submission:submit` | A1, A2, A3, A4 |
+| Foreman | Contractor, Subcontractor | `lbs:view`, `drawing:view`, `drawing_pin:create`, `dsr:view`, `dsr:create`, `dsr:edit`, `snag:view`, `snag:fix`, `tbt:view`, `tbt:record_attendance`, `worker:view`, `hse_observation:view`, `hse_observation:create`, `form_submission:view`, `form_submission:create`, `form_submission:submit` | A1, A2, A4, A5 (own crew). No identity or wage fields |
+| Planner | Contractor | `lbs:view`, `wbs:view`, `wbs:edit`, `calendar:view`, `calendar:edit`, `progress_report:view`, `progress_report:edit`, `progress_report:export`, `dsr:view`, `meeting:view`, `meeting_action:view`, `report:view`, `report:export`, `dashboard:create`, `dashboard:edit`, `dashboard:export` | A1 |
+| Quantity surveyor (QS) | Contractor, Consultant | `boq:view`, `contract:view`, `ipc:view`, `dsr:view`, `document:view`, `document:download`, `report:view`, `report:export` | A1, A2, S2 clearance. Actions on commercial records are added by specs 05 and 07 |
+| QA/QC engineer | Contractor | `itp:view`, `itp:create`, `itp:edit`, `itp:submit`, `wir:view`, `wir:create`, `wir:edit`, `wir:submit`, `wir:close`, `mir:view`, `mir:create`, `mir:edit`, `mir:submit`, `mir:close`, `ncr:view`, `ncr:create`, `ncr:edit`, `ncr:respond`, `snag:view`, `snag:create`, `snag:edit`, `snag:assign`, `snag:fix`, `document:view`, `document:create`, `document:download`, `drawing:view`, `drawing:download`, `drawing_pin:create`, `drawing_pin:edit`, `form_template:view`, `form_submission:view`, `form_submission:create`, `form_submission:submit`, `form_submission:approve` | A1, A3, A4 |
+| HSE officer | Contractor | `hse_observation:view`, `hse_observation:create`, `hse_observation:edit`, `hse_observation:assign`, `hse_observation:close`, `ptw:view`, `ptw:create`, `ptw:edit`, `ptw:submit`, `ptw:approve`, `ptw:suspend`, `ptw:close`, `incident:view`, `incident:create`, `incident:edit`, `incident:investigate`, `incident:close`, `incident:export`, `tbt:view`, `tbt:create`, `tbt:edit`, `tbt:record_attendance`, `worker:view`, `form_submission:view`, `form_submission:create`, `form_submission:submit`, `form_submission:approve`, `document:view`, `document:create`, `document:download`, `meeting:view`, `meeting_action:view`, `meeting_action:create`, `meeting_action:edit` | A1, A4. `incident:view` carries S3 clearance |
+| Document controller | Contractor, Consultant | `document:view`, `document:create`, `document:edit`, `document:delete`, `document:download`, `document:export`, `drawing:view`, `drawing:create`, `drawing:edit`, `drawing:submit`, `drawing:download`, `drawing:manage_register`, `transmittal:view`, `transmittal:create`, `transmittal:edit`, `transmittal:send`, `transmittal:acknowledge`, `transmittal:void`, `correspondence:view`, `correspondence:create`, `correspondence:edit`, `correspondence:send`, `correspondence:acknowledge`, `submittal:view`, `submittal:create`, `submittal:edit`, `submittal:submit`, `rfi:view`, `rfi:create`, `rfi:edit`, `rfi:submit`, `noc:view`, `noc:create`, `noc:edit`, `noc:submit`, `approval_step:reassign`, `report:view`, `report:export` | A1, A2 |
+| Surveyor | Contractor | `lbs:view`, `drawing:view`, `drawing:download`, `drawing_pin:create`, `drawing_pin:edit`, `dsr:view`, `dsr:create`, `dsr:edit`, `document:view`, `document:create`, `snag:view`, `snag:create` | A1, A4 |
+| Storekeeper | Contractor | `lbs:view`, `mir:view`, `mir:create`, `mir:edit`, `mir:submit`, `document:view`, `document:create` | A1, A4. Store records are added by spec 06 |
+| Timekeeper / HR | Contractor | `lbs:view`, `worker:view`, `worker:create`, `worker:edit`, `worker:view_identity`, `document:view`, `document:create` | A1, S3 clearance. No `worker:view_wage` in R1 |
+| Resident engineer (RE) | Consultant | `submittal:view`, `submittal:review`, `submittal:approve`, `submittal:reject`, `rfi:view`, `rfi:respond`, `rfi:close`, `dsr:view`, `dsr:review`, `dsr:approve`, `dsr:export`, `wir:view`, `wir:inspect`, `wir:approve`, `wir:reject`, `mir:view`, `mir:inspect`, `mir:approve`, `mir:reject`, `ncr:view`, `ncr:create`, `ncr:edit`, `ncr:issue`, `ncr:verify`, `ncr:close`, `ncr:reopen`, `snag:view`, `snag:create`, `snag:assign`, `snag:verify`, `snag:close`, `itp:view`, `itp:approve`, `drawing:view`, `drawing:approve`, `drawing:download`, `document:view`, `document:download`, `correspondence:view`, `correspondence:create`, `correspondence:edit`, `correspondence:send`, `correspondence:acknowledge`, `transmittal:view`, `transmittal:create`, `transmittal:send`, `transmittal:acknowledge`, `noc:view`, `meeting:view`, `meeting:create`, `meeting:edit`, `meeting:publish_minutes`, `meeting:acknowledge`, `meeting_action:view`, `meeting_action:create`, `meeting_action:edit`, `meeting_action:close`, `hse_observation:view`, `hse_observation:create`, `ptw:view`, `progress_report:view`, `progress_report:export`, `approval_step:review`, `approval_step:approve`, `approval_step:reject`, `approval_step:delegate`, `ball_in_court:read`, `report:view`, `report:export` | A1, A3, A4, A6 |
+| Inspector | Consultant | `wir:view`, `wir:inspect`, `mir:view`, `mir:inspect`, `ncr:view`, `ncr:create`, `ncr:issue`, `ncr:verify`, `snag:view`, `snag:create`, `snag:verify`, `hse_observation:view`, `hse_observation:create`, `itp:view`, `document:view`, `document:download`, `drawing:view`, `drawing:download`, `drawing_pin:create`, `drawing_pin:edit`, `approval_step:review` | A1, A3, A4, A6 |
+| Lead consultant / design manager | Consultant | `drawing:view`, `drawing:approve`, `drawing:download`, `submittal:view`, `submittal:review`, `submittal:approve`, `submittal:reject`, `rfi:view`, `rfi:respond`, `rfi:close`, `document:view`, `document:create`, `document:edit`, `document:download`, `correspondence:view`, `correspondence:create`, `correspondence:edit`, `correspondence:send`, `correspondence:acknowledge`, `approval_step:review`, `approval_step:approve`, `approval_step:reject`, `approval_step:delegate`, `ball_in_court:read` | A1, A3, A6 |
+| Subcontractor PM | Subcontractor | `participant:view`, `document:view`, `document:create`, `document:edit`, `document:download`, `drawing:view`, `drawing:download`, `transmittal:view`, `transmittal:acknowledge`, `submittal:view`, `submittal:create`, `submittal:edit`, `submittal:submit`, `rfi:view`, `rfi:create`, `rfi:edit`, `rfi:submit`, `correspondence:view`, `correspondence:create`, `correspondence:edit`, `correspondence:send`, `correspondence:acknowledge`, `dsr:view`, `dsr:create`, `dsr:edit`, `dsr:submit`, `dsr:export`, `wir:view`, `wir:create`, `wir:edit`, `wir:submit`, `mir:view`, `mir:create`, `mir:edit`, `mir:submit`, `ncr:view`, `ncr:respond`, `snag:view`, `snag:edit`, `snag:fix`, `ptw:view`, `ptw:create`, `ptw:edit`, `ptw:submit`, `hse_observation:view`, `hse_observation:create`, `meeting:view`, `meeting:acknowledge`, `meeting_action:view`, `meeting_action:edit`, `progress_report:view`, `worker:view`, `worker:create`, `worker:edit`, `report:view`, `ball_in_court:read` | A1, A2 (own organisation and packages) |
+| Subcontractor foreman | Subcontractor | Same strings as Foreman | A1, A2, A4, A5 |
+| Tenant admin | Host tenant | `tenant:view`, `tenant:admin`, `organisation:view`, `organisation:create`, `organisation:edit`, `organisation:admin`, `user:view`, `user:invite`, `user:edit`, `user:suspend`, `user:admin`, `role:view`, `role:create`, `role:edit`, `role:assign`, `project:view`, `project:create`, `project:edit`, `project:archive`, `project:admin`, `participant:view`, `participant:invite`, `participant:edit`, `participant:remove`, `calendar:view`, `calendar:edit`, `workflow_template:view`, `workflow_template:create`, `workflow_template:edit`, `workflow_template:publish`, `api_key:view`, `api_key:create`, `api_key:revoke`, `webhook:view`, `webhook:create`, `webhook:edit`, `import_job:create`, `import_job:view`, `import_job:commit`, `document:legalhold`, `audit_log:view`, `audit_log:export`, `report:view`, `report:export` | Tenant scope |
+| Read-only auditor | Any | `project:view`, `participant:view`, `lbs:view`, `wbs:view`, `document:view`, `drawing:view`, `transmittal:view`, `submittal:view`, `rfi:view`, `correspondence:view`, `noc:view`, `dsr:view`, `progress_report:view`, `meeting:view`, `meeting_action:view`, `itp:view`, `wir:view`, `mir:view`, `ncr:view`, `hse_observation:view`, `ptw:view`, `snag:view`, `audit_log:view`, `audit_log:export`, `report:view`, `report:export`, `ball_in_court:read` | A1. No S3 or S4 access. Holds the baseline without `attachment:add` and `signature:create` |
+
+Notes:
+
+- "Close" is granted only where the catalogue defines `close` for the resource. No role template uses an action outside the catalogue.
+- A foreman and a labourer differ: the foreman is a user with a login, and the labourer is a `worker` record without one (L-026, R-20).
+- The Developer party template grants `rfi:respond` because developers answer design-intent and commercial RFIs. The Consultant party template grants `snag:verify` and `snag:close`, not `snag:fix`.
 
 ### 3.5 Field-sensitivity classes
 
@@ -204,7 +232,7 @@ Masking is done server-side. A masked field never reaches the browser.
 ### 3.6 External and occasional users (U-08)
 
 - **Party portal:** invited participants log in and see the same screens, filtered by their role and ABAC. No separate data copy.
-- **Secure transmittal link:** a single-use or time-limited link to a set of documents for an occasional recipient. Needs `portal_link:create`. Optional password, expiry (default 14 days), download count limit and watermarking. Every access is logged. The recipient cannot see anything else.
+- **Secure transmittal link:** a single-use or time-limited link to a set of documents for an occasional recipient. Needs `portal_link:create`. Optional password, expiry (product default (configurable): 14 days), download count limit and watermarking. Every access is logged. The recipient cannot see anything else.
 - **Supplier access** (R3 onwards) uses the same mechanism with party type `supplier`.
 
 ## 4. Domain model
@@ -308,7 +336,7 @@ Template concepts:
 | Parallel group | Several steps open at once. Join rule: `all`, `any`, or `n_of_m` |
 | Assignee rule | A named user, a role in a participant (for example "consultant resident engineer"), or a rule such as "inspector for discipline = MEP" |
 | Outcomes | `approved`, `approved_with_comments`, `revise_and_resubmit`, `rejected`, `for_information` |
-| SLA | Due duration in business time (calendar, see 6.6), reminder offsets, escalation targets |
+| SLA | Due duration in business time, reminder offsets, escalation targets. Each template has a `calendar_ref` that names the calendar used for every clock in it. It defaults to the project calendar (section 6.6) |
 | Ball in court | The organisation and user(s) whose open step currently blocks the record |
 | Cycle | Resubmission count. Each resubmission opens a new cycle on the same record |
 
@@ -319,7 +347,9 @@ Rules of the engine:
 - A step can only be acted on by its assignee, a delegate, or a user with `approval_step:reassign` (A6).
 - **Delegation:** a user delegates for a date range to another eligible user. The delegate sees the step, acts, and the audit shows "acted for". Delegation cannot give permissions the delegate lacks. Out-of-office auto-delegation uses the same mechanism.
 - **Escalation:** at `due - reminder offsets` the assignee is reminded. At breach the engine notifies the next escalation target (for example consultant lead, then developer project director) and marks the record overdue. Escalation never auto-approves.
-- **Resubmission:** a `revise_and_resubmit` or `rejected` outcome returns the record to the submitter's organisation with the reviewer comments. A resubmission opens cycle n+1, keeps all history and starts new clocks. A maximum cycle count warning is configurable.
+- **Resubmission:** a `revise_and_resubmit` or `rejected` outcome returns the record to the submitter's organisation with the reviewer comments. In both cases the author may resubmit, which opens cycle n+1, keeps all history and starts new clocks. `Rejected` is therefore not terminal: it ends only when the author withdraws the record. A maximum cycle count warning is configurable.
+- **For information:** a step whose outcome is `for_information` records that the assignee has received and read the record. It carries no decision, does not block, and the chain moves to the next step. If it is the final step, the record ends in `Noted` (an informational close, with no approval implied).
+- **Recall:** the author may recall a record from `InReview` to `Withdrawn` only while no step has recorded a decision (including `for_information`). After the first decision the author can only wait for the outcome or ask the assignee to return it (R-35).
 - **Clock pause:** the clock pauses when the ball is with the submitter (for example clarification requested) and resumes on return, if the template says so.
 - **Concurrency:** two assignees acting at once on a parallel group is safe: each write is an idempotent step outcome guarded by `version` (R-5).
 
@@ -332,7 +362,10 @@ stateDiagram-v2
     InReview --> ApprovedWithComments: final step approved with comments (assignee A)
     InReview --> Returned: revise and resubmit (assignee R)
     InReview --> Rejected: rejected (assignee A)
+    InReview --> Noted: final step for information (assignee) / informational close
+    InReview --> Withdrawn: recall (author, only while no step has a decision)
     InReview --> InReview: delegate or reassign (assignee, step admin)
+    InReview --> InReview: step noted for information, next step opens (assignee)
     InReview --> Overdue: SLA breach (system) / notify escalation target
     Overdue --> InReview: step acted on or reassigned
     Returned --> InReview: resubmit (author) / cycle + 1, new clocks
@@ -340,7 +373,9 @@ stateDiagram-v2
     Draft --> Withdrawn: withdraw (author)
     Approved --> [*]
     ApprovedWithComments --> [*]
-    Rejected --> [*]
+    Rejected --> InReview: resubmit (author) / cycle + 1, new clocks
+    Rejected --> Withdrawn: withdraw (author)
+    Noted --> [*]
     Withdrawn --> [*]
 ```
 
@@ -349,7 +384,9 @@ stateDiagram-v2
 | Draft to InReview | Author with `<record>:submit` | Starts step 1 SLA | Assignees (in-app, email), submitter confirmation | `workflow.submitted`: record, template version, cycle |
 | Step approved | Assignee or delegate | Stops step, starts next | Next assignees. Submitter FYI | `workflow.step_approved`: step, actor, acting-for, signature id |
 | Revise and resubmit | Assignee | Pauses (if configured) | Submitter | `workflow.returned`: comments, cycle |
-| Resubmit | Submitter | New cycle clocks | Assignees | `workflow.resubmitted`: cycle n |
+| Resubmit (from Returned or Rejected) | Submitter | New cycle clocks | Assignees | `workflow.resubmitted`: cycle n, previous outcome |
+| For information | Assignee | Stops step, starts next | Next assignees, submitter FYI | `workflow.noted`: step, actor |
+| Recall | Author | Stops all clocks | Open assignees | `workflow.recalled`: record, open steps cancelled |
 | SLA breach | System | Marks overdue | Escalation target, assignee, ball-in-court owner | `workflow.sla_breached`: step, overdue by |
 | Delegate or reassign | Assignee or `approval_step:reassign` | Clock continues | New assignee, previous assignee | `workflow.reassigned`: from, to, reason |
 | Final outcome | Final assignee | Stops | All participants on the record | `workflow.closed`: outcome, duration, cycles |
@@ -374,7 +411,7 @@ stateDiagram-v2
 | WhatsApp Business | R2 | Template messages only, opt-in per user, no confidential attachments in the message |
 
 - **Preferences:** per user, per event class and per channel. Mandatory classes (assignments, overdue, safety alerts) cannot be fully turned off.
-- **Digest:** optional daily digest at a chosen local time. **Quiet hours** (default 20:00 to 06:00 local, user configurable) defer non-urgent messages. Safety-critical alerts (incident, permit breach) bypass quiet hours.
+- **Digest:** optional daily digest at a chosen local time. **Quiet hours** (product default (configurable): 20:00 to 06:00 local, per user) defer non-urgent messages. Safety-critical alerts (incident, permit breach) bypass quiet hours.
 - **Delivery:** at-least-once with idempotency key per (recipient, event, channel). Failed email retries with backoff, then marks the notification failed and logs the cause.
 - **Deduplication:** multiple events on one record within a 5-minute window can be grouped.
 
@@ -416,7 +453,7 @@ stateDiagram-v2
 
 | Participant state | Transition | Who | Effect |
 | --- | --- | --- | --- |
-| Invited | invite (PM, `participant:invite`) | Host project admin | Email link, expires in 14 days |
+| Invited | invite (PM, `participant:invite`) | Host project admin | Email link, expires in 14 days (product default (configurable)) |
 | Active | accept (invited organisation admin) | Invitee | Organisation admin assigns its own users within the allowed role set |
 | Suspended | suspend | Host project admin | No new actions. Open steps are listed for reassignment |
 | Removed | remove | Host project admin | History retained. Open steps must be reassigned first |
@@ -433,7 +470,7 @@ stateDiagram-v2
 | R-6 | A workflow step can only be completed by its assignee, delegate or a user with `approval_step:reassign`, and only while the record is in the matching state | Policy test |
 | R-7 | Delegation cannot exceed the delegator's own permissions, and a delegate must be eligible for the step | Unit test |
 | R-8 | Resubmission increments the cycle and never edits an earlier cycle's decisions or comments | Property test |
-| R-9 | SLA clocks run on business time from the project calendar. Weekend and holiday time does not count | Golden vectors per calendar |
+| R-9 | SLA clocks run on business time from the calendar named by the template's `calendar_ref`, which defaults to the project calendar. Time outside that calendar's working hours, weekends and holidays does not count. The calculation rules and golden vectors are in section 6.6 and AC-10 | Golden vectors per calendar |
 | R-10 | Escalation never changes an outcome. Only a human acts on a step | Unit test |
 | R-11 | Audit events are append-only. No role, including tenant admin, can update or delete them. Updates are impossible at database level (revoked privileges) | DB privilege test |
 | R-12 | Each audit event stores actor, acting-for, action, record, time (UTC), IP, device, app version, before and after hash | Schema test |
@@ -458,6 +495,9 @@ stateDiagram-v2
 | R-31 | Webhook deliveries are signed (HMAC), retried with exponential backoff and jitter, and disabled after repeated failure with notice | Integration test |
 | R-32 | All user-visible text exists in English and Arabic. A missing Arabic string fails CI for R1 screens | i18n test |
 | R-33 | Worker-facing content is stored per language. Machine translation, when used, is labelled and needs human approval before publish | Workflow test |
+| R-34 | Every `resource:action` string in a role template exists in the permission catalogue. A role template cannot be installed or saved otherwise | Contract test over all templates |
+| R-35 | The author can recall a record only while no step has recorded a decision. A recall cancels open steps and stops clocks | Workflow test |
+| R-36 | Delegation follows at most 3 hops. If the delegate has an active delegation, the step goes to the delegate's delegate. A loop or a chain longer than 3 hops sends the step to the escalation target and is reported to the delegator | Unit test |
 
 ### 6.6 Business calendars and working days
 
@@ -465,7 +505,12 @@ stateDiagram-v2
 - The calendar service answers: `isWorkingDay`, `addBusinessTime(start, duration)`, `businessTimeBetween(a, b)`. It is the only code that calculates SLA due dates.
 - **Company calendars are configurable.** Defaults come from the emirate profile, and a company may define its own week. This matters because the UAE federal government week and private-sector weeks differ (section 7, rule 1).
 - Hijri-aware holidays: the holiday pack stores each holiday as a rule (fixed Gregorian date or Hijri date) plus the actual announced Gregorian dates once published. Moon-sighting dates vary, so announced dates are data entered by a platform admin as soon as the authority announces them, and calendars update without a release.
-- Site calendars may differ from office calendars (for example 6-day site week). A step's SLA uses the calendar of the **assignee's organisation default**, unless the template names the project calendar.
+- Site calendars may differ from office calendars (for example a 6-day site week). **Which calendar an SLA uses is decided by the approval template, not by the assignee:** every template has a `calendar_ref`, which defaults to the project calendar. A template may name another calendar (for example a consultant office calendar), and then all clocks in that template use it.
+- **Business-time calculation** (`addBusinessTime(start, n working days)`):
+  1. If `start` is outside working hours or on a non-working day, the clock starts at the next opening time.
+  2. Count `n` working days forward, skipping weekends and holidays, keeping the same time of day.
+  3. If that time is after the day's closing time (for example a short Friday), the due time is that day's closing time.
+- **Pause and resume:** when a clock pauses, the remaining business time is stored. On resume, the due time is recalculated from the resume moment with the stored remainder, using steps 1 to 3.
 
 ### 6.9 Rules-module interface (ADR-0006)
 
@@ -489,20 +534,20 @@ rules.listVersions(key, jurisdiction) -> RuleVersion[]
 
 ## 7. UAE regulatory rules
 
-All rules below are candidates for rule packs (ADR-0006). Verification was by web search on **2026-12-07**. A search-result summary is not a substitute for the official text. Rows marked UNVERIFIED need confirmation from the primary text or an adviser before go-live.
+All rules below are candidates for rule packs (ADR-0006). Rules 1 to 4 were verified on **2026-12-07** by reading the official u.ae pages. The other rows rest on search summaries only, which are not a substitute for the official text. Rows marked UNVERIFIED need confirmation from the primary text or an adviser before go-live.
 
 | # | Jurisdiction | Rule | Parameter values | Official source URL | Verified | Rule pack? |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Federal government entities | Working week for federal government employees | Monday to Friday. Monday to Thursday 07:30 to 15:30, Friday 07:30 to 12:00. Weekend Saturday and Sunday, effective 1 January 2022. Private sector employers were not obliged to follow it | <https://u.ae/en/information-and-services/jobs/working-in-uae-government-sector/working-hours-in-the-public-sector> | 2026-12-07 (search snippet of the official page) | Yes: `calendar.weekend_days`, `calendar.working_hours.default` |
-| 2 | Emirate level | Sharjah government works a 4-day week (Monday to Thursday), weekend Friday to Sunday | Mon to Thu 07:30 to 15:30 | Reported in search results; the cited source was a news article. No official Sharjah URL was retrieved | UNVERIFIED | Yes (Sharjah pack) |
-| 3 | Federal | Public holiday list: New Year, Eid Al-Fitr (1 to 3 Shawwal), Arafat Day (9 Dhu Al-Hijjah), Eid Al-Adha (10 to 12 Dhu Al-Hijjah), Hijri New Year (1 Muharram), Prophet's Birthday (12 Rabi' Al-Awwal), National Day (2 and 3 December). Day 30 of Ramadan becomes a holiday if Ramadan has 30 days. Except for Eid holidays, the Cabinet may move a holiday to the start or end of the week, and it cannot move one that coincides with another holiday or a weekend. Cabinet Resolution No. 27 of 2024, effective 1 January 2025 | As listed | <https://u.ae/information-and-services/public-holidays-and-religious-affairs/public-holidays> and <https://uaelegislation.gov.ae/en/legislations/2595/download> | 2026-12-07 (via search snippets; the 2026 actual dates were not retrieved from an official page, and sources disagreed by one day) | Yes: `calendar.public_holidays`. Actual dates entered when announced |
-| 4 | Federal | Gregorian dates of Eid and Hijri New Year depend on moon sighting and are announced by the authority | Data entry, not code | Same as 3 | 2026-12-07 | Yes |
+| 1 | Federal government entities | Working week for federal government employees | Monday to Thursday 07:30 to 15:30, Friday 07:30 to 12:00 (four-and-a-half-day week). Weekend Saturday and Sunday. Announced December 2021, effective 1 January 2022. The page says Abu Dhabi, Dubai, Ajman, Umm Al Quwain, Ras Al Khaimah and Fujairah governments adopted a similar system | <https://u.ae/en/information-and-services/jobs/Sector-of-employment/working-in-uae-government-sector/working-hours-in-the-public-sector> | 2026-12-07 (official page fetched and read) | Yes: `calendar.weekend_days`, `calendar.working_hours.default`. It binds government entities only. Private companies set their own week, so company calendars stay configurable |
+| 2 | Sharjah (emirate government) | Sharjah government employees work four days, Monday to Thursday, 07:30 to 15:30. Official weekend Friday, Saturday and Sunday | Mon to Thu 07:30 to 15:30 | Same page as rule 1 | 2026-12-07 (official page fetched and read) | Yes (Sharjah pack) |
+| 3 | Federal | Public holidays for government and private sectors: New Year (1 January, 1 day); Eid Al-Fitr from 29 Ramadan to 3 Shawwal (4 days); Arafat Day and Eid Al-Adha 9 to 12 Dhu Al-Hijjah (4 days); Hijri New Year (1 Muharram); Prophet's Birthday (12 Rabi' Al-Awwal); National Day (2 and 3 December). If Ramadan completes 30 days, day 30 is an extra holiday added to Eid Al-Fitr. Islamic dates depend on moon sighting. Article 3 of Cabinet Resolution No. 27 of 2024: a holiday cannot be moved if it falls on another holiday or a weekend | As listed | <https://u.ae/information-and-services/public-holidays-and-religious-affairs/public-holidays> (the page fetched was the Arabic version, last updated 2 July 2026) | 2026-12-07 (official page fetched and read). The effective date of the Resolution (reported as 1 January 2025) and the Cabinet's power to move non-Eid holidays to the start or end of a week came from search snippets only: **UNVERIFIED** (the legislation page returned 403) | Yes: `calendar.public_holidays` |
+| 4 | Federal | Gregorian dates of Eid and Hijri New Year depend on moon sighting and are announced by the authority | Data entry, not code | Same as 3 | 2026-12-07 (page states dates vary with sighting) | Yes: announced dates entered as data |
 | 5 | Federal | Electronic signatures and records: Federal Decree-Law No. 46 of 2021 on Electronic Transactions and Trust Services. An electronic signature or document may not be denied evidential value only because it is electronic. Distinguishes electronic, advanced and qualified signatures. Executive rules: Cabinet Decision No. 28 of 2023. Regulator: TDRA | R1 basic signature is an evidential record, not a qualified signature. R4 adds UAE PASS for a stronger level | <https://u.ae/en/about-the-uae/digital-uae/regulatory-framework/electronic-transactions-and-trust-services-law> and <https://government.ae/-/media/Documents-2024/FEDERAL-DECREELAW-NO-46-OF-2021--English-(2).pdf> | 2026-12-07 (summaries only; articles on the legal effect of each signature level were not read in full) | Partly: `signature.levels` supported. Legal wording is UNVERIFIED |
 | 6 | Federal | Personal data protection: Federal Decree-Law No. 45 of 2021 (PDPL). Controllers must notify the UAE Data Office and affected people of certain breaches. Cross-border transfer is restricted (Articles 22 and 23) | Breach-notification deadline and transfer mechanics: UNVERIFIED. Executive regulations status: UNVERIFIED | <https://uaelegislation.gov.ae/en/legislations/1972/download> | 2026-12-07 (law exists and is in force from 2 January 2022 per search results) | No (design basis for ADR-0005). Retention and transfer settings are tenant configuration |
 | 7 | Federal | Record retention periods for tax and accounting records (VAT, corporate tax) | UNVERIFIED | Not retrieved | UNVERIFIED | Yes: `retention.defaults`. Owned by spec 07 |
 | 8 | Federal | Electronic evidence and retention of construction contract records for dispute purposes (limitation periods) | UNVERIFIED | Not retrieved | UNVERIFIED | Yes: `retention.defaults` |
 | 9 | Federal | UAE PASS as a national digital identity usable for signature | Integration in R4 | <https://u.ae/en/about-the-uae/digital-uae/digital-uae-initiatives/uae-pass> (not fetched) | UNVERIFIED | No |
-| 10 | Federal (security baseline) | OWASP ASVS 5.0.0 (released May 2025) is the baseline application-security standard we verify against. Not a UAE law. Chosen by the leader | Level 2 for all, Level 3 for authentication, authorisation and the audit log | <https://owasp.org/ASVS/> (released at Global AppSec EU, May 2025) | 2026-12-07 | No |
+| 10 | Federal (security baseline) | OWASP ASVS 5.0.0 (released May 2025) is the baseline application-security standard we verify against. Not a UAE law. **Decided by the leader (recorded here):** Level 2 for the whole platform, plus the Level 3 requirements for authentication, access control and tenant isolation, session management, audit logging, and approval and signature integrity | Level 2 platform-wide, Level 3 for the areas named | <https://owasp.org/ASVS/> (released at Global AppSec EU, May 2025) | 2026-12-07 | No |
 
 Notes:
 
@@ -568,7 +613,7 @@ Field needs: large touch targets for gloves, high-contrast mode for sunlight, ca
 | Photos | EXIF location and time kept. Server receipt timestamp added. Optional tamper-evident watermark (U-18) |
 | Voice notes | Stored as audio. Transcription is an R5 AI feature, but the audio and language tag are kept now |
 | Versioning | New upload on the same document creates a version. Version history viewable. Controlled revision codes belong to spec 02 |
-| Retention | Tenant policy by record type, default 10 years after project close (see section 7 note). Soft delete with 30-day restore window, then purge unless on legal hold |
+| Retention | Tenant policy by record type, default 10 years after project close (see section 7 note). Soft delete with a restore window (product default (configurable): 30 days), then purge unless on legal hold |
 | Legal hold | `document:legalhold` applies a hold to a record, project or search result. Blocks purge. Audited. Used by the disputes vault in R4 |
 | Download | Short-lived signed URL (5 minutes). S3 and S4 downloads logged. Optional watermark with user and time |
 | Malware | Files unusable until clean. Infected files are quarantined and admins alerted |
@@ -668,9 +713,9 @@ Dashboard rules: widgets are permission-filtered, so a subcontractor never sees 
 | Rules module (internal) | Calendars, retention, locale | Internal | Section 6.9 | R1 |
 | AI module (internal, ADR-0008) | Documents and record text for the assistant | Internal | Through permission-checked read API | R5 |
 
-API requirements (U-13): per-tenant API keys with scopes, rate limits per key, cursor pagination, idempotency keys on writes, ETags, filtering and sorting conventions, versioning in the path, a sandbox tenant, and a changelog. Breaking changes need a deprecation period of at least 6 months.
+API requirements (U-13): per-tenant API keys with scopes, rate limits per key, cursor pagination, idempotency keys on writes, ETags, filtering and sorting conventions, versioning in the path, a sandbox tenant, and a changelog. Breaking changes need a deprecation period (product default (configurable): at least 6 months).
 
-Import requirements (U-12): templates downloadable in English and Arabic, dry-run with a row-level error report, mapping screen, rollback of a committed import within 7 days, and an audit entry per job (R-29).
+Import requirements (U-12): templates downloadable in English and Arabic, dry-run with a row-level error report, mapping screen, rollback of a committed import within a window (product default (configurable): 7 days), and an audit entry per job (R-29).
 
 Signature requirements (U-14): drawn or typed signature on touch or mouse. A `signature_event` stores user, method, record hash, time, IP, device and geolocation (if permitted). Signed PDFs embed a visual mark and a verification link. Re-authentication (password or MFA) before signing. UAE PASS in R4 produces a higher assurance level (section 7 rule 5).
 
@@ -704,7 +749,17 @@ Platform rules for AI (ADR-0008): requests run as the calling user, so the permi
 
 - **AC-8** Given a three-step serial template (contractor QA/QC, consultant RE, developer rep), when the author submits, then only step 1 assignees see the item in My Work, and the SLA clock for step 1 starts.
 - **AC-9** Given a parallel group with join `all` and two assignees, when one approves, then the step stays open until the second approves.
-- **AC-10** Given a step due in 2 business days and a Friday-to-Sunday weekend defined in the project calendar, when the step opens on Thursday at 10:00, then its due time is computed using the calendar and the weekend is skipped (R-9).
+- **AC-10** Given the business-time rules in section 6.6, when a step opens, then its due time equals the golden values below (R-9). Dates are illustrative days of the week.
+
+  | Calendar | Working hours | Step opens | SLA | Expected due |
+  | --- | --- | --- | --- | --- |
+  | Federal week (Saturday and Sunday off) | Mon to Thu 07:30 to 15:30, Fri 07:30 to 12:00 | Thursday 10:00 | 2 working days | Monday 10:00 (Friday is day 1, Monday is day 2) |
+  | Federal week | Same | Friday 11:00 | 1 working day | Monday 11:00 |
+  | Federal week | Same | Friday 13:00 (after close) | 1 working day | Tuesday 07:30 (clock starts Monday 07:30) |
+  | Federal week | Same | Thursday 14:00 | 1 working day | Friday 12:00 (14:00 is after the Friday close, so the due time is clamped to 12:00) |
+  | Sharjah government week (Friday, Saturday, Sunday off) | Mon to Thu 07:30 to 15:30 | Thursday 10:00 | 1 working day | Monday 10:00 |
+  | Federal week with a holiday block (illustrative, not a real announcement): Tuesday to Friday of one week are public holidays | Same | Monday 10:00 of that week | 2 working days | Tuesday 10:00 of the following week (the first working day after the block is Monday, which is day 1) |
+
 - **AC-11** Given an overdue step, when the SLA breaches, then the escalation target is notified, the record shows "overdue", and the outcome is unchanged (R-10).
 - **AC-12** Given a user delegates to a colleague for a date range, when the delegate approves, then the audit entry shows both users (R-7).
 - **AC-13** Given a record returned with "revise and resubmit", when the author resubmits, then cycle becomes 2, cycle 1 decisions remain unchanged and new clocks start (R-8).
@@ -739,6 +794,29 @@ Platform rules for AI (ADR-0008): requests run as the calling user, so the permi
 - **AC-33** Given a developer rep, when they open the portfolio dashboard, then it lists only projects they are a member of, and loads within the performance budget in the NFR table.
 - **AC-34** Given a scheduled weekly report, when its time arrives, then a PDF is emailed to each recipient in their language, and a failure is logged and shown in the schedule.
 
+### Approval engine: pause, joins, recall, delegation
+
+- **AC-35 (SLA pause and resume)** Given the federal calendar (Monday to Thursday 07:30 to 15:30, Friday 07:30 to 12:00), a step with a 3-working-day SLA opened Monday 10:00 (due Thursday 10:00), and a template that pauses while the ball is with the submitter, when the assignee asks for clarification on Tuesday 10:00 and the submitter answers on Wednesday 14:00, then 1 working day has elapsed and 2 remain, the due time becomes Friday 12:00 (Wednesday 14:00 plus 2 working days is Friday 14:00, clamped to the Friday close), and audit events record the pause and the resume (R-9).
+- **AC-36 (parallel `any`)** Given a parallel group with join `any` and three assignees, when the first approves, then the group completes, the other two steps are cancelled with the reason "joined by any", and they see the record as closed for them.
+- **AC-37 (parallel `n_of_m`)** Given a parallel group with join `2_of_3`, when one assignee approves and one rejects, then the group stays open. When the third approves, the group completes as approved. When two reject, the group completes as rejected.
+- **AC-38 (delegation while the delegate is on leave)** Given user A delegates to B for a date range, and B has an active out-of-office delegation to C, when a step is assigned to A in that range, then the step goes to C and the audit shows A, B and C. If the chain is longer than 3 hops or loops, the step goes to the escalation target and A is notified (R-36).
+- **AC-39 (recall)** Given a record in `InReview` where no step has a decision, when the author recalls it, then it becomes `Withdrawn`, open steps are cancelled and clocks stop. Given a record where one step has already recorded a decision, when the author tries to recall it, then the API returns `409` with code `RECALL_NOT_ALLOWED` (R-35).
+- **AC-40 (rejected is not terminal)** Given a record in `Rejected`, when the author resubmits, then it returns to `InReview` as cycle n+1 with new clocks and all earlier history unchanged (R-8).
+- **AC-41 (for information)** Given a step with outcome `for_information` in the middle of a serial chain, when the assignee records it, then the chain moves to the next step and no approval is implied. Given it is the final step, then the record ends in `Noted`.
+
+### Permissions
+
+- **AC-42 (catalogue integrity)** Given every role template in sections 3.4.1 and 3.4.2 and the baseline in 3.3.1, when the contract test runs, then every `resource:action` string exists in the catalogue (R-34), and a template with an unknown string fails the build.
+
+### Offline, forms, import, API and webhooks
+
+- **AC-43 (offline conflict, OFF-6)** Given a snag edited offline (field `description`) and the same snag edited online by another user (field `due_date`) after the offline copy was downloaded, when the offline device syncs, then both edits are kept. Given both edited `description`, then sync stops for that record, shows both values, and requires the user to choose before it is saved.
+- **AC-44 (offline versus approved, OFF-7)** Given a WIR edited offline that was approved on the server while the device was offline, when the device syncs, then the edit is not applied, the user sees "this record changed" with the options discard or copy to a new draft, and the approved record is unchanged.
+- **AC-45 (forms publish and version)** Given a published form template version 1 with 3 submissions, when an admin edits it and publishes, then version 2 exists, the 3 submissions still show version 1, and editing version 1 in place is rejected.
+- **AC-46 (import dry-run and rollback)** Given an Excel import with 100 rows of which 5 are invalid, when a dry run is requested, then no data is written and a row-level error report is returned. When the user commits after fixing, then all rows are created in one job. When the user rolls back within the rollback window, then the created rows are removed or marked deleted and the audit shows the rollback (R-29).
+- **AC-47 (API key scope and revocation)** Given an API key scoped to `rfi:view`, when it calls an endpoint that creates an RFI, then the API returns `403`. Given the key is revoked, then the next request returns `401` within 60 seconds, and the key value is never shown again after creation (R-30).
+- **AC-48 (webhook signing and retry)** Given a subscription to `record.submitted`, when the event fires, then the request carries an HMAC signature that the receiver can verify with the secret. Given the receiver returns `500`, then the platform retries with exponential backoff and jitter up to the maximum attempt count, then marks the subscription failing and notifies the tenant admin (R-31).
+
 ## 13. Open questions
 
 ### For the owner (business)
@@ -756,10 +834,10 @@ Platform rules for AI (ADR-0008): requests run as the calling user, so the permi
 1. Permission catalogue ownership: specs 02 to 07 name their own `resource:action` entries. Reconcile them into one catalogue file during the spec reconciliation step (HANDOVER recommendation 3).
 2. Moving a project between host tenants (section 4.5) is described as an admin operation. Decide whether R1 needs it.
 3. The default retention (10 years) and the hard-coded product defaults in section 8.6 should become rule-pack or tenant settings keys. Confirm key names with the Phase 3 `rules` module.
-4. ASVS level choice (Level 2 baseline, Level 3 for authentication, authorisation and audit) needs the leader's confirmation.
+4. **Decided by the leader:** OWASP ASVS 5.0.0 Level 2 for the whole platform, plus the Level 3 requirements for authentication, access control and tenant isolation, session management, audit logging, and approval and signature integrity.
 5. Search: confirm Postgres FTS with an Arabic configuration meets the AC-29 relevance bar. The ADR-0004 revisit trigger applies.
 6. The sync engine spike (R2) must satisfy OFF-1 to OFF-14. Add them to the spike's acceptance list.
-7. Verify the UNVERIFIED rules in section 7 (rules 2, 5 detail, 6, 7, 8, 9) from primary sources, ideally with a UAE legal adviser.
+7. Verify the UNVERIFIED rules in section 7 (rule 3 effective date and holiday-transfer power, rule 5 detail, rules 6, 7, 8 and 9) from primary sources, ideally with a UAE legal adviser.
 
 ### Non-functional requirements
 
@@ -781,10 +859,10 @@ All values are targets for R1 pilot scale unless noted. They are proposals for l
 | Backup | Database backups and object storage versioning, tested restore | Daily full plus continuous WAL. Restore drill each quarter | Drill report |
 | Scale (R1) | Tenants | 200 | Load test baseline |
 | Scale (R1) | Projects | 1,000 | Same |
-| Scale (R1) | Named users | 20,000 (5,000 concurrent) | Same |
-| Scale (R1) | Files and storage | 50 million files, 200 TB | Same |
+| Scale (R1) | Named users | 20,000 (5,000 concurrent). Derivation: 200 tenants × about 100 named users each, including guests from other organisations. Concurrency assumed at 25% of named users at a peak | Same |
+| Scale (R1) | Files and storage | 50 million files, 200 TB. Derivation: 1,000 projects (200 tenants × 5 projects on average) × 50,000 files per project over its life (site photos dominate, plus drawings, submittals and letters) = 50 million files. At an assumed blended average of 4 MB per file (photos about 3 MB, PDFs 5 to 10 MB, a few large CAD and video files) this is 50 million × 4 MB = 200 TB. These are planning assumptions to validate in the pilot, not measurements | Same, and pilot storage growth per project |
 | Scale (R1) | Records per project | 2 million rows across tables, with performance budgets holding | Seeded dataset |
-| Security | Application baseline | OWASP ASVS 5.0.0, Level 2, with Level 3 for authentication, authorisation and audit log | ASVS checklist in CI and release review |
+| Security | Application baseline | OWASP ASVS 5.0.0 Level 2 for the whole platform, plus the Level 3 requirements for authentication, access control and tenant isolation, session management, audit logging, and approval and signature integrity. **Decided by the leader** | ASVS checklist in CI and release review |
 | Security | Authentication | MFA available to all, required for admin roles. SSO via OIDC or SAML | Keycloak configuration test |
 | Security | Encryption | TLS 1.2 or higher in transit. Encryption at rest for database and objects. Field encryption for S3 and S4 with managed KMS keys | Config audit |
 | Security | Testing | Dependency and secret scanning in CI. Annual third-party penetration test and before go-live | Reports |
