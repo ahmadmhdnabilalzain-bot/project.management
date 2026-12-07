@@ -300,6 +300,7 @@ message listing **every** problem. Nothing else in the code reads `process.env`.
 | `HOST` | no | `0.0.0.0` | Interface to bind. |
 | `PORT` | no | `3000` | TCP port, 1 to 65535. |
 | `LOG_LEVEL` | no | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`. |
+| `SECURITY_LOG_CLIENT_IP` | no | `true` in `production`, `false` in `local` and `demo` | `true` or `false` (blank means unset). Security-event log lines (failed sign-in, rate-limit rejection, policy denial, signature or QR verification failure), written by `securityEvent`, carry the client IP only when this is true. The client IP is personal data (ADR-0018 O6, T11): it is never on ordinary request lines, spans, metrics or the audit log. Any other value stops startup naming the variable. |
 | `APP_VERSION` | no | `0.0.0-dev` | Version stamped on every log line and the OpenAPI document. Set to the release or commit in deployments. |
 | `DATABASE_POOL_MAX` | no | `10` | Maximum pooled connections, 1 to 100. |
 | `DATABASE_CONNECT_TIMEOUT_MS` | no | `5000` | Time allowed to obtain a connection, 100 to 60000. |

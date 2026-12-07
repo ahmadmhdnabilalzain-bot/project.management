@@ -41,7 +41,7 @@ Release assignment follows the table in `VISION.md`, as changed by L-045 and L-0
 | Rate component: subcontract packages | BP-2.2.2d | R2 | Lump sum or measured rate taken from a selected `quotation` |
 | RFQ portal with side-by-side quote comparison | BP-2.2.3 | R2 | One RFQ engine owned by the `boq` module: `rfq`, `rfq_invite` and `quotation`, with `purpose` = `tender`, `purchase` or `subcontract` (glossary C-5). Spec 06 (R3) consumes it and adds vendor rules. Supplier and subcontractor portals via U-08 |
 | Markup, tender adjudication and conversion of a won tender to a project budget | BP-2.2.4 | R2 | Configurable overheads, contingency, financing cost and profit. Formulas in section 6.2 |
-| Site handover certificate from client or master developer | BP-2.3.1 | R2 | `mobilisation` records site possession: the signed possession certificate and its date. It starts the contract time if the contract says so. This is not the taking-over certificate (spec 04) or the unit handover to a buyer (section 5.11) |
+| Site handover certificate from client or master developer | BP-2.3.1 | R2 | `mobilisation` records site possession: the signed possession certificate and its date. It starts the contract time if the contract says so. This is not the taking-over certificate (spec 04) |
 | Temporary facilities set-up: offices, hoarding permits, bilingual signboards, temporary power and water, site security | BP-2.3.2 | R2 | Checklist with authority permit tracking (`permit`, `PRM-`). Authority permits link to spec 02 (NOC tracker), and their status arrives by E-16. Signboard rules are a rule pack item (UAE-17, UNVERIFIED) |
 | Contract administration: value, commencement, time for completion, defects notification period, LD cap | BP-11.1.1 | R2 | Contract register for FIDIC 2017 Red, Yellow and Silver Books and bespoke forms (section 4) |
 | Monthly valuations (IPCs) | BP-11.1.2 | R2 | Computation engine in section 6.1. Consultant and developer certification is first-class |
@@ -322,7 +322,7 @@ stateDiagram-v2
 
 | Transition | Role allowed | SLA clock | Notifications | Audit detail |
 | --- | --- | --- | --- | --- |
-| Draft → Issued | Estimator, buyer | None | Invitees by portal and email | Scope documents, invitee list (valid trade licence checked) |
+| Draft → Issued | Estimator, procurement lead | None | Invitees by portal and email | Scope documents, invitee list (valid trade licence checked) |
 | Issued → Open → Closed | System, vendor | Quotation deadline | Reminders to vendors at 50% and 80% | Each quotation submission with time and IP |
 | Closed → Evaluated | Estimator | Evaluation target set per RFQ | Commercial manager | Comparison matrix, technical compliance flag per vendor |
 | Evaluated → Awarded | Commercial manager | None | Selected and unsuccessful vendors | Selected quotation, reason for selection. Publishes E-48 `rfq.awarded` with `purpose` |
