@@ -185,16 +185,16 @@ The column grants are **not** repeated in SQL here: the table below is the singl
 
 | Role | Table | Columns granted `SELECT` (the whole set, and no other column) |
 | --- | --- | --- |
-| `plant_charge_writer` | `hire_orders` | `id`, `tenant_id`, `project_id`, `deleted_at`, `contract_id`, `asset_id`, `basis`, `rate_minor`, `currency`, `wet_or_dry`, `minimum_hours_per_period`, `monthly_divisor_days`, `standby_rate_pct`, `breakdown_free_hours`, `from_date`, `planned_to`, `status` |
+| `plant_charge_writer` | `hire_orders` | `id`, `tenant_id`, `project_id`, `deleted_at`, `contract_id`, `asset_id`, `basis`, `rate_minor`, `currency`, `wet_or_dry`, `minimum_hours_per_period`, `weekly_divisor_days`, `monthly_divisor_days`, `standby_rate_pct`, `breakdown_free_hours`, `from_date`, `planned_to`, `status` |
 | `plant_charge_writer` | `hire_order_amendments` | `tenant_id`, `project_id`, `deleted_at`, `order_id`, `contract_id`, `amendment_kind`, `effective_from`, `new_planned_to`, `new_rate_minor` |
-| `plant_accrual_writer` | `hire_timesheet_charges` | `tenant_id`, `project_id`, `deleted_at`, `order_id`, `contract_id`, `work_date`, `charge_minor`, `currency` |
-| `plant_accrual_writer` | `hire_adjustments` | `tenant_id`, `project_id`, `deleted_at`, `order_id`, `contract_id`, `adjustment_kind`, `effective_on`, `amount_minor`, `currency`, `status` |
+| `plant_accrual_writer` | `hire_timesheet_charges` | `id`, `calc_input_hash`, `tenant_id`, `project_id`, `deleted_at`, `order_id`, `contract_id`, `work_date`, `charge_minor`, `currency` |
+| `plant_accrual_writer` | `hire_adjustments` | `id`, `tenant_id`, `project_id`, `deleted_at`, `order_id`, `contract_id`, `adjustment_kind`, `effective_on`, `amount_minor`, `currency`, `status` |
 | `plant_accrual_writer` | `hire_orders` | `id`, `tenant_id`, `project_id`, `deleted_at`, `contract_id`, `asset_id`, `currency`, `status`, `cost_code_id`, `wet_or_dry`, `fuel_policy` |
-| `plant_idle_cost_writer` | `hire_orders` | `id`, `tenant_id`, `project_id`, `deleted_at`, `contract_id`, `asset_id`, `basis`, `rate_minor`, `currency`, `monthly_divisor_days`, `standby_rate_pct`, `from_date`, `planned_to`, `status` |
+| `plant_idle_cost_writer` | `hire_orders` | `id`, `tenant_id`, `project_id`, `deleted_at`, `contract_id`, `asset_id`, `basis`, `rate_minor`, `currency`, `weekly_divisor_days`, `monthly_divisor_days`, `standby_rate_pct`, `from_date`, `planned_to`, `status` |
 | `plant_idle_cost_writer` | `hire_order_amendments` | `tenant_id`, `project_id`, `deleted_at`, `order_id`, `contract_id`, `amendment_kind`, `effective_from`, `new_planned_to`, `new_rate_minor` |
-| `plant_charge_writer` | `hire_timesheet_charges` (own target) | `id`, `tenant_id`, `order_id`, `timesheet_id`, `calc_version` |
-| `plant_accrual_writer` | `hire_accruals` (own target) | `id`, `tenant_id`, `order_id`, `period`, `computed_from_hash` |
-| `plant_idle_cost_writer` | `plant_idle_cost_alerts` (own target) | `id`, `tenant_id`, `alert_event_id` |
+| `plant_charge_writer` | `hire_timesheet_charges` (own target) | `id`, `tenant_id`, `project_id`, `deleted_at`, `order_id`, `timesheet_id`, `calc_version` |
+| `plant_accrual_writer` | `hire_accruals` (own target) | `id`, `tenant_id`, `project_id`, `deleted_at`, `order_id`, `period`, `computed_from_hash` |
+| `plant_idle_cost_writer` | `plant_idle_cost_alerts` (own target) | `id`, `tenant_id`, `project_id`, `deleted_at`, `alert_event_id` |
 
 **Why `tenant_id`, `project_id` and `deleted_at` are in every list.** On PostgreSQL 16 a role with a column-limited `SELECT` fails on a `WHERE tenant_id = ...` or `WHERE deleted_at IS NULL` if those columns are not granted, and the `TO <role>` policy `P` itself reads `tenant_id` and `project_id`. Every CON table a role reads therefore grants those filter columns, and any further filter column is **generated from the registry's query set**, so the lists cannot drift from the queries. **Where the accrual writer gets its inputs:** `adjustment_kind` is read from `hire_adjustments` (it decides whether a row counts as hire, fuel or other in the accrual), and `cost_code_id` is read from `hire_orders`, where the hirer sets it when the order is approved (section 2.11). **`INSERT ... RETURNING` and `ON CONFLICT` read target-table columns**, so each writer's target table also gets a column-limited `SELECT` on `id` and its unique-key columns (for example `tenant_id`, `order_id`, `timesheet_id`, `calc_version` on `hire_timesheet_charges`), listed in the same fitness entry. The writers use no other `RETURNING` column.
 
@@ -380,6 +380,7 @@ The notice period of the contract is a CON term, so it is checked only on the hi
 | `wet_or_dry` | text NOT NULL | `wet` includes operator and fuel. `dry` does not (R-43) |
 | `fuel_policy` | text NOT NULL | `supplier_fuels`, `hirer_fuels` |
 | `minimum_hours_per_period` | numeric(6,1) NULL | Minimum charge per day or month |
+| `weekly_divisor_days` | smallint NULL | Days used to price one day of a weekly rate, fixed at approval. `CHECK (basis <> 'weekly' OR weekly_divisor_days IN (5, 6, 7))`. A contract term, so the charge needs no calendar read |
 | `monthly_divisor_days` | smallint NULL | Days used to pro-rate a monthly rate. `CHECK (basis <> 'monthly' OR monthly_divisor_days IN (26, 28, 30, 31))`. A contract term, not a rule |
 | `standby_rate_pct` | numeric(5,2) NOT NULL DEFAULT 0 | Share of the rate charged for a standby day, `0` to `100` |
 | `breakdown_free_hours` | numeric(5,1) NOT NULL DEFAULT 0 | Hours of supplier-liable breakdown not deducted before deduction starts |
@@ -418,7 +419,7 @@ One row per signed timesheet day, a sibling of `plant_timesheets` (R9). Columns:
 
 #### `hire_accruals` (spec 06 `plant_cost_accrual`)
 
-`order_id`, `contract_id`, `asset_id`, `period` (`char(6)`, `YYYYMM`), `hire_minor`, `adjustment_minor`, `fuel_minor`, `currency`, `cost_code_id` (spec 07 `cost_code`), `status` (`draft`, `posted`, `reversed`), `computed_from_hash`; `UNIQUE (tenant_id, order_id, period, computed_from_hash)`. Computed monthly from `hire_timesheet_charges` and agreed `hire_adjustments`, per R-43. A posted accrual is never edited: a correction posts a reversal and a new row. Written only by the registered job role `plant_accrual_writer`, or by a contract-party actor's explicit post action. Published as E-60 (contract-scoped, section 6).
+`order_id`, `contract_id`, `asset_id`, `period` (`char(6)`, `YYYYMM`), `hire_minor`, `adjustment_minor`, `fuel_minor`, `currency`, `cost_code_id` (spec 07 `cost_code`), `status` (`draft`, `posted`, `reversed`), `computed_from_hash`; `UNIQUE (tenant_id, order_id, period, computed_from_hash)`. `computed_from_hash` covers the sorted `(id, calc_input_hash)` pairs of the period's `hire_timesheet_charges` rows, the sorted `(id, amount_minor, currency)` of the agreed `hire_adjustments` rows whose `effective_on` falls in the period, the fuel litres read from `plant_logs`, the order's `cost_code_id`, `wet_or_dry` and `fuel_policy`, and the period. That is why the accrual writer is granted `id` on both input tables. Computed monthly from `hire_timesheet_charges` and agreed `hire_adjustments`, per R-43. A posted accrual is never edited: a correction posts a reversal and a new row. Written only by the registered job role `plant_accrual_writer`, or by a contract-party actor's explicit post action. Published as E-60 (contract-scoped, section 6).
 
 #### `hire_reconciliations` and `hire_reconciliation_lines`
 
@@ -673,12 +674,12 @@ A reminder is never sent for the same `(asset, kind, episode_key)` twice (`plant
 
 `computeHireCharge(order, amendmentsInForce, day)` lives in `packages/plant-rules` (no database, no clock), versioned by `calc_version`, and is covered by property tests. It follows R-43:
 
-- **Basis.** Hourly: `chargeable_hours = max(hours_worked, minimum_hours_per_period)` for a day with work, plus `standby_hours * standby_rate_pct`. Daily: a day with `hours_worked > 0` is one day at the rate, a standby day is `standby_rate_pct` of the rate. Weekly: the rate divided by the week's working days of the order's calendar. Monthly: the rate divided by `monthly_divisor_days`, per calendar day on hire.
+- **Basis.** Hourly: `chargeable_hours = max(hours_worked, minimum_hours_per_period)` for a day with work, plus `standby_hours * standby_rate_pct`. Daily: a day with `hours_worked > 0` is one day at the rate, a standby day is `standby_rate_pct` of the rate. Weekly: the rate divided by `weekly_divisor_days`, per day with work (an order term fixed at approval, not a calendar lookup). Monthly: the rate divided by `monthly_divisor_days`, per calendar day on hire.
 - **Dry and wet.** Wet hire includes operator and fuel, so no fuel or operator line is generated. Dry hire adds fuel to the accrual by the `fuel_policy` and issued litres from `plant_logs`.
 - **Breakdown deduction.** Supplier-liable `breakdown_hours` beyond `breakdown_free_hours` per the order are deducted. A breakdown with `liability` of `hirer` or `undetermined` is not deducted until a human settles it.
 - **Weather and standby.** Weather-hold hours are charged as standby unless the order says otherwise.
 - **Rounding.** Per line, half-up to the minor unit of the currency (glossary C-33). Never float. Money is `bigint`.
-- **Output.** `{ chargeableUnits, deductionHours, chargeMinor, inputHash }`. The same input hash gives the same output.
+- **Output.** `{ chargeableUnits, deductionHours, chargeMinor, inputHash }`. `inputHash` covers every input of the function: the order terms (rate, basis, `wet_or_dry`, minimum hours, both divisors, standby percentage, breakdown free hours), the amendments in force on the day, the timesheet's hours, standby, breakdown and weather-hold fields, the breakdown `liability`, and `calc_version`. No calendar is read. The same input hash gives the same output.
 
 ### 3.8 Reconciliation (R3)
 
