@@ -67,7 +67,8 @@ No anonymous access. A QR on a location leads to sign-in (R-55, L-033). No machi
 - **Numbering** comes from `NumberingService.allocateNumber`, in the record's own transaction. Codes: `PTW-<project>-<type>-<seq>` (spec 04), `TBT-`, `IND-`, `OBS-`, `HINS-` (HSE inspection, proposed) and `MDB-<project>-<year>`. The type codes `HINS` and any new code are checked for uniqueness across specs (section 10).
 - **No money.** No table has a `*_minor` or `currency` column. A cost of a hazard goes through the incidents design's CON sibling, not here.
 - **Free text.** Every text field of a WSH or GRT table passes `MoneyGuard.check(field, text)` and never holds a name or an ID number (the form warns). The guard rejects with `422 MONEY_IN_TEXT` before any state change.
-- **Definers.** This design adds no `SECURITY DEFINER` function (R10). GRT grants are written through the platform grant function of ADR-0005 Amendment 2, not a function of this module.
+- **Definers.** This design adds no `SECURITY DEFINER` function (R10). **The platform grant function is the only writer of grant rows.** Every GRT table here registers its `record_type` in the grant registry: `induction_result`, `tbt_attendance`, `ptw_team_member`, `observation_reporter` and `hse_inspection_form`.
+- **One grantee set (HQ-T2).** `induction_results`, `tbt_attendance` and `observation_reporters` use the same grantees as the staff design's `person_induction_state` (staff design §2.5): the employer organisation of the person, the host, and the contracting chain. `ptw_team_members` adds the permit's holder and issuer organisations. `hse_inspection_forms` has the inspector's and the reviewer's organisations.
 
 ### 2.2 Permits to work
 
@@ -87,7 +88,7 @@ erDiagram
 | `ptw_types` | TEN | The six types per tenant with seeded defaults. Required fields, signature count, default validity, renewal interval, prerequisite check keys, lead time. Versioned by `template_version`. A tenant may tighten, never loosen below the seed |
 | `ptw_incompatibilities` | TEN | The pairs of types that conflict in one zone and time (R-27). Configuration |
 | `ptw_permits` | WSH | The permit |
-| `ptw_team_members` | WSH | A person on a permit by id, with employer and trade ids. No name |
+| `ptw_team_members` | GRT | A person on a permit by id, with employer and trade ids and the induction result. No name. A sibling of the WSH permit, section 2.2 |
 | `ptw_checks` | WSH | The prerequisite results at each issue and renewal (a snapshot) |
 | `ptw_readings` | WSH | Gas-test readings, isolation and energisation records |
 | `ptw_renewals` | WSH | Daily renewals |
@@ -120,9 +121,13 @@ erDiagram
 
 Indexes: `(tenant_id, project_id, status)`, `(tenant_id, project_id, location_node_id, status)`, `(tenant_id, project_id, valid_to) WHERE status IN ('issued','authorised','active','renewal_due')` for the expiry sweep and the board, `(tenant_id, project_id, holder_org_id, status)`. `UNIQUE (tenant_id, project_id, ref) WHERE deleted_at IS NULL`.
 
-#### `ptw_team_members` (WSH)
+#### `ptw_team_members` (GRT, sibling of the WSH permit)
 
-`permit_id`, `subject_kind` (`user` or `worker`), `user_id`, `worker_id` (exactly one, `CHECK (num_nonnulls(user_id, worker_id) = 1)`), `employer_org_id`, `trade_id`, `role_on_permit` (`team`, `fire_watch`, `rigger`, `signaller`, `entrant`, `standby`, `crane_operator`), `induction_ok boolean NOT NULL`, `induction_checked_at`, `competency_warning boolean NOT NULL DEFAULT false`. **No name column.** The booleans are the result of the check, and they read the staff design's readiness projection (section 4.2). The worker core is in R1 (staff design §14), so the named-person fields of spec 04 R-24 and G-26 are replaced by ids. R-33: a member with `induction_ok = false` cannot be marked `authorised`, and the permit cannot be issued while one is on the list.
+`permit_id` (composite FK to the WSH permit), `subject_kind` (`user` or `worker`), `user_id`, `worker_id` (exactly one, `CHECK (num_nonnulls(user_id, worker_id) = 1)`), `employer_org_id`, `trade_id`, `role_on_permit` (`team`, `fire_watch`, `rigger`, `signaller`, `entrant`, `standby`, `crane_operator`), `induction_ok boolean NOT NULL`, `induction_checked_at`. **No name column.** The row is GRT because it names a person and holds the induction result (R9, staff design §2.5). Grantees: the HQ-T2 set plus the permit's holder and issuer organisations. The worker core is in R1 (staff design §14), so the named-person fields of spec 04 R-24 and G-26 are replaced by ids.
+
+**Only the aggregate is WSH.** The WSH `ptw_checks` row for `team_listed` carries the aggregate result and a detail code `induction_invalid` (never a name or a person id). A permit board, the issuer's queue and the dashboards read the WSH aggregate, and only a grantee reads the team rows.
+
+**The induction check (HQ-T6).** There is no `StaffReadiness` port. The check reads HSE's own GRT `induction_results` **under the caller's grants**: for each team member it looks for a `passed` result whose `valid_until` is not past. A member whose result is not visible to the caller, or is missing, or is expired, counts as `induction_invalid` and fails closed. R-33: a member with `induction_ok = false` cannot be marked authorised, and the permit cannot be issued while one is on the list. Competency warnings (right to work, role certificates) wait for R2 (U-21), and there is no `competency_warning` column in R1.
 
 #### `ptw_checks` (WSH)
 
@@ -130,13 +135,13 @@ Indexes: `(tenant_id, project_id, status)`, `(tenant_id, project_id, location_no
 
 #### `ptw_readings` (WSH)
 
-`permit_id`, `renewal_id` NULL, `kind` (`oxygen`, `flammable`, `hydrogen_sulphide`, `carbon_monoxide`, `isolation_confirmed`, `energisation_approved`, `hot_work_area_cleared`), `value numeric(10,3) NULL`, `unit`, `instrument_ref text NULL`, `taken_at`, `taken_by uuid`, `within_limit boolean NOT NULL`. The limit is the **project's own configured limit** (`project_hse_limits`, WSH, below), never a hard-coded value. If no limit is configured, `within_limit` cannot be true and the check fails with `LIMIT_NOT_CONFIGURED` (R-31 style: the product never shows a threshold without a cited source). Attachments with role `gas_test_reading` and `isolation_certificate` back the entries.
+`permit_id`, `renewal_id` NULL, `kind` (`oxygen`, `flammable`, `hydrogen_sulphide`, `carbon_monoxide`, `isolation_confirmed`, `energisation_approved`, `hot_work_area_cleared`), `value numeric(10,3) NULL`, `unit`, `instrument_ref text NULL`, `taken_at`, `taken_by uuid`, `within_limit boolean NOT NULL`, **computed by the server** from the value and the limit, never sent by the client. The limit is the **project's own configured limit** (`project_hse_limits`, WSH, below), never a hard-coded value. If no limit is configured, `within_limit` cannot be true and the check fails with `LIMIT_NOT_CONFIGURED` (R-31 style: the product never shows a threshold without a cited source). Attachments with role `gas_test_reading` and `isolation_certificate` back the entries.
 
 `project_hse_limits` (WSH): `limit_key` (for example `gas.oxygen.min`), `value numeric`, `unit`, `source_note text NOT NULL` (who set it and from what document), `set_by`, `set_at`. The platform ships the mechanism with no values (spec 04 §7 seeding policy for UNVERIFIED rules).
 
 #### Renewals, conflicts, history
 
-- `ptw_renewals` (WSH): `permit_id`, `renewal_date`, `conditions_confirmed boolean`, `holder_user_id`, `renewed_by`, `signature_event_id`, `workflow_instance_id`. `UNIQUE (tenant_id, project_id, permit_id, renewal_date)`, so one renewal per day.
+- `ptw_renewals` (WSH): `permit_id`, `renewal_date` (the **Asia/Dubai business date** at the time of renewal, computed from the server clock, never the client's date), `valid_to timestamptz NOT NULL` (the permit's new validity end), `conditions_confirmed boolean`, `holder_user_id`, `renewed_by`, `signature_event_id`, `workflow_instance_id`. `UNIQUE (tenant_id, project_id, permit_id, renewal_date)`, so one renewal per business day. **A renewal updates `ptw_permits.valid_to` to its `valid_to` in the same transaction.** The new `valid_to` is capped by the type's `max_valid_days` counted from the original `valid_from` (a longer request is refused with `PTW_VALIDITY_EXCEEDED`).
 - `ptw_conflict_acks` (WSH): `permit_id`, `conflicting_permit_id`, `reason_code`, `reason_note`, `acknowledged_by`, `acknowledged_at`. The reason is mandatory (R-27).
 - `ptw_status_history` (WSH, append-only): `permit_id`, `from_status`, `to_status`, `at`, `by_user` (null for the system), `cause` (`user`, `expiry`, `weather`). `INSERT` and `SELECT` only.
 
@@ -150,7 +155,7 @@ Indexes: `(tenant_id, project_id, status)`, `(tenant_id, project_id, location_no
 
 `tbt_sessions` (WSH): `id`, `ref` (`TBT-<project>-<seq>`), `topic_id`, `content_version`, `language`, `held_on`, `location_node_id`, `presenter_user_id NOT NULL`, `status` (`planned`, `closed`), `attendee_count integer` (a count maintained by the service, never a person), `outdoor boolean` and `planned_start`, `planned_end` (the midday check input, 3.4). A talk can be `closed` only with a presenter and at least one attendee (R-32).
 
-`tbt_attendance` (GRT): `session_id`, `subject_kind`, `user_id`, `worker_id` (one), `employer_org_id`, `assurance text NOT NULL` with `CHECK (assurance IN ('presenter_asserted'))` in R1 (the other values arrive with devices in R2 by an expand migration), `recorded_by`, `recorded_at`. `UNIQUE (tenant_id, project_id, session_id, user_id, worker_id)` with the nulls treated as equal. **The presenter's own record is the author in the audit entry.** Grants are written through the platform grant function: the employer organisation of the person and the presenter's organisation (originator).
+`tbt_attendance` (GRT): `session_id`, `subject_kind`, `user_id`, `worker_id` (one), `employer_org_id`, `assurance text NOT NULL` with `CHECK (assurance IN ('presenter_asserted'))` in R1 (the other values arrive with devices in R2 by an expand migration), `recorded_by`, `recorded_at`. `UNIQUE (tenant_id, project_id, session_id, user_id, worker_id)` with the nulls treated as equal. **The presenter's own record is the author in the audit entry.** Grants are written by the platform grant function for the single grantee set of section 2.1 (the employer, the host and the contracting chain), with the presenter's organisation as originator.
 
 R-34 (language warning) is a read-time check against the person's preferred language in the staff design: the response carries `languageGap` (a count), never a name.
 
@@ -163,17 +168,17 @@ R-34 (language warning) is a read-time check against the person's preferred lang
 
 `induction_sessions` (WSH): `ref` (`IND-<project>-<seq>`), `content_version`, `language`, `held_on`, `location_node_id NULL`, `presenter_user_id`, `valid_for_days` (a **project setting**, not a legal value), `status`.
 
-`induction_results` (GRT): `session_id`, `subject_kind`, `user_id`, `worker_id` (one), `employer_org_id`, `result` (`passed`, `failed`, `attended`), `valid_until date NULL` (set from the session date plus `valid_for_days` when `passed`), `recorded_by`, `recorded_at`, `assurance` (`presenter_asserted` in R1). Same grants as `tbt_attendance`, and the **same grantees as the staff design's `person_induction_state`** (the employer, the host and the contracting chain, staff design §2.5), so a reader of the state can read its source. A person who is `failed` has no `valid_until`.
+`induction_results` (GRT): `session_id`, `subject_kind`, `user_id`, `worker_id` (one), `employer_org_id`, `result` (`passed`, `failed`, `attended`), `valid_until date NULL` (set from the session date plus `valid_for_days` when `passed`), `recorded_by`, `recorded_at`, `assurance` (`presenter_asserted` in R1). Same single grantee set as `tbt_attendance` and as the staff design's `person_induction_state` (section 2.1), so a reader of the state can read its source. A person who is `failed` has no `valid_until`.
 
-**How the staff design reads it.** The staff design's `person_induction_state` (GRT, PR #93) is written by the consumer of E-35 `induction.status_changed`, through that design's registered definer `refresh_person_site_status`. HSE therefore **emits E-35 and writes nothing in the staff tables**. The payload carries ids and status only (section 6.1). HSE never reads `person_induction_state`, except through the port `StaffReadiness.statusFor` (section 4.2), so a permit sees "induction ok" and not a date.
+**How the staff design reads it.** The staff design's `person_induction_state` (GRT, PR #93) is written by the consumer of E-35 `induction.status_changed`, through that design's registered definer `refresh_person_site_status`. HSE therefore **emits E-35 and writes nothing in the staff tables**. The payload carries ids and status only (section 6.1). HSE reads only its own `induction_results`, under the caller's grants (section 2.2). Nothing here depends on a staff-readiness port.
 
 ### 2.5 Safety observations
 
-`observations` (WSH): `id`, `ref` (`OBS-<project>-<seq>`), `obs_type` (`unsafe_act`, `unsafe_condition`, `good_practice`), `category` (a catalogue key), `risk_rating` (`low`, `medium`, `high`), `location_node_id NOT NULL`, `drawing_pin_id NULL`, `wbs_node_id NULL`, `description`, `description_language`, `raised_by` (a **user**, always the foreman or other staff, never a labourer), `reported_on_behalf boolean`, `assignee_org_id`, `assignee_user_id NULL`, `action_text`, `due_at`, `status`, `closed_at`, `closed_by`, `raised_to_kind` (`none`, `ncr`, `blocker`, `incident`) and a link table below, `workflow_instance_id NULL`. `CHECK (obs_type <> 'unsafe_condition' OR risk_rating IS NOT NULL)`.
+`observations` (WSH): `id`, `ref` (`OBS-<project>-<seq>`), `obs_type` (`unsafe_act`, `unsafe_condition`, `good_practice`), `category` (a catalogue key), `risk_rating` (`low`, `medium`, `high`), `location_node_id NOT NULL`, `drawing_pin_id NULL`, `wbs_node_id NULL`, `description`, `description_language`, `raised_by` (a **user**, always the foreman or other staff, never a labourer), `reported_on_behalf boolean`, `assignee_org_id`, `assignee_user_id NULL`, `action_text`, `due_at`, `status`, `closed_at`, `closed_by`, `source` (`manual` or `hse_inspection`, default `manual`), `source_inspection_id uuid NULL` (composite FK to `hse_inspections`, set only when `source = 'hse_inspection'`, `CHECK ((source = 'hse_inspection') = (source_inspection_id IS NOT NULL))`), `raised_to_kind` (`none`, `ncr`, `blocker`, `incident`) and a link table below, `workflow_instance_id NULL`. `CHECK (obs_type <> 'unsafe_condition' OR risk_rating IS NOT NULL)`.
 
 `observation_reporters` (GRT, sibling, R9): `observation_id`, `subject_kind` (`worker` or `crew`), `worker_id`, `crew_id` NULL (A9, R2), `employer_org_id`. The labourer or crew the foreman reports for. It is a sibling because a worker id on a WSH row would let any project member see who was named. Same grants as `tbt_attendance`. Absent for most observations.
 
-`observation_links` (WSH): `observation_id`, `link_kind` (`ncr`, `blocker`, `incident`), `target_id` (no foreign key across modules, validated through the owner's port), `created_by`, `created_at`. `UNIQUE (tenant_id, project_id, observation_id, link_kind)`. The link holds ids only, never the target's text or status.
+`observation_links` (WSH): `observation_id`, `link_kind` (`ncr`, `blocker`, `incident`, `inspection`), `target_id uuid NULL` (a plain id with no foreign key across modules, validated through the owner's port, set for `ncr`, `blocker` and `incident`), `inspection_id uuid NULL` (composite FK to the WSH `hse_inspections`, set for `inspection`) and `item_key text NULL` (the failed checklist item key, an identifier only), `created_by`, `created_at`. `CHECK ((link_kind = 'inspection') = (inspection_id IS NOT NULL) AND (link_kind = 'inspection') <> (target_id IS NOT NULL))`. `UNIQUE (tenant_id, project_id, observation_id, link_kind)`. The link holds ids only, never the target's text or status.
 
 Indexes: `(tenant_id, project_id, status, risk_rating)`, `(tenant_id, project_id, assignee_org_id, status)`, `(tenant_id, project_id, due_at) WHERE status IN ('open','assigned')`, `(tenant_id, project_id, location_node_id)`.
 
@@ -188,19 +193,21 @@ Thresholds: the product shows **no** heat band without a cited source (R-31). R1
 
 ### 2.7 HSE inspections and checklists
 
-`hse_inspections` (WSH): `id`, `ref` (`HINS-<project>-<seq>`, proposed), `inspection_kind` (`daily_site`, `scaffold`, `excavation`, `lifting_gear`, `housekeeping`, `fire_safety`, `permit_audit`, `other`), `form_template_id`, `template_version`, `form_submission_id` (the forms builder submission), `location_node_id NOT NULL`, `inspector_user_id`, `inspected_on`, `status` (`draft`, `submitted`, `reviewed`), `items_total`, `items_failed` (counts derived from the submission index, never edited), `reviewed_by`, `reviewed_at`.
+`hse_inspections` (WSH, **no foreign key to the forms builder and no counts**): `id`, `ref` (`HINS-<project>-<seq>`, proposed), `inspection_kind` (`daily_site`, `scaffold`, `excavation`, `lifting_gear`, `housekeeping`, `fire_safety`, `permit_audit`, `other`), `location_node_id NOT NULL`, `inspector_user_id`, `inspected_on`, `status` (`draft`, `submitted`, `reviewed`), `reviewed_by`, `reviewed_at`, `row_version`. It says that an inspection happened, where, by whom and its status, and nothing from the answers.
 
-The checklist answers live in the forms builder, not here. The form-answer index (`form_answer_index`, forms design §4.2) supplies per-item pass and fail counts to the dashboards (forms FU-7). A **failed item can be raised as an observation** by the inspector (a use case that creates an observation with `source = hse_inspection`, linked by `observation_links` with `link_kind` set through an `inspection_id` column, section 10 request). Authority HSE visits are not here.
+`hse_inspection_forms` (**GRT**, sibling, R9): `inspection_id` (composite FK to the WSH row), `form_template_id`, `template_version`, `form_submission_id` (the link to the forms builder's GRT `form_submission`), `items_total`, `items_failed` (counts derived from the forms design's answer index, never edited), `inspector_org_id`, `reviewer_org_id`. Grantees: the inspector's and the reviewer's organisations. This settles the question with forms FU-7: a WSH row may not point at a GRT submission or show counts derived from the GRT index, so the link and the counts live in the GRT sibling, and the dashboards read counts through the forms design's reporting port with the viewer's own grants.
+
+The checklist answers live in the forms builder, not here. A **failed item can be raised as an observation** by the inspector: a use case that creates the observation with `source = 'hse_inspection'` and `source_inspection_id`, and an `observation_links` row with `link_kind = 'inspection'` and the failed `item_key`. Authority HSE visits are not here: they are the authority design's `authority_inspections` (section 1.2).
 
 ### 2.8 Table registry
 
 | Table | Class |
 | --- | --- |
 | `ptw_types`, `ptw_incompatibilities`, `tbt_topics` | TEN |
-| `ptw_permits`, `ptw_team_members`, `ptw_checks`, `ptw_readings`, `project_hse_limits`, `ptw_renewals`, `ptw_conflict_acks`, `ptw_status_history` | WSH |
+| `ptw_permits`, `ptw_checks`, `ptw_readings`, `project_hse_limits`, `ptw_renewals`, `ptw_conflict_acks`, `ptw_status_history` | WSH |
 | `tbt_sessions`, `induction_sessions` | WSH |
 | `observations`, `observation_links`, `midday_schedules`, `midday_exemptions`, `midday_checks`, `heat_logs`, `hse_inspections` | WSH |
-| `tbt_attendance`, `induction_results`, `observation_reporters` | GRT |
+| `tbt_attendance`, `induction_results`, `observation_reporters`, `ptw_team_members`, `hse_inspection_forms` | GRT |
 
 A fitness test fails the build if: a WSH table has a `*_minor` or `currency` column; a WSH or GRT table has a column that names a person (`name`, `emirates_id`, `passport`, `phone`, `photo`); a policy contains `OR`; a table lacks a class; a WSH table references a GRT table; or a `SECURITY DEFINER` function exists in this module.
 
@@ -226,7 +233,10 @@ stateDiagram-v2
     Suspended --> Active: suspension lifted
     Active --> Closed: holder hands back, issuer closes
     Active --> Expired: valid_to reached
-    Rejected --> [*]
+    Rejected --> Requested: holder resubmits, cycle n+1
+    Rejected --> Expired: not resubmitted by valid_to
+    Requested --> Expired: valid_to reached
+    PendingChecks --> Expired: valid_to reached
     Expired --> [*]
     Closed --> [*]
 ```
@@ -237,14 +247,14 @@ stateDiagram-v2
 | Edit a draft request | `ptw:edit` | A1, A2, A5 | `Requested` only |
 | Run checks | system | | The evaluator of 4.1 writes `ptw_checks` rows and moves to `PendingChecks`. It never signs |
 | Issue | `ptw:issue` | A1, A4, A6 | All checks passed. The issuer must be authorised for the type (a role attribute of the permit issuer). **Issuer is not the holder** (SoD, 3.1.1). Conflicts acknowledged (`ptw_conflict_acks`) |
-| Reject | `ptw:issue` | same | Reason required |
+| Reject | `ptw:issue` | same | Reason required. **A rejected permit is not terminal:** the holder resubmits with `ptw:submit` (`Rejected` to `Requested`, workflow cycle n+1, the instance is `awaiting_resubmission` meanwhile). A rejected permit that is not resubmitted by its `valid_to` is swept to `Expired` and its instance is withdrawn by the system, so no orphan instance stays in My Work |
 | Authorise | `ptw:authorise` | A1, A4, A6 | Two-role types only. **Authoriser is not the issuer and not the holder** (spec 04 §3.4) |
 | Accept conditions, start work | `ptw:edit` | A1, A2 | The holder confirms conditions. Moves to `Active` |
-| Renew | `ptw:renew` | A1, A4, A6 | Before the first work of each day. The checks of 4.1 run again, and gas test or weather is re-read for confined space and lifting. The issuer renews with the holder. A renewal that fails a check is refused |
+| Renew | `ptw:renew` | A1, A4, A6 | **Contractor class only: the subcontractor class holds no `ptw:renew` and no `ptw:close`** (spec 01 §3.4.1), so a subcontractor holder requests, edits and submits, and its contractor issuer renews and closes. The renewal day is the Asia/Dubai business date and the new `valid_to` updates the permit (section 2.2). Before the first work of each day. The checks of 4.1 run again, and gas test or weather is re-read for confined space and lifting. The issuer renews with the holder. A renewal that fails a check is refused |
 | Suspend | `ptw:suspend` | A1, A4 | HSE officer, HSE manager or the consultant HSE adviser. Reason required. Immediate |
 | Lift suspension | `ptw:suspend` | A1, A4 | **Not the user who suspended it**, and the checks run again |
 | Close | `ptw:close` | A1, A4 | The issuer, after the holder's handback and a "site left safe" confirmation |
-| Expire | system | | A sweep moves a permit whose `valid_to` is past, and a `RenewalDue` permit not renewed by the end of its validity, to `Expired` (R-26). `ptw_status_history.cause = 'expiry'` |
+| Expire | system | | A sweep moves to `Expired` every permit whose `valid_to` is past in status `requested`, `pending_checks`, `rejected`, `issued`, `authorised` or `active`, and a `RenewalDue` permit not renewed by the end of its validity (R-26). `ptw_status_history.cause = 'expiry'`. For a permit with an open or awaiting instance the same transaction calls the engine's `systemWithdraw` with reason `expired` |
 | Weather stop | system | | A recorded weather condition configured as a stop condition for the location moves an `Active` permit to `Suspended` with `cause = 'weather'`, and notifies the HSE officer (R-28). Lifting the weather suspension is a person's act |
 
 #### 3.1.1 Separation of duties
@@ -257,6 +267,10 @@ stateDiagram-v2
 | Renewal signed by the issuer of the permit **or another authorised issuer**, never the holder alone | Template constraint |
 
 The refusal is `403 FORBIDDEN`, audited as `hse.sod_refused` with the rule key and ids only. The "issuer is not the holder" rule is an addition to spec 04 §3.4, which names only issuer and authoriser. It is the usual intent of a permit system. Open question HQ-T3. A delegate cannot launder a maker into a checker (ADR-0014 D2).
+
+#### 3.1.2 Lock order and races
+
+Every module command (suspend, lift, close, weather stop, accept, renew) and the expiry sweep takes `SELECT ... FOR UPDATE` on the **permit row first**, then the workflow instance (through the module's `lockRecord` hook, ADR-0014 D8 lock order), and **re-checks the status after the lock**, so a decision that lost a race gets its own `422` code and not a silent success. The sweep locks one permit at a time in `id` order and skips a row it cannot lock without waiting. Race tests in H3: suspend against authorise, expiry against renew, weather stop against accept, and two renewals on the same business day. Exactly one wins in each, and the loser gets `PTW_NOT_ACTIVE`, `PTW_NOT_ISSUED` or `STEP_NOT_OPEN` as the case is.
 
 ### 3.2 Toolbox talk
 
@@ -276,7 +290,7 @@ A talk's attendance counts as talk attendance and **never as safety-critical ros
 | Plan a session | `tbt:create` | A1, A2, A4 | `tbt` covers toolbox talks and inductions (catalogue note) |
 | Record results | `tbt:record_attendance` | A1, A2 | Per person: `passed`, `failed`, `attended`. `valid_until` is the session date plus the project's `valid_for_days`. Emits E-35 per change |
 | Expire | system | | A daily job emits E-35 with status `expired` when `valid_until` passes |
-| Read validity | the staff design's port | | `StaffReadiness.statusFor` returns a boolean per person, not a date |
+| Read validity | HSE's own `induction_results` | | Read under the caller's grants by the permit check (section 2.2). No staff-readiness port |
 
 R-33 for a permit: a person without a valid induction cannot be shown as authorised on a team list. Until devices ship in R2 (ADR-0010 D3) the evidence of an induction is presenter-asserted, and a permit's team-list rule accepts it in R1 (R-33 is about R2 rosters). Open question HQ-T4.
 
@@ -287,7 +301,7 @@ R-33 for a permit: a person without a valid induction cannot be shown as authori
 | Confirm the yearly schedule | `midday_schedule:manage` | A1 | HSE manager. Dates and hours come from the rule pack (`Rules.resolve`, ADR-0006), never from code. Yearly confirmation task |
 | Request an exemption | `midday_schedule:manage` | A1, A4 | Basis from the rule pack's allowed list, work, location, controls |
 | Approve an exemption | `midday_schedule:approve` | A1 | HSE manager. **Product policy: approver and one-day validity are not MoHRE rules** (R-30). Invalid basis is refused with `MIDDAY_EXEMPTION_BASIS_INVALID` |
-| Daily check | system | | Runs before the window starts. Any outdoor talk, permit validity or person-hour log planned in the window without a valid exemption raises an alert to the HSE officer and the project manager (R-29) |
+| Daily check | system | | Runs before the window starts. Any outdoor toolbox talk or permit validity planned in the window without a valid exemption raises an alert to the HSE officer and the project manager (R-29). R1 has no person-hour log table, so that input is out until timekeeping exists (R3) |
 
 ### 3.5 Observation
 
@@ -310,7 +324,7 @@ stateDiagram-v2
 | Edit | `hse_observation:edit` | A1, A2, A5 | While `Open` |
 | Assign | `hse_observation:assign` | A1, A2, A4 | HSE officer or contractor. A High-risk Unsafe Condition gets a due date of at most 24 hours (R-35, product default, configurable) and notifies the responsible foreman and the HSE officer |
 | Report done | `hse_observation:edit` | A1, A2 | The assignee. Needs a photo of the corrected condition: `OBSERVATION_PHOTO_REQUIRED` |
-| Close | `hse_observation:close` | A1, A2, A4 | HSE officer. **Not the assignee** (a person does not close their own corrective action) |
+| Close | `hse_observation:close` | A1, A2, A4 | HSE officer. **Not the user who recorded done and not the assignee** (a person does not close their own corrective action) |
 | Raise to an NCR | `ncr:create`, `ncr:issue` | A1, A2, A4 | Through the quality design's use case. NCR `source_kind` is `observation`. HSE stores an `observation_links` row |
 | Raise to a blocker | the blocker creation permission of spec 01 U-38 | A1, A4 | `Blockers.raise` with `reasonCategory = safety_hold` and `source.kind = 'manual'` (the register's list has no `observation`, request R-3). HSE stores only the link |
 | Hand to an incident | `incident:create` | A1, A2 | An observation that turns out to be an injury or near miss is handed to the incidents design's use case, which creates the incident. HSE stores the link. The observation never becomes the incident |
@@ -333,7 +347,7 @@ One pure function `evaluatePtwChecks(type, facts, now)` returns a list of `{ che
 | Check key | Types | Passes when |
 | --- | --- | --- |
 | `rams_attached` | all | A method statement or risk assessment is attached with the role `rams` (R-24) |
-| `team_listed` | all | At least one team member, and every member has `induction_ok` |
+| `team_listed` | all | At least one team member, and every member has `induction_ok` (the WSH aggregate reports `induction_invalid` without a name) |
 | `isolation_confirmed` | live electrical, hot works near energised plant | An `isolation_confirmed` or `energisation_approved` reading exists with an isolation certificate attached (R-24) |
 | `hot_work_area_cleared` | hot works | A `hot_work_area_cleared` reading is recorded, a team member with role `fire_watch` is listed, and the combustible-clearance item of the checklist is `yes` |
 | `gas_test_within_limit` | confined space | Every required gas reading is within the **project's configured limit** and recent enough (project setting `gas.max_age_minutes`). With no configured limit it fails with `LIMIT_NOT_CONFIGURED` |
@@ -346,9 +360,9 @@ One pure function `evaluatePtwChecks(type, facts, now)` returns a list of `{ che
 
 The numbers (maximum age of a reading, limits) are **project configuration**, not statutory values. See section 9 for the UNVERIFIED statutory side. A type lists the keys it needs in `check_keys`, so adding a check is data plus one pure function, with a test.
 
-### 4.2 Reading a person's readiness and competency
+### 4.2 Reading a person's induction (HQ-T6)
 
-`StaffReadiness.statusFor(personRef, projectId)` (staff design, **assumed**, also assumed by the incidents design) returns booleans: `inductionOk`, `rightToWorkOk`, `competencyOk`. The permit stores the result on the team row. R1 treats `rightToWorkOk` and `competencyOk` as **warnings only** (`competency_warning`), never as a block (R-25 and U-21 are R2). `inductionOk` blocks issue (R-33). A competency warning names no document and no date.
+There is no `StaffReadiness` port in R1. The permit check reads HSE's own GRT `induction_results` under the caller's grants (section 2.2) and stores only the boolean on the GRT team row and the aggregate on the WSH `ptw_checks` row. Competency and right-to-work warnings wait for R2 (U-21), when the staff design's competency projection becomes the input. A missing or invisible result fails closed.
 
 ## 5. Workflow use (ADR-0014)
 
@@ -356,11 +370,11 @@ The numbers (maximum age of a reading, limits) are **project configuration**, no
 | --- | --- | --- | --- |
 | `04.ptw` | one permit | `issue`: `ptw:issue`, constraint `actor_not: ["instance.submitter"]`, signature required, outcomes `approved`, `rejected`, `revise_and_resubmit`. `authorise`: `ptw:authorise`, `when: facts.two_role = true`, constraint `actor_not: ["step:issue.actor", "instance.submitter"]`, signature required. SLA: issue 2 working hours, authorise same day (spec 04 §5.5, product defaults) | Request n (a rejected request resubmitted) |
 | `04.ptw_renewal` | one renewal | `renew`: `ptw:renew`, `actor_not: ["instance.submitter"]` when the holder is the submitter, signature required | One renewal day |
-| `04.observation` (request) | one observation | `verify_closure`: `hse_observation:close`, `actor_not: ["step:assignee.actor"]`, outcomes `approved`, `revise_and_resubmit` | Round n |
+| `04.observation` (request) | one observation | `verify_closure`, started **when the assignee reports done**, so `instance.submitter` is the user who recorded done: `hse_observation:close`, `actor_not: ["instance.submitter"]`, outcomes `approved`, `revise_and_resubmit`. The engine has no assignee step, so the second rule, closer is not `assignee_user_id`, is a domain guard with a mutation test | Round n |
 
 Suspension, lifting, close and expiry are module commands with their own audit actions, not engine decisions. Facts passed to the engine are ids and small enumerations: project, location, type key, `two_role`, `party_class` of the holder. No free text, no personal data. The module's `RecordStateHandler` runs in the engine's transaction, writes the permit tables and `ptw_status_history`, and publishes E-34 in the outbox. A permit that expires or is suspended by the system is a direct write by the system actor in a module transaction, never an engine step, and uses no deemed outcome (ADR-0014 D5 reserves deemed outcomes for approvals that time out, which a validity end is not).
 
-**Needs from ADR-0014** (requests T-5): a module-initiated close with a reason for a permit that expires while a `04.ptw` instance is open, and the conditional step (`when`) the incidents design also requests.
+**Needs from ADR-0014 (HQ-T5).** There is no new engine primitive. ADR-0014 already has `systemWithdraw(tx, {instanceId, reasonCode})` (closes the instance as `withdrawn`, `closedBy = system`, audited, owning module only) and a `when` conditional step. The one narrow amendment requested: add the reason codes `expired`, `weather_suspended` and `superseded` to its closed list (today it has `source_cleared`). The module calls it in its own transaction **after** `lockRecord` (the lock order of section 3.1.2). The leader's earlier wording, `withdraw` with `actor: system`, is `systemWithdraw` in the ADR as merged.
 
 ## 6. Events, ports and API
 
@@ -384,7 +398,7 @@ Consumed: E-19 `weather.observed.v1` (heat log source, weather stop condition), 
 | `Blockers.raise`, `Blockers.canView` | Consumer (PR #79) | Raising a blocker from an observation |
 | `NumberingService.allocateNumber` | Consumer | Section 2.1 |
 | `Rules.resolve` | Consumer (ADR-0006) | Midday break key `hse.midday_break` |
-| `StaffReadiness.statusFor` | Consumer (staff design, assumed) | Section 4.2 |
+| `Ptw` | Provider (HSE port, named here to avoid a clash) | The permit read interface the look-ahead provider (P-04) and the dashboards use: status, validity, location and activity of permits. **HSE does not provide the `Permits` port of the authority design**, which is the design 02 authority-permit port (`statusFor(permitId)`, E-16) and has nothing to do with a permit to work |
 | `Ncrs.createFromObservation` | Consumer (quality design) | Section 3.5. A use case of the quality module, with `source_kind = 'observation'` |
 | `Incidents.createFromObservation` | Consumer (incidents design, requested) | Section 3.5 |
 | `HseReadPort` | Provider (dashboards, spec 03) | Extends the incidents design's port with permits, observations, talks and inductions (section 7.4) |
@@ -404,12 +418,13 @@ Base `/v1/projects/{projectId}/`. Camel-case JSON, `Idempotency-Key` on unsafe `
 | `POST /ptws/{id}/submit` | `ptw:submit` | 200 | `PTW_PREREQUISITE_UNMET` (with `params.missing` as check keys), `PTW_TEAM_INDUCTION_INVALID` |
 | `POST /workflow/steps/{stepId}/decisions` (engine, under the project) | `ptw:issue`, `ptw:authorise`, `ptw:renew` | 200 | `FORBIDDEN` (SoD), `PTW_PREREQUISITE_UNMET`, `PTW_CONFLICT_ACK_REQUIRED`, `STEP_NOT_OPEN`, `STALE_VERSION` |
 | `POST /ptws/{id}/conflict-acks` | `ptw:issue` | 201 | `PTW_NOT_PENDING_CHECKS` |
+| `POST /ptws/{id}/resubmit` | `ptw:submit` | 200 | `PTW_NOT_REJECTED`, `PTW_PREREQUISITE_UNMET` |
 | `POST /ptws/{id}/accept` | `ptw:edit` | 200 | `PTW_NOT_ISSUED` |
 | `POST /ptws/{id}/suspend`, `/lift-suspension` | `ptw:suspend` | 200 | `PTW_NOT_ACTIVE`, `PTW_NOT_SUSPENDED`, `FORBIDDEN` (the suspender lifting) |
 | `POST /ptws/{id}/close` | `ptw:close` | 200 | `PTW_NOT_ACTIVE`, `FORBIDDEN` |
-| `GET /ptws/board?locationId=` | `ptw:view` | 200 | `NOT_FOUND` (a scoping id) |
+| `GET /ptw-board?locationId=` | `ptw:view` | 200 | `NOT_FOUND` (a scoping id) |
 | `GET`, `POST /tbt-sessions`, `PATCH`, `POST .../{id}/attendance`, `POST .../{id}/close` | `tbt:view`, `tbt:create`, `tbt:edit`, `tbt:record_attendance` | 200, 201 | `TBT_NO_PRESENTER`, `TBT_NO_ATTENDEES`, `REFERENCE_INVALID`, `TBT_ALREADY_CLOSED` |
-| `GET .../tbt-sessions/{id}/attendance` | `tbt:view_attendance` | 200 | `NOT_FOUND` for a caller without a grant |
+| `GET .../tbt-sessions/{id}/attendance` | `tbt:view_attendance` | 200 | `FORBIDDEN` (403) without `tbt:view_attendance`. With it, the rows that RLS allows (a grantee sees its own rows), never `404` for a missing grant |
 | `GET`, `POST /induction-sessions`, `POST .../{id}/results` | `tbt:view`, `tbt:create`, `tbt:record_attendance` | 200, 201 | `REFERENCE_INVALID`, `INDUCTION_SESSION_CLOSED` |
 | `GET`, `POST /observations`, `PATCH /observations/{id}` | `hse_observation:view`, `hse_observation:create`, `hse_observation:edit` | 200, 201 | `REFERENCE_INVALID`, `OBSERVATION_NOT_OPEN`, `MONEY_IN_TEXT` |
 | `POST /observations/{id}/assign`, `/done`, `/close` | `hse_observation:assign`, `hse_observation:edit`, `hse_observation:close` | 200 | `OBSERVATION_PHOTO_REQUIRED`, `OBSERVATION_NOT_ASSIGNED`, `OBSERVATION_NOT_DONE`, `FORBIDDEN` (closing one's own action) |
@@ -425,7 +440,7 @@ A hidden or missing record in a path is `404 NOT_FOUND`. A body id (location, wb
 
 All are `422` with the code at the top level. Each is added to `PROBLEM_CODES` with an English and an Arabic title and a test. None is generic and none is reused for a different condition.
 
-`PTW_LEAD_TIME_NOT_MET`, `PTW_NOT_EDITABLE`, `PTW_PREREQUISITE_UNMET`, `PTW_TEAM_INDUCTION_INVALID`, `PTW_CONFLICT_ACK_REQUIRED`, `PTW_NOT_PENDING_CHECKS`, `PTW_NOT_ISSUED`, `PTW_NOT_ACTIVE`, `PTW_NOT_SUSPENDED`, `LIMIT_NOT_CONFIGURED`, `TBT_NO_PRESENTER`, `TBT_NO_ATTENDEES`, `TBT_ALREADY_CLOSED`, `INDUCTION_SESSION_CLOSED`, `OBSERVATION_NOT_OPEN`, `OBSERVATION_NOT_ASSIGNED`, `OBSERVATION_NOT_DONE`, `OBSERVATION_PHOTO_REQUIRED`, `OBSERVATION_ALREADY_RAISED`, `MIDDAY_EXEMPTION_BASIS_INVALID`, `MIDDAY_SCHEDULE_NOT_CONFIRMED`, `HEAT_READING_REQUIRED`, `HSE_INSPECTION_NOT_SUBMITTED`. `MONEY_IN_TEXT`, `REFERENCE_INVALID`, `NOT_FOUND`, `FORBIDDEN`, `VALIDATION_FAILED`, `STALE_VERSION`, `STEP_NOT_OPEN`, `PRECONDITION_REQUIRED` are existing.
+`PTW_LEAD_TIME_NOT_MET`, `PTW_NOT_EDITABLE`, `PTW_PREREQUISITE_UNMET`, `PTW_TEAM_INDUCTION_INVALID`, `PTW_CONFLICT_ACK_REQUIRED`, `PTW_NOT_PENDING_CHECKS`, `PTW_NOT_REJECTED`, `PTW_VALIDITY_EXCEEDED`, `PTW_NOT_ISSUED`, `PTW_NOT_ACTIVE`, `PTW_NOT_SUSPENDED`, `LIMIT_NOT_CONFIGURED`, `TBT_NO_PRESENTER`, `TBT_NO_ATTENDEES`, `TBT_ALREADY_CLOSED`, `INDUCTION_SESSION_CLOSED`, `OBSERVATION_NOT_OPEN`, `OBSERVATION_NOT_ASSIGNED`, `OBSERVATION_NOT_DONE`, `OBSERVATION_PHOTO_REQUIRED`, `OBSERVATION_ALREADY_RAISED`, `MIDDAY_EXEMPTION_BASIS_INVALID`, `MIDDAY_SCHEDULE_NOT_CONFIRMED`, `HEAT_READING_REQUIRED`, `HSE_INSPECTION_NOT_SUBMITTED`. `MONEY_IN_TEXT`, `REFERENCE_INVALID`, `NOT_FOUND`, `FORBIDDEN`, `VALIDATION_FAILED`, `STALE_VERSION`, `STEP_NOT_OPEN`, `PRECONDITION_REQUIRED` are existing.
 
 ## 7. Cross-cutting
 
@@ -477,16 +492,16 @@ Phone-first screens in `apps/web/src/features/hse/`: permit request wizard by ty
 
 ## 8. Slice plan
 
-Each slice is one PR under about 400 changed non-generated lines where possible, merged on green after an independent review with mutation checks. Migrations are forward-only, indexed and constrained, with a rollback note. Dependencies: tenancy, audit, project structure, policy service, outbox, the ADR-0014 engine, the notification planner, documents, `NumberingService`, `MoneyGuard`, the worker core and `StaffReadiness` (staff design), the forms builder, the blocker register, and the quality module's NCR use case.
+Each slice is one PR under about 400 changed non-generated lines where possible, merged on green after an independent review with mutation checks. Migrations are forward-only, indexed and constrained, with a rollback note. Dependencies: tenancy, audit, project structure, policy service, outbox, the ADR-0014 engine, the notification planner, documents, `NumberingService`, `MoneyGuard`, the worker core (staff design), the forms builder, the blocker register, and the quality module's NCR use case.
 
 | Slice | Content | Tests (first) |
 | --- | --- | --- |
 | H1 Foundation | Registry entries, fitness extension (no person column on WSH or GRT, no `OR`, no definer), problem codes, `MoneyGuard` calls, port fakes | Fitness self-tests, the visibility matrix |
-| H2 Permit core | `ptw_types`, `ptw_permits`, `ptw_team_members`, `ptw_readings`, `project_hse_limits`, the evaluator, request, edit, submit | Evaluator golden vectors per type, `LIMIT_NOT_CONFIGURED`, lead time, induction block |
-| H3 Permit decisions | `04.ptw` and `04.ptw_renewal` registrations, `ptw_checks`, `ptw_renewals`, `ptw_conflict_acks`, issue, authorise, accept, renew, suspend, lift, close, expiry sweep, weather stop, E-34, P-04 provider | Property tests for SoD on every actor pair with delegation, mutation checks on the engine constraint, the domain guard and the `CHECK`, expiry sweep with an injected clock, conflict acknowledgement, E-34 in the same transaction |
+| H2 Permit core | `ptw_types`, `ptw_permits`, `ptw_team_members`, `ptw_readings`, `project_hse_limits`, the evaluator, request, edit, submit | Evaluator golden vectors per type, `LIMIT_NOT_CONFIGURED`, lead time, induction block read under the caller's grants (an invisible result fails closed), `within_limit` is server-computed, the team table is GRT and a non-grantee reads only the WSH aggregate |
+| H3 Permit decisions | `04.ptw` and `04.ptw_renewal` registrations, `ptw_checks`, `ptw_renewals`, `ptw_conflict_acks`, issue, authorise, accept, renew, suspend, lift, close, expiry sweep, weather stop, E-34, P-04 provider | Property tests for SoD on every actor pair with delegation, mutation checks on the engine constraint, the domain guard and the `CHECK`, expiry sweep with an injected clock (including `requested`, `pending_checks` and `rejected` permits), `Rejected` resubmitted as cycle n+1 with no orphan instance, renewal updates `valid_to` within `max_valid_days`, the Asia/Dubai business date at midnight UTC boundaries, race tests (suspend against authorise, expiry against renew, weather stop against accept, two renewals the same day), subcontractor holder has no renew or close, conflict acknowledgement, E-34 in the same transaction |
 | H4 Talks and inductions | `tbt_topics`, `tbt_sessions`, `tbt_attendance`, `induction_sessions`, `induction_results`, E-35, grants through the platform function | `presenter_asserted` needs no co-sign and is refused as roster evidence, a non-deployed person is `REFERENCE_INVALID`, a viewer without a grant gets `404`, E-35 on expiry |
 | H5 Observations | `observations`, `observation_reporters`, `observation_links`, assign, done with photo, close (not the assignee), raise to NCR, blocker or incident | Foreman raises for a crew and the audit names the foreman, a labourer path does not exist, High-risk 24 hours, photo required, no duplicate raise |
-| H6 Inspections | `hse_inspections`, forms-builder templates, review, failed-item observation | Review by the inspector refused, counts from the index |
+| H6 Inspections | `hse_inspections` (WSH), `hse_inspection_forms` (GRT), forms-builder templates, review, failed-item observation (`observations.source`, `observation_links.inspection_id`) | Review by the inspector refused, counts only through the GRT sibling, a non-grantee sees the WSH row without counts |
 | H7 Midday and heat | `midday_schedules`, `midday_exemptions`, `midday_checks`, `heat_logs`, the daily job, rule-pack read | A date outside the period raises no alert, an invalid basis is refused, the check runs before the window, no band shown without a source |
 | H8 Read port and widgets | `HseReadPort` extension, P-06 provider, search registration, register jobs | No name or amount in any response, a hidden permit is not counted |
 | W1 to W4 Web | Permits, talks and inductions, observations, inspections and midday | Component tests, axe, keyboard pass, RTL and locale parity, one end-to-end journey each |
@@ -499,7 +514,8 @@ Checked on **2026-12-07** against official pages that were reachable from this e
 
 | ID | Claim | Status | Source |
 | --- | --- | --- | --- |
-| R-A | Midday work ban in the open air from **15 June to 15 September every year**, **12:30 to 15:00**. Employers provide shade, cooling, drinking water and first-aid equipment. Exemptions include laying asphalt or pouring concrete where postponing is not feasible, urgent work to prevent hazards or repair failures affecting the public, and work needing a government permit because of its impact on traffic | **Verified** on the page, 2026-12-07 | <https://www.mohre.gov.ae/en/guidance-and-awareness-portal-new/the-midday-break> (also spec 04 UAE-1) |
+| R-A | Midday work ban in the open air from **15 June to 15 September every year**, **12:30 to 15:00**, with the employer obligations of shade, cooling, drinking water and first-aid equipment, and the exemption for laying asphalt or pouring concrete where postponing is not feasible | **Verified** on the MoHRE page, 2026-12-07 | <https://www.mohre.gov.ae/en/guidance-and-awareness-portal-new/the-midday-break> (also spec 04 UAE-1) |
+| R-A2 | Further exemptions: urgent work to prevent hazards or repair failures affecting the public (such as water supply disruptions), and work that needs a permit from a government authority because of its impact on traffic flow. The page cites **Article 3 of Ministerial Resolution No. 44 of 2022** and the midday-ban section of **Administrative Decision No. 19 of 2023** as the instruments | **Verified** on the u.ae page, 2026-12-07. The article texts were not read | <https://u.ae/en/information-and-services/jobs/workplace-regulations/health-and-safety-at-workplace> |
 | R-B | The page cites Article 3 of Ministerial Resolution No. 44 of 2022 and the midday-ban section of Administrative Decision No. 19 of 2023 as the instruments | **Verified** that the page cites them. The article text was not read | <https://u.ae/en/information-and-services/jobs/workplace-regulations/health-and-safety-at-workplace> |
 | R-C | An injury or death at work must be reported to MoHRE **within 48 hours** of the incident | **Verified**, 2026-12-07 | same u.ae page (incidents design owns the notice) |
 | R-D | Every construction establishment with **100 or more workers** must appoint a qualified Occupational Health and Safety Officer. Establishments with **50 or more workers** must keep a system recording injuries and occupational diseases | **Verified** on the page, 2026-12-07 | same u.ae page |
@@ -509,7 +525,7 @@ Checked on **2026-12-07** against official pages that were reachable from this e
 | R-H | Toolbox talk and induction frequency, content and record-keeping duties under DM or OSHAD | **UNVERIFIED.** `valid_for_days` and attendance duties are project settings | none |
 | R-I | The midday-break approver and one-day exemption validity | **Product policy**, not a MoHRE rule (spec 04 R-30). The design labels it so in the UI and the API | spec 04 |
 
-Rule-pack key: `hse.midday_break` (dates, hours, the allowed exemption list, and the instrument references), seeded from R-A with its source and effective-dated, with a yearly confirmation task. No permit rule is seeded from R-F. A project or tenant completes any limit with its own source note before it counts.
+Rule-pack key: `hse.midday_break` (dates, hours, the allowed exemption list, and the instrument references), seeded from R-A and R-A2 with their sources and effective-dated, with a yearly confirmation task. No permit rule is seeded from R-F. A project or tenant completes any limit with its own source note before it counts.
 
 ## 10. Open questions, catalogue requests and event requests
 
@@ -524,12 +540,12 @@ Rule-pack key: `hse.midday_break` (dates, hours, the allowed exemption list, and
 
 | # | Question |
 | --- | --- |
-| HQ-T1 | The quality design 2.5.1 defines `authority_inspections` (`XIR-`) and the authority design 2.6.1 defines the same table with the ref `AIN-`. HSE authority visits use the authority design's table. The quality design's table should be reconciled to it. Which design wins |
-| HQ-T2 | Confirm `induction_results` and `tbt_attendance` as GRT with the staff design's grantees, grants written by the platform grant function, so no HSE definer exists |
+| HQ-T1 | **Resolved by the leader:** the authority design wins. HSE references only its `authority_inspections` (section 1.2). The quality design 2.5.1 still defines a duplicate table and is the leader's to reconcile |
+| HQ-T2 | **Resolved:** GRT for `induction_results` and `tbt_attendance`, one grantee set (the employer, the host and the contracting chain), `record_type` values registered in the grant registry, the platform grant function the only writer, no HSE definer |
 | HQ-T3 | "Issuer is not the holder" is added to spec 04 §3.4, which names only issuer and authoriser |
 | HQ-T4 | R1 accepts a presenter-asserted induction on a permit team list. R-33 restricts safety-critical rosters to device-verified evidence only once devices ship (R2). Confirm |
-| HQ-T5 | ADR-0014 needs a module-initiated close for a permit that expires, and the conditional step the incidents design also asks for |
-| HQ-T6 | `StaffReadiness.statusFor` is assumed by this design and by the incidents design. Confirm its name and shape with the staff design |
+| HQ-T5 | **Resolved to one narrow request:** add the reason codes `expired`, `weather_suspended` and `superseded` to ADR-0014's `systemWithdraw` list. No new primitive and no conditional-step request |
+| HQ-T6 | **Resolved:** no `StaffReadiness` port. The induction check reads HSE's own GRT `induction_results` under the caller's grants. Competency warnings wait for R2 |
 | HQ-T7 | A permit expiry and a weather suspension are system writes with no engine step. Confirm that is not a deemed outcome under ADR-0014 D5 |
 | HQ-T8 | The `worker_id` core is in R1 (staff design §14), so R1 team lists use ids, not the named-person fields of spec 04 R-24 and G-26. Confirm and update G-26 |
 
@@ -558,6 +574,6 @@ No new permission string is used. Requests only for gaps:
 
 ### 10.5 Unverified facts and deviations
 
-- ADR-0014 (PR #43), ADR-0015, ADR-0017, the blocker register, the incidents design (PR #91), the staff design (PR #93) and the dashboards design are read as drafted. `StaffReadiness`, `MoneyGuard`, `NumberingService` and the platform grant function are assumed.
+- ADR-0014 (PR #43), ADR-0015, ADR-0017, the blocker register, the incidents design (PR #91), the staff design (PR #93) and the dashboards design are read as drafted. `MoneyGuard`, `NumberingService` and the platform grant function are assumed. ADR-0014 on `main` already has `systemWithdraw`.
 - Every statutory claim of section 9 not marked **Verified** is UNVERIFIED.
 - Additions to the spec: the "issuer is not the holder" rule, `ptw_types` as tenant data, the `04.observation` template, the `HINS` code.
