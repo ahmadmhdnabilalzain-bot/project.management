@@ -57,6 +57,13 @@
       "when": 1796677285519,
       "tag": "0007_idempotency_key",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796677286519,
+      "tag": "0008_scope_platform",
+      "breakpoints": true
     }
   ]
 }

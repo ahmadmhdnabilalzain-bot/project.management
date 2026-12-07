@@ -587,7 +587,7 @@ An endpoint uses the platform's shared piece and never a local copy:
 | Job | Shared piece |
 | --- | --- |
 | Open blockers on a record | The `Blockers` port and register (PR #79) |
-| Record numbers | `NumberingService.allocateNumber` |
+| Record numbers | `NumberingService.allocateNumber`, inside a transaction opened with `withScope` for that project (otherwise `SCOPE_MISMATCH`, 500, a caller bug) |
 | Approval and review workflow | The ADR-0014 engine (PR #43) |
 | Notifications | The ADR-0015 planner, never a direct send (PR #59) |
 | Generated documents and exports | ADR-0017 document jobs with `commercialScope` (PR #60) |

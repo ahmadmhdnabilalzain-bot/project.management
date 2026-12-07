@@ -13,9 +13,15 @@ interface Row {
   value: string | number | null;
 }
 
-/** A transaction that answers the one allocation statement with `row`, and records what it was asked. */
-function setup(row: Row | undefined) {
-  const execute = vi.fn().mockResolvedValue({ rows: row === undefined ? [] : [row] });
+/**
+ * A transaction that first answers the scope check with the bound project (`boundProject`, null
+ * for none) and then the allocation statement with `row`, and records what it was asked.
+ */
+function setup(row: Row | undefined, boundProject: string | null = PROJECT_ID) {
+  const execute = vi
+    .fn()
+    .mockResolvedValueOnce({ rows: [{ project_id: boundProject }] })
+    .mockResolvedValue({ rows: row === undefined ? [] : [row] });
   const tx = createStub<TenantTransaction>({ execute });
   const debug = vi.fn();
   const service = new NumberingService(createStub<Pick<PinoLogger, 'debug'>>({ debug }));
@@ -43,13 +49,13 @@ describe('NumberingService.allocateNumber', () => {
     expect(number).toEqual({ value: 42, formatted: 'WIR-DXB123-0042' });
   });
 
-  it('runs exactly one statement, with the project id and series bound, not interpolated', async () => {
+  it('checks the scope first, then runs one allocation statement with the project id and series bound, not interpolated', async () => {
     const { service, tx, execute } = setup({ project_found: true, code: 'DXB123', value: 1 });
 
     await service.allocateNumber(tx, { projectId: PROJECT_ID, series: 'NCR' });
 
-    expect(execute).toHaveBeenCalledTimes(1);
-    const { queryChunks } = execute.mock.calls[0]?.[0] as {
+    expect(execute).toHaveBeenCalledTimes(2);
+    const { queryChunks } = execute.mock.calls[1]?.[0] as {
       queryChunks: ({ value: string[] } | string)[];
     };
     // Drizzle keeps SQL text as `{ value: string[] }` chunks and bound parameters as bare values.
@@ -62,6 +68,40 @@ describe('NumberingService.allocateNumber', () => {
     expect(text).not.toContain('NCR');
     expect(text).not.toContain(PROJECT_ID);
     expect(parameters).toEqual([PROJECT_ID, 'NCR']);
+  });
+
+  it('refuses a transaction with no project bound (withTenant) before the counter is touched', async () => {
+    const { service, tx, execute } = setup(undefined, null);
+
+    const error = await failure(
+      service.allocateNumber(tx, { projectId: PROJECT_ID, series: 'WIR' }),
+    );
+
+    expect(error.reason).toBe(NUMBERING_ERROR_REASONS.scopeMismatch);
+    expect(error.status).toBe(500);
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a transaction scoped to a different project before the counter is touched', async () => {
+    const { service, tx, execute } = setup(undefined, 'b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2');
+
+    const error = await failure(
+      service.allocateNumber(tx, { projectId: PROJECT_ID, series: 'WIR' }),
+    );
+
+    expect(error.reason).toBe(NUMBERING_ERROR_REASONS.scopeMismatch);
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts the bound project whatever the letter case of the id', async () => {
+    const { service, tx } = setup(
+      { project_found: true, code: 'DXB123', value: 1 },
+      PROJECT_ID.toUpperCase(),
+    );
+
+    await expect(
+      service.allocateNumber(tx, { projectId: PROJECT_ID, series: 'WIR' }),
+    ).resolves.toMatchObject({ value: 1 });
   });
 
   it('refuses an invalid series before touching the database', async () => {
@@ -149,7 +189,10 @@ describe('NumberingService.allocateNumber', () => {
 
   it('propagates a database error unchanged so the caller rolls back', async () => {
     const boom = new Error('connection lost');
-    const execute = vi.fn().mockRejectedValue(boom);
+    const execute = vi
+      .fn()
+      .mockResolvedValueOnce({ rows: [{ project_id: PROJECT_ID }] })
+      .mockRejectedValue(boom);
     const service = new NumberingService(createStub<Pick<PinoLogger, 'debug'>>({ debug: vi.fn() }));
 
     await expect(
