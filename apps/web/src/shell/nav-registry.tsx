@@ -1,0 +1,65 @@
+import type { LinkProps } from '@tanstack/react-router';
+import { createContext, useContext, type ReactNode } from 'react';
+import type { IconComponent } from '../components/ui';
+import type { ParseKeys } from 'i18next';
+
+/**
+ * One side-navigation entry. A feature module describes its own entry and never edits the
+ * layout: it exports `navEntry` from `features/<name>/nav-entry.ts` and `app/navigation.ts`
+ * picks it up. Keep that file free of page imports so the page stays in its lazy chunk.
+ */
+export interface NavEntry {
+  /** Unique and stable, e.g. `rfis`. */
+  readonly id: string;
+  /**
+   * Key of the visible label in the `shell` namespace (add `nav.<id>` to the shell locale files).
+   * It must be in an eagerly loaded namespace: the navigation renders before any feature loads.
+   */
+  readonly labelKey: ParseKeys<'shell'>;
+  readonly icon: IconComponent;
+  readonly to: NonNullable<LinkProps['to']>;
+  /** Permission name from the catalogue in spec 01 §3.3, e.g. `rfi:read`. Omit for an entry everyone sees. */
+  readonly requiredPermission?: string;
+  /** Lower numbers come first; ties sort by `id`. */
+  readonly order: number;
+  /** Match the route exactly for the current-page marker (needed for `/`). */
+  readonly isExact?: boolean;
+}
+
+/** Sort slots: home first, feature modules in between, system pages last. */
+export const NAV_ORDER = { home: 0, module: 100, system: 1000 } as const;
+
+export interface NavRegistry {
+  readonly register: (entry: NavEntry) => void;
+  /** Every registered entry in display order. Permission filtering happens where it is rendered. */
+  readonly entries: () => readonly NavEntry[];
+}
+
+export function createNavRegistry(initial: readonly NavEntry[] = []): NavRegistry {
+  const byId = new Map<string, NavEntry>();
+  const register = (entry: NavEntry): void => {
+    if (byId.has(entry.id)) throw new Error(`Navigation entry "${entry.id}" is registered twice.`);
+    byId.set(entry.id, entry);
+  };
+  initial.forEach(register);
+  return {
+    register,
+    entries: () => [...byId.values()].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id)),
+  };
+}
+
+const NavRegistryContext = createContext<NavRegistry>(createNavRegistry());
+
+export function NavRegistryProvider({
+  registry,
+  children,
+}: {
+  readonly registry: NavRegistry;
+  readonly children: ReactNode;
+}) {
+  return <NavRegistryContext.Provider value={registry}>{children}</NavRegistryContext.Provider>;
+}
+
+export function useNavRegistry(): NavRegistry {
+  return useContext(NavRegistryContext);
+}
