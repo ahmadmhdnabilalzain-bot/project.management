@@ -1,0 +1,250 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { TableClass } from '../src/platform/database/table-classes.js';
+import { startMigratedPostgres, type MigratedPostgres } from './support/migrated-postgres.js';
+import {
+  findRlsViolations,
+  REVIEWED_RLS_OPTIONS,
+  type RlsPolicyAllowlist,
+} from './support/rls-fitness.js';
+import { findTableClassViolations, containsOr } from './support/table-class-fitness.js';
+
+// The table-class rules (ADR-0005 Amendments 2 and 4, rulings R9 and section 2) against the live
+// migrated schema, and against deliberately bad tables to prove each rule fires. The last block
+// mutates the real record_number_counter policy and restores it, to show the live check notices.
+
+let postgres: MigratedPostgres;
+
+beforeAll(async () => {
+  postgres = await startMigratedPostgres();
+});
+
+afterAll(async () => {
+  await postgres.stop();
+});
+
+const SCRATCH = 'class_probe';
+const TENANT = `nullif(current_setting('app.tenant_id', true), '')::uuid`;
+const PROJECT = `nullif(current_setting('app.project_id', true), '')::uuid`;
+const SCOPE = `tenant_id = ${TENANT} and project_id = ${PROJECT}`;
+
+/** A correct WSH table: both columns, RLS on and forced, the one scope policy TO pm_app. */
+const goodTable = (name: string, extraColumns = '') =>
+  `create table ${SCRATCH}.${name} (tenant_id uuid not null, project_id uuid not null${extraColumns});
+   alter table ${SCRATCH}.${name} enable row level security;
+   alter table ${SCRATCH}.${name} force row level security;
+   create policy tenant_project_scope on ${SCRATCH}.${name} as permissive for all to pm_app
+     using (${SCOPE}) with check (${SCOPE});`;
+
+async function probe(
+  setup: string,
+  tableClasses: Readonly<Record<string, TableClass>> = {},
+  policyAllowlist: RlsPolicyAllowlist = {},
+) {
+  await postgres.adminPool.query(
+    `drop schema if exists ${SCRATCH} cascade; create schema ${SCRATCH};`,
+  );
+  try {
+    await postgres.adminPool.query(setup);
+    return await findTableClassViolations(postgres.adminPool, {
+      tableClasses,
+      schemas: [SCRATCH],
+      policyAllowlist,
+    });
+  } finally {
+    await postgres.adminPool.query(`drop schema ${SCRATCH} cascade`);
+  }
+}
+
+const rules = (violations: { rule: string }[]) => violations.map((violation) => violation.rule);
+
+describe('table-class fitness: the real schema', () => {
+  it('has no violation, and the registry reaches the live record_number_counter', async () => {
+    const violations = await findTableClassViolations(postgres.adminPool);
+
+    expect(violations).toEqual([]);
+    expect(
+      await findRlsViolations(postgres.adminPool, REVIEWED_RLS_OPTIONS),
+      'the RLS fitness check must accept the project-scoped policy through the registry',
+    ).toEqual([]);
+  });
+});
+
+describe('table-class fitness: containsOr', () => {
+  it.each([
+    ['a = 1 OR b = 2', true],
+    ['(a = 1) or (b = 2)', true],
+    ["a = 'x or y'", false],
+    ["a = 'it''s or not'", false],
+    ['color = 1', false],
+    ['order_id = 1', false],
+  ])('%s -> %s', (expression, expected) => {
+    expect(containsOr(expression)).toBe(expected);
+  });
+});
+
+describe('table-class fitness: the rules fire on a bad table', () => {
+  const T = `${SCRATCH}.notes`;
+
+  it('accepts a correct WSH table (so the probes below fail for their stated reason)', async () => {
+    await expect(probe(goodTable('notes'), { [T]: 'WSH' })).resolves.toEqual([]);
+  });
+
+  it('flags OR in any policy, on any table, registered or not', async () => {
+    const violations = await probe(
+      `create table ${SCRATCH}.anything (id int, owner_ok boolean);
+       alter table ${SCRATCH}.anything enable row level security;
+       create policy sneaky on ${SCRATCH}.anything using (owner_ok or id = 1);`,
+    );
+
+    expect(rules(violations)).toEqual(['policy-uses-or']);
+  });
+
+  it('flags a RESTRICTIVE policy that is not explicitly TO pm_app', async () => {
+    const forPublic = await probe(
+      `${goodTable('notes')}
+       create policy class_gate on ${T} as restrictive for all using (true);`,
+      { [T]: 'WSH' },
+    );
+    const forOther = await probe(
+      `${goodTable('notes')}
+       create policy class_gate on ${T} as restrictive for all to pm_relay using (true);`,
+      { [T]: 'WSH' },
+    );
+    const correct = await probe(
+      `${goodTable('notes')}
+       create policy class_gate on ${T} as restrictive for all to pm_app using (true);`,
+      { [T]: 'WSH' },
+    );
+
+    expect(rules(forPublic)).toEqual(['restrictive-policy-role']);
+    expect(rules(forOther)).toEqual(['restrictive-policy-role']);
+    expect(correct).toEqual([]);
+  });
+
+  it('flags a registered table that does not exist', async () => {
+    const violations = await probe('select 1', { [`${SCRATCH}.ghost`]: 'WSH' });
+
+    expect(rules(violations)).toEqual(['class-registry-table-missing']);
+  });
+
+  it.each([
+    ['WSH', 'project_id', 'create table X (tenant_id uuid not null)'],
+    ['WSH', 'tenant_id', 'create table X (project_id uuid not null)'],
+    ['PRV', 'owner_org_id', 'create table X (tenant_id uuid not null, project_id uuid not null)'],
+    ['CON', 'contract_id', 'create table X (tenant_id uuid not null, project_id uuid not null)'],
+  ] as const)('flags a %s table without %s', async (tableClass, column, create) => {
+    const violations = await probe(create.replace('X', T), { [T]: tableClass });
+
+    expect(violations).toContainEqual(
+      expect.objectContaining({
+        rule: 'class-column-missing',
+        detail: expect.stringContaining(column) as unknown,
+      }),
+    );
+  });
+
+  it('requires contract_id NOT NULL on a CON table', async () => {
+    const nullable = await probe(goodTable('notes', ', contract_id uuid'), { [T]: 'CON' });
+    const notNull = await probe(goodTable('notes', ', contract_id uuid not null'), { [T]: 'CON' });
+
+    expect(rules(nullable)).toEqual(['class-column-missing']);
+    expect(notNull).toEqual([]);
+  });
+
+  it('flags a project-scoped table with no scope policy', async () => {
+    const violations = await probe(
+      `create table ${T} (tenant_id uuid not null, project_id uuid not null);
+       alter table ${T} enable row level security;
+       alter table ${T} force row level security;`,
+      { [T]: 'GRT' },
+    );
+
+    expect(rules(violations)).toEqual(['class-scope-policy-missing']);
+  });
+
+  it.each([
+    ['to public', `to public`, SCOPE, 'permissive'],
+    ['tenant only', `to pm_app`, `tenant_id = ${TENANT}`, 'permissive'],
+    ['project only', `to pm_app`, `project_id = ${PROJECT}`, 'permissive'],
+    ['restrictive', `to pm_app`, SCOPE, 'restrictive'],
+    ['with an extra term', `to pm_app`, `${SCOPE} and true`, 'permissive'],
+  ])('flags a scope policy that is %s', async (_label, to, predicate, kind) => {
+    const violations = await probe(
+      `create table ${T} (tenant_id uuid not null, project_id uuid not null);
+       alter table ${T} enable row level security;
+       alter table ${T} force row level security;
+       create policy tenant_project_scope on ${T} as ${kind} for all ${to}
+         using (${predicate}) with check (${predicate});`,
+      { [T]: 'WSH' },
+    );
+
+    expect(rules(violations)).toContain('class-scope-policy-invalid');
+  });
+
+  it('flags a second PERMISSIVE policy (it would OR with the scope policy) unless reviewed', async () => {
+    const setup = `${goodTable('notes')}
+       create policy job_role on ${T} as permissive for select to pm_relay using (true);`;
+
+    const violations = await probe(setup, { [T]: 'WSH' });
+    const reviewed = await probe(
+      setup,
+      { [T]: 'WSH' },
+      { [`${T}.job_role`]: { roles: ['pm_relay'], command: 'SELECT', reason: 'probe' } },
+    );
+    const wrongRole = await probe(
+      setup,
+      { [T]: 'WSH' },
+      { [`${T}.job_role`]: { roles: ['pm_app'], command: 'SELECT', reason: 'probe' } },
+    );
+
+    expect(rules(violations)).toEqual(['class-extra-permissive-policy']);
+    expect(reviewed).toEqual([]);
+    expect(rules(wrongRole)).toEqual(['class-extra-permissive-policy']);
+  });
+
+  it('does not hold a TEN or TND table to the project scope policy', async () => {
+    const violations = await probe(
+      `create table ${SCRATCH}.cfg (tenant_id uuid not null);
+       alter table ${SCRATCH}.cfg enable row level security;
+       create table ${SCRATCH}.bids (tenant_id uuid not null);
+       alter table ${SCRATCH}.bids enable row level security;`,
+      { [`${SCRATCH}.cfg`]: 'TEN', [`${SCRATCH}.bids`]: 'TND' },
+    );
+
+    expect(violations).toEqual([]);
+  });
+});
+
+describe('table-class fitness: mutating the real record_number_counter policy', () => {
+  const TABLE = 'public.record_number_counter';
+  const policy = (using: string, to = 'pm_app', kind = 'permissive') =>
+    `drop policy tenant_project_scope on ${TABLE};
+     create policy tenant_project_scope on ${TABLE} as ${kind} for all to ${to}
+       using (${using}) with check (${using});`;
+  const restore = () => policy(SCOPE);
+
+  async function withMutation(mutation: string) {
+    try {
+      await postgres.adminPool.query(mutation);
+      return await findTableClassViolations(postgres.adminPool);
+    } finally {
+      await postgres.adminPool.query(restore());
+    }
+  }
+
+  it.each([
+    ['drops the project predicate', policy(`tenant_id = ${TENANT}`)],
+    ['drops the tenant predicate', policy(`project_id = ${PROJECT}`)],
+    ['opens the policy up with an OR', policy(`${SCOPE} or true`)],
+    ['rebinds the policy to PUBLIC', policy(SCOPE, 'public')],
+  ])('notices when someone %s', async (_label, mutation) => {
+    const violations = await withMutation(mutation);
+
+    expect(violations.length).toBeGreaterThan(0);
+    expect(violations.every((violation) => violation.table === TABLE)).toBe(true);
+  });
+
+  it('is clean again after the restore', async () => {
+    await expect(findTableClassViolations(postgres.adminPool)).resolves.toEqual([]);
+  });
+});
