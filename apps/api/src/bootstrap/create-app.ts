@@ -9,7 +9,7 @@ import { configureHttpApp, createFastifyAdapter } from './configure-http-app.js'
 export async function createApp(config: AppConfig): Promise<NestFastifyApplication> {
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule.register(config),
-    createFastifyAdapter(),
+    createFastifyAdapter(config),
     // Nest declares its options as a class but only reads fields from it.
     // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment
     { bufferLogs: true },
