@@ -2,9 +2,10 @@
 
 - **Status:** Draft, written by a worker session for the leader. Implementers follow it slice by slice (section 8).
 - **Spec:** `docs/product/modules/03-planning-progress-and-meetings.md`, the R1 meetings and daily-log scope only. Where this design and the spec differ, section 9.5 lists the spec edits needed. Until they land, this design is the intended behaviour.
-- **Decisions it builds on:** ADR-0004 (modular monolith, module `site`), ADR-0005 and its Amendments 1, 2 and 4 (tenancy, table classes TEN, WSH, GRT and PRV, party scope), ADR-0007 (attachments), ADR-0010 D2 (QR sign-in), ADR-0013 (outbox, thin events), ADR-0014 (approval engine, PR #43, proposed), ADR-0015 (My Work and notifications, PR #59), ADR-0016 (search, PR #63).
+- **Decisions it builds on:** ADR-0004 (modular monolith, module `site`), ADR-0005 and its Amendments 1, 2 and 4 (tenancy, table classes TEN, WSH, GRT and PRV, party scope), ADR-0007 (attachments), ADR-0010 D2 (QR sign-in), ADR-0013 (outbox, thin events), ADR-0014 (approval engine, PR #43, proposed), ADR-0015 (My Work and notifications, PR #59), ADR-0016 (search, PR #63), and the blocker register design in the same PR (`docs/design/blocker-register.md`).
 - **Ledger:** L-016 (attachments on every record), L-023 (every party is first class), L-024 (weekly site meetings), L-026 (RBAC plus ABAC), and the owner rulings the leader relayed: L-041 (actions go to an organisation and optionally a person, party-tagged notes, the cross-party blocker register, daily logs link blockers, inspections and meetings shown to the people involved) and L-042 to L-044 (scope ends at handover, login parties only). L-041 to L-044 are in `docs/LEDGER.md`. Their text on actions, blockers and login parties reached this design as the leader's task messages, and the ledger entries are the authority.
-- **Not covered:** progress entries, verification, certification and the live-report snapshot (a separate design; section 7.6 lists only the inputs this module supplies), schedule, baselines and EVM (R2), the blocker register itself (spec 01, U-38), UI layouts (the web slices follow spec 03 section 8), the signature and stamp format, the engine internals (ADR-0014).
+- **Leader rulings applied (2026-12-07):** R1 camelCase JSON, R2 `If-Match` and `rowVersion`, R3 409 only for the concurrent-change family and 422 with a specific code for every other rule, R4 404 and `REFERENCE_INVALID`, R5 project routes, R6 the platform idempotency store (`docs/api/conventions.md`, PR #71), R7 no money outside CON records, R8 one shared piece per job.
+- **Not covered:** progress entries, verification, certification and the live-report snapshot (a separate design; section 7.6 lists only the inputs this module supplies), schedule, baselines and EVM (R2), the blocker register itself (`docs/design/blocker-register.md`, platform), UI layouts (the web slices follow spec 03 section 8), the signature and stamp format, the engine internals (ADR-0014).
 
 ## 1. Scope
 
@@ -45,7 +46,9 @@ Cross-cutting R1 items: attachments on every record (L-016), audit, My Work item
 | AI drafting of minutes and DSR (U-34) | §11 | Later. R1 keeps the inputs: recordings and voice notes as attachments, agenda snapshot, linked records |
 | Comment translation (U-58), email-in and call log (U-59), subscription calendar feeds | UPGRADES | R2 |
 | Inspection half of the calendar (U-44) | UPGRADES | Spec 04 `wir` and `mir` scheduling. This design supplies the meetings half and the invitation file format |
-| Blocker entity, responsibility matrix, dashboards widgets | U-38, U-39, U-40, U-41 | Spec 01 owns them (gap analysis). This design supplies the links, not the register (section 2.9) |
+| Blocker entity, responsibility matrix, dashboard widgets | U-38, U-39, U-40, U-41 | The register is designed in `docs/design/blocker-register.md` (platform). This design supplies the links (section 2.9). The matrix and the widgets belong to other designs |
+| Material deliveries and site inventory on the daily log | U-51, spec 06 | R3. R1 has no delivery lines. A delivery problem is recorded as a hindrance or a blocker of category `material` |
+| Chat | ADR-0020 | A chat message is not a formal record. A message is converted into a minutes item or an action through the normal create routes, with the message recorded as a link. The message side belongs to ADR-0020 |
 | Authority portals, filing | §5.4, §10 | Not part of meetings and daily logs |
 
 ## 2. Data model
@@ -60,7 +63,7 @@ Cross-cutting R1 items: attachments on every record (L-016), audit, My Work item
 
 **Common envelope.** Every table has the envelope of spec 01 §4.1: `id`, `tenant_id`, `project_id`, `owner_org_id`, `created_at`, `created_by`, `updated_at`, `updated_by`, `row_version integer NOT NULL DEFAULT 1`, and `deleted_at` where drafts exist. Every unique index and every foreign key starts with `tenant_id`, and with `project_id` on project tables. Every foreign key is composite, as Amendment 2 section 7 requires. A table with a `ref` has a partial unique index `(tenant_id, project_id, ref) WHERE deleted_at IS NULL`, and a CHECK that only a never-issued draft may carry `deleted_at`, so a number is never reused (the leader ruling on partial unique indexes and spec 01 section 4.3 are both met).
 
-**Optimistic concurrency.** Every update is `UPDATE ... SET row_version = row_version + 1 WHERE id = $1 AND row_version = $2`. A zero-row result is `409 STALE_VERSION`. The client sends `expected_version` on every write.
+**Optimistic concurrency.** Every update is `UPDATE ... SET row_version = row_version + 1 WHERE id = $1 AND row_version = $2`. A zero-row result is `409 STALE_VERSION` (R3). The client sends the version in `If-Match`, the response carries `rowVersion` and an `ETag`, and no version field travels in a request body (R2). A missing `If-Match` on a versioned write is `428 PRECONDITION_REQUIRED` (conventions section 5.2).
 
 **Table classes and RLS.** Every table declares one class in the schema registry that the fitness test reads. `ENABLE` plus `FORCE ROW LEVEL SECURITY` on all of them, with the canonical tenant predicate `tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid`. The class predicates are as in ADR-0005 Amendment 2. Policies contain no `OR`.
 
@@ -69,7 +72,7 @@ Cross-cutting R1 items: attachments on every record (L-016), audit, My Work item
 | TEN | Agenda templates, numbering inputs if the platform lacks them | Tenant-wide configuration |
 | WSH | The whole DSR family, weather, project settings | Amendment 2 lists daily reports as WSH. Site status follows the project (PARTIES §1 item 4). Subcontractor isolation (R-5, AC-8) is enforced by a mandatory visibility argument on every repository method, plus a generated test per route (ST-05). See section 2.2 |
 | GRT | Meeting series, meetings, agenda items, minutes items, comments, renditions, actions and their children | Meetings differ in who may see them (a client-only series, a restricted item, a party tag). Grants carry that in the database, so a missed predicate cannot leak a restricted item |
-| PRV | None in R1 | Nothing here is private to one party. Section 2.2 explains why visitor names are not PRV |
+| PRV | None in R1 | Nothing here is private to one party. Visitor names are GRT (section 2.4) |
 
 **Grants.** This module never writes `record_party_grant`. It calls the tenancy functions `grantRecordParty(recordType, recordId, orgId, role)` and `revokeRecordParty(...)` (the exact names belong to the tenancy slice) in the same transaction as the business change. Roles are `originator`, `addressee`, `reviewer`, `copy`. A GRT table that is a child of a grant-carrying root names its parent in the registry (a "family"), and the restrictive policy checks the parent's grant. The registry change is dependency D-2.
 
@@ -85,9 +88,9 @@ Amendment 2 places daily reports in WSH. The spec asks for more than WSH gives b
 
 1. **Row ownership.** Every section and line carries `owner_org_id`, the organisation that entered it. A composite foreign key `(tenant_id, section_id, owner_org_id)` makes a line's owner equal its section's owner, so ownership cannot drift.
 2. **A mandatory visibility argument.** Every repository method that reads `dsr_sections` or a line table takes a `PartyVisibility` value, produced only by the policy service. For a subcontractor-class caller it is `{ ownerOrgIds: [party_org_id] }`. For every other login class it is `{ all: true }`, still narrowed by A4 location scope and A3 trade where the role carries them. A method without the argument does not compile. A generated test per route (ST-05) calls each read route as subcontractors S1 and S2 and asserts that S2's rows never appear for S1, in lists, counts, totals, search and exports.
-3. **The weaker point.** The database does not enforce layer 2. A hand-written query that skips the repository would bypass it. The fitness test therefore fails the build if code outside the repository files references a DSR table (the same style as the engine-table check in ADR-0014 D1). Promoting sections to GRT is possible later. Question Q-4 asks the leader whether R1 should pay that cost now.
+3. **The weaker point.** The database does not enforce layer 2. A hand-written query that skips the repository would bypass it. The fitness test therefore fails the build if code outside the repository files references a DSR table (the same style as the engine-table check in ADR-0014 D1). Promoting sections to GRT is possible later. The leader accepted this for R1 on condition that the build check is a **required fitness test**, listed in the registry with the repository file list. Promoting sections to GRT stays possible later (Q-4).
 
-**Visitor names.** Spec 03 section 4.6 says the consultant RE sees visitor names unmasked. A PRV satellite owned by the reporting organisation would hide them from the RE. The names therefore stay on the WSH row as an S3 field and are masked by the serializer for the parties that may not see them. This is a deviation from the rule of thumb in Amendment 2 ("personal data is PRV") and is listed in section 9.4 and Q-5.
+**Visitor names (leader ruling).** A visitor's name is personal data (S3). It does not sit on the WSH row. The WSH row `dsr_visitors` keeps the visiting organisation, the party class, the purpose, the times and a headcount. The name sits in a GRT child, `dsr_visitor_names`, readable by the organisation that recorded it (originator), the compiling organisation, the main contractor and the supervision consultant. Other parties see the organisation, the purpose and the count only (spec 03 section 4.6).
 
 ### 2.3 Settings and weather
 
@@ -134,14 +137,14 @@ The spec says one report per project, day and reporting organisation (R-1). The 
 
 Two entry points, both safe when raced:
 
-- `POST` creates, and a unique-index violation is mapped to `409 DSR_DUPLICATE` (AC-2). The error carries the existing report's id only if the caller may see it (otherwise the same body with no id, so the response does not reveal a report the caller cannot read).
+- `POST` creates, and a unique-index violation is mapped to `422 DSR_DUPLICATE` (AC-2, R3). The error carries the existing report's id only if the caller may see it. The response is otherwise the same, so a hidden report cannot be told from no report.
 - `PUT .../daily-reports/by-key/{report_date}` is "ensure". It runs `INSERT ... ON CONFLICT (...) DO NOTHING RETURNING id`, and on no row it selects the existing one. Two tabs, a retried request and the pre-create job all converge on one row. This is what "today's DSR is pre-created as Draft" (spec §8.1) uses, and the pre-create job is allowed to lose the race.
 
 A trigger blocks `DELETE` for all roles, and blocks any `UPDATE` once `status = 'locked'` except the columns `amendment_count`, `countersigned_at`, `row_version` and `updated_*` (R-4). Soft delete (`deleted_at`) is allowed only while `submission_no = 0`.
 
 **`dsr_sections`** (WSH): one per reporting organisation per report. `owner_org_id` is the section's organisation. Columns: `report_id`, `is_compiler_section bool`, `status` (`draft`, `submitted`, `returned`, `not_reporting`), `not_reporting_reason`, `submitted_at`, `submitted_by`, `no_activity bool`, `summary_text`, `lang`. `UNIQUE (tenant_id, report_id, owner_org_id)`, `UNIQUE (tenant_id, id, owner_org_id)` (for the line foreign keys), and a partial unique `(tenant_id, report_id) WHERE is_compiler_section`. A deferred constraint trigger checks that the compiler section's organisation equals the report's. The compiler section is created in the same transaction as the report. A subcontractor creates its own section (`POST .../sections`). A subcontractor DSR "rolls into" the main contractor's report (spec §4.2) because its section hangs off that report.
 
-Line tables, all WSH, all with `section_id`, `owner_org_id`, a composite foreign key `(tenant_id, section_id, owner_org_id)`, and `client_key uuid NULL` with a partial unique `(tenant_id, section_id, client_key) WHERE client_key IS NOT NULL` (the offline replay key, section 3.2.5):
+Line tables, all WSH, all with `section_id`, `owner_org_id`, a composite foreign key `(tenant_id, section_id, owner_org_id)`, and `client_id uuid NULL` with a partial unique `(tenant_id, section_id, client_id) WHERE client_id IS NOT NULL` (the offline replay id, section 3.2.5, conventions section 4.5):
 
 | Table | Columns beyond the envelope | Constraints |
 | --- | --- | --- |
@@ -149,21 +152,23 @@ Line tables, all WSH, all with `section_id`, `owner_org_id`, a composite foreign
 | `dsr_equipment_lines` | `plant_category text`, `plant_asset_id NULL` (R3, no foreign key), `quantity integer`, `status` (`working`, `idle`, `breakdown`, `standby`), `hours_working`, `hours_idle`, `hours_breakdown numeric(4,1)`, `operator_certified_flag NULL` (R3) | The three hour columns sum to at most `24 * quantity`. `plant_category` is validated against the enum in `packages/contracts` that spec 06 owns (assumption A-3) |
 | `dsr_work_lines` | `wbs_node_id NULL`, `work_type_text NULL`, `location_id NOT NULL`, `description`, `lang`, `quantity_done numeric(14,3) NULL`, `uom NULL`, `progress_delta_pct numeric(5,2) NULL`, `milestone_step_id NULL`, `schedule_activity_id NULL` (R2), `boq_item_id NULL` (R2) | CHECK `wbs_node_id IS NOT NULL OR work_type_text IS NOT NULL` and `progress_delta_pct` 0 to 100 (R-6). The WBS node must be of type `activity` (checked through the structure port) |
 | `dsr_hindrances` | `category` (`access`, `information`, `material`, `authority`, `weather`, `third_party`, `employer_instruction`), `description`, `lang`, `start_at`, `end_at NULL`, `crew_idle_count integer`, `location_id NULL`, `delay_event_id NULL` (R2, no foreign key) | CHECK `end_at IS NULL OR end_at >= start_at`. Trades are rows in `dsr_hindrance_trades (hindrance_id, trade_id)` |
-| `dsr_visitors` | `visitor_name` (S3, encrypted), `visitor_organisation`, `visitor_org_id NULL`, `party_class`, `purpose`, `time_in`, `time_out NULL` | CHECK `time_out IS NULL OR time_out >= time_in` |
+| `dsr_visitors` | `visitor_organisation`, `visitor_org_id NULL`, `party_class`, `headcount integer` (at least 1), `purpose`, `time_in`, `time_out NULL` | CHECK `time_out IS NULL OR time_out >= time_in`. No name. Names are in `dsr_visitor_names` (section 2.4) |
 | `dsr_notes` | `kind` (`safety`, `quality`, `access`, `general`), `text`, `lang`, `location_id NULL` | A safety note is a note. It raises no incident or observation. A link to a spec 04 record uses the platform `record_link` (spec section 4.4 of spec 01) |
 | `dsr_blocker_links` | `blocker_id uuid` (owned by spec 01, no foreign key, validated through the `Blockers` port), `role` (`encountered`, `raised`, `still_blocked`, `cleared`), `hours_lost numeric(4,1) NULL`, `crew_idle_count NULL`, `note`, `lang` | Unique `(tenant_id, section_id, blocker_id, role)` |
 
 `dsr_notes` is not in spec 03 section 4.2. The leader brief lists safety notes, so it is proposed here and recorded in section 9.5 (SE-4).
 
+**`dsr_visitor_names`** (GRT, `record_type = 'dsr_visitor_name'`, originator the recording organisation, `owner_org_id` is that organisation): `visitor_id` (composite foreign key to `dsr_visitors`), `name` (S3, through the platform field-encryption helper). Grants written in the same transaction as the visitor row: `reviewer` to the compiling organisation, `copy` to the main contractor participant organisations and to the supervision consultant participant organisations (party type `supervision_consultant`, from `ParticipantDirectory`). When a supervision consultant or a main contractor joins later, the E-07 consumer adds the grants for existing visitor names in a bounded, idempotent batch. A name is never indexed, logged, put in an event or in an amendment diff (only its hash).
+
 **`photo_captures`** (WSH, spec §4.2): `work_line_id`, `hindrance_id` or `note_id` (exactly one, CHECK, composite foreign keys), `document_version_id` (platform, ADR-0007), `kind` (`photo` in R1), `exif_captured_at NULL`, `captured_at_device NULL`, `received_at_server`, `gps_lat numeric(9,6) NULL`, `gps_lon numeric(9,6) NULL`, `gps_accuracy_m NULL`, `heading_deg NULL`, `geofence_result` (`INSIDE`, `OUTSIDE_GEOFENCE`, `NO_LOCATION`), `flags text[]` (subset of `TIME_SKEW`, `DEVICE_TIME`, `NO_EXIF_TIME`, `OUTSIDE_GEOFENCE`), `sha256 char(64)`, `watermark_applied bool`, `derived_document_version_id NULL`, `location_id`, `drawing_pin_id NULL`, `evidence_state` (`pending`, `ready`). `UNIQUE (tenant_id, document_version_id)`. The row is created `pending` when the photo is attached and completed when the platform publishes `document.ready` (E-04), which carries `exif_available`. The handler then reads the EXIF time and position from the documents read interface, applies R-6 and R-7 (section 3.2.4) and sets `ready`. The original file is never modified (R-8). A watermark is a separate derived document version.
 
 **`dsr_amendments`** (WSH, append-only): `report_id`, `section_id`, `amendment_no integer` (unique per report), `reason`, `lang`, `field_changes jsonb` (list of `{table, row_id, field, before, after}` with values for S0 and S1 fields and only hashes for S3 fields), `amended_by`, `amended_at`. A trigger blocks `UPDATE` and `DELETE`. Header-level changes (site status, hours, summary) attach to the compiler section. A subcontractor viewer sees that an amendment exists (the banner reads `daily_site_reports.amendment_count`) and sees the detail only for sections it may see.
 
-**Lock hash.** `locked_hash` is the SHA-256 of the RFC 8785 canonical JSON of: the header fields above, the weather summary, every section ordered by `owner_org_id`, every line ordered by `id` within its table, and for every attachment on the report its `sha256`. UUIDs are lower case, timestamps are UTC with whole milliseconds, numbers are decimal strings. The recompute function is the same code as the lock function, so a verifier can reproduce the hash from the rows and the attachment hashes (golden-vector test, section 8). The lock job runs as a named job role that sets the three `app.*` variables to the report's compiler organisation. That organisation holds the reviewer view of every section by construction, so the job sees all sections.
+**Lock hash.** `locked_hash` is the SHA-256 of the RFC 8785 canonical JSON of: the header fields above, the weather summary, every section ordered by `owner_org_id`, every line ordered by `id` within its table, and for every attachment on the report its `sha256`. UUIDs are lower case, timestamps are UTC with whole milliseconds, numbers are decimal strings. The recompute function is the same code as the lock function, so a verifier can reproduce the hash from the rows and the attachment hashes (golden-vector test, section 8). The lock job runs as the registered job role `site_lock_job` (the registry of named job roles in ADR-0005 Amendment 2 section 6, with no other power). For each report it opens a transaction that sets `app.tenant_id`, `app.project_id` and `app.party_org_id` to the report's tenant, project and compiler organisation, and it reads and writes only that report. Every such setting is audited by the role registry. That organisation holds the reviewer view of every section by construction, so the job sees all sections.
 
 ### 2.5 Meeting series
 
-**`meeting_series`** (GRT, `record_type = 'meeting_series'`, originator the chair organisation). Columns: `code` (the series code in the number, for example `WPM`), `type` (`weekly_progress`, `technical_coordination`, `hse`, `client_developer`, `custom`), `title_en`, `title_ar`, `recurrence_rrule text NULL` (an iCalendar RRULE; NULL means a single occurrence), `default_time time`, `duration_min`, `venue_text`, `online_link`, `chair_org_id` (equals `owner_org_id`), `chair_user_id`, `secretary_user_id NULL`, `minutes_issuer_org_id`, `minutes_issuer_user_id NULL`, `minutes_approver_rule` (`chair`, `consultant`, `developer`), `auto_approve bool DEFAULT false`, `requires_external_approver bool DEFAULT false` (a contract-relevant series: the approver must not be the issuer's organisation), `comment_window_wd` (3), `ack_due_wd` (5), `agenda_template_id`, `numbering_prefix`, `last_sequence_no integer`, `status` (`active`, `ended`). CHECK `NOT (auto_approve AND requires_external_approver)`. Unique `(tenant_id, project_id, code)`.
+**`meeting_series`** (GRT, `record_type = 'meeting_series'`, originator the chair organisation). Columns: `code` (the series code in the number, for example `WPM`), `type` (`weekly_progress`, `technical_coordination`, `hse`, `client_developer`, `custom`), `title_en`, `title_ar`, `recurrence_rrule text NULL` (an iCalendar RRULE; NULL means a single occurrence), `default_time time`, `duration_min`, `venue_text`, `online_link`, `chair_org_id` (equals `owner_org_id`), `chair_user_id`, `secretary_user_id NULL`, `minutes_issuer_org_id`, `minutes_issuer_user_id NULL`, `minutes_approver_rule` (`chair`, `consultant`, `developer`), `auto_approve bool DEFAULT false`, `requires_external_approver bool DEFAULT false` (a contract-relevant series: the approver must not be the issuer's organisation), `comment_window_wd` (3), `ack_due_wd` (5), `agenda_template_id`, `numbering_prefix`, `status` (`active`, `ended`). CHECK `NOT (auto_approve AND requires_external_approver)`. Unique `(tenant_id, project_id, code)`.
 
 **`meeting_series_invitees`** (family child): `participant_id`, `user_id NULL`, `role_label`, `ack_required bool DEFAULT true`. The recipient is a participant, not an organisation, because one organisation can hold several participant rows (PARTIES §1 item 3). Grants on the series and on each new meeting follow the invitees' organisations. Record-only parties (labs, TPI, authorities, master developer) may be named here as guests, but they never get a login and never a grant (L-042 to L-044). They receive minutes by secure link through the transmittal.
 
@@ -173,17 +178,17 @@ Line tables, all WSH, all with `section_id`, `owner_org_id`, a composite foreign
 
 **`meetings`** (GRT, `record_type = 'meeting'`, originator the chair organisation): `series_id`, `sequence_no integer`, `ref` (`MOM-<project>-<series-code>-<seq>`), `occurrence_date date`, `scheduled_at timestamptz`, `held_at NULL`, `status` (`scheduled`, `agenda_issued`, `in_progress`, `held`, `cancelled`), `cancel_reason NULL`, `needs_move bool` (the date fell on a non-working day), `venue_text`, `online_link`, `agenda_snapshot_hash NULL`, `previous_meeting_id NULL`. Unique `(tenant_id, series_id, sequence_no)` and `(tenant_id, series_id, occurrence_date) WHERE status <> 'cancelled'`. The second index makes the generator idempotent: a repeated or concurrent generation inserts nothing new. A cancelled meeting keeps its number with a reason (R-24). A rescheduled meeting is the same row with a new date and an audited reason, so its number does not move and leaves no gap.
 
-The sequence number comes from the series row: `UPDATE meeting_series SET last_sequence_no = last_sequence_no + 1 WHERE id = $1 RETURNING last_sequence_no`. The row lock serialises concurrent generators for one series and never blocks another series. The increment is in the same transaction as the insert, so a rollback undoes the number and the sequence has no gap.
+The sequence number comes from `NumberingService.allocateNumber` (R8) with `recordType = 'meeting'` and the series id as the scope key. The counter row lock serialises concurrent generators for one series and never blocks another series. The allocation is in the same transaction as the insert, so a rollback undoes the number and the sequence has no gap. The numbering service needs a `series` scope (request D-5).
 
 **`agenda_items`** (GRT root, `record_type = 'agenda_item'`): `meeting_id`, `section_key`, `seq`, `title_en`, `title_ar`, `presenter_user_id NULL`, `time_min`, `source` (`auto`, `manual`, `carried_forward`), `source_provider_key NULL`, `source_ref_type NULL`, `source_ref_id NULL`. Each item has its own grants. A manual item goes to every invited organisation. An auto item goes to the organisations whose attendees the provider returned the item for, so the stored agenda is a permission-aware snapshot (R-28, section 3.4). The live source record is shown through its link and is re-checked on read.
 
-**`attendees`** (family child of the meeting): `meeting_id`, `participant_id NULL`, `user_id NULL`, `external_name NULL` (S3), `external_org_name NULL`, `party_class`, `role_label`, `invited bool`, `attendance` (`present`, `absent_apologies`, `absent`, `partial`, `remote`, `delegated`; NULL until recorded), `delegate_of_attendee_id NULL`, `signed_at NULL`, `recorded_by`, `recorded_at`. CHECK exactly one of `user_id` and `external_name`. Unique `(tenant_id, meeting_id, user_id) WHERE user_id IS NOT NULL`. A guest has a name and an organisation and no login (spec §4.4). Attendance here is the meeting's own record. It is neither site attendance nor toolbox-talk attendance, so the co-sign and `presenter_asserted` rulings do not apply to it. `recorded_by` names who asserted it.
+**`attendees`** (family child of the meeting): `meeting_id`, `participant_id NULL`, `user_id NULL`, `external_name NULL` (S3), `external_org_name NULL`, `party_class`, `role_label`, `invited bool`, `attendance` (`present`, `absent_apologies`, `absent`, `partial`, `remote`, `delegated`; NULL until recorded), `delegate_of_attendee_id NULL`, `signed_at NULL`, `recorded_by`, `recorded_at`. `signed_at` is the attendee's own confirmation of the attendance entry, set when the attendee taps confirm on the meeting screen or when the signed sign-in sheet is attached. It has no legal weight beyond that and needs no one's co-sign. It is optional and never blocks closing the meeting. CHECK exactly one of `user_id` and `external_name`. Unique `(tenant_id, meeting_id, user_id) WHERE user_id IS NOT NULL`. A guest has a name and an organisation and no login (spec §4.4). Attendance here is the meeting's own record. It is neither site attendance nor toolbox-talk attendance, so the co-sign and `presenter_asserted` rulings do not apply to it. `recorded_by` names who asserted it.
 
 ### 2.7 Minutes
 
 **`minutes_versions`** (family child of the meeting): `meeting_id`, `version_no`, `status` (`draft`, `issued_for_comment`, `approved`, `superseded`, `withdrawn`), `is_current bool`, `issued_by NULL`, `issued_at NULL`, `change_note NULL`, `diff_from_previous jsonb` (item keys only), `locked_hash NULL`, `comment_window_closes_at NULL`, `approved_at NULL`, `approval_basis NULL` (`approver` or `deemed_accepted`), `deemed_window_start NULL`, `deemed_window_end NULL`, `workflow_instance_id NULL`. Unique `(tenant_id, meeting_id, version_no)`. Partial unique indexes allow at most one `draft`, one `issued_for_comment` and one `is_current` per meeting. A trigger blocks any change to a version that is not a draft, except the status, approval and `is_current` columns (R-27, `MINUTES_LOCKED`). An approved version is never edited. A correction is a new version.
 
-**`minutes_items`** (GRT root, `record_type = 'minutes_item'`): `minutes_version_id`, `item_key uuid` (stable across versions), `seq`, `section_key`, `kind` (`note`, `decision`, `action`), `text_en`, `text_ar`, `lang`, `decided_by_party_class NULL`, `contractual_flag bool`, `action_id NULL`, `visibility` (`attendees_and_tagged`, `restricted`), `agenda_item_id NULL`, plus context copied at issue so a tagged party that cannot read the meeting can still read the item: `meeting_ref`, `meeting_held_on date`. CHECK `kind = 'decision' OR NOT contractual_flag`, and `decided_by_party_class IS NOT NULL` when `kind = 'decision'`. The spec's separate `decision` entity is a `minutes_items` row of kind `decision` (SE-3). `minutes_item_party_tags (item_id, participant_id, org_id)` (family child) holds the tags. A trigger blocks any change to an item whose version is not a draft.
+**`minutes_items`** (GRT root, `record_type = 'minutes_item'`): `minutes_version_id`, `item_key uuid` (stable across versions), `seq`, `section_key`, `kind` (`note`, `decision`, `action`), `text_en`, `text_ar`, `lang`, `decided_by_party_class NULL`, `contractual_flag bool`, `action_id NULL`, `visibility` (`attendees_and_tagged`, `restricted`), `agenda_item_id NULL`, `has_cost bool DEFAULT false`, plus context copied at issue so a tagged party that cannot read the meeting can still read the item: `meeting_ref`, `meeting_held_on date`. CHECK `kind = 'decision' OR NOT contractual_flag`, and `decided_by_party_class IS NOT NULL` when `kind = 'decision'`. The spec's separate `decision` entity is a `minutes_items` row of kind `decision` (SE-3). `minutes_item_party_tags (item_id, participant_id, org_id)` (family child) holds the tags. A trigger blocks any change to an item whose version is not a draft.
 
 Item visibility (L-041, "items tagged to a party are visible to that party"):
 
@@ -216,6 +221,7 @@ Item visibility (L-041, "items tagged to a party are visible to that party"):
 | `first_due_date` | date | Set once. The deferral count is the number of re-dates |
 | `deferral_count` | integer | Incremented only by `redated` updates |
 | `priority` | text | `low`, `normal`, `high` |
+| `has_cost` | boolean | A flag only (section 2.8a) |
 | `status` | text | `open`, `in_progress`, `done`, `closed`, `cancelled`. Overdue is derived, never stored (spec §5.3) |
 | `done_at`, `done_by`, `done_note` | | |
 | `closed_at`, `closed_by`, `closure_note`, `cancel_reason` | | |
@@ -227,13 +233,23 @@ Grants written at the moment the action goes live: `addressee` to the assignee o
 
 **`action_updates`** (family child, append-only): `action_id`, `meeting_id NULL`, `kind` (`discussed`, `redated`, `reassigned`, `status_changed`, `note`, `claimed`), `note`, `lang`, `status_before`, `status_after`, `due_before`, `due_after`, `reason`, `by_user_id`, `at`. Every re-discussion adds an update, so the history shows every deferral and every meeting where the action was discussed (AC-30).
 
+### 2.8a No money in minutes, decisions and actions (R7, L-039)
+
+Minutes items, decisions, agenda items, comments, actions and daily-log text are WSH or GRT rows and carry no money. A price, a variation value or a claim belongs on a CON record (spec 05, from R2) that links to the item from its own side.
+
+- **Structural.** No money column and no id of a CON row exists in any table of this design. `minutes_items.has_cost` and `meeting_actions.has_cost` (boolean) say that a commercial matter is attached elsewhere. They hold nothing else. A person who sets the flag is told to record the amount on a CON record. Until spec 05 exists (R2), the flag is the only trace. E-25 and E-26 carry the flag and never an amount or a CON id.
+- **Text guard.** Every free-text field of this module calls the shared platform function `containsMonetaryAmount(text)` defined in the blocker design (section 2.4): minutes item text, decision text, agenda titles, comments, action titles and descriptions, closure notes, hindrance and note text, DSR summaries, amendment reasons. A match is refused with `422 MONEY_IN_TEXT`, naming the field, with the hint to link a CON record and tick `hasCost`. An item that reads "agreed variation of AED 250,000" is refused. The guard cannot read a price spelled in words, so the structural rule is the control and the guard catches the common mistake.
+- **Tests.** A table-driven test per field of 12 strings in English and Arabic, with Western and Arabic-Indic digits. An integration test that posts a minutes item, a decision, an action and a hindrance with an amount and expects `MONEY_IN_TEXT` and no row. The RLS fitness test fails any table of this module with a column whose name or type looks like money (`*_minor`, `currency`, `amount`).
+
 ### 2.9 Blockers (L-041): where they live
 
-The cross-party blocker register is not in spec 03. The L-041 gap analysis (U-38, U-39) assigns the entity, its engine template and its dashboard widgets to spec 01 and says spec 03 supplies the delay-event link and the look-ahead. This design does not create a blocker table. It does three things:
+The cross-party blocker register is a platform entity, designed in `docs/design/blocker-register.md` (class WSH, time and impact only, no money, port `Blockers`, engine template `01.blocker`). This design creates no blocker table and no second register. It does three things:
 
 1. **Links from a daily log** (`dsr_blocker_links`, section 2.4): the blockers a party met that day, with hours lost and idle crew. These are evidence inside the DSR and are locked with it.
-2. **Raising from a daily log or a meeting.** The module calls the platform port `Blockers.raise(tx, {...})` and stores the returned id in `dsr_blocker_links` (role `raised`) or links it to the minutes item or action through `record_link`. The port, its permission strings and its events are requests in section 9.2 and 9.3, because the catalogue has no blocker resource yet.
-3. **Reading.** The progress report, the agenda and the delay alerts read counts and lists through `Blockers.summary(projectId, asOf, viewer)` and `Blockers.listForActivity(...)`, a platform read interface (ADR-0013: consumers fetch through the owner's read interface).
+2. **Raising from a daily log or a meeting.** The module calls `Blockers.raise(tx, {...})` with source kind `daily_log` (ref the section) or `meeting` (ref the item key). It stores the returned id in `dsr_blocker_links` (role `raised`), or links it to the minutes item or the action through `record_link`. A repeat from the same source returns the same blocker (convergent). The caller needs `blocker:create` from the catalogue request in the blocker design (BR-1).
+3. **Reading.** The agenda, the progress report and the delay alerts call `Blockers.summary` and `Blockers.listForActivity`, always with the viewer, so a count never includes a blocker the viewer may not see.
+
+**Visibility contract.** The rule is owned by the register: the blocking and the blocked organisation see the blocker on their own dashboards and in My Work, the client and consultant see it in project oversight, and nobody else does (acceptance tests AC-B1 to AC-B8 in the blocker design). Counts on a dashboard are a convenience, not the contract. A daily log shows its own links to the viewers of that log, and a viewer who may not see a linked blocker sees the link row as "a blocker" with no detail (the `canView` check hides the title and the organisations).
 
 A blocker's affected activity and location are fields of the blocker. The DSR link repeats neither, so the two cannot disagree.
 
@@ -248,6 +264,7 @@ A blocker's affected activity and location are fields of the blocker. The DSR li
 | `dsr_sections` | WSH | | drafts only |
 | `dsr_manpower_lines`, `dsr_equipment_lines`, `dsr_work_lines`, `dsr_hindrances`, `dsr_hindrance_trades`, `dsr_visitors`, `dsr_notes`, `dsr_blocker_links` | WSH | | drafts only |
 | `photo_captures` | WSH | | no |
+| `dsr_visitor_names` | GRT | `dsr_visitor_name` | drafts only |
 | `dsr_amendments` | WSH | | no |
 | `agenda_templates` | TEN | | no |
 | `meeting_series` | GRT | `meeting_series` | no |
@@ -268,7 +285,7 @@ Every GRT root gets the deferred constraint trigger that fails the commit when t
 
 ## 3. State machines
 
-Permission strings are exactly those in spec 01 section 3.3. ABAC codes are A1 to A9 of spec 01 section 3.2. Where a rule needs a condition that has no code (for example "the caller is the configured issuer"), it is written out beside the string, the way spec 01 writes the presenter rule for `tbt:record_attendance`, and section 9.2 asks for the catalogue note. Role defaults come from spec 01 sections 3.4.1 to 3.4.4. A caller who may not know a record exists gets `404 NOT_FOUND`. A caller who sees the record but may not act gets `403 FORBIDDEN`. An invalid transition is `409 INVALID_STATE_TRANSITION` (proposed, section 9.1).
+Permission strings are exactly those in spec 01 section 3.3. ABAC codes are A1 to A9 of spec 01 section 3.2. Where a rule needs a condition that has no code (for example "the caller is the configured issuer"), it is written out beside the string, the way spec 01 writes the presenter rule for `tbt:record_attendance`, and section 9.2 asks for the catalogue note. Role defaults come from spec 01 sections 3.4.1 to 3.4.4. A caller who may not know a record exists gets `404 NOT_FOUND`. A caller who sees the record but may not act gets `403 FORBIDDEN`. An invalid transition is `422` with a specific code per record (R3): `SECTION_STATE_INVALID`, `DSR_NOT_EDITABLE`, `MEETING_STATE_INVALID`, `MINUTES_STATE_INVALID`, `ACTION_STATE_INVALID` (all proposed, section 9.1).
 
 ### 3.0 Rules that apply everywhere
 
@@ -353,8 +370,8 @@ The port `WeatherProvider.fetchObservations(sitePoint, since)` returns normalise
 What works with no signal, in the installed web app with an IndexedDB queue:
 
 - Open a report that was loaded earlier, edit lines of a draft section, add notes, hindrances, visitors, and take photos.
-- Every queued write carries a client-generated `client_key` (a uuid) and an `Idempotency-Key`. The server assigns the real id and de-duplicates on `(tenant_id, section_id, client_key)`. The client never supplies a primary key, so a malicious key cannot probe another tenant's rows through a unique-violation message.
-- Replay runs in order. A `STALE_VERSION` on a line opens a conflict screen that shows both values. The app never overwrites silently.
+- Every queued write carries a client-generated `clientId` (a uuid, in the body) and an `Idempotency-Key` (R6). The server assigns the real id and de-duplicates on `(tenant_id, section_id, client_id)`. A repeat with an identical body returns the existing line, and a repeat with a different body is a `422`, with the code that the conventions name after R3. The client never supplies a primary key, so a malicious key cannot probe another tenant's rows through a unique-violation message.
+- Replay runs in order. A `409 STALE_VERSION` on a line (the queued `If-Match` no longer matches) opens a conflict screen that shows both values. The app never overwrites silently.
 
 What does not work offline, by design:
 
@@ -385,7 +402,7 @@ The chair and the secretary are the series' `chair_user_id` and `secretary_user_
 | --- | --- | --- | --- |
 | Create series | `meeting:create` (A1, chair rule) | `code` unique. `requires_external_approver` and `auto_approve` not both | Grants: originator chair organisation, addressee each invitee organisation, reviewer the issuer organisation. Audited. First occurrence generated in the same transaction |
 | Edit series | `meeting:edit` (A1, chair rule) | Changing the issuer, the approver rule or `auto_approve` is audited (AC-25). Past meetings keep the values they were issued under, copied onto the meeting at issue | New invitee organisations get grants on future meetings only |
-| Generate next occurrence | System. Runs in the same transaction as Held or Cancelled, and nightly as a check | Series row locked. No non-cancelled occurrence at or after today exists. `rrule` expanded after the last `occurrence_date` | `sequence_no` from the series counter. `scheduled_at` from `default_time`. If the date is a non-working day or public holiday (calendar service), `needs_move = true` and a work item `site.meeting_move` goes to the chair (AC-21). Invitation sent |
+| Generate next occurrence | System. Runs in the same transaction as Held or Cancelled, and nightly as a check | Series row locked. No non-cancelled occurrence at or after today exists. `rrule` expanded after the last `occurrence_date` | `sequence_no` from `NumberingService.allocateNumber`. `scheduled_at` from `default_time`. If the date is a non-working day or public holiday (calendar service), `needs_move = true` and a work item `site.meeting_move` goes to the chair (AC-21). Invitation sent |
 | Auto-draft agenda | System, 48 h before `scheduled_at` | Section 3.4 | Items created in the chair's view as drafts (not yet granted to others) |
 | Issue agenda | `meeting:edit` (chair rule) | At least one item. Status `scheduled` | Status `agenda_issued`. `agenda_snapshot_hash` set. Item grants written (3.4). Invitation with an `.ics` file to the invitees. Reminder 24 h before is a work item to the chair, not an automatic issue |
 | Reschedule | `meeting:edit` (chair rule) | Status `scheduled` or `agenda_issued`. Reason required. A non-working day returns `warnings: ['NON_WORKING_DAY']` and needs `acknowledge_warnings = true` | Same row, new date and time, same `sequence_no`. Invitation update. Audited with old and new date |
@@ -564,9 +581,13 @@ The two SLA values plus the review step add up to the lock window (3 working day
 
 ### 5.1 Conventions
 
-Base path `/v1/projects/{project_id}` (`P` below) unless stated. JSON is `snake_case`. Errors are RFC 9457 `application/problem+json` with `code` and `requestId`. Every response carries `X-Request-Id`. Every route declares its permission, or the API refuses to start. Lists are keyset-paged with `limit` at most 100 and an opaque signed `cursor`, and filters are allow-listed. Unsafe `POST` calls accept `Idempotency-Key`, and the same key returns the same result. Writes send `expected_version`. The OpenAPI 3.1 file is generated from the Zod schemas in `packages/contracts`.
+Base path `/v1/projects/{projectId}` (`P` below) for every project-owned route (R5). The two exceptions are caller-scoped reads under `/v1/me/`. JSON is camelCase (R1), matching `@pm/contracts`. Database columns stay snake_case. Errors are RFC 9457 `application/problem+json` with `code` and `requestId`. Every response carries `X-Request-Id`. Every route declares its permission, or the API refuses to start. Lists are keyset-paged with `limit` at most 100 and an opaque signed `cursor`, and filters are allow-listed. The OpenAPI 3.1 file is generated from the Zod schemas in `packages/contracts`.
 
-Path ids that are missing or hidden return `404 NOT_FOUND`. Body ids that are missing or hidden return `422 REFERENCE_INVALID`, with the same body and the same timing for both cases. A forbidden action on a visible object returns `403 FORBIDDEN`. A schema failure returns `400 VALIDATION_FAILED`. Stale writes return `409 STALE_VERSION`.
+**Idempotency (R6).** Every `POST` that creates a record or runs a command takes `Idempotency-Key`, handled by the one platform store of `docs/api/conventions.md` (PR #71): scope `(tenant_id, user_id, key)` with the tenant-scoped user, a fingerprint of method, route template and body hash, a different fingerprint is `422 IDEMPOTENCY_KEY_REUSED`, only 2xx responses are stored and replayed, every 4xx is evaluated again, the order is authenticate, authorise, replay lookup, then state checks, and a concurrent duplicate waits on the unique index under a bounded `lock_timeout` and then gets `409 IDEMPOTENCY_IN_PROGRESS` with `Retry-After`. This module keeps no idempotency table of its own.
+
+**Concurrency (R2).** Every `PATCH`, `PUT` and `DELETE` of a versioned record sends `If-Match` with the `ETag` it last received. Responses carry `rowVersion` and an `ETag`. A stale `If-Match` is `409 STALE_VERSION`.
+
+**Status codes (R3, R4).** `409` is used only for `STALE_VERSION`, `STEP_NOT_OPEN` and `IDEMPOTENCY_IN_PROGRESS`. Every other business rule, including duplicates and locked or wrong-state records, is `422` with its own stable code (`DSR_DUPLICATE`, `DSR_LOCKED`, `DSR_NOT_EDITABLE`, `MINUTES_LOCKED` and the others in 9.1). A path id or a query id that scopes a read, if missing or hidden, is `404 NOT_FOUND`. A missing or hidden body id is `422 REFERENCE_INVALID`. The two are indistinguishable between missing and hidden. A forbidden action on a visible object is `403 FORBIDDEN`. A schema failure is `400 VALIDATION_FAILED`.
 
 ### 5.2 Endpoints
 
@@ -575,86 +596,86 @@ Path ids that are missing or hidden return `404 NOT_FOUND`. Body ids that are mi
 | Method and path | Permission | Notes |
 | --- | --- | --- |
 | `GET P/site-settings` | `dsr:view` | |
-| `PATCH P/site-settings` | `project:edit` | `dsr_granularity` cannot change once a report exists (`VALIDATION_FAILED`) |
+| `PATCH P/site-settings` | `project:edit` | `dsrGranularity` cannot change once a report exists (`VALIDATION_FAILED`) |
 | `GET P/weather-observations?from&to` | `dsr:view` | Provider data only. Keyset |
 
 #### Daily reports
 
 | Method and path | Permission | Notes |
 | --- | --- | --- |
-| `GET P/daily-reports` | `dsr:view` | Filters `date_from`, `date_to`, `owner_org_id`, `location_id`, `status`, `late_entry`. A subcontractor sees reports that have a section of its own organisation, and counts only its own lines |
-| `POST P/daily-reports` | `dsr:create` | `409 DSR_DUPLICATE`. `422 REFERENCE_INVALID` for a hidden location |
-| `PUT P/daily-reports/by-key/{report_date}` | `dsr:create` | Ensure (2.4). Body `owner_org_id`, `location_id`. Returns `201` or `200` |
-| `GET P/daily-reports/{id}` | `dsr:view` | Sections and lines filtered by the caller's `PartyVisibility`. S3 fields masked |
-| `PATCH P/daily-reports/{id}` | `dsr:edit` | Header fields. `DSR_NOT_EDITABLE`, `DSR_LOCKED` |
-| `PUT P/daily-reports/{id}/weather` | `dsr:edit` | Manual override with `reason`. Provider capture is `POST .../weather:capture` |
-| `POST P/daily-reports/{id}:submit` | `dsr:submit` | `DSR_WEATHER_MISSING`, `DSR_SECTION_OPEN`, `ATTACHMENT_NOT_READY`, `PROGRESS_GATE_BLOCKED` |
-| `POST P/daily-reports/{id}/amendments` | `dsr:edit` | `DSR_NOT_LOCKED` |
-| `POST P/daily-reports/{id}:export` | `dsr:export` | `202` with a job id. Result is a document id |
+| `GET P/daily-reports` | `dsr:view` | Filters `dateFrom`, `dateTo`, `ownerOrgId`, `locationId`, `status`, `lateEntry`. A subcontractor sees reports that have a section of its own organisation, and counts only its own lines |
+| `POST P/daily-reports` | `dsr:create` | `422 DSR_DUPLICATE`. `422 REFERENCE_INVALID` for a hidden location |
+| `PUT P/daily-reports/by-key/{reportDate}` | `dsr:create` | Ensure (2.4). Body `ownerOrgId`, `locationId`. Returns `201` or `200` |
+| `GET P/daily-reports/{reportId}` | `dsr:view` | Sections and lines filtered by the caller's `PartyVisibility`. S3 fields masked |
+| `PATCH P/daily-reports/{reportId}` | `dsr:edit` | Header fields. `DSR_NOT_EDITABLE`, `DSR_LOCKED` |
+| `PUT P/daily-reports/{reportId}/weather` | `dsr:edit` | Manual override with `reason`. Provider capture is `POST .../weather:capture` |
+| `POST P/daily-reports/{reportId}:submit` | `dsr:submit` | `DSR_WEATHER_MISSING`, `DSR_SECTION_OPEN`, `ATTACHMENT_NOT_READY`, `PROGRESS_GATE_BLOCKED` |
+| `POST P/daily-reports/{reportId}/amendments` | `dsr:edit` | `DSR_NOT_LOCKED` |
+| `POST P/daily-reports/{reportId}:export` | `dsr:export` | `202` with a job id. Result is a document id |
 | `GET P/daily-reports/compliance?from&to` | `dsr:view` | Gap calendar, late and missing days, counter-sign backlog, manual-weather rate, geofence failure rate. Per required reporter organisation |
 
-The consultant's counter-sign and return, and the contractor PM's review, use the engine endpoint `POST /v1/workflow/steps/{step_id}/decisions` (ADR-0014 D1). This module adds no duplicate endpoint. The client finds the step id from the work item.
+The consultant's counter-sign and return, and the contractor PM's review, use the engine's project route `POST /v1/projects/{projectId}/workflow/steps/{stepId}/decisions` (ADR-0014 D1, R5). This module adds no duplicate endpoint. The client finds the step id from the work item.
 
 #### Sections and lines
 
 | Method and path | Permission | Notes |
 | --- | --- | --- |
-| `POST P/daily-reports/{id}/sections` | `dsr:create` | Own organisation only |
-| `PATCH P/dsr-sections/{section_id}` | `dsr:edit` | `no_activity`, `summary_text` |
-| `POST P/dsr-sections/{section_id}:submit` | `dsr:submit` | |
-| `POST P/dsr-sections/{section_id}:return` | `dsr:review` | Reason required |
-| `POST P/dsr-sections/{section_id}:copy-previous` | `dsr:edit` | Copies yesterday's manpower and equipment lines into the draft |
-| `GET`, `POST`, `PATCH`, `DELETE` on `P/dsr-sections/{section_id}/manpower-lines`, `/equipment-lines`, `/work-lines`, `/hindrances`, `/visitors`, `/notes`, `/blocker-links` | `dsr:view`, `dsr:edit` | Each write takes `client_key` (optional) and `expected_version`. `DSR_NOT_EDITABLE`, `DSR_LOCKED`. `PROGRESS_GATE_BLOCKED` on work lines |
-| `POST P/dsr-blocker-links:raise` | `dsr:edit` plus the blocker permission (CR-5) | Creates a blocker through the platform port and links it |
+| `POST P/daily-reports/{reportId}/sections` | `dsr:create` | Own organisation only |
+| `PATCH P/dsr-sections/{sectionId}` | `dsr:edit` | `noActivity`, `summaryText` |
+| `POST P/dsr-sections/{sectionId}:submit` | `dsr:submit` | |
+| `POST P/dsr-sections/{sectionId}:return` | `dsr:review` | Reason required |
+| `POST P/dsr-sections/{sectionId}:copy-previous` | `dsr:edit` | Copies yesterday's manpower and equipment lines into the draft |
+| `GET`, `POST`, `PATCH`, `DELETE` on `P/dsr-sections/{sectionId}/manpower-lines`, `/equipment-lines`, `/work-lines`, `/hindrances`, `/visitors`, `/notes`, `/blocker-links` | `dsr:view`, `dsr:edit` | Each write takes `clientId` (optional) and `If-Match`. `DSR_NOT_EDITABLE`, `DSR_LOCKED`. `PROGRESS_GATE_BLOCKED` on work lines |
+| `POST P/dsr-blocker-links:raise` | `dsr:edit` plus `blocker:create` (BR-1) | Creates a blocker through `Blockers.raise` and links it. `422 MONEY_IN_TEXT` |
 
 #### Evidence
 
 | Method and path | Permission | Notes |
 | --- | --- | --- |
-| `POST P/work-lines/{id}/photo-captures` | `attachment:add` | Body `document_version_id` (uploaded through the documents API), `captured_at_device`, `queued_offline`. Same route shape for `hindrances` and `notes`. Returns `pending` |
-| `GET P/photo-captures/{id}` | `dsr:view` | GPS and heading masked unless `evidence:view_original` is held. The original download is the documents API |
+| `POST P/work-lines/{workLineId}/photo-captures` | `attachment:add` | Body `documentVersionId` (uploaded through the documents API), `capturedAtDevice`, `queuedOffline`. Same route shape for `hindrances` and `notes`. Returns `pending` |
+| `GET P/photo-captures/{photoCaptureId}` | `dsr:view` | GPS and heading masked unless `evidence:view_original` is held. The original download is the documents API |
 
 #### Meetings
 
 | Method and path | Permission | Notes |
 | --- | --- | --- |
 | `GET`, `POST P/meeting-series` | `meeting:view`, `meeting:create` | A duplicate `code` returns `VALIDATION_FAILED` with the field named |
-| `GET`, `PATCH P/meeting-series/{id}` | `meeting:view`, `meeting:edit` | Changing issuer or approver rule is audited |
-| `GET P/meetings` | `meeting:view` | Filters `series_id`, `status`, `from`, `to` |
-| `POST P/meeting-series/{id}/meetings` | `meeting:edit` | One-off extra occurrence |
-| `GET`, `PATCH P/meetings/{id}` | `meeting:view`, `meeting:edit` | |
-| `POST P/meetings/{id}:issue-agenda`, `:open`, `:close`, `:cancel`, `:reschedule` | `meeting:edit` | `INVALID_STATE_TRANSITION`, `ATTENDANCE_INCOMPLETE` |
-| `POST P/meetings/{id}/agenda-items`, `PATCH` and `DELETE P/agenda-items/{id}` | `meeting:edit` | Manual items |
-| `POST P/meetings/{id}/agenda:regenerate` | `meeting:edit` | Rebuilds auto items while `scheduled` |
-| `PUT P/meetings/{id}/attendees`, `PATCH P/attendees/{id}` | `meeting:edit` | Guests need name and organisation |
-| `GET /v1/me/meetings?from&to` | `meeting:view` | The caller's meetings as attendee or tagged party (U-44 meetings half) |
-| `GET P/meetings/{id}/invitation.ics` | `meeting:view` | iCalendar file with a stable `UID` and `SEQUENCE` for updates |
+| `GET`, `PATCH P/meeting-series/{seriesId}` | `meeting:view`, `meeting:edit` | Changing issuer or approver rule is audited |
+| `GET P/meetings` | `meeting:view` | Filters `seriesId`, `status`, `from`, `to` |
+| `POST P/meeting-series/{seriesId}/meetings` | `meeting:edit` | One-off extra occurrence |
+| `GET`, `PATCH P/meetings/{meetingId}` | `meeting:view`, `meeting:edit` | |
+| `POST P/meetings/{meetingId}:issue-agenda`, `:open`, `:close`, `:cancel`, `:reschedule` | `meeting:edit` | `MEETING_STATE_INVALID`, `ATTENDANCE_INCOMPLETE` |
+| `POST P/meetings/{meetingId}/agenda-items`, `PATCH` and `DELETE P/agenda-items/{agendaItemId}` | `meeting:edit` | Manual items |
+| `POST P/meetings/{meetingId}/agenda:regenerate` | `meeting:edit` | Rebuilds auto items while `scheduled` |
+| `PUT P/meetings/{meetingId}/attendees`, `PATCH P/attendees/{attendeeId}` | `meeting:edit` | Guests need name and organisation |
+| `GET /v1/me/meetings?from&to` | `meeting:view` | The caller's meetings as attendee or tagged party in the **active tenant** only (U-44 meetings half). The cross-tenant project picker is `tenants_for_identity()`, which the session and the platform own. This module does not read across tenants |
+| `GET P/meetings/{meetingId}/invitation.ics` | `meeting:view` | iCalendar file with a stable `UID` and `SEQUENCE` for updates |
 
 #### Minutes
 
 | Method and path | Permission | Notes |
 | --- | --- | --- |
-| `POST P/meetings/{id}/minutes` | `minutes:create` | Starts the draft |
-| `GET P/minutes-versions/{id}` | `minutes:view` | Items filtered by grant. A tagged party sees its items only |
-| `POST`, `PATCH`, `DELETE P/minutes-versions/{id}/items` | `minutes:create` | `MINUTES_LOCKED` after issue |
-| `POST P/minutes-versions/{id}:issue` | `minutes:issue` | `ACTION_OWNER_INVALID`, `INVALID_STATE_TRANSITION` |
-| `POST P/minutes-versions/{id}/comments` | `minutes:comment` | `COMMENT_WINDOW_CLOSED` |
-| `PATCH P/minutes-comments/{id}` | `minutes:issue` | Resolve |
-| `POST P/meetings/{id}/minutes:revise` | `minutes:create` | New draft from the current version |
-| `GET P/minutes-versions/{id}/renditions/{audience_key}` | `minutes:view` | Document id and short-lived signed URL (documents API) |
+| `POST P/meetings/{meetingId}/minutes` | `minutes:create` | Starts the draft |
+| `GET P/minutes-versions/{minutesVersionId}` | `minutes:view` | Items filtered by grant. A tagged party sees its items only |
+| `POST`, `PATCH`, `DELETE P/minutes-versions/{minutesVersionId}/items` | `minutes:create` | `MINUTES_LOCKED` after issue |
+| `POST P/minutes-versions/{minutesVersionId}:issue` | `minutes:issue` | `ACTION_OWNER_INVALID`, `MINUTES_STATE_INVALID` |
+| `POST P/minutes-versions/{minutesVersionId}/comments` | `minutes:comment` | `COMMENT_WINDOW_CLOSED` |
+| `PATCH P/minutes-comments/{commentId}` | `minutes:issue` | Resolve |
+| `POST P/meetings/{meetingId}/minutes:revise` | `minutes:create` | New draft from the current version |
+| `GET P/minutes-versions/{minutesVersionId}/renditions/{audienceKey}` | `minutes:view` | Document id and short-lived signed URL (documents API) |
 
-Approval is the engine endpoint. Acknowledgement is the spec 02 transmittal endpoint (3.7).
+Approval and the action verification use the same engine project route `POST /v1/projects/{projectId}/workflow/steps/{stepId}/decisions`. Acknowledgement is the spec 02 transmittal endpoint (3.7).
 
 #### Actions
 
 | Method and path | Permission | Notes |
 | --- | --- | --- |
-| `GET P/meeting-actions` | `meeting_action:view` | Filters `assignee_org_id`, `assignee_user_id`, `raised_by_org_id`, `status`, `overdue`, `series_id`, `due_before`. Keyset. This feeds the role dashboards |
+| `GET P/meeting-actions` | `meeting_action:view` | Filters `assigneeOrgId`, `assigneeUserId`, `raisedByOrgId`, `status`, `overdue`, `seriesId`, `dueBefore`. Keyset. This feeds the role dashboards |
 | `POST P/meeting-actions` | `meeting_action:create` | Ad hoc. `ACTION_OWNER_INVALID` |
-| `GET`, `PATCH P/meeting-actions/{id}` | `meeting_action:view`, `meeting_action:edit` | |
-| `POST P/meeting-actions/{id}:claim`, `:start`, `:complete`, `:redate`, `:cancel` | `meeting_action:edit`, `meeting_action:close` for cancel | |
-| `POST P/meeting-actions/{id}:reassign` | `meeting_action:assign` | |
-| `GET P/meeting-actions/{id}/updates` | `meeting_action:view` | The history of deferrals and discussions |
+| `GET`, `PATCH P/meeting-actions/{actionId}` | `meeting_action:view`, `meeting_action:edit` | |
+| `POST P/meeting-actions/{actionId}:claim`, `:start`, `:complete`, `:redate`, `:cancel` | `meeting_action:edit`, `meeting_action:close` for cancel | |
+| `POST P/meeting-actions/{actionId}:reassign` | `meeting_action:assign` | |
+| `GET P/meeting-actions/{actionId}/updates` | `meeting_action:view` | The history of deferrals and discussions |
 
 ### 5.3 Ports
 
@@ -669,12 +690,12 @@ Approval is the engine endpoint. Acknowledgement is the spec 02 transmittal endp
 | `WorkflowEngine` (`start`, `resubmit`, `recall`, `withdraw`, `registerRecordType`) | Required | Section 4 |
 | `AuditService.record(tx, event)`, `PolicyService`, `CalendarService`, `OutboxPublisher`, `SignatureService` | Required | |
 | `DocumentsService` | Required | Attachment links, EXIF read after E-04, signed URLs |
-| `DocGen` (ADR-0017) | Required | Bilingual minutes and DSR PDFs, Excel exports |
+| `DocGen` (ADR-0017) | Required | Bilingual minutes and DSR PDFs, Excel exports. Every job is submitted with `commercialScope: none`, because nothing in a minute, a daily log or an action is CON (R7, R8) |
 | `NumberingService.allocateNumber` | Required | `ACT` numbers (A-1) |
 | `RecordLinks.link` | Required | Links to RFIs, NCRs, submittals, blockers (platform `record_link`) |
 | `ProjectStructure` | Required | WBS and LBS reads, site polygon, node types |
 | `ParticipantDirectory` | Required | Participant and organisation checks, party class, record-only flag |
-| `Blockers.raise`, `Blockers.summary`, `Blockers.listForActivity`, `Blockers.canView` | Required, **requested** | Section 9.3 (D-4) |
+| `Blockers.raise`, `Blockers.resolve`, `Blockers.canView`, `Blockers.listForActivity`, `Blockers.summary` | Required | The platform register in `docs/design/blocker-register.md` (section 5 there) |
 
 ## 6. Events
 
@@ -686,8 +707,8 @@ Names, versions and the envelope follow INTEGRATION_MAP sections 0 and 1 and ADR
 | --- | --- | --- | --- | --- |
 | E-18 | `dsr.locked.v1` | Lock sweep | `dsr_id`, `report_date`, `reporting_org`, `locked_hash`, `site_status` (plus `location_id` and `late_entry`, request EV-5) | Spec 05 (R2) for EOT evidence, spec 03 delay chain (R2) |
 | E-19 | `weather.observed.v1` | New provider observation stored | `site_point`, `observed_at`, `source`, `station_id`, `temperature_c`, `humidity_pct`, `heat_index_c`, `heat_index_formula_version`, `rain_mm`, `events[]` | Spec 04 heat log and midday-break flags |
-| E-25 | `meeting_action.changed.v1` | Action created, re-dated, reassigned, done, closed or cancelled | `action_id`, `change_kind`, `status`, `due_date`, `linked_records[]`, `owner` (as in the map). Needs `assignee_org_id`, `assignee_user_id`, `raised_by_org_id` and `series_id` too (request EV-4) | Specs 02, 04, 05 (the two-way link on the linked RFI, NCR or submittal), My Work through E-03, dashboards |
-| E-26 | `minutes.approved.v1` | Version approved or deemed accepted | `meeting_id`, `version`, `item_keys[]` of decisions with `contractual_flag` per key, `approval_basis`. Consumer fetches decision text | Spec 02 (distribution, 3.7). Spec 05 from R2 for a contractual decision |
+| E-25 | `meeting_action.changed.v1` | Action created, re-dated, reassigned, done, closed or cancelled | `action_id`, `change_kind`, `status`, `due_date`, `linked_records[]`, `hasCost`, `owner` (as in the map). Needs `assignee_org_id`, `assignee_user_id`, `raised_by_org_id` and `series_id` too (request EV-4) | Specs 02, 04, 05 (the two-way link on the linked RFI, NCR or submittal), My Work through E-03, dashboards |
+| E-26 | `minutes.approved.v1` | Version approved or deemed accepted | `meeting_id`, `version`, `item_keys[]` of decisions with `contractual_flag` and `has_cost` per key, `approval_basis`. Consumer fetches decision text | Spec 02 (distribution, 3.7). Spec 05 from R2 for a contractual decision |
 | E-03 | `work_item.upserted.v1`, `work_item.closed.v1` | Section 4.3 | As the map | My Work |
 
 Not produced in this design: E-20, E-21, E-22 (progress and certification design), E-23 (the delay-event table is R2, Q-3), E-24 (schedule, R2).
@@ -716,7 +737,7 @@ Not produced in this design: E-20, E-21, E-22 (progress and certification design
 | EV-4 | Extend E-25 with `assignee_org_id`, `assignee_user_id`, `raised_by_org_id`, `series_id`, `change_kind` | L-041: actions go to an organisation and optionally a person. The map's single `owner` field cannot say it |
 | EV-5 | Extend E-18 with `location_id` and `late_entry` | Reports can be location scoped, and late entries matter as evidence |
 | EV-6 | `dsr.submitted.v1` with `dsr_id`, `report_date`, `reporting_org`, `location_id`, `submission_no` | The progress design and the R2 evidence chain react at submission, not three working days later at lock |
-| EV-7 | `blocker.status_changed.v1` from the blocker owner (spec 01, U-38), thin, with `blocker_id`, `status`, `blocking_org`, `blocked_org`, `location_id`, `activity_ref`, `needed_by` | The progress report, the agenda and delay alerts (L-041). Not consumed for state here |
+| EV-7 | Superseded: the blocker design defines `blocker.raised.v1` and `blocker.status_changed.v1` (EV-B1, EV-B2). This module consumes neither for state | The progress report, the agenda and delay alerts read the port and subscribe themselves |
 
 ## 7. Attachments, audit, My Work, notifications, search, report inputs
 
@@ -771,7 +792,7 @@ Classes are those of ADR-0015 D4. Channels in R1: in-app and email. Templates ex
 | Acknowledgement reminder and escalation | Recipient, recipient's organisation lead, chair | `deadline` |
 | Action assigned, reassigned, due, overdue, deferred twice, linked record closed | Assignee, raiser, chair | `assignment`, `deadline` or `activity` |
 
-A notification for a record the recipient can no longer view is suppressed at send time (ADR-0015 D5). An item restricted to one party never appears in another party's notification.
+Every notification goes through the ADR-0015 planner. This module makes no direct send, and the meeting invitation with its `.ics` file is a planner template with a link to the file (R8). A notification for a record the recipient can no longer view is suppressed at send time (ADR-0015 D5). An item restricted to one party never appears in another party's notification.
 
 ### 7.5 Search fields (ADR-0016)
 
@@ -831,8 +852,8 @@ RED metrics per endpoint come from the platform. Runbook notes belong in the mod
 | --- | --- |
 | Subcontractor reads another subcontractor's lines (IDOR, T-02) | `PartyVisibility` on every repository method, generated route test (ST-05), query-count and totals tests, build fails on a table access outside the repository |
 | A missed predicate on a restricted minutes item | GRT with grants in the database. The hydrate step re-checks live grants. A test calls every minutes route as an uninvited organisation |
-| Existence oracle through a duplicate (`DSR_DUPLICATE`, unique violations) | The 409 body carries an id only when the caller can see it. Composite keys include `tenant_id`. The client never supplies a primary key |
-| Forged or replayed offline writes | `Idempotency-Key` plus `client_key`, server-assigned ids, `expected_version`, all under the caller's own scope |
+| Existence oracle through a duplicate (`DSR_DUPLICATE`, unique violations) | The `422` body carries an id only when the caller can see it, and is indistinguishable between a missing and a hidden report. Composite keys include `tenant_id`. The client never supplies a primary key |
+| Forged or replayed offline writes | `Idempotency-Key` plus `clientId`, server-assigned ids, `If-Match`, all under the caller's own scope |
 | Tampering with a locked record or an approved minute | Triggers block updates and deletes for every role, the locked hash is recomputable, amendments and new versions are the only change paths |
 | Personal data in photos, visitor logs and guests | S3 fields encrypted and masked, never in logs, audit, events or search. GPS masked without `evidence:view_original` |
 | Abuse of expensive endpoints | Rate limits on ensure, photo registration, export and `.ics` generation. Bounded page sizes and payloads, and a cap on lines per section (product default 500) |
@@ -845,12 +866,12 @@ Each slice is one or more PRs under 400 changed lines of non-generated code (Sta
 | Slice | Scope | Migration | Tests |
 | --- | --- | --- | --- |
 | S1 Settings and weather | `site_project_settings`, `weather_observations`, the provider port and the manual adapter, the hourly ingest job, E-19, `WeatherDays` | `NNNN_site_weather.sql` | Unit: summary computation for a Dubai day, provider normalisation. Integration: idempotent ingest, RLS isolation across two tenants and two projects |
-| S2 DSR core | `daily_site_reports`, `dsr_sections`, the five line tables and `dsr_notes`, `dsr_weather_summaries`, ensure and create, edit rules, the submit guards without the engine (a test double), the immutability triggers | `NNNN_site_dsr_core.sql` | Concurrency: 20 parallel creates give one row and 19 `DSR_DUPLICATE`. 20 parallel ensures give one id. Nested-location rejection. The weather CHECK holds even for a raw SQL update. R-32 (a 00:30 Dubai submit keeps its date). Property tests: line sums and caps. Isolation: S1 and S2 never see each other's lines in list, get, totals, export |
+| S2 DSR core | `daily_site_reports`, `dsr_sections`, the five line tables and `dsr_notes`, `dsr_weather_summaries`, ensure and create, edit rules, the submit guards without the engine (a test double), the immutability triggers | `NNNN_site_dsr_core.sql` | Concurrency: 20 parallel creates give one row and 19 `DSR_DUPLICATE`. 20 parallel ensures give one id. Nested-location rejection. The weather CHECK holds even for a raw SQL update. R-32 (a 00:30 Dubai submit keeps its date). The money guard on hindrance, note and summary text. Property tests: line sums and caps. Isolation: S1 and S2 never see each other's lines in list, get, totals, export |
 | S3 Evidence | `photo_captures`, the E-04 handler, geofence and skew functions, the progress-gate call | `NNNN_site_evidence.sql` | Golden vectors for geofence (inside, 600 m outside, no location), skew (15 minutes), offline flag. Original hash unchanged after watermark (AC-5 to AC-7) |
 | S4 DSR workflow, lock, amendments | Engine registration, `03.dsr_countersign`, handlers, the lock sweep, the lock hash, `dsr_amendments`, E-18, work items, the compliance query and the 20:00 job | `NNNN_site_dsr_workflow.sql` | Lock hash golden vector and recompute equality. Two workers on one report lock it once (`SKIP LOCKED`). Late counter-sign changes only `countersigned_at`. Update on locked returns `DSR_LOCKED` for every role. Gap calendar over a holiday. Returned report is never locked. Isolation: a locked sub section is unreadable by another sub |
 | S5 Series, meetings, agenda, attendance | `meeting_series`, invitees, `meetings`, `agenda_items`, `attendees`, `agenda_templates`, the generator, holiday handling, the provider interface and the in-module providers, `.ics`, the grant calls, `GET /v1/me/meetings` | `NNNN_site_meetings.sql` | Gap-free numbering under 50 concurrent generators (real PostgreSQL, CI only). A rolled-back generation leaves the counter unchanged. Idempotent generation. Cancelled keeps its number, reschedule moves no number. Grants: an uninvited organisation gets `404`. Auto-agenda isolation (AC-22): a subcontractor sees only its own NCRs. Provider timeout leaves an empty marked section |
-| S6 Minutes | `minutes_versions`, `minutes_items`, tags, comments, renditions, `03.mom_approval`, the deemed guard (ER-1), E-26, `MinutesDistribution.get`, the E-01 and transmittal consumers | `NNNN_site_minutes.sql` | An issued version rejects every change (`MINUTES_LOCKED`). Issuer rule (AC-25). Comment window. Deemed only when no comment is open. Restricted item invisible to a non-tagged attendee and to an uninvited organisation, visible to a tagged one that did not attend. Revision keeps `item_key`. Rendition per distinct audience. Distribution retry until the rendition is ready |
-| S7 Actions | `meeting_actions`, `action_updates`, carry-forward, `03.action_close`, E-25, the My Work fan-out and claim, the reminder job, the linked-record prompt | `NNNN_site_actions.sql` | Carry-forward invariants as properties (R-25). Deferral count equals re-date updates. Org-only action fans out to eligible users and claim closes the rest. Assignee-rule tests (org and person). Reassignment moves grants. `ACTION_OWNER_INVALID` for a non-participant. Participant removal flags the action |
+| S6 Minutes | `minutes_versions`, `minutes_items`, tags, comments, renditions, `03.mom_approval`, the deemed guard (ER-1), E-26, `MinutesDistribution.get`, the E-01 and transmittal consumers | `NNNN_site_minutes.sql` | An issued version rejects every change (`MINUTES_LOCKED`). Issuer rule (AC-25). Comment window. Deemed only when no comment is open. The money guard on items, decisions and comments (`MONEY_IN_TEXT`). Restricted item invisible to a non-tagged attendee and to an uninvited organisation, visible to a tagged one that did not attend. Revision keeps `item_key`. Rendition per distinct audience. Distribution retry until the rendition is ready |
+| S7 Actions | `meeting_actions`, `action_updates`, carry-forward, `03.action_close`, E-25, the My Work fan-out and claim, the reminder job, the linked-record prompt | `NNNN_site_actions.sql` | The money guard on action text and closure notes. Carry-forward invariants as properties (R-25). Deferral count equals re-date updates. Org-only action fans out to eligible users and claim closes the rest. Assignee-rule tests (org and person). Reassignment moves grants. `ACTION_OWNER_INVALID` for a non-participant. Participant removal flags the action |
 | S8 Report inputs, blocker links, search | `SiteReportInputs`, `dsr_blocker_links` and the `Blockers` port adapter, search registration | `NNNN_site_inputs.sql` | Aggregation golden vectors (average, peak, man-days). Viewer scoping: a subcontractor viewer gets only its section. Amendment overlay and snapshot immutability. Query-count assertions and `EXPLAIN` evidence |
 | W1 Web: daily report | Phone-first DSR entry, copy-previous, photo capture, offline queue, compliance view, counter-sign screen | none | Component tests, axe checks, keyboard pass, loading, empty and error states, offline replay and conflict screen, RTL layout |
 | W2 Web: meetings | Series, agenda, attendance, minutes editor, comments, distribution status, "my meetings" and the invitation file | none | Same, plus Arabic and English side by side |
@@ -867,8 +888,8 @@ Each slice is one or more PRs under 400 changed lines of non-generated code (Sta
 | Q-1 | Leader | Weather provider: NCM through WIS2 or a commercial API (accuracy, UAE coverage, licence for use as claim evidence, cost) | A small ADR before S1 ships the first real adapter. R1 can pilot on the manual adapter |
 | Q-2 | Owner | May a foreman submit the subcontractor's section, or only the subcontractor's engineer or PM? | Engineer or PM submits (the catalogue today). Foremen prepare. Change the catalogue only if sites object (CR-2) |
 | Q-3 | Leader | Does R1 need the `delay_event` table, or is `dsr_hindrances` enough until R2? The catalogue grants `delay_event:*` only from R2 | Hindrances only in R1. Add the table in R2 by expand and contract, using the reserved `delay_event_id` |
-| Q-4 | Leader | Should DSR sections be GRT in R1 so the database enforces subcontractor isolation? | WSH with the mandatory `PartyVisibility` argument and the build-time check (2.2). Revisit if a review finds a gap. GRT would cost about 24,000 grant rows per project per year |
-| Q-5 | Leader | Visitor names on a WSH row with masking, or a PRV satellite? | WSH with masking, because the RE must see names (spec §4.6). Record the deviation from Amendment 2's rule of thumb |
+| Q-4 | Leader | Should DSR sections be GRT in R1 so the database enforces subcontractor isolation? | **Decided:** the repository-layer isolation is accepted for R1, with the build check (no code outside the repository references a DSR table) as a required fitness test. Revisit if a review finds a gap. GRT would cost about 24,000 grant rows per project per year |
+| Q-5 | Leader | Visitor names on the WSH row, or elsewhere? | **Decided:** names leave the WSH row. They sit in the GRT child `dsr_visitor_names`, readable by the recording organisation, the compiling organisation, the main contractor and the supervision consultant. The WSH row keeps the company and the count (section 2.4) |
 | Q-6 | Leader | Are ad hoc actions (not from minutes) allowed? The state diagram says yes, R-26 says every action has an origin meeting | Allowed, with `origin_kind = 'ad_hoc'` and an optional series, as designed |
 | Q-7 | Owner | May the assignee re-date its own action, or must the chair or raiser do it? | The assignee may, with a reason. Every re-date counts as a deferral and notifies the chair and the raiser, and the chair gets a second notice at two |
 | Q-8 | Leader | Default granularity: one report per organisation per day (`site`) or per location? | `site`. Switch a project to `location` only when separate crews report for separate buildings |
@@ -878,7 +899,7 @@ Each slice is one or more PRs under 400 changed lines of non-generated code (Sta
 | Q-12 | Leader | Which permission authorises a minutes acknowledgement: `meeting:acknowledge` (spec 03) or `transmittal:acknowledge` (spec 02)? | The minutes acknowledgement step of a meeting transmittal accepts `meeting:acknowledge`. Needs one line in the document control design |
 | Q-13 | Owner | Does the developer ever chair or issue minutes (for example the client meeting)? The developer templates hold neither `meeting:create` nor `minutes:create` | Default the chair to the PMC or the lead consultant. Request CR-6 only if the owner says the developer chairs |
 | Q-14 | Leader | A night shift that crosses midnight: which date is the report date? | The date the shift starts, set by the author, with the working hours recorded |
-| Q-15 | Leader | Names for the new problem codes in 9.2 (`INVALID_STATE_TRANSITION`, `ATTACHMENT_NOT_READY`, `PROGRESS_GATE_BLOCKED`, `DSR_SECTION_OPEN`, `DSR_NOT_LOCKED`, `ATTENDANCE_INCOMPLETE`, `MINUTES_COMMENTS_OPEN`, `COMMENT_WINDOW_CLOSED`) | Add them to the code catalogue in `packages/contracts`, or map to existing codes where the catalogue already has them |
+| Q-15 | Leader | Names for the new problem codes in 9.2 (`SECTION_STATE_INVALID`, `MEETING_STATE_INVALID`, `MINUTES_STATE_INVALID`, `ACTION_STATE_INVALID`, `MONEY_IN_TEXT`, `ATTACHMENT_NOT_READY`, `PROGRESS_GATE_BLOCKED`, `DSR_SECTION_OPEN`, `DSR_NOT_LOCKED`, `ATTENDANCE_INCOMPLETE`, `MINUTES_COMMENTS_OPEN`, `COMMENT_WINDOW_CLOSED`) | Add them to the code catalogue in `packages/contracts`, or map to existing codes where the catalogue already has them |
 
 ### 9.2 Catalogue requests (permission strings and notes missing from spec 01 section 3.3 and 3.4)
 
@@ -890,7 +911,7 @@ No string below is new. Each asks for an existing string to go to a role, or for
 | CR-2 | Grant `dsr:submit` to Foreman and Subcontractor foreman with A2 on the own section, if Q-2 is answered that way | The matrix lets a foreman submit. The templates do not |
 | CR-3 | Grant `minutes:approve` to Resident engineer (Consultant) and Project manager (Contractor), with the series-approver rule written out in the notes (the caller's organisation is the organisation the series names as approver) | Series approver can be "chair" or "consultant" (spec 03 section 5.2). Only the Developer holds `minutes:approve` today |
 | CR-4 | Grant `minutes:view` and `minutes:comment` to Subcontractor PM, and `minutes:view` to Site engineer, with A2 and the item grants as scope | Spec 03 matrix and L-041: a subcontractor reads its own tagged items and comments on them. Its templates hold neither |
-| CR-5 | Blocker resource (spec 01, U-38): a creation permission and a view permission usable from a daily log, a meeting and a dashboard. The names are for spec 01 | `Blockers.raise` and the links need to authorise the caller |
+| CR-5 | The `blocker` resource and its default holders are requested in the blocker design (BR-1 to BR-3): `blocker:view`, `blocker:create`, `blocker:edit`, `blocker:assign`, `blocker:close`, all standard actions. This design needs `blocker:create` and `blocker:view` for a daily log, a meeting and a dashboard | `Blockers.raise` and the links must authorise the caller |
 | CR-6 | Only if Q-13 says so: `meeting:create`, `meeting:edit`, `minutes:create`, `minutes:issue` to Project director (Developer) | A developer-chaired series |
 | CR-7 | Add notes to the catalogue's Notes column for the written-out rules: the chair rule on `meeting:create` and `meeting:edit`, the configured issuer on `minutes:issue`, the assignee rule on `meeting_action:edit`, as the presenter rule is on `tbt:record_attendance` | The rules need a home that the policy service and the template generator read |
 | CR-8 | Reconcile the catalogue note "`dsr:edit` on a draft is limited to the author (A5)" with the templates, where only Foreman and Surveyor carry A5 | An engineer must be able to finish a colleague's draft |
@@ -902,8 +923,8 @@ No string below is new. Each asks for an existing string to go to a role, or for
 | D-1 | The tenancy scope function setting `app.tenant_id`, `app.project_id`, `app.party_org_id`, and `UNIQUE (tenant_id, id)` on `projects` | Tenancy slice |
 | D-2 | The schema registry "family" mechanism for GRT children (the same request as the document control design's D-2) | Tenancy slice |
 | D-3 | A batch grant function, `grantRecordPartyBatch`, because issuing minutes writes hundreds of grants in one transaction | Tenancy slice |
-| D-4 | The blocker entity, its permissions, ports and events (CR-5, EV-7), including `Blockers.raise`, `summary`, `listForActivity` and `canView` | Spec 01 U-38 design |
-| D-5 | A numbering service that issues `ACT` numbers. The document control design places `allocateNumber` inside its module. It needs to be a platform service so `site` can call it | Platform and document control |
+| D-4 | The blocker register of `docs/design/blocker-register.md` (entity, permissions BR-1, events EV-B1 and EV-B2, port) | Same PR. Slice B1 comes before S8 |
+| D-5 | A numbering service that issues `ACT` and `MOM` numbers, with a `series` scope for `MOM`. The document control design places `allocateNumber` inside its module. It needs to be a platform service so `site` can call it | Platform and document control |
 | D-6 | The outbox (ADR-0013), the engine (ADR-0014), the calendar service, notifications and My Work (ADR-0015) | Platform |
 | D-7 | Documents: attachment links, `document.ready` with an EXIF read, the transmittal consumer for minutes (3.7) | Document control |
 | D-8 | The document generation service for bilingual minutes and DSR exports (ADR-0017) | Platform |
@@ -916,11 +937,11 @@ No string below is new. Each asks for an existing string to go to a role, or for
 
 | ID | Statement |
 | --- | --- |
-| A-1 | `ACT` numbers come from a platform numbering service (D-5). `MOM` numbers use the series counter in this module |
+| A-1 | `ACT` numbers come from a platform numbering service (D-5). `MOM` numbers use the same service with the series as the scope |
 | A-2 | `weather_observations` holds provider data only. A manual weather entry lives on the report summary, not in the observation table (SE-2) |
 | A-3 | The plant category enum is in `packages/contracts` and is owned by spec 06. R1 ships the enum without the module |
 | A-4 | The project record carries a site polygon (GeoJSON) and a site point. If it does not, the project structure slice adds them |
-| A-5 | The DSR family is WSH (Amendment 2 lists daily reports as WSH), and meetings, minutes and actions are GRT. Visitor names stay on a WSH row (Q-5) |
+| A-5 | The DSR family is WSH (Amendment 2 lists daily reports as WSH) with repository-layer subcontractor isolation, accepted by the leader. Meetings, minutes, actions and visitor names are GRT |
 | A-6 | The spec's `decision` entity is a `minutes_items` row of kind `decision`, so the stable key and the visibility rules apply to decisions too (SE-3) |
 | A-7 | Each minutes version has its own engine instance. A revision withdraws the previous instance and starts a new one |
 | A-8 | Asia/Dubai has no daylight saving time, but conversions use the time zone database, never a fixed offset |
@@ -941,3 +962,5 @@ No string below is new. Each asks for an existing string to go to a role, or for
 | SE-10 | §8 intro, §8.1 | State the R1 web offline limits of section 3.2.5 and the U-57 reference |
 | SE-11 | §13 and §2 | Add L-041: blocker links from a daily log, the pointer to spec 01 for the register, and meetings shown to the people involved (U-44) |
 | SE-12 | §6 | Add the proposed problem codes of Q-15 to the rule table, each with its testable assertion |
+| SE-13 | §4.2 `dsr_visitor`, §4.6 | Visitor names leave the shared row and sit in a restricted child readable by the recording organisation, the compiler, the main contractor and the supervision consultant. The shared row keeps the company and a headcount |
+| SE-14 | §4.4 | Minutes items, decisions and actions carry no money: add `has_cost` and the rule that an amount lives on a CON record (L-039). Add the money text guard to §6 |
