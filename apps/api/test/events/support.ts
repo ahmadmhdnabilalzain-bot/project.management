@@ -1,9 +1,12 @@
+import type { EventEnvelope } from '@pm/contracts';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Redis } from 'ioredis';
 import type pg from 'pg';
 import { createPool } from '../../src/platform/database/create-pool.js';
 import { Database } from '../../src/platform/database/database.js';
 import { tenants } from '../../src/platform/database/schema/index.js';
+import { signEnvelope, type EnvelopeFields } from '../../src/platform/events/envelope.js';
+import type { EventSigningKeys } from '../../src/platform/events/key-port.js';
 import type { EventLogger } from '../../src/platform/events/observability/ports.js';
 import type { RelaySettings } from '../../src/platform/events/relay/relay.js';
 import {
@@ -42,6 +45,55 @@ export const validPayload = () => ({
   outcome: 'approved' as const,
   cycle: 1,
 });
+
+/** A signed `workflow.closed.v1` envelope addressed to `consumer`, for a worker to pick up. */
+export function signedEnvelopeFor(
+  consumer: string,
+  keys: EventSigningKeys,
+  overrides: Partial<EnvelopeFields> = {},
+): Promise<EventEnvelope> {
+  return signEnvelope(
+    {
+      eventId: crypto.randomUUID(),
+      eventType: 'workflow.closed.v1',
+      consumer,
+      tenantId: TENANT_A,
+      projectId: null,
+      aggregateType: 'workflow_instance',
+      aggregateId: crypto.randomUUID(),
+      aggregateVersion: 1,
+      occurredAt: new Date().toISOString(),
+      correlationId: 'req-runtime',
+      causationId: null,
+      traceparent: null,
+      tracestate: null,
+      actor: { type: 'system', id: null },
+      rulePackVersion: null,
+      payload: validPayload(),
+      ...overrides,
+    },
+    keys,
+  );
+}
+
+/** Polls `check` until it returns a value other than `undefined`, or fails after `timeoutMs`. */
+export async function waitFor<T>(
+  description: string,
+  check: () => Promise<T | undefined> | T | undefined,
+  timeoutMs = 20_000,
+): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const value = await check();
+    if (value !== undefined) {
+      return value;
+    }
+    if (Date.now() > deadline) {
+      throw new Error(`Timed out after ${String(timeoutMs)} ms waiting for ${description}.`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+}
 
 export interface EventsFixture {
   readonly postgres: PostgresFixture;

@@ -1,0 +1,161 @@
+import { Worker, type Job } from 'bullmq';
+import type { Redis } from 'ioredis';
+import { EVENT_ERROR_CODES } from '../errors.js';
+import type { EventLogger } from '../observability/ports.js';
+import { queueNameFor } from '../subscriptions.js';
+import { assertValkeyPolicy, type ValkeyInspector } from '../relay/valkey.js';
+import type { ConsumerDefinition, ConsumerRegistry } from './define-consumer.js';
+import { errorClassName } from './error-sanitiser.js';
+import {
+  createBackoffStrategy,
+  DEFAULT_RETRY_TIMING,
+  isFinalFailure,
+  reasonCodeOf,
+  type RetryTiming,
+} from './retry-policy.js';
+import { runConsumerDelivery, type ConsumerRuntime } from './run-consumer.js';
+
+/** The part of a BullMQ job a consumer worker reads. */
+export interface QueueJob {
+  readonly id?: string | undefined;
+  readonly data: unknown;
+  /** Failed attempts so far, so the current attempt is `attemptsMade + 1`. */
+  readonly attemptsMade: number;
+}
+
+/** The part of a BullMQ worker this runner uses. */
+export interface QueueWorker {
+  on(event: 'error', listener: (error: Error) => void): unknown;
+  close(): Promise<void>;
+}
+
+export interface QueueWorkerOptions {
+  readonly concurrency: number;
+  readonly backoffStrategy: (attemptsMade: number, type?: string, error?: Error) => number;
+}
+
+/** Creates the queue worker of one consumer. Injected so unit tests need no Valkey. */
+export type QueueWorkerFactory = (
+  queueName: string,
+  processor: (job: QueueJob) => Promise<void>,
+  options: QueueWorkerOptions,
+) => QueueWorker;
+
+/** The production factory: a BullMQ worker over one shared connection (`maxRetriesPerRequest: null`). */
+export function bullmqWorkerFactory(connection: Redis): QueueWorkerFactory {
+  return (queueName, processor, options) =>
+    new Worker(queueName, (job: Job) => processor(job), {
+      connection,
+      concurrency: options.concurrency,
+      settings: { backoffStrategy: options.backoffStrategy },
+    });
+}
+
+export interface ConsumerWorkersDependencies {
+  readonly runtime: ConsumerRuntime;
+  readonly workerFactory: QueueWorkerFactory;
+  /** Read once at start-up: the worker refuses a Valkey that is not `noeviction` with a limit (ADR-0013 D12). */
+  readonly inspector: Pick<ValkeyInspector, 'memoryReport'>;
+  readonly logger: EventLogger;
+  readonly random?: () => number;
+  readonly retryTiming?: RetryTiming;
+}
+
+/**
+ * Runs every consumer of a registry as a BullMQ worker on `events.<consumer>`
+ * (ADR-0013 D4, D5, D11). Each worker verifies and delivers through
+ * `runConsumerDelivery`, returns nothing (so BullMQ stores no return value) and
+ * lets the wrapper's sanitised error, whose message is only the reason code, fail
+ * the job. Retries use the jittered exponential backoff of `retry-policy.ts`, and a
+ * non-retryable reason goes to the failed set at once: that set is the dead-letter
+ * queue (`dead-letter.ts`).
+ */
+export class ConsumerWorkers {
+  private readonly workers: QueueWorker[] = [];
+  private started = false;
+
+  constructor(
+    private readonly registry: ConsumerRegistry,
+    private readonly dependencies: ConsumerWorkersDependencies,
+  ) {}
+
+  /**
+   * Checks the Valkey policy, then starts one worker per consumer. Throws
+   * `ValkeyPolicyError` before any worker exists when the policy is wrong.
+   */
+  async start(): Promise<void> {
+    if (this.started) {
+      throw new Error('The consumer workers are already started.');
+    }
+    this.started = true;
+    try {
+      assertValkeyPolicy(await this.dependencies.inspector.memoryReport());
+    } catch (error) {
+      this.started = false;
+      throw error;
+    }
+    for (const consumer of this.registry.consumers) {
+      this.workers.push(this.startOne(consumer));
+    }
+    this.dependencies.logger.info(
+      { service: 'worker', consumers: this.registry.consumers.length },
+      'consumer workers started',
+    );
+  }
+
+  /** Stops taking jobs and waits for the active ones to finish (graceful shutdown). */
+  async close(): Promise<void> {
+    const workers = this.workers.splice(0);
+    await Promise.all(workers.map((worker) => worker.close()));
+    this.started = false;
+  }
+
+  private startOne(consumer: ConsumerDefinition): QueueWorker {
+    const { runtime, workerFactory, logger, random, retryTiming } = this.dependencies;
+    const worker = workerFactory(
+      queueNameFor(consumer.name),
+      async (job) => {
+        const attempt = job.attemptsMade + 1;
+        try {
+          await runConsumerDelivery(runtime, consumer, job.data, { attempt });
+        } catch (error) {
+          const code = reasonCodeOf(error);
+          if (isFinalFailure(code, attempt, consumer.maxAttempts)) {
+            // The alert signal of ADR-0013 D9: an `error` line when a job enters the failed set.
+            logger.error(
+              {
+                service: 'worker',
+                consumer: consumer.name,
+                ...(job.id === undefined ? {} : { eventId: job.id }),
+                code,
+                attempt,
+              },
+              'event dead-lettered',
+            );
+          }
+          throw error;
+        }
+      },
+      {
+        concurrency: consumer.concurrency,
+        backoffStrategy: createBackoffStrategy(
+          consumer.maxAttempts,
+          random,
+          retryTiming ?? DEFAULT_RETRY_TIMING,
+        ),
+      },
+    );
+    worker.on('error', (error) => {
+      logger.error(
+        {
+          service: 'worker',
+          consumer: consumer.name,
+          code: EVENT_ERROR_CODES.valkeyUnavailable,
+          cause: errorClassName(error),
+        },
+        'queue worker error',
+      );
+    });
+    return worker;
+  }
+}
