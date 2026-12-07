@@ -38,3 +38,11 @@ describe('span names (ADR-0018 T13)', () => {
     expect(sanitizeSpanName(name)).toBe(expected);
   });
 });
+
+describe('blocklist check on names (defence in depth)', () => {
+  it('falls back when the value blocklist flags a name that passes the shape rules', () => {
+    const name = 'GET /v1/projects/{projectId}';
+    expect(sanitizeSpanName(name)).toBe(name);
+    expect(sanitizeSpanName(name, () => true)).toBe('GET unmatched');
+  });
+});

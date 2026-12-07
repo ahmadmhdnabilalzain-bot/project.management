@@ -1,18 +1,48 @@
 import type { Attributes } from '@opentelemetry/api';
-import type { ExportResult } from '@opentelemetry/core';
+import { type ExportResult, ExportResultCode } from '@opentelemetry/core';
 import type { ReadableSpan, SpanExporter, TimedEvent } from '@opentelemetry/sdk-trace';
-import { filterAttributes } from '../redaction/index.js';
+import type { InstrumentationScope } from '@opentelemetry/core';
+import { filterAttributes, isBlockedValue } from '../redaction/index.js';
+import { type ReportScrubFailure, reportScrubFailure } from './scrub-failure.js';
 import { sanitizeSpanName } from './span-name.js';
 
 /** Called with the number of attributes removed from one span, so a counter can follow it. */
 export type OnAttributesDropped = (count: number) => void;
+
+const EVENT_NAME = /^[a-z][a-z0-9_.-]{0,63}$/;
+const FALLBACK_EVENT_NAME = 'event';
+const SCOPE_NAME = /^[@A-Za-z0-9/_.-]{1,100}$/;
+const SCOPE_VERSION = /^[0-9A-Za-z.+_-]{1,40}$/;
+const FALLBACK_SCOPE_NAME = 'unknown';
+
+/** An event name is a short fixed word (`exception`); anything else becomes `event`. */
+export function sanitizeEventName(name: string): string {
+  return EVENT_NAME.test(name) && !isBlockedValue(name) ? name : FALLBACK_EVENT_NAME;
+}
+
+/**
+ * The instrumentation scope is a package name and version. Resource attributes need no scrubbing:
+ * `buildResource` takes only config values (the role, `APP_VERSION`, a random instance id and the
+ * deployment profile), never request data.
+ */
+function sanitizeScope(scope: InstrumentationScope): InstrumentationScope {
+  const name =
+    SCOPE_NAME.test(scope.name) && !isBlockedValue(scope.name) ? scope.name : FALLBACK_SCOPE_NAME;
+  const version =
+    scope.version !== undefined &&
+    SCOPE_VERSION.test(scope.version) &&
+    !isBlockedValue(scope.version)
+      ? scope.version
+      : undefined;
+  return version === undefined ? { name } : { name, version };
+}
 
 function scrubEvent(event: TimedEvent, onDropped: OnAttributesDropped): TimedEvent {
   // An `exception` event keeps `exception.type` (declared) and loses the message and stack,
   // which are not on the allow-list: they stay in the scrubbed log, found by requestId.
   const { attributes, dropped } = filterAttributes(event.attributes ?? {});
   onDropped(dropped);
-  return { ...event, attributes };
+  return { ...event, name: sanitizeEventName(event.name), attributes };
 }
 
 function scrubAttributeMap(attributes: Attributes | undefined, onDropped: OnAttributesDropped) {
@@ -26,7 +56,8 @@ function scrubAttributeMap(attributes: Attributes | undefined, onDropped: OnAttr
  * every method from the span (`spanContext()` and the rest) through its prototype and overrides
  * only what could carry data (ADR-0018 O6 layer 2, proven in the V21 spike).
  *
- * Applies to the name, attributes, events, links and the status message.
+ * Applies to the name, attributes, events (names too), links, the instrumentation scope and the
+ * status message.
  */
 export function scrubSpan(span: ReadableSpan, onDropped: OnAttributesDropped): ReadableSpan {
   return Object.create(span, {
@@ -40,6 +71,7 @@ export function scrubSpan(span: ReadableSpan, onDropped: OnAttributesDropped): R
       })),
       enumerable: true,
     },
+    instrumentationScope: { value: sanitizeScope(span.instrumentationScope), enumerable: true },
     // The status message can echo a value (for example a database error): keep the code only.
     status: { value: { code: span.status.code }, enumerable: true },
   }) as ReadableSpan;
@@ -53,6 +85,7 @@ export class ScrubbingSpanExporter implements SpanExporter {
   constructor(
     private readonly inner: SpanExporter,
     private readonly onDropped: OnAttributesDropped = () => undefined,
+    private readonly reportFailure: ReportScrubFailure = reportScrubFailure,
   ) {}
 
   export(spans: ReadableSpan[], resultCallback: (result: ExportResult) => void): void {
@@ -60,11 +93,18 @@ export class ScrubbingSpanExporter implements SpanExporter {
     for (const span of spans) {
       try {
         scrubbed.push(scrubSpan(span, this.onDropped));
-      } catch {
+      } catch (error) {
         this.onDropped(1);
+        this.reportFailure(error);
       }
     }
-    this.inner.export(scrubbed, resultCallback);
+    try {
+      this.inner.export(scrubbed, resultCallback);
+    } catch (error) {
+      // The inner exporter threw before it could call back: the batch processor must still hear.
+      this.reportFailure(error);
+      resultCallback({ code: ExportResultCode.FAILED });
+    }
   }
 
   shutdown(): Promise<void> {

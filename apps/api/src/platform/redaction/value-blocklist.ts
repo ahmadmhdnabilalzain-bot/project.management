@@ -13,7 +13,12 @@
 interface BlockedPattern {
   readonly name: string;
   readonly pattern: RegExp;
+  /** Attribute keys whose values this pattern does not apply to. */
+  readonly exceptKeys?: readonly string[];
 }
+
+const IPV4_OCTET = '(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])';
+const HEX_GROUP = '[0-9A-Fa-f]{1,4}';
 
 /**
  * Only the start of a value is examined. An exported value is cut to 256 characters, so text
@@ -38,6 +43,24 @@ const BLOCKED_PATTERNS: readonly BlockedPattern[] = [
   // UAE IBAN (AE + 2 check digits + 19 digits), spaces allowed; generic IBAN shape as well.
   { name: 'iban', pattern: /\bAE\d{2}(?:[\s-]?\d){19}\b/i },
   { name: 'iban', pattern: /\b[A-Z]{2}\d{2}(?:[\s-]?[A-Z0-9]){11,30}\b/ },
+  // Emirates ID: 784, a 4-digit birth year, 7 digits and a check digit, with optional dashes or spaces.
+  { name: 'emirates-id', pattern: /\b784[\s-]?[0-9]{4}[\s-]?[0-9]{7}[\s-]?[0-9]\b/ },
+  // A client or user IP address is personal data (O6). `server.address` is the one exception: it
+  // names server-side infrastructure (an outbound call's host), never a client. Every other
+  // key, declared or not, is checked, so an `x-forwarded-for` value cannot slip into a span.
+  {
+    name: 'ipv4',
+    pattern: new RegExp(`(?<![0-9.])${IPV4_OCTET}(?:\\.${IPV4_OCTET}){3}(?![0-9])`),
+    exceptKeys: ['server.address'],
+  },
+  {
+    // Full form (eight groups) or any form with `::`.
+    name: 'ipv6',
+    pattern: new RegExp(
+      `(?<![0-9A-Fa-f:])(?:(?:${HEX_GROUP}:){7}${HEX_GROUP}|(?:${HEX_GROUP}:){1,7}:(?:${HEX_GROUP}(?::${HEX_GROUP}){0,6})?|::(?:${HEX_GROUP}(?::${HEX_GROUP}){0,6})?)(?![0-9A-Fa-f:])`,
+    ),
+    exceptKeys: ['server.address'],
+  },
   // Presigned-URL signing parameters (AWS, Google, generic `Signature` and `sig`).
   {
     name: 'presigned-signature',
@@ -46,11 +69,15 @@ const BLOCKED_PATTERNS: readonly BlockedPattern[] = [
 ];
 
 /** The name of the first pattern a value matches, or `undefined` when it is clean. */
-export function blockedValuePattern(value: string): string | undefined {
+export function blockedValuePattern(value: string, key?: string): string | undefined {
   const window = value.slice(0, MATCH_WINDOW);
-  return BLOCKED_PATTERNS.find(({ pattern }) => pattern.test(window))?.name;
+  return BLOCKED_PATTERNS.find(
+    ({ pattern, exceptKeys }) =>
+      !(key !== undefined && exceptKeys?.includes(key) === true) && pattern.test(window),
+  )?.name;
 }
 
-export function isBlockedValue(value: string): boolean {
-  return blockedValuePattern(value) !== undefined;
+/** `key` is the attribute the value belongs to; a few patterns do not apply to some keys. */
+export function isBlockedValue(value: string, key?: string): boolean {
+  return blockedValuePattern(value, key) !== undefined;
 }

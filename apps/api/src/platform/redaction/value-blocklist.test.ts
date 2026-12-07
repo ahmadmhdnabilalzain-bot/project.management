@@ -16,6 +16,14 @@ const BLOCKED: [string, string][] = [
   ['iban', 'AE07 0331 2345 6789 0123 456'],
   ['iban', 'GB82WEST12345698765432'],
   ['presigned-signature', 'https://bucket.example.test/o?X-Amz-Signature=abc123def'],
+  ['emirates-id', '784-1990-1234567-1'],
+  ['emirates-id', '784199012345671'],
+  ['emirates-id', 'id 784 1990 1234567 1 on file'],
+  ['ipv4', '10.0.0.1'],
+  ['ipv4', 'x-forwarded-for: 203.0.113.7, 10.0.0.1'],
+  ['ipv6', '2001:db8::1'],
+  ['ipv6', '::1'],
+  ['ipv6', '2001:0db8:85a3:0000:0000:8a2e:0370:7334'],
   ['presigned-signature', 'sig=abc123'],
   ['presigned-signature', 'a=1&Signature=zzz'],
 ];
@@ -32,6 +40,13 @@ const CLEAN = [
   '23',
   'a Bearer of news',
   'sign here',
+  '784-1990-123456',
+  '1784199012345671234',
+  '1.1',
+  '2.0',
+  '300.1.1.1',
+  '12:30:45',
+  'std-lib',
 ];
 
 describe('value blocklist (ADR-0018 O6 layer 2)', () => {
@@ -41,6 +56,15 @@ describe('value blocklist (ADR-0018 O6 layer 2)', () => {
 
   it.each(CLEAN)('lets a normal S0 value through: %s', (value) => {
     expect(isBlockedValue(value)).toBe(false);
+  });
+
+  it('exempts server.address from the IP rule, and only that key', () => {
+    expect(isBlockedValue('10.0.0.1', 'server.address')).toBe(false);
+    expect(isBlockedValue('2001:db8::1', 'server.address')).toBe(false);
+    expect(isBlockedValue('10.0.0.1', 'error.type')).toBe(true);
+    expect(isBlockedValue('10.0.0.1')).toBe(true);
+    // The exemption is for the IP rule only.
+    expect(isBlockedValue('admin@example.test', 'server.address')).toBe(true);
   });
 
   it('blocks a pattern embedded in longer text', () => {

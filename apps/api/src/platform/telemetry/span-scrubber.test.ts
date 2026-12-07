@@ -1,13 +1,16 @@
 import { SpanStatusCode, trace } from '@opentelemetry/api';
+import { type ExportResult, ExportResultCode } from '@opentelemetry/core';
 import {
   InMemorySpanExporter,
   type ReadableSpan,
+  type SpanExporter,
   SimpleSpanProcessor,
   TracerProvider,
 } from '@opentelemetry/sdk-trace';
 import fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DECLARED_ATTRIBUTES, isSensitiveKey } from '../redaction/index.js';
+import { createScrubFailureReporter } from './scrub-failure.js';
 import { ScrubbingSpanExporter, scrubSpan } from './span-scrubber.js';
 
 // Fabricated canaries: recognisable substrings that must never be exported.
@@ -22,8 +25,21 @@ const CANARIES = {
   sql: 'select * from workers where passport = CANARYsqlvalue',
   statusMessage: 'duplicate key value (CANARYstatus)',
   exceptionMessage: 'invalid input syntax: "CANARYexception"',
+  emiratesId: '784-1990-1234567-1',
+  ip: '203.0.113.77',
+  eventName: 'CANARYevent person@example.test',
+  scopeName: 'CANARYscope@example.test',
+  scopeVersion: 'CANARYver 1.0',
 };
-const CANARY_MARKERS = ['CANARY', 'canary.email', '123 4567', 'AE0703312345', 'eyJhbG'];
+const CANARY_MARKERS = [
+  'CANARY',
+  'canary.email',
+  '123 4567',
+  'AE0703312345',
+  'eyJhbG',
+  '784-1990',
+  '203.0.113.77',
+];
 
 function recordSpans(wrap: boolean, drops?: number[]) {
   const memory = new InMemorySpanExporter();
@@ -35,7 +51,7 @@ function recordSpans(wrap: boolean, drops?: number[]) {
 }
 
 function emitCanarySpan(provider: TracerProvider): void {
-  const tracer = provider.getTracer('test');
+  const tracer = provider.getTracer(CANARIES.scopeName, CANARIES.scopeVersion);
   const linked = tracer.startSpan('linked');
   const span = tracer.startSpan(
     `GET /v1/projects/0b6f1c2e-8d4a-4f3b-9c1e-2a7d5e6f7a81/${CANARIES.passport}`,
@@ -57,6 +73,11 @@ function emitCanarySpan(provider: TracerProvider): void {
         'pm.consumer': CANARIES.phone,
         'pm.event.type': CANARIES.iban,
         'pm.ai.feature': CANARIES.bearer,
+        'pm.ai.check.class': CANARIES.emiratesId,
+        'pm.ai.model.id': CANARIES.ip, // an IP under a declared key other than server.address
+        'pm.queue': '10.0.0.1',
+        'client.address': CANARIES.ip, // an IP under an undeclared key
+        'x-forwarded-for': '203.0.113.77, 10.0.0.1',
       },
     },
   );
@@ -65,6 +86,7 @@ function emitCanarySpan(provider: TracerProvider): void {
     'exception.message': CANARIES.exceptionMessage,
     'exception.stacktrace': CANARIES.sql,
   });
+  span.addEvent(CANARIES.eventName, { 'pm.attempt': 1 });
   span.addEvent('note', { text: CANARIES.passport, 'pm.attempt': 2 });
   span.setStatus({ code: SpanStatusCode.ERROR, message: CANARIES.statusMessage });
   span.end();
@@ -79,6 +101,7 @@ function serialise(spans: readonly ReadableSpan[]): string {
       events: s.events,
       links: s.links.map((l) => ({ attributes: l.attributes })),
       status: s.status,
+      scope: s.instrumentationScope,
       resource: s.resource.attributes,
     })),
   );
@@ -103,12 +126,25 @@ describe('span scrubbing exporter (ADR-0018 T1, T3)', () => {
     }
     const main = spans.find((s) => s.name !== 'linked');
     expect(main?.attributes).toEqual({ 'http.route': '/v1/projects/{projectId}' });
+    expect(main?.instrumentationScope).toEqual({ name: 'unknown' });
+    expect(main?.events.map((e) => e.name)).toEqual(['exception', 'event', 'note']);
     expect(main?.name).toBe('GET unmatched');
     expect(main?.status).toEqual({ code: SpanStatusCode.ERROR });
     const exception = main?.events.find((e) => e.name === 'exception');
     expect(exception?.attributes).toEqual({ 'exception.type': 'UniqueViolation' });
     expect(main?.events.find((e) => e.name === 'note')?.attributes).toEqual({ 'pm.attempt': 2 });
     expect(drops.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(10);
+  });
+
+  it('keeps an IP under server.address only (infrastructure, never a client)', () => {
+    const { provider, memory } = recordSpans(true);
+    provider
+      .getTracer('t')
+      .startSpan('GET /healthz', {
+        attributes: { 'server.address': '10.0.0.5', 'error.type': '10.0.0.5' },
+      })
+      .end();
+    expect(memory.getFinishedSpans()[0]?.attributes).toEqual({ 'server.address': '10.0.0.5' });
   });
 
   it('counts an unknown key, including an unlisted pm.* key, as dropped (T3)', () => {
@@ -141,16 +177,72 @@ describe('span scrubbing exporter (ADR-0018 T1, T3)', () => {
     expect(copy.spanContext().traceId).toBe(original.spanContext().traceId);
   });
 
-  it('drops a span rather than exporting it unscrubbed when scrubbing throws', () => {
+  const brokenSpan = {
+    get name(): string {
+      throw new Error('boom with CANARYsecretvalue inside');
+    },
+  } as unknown as ReadableSpan;
+
+  it('drops a span rather than exporting it unscrubbed, and surfaces the failure', () => {
     const memory = new InMemorySpanExporter();
-    const exporter = new ScrubbingSpanExporter(memory);
-    const broken = {
-      get name(): string {
-        throw new Error('boom');
-      },
-    } as unknown as ReadableSpan;
-    exporter.export([broken], () => undefined);
+    const reports: unknown[] = [];
+    const drops: number[] = [];
+    const exporter = new ScrubbingSpanExporter(
+      memory,
+      (count) => drops.push(count),
+      (error) => reports.push(error),
+    );
+    exporter.export([brokenSpan], () => undefined);
     expect(memory.getFinishedSpans()).toEqual([]);
+    expect(drops).toEqual([1]);
+    expect(reports).toHaveLength(1);
+  });
+
+  it('calls back FAILED and reports when the inner exporter throws synchronously', () => {
+    const inner: SpanExporter = {
+      export: () => {
+        throw new Error('inner exploded');
+      },
+      shutdown: () => Promise.resolve(),
+    };
+    const reports: unknown[] = [];
+    const results: ExportResult[] = [];
+    new ScrubbingSpanExporter(inner, undefined, (error) => reports.push(error)).export([], (r) =>
+      results.push(r),
+    );
+    expect(results).toEqual([{ code: ExportResultCode.FAILED }]);
+    expect(reports).toHaveLength(1);
+  });
+
+  it('warns with the error class only, at most once per interval', () => {
+    const emitted: string[] = [];
+    let clock = 0;
+    const report = createScrubFailureReporter({
+      now: () => clock,
+      emit: (text) => emitted.push(text),
+      intervalMs: 1_000,
+    });
+    report(new TypeError('CANARYmessage must never be reported'));
+    report(new TypeError('second'));
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0]).toContain('TypeError');
+    expect(emitted[0]).not.toContain('CANARY');
+    clock = 2_000;
+    report(new RangeError('third'));
+    expect(emitted).toHaveLength(2);
+    expect(emitted[1]).toContain('RangeError');
+    expect(emitted[1]).toContain('1 more');
+  });
+
+  it('emits a process warning by default when scrubbing throws', () => {
+    const warn = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+    const exporter = new ScrubbingSpanExporter(new InMemorySpanExporter());
+    exporter.export([brokenSpan], () => undefined);
+    exporter.export([brokenSpan], () => undefined);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]?.[0])).toContain('Error');
+    expect(String(warn.mock.calls[0]?.[0])).not.toContain('CANARY');
+    warn.mockRestore();
   });
 });
 
