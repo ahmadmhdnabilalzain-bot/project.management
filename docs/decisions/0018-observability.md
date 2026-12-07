@@ -152,7 +152,7 @@ Per-tenant usage figures for capacity or billing come from the database (usage t
 
 **Never in logs, spans or metrics:**
 
-1. Any S2, S3 or S4 value (spec 01 section 3.5), whatever the field is called.
+1. Any S2, S3 or S4 value (spec 01 section 3.5), whatever the field is called. Anything derived from a contract-scoped (CON) record, such as amounts, contract ids, subcontract names or price-bearing text, is S2 and never enters telemetry (R7). `db.collection.name` and `pm.event.type` reveal only table and event names, never CON values.
 2. Credentials and tokens: `Authorization`, cookies and session ids, access and refresh tokens, API keys, OTLP headers.
 3. Presigned URLs and their parameters (`X-Amz-*` and the other signing parameters). They are bearer credentials.
 4. Request and response bodies, and SQL parameter values. Job and event payloads travel in outbox and queue rows. Telemetry sees ids only. **Bodies are never logged or captured: the allow-listed request serializer (id, method, path without query) is the control, not a scrubber.** Scrubbing by field name exists only as defence in depth. Today the name lists cover S3 and S4 only, so **S2 values are not scrubbed by name**. Slice 1 adds an explicit S2 key list to the shared classifier (amounts, rates, unit prices, contract values and the other S2 field names from specs 05 and 07).
@@ -197,7 +197,7 @@ Per-tenant usage figures for capacity or billing come from the database (usage t
 | `pm.email.outcome` | S0 | `accepted`, `transient_failure`, `permanent_failure` or `recipient_rejected` |
 | `pm.db.error.class` | S0 | Two-character SQLSTATE class |
 
-Two keys were considered and are not on the list. `pm.tenant.id` is replaced by the bucket, because the raw id is not needed on a span (O5). `pm.request.id` is not exported: the request id is client-supplied and matches `^[A-Za-z0-9._-]{1,128}$`, so a client can put a value of its choosing in it. Support goes from the request id to the trace through the logs, which carry both `requestId` and `trace_id`. Metric attributes follow the same rule (S0 only, closed value sets) but have their own declared list in O8. Where ADR-0013 D9 already fixed a metric's labels (`consumer`, `event_type`, `outcome`, `reason`, `queue`, `state`), those names are used exactly as written there.
+Two keys were considered and are not on the list. `pm.tenant.id` is replaced by the bucket, because the raw id is not needed on a span (O5). `pm.request.id` is not exported: the request id is client-supplied and matches `^[A-Za-z0-9._-]{1,128}$`, so a client can put a value of its choosing in it. Support goes from the request id to the trace through the logs, which carry both `requestId` and `trace_id`. Metric attributes follow the same rule (S0 only, closed value sets) but have their own declared list in O8. Every metric label comes from the declared table, and every project-specific label carries the `pm.` prefix. ADR-0013 D9 fixed the metric names and the meaning of its labels but wrote them unprefixed (`consumer`, `event_type`, `outcome`, `reason`, `queue`, `state`); here they are `pm.consumer`, `pm.event.type`, `pm.outcome`, `pm.reason`, `pm.queue` and `pm.state`, and the Prometheus form is the same name with dots turned into underscores.
 
 The semantic conventions say instrumentations "SHOULD" redact the signing query parameters and replace values with `REDACTED` [V7]. `instrumentation-http` implements this with a default list and experimental options [V6]. We do not depend on a SHOULD or an experimental option. Layer 0 removes the query string from the spans entirely, and layer 2 would drop it even if a future version added it back.
 
@@ -239,7 +239,7 @@ Three endpoints on every process role: `/healthz`, `/readyz` and `/startupz`. Th
 | --- | --- | --- | --- |
 | `http.server.request.duration` | histogram, `s`. Buckets 0.005, 0.01, 0.025, 0.05, 0.1, 0.2, **0.3**, 0.4, **0.6**, **0.8**, 1, 1.5, 2.5, 5, 10 | `http.request.method`, `http.route`, `http.response.status_code`, `pm.route.class` (`read`, `write`, `search`, `file`) | instrumentation-http plus a Fastify hook that sets the route and class. Buckets sit on the spec thresholds (300, 600 and 800 ms) so the SLI "share of requests at or under the threshold" is exact, not interpolated |
 | `db.client.operation.duration` | histogram, `s` | `db.system.name`, `db.operation.name`, `db.collection.name` | instrumentation-pg |
-| `events_consumer_duration_seconds` | histogram | `consumer` | ADR-0013 D9 (consumer wrapper) |
+| `events_consumer_duration_seconds` | histogram | `pm.consumer` | ADR-0013 D9 (consumer wrapper) |
 | `events_publish_latency_seconds` | histogram | none | ADR-0013 D9: `occurred_at` to handler start |
 | `pm.email.send.duration` and `pm.email.send.count` | histogram `s`, counter | `pm.email.outcome` (`accepted`, `transient_failure`, `permanent_failure`, `recipient_rejected`) | email adapter |
 | `pm.notification.delivery.duration` | histogram, `s`. Event time to in-app notification written | none | notifications module |
@@ -255,7 +255,7 @@ Event-pipeline metrics (relay lag, queue depth, dead letters, quarantine, Valkey
 | Database connection pool | `pg` pool in-use over max (instrumentation-pg pool metrics; exact names confirmed in slice 4) | waiting clients | connect errors and timeouts |
 | PostgreSQL | Provider metrics: connections, CPU, storage | replication lag, lock waits | `pm.db.errors{pm.db.error.class}` |
 | Valkey | `events_valkey_memory_ratio` (ADR-0013 D9) | blocked clients | `evicted_keys` must stay 0 (`pm.valkey.evicted_keys`) |
-| Queues | `bullmq_job_count{queue,state}` | `events_queue_oldest_waiting_age_seconds` | failed and dead-letter count per queue |
+| Queues | `bullmq_job_count{pm.queue,pm.state}` | `events_queue_oldest_waiting_age_seconds` | failed and dead-letter count per queue |
 | Outbox | `events_outbox_unpublished_total` | `events_relay_oldest_unpublished_age_seconds` | `events_outbox_quarantined_total`, `events_relay_last_success_timestamp_seconds` |
 | Telemetry pipeline | n/a | `pm.telemetry.queue_full` | `pm.telemetry.export_failures`, `pm.telemetry.attributes_dropped` |
 
@@ -267,12 +267,12 @@ An instrument is created only through the typed factory with the attributes belo
 | --- | --- | --- |
 | `http.server.request.duration` | `http.request.method`, `http.route`, `http.response.status_code`, `pm.route.class` | 5,000 (limit set explicitly, O5) |
 | `db.client.operation.duration` | `db.system.name`, `db.operation.name`, `db.collection.name` | about 500 |
-| `events_consumer_duration_seconds`, `events_queue_oldest_waiting_age_seconds` | `consumer` | number of consumers |
+| `events_consumer_duration_seconds`, `events_queue_oldest_waiting_age_seconds` | `pm.consumer` | number of consumers |
 | `events_publish_latency_seconds`, `events_outbox_unpublished_total`, `events_outbox_quarantined_total`, `events_relay_oldest_unpublished_age_seconds`, `events_relay_last_success_timestamp_seconds` | none | 1 each |
-| `events_relay_paused` | `reason` (`memory`, `queue_depth`) | 2 |
-| `bullmq_job_count` | `queue`, `state` | consumers times 4 |
-| `events_consumer_outcomes_total` | `consumer`, `outcome` | consumers times 4 |
-| `events_consumer_failures_total` | `consumer`, `event_type`, `reason` | the product of the three, which ADR-0013 D9 leaves unbounded. Slice 4's budget test checks it, and the limit is set to 5,000 for this instrument |
+| `events_relay_paused` | `pm.reason` (`memory`, `queue_depth`) | 2 |
+| `bullmq_job_count` | `pm.queue`, `pm.state` | consumers times 4 |
+| `events_consumer_outcomes_total` | `pm.consumer`, `pm.outcome` | consumers times 4 |
+| `events_consumer_failures_total` | `pm.consumer`, `pm.event.type`, `pm.reason` | bounded: each value comes from a closed set (consumer registry, event catalogue, the reason codes in ADR-0013 D9), and a consumer handles only the event types it subscribes to. Slice 4's budget test checks the count, and the limit is set to 5,000 for this instrument |
 | `pm.email.send.duration`, `pm.email.send.count` | `pm.email.outcome` | 4 |
 | `pm.notification.delivery.duration` | none | 1 |
 | `pm.tenant.requests`, `pm.tenant.rate_limited` | `pm.tenant.bucket` | 16 |
@@ -458,7 +458,7 @@ Every test below is a test of behaviour, and the security tests fail when the co
 | T1 | **Canary.** Seed distinct recognisable values for every S3 and S4 field name, a presigned URL, a bearer token, a session cookie, a request body and a unique-violation database error. Send them in the body, query string, headers and path through the running app with in-memory span, metric and log exporters. Serialise everything exported and assert that no canary substring appears anywhere, including span events, links, status messages and resource attributes (ST-16, v5.0.0-16.2.5) | e2e |
 | T2 | **A span never carries a redacted field.** Property test (fast-check): for arbitrary attribute maps, the scrubbing exporter's output keys are a subset of the allow-list, no key passes `isSensitiveKey`, and no value matches a presigned-URL parameter | unit |
 | T3 | **Allow-list is deny by default and S0 only.** A span with an unknown key (including an unlisted `pm.*` key) exports without it and increments `pm.telemetry.attributes_dropped`. Every allow-list entry has a data class and it is `S0`. Removing the filter makes the test fail | unit |
-| T13 | **Span names.** Pass unchanged: `GET /v1/projects/{projectId}`, `GET /v1/projects/:projectId`, `GET /v1/files/*`, `PATCH /v1/projects/{projectId}/wbs/{nodeId}/tasks/{taskId}`, `GET /healthz`. **Negative cases, all become `{METHOD} unmatched`:** `GET /v1/projects/0b6f1c2e-8d4a-4f3b-9c1e-2a7d5e6f7a81/workflow/steps/3f2504e0-4f89-11d3-9a0c-0305e82c3301/decisions`, `GET /v1/projects/42/files/report.pdf`, a path with `@`, `?` or `=`, and a hex id that starts with a letter. A request whose route is not in the registry never produces a name from its path | unit |
+| T13 | **Span names.** Pass unchanged: `GET /v1/projects/{projectId}`, `GET /v1/projects/:projectId`, `GET /v1/projects/{projectId}/files/*`, `PATCH /v1/projects/{projectId}/wbs/{nodeId}/tasks/{taskId}`, `GET /healthz`. **Negative cases, all become `{METHOD} unmatched`:** `GET /v1/projects/0b6f1c2e-8d4a-4f3b-9c1e-2a7d5e6f7a81/workflow/steps/3f2504e0-4f89-11d3-9a0c-0305e82c3301/decisions`, `GET /v1/projects/42/files/report.pdf`, a path with `@`, `?` or `=`, and a hex id that starts with a letter. A request whose route is not in the registry never produces a name from its path | unit |
 | T4 | **Cardinality.** 10,000 requests with random paths, methods and user agents keep each instrument under its limit and every label value inside its declared set. Unknown methods become `_OTHER`, unknown routes `unmatched` | integration |
 | T5 | **Sampler.** A remote parent flagged sampled is not honoured when the ratio is 0; a sampled link makes the consumer span sampled; baggage is not propagated | unit |
 | T6 | **Health.** Database down: `/readyz` 503 with `database: down`, `/healthz` 200. Valkey policy `allkeys-lru`, or `maxmemory` 0: 503 with `valkey: down` after the 5-minute re-read (fake clock). Relay lag 301 seconds: relay `/readyz` 503, API `/readyz` 200 with `outbox: degraded`. `/startupz` latches 200. The body never contains error text. Probes are not logged or traced. Results are cached for 5 seconds. Draining flips `/readyz` first | integration (Testcontainers) |
@@ -478,7 +478,7 @@ Every test below is a test of behaviour, and the security tests fail when the co
 5. **Demo observability budget.** Render metrics streaming needs a Pro plan or higher [V14], and demo traces need a backend. Owner decision on cost, or accept logs only for the demo.
 6. **SLO numbers and error budget policy.** SLO-6 to SLO-10 are new proposals, and the budget policy (freeze on exhaustion) needs the leader's agreement.
 7. **Valkey policy on managed services.** A provider that hides `INFO memory` would fail readiness. Decide whether a client may sign off an exception.
-8. **Three places this ADR differs from or adds to ADR-0013 (both Proposed).** (a) The consumer span is the producer's child only for a first attempt within 300 seconds, otherwise a linked new trace (O9). (b) Relay readiness also fails on relay lag of 300 seconds (O7); D11 checks the database and Valkey only. (c) D9 labels (`consumer`, `event_type`, `outcome`, `reason`) are unprefixed, and `events_consumer_failures_total` has no cardinality bound. Either change D9 and D11, or this ADR yields.
+8. **Rulings on ADR-0013 (resolved by the leader, 2026-12-07).** (a) A consumer span is the producer's child only on the first attempt within 300 seconds of `occurred_at`; later attempts use span links (O9). (b) Outbox lag over 300 seconds raises an alert and marks the relay worker unhealthy, and never fails the API's readiness (O7). (c) Every metric label comes from the closed attribute table, there are no unbounded labels, and project-specific labels carry the `pm.` prefix (O8). ADR-0013 D9 and D11 need matching wording changes.
 9. **Who operates client telemetry stacks** depends on owner question g. This ADR works either way, but alert routing and on-call differ.
 
 ## Verification log
