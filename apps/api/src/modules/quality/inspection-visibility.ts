@@ -13,6 +13,13 @@
  *   Amendment 4a), but not the booking detail (proposed and counter-proposed slots).
  * - **Everyone else** sees nothing, a manager of an uninvolved organisation included.
  *
+ * **This is a narrowing filter, never a grant.** Involvement is resolved at organisation level,
+ * and it is always ANDed with the caller's `canView` decision and the `withScope` location and
+ * trade scope (A3, A4). An organisation being involved, or a project-level appointment, never
+ * widens what a viewer may see past their own scope: a user of an involved organisation who is
+ * outside the zone scope sees nothing. Use `inspectionVisibilityWithin`, which applies the AND;
+ * `inspectionVisibility` alone answers only the organisation question.
+ *
  * The policy service resolves who the caller is. This module never reads a party type or a role.
  */
 export interface InspectionCaller {
@@ -41,6 +48,10 @@ export interface InspectionFilter {
   readonly seesEveryRowStatus: boolean;
 }
 
+/**
+ * The narrowing filter for a repository query. It is ANDed with the policy service's `canView`
+ * and with `withScope`; on its own it grants nothing.
+ */
 export function visibleInspections(caller: InspectionCaller): InspectionFilter {
   return { involvedOrgId: caller.organisationId, seesEveryRowStatus: caller.clientSide };
 }
@@ -57,7 +68,34 @@ export function inspectionVisibility(
   return caller.clientSide ? 'status_and_result' : 'hidden';
 }
 
-/** Whether the caller may see a request at all (the filter of `visibleInspections`, applied to one row). */
-export function canSeeInspection(caller: InspectionCaller, row: InspectionInvolvement): boolean {
-  return inspectionVisibility(caller, row) !== 'hidden';
+/**
+ * The policy service's answers for one request, which the organisation filter narrows further:
+ * whether the caller holds the view permission for it (`canView`) and whether the request is
+ * inside the caller's `withScope` location and trade scope (`inScope`).
+ */
+export interface InspectionScope {
+  readonly canView: boolean;
+  readonly inScope: boolean;
+}
+
+/**
+ * What the caller may see of one request: the organisation filter ANDed with `canView` and the
+ * scope. Either one failing hides the request, whatever the organisations say.
+ */
+export function inspectionVisibilityWithin(
+  scope: InspectionScope,
+  caller: InspectionCaller,
+  row: InspectionInvolvement,
+): InspectionVisibility {
+  if (!scope.canView || !scope.inScope) return 'hidden';
+  return inspectionVisibility(caller, row);
+}
+
+/** Whether the caller may see a request at all (never true unless `canView` and the scope allow it). */
+export function canSeeInspection(
+  scope: InspectionScope,
+  caller: InspectionCaller,
+  row: InspectionInvolvement,
+): boolean {
+  return inspectionVisibilityWithin(scope, caller, row) !== 'hidden';
 }
