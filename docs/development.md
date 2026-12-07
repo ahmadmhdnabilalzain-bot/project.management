@@ -74,6 +74,18 @@ data, run `docker compose -f infra/docker/docker-compose.yml down -v`.
 - Both roles are created by `infra/docker/postgres/init/01-roles.sql`, the same script the integration tests run. A real environment provisions them through infrastructure; the first migration grants privileges to `pm_app` and fails loudly if the role does not exist.
 - Tenant-owned queries go through `Database.withTenant(tenantId, fn)`, which opens a transaction and binds `app.tenant_id` for that transaction only. A query with no tenant context returns no rows.
 
+### Project structure
+
+Every project has two trees (spec 01 §4.3): the work breakdown (`wbs_nodes`, node types `project`, `package`, `activity`) and the location breakdown (`location_nodes`, spec 01 `lbs_node`, node types `plot`, `zone`, `building`, `floor`, `unit`). Records hang off node ids. The code is in `apps/api/src/modules/project-structure`, the shared types and nesting rules in `packages/contracts/src/project-structure`.
+
+- **Shape.** Each node has a `parent_id`, a `code` and a materialised `path` of codes such as `/P/Z1/B1/L3`. The policy service takes a location scope in exactly that form: a grant on `/P/Z1` covers the node and everything below it. Codes are 1 to 32 characters from `A-Z a-z 0-9 . -`, case-sensitive, unique among live siblings. A tree is at most 32 levels deep.
+- **Why text paths, not `ltree`.** Neon documents `ltree` as available (`CREATE EXTENSION IF NOT EXISTS ltree;`, <https://neon.com/docs/extensions/ltree>, read 2026-12-07), so availability is not the reason. Two measured reasons: `ltree` treats `.` as a label separator (`'3.2.1'::ltree` is three labels), so WBS codes like `3.2.1` would need an encoding; and none of its comparison and subtree functions is leakproof (`select proname, proleakproof from pg_proc where proname like 'ltree_%'`, PostgreSQL 16), so under row-level security the planner cannot use them as index conditions. Text paths with a `(project_id, path text_pattern_ops)` index have a leakproof prefix predicate, `starts_with(path, '/P/Z7/')`.
+- **Do not use `LIKE` for subtree queries.** `LIKE` is not leakproof either: on a 21,000-row tree the same subtree query was a sequential scan (7.4 ms) with `LIKE` under RLS and a bitmap index scan (0.4 ms) with `starts_with`. The integration test `project-structure-index.integration.test.ts` runs `EXPLAIN` and fails on a sequential scan.
+- **Integrity.** The parent must be in the same tenant and project (a composite foreign key on `(tenant_id, project_id, parent_id)`). The service enforces the nesting table, cycle freedom, and a free path (hence a unique sibling code) under a per-project advisory lock, and the database backs it with a unique live path per project, a single WBS root, and check constraints on type, code, path and depth. A move or a rename rewrites the paths and depths of the whole subtree in the same transaction.
+- **Archive, not delete.** `archiveNode` sets `deleted_at` on a leaf. A node with live children is refused (`HAS_CHILDREN`). An archived node leaves every read and frees its code.
+- **`wbs_nodes.cost_code_id`** is a plain `uuid` with no foreign key: `cost_code` belongs to spec 07 and does not exist yet. The migration that creates it adds the foreign key.
+- **Troubleshooting.** A failed operation throws `ProjectStructureError` with a stable `reason` (`NESTING_NOT_ALLOWED`, `CYCLE`, `DUPLICATE_SIBLING_CODE`, `PARENT_NOT_FOUND`, `HAS_CHILDREN`, ...). A node of another tenant reads as `NODE_NOT_FOUND`. Structure changes log `Structure node created`, `moved`, `renamed` or `archived` with `fromPath`, `toPath` and `actorUserId`. There is no HTTP layer yet.
+
 ## Run, test and check
 
 | Task | Command |
@@ -92,6 +104,63 @@ tests use Testcontainers to start a throwaway Postgres, and they deliberately do
 not skip when Docker is missing: a silent skip would hide a broken tenant
 isolation check. They do not touch the `make dev-up` database. With no Docker,
 run `pnpm --filter @pm/api test:unit` and rely on CI for the integration tests.
+
+## CI security checks
+
+Five jobs close threat-model gap T-34 (decision D-15). They run next to the
+eight required jobs and are **not required checks yet**; the leader adds them
+once they are stable. Tool versions and checksums are pinned in
+`.github/workflows/ci.yml` and `.github/workflows/codeql.yml`.
+
+| Job | Runs on | Blocks | Run locally |
+| --- | --- | --- | --- |
+| `dependency-audit` (ci.yml) | PR, push to `main` | HIGH or CRITICAL advisories in `pnpm-lock.yaml`. Lower severities are printed, not blocking. | `pnpm audit --audit-level=high` |
+| `dependency-review` (ci.yml) | PR only | New dependencies with a HIGH+ advisory, or an AGPL, GPL or SSPL licence (the code is proprietary, L-021). | Not possible: needs GitHub's dependency graph. Check licences with `pnpm licenses list`. |
+| `codeql` (codeql.yml) | PR, push to `main`, weekly | Alerts from the `security-extended` JavaScript/TypeScript queries. Results also appear under Security, Code scanning. | Not practical: use the CodeQL CLI only to reproduce one alert. |
+| `sbom` (ci.yml) | push to `main` | Nothing. Uploads a CycloneDX SBOM (`sbom-cyclonedx`) as a workflow artifact kept 30 days. | `trivy fs --format cyclonedx --output sbom.cdx.json .` |
+| `image-scan-dev-stack` (ci.yml) | PR, push to `main` | **Nothing (informational, never a required check).** Scans the third-party dev-stack images in `infra/docker/docker-compose.yml` for fixable HIGH or CRITICAL findings, uploads SARIF to code scanning (one category per image) and writes a per-image count table to the job summary. A pull or scan error still fails the job. | `docker compose -f infra/docker/docker-compose.yml config --images` lists the images; scan each with `trivy image --severity HIGH,CRITICAL --ignore-unfixed <image>`. |
+
+When a job fails:
+
+- **`dependency-audit`:** run `pnpm why <package>` to find the parent, upgrade it or add an `overrides` entry (`pnpm-workspace.yaml`) in a reviewed PR. Never lower `--audit-level` to get green.
+- **`dependency-review`:** the job summary names the package and licence or advisory. Replace the dependency. A licence exception needs an ADR.
+- **`image-scan-dev-stack`:** it never blocks. Read the job summary and the code-scanning alerts (tool Trivy). Findings clear when Dependabot proposes a rebuilt image digest. Bump the pinned tag and digest deliberately in a reviewed PR.
+- **`codeql`:** open the alert under Security, Code scanning. Fix it, or dismiss it with a written reason.
+
+Compose images are pinned by tag **and** `sha256` digest (the multi-arch index
+digest). To bump one, pick the new tag, read its index digest from the registry
+(`docker buildx imagetools inspect <image>:<tag>`), update both in
+`infra/docker/docker-compose.yml`, and let `image-scan-dev-stack` report on it. Dependabot
+(`docker-compose` ecosystem, weekly) proposes these bumps. Trivy's version is
+pinned in the Makefile (`TRIVY_VERSION`) and must match `ci.yml`.
+
+`dependency-review` uses the action's `deny-licenses` option, which upstream has
+deprecated for possible removal in a later major release (see
+[actions/dependency-review-action#938](https://github.com/actions/dependency-review-action/issues/938)).
+The replacement is a config file (`config-file:`) with an `allow-licenses` list
+of the licences we accept. Switch when the option is removed or when the
+approved-licence list is decided.
+
+### Image scanning policy
+
+- `image-scan-dev-stack` covers third-party, dev-only images that we never ship. Their findings clear only when upstream rebuilds and change daily, so the job reports and never blocks. It must not be added to the required checks.
+- The job name `image-scan` is reserved for the images **we build and ship**. It is added with the first Dockerfiles.
+- When it exists it blocks on HIGH or CRITICAL findings that have a fix available (`ignore-unfixed`).
+- An exception is allowed only as an entry in `.trivyignore.yaml` with a `statement` (the reason) and an `expired_at` date at most 30 days out. A bare `.trivyignore` list is not allowed.
+- `sbom` shows as *skipped* on pull requests because it runs only on pushes to `main`: one SBOM per merged commit. Its artifact appears on the `main` run.
+
+### Private-repo fallback
+
+The repo is public until the build is finished (L-008). `dependency-review` and
+`codeql` use GitHub code scanning and the dependency graph, which need GitHub
+Advanced Security on a private repo. If the repo goes private without it, replace
+them (this is not implemented yet):
+
+- `codeql` with Semgrep Community Edition (`semgrep scan --config p/typescript --config p/security-audit --error`), which runs without a GitHub licence.
+- `dependency-review` with `osv-scanner` on `pnpm-lock.yaml` for advisories, plus a licence check with `pnpm licenses list --json` against the same AGPL, GPL and SSPL deny list.
+
+`dependency-audit` and `sbom` need no GitHub licence and keep
+working unchanged.
 
 ## Migrations
 
@@ -127,6 +196,24 @@ so the owner sees no tenant rows without a tenant context. Consequences:
 - Provisioning tenants and seeding fixtures needs a privileged role (the Postgres superuser locally; a dedicated provisioning role will arrive with tenant onboarding), never `pm_app` or `pm_migrator`.
 - A **cross-tenant data migration** (backfill, merge, repair) needs a role that has been explicitly granted `BYPASSRLS` for that operation, reviewed in the PR and revoked afterwards.
 - An integration test (the RLS fitness function) fails if any application table lacks `ENABLE` and `FORCE` RLS (with or without a `tenant_id` column), or if any policy's `USING` or `WITH CHECK` does not reference `app.tenant_id`. The only exemption is the reviewed allowlist at the top of that test, with a reason per entry.
+
+### Tenancy model
+
+Tables: `users`, `organisations`, `memberships`, `participants`, `project_members`,
+`project_member_roles` (spec 01 §3, §4.2, §5.5), all tenant-owned with forced RLS.
+Code: `apps/api/src/modules/tenancy/`; contracts: `packages/contracts/src/tenancy/`.
+
+- An **organisation** has a legal name (English required, Arabic optional), party types (at least one of developer, consultant, contractor, subcontractor, supplier) and an optional parent in the same tenant.
+- A **user** is a person who logs in (`identity_id` is the login subject, null until first sign-in). Labourers are not users (R-20).
+- A **membership** links a user to an organisation. A **participant** puts an organisation on a project with a party type and a status: invited, active, suspended or removed (accept, suspend, remove). One row per project, organisation and party type (R-22).
+- A **project member** seats a user on a project through an *active* participant of an organisation the user belongs to. Its **role assignments** hold a `role_key` and ABAC conditions (JSON). The role catalogue and policy evaluation are later slices.
+- Every reference between tenancy tables is a composite `(tenant_id, id)` foreign key, so the database refuses a row that points at another tenant, even for a privileged role. A project member's project must equal its participant's project.
+- Services take an explicit `ActorContext { tenantId, actorUserId }` and read and write only through `Database.withTenant`. There are no HTTP routes until authentication (ADR-0011) exists. A row of another tenant behaves like a missing row (`NOT_FOUND`).
+- **Linking a login identity.** `createUser` makes an unlinked user and refuses `identityId`. `inviteUser` returns a single-use token (`<tenantId>.<secret>`, 7 days; only the SHA-256 of the secret is stored). `acceptInvitation(principal, token)` takes a `VerifiedPrincipal` (built only in `platform/auth`), sets `users.identity_id` and registers the login index row in one transaction. It has no HTTP route until ADR-0011 lands; an architecture test pins who may call it.
+- Updating an organisation needs the `version` the caller read; a stale one fails with rule `STALE_VERSION` (409).
+- Rows are tenant-scoped and linked to the global identity-provider `identity_id`. Provisional pending ADR-0005 Amendment 1; spec 01 §4.2 and §4.5 will be edited to match.
+- A removed participant can be re-invited: the R-22 uniqueness is a partial unique index over live rows (not `removed`, not soft-deleted), so history stays and two live duplicates still fail.
+- Not modelled yet: party-scope row filtering (D-05, waits for the ADR-0005 amendment), sharing one organisation across tenants, and the role catalogue.
 
 ## Environment variables (API)
 
@@ -166,6 +253,17 @@ drizzle-kit (`pnpm --filter @pm/api db:migrate`) and must point at the
 - Responses carry security headers from `@fastify/helmet` (strict `default-src 'none'` CSP, `nosniff`, HSTS, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`). Only `/docs` (Swagger UI, never present in production) gets a relaxed CSP.
 - Client errors caused by malformed requests (bad JSON, body too large, wrong media type, ...) get fixed, generic wording in `detail`. Framework messages are never echoed; the original error is in the logs under the same `requestId`.
 - `/health` is liveness (no dependency checks). `/ready` is readiness: it returns 503 with `{"status":"not_ready"}` when the database is unreachable or does not answer within `READINESS_TIMEOUT_MS`, and logs the cause.
+
+### Audit log
+
+`apps/api/src/platform/audit` is the append-only, tamper-evident audit log (spec 01 R-11 and R-12, threat model T-28).
+
+- **Write it inside your business transaction:** `await auditWriter.record(tx, { actorType, actorId, action, recordType, recordId, ip, deviceId, appVersion, before, after })`, where `tx` is the transaction from `withTenant`. A failure throws and rolls back your write. Never catch and ignore it. `before` and `after` are hashed (SHA-256 of canonical JSON) and never stored. There is no free-text field: identifiers and codes only (D-14).
+- **Chain:** one chain per tenant. `hash = SHA-256(prev_hash || canonical_json(event without hash))`, the first `prev_hash` is 64 zeros, and `seq` is gapless per tenant. A per-tenant `pg_advisory_xact_lock` keeps the chain linear under concurrency. The hashed body is pinned by golden vectors in `audit-hash.test.ts`: changing it breaks every stored hash, so add a new version instead.
+- **Canonical JSON** (`canonical-json.ts`): sorted keys (UTF-16 order), no whitespace, ECMAScript number output, dates as ISO 8601 UTC with milliseconds, `null` for absence. `undefined`, `NaN`, `bigint` and class instances throw.
+- **Privileges:** the migration gives `pm_app` SELECT and INSERT only and revokes UPDATE, DELETE and TRUNCATE. `actor_id` and `record_id` have no foreign key (the log outlives the rows it describes).
+- **Verify a tenant's chain:** `pnpm --filter @pm/api audit:verify <tenant-uuid> [fromSeq]` (needs `DATABASE_URL` for `pm_app`). It prints one JSON line and exits 0 (intact), 1 (broken, with `brokenAtSeq` and `reason`) or 2 (could not run). Compare `headSeq` and `headHash` with the latest anchor: deleting the newest rows cannot be seen from the table alone.
+- **Anchor:** `AuditAnchorStore.put({ tenantId, seq, headHash, anchoredAt })` is a port with no adapter. ADR-0012 picks the write-once store per deployment target. The daily job is a later slice.
 
 ## Web app
 

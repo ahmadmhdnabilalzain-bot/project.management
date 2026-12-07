@@ -4,6 +4,7 @@ MARKDOWNLINT_CLI2_VERSION := 0.24.2
 ACTIONLINT_VERSION        := 1.7.12
 ZIZMOR_VERSION            := 1.33.1
 GITLEAKS_VERSION          := 8.30.1
+TRIVY_VERSION             := 0.77.0
 
 .DEFAULT_GOAL := help
 .PHONY: help install dev-up dev-down lint typecheck test build lint-md governance lint-workflows secret-scan check
