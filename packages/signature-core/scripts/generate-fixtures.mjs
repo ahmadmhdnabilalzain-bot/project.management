@@ -148,8 +148,6 @@ const statementInputs = {
 
 function generateGolden() {
   const path = new URL('golden-vectors.json', fixtures);
-  if (existsSync(path))
-    throw new Error('golden-vectors.json exists; delete it deliberately to regenerate');
   const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
   const keyId = 'golden-key-1';
   const vectors = Object.entries(statementInputs).map(([name, statementInput], index) => {
