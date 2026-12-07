@@ -59,7 +59,12 @@ async function start(): Promise<void> {
   createRoot(root).render(
     <StrictMode>
       <AuthBoundary userManager={userManager} router={router}>
-        <AppServices i18n={i18n} queryClient={new QueryClient()} apiClient={apiClient}>
+        <AppServices
+          i18n={i18n}
+          queryClient={new QueryClient()}
+          apiClient={apiClient}
+          deploymentProfile={config.deploymentProfile}
+        >
           <RouterProvider router={router} />
         </AppServices>
       </AuthBoundary>

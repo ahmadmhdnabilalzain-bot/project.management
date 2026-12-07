@@ -1,0 +1,123 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $np := .Values.networkPolicy }}
+# Default deny for every pod in the release namespace, then explicit allows. Only the
+# ingress controller may reach the web edge, and only the web edge may reach the API
+# (ADR-0012 network rule: a client must never connect to the API directly, because it
+# could forge X-Forwarded-For).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "pm.fullname" . }}-default-deny
+  labels:
+    {{- include "pm.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "pm.fullname" . }}-web
+  labels:
+    {{- include "pm.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "pm.selectorLabels" (dict "root" . "component" "web") | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - {{ toYaml $np.ingressFrom | nindent 10 | trim }}
+      ports:
+        - port: {{ .Values.web.port }}
+          protocol: TCP
+  egress:
+    # The API pods, to proxy /api/*.
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "pm.selectorLabels" (dict "root" . "component" "api") | nindent 14 }}
+      ports:
+        - port: {{ .Values.api.port }}
+          protocol: TCP
+    # Cluster DNS.
+    - to:
+        - namespaceSelector: {}
+      ports:
+        {{- range $np.dnsPorts }}
+        - port: {{ . }}
+          protocol: UDP
+        - port: {{ . }}
+          protocol: TCP
+        {{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "pm.fullname" . }}-api
+  labels:
+    {{- include "pm.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "pm.selectorLabels" (dict "root" . "component" "api") | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "pm.selectorLabels" (dict "root" . "component" "web") | nindent 14 }}
+      ports:
+        - port: {{ .Values.api.port }}
+          protocol: TCP
+  egress:
+    - to:
+        - namespaceSelector: {}
+      ports:
+        {{- range $np.dnsPorts }}
+        - port: {{ . }}
+          protocol: UDP
+        - port: {{ . }}
+          protocol: TCP
+        {{- end }}
+    # PostgreSQL, Valkey, S3, the OIDC issuer and SMTP are outside the cluster.
+    - to:
+        {{- include "pm.externalCidrs" . | nindent 8 }}
+      ports:
+        {{- include "pm.apiEgressPorts" . | nindent 8 }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "pm.fullname" . }}-migrate
+  labels:
+    {{- include "pm.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "pm.selectorLabels" (dict "root" . "component" "migrate") | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector: {}
+      ports:
+        {{- range $np.dnsPorts }}
+        - port: {{ . }}
+          protocol: UDP
+        - port: {{ . }}
+          protocol: TCP
+        {{- end }}
+    - to:
+        {{- include "pm.externalCidrs" . | nindent 8 }}
+      ports:
+        - port: {{ .Values.database.port }}
+          protocol: TCP
+{{- end }}
