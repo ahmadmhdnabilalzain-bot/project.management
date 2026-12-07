@@ -6,6 +6,7 @@
 export type TableClass = 'TEN' | 'WSH' | 'GRT' | 'PRV' | 'CON';
 
 /**
+ * The single table-class registry: the fitness checks read this map and nothing else.
  * Registry of the tables that declare a class. Each table is listed once with exactly one
  * class (leader ruling R9: CON-derived rows go in their own `con_*` tables, never mixed into
  * a table of another class). The fitness test reads this map and checks the live catalogue
