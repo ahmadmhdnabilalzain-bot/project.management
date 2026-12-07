@@ -286,6 +286,12 @@ and the leader numbers it at merge.
    numbered migration and then every draft in slice-id order (digits compare as numbers, so
    `M02-4a` runs before `M02-10`). Your branch is green on its own, with no number.
 
+While a draft waits, the check that the TS schema equals the latest snapshot
+(`schema-snapshot.test.ts`) leaves out the tables the draft creates or alters (`CREATE TABLE` and
+`ALTER TABLE`, RULINGS §11). Every other table must still match, and a draft that names a table the
+TS schema does not define fails the test, naming it. So a slice that changes a table must say so
+with an `ALTER TABLE` or `CREATE TABLE` in its draft.
+
 A branch adds a draft **or** a numbered migration, never both. `drafts/` holds only its
 `README.md` on `main`. `make governance` and CI enforce both, and a draft file whose name is not a
 slice id.
