@@ -1,0 +1,78 @@
+import { type ExportResult, ExportResultCode } from '@opentelemetry/core';
+import {
+  AggregationTemporality,
+  type InstrumentType,
+  type MetricData,
+  type PushMetricExporter,
+  type ResourceMetrics,
+} from '@opentelemetry/sdk-metrics';
+import { filterMetricAttributes } from './filter.js';
+import { isMetricName } from './registry.js';
+import type { OnMetricAttributesDropped } from './views.js';
+
+function scrubMetric(metric: MetricData, onDropped: OnMetricAttributesDropped): MetricData {
+  const dataPoints = metric.dataPoints.map((point) => {
+    const { attributes, dropped } = filterMetricAttributes(
+      metric.descriptor.name,
+      point.attributes,
+    );
+    onDropped(dropped);
+    return { ...point, attributes };
+  });
+  return { ...metric, dataPoints } as MetricData;
+}
+
+/**
+ * Returns a copy of the batch with only registered metrics, and on each data point only declared
+ * attributes with valid values. The views already do this inside the SDK; this is the independent
+ * second control at the edge (ADR-0018 O6 layer 3), and the only one that removes a metric whose
+ * name is not registered (for example one an instrumentation library creates on its own).
+ */
+export function scrubResourceMetrics(
+  batch: ResourceMetrics,
+  onDropped: OnMetricAttributesDropped,
+): ResourceMetrics {
+  return {
+    ...batch,
+    scopeMetrics: batch.scopeMetrics
+      .map((scope) => ({
+        ...scope,
+        metrics: scope.metrics
+          .filter((metric) => isMetricName(metric.descriptor.name))
+          .map((metric) => scrubMetric(metric, onDropped)),
+      }))
+      .filter((scope) => scope.metrics.length > 0),
+  };
+}
+
+export class ScrubbingMetricExporter implements PushMetricExporter {
+  constructor(
+    private readonly inner: PushMetricExporter,
+    private readonly onDropped: OnMetricAttributesDropped = () => undefined,
+  ) {}
+
+  selectAggregationTemporality(type: InstrumentType): AggregationTemporality {
+    return this.inner.selectAggregationTemporality?.(type) ?? AggregationTemporality.CUMULATIVE;
+  }
+
+  export(metrics: ResourceMetrics, resultCallback: (result: ExportResult) => void): void {
+    let scrubbed: ResourceMetrics;
+    try {
+      scrubbed = scrubResourceMetrics(metrics, this.onDropped);
+    } catch {
+      // Deny by default: a batch that cannot be scrubbed is not exported.
+      this.onDropped(1);
+      resultCallback({ code: ExportResultCode.FAILED });
+      return;
+    }
+    this.inner.export(scrubbed, resultCallback);
+  }
+
+  forceFlush(): Promise<void> {
+    return this.inner.forceFlush();
+  }
+
+  shutdown(): Promise<void> {
+    return this.inner.shutdown();
+  }
+}
