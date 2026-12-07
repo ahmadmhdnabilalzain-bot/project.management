@@ -1,0 +1,53 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter/wght.css';
+@import '@fontsource-variable/noto-sans-arabic/wght.css';
+
+/*
+ * Design tokens. Contrast-checked pairs (WCAG 2.2 AA, 4.5:1 for text):
+ *   white on brand-800 / brand-700, ink and ink-muted on white / surface-muted,
+ *   brand-800 on brand-50, ink on danger-50.
+ *
+ * Direction rule (enforced by `scripts/check-physical-direction.mjs`): use logical
+ * utilities only (ms/me/ps/pe/start/end/text-start/text-end/rounded-s|e), so the same
+ * markup mirrors correctly under <html dir="rtl">.
+ *
+ * Fonts are self-hosted (OFL-licensed, bundled by Vite): no runtime font CDN. Latin
+ * glyphs come from Inter, Arabic from Noto Sans Arabic, chosen per script by the browser.
+ */
+@theme {
+  --font-sans: 'Inter Variable', 'Noto Sans Arabic Variable', system-ui, sans-serif;
+
+  --color-brand-50: #eaf3fa;
+  --color-brand-700: #0f4c75;
+  --color-brand-800: #0b3a5c;
+  --color-ink: #111827;
+  --color-ink-muted: #4b5563;
+  --color-line: #d1d5db;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f3f4f6;
+  --color-danger-50: #fef2f2;
+  --color-danger-700: #b91c1c;
+}
+
+@layer base {
+  html {
+    color: var(--color-ink);
+    background: var(--color-surface);
+  }
+
+  /* Arabic text reads best with a little more leading than Latin. */
+  :lang(ar) {
+    line-height: 1.75;
+  }
+
+  /* Visible focus for every interactive element (WCAG 2.4.7 / 2.4.11). */
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 3px solid #1d4ed8;
+    outline-offset: 2px;
+  }
+
+  /* Dark top bar: use a light ring there so the focus indicator stays visible. */
+  header :where(a, button):focus-visible {
+    outline-color: #ffffff;
+  }
+}

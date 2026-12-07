@@ -26,3 +26,7 @@ overrides:
   # configs through @esbuild-kit, which pins esbuild 0.18: GHSA-67mh-4wv8-2f99
   # (fixed in 0.25.0). Use the 0.25.12 drizzle-kit already depends on. Dev only.
   '@esbuild-kit/core-utils>esbuild': 0.25.12
+
+permissions:
+  '@tanstack/react-router':
+    skills: false
