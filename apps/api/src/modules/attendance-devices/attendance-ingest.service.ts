@@ -151,7 +151,7 @@ function toRow(
 
 /**
  * Signed attendance ingest (ADR-0010 HMAC tier, L-053, design 06 section 4). Never a user session:
- * the device proves possession of its secret. The key id names the tenant (`pmd1.<tenant>.<device>`,
+ * the device proves possession of its secret. The key id names the tenant (`pmd1.<tenant>.<project>.<device>`,
  * tenant, project and device UUIDs, each validated before use); that claim only chooses which scope
  * `Database.withScope` opens, and the lookups then run under RLS as normal. The signature, not the claim, authenticates.
  */

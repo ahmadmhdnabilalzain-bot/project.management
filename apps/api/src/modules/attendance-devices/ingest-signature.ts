@@ -4,7 +4,7 @@ import { canonicalizeJson } from '@pm/contracts';
 /**
  * Request signing for the HMAC tier (ADR-0010 D1, "HMAC tier"). The device sends:
  *
- *   X-Device-Key-Id    pmd1.<tenantId>.<deviceId>
+ *   X-Device-Key-Id    pmd1.<tenantId>.<projectId>.<deviceId>
  *   X-Device-Timestamp Unix seconds
  *   X-Device-Nonce     16 to 64 characters of [A-Za-z0-9_-], unique per request
  *   X-Device-Signature base64url(HMAC-SHA256(secret, signingString))

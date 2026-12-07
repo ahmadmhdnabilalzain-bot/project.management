@@ -1,5 +1,6 @@
 import { createHash, createHmac } from 'node:crypto';
 import { canonicalizeJson } from '@pm/contracts';
+import { parseStrictJson } from './strict-json.js';
 import { describe, expect, it } from 'vitest';
 import {
   bodyDigest,
@@ -171,5 +172,33 @@ describe('canonicalisation vector (the device SDK reuses this)', () => {
       createHash('sha256').update(canonical, 'utf8').digest('hex'),
     );
     expect(bodyDigest(JSON.parse(input))).toBe(sha256Hex);
+  });
+});
+
+describe('published test vector (design 06 section 12.2; the device SDK runs the same one)', () => {
+  const raw =
+    '{ "sentAtDeviceTime": "2026-12-07T08:00:05Z", "events": [ { "workerRef": "w-\\u00e9", "direction": "in", "deviceTime": "2026-12-07T08:00:00Z", "deviceSeq": 9007199254740991, "verificationMethod": "card" } ], "batchId": "b-0001" }';
+  const canonical =
+    '{"batchId":"b-0001","events":[{"deviceSeq":9007199254740991,"deviceTime":"2026-12-07T08:00:00Z","direction":"in","verificationMethod":"card","workerRef":"w-é"}],"sentAtDeviceTime":"2026-12-07T08:00:05Z"}';
+  const keyId =
+    'pmd1.11111111-1111-4111-8111-111111111111.33333333-3333-4333-8333-333333333333.22222222-2222-4222-8222-222222222222';
+
+  it('parses once, canonicalises, hashes and signs to the published values', () => {
+    const body = parseStrictJson(Buffer.from(raw, 'utf8'));
+
+    expect(canonicalizeJson(body)).toBe(canonical);
+    expect(bodyDigest(body)).toBe(
+      '6837e5ce9fea4ca82769a58e9d99fd45c1ad8683a4c77a97ccaf2b07efbf7608',
+    );
+    const signing = signingString({
+      keyId,
+      timestamp: 1796630400,
+      nonce: 'AAAAAAAAAAAAAAAAAAAAAA',
+      body,
+    });
+    const secret = Buffer.from(Array.from({ length: 32 }, (_unused, i) => i));
+    expect(computeSignature(secret, signing).toString('base64url')).toBe(
+      'b0Dnbsh9A5LzaSnPM1jeDij5NEyQ9cJXIT1dtLdjPbA',
+    );
   });
 });
