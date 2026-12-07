@@ -6,7 +6,7 @@ This folder holds the platform's security design baseline. It exists so that con
 
 | Document | What it is | Status |
 | --- | --- | --- |
-| [`threat-model.md`](threat-model.md) | System model and data-flow diagram, ranked assets, STRIDE threats per trust boundary (T-01 to T-42), the OWASP ASVS 5.0.0 chapter map, the security test plan (ST-01 to ST-20) and numbered open decisions (D-01 to D-15) | Draft v0.1, awaiting leader review |
+| [`threat-model.md`](threat-model.md) | System model and data-flow diagram, ranked assets, STRIDE threats per trust boundary (T-01 to T-44), the OWASP ASVS 5.0.0 chapter map, the security test plan (ST-01 to ST-25) and numbered open decisions (D-01 to D-16) with the leader's rulings | v0.2. Rulings of 2026-12-07 recorded, site-device section aligned with the ADR-0010 draft (re-check when it is accepted) |
 
 Related documents elsewhere:
 
@@ -47,8 +47,8 @@ The threat model records the design. Delivery of each control is tracked where t
 
 ## Editing rules
 
-- Keep IDs stable. Never renumber a threat (`T-`), test (`ST-`) or decision (`D-`) once another document cites it. Retire a row by marking it superseded, and add new rows at the end of its section.
+- Keep IDs stable. Never renumber a threat (`T-`), test (`ST-`) or decision (`D-`) once another document cites it. Retire a row by marking it superseded. Add a new row at the end of its section with the next free number, even if that makes the numbers run out of order within a section (T-43 and T-44 do).
 - Every threat row keeps all six parts: likelihood, impact, existing mitigations with citations, required controls naming where each lives, and residual risk. Every asset keeps at least one row.
 - Cite the real file, ADR, spec section or ASVS requirement. Mark anything you could not verify as `UNVERIFIED`.
 - No secrets, tokens, real personal data or real customer names, because this repository is public (L-008). Describe a weakness and its fix. Do not add a working exploit.
-- Run `npx --yes markdownlint-cli2@0.24.2 docs/security/*.md` and `make check` before pushing. Check any changed Mermaid diagram renders.
+- Run `npx --yes markdownlint-cli2@0.24.2 docs/security/*.md` and `make check` before pushing. Check any changed Mermaid diagram renders. Every new ASVS requirement ID must exist in the v5.0.0 release CSV (see the verification note in `threat-model.md` §4.1), and the asset table's threat-row column is regenerated from the asset tags in §3, not edited by hand.

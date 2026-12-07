@@ -23,8 +23,13 @@ export interface MappedProblem {
 const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.badRequest]: 'Bad Request',
   [PROBLEM_CODES.validationFailed]: 'Validation Failed',
+  [PROBLEM_CODES.unauthorized]: 'Unauthorized',
+  [PROBLEM_CODES.forbidden]: 'Forbidden',
   [PROBLEM_CODES.notFound]: 'Not Found',
   [PROBLEM_CODES.methodNotAllowed]: 'Method Not Allowed',
+  [PROBLEM_CODES.payloadTooLarge]: 'Payload Too Large',
+  [PROBLEM_CODES.uriTooLong]: 'URI Too Long',
+  [PROBLEM_CODES.unsupportedMediaType]: 'Unsupported Media Type',
   [PROBLEM_CODES.internalError]: 'Internal Server Error',
   [PROBLEM_CODES.serviceUnavailable]: 'Service Unavailable',
 };
@@ -34,10 +39,20 @@ const GENERIC_SERVER_DETAIL =
 
 function codeForStatus(status: number): ProblemCode {
   switch (status) {
+    case 401:
+      return PROBLEM_CODES.unauthorized;
+    case 403:
+      return PROBLEM_CODES.forbidden;
     case 404:
       return PROBLEM_CODES.notFound;
     case 405:
       return PROBLEM_CODES.methodNotAllowed;
+    case 413:
+      return PROBLEM_CODES.payloadTooLarge;
+    case 414:
+      return PROBLEM_CODES.uriTooLong;
+    case 415:
+      return PROBLEM_CODES.unsupportedMediaType;
     case 503:
       return PROBLEM_CODES.serviceUnavailable;
     default:
