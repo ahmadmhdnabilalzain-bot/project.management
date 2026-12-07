@@ -23,7 +23,7 @@ const HTTP_INTERNAL = 500;
 /**
  * Problem code and status per reason. A project that is missing or hidden from the caller's
  * tenant is 404 NOT_FOUND (an id in the path, HANDOVER "Errors"), and a project without a
- * code cannot be numbered: 422 with the reason in `message`.
+ * code cannot be numbered: 422 `PROJECT_CODE_MISSING` (a top-level code, ruling R3).
  */
 export const NUMBERING_REASON_PROBLEMS: Readonly<
   Record<NumberingErrorReason, { readonly code: ProblemCode; readonly status: number }>
@@ -37,7 +37,7 @@ export const NUMBERING_REASON_PROBLEMS: Readonly<
     status: HTTP_NOT_FOUND,
   },
   [NUMBERING_ERROR_REASONS.projectCodeMissing]: {
-    code: PROBLEM_CODES.validationFailed,
+    code: PROBLEM_CODES.projectCodeMissing,
     status: HTTP_UNPROCESSABLE,
   },
   [NUMBERING_ERROR_REASONS.storageInvariant]: {

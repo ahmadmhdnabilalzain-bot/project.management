@@ -104,6 +104,7 @@ describe('NumberingService.allocateNumber', () => {
 
     expect(error.reason).toBe(NUMBERING_ERROR_REASONS.projectCodeMissing);
     expect(error.status).toBe(422);
+    expect(error.code).toBe('PROJECT_CODE_MISSING');
   });
 
   it('fails closed on an impossible row instead of formatting a malformed number', async () => {

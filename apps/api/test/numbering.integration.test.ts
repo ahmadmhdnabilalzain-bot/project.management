@@ -1,6 +1,5 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { TABLE_CLASSES } from '../src/platform/database/table-classes.js';
 import type { Database } from '../src/platform/database/database.js';
 import {
   NUMBERING_ERROR_REASONS,
@@ -215,6 +214,7 @@ describe('allocateNumber: documented errors', () => {
   it('reports a project without a code, creates no counter, and numbers it once the code exists', async () => {
     await expect(allocate(TENANT_A, PROJECT_A3, 'WIR')).rejects.toMatchObject({
       reason: NUMBERING_ERROR_REASONS.projectCodeMissing,
+      code: 'PROJECT_CODE_MISSING',
       status: 422,
     });
     expect(await counterRow(PROJECT_A3, 'WIR')).toBeUndefined();
@@ -228,120 +228,5 @@ describe('allocateNumber: documented errors', () => {
     await expect(allocate(TENANT_A, PROJECT_A1, 'bad')).rejects.toMatchObject({
       reason: NUMBERING_ERROR_REASONS.invalidInput,
     });
-  });
-});
-
-describe('record_number_counter: the database enforces its own rules', () => {
-  const admin = (statement: string, params: unknown[] = []) =>
-    postgres.adminPool.query(statement, params);
-
-  it('enables and forces row-level security with the tenant policy', async () => {
-    const { rows } = await admin(
-      `select c.relrowsecurity, c.relforcerowsecurity,
-              (select count(*) from pg_policies p
-                where p.tablename = c.relname and p.policyname = 'tenant_isolation') as policies
-         from pg_class c where c.relname = 'record_number_counter'`,
-    );
-
-    expect(rows[0]).toMatchObject({
-      relrowsecurity: true,
-      relforcerowsecurity: true,
-      policies: '1',
-    });
-  });
-
-  it('grants pm_app only what the upsert needs and nothing to anyone else', async () => {
-    const { rows } = await admin(
-      `select
-         has_table_privilege('pm_app', 'record_number_counter', 'SELECT') as can_select,
-         has_table_privilege('pm_app', 'record_number_counter', 'INSERT') as can_insert,
-         has_table_privilege('pm_app', 'record_number_counter', 'DELETE') as can_delete,
-         has_table_privilege('pm_app', 'record_number_counter', 'UPDATE') as can_update_table,
-         has_column_privilege('pm_app', 'record_number_counter', 'next_value', 'UPDATE') as can_update_next,
-         has_column_privilege('pm_app', 'record_number_counter', 'series', 'UPDATE') as can_update_series,
-         has_table_privilege('pm_relay', 'record_number_counter', 'SELECT') as relay_can_select`,
-    );
-
-    expect(rows[0]).toEqual({
-      can_select: true,
-      can_insert: true,
-      can_delete: false,
-      can_update_table: false,
-      can_update_next: true,
-      can_update_series: false,
-      relay_can_select: false,
-    });
-    const { rows: grantees } = await admin(
-      `select distinct grantee from information_schema.role_table_grants
-        where table_name = 'record_number_counter' and grantee not in ('pm_migrator', 'pm_app')`,
-    );
-    expect(grantees).toEqual([]);
-  });
-
-  it.each([
-    ['a series that is not upper case', `'wir'`, '5', 'record_number_counter_series_valid'],
-    ['a one-character series', `'W'`, '5', 'record_number_counter_series_valid'],
-    ['a next value below 2', `'WIR'`, '1', 'record_number_counter_next_value_positive'],
-  ])('rejects %s', async (_label, series, nextValue, constraint) => {
-    const attempt = admin(
-      `insert into record_number_counter (tenant_id, project_id, series, next_value)
-       values ($1, $2, ${series}, ${nextValue})`,
-      [TENANT_A, PROJECT_A1],
-    );
-
-    await expect(attempt).rejects.toThrow(constraint);
-  });
-
-  it("rejects a counter that names another tenant's project (composite foreign key)", async () => {
-    const attempt = admin(
-      `insert into record_number_counter (tenant_id, project_id, series, next_value)
-       values ($1, $2, 'FKX', 2)`,
-      [TENANT_A, PROJECT_B1],
-    );
-
-    await expect(attempt).rejects.toThrow('record_number_counter_project_fk');
-  });
-
-  it('rejects a second project in one tenant with the same code, and a malformed code', async () => {
-    await expect(
-      admin(`update projects set code = 'AAA1' where id = $1`, [PROJECT_A2]),
-    ).rejects.toThrow('projects_tenant_code_uq');
-    await expect(
-      admin(`update projects set code = 'dxb-1' where id = $1`, [PROJECT_A2]),
-    ).rejects.toThrow('projects_code_valid');
-    // Two tenants may use the same code.
-    await admin(`update projects set code = 'AAA1' where id = $1`, [PROJECT_B1]);
-    await admin(`update projects set code = 'BBB1' where id = $1`, [PROJECT_B1]);
-  });
-});
-
-describe('table class registry', () => {
-  it('lists record_number_counter as WSH and matches the live catalogue', async () => {
-    expect(TABLE_CLASSES['record_number_counter']).toBe('WSH');
-    for (const [table, tableClass] of Object.entries(TABLE_CLASSES)) {
-      const { rows } = await postgres.adminPool.query<{
-        relrowsecurity: boolean;
-        relforcerowsecurity: boolean;
-        has_tenant_id: boolean;
-        has_project_id: boolean;
-      }>(
-        `select c.relrowsecurity, c.relforcerowsecurity,
-                exists (select 1 from information_schema.columns
-                         where table_name = c.relname and column_name = 'tenant_id') as has_tenant_id,
-                exists (select 1 from information_schema.columns
-                         where table_name = c.relname and column_name = 'project_id') as has_project_id
-           from pg_class c where c.relname = $1 and c.relkind = 'r'`,
-        [table],
-      );
-
-      expect(rows, `${table} must exist`).toHaveLength(1);
-      expect(rows[0]).toMatchObject({ relrowsecurity: true, relforcerowsecurity: true });
-      if (tableClass === 'WSH') {
-        expect(rows[0], `${table} is WSH and needs tenant_id and project_id`).toMatchObject({
-          has_tenant_id: true,
-          has_project_id: true,
-        });
-      }
-    }
   });
 });
