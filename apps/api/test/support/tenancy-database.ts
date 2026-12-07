@@ -13,6 +13,7 @@ import {
   projectMembers,
   projects,
   tenants,
+  userInvitations,
   users,
 } from '../../src/platform/database/schema/index.js';
 
@@ -35,6 +36,7 @@ const FIXTURE_KEYS = [
   'participant',
   'projectMember',
   'role',
+  'invitation',
 ] as const;
 
 /** One fixture set per tenant. Ids start with the prefix so a mix-up is visible in failures. */
@@ -53,6 +55,8 @@ export const IDENTITIES: Record<string, string> = {
   A: 'a1a1a1a1-0000-4000-8000-000000000001',
   B: 'b1b1b1b1-0000-4000-8000-000000000001',
 };
+const HASH_HEX_LENGTH = 64;
+const INVITATION_FIXTURE_TTL_MS = 24 * 60 * 60 * 1000;
 const POOL_MAX = 2;
 const CONCURRENT_POOL_MAX = 6;
 const CONNECT_TIMEOUT_MS = 5_000;
@@ -65,6 +69,7 @@ export const TABLES = [
   'participants',
   'project_members',
   'project_member_roles',
+  'user_invitations',
 ] as const;
 
 export interface TenancyDatabase {
@@ -97,6 +102,18 @@ async function seedTenant(
     IDENTITIES[label],
     tenantId,
   ]);
+  await admin.insert(userInvitations).values({
+    id: f.invitation,
+    tenantId,
+    userId: f.otherUser,
+    // Not a real token: only its hash shape matters to the fixture.
+    tokenHash: label
+      .toLowerCase()
+      .charCodeAt(0)
+      .toString(16)
+      .repeat(HASH_HEX_LENGTH / 2),
+    expiresAt: new Date(Date.now() + INVITATION_FIXTURE_TTL_MS),
+  });
   await admin.insert(organisations).values({
     id: f.organisation,
     tenantId,

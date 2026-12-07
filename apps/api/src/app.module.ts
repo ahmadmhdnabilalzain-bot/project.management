@@ -3,6 +3,7 @@ import { APP_FILTER } from '@nestjs/core';
 import { type AppConfig, ConfigModule } from './config/index.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { OpenApiModule } from './modules/openapi/openapi.module.js';
+import { ProjectStructureModule } from './modules/project-structure/project-structure.module.js';
 import { TenancyModule } from './modules/tenancy/tenancy.module.js';
 import { AuditModule } from './platform/audit/audit.module.js';
 import { DatabaseModule } from './platform/database/database.module.js';
@@ -23,6 +24,7 @@ export class AppModule {
         HealthModule,
         OpenApiModule,
         TenancyModule,
+        ProjectStructureModule,
       ],
       providers: [{ provide: APP_FILTER, useClass: ProblemDetailsFilter }],
     };

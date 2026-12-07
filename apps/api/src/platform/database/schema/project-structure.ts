@@ -34,17 +34,19 @@ import { tenants } from './tenants.js';
  * - a node cannot sit under a type the nesting rules forbid, and a tree cannot
  *   contain a cycle: both need the parent row and are enforced by the service
  *   in one transaction under a per-project advisory lock, and covered by tests;
- * - `project_id` is checked against the tenant by the service: the foreign key
- *   to `projects` cannot do it, because `projects` has no (tenant_id, id)
- *   unique key yet (see the PR's open questions).
+ * - the project must be in the same tenant: composite FK on (tenant_id, project_id)
+ *   to `projects (tenant_id, id)`, so a node can never name another tenant's
+ *   project even if a caller skips the service's own check;
+ * - codes are upper-case ASCII (the service and the contract normalise them), so
+ *   `b1` and `B1` are one code and sibling uniqueness is case-insensitive.
  *
  * Archiving sets `deleted_at` (spec 01 §4.1 soft delete). Archived nodes leave
  * every index that serves reads, so their codes can be reused.
  */
 const MAX_NAME_LENGTH = 200;
 
-const NODE_PATH_REGEX = '^(/[A-Za-z0-9][A-Za-z0-9.-]{0,31}){1,32}$';
-const NODE_CODE_REGEX = '^[A-Za-z0-9][A-Za-z0-9.-]{0,31}$';
+const NODE_PATH_REGEX = '^(/[A-Z0-9][A-Z0-9.-]{0,31}){1,32}$';
+const NODE_CODE_REGEX = '^[A-Z0-9][A-Z0-9.-]{0,31}$';
 
 function treeColumns() {
   return {
@@ -52,9 +54,7 @@ function treeColumns() {
     tenantId: uuid('tenant_id')
       .notNull()
       .references(() => tenants.id, { onDelete: 'restrict' }),
-    projectId: uuid('project_id')
-      .notNull()
-      .references(() => projects.id, { onDelete: 'restrict' }),
+    projectId: uuid('project_id').notNull(),
     /** Null for a root of the tree. */
     parentId: uuid('parent_id'),
     nodeType: text('node_type').notNull(),
@@ -89,6 +89,11 @@ export const wbsNodes = pgTable(
     costCodeId: uuid('cost_code_id'),
   },
   (table) => [
+    foreignKey({
+      name: 'wbs_nodes_project_fk',
+      columns: [table.tenantId, table.projectId],
+      foreignColumns: [projects.tenantId, projects.id],
+    }).onDelete('restrict'),
     foreignKey({
       name: 'wbs_nodes_parent_same_project_fk',
       columns: [table.tenantId, table.projectId, table.parentId],
@@ -137,6 +142,11 @@ export const wbsNodes = pgTable(
 
 /** LBS nodes: spec 01 `lbs_node` level type plot, zone, building, floor or unit. */
 export const locationNodes = pgTable('location_nodes', treeColumns(), (table) => [
+  foreignKey({
+    name: 'location_nodes_project_fk',
+    columns: [table.tenantId, table.projectId],
+    foreignColumns: [projects.tenantId, projects.id],
+  }).onDelete('restrict'),
   foreignKey({
     name: 'location_nodes_parent_same_project_fk',
     columns: [table.tenantId, table.projectId, table.parentId],

@@ -18,6 +18,18 @@ export const RLS_ALLOWLIST: RlsAllowlist = {
     "Global login index (ADR-0005 Amendment 1): sign-in must find an identity's tenants before any tenant is known. Owned by the migrator with no grants to the runtime role; only the SECURITY DEFINER functions register_identity_tenant, unregister_identity_tenant and tenants_for_identity reach it.",
 };
 
+/**
+ * Tables whose owning-tenant column is not `tenant_id`: "schema.table" -> column.
+ * The tenants table is keyed by its own `id`.
+ */
+export const RLS_TENANT_COLUMNS: Readonly<Record<string, string>> = { 'public.tenants': 'id' };
+
+/** The reviewed exemptions and tenant columns of the real schema: pass to `findRlsViolations` for every check of the migrated database. */
+export const REVIEWED_RLS_OPTIONS = {
+  allowlist: RLS_ALLOWLIST,
+  tenantColumns: RLS_TENANT_COLUMNS,
+} as const;
+
 export interface RlsViolation {
   readonly table: string;
   readonly rule: 'rls-not-enabled' | 'rls-not-forced' | 'policy-not-tenant-scoped';

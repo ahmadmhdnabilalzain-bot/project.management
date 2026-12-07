@@ -5,7 +5,7 @@ import {
   TreeRepository,
 } from '../src/modules/project-structure/tree.repository.js';
 import { TreeService } from '../src/modules/project-structure/tree.service.js';
-import type { RequestContext } from '../src/modules/project-structure/project-structure.types.js';
+import type { ActorContext } from '../src/modules/project-structure/project-structure.types.js';
 import type { Database } from '../src/platform/database/database.js';
 import { projects } from '../src/platform/database/schema/index.js';
 import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
@@ -14,7 +14,7 @@ const TENANT_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const PROJECT_BIG = 'a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3';
 const PROJECT_OTHER = 'a4a4a4a4-a4a4-4a4a-8a4a-a4a4a4a4a4a4';
 const ACTOR = '99999999-9999-4999-8999-999999999999';
-const ctxA: RequestContext = { tenantId: TENANT_A, actorUserId: ACTOR };
+const ctxA: ActorContext = { tenantId: TENANT_A, actorUserId: ACTOR };
 
 const BIG_ZONES = 40;
 const BIG_BUILDINGS_PER_ZONE = 25;

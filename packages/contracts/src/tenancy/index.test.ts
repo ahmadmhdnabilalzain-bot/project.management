@@ -7,6 +7,7 @@ import {
   createOrganisationSchema,
   createUserSchema,
   inviteParticipantSchema,
+  invitationTokenSchema,
   PARTICIPANT_TRANSITIONS,
   updateOrganisationSchema,
 } from './index.js';
@@ -88,6 +89,28 @@ describe('createUserSchema', () => {
     expect(createUserSchema.parse({ displayName: 'Sara' }).locale).toBe('en');
     expect(createUserSchema.safeParse({ displayName: 'Sara', locale: 'fr' }).success).toBe(false);
   });
+
+  it('refuses a caller-chosen identity: only the identity holder links it, via an invitation', () => {
+    expect(createUserSchema.safeParse({ displayName: 'Sara', identityId: ID }).success).toBe(false);
+    expect(createUserSchema.safeParse({ displayName: 'Sara', identityId: null }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe('invitationTokenSchema', () => {
+  const secret = 'A'.repeat(43);
+
+  it('accepts a tenant id, a dot and 43 base64url characters', () => {
+    expect(invitationTokenSchema.safeParse(`${ID}.${secret}`).success).toBe(true);
+  });
+
+  it.each(['', secret, `${ID}.short`, `${ID}.${secret}=`, `${ID} .${secret}`])(
+    'rejects %j',
+    (token) => {
+      expect(invitationTokenSchema.safeParse(token).success).toBe(false);
+    },
+  );
 });
 
 describe('inviteParticipantSchema and addProjectMemberSchema', () => {

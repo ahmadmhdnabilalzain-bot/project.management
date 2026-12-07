@@ -11,6 +11,7 @@ export const TENANCY_RULES = {
   notInOrganisation: 'NOT_IN_ORGANISATION',
   participantNotActive: 'PARTICIPANT_NOT_ACTIVE',
   partyTypeNotAllowed: 'PARTY_TYPE_NOT_ALLOWED',
+  invitationInvalid: 'INVITATION_INVALID',
 } as const;
 export type TenancyRule = (typeof TENANCY_RULES)[keyof typeof TENANCY_RULES];
 
@@ -34,6 +35,10 @@ const RULE_PROBLEMS = {
     status: HTTP_UNPROCESSABLE,
   },
   [TENANCY_RULES.partyTypeNotAllowed]: {
+    code: PROBLEM_CODES.validationFailed,
+    status: HTTP_UNPROCESSABLE,
+  },
+  [TENANCY_RULES.invitationInvalid]: {
     code: PROBLEM_CODES.validationFailed,
     status: HTTP_UNPROCESSABLE,
   },
@@ -73,5 +78,13 @@ export function referenceInvalid(
     TENANCY_RULES.referenceInvalid,
     `The referenced ${entity} does not exist.`,
     options,
+  );
+}
+
+/** The invitation token cannot be redeemed. One answer for unknown, used, expired and other-tenant tokens, so a caller learns nothing by probing. */
+export function invitationInvalid(): TenancyRuleError {
+  return new TenancyRuleError(
+    TENANCY_RULES.invitationInvalid,
+    'The invitation is invalid, expired or already used.',
   );
 }

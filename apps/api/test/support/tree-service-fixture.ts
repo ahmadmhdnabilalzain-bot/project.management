@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type { CreateNodeInput, StructureNode, TreeKind } from '@pm/contracts';
 import { vi, type Mock } from 'vitest';
-import type { RequestContext } from '../../src/modules/project-structure/project-structure.types.js';
+import type { ActorContext } from '../../src/modules/project-structure/project-structure.types.js';
 import { TreeService } from '../../src/modules/project-structure/tree.service.js';
 import type { TenantTransaction } from '../../src/platform/database/tenant-transaction.js';
 import { createStub } from './create-stub.js';
 import { InMemoryTreeStore } from './in-memory-tree-store.js';
 
-export const ctx: RequestContext = { tenantId: randomUUID(), actorUserId: randomUUID() };
+export const ctx: ActorContext = { tenantId: randomUUID(), actorUserId: randomUUID() };
 export const PROJECT = randomUUID();
 export const OTHER_PROJECT = randomUUID();
 

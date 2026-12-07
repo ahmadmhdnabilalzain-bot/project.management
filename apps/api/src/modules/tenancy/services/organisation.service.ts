@@ -7,7 +7,7 @@ import {
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import type { RequestContext } from '../domain/request-context.js';
+import type { ActorContext } from '../domain/actor-context.js';
 import {
   referenceInvalid,
   TENANCY_RULES,
@@ -15,7 +15,7 @@ import {
   TenancyRuleError,
 } from '../domain/tenancy.errors.js';
 import { OrganisationRepository } from '../repositories/organisation.repository.js';
-import { isForeignKeyViolation, isUniqueViolation } from '../repositories/pg-errors.js';
+import { isForeignKeyViolation, isUniqueViolation } from '../../../platform/database/pg-errors.js';
 import { parseInput } from './parse-input.js';
 
 /** Upper bound on the parent chain walk; a deeper chain than this is a data error, not a hierarchy. */
@@ -33,7 +33,7 @@ export class OrganisationService {
     @InjectPinoLogger(OrganisationService.name) private readonly logger: PinoLogger,
   ) {}
 
-  async create(context: RequestContext, input: unknown): Promise<Organisation> {
+  async create(context: ActorContext, input: unknown): Promise<Organisation> {
     const fields = parseInput(createOrganisationSchema, input);
     const created = await this.database
       .withTenant(context.tenantId, async (tx) => {
@@ -48,7 +48,7 @@ export class OrganisationService {
     return created;
   }
 
-  async get(context: RequestContext, id: string): Promise<Organisation> {
+  async get(context: ActorContext, id: string): Promise<Organisation> {
     const found = await this.database.withTenant(context.tenantId, (tx) =>
       this.organisations.findById(tx, id),
     );
@@ -58,7 +58,7 @@ export class OrganisationService {
     return found;
   }
 
-  list(context: RequestContext): Promise<Organisation[]> {
+  list(context: ActorContext): Promise<Organisation[]> {
     return this.database.withTenant(context.tenantId, (tx) => this.organisations.list(tx));
   }
 
@@ -67,7 +67,7 @@ export class OrganisationService {
    * nullable one. Fails with STALE_VERSION when `expectedVersion` is no longer
    * current (R-5). `id` comes from the URL path: unknown means 404.
    */
-  async update(context: RequestContext, id: string, input: unknown): Promise<Organisation> {
+  async update(context: ActorContext, id: string, input: unknown): Promise<Organisation> {
     const { expectedVersion, ...fields } = parseInput(updateOrganisationSchema, input);
     const updated = await this.database
       .withTenant(context.tenantId, async (tx) => {

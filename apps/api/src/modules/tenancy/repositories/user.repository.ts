@@ -11,7 +11,7 @@ import { requireRow } from './require-row.js';
 type UserRow = typeof users.$inferSelect;
 type MembershipRow = typeof memberships.$inferSelect;
 
-export type UserFields = Pick<User, 'identityId' | 'displayName' | 'locale' | 'mobile'>;
+export type UserFields = Pick<User, 'displayName' | 'locale' | 'mobile'>;
 export type MembershipFields = Pick<Membership, 'userId' | 'organisationId' | 'jobTitle'>;
 
 export function toUser(row: UserRow): User {
@@ -57,8 +57,9 @@ export class UserRepository {
   }
 
   /**
-   * Sets `identity_id` on a user that has none yet (first sign-in). Returns
-   * undefined when the user is missing, removed, or already linked.
+   * Sets `identity_id` on a user that has none yet. Internal to invitation
+   * acceptance: the identity must come from a verified token, never from input.
+   * Returns undefined when the user is missing, removed, or already linked.
    */
   async linkIdentity(
     tx: TenantTransaction,
@@ -88,7 +89,11 @@ export class UserRepository {
     return row === undefined ? undefined : toUser(row);
   }
 
-  /** Index the identity under the transaction's tenant (SECURITY DEFINER; the tenant is never a parameter). */
+  /**
+   * Index the identity under the transaction's tenant (SECURITY DEFINER; the
+   * tenant is never a parameter). Only invitation acceptance may call this, and
+   * `user.service.architecture.test.ts` fails if any other code does.
+   */
   async registerIdentity(tx: TenantTransaction, identityId: string): Promise<void> {
     await tx.execute(sql`select register_identity_tenant(${identityId}::uuid)`);
   }

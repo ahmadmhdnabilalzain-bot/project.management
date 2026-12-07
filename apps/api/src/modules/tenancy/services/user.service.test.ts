@@ -11,67 +11,90 @@ import {
   uniqueViolation,
   userFixture,
 } from '../../../../test/support/tenancy-fakes.js';
+import { createVerifiedPrincipal } from '../../../platform/auth/verified-principal.js';
 import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
 import { HTTP_CONFLICT, TenancyNotFoundError } from '../domain/tenancy.errors.js';
 import type { OrganisationRepository } from '../repositories/organisation.repository.js';
+import type { UserInvitationRepository } from '../repositories/user-invitation.repository.js';
 import type { UserRepository } from '../repositories/user.repository.js';
+import { InvitationTokens } from './invitation-tokens.js';
 import { UserService } from './user.service.js';
 
 function setup(
   users: Parameters<typeof createStub<UserRepository>>[0],
   organisations: Parameters<typeof createStub<OrganisationRepository>>[0] = {},
+  invitations: Parameters<typeof createStub<UserInvitationRepository>>[0] = {},
 ) {
-  const { database } = createFakeDatabase();
+  const { database, tenants } = createFakeDatabase();
   const { logger, info } = createFakeLogger();
+  const tokens = new InvitationTokens();
   const service = new UserService(
     database,
     createStub<UserRepository>(users),
     createStub<OrganisationRepository>(organisations),
+    createStub<UserInvitationRepository>(invitations),
+    tokens,
     logger,
   );
-  return { service, info };
+  return { service, info, tokens, tenants };
 }
 
 const IDENTITY = 'aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa';
 const HTTP_UNPROCESSABLE = 422;
+const HTTP_BAD_REQUEST = 400;
 
 describe('UserService.createUser', () => {
-  it('registers a given login identity in the global index, in the same call, lower-cased', async () => {
-    const registerIdentity = vi.fn().mockResolvedValue(undefined);
-    const { service } = setup({
-      insertUser: () => Promise.resolve(userFixture({ identityId: IDENTITY })),
-      registerIdentity,
-    });
-
-    await service.createUser(context, {
-      displayName: 'Sara',
-      identityId: IDENTITY.toUpperCase(),
-    });
-
-    expect(registerIdentity).toHaveBeenCalledExactlyOnceWith(expect.anything(), IDENTITY);
-  });
-
-  it('does not touch the index for a user without an identity', async () => {
-    const { service } = setup({ insertUser: () => Promise.resolve(userFixture()) });
+  it('creates an unlinked user and never touches the global login index', async () => {
+    const registerIdentity = vi.fn();
+    const linkIdentity = vi.fn();
+    const insertUser = vi.fn().mockResolvedValue(userFixture());
+    const { service } = setup({ insertUser, registerIdentity, linkIdentity });
 
     await expect(service.createUser(context, { displayName: 'Sara' })).resolves.toBeDefined();
+
+    expect(registerIdentity).not.toHaveBeenCalled();
+    expect(linkIdentity).not.toHaveBeenCalled();
+    expect(insertUser).toHaveBeenCalledWith(expect.anything(), context.tenantId, {
+      displayName: 'Sara',
+      locale: 'en',
+      mobile: null,
+    });
   });
 
-  it('rejects a login identity that is not a UUID', async () => {
-    const { service } = setup({});
+  it.each([IDENTITY, IDENTITY.toUpperCase(), null, 'kc-1'])(
+    'refuses a caller-supplied identityId (%s) with a validation error, before any write',
+    async (identityId) => {
+      const insertUser = vi.fn();
+      const registerIdentity = vi.fn();
+      const { service } = setup({ insertUser, registerIdentity });
 
-    await expect(
-      service.createUser(context, { displayName: 'Sara', identityId: 'kc-1' }),
-    ).rejects.toBeInstanceOf(RequestValidationError);
-  });
+      const failure = await service
+        .createUser(context, { displayName: 'Sara', identityId })
+        .catch((error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(RequestValidationError);
+      expect(failure).toMatchObject({
+        code: 'VALIDATION_FAILED',
+        status: HTTP_BAD_REQUEST,
+      });
+      expect(insertUser).not.toHaveBeenCalled();
+      expect(registerIdentity).not.toHaveBeenCalled();
+    },
+  );
 
   it('creates a user without logging personal data', async () => {
-    const insertUser = vi
-      .fn()
-      .mockResolvedValue(userFixture({ displayName: 'Sara Al Mansoori', mobile: '+971500000000' }));
+    const insertUser = vi.fn().mockResolvedValue(
+      userFixture({
+        displayName: 'Sara Al Mansoori',
+        mobile: '+971500000000',
+      }),
+    );
     const { service, info } = setup({ insertUser });
 
-    await service.createUser(context, { displayName: 'Sara Al Mansoori', mobile: '+971500000000' });
+    await service.createUser(context, {
+      displayName: 'Sara Al Mansoori',
+      mobile: '+971500000000',
+    });
 
     const logged = JSON.stringify(info.mock.calls);
     expect(logged).not.toContain('Sara');
@@ -86,72 +109,155 @@ describe('UserService.createUser', () => {
     ).rejects.toBeInstanceOf(RequestValidationError);
   });
 
-  it('turns a duplicate login identity into DUPLICATE (409)', async () => {
-    const { service } = setup({
-      insertUser: () => Promise.reject(uniqueViolation('users_tenant_id_identity_id_unique')),
-    });
-
-    await expect(
-      service.createUser(context, { displayName: 'Sara', identityId: IDENTITY }),
-    ).rejects.toMatchObject({
-      rule: 'DUPLICATE',
-      code: 'CONFLICT',
-      status: HTTP_CONFLICT,
-    });
-  });
-
-  it('lets unrelated database failures propagate untouched', async () => {
+  it('lets database failures propagate untouched', async () => {
     const failure = new Error('connection reset');
     const { service } = setup({ insertUser: () => Promise.reject(failure) });
 
     await expect(service.createUser(context, { displayName: 'Sara' })).rejects.toBe(failure);
   });
-
-  it('does not translate a unique violation of another constraint', async () => {
-    const other = uniqueViolation('users_pkey');
-    const { service } = setup({ insertUser: () => Promise.reject(other) });
-
-    await expect(service.createUser(context, { displayName: 'Sara' })).rejects.toBe(other);
-  });
 });
 
-describe('UserService.linkIdentity', () => {
-  it('links the identity and registers it, in one transaction', async () => {
-    const calls: string[] = [];
-    const { service } = setup({
-      findUserById: () => Promise.resolve(userFixture()),
-      linkIdentity: () => {
-        calls.push('link');
-        return Promise.resolve(userFixture({ identityId: IDENTITY }));
-      },
-      registerIdentity: () => {
-        calls.push('register');
-        return Promise.resolve();
-      },
-    });
+describe('UserService.inviteUser', () => {
+  it('stores only the hash of the token it returns, bound to the user and tenant', async () => {
+    const insert = vi.fn().mockResolvedValue(undefined);
+    const { service, tokens } = setup(
+      { findUserById: () => Promise.resolve(userFixture()) },
+      {},
+      { insert },
+    );
 
-    await service.linkIdentity(context, ID_2, IDENTITY);
+    const issued = await service.inviteUser(context, ID_2);
 
-    expect(calls).toEqual(['link', 'register']);
+    const stored = insert.mock.calls[0]?.[1] as Record<string, unknown>;
+    expect(stored).toMatchObject({ tenantId: context.tenantId, userId: ID_2 });
+    expect(stored['tokenHash']).toBe(tokens.parse(issued.token).tokenHash);
+    expect(JSON.stringify(stored)).not.toContain(issued.token);
+    expect(issued.token.startsWith(`${context.tenantId}.`)).toBe(true);
   });
 
   it('reports an unknown user (path id) as not found', async () => {
-    const { service } = setup({ findUserById: () => Promise.resolve(undefined) });
-
-    await expect(service.linkIdentity(context, ID_2, IDENTITY)).rejects.toBeInstanceOf(
-      TenancyNotFoundError,
-    );
-  });
-
-  it('refuses a user that already has an identity (409) without registering', async () => {
-    const registerIdentity = vi.fn();
     const { service } = setup({
-      findUserById: () => Promise.resolve(userFixture({ identityId: IDENTITY })),
-      linkIdentity: () => Promise.resolve(undefined),
-      registerIdentity,
+      findUserById: () => Promise.resolve(undefined),
     });
 
-    await expect(service.linkIdentity(context, ID_2, IDENTITY)).rejects.toMatchObject({
+    await expect(service.inviteUser(context, ID_2)).rejects.toBeInstanceOf(TenancyNotFoundError);
+  });
+
+  it('refuses a user that already has an identity (409)', async () => {
+    const insert = vi.fn();
+    const { service } = setup(
+      {
+        findUserById: () => Promise.resolve(userFixture({ identityId: IDENTITY })),
+      },
+      {},
+      { insert },
+    );
+
+    await expect(service.inviteUser(context, ID_2)).rejects.toMatchObject({
+      rule: 'DUPLICATE',
+      status: HTTP_CONFLICT,
+    });
+    expect(insert).not.toHaveBeenCalled();
+  });
+});
+
+describe('UserService.acceptInvitation', () => {
+  const principal = createVerifiedPrincipal(IDENTITY);
+  const issued = new InvitationTokens().issue(context.tenantId);
+
+  it('consumes the token, links the verified subject and registers it, in that order, in one transaction', async () => {
+    const calls: string[] = [];
+    const { service, tenants } = setup(
+      {
+        linkIdentity: (_tx: unknown, userId: string, identity: string) => {
+          calls.push(`link:${userId}:${identity}`);
+          return Promise.resolve(userFixture({ identityId: identity }));
+        },
+        registerIdentity: (_tx: unknown, identity: string) => {
+          calls.push(`register:${identity}`);
+          return Promise.resolve();
+        },
+      },
+      {},
+      {
+        consume: (_tx: unknown, hash: string) => {
+          calls.push(`consume:${hash === issued.tokenHash ? 'ok' : 'wrong-hash'}`);
+          return Promise.resolve(ID_2);
+        },
+      },
+    );
+
+    await service.acceptInvitation(principal, issued.token);
+
+    expect(calls).toEqual(['consume:ok', `link:${ID_2}:${IDENTITY}`, `register:${IDENTITY}`]);
+    expect(tenants).toEqual([context.tenantId]);
+  });
+
+  it('takes the identity from the verified principal, never from the token or the user row', async () => {
+    const registerIdentity = vi.fn().mockResolvedValue(undefined);
+    const linkIdentity = vi.fn().mockResolvedValue(userFixture({ identityId: IDENTITY }));
+    const { service } = setup(
+      { linkIdentity, registerIdentity },
+      {},
+      { consume: () => Promise.resolve(ID_2) },
+    );
+
+    await service.acceptInvitation(createVerifiedPrincipal(IDENTITY.toUpperCase()), issued.token);
+
+    expect(linkIdentity).toHaveBeenCalledExactlyOnceWith(expect.anything(), ID_2, IDENTITY);
+    expect(registerIdentity).toHaveBeenCalledExactlyOnceWith(expect.anything(), IDENTITY);
+  });
+
+  it('refuses a used, expired or unknown token (nothing to consume) with one uniform 422 and links nothing', async () => {
+    const registerIdentity = vi.fn();
+    const linkIdentity = vi.fn();
+    const { service } = setup(
+      { registerIdentity, linkIdentity },
+      {},
+      { consume: () => Promise.resolve(undefined) },
+    );
+
+    await expect(service.acceptInvitation(principal, issued.token)).rejects.toMatchObject({
+      rule: 'INVITATION_INVALID',
+      status: HTTP_UNPROCESSABLE,
+    });
+    expect(linkIdentity).not.toHaveBeenCalled();
+    expect(registerIdentity).not.toHaveBeenCalled();
+  });
+
+  it.each(['', 'nope', `${context.tenantId}.short`])(
+    'refuses a malformed token %j the same way, without touching the database',
+    async (token) => {
+      const consume = vi.fn();
+      const { service, tenants } = setup({}, {}, { consume });
+
+      await expect(service.acceptInvitation(principal, token)).rejects.toMatchObject({
+        rule: 'INVITATION_INVALID',
+      });
+      expect(consume).not.toHaveBeenCalled();
+      expect(tenants).toEqual([]);
+    },
+  );
+
+  it("opens the transaction for the tenant named in the token, so another tenant's row stays invisible", async () => {
+    const other = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    const foreign = new InvitationTokens().issue(other);
+    const { service, tenants } = setup({}, {}, { consume: () => Promise.resolve(undefined) });
+
+    await service.acceptInvitation(principal, foreign.token).catch(() => undefined);
+
+    expect(tenants).toEqual([other]);
+  });
+
+  it('refuses an invited user that is already linked (409) and registers nothing', async () => {
+    const registerIdentity = vi.fn();
+    const { service } = setup(
+      { linkIdentity: () => Promise.resolve(undefined), registerIdentity },
+      {},
+      { consume: () => Promise.resolve(ID_2) },
+    );
+
+    await expect(service.acceptInvitation(principal, issued.token)).rejects.toMatchObject({
       rule: 'DUPLICATE',
       status: HTTP_CONFLICT,
     });
@@ -159,22 +265,17 @@ describe('UserService.linkIdentity', () => {
   });
 
   it('turns an identity already used by another user of the tenant into DUPLICATE (409)', async () => {
-    const { service } = setup({
-      findUserById: () => Promise.resolve(userFixture()),
-      linkIdentity: () => Promise.reject(uniqueViolation('users_tenant_id_identity_id_unique')),
-    });
+    const { service } = setup(
+      {
+        linkIdentity: () => Promise.reject(uniqueViolation('users_tenant_id_identity_id_unique')),
+      },
+      {},
+      { consume: () => Promise.resolve(ID_2) },
+    );
 
-    await expect(service.linkIdentity(context, ID_2, IDENTITY)).rejects.toMatchObject({
+    await expect(service.acceptInvitation(principal, issued.token)).rejects.toMatchObject({
       rule: 'DUPLICATE',
     });
-  });
-
-  it('rejects a malformed identity before touching the database', async () => {
-    const { service } = setup({});
-
-    await expect(service.linkIdentity(context, ID_2, 'nope')).rejects.toBeInstanceOf(
-      RequestValidationError,
-    );
   });
 });
 

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ctx,
   OTHER_PROJECT,
@@ -7,6 +7,7 @@ import {
   PROJECT,
   setupTree,
 } from '../../../test/support/tree-service-fixture.js';
+import { foreignKeyViolation, uniqueViolation } from '../../../test/support/tenancy-fakes.js';
 
 /** Depth of the unit in the five-level fixture site. */
 const UNIT_DEPTH = 4;
@@ -83,7 +84,7 @@ describe('location tree', () => {
     const foreign = await t.create(null, 'plot', 'P', OTHER_PROJECT);
 
     await expect(t.create(foreign.id, 'zone', 'Z1')).rejects.toMatchObject({
-      reason: 'PARENT_NOT_FOUND',
+      reason: 'REFERENCE_INVALID',
     });
   });
 
@@ -178,7 +179,7 @@ describe('location tree', () => {
       await expect(
         t.service.moveNode(ctx, zone.id, { newParentId: foreign.id }),
       ).rejects.toMatchObject({
-        reason: 'PARENT_NOT_FOUND',
+        reason: 'REFERENCE_INVALID',
       });
     });
 
@@ -288,6 +289,42 @@ describe('location tree', () => {
       await expect(t.service.getAncestors(ctx, randomUUID())).rejects.toMatchObject({
         reason: 'NODE_NOT_FOUND',
       });
+    });
+
+    it('reports an unknown project as 404 NOT_FOUND instead of an empty subtree', async () => {
+      await buildSite();
+
+      await expect(t.service.getSubtree(ctx, randomUUID(), '/P')).rejects.toMatchObject({
+        reason: 'PROJECT_NOT_FOUND',
+        status: 404,
+        code: 'NOT_FOUND',
+      });
+      await expect(t.service.getSubtree(ctx, PROJECT, '/NOPE')).resolves.toEqual([]);
+    });
+  });
+
+  describe('database integrity errors the checks normally prevent', () => {
+    it.each([
+      ['location_nodes_project_path_live_uq', 'DUPLICATE_SIBLING_CODE', 409],
+      ['location_nodes_project_fk', 'PROJECT_NOT_FOUND', 404],
+    ])('maps %s to %s (%i) by constraint name', async (constraint, reason, status) => {
+      const failure = constraint.endsWith('_fk')
+        ? foreignKeyViolation(constraint)
+        : uniqueViolation(constraint);
+      vi.spyOn(t.store, 'insert').mockRejectedValueOnce(failure);
+
+      await expect(t.create(null, 'plot', 'P')).rejects.toMatchObject({
+        reason,
+        status,
+        cause: failure,
+      });
+    });
+
+    it('lets a violation of any other constraint propagate untouched', async () => {
+      const other = uniqueViolation('location_nodes_pkey');
+      vi.spyOn(t.store, 'insert').mockRejectedValueOnce(other);
+
+      await expect(t.create(null, 'plot', 'P')).rejects.toBe(other);
     });
   });
 

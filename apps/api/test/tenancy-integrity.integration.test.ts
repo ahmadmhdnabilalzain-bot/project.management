@@ -6,7 +6,6 @@ import { UserRepository } from '../src/modules/tenancy/repositories/user.reposit
 import { OrganisationService } from '../src/modules/tenancy/services/organisation.service.js';
 import { ParticipantService } from '../src/modules/tenancy/services/participant.service.js';
 import { ProjectMemberService } from '../src/modules/tenancy/services/project-member.service.js';
-import { UserService } from '../src/modules/tenancy/services/user.service.js';
 import type { Database } from '../src/platform/database/database.js';
 import type { TenantTransaction } from '../src/platform/database/tenant-transaction.js';
 import { createBarrier, createGate, settlesWithin } from './support/races.js';
@@ -17,6 +16,7 @@ import {
   TENANT_A,
 } from './support/tenancy-database.js';
 import { createFakeLogger } from './support/tenancy-fakes.js';
+import { createLinkedUser, createUserService } from './support/user-linking.js';
 
 const HTTP_NOT_FOUND = 404;
 const HTTP_CONFLICT = 409;
@@ -52,7 +52,7 @@ const memberRepository = new ProjectMemberRepository();
 const organisationsOn = (db: Database, repository = organisationRepository) =>
   new OrganisationService(db, repository, logger);
 const usersOn = (db: Database) =>
-  new UserService(db, userRepository, organisationRepository, logger);
+  createUserService(db, logger, { users: userRepository, organisations: organisationRepository });
 const participantsOn = (db: Database, repository = participantRepository) =>
   new ParticipantService(db, repository, organisationRepository, logger);
 const membersOn = (db: Database) =>
@@ -224,18 +224,15 @@ describe('addMember cannot race a suspend', () => {
 describe('uniques ignore soft-deleted rows', () => {
   it('a soft-deleted user frees the login identity', async () => {
     const identity = 'd1d1d1d1-0000-4000-8000-000000000001';
-    const first = await usersOn(serial).createUser(contextA, {
-      displayName: unique('U'),
-      identityId: identity,
-    });
+    const first = await createLinkedUser(usersOn(serial), contextA, unique('U'), identity);
     await expect(
-      usersOn(serial).createUser(contextA, { displayName: unique('U'), identityId: identity }),
+      createLinkedUser(usersOn(serial), contextA, unique('U'), identity),
     ).rejects.toMatchObject({ rule: 'DUPLICATE' });
 
     await adminPool.query('update users set deleted_at = now() where id = $1', [first.id]);
 
     await expect(
-      usersOn(serial).createUser(contextA, { displayName: unique('U'), identityId: identity }),
+      createLinkedUser(usersOn(serial), contextA, unique('U'), identity),
     ).resolves.toBeDefined();
   });
 

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ctx,
   OTHER_PROJECT,
@@ -7,6 +7,7 @@ import {
   PROJECT,
   setupTree,
 } from '../../../test/support/tree-service-fixture.js';
+import { uniqueViolation } from '../../../test/support/tenancy-fakes.js';
 
 /** Depth of `/PRJ/3/3.2/3.2.1`. */
 const ACTIVITY_DEPTH = 3;
@@ -42,6 +43,17 @@ describe('wbs tree', () => {
       reason: 'NESTING_NOT_ALLOWED',
     });
     await expect(t.create(null, 'project', 'PRJ', OTHER_PROJECT)).resolves.toBeDefined();
+  });
+
+  it('maps a second live root caught by the database (wbs_nodes_project_root_live_uq) to ROOT_EXISTS (409)', async () => {
+    vi.spyOn(t.store, 'insert').mockRejectedValueOnce(
+      uniqueViolation('wbs_nodes_project_root_live_uq'),
+    );
+
+    await expect(t.create(null, 'project', 'PRJ')).rejects.toMatchObject({
+      reason: 'ROOT_EXISTS',
+      status: 409,
+    });
   });
 
   it('refuses an activity directly under the project, and a package under an activity', async () => {

@@ -162,7 +162,11 @@ describe('tenant isolation (row-level security) on both trees', () => {
     const [aNode] = await locations.getSubtree(ctxA, PROJECT_A1, '/Q');
     expect(aNode).toBeDefined();
 
-    expect(await locations.getSubtree(ctxB, PROJECT_A1, '/Q')).toEqual([]);
+    await expect(locations.getSubtree(ctxB, PROJECT_A1, '/Q')).rejects.toMatchObject({
+      reason: 'PROJECT_NOT_FOUND',
+      status: 404,
+      code: 'NOT_FOUND',
+    });
     await expect(locations.getAncestors(ctxB, aNode?.id ?? '')).rejects.toMatchObject({
       reason: 'NODE_NOT_FOUND',
     });
@@ -187,14 +191,14 @@ describe('tenant isolation (row-level security) on both trees', () => {
     await expect(
       create(locations, ctxA, PROJECT_A1, foreign.id, 'zone', 'Z'),
     ).rejects.toMatchObject({
-      reason: 'PARENT_NOT_FOUND',
+      reason: 'REFERENCE_INVALID',
     });
     await expect(
       locations.moveNode(ctxA, (await create(locations, ctxA, PROJECT_A1, null, 'zone', 'MV')).id, {
         newParentId: foreign.id,
       }),
     ).rejects.toMatchObject({
-      reason: 'PARENT_NOT_FOUND',
+      reason: 'REFERENCE_INVALID',
     });
   });
 });

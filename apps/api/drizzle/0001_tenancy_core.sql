@@ -8,7 +8,9 @@
 -- owned by the migrator, no RLS and NO grants to pm_app. The runtime role reaches
 -- it only through three SECURITY DEFINER functions with a pinned search_path;
 -- the two writers take the tenant from app.tenant_id, never from an argument.
--- Rollback/restore: drop functions tenants_for_identity, register_identity_tenant
+-- Also creates user_invitations: single-use invitation tokens (SHA-256 hash only) by which
+-- the holder of a login identity links it to a user; users.identity_id is a uuid.
+-- Rollback/restore: drop table user_invitations, then drop functions tenants_for_identity, register_identity_tenant
 -- and unregister_identity_tenant, then tables identity_tenant, project_member_roles,
 -- project_members, participants, memberships, organisations, users in that order,
 -- then drop constraint projects_tenant_id_id_unique; or restore the pre-migration backup.
@@ -120,7 +122,7 @@ ALTER TABLE "project_members" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "users" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"tenant_id" uuid NOT NULL,
-	"identity_id" text,
+	"identity_id" uuid,
 	"display_name" text NOT NULL,
 	"locale" text DEFAULT 'en' NOT NULL,
 	"mobile" text,
@@ -131,13 +133,27 @@ CREATE TABLE "users" (
 	"deleted_at" timestamp with time zone,
 	CONSTRAINT "users_tenant_id_id_unique" UNIQUE("tenant_id","id"),
 	CONSTRAINT "users_display_name_not_blank" CHECK (length(btrim("users"."display_name")) > 0),
-	CONSTRAINT "users_identity_id_not_blank" CHECK ("users"."identity_id" is null or length(btrim("users"."identity_id")) > 0),
 	CONSTRAINT "users_locale_valid" CHECK ("users"."locale" in ('en', 'ar')),
 	CONSTRAINT "users_mfa_status_valid" CHECK ("users"."mfa_status" in ('not_enrolled', 'enrolled')),
 	CONSTRAINT "users_version_positive" CHECK ("users"."version" >= 1)
 );
 --> statement-breakpoint
 ALTER TABLE "users" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "user_invitations" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"user_id" uuid NOT NULL,
+	"token_hash" text NOT NULL,
+	"expires_at" timestamp with time zone NOT NULL,
+	"used_at" timestamp with time zone,
+	"created_by" uuid,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "user_invitations_token_hash_unique" UNIQUE("token_hash"),
+	CONSTRAINT "user_invitations_token_hash_valid" CHECK ("user_invitations"."token_hash" ~ '^[0-9a-f]{64}$'),
+	CONSTRAINT "user_invitations_expiry_after_creation" CHECK ("user_invitations"."expires_at" > "user_invitations"."created_at")
+);
+--> statement-breakpoint
+ALTER TABLE "user_invitations" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "memberships" ADD CONSTRAINT "memberships_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "memberships" ADD CONSTRAINT "memberships_user_fk" FOREIGN KEY ("tenant_id","user_id") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "memberships" ADD CONSTRAINT "memberships_organisation_fk" FOREIGN KEY ("tenant_id","organisation_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
@@ -162,6 +178,9 @@ ALTER TABLE "project_members" ADD CONSTRAINT "project_members_user_fk" FOREIGN K
 ALTER TABLE "project_members" ADD CONSTRAINT "project_members_created_by_fk" FOREIGN KEY ("tenant_id","created_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "project_members" ADD CONSTRAINT "project_members_updated_by_fk" FOREIGN KEY ("tenant_id","updated_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "users" ADD CONSTRAINT "users_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "user_invitations" ADD CONSTRAINT "user_invitations_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "user_invitations" ADD CONSTRAINT "user_invitations_user_fk" FOREIGN KEY ("tenant_id","user_id") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "user_invitations" ADD CONSTRAINT "user_invitations_created_by_fk" FOREIGN KEY ("tenant_id","created_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "memberships_tenant_id_idx" ON "memberships" USING btree ("tenant_id");--> statement-breakpoint
 CREATE INDEX "memberships_organisation_idx" ON "memberships" USING btree ("tenant_id","organisation_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "memberships_user_organisation_unique" ON "memberships" USING btree ("tenant_id","user_id","organisation_id") WHERE "memberships"."deleted_at" is null;--> statement-breakpoint
@@ -179,12 +198,15 @@ CREATE INDEX "project_members_participant_idx" ON "project_members" USING btree 
 CREATE UNIQUE INDEX "project_members_project_user_unique" ON "project_members" USING btree ("tenant_id","project_id","user_id") WHERE "project_members"."deleted_at" is null;--> statement-breakpoint
 CREATE INDEX "users_tenant_id_idx" ON "users" USING btree ("tenant_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "users_tenant_id_identity_id_unique" ON "users" USING btree ("tenant_id","identity_id") WHERE "users"."deleted_at" is null;--> statement-breakpoint
+CREATE INDEX "user_invitations_tenant_id_idx" ON "user_invitations" USING btree ("tenant_id");--> statement-breakpoint
+CREATE INDEX "user_invitations_user_idx" ON "user_invitations" USING btree ("tenant_id","user_id");--> statement-breakpoint
 CREATE POLICY "tenant_isolation" ON "memberships" AS PERMISSIVE FOR ALL TO public USING ("memberships"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK ("memberships"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "tenant_isolation" ON "organisations" AS PERMISSIVE FOR ALL TO public USING ("organisations"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK ("organisations"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "tenant_isolation" ON "participants" AS PERMISSIVE FOR ALL TO public USING ("participants"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK ("participants"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "tenant_isolation" ON "project_member_roles" AS PERMISSIVE FOR ALL TO public USING ("project_member_roles"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK ("project_member_roles"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "tenant_isolation" ON "project_members" AS PERMISSIVE FOR ALL TO public USING ("project_members"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK ("project_members"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "tenant_isolation" ON "users" AS PERMISSIVE FOR ALL TO public USING ("users"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK ("users"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid);
+CREATE POLICY "tenant_isolation" ON "users" AS PERMISSIVE FOR ALL TO public USING ("users"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK ("users"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "user_invitations" AS PERMISSIVE FOR ALL TO public USING ("user_invitations"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK ("user_invitations"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid);
 --> statement-breakpoint
 ALTER TABLE "memberships" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "organisations" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -192,12 +214,14 @@ ALTER TABLE "participants" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "project_member_roles" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "project_members" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "users" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "user_invitations" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "memberships" TO "pm_app";--> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "organisations" TO "pm_app";--> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "participants" TO "pm_app";--> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "project_member_roles" TO "pm_app";--> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "project_members" TO "pm_app";--> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "users" TO "pm_app";--> statement-breakpoint
+GRANT SELECT, INSERT, UPDATE, DELETE ON "user_invitations" TO "pm_app";--> statement-breakpoint
 CREATE TABLE "identity_tenant" (
 	"identity_id" uuid NOT NULL,
 	"tenant_id" uuid NOT NULL,
@@ -221,7 +245,7 @@ BEGIN
 	END IF;
 	IF NOT EXISTS (
 		SELECT 1 FROM public.users
-		WHERE tenant_id = v_tenant AND identity_id = p_identity_id::text AND deleted_at IS NULL
+		WHERE tenant_id = v_tenant AND identity_id = p_identity_id AND deleted_at IS NULL
 	) THEN
 		RAISE EXCEPTION 'no live user of this tenant holds that identity' USING ERRCODE = '23503';
 	END IF;
@@ -242,7 +266,7 @@ BEGIN
 	WHERE it.identity_id = p_identity_id AND it.tenant_id = v_tenant
 	AND NOT EXISTS (
 		SELECT 1 FROM public.users u
-		WHERE u.tenant_id = v_tenant AND u.identity_id = p_identity_id::text AND u.deleted_at IS NULL
+		WHERE u.tenant_id = v_tenant AND u.identity_id = p_identity_id AND u.deleted_at IS NULL
 	);
 END;
 $$;--> statement-breakpoint

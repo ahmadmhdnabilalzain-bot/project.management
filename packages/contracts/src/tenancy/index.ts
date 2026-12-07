@@ -145,11 +145,6 @@ export type Organisation = z.infer<typeof organisationSchema>;
 
 export const createUserSchema = z
   .object({
-    /** The login subject (Keycloak `sub`, a UUID). Stored lower-case so the global login index matches it. */
-    identityId: idSchema
-      .transform((value) => value.toLowerCase())
-      .nullable()
-      .default(null),
     displayName: nonBlank,
     locale: localeSchema.default('en'),
     mobile: nonBlank.nullable().default(null),
@@ -157,10 +152,25 @@ export const createUserSchema = z
   .strict();
 export type CreateUserInput = z.input<typeof createUserSchema>;
 
-/** A login identity on its own (first sign-in linking, tenant lookup). */
+/**
+ * A login identity on its own, for the sign-in tenant lookup. Stored lower-case
+ * so the global login index matches it. Never accepted from a request body to
+ * create or link a user: an identity is linked only by its holder, through an
+ * invitation (see `acceptInvitation` in the tenancy module).
+ */
 export const linkIdentitySchema = z
   .object({ identityId: idSchema.transform((value) => value.toLowerCase()) })
   .strict();
+
+/**
+ * The invitation token: the tenant id (so the redeemer's transaction can be
+ * scoped before any row is readable), a dot, and 32 random bytes as base64url.
+ * Only the SHA-256 of the secret part is stored.
+ */
+export const INVITATION_TOKEN_PATTERN = /^[0-9a-f-]{36}\.[A-Za-z0-9_-]{43}$/;
+export const invitationTokenSchema = z
+  .string()
+  .regex(INVITATION_TOKEN_PATTERN, 'Invalid invitation token');
 
 export const userSchema = z.object({
   id: idSchema,

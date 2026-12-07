@@ -1,7 +1,7 @@
 import type { Organisation, Participant, ProjectMember, User } from '@pm/contracts';
 import type { PinoLogger } from 'nestjs-pino';
 import { type Mock, vi } from 'vitest';
-import type { RequestContext } from '../../src/modules/tenancy/domain/request-context.js';
+import type { ActorContext } from '../../src/modules/tenancy/domain/actor-context.js';
 import type { Database } from '../../src/platform/database/database.js';
 import type { TenantTransaction } from '../../src/platform/database/tenant-transaction.js';
 import { createStub } from './create-stub.js';
@@ -13,7 +13,7 @@ export const ID_2 = '22222222-2222-4222-8222-222222222222';
 export const ID_3 = '33333333-3333-4333-8333-333333333333';
 export const ID_4 = '44444444-4444-4444-8444-444444444444';
 
-export const context: RequestContext = { tenantId: TENANT, actorUserId: ACTOR };
+export const context: ActorContext = { tenantId: TENANT, actorUserId: ACTOR };
 
 /** A Database whose `withTenant` runs `fn` with a stub transaction and records the tenant it was given. */
 export function createFakeDatabase() {

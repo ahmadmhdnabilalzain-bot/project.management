@@ -12,9 +12,10 @@ import {
 import type { PinoLogger } from 'nestjs-pino';
 import type { ZodType } from 'zod';
 import type { Database } from '../../platform/database/database.js';
+import { isForeignKeyViolation, isUniqueViolation } from '../../platform/database/pg-errors.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { ProjectStructureError, STRUCTURE_ERROR_REASONS } from './project-structure.errors.js';
-import type { RequestContext } from './project-structure.types.js';
+import type { ActorContext } from './project-structure.types.js';
 import type { NodeRecord, TreeStore } from './tree.repository.js';
 import {
   ancestorPaths,
@@ -25,6 +26,8 @@ import {
   planRelocation,
   type Relocation,
 } from './tree-rules.js';
+
+const TABLE_NAME_BY_KIND = { wbs: 'wbs_nodes', location: 'location_nodes' } as const;
 
 /**
  * One per-project tree (WBS or LBS): create, move, rename, archive and read
@@ -42,7 +45,7 @@ export class TreeService {
   ) {}
 
   async createNode(
-    ctx: RequestContext,
+    ctx: ActorContext,
     projectId: string,
     input: CreateNodeInput,
   ): Promise<StructureNode> {
@@ -55,7 +58,7 @@ export class TreeService {
     }
     assertNodeType(this.kind, data.nodeType);
 
-    const node = await this.database.withTenant(ctx.tenantId, async (tx) => {
+    const node = await this.inTenantTransaction(ctx, async (tx) => {
       await this.lockProject(tx, projectId);
       const parent = await this.loadParent(tx, projectId, data.parentId);
       assertNestingAllowed(this.kind, parent, data.nodeType);
@@ -99,11 +102,7 @@ export class TreeService {
   }
 
   /** Moves a node and its whole subtree under `newParentId` (null = to the root level). */
-  async moveNode(
-    ctx: RequestContext,
-    nodeId: string,
-    input: MoveNodeInput,
-  ): Promise<StructureNode> {
+  async moveNode(ctx: ActorContext, nodeId: string, input: MoveNodeInput): Promise<StructureNode> {
     const data = this.parse(moveNodeInputSchema, input);
     return this.relocate(ctx, nodeId, 'moved', (node) => ({
       newParentId: data.newParentId,
@@ -116,7 +115,7 @@ export class TreeService {
 
   /** Changes names and/or the code. A code change rewrites the path of the node and its subtree. */
   async renameNode(
-    ctx: RequestContext,
+    ctx: ActorContext,
     nodeId: string,
     input: RenameNodeInput,
   ): Promise<StructureNode> {
@@ -137,7 +136,7 @@ export class TreeService {
    * it, because archiving removes nothing; the modules that own those records
    * decide how to show an archived place or work item.
    */
-  async archiveNode(ctx: RequestContext, nodeId: string): Promise<void> {
+  async archiveNode(ctx: ActorContext, nodeId: string): Promise<void> {
     const archived = await this.database.withTenant(ctx.tenantId, async (tx) => {
       const found = await this.requireNode(tx, nodeId);
       await this.lockProject(tx, found.projectId);
@@ -164,29 +163,31 @@ export class TreeService {
   }
 
   /** The node at `path` and every live node below it (the location scope of a policy grant). */
-  async getSubtree(ctx: RequestContext, projectId: string, path: string): Promise<StructureNode[]> {
+  async getSubtree(ctx: ActorContext, projectId: string, path: string): Promise<StructureNode[]> {
     const valid = this.parse(nodePathSchema, path);
-    return this.database.withTenant(ctx.tenantId, (tx) =>
-      this.store.findSubtree(tx, projectId, valid),
-    );
+    return this.database.withTenant(ctx.tenantId, async (tx) => {
+      // A project that does not exist, or that row-level security hides, is a 404, not an empty tree.
+      await this.requireProject(tx, projectId);
+      return this.store.findSubtree(tx, projectId, valid);
+    });
   }
 
   /** Ancestors of a node, root first, excluding the node itself. */
-  async getAncestors(ctx: RequestContext, nodeId: string): Promise<StructureNode[]> {
+  async getAncestors(ctx: ActorContext, nodeId: string): Promise<StructureNode[]> {
     return this.database.withTenant(ctx.tenantId, async (tx) => {
       const node = await this.requireNode(tx, nodeId);
       return this.store.findByPaths(tx, node.projectId, ancestorPaths(node.path));
     });
   }
 
-  async listChildren(ctx: RequestContext, nodeId: string): Promise<StructureNode[]> {
+  async listChildren(ctx: ActorContext, nodeId: string): Promise<StructureNode[]> {
     return this.database.withTenant(ctx.tenantId, async (tx) => {
       const node = await this.requireNode(tx, nodeId);
       return this.store.findChildren(tx, node.id);
     });
   }
 
-  async listRoots(ctx: RequestContext, projectId: string): Promise<StructureNode[]> {
+  async listRoots(ctx: ActorContext, projectId: string): Promise<StructureNode[]> {
     return this.database.withTenant(ctx.tenantId, async (tx) => {
       await this.requireProject(tx, projectId);
       return this.store.findRoots(tx, projectId);
@@ -195,7 +196,7 @@ export class TreeService {
 
   /** Shared by move and rename: both change where (or under which code) a node sits. */
   private async relocate(
-    ctx: RequestContext,
+    ctx: ActorContext,
     nodeId: string,
     verb: 'moved' | 'renamed',
     desired: (node: NodeRecord) => {
@@ -206,7 +207,7 @@ export class TreeService {
       sortOrder: number;
     },
   ): Promise<StructureNode> {
-    const result = await this.database.withTenant(ctx.tenantId, async (tx) => {
+    const result = await this.inTenantTransaction(ctx, async (tx) => {
       const found = await this.requireNode(tx, nodeId);
       await this.lockProject(tx, found.projectId);
       const node = await this.requireNode(tx, nodeId);
@@ -215,12 +216,6 @@ export class TreeService {
       const newParent = await this.loadParent(tx, node.projectId, wanted.newParentId);
       assertNoCycle(node, newParent);
       assertNestingAllowed(this.kind, newParent, node.nodeType);
-      if (newParent === null && this.kind === 'wbs' && node.parentId !== null) {
-        throw new ProjectStructureError(
-          STRUCTURE_ERROR_REASONS.nestingNotAllowed,
-          'A WBS node cannot become a root: the project has exactly one root.',
-        );
-      }
 
       const deepest = await this.store.deepestDepthInSubtree(tx, node);
       const relocation = planRelocation(node, newParent, wanted.code, deepest);
@@ -258,7 +253,7 @@ export class TreeService {
 
   private async shiftSubtree(
     tx: TenantTransaction,
-    ctx: RequestContext,
+    ctx: ActorContext,
     node: NodeRecord,
     relocation: Relocation,
   ): Promise<void> {
@@ -269,6 +264,46 @@ export class TreeService {
       depthDelta: relocation.depthDelta,
       actorUserId: ctx.actorUserId,
     });
+  }
+
+  /**
+   * Runs a write in the tenant transaction and turns the database's own
+   * integrity errors, which the service's checks normally catch first, into the
+   * same domain errors: a same-path sibling or a second WBS root that slipped
+   * past the checks (409), and a project that vanished or was never the
+   * tenant's (404). Matched by constraint name, so unrelated failures propagate.
+   */
+  private async inTenantTransaction<T>(
+    ctx: ActorContext,
+    work: (tx: TenantTransaction) => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await this.database.withTenant(ctx.tenantId, work);
+    } catch (error) {
+      const table = TABLE_NAME_BY_KIND[this.kind];
+      if (isUniqueViolation(error, `${table}_project_path_live_uq`)) {
+        throw new ProjectStructureError(
+          STRUCTURE_ERROR_REASONS.duplicateCode,
+          'A sibling with this code already exists.',
+          { cause: error },
+        );
+      }
+      if (this.kind === 'wbs' && isUniqueViolation(error, `${table}_project_root_live_uq`)) {
+        throw new ProjectStructureError(
+          STRUCTURE_ERROR_REASONS.rootExists,
+          'The project already has a WBS root.',
+          { cause: error },
+        );
+      }
+      if (isForeignKeyViolation(error, [`${table}_project_fk`])) {
+        throw new ProjectStructureError(
+          STRUCTURE_ERROR_REASONS.projectNotFound,
+          'Project not found.',
+          { cause: error },
+        );
+      }
+      throw error;
+    }
   }
 
   private async lockProject(tx: TenantTransaction, projectId: string): Promise<void> {
@@ -305,7 +340,7 @@ export class TreeService {
     const parent = await this.store.findById(tx, parentId);
     if (parent?.projectId !== projectId) {
       throw new ProjectStructureError(
-        STRUCTURE_ERROR_REASONS.parentNotFound,
+        STRUCTURE_ERROR_REASONS.referenceInvalid,
         'The parent node does not exist in this project.',
       );
     }

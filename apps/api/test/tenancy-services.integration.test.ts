@@ -6,7 +6,6 @@ import { UserRepository } from '../src/modules/tenancy/repositories/user.reposit
 import { OrganisationService } from '../src/modules/tenancy/services/organisation.service.js';
 import { ParticipantService } from '../src/modules/tenancy/services/participant.service.js';
 import { ProjectMemberService } from '../src/modules/tenancy/services/project-member.service.js';
-import { UserService } from '../src/modules/tenancy/services/user.service.js';
 import type { Database } from '../src/platform/database/database.js';
 import {
   A,
@@ -18,6 +17,7 @@ import {
   TENANT_B,
 } from './support/tenancy-database.js';
 import { createFakeLogger } from './support/tenancy-fakes.js';
+import { createLinkedUser, createUserService } from './support/user-linking.js';
 
 const SECOND_VERSION = 2;
 
@@ -149,7 +149,10 @@ describe('tenancy services against the real database', () => {
   const organisationsService = () =>
     new OrganisationService(database, organisationRepository, logger);
   const usersService = () =>
-    new UserService(database, userRepository, organisationRepository, logger);
+    createUserService(database, logger, {
+      users: userRepository,
+      organisations: organisationRepository,
+    });
   const participantsService = () =>
     new ParticipantService(database, participantRepository, organisationRepository, logger);
   const membersService = () =>
@@ -210,10 +213,12 @@ describe('tenancy services against the real database', () => {
       legalNameEn: 'Sub Works LLC',
       partyTypes: ['subcontractor'],
     });
-    const person = await users.createUser(contextA, {
-      displayName: 'Omar',
-      identityId: 'c1c1c1c1-0000-4000-8000-0000000000aa',
-    });
+    const person = await createLinkedUser(
+      users,
+      contextA,
+      'Omar',
+      'c1c1c1c1-0000-4000-8000-0000000000aa',
+    );
     await users.addMembership(contextA, {
       userId: person.id,
       organisationId: organisation.id,

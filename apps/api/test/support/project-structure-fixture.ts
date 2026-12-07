@@ -1,6 +1,6 @@
 import { TreeRepository } from '../../src/modules/project-structure/tree.repository.js';
 import { TreeService } from '../../src/modules/project-structure/tree.service.js';
-import type { RequestContext } from '../../src/modules/project-structure/project-structure.types.js';
+import type { ActorContext } from '../../src/modules/project-structure/project-structure.types.js';
 import type { Database } from '../../src/platform/database/database.js';
 import { type MigratedPostgres, startMigratedPostgres } from './migrated-postgres.js';
 
@@ -11,8 +11,8 @@ export const PROJECT_A2 = 'a2a2a2a2-a2a2-4a2a-8a2a-a2a2a2a2a2a2';
 export const PROJECT_B1 = 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1';
 export const ACTOR = '99999999-9999-4999-8999-999999999999';
 
-export const ctxA: RequestContext = { tenantId: TENANT_A, actorUserId: ACTOR };
-export const ctxB: RequestContext = { tenantId: TENANT_B, actorUserId: ACTOR };
+export const ctxA: ActorContext = { tenantId: TENANT_A, actorUserId: ACTOR };
+export const ctxB: ActorContext = { tenantId: TENANT_B, actorUserId: ACTOR };
 
 const quietLogger = { info: () => undefined };
 
@@ -56,7 +56,7 @@ export async function provisionProjectStructureFixture(): Promise<ProjectStructu
 
 export const createNode = (
   service: TreeService,
-  ctx: RequestContext,
+  ctx: ActorContext,
   project: string,
   parentId: string | null,
   nodeType: string,

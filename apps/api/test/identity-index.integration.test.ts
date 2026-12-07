@@ -1,10 +1,13 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { OrganisationRepository } from '../src/modules/tenancy/repositories/organisation.repository.js';
-import { UserRepository } from '../src/modules/tenancy/repositories/user.repository.js';
-import { UserService } from '../src/modules/tenancy/services/user.service.js';
+import { createVerifiedPrincipal } from '../src/platform/auth/verified-principal.js';
 import type { Database } from '../src/platform/database/database.js';
-import { findRlsViolations, RLS_ALLOWLIST } from './support/rls-fitness.js';
+import {
+  findRlsViolations,
+  RLS_ALLOWLIST,
+  RLS_TENANT_COLUMNS,
+  REVIEWED_RLS_OPTIONS,
+} from './support/rls-fitness.js';
 import {
   A,
   failureMessage,
@@ -15,6 +18,7 @@ import {
   TENANT_B,
 } from './support/tenancy-database.js';
 import { createFakeLogger } from './support/tenancy-fakes.js';
+import { createLinkedUser, createUserService } from './support/user-linking.js';
 
 const NEW_IDENTITY = 'e1e1e1e1-0000-4000-8000-000000000001';
 const SHARED_IDENTITY = 'e2e2e2e2-0000-4000-8000-000000000002';
@@ -38,13 +42,7 @@ afterAll(async () => {
   await fixture.stop();
 });
 
-const users = () =>
-  new UserService(
-    database,
-    new UserRepository(),
-    new OrganisationRepository(),
-    createFakeLogger().logger,
-  );
+const users = () => createUserService(database, createFakeLogger().logger);
 const contextA = { tenantId: TENANT_A, actorUserId: A.user };
 const contextB = { tenantId: TENANT_B, actorUserId: null };
 
@@ -149,15 +147,15 @@ describe('registration uses the transaction tenant', () => {
     expect(await tenantsOf(IDENTITIES['A'] ?? '')).toEqual([TENANT_A]);
   });
 
-  it('creating a user with an identity registers the identity under that tenant only', async () => {
-    await users().createUser(contextA, { displayName: 'Nour', identityId: NEW_IDENTITY });
+  it('accepting an invitation registers the identity under that tenant only', async () => {
+    await createLinkedUser(users(), contextA, 'Nour', NEW_IDENTITY);
 
     expect(await tenantsOf(NEW_IDENTITY)).toEqual([TENANT_A]);
   });
 
   it('the same login in two tenants is indexed under both', async () => {
-    await users().createUser(contextA, { displayName: 'Rami', identityId: SHARED_IDENTITY });
-    await users().createUser(contextB, { displayName: 'Rami', identityId: SHARED_IDENTITY });
+    await createLinkedUser(users(), contextA, 'Rami', SHARED_IDENTITY);
+    await createLinkedUser(users(), contextB, 'Rami', SHARED_IDENTITY);
 
     expect(await tenantsOf(SHARED_IDENTITY)).toEqual([TENANT_A, TENANT_B].sort());
   });
@@ -177,16 +175,17 @@ describe('tenants_for_identity', () => {
   });
 });
 
-describe('first sign-in linking and user removal keep the index in step', () => {
+describe('invitation acceptance and user removal keep the index in step', () => {
   const LINKED = 'e4e4e4e4-0000-4000-8000-000000000004';
 
-  it('links on first sign-in, refuses a second link, and unregisters on removal', async () => {
+  it('links on acceptance, refuses a second invitation for a linked user, and unregisters on removal', async () => {
     const user = await users().createUser(contextB, { displayName: 'Dana' });
     expect(await tenantsOf(LINKED)).toEqual([]);
 
-    await users().linkIdentity(contextB, user.id, LINKED);
+    const { token } = await users().inviteUser(contextB, user.id);
+    await users().acceptInvitation(createVerifiedPrincipal(LINKED), token);
     expect(await tenantsOf(LINKED)).toEqual([TENANT_B]);
-    await expect(users().linkIdentity(contextB, user.id, LINKED)).rejects.toMatchObject({
+    await expect(users().inviteUser(contextB, user.id)).rejects.toMatchObject({
       rule: 'DUPLICATE',
     });
 
@@ -215,12 +214,20 @@ describe('first sign-in linking and user removal keep the index in step', () => 
     expect(await tenantsOf(SHARED_IDENTITY)).toEqual([TENANT_B]);
   });
 
-  it('a failed link rolls the index back with it (same transaction)', async () => {
+  it('a failed link rolls the index and the invitation back with it (same transaction)', async () => {
     const user = await users().createUser(contextA, { displayName: 'Faris' });
+    const { token } = await users().inviteUser(contextA, user.id);
     // Another live user of tenant A already holds this identity, so the link is refused.
-    await expect(users().linkIdentity(contextA, user.id, NEW_IDENTITY)).rejects.toMatchObject({
+    await expect(
+      users().acceptInvitation(createVerifiedPrincipal(NEW_IDENTITY), token),
+    ).rejects.toMatchObject({
       rule: 'DUPLICATE',
     });
+    const invitation = await adminPool.query<{ used_at: Date | null }>(
+      'select used_at from user_invitations where user_id = $1',
+      [user.id],
+    );
+    expect(invitation.rows[0]?.used_at).toBeNull();
 
     expect(await tenantsOf(NEW_IDENTITY)).toEqual([TENANT_A]);
     const row = await adminPool.query<{ identity_id: string | null }>(
@@ -233,13 +240,13 @@ describe('first sign-in linking and user removal keep the index in step', () => 
 
 describe('RLS fitness allow-list', () => {
   it('flags the global table without the allow-list entry', async () => {
-    const violations = await findRlsViolations(adminPool);
+    const violations = await findRlsViolations(adminPool, { tenantColumns: RLS_TENANT_COLUMNS });
 
     expect(violations.map((violation) => violation.table)).toEqual(['public.identity_tenant']);
   });
 
   it('is green with the reviewed allow-list, whose entry cites ADR-0005 Amendment 1', async () => {
-    expect(await findRlsViolations(adminPool, { allowlist: RLS_ALLOWLIST })).toEqual([]);
+    expect(await findRlsViolations(adminPool, REVIEWED_RLS_OPTIONS)).toEqual([]);
     expect(RLS_ALLOWLIST['public.identity_tenant']).toContain('ADR-0005 Amendment 1');
   });
 

@@ -6,10 +6,11 @@ import {
   participants,
   projectMemberRoles,
   projectMembers,
+  userInvitations,
   users,
 } from '../src/platform/database/schema/index.js';
 import type { Database } from '../src/platform/database/database.js';
-import { findRlsViolations, RLS_ALLOWLIST } from './support/rls-fitness.js';
+import { findRlsViolations, REVIEWED_RLS_OPTIONS } from './support/rls-fitness.js';
 import {
   A,
   B,
@@ -20,6 +21,9 @@ import {
   TENANT_A,
   TENANT_B,
 } from './support/tenancy-database.js';
+
+const HASH_HEX_LENGTH = 64;
+const INVITATION_TTL_MS = 24 * 60 * 60 * 1000;
 
 let fixture: TenancyDatabase;
 let database: Database;
@@ -58,7 +62,7 @@ describe('migration 0001_tenancy_core', () => {
   });
 
   it('keeps the RLS fitness function green for the new tables', async () => {
-    expect(await findRlsViolations(adminPool, { allowlist: RLS_ALLOWLIST })).toEqual([]);
+    expect(await findRlsViolations(adminPool, REVIEWED_RLS_OPTIONS)).toEqual([]);
   });
 
   it.each(TABLES)('%s: the runtime role holds only data privileges', async (table) => {
@@ -175,6 +179,16 @@ describe('inserting with a mismatched tenant_id is refused', () => {
           roleKey: 'smuggler',
         }),
     ],
+    [
+      'user_invitations',
+      (tx) =>
+        tx.insert(userInvitations).values({
+          tenantId: TENANT_B,
+          userId: A.otherUser,
+          tokenHash: 'f'.repeat(HASH_HEX_LENGTH),
+          expiresAt: new Date(Date.now() + INVITATION_TTL_MS),
+        }),
+    ],
   ];
 
   it.each(attempts)('%s', async (_table, insert) => {
@@ -187,6 +201,10 @@ describe('inserting with a mismatched tenant_id is refused', () => {
 describe('cross-tenant references are impossible even for the table owner', () => {
   // Superuser inserts bypass RLS, so these prove the composite (tenant_id, id) foreign keys alone.
   it.each([
+    [
+      'an invitation pointing at another tenant user',
+      `insert into user_invitations (tenant_id, user_id, token_hash, expires_at) values ('${TENANT_A}', '${B.user}', '${'e'.repeat(HASH_HEX_LENGTH)}', now() + interval '1 day')`,
+    ],
     [
       'a membership pointing at another tenant user',
       `insert into memberships (tenant_id, user_id, organisation_id) values ('${TENANT_A}', '${B.user}', '${A.organisation}')`,

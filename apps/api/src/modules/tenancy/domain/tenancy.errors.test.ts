@@ -20,6 +20,7 @@ describe('TenancyRuleError', () => {
     [TENANCY_RULES.parentCycle, 'VALIDATION_FAILED', HTTP_UNPROCESSABLE],
     [TENANCY_RULES.notInOrganisation, 'VALIDATION_FAILED', HTTP_UNPROCESSABLE],
     [TENANCY_RULES.partyTypeNotAllowed, 'VALIDATION_FAILED', HTTP_UNPROCESSABLE],
+    [TENANCY_RULES.invitationInvalid, 'VALIDATION_FAILED', HTTP_UNPROCESSABLE],
   ])('%s maps to %s with status %i and keeps its rule', (rule, code, status) => {
     const error = new TenancyRuleError(rule, 'refused');
 

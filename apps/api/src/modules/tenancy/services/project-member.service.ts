@@ -7,7 +7,7 @@ import {
 } from '@pm/contracts';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { Database } from '../../../platform/database/database.js';
-import type { RequestContext } from '../domain/request-context.js';
+import type { ActorContext } from '../domain/actor-context.js';
 import {
   referenceInvalid,
   TENANCY_RULES,
@@ -15,7 +15,7 @@ import {
   TenancyRuleError,
 } from '../domain/tenancy.errors.js';
 import { ParticipantRepository } from '../repositories/participant.repository.js';
-import { isForeignKeyViolation, isUniqueViolation } from '../repositories/pg-errors.js';
+import { isForeignKeyViolation, isUniqueViolation } from '../../../platform/database/pg-errors.js';
 import { ProjectMemberRepository } from '../repositories/project-member.repository.js';
 import { UserRepository } from '../repositories/user.repository.js';
 import { parseInput } from './parse-input.js';
@@ -47,7 +47,7 @@ export class ProjectMemberService {
    * membership are read `FOR SHARE`, so a concurrent suspend, removal or
    * deactivation cannot slip in between the checks and the insert.
    */
-  async addMember(context: RequestContext, input: unknown): Promise<ProjectMember> {
+  async addMember(context: ActorContext, input: unknown): Promise<ProjectMember> {
     const fields = parseInput(addProjectMemberSchema, input);
     try {
       const created = await this.database.withTenant(context.tenantId, async (tx) => {
@@ -107,7 +107,7 @@ export class ProjectMemberService {
     }
   }
 
-  listMembers(context: RequestContext, projectId: string): Promise<ProjectMember[]> {
+  listMembers(context: ActorContext, projectId: string): Promise<ProjectMember[]> {
     return this.database.withTenant(context.tenantId, (tx) =>
       this.members.listMembersByProject(tx, projectId),
     );
@@ -118,7 +118,7 @@ export class ProjectMemberService {
    * checked for shape only. The member id comes from the body (unknown: 422),
    * its participant must be active (409), and a member holds a role key once (409).
    */
-  async assignRole(context: RequestContext, input: unknown): Promise<RoleAssignment> {
+  async assignRole(context: ActorContext, input: unknown): Promise<RoleAssignment> {
     const fields = parseInput(assignRoleSchema, input);
     const created = await this.database
       .withTenant(context.tenantId, async (tx) => {
@@ -161,7 +161,7 @@ export class ProjectMemberService {
     return created;
   }
 
-  async listRoles(context: RequestContext, projectMemberId: string): Promise<RoleAssignment[]> {
+  async listRoles(context: ActorContext, projectMemberId: string): Promise<RoleAssignment[]> {
     return this.database.withTenant(context.tenantId, async (tx) => {
       if ((await this.members.findMemberById(tx, projectMemberId)) === undefined) {
         throw new TenancyNotFoundError('Project member');

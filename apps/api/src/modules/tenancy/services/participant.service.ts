@@ -7,7 +7,7 @@ import {
 } from '@pm/contracts';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { Database } from '../../../platform/database/database.js';
-import type { RequestContext } from '../domain/request-context.js';
+import type { ActorContext } from '../domain/actor-context.js';
 import {
   referenceInvalid,
   TENANCY_RULES,
@@ -15,7 +15,7 @@ import {
   TenancyRuleError,
 } from '../domain/tenancy.errors.js';
 import { OrganisationRepository } from '../repositories/organisation.repository.js';
-import { isForeignKeyViolation, isUniqueViolation } from '../repositories/pg-errors.js';
+import { isForeignKeyViolation, isUniqueViolation } from '../../../platform/database/pg-errors.js';
 import { ParticipantRepository } from '../repositories/participant.repository.js';
 import { parseInput } from './parse-input.js';
 
@@ -42,7 +42,7 @@ export class ParticipantService {
    * id is 422 REFERENCE_INVALID, and the party type must be one the
    * organisation declares.
    */
-  async invite(context: RequestContext, input: unknown): Promise<Participant> {
+  async invite(context: ActorContext, input: unknown): Promise<Participant> {
     const fields = parseInput(inviteParticipantSchema, input);
     try {
       const created = await this.database.withTenant(context.tenantId, async (tx) => {
@@ -87,7 +87,7 @@ export class ParticipantService {
     }
   }
 
-  async get(context: RequestContext, id: string): Promise<Participant> {
+  async get(context: ActorContext, id: string): Promise<Participant> {
     const found = await this.database.withTenant(context.tenantId, (tx) =>
       this.participants.findById(tx, id),
     );
@@ -97,26 +97,26 @@ export class ParticipantService {
     return found;
   }
 
-  listByProject(context: RequestContext, projectId: string): Promise<Participant[]> {
+  listByProject(context: ActorContext, projectId: string): Promise<Participant[]> {
     return this.database.withTenant(context.tenantId, (tx) =>
       this.participants.listByProject(tx, projectId),
     );
   }
 
-  accept(context: RequestContext, id: string): Promise<Participant> {
+  accept(context: ActorContext, id: string): Promise<Participant> {
     return this.transition(context, id, 'accept');
   }
 
-  suspend(context: RequestContext, id: string): Promise<Participant> {
+  suspend(context: ActorContext, id: string): Promise<Participant> {
     return this.transition(context, id, 'suspend');
   }
 
-  remove(context: RequestContext, id: string): Promise<Participant> {
+  remove(context: ActorContext, id: string): Promise<Participant> {
     return this.transition(context, id, 'remove');
   }
 
   private async transition(
-    context: RequestContext,
+    context: ActorContext,
     id: string,
     action: ParticipantTransition,
   ): Promise<Participant> {

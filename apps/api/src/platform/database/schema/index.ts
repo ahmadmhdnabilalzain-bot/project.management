@@ -8,3 +8,4 @@ export { organisations } from './organisations.js';
 export { participants } from './participants.js';
 export { projectMembers, projectMemberRoles } from './project-members.js';
 export { users } from './users.js';
+export { userInvitations } from './user-invitations.js';

@@ -95,6 +95,23 @@ describe('codes and paths', () => {
   });
 });
 
+describe('code and path normalisation', () => {
+  it('normalises a code to upper case, so b1 and B1 are one code', () => {
+    expect(nodeCodeSchema.parse('b1')).toBe('B1');
+    expect(nodeCodeSchema.parse('Ab.3-x')).toBe('AB.3-X');
+  });
+
+  it('normalises a path to upper case', () => {
+    expect(nodePathSchema.parse('/site1/b1')).toBe('/SITE1/B1');
+  });
+
+  it('accepts 32 characters and 32 levels, and nothing longer', () => {
+    expect(nodeCodeSchema.safeParse('a'.repeat(32)).success).toBe(true);
+    expect(nodePathSchema.safeParse('/a'.repeat(32)).success).toBe(true);
+    expect(nodePathSchema.safeParse('/a'.repeat(33)).success).toBe(false);
+  });
+});
+
 describe('input schemas', () => {
   const parentId = '11111111-1111-4111-8111-111111111111';
 
