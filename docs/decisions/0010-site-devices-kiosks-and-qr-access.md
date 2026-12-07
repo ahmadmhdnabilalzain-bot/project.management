@@ -1,6 +1,7 @@
 # 0010. Site devices, kiosks and anonymous QR access
 
 - **Status:** Accepted
+- **Amended 2026-12-07 (owner rulings):** (1) Drawing QR: drawings open as they are, but only for the right roles with real-world authority. There is no anonymous drawing-status view, and an anonymous scan reveals nothing for every target (D2). (2) Hazard reporting: labourers do not report hazards from a kiosk. The foreman raises the observation for the crew (D3, Consequences). (3) Unit or occupant QR: pending owner decision (occupant defect reporting).
 - **Date:** 2026-12-07
 - **Deciders:** leader session. Drafted by a worker session; revised after leader review of PR #14.
 
@@ -18,7 +19,7 @@ STRIDE-style, kept short. The detailed model lives in `docs/security/threat-mode
 
 | ID | Threat | Touchpoint | Addressed by |
 | --- | --- | --- | --- |
-| TH-1 | A QR token is guessed or enumerated and reveals project data | QR | 128-bit random tokens, uniform responses, rate limits, minimal anonymous view (D2) |
+| TH-1 | A QR token is guessed or enumerated and reveals project data | QR | 128-bit random tokens, uniform responses, rate limits, nothing revealed to anonymous scans (D2) |
 | TH-2 | A scan on one tenant's host or token leaks another tenant's data | QR, device | Tenant derived from the token or device record, never from the request (D1, D2) |
 | TH-3 | A stolen, cloned or rogue device injects attendance and inflates wages | Device | Per-device keys, event-level signatures, two-person activation, revocation (D1) |
 | TH-4 | Replay of captured device traffic | Device | Signed timestamp, idempotency key, nonce cache (D1) |
@@ -39,10 +40,10 @@ STRIDE-style, kept short. The detailed model lives in `docs/security/threat-mode
 
 | ID | Touchpoint | Where specified | Actor | Data read | Data written | Offline? |
 | --- | --- | --- | --- | --- | --- | --- |
-| T1 | Printed-drawing QR currency check | 02 §6.4 R-34, R-35, R-20, §12.2 AC-17, AC-18; 01 §8.9, R-24, AC-23 | Anyone with a phone (anonymous) | Drawing number, revision, status (Current, Superseded by X, Withdrawn, Archived), successor revision and date | Access-log entry | No. R1 is online-only. Never served from a cache |
+| T1 | Printed-drawing QR currency check | 02 §6.4 R-34, R-35, R-20, §12.2 AC-17, AC-18; 01 §8.9, R-24, AC-23 | Signed-in site user with a role and project access. An anonymous scan gets a sign-in prompt only (owner ruling) | Anonymous: nothing. Signed in, if the policy service allows: drawing number, revision, status (Current, Superseded by X, Withdrawn, Archived), successor revision and date | Access-log entry | No. R1 is online-only. Never served from a cache |
 | T2 | Generic QR resolver for rooms, assets, material batches, plant, POs, worker gate cards, units | 01 §8.9, R-24; 04 §4.1 `asset.qr`, §8.1 inspection journey (QR at location); 06 §4.3 `PlantAsset.qr_code`, §8.1 receive, issue and certify journeys, §8.2 | Anonymous gets a sign-in prompt. A signed-in user gets the target if permitted | Anonymous: nothing. Signed in: the target, per the policy service | Via the normal forms, never via the scan | No in R1. Signed-in offline use arrives with native apps (01 §8.10) |
 | T3 | Site QR to report an incident | 04 §5.6 (state diagram, report row), §8.1 incident journey | Any user. Spec 04 §8.1 says "anyone", §5.6 says "any user" (conflict, see D2) | Nothing before sign-in | Draft incident after sign-in | No in R1 |
-| T4 | Unit QR for defects (DLP helpdesk) | 04 §5.9, §8.1 handover journey | Developer, FM or occupant. The occupant identity is undefined in spec 01 | Nothing before sign-in | Helpdesk ticket after sign-in | No |
+| T4 | Unit QR for defects (DLP helpdesk) | 04 §5.9, §8.1 handover journey | Developer, FM or occupant. The occupant identity is undefined in spec 01. Pending owner decision (occupant defect reporting) | Nothing before sign-in | Helpdesk ticket after sign-in | No |
 | T5 | Secure external transmittal link | 02 §5.5 (U-08), R-36, `external_link` in §4.1; 01 §3.6 | Occasional recipient (authority, supplier, neighbour consultant), holding a bearer link | Files in that transmittal only, within the sensitivity cap | First-open, download and acknowledgement receipts | No |
 | T6 | Labourer toolbox-talk (TBT) attendance at a kiosk, QR or biometric touchpoint | 04 §2.1 (BP-7.3.1), §6.4 R-32, §8.1 TBT journey, §10, §12.4 AC-20, §13.2 item 3; 01 §3.1 | Labourer, through a registered device | Pass verdict and minimal display fields (D3) | `AttendanceEvent`-class record against the worker, with device id | Yes (D4) |
 | T7 | Labourer induction attendance and result at a kiosk | 04 §3 (intro), §4.1 `induction`, R-33; §10 | Labourer, through a registered device | Same as T6 | Induction attendance on the worker record. The induction result stays an authenticated staff action | Yes |
@@ -52,7 +53,7 @@ STRIDE-style, kept short. The detailed model lives in `docs/security/threat-mode
 | T11 | Emirates ID reader at the gate | 06 §10 (reader row), §7.1, R-45 | Peripheral attached to an attended gate console | Name and ID number, for a visitor pass only | Encrypted pass fields (R-45) | Yes, through the console |
 | T12 | Hardware QR scanners, weighbridges, GPS trackers | 01 §2 (BP-17.3.3, R3), §10 hardware row; 06 §10 telematics (R4) | Device | Nothing, or QR text | Scanner events, weighbridge tickets, positions | Device-dependent |
 
-Anonymous or device writes exist only in T5 (receipts), T6 to T9 and T12. T1 to T4 never write business data. Everything that a person does with a QR code after signing in goes through the normal policy service and is not an anonymous touchpoint.
+Anonymous or device writes exist only in T5 (receipts), T6 to T9 and T12. T1 to T4 never write business data, and an anonymous scan of any of them gets a sign-in prompt only. Everything that a person does with a QR code after signing in goes through the normal policy service and is not an anonymous touchpoint.
 
 ### D1. Device identity and enrolment
 
@@ -79,11 +80,11 @@ Anonymous or device writes exist only in T5 (receipts), T6 to T9 and T12. T1 to 
 
 ### D2. What an anonymous QR scan may reveal
 
-**Decision.** The default is the minimum. An anonymous scan reveals nothing, except for printed drawings (T1), where it reveals the drawing number, revision and currency status. No file content is ever shown without sign-in and permission. Rule for all targets: **an authenticated response is a superset of the anonymous response, never the reverse.**
+**Decision.** An anonymous scan reveals nothing, for every target kind, including printed drawings. It gets a sign-in prompt only. This follows the owner's ruling of 2026-12-07: "drawings will open as they are but for the right roles who have the authority in real life scenarios." A signed-in user sees what the policy service (role plus project access) allows. For a printed drawing that is the revision and its currency status, and the file only with the normal drawing permissions. Rule for all targets: **an authenticated response is a superset of the anonymous response, never the reverse.**
 
 | Target kind | Anonymous scan shows | Signed-in scan |
 | --- | --- | --- |
-| Printed drawing (T1) | Drawing number, revision, status, and for Superseded the successor revision and date. A tenant setting (`qr.anonymous_drawing_number`, product default on) can reduce this to status only. Never the title, project name, organisation or file | Same, plus a link to the current revision if permitted (spec 02 R-35) |
+| Printed drawing (T1) | A sign-in prompt only. Not even the drawing number | Drawing number, revision, status (Current, Superseded by X with the date, Withdrawn, Archived), only if role and project access allow. Plus a link to the current revision if permitted (spec 02 R-35). An old print keeps resolving, so it still shows "superseded" to a permitted user |
 | Room, area, asset, plant, material batch, PO, unit, site incident QR, worker gate card (T2 to T4, T9) | A sign-in prompt only. Not even the target's name | The target if the policy service allows, otherwise "no access" |
 | Revoked, expired, unknown or malformed token | One uniform "this code is not valid" page, identical status code, body and timing | Same |
 
@@ -99,16 +100,16 @@ Withdrawn and Archived are drawing statuses, not token states. A revoked token (
 - **Reprint and reissue.** Re-printing a drawing label issues a **new token for the same target**; old prints keep resolving, so they can still show "superseded". Re-printing a gate card is a re-issue: the new token is active and the old one is revoked at once.
 - Worker gate-card QR tokens are opaque like any other. They never encode an Emirates ID, passport number or worker id. Offline kiosks cache token hashes mapped to worker handles, never raw tokens.
 
-**Tenant scoping.** The resolver has no tenant context. It uses a dedicated database role with `SELECT` on one narrow view (`qr_public_status`: token hash, token class, tenant id, target kind, minimal projection) and no access to any other table. After lookup it sets `app.tenant_id` from the token record, then evaluates the user (if any) through the normal policy service. The host or subdomain is never trusted for tenant selection. A single platform-owned resolver host (UAE-hosted, ADR-0005) is used in R1 so printed labels never depend on a tenant's DNS. Cross-tenant tests: tenant A's token scanned with tenant B's session reveals nothing beyond the anonymous view.
+**Tenant scoping.** The resolver has no tenant context. It uses a dedicated database role with `SELECT` on one narrow view (`qr_public_status`: token hash, token class, tenant id, target kind, minimal projection with no business data) and no access to any other table. After lookup it sets `app.tenant_id` from the token record, then evaluates the user (if any) through the normal policy service. The host or subdomain is never trusted for tenant selection. A single platform-owned resolver host (UAE-hosted, ADR-0005) is used in R1 so printed labels never depend on a tenant's DNS. Cross-tenant tests: tenant A's token scanned with tenant B's session reveals nothing beyond the sign-in prompt.
 
-**Rate limiting.** ADR-0009 has no CDN and makes a WAF optional, so the tag pre-filter and the rate limits run in the in-region resolver with an application-level limiter. All values are product defaults and configurable: per source IP 60 scans per minute, per source subnet (/24 IPv4, /48 IPv6) 300 per minute, per token 120 per minute, invalid-token responses 10 per minute per IP with exponential back-off, plus a global ceiling. A whole site may share one NAT egress IP, so the per-IP limit is tuned per tenant or enrolled site egress addresses are exempted from it. The source IP comes from the trusted-proxy hop count (`TRUST_PROXY_HOPS`), never from a client-supplied header. Tripping a limit returns `429` with `Retry-After` and logs `qr.scan_anomaly`. **Uniform responses:** the resolver enforces a minimum response latency, so unknown, revoked and bad-tag tokens are indistinguishable by timing. Responses carry `Cache-Control: no-store` and a `checked_at` time, so a cached "Current" is never presented as fresh (T1 is a safety check on construction drawings).
+**Rate limiting.** ADR-0009 has no CDN and makes a WAF optional, so the tag pre-filter and the rate limits run in the in-region resolver with an application-level limiter. All values are product defaults and configurable: per source IP 60 scans per minute, per source subnet (/24 IPv4, /48 IPv6) 300 per minute, per token 120 per minute, invalid-token responses 10 per minute per IP with exponential back-off, plus a global ceiling. A whole site may share one NAT egress IP, so the per-IP limit is tuned per tenant or enrolled site egress addresses are exempted from it. The source IP comes from the trusted-proxy hop count (`TRUST_PROXY_HOPS`), never from a client-supplied header. Tripping a limit returns `429` with `Retry-After` and logs `qr.scan_anomaly`. **Uniform responses:** the resolver enforces a minimum response latency, so unknown, revoked and bad-tag tokens are indistinguishable by timing. Responses carry `Cache-Control: no-store` and a `checked_at` time, so a cached "Current" is never presented as fresh (T1 is a safety check on construction drawings, shown to signed-in users only).
 
 **Audit.** Every scan is logged (spec 02 R-34, 01 R-24). See D5.
 
 **Conflicts this resolves.**
 
-- Spec 04 §8.1 says "anyone scans the site QR and reports", §5.6 says "any user". Decision: the site QR leads to sign-in. No anonymous incident write exists in R1. A labourer who witnesses an incident tells a foreman or the presenter, who reports it. Whether a labourer may raise a hazard from a kiosk is a business question (see open questions).
-- Occupant defect logging by unit QR (T4): occupants are not a party type in spec 01. R1 requires an invited guest account with the lowest scope. Anonymous defect submission is not allowed.
+- Spec 04 §8.1 says "anyone scans the site QR and reports", §5.6 says "any user". Decision: the site QR leads to sign-in. No anonymous incident write exists in R1. A labourer who witnesses an incident or a hazard tells the foreman, who raises the observation or incident for the crew (owner ruling: every group of labourers has a foreman). No kiosk or QR touchpoint lets a labourer report a hazard.
+- Occupant defect logging by unit QR (T4): occupants are not a party type in spec 01. Pending owner decision (occupant defect reporting). Until decided, the unit QR gives a sign-in prompt only and anonymous defect submission is not allowed.
 
 ### D3. Kiosk interactions for labourers
 
@@ -119,7 +120,7 @@ Withdrawn and Archived are drawing statuses, not token states. A revoked token (
 | Clock in or out (T9) | Looking up a worker by typing a name, number or code (enumeration risk) |
 | Sign attendance for an **open** TBT or induction session at this kiosk's project and location (T6, T7) | Viewing any other worker, any list or any project data |
 | See own pass verdict, with the reason (R-5) | Editing any record, uploading files, exporting |
-| Acknowledge content (TBT, induction) in the worker's language | Raising incidents or defects (R1) |
+| Acknowledge content (TBT, induction) in the worker's language | Raising incidents, hazards or defects (the foreman does this for the crew) |
 
 **PII shown.** Following spec 04 §3.5 (masked form: name, trade, employer, validity, no ID numbers): short display name, photo (attended mode only, see below), trade, employer, and a pass verdict. On failure, the specific reason from spec 06 R-5 as a document **type** ("visa expired", "induction missing"), never a number, date or document image. The screen clears after 5 seconds (product default). Never shown: Emirates ID, passport, visa or labour-card numbers, date of birth, wages, bank details, phone.
 
@@ -147,7 +148,7 @@ Withdrawn and Archived are drawing statuses, not token states. A revoked token (
 
 ### D4. Offline behaviour and staleness (aligned with spec 06 R-5)
 
-**Decision.** Device touchpoints work offline by buffering signed events. Anonymous web touchpoints (T1 to T5) do not work offline and are never served from a cache.
+**Decision.** Device touchpoints work offline by buffering signed events. Web touchpoints (T1 to T5) do not work offline and are never served from a cache.
 
 - **Authorisation list.** A device holds an encrypted cached list, issued by the server with `list_issued_at` (server time). Per worker it holds an opaque handle, the verdict with reason code, a short display name and, for attended profiles only, a photo thumbnail. It holds no ID numbers or wages. The encryption key lives in the keystore. **The authorisation-list download is the single scoped read a device credential has** (threat model ST-12). It is bound to the device's project and returns handles, display names and optional thumbnails, with no ID numbers and nothing else.
 - **Staleness.** Age is measured as the monotonic time elapsed since the list was received, not by the device's wall clock. After a reboot with no sync the age is unknown and counts as stale. When age exceeds the tenant setting `gate.auth_list_max_age_minutes` (product default 240, not a legal value; spec 06 R-5), the device shows the staleness warning and stores every scan with `verification = unverified`, reason `LIST_STALE`. Stale scans are never silently treated as authorised.
@@ -155,7 +156,7 @@ Withdrawn and Archived are drawing statuses, not token states. A revoked token (
 - **Quarantine workflow.** Deciding needs the new permission `attendance_review:decide`. Decisions on `LATE_FROM_REVOKED_DEVICE` events need a security supervisor who is not the device's enroller. Outcomes are confirm or reject, each with a reason, each audited; bulk action is allowed for hint-matching `LIST_STALE` events. Items age on a 3-working-day SLA, then escalate. **Unverified events never feed timesheets or payroll (WPS) until confirmed.**
 - **Buffer limits.** Each device has a configurable event cap (default 10,000, product default). When full the device refuses new scans with a visible message. It never drops silently.
 - **Whether a stale gate admits or denies** is a site physical-safety policy outside this ADR. The spec 06 R-5 behaviour (warn and flag) is the default and is not changed here.
-- **QR currency check (T1).** Online only in R1. A logged-in user's cached drawing PDF keeps its "may be outdated" banner (spec 02 §8.2). The anonymous status response is `no-store`.
+- **QR currency check (T1).** Online only in R1. A logged-in user's cached drawing PDF keeps its "may be outdated" banner (spec 02 §8.2). The status response is `no-store`.
 - **Order and idempotency.** Events are applied in capture order per device and are idempotent on the key in spec 06 R-10, so retried batches never double-count.
 
 ### D5. Audit events for every touchpoint
@@ -170,7 +171,7 @@ Common fields on every event: `event`, `request_id`, `tenant_id` (if resolved), 
 | Event | Touchpoint | Sink | Notes |
 | --- | --- | --- | --- |
 | `qr.token_issued`, `qr.token_revoked` | T1 to T4, T9 | audit | Actor, target kind, target id, reason on revoke |
-| `qr.scan` | T1 to T4, T9 | access_log | Token reference (not the token), target kind, `outcome` of `anonymous_minimal`, `signed_in_redirect`, `invalid`, `revoked` or `rate_limited` |
+| `qr.scan` | T1 to T4, T9 | access_log | Token reference (not the token), target kind, `outcome` of `anonymous_prompt`, `signed_in_redirect`, `invalid`, `revoked` or `rate_limited` |
 | `qr.scan_anomaly` | T1 to T4, T9 | audit | Rate-limit trips, bursts of invalid tokens, a token scanned from many networks |
 | `external_link.opened`, `.downloaded`, `.acknowledged`, `.revoked`, `.expired_access` | T5 | access_log, audit for revoke and acknowledge | Fields as spec 02 §5.5 |
 | `device.enrol_requested`, `.enrol_approved`, `.activated`, `.key_rotated`, `.secret_rotated`, `.relocated`, `.revoked`, `.lost_reported`, `.wipe_acked` | T6 to T9, T12 | audit | Requester and approver both recorded |
@@ -207,14 +208,14 @@ D1, D3 and D4 describe the target design and apply from the release in which eac
 | Per-device signed requests plus event signatures (chosen) | Per-device identity, nothing to steal in transit, offline events verifiable later, simple revocation | Needs hardware-keystore support and a small signing library on each client | Chosen for managed devices |
 | QR payload carries signed data (JWT-style) so it verifies offline | No database lookup | Cannot be revoked, leaks content in the payload, larger codes | Revocation and zero content matter more. A short tag is kept only as an edge pre-filter |
 | QR payload is sequential or a short code | Easy to type and print | Enumerable, leaks volume | Fails TH-1 |
-| Anonymous scan shows project, title and metadata for convenience | Better for people without a login | Leaks commercially and security-sensitive information to anyone who photographs a drawing | Minimum disclosure by default. A tenant can only reduce it further |
+| Anonymous scan shows drawing status, or project, title and metadata, for convenience | Better for people without a login | Leaks commercially and security-sensitive information to anyone who photographs a drawing | Owner ruling 2026-12-07: nothing is shown without sign-in and the right role |
 | Allow labourers to self-attend from a personal phone by scanning a session QR | No kiosk hardware | Nothing proves who the worker is, trivially shared | Rejected in D3 |
 | Auto-promote stale-list scans to verified when the server re-check passes | Fewer review items | Silent treatment as authorised, contradicts spec 06 R-5 | Human confirmation stays, with a pre-filled hint |
 | Put all anonymous scans in the audit log | One log | Anonymous traffic can flood the immutable trail | Separate `access_log` with anomaly escalation |
 
 ## Consequences
 
-- **Positive:** one coherent rulebook for every non-login touchpoint. Each device is individually identifiable and revocable. Offline events stay provable. The anonymous surface is as small as the specs allow and is the same for every target kind, so it is easy to test. Stable reason codes make failures diagnosable from a log line and reproducible in a test.
+- **Positive:** one coherent rulebook for every non-login touchpoint. Each device is individually identifiable and revocable. Offline events stay provable. The anonymous surface is a sign-in prompt for every target kind, so it is easy to test. No touchpoint lets a labourer report a hazard or incident; the foreman raises it for the crew (owner ruling), so the earlier idea of an attributed kiosk hazard draft was removed. Stable reason codes make failures diagnosable from a log line and reproducible in a test.
 - **Negative:** per-event signing needs a client signing library for each managed platform and a key-handling review. The two-person activation adds a step at site setup. Unattended QR scanning is weaker than biometrics and the design says so openly. Vendor terminals on the HMAC tier are a weaker credential class we choose to accept. A lost managed device that stays offline cannot receive its wipe command until it reconnects, so its cache stays on the device until then (mitigated by encryption and a keystore key, not eliminated). Revocation reaches an offline kiosk only at its next sync, and lost gate cards stay usable at offline gates for up to the list age limit.
 - **Follow-ups:**
   - Leader reconciliation pass applies the "Required spec changes" table below.
@@ -226,7 +227,7 @@ D1, D3 and D4 describe the target design and apply from the release in which eac
 
 ## Open questions
 
-- **For the owner (business), to be asked of the owner:** may a labourer raise a hazard or safety concern from a kiosk, as an attributed draft that a supervisor must triage? Who counts as an "occupant" for unit-QR defect logging, and should that be an invited guest account or anonymous submission with email verification? Is showing the drawing number on the anonymous QR page acceptable to all customers, or should the default be status only?
+- **For the owner (business):** pending owner decision (occupant defect reporting). Who counts as an "occupant" for unit-QR defect logging, and should that be an invited guest account or anonymous submission with email verification? The owner has already ruled on the other two questions: no anonymous drawing view, and no labourer hazard reports from a kiosk.
 - **Legal (UNVERIFIED):** biometric lawful basis and consent, retention of IP data in access logs, and display of worker photos at kiosks all depend on the PDPL reading in spec 06 Q-L7.
 
 ## Required spec changes
@@ -235,7 +236,7 @@ For the leader's reconciliation pass. Nothing in the specs was edited by this AD
 
 | Spec | Section | Change |
 | --- | --- | --- |
-| 01 | §6 R-24 | State that the anonymous view needs no permission and that `qr_code:scan` governs the signed-in redirect only |
+| 01 | §6 R-24, §8.9, §12 AC-23 | Remove anonymous access. An anonymous scan reveals nothing (sign-in prompt only) for every target. R-24 loses "and, for printed drawings, the current-revision status". AC-23 becomes: given a printed-drawing QR and a signed-out phone, when scanned, then only the sign-in prompt is shown. `qr_code:scan` governs the signed-in redirect |
 | 01 | §3.3, §4.2 | Add `device_credential` (public key, or the KMS-envelope-encrypted HMAC secret; state, rotation times, tenant, project, location, device id, attestation record) to §4.2. Add the three new permissions listed in the rows below |
 | 01 | §3.3 permission catalogue | Add `qr_code:revoke` (the catalogue has `qr_code` with `view`, `generate`, `scan`). Add `attendance_device:approve` and `attendance_review:decide` (attendance resources are listed under spec 06). Move `attendance_device` and the attendance review entries from R3 to R2 (D6). Grant `attendance_device:approve` to a role other than the enroller's, and `attendance_review:decide` to timekeeper and security supervisor templates |
 | 01 | §6, §12 | Add ingest rules for the signature profile (D1): required covered components, `created` window, nonce retention, DER to raw r and s signature conversion, `seq` gap detection, quarantine-only path for revoked keys, key attestation at enrolment, verifier cache TTL of at most 30 seconds |
@@ -244,12 +245,12 @@ For the leader's reconciliation pass. Nothing in the specs was edited by this AD
 | 01 | §10 hardware row, §2 (BP-17.3.3) | Replace "Device ingest API with device keys" with the D1 credential model: per-device keys and request and event signing, a restricted HMAC tier for vendor terminals, two-person activation, revocation in 60 seconds. Apply the D6 release ruling: the ingest API, device credentials and kiosk mode ship with the R2 worker slice, and hardware adapters in R3. PR #22 lists `attendance_device` as R3, which must move to R2 for the kiosk |
 | 01 | §8.9 | Add the `qr_public_status` read model, single resolver host, and the `access_log` sink. State that hardware scanners are peripherals on an authenticated console |
 | 01 | §12 | Add acceptance criteria for D1, D2 and D4: replayed event rejected, revoked device rejected within 60 seconds, late event from a revoked device quarantined, uniform response for invalid and revoked tokens, resolver tenant-isolation test |
-| 02 | §6.4 R-34, §12.2 AC-17 and AC-18 | Align with D2: the anonymous page shows drawing number (tenant option to hide), revision, status, and for Superseded the successor and date. Scans go to `access_log`. Remove "Anyone with the link" for `qr:scan` in §3.2. Say that `qr_token` is a public locator, not a secret (§4.1 note) |
-| 02 | §4.1 `qr_token`, §5.5 | Add the D2 token structure (`token`, `key_id`, `revoked_at`) and a revoke action. Keep external-link tokens hashed (already specified) |
+| 02 | §3.2, §6.4 R-34 and R-35, §8.1 "Check a printed drawing" journey, §12.2 AC-17 and AC-18 | Remove the public minimal view. R-34: the QR token resolves to the drawing revision status for a signed-in user with the role and project access to that drawing (Current, Superseded by revision X, Withdrawn, Archived at closeout); anonymous scans get a sign-in prompt only. AC-17 and AC-18 apply to a signed-in permitted user. In §3.2 replace "Anyone with the link" with the roles that may view the drawing. Scans go to `access_log`. The journey screen is "Drawing QR status", behind sign-in |
+| 02 | §4.1 `qr_token`, §5.5 | Replace the stored "token only" with the D2 structure: SHA-256 token hash (unique index), `key_id`, class marker, `revoked_at`, and a revoke action. A reprint issues a new token for the same target and old tokens keep resolving. Keep external-link tokens hashed (already specified) |
 | 02 | §13.2 item 2 | Close the question: the anonymous-access position is D2, and resolution is on the platform resolver host in the UAE region |
 | 04 | §6.4 R-32, §8.1 TBT journey | Define a "QR touchpoint" as a registered scanner device reading the worker card (D3). Add the `assurance` field to the recorded attendance. Reference device id and assurance in the audit entry |
 | 04 | §5.6, §8.1 incident journey | Resolve "anyone scans the site QR" versus "any user": the site QR opens sign-in. No anonymous incident write in R1 |
-| 04 | §5.9, §8.1 handover journey | Define the occupant identity: an invited guest account in R1, or the owner's answer to the open question |
+| 04 | §5.9, §8.1 handover journey, §5.6 | Unit QR: sign-in prompt only, pending owner decision (occupant defect reporting). Hazards and incidents: the foreman raises the observation for the crew; no labourer touchpoint reports them |
 | 04 | §10 integrations row, §13.2 item 3 | Cite ADR-0010 as the owner of the device and QR design. Replace "R1 (QR and kiosk)" with the D6 ruling: R1 TBT attendance is presenter-recorded, and kiosk sign-on ships in R2 with the worker slice. Update §2.1 (BP-7.3.1) and R-32 the same way. Answer item 3: registry in spec 06, credentials and ingest in spec 01 |
 | 04 | §6.4 R-33, §5.5 PTW team lists (U-21) | State that safety-critical rosters accept `device_verified` or `attended_qr` only (D3) |
 | 06 | §4.1 `AttendanceDevice` | Add kinds `qr_scanner` and `handheld` (spec 04 and D3 need them), plus `status` values `pending`, `active`, `revoked`, `lost`, `activated_by`, `approved_by`, `revoked_at`, `credential_class` (`managed` or `vendor_hmac`). Keep `device_credential` out of this entity (spec 01 owns it) |
