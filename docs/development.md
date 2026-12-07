@@ -147,6 +147,15 @@ message listing **every** problem. Nothing else in the code reads `process.env`.
 | `DATABASE_STATEMENT_TIMEOUT_MS` | no | `10000` | Server-side limit for one statement, 100 to 300000. |
 | `TRUST_PROXY_HOPS` | no | `0` | Reverse proxies whose `X-Forwarded-For` entries are trusted: `0` to `2`. Use `1` behind the ALB. Anything else is rejected at startup. With `0` the header is ignored for the client address. With `1` or more the network must let only the load balancer reach the API, or a direct client could forge the header. |
 | `READINESS_TIMEOUT_MS` | no | `2000` | Upper bound for the `/ready` database check, 100 to 30000. A hung database returns 503 within this time. |
+| `VALKEY_URL` | no | none | Valkey (Redis protocol) URL for the event relay and workers: `redis://` or `rediss://`. |
+| `EVENTS_RELAY_DATABASE_URL` | no | none | Postgres URL for the relay role `pm_relay`. Never `pm_app`: the relay reads and updates outbox rows of every tenant through its own role-targeted policies. |
+| `EVENTS_RELAY_BATCH_SIZE` | no | `200` | Outbox rows claimed per cycle, 1 to 1000. |
+| `EVENTS_RELAY_LEASE_SECONDS` | no | `30` | Lease on a claimed batch, 10 to 300. Must exceed `EVENTS_RELAY_PUBLISH_TIMEOUT_MS` by at least 5 seconds. |
+| `EVENTS_RELAY_POLL_INTERVAL_MS` | no | `500` | Wait between cycles when the outbox is empty, 50 to 10000. |
+| `EVENTS_RELAY_PUBLISH_TIMEOUT_MS` | no | `5000` | Upper bound for one publish to Valkey, 500 to 60000. |
+| `EVENTS_RELAY_MAX_CLAIMS` | no | `10` | Claims after which a row that never publishes is quarantined, 2 to 100. |
+| `EVENTS_QUEUE_WAITING_LIMIT` | no | `5000` | Waiting jobs in any one consumer queue above which the relay pauses, 100 to 1000000. |
+| `EVENTS_VALKEY_POLICY_CHECK_INTERVAL_MS` | no | `300000` | How often the running relay re-checks the Valkey memory policy, 1000 to 3600000. |
 
 With `NODE_ENV=production` the API refuses to start if `DATABASE_URL` uses the
 `pm_migrator` user or one of the local-development default passwords. The error
@@ -166,6 +175,96 @@ drizzle-kit (`pnpm --filter @pm/api db:migrate`) and must point at the
 - Responses carry security headers from `@fastify/helmet` (strict `default-src 'none'` CSP, `nosniff`, HSTS, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`). Only `/docs` (Swagger UI, never present in production) gets a relaxed CSP.
 - Client errors caused by malformed requests (bad JSON, body too large, wrong media type, ...) get fixed, generic wording in `detail`. Framework messages are never echoed; the original error is in the logs under the same `requestId`.
 - `/health` is liveness (no dependency checks). `/ready` is readiness: it returns 503 with `{"status":"not_ready"}` when the database is unreachable or does not answer within `READINESS_TIMEOUT_MS`, and logs the cause.
+
+## Events (outbox)
+
+Modules talk to each other through events, never by calling each other's tables
+(ADR-0013). A producer writes the event in the **same transaction** as its
+business change, so the event exists if and only if the change commits. A relay
+then publishes it to Valkey (BullMQ), and consumers handle it at least once.
+
+The code lives in `apps/api/src/platform/events`. Event contracts live in
+`packages/contracts/src/events`.
+
+### Emit an event
+
+```ts
+await database.withTenant(tenantId, async (tx) => {
+  await tx.insert(...).values(...);            // the business change
+  await outbox.emit(tx, workflowClosedV1, {    // same transaction
+    aggregateId,
+    aggregateVersion,                          // bump it on the aggregate row first
+    payload: { ... },
+    actor: { type: 'user', id: userId },
+  });
+});
+```
+
+- `emit` refuses to run outside `withTenant` (`OUTBOX_OUTSIDE_TENANT_TRANSACTION`), refuses a contract that is not in the registry, and strict-validates the payload before the insert.
+- Event types end in `.v1`, `.v2`, and so on. A new field is a new version, never an edit.
+- Payloads are thin: ids, enums, codes, versions and dates only (data classes S0 and S1). Every field carries a `.meta({ sensitivity })` annotation. `contract-rules.test.ts` walks every contract and fails on free text, money, personal data, `any` and `unknown`, or a field that repeats an envelope field.
+- `pm_app` can only INSERT into `outbox_event`. It cannot read, update or delete it.
+
+### Add a contract
+
+1. Create `packages/contracts/src/events/<module>/<name>.v1.ts` with `defineEventContract`.
+2. Add it to `EVENT_CONTRACTS` in `packages/contracts/src/events/index.ts`.
+3. Run `pnpm --filter @pm/contracts test`. The rules test names the rule and the field that broke it.
+
+### Handle an event
+
+```ts
+export const submittalOutcome = defineConsumer({
+  name: 'document-control.submittal-outcome',   // module.kebab-name, unique
+  subscribes: ['workflow.closed.v1'],           // exact types, no wildcards
+  ordering: 'none',                             // the handler must accept any arrival order
+  runAs: { systemCapability: 'submittal.apply_workflow_outcome' },
+  handler: async ({ tx, event, emit }) => {
+    // Re-load what you need through the owning module, under RLS.
+    // Do not trust the payload for authorisation. No network calls here.
+  },
+});
+```
+
+`runConsumerDelivery` is the wrapper a queue worker calls. In order it verifies
+the envelope (signature, target consumer, age), checks the event type and payload
+contract, binds the tenant **from the verified envelope**, inserts the inbox row
+and runs the handler in that same transaction. A duplicate delivery does nothing.
+If the handler throws, the transaction rolls back, including the inbox row.
+
+- Handlers return nothing. A follow-up event goes through `emit`, which sets `causationId` to the consumed event.
+- What leaves the wrapper on failure is only the reason code (for example `HANDLER_RETRYABLE`). The original error and its cause chain go to the structured log, never to Valkey.
+- `TENANT_GONE` (the tenant was deleted) is acknowledged and counted, not retried.
+
+### Run the relay
+
+The relay needs `VALKEY_URL` and `EVENTS_RELAY_DATABASE_URL`. It **refuses to
+start** unless Valkey reports `maxmemory-policy noeviction` and a non-zero
+`maxmemory`, and the message names the setting and the value it found. The stock
+`valkey` service in `docker-compose.yml` has no memory limit, so start Valkey
+with `--maxmemory 256mb --maxmemory-policy noeviction` when you run the relay
+locally. The relay pauses publishing above 80 percent memory or above
+`EVENTS_QUEUE_WAITING_LIMIT` waiting jobs, and resumes below 75 percent.
+
+It signs every envelope with an Ed25519 key through the key-management port
+(`EventSigningKeys`). The in-memory adapter under `platform/events/testing` is for
+tests only. There is no production adapter yet, so no production entrypoint.
+
+### Events troubleshooting
+
+| Symptom | Likely cause and fix |
+| --- | --- |
+| Relay exits with `VALKEY_POLICY_INVALID` | Valkey is not `noeviction`, or `maxmemory` is 0. Fix the server; do not weaken the check. |
+| `OUTBOX_OUTSIDE_TENANT_TRANSACTION` | `emit` was called outside `withTenant`, or the request context tenant differs from the transaction's. |
+| Events pile up, `events_relay_paused` is 1 | A consumer queue is over the waiting limit or Valkey memory is high. Find the slow consumer first. |
+| `events_outbox_quarantined_total` above 0 | A row failed to sign or publish `EVENTS_RELAY_MAX_CLAIMS` times. Fix the cause, then release the row (`PgRelayStore.releaseQuarantine`). |
+| A job failed with `INVALID_ENVELOPE_SIGNATURE` | The envelope was altered, or the key that signed it is retired. Never retried. Treat as a security signal. |
+
+### Test the events code
+
+Unit tests (`pnpm --filter @pm/api test:unit`) need no services. The integration
+tests (`test/events/*.integration.test.ts`) start Postgres and Valkey with
+Testcontainers, so they need Docker: `pnpm --filter @pm/api test:integration`.
 
 ## Web app
 
