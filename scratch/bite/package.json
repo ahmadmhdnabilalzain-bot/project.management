@@ -1,0 +1,10 @@
+{
+  "name": "bite-proof-scratch",
+  "version": "0.0.0",
+  "private": true,
+  "description": "TEMPORARY: proves the CI gates fail. Reverted in the next commit.",
+  "dependencies": {
+    "ffmpeg-static": "5.2.0",
+    "lodash": "4.17.20"
+  }
+}
