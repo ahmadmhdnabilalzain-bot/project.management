@@ -219,12 +219,12 @@ required check yet.
   secrets. The realm and user are the dev-only ones from the repository.
 - **On failure:** the HTML report and screenshots are uploaded as the artifact
   `web-e2e-report` (kept 7 days), and the last 200 lines of the Keycloak log
-  are printed in the job log. CI retries a failing test once, so a test that
-  passes on retry is shown as flaky in the report. Download the artifact and run
+  are printed in the job log. There are no retries, so a flaky test fails the
+  run and must be fixed. Download the artifact and run
   `pnpm --filter @pm/web exec playwright show-report <folder>`.
 - **Reproduce locally:** start Keycloak as shown above, then
-  `pnpm --filter @pm/web e2e`. Add `CI=1` to get the CI settings (retry, HTML
-  report, a fresh dev server). Add `--trace on` to record a trace.
+  `pnpm --filter @pm/web e2e`. Add `CI=1` to get the CI settings (HTML
+  report, screenshots, a fresh dev server). Add `--trace on` to record a trace.
 
 ### Configuration
 

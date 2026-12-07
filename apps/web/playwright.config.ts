@@ -9,14 +9,15 @@ const isCi = Boolean(process.env['CI']);
  *   docker compose -f infra/docker/docker-compose.yml up -d --wait keycloak
  *   pnpm --filter @pm/web e2e
  *
- * CI differences: one retry, an HTML report, screenshots on failure, and a
+ * No retries, anywhere: a failing test fails the run, so a flaky test is fixed
+ * instead of hidden. CI differences: an HTML report, screenshots on failure, and a
  * fresh dev server instead of reusing one that is already running.
  */
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: false,
   workers: 1,
-  retries: isCi ? 1 : 0,
+  retries: 0,
   reporter: isCi ? [['list'], ['html', { open: 'never' }]] : [['list']],
   use: {
     baseURL: 'http://127.0.0.1:5173',
