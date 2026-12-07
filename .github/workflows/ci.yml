@@ -252,8 +252,8 @@ jobs:
   lint:
     name: lint
     needs: changes
-    # Fail closed: run unless `changes` succeeded AND said code is not needed.
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
+    # Fail closed: run unless `changes` succeeded AND said code is 'false'. An empty or unknown output also runs the job.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -277,8 +277,8 @@ jobs:
   typecheck:
     name: typecheck
     needs: changes
-    # Fail closed: run unless `changes` succeeded AND said code is not needed.
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
+    # Fail closed: run unless `changes` succeeded AND said code is 'false'. An empty or unknown output also runs the job.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -302,8 +302,8 @@ jobs:
   test:
     name: test
     needs: changes
-    # Fail closed: run unless `changes` succeeded AND said code is not needed.
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
+    # Fail closed: run unless `changes` succeeded AND said code is 'false'. An empty or unknown output also runs the job.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -329,8 +329,8 @@ jobs:
   build:
     name: build
     needs: changes
-    # Fail closed: run unless `changes` succeeded AND said code is not needed.
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
+    # Fail closed: run unless `changes` succeeded AND said code is 'false'. An empty or unknown output also runs the job.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -356,8 +356,8 @@ jobs:
   dependency-audit:
     name: dependency-audit
     needs: changes
-    # Fail closed: run unless `changes` succeeded AND said neither deps nor code changed.
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.deps == 'true' || needs.changes.outputs.code == 'true') }}
+    # Fail closed: run unless `changes` succeeded AND said deps and code are both 'false'. An empty or unknown output also runs the job.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.deps != 'false' || needs.changes.outputs.code != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -447,8 +447,8 @@ jobs:
   compose-images:
     name: compose-images
     needs: changes
-    # Fail closed: run unless `changes` succeeded AND said no docker or workflow file changed.
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.docker == 'true') }}
+    # Fail closed: run unless `changes` succeeded AND said docker is 'false'. An empty or unknown output also runs the job.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.docker != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
