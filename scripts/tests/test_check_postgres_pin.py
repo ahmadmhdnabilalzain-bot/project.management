@@ -21,7 +21,7 @@ COMPOSE = """services:
   valkey:
     image: valkey/valkey:9.2.1-alpine
 """
-TEST = "const POSTGRES_IMAGE = '{image}';\n"
+TEST = "export const POSTGRES_IMAGE = '{image}';\n"
 
 
 def build_tree(root: Path, compose_tag="18.7-alpine", digest="", test_image="postgres:18.7-alpine") -> None:
@@ -78,6 +78,23 @@ class PostgresPinTests(unittest.TestCase):
         text = (root / cpp.COMPOSE_FILE).read_text(encoding="utf-8")
         (root / cpp.COMPOSE_FILE).write_text(text + "  other:\n    image: postgres:17-alpine\n", encoding="utf-8")
         self.assertEqual(run_main(root)[0], 2)
+
+
+    def test_a_second_pin_in_another_test_file_is_exit_2(self):
+        root = self.tree()
+        (root / "apps/api/test/support/other-harness.ts").write_text(
+            "new PostgreSqlContainer('postgres:17.2-alpine')\n", encoding="utf-8"
+        )
+        code, _out, err = run_main(root)
+        self.assertEqual(code, 2)
+        self.assertIn("apps/api/test/support/other-harness.ts", err)
+
+    def test_importing_the_constant_elsewhere_is_fine(self):
+        root = self.tree()
+        (root / "apps/api/test/support/other-harness.ts").write_text(
+            "import { POSTGRES_IMAGE } from './postgres-image.js';\n", encoding="utf-8"
+        )
+        self.assertEqual(run_main(root)[0], 0)
 
 
 class RealRepoTests(unittest.TestCase):
