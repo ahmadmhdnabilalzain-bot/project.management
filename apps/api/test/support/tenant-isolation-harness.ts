@@ -7,6 +7,7 @@ import { createPool } from '../../src/platform/database/create-pool.js';
 import { Database } from '../../src/platform/database/database.js';
 import { projects, tenants } from '../../src/platform/database/schema/index.js';
 import { POSTGRES_IMAGE } from './postgres-image.js';
+import { beginContainerShutdown, onIdleClientError } from './shutdown-guard.js';
 
 /** Keep in sync with infra/docker/docker-compose.yml. */
 const ROLES_SCRIPT = fileURLToPath(
@@ -85,9 +86,7 @@ export async function startTenantIsolationHarness(): Promise<TenantIsolationHarn
         connectTimeoutMs: 5_000,
         statementTimeoutMs: 10_000,
       },
-      (error) => {
-        throw error;
-      },
+      onIdleClientError,
     ),
     10_000,
   );
@@ -98,6 +97,7 @@ export async function startTenantIsolationHarness(): Promise<TenantIsolationHarn
     adminPool,
     database,
     async stop() {
+      beginContainerShutdown();
       await database.onApplicationShutdown();
       await ownerPool.end();
       await adminPool.end();

@@ -6,6 +6,7 @@ import pg from 'pg';
 import { createPool } from '../../src/platform/database/create-pool.js';
 import { Database } from '../../src/platform/database/database.js';
 import { POSTGRES_IMAGE } from './postgres-image.js';
+import { beginContainerShutdown, onIdleClientError } from './shutdown-guard.js';
 
 /** Keep in sync with infra/docker/docker-compose.yml. */
 const ROLES_SCRIPT = fileURLToPath(
@@ -59,9 +60,7 @@ export async function startMigratedPostgres(): Promise<MigratedPostgres> {
             connectTimeoutMs: CONNECT_TIMEOUT_MS,
             statementTimeoutMs: POOL_TIMEOUT_MS,
           },
-          (error) => {
-            throw error;
-          },
+          onIdleClientError,
         ),
         POOL_TIMEOUT_MS,
       );
@@ -69,6 +68,7 @@ export async function startMigratedPostgres(): Promise<MigratedPostgres> {
       return database;
     },
     async stop() {
+      beginContainerShutdown();
       await Promise.all(databases.map((database) => database.onApplicationShutdown()));
       await adminPool.end();
       await container.stop();

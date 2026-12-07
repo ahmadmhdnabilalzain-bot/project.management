@@ -15,6 +15,7 @@ import { createPool } from '../src/platform/database/create-pool.js';
 import { Database } from '../src/platform/database/database.js';
 import { projects, tenants } from '../src/platform/database/schema/index.js';
 import { POSTGRES_IMAGE } from './support/postgres-image.js';
+import { beginContainerShutdown, onIdleClientError } from './support/shutdown-guard.js';
 
 /**
  * Row-level security must keep holding when the runtime connects through
@@ -152,9 +153,7 @@ beforeAll(async () => {
         connectTimeoutMs: TIMEOUT_MS,
         statementTimeoutMs: TIMEOUT_MS,
       },
-      (error) => {
-        throw error;
-      },
+      onIdleClientError,
     ),
     TIMEOUT_MS,
   );
@@ -166,15 +165,14 @@ beforeAll(async () => {
         connectTimeoutMs: TIMEOUT_MS,
         statementTimeoutMs: SHORT_STATEMENT_TIMEOUT_MS,
       },
-      (error) => {
-        throw error;
-      },
+      onIdleClientError,
     ),
     SHORT_STATEMENT_TIMEOUT_MS,
   );
 });
 
 afterAll(async () => {
+  beginContainerShutdown();
   await pooled.onApplicationShutdown();
   await shortTimeout.onApplicationShutdown();
   await ownerPool.end();
