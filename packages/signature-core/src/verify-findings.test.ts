@@ -17,10 +17,10 @@ describe('verifySignature: authentication level', () => {
     expect(
       verifySignature({ ...input, requirement: { levelMin: 'basic', acrMin: 'pm-mfa' } }).verdict,
     ).toBe('valid');
-    const password = await makeFixture(null, { acr: 'pm-password' });
+    const basicAcrFixture = await makeFixture(null, { acr: 'pm-password' });
     expect(
       verifySignature({
-        ...password.input,
+        ...basicAcrFixture.input,
         requirement: { levelMin: 'basic', acrMin: 'pm-password' },
       }).verdict,
     ).toBe('valid');
