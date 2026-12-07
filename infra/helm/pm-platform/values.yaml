@@ -116,6 +116,9 @@ config:
   # it only if you add or remove a proxy in front; trusting more hops than exist
   # lets a client spoof its address (ADR-0012, network rule).
   trustProxyHops: 2
+  # -- Telemetry export (ADR-0018). Production has no default, so the chart sets it on
+  # purpose. Only `off` is accepted until the collector configuration ships (slice 7).
+  telemetryMode: off
 
 # ----------------------------------------------------------------------------
 # Workloads

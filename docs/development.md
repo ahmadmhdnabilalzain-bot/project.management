@@ -301,6 +301,12 @@ message listing **every** problem. Nothing else in the code reads `process.env`.
 | `PORT` | no | `3000` | TCP port, 1 to 65535. |
 | `LOG_LEVEL` | no | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`. |
 | `SECURITY_LOG_CLIENT_IP` | no | `true` in `production`, `false` in `local` and `demo` | `true` or `false` (blank means unset). Security-event log lines (failed sign-in, rate-limit rejection, policy denial, signature or QR verification failure), written by `securityEvent`, carry the client IP only when this is true. The client IP is personal data (ADR-0018 O6, T11): it is never on ordinary request lines, spans, metrics or the audit log. Any other value stops startup naming the variable. |
+| `TELEMETRY_MODE` | in production | `off` in `local` and `demo` (in `demo`, `otlp` when the endpoint is set) | `off`, `otlp` or `console`. There is no default in the production profile: startup fails naming the key unless it is set, so `off` is a deliberate choice. The Helm chart sets `off` until the collector assets ship. ADR-0018 O3. |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | when mode is `otlp` | none | `http` or `https` URL. In production it must be `https`, except for a `localhost` sidecar. |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | no | `http/protobuf` | `http/protobuf` or `http/json`. gRPC is not supported. |
+| `OTEL_EXPORTER_OTLP_HEADERS` | no | none | `name=value,name2=value2`. A secret: never logged and never echoed in a startup error. |
+| `TELEMETRY_TRACE_SAMPLE_RATIO` | no | `1` (`local`, `demo`), `0.1` (`production`) | Head sampling ratio for root spans, 0 to 1. |
+| `TELEMETRY_METRIC_INTERVAL_MS` | no | `30000` | 5000 to 300000. |
 | `APP_VERSION` | no | `0.0.0-dev` | Version stamped on every log line and the OpenAPI document. Set to the release or commit in deployments. |
 | `DATABASE_POOL_MAX` | no | `10` | Maximum pooled connections, 1 to 100. |
 | `DATABASE_CONNECT_TIMEOUT_MS` | no | `5000` | Time allowed to obtain a connection, 100 to 60000. |
