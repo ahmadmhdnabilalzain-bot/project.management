@@ -14,4 +14,7 @@ export type TableClass = 'TEN' | 'WSH' | 'GRT' | 'PRV' | 'CON';
  */
 export const TABLE_CLASSES: Readonly<Record<string, TableClass>> = {
   record_number_counter: 'WSH',
+  attendance_devices: 'WSH',
+  attendance_device_credentials: 'WSH',
+  attendance_ingest: 'WSH',
 };

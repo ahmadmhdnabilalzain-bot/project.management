@@ -1,0 +1,328 @@
+import { randomUUID } from 'node:crypto';
+import type { PinoLogger } from 'nestjs-pino';
+import type { AuditWriter } from '../../platform/audit/audit-writer.js';
+import type { Database } from '../../platform/database/database.js';
+import type { DeviceReason } from '../../platform/database/schema/index.js';
+import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import { type SecretSealer, SecretSealingError } from '../../platform/crypto/secret-sealer.js';
+import type { Clock } from '../../platform/events/clock.js';
+import { AttendanceDeviceError, DEVICE_ERROR_REASONS } from './attendance-device.errors.js';
+import type { AttendanceDevice, DeviceCaller } from './attendance-device.model.js';
+import type { AttendanceDeviceRepository, DeviceChanges } from './attendance-device.repository.js';
+import type { EnrolDeviceRequest, ListDevicesQuery } from './attendance-device.contract.js';
+import {
+  credentialAad,
+  encodeDeviceSecret,
+  formatDeviceKeyId,
+  generateDeviceSecret,
+} from './device-credential.js';
+import {
+  assertCanApprove,
+  assertCanRevoke,
+  assertCanSuspend,
+  enrolFingerprint,
+} from './device-rules.js';
+
+export interface EnrolResult {
+  readonly device: AttendanceDevice;
+  /** The credential to copy to the device. Null on a replay: the secret is never shown twice. */
+  readonly credential: { readonly keyId: string; readonly secret: string } | null;
+  readonly created: boolean;
+}
+
+export interface DevicePage {
+  readonly items: readonly AttendanceDevice[];
+  readonly nextCursor: string | null;
+}
+
+/** The device registry: enrolment, two-person activation, suspension and revocation. */
+export class AttendanceDeviceService {
+  constructor(
+    private readonly database: Pick<Database, 'withTenant'>,
+    private readonly repository: AttendanceDeviceRepository,
+    private readonly audit: Pick<AuditWriter, 'record'>,
+    private readonly sealer: SecretSealer,
+    private readonly clock: Clock,
+    private readonly logger: Pick<PinoLogger, 'info'>,
+  ) {}
+
+  async enrol(
+    caller: DeviceCaller,
+    projectId: string,
+    input: EnrolDeviceRequest,
+  ): Promise<EnrolResult> {
+    const result = await this.database.withTenant(caller.tenantId, async (tx) => {
+      await this.assertProject(tx, projectId);
+      if (!(await this.repository.locationExists(tx, projectId, input.locationId))) {
+        throw new AttendanceDeviceError(
+          DEVICE_ERROR_REASONS.locationInvalid,
+          'The location does not exist in this project.',
+        );
+      }
+      const now = this.clock.now();
+      const fingerprint = enrolFingerprint({
+        projectId,
+        name: input.name,
+        kind: input.kind,
+        locationId: input.locationId,
+      });
+      const { device, inserted } = await this.repository.insertDevice(tx, {
+        tenantId: caller.tenantId,
+        projectId,
+        locationId: input.locationId,
+        kind: input.kind,
+        name: input.name,
+        ownerOrgId: caller.orgId,
+        clientId: input.clientId,
+        enrolFingerprint: fingerprint,
+        enrolledBy: caller.userId,
+        createdAt: now,
+        updatedAt: now,
+      });
+      if (!inserted) {
+        // Another user's clientId, or the same id with another body, must not reveal that it exists.
+        if (device.enrolledBy !== caller.userId || device.enrolFingerprint !== fingerprint) {
+          throw new AttendanceDeviceError(
+            DEVICE_ERROR_REASONS.clientIdReused,
+            'This clientId was already used for a different request.',
+          );
+        }
+        return { device, credential: null, created: false };
+      }
+      const credential = await this.createCredential(tx, caller.tenantId, device);
+      await this.record(tx, caller, 'device.enrol_requested', device);
+      return { device, credential, created: true };
+    });
+    if (result.created) {
+      this.logger.info(
+        { deviceId: result.device.id, projectId, kind: result.device.kind },
+        'Attendance device enrolled',
+      );
+    }
+    return result;
+  }
+
+  async approve(
+    caller: DeviceCaller,
+    projectId: string,
+    deviceId: string,
+    ifMatch: number,
+  ): Promise<AttendanceDevice> {
+    return this.transition(caller, projectId, deviceId, ifMatch, 'device.enrol_approved', {
+      check: (device) => {
+        assertCanApprove(device, caller.userId);
+      },
+      changes: (now) => ({ status: 'active', approvedBy: caller.userId, approvedAt: now }),
+    });
+  }
+
+  async suspend(
+    caller: DeviceCaller,
+    projectId: string,
+    deviceId: string,
+    ifMatch: number,
+    reason: DeviceReason,
+  ): Promise<AttendanceDevice> {
+    return this.transition(caller, projectId, deviceId, ifMatch, 'device.suspended', {
+      check: assertCanSuspend,
+      changes: (now) => ({
+        status: 'suspended',
+        suspendedBy: caller.userId,
+        suspendedAt: now,
+        suspendReason: reason,
+      }),
+    });
+  }
+
+  async revoke(
+    caller: DeviceCaller,
+    projectId: string,
+    deviceId: string,
+    ifMatch: number,
+    reason: DeviceReason,
+  ): Promise<AttendanceDevice> {
+    return this.transition(caller, projectId, deviceId, ifMatch, 'device.revoked', {
+      check: assertCanRevoke,
+      changes: (now) => ({
+        status: 'revoked',
+        revokedBy: caller.userId,
+        revokedAt: now,
+        revokeReason: reason,
+      }),
+      afterUpdate: (tx, now) => this.repository.revokeActiveCredential(tx, deviceId, now),
+    });
+  }
+
+  async get(caller: DeviceCaller, projectId: string, deviceId: string): Promise<AttendanceDevice> {
+    return this.database.withTenant(caller.tenantId, async (tx) => {
+      const device = await this.repository.findDevice(tx, projectId, deviceId);
+      if (device === null) {
+        throw this.deviceNotFound();
+      }
+      return device;
+    });
+  }
+
+  async list(
+    caller: DeviceCaller,
+    projectId: string,
+    query: ListDevicesQuery,
+  ): Promise<DevicePage> {
+    const after = query.cursor === undefined ? undefined : decodeCursor(query.cursor);
+    return this.database.withTenant(caller.tenantId, async (tx) => {
+      await this.assertProject(tx, projectId);
+      // One extra row tells whether another page exists.
+      const rows = await this.repository.listDevices(tx, projectId, {
+        limit: query.limit + 1,
+        ...(query.status === undefined ? {} : { status: query.status }),
+        ...(after === undefined ? {} : { after }),
+      });
+      const items = rows.slice(0, query.limit);
+      const last = items.at(-1);
+      return {
+        items,
+        nextCursor: rows.length > query.limit && last !== undefined ? encodeCursor(last) : null,
+      };
+    });
+  }
+
+  private async transition(
+    caller: DeviceCaller,
+    projectId: string,
+    deviceId: string,
+    ifMatch: number,
+    action: string,
+    step: {
+      readonly check: (device: AttendanceDevice) => void;
+      readonly changes: (now: Date) => DeviceChanges;
+      readonly afterUpdate?: (tx: TenantTransaction, now: Date) => Promise<void>;
+    },
+  ): Promise<AttendanceDevice> {
+    const updated = await this.database.withTenant(caller.tenantId, async (tx) => {
+      const device = await this.repository.findDevice(tx, projectId, deviceId);
+      if (device === null) {
+        throw this.deviceNotFound();
+      }
+      step.check(device);
+      const now = this.clock.now();
+      const next = await this.repository.updateDevice(
+        tx,
+        deviceId,
+        ifMatch,
+        step.changes(now),
+        now,
+      );
+      if (next === null) {
+        throw new AttendanceDeviceError(
+          DEVICE_ERROR_REASONS.staleVersion,
+          'The device changed since you read it. Read it again and retry.',
+        );
+      }
+      await step.afterUpdate?.(tx, now);
+      await this.record(tx, caller, action, next);
+      return next;
+    });
+    this.logger.info(
+      { deviceId, projectId, action, status: updated.status },
+      'Attendance device changed',
+    );
+    return updated;
+  }
+
+  private async createCredential(
+    tx: TenantTransaction,
+    tenantId: string,
+    device: AttendanceDevice,
+  ): Promise<{ readonly keyId: string; readonly secret: string }> {
+    const credentialId = randomUUID();
+    const secret = generateDeviceSecret();
+    let sealed;
+    try {
+      sealed = this.sealer.seal(
+        secret,
+        credentialAad(tenantId, device.projectId, device.id, credentialId),
+      );
+    } catch (error) {
+      if (error instanceof SecretSealingError) {
+        throw new AttendanceDeviceError(
+          DEVICE_ERROR_REASONS.sealingUnavailable,
+          'Device secrets cannot be stored until a sealing key is configured.',
+          { cause: error },
+        );
+      }
+      throw error;
+    }
+    await this.repository.insertCredential(tx, {
+      id: credentialId,
+      tenantId,
+      projectId: device.projectId,
+      deviceId: device.id,
+      sealedSecret: sealed.bytes,
+      sealingKeyId: sealed.keyId,
+    });
+    return { keyId: formatDeviceKeyId(tenantId, device.id), secret: encodeDeviceSecret(secret) };
+  }
+
+  private async assertProject(tx: TenantTransaction, projectId: string): Promise<void> {
+    if (!(await this.repository.projectExists(tx, projectId))) {
+      throw new AttendanceDeviceError(
+        DEVICE_ERROR_REASONS.projectNotFound,
+        'The project was not found.',
+      );
+    }
+  }
+
+  private deviceNotFound(): AttendanceDeviceError {
+    return new AttendanceDeviceError(
+      DEVICE_ERROR_REASONS.deviceNotFound,
+      'The device was not found.',
+    );
+  }
+
+  private async record(
+    tx: TenantTransaction,
+    caller: DeviceCaller,
+    action: string,
+    device: AttendanceDevice,
+  ): Promise<void> {
+    // Identifiers and hashes only (D-14): `after` is hashed by the writer and never stored. It
+    // carries both people of a two-person activation, so the hash commits to them.
+    await this.audit.record(tx, {
+      actorType: 'user',
+      actorId: caller.userId,
+      action,
+      recordType: 'attendance_device',
+      recordId: device.id,
+      after: {
+        status: device.status,
+        rowVersion: device.rowVersion,
+        enrolledBy: device.enrolledBy,
+        approvedBy: device.approvedBy,
+      },
+    });
+  }
+}
+
+const CURSOR_SEPARATOR = '|';
+
+export function encodeCursor(device: Pick<AttendanceDevice, 'createdAt' | 'id'>): string {
+  return Buffer.from(`${device.createdAt.toISOString()}${CURSOR_SEPARATOR}${device.id}`).toString(
+    'base64url',
+  );
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** An invalid cursor is a client error (400), never a database error. */
+export function decodeCursor(cursor: string): { createdAt: Date; id: string } {
+  const text = Buffer.from(cursor, 'base64url').toString('utf8');
+  const [iso, id, ...rest] = text.split(CURSOR_SEPARATOR);
+  const createdAt = iso === undefined ? new Date(Number.NaN) : new Date(iso);
+  if (rest.length > 0 || id === undefined || !UUID.test(id) || Number.isNaN(createdAt.getTime())) {
+    throw new AttendanceDeviceError(
+      DEVICE_ERROR_REASONS.cursorInvalid,
+      'The cursor is not valid. Start again without it.',
+    );
+  }
+  return { createdAt, id };
+}

@@ -1,0 +1,166 @@
+import {
+  Body,
+  Controller,
+  Headers,
+  HttpCode,
+  Inject,
+  Param,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import { getRequestPrincipal, RequirePermission } from '../../platform/authz/index.js';
+import { DomainError } from '../../platform/errors/domain-error.js';
+import { Route } from '../../platform/http/route.decorator.js';
+import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
+import { PROBLEM_CODES } from '@pm/contracts';
+import {
+  type AttendanceDeviceResponse,
+  approveDeviceRoute,
+  deviceIdParamSchema,
+  type DeviceListResponse,
+  enrolDeviceRequestSchema,
+  type EnrolDeviceRequest,
+  type EnrolDeviceResponse,
+  enrolDeviceRoute,
+  getDeviceRoute,
+  listDevicesQuerySchema,
+  listDevicesRoute,
+  type ListDevicesQuery,
+  projectIdParamSchema,
+  reasonRequestSchema,
+  type ReasonRequest,
+  revokeDeviceRoute,
+  suspendDeviceRoute,
+} from './attendance-device.contract.js';
+import { toDeviceResponse } from './attendance-device.mapper.js';
+import type { DeviceCaller } from './attendance-device.model.js';
+import { deviceResource, projectResource } from './attendance-device.resource.js';
+import { AttendanceDeviceService } from './attendance-device.service.js';
+import { parseIfMatch } from './device-rules.js';
+
+const projectPipe = new ZodValidationPipe(projectIdParamSchema);
+const devicePipe = new ZodValidationPipe(deviceIdParamSchema);
+
+function callerOf(request: FastifyRequest): DeviceCaller {
+  const principal = getRequestPrincipal(request);
+  if (principal === undefined) {
+    // The guard answers 401 first; this only protects against a route wired without it.
+    throw new DomainError(PROBLEM_CODES.unauthorized, 401, 'Authentication is required.');
+  }
+  return { tenantId: principal.tenantId, userId: principal.userId, orgId: principal.orgId };
+}
+
+const etag = (rowVersion: number): string => `"${String(rowVersion)}"`;
+
+/** HTTP transport for the device registry: identify the caller, parse input, call the service, shape output. */
+@Controller()
+export class AttendanceDeviceController {
+  constructor(@Inject(AttendanceDeviceService) private readonly service: AttendanceDeviceService) {}
+
+  @Route(enrolDeviceRoute)
+  @RequirePermission('attendance_device:manage', projectResource)
+  async enrol(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Body(new ZodValidationPipe(enrolDeviceRequestSchema)) body: EnrolDeviceRequest,
+  ): Promise<EnrolDeviceResponse> {
+    const result = await this.service.enrol(callerOf(request), projectId, body);
+    reply.status(result.created ? 201 : 200).header('etag', etag(result.device.rowVersion));
+    return { device: toDeviceResponse(result.device), credential: result.credential };
+  }
+
+  @Route(listDevicesRoute)
+  @RequirePermission('attendance_device:view', projectResource)
+  async list(
+    @Req() request: FastifyRequest,
+    @Param('projectId', projectPipe) projectId: string,
+    @Query(new ZodValidationPipe(listDevicesQuerySchema)) query: ListDevicesQuery,
+  ): Promise<DeviceListResponse> {
+    const page = await this.service.list(callerOf(request), projectId, {
+      limit: query.limit,
+      status: query.status,
+      cursor: query.cursor,
+    });
+    return { items: page.items.map(toDeviceResponse), nextCursor: page.nextCursor };
+  }
+
+  @Route(getDeviceRoute)
+  @RequirePermission('attendance_device:view', deviceResource)
+  async get(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('deviceId', devicePipe) deviceId: string,
+  ): Promise<AttendanceDeviceResponse> {
+    const device = await this.service.get(callerOf(request), projectId, deviceId);
+    reply.header('etag', etag(device.rowVersion));
+    return toDeviceResponse(device);
+  }
+
+  @Route(approveDeviceRoute)
+  @HttpCode(200)
+  @RequirePermission('attendance_device:approve', deviceResource)
+  async approve(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('deviceId', devicePipe) deviceId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+  ): Promise<AttendanceDeviceResponse> {
+    const device = await this.service.approve(
+      callerOf(request),
+      projectId,
+      deviceId,
+      parseIfMatch(ifMatch),
+    );
+    reply.header('etag', etag(device.rowVersion));
+    return toDeviceResponse(device);
+  }
+
+  @Route(suspendDeviceRoute)
+  @HttpCode(200)
+  @RequirePermission('attendance_device:manage', deviceResource)
+  async suspend(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('deviceId', devicePipe) deviceId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body(new ZodValidationPipe(reasonRequestSchema)) body: ReasonRequest,
+  ): Promise<AttendanceDeviceResponse> {
+    const device = await this.service.suspend(
+      callerOf(request),
+      projectId,
+      deviceId,
+      parseIfMatch(ifMatch),
+      body.reason,
+    );
+    reply.header('etag', etag(device.rowVersion));
+    return toDeviceResponse(device);
+  }
+
+  @Route(revokeDeviceRoute)
+  @HttpCode(200)
+  @RequirePermission('attendance_device:manage', deviceResource)
+  async revoke(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('deviceId', devicePipe) deviceId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body(new ZodValidationPipe(reasonRequestSchema)) body: ReasonRequest,
+  ): Promise<AttendanceDeviceResponse> {
+    const device = await this.service.revoke(
+      callerOf(request),
+      projectId,
+      deviceId,
+      parseIfMatch(ifMatch),
+      body.reason,
+    );
+    reply.header('etag', etag(device.rowVersion));
+    return toDeviceResponse(device);
+  }
+}

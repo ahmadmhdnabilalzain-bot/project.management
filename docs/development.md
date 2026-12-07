@@ -397,6 +397,48 @@ including signature checks) use Testcontainers like the rest of `test:integratio
 - `complete` answers `422 UPLOAD_CONTENT_MISMATCH` and the attachment is `rejected`: the stored size or type differs from the declaration. Request a new slot. `422 UPLOAD_INCOMPLETE` means nothing reached storage yet (upload, then retry); `422 ATTACHMENT_STATE_CHANGED` means a concurrent request won (re-read and retry).
 - Logs never contain presigned URLs: the logger strips `X-Amz-*` values (`platform/logging/sensitive-data.ts`). Do not log a URL anyway.
 
+## Device attendance (slice 1)
+
+The device registry and the signed ingest endpoint (ADR-0010, ledger L-053, `docs/design/RULINGS.md` section 6). Code: `apps/api/src/modules/attendance-devices/`. Out of scope until slice 2: the events projection with grants, the worker deployment record, muster and headcount APIs, CSV import, the demo simulator and the web kiosk.
+
+**Registry routes** (`/api/v1/projects/{projectId}/attendance-devices`): `POST` enrol, `GET` list (keyset `cursor`, `limit`, `status`), `GET /{deviceId}`, and `POST /{deviceId}/approve|suspend|revoke`. Writes after enrolment need `If-Match: "<rowVersion>"` (`428 PRECONDITION_REQUIRED` without it, `409 STALE_VERSION` when old); responses carry `rowVersion` and an `ETag`. Enrolment takes a client-generated `clientId`: the same request repeated returns the same device with `credential: null`, never a second secret. Permissions: `attendance_device:view`, `:manage` (enrol, suspend, revoke) and `:approve`.
+
+**Two-person activation.** A new device is `pending`. A different user approves it (`422 SEGREGATION_OF_DUTIES` for the enroller, `422 DEVICE_STATE_INVALID` for a device that is not pending). The database repeats the rule in a CHECK (`approved_by <> enrolled_by`). Kiosk, biometric, face and turnstile devices cannot skip it. Suspend is reversible only by revoking and re-enrolling in slice 1; revoke retires the credential.
+
+**Credential.** Enrolment returns `{ keyId, secret }` once. `keyId` is `pmd1.<tenantId>.<deviceId>`; `secret` is 32 random bytes in base64url. Only a sealed copy is stored (AES-256-GCM, bound to the row by its additional data). Set `ATTENDANCE_DEVICE_SECRET_SEALING_KEY` or enrolment answers `503`.
+
+**Ingest** (`POST /api/v1/attendance-ingest`, no user session). Headers: `X-Device-Key-Id`, `X-Device-Timestamp` (Unix seconds), `X-Device-Nonce` (16 to 64 characters of `A-Za-z0-9_-`), `X-Device-Signature` (base64url HMAC-SHA256, 43 characters). The signature covers this string, with the parts separated by a line feed and the digest in lowercase hex:
+
+```text
+pm-attendance-ingest-v1
+<keyId>
+<timestamp>
+<nonce>
+<sha256 of the RFC 8785 canonical JSON of the body>
+```
+
+The body is `{ "events": [ { "seq", "workerRef", "deviceTime", "direction", "verificationMethod" } ] }`. `deviceTime` is UTC with a trailing `Z`; `direction` is `in` or `out`; `verificationMethod` is `device_verified`, `card`, `qr` or `manual`; `workerRef` matches `^[A-Za-z0-9._:-]{1,64}$`. The schema is strict: any other property (a template, an image, a name) is a `400` and nothing is stored. The response is `{ receivedAt, results: [ { seq, status: accepted|duplicate, flags: [] | ["CLOCK_SKEW"] } ] }`.
+
+- Idempotent on (device id, `seq`): a repeated event is a `duplicate`, stored once, even under concurrent uploads.
+- A device clock more than `ATTENDANCE_INGEST_SKEW_LIMIT_SECONDS` away from the server's is kept, flagged `CLOCK_SKEW` and never corrected. The server receive time is stored beside the device time.
+- Every failed authentication is the same `401` (missing or malformed headers, unknown device, bad signature, timestamp outside `ATTENDANCE_INGEST_SIGNATURE_WINDOW_SECONDS`, reused nonce). A device that is not `active` gets `403`. More than `ATTENDANCE_INGEST_RATE_PER_MINUTE` requests a minute from one device gets `429` with `Retry-After`.
+- Audit: enrolment, approval, suspension, revocation and every rejected ingest from a known device (`attendance_ingest.rejected`, with a reason code and no payload, at most 10 a minute per device; the rest are only logged). Accepted events are not audited, for volume. Nonces and rate limits are kept per API process; a replay is also stopped by the signature window and by the dedupe key.
+
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `ATTENDANCE_DEVICE_SECRET_SEALING_KEY` | for enrolment | unset | 32 random bytes, base64. Unset: enrolment answers `503`. |
+| `ATTENDANCE_DEVICE_SECRET_SEALING_KEY_ID` | no | `v1` | Name stored with each sealed secret. |
+| `ATTENDANCE_INGEST_SIGNATURE_WINDOW_SECONDS` | no | `300` | Allowed difference between the signed timestamp and server time, 30 to 900. |
+| `ATTENDANCE_INGEST_SKEW_LIMIT_SECONDS` | no | `300` | Device clock difference that sets `CLOCK_SKEW`, 30 to 86400. |
+| `ATTENDANCE_INGEST_RATE_PER_MINUTE` | no | `60` | Ingest requests per device per minute, 1 to 6000. |
+| `ATTENDANCE_INGEST_MAX_EVENTS_PER_BATCH` | no | `100` | Events in one request, 1 to 500. |
+
+**Storage.** `attendance_devices` and `attendance_device_credentials` (class WSH). `attendance_ingest` is the inbox: `pm_app` can only insert, with no read policy, so the platform reads it back only through the slice 2 projection. The insert uses a bare `ON CONFLICT DO NOTHING` on purpose: naming the conflict target would require a `SELECT` grant on the inbox.
+
+**When it breaks.** A device gets `401`: check its clock (timestamp window), that it signs the canonical JSON of the exact body, and that the secret matches the `keyId` shown at enrolment. The server log line `attendance ingest rejected` carries the device id and the reason. `403`: the device is `pending`, `suspended` or `revoked`. `503` on enrolment: the sealing key is missing. `device secret cannot be opened` in the log: the sealing key changed.
+
+**Mutation checks** (done by hand, each must make a unit test fail, and did): the signature comparison always true (5 tests fail), the separation-of-duties comparison removed (2), the nonce check removed (1), the timestamp window check removed (1).
+
 ## Observability
 
 - Logs are JSON, one object per line: `timestamp` (UTC ISO 8601), `level`, `service`, `version`, `message`, `requestId`, plus `tenantId` once a tenant is bound. `authorization`, `cookie`, `password` and token fields are redacted by the logger.

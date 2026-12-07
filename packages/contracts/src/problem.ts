@@ -11,6 +11,12 @@ export const PROBLEM_CODES = {
   referenceInvalid: 'REFERENCE_INVALID',
   /** 422: the project has no code yet, so its records cannot be numbered (`NumberingService`). */
   projectCodeMissing: 'PROJECT_CODE_MISSING',
+  /** 422: the same person may not take both parts of a maker-checker pair (device enrol and approve). */
+  segregationOfDuties: 'SEGREGATION_OF_DUTIES',
+  /** 422: a `clientId` was repeated with a different body (docs/api/conventions.md §4.5). */
+  clientIdReused: 'CLIENT_ID_REUSED',
+  /** 422: the record's state does not allow this transition (for example approving an active device). */
+  deviceStateInvalid: 'DEVICE_STATE_INVALID',
   /** 401: no or invalid credentials. */
   unauthorized: 'UNAUTHORIZED',
   /**
@@ -26,6 +32,10 @@ export const PROBLEM_CODES = {
   uploadContentMismatch: 'UPLOAD_CONTENT_MISMATCH',
   /** 422: a concurrent request changed the attachment first; re-read it and retry. */
   attachmentStateChanged: 'ATTACHMENT_STATE_CHANGED',
+  /** 428: `If-Match` is missing on a versioned write (a client bug, not a conflict). */
+  preconditionRequired: 'PRECONDITION_REQUIRED',
+  /** 429: too many requests; `Retry-After` is set. */
+  rateLimited: 'RATE_LIMITED',
   /** 409: the request clashes with the current state of the resource (duplicate, illegal transition). */
   conflict: 'CONFLICT',
   /** 409: optimistic concurrency, the caller's `version` is no longer current (spec 01 R-5). */
