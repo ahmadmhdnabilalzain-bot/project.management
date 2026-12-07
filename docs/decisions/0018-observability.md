@@ -154,7 +154,7 @@ Per-tenant usage figures for capacity or billing come from the database (usage t
 1. Any S2, S3 or S4 value (spec 01 section 3.5), whatever the field is called.
 2. Credentials and tokens: `Authorization`, cookies and session ids, access and refresh tokens, API keys, OTLP headers.
 3. Presigned URLs and their parameters (`X-Amz-*` and the other signing parameters). They are bearer credentials.
-4. Request and response bodies, and SQL parameter values. Job and event payloads travel in outbox and queue rows. Telemetry sees ids only.
+4. Request and response bodies, and SQL parameter values. Job and event payloads travel in outbox and queue rows. Telemetry sees ids only. **Bodies are never logged or captured: the allow-listed request serializer (id, method, path without query) is the control, not a scrubber.** Scrubbing by field name exists only as defence in depth. Today the name lists cover S3 and S4 only, so **S2 values are not scrubbed by name**. Slice 1 adds an explicit S2 key list to the shared classifier (amounts, rates, unit prices, contract values and the other S2 field names from specs 05 and 07).
 5. Free text a user typed (titles, comments, minutes), and exception messages from the database driver (T-29: unique-violation messages echo the value).
 6. The client IP address, except as set out next.
 
@@ -165,8 +165,8 @@ Per-tenant usage figures for capacity or billing come from the database (usage t
 | Layer | Where | What it does | Status today |
 | --- | --- | --- | --- |
 | 0. Do not collect | Instrumentation options | No header capture (`headersToSpanAttributes` unset). `enhancedDatabaseReporting` off. ioredis records the command name only. No body capture exists. Baggage off | New |
-| 1. One shared classifier | `platform/redaction/` (moved out of `platform/logging/sensitive-data.ts`, which re-exports it) | `isSensitiveKey`, `scrubString` for presigned-URL parameters, and the database-error sanitiser, used by the logger **and** by telemetry, so the two cannot diverge | Exists for logs; slice 1 extracts it |
-| 2. Span allow-list | A wrapping `SpanExporter` in front of the OTLP exporter | Deny by default. Only the attribute keys in the **allow-list table below** are exported, each with its data class, and no wildcard (an unknown `pm.*` key is dropped like any other). Dropped on purpose: `url.full`, `url.path`, `url.query`, `db.query.text`, `db.statement`, every `http.*.header.*`, `user_agent.original`, `enduser.*`. Remaining string values go through `scrubString`, and values are cut at 256 characters (the SDK also has attribute value length limits). Applies to span attributes, span events, links and the status message. `exception` events keep `exception.type` only: the message and stack trace are dropped (they stay in the scrubbed log, found by `requestId`), and the status message is dropped. Span names must match `^[A-Za-z_]+ [A-Za-z0-9_./{}:*-]+$`, which allows Fastify templates such as `GET /projects/:projectId/tasks/*`, or become `unnamed`, so a name can never hold an id or a value | New. **Proven in a spike (V21)**: an exporter that hands the OTLP exporter a sanitised copy of each finished span kept the route and exception type and sent no canary value on the wire |
+| 1. One shared classifier | `platform/redaction/` (moved out of `platform/logging/sensitive-data.ts`, which re-exports it) | `isSensitiveKey`, `scrubString` for presigned-URL parameters, and the database-error sanitiser, used by the logger **and** by telemetry, so the two cannot diverge | Exists for logs (S3 and S4 names only); slice 1 extracts it and adds the S2 key list |
+| 2. Span allow-list | A wrapping `SpanExporter` in front of the OTLP exporter | Deny by default. Only the attribute keys in the **allow-list table below** are exported, each with its data class, and no wildcard (an unknown `pm.*` key is dropped like any other). Dropped on purpose: `url.full`, `url.path`, `url.query`, `db.query.text`, `db.statement`, every `http.*.header.*`, `user_agent.original`, `enduser.*`. Remaining string values go through `scrubString`, and values are cut at 256 characters (the SDK also has attribute value length limits). Applies to span attributes, span events, links and the status message. `exception` events keep `exception.type` only: the message and stack trace are dropped (they stay in the scrubbed log, found by `requestId`), and the status message is dropped. **Span names** come only from the route registry template: `{METHOD} {template}`, and any unmatched route is `{METHOD} unmatched`. A raw request path never becomes a name. The exporter wrapper also validates every name as defence in depth: after the method, each path segment must be a literal (lowercase letter first, then letters, digits, `_` or `-`), a `:param` or `{param}`, or `*`. A segment is rejected, and the whole name becomes `{METHOD} unmatched`, if it is all digits, is a run of hex digits and dashes of 8 or more characters (a UUID or other id), contains `@`, `?` or `=`, or has a dot (a file name). Checked in a script against the cases in T13 | New. **Proven in a spike (V21)**: an exporter that hands the OTLP exporter a sanitised copy of each finished span kept the route and exception type and sent no canary value on the wire |
 | 3. Metric allow-list | Views on the meter provider, and typed instrument factories | Every instrument has a declared attribute list. A view with an `attributesProcessors` entry drops any other attribute. Our own instruments are created only through a factory whose label types are closed sets | New. **Proven in a spike (V21)** on `sdk-metrics` 3.1.2: a view dropped an undeclared attribute from the exported data point |
 | 4. Log layers | Existing pino formatters, hooks and serializers | Field-name scrubbing, presigned-URL stripping, error sanitiser, request serializer without query string. The pino instrumentation adds only the three trace fields | Exists |
 | 5. Collector | Reference collector configuration in the Helm chart and Compose | The `redaction` processor with `allowed_keys` and a blocked-value list (beta for traces, alpha for logs and metrics), plus an `attributes` deletion for the dropped keys [V13] | New. Where a client runs its own collector, this is a recommendation we cannot enforce, which is why layers 2 and 3 live in our process |
@@ -177,7 +177,7 @@ Per-tenant usage figures for capacity or billing come from the database (usage t
 | Key | Data class | What it holds, and why it is safe |
 | --- | --- | --- |
 | `http.request.method` | S0 | Known method or `_OTHER` [V20] |
-| `http.route` | S0 | Route template such as `/projects/:projectId`, never the concrete path |
+| `http.route` | S0 | Route template such as `/v1/projects/{projectId}`, never the concrete path |
 | `http.response.status_code` | S0 | Integer |
 | `url.scheme` | S0 | `http` or `https` |
 | `server.address` | S0 | Infrastructure host of an outbound call. Rule for ADR-0007 and ADR-0012: bucket and host names never embed tenant or project data |
@@ -189,6 +189,8 @@ Per-tenant usage figures for capacity or billing come from the database (usage t
 | `pm.route.class` | S0 | `read`, `write`, `search` or `file` |
 | `pm.tenant.bucket` | S0 | One of 16 values from an HMAC of the tenant id. Not reversible without the key |
 | `pm.queue` | S0 | Queue name from a closed set in code |
+| `pm.queue.state` | S0 | `waiting`, `active`, `delayed`, `failed` or `dead` |
+| `pm.telemetry.signal` | S0 | `trace`, `metric` or `log` |
 | `pm.job.name` | S0 | Job name from a closed set in code |
 | `pm.job.attempt` | S0 | Integer |
 | `pm.job.outcome` | S0 | `completed`, `failed` or `retried` |
@@ -257,6 +259,29 @@ Three endpoints on every process role. They keep the paths the code already serv
 | Queues | `pm.queue.depth{pm.queue,state}` | `pm.job.wait`, oldest waiting age | failed and dead-letter depth |
 | Outbox | `pm.outbox.unpublished` | `pm.outbox.lag.age` (age of oldest unpublished row) | publish failures |
 | Telemetry pipeline | n/a | `pm.telemetry.queue_full` | `pm.telemetry.export_failures`, `pm.telemetry.attributes_dropped` |
+
+#### Declared attribute list of every metric
+
+An instrument is created only through the typed factory with the attributes below. The view drops anything else, and slice 4 ships this table as code, with the closed value set of each attribute. A metric not in this table does not exist.
+
+| Metric | Declared attributes | Series bound |
+| --- | --- | --- |
+| `http.server.request.duration` | `http.request.method`, `http.route`, `http.response.status_code`, `pm.route.class` | 5,000 (limit set explicitly, O5) |
+| `db.client.operation.duration` | `db.system.name`, `db.operation.name`, `db.collection.name` | about 500 |
+| `pm.job.duration` | `pm.queue`, `pm.job.name`, `pm.job.outcome` | queues times jobs times 3 |
+| `pm.job.wait` | `pm.queue` | number of queues |
+| `pm.queue.depth` | `pm.queue`, `pm.queue.state` | queues times 5 |
+| `pm.outbox.publish.delay`, `pm.outbox.unpublished`, `pm.outbox.lag.age` | none | 1 |
+| `pm.email.send.duration`, `pm.email.send.count` | `pm.email.outcome` | 4 |
+| `pm.notification.delivery.duration` | none | 1 |
+| `pm.tenant.requests`, `pm.tenant.rate_limited` | `pm.tenant.bucket` | 16 |
+| `pm.rate_limit.rejections` | `pm.route.class` | 4 |
+| `pm.auth.failures` | none | 1 |
+| `pm.valkey.memory.used_ratio`, `pm.valkey.policy_ok`, `pm.valkey.evicted_keys` | none | 1 each |
+| `pm.db.errors` | `pm.db.error.class` | SQLSTATE classes in use, about 20 |
+| `pm.process.fatal` | none | 1 |
+| `pm.telemetry.attributes_dropped`, `pm.telemetry.export_failures`, `pm.telemetry.queue_full` | `pm.telemetry.signal` | 3 |
+| `nodejs.eventloop.*` (runtime instrumentation) | none | 1 each |
 
 #### SLOs for the R1 pilot
 
@@ -417,7 +442,7 @@ Slices are small, independent PRs (Standards section 12: aim for under 400 chang
 | 1 | `platform/redaction/` extracted from `platform/logging/sensitive-data.ts` (logging re-exports it), plus the telemetry attribute allow-list as pure data and functions. No behaviour change | none |
 | 2 | Config schema for `TELEMETRY_*` and `OTEL_*` (production requires `TELEMETRY_MODE`), `platform/telemetry/register.ts` loaded with `--import`, resource, sampler, bounded processors, graceful flush, no-op `local`, startup self-check, `@fastify/otel` attach spike. Uses the 3.x API shapes found in the spike (V21) | 1 |
 | 3 | Span scrubbing exporter, metric views and typed instrument factories, instrumentation list with safe options, canary and property tests (the security core) | 1, 2 |
-| 4 | RED metrics: HTTP histogram with SLO buckets and `pm.route.class`, route registry hook, pg pool metrics, runtime metrics, cardinality limits and budget test, pino correlation fields | 3 |
+| 4 | RED metrics: HTTP histogram with SLO buckets and `pm.route.class`, route registry hook, pg pool metrics, runtime metrics, cardinality limits and budget test, the declared-attribute table as code, pino correlation fields | 3 |
 | 5 | Health: `/startup`, cached readiness with draining and shutdown flush, contract additions, probe exclusion from logs, traces and metrics. Valkey check and outbox check follow as 5b and 5c when those dependencies exist | 2 |
 | 6 | Envelope `traceparent`, relay and worker spans with links, link-aware sampler, consumer log context. Evaluate `bullmq-otel` | ADR-0013 implementation |
 | 7 | Deployment assets: reference collector configuration (redaction, tail sampling, OTLP out), Compose observability profile, Helm values and probes, Render demo settings and log queries | 2, ADR-0012 deployment |
@@ -433,7 +458,7 @@ Every test below is a test of behaviour, and the security tests fail when the co
 | T1 | **Canary.** Seed distinct recognisable values for every S3 and S4 field name, a presigned URL, a bearer token, a session cookie, a request body and a unique-violation database error. Send them in the body, query string, headers and path through the running app with in-memory span, metric and log exporters. Serialise everything exported and assert that no canary substring appears anywhere, including span events, links, status messages and resource attributes (ST-16, v5.0.0-16.2.5) | e2e |
 | T2 | **A span never carries a redacted field.** Property test (fast-check): for arbitrary attribute maps, the scrubbing exporter's output keys are a subset of the allow-list, no key passes `isSensitiveKey`, and no value matches a presigned-URL parameter | unit |
 | T3 | **Allow-list is deny by default and S0 only.** A span with an unknown key (including an unlisted `pm.*` key) exports without it and increments `pm.telemetry.attributes_dropped`. Every allow-list entry has a data class and it is `S0`. Removing the filter makes the test fail | unit |
-| T13 | **Span names.** Real route templates pass unchanged: parameters (`GET /projects/:projectId`), a wildcard (`GET /files/*`), nested paths (`PATCH /projects/:projectId/wbs/:nodeId/tasks/:taskId`) and OpenAPI-style braces. A name holding a UUID, an email address or a query string becomes `unnamed` | unit |
+| T13 | **Span names.** Pass unchanged: `GET /v1/projects/{projectId}`, `GET /v1/projects/:projectId`, `GET /v1/files/*`, `PATCH /v1/projects/{projectId}/wbs/{nodeId}/tasks/{taskId}`, `GET /health`. **Negative cases, all become `{METHOD} unmatched`:** `GET /v1/projects/0b6f1c2e-8d4a-4f3b-9c1e-2a7d5e6f7a81/workflow/steps/3f2504e0-4f89-11d3-9a0c-0305e82c3301/decisions`, `GET /v1/projects/42/files/report.pdf`, a path with `@`, `?` or `=`, and a hex id that starts with a letter. A request whose route is not in the registry never produces a name from its path | unit |
 | T4 | **Cardinality.** 10,000 requests with random paths, methods and user agents keep each instrument under its limit and every label value inside its declared set. Unknown methods become `_OTHER`, unknown routes `unmatched` | integration |
 | T5 | **Sampler.** A remote parent flagged sampled is not honoured when the ratio is 0; a sampled link makes the consumer span sampled; baggage is not propagated | unit |
 | T6 | **Health.** Database down: `/ready` 503 with `database: down`, `/health` 200. Valkey policy `allkeys-lru`: 503 with `valkey: down`. Relay lag 301 seconds: relay `/ready` 503, API `/ready` 200 with `outbox: degraded`. `/startup` latches 200. The body never contains error text. Probes are not logged or traced. Results are cached for 5 seconds. Draining flips `/ready` first | integration (Testcontainers) |
