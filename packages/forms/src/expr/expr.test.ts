@@ -63,13 +63,13 @@ describe('expression engine proof of concept (design §2.5.7)', () => {
     expect(
       codeOf(() =>
         parse(
-          `${'('.repeat(5000)}1${')'.repeat(5000)}`,
-          parseExprLimits({ maxExpressionLength: 20_000 }),
+          `${'('.repeat(4000)}1${')'.repeat(4000)}`,
+          parseExprLimits({ maxExpressionLength: 10_000 }),
         ),
       ),
     ).toBe('EXPR_TOO_DEEP');
     expect(
-      codeOf(() => parse('-'.repeat(5000) + '1', parseExprLimits({ maxExpressionLength: 20_000 }))),
+      codeOf(() => parse('-'.repeat(5000) + '1', parseExprLimits({ maxExpressionLength: 10_000 }))),
     ).toBe('EXPR_TOO_DEEP');
   });
 
