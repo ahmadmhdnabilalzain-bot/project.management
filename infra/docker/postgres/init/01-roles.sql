@@ -22,9 +22,9 @@ CREATE ROLE pm_app LOGIN PASSWORD 'pm_app_dev'
 CREATE ROLE pm_relay LOGIN PASSWORD 'pm_relay_dev'
   NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
 
--- Owner of the identity lookup functions (ADR-0005 Amendment 1, ADR-0011 D7). NOLOGIN, owns no table,
--- not BYPASSRLS: it reaches `identity` only through the two policies and grants that name it. The
--- migration owner joins it so migration 0006 can hand the two functions over.
+-- Owner of the identity lookup function (ADR-0005 Amendment 1, ADR-0011 D7). NOLOGIN, owns no table,
+-- not BYPASSRLS: it reaches `identity` only through the policy and grant that name it. The
+-- migration owner joins it so the auth-session migration can hand the function over.
 CREATE ROLE pm_identity NOLOGIN
   NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
 GRANT pm_identity TO pm_migrator;

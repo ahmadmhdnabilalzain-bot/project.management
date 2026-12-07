@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 /** Bytes of randomness in a session id: 256 bits, above the 128-bit minimum of ASVS v5.0.0-7.2.3. */
 const SESSION_ID_BYTES = 32;
@@ -34,9 +34,9 @@ export function ipHashOf(ip: string, pepper: string): string {
   return createHmac('sha256', pepper).update(ip, 'utf8').digest('hex');
 }
 
-/** Constant-time string equality for secrets and state values. */
+/** Constant-time string equality for secrets and state values: compares the two SHA-256 digests. */
 export function timingSafeEqualStrings(left: string, right: string): boolean {
   const a = createHash('sha256').update(left, 'utf8').digest();
   const b = createHash('sha256').update(right, 'utf8').digest();
-  return a.equals(b) && left.length === right.length;
+  return timingSafeEqual(a, b);
 }

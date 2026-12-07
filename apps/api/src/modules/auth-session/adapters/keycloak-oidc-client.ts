@@ -135,7 +135,9 @@ export class KeycloakOidcClient implements OidcClient {
         sub: claims.sub,
         sid: claims.sid ?? null,
         acr: claims.acr ?? '0',
-        authTimeSeconds: claims.auth_time ?? claims.iat ?? Math.floor(this.now() / 1000),
+        // A missing auth_time counts as the epoch (stale), never as `iat` or now: a token that does
+        // not say when the user authenticated must not satisfy a recent-sign-in check.
+        authTimeSeconds: claims.auth_time ?? 0,
       };
     } catch (error) {
       if (error instanceof JwtVerificationError) {

@@ -68,6 +68,35 @@ export class ValkeySessionStore implements SessionStore {
     await this.redis.quit();
   }
 
+  /**
+   * Startup check of ADR-0011 provider requirement 2: the server must run `noeviction`, or a full
+   * store would silently drop sessions. A different policy fails startup. If the provider blocks
+   * `CONFIG` (some managed services do) the check cannot run: `onUnverifiable` receives the reason
+   * and the operator must confirm the policy in the provider's console.
+   */
+  async assertNoEviction(onUnverifiable: (reason: string) => void): Promise<void> {
+    let reply: unknown;
+    try {
+      reply = await this.redis.config('GET', 'maxmemory-policy');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (
+        /unknown command|NOPERM|not allowed|ERR/i.test(message) &&
+        !/ECONN|timeout/i.test(message)
+      ) {
+        onUnverifiable(`CONFIG GET maxmemory-policy was refused: ${message}`);
+        return;
+      }
+      throw new SessionStoreUnavailableError({ cause: error });
+    }
+    const policy = Array.isArray(reply) ? String(reply[1]) : String(reply);
+    if (policy !== 'noeviction') {
+      throw new Error(
+        `The session Valkey runs maxmemory-policy "${policy}", but sessions require "noeviction": a full store would silently drop sessions (ADR-0011).`,
+      );
+    }
+  }
+
   async ping(): Promise<void> {
     await guarded(() => this.redis.ping());
   }

@@ -6,7 +6,7 @@ import type {
 } from '../../../platform/database/tenant-transaction.js';
 
 /**
- * Identity lookups go through two SECURITY DEFINER functions (migration 0006),
+ * Identity lookups go through the SECURITY DEFINER function `identity_for_subject` (the auth-session migration),
  * because `pm_app` has no table access to `identity` (ADR-0005 Amendment 1, R10).
  * Neither takes a tenant argument: an identity is global, a tenant row is not.
  */
@@ -19,18 +19,6 @@ export class IdentityRepository {
       sql`select identity_for_subject(${issuer}, ${subject}) as id`,
     );
     return result.rows[0]?.id ?? null;
-  }
-
-  /** Creates the identity on first sign-in, or returns the existing one. Idempotent. */
-  async ensureIdentity(issuer: string, subject: string): Promise<string> {
-    const result = await this.db.execute<{ id: string }>(
-      sql`select ensure_identity(${issuer}, ${subject}) as id`,
-    );
-    const id = result.rows[0]?.id;
-    if (id === undefined) {
-      throw new Error('ensure_identity returned no row.');
-    }
-    return id;
   }
 
   /** Tenant ids the identity belongs to (`tenants_for_identity`, ADR-0005 Amendment 1). */

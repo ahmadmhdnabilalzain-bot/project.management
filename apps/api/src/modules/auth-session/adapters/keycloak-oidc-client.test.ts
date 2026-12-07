@@ -88,6 +88,12 @@ describe('KeycloakOidcClient', () => {
     ).rejects.toBeInstanceOf(IdTokenInvalidError);
   });
 
+  it('treats a missing auth_time as stale (0), never as the issue time or now', async () => {
+    const { idp, client } = setup();
+    const token = idp.mint({ sub: 's', nonce: 'n', overrides: { auth_time: undefined } });
+    expect((await client.verifyIdToken(token, { nonce: 'n' })).authTimeSeconds).toBe(0);
+  });
+
   it('fetches the signing keys once and caches them', async () => {
     const { idp, client } = setup();
     await client.verifyIdToken(idp.mint({ sub: 's', nonce: 'n' }), { nonce: 'n' });

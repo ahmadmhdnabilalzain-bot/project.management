@@ -12,6 +12,7 @@ export type JwtFailure =
   | 'signature'
   | 'issuer'
   | 'audience'
+  | 'authorized-party'
   | 'expired'
   | 'not-yet-valid'
   | 'nonce'
@@ -121,6 +122,10 @@ export function verifyRs256Jwt(
   const audiences = Array.isArray(c.aud) ? c.aud : [c.aud];
   if (!audiences.includes(expected.audience)) {
     throw new JwtVerificationError('audience');
+  }
+  // OIDC Core 3.1.3.7: with several audiences, `azp` must name this client.
+  if (audiences.length > 1 && c.azp !== expected.audience) {
+    throw new JwtVerificationError('authorized-party');
   }
   if (c.exp + expected.leewaySeconds <= nowSeconds) {
     throw new JwtVerificationError('expired');

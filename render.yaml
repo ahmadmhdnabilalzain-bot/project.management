@@ -107,12 +107,12 @@ services:
         value: pm-web
       - key: OIDC_CLIENT_SECRET
         sync: false # the confidential client's secret from the Keycloak realm
-      # The demo shares one Valkey (noeviction) between BullMQ and sessions; the module's pending
-      # login caps and rate limits protect it (ADR-0011 D11). Client production uses its own.
+      # Sessions live in their own Valkey instance (noeviction), never the queue one: the API
+      # refuses a SESSION_VALKEY_URL equal to VALKEY_URL outside the local profile (ADR-0011).
       - key: SESSION_VALKEY_URL
         fromService:
           type: keyvalue
-          name: pm-demo-valkey
+          name: pm-demo-session-valkey
           property: connectionString
       - key: SESSION_LOCAL_KEK
         sync: false # base64 of 32 random bytes, e.g. `openssl rand -base64 32`
@@ -199,6 +199,15 @@ services:
   # BullMQ requires `noeviction`.
   - type: keyvalue
     name: pm-demo-valkey
+    region: frankfurt
+    plan: 256mb
+    maxmemoryPolicy: noeviction
+    ipAllowList: []
+
+  # Browser sessions (ADR-0011): a separate instance, `noeviction`, so a full store rejects writes
+  # instead of silently dropping sessions. Internal only.
+  - type: keyvalue
+    name: pm-demo-session-valkey
     region: frankfurt
     plan: 256mb
     maxmemoryPolicy: noeviction

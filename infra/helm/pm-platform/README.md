@@ -8,7 +8,7 @@ Every backing service is **external** and provided by the client. There are no P
 
 | Service | Requirement |
 | --- | --- |
-| PostgreSQL | Version 16 or newer, row-level security, two logins: `pm_app` (runtime, no `BYPASSRLS`) and `pm_migrator` (schema owner, direct connection) |
+| PostgreSQL | Version 16 or newer, row-level security, logins `pm_app` (runtime, no `BYPASSRLS`), `pm_relay` (event relay, no `BYPASSRLS`) and `pm_migrator` (schema owner, direct connection), plus the `NOLOGIN` role `pm_identity` (owner of the identity lookup function; `pm_migrator` must be a member, or the migration job fails). Create them as in `infra/docker/postgres/init/01-roles.sql` |
 | Object storage | S3 API with object lock on the bucket |
 | Identity provider | OIDC. A confidential client for the API (the backend-for-frontend). The web image's public client is baked into the image |
 | Valkey | Redis-compatible, `noeviction`, with a password |

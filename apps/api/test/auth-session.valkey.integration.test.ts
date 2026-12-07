@@ -25,6 +25,23 @@ sessionStoreContract('ValkeySessionStore', () =>
   Promise.resolve({ store: connect(), now: () => Date.now() }),
 );
 
+describe('ValkeySessionStore startup policy check (ADR-0011 requirement 2)', () => {
+  it('accepts a noeviction server', async () => {
+    await expect(connect().assertNoEviction(() => undefined)).resolves.toBeUndefined();
+  });
+
+  it('fails startup against a server that evicts keys', async () => {
+    const evicting = await startValkey({ policy: 'allkeys-lru' });
+    try {
+      await expect(connect(evicting.url).assertNoEviction(() => undefined)).rejects.toThrow(
+        /allkeys-lru.*noeviction/,
+      );
+    } finally {
+      await evicting.stop();
+    }
+  });
+});
+
 describe('ValkeySessionStore failure behaviour (ADR-0011 D2)', () => {
   it('rejects with SessionStoreUnavailableError when the server cannot be reached', async () => {
     const store = connect('redis://127.0.0.1:1');

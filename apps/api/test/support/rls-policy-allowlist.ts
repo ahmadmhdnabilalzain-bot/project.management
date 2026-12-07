@@ -22,12 +22,6 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     roles: ['pm_identity'],
     command: 'SELECT',
     reason:
-      'ADR-0011 D7 and ADR-0005 Amendment 1: an identity is global (one person, many tenants), so the table has no tenant column. Only the NOLOGIN definer role pm_identity, which owns the functions identity_for_subject and ensure_identity, is granted any access; pm_app has none.',
-  },
-  'public.identity.identity_register': {
-    roles: ['pm_identity'],
-    command: 'INSERT',
-    reason:
-      'ADR-0011 D7: ensure_identity (SECURITY DEFINER, owned by pm_identity) inserts the first sign-in of an issuer and subject; no other role holds INSERT.',
+      'ADR-0011 D7 and ADR-0005 Amendment 1: an identity is global (one person, many tenants), so the table has no tenant column. Only the NOLOGIN definer role pm_identity, which owns the function identity_for_subject, is granted any access; pm_app has none.',
   },
 };

@@ -166,8 +166,8 @@ export class AuthController {
   ): Promise<LogoutResponse> {
     const caller = this.callerOf(request);
     const sid = parseCookieHeader(request.headers.cookie).get(SESSION_COOKIE);
-    await this.requireCsrf(request, caller);
     await this.limit('logout', caller, request, sid, reply);
+    await this.requireCsrf(request, caller);
     const idpLogout = await this.flow.logout(sid, caller);
     noStore(reply);
     void reply
@@ -216,8 +216,8 @@ export class AuthController {
   ): Promise<RevokeSessionsResponse> {
     const caller = this.callerOf(request);
     const sid = parseCookieHeader(request.headers.cookie).get(SESSION_COOKIE);
-    await this.requireCsrf(request, caller);
     await this.limit('revokeOne', caller, request, sid, reply);
+    await this.requireCsrf(request, caller);
     const current = await this.access.requireActive(sid, caller);
     this.access.requireRecentSignIn(current);
     const { sessionRef } = request.params as { sessionRef?: string };
@@ -240,8 +240,8 @@ export class AuthController {
   ): Promise<RevokeSessionsResponse> {
     const caller = this.callerOf(request);
     const sid = parseCookieHeader(request.headers.cookie).get(SESSION_COOKIE);
-    await this.requireCsrf(request, caller);
     await this.limit('revokeAll', caller, request, sid, reply);
+    await this.requireCsrf(request, caller);
     const current = await this.access.requireActive(sid, caller);
     this.access.requireRecentSignIn(current);
     const revoked = await this.sessions.revokeOthers(current, 'device_list');

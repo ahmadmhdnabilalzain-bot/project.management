@@ -45,7 +45,7 @@ describe('verifyRs256Jwt', () => {
 
   it('accepts an audience array that contains the client id', () => {
     expect(() =>
-      verifyRs256Jwt(token({ aud: ['other', audience] }), [jwk], expected),
+      verifyRs256Jwt(token({ aud: ['other', audience], azp: audience }), [jwk], expected),
     ).not.toThrow();
   });
 
@@ -91,6 +91,17 @@ describe('verifyRs256Jwt', () => {
     ['a token not yet valid', { nbf: nowS + 31 }, 'not-yet-valid'],
   ])('refuses a wrong %s', (_label, claims, why) => {
     expect(reason(() => verifyRs256Jwt(token(claims), [jwk], expected))).toBe(why);
+  });
+
+  it('requires azp to name this client when the audience has several entries', () => {
+    const aud = ['other', audience];
+    expect(reason(() => verifyRs256Jwt(token({ aud }), [jwk], expected))).toBe('authorized-party');
+    expect(reason(() => verifyRs256Jwt(token({ aud, azp: 'other' }), [jwk], expected))).toBe(
+      'authorized-party',
+    );
+    expect(() => verifyRs256Jwt(token({ aud, azp: audience }), [jwk], expected)).not.toThrow();
+    // A single audience needs no azp.
+    expect(() => verifyRs256Jwt(token({}), [jwk], expected)).not.toThrow();
   });
 
   it('applies the leeway at the expiry boundary', () => {

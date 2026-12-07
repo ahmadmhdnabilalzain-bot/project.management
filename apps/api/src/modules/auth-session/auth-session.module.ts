@@ -47,11 +47,23 @@ export class AuthSessionModule implements OnApplicationShutdown {
         {
           provide: SESSION_STORE,
           inject: [PinoLogger],
-          useFactory: (logger: PinoLogger): SessionStore => {
+          useFactory: async (logger: PinoLogger): Promise<SessionStore> => {
             logger.setContext('SessionStore');
-            return ValkeySessionStore.connect(auth.sessionValkeyUrl, (error) => {
+            const store = ValkeySessionStore.connect(auth.sessionValkeyUrl, (error) => {
               logger.error({ err: error }, 'Session store connection error');
             });
+            try {
+              await store.assertNoEviction((reason) => {
+                logger.warn(
+                  { reason },
+                  'Cannot verify that the session Valkey uses maxmemory-policy noeviction. If it evicts keys, sessions are silently lost under memory pressure. Confirm the policy in the provider console.',
+                );
+              });
+            } catch (error) {
+              await store.quit().catch(() => undefined);
+              throw error;
+            }
+            return store;
           },
         },
         {

@@ -275,6 +275,18 @@ function checkAuthConfig(env: Env, context: z.core.$RefinementCtx): void {
       });
     }
   }
+  if (
+    authRequired &&
+    env.SESSION_VALKEY_URL !== undefined &&
+    env.SESSION_VALKEY_URL === env.VALKEY_URL
+  ) {
+    context.addIssue({
+      code: 'custom',
+      path: ['SESSION_VALKEY_URL'],
+      message:
+        'must be a different Valkey instance from VALKEY_URL outside the local profile: sessions need maxmemory-policy noeviction and must not share memory with queues (ADR-0011)',
+    });
+  }
   if (env.PUBLIC_ORIGIN !== undefined) {
     const origin = new URL(env.PUBLIC_ORIGIN);
     if (origin.origin !== env.PUBLIC_ORIGIN) {

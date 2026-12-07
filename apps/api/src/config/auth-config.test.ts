@@ -106,6 +106,15 @@ describe('browser session configuration (ADR-0011)', () => {
       expect(loadConfig(demo).auth?.keyProvider).toBe('local');
     });
 
+    it('refuses a session Valkey that is the queue Valkey', () => {
+      expect(() => loadConfig({ ...demo, VALKEY_URL: demo.SESSION_VALKEY_URL })).toThrow(
+        /SESSION_VALKEY_URL.*different Valkey instance/,
+      );
+      expect(() =>
+        loadConfig({ ...demo, VALKEY_URL: 'redis://queues.example.test:6379' }),
+      ).not.toThrow();
+    });
+
     it('requires https', () => {
       expect(() => loadConfig({ ...demo, PUBLIC_ORIGIN: 'http://demo.example.test' })).toThrow(
         /PUBLIC_ORIGIN.*https/,

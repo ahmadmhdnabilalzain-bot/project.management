@@ -8,7 +8,7 @@ import { type MigratedPostgres, startMigratedPostgres } from './support/migrated
 import { findRlsViolations, REVIEWED_RLS_OPTIONS } from './support/rls-fitness.js';
 
 const ISSUER = 'https://idp.example.test/realms/pm';
-const FUNCTIONS = ['identity_for_subject(text, text)', 'ensure_identity(text, text)'] as const;
+const FUNCTIONS = ['identity_for_subject(text, text)'] as const;
 
 let fixture: MigratedPostgres;
 let database: Database;
@@ -46,7 +46,7 @@ describe('the identity table is closed to the runtime role', () => {
     );
   });
 
-  it('is owned by the migrator, and pm_identity holds only SELECT and INSERT', async () => {
+  it('is owned by the migrator, and pm_identity holds only SELECT', async () => {
     const owner = await fixture.adminPool.query<{ owner: string }>(
       `select pg_get_userbyid(relowner) as owner from pg_class where relname = 'identity' and relkind = 'r'`,
     );
@@ -55,7 +55,7 @@ describe('the identity table is closed to the runtime role', () => {
       `select privilege_type from information_schema.role_table_grants
         where grantee = 'pm_identity' and table_name = 'identity' order by privilege_type`,
     );
-    expect(grants.rows.map((r) => r.privilege_type)).toEqual(['INSERT', 'SELECT']);
+    expect(grants.rows.map((r) => r.privilege_type)).toEqual(['SELECT']);
     const appGrants = await fixture.adminPool.query(
       `select 1 from information_schema.role_table_grants where grantee = 'pm_app' and table_name = 'identity'`,
     );
@@ -158,59 +158,63 @@ describe('definer functions keep their protections', () => {
   });
 });
 
-describe('ensure_identity and identity_for_subject', () => {
+/** Identity rows are created by a later slice (invitation acceptance); the tests seed them as the superuser. */
+async function seedIdentity(issuer: string, subject: string): Promise<string> {
+  const { rows } = await fixture.adminPool.query<{ identity_id: string }>(
+    'insert into identity (issuer, subject) values ($1, $2) returning identity_id',
+    [issuer, subject],
+  );
+  return rows[0]?.identity_id ?? '';
+}
+
+describe('identity_for_subject', () => {
   it('returns null for a person who never signed in', async () => {
     expect(await repository.findIdentityId(ISSUER, `nobody-${randomUUID()}`)).toBeNull();
   });
 
-  it('creates an identity once and returns the same id on every later call', async () => {
+  it('returns the identity id for a known issuer and subject, and only for that pair', async () => {
     const subject = `sub-${randomUUID()}`;
-    const first = await repository.ensureIdentity(ISSUER, subject);
-    const second = await repository.ensureIdentity(ISSUER, subject);
+    const id = await seedIdentity(ISSUER, subject);
 
-    expect(second).toBe(first);
-    expect(await repository.findIdentityId(ISSUER, subject)).toBe(first);
+    expect(await repository.findIdentityId(ISSUER, subject)).toBe(id);
+    expect(
+      await repository.findIdentityId('https://other.example.test/realms/x', subject),
+    ).toBeNull();
+    expect(await repository.findIdentityId(ISSUER, `${subject}-2`)).toBeNull();
   });
 
-  it('keeps one identity per (issuer, subject): another issuer or subject is a different identity', async () => {
-    const subject = `sub-${randomUUID()}`;
-    const a = await repository.ensureIdentity(ISSUER, subject);
-    const otherIssuer = await repository.ensureIdentity(
-      'https://other.example.test/realms/x',
-      subject,
-    );
-    const otherSubject = await repository.ensureIdentity(ISSUER, `${subject}-2`);
-
-    expect(new Set([a, otherIssuer, otherSubject]).size).toBe(3);
+  it('never matches by anything but issuer and subject (an email-shaped subject is just a string)', async () => {
+    const subject = `a${randomUUID().slice(0, 6)}@example.test`;
+    const id = await seedIdentity(ISSUER, subject);
+    expect(await repository.findIdentityId(ISSUER, subject.toUpperCase())).not.toBe(id);
   });
 
-  it('creates exactly one row when many requests race on a first sign-in', async () => {
-    const subject = `sub-${randomUUID()}`;
-    const ids = await Promise.all(
-      Array.from({ length: 12 }, () => repository.ensureIdentity(ISSUER, subject)),
+  it('cannot be used to create an identity: pm_app has no function that inserts one', async () => {
+    const exists = await fixture.adminPool.query(
+      `select 1 from pg_proc where proname = 'ensure_identity'`,
     );
+    expect(exists.rowCount).toBe(0);
+    expect(
+      await failureOf(
+        database.client.execute(
+          sql.raw(`insert into identity (issuer, subject) values ('x', 'y')`),
+        ),
+      ),
+    ).toContain('permission denied');
+  });
 
-    expect(new Set(ids).size).toBe(1);
-    const count = await fixture.adminPool.query(`select 1 from identity where subject = $1`, [
-      subject,
-    ]);
-    expect(count.rowCount).toBe(1);
+  it('enforces one identity per issuer and subject at the table', async () => {
+    const subject = `sub-${randomUUID()}`;
+    await seedIdentity(ISSUER, subject);
+    await expect(seedIdentity(ISSUER, subject)).rejects.toThrow(/identity_issuer_subject_uq/);
   });
 
   it.each([
     ['a blank issuer', '', 'x'],
     ['a blank subject', ISSUER, ''],
     ['an oversize subject', ISSUER, 'x'.repeat(513)],
-  ])('refuses %s', async (_label, issuer, subject) => {
-    expect(await failureOf(repository.ensureIdentity(issuer, subject))).toContain(
-      '1 to 512 characters',
-    );
-  });
-
-  it('never matches by anything but issuer and subject (an email-shaped subject is just a string)', async () => {
-    const subject = `a${randomUUID().slice(0, 6)}@example.test`;
-    const id = await repository.ensureIdentity(ISSUER, subject);
-    expect(await repository.findIdentityId(ISSUER, subject.toUpperCase())).not.toBe(id);
+  ])('keeps the length checks at the table: refuses %s', async (_label, issuer, subject) => {
+    await expect(seedIdentity(issuer, subject)).rejects.toThrow(/identity_(issuer|subject)_length/);
   });
 });
 

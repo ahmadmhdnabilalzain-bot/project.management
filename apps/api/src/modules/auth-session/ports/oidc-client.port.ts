@@ -6,7 +6,7 @@ export interface IdentityClaims {
   readonly sub: string;
   readonly sid: string | null;
   readonly acr: string;
-  /** Seconds since the epoch, or the issue time when the provider omits `auth_time`. */
+  /** Seconds since the epoch; 0 (stale) when the provider omits `auth_time`. */
   readonly authTimeSeconds: number;
 }
 

@@ -347,6 +347,17 @@ describe('auth-session HTTP API', () => {
   });
 
   describe('failure modes', () => {
+    it('rate-limits before it checks CSRF, so forged requests cannot be sent without limit', async () => {
+      const s = await start();
+      const browser = new Browser(s);
+      const statuses: number[] = [];
+      for (let i = 0; i < 11; i += 1) {
+        statuses.push((await browser.request('POST', '/api/auth/logout')).statusCode);
+      }
+      expect(statuses.slice(0, 10).every((code) => code === 403)).toBe(true);
+      expect(statuses[10]).toBe(429);
+    });
+
     it('answers 503 SESSION_STORE_UNAVAILABLE for every endpoint when the store is down, never "signed out"', async () => {
       const s = await start();
       s.store.failWith(new Error('down'));
