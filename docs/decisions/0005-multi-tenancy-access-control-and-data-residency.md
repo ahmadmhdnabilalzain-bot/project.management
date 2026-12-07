@@ -467,6 +467,62 @@ CREATE POLICY contract_isolation ON ipc
 
 CREATE INDEX ipc_contract_idx ON ipc (tenant_id, contract_id);
 
+-- The contract header is class WSH: project-visible, no amounts. The contract value and every
+-- money column live in CON tables. A fresh contract is therefore visible to the definer
+-- functions below under FORCE row level security.
+CREATE TABLE contract (
+  id                        uuid PRIMARY KEY,
+  tenant_id                 uuid NOT NULL,
+  project_id                uuid NOT NULL,
+  kind                      text NOT NULL CHECK (kind IN
+                              ('main', 'subcontract', 'consultancy', 'supply', 'other')),
+  contract_form             text CHECK (contract_form IN
+                              ('fidic_red', 'fidic_yellow', 'fidic_silver_epc', 'bespoke')),
+  reference                 text,
+  title                     text,
+  created_by_participant_id uuid NOT NULL,
+  created_xid               xid8 NOT NULL DEFAULT pg_current_xact_id(),
+  row_version               integer NOT NULL DEFAULT 1
+);
+-- RLS: FORCE; one permissive WSH policy (tenant_id and project_id equal their variables).
+-- pm_app: INSERT, SELECT, and UPDATE on every column EXCEPT created_by_participant_id and created_xid.
+-- Creating a contract is policy-gated (contract:create).
+
+CREATE FUNCTION contract_stamp_creator() RETURNS trigger
+  LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE v_caller uuid := nullif(current_setting('app.participant_id', true), '')::uuid;
+BEGIN
+  IF v_caller IS NULL THEN
+    RAISE EXCEPTION 'participant context is required to create a contract';
+  END IF;
+  NEW.created_by_participant_id := v_caller;   -- never from the request body
+  NEW.created_xid := pg_current_xact_id();     -- overwrites any supplied value
+  RETURN NEW;
+END $$;
+CREATE TRIGGER contract_stamp BEFORE INSERT ON contract
+  FOR EACH ROW EXECUTE FUNCTION contract_stamp_creator();
+
+CREATE FUNCTION contract_creator_immutable() RETURNS trigger
+  LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+  IF NEW.created_by_participant_id IS DISTINCT FROM OLD.created_by_participant_id
+     OR NEW.created_xid IS DISTINCT FROM OLD.created_xid THEN
+    RAISE EXCEPTION 'contract creator columns are immutable';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER contract_immutable BEFORE UPDATE ON contract
+  FOR EACH ROW EXECUTE FUNCTION contract_creator_immutable();
+-- A deferred constraint trigger on contract_party requires at least one employer and one
+-- contractor row for every contract at commit. A creator needs no party row of its own.
+
+-- The caller rule (every contract kind): ONLY the employer side (a participant holding
+-- 'employer' on the same contract) or the creating transaction may add or remove any party.
+-- The contractor side may add or remove nothing. On a subcontract the main contractor
+-- holds 'employer' and the subcontractor holds 'contractor', so a subcontractor cannot add
+-- a consultant to its own subcontract, and a contractor cannot add anyone to the main contract.
 CREATE FUNCTION add_contract_party(p_contract_id uuid, p_participant_id uuid, p_role text)
   RETURNS void
   LANGUAGE plpgsql SECURITY DEFINER
@@ -476,23 +532,20 @@ DECLARE
   v_tenant_id   uuid := nullif(current_setting('app.tenant_id',      true), '')::uuid;
   v_project_id  uuid := nullif(current_setting('app.project_id',     true), '')::uuid;
   v_caller      uuid := nullif(current_setting('app.participant_id', true), '')::uuid;
-  v_kind        text;
   v_creator     uuid;
   v_created_xid xid8;
-  v_is_party    boolean;
-  v_is_contractor_side boolean;
+  v_is_employer_side boolean;
   v_is_creator  boolean;
 BEGIN
   IF v_tenant_id IS NULL OR v_project_id IS NULL OR v_caller IS NULL THEN
     RAISE EXCEPTION 'tenant, project and participant context is required';
   END IF;
-  -- Fixed set of roles, never taken from free input.
-  IF p_role IS NULL OR p_role NOT IN ('employer', 'contractor', 'engineer', 'pmc', 'pqs', 'administrator') THEN
+  IF p_role IS NULL OR p_role NOT IN
+       ('employer', 'contractor', 'engineer', 'pmc', 'pqs', 'administrator') THEN
     RAISE EXCEPTION 'invalid contract role';
   END IF;
   -- 1. The contract exists in this tenant and project.
-  SELECT c.kind, c.created_by_participant_id, c.created_xid
-    INTO v_kind, v_creator, v_created_xid
+  SELECT c.created_by_participant_id, c.created_xid INTO v_creator, v_created_xid
     FROM public.contract c
    WHERE c.id = p_contract_id AND c.tenant_id = v_tenant_id AND c.project_id = v_project_id;
   IF NOT FOUND THEN
@@ -504,43 +557,80 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'participant not in project';
   END IF;
-  -- 3. The caller already holds employer or contractor on this contract, or created the contract
-  --    in this transaction (a new contract has no rows yet).
-  v_is_party := EXISTS (SELECT 1 FROM public.contract_party cp
+  -- 3. The caller holds employer on THIS contract, or created it in THIS transaction.
+  v_is_employer_side := EXISTS (SELECT 1 FROM public.contract_party cp
                          WHERE cp.tenant_id = v_tenant_id AND cp.contract_id = p_contract_id
-                           AND cp.participant_id = v_caller AND cp.role IN ('employer', 'contractor'));
-  v_is_contractor_side := EXISTS (SELECT 1 FROM public.contract_party cp
-                         WHERE cp.tenant_id = v_tenant_id AND cp.contract_id = p_contract_id
-                           AND cp.participant_id = v_caller AND cp.role = 'contractor');
+                           AND cp.participant_id = v_caller AND cp.role = 'employer');
   v_is_creator := (v_creator = v_caller AND v_created_xid = pg_current_xact_id());
-  IF NOT (v_is_party OR v_is_creator) THEN
-    RAISE EXCEPTION 'caller is not a party to the contract';
+  IF NOT (v_is_employer_side OR v_is_creator) THEN
+    RAISE EXCEPTION 'only the employer side or the creating transaction may add parties';
   END IF;
-  -- 4. Only a contractor-side caller adds parties to a subcontract.
-  IF v_kind = 'subcontract' AND NOT (v_is_contractor_side OR v_is_creator) THEN
-    RAISE EXCEPTION 'only the contractor side may add parties to a subcontract';
-  END IF;
-  -- 5. The two contracting roles are set only by the creator, in the creating transaction.
+  -- 4. The two contracting roles are set only by the creator, in the creating transaction.
   IF p_role IN ('employer', 'contractor') AND NOT v_is_creator THEN
     RAISE EXCEPTION 'contracting roles are fixed when the contract is created';
   END IF;
   INSERT INTO public.contract_party (tenant_id, project_id, contract_id, participant_id, role)
   VALUES (v_tenant_id, v_project_id, p_contract_id, p_participant_id, p_role);
-  -- 6. The audit row is written here, in the same transaction.
+  -- 5. The audit row is written here, in the same transaction.
   PERFORM public.audit_append('contract_party.added', 'contract', p_contract_id,
             jsonb_build_object('participant_id', p_participant_id, 'role', p_role, 'by', v_caller));
 END
 $$;
-REVOKE ALL ON FUNCTION add_contract_party(uuid, uuid, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION add_contract_party(uuid, uuid, text) TO pm_app;
--- remove_contract_party(p_contract_id, p_participant_id, p_role) has the same context,
--- contract, project, caller and contractor-side checks, refuses to remove the last
--- employer or contractor row, writes 'contract_party.removed' to the audit log, pins
--- search_path = pg_catalog, pg_temp, and grants EXECUTE to pm_app only.
+
+CREATE FUNCTION remove_contract_party(p_contract_id uuid, p_participant_id uuid, p_role text)
+  RETURNS void
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+  v_tenant_id   uuid := nullif(current_setting('app.tenant_id',      true), '')::uuid;
+  v_project_id  uuid := nullif(current_setting('app.project_id',     true), '')::uuid;
+  v_caller      uuid := nullif(current_setting('app.participant_id', true), '')::uuid;
+  v_creator     uuid;
+  v_created_xid xid8;
+  v_is_employer_side boolean;
+  v_is_creator  boolean;
+BEGIN
+  IF v_tenant_id IS NULL OR v_project_id IS NULL OR v_caller IS NULL THEN
+    RAISE EXCEPTION 'tenant, project and participant context is required';
+  END IF;
+  SELECT c.created_by_participant_id, c.created_xid INTO v_creator, v_created_xid
+    FROM public.contract c
+   WHERE c.id = p_contract_id AND c.tenant_id = v_tenant_id AND c.project_id = v_project_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'contract not found';
+  END IF;
+  v_is_employer_side := EXISTS (SELECT 1 FROM public.contract_party cp
+                         WHERE cp.tenant_id = v_tenant_id AND cp.contract_id = p_contract_id
+                           AND cp.participant_id = v_caller AND cp.role = 'employer');
+  v_is_creator := (v_creator = v_caller AND v_created_xid = pg_current_xact_id());
+  IF NOT (v_is_employer_side OR v_is_creator) THEN
+    RAISE EXCEPTION 'only the employer side or the creating transaction may remove parties';
+  END IF;
+  -- The two contracting rows are never removed here. The deferred constraint trigger also
+  -- blocks a contract left without an employer or a contractor at commit.
+  IF p_role IN ('employer', 'contractor') AND NOT v_is_creator THEN
+    RAISE EXCEPTION 'contracting roles are fixed when the contract is created';
+  END IF;
+  DELETE FROM public.contract_party cp
+   WHERE cp.tenant_id = v_tenant_id AND cp.contract_id = p_contract_id
+     AND cp.participant_id = p_participant_id AND cp.role = p_role;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'contract party not found';
+  END IF;
+  PERFORM public.audit_append('contract_party.removed', 'contract', p_contract_id,
+            jsonb_build_object('participant_id', p_participant_id, 'role', p_role, 'by', v_caller));
+END
+$$;
+
+REVOKE ALL ON FUNCTION add_contract_party(uuid, uuid, text)    FROM PUBLIC;
+REVOKE ALL ON FUNCTION remove_contract_party(uuid, uuid, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION add_contract_party(uuid, uuid, text)    TO pm_app;
+GRANT EXECUTE ON FUNCTION remove_contract_party(uuid, uuid, text) TO pm_app;
 ```
 
 - The membership table is class WSH in effect (it is access metadata), so a participant can read the contract rows it needs for its own policy. It lists participants and roles, never amounts or limits (those are in the CON table `contract_party_authority`). A participant can therefore see which contracts exist and who is on them. We accept that: the existence of a subcontract is site information and its amounts stay hidden.
-- Writes go only through `add_contract_party` and `remove_contract_party`. Each has `search_path = pg_catalog, pg_temp`, `EXECUTE` revoked from `PUBLIC` and granted to `pm_app` only, no tenant argument, and the checks in the body above: the contract exists in this tenant and project, the target participant belongs to the project, the caller already holds `employer` or `contractor` on the contract (or created it in this transaction), a fixed role set, only the contractor side adds parties to a subcontract, and the audit row is written inside the function. Without these checks a consultant could add its own participant as `pqs` on a domestic subcontract and read the price, or pre-claim `employer` on an unknown contract. Ending an appointment removes its roles in the same transaction.
+- Writes go only through `add_contract_party` and `remove_contract_party`. Each has `search_path = pg_catalog, pg_temp`, `EXECUTE` revoked from `PUBLIC` and granted to `pm_app` only, no tenant argument, and the checks in the bodies above. **The caller rule applies to every contract kind: only the employer side (a participant holding `employer` on that same contract) or the creating transaction may add or remove any party. The contractor side may add or remove nothing.** On a subcontract the main contractor is the employer side and the subcontractor is the contractor side, so a subcontractor cannot add a consultant as `pqs` to its own subcontract and read the price (the margin L-039 hides), and a contractor cannot add its domestic subcontractor as `pqs` on the main contract. The other checks: the contract exists in this tenant and project, the target participant belongs to the project, a fixed role set, contracting roles only at creation, and the audit row is written inside the function. **The creator path** works only inside the creating transaction, because `created_xid` is stamped by a trigger from `pg_current_xact_id()` and compared with it. A creator needs no party row of its own. Creating a contract is policy-gated (`contract:create`) and a deferred constraint requires at least one `employer` and one `contractor` row at commit. Ending an appointment removes its roles in the same transaction.
 - The policy compares `uuid` values with plain equality, which is leakproof (Amendment 2). The semi-join uses `contract_party_participant_idx`.
 - Foreign keys from CON tables to `contract_party` and to the contract are composite and include `tenant_id`, as Amendment 2 requires.
 - If a CON list query misses its performance budget, the table moves to GRT with its reason recorded in the registry. The performance gate of Amendment 2 applies to CON tables too.
@@ -565,8 +655,16 @@ GRANT EXECUTE ON FUNCTION add_contract_party(uuid, uuid, text) TO pm_app;
 
 - A migration that creates a CON table declares the class in the registry, adds `contract_id NOT NULL`, the restrictive policy and the index `(tenant_id, contract_id)`, and grants the minimum rights to `pm_app`. Existing tables follow expand and contract: add `contract_id` nullable, backfill, then `NOT NULL`, then the policy.
 - The `participant` migration adds `party_type` nullable, backfills the default type from the old column, then makes it `NOT NULL`. `party_class` is a generated column. The unique key changes to `(project_id, organisation_id, party_type, specialism, authority_kind)` with nulls treated as equal.
-- The fitness test adds: every CON table has `contract_id`; the restrictive policy references `app.participant_id` and `contract_party` in **both** `USING` and `WITH CHECK`; no policy contains `OR`; `pm_app` has no write grant on `contract_party` or `contract_party_authority`; no WSH table has a money column (`*_minor`, `currency`); and `add_contract_party` and `remove_contract_party` are on the `SECURITY DEFINER` allow-list with their reasons.
-- **Mutation tests** for the two functions: remove each check in turn (contract exists, participant in project, caller is a party or creator, role set, contractor side only, creator-only contracting roles, audit row) and prove a test fails. Include the attack cases: a consultant adds its own participant as `pqs` on a domestic subcontract (rejected); a caller pre-claims `employer` on a random uuid (rejected).
+- The fitness test adds: every CON table has `contract_id`; the restrictive policy references `app.participant_id` and `contract_party` in **both** `USING` and `WITH CHECK`; no policy contains `OR`; `pm_app` has no write grant on `contract_party` or `contract_party_authority`; no WSH table has a money column (`*_minor`, `currency`), except `project.currency`, exempted by name because it is a setting and not an amount; and `add_contract_party` and `remove_contract_party` are on the `SECURITY DEFINER` allow-list with their reasons.
+- **Mutation tests** for the two functions: remove each check in turn (contract exists, participant in project, caller is employer side or creator, role set, creator-only contracting roles, audit row) and prove a test fails. Attack and rule cases, each of which must fail on code without the corresponding check:
+  - a domestic subcontractor adds a consultant to its own subcontract: raises;
+  - a contractor adds a participant as `pqs` on the main contract: raises;
+  - a contractor removes `engineer`: raises;
+  - the main contractor adds its own quantity surveyor to its subcontract: succeeds;
+  - an employer on contract A adds itself to contract B: raises;
+  - a caller pre-claims `employer` on a random uuid: raises.
+- **Creator-column tests:** an `UPDATE` of `created_xid` or `created_by_participant_id` raises; an `INSERT` with a forged `created_xid` is overwritten by the trigger; an insert without `app.participant_id` raises; the creator path fails in a later transaction.
+- **Column grants:** `pm_app` has no `UPDATE` on `created_by_participant_id` or `created_xid` (checked from `information_schema.column_privileges`).
 - **Aggregate and split tests:** seed a priced domestic subcontract and prove that no dashboard, cost report, earned-value widget, export, search result, notification or audit view for a consultant, PMC, cost consultant or client user contains the price, a sum including it or a count of its priced lines (AC-73). Prove that a WSH table has no money column (the fitness test above) and that a delay attributed to a subcontractor notifies the consultants and the client without any amount (AC-74, AC-75).
 - **Foreign-contract writes:** the matrix asserts that an `INSERT` onto, and an `UPDATE` that moves a row onto, a contract the participant is not on both fail (`WITH CHECK`).
 - A **cross-contract matrix** test: three contracts on one project (client to main contractor, main contractor to domestic subcontractor, client to cost consultant), each participant tries select, insert, update and delete on each, and the expected rows and errors (`404`, `422`, `403`) are asserted. A pooling test runs it under PgBouncer transaction pooling with one server connection. A test proves that a tenant administrator who is not on a contract cannot read it.
