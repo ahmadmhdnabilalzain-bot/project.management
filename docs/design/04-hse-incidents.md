@@ -823,6 +823,8 @@ Dependencies from other slices: tenancy core, audit log, project structure, the 
 
 ### 12.3 Catalogue requests (resource and action, written separately; nothing here is used as a permission until added)
 
+> **Landed in P-CAT.** Every request below was decided in the permission catalogue PR (branch `claude/p3-permission-catalogue`, spec 01 sections 3.3 to 3.4): accepted, accepted with a corrected name, rejected, or left as an open question. The decision table is in that PR's description. Build against the catalogue, not against this list.
+
 | # | Resource and action | Why | Interim use |
 | --- | --- | --- | --- |
 | C-1 | resource `incident`, action `view_medical` | Medical details (health, class H) are for the employer's HSE manager and its medical or HR officer only. `view_person` is wider (it includes the consultant HSE adviser). One action cannot do both | `view_person` plus the PRV row scope. The medical routes are not built until the action exists |

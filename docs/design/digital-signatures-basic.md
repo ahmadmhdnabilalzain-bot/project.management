@@ -586,6 +586,8 @@ Rate limits: challenge creation 10 per user per minute, commits 5 per user per m
 
 ### 11.2 Permissions (exact strings from spec 01 section 3.3)
 
+> **Landed in P-CAT.** Every request below was decided in the permission catalogue PR (branch `claude/p3-permission-catalogue`, spec 01 sections 3.3 to 3.4): accepted, accepted with a corrected name, rejected, or left as an open question. The decision table is in that PR's description. Build against the catalogue, not against this list.
+
 **Existing, used as is:**
 
 | String | Release | Used for |

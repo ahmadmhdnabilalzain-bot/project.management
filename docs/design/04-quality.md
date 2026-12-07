@@ -842,6 +842,8 @@ Test discipline for every slice: injected clock and ids, deterministic data, no 
 
 ### 9.3 Catalogue requests (resource, action; nothing here is used as a permission until added)
 
+> **Landed in P-CAT.** Every request below was decided in the permission catalogue PR (branch `claude/p3-permission-catalogue`, spec 01 sections 3.3 to 3.4): accepted, accepted with a corrected name, rejected, or left as an open question. The decision table is in that PR's description. Build against the catalogue, not against this list.
+
 The catalogue check treats a backticked `resource:action` as a used name, so each request is written as a resource and an action.
 
 | # | Resource and action | Why | Interim use |

@@ -898,6 +898,8 @@ Each slice is one PR within the size limit of the standards, with its own migrat
 
 ### 13.3 Catalogue requests (spec 01 section 3.3)
 
+> **Landed in P-CAT.** Every request below was decided in the permission catalogue PR (branch `claude/p3-permission-catalogue`, spec 01 sections 3.3 to 3.4): accepted, accepted with a corrected name, rejected, or left as an open question. The decision table is in that PR's description. Build against the catalogue, not against this list.
+
 No permission below is used until the catalogue has it.
 
 | Resource | Actions | Release | Notes |

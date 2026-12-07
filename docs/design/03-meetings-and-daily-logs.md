@@ -926,6 +926,8 @@ Each slice is one or more PRs under 400 changed lines of non-generated code (Sta
 
 ### 9.2 Catalogue requests (permission strings and notes missing from spec 01 section 3.3 and 3.4)
 
+> **Landed in P-CAT.** Every request below was decided in the permission catalogue PR (branch `claude/p3-permission-catalogue`, spec 01 sections 3.3 to 3.4): accepted, accepted with a corrected name, rejected, or left as an open question. The decision table is in that PR's description. Build against the catalogue, not against this list.
+
 No string below is new. Each asks for an existing string to go to a role, or for a note. The one new resource, the blocker, is named only as a need.
 
 | ID | Request | Why |

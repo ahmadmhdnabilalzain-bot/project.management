@@ -320,6 +320,21 @@ class ScopeAndCeilingTests(unittest.TestCase):
         self.assertNotIn("'noc:view_fee':", out)
         self.assertNotIn("'rfi:view':", out)
 
+    def test_operator_plane_mark_is_extracted_and_typed(self) -> None:
+        spec = SPEC.replace(
+            "| `noc` | `view`, `view_fee` |",
+            "| `noc` | `view`, `view_fee` (O) |",
+        )
+        out = self.render(spec)
+        self.assertIn("'noc:view_fee': 'operator_plane'", out)
+        self.assertNotIn("'noc:view':", out)
+        # The generated type admits the new kind, so a typed consumer can switch on it.
+        self.assertIn("'tenant' | 'tenant_or_project' | 'group' | 'operator_plane'", out)
+
+    def test_an_unknown_scope_word_is_not_a_scope_mark(self) -> None:
+        self.assertIsNone(gen.scope_mark("operator"))
+        self.assertEqual(gen.scope_mark("O"), "operator_plane")
+
     def test_ceiling_resources_list_every_row_even_when_all_parties_get_none(self) -> None:
         spec = SPEC.replace(
             "| `rfi` | view | view, respond | view, create, respond | view, create, respond | A1, A2 |",

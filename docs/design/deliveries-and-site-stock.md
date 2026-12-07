@@ -135,6 +135,8 @@ Every write that changes a balance runs in one transaction that takes `SELECT ..
 
 ## 4. Permissions and visibility
 
+> **Landed in P-CAT.** The six strings and the party table below are in spec 01 sections 3.3 to 3.4 (ceiling rows `delivery` and `site_stock`, branch `claude/p3-permission-catalogue`). The cost consultant (PQS) holds none.
+
 New strings, listed for the spec 01 catalogue (section 8.1):
 
 | String | Meaning |

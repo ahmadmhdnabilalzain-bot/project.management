@@ -171,7 +171,7 @@ ACTION_MARK_RE = re.compile(r"`([a-z][a-z0-9_]*)`(?:\s*\(([^`)]*)\))?")
 
 
 def scope_mark(annotation: str | None) -> str | None:
-    """Map a catalogue annotation to a scope kind: (T), (G), (T and project), (T, or project ...)."""
+    """Map a catalogue annotation to a scope kind: (T), (G), (O), (T and project), (T, or project ...)."""
     if annotation is None:
         return None
     note = annotation.strip()
@@ -179,13 +179,15 @@ def scope_mark(annotation: str | None) -> str | None:
         return "tenant"
     if note == "G":
         return "group"
+    if note == "O":
+        return "operator_plane"
     if note.startswith("T and project") or note.startswith("T, or project"):
         return "tenant_or_project"
     return None
 
 
 def parse_scope_marks(text: str) -> dict[str, str]:
-    """Pairs whose catalogue cell carries a (T) or (G) scope mark. Unmarked pairs are project-scoped."""
+    """Pairs whose catalogue cell carries a (T), (G) or (O) scope mark. Unmarked pairs are project-scoped."""
     lines = text.splitlines()
     start = next(i for i, line in enumerate(lines) if line.startswith(cpc.CATALOGUE_HEADING))
     marks: dict[str, str] = {}
@@ -505,9 +507,9 @@ def render_catalogue(
     out.append("} as const satisfies Record<PartyClassId, readonly string[]>;\n\n")
     out.append("/** Resources that have a 3.4.1 row. Only these are subject to the party ceiling. */\n")
     out.append(ts_list(covered, "", "export const PARTY_CEILING_RESOURCES: readonly string[] = ", ";"))
-    out.append("\n/** Spec 01 3.3 scope marks: (T) tenant, (T and project) either, (G) group. Unmarked = project. */\n")
+    out.append("\n/** Spec 01 3.3 scope marks: (T) tenant, (T and project) either, (G) group, (O) operator plane. Unmarked = project. */\n")
     out.append("export const PERMISSION_SCOPES: Readonly<\n")
-    out.append("  Partial<Record<Permission, 'tenant' | 'tenant_or_project' | 'group'>>\n")
+    out.append("  Partial<Record<Permission, 'tenant' | 'tenant_or_project' | 'group' | 'operator_plane'>>\n")
     out.append("> = {\n")
     for pair in pairs:
         if pair in marks:

@@ -20,6 +20,7 @@ const STAGES = [
   ReasonCode.PartyCeiling,
   ReasonCode.TenantScopeRequired,
   ReasonCode.GroupScopeUnsupported,
+  ReasonCode.OperatorPlaneOnly,
   ReasonCode.OutOfScope,
   ReasonCode.PartyRoleMismatch,
   ReasonCode.OrgMismatch,
@@ -98,6 +99,8 @@ function exceedsPartyTypeNarrowing(principal: Principal, permission: Permission)
 /**
  * Spec 01 3.3 scope marks. A (T) permission needs a tenant-scope assignment.
  * Group scope (G) is not modelled yet, so a (G) permission always denies: fail closed.
+ * An operator-plane permission (O) is never granted on the tenant plane, whatever a custom
+ * role holds: the operator plane has its own authorisation (ADR-0019).
  */
 export function scopeMarkFailure(
   assignment: RoleAssignment,
@@ -105,6 +108,7 @@ export function scopeMarkFailure(
 ): Failure | null {
   const mark = PERMISSION_SCOPES[permission];
   if (mark === 'group') return ReasonCode.GroupScopeUnsupported;
+  if (mark === 'operator_plane') return ReasonCode.OperatorPlaneOnly;
   if (mark === 'tenant' && assignment.scope.level !== 'tenant')
     return ReasonCode.TenantScopeRequired;
   return null;
