@@ -21,6 +21,8 @@ describe('toRecordGrantError', () => {
     ['GR007', 'GRANT_ROLE_CONFLICT', 422],
     ['GR008', 'LAST_ORIGINATOR', 422],
     ['GR009', 'INTERNAL_ERROR', 500],
+    ['GR010', 'INTERNAL_ERROR', 500],
+    ['GR011', 'INTERNAL_ERROR', 500],
   ])('maps SQLSTATE %s to %s (%i)', (state, code, status) => {
     const mapped = toRecordGrantError(drizzleError(state));
 
@@ -49,7 +51,7 @@ describe('toRecordGrantError', () => {
 
     expect(mapped).toEqual(Object.values(RECORD_GRANT_REASONS).sort());
     expect(Object.keys(SQLSTATE_REASONS)).toEqual(
-      Array.from({ length: 9 }, (_, index) => `GR00${String(index + 1)}`),
+      Array.from({ length: 11 }, (_, index) => `GR${String(index + 1).padStart(3, '0')}`),
     );
   });
 });

@@ -15,7 +15,7 @@
 -- maps them without parsing messages: GR001 scope missing, GR002 invalid argument, GR003 record
 -- type not declared, GR004 record not found, GR005 caller does not control the record,
 -- GR006 grantee is not a participant, GR007 grantee already holds another role, GR008 the last
--- originator cannot be removed, GR009 a record committed without an originator grant.
+-- originator cannot be removed, GR009 a record committed without an originator grant, GR010 a GRT record's identity changed, GR011 a record id reused while grants remain.
 -- Data: no existing row is touched; the table is new and empty.
 -- Rollback/restore: drop the functions in pm_grants and public.grt_declare_table, drop the
 -- participants policy grant_definer_select, then drop table record_party_grant. Only safe before
@@ -69,6 +69,33 @@ BEGIN
 			USING ERRCODE = 'GR009', HINT = 'Call pm_grants.grant_record_access for the originator in the same transaction as the insert.';
 	END IF;
 	RETURN NULL;
+END;
+$$;--> statement-breakpoint
+-- A GRT record's identity never changes: moving a row to a new id, tenant or project would leave
+-- it with no grant, and the first-originator rule of grant_record_access would let any party claim it.
+CREATE FUNCTION "pm_grants"."grt_forbid_identity_change"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+	IF NEW.id IS DISTINCT FROM OLD.id OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
+		OR NEW.project_id IS DISTINCT FROM OLD.project_id THEN
+		RAISE EXCEPTION 'id, tenant_id and project_id of a GRT record cannot change' USING ERRCODE = 'GR010';
+	END IF;
+	RETURN NEW;
+END;
+$$;--> statement-breakpoint
+-- A new record may not reuse an id that still has grants (a deleted record leaves its grants behind),
+-- or it would inherit them.
+CREATE FUNCTION "pm_grants"."grt_reject_reused_id"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+	IF EXISTS (
+		SELECT 1 FROM public.record_party_grant g
+		WHERE g.tenant_id = NEW.tenant_id AND g.project_id = NEW.project_id
+			AND g.record_type = TG_ARGV[0] AND g.record_id = NEW.id
+	) THEN
+		RAISE EXCEPTION 'record id % of type % still has grants', NEW.id, TG_ARGV[0] USING ERRCODE = 'GR011';
+	END IF;
+	RETURN NEW;
 END;
 $$;--> statement-breakpoint
 -- The fixed allow-list of record types: a type maps to the one table whose originator trigger
@@ -195,6 +222,8 @@ BEGIN
 END;
 $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "pm_grants"."grt_require_originator"() FROM PUBLIC;--> statement-breakpoint
+REVOKE ALL ON FUNCTION "pm_grants"."grt_forbid_identity_change"() FROM PUBLIC;--> statement-breakpoint
+REVOKE ALL ON FUNCTION "pm_grants"."grt_reject_reused_id"() FROM PUBLIC;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "pm_grants"."grt_record_table"(text) FROM PUBLIC;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "pm_grants"."grant_record_access"(text, uuid, uuid, text) FROM PUBLIC;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "pm_grants"."revoke_record_access"(text, uuid, uuid) FROM PUBLIC;--> statement-breakpoint
@@ -246,6 +275,8 @@ BEGIN
 		RAISE EXCEPTION 'grt_declare_table: % lacks the grt_definer_scope SELECT policy TO pm_grant_definer', p_table USING ERRCODE = 'GR002';
 	END IF;
 	EXECUTE format('GRANT SELECT (id, tenant_id, project_id) ON %s TO pm_grant_definer', p_table);
+	EXECUTE format('CREATE TRIGGER grt_identity_immutable BEFORE UPDATE ON %s FOR EACH ROW EXECUTE FUNCTION pm_grants.grt_forbid_identity_change()', p_table);
+	EXECUTE format('CREATE TRIGGER grt_id_not_reused BEFORE INSERT ON %s FOR EACH ROW EXECUTE FUNCTION pm_grants.grt_reject_reused_id(%L)', p_table, p_record_type);
 	EXECUTE format('CREATE CONSTRAINT TRIGGER grt_originator_required AFTER INSERT ON %s DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION pm_grants.grt_require_originator(%L)', p_table, p_record_type);
 END;
 $$;--> statement-breakpoint

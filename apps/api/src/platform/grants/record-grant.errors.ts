@@ -19,6 +19,10 @@ export const RECORD_GRANT_REASONS = {
   lastOriginator: 'LAST_ORIGINATOR',
   /** The deferred trigger of a GRT table: the record was inserted without an originator grant. A module bug. */
   recordWithoutOriginator: 'RECORD_WITHOUT_ORIGINATOR',
+  /** A module tried to change id, tenant_id or project_id of a GRT record. A module bug. */
+  identityChange: 'IDENTITY_CHANGE',
+  /** A module inserted a record under an id that still has grants. A module bug. */
+  recordIdReused: 'RECORD_ID_REUSED',
 } as const;
 
 export type RecordGrantReason = (typeof RECORD_GRANT_REASONS)[keyof typeof RECORD_GRANT_REASONS];
@@ -34,6 +38,8 @@ export const SQLSTATE_REASONS: Readonly<Record<string, RecordGrantReason>> = {
   GR007: RECORD_GRANT_REASONS.roleConflict,
   GR008: RECORD_GRANT_REASONS.lastOriginator,
   GR009: RECORD_GRANT_REASONS.recordWithoutOriginator,
+  GR010: RECORD_GRANT_REASONS.identityChange,
+  GR011: RECORD_GRANT_REASONS.recordIdReused,
 };
 
 const HTTP_FORBIDDEN = 403;
@@ -66,6 +72,14 @@ const REASON_PROBLEMS: Readonly<
     code: PROBLEM_CODES.internalError,
     status: HTTP_INTERNAL,
   },
+  [RECORD_GRANT_REASONS.identityChange]: {
+    code: PROBLEM_CODES.internalError,
+    status: HTTP_INTERNAL,
+  },
+  [RECORD_GRANT_REASONS.recordIdReused]: {
+    code: PROBLEM_CODES.internalError,
+    status: HTTP_INTERNAL,
+  },
   [RECORD_GRANT_REASONS.recordNotFound]: { code: PROBLEM_CODES.notFound, status: HTTP_NOT_FOUND },
   [RECORD_GRANT_REASONS.notController]: { code: PROBLEM_CODES.forbidden, status: HTTP_FORBIDDEN },
   [RECORD_GRANT_REASONS.granteeNotParticipant]: {
@@ -87,6 +101,8 @@ const REASON_MESSAGES: Readonly<Record<RecordGrantReason, string>> = {
   [RECORD_GRANT_REASONS.invalidArgument]: 'The record grant could not be processed.',
   [RECORD_GRANT_REASONS.recordTypeNotDeclared]: 'The record grant could not be processed.',
   [RECORD_GRANT_REASONS.recordWithoutOriginator]: 'The record grant could not be processed.',
+  [RECORD_GRANT_REASONS.identityChange]: 'The record grant could not be processed.',
+  [RECORD_GRANT_REASONS.recordIdReused]: 'The record grant could not be processed.',
   [RECORD_GRANT_REASONS.recordNotFound]: 'The record was not found.',
   [RECORD_GRANT_REASONS.notController]:
     'Your organisation does not control who can see this record.',

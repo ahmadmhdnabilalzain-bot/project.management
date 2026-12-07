@@ -136,6 +136,36 @@ describe('what a party reads from a GRT table', () => {
 });
 
 describe('creating a GRT record', () => {
+  it('refuses to change the id, tenant or project of a record, so no row can slip out of its grants', async () => {
+    const record = newId();
+    await fixture.createNote(IDS.contractor, record);
+
+    const moveId = fixture.asParty(IDS.contractor, (tx) =>
+      tx.execute(
+        sql`update ${sql.identifier(SAMPLE_TABLE)} set id = ${newId()} where id = ${record}`,
+      ),
+    );
+    const moveProject = fixture.asParty(IDS.contractor, (tx) =>
+      tx.execute(
+        sql`update ${sql.identifier(SAMPLE_TABLE)} set project_id = ${IDS.projectA1} where id = ${record}`,
+      ),
+    );
+
+    await expect(moveId).rejects.toMatchObject(sqlState('GR010'));
+    // Same value for project_id is not a change; the trigger lets it through.
+    await expect(moveProject).resolves.toBeDefined();
+  });
+
+  it('refuses a new record under an id that still has grants (a deleted record leaves them behind)', async () => {
+    const record = newId();
+    await fixture.createNote(IDS.contractor, record);
+    await fixture.postgres.adminPool.query(`delete from ${SAMPLE_TABLE} where id = $1`, [record]);
+
+    await expect(fixture.createNote(IDS.consultant, record)).rejects.toMatchObject(
+      sqlState('GR011'),
+    );
+  });
+
   it('fails the commit when the record has no originator grant', async () => {
     const attempt = fixture.asParty(IDS.contractor, (tx) =>
       tx.execute(sql`

@@ -55,7 +55,9 @@ describe('the real schema, before any GRT table exists', () => {
     );
     expect(Object.fromEntries(rows.map((row) => [row.proname, row.app]))).toEqual({
       grant_record_access: true,
+      grt_forbid_identity_change: false,
       grt_record_table: false,
+      grt_reject_reused_id: false,
       grt_require_originator: false,
       revoke_record_access: true,
     });
