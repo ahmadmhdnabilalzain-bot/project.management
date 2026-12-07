@@ -508,7 +508,7 @@ Applied from the leader's review of this map:
 
 Follow-ups:
 
-- **ADR-0012 (not written here):** event transport as a transactional outbox in Postgres with BullMQ consumers. Section 0 assumes it.
+- **ADR-0013 (being written; ADR-0012 is deployment targets):** event transport as a transactional outbox in Postgres with BullMQ consumers. Section 0 assumes it.
 - **Phase 3:** add the import-cycle check to CI (section 4).
 - **Spec edits:** apply the "Spec edits needed" column of section 5 when each spec is next edited. The glossary is being aligned in parallel by another worker.
 

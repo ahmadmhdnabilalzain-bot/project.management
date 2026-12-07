@@ -7,6 +7,7 @@ This folder holds the platform's security design baseline. It exists so that con
 | Document | What it is | Status |
 | --- | --- | --- |
 | [`threat-model.md`](threat-model.md) | System model and data-flow diagram, ranked assets, STRIDE threats per trust boundary (T-01 to T-44), the OWASP ASVS 5.0.0 chapter map, the security test plan (ST-01 to ST-25) and numbered open decisions (D-01 to D-16) with the leader's rulings | v0.2. Rulings of 2026-12-07 recorded, site-device section aligned with the ADR-0010 draft (re-check when it is accepted) |
+| [`government-compliance.md`](government-compliance.md) | What UAE government and semi-government clients (for example RTA, DEWA) will require of the product and its hosting (GOV-01 to GOV-25), with sources, gaps against the current design and a list for the owner's local session to verify | v0.1. Mostly UNVERIFIED supplier-level detail: official sites blocked fetches |
 
 Related documents elsewhere:
 
