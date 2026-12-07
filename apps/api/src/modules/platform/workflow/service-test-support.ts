@@ -60,6 +60,7 @@ export function build(
     readonly busy?: boolean;
     readonly timerDue?: boolean;
     readonly signatures?: SignatureVerifier;
+    readonly followOn?: boolean;
   } = {},
 ) {
   const calls: Call[] = [];
@@ -72,7 +73,20 @@ export function build(
     lockRecord: () => (log('record.lock'), Promise.resolve()),
     classify: () => Promise.resolve({ recordClass: 'wsh', contractId: null }),
     assertCanRead: () => (log('record.read-check'), Promise.resolve()),
-    onClosed: () => (log('module.onClosed'), Promise.resolve()),
+    onClosed: () => {
+      log('module.onClosed');
+      return Promise.resolve(
+        options.followOn === true
+          ? {
+              followOn: {
+                templateKey: 'wf',
+                recordRef: { type: 'handover', id: IDS.record },
+                factsPublic: {},
+              },
+            }
+          : undefined,
+      );
+    },
   };
   const modules: ModuleRegistry = { forRecordType: () => module };
   const instances = {

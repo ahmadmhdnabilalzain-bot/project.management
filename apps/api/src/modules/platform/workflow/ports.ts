@@ -2,6 +2,7 @@ import type { WorkflowRecordClass } from '@pm/contracts';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type {
   AssigneeContext,
+  Scalar,
   Candidate,
   SignatureCheck,
   StepDefinition,
@@ -38,6 +39,18 @@ export interface ClosedEvent {
   readonly closedBy: 'user' | 'system';
 }
 
+/** A second workflow a record asks for when its first one closes (ER-10, for example handover after the last sign-off). */
+export interface FollowOn {
+  readonly templateKey: string;
+  readonly recordRef: RecordRef;
+  readonly factsPublic: Readonly<Record<string, Scalar>>;
+}
+
+/** What `onClosed` may return. Designed now so `followOn` is not a breaking change later. */
+export interface ClosedResult {
+  readonly followOn?: FollowOn;
+}
+
 /**
  * What a record module (the first is document control, spec 02) gives the engine. One port per
  * record type, registered with the `ModuleRegistry`. The engine never reads a module's tables.
@@ -56,8 +69,10 @@ export interface WorkflowModulePort {
   /**
    * Runs in the SAME transaction when the instance closes, so the record's own status and the
    * workflow close together or not at all. A throw rolls back the whole decision.
+   * It may return a `followOn` (ER-10). Slice 1 does not start it: a returned `followOn` is refused
+   * loudly (the decision rolls back) so no module can believe it was honoured.
    */
-  onClosed(tx: TenantTransaction, event: ClosedEvent): Promise<void>;
+  onClosed(tx: TenantTransaction, event: ClosedEvent): Promise<ClosedResult | undefined>;
 }
 
 export interface ModuleRegistry {

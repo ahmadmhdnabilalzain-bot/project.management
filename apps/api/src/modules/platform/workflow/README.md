@@ -62,20 +62,20 @@ proves it against Postgres (25 decide-versus-recall races, exactly one winner, n
 
 ## Troubleshooting
 
-- **`STEP_NOT_OPEN` (409)**: the step is not open (decided, cancelled, or never opened) or the instance
+* **`STEP_NOT_OPEN` (409)**: the step is not open (decided, cancelled, or never opened) or the instance
   is closed or returned. Look at `workflow_step.status` and `workflow_instance.status`.
-- **`STALE_VERSION` (409)**: the `row_version` the caller sent no longer matches. Compare it with
+* **`STALE_VERSION` (409)**: the `row_version` the caller sent no longer matches. Compare it with
   `workflow_instance.row_version` or `workflow_step.row_version`.
-- **404 on a record you can see in the admin database**: a class policy hides it from this caller. Check
+* **404 on a record you can see in the admin database**: a class policy hides it from this caller. Check
   `record_party_grant` (GRT) or `contract_party` (CON) for the caller's organisation or participant, and
   that the transaction was opened with `withScope`, not `withTenant`.
-- **A timer that never fires**: `select * from workflow_timer where status = 'pending'`. The tick lists
+* **A timer that never fires**: `select * from workflow_timer where status = 'pending'`. The tick lists
   only rows with `fire_at <= now()`. A timer whose scope lost access to its instance stays pending and is
   reported as `no_access`; fix the grant or contract membership.
-- **No notification arrived**: the engine sends none. Look for the event in `outbox_event`
+* **No notification arrived**: the engine sends none. Look for the event in `outbox_event`
   (`workflow.step_opened.v1`, ...) and then at the ADR-0015 planner.
-- **No event for a commercial instance**: by design in slice 1, see the PR notes.
-- A `permission denied` on `work_item` means a code path tried to write it directly. Use
+* **No event for a commercial instance**: by design in slice 1, see the PR notes.
+* A `permission denied` on `work_item` means a code path tried to write it directly. Use
   `WorkItemGateway`.
 
 ## Running the integration tests without Docker

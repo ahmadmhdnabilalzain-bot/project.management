@@ -134,12 +134,12 @@ export class FakeRecordModule implements WorkflowModulePort {
     return Promise.resolve();
   }
 
-  onClosed(_tx: TenantTransaction, event: ClosedEvent): Promise<void> {
+  onClosed(_tx: TenantTransaction, event: ClosedEvent): Promise<undefined> {
     if (this.failOnClose !== null) {
       return Promise.reject(this.failOnClose);
     }
     this.closed.push(event);
-    return Promise.resolve();
+    return Promise.resolve(undefined);
   }
 }
 

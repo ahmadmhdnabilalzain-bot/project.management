@@ -1,6 +1,7 @@
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { EventActor } from '../../../platform/events/outbox.js';
+import { WorkflowUsageError } from './domain/errors.js';
 import type { Transition, WorkflowState } from './domain/index.js';
 import type { EffectApplier } from './effects.js';
 import type { LoadedInstance } from './persistence/instance-repository.js';
@@ -32,7 +33,7 @@ export class TransitionFinisher {
     const { state, effects } = input.transition;
     await this.effects.apply(tx, { key: input.key, after: state, effects, actor: input.actor });
     if (effects.some((effect) => effect.type === 'closed') && state.closeOutcome !== null) {
-      await input.module.onClosed(tx, {
+      const result = await input.module.onClosed(tx, {
         record: { type: state.recordType, id: state.recordId },
         instanceId: state.id,
         outcome: state.closeOutcome,
@@ -40,6 +41,11 @@ export class TransitionFinisher {
         cycle: state.cycle,
         closedBy: state.closedBy ?? 'user',
       });
+      if (result?.followOn !== undefined) {
+        throw new WorkflowUsageError(
+          'onClosed returned a followOn (ER-10), which the engine does not start yet (slice 2).',
+        );
+      }
     }
     await this.audit.record(tx, {
       actorType: input.actor.type === 'user' ? 'user' : 'system',

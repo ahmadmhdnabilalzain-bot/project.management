@@ -119,3 +119,19 @@ describe('what the service refuses before it touches the database', () => {
     expect(calls.some((call) => call === 'instance.save' || call.startsWith('audit.'))).toBe(false);
   });
 });
+
+describe('ER-10 follow-on', () => {
+  it('refuses a followOn from onClosed loudly and audits nothing, until slice 2 starts it', async () => {
+    const { engine, tx, calls, seed } = build({ followOn: true });
+    const state = await seed();
+    await expect(
+      engine.decide(tx, {
+        actor: reviewer,
+        instanceId: IDS.instance,
+        stepId: firstStepId(state),
+        outcome: 'approved',
+      }),
+    ).rejects.toThrow(/followOn/);
+    expect(calls.some((call) => call.startsWith('audit.'))).toBe(false);
+  });
+});
