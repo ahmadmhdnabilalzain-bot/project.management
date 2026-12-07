@@ -33,7 +33,7 @@ The product is **pre-release**. The foundation (API skeleton, row-level security
 
 ### 0.4 The product in three lines
 
-A multi-tenant SaaS for UAE construction projects, shared by developers, consultants, contractors and subcontractors (L-014, L-023). A TypeScript modular monolith on PostgreSQL with row-level security, Keycloak for identity, S3-compatible storage and BullMQ queues (ADR-0004). Demos run on Render and Neon with synthetic data only. Production runs per client in the UAE on the hosting chosen for that client (L-031, ADR-0012 pending).
+A multi-tenant SaaS for UAE construction projects, shared by developers, consultants, contractors and subcontractors (L-014, L-023). A TypeScript modular monolith on PostgreSQL with row-level security. Identity is handled by Keycloak, files by object storage with an S3 API, and background jobs by BullMQ queues (ADR-0004). Demos run on Render and Neon with synthetic data only. Production runs per client in the UAE on the hosting chosen for that client (L-031, ADR-0012 pending).
 
 ## 1. Governance and policies
 
