@@ -26,6 +26,8 @@ R1 ships **one dashboard engine**. Every R1 login party has a default dashboard 
 | DB-9 | Exports are document jobs (ADR-0017) with audience `requester`. This design defines the data contract the templates consume. Excel goes through the one `ExportWriter`. | 6.1 |
 | DB-10 | Schedules run in Asia/Dubai. Each recipient gets **their own render under their own scope**, re-checked at send time. Delivery is **in-app first**: each run creates a Reports entry and an in-app notification per recipient. Email is a channel of the ADR-0015 planner, raised from an outbox event, with an S0-only body and a link, following the user's preferences and quiet hours. No direct send. | 6.2 to 6.4 |
 | DB-11 | The aggregate-leak suite (section 10.2) is a merge gate: an oracle that computes every number by brute force through the policy service, a metamorphic "outside records change nothing" test, cache cross-contamination, and mutation checks. | 10.2 |
+| DB-12 | **One combined calendar** (U-44) is a read model built at request time over source ports, with no stored copy. The policy service filters inside each source. Day, week and month views, and one revocable, expiring, hashed-token `.ics` feed per user. | 11 |
+| DB-13 | The lines of gap analysis §5.5 for U-40, U-41 and U-44 are numbered acceptance criteria (AC-U40-n, AC-U41-n, AC-U44-n). | 12 |
 
 ### 1.2 Release reality check
 
@@ -81,7 +83,7 @@ Tiles, tables and lists need no chart code, so the landing page paints before th
 
 ### 2.3 Catalogue
 
-W01 to W34 are the ids in PARTIES.md section 3 (spec 01 owns the permission strings). **W35 to W45 are proposed here (most are thin consumers of other designs, section 2.3 notes)** to carry the owner's L-041 and client-oversight asks. They are listed under "Catalogue requests" (section 9.1) for the leader to place in PARTIES.md.
+W01 to W34 are the ids in PARTIES.md section 3 (spec 01 owns the permission strings). **W35 to W46 are proposed here (most are thin consumers of other designs, section 2.3 notes)** to carry the owner's L-041 and client-oversight asks. They are listed under "Catalogue requests" (section 9.1) for the leader to place in PARTIES.md.
 
 Legend. Data class: L live, R read model, S snapshot. Scope: WSH shared on the project (still filtered by A1 to A4), PRV party-private, CON contract-scoped money, USER the signed-in user's own items. "From" is the release in which the source data exists (section 1.2).
 
@@ -121,14 +123,15 @@ Legend. Data class: L live, R read model, S snapshot. Scope: WSH shared on the p
 | **W35** | **Blocking issues** (who blocks whom, and who is responsible) | list | L (`Blockers` port) | WSH | `blocker:view` (name proposed for spec 01 U-38, section 9.1) | R1, when the spec 01 blocker register (U-38) lands |
 | **W36** | **Handover countdown and timeline adherence** | tile, chart | L (progress module reads) | WSH, no money | `progress:view` | R1 |
 | **W37** | **Delay and progress alerts** | list | L (progress module reads) | WSH, no money | `progress:view` | R1 |
-| **W38** | **My inspections and meetings** (upcoming) | list | L | USER | `wir:view` or `mir:view` or `meeting:view` | R1 |
-| **W39** | **Materials pipeline** (MAS approved, MIR inspected, delivered to site) | table | R | WSH (A2, A3) | `mir:view` and `submittal:view` | R1 proxy, R3 delivery and stock |
+| **W38** | **My inspections and meetings** (upcoming). A thin view of the combined calendar of section 11 | list | L | USER | `calendar:view` | R1 |
+| **W39** | **Materials pipeline** (MAS approved, MIR inspected, delivered to site) | table | R | WSH (A2, A3) | `mir:view` and `submittal:view` | R1, reads the delivery log (`docs/design/deliveries-and-site-stock.md`). R3 adds the PO and goods received note |
 | **W40** | **Project organisation** (names, roles and companies only) | tree, list | L (`OrgChart` port) | WSH | `org_chart:view` (defined in the staff documents design, PR #93) | R1 |
 | **W41** | **Current issues** (one view: open RFIs, NCRs, snags, blockers, overdue approvals, each with its count and a link) | tile, table | L and R | WSH, in scope only | `rfi:view`, `ncr:view`, `snag:view`, `blocker:view`, `approval_step:review` (`anyOf`, each section by its own permission) | R1 |
 | **W42** | **Specification deviations** | table | L (deviations port) | WSH time and effect flags, CON amounts only on the contract row | `deviation:view` (PR #83) | R1 |
 | **W43** | **Latest weekly minutes** (the most recent issued minutes) | list | L (`LatestMinutes.get`) | WSH | `minutes:view` | R1 |
 | **W44** | **Authority inspection results** (scheduled, result, comments) | table | L (authority inspections port) | WSH | `authority_inspection:view` (PR #96) | R1 |
 | **W45** | **Approved samples gallery** (client side, built on W39) | list (photos) | L (`ApprovedSamples` port) | WSH, no money | `approved_sample:view` (PR #94) | R1 |
+| **W46** | **Deliveries and site stock (lite)** (expected this week, late, awaiting inspection, quarantined, and the quantity on hand per material) | tile, table | L | WSH (A2), no money | `delivery:view` and `site_stock:view` (`docs/design/deliveries-and-site-stock.md`) | R1 |
 
 Notes on the new widgets:
 
@@ -137,7 +140,7 @@ Notes on the new widgets:
 - **W37 Delay and progress alerts** is a **thin consumer** of the alerts read of the progress module (PR #75 section 4). The evaluator, the rules, the thresholds and the recipients are #75's. They are free of money by construction. **A delay attributed to a subcontractor reaches consultants and the client (L-039)** through #75's alert rules, and this widget lists them. Delay events by package or subcontractor stay in W33. Notifications for new alerts are raised by #75 through ADR-0015, not by this widget.
 - **W03 Progress against plan** shows **certified** (consultant-approved) progress as the headline figure and **claimed** progress as a second, clearly labelled figure ("claimed by the contractor, not yet certified"), so a client never mistakes a claim for a certified number (PR #75 section 2.4: a certified roll-up never mixes in a claimed value).
 - **W34 Handover prerequisites** is split. Authority certificates and NOCs are prerequisites of handover from R1 (L-040, spec 04), and the NOC records exist in R1 (`noc:view`), so the R1 variant lists them. The full close-out dossier (`closeout`) is R4. Spec 04 must mark which authority records are handover prerequisites (section 9.3).
-- **W39 Materials pipeline** is the R1 stand-in for "material deliveries and site inventory for their scope" (L-041). R1 has the material approval (`submittal` of kind MAS) and the material inspection (`mir`, with delivery date and quantity). Goods received notes and stock are R3 (`grn`, `stock`), so true delivery and inventory widgets cannot exist before then. This is a release gap against L-041, raised as open question Q-3.
+- **W39 Materials pipeline** shows, per material, the approval (`submittal` of kind MAS or sample), the material inspection (`mir`) and, since the owner kept the delivery log and site stock lite in R1 (L-052, U-51), the delivered state read from the delivery log. **W46** is the log and stock view itself. Goods received notes, POs and valuation stay R3 (`grn`, `stock`, W20). Q-3 is resolved.
 - **W40 Project organisation (L-046)** shows **names, roles and companies only**: no documents, no contact details, no expiry or compliance data. It is a thin read of the `OrgChart` port, which is built from participants, appointments and role assignments (the party catalogue, PR #62, on `main`) and, for named positions, from the project organisation chart in the staff documents design (PR #93, section SD-9), which owns the data model. Who sees which person follows the participant visibility rules inside that port, not this module. It is a tree with a table alternative (5.3).
 - **W45 Approved samples gallery (L-050)** is for the client side and is built on W39: an approved row in W39 drills into it. It lists **approved samples only** (a withdrawn or unapproved sample never appears), each with the **as-submitted photos and the as-approved photos**, the reference, system and areas. It carries no money. The data is the WSH register that the material samples design (PR #94, decision MS-2) publishes by a deliberate publication step, so this module reads the register and never the submittal rows, which are GRT. That design owns the data and the checks against installed material.
 
@@ -150,15 +153,15 @@ The template for each type starts from PARTIES.md section 2 and keeps only the w
 | Party type | R1 default widgets | Commercial widgets, in the template from R2 | Notes |
 | --- | --- | --- | --- |
 | `developer` | W01, W32, W36, W03, W41, W35, W33, W37, W43, W42, W15, W44, W45, W40, W02, W12, W34, W22, W09 | W13, W14, W29 | The **owner dashboard** (section 2.7). 19 widgets, inside the limit of 30. |
-| `pmc` | W01, W02, W32, W03, W36, W37, W35, W41, W05, W06, W22, W09, W33, W34, W42, W43, W44, W45, W15, W40 | W14 | Acts for the client within its delegation. W15 shows only the contracts it holds a role on (CON). |
+| `pmc` | W01, W02, W32, W03, W36, W37, W35, W41, W05, W06, W22, W09, W33, W34, W42, W43, W44, W45, W15, W46, W40 | W14 | Acts for the client within its delegation. W15 shows only the contracts it holds a role on (CON). |
 | `cost_consultant` | W01, W32, W03, W15, W40 | W14, W29, W30, W17 | W03 is **proposed**: the PQS verifies valuations against certified progress and PARTIES.md lists no R1 widget for it. Section 9.1. |
 | `lead_consultant` | W01, W02, W27, W06, W05, W07, W08, W22, W03, W33, W35, W40 | none | |
-| `supervision_consultant` | W01, W02, W07, W08, W11, W22, W09, W10, W33, W35, W36, W40 | none | |
+| `supervision_consultant` | W01, W02, W07, W08, W11, W22, W09, W10, W33, W35, W36, W46, W40 | none | |
 | `design_subconsultant` | W01, W02, W27, W06, W05, W07, W40 | none | Own discipline only (A3). |
-| `enabling_contractor` | W01, W02, W03, W07, W05, W06, W10, W19, W35, W38, W39, W40 | W14 | Own contract only. |
-| `main_contractor` | W01, W02, W03, W05, W06, W07, W08, W10, W19, W33, W12, W34, W35, W38, W39, W22, W15, W40, W44, W45 | W14, W17, W18, W20, W30 | |
-| `nominated_subcontractor` | W01, W02, W03, W07, W05, W06, W10, W19, W35, W38, W39, W40 | W14 (own account), W18 | |
-| `domestic_subcontractor` | W01, W02, W03, W07, W05, W06, W10, W19, W35, W38, W39, W40 | W14 (own account) | |
+| `enabling_contractor` | W01, W02, W03, W07, W05, W06, W10, W19, W27, W22, W35, W38, W39, W46, W40 | W14 | Own contract only. |
+| `main_contractor` | W01, W02, W03, W05, W06, W07, W08, W10, W19, W33, W12, W34, W35, W38, W39, W46, W22, W15, W40, W44, W45 | W14, W17, W18, W20, W30 | |
+| `nominated_subcontractor` | W01, W02, W03, W07, W05, W06, W10, W19, W27, W22, W35, W38, W39, W46, W40 | W14 (own account), W18 | |
+| `domestic_subcontractor` | W01, W02, W03, W07, W05, W06, W10, W19, W27, W22, W35, W38, W39, W46, W40 | W14 (own account) | |
 
 ### 2.5 The role dashboard (L-041)
 
@@ -169,10 +172,12 @@ L-041 says each person's dashboard shows **everything related to them on the pro
 | Drawings, specifications and documents for their scope | W27, W21, plus W06 for submittals |
 | Their tasks | W01, W32 |
 | Progress against plan and what is pending | W03, W36 |
-| Material deliveries and site inventory for their scope | W39 now (MAS and MIR). Delivery and stock widgets in R3 (Q-3) |
+| Material deliveries and site inventory for their scope | W46 (delivery log and site stock lite) and W39 (approval, MIR and delivered state). Full stock in R3 |
 | Weekly-meeting notes and actions for them | W22 |
-| Inspections and meetings they take part in | W38, W07 |
+| Inspections and meetings they take part in | W38 (the combined calendar, section 11), W07 |
 | Blocking issues between parties, with who is responsible | W35 |
+
+**The package view (U-40).** For a subcontractor, this default dashboard is the "my package" view: drawings and specifications (W27, W06), tasks (W01), progress (W03), deliveries and site stock (W46), blockers (W35) and meeting items about the viewer's organisation (W22 with the `aboutMe` parameter). Section 12.1 defines the package and gives its acceptance criteria.
 
 **Customisation limits.** Ceilings in spec 01 section 3.4.1 give `dashboard` as: developer export, create, edit, share. Consultant export only. Contractor create, edit, share, export. Subcontractor none. Every role also holds `dashboard:view` in the baseline (section 3.3.1). The design therefore separates two things:
 
@@ -187,7 +192,7 @@ Hard limits, all enforced by the API and the database: 30 widget instances per d
 
 The developer and PMC open a project from anywhere (the picker lists projects across tenants, ADR-0011) and need five answers without asking for a report: **progress** (W03), **open issues** (W05, W08, W11 counts and W35), **time to handover** (W36 countdown), **timeline adherence** (W36, from the progress module's baseline and series) and **delay alerts** (W37, from the progress module's alerts). These are all class WSH with no money, so L-039 holds by construction.
 
-Because it is used remotely and often on a phone, three constraints apply: the first load fetches at most the above widgets (nine requests, each answered from the cache or a read model, section 3), each widget response is at most 32 KB, and a weekly emailed PDF or Excel (section 6) gives the same view without a login.
+Because it is used remotely and often on a phone, three constraints apply: the first load fetches at most the above widgets (nine requests, each answered from the cache or a read model, section 3), each widget response is at most 32 KB, and a weekly emailed PDF or Excel (section 6) gives the same view without a login. The five answers form the **oversight band**, the first section of the `developer` and `pmc` templates, and section 12.2 gives its acceptance criteria.
 
 ### 2.7 The owner dashboard (L-045)
 
@@ -527,6 +532,7 @@ All routes follow the API conventions (PR #71) and the leader rulings of 2026-12
 | `POST /projects/{projectId}/report-schedules/{scheduleId}/runs` | `report_schedule:edit` | "Run now". Rate-limited, and follows the same per-recipient rules. |
 | `GET /projects/{projectId}/report-schedules/{scheduleId}/runs` | `report_schedule:view` | Run history with counts and skipped reasons. |
 | `GET /projects/{projectId}/report-deliveries` | `dashboard:view` | The caller's own Reports entries only. |
+| `GET /projects/{projectId}/calendar` and the feed routes | `calendar:view` | The combined calendar and the `.ics` feed. Section 11 has the full table. |
 
 **Error codes.** Missing or hidden widget, dashboard, schedule or delivery ids in a path are `404 NOT_FOUND`, with no `FOO_NOT_FOUND` variants, and an unknown widget id and a widget the viewer may not see return the same answer, so existence does not leak. New stable codes (added to the catalogue, ENGINEERING_STANDARDS section 5): `DASHBOARD_LIMIT_EXCEEDED` (422), `REPORT_SCHEDULE_INVALID` (422), `REPORT_RECIPIENT_NOT_ELIGIBLE` (422, eligibility has its own code, returned at create and edit with the recipient ids in an `errors` entry), `REPORT_RUN_RATE_LIMITED` (429). Widget parameter errors are `400 VALIDATION_FAILED`. A stale layout write is `409 STALE_VERSION`. `DASHBOARD_CACHE_UNAVAILABLE` is a log code only, and `DASHBOARD_READ_MODEL_STALE` appears only in `meta`.
 
@@ -582,12 +588,13 @@ When a CON widget reads S2 values (R2), every view of an S2 export is logged as 
 
 ### 9.1 Catalogue requests (permission strings and widget ids)
 
-All permission strings the dashboards need already exist in the spec 01 catalogue, **except one**: W35 needs a view permission for the blocker register, which spec 01 U-38 creates. `blocker:view` is the working name (it is the request CR-5 in PR #79). The other strings the new widgets use are **defined by their own designs and are listed here so the spec 01 catalogue edit takes them in one pass**: `org_chart:view` (staff documents design, PR #93, granted to every login party in the baseline), `approved_sample:view` (material samples design, PR #94), `deviation:view` (variations and deviations design, PR #83), `authority_inspection:view` (authority approvals and inspections design, PR #96). `variation:view` and `minutes:view` already exist in the catalogue. Nothing else is requested as a new string. The requests are these:
+All permission strings the dashboards need already exist in the spec 01 catalogue, **except** the calendar and delivery strings of item 5 **and one more**: W35 needs a view permission for the blocker register, which spec 01 U-38 creates. `blocker:view` is the working name (it is the request CR-5 in PR #79). The other strings the new widgets use are **defined by their own designs and are listed here so the spec 01 catalogue edit takes them in one pass**: `org_chart:view` (staff documents design, PR #93, granted to every login party in the baseline), `approved_sample:view` (material samples design, PR #94), `deviation:view` (variations and deviations design, PR #83), `authority_inspection:view` (authority approvals and inspections design, PR #96). `variation:view` and `minutes:view` already exist in the catalogue. Nothing else is requested as a new string. The requests are these:
 
-1. **PARTIES.md section 3:** add widgets W35 to W45 (2.3), and split W34 into its R1 and R4 variants. W16, W25 and W31 are unused ids and are left alone.
+1. **PARTIES.md section 3:** add widgets W35 to W46 (2.3), and split W34 into its R1 and R4 variants. W16, W25 and W31 are unused ids and are left alone.
 2. **PARTIES.md section 2.2:** add W03 to the `cost_consultant` default widgets (2.4).
 3. **Spec 01 section 3.4.1:** confirm that hide, reorder and date-range preferences sit under baseline `dashboard:view` and that `dashboard:create` and `dashboard:edit` cover named dashboards and adding widgets (2.5, Q-1). If the leader prefers a distinct string, the candidate is `dashboard_preference:edit`, which this design avoids so that no ceiling changes.
 4. **Spec 01 section 9:** add the R1 exports `report.hse_kpi` and the template ids in 6.1 to the outputs table so ADR-0017 and this design agree.
+5. **New permission strings for spec 01 section 3.3:** `calendar:view` (baseline for every R1 login party, used by the calendar, W38 and the feed), and `delivery:view`, `delivery:create`, `delivery:edit`, `site_stock:view`, `site_stock:issue` and `site_stock:adjust` (`docs/design/deliveries-and-site-stock.md` section 4).
 
 ### 9.2 What this design asks of other designs
 
@@ -598,6 +605,8 @@ All permission strings the dashboards need already exist in the spec 01 catalogu
 - **Progress module (PR #75):** `delaysByParty`, with the canonical cause set. **Blocker register:** `Blockers.summary` by cause class (`byCauseClass`). The merged blocker design returns `byBlockingOrg`, so `byCauseClass` is a request to add.
 - **Spec 01 blocker register (U-38, PR #79):** the `Blockers` port (`summary`, `list`, `canView`), the permission `blocker:view` and the event `blocker.status_changed.v1`.
 - **ADR-0017:** register the templates in 6.1 and accept the `ReportDataset` contract in 6.1. `packages/charts` becomes a dependency of `packages/doc-templates`.
+- **Calendar sources (section 11):** design 03 (meetings), design 04 (WIR, MIR and slots), the authority inspections design and the tender design each expose `CalendarSource.list(tx, { from, to })`, filtered by the policy service for the viewer. Design 03 keeps `GET /v1/me/meetings` and its `invitation.ics`.
+- **Deliveries and site stock (section 2.3, W46):** `docs/design/deliveries-and-site-stock.md` exposes the list reads that W46 and W39 consume.
 - **Policy service:** expose a `ScopeDescriptor` with the fields in 3.2 and a `policyVersion`. The descriptor type is the single source for the cache key.
 - **Each owning module** (specs 02, 03, 04, 06): expose a stats port (grouped counts for its record kinds) and, for the live class, a read interface for its lists. This is part of each module's own slice definition of done.
 
@@ -614,7 +623,7 @@ All permission strings the dashboards need already exist in the spec 01 catalogu
 | --- | --- | --- |
 | Q-1 | Is the split (preferences under `dashboard:view`, named dashboards and added widgets under create and edit) the intended reading of the ceilings, given that subcontractors and consultants have no `dashboard:create` or `dashboard:edit`? | Yes. Every party gets personalisation, none gets a permission outside its ceiling. |
 | Q-2 | Owner: do cost consultants need W03 on their default dashboard? | Yes, proposed. |
-| Q-3 | Owner: L-041 asks for material deliveries and **site inventory** on the role dashboard, but goods receipt and stock are R3. Is the R1 material approval and inspection pipeline (W39) enough until then, or does R1 need a minimal delivery log? | W39 as a stand-in. |
+| Q-3 | Owner: L-041 asks for material deliveries and **site inventory** on the role dashboard. | **Resolved by the owner's R1 sign-off (L-052) and the leader's ruling:** R1 has the delivery log and a quantity-only site stock (`docs/design/deliveries-and-site-stock.md`, W46). Full inventory stays R3. |
 | Q-4 | Where does "blocking issue" live? | **Resolved by the leader ruling:** the spec 01 blocker register (U-38) owns it, and W35 consumes the `Blockers` port. Open only for the permission name (`blocker:view`, CR-5). |
 | Q-5 | Delay-alert thresholds and the milestone-slip rule. | **Resolved by the leader ruling:** owned by the progress module (PR #75 section 4.2). Dashboards only display the alerts. |
 | Q-6 | Cross-tenant portfolio: is a browser-side fan-out of per-tenant calls acceptable, with no server-side merge and no cross-tenant totals? | Yes. |
@@ -643,6 +652,7 @@ Slices are small, single-purpose PRs (ENGINEERING_STANDARDS section 12). Each de
 | **S6 Exports** | Template registration, `ReportDataset` assembler, `dashboard.snapshot` and report templates, ExportWriter sheets, scope statement. | S1, ADR-0017 S1 to S3 | Audience test: export equals the viewer's own screen. Injection corpus (ST-15). PDF text and cell scan for forbidden sentinels. |
 | **S7 Schedules** | Schedule tables and routes, ticker, run consumer, `report_delivery` and the Reports list, the registered notification type and its planner path (in-app first, email by preference), run history UI. | S6, ADR-0015 | Integration: idempotent runs, skip rules, owner re-check, missed-run rule, Asia/Dubai boundaries (midnight, 20:00 UTC), quiet-hours deferral, S0-only email body, hostile-fixture test (AL-7). |
 | **S8 Hardening** | Full aggregate-leak suite across every widget in the registry, mutation checks, load test, drift alert, runbook. Gate for the R1 exit (Phase 6). | S1 to S7 and the R1 module providers | See 10.2. |
+| **S9 Calendar** | Section 11.7: slices C1 to C5 (sources, feed, web, hardening). | S1, S3, the source designs | AL-11, AL-12 |
 | **Per-module** | Each module's provider and widgets (W05 to W11, W19, W22 and others) with its own oracle test row. W03, W36 and W37 are thin consumers of the progress module's reads (PR #75). W35 is a thin consumer of the `Blockers` port. | the module's slices | Each widget appears in the leak suite the day it merges. |
 
 ### 10.2 The aggregate-leak suite (merge gate)
@@ -663,6 +673,9 @@ This is the test that proves a viewer never counts what they cannot see. It runs
 | **AL-8 Existence** | An unauthorised widget id, an unknown id and a project the user is not in give the **same `404 NOT_FOUND`** status, body shape and headers (this holds only because there are no per-resource not-found codes). A missing body id is `422 REFERENCE_INVALID` with the same shape for missing and hidden. The portfolio omits unseen projects. |
 | **AL-9 Export injection** | The OWASP payload corpus in a record title comes out inert in every dashboard Excel and CSV (ST-15). |
 | **AL-10 CON (starts in R1)** | The owner dashboard shows main-contract variations (W15, L-045), so contract money is on an R1 screen and this test runs from R1. Sign in as the client, PMC, cost consultant, lead consultant and each subcontractor. Request every dashboard, export, schedule delivery and portfolio. The owner sees the main-contract variation amount. **Nobody outside the contract's parties and role holders sees** the domestic-subcontract sentinel amount, the sentinel organisation name or any figure derived from them (a total, an S-curve point, an earned-value figure, a count of variations that would reveal it) (PARTIES.md R-65 test idea). The subcontractor delay **does** appear, with days and impact and no amount (L-039). |
+| **AL-11 Calendar** | Section 11 and AC-U44-1, -4: the calendar event set equals a brute-force oracle for every viewer, kind and mode, and outside changes leave it byte-identical. |
+| **AL-12 Feed** | Section 11.5 and AC-U44-6 to -8: revoked, expired, rotated, malformed and cross-tenant tokens all return the same `404`. The raw token is never stored or logged. A feed principal reaches no other route. |
+| **AL-13 Deliveries and stock** | `docs/design/deliveries-and-site-stock.md` AC-U51-3: W46 and the delivery and stock routes equal the oracle per viewer. A subcontractor never sees another holder's rows or totals. No response carries a price field. |
 
 ### 10.3 Other gates
 
@@ -676,8 +689,185 @@ This is the test that proves a viewer never counts what they cannot see. It runs
 - **R2 BI and OData (U-10).** The read models become the OData entity sets, served through the same `DashboardQueryService` and `ScopeDescriptor`, so the BI feed cannot see more than the dashboard. It needs its own ADR (authentication for a BI client, paging, row limits).
 - **R2 commercial widgets** (W13, W14, W17, W18, W20, W30; W15 is already in R1 for main-contract variations), computed per contract at read time under the viewer's participant (no CON read model, no new FORCE RLS exception), after ADR-0005 Amendment 4 is on `main`, and the `nsc_client_visibility` setting once the owner rules.
 - **R2 schedules.** W04 (programme health, `schedule:view`) reads the locked baseline through the progress module's reads. W03, W36 and W37 do not change.
-- **R3 delivery and stock widgets** (`grn`, `stock`) replace the W39 stand-in.
+- **R3 PO, goods received and valued stock widgets** (`grn`, `stock`, W20) build on the R1 delivery log and W46 (`docs/design/deliveries-and-site-stock.md` section 9.2).
 - **R3 tenant-authored dashboards** and **native Excel charts** if customers ask.
+
+## 11. The combined calendar (U-44)
+
+U-44 asks for one calendar of "inspections and meetings I am in". This section owns the screen, the query and the `.ics` feed. The sources own their data and their invitations.
+
+### 11.1 Decisions
+
+| ID | Decision |
+| --- | --- |
+| CAL-1 | The calendar is a **read model built at request time over ports**. It stores no copy of any event. Each source module exposes `CalendarSource.list(tx, { from, to })`, which returns events already filtered by the policy service for the viewer. The calendar merges, sorts and truncates. A stored copy would mix classes (GRT meetings, WSH inspections, TND tenders) in one table and break R9, so none exists. |
+| CAL-2 | The filter is applied **by the policy service inside each source**, never by the client. The client may only hide a kind it was already sent (a display toggle). |
+| CAL-3 | **`mine`** (the default) is every event where the user is **named on the record** (requester, inspector, invitee, chair, host, attendee, bidder), **plus** every event whose **current workflow step is assigned to the viewer**, meaning the engine's current assignee set **resolved for the viewer's own organisation and scope** (ADR-0014 ball-in-court, read through the policy service). A role held in an organisation the record does not involve never matches. The view **`visible`** adds events whose record the viewer can read but that are not `mine`. **Every `mine` event is also `canView`**, so `mine` is (named OR step assignee) AND `canView`. For booking slots, only **involved parties** see a requested or proposed slot. Everyone else, a step assignee included, sees the **confirmed** time only (AC-U44-5). An event the viewer fails `canView` for is never returned. |
+| CAL-4 | Day, week and month views are one query over a date window. The window is capped (11.3). |
+| CAL-5 | Each user may have one **`.ics` feed**. Its URL carries a revocable token. The route is GET-only, the token is stored hashed, and it expires (11.5). |
+| CAL-6 | An event time comes from the source's own authoritative field. The calendar never edits a source. Rescheduling happens in the source and flows to the invite file and the feed. |
+
+### 11.2 Sources
+
+| Kind | Source | Time field | `mine` ((named, or the open step is assigned to the viewer) and readable) | Also in `visible` |
+| --- | --- | --- | --- | --- |
+| `meeting` | Design 03 meetings (`GET /v1/me/meetings` is the existing read) | `scheduled_at`, duration | Invitees, attendees, tagged parties and the chair. A meeting has no workflow step for a role, so named only | Nobody else. Meetings are GRT: an uninvited reader has no grant, so `visible` adds nothing. |
+| `inspection` (WIR) | Design 04 `inspection_requests` and `inspection_slots` | The confirmed slot. While not yet confirmed, the requested or proposed slot, for involved parties only | The requester and the named inspector, **and the viewer the open step is assigned to, resolved for the viewer's own organisation and scope** (for example the resident engineer of the inspecting organisation for a WIR awaiting inspection). An inspector of an uninvolved organisation is not an assignee | Involved organisations' managers see the booking. The client side sees only the **confirmed** time, as design 04 decides (booking detail stays with involved parties) |
+| `material_inspection` (MIR) | Same tables, `kind = material` | Same | Same | Same |
+| `authority_inspection` | `docs/design/authority-approvals-and-inspections.md` §2.6 | `scheduled_start`, `scheduled_end` | The visit host and the named attendees (no engine step, so named only) | Consultant-class and developer-class roles and the host's project roles (they view every visit) |
+| `tender_deadline` | `docs/design/tender.md` §4.7 | `clarification_deadline`, `bid_deadline`, and the pre-bid meeting of `tender_meetings` | The tender runner and the tender's invited bidders. A bidder or `tender_guest` is served as `pm_bidder` (`SET LOCAL ROLE`), sees only its **own tender's** deadlines and never a bidder list | Tender members only. TND class, so nobody else |
+
+Deliveries are not a calendar source in R1 (deliveries design, DS-Q3).
+
+### 11.3 Query and API
+
+All routes follow the API conventions (R1 to R6). The project route is under `/v1/projects/{projectId}`.
+
+| Method and path | Permission | Notes |
+| --- | --- | --- |
+| `GET /projects/{projectId}/calendar?from&to&view&include&kinds` | `calendar:view` | `from` and `to` are Asia/Dubai dates. `view` is `day` (1 day), `week` (7) or `month` (at most 42 days, the six-week grid). `include` is `mine` (default) or `visible`. `kinds` narrows the list. A window over the cap is `422 CALENDAR_WINDOW_TOO_LARGE`. At most 500 events per response, cursor-paginated. |
+| `GET /me/calendar?from&to&view` | `calendar:view` | The caller's events across every project of the **active tenant**, `mine` only, bounded to 20 projects. The cross-tenant overview is built in the browser, as for the portfolio (7.3). |
+| `GET /projects/{projectId}/calendar/events/{kind}.{id}/invitation.ics` | the source's own view permission | A single-event iCalendar file for any kind. Meetings keep their own route (design 03) and the same `UID`. |
+| `POST`, `DELETE /me/calendar-feed` | `calendar:view` | Create or rotate the feed token, and revoke it (11.5). The raw URL is returned once. |
+| `GET /calendar-feeds/{token}.ics` | the token | The feed (11.5). GET and HEAD only. |
+
+An event looks like this (camelCase):
+
+```json
+{
+  "kind": "inspection",
+  "sourceId": "…",
+  "title": "WIR-FC-204 MEP ceiling void, L7 to L9",
+  "startsAt": "2026-12-09T05:00:00Z",
+  "endsAt": "2026-12-09T06:00:00Z",
+  "status": "scheduled",
+  "named": true,
+  "href": "/projects/…/inspection-requests/…"
+}
+```
+
+It carries no attendee list and no minutes. The detail screen of the source shows those under the source's own policy. `named` says whether the viewer is named on the event, so the screen can mark "I am in this".
+
+**Performance.** Each source runs one indexed query on `(project_id, starts_at)` for the window. The calendar is not cached, because the answer is per viewer and may depend on restricted records (DB-7). The budget is p95 under 300 ms for a month window.
+
+### 11.4 Invite files, rescheduling and reminders
+
+- Every event has a stable `UID` (`<kind>-<sourceId>@<tenant host>`) and a `SEQUENCE` that the source increments on each reschedule. A cancellation sets `STATUS:CANCELLED` and `METHOD:CANCEL`.
+- **Rescheduling** happens in the source (a meeting moves, a slot is confirmed or proposed again). The source raises its notification through the ADR-0015 planner to the people named, and the next `.ics` download or feed fetch carries the new time and the higher `SEQUENCE`. The calendar sends no notification of its own.
+- **Slot proposals** are design 04's booking flow. The calendar shows the proposed slot to the requester and the inspector, marked `proposed`.
+- **Reminders** come from the source modules (design 03 gives the chair a 24-hour work item). The feed adds a display alarm 30 minutes before each event (`VALARM`), which the user's calendar app fires. The platform sends no new reminder in R1.
+- **Free-slot overlay** for inspection booking (showing when an inspector is free) is not in R1. It would expose another party's bookings and needs its own availability rule. Open point CAL-Q1.
+
+### 11.5 The `.ics` feed
+
+A calendar app cannot sign in, so the feed authenticates by a token in the URL. The controls:
+
+| Control | Rule |
+| --- | --- |
+| Token | `<tenantId>.<secret>`, the same format as invitation tokens (`InvitationTokens`). The secret is 32 random bytes in base64url. **Only its SHA-256 is stored** (`token_hash`, unique). The raw URL is shown once at creation. |
+| Parse | The path segment is `<tenantId>.<secret>.ics`. The server **strips the trailing `.ics`**, then **splits on the first dot**: the part before is the tenant id (a UUID, which has no dot) and the rest is the secret (base64url has no dot). Anything that does not parse the same way (no dot, bad UUID, empty secret, wrong suffix) takes the same constant-time path to the same `404`. |
+| Lookup | The server parses the tenant id, opens `withTenant` for it, and looks the hash up under that tenant's RLS, so no cross-tenant read exists. The lookup runs through the definer `calendar_feed_resolve(token_hash)` that follows R10: owned by the NOLOGIN role **`pm_calendar_feed`**, with a policy on `calendar_feed_token` **`TO pm_calendar_feed`** carrying only the tenant predicate, pinned `search_path`, no tenant argument, `EXECUTE` revoked from PUBLIC and granted to `pm_app` only, and listed in the fitness registry with mutation tests (the role, the policy and the function are three separate entries). `calendar_feed_token` is class PRV (visible to its owner). That policy keys on the signed-in user, which does not exist on this unauthenticated route, so the PRV owner policy is **not** what serves the lookup: the definer policy `TO pm_calendar_feed` is a **second, separate policy for that role only**, and the PRV owner policy stays for `pm_app`. Neither policy uses OR, and the fitness test registers the table with both. It is not an exception to FORCE RLS. |
+| Constant time | A malformed, unknown, expired and revoked token do the same work and return the same `404 NOT_FOUND` (`timingSafeEqual` on the hash). |
+| Revocable | `DELETE /me/calendar-feed` revokes it at once. Creating a new token **rotates**: the old token dies. One active token per user and tenant. |
+| Expires | **90 days by default**, renewable from the UI (rotation, which issues a new URL). A tenant may set up to 365. A used or expired token is never extended by a sweeper, because `expires_at` is checked on every fetch. |
+| GET-only | The route accepts GET and HEAD, and any other method is `405`. The token authorises only this route. It starts no session, sets no cookie and reaches no other API (a feed principal can call `CalendarService` and nothing else). |
+| Scope | Every fetch runs the same sources under the **user's current** scope, so a user who loses access sees those events vanish at the next fetch. A deactivated user, a removed participant or an unlinked identity makes the token return `404`. |
+| Content | **S0 only**, and **generic by default**: the title is the kind plus the reference, for example "Meeting MOM-FC-WPM-015" or "Inspection WIR-FC-204", with start, end, status and a link back. **Full record titles are a per-user opt-in** (`POST /me/calendar-feed` with `fullTitles: true`) behind a warning that the file leaves the platform and is synced to third-party calendars. No attendees, no minutes, no description, no location text beyond the room name. The `UID` and the link back carry record ids: this is safe because RLS answers 404 to anyone who cannot read the record, so an id alone reveals nothing. |
+| Window | 30 days back to 90 days ahead, at most 1,000 events. Cancelled events stay for 14 days so clients remove them. |
+| Transport | `Referrer-Policy: no-referrer`, `Cache-Control: private, max-age=0, must-revalidate`, an ETag with `If-None-Match` (`304`), HTTPS only. The route is declared with **`secretPath: true`**, defined in `docs/api/conventions.md` §11.0. The flag makes the request serializer, the 404 handler, `securityEvent` and telemetry span names log the **route template** (`/calendar-feeds/:token.ics`) and never the concrete path, so the token does not reach an application log. The test `secret-path.canary.test.ts` proves a canary token reaches no sink. **Residual risk:** edge proxies and platform logs (Caddy, the load balancer, Render) keep raw URLs unless their own config redacts the path, so a token can live in those logs until it expires or is rotated. The short default expiry and rotation limit that exposure. |
+| Abuse | 60 fetches per token per hour, then `429`. A **per-IP limit for unknown tokens** (default 20 per minute, then `429`) stops guessing, and does not reveal whether a token exists. Refusals log through `securityEvent`. |
+| Audit | `calendar_feed.created`, `.rotated`, `.revoked` with ids only. A fetch is not audited per call. The table keeps `last_fetched_at` and a count, which the user sees ("last fetched yesterday"). |
+
+Table `calendar_feed_token` (PRV, per person: visible to its owner only): `user_id`, `token_hash`, `created_at`, `expires_at`, `revoked_at` NULL, `last_fetched_at` NULL, `fetch_count`. It carries no project id, because a feed spans the user's projects in the tenant.
+
+### 11.6 Threats
+
+| Threat | Control |
+| --- | --- |
+| A viewer sees an event they may not | Source-side policy filter, no stored copy, leak test AL-11 |
+| A leaked feed URL | Revocable, expiring, S0-only, GET-only, rate-limited, shown once |
+| Token in a log or a Referer | `secretPath: true` route-template logging (`docs/api/conventions.md` §11.0), `no-referrer`. Edge and platform logs are a residual risk (11.5). **ADR-0018 follow-up:** the observability ADR gains the `secretPath` route flag and its test |
+| Token guessing | 256-bit secret, constant-time path, rate limit |
+| Feed shows a deactivated user's events | Scope re-checked on every fetch, token refused when the user is inactive |
+| Calendar becomes a way to learn another party's bookings | No free-slot overlay in R1, booking detail stays with involved parties (design 04) |
+
+### 11.7 Slices
+
+| Slice | Scope | Depends on |
+| --- | --- | --- |
+| **C1** | `CalendarSource` contract, the merge service, `GET .../calendar`, window caps, error code. Proof source: meetings. | S1, design 03 S5 |
+| **C2** | Sources for WIR and MIR, authority inspections and tender deadlines, `visible` mode, single-event `.ics`. | C1, design 04 S2 and S4, the authority design, the tender design |
+| **C3** | Feed token table, definer lookup, feed route, rotation, revocation, rate limit, log redaction. | C1, ADR-0011 |
+| **C4** | Web: day, week and month views, phone-first agenda list, kind toggles, "I am in this" mark, feed management screen. W38 reads the same service. | C1, C2 |
+| **C5** | Hardening: AL-11 and AL-12, feed tests, mutation checks. | C1 to C4 |
+
+### 11.8 Demo data (seed records for the seed worker)
+
+The seed is `docs/design/demo-seed/04-operations.yaml` and `08-provisional-approvals.yaml`. This design does not edit them. Persona: Ibrahim Novak (`u-ibrahim`, resident engineer). The seed worker confirms that the `inspections` steps are assigned to the resident engineer role in the seed's workflow data. He is named on the 3 weekly meetings (`mtg-013`, `mtg-014`, `mtg-015`) and on the authority visit `ai-002` (day `-4`). He is **not named** on the WIRs (`u-dina` requests, `u-salma` inspects), but he holds the resident engineer role, so he sees the WIRs whose open step is assigned to that role, and `mir-301`. These records make the upcoming weeks full and show the privacy rule:
+
+| Add | Fields |
+| --- | --- |
+| Meeting `mtg-016` | Title "CCTV coordination with the ceilings subcontractor", status `scheduled`, scheduled day `+3`, chair `u-lucia`, attendees `u-lucia`, `u-zaid`, `u-karim`, `u-faris`. **`u-ibrahim` is not an attendee.** It shows in Zaid's calendar and not in Ibrahim's. |
+| MIR `mir-301` | Already listed by the deliveries design: scheduled day `+1`, requested by `u-dina`, inspector `u-salma`. |
+| Open tender `tnd-002` | A second tender, "Landscape and external works package", `status: issued`, clarification deadline day `+7`, bid deadline day `+14`, run by `u-sami`. `09-provisional-tender-and-variations.yaml` holds one `tender` object today, so the seed worker adds an `open_tenders` list beside it. Visible only to its runner and invited bidders, so it never appears in Ibrahim's calendar. **Do not add a future authority inspection**: the demo assistant answers "no authority inspection next week" (`10-provisional-assistant.yaml`) and `check_demo_seed.py` tests it. |
+| Checker rules | Every calendar-visible record has a day offset. `mtg-016` has no attendee in the supervision consultant company. Every `wir` with status `scheduled` has a day. |
+
+Demo story: Ibrahim opens the month view. He sees the upcoming meeting `mtg-015` (day `+5`), the WIRs awaiting the resident engineer (`wir-204` day `+2`, `wir-205` day `+6`, and `wir-206`, which has no slot yet and is listed unscheduled) and the MIR `mir-301` (day `+1`), and, going back a week, the failed fire alarm inspection `ai-002`, colour-coded by kind. The closed WIRs appear only in the `visible` view. He does not see `mtg-016` or the landscape tender. He creates his feed URL, and the presenter pastes it into a calendar app. Zaid signs in and sees `mtg-016` and no authority visit or WIR booked by others.
+
+### 11.9 Open points
+
+| ID | Question | Default |
+| --- | --- | --- |
+| CAL-Q1 | Should inspection booking show the inspector's free slots? | No in R1 (11.4). Needs an availability rule. |
+| CAL-Q2 | One feed per user, or one per project? | One per user and tenant, spanning the user's projects (11.5). |
+| CAL-Q3 | Is S0-only enough for a feed, or do users want attendees in the file? | S0 only. Attendees are visible in the app. |
+
+## 12. Acceptance criteria for U-40, U-41 and U-44
+
+The lines of `docs/product/gap-analysis-L041.md` §5.5 are adopted as numbered criteria. The three leak tests AL-1 to AL-5 (10.2) are unchanged and apply to every criterion. Tests are named so a reviewer can find them.
+
+### 12.1 U-40, the package dashboard for a subcontractor
+
+**What "package" means.** The package of a subcontractor user is its own organisation (A2), its trade (A3) and its location subtree (A4), as the policy service resolves them in the `ScopeDescriptor`. No new scope type exists. The package view is the default dashboard of the nominated and domestic subcontractor templates (2.4). It shows drawings and specifications (W27, W06), tasks (W01), progress (W03), deliveries and site stock (W46), the blockers that stop or involve the package (W35) and the meeting items about it (W22 with `aboutMe`).
+
+| ID | Criterion | Test |
+| --- | --- | --- |
+| AC-U40-1 | A subcontractor PM sees only its own package's drawings, tasks, deliveries and blockers. | Sign in as `u-lucia` and as a second domestic subcontractor. Each template widget returns only that organisation's rows. The other's sentinel counts never appear (AL-1, AL-2). |
+| AC-U40-2 | A widget shows nothing the policy service denies. | Remove a permission or a grant: that widget is dropped from the layout, and a direct request for its data returns the same `404 NOT_FOUND` as an unknown id (AL-8). |
+| AC-U40-3 | A widget with no R1 data shows an empty state, not an error. | A project with no deliveries, no blockers and no drawings for the trade renders each widget with its empty state, HTTP 200. |
+| AC-U40-4 | The package view joins the five things in one place: drawings, tasks, progress, deliveries and blockers. | Playwright: `u-zaid` opens the dashboard and finds a widget for each, in the template order, with no blank area. |
+| AC-U40-5 | Meeting notes show only the items about the viewer's organisation. | W22 with `aboutMe` returns the actions and tagged minutes items of the viewer's organisation. An item tagged to another party is absent, and so is its count (design 03 §2.7). |
+
+### 12.2 U-41, the client remote-oversight dashboard
+
+The page is the **oversight band**, the first section of the `developer` and `pmc` default templates (2.4), holding W36, W03, W41, W35, W37 and W33. It loads first and alone on a phone. The progress module's oversight read (`docs/design/live-progress-report.md` §7) feeds W03, W36 and W37.
+
+| ID | Criterion | Test |
+| --- | --- | --- |
+| AC-U41-1 | A `developer` user sees progress, open blockers, days to handover and adherence on one page. | Sign in as `u-sami`. The oversight band shows certified progress against plan, the blocker count, the handover countdown and the adherence band, with no navigation needed. The seeded story holds: 54.5% against 60.9%, handover in 290 days. |
+| AC-U41-2 | With a contractor rate present in the data, no rate or price is rendered on the page. | Seed a contractor rate and a subcontract amount. Scan the rendered page, every widget response, the PDF and the Excel export for the sentinel amounts: none appears (AL-10). |
+| AC-U41-3 | The five answers are present: progress, open issues, time to handover, timeline adherence and delay alerts, with the top delays and their responsible party. | One test asserts the five blocks and the top delays list (including a subcontractor delay, L-039). |
+| AC-U41-4 | The first load is light enough for a phone. | The oversight band makes at most nine widget requests, each response is at most 32 KB (2.6), and the section meets the LCP budget (10.3). |
+| AC-U41-5 | One widget failing leaves the others visible. | Fail one provider in a test: that tile shows an error with a retry, and the other tiles render. |
+| AC-U41-6 | The handover countdown with no date set says "date not set", never zero. | Clear the milestone date: W36 shows "date not set" (U-53 owns the rule, and this criterion checks the display). |
+
+### 12.3 U-44, the combined calendar
+
+| ID | Criterion | Test |
+| --- | --- | --- |
+| AC-U44-1 | A WIR slot and a meeting appear in the `mine` calendar of every person named on them and of every user the open step is assigned to (within their own organisation and scope), and of nobody else. | Create a WIR with a confirmed slot and a meeting. Every named person has both. The assignee of the open step has the WIR. **An uninvolved organisation's user who holds the same role (for example a client-side inspector) does not have it**, and does not see a requested or proposed slot, only the confirmed time in `visible`. A user who is neither named, nor an assignee, nor can read the record has neither (AL-11, oracle). |
+| AC-U44-2 | Rescheduling updates the invite file and notifies the people named. | Move the meeting and re-confirm the slot. The `.ics` has the same `UID` and a higher `SEQUENCE`, the planner raised one notification per named person, and nobody else got one. |
+| AC-U44-3 | The calendar shows meetings, WIRs, MIRs, authority inspections and tender deadlines in day, week and month views. | One test per kind and view. A window over the cap returns `422 CALENDAR_WINDOW_TOO_LARGE`. |
+| AC-U44-4 | The filter is the policy service's, not the client's. | Call the API directly with every `kinds` and `include` combination as each viewer. The result never exceeds the oracle's set (AL-11). |
+| AC-U44-5 | The client side sees the confirmed time of an inspection and not the booking detail. | As the developer, a `visible` calendar shows the confirmed slot and never a requested or proposed slot (design 04). |
+| AC-U44-6 | The `.ics` feed is GET-only, its token is stored hashed, it is revocable, and it expires. | `POST` to the feed route is `405`. The database holds only the hash. After `DELETE /me/calendar-feed` the old URL returns `404`. After `expires_at` it returns `404`. Rotation kills the old token (AL-12). |
+| AC-U44-7 | The feed leaks nothing beyond the user's current scope and nothing beyond S0, with generic titles by default. | Remove the user from a meeting and fetch: the event is gone. Scan the file for attendee names, minutes text, room details and record titles: none by default. With the opt-in, titles appear and nothing else is added. A deactivated user's token returns `404`. |
+| AC-U44-8 | An unknown, malformed, expired and revoked token are indistinguishable. | The four cases return the same status, body and headers, and take the same number of queries (the constant-time check of 11.5). |
+
+The two new leak tests join section 10.2:
+
+- **AL-11 Calendar oracle.** For every viewer, every kind and each of `mine` and `visible`: the event set equals a brute-force oracle. For `mine` the oracle loads every source record and keeps those where **(the viewer is named, or the engine's current assignee set, resolved for the viewer's own organisation and scope, contains the viewer) AND the policy service's `canView` is true**; slots outside the viewer's involvement are reduced to the confirmed time. For `visible` it adds records for which the policy service's `canView` is true (and, for slots, booking detail is readable). It also asserts the metamorphic property of AL-2: changing a record outside the viewer's scope leaves the response byte-identical.
+- **AL-12 Feed.** A revoked, expired, rotated, malformed and cross-tenant token all return the same `404`. A feed principal cannot call any other route. The raw token never appears in the database, an event, an audit entry or a log line, **including the request log, the 404 handler's log and the `securityEvent` line, which show the route template** (a test fetches with a canary token and greps every log sink). The default feed carries generic titles only, and a full-title feed carries titles only for a user who opted in. A bidder's feed holds only its own tender's deadlines and no bidder list. The per-IP limit for unknown tokens returns `429` without revealing existence. Mutation checks: store the raw token, drop the expiry check, allow POST, widen the feed to another user's scope, log the concrete path, emit full titles without the opt-in.
 
 ## Appendix A. Measurement queries
 

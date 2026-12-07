@@ -6,6 +6,7 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import type { AppConfig } from '../config/index.js';
 import { OpenApiService } from '../modules/openapi/openapi.service.js';
 import { runWithRequestContext } from '../platform/context/request-context.js';
+import { registerRawJsonRoutes } from '../platform/http/raw-body.js';
 import { REQUEST_ID_HEADER, resolveRequestId } from '../platform/http/request-id.js';
 
 /** Largest request body accepted (Standards §11: bound every payload). */
@@ -13,6 +14,8 @@ const BODY_LIMIT_BYTES = 1_048_576;
 const REQUEST_TIMEOUT_MS = 30_000;
 /** Global route prefix. The web edge forwards `/api/*` unchanged (infra/edge/Caddyfile, Vite proxy). */
 export const API_PREFIX = 'api';
+/** Routes that take a signed JSON body as raw bytes. Keep in step with the device attendance contract. */
+const DEVICE_INGEST_PATHS = ['/v1/attendance-ingest', '/v1/attendance-quarantine-ingest'] as const;
 
 /**
  * `false` ignores X-Forwarded-For entirely. Otherwise trust exactly `hops`
@@ -51,6 +54,11 @@ export async function configureHttpApp(
   // OpenAPI document included, lives under /api, so every hop forwards the path unchanged.
   app.setGlobalPrefix(API_PREFIX);
   const fastify = app.getHttpAdapter().getInstance();
+  // Signed device messages are read as raw bytes and parsed once by the handler (device attendance).
+  registerRawJsonRoutes(
+    fastify,
+    DEVICE_INGEST_PATHS.map((path) => `/${API_PREFIX}${path}`),
+  );
 
   fastify.addHook('onRequest', (request, reply, done) => {
     void reply.header(REQUEST_ID_HEADER, request.id);

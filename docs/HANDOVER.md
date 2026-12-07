@@ -86,17 +86,15 @@ Status words: MERGE (approved, merge on green), FIX (findings sent, worker pushi
 
 | Item | Owner (model) | Branch / PR | Status |
 | --- | --- | --- | --- |
-| R1 build plan, P-CON design, rulings, L-054 | leader | #145 | MERGE on green |
-| ADR-0018 slice 2: S2 key list, telemetry config, SDK registration | session `session_01VEtrwo2sh5V7dSHpjmiwLo` (Sonnet) | #136 | REVIEW of the FIX push |
-| ADR-0018 slice 3a: scrubbing exporter, value blocklist, span names | same session | #143 | REVIEW |
-| Device attendance code slice 1 (L-053) | session `session_01VEtrwjtULN42h4ajesg7Zo` (Sonnet) | #132 | REVIEW of the FIX push; then MERGE as 0010 |
-| Auth-session BFF slice 1 (ADR-0011) | session `session_01VEtrwj29vJYUWxvsMwKWH9` (Sonnet) | #122 | MERGE after #132, as 0011 |
+| ADR-0018 slice 3a, then 3b stacked | session `session_01VEtrwo2sh5V7dSHpjmiwLo` (Sonnet) | #143, `claude/p3-obs-slice3b` | FIX: Emirates ID and IP value rules, surfaced scrub failures, event names |
+| Device attendance follow-ups: HTTP cases, unsafe-number forms, vector cleanups | session `session_01VEtrwjtULN42h4ajesg7Zo` (Sonnet) | `claude/p4-attendance-ingest-followups` | BRIEFED |
+| Auth-session BFF slice 1 (ADR-0011) | session `session_01VEtrwj29vJYUWxvsMwKWH9` (Sonnet) | #122 | MERGE as 0011 (told to merge main and renumber) |
 | Attachments slice 2 | session `session_01VEtrwjA6fEZcvmEoh81E4S` (Sonnet) | #123 | MERGE after #122, as 0012; then the 5xx detail follow-up |
 | ADR-0014 engine slice 1 | session `session_01VEtrwnnE8D5hXz8EhfBbBK` (Sonnet) | #134 | MERGE after #123, as 0013; P-CON-1 follows it |
-| Gap A: demo seed wave 1 | session `session_01VEtrwoDyBjF4Spa9V3ykUF` (Sonnet) | #144 | REVIEW |
-| Gap D: dashboards and site operations (U-40, U-41, U-44, U-51) | session `session_01VEtrwnfL9K4W2hpcG4bnLp` (Sonnet) | #142 | FIX: merge main; then re-review |
-| Gap E: small fixes (U-65, G-24, U-71) | session `session_01VEtrwmHM2LmB5wRRuyXzCV` (Sonnet) | #139 | FIX: merge main; then re-review |
-| P-HOT: module registry and per-module hot spots | session `session_01VEtrwjUFZXwhhE62X9pVNi` (Sonnet) | `claude/p1-gap-matrix-emergency` | BRIEFED, working |
+| Gap A: demo seed wave 1 | session `session_01VEtrwoDyBjF4Spa9V3ykUF` (Sonnet) | #144 | FIX: seed slots 14 (tender) and 15 (samples), merge main |
+| Gap D: dashboards and site operations (U-40, U-41, U-44, U-51) | session `session_01VEtrwnfL9K4W2hpcG4bnLp` (Sonnet) | #142 | FIX: `mine` intersected with read rights, define `secretPath`, R10 publication definers |
+| Gap E: small fixes (U-65, G-24, U-71) | session `session_01VEtrwmHM2LmB5wRRuyXzCV` (Sonnet) | #139 | FIX: no-contract NCR decision needs reason, audit, `ncr:decide_cost` and separation of duties |
+| P-HOT: module registry and per-module hot spots | session `session_01VEtrwjUFZXwhhE62X9pVNi` (Sonnet) | #146 | REVIEW; the same session builds M02-1 and M07-1 stacked on it (`claude/p4-module-skeletons`) |
 | P-PTY: party catalogue v2 in code | session `session_01VEtrwie6NNyAtVyfGPSVis` (Sonnet) | `claude/p3-party-catalogue` | BRIEFED |
 | P-MIG: draft migration lane | session `session_01VEtrwkTEKLtArA3frZKowG` (Sonnet) | `claude/p3-migration-lane` | BRIEFED, working |
 | P-MG and P-CAL: money guard, working calendar | session `session_01VEtrwmKGNFq1zdG5YRbabb` (Sonnet) | `claude/p3-money-guard-calendar` | BRIEFED, working |
@@ -108,7 +106,7 @@ Status words: MERGE (approved, merge on green), FIX (findings sent, worker pushi
 | M18-1: `@pm/forms` DSL and expression engine | session `session_01VEtrwj1Q2Xvnab35jrwzHi` (Sonnet) | `claude/p4-forms-dsl` | BRIEFED, working |
 | M09-2: `packages/charts` | session `session_01VEtrwnJGNqjHN41mu4R2BV` (Sonnet) | `claude/p4-charts` | BRIEFED, working |
 | M09-1 then M12-1a: dashboard contracts, authority rule data | session `session_01VEtrwnUEteDwEMD8eiGW1A` (Sonnet) | `claude/p4-dashboard-contracts`, then `claude/p4-authority-rules` | BRIEFED, working |
-| Merged this round | leader | #90, #120, #121, #124, #125, #126, #130, #131, #133, #135, #137, #138, #140, #141 | done; archive their sessions |
+| Merged this round | leader | #90, #120, #121, #124, #125, #126, #130, #131, #133, #135, #137, #138, #140, #141, #132, #136, #145 | done; archive their sessions |
 
 In-process workers live in this leader session's git worktrees (`.claude/worktrees/`). If this session ends, re-dispatch their tasks. Committed `wip/*` work is lost unless it was pushed through a PR.
 
