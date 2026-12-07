@@ -3,7 +3,7 @@
 One list for the owner to approve, in plain words. It holds every item proposed
 into R1 since the last sign-off, so a "yes" or "no" per row settles R1.
 
-- **Status:** proposed. Nothing here is final until the owner answers.
+- **Status:** signed off on 2026-12-07 (L-052). The owner said yes to every row, so section 6 is not used. Every item is in R1 and must work in the demo.
 - **Sources:** `docs/product/gap-analysis-L041.md` §7 (U-38 to U-60), `docs/product/research/coverage-l014-l047-and-brainstorm.md` (U-61 to U-99), ledger L-041 to L-050, and `docs/HANDOVER.md` for the release changes the leader listed.
 - **Size** is the effect on R1: S is up to about 2 weeks of one worker, M up to about 6 weeks, L more. U-61 and above carry the research's own size. Sizes for U-38 to U-60, the tender stage, the assistant and the EOT record are leader estimates, because no spec costed them.
 - **Demo only** marks items that exist only in the demo environment, never in a client's production.

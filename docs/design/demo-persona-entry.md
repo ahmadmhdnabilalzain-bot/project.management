@@ -259,7 +259,9 @@ I searched the web (2026-12-07) for every fictional company and for the project 
 | Gulfstream Electrical Supplies | Close to the real Gulfstream Infotech Security and Surveillance System LLC | Renamed to Tidewater Electrical Supplies |
 | Falcon Crest Tower | Close to the real "Falcon Tower" (Business Bay), and the name of a TV series | Renamed to Larkspur Heights Tower |
 | Northgate Project Controls, Desert Pearl Trust Bank, Alder and Finch Architects, Ridgeline Structural Engineers, Keystone Site Supervision, Sentinel Vision Security Systems, Palmcool Building Services, Coral Boards and Tiles Trading, Terra Check Materials Testing | No match found | Kept |
-| The replacements (Cedar Plateau, Brasswell, Ironbark, Sandridge Steel, Meadowlark Ceilings, Tidewater Electrical, Larkspur Heights) | No match found for a UAE firm or project | Used |
+| Redsand Builders LLC (tender bidder) | A real UAE firm named Red Sand Building Materials Trading LLC exists (Madinat Zayed) | Renamed to Wrenmoor Builders LLC |
+| Dunemark Construction LLC, Ironbark Contracting LLC (tender bidders) | No exact match in the UAE. Ironbark is a common Australian trade name (for example Ironbark Building, Ironbark Design & Construction), none of them in the UAE | Kept |
+| The replacements (Cedar Plateau, Brasswell, Ironbark, Sandridge Steel, Meadowlark Ceilings, Tidewater Electrical, Larkspur Heights, Wrenmoor) | No match found for a UAE firm or project | Used |
 
 The three authorities (Emirate Building Control Authority, Emirate Civil Defence Directorate, Emirate Power and Water Utility) are generic and fictional.
 
