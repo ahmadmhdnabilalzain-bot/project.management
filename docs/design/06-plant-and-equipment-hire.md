@@ -138,7 +138,7 @@ The WSH tables are visible to everyone on the project with `plant:view`, except 
 
 #### The `visible_plant` policy (V-1 in the database)
 
-The predicate `visiblePlant(caller)` is also a database policy on the three narrowing WSH tables, `plant_timesheets`, `plant_breakdowns` and `plant_condition_reports`, so a query that skips the service layer still cannot read them. The base policy is the PERMISSIVE `tenant_project_scope TO pm_app` of ADR-0005. Permissive policies are OR-ed with it and would narrow nothing, so the narrowing is **one RESTRICTIVE policy `TO pm_app` per table with a single predicate and no `OR`** (R9). It reads `app.party_org_id` (the organisation the caller acts for, ADR-0005) and matches it to a visibility-set column. There is no `participants` join.
+The predicate `visiblePlant(caller)` is also a database policy on the three narrowing WSH tables, `plant_timesheets`, `plant_breakdowns` and `plant_condition_reports`, so a query that skips the service layer still cannot read them. The **policy set per narrowing table is exactly two**: the PERMISSIVE `tenant_project_scope TO pm_app` of ADR-0005 for the needed commands, and the RESTRICTIVE `visible_plant FOR SELECT TO pm_app` below (plus, for each job role that reads the table, its named per-command policy of section 2.2.1). Permissive policies are OR-ed with it and would narrow nothing, so the narrowing is **one RESTRICTIVE policy `TO pm_app` per table with a single predicate and no `OR`** (R9). It reads `app.party_org_id` (the organisation the caller acts for, ADR-0005) and matches it to a visibility-set column. There is no `participants` join.
 
 Each of the three tables carries `visible_org_ids uuid[] NOT NULL`, filled by the plant handler at insert from the asset: the owner, hirer and user organisations, plus the coordinator organisations of the project (the main contractor and the HSE participant's organisation, resolved from the project's participant rows). The coordinator roles are therefore handled **inside the one predicate**, as members of the set. The handler refreshes the set when the asset's organisations or the coordinator participants change (E-07). The set holds organisation ids only, never a contract id or an amount.
 
@@ -169,6 +169,28 @@ A job role has no participant, so `contract_isolation` could never admit it. Eac
 | `plant_accrual_writer` | `hire_orders`, `hire_timesheet_charges`, `hire_adjustments`, `plant_logs` | `hire_accruals` | `period` | Monthly job |
 | `plant_idle_cost_writer` | `plant_alert_events`, `plant_assets` (WSH), `hire_orders`, `hire_order_amendments` (CON) | `plant_idle_cost_alerts` | `alert_event_id` | After the WSH idle alert exists (section 3.5.1) |
 | `plant_reconcile_intake` | `hire_orders` | `hire_reconciliations` (a draft) | `vendor_invoice_id` | Consumer of E-67 enqueues the work (section 6.2) |
+
+**Exact policy set, following the `pm_hse` pattern of `docs/design/04-hse-incidents.md`.** `FORCE ROW LEVEL SECURITY` stays on every table and no exception is added to it. A policy's `FOR` takes one command, so each role gets **one named PERMISSIVE policy per command, each `TO` that role**, carrying only the tenant and project predicate `P` (`tenant_id` and `project_id` equal `app.tenant_id` and `app.project_id`). Example for `plant_charge_writer`:
+
+```sql
+CREATE POLICY charge_writer_select ON hire_orders AS PERMISSIVE FOR SELECT TO plant_charge_writer USING (P);
+CREATE POLICY charge_writer_select ON hire_order_amendments AS PERMISSIVE FOR SELECT TO plant_charge_writer USING (P);
+CREATE POLICY charge_writer_select ON plant_timesheets AS PERMISSIVE FOR SELECT TO plant_charge_writer USING (P);
+CREATE POLICY charge_writer_select ON plant_assets AS PERMISSIVE FOR SELECT TO plant_charge_writer USING (P);
+CREATE POLICY charge_writer_insert ON hire_timesheet_charges AS PERMISSIVE FOR INSERT TO plant_charge_writer WITH CHECK (P);
+GRANT SELECT (id, tenant_id, project_id, contract_id, asset_id, basis, rate_minor, currency, wet_or_dry,
+              minimum_hours_per_period, monthly_divisor_days, standby_rate_pct, breakdown_free_hours,
+              from_date, planned_to, status, deleted_at) ON hire_orders TO plant_charge_writer;
+```
+
+The restrictive policies `contract_isolation` (on CON tables) and `visible_plant` (on the three narrowing tables) are written `AS RESTRICTIVE ... TO pm_app`, so no job role is bound by them. The policy count per role is the number of its listed tables (one `SELECT` policy each) plus one `INSERT` policy on its one target. The **grants are column-limited and list exactly the CON inputs each role reads**, and each entry is in the fitness registry:
+
+| Role | Column-limited `SELECT` on CON inputs |
+| --- | --- |
+| `plant_charge_writer` | `hire_orders` (terms and dates as above) and `hire_order_amendments` (`order_id`, `contract_id`, `amendment_kind`, `effective_from`, `new_planned_to`, `new_rate_minor`) |
+| `plant_accrual_writer` | `hire_timesheet_charges` (`order_id`, `contract_id`, `work_date`, `charge_minor`, `currency`), `hire_adjustments` (`order_id`, `contract_id`, `amount_minor`, `currency`, `status`), `hire_orders` (`id`, `contract_id`, `asset_id`, `currency`, `status`) |
+| `plant_idle_cost_writer` | `hire_orders` (the term columns the idle-day rate needs) and `hire_order_amendments` (as for the charge writer) |
+| `plant_reconcile_intake` | `hire_orders` (`id`, `contract_id`, `supplier_org_id`, `asset_id`, `currency`, `status`) |
 
 `plant_charge_writer` must read orders and amendments to run `computeHireCharge`, which is why the earlier "INSERT only" form could not work. Adjustments (damage, standby, fuel recharge) are **never** created by the user site's action: a condition report, breakdown or correction is a WSH fact, and the hirer-side party proposes the adjustment from it in its own transaction (`POST /hire-orders/{id}/adjustments`).
 
@@ -775,7 +797,7 @@ Payloads are thin: identifiers, status and small enumerations. A consumer that n
 | E-02 | `workflow.sla_breached.v1` | Marks a requisition, lift plan or reconciliation overdue |
 | E-07, E-08 | `participant.status_changed.v1`, `project.status_changed.v1` | A suspended participant cannot start new actions. A closed project is read-only |
 
-Consumers dedupe on `event_id` and are idempotent (Std §11). Poison messages go to the dead-letter path (ADR-0013). The E-67 and E-68 consumers are **not** CON writers. They only enqueue work for `plant_reconcile_intake`, which is a registered job role (section 2.2.1) with its own policies, and they never run under an order's contract scope.
+Consumers dedupe on `event_id` and are idempotent (Std §11). Poison messages go to the dead-letter path (ADR-0013). The E-67 and E-68 consumers are **not** CON writers and never run under an order's contract scope. The E-67 consumer only enqueues work for `plant_reconcile_intake`, a registered job role (section 2.2.1). The E-68 consumer **writes nothing**: it may only enqueue a notification through the planner, and any change to a `hire_reconciliations` row is made by the QS in a contract-party transaction.
 
 ### 6.3 Ports
 
@@ -821,7 +843,7 @@ Searchable: asset ref, make and model, serial, plate, category, lift plan ref an
 
 ### 7.6 Security notes
 
-- **CON leakage** is the main risk. Controls: sibling tables, no `*_minor` in WSH (fitness test), the restrictive policy on every CON table, `404` for non-parties, `commercialScope` on planner and document jobs, CON out of search, events without amounts, a generated test per route that logs in as consultant, client, main contractor and subcontractor against the same order, the registered-job-role rule of section 2.2.1 with its mutation tests, and the reverse fitness check of AC-23.
+- **CON leakage** is the main risk. Controls: sibling tables, no `*_minor` in WSH (fitness test), the restrictive policy on every CON table, `404` for non-parties, `commercialScope` on planner and document jobs, CON out of search, events without amounts, a generated test per route that logs in as consultant, client, main contractor and subcontractor against the same order, the registered-job-role rule of section 2.2.1 with its mutation tests, and the reverse fitness check of AC-23. S9 carries the mutation tests for every job role (policies, column-limited grants and the non-party insert).
 - **Operator data.** Operators are named by a display label. No identity number, visa or licence number is stored here. Competency snapshots hold a valid flag and a date.
 - **QR scan.** An anonymous scan of a plant QR shows only a sign-in prompt (spec 06 R-58, ADR-0010, L-033). A signed-in caller who may not see the machine gets the same `404` as any hidden id.
 - **Self-approval.** SoD is enforced twice, in the engine constraint and in a domain guard (R-54).
@@ -1055,7 +1077,7 @@ plant_idle_cost_alerts:
 | AC-24 | **Given** an anonymous scan of the machine's QR **then** only a sign-in prompt is shown |
 | AC-25 | **Given** the demo seed **then** TC-02 shows an expiring certificate and an idle alert to every persona, and the idle cost only to the main contractor persona |
 | AC-26 | **Given** a user-site supervisor who is not a party to the hire contract **when** they sign a timesheet **then** signing succeeds, no CON row is written in their transaction, and `plant_charge_writer` writes the charge afterwards. A test that runs any CON insert under a non-party session fails, and so does one under an unregistered role |
-| AC-27 | **Given** the registry entry of a job role is deleted, or its grant is widened to a second CON table **then** the mutation test fails |
+| AC-27 | **Given** the registry entry of a job role is deleted, its grant is widened to a second CON table or to a column outside its list, a `TO <role>` policy is removed, or the role reads a CON table it has no policy on **then** the mutation test fails |
 | AC-28 | **Given** the critical-lift threshold is unset **when** a lift plan of any size is submitted **then** it needs both approval steps |
 | AC-29 | **Given** a declared operator card with no `valid_to`, or one that is expired **then** `LIFT_PLAN_PERSON_NOT_COMPETENT` or `OPERATOR_COMPETENCY_REQUIRED` |
 | AC-30 | **Given** a certificate that expires **then** `Blockers.raise` is called once, and a verified replacement calls `Blockers.resolve`. The same holds for a weather hold and its clearing |
