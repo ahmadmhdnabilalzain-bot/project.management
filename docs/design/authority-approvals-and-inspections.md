@@ -13,7 +13,7 @@ This is a technical design, not a spec. It decides how the owner's approvals-and
 | # | Decision | Why |
 | --- | --- | --- |
 | AA-1 | One module `authority` in `apps/api/src/modules/authority/`, with sub-modules `requirements`, `gates`, `inspections`, `soil`, `clocks`, `certified-items` and `periodic-reports`. One public entry point (`index.ts`). It owns the **requirement register** (`authority_requirements`, `authority_documents`), which design 02 (PR #69) sketches in its §2.13.4. Design 02 keeps the permit lifecycle (spec 02 §5.1). Section 13.1 lists what #69 hands over. If the leader prefers to leave the register in #69, the alternative is in question T-1 | One owner for "what the emirate requires, who obtains it and whether the gate is open". Splitting the register from the inspections and the gates would put one rule across two modules |
-| AA-2 | Every requirement names who **obtains** it. The rule pack gives a default party type and the allowed alternatives. The project resolves that to an organisation (`obtained_by_org_id`) when the list is generated. The uploader must be that organisation, or the main contractor acting for a construction-stage item (L-040). Anything else is `422 UPLOADER_NOT_RESPONSIBLE_PARTY` (the code design 02 already names) | Research section 7 and finding 3: the consultant obtains design-stage approvals, the contractor obtains shoring, piling, structural inspections and completion items |
+| AA-2 | Every requirement names who **obtains** it. The rule pack gives a default party type and the allowed alternatives. The project resolves that to an organisation (`obtained_by_org_id`) when the list is generated. **Obtained by** is the accountable party shown on the board. **May upload** is wider: the obtainer, the host and the main contractor may upload for any stage (L-040 makes the main contractor responsible for the authority documents, because authorities never use the app). An unrelated party gets `422 UPLOADER_NOT_RESPONSIBLE_PARTY` (the code design 02 already names) | Research section 7 and finding 3: the consultant obtains design-stage approvals, the contractor obtains shoring, piling, structural inspections and completion items |
 | AA-3 | "Mandatory" is **rule-pack data**: an entry of the key family `authority.requirement.*` per jurisdiction (emirate or free zone) says which item is `required`, `conditional` or `informational`, for which project type, at which stage and for which gate. It is effective-dated, sourced and verified under ADR-0006. Tenants add private requirements of their own, never a statutory one | ADR-0006: regulatory parameters are never constants in code |
 | AA-4 | Four **stage gates**, a closed list in code: `permit_application`, `site_start`, `completion_request`, `handover`. The rule pack decides which requirement belongs to which gate. A gate with a requirement that is missing, expired or has open comment actions refuses the command it guards with `422 MANDATORY_APPROVAL_MISSING` | The owner's "mandatory fields" must stop the next step, not only turn a dashboard tile red |
 | AA-5 | A requirement has a **stored decision** (`open`, `not_applicable`, `waived`, `withdrawn`, plus an acceptance flag) and a **computed state** (`missing`, `met`, `expired`, `open_actions`, and so on) derived from its evidence (a document, a permit, an inspection or a soil record). The state is never stored on the requirement. A sibling table `stage_gate_status` holds the last computed gate result so that a change is detected and published once | R9: derived rows live in a sibling table. No second source of truth |
@@ -90,7 +90,7 @@ Classes are those of ADR-0005 Amendments 2 and 4. Every table is in the registry
 | --- | --- | --- |
 | `authority_tenant_requirements` | TEN | Host-defined private requirements (a master developer's NOC, a client rule). Same value shape as a rule entry. Never statutory |
 | `authority_requirements`, `authority_documents`, `authority_revision_requests`, `stage_gate_status` | WSH | The register and its derived gate result. No amount, no CON id |
-| `authority_inspections`, `authority_inspection_attendees`, `authority_inspection_actions`, `authority_penalties` | WSH | Visible to every project member (L-045). A penalty row has `amount_recorded` and no amount |
+| `authority_inspections`, `authority_inspection_attendees`, `authority_inspection_actions`, `authority_inspection_comments`, `authority_penalties`, `authority_approved_set_items` | WSH | Visible to every project member (L-045). A penalty row has `amount_recorded` and no amount |
 | `casting_windows`, `casting_window_alerts_sent` | WSH | Time only |
 | `soil_investigations`, `soil_investigation_links` | WSH | The report is a project document |
 | `statutory_clocks`, `statutory_clock_alerts_sent` | WSH | Time only |
@@ -242,9 +242,9 @@ The upload that satisfies a requirement whose `evidence_kind` is `document`. Uti
 | `status` | text NOT NULL | `current` or `superseded`. A newer upload for the same requirement supersedes the older one, which stays |
 | `supersedes_document_id` | uuid NULL | Composite self-foreign key |
 
-`UNIQUE (tenant_id, authority_key, reference_no)` (design 02), so the same authority reference cannot be filed twice (`422 DUPLICATE_AUTHORITY_REFERENCE`). A document is never edited or deleted. A correction is a new row that supersedes it.
+`UNIQUE (tenant_id, project_id, authority_key, reference_no)` (design 02 scoped to the project, so a reference filed on one project never blocks another), so the same authority reference cannot be filed twice on a project (`422 DUPLICATE_AUTHORITY_REFERENCE`). A document is never edited or deleted. A correction is a new row that supersedes it.
 
-**The upload rule.** An upload is accepted when the caller's organisation equals `obtained_by_org_id`, or when the caller belongs to the main contractor and the requirement's stage is BC, CN, TC or CP (L-040: the main contractor uploads the authority documents of the construction side). Any other uploader is `422 UPLOADER_NOT_RESPONSIBLE_PARTY`. A requirement with no obtainer (unassigned) accepts an upload from the host only. A subcontractor can attach its own certificate through `attachment:add` and cannot create a document row.
+**The upload rule.** **Obtained by** (`obtained_by_org_id`) is the accountable party and is what the board shows. **May upload** is a wider set: the obtaining organisation, the host, and the main contractor for **any** stage (L-040: the main contractor is responsible for uploading authority documents, so a consultant-obtained design approval is also uploaded by the main contractor when the consultant hands it over). Every upload needs `noc:create`. Any other uploader, such as an unrelated subcontractor or a party with no link to the requirement, is `422 UPLOADER_NOT_RESPONSIBLE_PARTY`. A requirement with no obtainer (unassigned) accepts an upload from the host or the main contractor. The row records `uploaded_by_org_id` separately from the obtainer, so the board still shows who is accountable. A subcontractor can attach its own certificate through `attachment:add` and cannot create a document row.
 
 #### `authority_revision_requests` (class WSH)
 
@@ -259,6 +259,23 @@ Opened through the port of section 5.4 when a change invalidates an approval tha
 | `done_at`, `done_by`, `new_document_id` | | `done` needs a new document version on the requirement, or a reason |
 
 An open revision request makes the requirement's computed state `reapproval_needed`, which is not met, so the gate closes again. It becomes a work item for the obtaining organisation (E-03).
+
+#### `authority_approved_set_items` (class WSH): the approved drawing set
+
+L-045: the consultant reviews a contractor's drawing against the drawings the authority stamped at the start of the project. A requirement of kind `approval` or `permit` therefore carries the **approved set** it governs.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `requirement_id` | uuid NOT NULL | Composite foreign key |
+| `document_version_id` | uuid NOT NULL | The stamped drawing or specification file (documents module) |
+| `drawing_id` | uuid NULL | The register row of design 02, when the file is a registered drawing |
+| `discipline_id` | uuid NOT NULL | Reference-list discipline (spec 01 §4.2) |
+| `authority_reference` | text NOT NULL | The authority's reference on the stamp |
+| `stamp_date` | date NOT NULL | |
+| `status` | text NOT NULL | `current` or `superseded` (a re-approval supersedes, never edits) |
+| `supersedes_item_id` | uuid NULL | Composite self-foreign key |
+
+Items are added with the document upload (`authorityApprovedSet[]` in the upload body) or later by the uploader. The set is read through the port of section 5.3, `AuthorityApprovedSet.forDiscipline`. The re-approval trigger of section 5.4 compares a deviation or design change against these items.
 
 ### 2.5 Stage gates
 
@@ -351,7 +368,20 @@ One row per authority comment, the R-51 pattern.
 | `verified_by_inspection_id` | uuid NULL | The re-inspection that confirmed it. Composite foreign key |
 | `workflow_instance_id` | uuid NULL | Plain id (ADR-0014 timers) |
 
-**Rules.** The host who closes an action is a different user from the one who marked it done (`403 FORBIDDEN`, spec 01 R-54). An action does not close a chain by itself: a chain with `passed_with_comments` is complete only when every action is closed, and the state of the requirement stays `open_actions` until then. While any action of a chain is open, a **new chain** for the same `inspection_type` and location is refused with `422 AUTHORITY_ACTIONS_OPEN` (`params.openCount`). A **re-inspection linked to that chain is always allowed**, because it is how the actions are verified. This follows spec 04 R-51, which blocks the next WIR and not the verification.
+**Rules.** The host who closes an action is a different user from the one who marked it done (`403 FORBIDDEN`, spec 01 R-54). An action does not close a chain by itself: a chain with `passed_with_comments` is complete only when every action is closed, and the state of the requirement stays `open_actions` until then. While any action of a chain is open, a **new chain** for the same `inspection_type` and location is refused with `422 AUTHORITY_ACTIONS_OPEN` (`params.openCount`, `params.chainRootId`). A **re-inspection linked to that chain is always allowed**, because it is how the actions are verified. This follows spec 04 R-51, which blocks the next WIR and not the verification.
+
+#### 2.6.7 `authority_inspection_comments` (class WSH)
+
+The consultant and the developer see every visit and can **comment** on it (binding ruling). A comment is a discussion note, not an authority comment and not an action.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `inspection_id` | uuid NOT NULL | Composite foreign key |
+| `author_org_id`, `author_user_id` | uuid NOT NULL | `author_org_id` equals `owner_org_id` |
+| `text`, `language` | text, char(2) | Under the platform money guard (the no-price rule of section 2.1). No CON id and no amount |
+| `converted_action_id` | uuid NULL | Set when the host turns it into an action |
+
+Comments are append-only and visible to every project member (A1). The **host may turn a consultant's or a developer's comment into a comment action** (section 2.6.3) with `POST .../comments/{commentId}:convert-to-action`, which sets an owner and a due date and stores `converted_action_id`. Permission `authority_inspection:comment` is in the baseline for every project role.
 
 #### 2.6.4 `authority_penalties` (class WSH) and `authority_charges` (class PRV)
 
@@ -384,7 +414,7 @@ A penalty is the authority's act after a visit: a violation notice, a fine, a su
 
 #### 2.6.5 Casting windows
 
-A structural no-objection is valid for a limited period. DDA states it: "no objection for the inspection" valid for a one-week casting window, after which the inspection repeats (research finding 4, DXB-25, DDA structural inspection page, VERIFIED for DDA).
+A structural no-objection is valid for a limited period. DDA's structural inspection returns a "no objection for the inspection". The one-week casting window comes from a **third-party copy of the DDA form**: the official DDA structural inspection page does not show the one-week rule (research finding 4 and DXB-25 said VERIFIED for DDA, which the leader review downgraded). The rule is therefore **PARTIAL** and its clock entry sits in the candidate pack, so in production no casting window is created until the rule is verified on an official source. **Do not confuse it with the DDA completion rule**: the building completion certificate page has a different 7-day rule, that the completion request is due within 7 days of the final structural inspection. That one is not modelled as a clock here and is listed in section 14.3.
 
 `casting_windows` (class WSH):
 
@@ -541,7 +571,7 @@ The clocks in the research, with the label that decides whether the entry may en
 
 | Clock | Starts | Duration and effect | Source | Label |
 | --- | --- | --- | --- | --- |
-| `casting_window` | A passed structural inspection | 7 calendar days (DDA). Then re-inspect | DDA structural inspection page | VERIFIED (DDA). Dubai Municipality route PARTIAL. Whether day 7 is inclusive is not stated |
+| `casting_window` | A passed structural inspection | 7 calendar days (DDA, from a third-party copy of the form). Then re-inspect | Third-party copy of the DDA form. The official DDA page does not show it | PARTIAL. Dubai Municipality route PARTIAL. Whether day 7 is inclusive is not stated. Not the DDA completion 7-day rule |
 | `resubmission_dewa_noc` | The DEWA building NOC is returned | 30 days to resubmit, or it is cancelled | DEWA building NOC page (403 on fetch, search excerpt) | PARTIAL |
 | `drawings_validity_no_permit` | Approved engineering drawings issue | 9 months, extendable within 1 working day if the permit is not issued | DM services page (spec 02 UR-1) | VERIFIED |
 | `permit_cancellation_no_start` | The building permit is issued | 3 months without work starting: the permit may be cancelled | Local Order 3 of 1999 Art. 9(c) as quoted by the fetch tool | **UNVERIFIED** until the current text is read (below) |
@@ -598,7 +628,7 @@ A requirement has no state machine of its own: its state is computed (section 2.
 | Generate or refresh | System, or the host's project administrator | `project:edit` for the command | Idempotent, additive (section 2.4). The system acts as the platform, not as a user |
 | Answer applicability | The host, or the obtaining organisation | `noc:edit` | A1, A2 for the obtainer. `not_applicable` needs a reason. A `required` entry cannot be set `not_applicable` by this command: it needs the waiver |
 | Reassign the obtainer | The host (developer side or consultant side, L-043) | `noc:edit` | The new organisation's party type must be in `allowed` (`422 OBTAINED_BY_NOT_ALLOWED`). Reason required. Audited |
-| Upload a document | The obtaining organisation, or the main contractor for a construction-side item | `noc:create` | A1, A2. `422 UPLOADER_NOT_RESPONSIBLE_PARTY`, `422 DUPLICATE_AUTHORITY_REFERENCE`, `422 REQUIREMENT_DEPENDENCY_UNMET` when a `dependsOn` item is not met |
+| Upload a document | The obtaining organisation, the host, or the main contractor (any stage) | `noc:create` | A1, A2. `422 UPLOADER_NOT_RESPONSIBLE_PARTY`, `422 DUPLICATE_AUTHORITY_REFERENCE`, `422 REQUIREMENT_DEPENDENCY_UNMET` when a `dependsOn` item is not met |
 | Accept a document | The consultant or PMC | `noc:accept` **(request)**. Interim: `noc:record_decision` is the contractor's recording step, so acceptance is not enabled until the request lands | A1. Only when `needs_acceptance` |
 | Mark not applicable | A holder of `noc:close` (design 02 interim, CR-7) | `noc:close` | Conditional entries only. Reason required |
 | Request a waiver | The host or the obtainer | `noc:edit` | Starts `02.authority_waiver` with a reason (section 4) |
@@ -645,7 +675,7 @@ stateDiagram-v2
 | --- | --- |
 | `passed` | The chain is complete. If the type has `createsCastingWindow` and a clock entry exists, an open `casting_windows` row is created and the previous open window of the element is superseded. The requirement state is recomputed. Publishes `authority_inspection.result_recorded.v1` |
 | `passed_with_comments` | As `passed`, but every comment is an action and the requirement state is `open_actions` until all are closed. A casting window is created (the pour is released, as a released hold point stays released in R-51) |
-| `failed` | No casting window. The requirement state is `failed`. The result screen **offers** a re-inspection request, an NCR through quality, and a blocker through the `Blockers` port. None is forced. The host chooses |
+| `failed` | No casting window. Any authority comments become actions as for `passed_with_comments`. The requirement state is `failed`, and `failed` takes precedence over `open_actions`: the screen shows "failed" with the count of open actions beside it, never "open actions" alone. The result screen **offers** a re-inspection request, an NCR through quality, and a blocker through the `Blockers` port. None is forced. The host chooses |
 | `violation_recorded` | As `failed`. The screen also offers a penalty record |
 | `not_held` | Nothing else changes. The requirement state is unchanged |
 
@@ -763,6 +793,7 @@ This design also exposes `GET /v1/projects/{projectId}/handover-readiness` for t
 | --- | --- | --- |
 | `AuthorityClearance.forPour(tx, { projectId, wbsNodeId, locationNodeId, at })` | Returns `{ state: 'clear' \| 'expired' \| 'none', validUntil?: IsoInstant, windowId?: Uuid }`. `none` also when no clock rule exists for the jurisdiction | Quality, when a pour request is created. It warns, or refuses with `CASTING_WINDOW_NOT_OPEN` when the project setting is `block` |
 | `ConstraintProvider.forActivity(ref, window)` (P-04) | This module registers a provider. Returns an expired casting window with no cast, a mandatory requirement of the activity's stage that is not met, and a failed inspection of the location | Spec 03 look-ahead |
+| `AuthorityApprovedSet.forDiscipline(tx, { projectId, disciplineId, asOf })` | Read port. Returns the **governing approved set**: the `current` `authority_approved_set_items` of requirements of kind `approval` or `permit` that are `met`, each with `documentVersionId`, `drawingId?`, `authorityReference`, `stampDate` and the requirement key. Empty when none | Document control (PR #69): the review screen shows the governing set beside the submitted drawing |
 | `AgendaSourceProvider.items` (P-06) | Inspections in the next 14 days, open comment actions and expiring requirements | Spec 03 meetings |
 
 ### 5.4 `ApprovalRevision` (provided, called by variations)
@@ -780,13 +811,13 @@ interface ApprovalRevision {
 }
 ```
 
-The deviation register of PR #83 (rule R-DEV-3) calls it when an accepted deviation departs from an authority-approved drawing. It passes no amount.
+The default of `requirementIds` is derived from the approved set of `AuthorityApprovedSet`: the requirements whose current items cover the changed drawing. The deviation register of PR #83 (rule R-DEV-3) calls it when an accepted deviation departs from an authority-approved drawing. It passes no amount.
 
 ### 5.5 Ports required
 
 | Port | From | Use |
 | --- | --- | --- |
-| `Blockers` (`raise`, `canView`) | Blocker design | The offered blocker on a failed visit, or on a requested visit that is not held by its needed date. The blocking organisation can be the record-only authority with the main contractor as `proxy_org_id` (blocker design section 2.2) |
+| `Blockers` (`raise`, `canView`) | Blocker design | The offered blocker on a failed visit, or on a requested visit that is not held by its needed date. Payload: `sourceKind: 'inspection'`, `sourceRefType: 'authority_inspection'`, `sourceRefId` the visit id, `reasonCategory` `inspection_pending` (visit not held or failed) or `permit_or_noc` (a missing approval), `blockedOrgId` the party that cannot proceed, `blockingOrgId` the authority's record-only participant, and `proxyOrgId` the main contractor, as the blocker register requires for a record-only blocking party (section 2.2 of that design). No amount |
 | `ParticipantDirectory` | Platform | `orgsByPartyType`, `subcontractorsOnSite` |
 | `Permits` | Design 02 | `statusFor(permitId)`, `createFromRequirement`, and the event E-16 |
 | `Quality.requestExists(kind, id)` | Quality | Validates `linked_request_id` without a join |
@@ -815,6 +846,7 @@ All routes sit under `/v1/projects/{projectId}` (R5). JSON is camelCase (R1). A 
 | `POST /authority-requirements/{requirementId}:request-waiver` | `noc:edit` | Starts the engine instance. Body `reason` |
 | `POST /authority-requirements/{requirementId}:mark-not-applicable` | `noc:close` | Conditional entries only. `reason` |
 | `GET /authority-requirements/{requirementId}/revision-requests`, `PATCH /authority-revision-requests/{revisionRequestId}` | `noc:view`, `noc:edit` | |
+| `GET /authority-approved-sets?disciplineId=` | `noc:view` | The governing set of the port. Used by the review screen |
 | `GET /stage-gates`, `GET /stage-gates/{gateKey}` | `noc:view` | The result of section 5.1. `gateKey` outside the four is `404` |
 | `GET /handover-readiness` | `noc:view` | The `HandoverGate.evaluate` result |
 | `POST /authority-inspections` | `authority_inspection:create` | `Idempotency-Key`. Body as section 2.6.1. `initiator` decides the initial status |
@@ -823,6 +855,7 @@ All routes sit under `/v1/projects/{projectId}` (R5). JSON is camelCase (R1). A 
 | `POST /authority-inspections/{inspectionId}:schedule`, `:mark-held`, `:cancel` | `authority_inspection:edit` | `If-Match`. `:cancel` needs `reason` |
 | `POST /authority-inspections/{inspectionId}:record-result` | `authority_inspection:record_result` | `If-Match`, `Idempotency-Key`. Body `result`, `authorityReference`, `reportDocumentVersionId`, `actions[]`. `422 AUTHORITY_REPORT_REQUIRED` |
 | `POST /authority-inspections/{inspectionId}:request-reinspection` | `authority_inspection:create` | `422 REINSPECTION_NOT_ALLOWED`. Returns the new inspection |
+| `POST /authority-inspections/{inspectionId}/comments`, `GET .../comments`, `POST .../comments/{commentId}:convert-to-action` | `authority_inspection:comment` (baseline); `authority_inspection:record_result` for the conversion | Any project member may comment. Only the host converts |
 | `POST /authority-inspections/{inspectionId}/attendees` | `authority_inspection:edit` | |
 | `POST /authority-inspections/{inspectionId}/actions`, `PATCH /authority-inspection-actions/{actionId}` | `authority_inspection:record_result`, `authority_inspection:action_done` | |
 | `POST /authority-inspection-actions/{actionId}:mark-done`, `:close` | `authority_inspection:action_done`, `authority_inspection:close_action` | `403 FORBIDDEN` when the closer is the one who marked it done |
@@ -877,12 +910,12 @@ Added to `packages/contracts` in the same change as the module, each with a stat
 | Code | Status | Rule | `params` |
 | --- | --- | --- | --- |
 | `MANDATORY_APPROVAL_MISSING` | 422 | A gate has a mandatory item that is missing, expired, unanswered, unassigned, awaiting acceptance, failed, in need of re-approval or with open comment actions | `gateKey`, `missingCount`, `expiredCount`, `openActionCount`, `unansweredCount`, `unassignedCount`, `items[]` (at most 20: `requirementKey`, `state`) |
-| `UPLOADER_NOT_RESPONSIBLE_PARTY` | 422 | The caller's organisation is not the obtainer or the main contractor on a construction-side item | `requirementKey` |
+| `UPLOADER_NOT_RESPONSIBLE_PARTY` | 422 | The caller is not the obtainer, the host or the main contractor (an unrelated party) | `requirementKey` |
 | `OBTAINED_BY_NOT_ALLOWED` | 422 | The organisation's party type is not in the entry's `allowed` list | `allowedPartyTypes[]` |
 | `DUPLICATE_AUTHORITY_REFERENCE` | 422 | The authority reference is already filed | none |
 | `REQUIREMENT_DEPENDENCY_UNMET` | 422 | A `dependsOn` requirement is not met | `dependsOn[]` |
 | `AUTHORITY_REPORT_REQUIRED` | 422 | A result other than `not_held` has no report file | none |
-| `AUTHORITY_ACTIONS_OPEN` | 422 | A new chain for the same type and location, or a close of the chain, while comment actions are open | `openCount` |
+| `AUTHORITY_ACTIONS_OPEN` | 422 | A new chain for the same type and location while comment actions of an existing chain are open (section 2.6.3) | `openCount`, `chainRootId` |
 | `REINSPECTION_NOT_ALLOWED` | 422 | The original result is not `failed`, `passed_with_comments` or `violation_recorded` | none |
 | `AUTHORITY_INSPECTION_CLOSED_FOR_EDIT` | 422 | An edit after a result is recorded | none |
 | `CASTING_WINDOW_NOT_OPEN` | 422 | The project setting is `block` and the answer is `expired` or `none`. Returned by the quality use case that calls `AuthorityClearance` | `validUntil?` |
@@ -934,7 +967,7 @@ Each criterion is a test in the slice that ships it (section 12). IDs are `AC-AA
 
 - **AC-AA-1** Given a Dubai residential project with a verified pack and attributes set, when the generator runs, then one requirement row exists per `required` entry, design-stage rows name the lead consultant's organisation as obtainer and construction-stage rows name the main contractor's, and running the generator again changes nothing.
 - **AC-AA-2** Given two consultants on the project and an entry whose default is `lead_consultant`, when the generator runs, then `obtained_by_org_id` is null, the item shows "unassigned", the gate counts it in `unassignedCount`, and the host can assign one of the two.
-- **AC-AA-3** Given a design-stage approval obtained by the lead consultant, when the contractor's PRO uploads it, then the answer is `422 UPLOADER_NOT_RESPONSIBLE_PARTY`. When the lead consultant uploads it, it is accepted. When the main contractor uploads a shoring permit, it is accepted.
+- **AC-AA-3** Given a design-stage approval obtained by the lead consultant, when the lead consultant or the main contractor's PRO uploads it, it is accepted and the board still shows the lead consultant as the obtainer. When an unrelated subcontractor's user, who holds `noc:create` for its own package, uploads it, then `422 UPLOADER_NOT_RESPONSIBLE_PARTY`. A user without `noc:create` gets `403 FORBIDDEN`.
 - **AC-AA-4** Given a filed authority reference, when another upload uses the same authority and reference, then `422 DUPLICATE_AUTHORITY_REFERENCE`. An upload with no reference number is `400 VALIDATION_FAILED`.
 - **AC-AA-5** Given a requirement with `dependsOn` a requirement that is not met, when a document is uploaded, then `422 REQUIREMENT_DEPENDENCY_UNMET`.
 - **AC-AA-6** Given a `conditional` item whose attribute is empty on the project, when the generator runs, then the item is `unanswered` and the gate counts it. When the host answers `not_applicable` with a reason, the gate stops counting it.
@@ -948,11 +981,13 @@ Each criterion is a test in the slice that ships it (section 12). IDs are `AC-AA
 - **AC-AA-11** Given a requirement waived through `02.authority_waiver`, when the gate is evaluated, then the item is `waived` and counts as met, the owner's list shows it, and the requester cannot approve it (`403 FORBIDDEN`).
 - **AC-AA-12** Given a jurisdiction with no verified pack, when a gate is evaluated, then it evaluates only the rows that exist (tenant rows included), reports `coverage = none` and the banner is shown. A tenant row marked `required` still blocks.
 - **AC-AA-13** Given the production context, when a pack with any unverified source is read, then it is refused (`RULE_PACK_UNVERIFIED`) and the candidate rows do not appear. In the demo context they appear with an "unverified" badge.
+- **AC-AA-41** Given a met building permit with a stamped drawing set for the structural discipline, when document control asks `AuthorityApprovedSet.forDiscipline` for structure, then the stamped items are returned with authority reference and stamp date, a superseded item is not, and a discipline with no set returns an empty list.
 - **AC-AA-14** Given an open revision request on an approval, when `permit_application` is evaluated, then the approval is `reapproval_needed` and the gate is blocked. Raising the same request twice creates one row.
 
 ### 10.3 Authority inspections
 
 - **AC-AA-15** Given a subcontractor, when it creates a visit for its package, then it is the host. When the consultant tries to create one, `403 FORBIDDEN`. Every project member sees the visit, the report and the comments, the owner included. A user of another project gets `404`.
+- **AC-AA-42** Given a consultant and a developer user, when each posts a comment on a visit, then both are stored with author organisation and user, every project member sees them, a price in the text is refused, and an outsider gets `404`. When the host converts the consultant's comment, an action with an owner and due date exists and the comment holds `convertedActionId`. A non-host cannot convert (`403 FORBIDDEN`).
 - **AC-AA-16** Given a result `passed`, `passed_with_comments`, `failed` or `violation_recorded` with no report, when the host records it, then `422 AUTHORITY_REPORT_REQUIRED`. A `not_held` result with a reason and no report is accepted.
 - **AC-AA-17** Given `passed_with_comments` with two comments, when the result is recorded, then two actions exist with owners and due dates, the requirement is `open_actions`, a new chain for the same type and location is `422 AUTHORITY_ACTIONS_OPEN`, and a re-inspection linked to the chain is accepted (spec 04 R-51 pattern).
 - **AC-AA-18** Given an action marked done by user A, when user A tries to close it, then `403 FORBIDDEN`. When another host user closes it and all actions of the chain are closed, the requirement becomes `met`.
@@ -961,7 +996,7 @@ Each criterion is a test in the slice that ships it (section 12). IDs are `AC-AA
 
 ### 10.4 Casting windows and clocks
 
-- **AC-AA-21** Given a passed structural inspection and a 7-day clock entry, when the result is recorded, then a window is created with `valid_until` computed through P-12 and stored with its pin. A test at the UAE midnight boundary and at the end of the seventh day fixes the inclusive or exclusive reading, and a mutation of the rule's day count or of the time zone fails it.
+- **AC-AA-21** Given a passed structural inspection and a 7-day clock entry (PARTIAL, so resolvable only in the non-production context until verified on an official DDA page; in production no window is created), when the result is recorded, then a window is created with `valid_until` computed through P-12 and stored with its pin. A test at the UAE midnight boundary and at the end of the seventh day fixes the inclusive or exclusive reading, and a mutation of the rule's day count or of the time zone fails it.
 - **AC-AA-22** Given the alert job runs twice at the same hour, then exactly one notification per offset is sent.
 - **AC-AA-23** Given a pour recorded after `valid_until`, then it is recorded with `castAfterWindow = true`, the consultant is notified and nothing is refused.
 - **AC-AA-24** Given `casting_window_enforcement = block` and no open window, when quality creates a pour request, then `422 CASTING_WINDOW_NOT_OPEN`. With `warn` it succeeds and carries a warning.
@@ -1002,7 +1037,7 @@ The demo profile (`DEPLOYMENT_PROFILE=demo`, ADR-0012) loads synthetic data only
 
 **The project.** "Saffron Court Residences", a fictional residential G+10 in Dubai, attributes `projectType = residential`, `buildingClass = non_villa`, `storeysAboveGround = 11`, `basementLevels = 1`. The persona set of the existing seed applies (developer, PMC, lead consultant, supervision consultant, main contractor, a fire-fighting subcontractor, an MEP subcontractor, a ceilings subcontractor).
 
-**The proposed seed file.** `docs/design/demo-seed/06-authority-trail.yaml`, in the same small YAML subset, with `*_day` offsets from the clone day. It is **not added in this PR**: `scripts/check_demo_seed.py` and `seed.schema.json` would need to accept it (a change for the demo-persona session). Its content:
+**The proposed seed file.** `docs/design/demo-seed/06-authority-trail.yaml`, in the same small YAML subset, with `*_day` offsets from the clone day. It is **not added in this PR**: `scripts/check_demo_seed.py` and `seed.schema.json` would need to accept it. That change belongs to the demo-persona session (`claude/p3-demo-persona-entry`, `docs/design/demo-persona-entry.md`). Its content:
 
 | Group | Requirement (generic names) | Obtained by | State on clone day | Detail |
 | --- | --- | --- | --- | --- |
@@ -1069,8 +1104,9 @@ These are requests. This design edits none of them. Spec 01 owns the catalogue. 
 2. **Rename the rule key family.** `authority.required_documents.<emirate>` becomes `authority.requirement.<slug>`. The emirate is the jurisdiction of the pack, not part of the key. The entry shape is that of section 2.3, a superset of the shape in 2.13.4.
 3. **Permits.** Replace `responsible_org_id` by `obtained_by_org_id` (the organisation that obtains the permit, not always the contractor's PRO). Add a plain `requirement_id` column. The `:submit` command calls `StageGate.assertOpen` for the entry's `submitGuard`. Declare `422 MANDATORY_APPROVAL_MISSING` on it.
 4. **Event.** Publish `permit.submission_outcome_recorded.v1` (permit id, cycle, outcome) so that the `resubmission_dewa_noc` clock can start.
-5. **Permissions.** Spec 02 §3.2: the lead consultant can create, edit and submit design-stage permits and record their outcome (`noc:create`, `noc:edit`, `noc:submit`, `noc:record_decision`), narrowed to design-stage services (research finding 3, PARTIES "UNVERIFIED").
+5. **Permissions.** Spec 02 §3.2: the lead consultant can create, edit and submit design-stage permits and record their outcome (`noc:create`, `noc:edit`, `noc:submit`, `noc:record_decision`) for the items it obtains, and the main contractor's PRO keeps `noc:create` for any stage as the uploader (L-040). Obtained by is the accountable party and does not limit who uploads (research finding 3, PARTIES "UNVERIFIED").
 6. **Fees.** `permit_fees` and `authority_charges` share the PRV pattern and the `noc:view_fee` permission. One note in the registry allow-list.
+7. **Governing set.** The review screen calls `AuthorityApprovedSet.forDiscipline` to show the authority-stamped set the submitted drawing is reviewed against (L-045). The "baseline sets" of section 2.13.1 reference these items for stamped drawings and carry no copy.
 
 ### 13.2 Quality design (`docs/design/04-quality.md`, PR #82): the exact change
 
@@ -1097,7 +1133,7 @@ PR #82 follows up the quality design. It must make these changes so that authori
 - §4.1: `permit` gets `obtained_by_org` and `requirement_id`. New entities `authority_requirement`, `authority_document`, `authority_revision_request`, `stage_gate`.
 - §5.1: a note that a permit satisfies a requirement while it is Active or Expiring, and that the submit step is guarded by a gate.
 - §6.1: new rules. R-14: a mandatory requirement that is missing, expired or has open comment actions blocks its gate. R-15: the obtainer rule (who may upload). R-16: a waiver needs a reason and a developer-side approval and is always listed.
-- §7: replace BP-3.3.1 "Permit stage-gate templates" by the register of Appendix A. New UR rows for the casting window (UR-25, DDA structural inspection, VERIFIED for DDA), the DEWA 30-day resubmission (UR-26, PARTIAL), Administrative Resolution 37 of 2021 Art. 57 (UR-27, VERIFIED) and DDA Circular 645 (UR-28, VERIFIED). UR-11 stays UNVERIFIED.
+- §7: replace BP-3.3.1 "Permit stage-gate templates" by the register of Appendix A. New UR rows for the casting window (UR-25, DDA structural inspection, PARTIAL: third-party form only), the DEWA 30-day resubmission (UR-26, PARTIAL), Administrative Resolution 37 of 2021 Art. 57 (UR-27, VERIFIED) and DDA Circular 645 (UR-28, VERIFIED). UR-11 stays UNVERIFIED.
 - §12: acceptance criteria AC-AA-1 to 14 apply to permits.
 
 **Spec 03 (planning, progress and meetings).**
@@ -1119,7 +1155,7 @@ PR #82 follows up the quality design. It must make these changes so that authori
 
 | Resource | Actions | Proposed holders | Note |
 | --- | --- | --- | --- |
-| `authority_inspection` | `view`, `create`, `edit`, `record_result`, `close_action`, `action_done` | `view` in the §3.3.1 baseline for every project role. `create`, `edit`, `record_result` for the main contractor's PRO, project manager and QA/QC manager, and the same for a subcontractor for its package. `close_action` for the host's project manager. `action_done` by the action owner's organisation (A2) | Replaces the interim `wir:*` use of the quality design |
+| `authority_inspection` | `view`, `comment`, `create`, `edit`, `record_result`, `close_action`, `action_done` | `view` and `comment` in the §3.3.1 baseline for every project role. `create`, `edit`, `record_result` for the main contractor's PRO, project manager and QA/QC manager, and the same for a subcontractor for its package. `close_action` for the host's project manager. `action_done` by the action owner's organisation (A2) | Replaces the interim `wir:*` use of the quality design |
 | `soil_investigation` | `view`, `create`, `edit`, `witness` | `view` baseline. `create`, `edit`, `witness` for the lead and supervision consultant | |
 | `site_certified_item` | `view`, `create`, `edit` | `view` baseline. The rest for contractor and subcontractor safety and plant roles | |
 | `periodic_report` | `view`, `create`, `edit` | `view` baseline. The rest for the consultant resident engineer | |
@@ -1163,7 +1199,7 @@ PR #82 follows up the quality design. It must make these changes so that authori
 | Fact | Where it matters | How to check |
 | --- | --- | --- |
 | Six months against three months with no work started (section 2.9) | Four clocks stay in the candidate pack | Current text of Local Order 3 of 1999 on `dlp.dubai.gov.ae` and the circular 11-6-1 text on the DM media host, in a browser |
-| Whether the seventh day of the casting window is inclusive | `valid_until` | The DDA structural inspection page |
+| The one-week casting window on an official DDA page, and whether the seventh day is inclusive. Also the separate DDA completion rule (completion request within 7 days of the final structural inspection), not modelled | `valid_until`, the candidate pack | The DDA structural inspection and building completion certificate pages, in a browser |
 | Dubai Municipality route for structural inspection and soil submission through Dubai BPS | The mainland rows stay PARTIAL | The DBPS service page for service 4190 and the user guide |
 | DEWA NOC validity and the 30-day resubmission | `dewa_building_noc`, `resubmission_dewa_noc` | The DEWA 2024 NOC guidelines |
 | The applicant of many items (research "Applies" column UNVERIFIED) | The `obtainedBy` defaults | The authority service pages |
@@ -1225,7 +1261,7 @@ Jurisdictions: `emirate:dubai` (Dubai Municipality, DM) and `free_zone:dubai:dda
 | `safety_signs` | DXB-21 | Project information sign and safety instruction sign | record | BC / - | `main_contractor` | informational | VERIFIED (safety sign), UNVERIFIED (project sign, DM 11-1-1 title only) | + |
 | `adjacent_building_survey` | DXB-23 | Adjacent-building condition survey before commencement | document | BC / SS | `main_contractor` with the consultant | required | VERIFIED (Safety Guide 2-16) | + |
 | `safety_plan_approval` | DXB-24 | Contractor safety plan approved by the consultant, safety officer qualifications. `needsAcceptance: true` | document | BC / SS | `main_contractor` | required | VERIFIED (Safety Guide). PARTIAL (DDA officer notice) | + |
-| inspection type `structural_pour` | DXB-25 | Structural inspection before each pour. Creates a casting window | inspection | CN / - | `main_contractor` | informational (per pour) | VERIFIED (DDA), PARTIAL (DM through Dubai BPS) | + |
+| inspection type `structural_pour` | DXB-25 | Structural inspection before each pour. Creates a casting window | inspection | CN / - | `main_contractor` | informational (per pour) | PARTIAL (the no-objection exists on the DDA page, the one-week window is from a third-party form only), PARTIAL (DM through Dubai BPS) | + |
 | inspection types `piling`, `shoring`, `demolition` | DXB-26 | Shoring, piling and demolition inspections | inspection | CN / - | `main_contractor` | informational | VERIFIED (DDA) | + |
 | inspection types `periodic_site`, `hse_site` | DXB-27, 28 | DM periodic and unannounced inspections, health and safety inspections | inspection | CN / - | `main_contractor` hosts | informational | VERIFIED (Local Order 3 of 1999 Art. 27, Decree 19 of 2025) | + |
 | recurring certificates | DXB-29 | Cranes, rigging, hoists, scaffolds, pressure vessels (Appendix B.2) | record | CN / - | `main_contractor` | informational | VERIFIED (Safety Guide 2-15) | + |
@@ -1307,7 +1343,7 @@ The research register has 75 rows (Dubai 38, Abu Dhabi 14, Sharjah 13, Ajman 3, 
 
 | Slug | Authority kind | Initiator | Creates a casting window | Label |
 | --- | --- | --- | --- | --- |
-| `structural_pour` | municipality | requested | yes where a clock exists | VERIFIED (DDA), PARTIAL (DM) |
+| `structural_pour` | municipality | requested | yes where a verified clock exists | PARTIAL (DDA window from a third-party form), PARTIAL (DM) |
 | `piling`, `shoring`, `demolition` | municipality | requested | no | VERIFIED (DDA) |
 | `periodic_site` | municipality | unannounced or requested | no | VERIFIED (DM Local Order 3 of 1999 Art. 27) |
 | `hse_site` | hse_authority | unannounced | no | VERIFIED (Decree 19 of 2025 Art. 4, 6, 7, 8) |
