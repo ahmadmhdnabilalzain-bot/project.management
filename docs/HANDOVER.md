@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-07, late night. Merged since the last update: spec-edit 06 (#39). The owner answered questions e, g and h (L-042 to L-044): the app covers a project from start to handover only (no rentals, residents or facility management), the host of a project is the consultant or the project owner, and the leader derives the parties from research into how UAE projects run. PR #52 lands ADR-0012, ADR-0013 and the ledger to L-044. Leading session: `session_01VEtrwmMHAftPqPrYpHp3np`.
+**Last updated:** 2026-12-07, night. Merged since the last update: #53, #68, #71, #74, #78, #79, #80. The owner gave four new instructions (L-045 to L-048): who buys the app and how UAE projects run, staff documents with a PRO hand-off and an org chart, every aspect of the project including incidents and equipment hire, and the AI's two sides (review hints and an assistant). Six research files landed with them. The owner asked for maximum parallelism (10 to 20 sub-sessions). Leading session: `session_01VEtrwmMHAftPqPrYpHp3np`.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -49,6 +49,15 @@ History belongs in git and the ledger, not here.
     - Later releases: supplier, manpower agency and commissioning agent. The FM operator stays a record-only recipient of handover documents (L-042).
     - Out of scope for now: process licensor, project-finance lender, dispute board and legal counsel.
     - The catalogue gains: master developer, a contractor-appointed designer (Yellow Book and design-and-build), a contract-form attribute that decides who acts as the Engineer, landscape, interior, traffic and surveying specialisms, insurer, broker and bonding bank as record-only, a hotel operator (later), and authority kinds for roads, SIRA and the land department.
+- **Owner instructions, night 2026-12-07** (ledger L-045 to L-048):
+  - The customer and host is the investor (owner and developer are one party type) or a consultant. The owner may appoint a main and an MEP consultant, and a main and an MEP contractor, directly. Each entity has its own document controller and finance staff (L-045).
+  - Authority inspections have dates and uploaded reports visible to all. The owner dashboard shows progress against handover, issues, delays by cause, the latest minutes, deviations, variations, inspections and the owner's approvals. Variations, deviations and EOT move to R1 (L-045).
+  - Staff and company documents for every party, private to the employer, with expiry alerts, share with PRO and a project org chart, in the demo (L-046).
+  - Incidents, finance, HR, inventory, purchasing, logistics and equipment hire are in scope; the leader keeps brainstorming (L-047). Upgrades U-61 to U-99 are proposed in `docs/product/research/coverage-l014-l047-and-brainstorm.md`.
+  - AI: review hints with retrieved code citations only, released per check class by measured accuracy, private to the receiving organisation; a read-only assistant that runs as the asking user and answers only from records (L-048, ADR-0008 Amendment 2).
+  - L-049: the assistant is a chat widget on every screen for every party; unit sales are out of scope; no post-handover phase for now (question l closed); the tender stage (issue to bidders, sealed bids, comparison, award) is in R1.
+  - L-050: every material sample is a submittal with photos as submitted and as approved; approved samples show on the client's side; a mismatch found on site becomes a deviation or NCR.
+  - Research: `docs/product/research/uae-g10-project-organisation.md`, `uae-approvals-and-inspections.md`, `uae-owner-oversight-variations-delays.md`, `uae-staff-and-company-documents.md`, `ai-code-corpus-and-drawing-checks.md`.
 - **Leader decisions today, beyond those already in the documents:**
   - Demo: region Frankfurt on Render and Neon, synthetic data only, a permanent demo banner, and a validated `DEPLOYMENT_PROFILE` (local, demo, production). Demo object storage is an S3-compatible bucket (Cloudflare R2), and demo email goes to a sandbox only.
   - Neon roles are created with SQL, never in the console. Console roles join `neon_superuser`, which bypasses RLS. A check asserts `rolbypassrls = false`.
