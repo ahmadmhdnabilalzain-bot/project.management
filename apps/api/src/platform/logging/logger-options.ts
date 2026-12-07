@@ -4,6 +4,12 @@ import type { Options } from 'pino-http';
 import type { AppConfig } from '../../config/index.js';
 import { getRequestContext } from '../context/request-context.js';
 import { resolveRequestId } from '../http/request-id.js';
+import {
+  SENSITIVE_FIELD_SERIALIZERS,
+  sanitizeSerializedError,
+  scrubLogObject,
+  scrubString,
+} from './sensitive-data.js';
 
 /** Paths never written to logs, whatever a caller passes (Standards §5: redact at the logger). */
 export const LOG_REDACTED_PATHS = [
@@ -29,7 +35,24 @@ export function createLoggerOptions(config: AppConfig): Options {
     messageKey: 'message',
     base: { service: config.serviceName, version: config.version },
     timestamp: () => `,"timestamp":"${new Date().toISOString()}"`,
-    formatters: { level: (label: string) => ({ level: label }) },
+    formatters: {
+      level: (label: string) => ({ level: label }),
+      // Runs on every log object before serialization: S3/S4 field names and presigned URLs.
+      log: scrubLogObject,
+      // Child-logger bindings (`logger.child({...})`) are written on every line they produce.
+      bindings: scrubLogObject,
+    },
+    hooks: {
+      // The message and its interpolation arguments are plain strings, not fields: strip presigned URLs.
+      logMethod(args, method) {
+        method.apply(
+          this,
+          args.map((arg) => (typeof arg === 'string' ? scrubString(arg) : arg)) as Parameters<
+            typeof method
+          >,
+        );
+      },
+    },
     redact: { paths: [...LOG_REDACTED_PATHS], censor: '[redacted]' },
     genReqId: (request: IncomingMessage) => resolveRequestId(request),
     // Adds request/tenant ids to every line logged during a request, from any layer.
@@ -41,6 +64,10 @@ export function createLoggerOptions(config: AppConfig): Options {
       };
     },
     serializers: {
+      // Child-logger bindings bypass formatters.log; these blank canonical S3/S4 names there.
+      ...SENSITIVE_FIELD_SERIALIZERS,
+      // Database errors echo values in `detail`, `where` and bound parameters (T-29).
+      err: (error: Error) => sanitizeSerializedError(pino.stdSerializers.errWithCause(error)),
       req: (request: { id?: string; method?: string; url?: string }) => ({
         id: request.id,
         method: request.method,
