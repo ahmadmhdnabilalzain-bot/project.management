@@ -68,9 +68,38 @@ describe('catalogue v3 (permission requests from the R1 designs)', () => {
     expect(PARTY_CEILINGS.contractor).not.toContain('deviation:approve');
   });
 
-  it('keeps the batch invitation and the tenant-level strings on the tenant admin only', () => {
+  it('keeps the batch invitation with the tenant admin and, for its own staff, the organisation admin', () => {
+    expect(PERMISSION_SCOPES['user:invite_batch']).toBe('tenant');
+    expect(holdersOf('user:invite_batch').sort()).toEqual(['organisation_admin', 'tenant_admin']);
+  });
+
+  it('gives the organisation admin the strings the designs left without a holder', () => {
     for (const permission of [
-      'user:invite_batch',
+      'participant:accept',
+      'organisation:export',
+      'stamp:manage',
+      'stamp:revoke',
+    ] as Permission[]) {
+      expect(holdersOf(permission), permission).toEqual(['organisation_admin']);
+    }
+    expect(ROLE_GRANTS.organisation_admin.parties).toEqual(['any']);
+  });
+
+  it('lets the owner side and the supervising consultant close an authority-inspection action', () => {
+    const holders = holdersOf('authority_inspection:close_action');
+    expect(holders).toContain('project_director');
+    expect(holders).toContain('resident_engineer');
+  });
+
+  it('lets the developer class record the back-charge decision but not edit an NCR', () => {
+    expect(PARTY_CEILINGS.developer).toContain('ncr:decide_backcharge');
+    expect(PARTY_CEILINGS.developer).not.toContain('ncr:edit');
+    expect(PARTY_CEILINGS.consultant).not.toContain('ncr:decide_backcharge');
+    expect(holdersOf('ncr:decide_backcharge')).toContain('project_director');
+  });
+
+  it('keeps the tenant-level strings on the tenant admin only', () => {
+    for (const permission of [
       'tenant:export',
       'tenant:offboard',
       'operator_access:consent',
