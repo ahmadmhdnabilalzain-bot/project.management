@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildBundle, verifyBundle, type BundleSource } from './bundle.js';
+import { buildBundle, verifyBundle, type BundleSource, type BundleTrust } from './bundle.js';
 import { toBase64Url } from './hash.js';
 import { makeFixture } from './test-support.js';
 import type { StoredKey } from './verify-types.js';
@@ -8,21 +8,21 @@ import type { StoredKey } from './verify-types.js';
 async function source(prev: string | null = null): Promise<BundleSource> {
   const { input } = await makeFixture(prev);
   if (input.key.status !== 'ok' || input.key.value === null) throw new Error('fixture');
-  TRUSTED = [input.key.value];
+  TRUSTED = { keys: [input.key.value], requirement: input.requirement };
   return {
     statement: input.statement,
     statementSha256: input.statementSha256,
     envelope: input.envelope,
     evidenceSha256: input.evidenceSha256,
     sealSignature: input.sealSignature,
-    requirement: input.requirement,
     chain: [],
     publicKeys: [input.key.value],
     anchor: { verdict: 'match', evidenceSha256: input.evidenceSha256 },
   };
 }
 
-let TRUSTED: StoredKey[] = [];
+const REQUIREMENT = { levelMin: 'basic', acrMin: 'pm-password' } as const;
+let TRUSTED: BundleTrust = { keys: [], requirement: REQUIREMENT };
 function firstKey(built: BundleSource): StoredKey {
   const [key] = built.publicKeys;
   if (key === undefined) throw new Error('fixture has no key');
@@ -69,7 +69,7 @@ describe('verifyBundle', () => {
 
   it('rejects_a_bundle_forged_with_the_attackers_own_key_even_when_the_bundle_carries_that_key', async () => {
     const real = await source();
-    const trustedReal = [firstKey(real)];
+    const trustedReal = { keys: [firstKey(real)], requirement: REQUIREMENT };
     const forger = await source();
     const result = verifyBundle(roundTrip(buildBundle(forger)), trustedReal, NOW);
     expect(result.findings.map((f) => f.code)).toEqual(['SEAL_INVALID']);
@@ -77,7 +77,11 @@ describe('verifyBundle', () => {
 
   it('reports_KEY_UNKNOWN_when_the_trusted_set_lacks_the_key_even_if_the_bundle_carries_it', async () => {
     const built = await source();
-    const result = verifyBundle(roundTrip(buildBundle(built)), [], NOW);
+    const result = verifyBundle(
+      roundTrip(buildBundle(built)),
+      { keys: [], requirement: REQUIREMENT },
+      NOW,
+    );
     expect(result.findings.map((f) => f.code)).toEqual(['KEY_UNKNOWN']);
   });
 
@@ -88,7 +92,11 @@ describe('verifyBundle', () => {
       status: 'compromised' as const,
       compromisedAt: '2026-12-01T00:00:00.000Z',
     };
-    const result = verifyBundle(roundTrip(buildBundle(built)), [compromised], NOW);
+    const result = verifyBundle(
+      roundTrip(buildBundle(built)),
+      { keys: [compromised], requirement: REQUIREMENT },
+      NOW,
+    );
     expect(result.findings.map((f) => f.code)).toEqual(['KEY_COMPROMISED']);
   });
 
@@ -105,6 +113,24 @@ describe('verifyBundle', () => {
       expect(result.verdict).toBe('valid');
       expect(result.skippedSteps).toContain('anchor');
     }
+  });
+
+  it('takes_the_requirement_from_the_caller_and_never_from_the_bundle', async () => {
+    const built = await source();
+    const bundle = roundTrip(buildBundle(built)) as Record<string, unknown>;
+    const strict = {
+      keys: TRUSTED.keys,
+      requirement: { levelMin: 'basic', acrMin: 'pm-uaepass-sop3' },
+    } as const;
+    expect(verifyBundle(bundle, strict, NOW).findings.map((f) => f.code)).toEqual([
+      'LEVEL_BELOW_REQUIRED',
+    ]);
+    const lenient = verifyBundle(
+      { ...bundle, requirement: { levelMin: 'basic', acrMin: 'pm-password' } },
+      strict,
+      NOW,
+    );
+    expect(lenient.findings.map((f) => f.code)).toEqual(['BUNDLE_INVALID']);
   });
 
   it('does_not_need_the_bundles_own_public_keys', async () => {

@@ -115,12 +115,22 @@ export interface Fixture {
 }
 
 /** A fully consistent stored signature with every lookup `ok` and passing. */
-export async function makeFixture(prev: string | null = null): Promise<Fixture> {
+export interface FixtureOptions {
+  readonly acr?: string;
+  /** Bytes for the optional geolocation column; null (the default) means it was not captured. */
+  readonly geoBytes?: Uint8Array;
+}
+
+export async function makeFixture(
+  prev: string | null = null,
+  options: FixtureOptions = {},
+): Promise<Fixture> {
   const port = new MemoryKeyPort();
   const publicKey = port.addKey(KEY_ID);
   const statement = buildStatement(sampleStatementInput());
+  const columnBytes = { ...COLUMN_BYTES, geoEnc: options.geoBytes ?? null };
   const columnsHmac = Object.fromEntries(
-    Object.entries(COLUMN_BYTES).map(([name, bytes]) => [
+    Object.entries(columnBytes).map(([name, bytes]) => [
       name,
       bytes === null ? null : hmacSha256Hex(HMAC_KEY, bytes),
     ]),
@@ -129,7 +139,7 @@ export async function makeFixture(prev: string | null = null): Promise<Fixture> 
     statementSha256: hashStatement(statement),
     auth: {
       authTime: '2026-12-07T14:01:00.000Z',
-      acr: 'pm-mfa',
+      acr: options.acr ?? 'pm-mfa',
       issuerClass: 'platform',
       stepupRef: null,
     },
@@ -155,7 +165,7 @@ export async function makeFixture(prev: string | null = null): Promise<Fixture> 
     sealSignature: sealed.sealSignature,
     requirement: { levelMin: 'basic', acrMin: 'pm-password' },
     lifecycle: { revokedAt: null, supersededBySignatureId: null },
-    columns: { status: 'ok', value: { hmacKey: HMAC_KEY, storedBytes: COLUMN_BYTES } },
+    columns: { status: 'ok', value: { hmacKey: HMAC_KEY, storedBytes: columnBytes } },
     key: {
       status: 'ok',
       value: { kid: KEY_ID, publicKey, status: 'active', compromisedAt: null },

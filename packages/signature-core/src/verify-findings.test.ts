@@ -4,6 +4,73 @@ import { sha256Hex } from './hash.js';
 import { KEY_ID, codes, makeFixture } from './test-support.js';
 import { verifySignature } from './verify.js';
 
+describe('verifySignature: authentication level', () => {
+  it('LEVEL_BELOW_REQUIRED_when_the_sealed_acr_is_weaker_than_the_template_minimum', async () => {
+    const { input } = await makeFixture(null, { acr: 'pm-password' });
+    expect(codes({ ...input, requirement: { levelMin: 'basic', acrMin: 'pm-mfa' } })).toEqual([
+      'LEVEL_BELOW_REQUIRED',
+    ]);
+  });
+
+  it('stays_valid_when_the_sealed_acr_equals_the_template_minimum', async () => {
+    const { input } = await makeFixture(null, { acr: 'pm-mfa' });
+    expect(
+      verifySignature({ ...input, requirement: { levelMin: 'basic', acrMin: 'pm-mfa' } }).verdict,
+    ).toBe('valid');
+    const password = await makeFixture(null, { acr: 'pm-password' });
+    expect(
+      verifySignature({
+        ...password.input,
+        requirement: { levelMin: 'basic', acrMin: 'pm-password' },
+      }).verdict,
+    ).toBe('valid');
+  });
+
+  it('stays_valid_when_the_sealed_acr_is_stronger_than_the_template_minimum', async () => {
+    const { input } = await makeFixture(null, { acr: 'pm-mfa' });
+    expect(
+      verifySignature({ ...input, requirement: { levelMin: 'basic', acrMin: 'pm-password' } })
+        .verdict,
+    ).toBe('valid');
+  });
+});
+
+describe('verifySignature: optional geolocation column', () => {
+  it('COLUMN_HMAC_MISMATCH_when_the_geo_column_was_sealed_but_is_stored_as_null', async () => {
+    const { input } = await makeFixture(null, { geoBytes: new TextEncoder().encode('geo-enc') });
+    if (input.columns.status !== 'ok') throw new Error('fixture');
+    const { hmacKey, storedBytes } = input.columns.value;
+    expect(verifySignature(input).verdict).toBe('valid');
+    const stripped = { ...storedBytes, geoEnc: null };
+    const result = verifySignature({
+      ...input,
+      columns: { status: 'ok', value: { hmacKey, storedBytes: stripped } },
+    });
+    expect(result.findings).toEqual([
+      expect.objectContaining({
+        code: 'COLUMN_HMAC_MISMATCH',
+        detail: expect.stringContaining('geoEnc') as string,
+      }),
+    ]);
+  });
+
+  it('COLUMN_HMAC_MISMATCH_when_geo_bytes_appear_that_the_seal_says_were_absent', async () => {
+    const { input } = await makeFixture();
+    if (input.columns.status !== 'ok') throw new Error('fixture');
+    const { hmacKey, storedBytes } = input.columns.value;
+    const added = { ...storedBytes, geoEnc: new Uint8Array([1]) };
+    expect(
+      codes({ ...input, columns: { status: 'ok', value: { hmacKey, storedBytes: added } } }),
+    ).toEqual(['COLUMN_HMAC_MISMATCH']);
+  });
+
+  it('passes_when_the_geo_column_is_null_both_sealed_and_stored', async () => {
+    const { input, envelope } = await makeFixture();
+    expect(envelope.columnsHmac.geoEnc).toBeNull();
+    expect(verifySignature(input).verdict).toBe('valid');
+  });
+});
+
 describe('verifySignature: findings', () => {
   it('EVIDENCE_HASH_MISMATCH_when_the_stored_evidence_hash_is_wrong', async () => {
     const { input } = await makeFixture();

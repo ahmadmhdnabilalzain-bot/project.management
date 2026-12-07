@@ -5,6 +5,7 @@ import { fromBase64Url, toBase64Url } from './hash.js';
 import { verifySignature } from './verify.js';
 import {
   VERIFIER_VERSION,
+  type Requirement,
   type StoredKey,
   type VerificationResult,
   type VerifyInput,
@@ -42,10 +43,6 @@ export const bundleSchema = z.strictObject({
   envelope: z.unknown(),
   evidenceSha256: sha256HexString,
   sealSignature: z.string().regex(/^[A-Za-z0-9_-]+$/),
-  requirement: z.strictObject({
-    levelMin: z.enum(['basic', 'advanced', 'qualified']),
-    acrMin: z.string().min(1).max(64),
-  }),
   chain: z.array(linkSchema).max(100_000),
   publicKeys: z.array(publicKeySchema).max(1000),
   anchor: z.strictObject({
@@ -62,7 +59,6 @@ export interface BundleSource {
   readonly envelope: unknown;
   readonly evidenceSha256: string;
   readonly sealSignature: Uint8Array;
-  readonly requirement: EvidenceBundle['requirement'];
   readonly chain: EvidenceBundle['chain'];
   readonly publicKeys: readonly StoredKey[];
   readonly anchor: EvidenceBundle['anchor'];
@@ -77,7 +73,6 @@ export function buildBundle(source: BundleSource): EvidenceBundle {
     envelope: source.envelope,
     evidenceSha256: source.evidenceSha256,
     sealSignature: toBase64Url(source.sealSignature),
-    requirement: source.requirement,
     chain: source.chain,
     publicKeys: source.publicKeys,
     anchor: source.anchor,
@@ -105,10 +100,19 @@ function sealKeyId(envelope: unknown): string | null {
 }
 
 /**
+ * What the verifier pins, obtained out of band. The template minimum is part of
+ * it: a bundle must not choose its own requirement any more than its own keys.
+ */
+export interface BundleTrust {
+  readonly keys: readonly StoredKey[];
+  readonly requirement: Requirement;
+}
+
+/**
  * Verifies a bundle with no platform access. Never throws for bad input: a
  * malformed bundle is `invalid` with the finding `BUNDLE_INVALID`.
  *
- * Trust comes from the caller, never from the bundle. `trustedKeys` is the
+ * Trust comes from the caller, never from the bundle. `trust.keys` is the
  * key set the verifier pins (for example a JWKS shipped with it or taken from
  * the tenant). The envelope's key id must be in it, and key status and
  * compromise time are read from it. The bundle's own `publicKeys` and `anchor`
@@ -117,7 +121,7 @@ function sealKeyId(envelope: unknown): string | null {
  */
 export function verifyBundle(
   bundle: unknown,
-  trustedKeys: readonly StoredKey[],
+  trust: BundleTrust,
   verifiedAt: string,
 ): VerificationResult {
   const parsed = bundleSchema.safeParse(bundle);
@@ -134,14 +138,14 @@ export function verifyBundle(
   if (signature === null) return invalidBundle('sealSignature is not strict base64url', verifiedAt);
 
   const kid = sealKeyId(data.envelope);
-  const trusted = trustedKeys.find((key) => key.kid === kid);
+  const trusted = trust.keys.find((key) => key.kid === kid);
   const input: VerifyInput = {
     statement: data.statement,
     statementSha256: data.statementSha256,
     envelope: data.envelope,
     evidenceSha256: data.evidenceSha256,
     sealSignature: signature,
-    requirement: data.requirement,
+    requirement: trust.requirement,
     lifecycle: { revokedAt: null, supersededBySignatureId: null },
     columns: { status: 'skipped' },
     key: { status: 'ok', value: trusted ?? null },

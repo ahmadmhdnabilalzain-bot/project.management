@@ -73,13 +73,13 @@ column HMACs, the stored snapshot, the attachments and the rendition).
 
 ```sh
 pnpm --filter @pm/signature-core build
-node packages/signature-core/dist/cli.js evidence-bundle.json --trusted-keys trusted-keys.json
+node packages/signature-core/dist/cli.js evidence-bundle.json --trust trust.json
 # exit 0 valid, 1 not valid, 2 usage
 ```
 
 It proves integrity and the seal against a **pinned trusted key set** that the verifier obtains out of
-band (`--trusted-keys`, a JSON array of `{ kid, publicKey, status, compromisedAt }`). Keys, key status
-and the anchor verdict inside the bundle are claims by whoever made it, so they are ignored: a bundle
+band (`--trust`, JSON `{ keys: [{ kid, publicKey, status, compromisedAt }], requirement: { levelMin, acrMin } }`, where the requirement is the template minimum the verifier demands). Keys, key status,
+the requirement and the anchor verdict are claims by whoever made it, so they are ignored: a bundle
 forged with its own key fails as `KEY_UNKNOWN` or `SEAL_INVALID`, and the anchor step is reported as
 skipped. A signature under a compromised key is therefore never `valid` offline: its sealed
 time could be backdated, and only the audit anchor can confirm it. It does not prove live revocation (`LIVE_STATUS_NOT_CHECKED`). The bundle holds the statement

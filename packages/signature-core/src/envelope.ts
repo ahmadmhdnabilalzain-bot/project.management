@@ -133,6 +133,15 @@ export type ChannelFields = z.infer<typeof channelFieldsSchema>;
  * The raw user-agent, IP and install id never appear here; they are covered by `columnsHmac`.
  */
 export function hashChannelFields(fields: ChannelFields): string {
-  const parsed = channelFieldsSchema.parse(fields);
-  return toHex(sha256(canonicalBytes(parsed)));
+  const parsed = channelFieldsSchema.safeParse(fields);
+  if (!parsed.success) {
+    const issues = parsed.error.issues.map(
+      (issue) => `${issue.path.join('.') || '$'}: ${issue.message}`,
+    );
+    throw new SignatureCoreError(
+      'ENVELOPE_INVALID',
+      `channel fields are invalid: ${issues.join('; ')}`,
+    );
+  }
+  return toHex(sha256(canonicalBytes(parsed.data)));
 }

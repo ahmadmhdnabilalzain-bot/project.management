@@ -141,6 +141,8 @@ describe('envelope', () => {
     expect(hashChannelFields(fields)).not.toBe(
       hashChannelFields({ ...fields, appVersion: '2.1.1' }),
     );
-    expect(() => hashChannelFields({ ...fields, userAgent: 'raw' } as never)).toThrow();
+    const refused = (): string => hashChannelFields({ ...fields, userAgent: 'raw' } as never);
+    expect(refused).toThrow(SignatureCoreError);
+    expect(refused).toThrow(/channel fields are invalid/);
   });
 });
