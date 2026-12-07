@@ -1,0 +1,89 @@
+import { findContractViolations, type EventContract } from '@pm/contracts';
+import { EVENT_ERROR_CODES, EventError } from '../errors.js';
+
+/**
+ * Table classes of ADR-0005 that an event can be about. CON (commercial, contract
+ * scoped) is the one that restricts who may consume: its records are visible only to
+ * the parties of one contract (ADR-0005 Amendment 4, rule R9).
+ */
+export type EventScopeClass = 'TEN' | 'WSH' | 'GRT' | 'PRV' | 'CON';
+
+/**
+ * What a consumer declares about contract-scoped (CON) events.
+ * - `project`: the consumer may not subscribe to CON events.
+ * - `contract_party`: the consumer may subscribe to CON events.
+ *
+ * **Today this is only a start-up subscription guard.** No party binding and no
+ * `runAs` party exist yet, so declaring `contract_party` does not make a handler read
+ * through `contract_party` membership. Follow-up, in the slice that adds the first CON
+ * consumer: a consumer of CON-class events binds a party and runs as it before reading
+ * (ADR-0005 R9).
+ */
+export type ConsumerScope = 'project' | 'contract_party';
+
+/**
+ * The class of the record each event type is about. Every registered event type must
+ * be listed: `event-scope.test.ts` fails when a contract is added without an entry,
+ * and a consumer that subscribes to an unlisted type is refused at start-up, so a new
+ * event can never reach a consumer by accident (fail closed).
+ *
+ * Events about CON records carry ids and status only (R9), so the payload leaks no
+ * amount, but the existence and timing of the event still tells a reader that a
+ * contract record changed. Only `contract_party` consumers may subscribe to them.
+ */
+export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
+  'workflow.closed.v1': 'WSH',
+};
+
+/**
+ * Refuses to publish a CON-class event whose contract can carry money. R9: events
+ * about CON records carry ids and status only. The contract rules already ban money
+ * on every contract; this checks it again by class, so a CON event is refused even if
+ * that rule is ever relaxed. Throws `EVENT_CONTRACT_INVALID` before any database work.
+ */
+export function assertConEventCarriesNoMoney(
+  contract: EventContract,
+  scopes: Readonly<Record<string, EventScopeClass>> = EVENT_SCOPE_CLASSES,
+): void {
+  if (scopes[contract.type] !== 'CON') {
+    return;
+  }
+  const money = findContractViolations(contract).filter(
+    (violation) => violation.rule === 'money-field',
+  );
+  if (money.length > 0) {
+    throw new EventError(EVENT_ERROR_CODES.eventContractInvalid, {
+      cause: new Error(
+        `CON event "${contract.type}" carries a money field: ${money.map((violation) => violation.path).join(', ')}`,
+      ),
+    });
+  }
+}
+
+/**
+ * Refuses a consumer that subscribes to a CON event without declaring itself
+ * `contract_party`, or to an event type with no declared class. A programming error,
+ * so it throws at start-up (ADR-0013 D4).
+ */
+export function assertScopeAllowsSubscriptions(
+  consumerName: string,
+  scope: ConsumerScope,
+  subscribes: readonly string[],
+  scopes: Readonly<Record<string, EventScopeClass>> = EVENT_SCOPE_CLASSES,
+): void {
+  for (const eventType of subscribes) {
+    const eventClass = scopes[eventType];
+    if (eventClass === undefined) {
+      throw new Error(
+        `Consumer "${consumerName}" subscribes to "${eventType}", which has no declared scope class. ` +
+          'Add it to EVENT_SCOPE_CLASSES.',
+      );
+    }
+    if (eventClass === 'CON' && scope !== 'contract_party') {
+      throw new Error(
+        `Consumer "${consumerName}" subscribes to "${eventType}", an event about contract-scoped (CON) ` +
+          'records, but is not declared scope "contract_party" (ADR-0005 R9).',
+      );
+    }
+  }
+}
