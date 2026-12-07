@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-07, 23:30 UTC. Written for a **new leader on a different Claude account** (L-056). The old leading session (`session_01VEtrwmMHAftPqPrYpHp3np`) opens no new sub-sessions. Its running workers finish their current PRs and stop. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-057), `docs/design/RULINGS.md` (§1 to §10), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
+**Last updated:** 2026-12-07, 23:30 UTC. Written for a **new leader on a different Claude account** (L-056). The old leading session (`session_01VEtrwmMHAftPqPrYpHp3np`) opens no new sub-sessions. Its running workers finish their current PRs and stop. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-057), `docs/design/RULINGS.md` (§1 to §11), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
