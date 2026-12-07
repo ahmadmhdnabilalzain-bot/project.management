@@ -2,7 +2,6 @@ import { fileURLToPath } from 'node:url';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import {
   GenericContainer,
@@ -15,6 +14,7 @@ import { createPool } from '../src/platform/database/create-pool.js';
 import { Database } from '../src/platform/database/database.js';
 import { projects, tenants } from '../src/platform/database/schema/index.js';
 import { POSTGRES_IMAGE } from './support/postgres-image.js';
+import { applyAllMigrations } from './support/apply-migrations.js';
 
 /**
  * Row-level security must keep holding when the runtime connects through
@@ -37,7 +37,6 @@ const PGBOUNCER_IMAGE =
 const ROLES_SCRIPT = fileURLToPath(
   new URL('../../../infra/docker/postgres/init/01-roles.sql', import.meta.url),
 );
-const MIGRATIONS_FOLDER = fileURLToPath(new URL('../drizzle', import.meta.url));
 
 const POSTGRES_ALIAS = 'postgres';
 const POOLER_PORT = 6432;
@@ -115,7 +114,7 @@ beforeAll(async () => {
     connectionString: direct('pm_migrator', 'pm_migrator_dev'),
     max: FIXTURE_POOL_MAX,
   });
-  await migrate(drizzle(ownerPool), { migrationsFolder: MIGRATIONS_FOLDER });
+  await applyAllMigrations(ownerPool);
   adminPool = new pg.Pool({ connectionString: postgres.getConnectionUri(), max: FIXTURE_POOL_MAX });
   const admin = drizzle(adminPool);
   await admin.insert(tenants).values([
