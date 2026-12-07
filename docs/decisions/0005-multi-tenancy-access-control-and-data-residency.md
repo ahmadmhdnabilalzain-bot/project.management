@@ -384,7 +384,7 @@ Follow-ups for the spec-edit pass: spec 05 Q-T12 records this decision.
 
 ### Amendment 4: party classes and types, appointments and contract-scoped visibility (class `CON`) (2026-12-07)
 
-This amendment records the v2 party model (ledger L-038, spec 01 sections 3.4.5, 4.2, 4.6 and 5.5, `docs/product/PARTIES.md`). It changes no earlier text. It extends Amendment 2: the table classes TEN, WSH, GRT and PRV gain a fifth class, `CON`. (The brief asked for "Amendment 2", but Amendments 2 and 3 already exist, so this one is numbered 4.)
+This amendment records the v2 party model (ledger L-038, spec 01 sections 3.7, 4.2, 4.6 and 5.5, `docs/product/PARTIES.md`). It changes no earlier text. It extends Amendment 2: the table classes TEN, WSH, GRT and PRV gain a fifth class, `CON`. (The brief asked for "Amendment 2", but Amendments 2 and 3 already exist, so this one is numbered 4.)
 
 #### Context
 
@@ -392,7 +392,9 @@ The decision above names five party types. A UAE project has many more: a projec
 
 #### Decision
 
-**1. Class, type and tier.** Keep the five ids as **party classes** and add `verifier`, `financier`, `authority` and `operator`. A class carries the permission ceiling (spec 01 section 3.4.1). A **party type** belongs to exactly one class, inherits its ceiling and may only narrow it. Each type also has one of four **tiers** from the owner's permission hierarchy (L-040): `ownership`, `consultancy`, `execution`, `verification`. The tier is derived from the type and is a dashboard and reporting attribute. It grants nothing. **PMC and PQS are in the ownership tier and the `developer` class (L-040):** they act for the client and approve budgets, IPCs, variations and milestones under its delegated authority, which a `consultant` ceiling (reviewer powers) would not allow. They inherit the client ceiling, narrowed per type, and the delegation record on their `contract_party` role (`delegation_ref`, `approval_limit_minor`) bounds what they approve. The client keeps final approval where the contract says so, as an approval step addressed to its own participant. The cost is that the `developer` ceiling gains `submittal:review` and `submittal:reject`. Authorities are **record-only** (L-040): the main contractor uploads and maintains their records and nobody from an authority is invited. The escrow bank is record-only by default (owner to confirm). The type is stored on `participant.party_type`, and `participant.party_class` is derived from it. Specialisms and authority kinds are attributes. The old ids `consultant`, `contractor` and `subcontractor` migrate to the default types `lead_consultant`, `main_contractor` and `domestic_subcontractor`. This changes the sentence "participants with a party type (developer, consultant, contractor, subcontractor, supplier)" in the Decision above to "with a party type that belongs to a party class".
+**1. Class, type and tier.** Keep the five ids as **party classes** and add `verifier`, `financier`, `authority` and `operator`. A class carries the permission ceiling (spec 01 section 3.4.1). A **party type** belongs to exactly one class, inherits its ceiling and may only narrow it. Each type also has one of four **tiers** from the owner's permission hierarchy (L-040): `ownership`, `consultancy`, `execution`, `verification`. The tier is derived from the type and is a dashboard and reporting attribute. It grants nothing. **PMC and PQS are in the ownership tier and the `developer` class (L-040):** they act for the client and approve budgets, IPCs, variations and milestones under its delegated authority, which a `consultant` ceiling (reviewer powers) would not allow. They inherit the client ceiling, narrowed per type, and the delegation record in the CON table `contract_party_authority` (`delegation_ref`, `approval_limit_minor`) bounds what they approve. The client keeps final approval where the contract says so, as an approval step addressed to its own participant. The cost is that the `developer` ceiling gains `submittal:review` and `submittal:reject`. Authorities are **record-only** (L-040): the main contractor uploads and maintains their records and nobody from an authority is invited. The escrow bank is record-only by default (owner to confirm). **`fm_operator` is record-only too (L-042):** the product covers start to handover only, so the FM operator is at most a recipient of handover documents (O&M manuals, as-builts, training records), with no login and no facility-management features.
+
+**1a. Who can host (L-043).** Only a participant of class `developer` or `consultant` can host a project: the project owner, or a consultant including a PMC. Every other party is a guest. This narrows the sentence in the Decision above that a host is usually the main contractor or the developer: a contractor-class organisation no longer hosts. The type is stored on `participant.party_type`, and `participant.party_class` is derived from it. Specialisms and authority kinds are attributes. The old ids `consultant`, `contractor` and `subcontractor` migrate to the default types `lead_consultant`, `main_contractor` and `domestic_subcontractor`. This changes the sentence "participants with a party type (developer, consultant, contractor, subcontractor, supplier)" in the Decision above to "with a party type that belongs to a party class".
 
 **2. Appointment.** The type lives on `participant` (per project), never on the organisation alone. An organisation may hold several participants on one project. `participant` gains `appointed_by_participant_id`, `nominated_by_participant_id` and `contracted_by_participant_id`, an `access_mode` (`user` or `record_only`) and an appointment end. A nominated subcontractor is nominated by the client and contracted by the main contractor. Spec 01 section 5.5 defines the lifecycle. This reconciles spec 01 R-22 (unique per project on organisation and type, not on organisation alone).
 
@@ -407,6 +409,7 @@ The decision above names five party types. A UAE project has many more: a projec
 A contract has **exactly two contracting participants** (`employer` and `contractor`) and zero or more roles (`engineer`, `pmc`, `pqs`, `administrator`). A user sees a record of the contract only if their participant has a `contract_party` row on it **and** the policy service allows the action. There is no administrator bypass. Upstream parties do not see downstream terms.
 
 ```sql
+-- Membership: access metadata, no amounts. Class WSH in effect.
 CREATE TABLE contract_party (
   tenant_id      uuid NOT NULL,
   project_id     uuid NOT NULL,
@@ -414,8 +417,6 @@ CREATE TABLE contract_party (
   participant_id uuid NOT NULL,
   role           text NOT NULL CHECK (role IN
                    ('employer', 'contractor', 'engineer', 'pmc', 'pqs', 'administrator')),
-  delegation_ref      uuid,    -- the client's delegation record, for the pmc and pqs roles
-  approval_limit_minor bigint, -- amount up to which the role approves, null when not limited
   PRIMARY KEY (tenant_id, contract_id, participant_id, role)
 );
 CREATE INDEX contract_party_participant_idx
@@ -426,7 +427,21 @@ CREATE UNIQUE INDEX contract_party_contracting_uq
 -- pm_app holds SELECT only. INSERT, UPDATE and DELETE are not granted.
 -- A deferred constraint trigger fails the commit if a contract has no employer row or no contractor row.
 
--- CON table, for example an IPC:
+-- Delegation and approval limits carry money, so they are a CON table (never on contract_party).
+CREATE TABLE contract_party_authority (
+  tenant_id            uuid NOT NULL,
+  project_id           uuid NOT NULL,
+  contract_id          uuid NOT NULL,
+  participant_id       uuid NOT NULL,
+  role                 text NOT NULL CHECK (role IN ('pmc', 'pqs')),
+  delegation_ref       uuid,
+  approval_limit_minor bigint,
+  PRIMARY KEY (tenant_id, contract_id, participant_id, role)
+);
+-- Class CON: the same contract_isolation policy as below, USING and WITH CHECK.
+
+-- CON table, for example an IPC. USING and WITH CHECK both test contract membership,
+-- so nobody can insert onto, or move a row onto, a contract their participant is not on.
 CREATE POLICY contract_isolation ON ipc
   AS RESTRICTIVE FOR ALL
   USING (
@@ -441,6 +456,11 @@ CREATE POLICY contract_isolation ON ipc
   WITH CHECK (
         tenant_id  = nullif(current_setting('app.tenant_id',  true), '')::uuid
     AND project_id = nullif(current_setting('app.project_id', true), '')::uuid
+    AND EXISTS (
+          SELECT 1 FROM contract_party c
+           WHERE c.tenant_id      = ipc.tenant_id
+             AND c.contract_id    = ipc.contract_id
+             AND c.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid)
   );
 
 CREATE INDEX ipc_contract_idx ON ipc (tenant_id, contract_id);
@@ -451,48 +471,102 @@ CREATE FUNCTION add_contract_party(p_contract_id uuid, p_participant_id uuid, p_
   SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE
-  v_tenant_id  uuid := nullif(current_setting('app.tenant_id',  true), '')::uuid;
-  v_project_id uuid := nullif(current_setting('app.project_id', true), '')::uuid;
+  v_tenant_id   uuid := nullif(current_setting('app.tenant_id',      true), '')::uuid;
+  v_project_id  uuid := nullif(current_setting('app.project_id',     true), '')::uuid;
+  v_caller      uuid := nullif(current_setting('app.participant_id', true), '')::uuid;
+  v_kind        text;
+  v_creator     uuid;
+  v_created_xid xid8;
+  v_is_party    boolean;
+  v_is_contractor_side boolean;
+  v_is_creator  boolean;
 BEGIN
-  IF v_tenant_id IS NULL OR v_project_id IS NULL THEN
-    RAISE EXCEPTION 'tenant and project context is required';
+  IF v_tenant_id IS NULL OR v_project_id IS NULL OR v_caller IS NULL THEN
+    RAISE EXCEPTION 'tenant, project and participant context is required';
   END IF;
-  -- The caller must already be a contracting party of this contract, or the contract is new
-  -- and has no rows yet. The function also checks that the participant belongs to this project.
+  -- Fixed set of roles, never taken from free input.
+  IF p_role IS NULL OR p_role NOT IN ('employer', 'contractor', 'engineer', 'pmc', 'pqs', 'administrator') THEN
+    RAISE EXCEPTION 'invalid contract role';
+  END IF;
+  -- 1. The contract exists in this tenant and project.
+  SELECT c.kind, c.created_by_participant_id, c.created_xid
+    INTO v_kind, v_creator, v_created_xid
+    FROM public.contract c
+   WHERE c.id = p_contract_id AND c.tenant_id = v_tenant_id AND c.project_id = v_project_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'contract not found';
+  END IF;
+  -- 2. The target participant belongs to the same project and tenant.
+  PERFORM 1 FROM public.participant pt
+   WHERE pt.id = p_participant_id AND pt.tenant_id = v_tenant_id AND pt.project_id = v_project_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'participant not in project';
+  END IF;
+  -- 3. The caller already holds employer or contractor on this contract, or created the contract
+  --    in this transaction (a new contract has no rows yet).
+  v_is_party := EXISTS (SELECT 1 FROM public.contract_party cp
+                         WHERE cp.tenant_id = v_tenant_id AND cp.contract_id = p_contract_id
+                           AND cp.participant_id = v_caller AND cp.role IN ('employer', 'contractor'));
+  v_is_contractor_side := EXISTS (SELECT 1 FROM public.contract_party cp
+                         WHERE cp.tenant_id = v_tenant_id AND cp.contract_id = p_contract_id
+                           AND cp.participant_id = v_caller AND cp.role = 'contractor');
+  v_is_creator := (v_creator = v_caller AND v_created_xid = pg_current_xact_id());
+  IF NOT (v_is_party OR v_is_creator) THEN
+    RAISE EXCEPTION 'caller is not a party to the contract';
+  END IF;
+  -- 4. Only a contractor-side caller adds parties to a subcontract.
+  IF v_kind = 'subcontract' AND NOT (v_is_contractor_side OR v_is_creator) THEN
+    RAISE EXCEPTION 'only the contractor side may add parties to a subcontract';
+  END IF;
+  -- 5. The two contracting roles are set only by the creator, in the creating transaction.
+  IF p_role IN ('employer', 'contractor') AND NOT v_is_creator THEN
+    RAISE EXCEPTION 'contracting roles are fixed when the contract is created';
+  END IF;
   INSERT INTO public.contract_party (tenant_id, project_id, contract_id, participant_id, role)
   VALUES (v_tenant_id, v_project_id, p_contract_id, p_participant_id, p_role);
+  -- 6. The audit row is written here, in the same transaction.
+  PERFORM public.audit_append('contract_party.added', 'contract', p_contract_id,
+            jsonb_build_object('participant_id', p_participant_id, 'role', p_role, 'by', v_caller));
 END
 $$;
 REVOKE ALL ON FUNCTION add_contract_party(uuid, uuid, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION add_contract_party(uuid, uuid, text) TO pm_app;
+-- remove_contract_party(p_contract_id, p_participant_id, p_role) has the same context,
+-- contract, project, caller and contractor-side checks, refuses to remove the last
+-- employer or contractor row, writes 'contract_party.removed' to the audit log, pins
+-- search_path = pg_catalog, pg_temp, and grants EXECUTE to pm_app only.
 ```
 
-- The membership table is class WSH in effect (it is access metadata), so a participant can read the contract rows it needs for its own policy. It lists participants and roles, never amounts.
-- Writes go through `SECURITY DEFINER` functions with `search_path = pg_catalog, pg_temp`, `EXECUTE` revoked from `PUBLIC`, the transaction's tenant and project (no tenant argument), a check that the participant belongs to the project, and an audit event in the same transaction. A removal function mirrors it. Ending an appointment removes its roles in the same transaction.
+- The membership table is class WSH in effect (it is access metadata), so a participant can read the contract rows it needs for its own policy. It lists participants and roles, never amounts or limits (those are in the CON table `contract_party_authority`). A participant can therefore see which contracts exist and who is on them. We accept that: the existence of a subcontract is site information and its amounts stay hidden.
+- Writes go only through `add_contract_party` and `remove_contract_party`. Each has `search_path = pg_catalog, pg_temp`, `EXECUTE` revoked from `PUBLIC` and granted to `pm_app` only, no tenant argument, and the checks in the body above: the contract exists in this tenant and project, the target participant belongs to the project, the caller already holds `employer` or `contractor` on the contract (or created it in this transaction), a fixed role set, only the contractor side adds parties to a subcontract, and the audit row is written inside the function. Without these checks a consultant could add its own participant as `pqs` on a domestic subcontract and read the price, or pre-claim `employer` on an unknown contract. Ending an appointment removes its roles in the same transaction.
 - The policy compares `uuid` values with plain equality, which is leakproof (Amendment 2). The semi-join uses `contract_party_participant_idx`.
 - Foreign keys from CON tables to `contract_party` and to the contract are composite and include `tenant_id`, as Amendment 2 requires.
 - If a CON list query misses its performance budget, the table moves to GRT with its reason recorded in the registry. The performance gate of Amendment 2 applies to CON tables too.
 
 **4a. Commercial values follow the contract, site status follows the project (L-039).** CON rows hold prices, rates, contract sums, certified amounts, priced variations and anything from which a margin can be derived, so the consultants, the PMC, the cost consultant and the client never see subcontract, supplier or manpower-agency values. **Derived data obeys the same class:** a dashboard total, cost report, earned-value or S-curve widget, export, search snippet, notification or audit view computed over CON rows includes only contracts the viewer is a party to. Aggregates are built from rows already filtered by the CON policy, or are computed per contract and then filtered, never from a pre-aggregated cross-contract table. Site status (delays, progress, manpower on site, NCRs, WIRs, HSE events, snags) stays WSH and is visible up the chain under normal permissions, and a delay attributed to a subcontractor notifies the consultants and the client.
 
-**4b. The split pattern.** A record that holds time and money is **two rows written in one transaction**: a **WSH row** with the time, impact, cause, evidence and status and **no amount, rate or margin-derivable column**, and a **CON row** with the cost and `contract_id`, linked by id. The fitness test fails if a WSH table has a money column (any `*_minor` column or `currency`). Record types that use it: spec 03 `delay_event`, spec 05 EoT claims, variations and back-charges, spec 06 labour costs. A consultant reads the WSH row and gets `404` for the CON row.
+**4b. The split pattern.** A record that holds time and money is **two rows written in one transaction**: a **WSH row** with the time, impact, cause, evidence and status and **no amount, rate or margin-derivable column**, and a **CON row** with the cost and `contract_id`, linked by id. The fitness test fails if a WSH table has a money column (any `*_minor` column or `currency`). Record types that use it: spec 03 `delay_event`, spec 05 EoT claims, variations and back-charges, **spec 04 NCRs** (the NCR is WSH, its cost estimate and back-charge amount are CON, which closes the leak through `ncr:view_cost`; that permission is removed from the `consultant` class and is contract-scoped for the others), spec 06 labour costs. **A WSH row never carries the id of its CON cost row to a viewer who cannot see that row**: it shows `null` or a bare `has_cost` flag. Progress weights (W03, the S-curve) come from WSH baseline data, never from CON contract values.
+
+**4c. Constraint on other ADRs.** Search, exports, notification payloads and scheduled reports (ADR-0016 and ADR-0017 paths) carry `contract_id` on every commercial row and filter CON through the policy service. A snippet, payload or file built from CON rows without that filter is a defect. A consultant reads the WSH row and gets `404` for the CON row.
 
 **5. Where the data lives.** Contract records belong to the **project's host tenant**, so they are tenant-scoped like every other row. Each organisation's own books (payroll, accounting, tax, margins; specs 06 and 07) live in that organisation's **own tenant**, or as PRV rows owned by its organisation when it has none. The two sides meet through exports and projections, the pattern of Amendment 3 (partner statement). **No database read joins a party's own tenant to the host tenant** (Amendment 1).
 
 **6. Exceptions, marked for the owner.**
 
-- **Nominated subcontractor (proposed, owner to confirm).** The client sees the nomination, the NSC contract sum, the amounts certified for the NSC inside the main contractor's IPC and the evidence-of-payment status, but not the full main contractor to NSC account. This is implemented as a projection row (class WSH or a CON row on the main contract), never as a role on the subcontract. **UNVERIFIED:** the FIDIC 1999 Red Book clause 5 position (5.3 payments and 5.4 evidence of payments). The clause structure is confirmed, the wording was not read because FIDIC texts are paid.
+- **Nominated subcontractor: hidden by default (L-039), owner question m.** The client, PMC and cost consultant do not see the NSC contract sum or certified amounts, like any other subcontract. A **per-project setting `nsc_client_visibility`, off by default**, stays off until the owner rules. If switched on it exposes through a projection row (a CON row on the main contract, never a role on the subcontract) only the nomination, the NSC contract sum, the amounts certified for the NSC inside the main contractor's IPC and the evidence-of-payment status, never the full main contractor to NSC account. **UNVERIFIED:** the FIDIC 1999 Red Book clause 5 position (5.3 payments and 5.4 evidence of payments). The clause structure is confirmed, the wording was not read because FIDIC texts are paid.
 - **Escrow bank.** In R1 the bank is a record-only participant. When it gets read-only access it sees only the milestone and progress certificates submitted for escrow release, through a projection. **UNVERIFIED:** the article-level duties of Dubai Law No. (8) of 2007 and of the Abu Dhabi escrow law (Law No. 3 of 2015, amended by Law No. 2 of 2025). Counsel confirms them.
 - **Record-only parties** (authorities, the escrow bank, and in R1 testing laboratories and TPI agencies) have no `user`, `project_member` or session rows. Their records are entered by the project team.
 
-**7. Limits we accept.** A host-tenant database operator can read CON rows, as with every other row of the tenant (Amendment 2, section 7). When confidentiality of subcontract prices from the client matters most, the main contractor hosts the project, or a later ADR adds per-contract field encryption. Escrow and NSC visibility need the owner's confirmation.
+**7. Limits we accept.** A host-tenant database operator can read CON rows, as with every other row of the tenant (Amendment 2, section 7). Because only a `developer` or `consultant` class party can host (item 1a), the host's operators are on the client or consultant side, and subcontract prices sit in their tenant. The policy hides them from the client's and consultants' users, but not from the database operator. If that is unacceptable, a later ADR adds per-contract field encryption with keys held by the contract parties. Escrow and NSC visibility need the owner's confirmation.
 
 **8. Migration and test obligations.**
 
 - A migration that creates a CON table declares the class in the registry, adds `contract_id NOT NULL`, the restrictive policy and the index `(tenant_id, contract_id)`, and grants the minimum rights to `pm_app`. Existing tables follow expand and contract: add `contract_id` nullable, backfill, then `NOT NULL`, then the policy.
 - The `participant` migration adds `party_type` nullable, backfills the default type from the old column, then makes it `NOT NULL`. `party_class` is a generated column. The unique key changes to `(project_id, organisation_id, party_type, specialism, authority_kind)` with nulls treated as equal.
-- The fitness test adds: every CON table has `contract_id`, the restrictive policy references `app.participant_id` and `contract_party`, no policy contains `OR`, and `pm_app` has no write grant on `contract_party`.
+- The fitness test adds: every CON table has `contract_id`; the restrictive policy references `app.participant_id` and `contract_party` in **both** `USING` and `WITH CHECK`; no policy contains `OR`; `pm_app` has no write grant on `contract_party` or `contract_party_authority`; no WSH table has a money column (`*_minor`, `currency`); and `add_contract_party` and `remove_contract_party` are on the `SECURITY DEFINER` allow-list with their reasons.
+- **Mutation tests** for the two functions: remove each check in turn (contract exists, participant in project, caller is a party or creator, role set, contractor side only, creator-only contracting roles, audit row) and prove a test fails. Include the attack cases: a consultant adds its own participant as `pqs` on a domestic subcontract (rejected); a caller pre-claims `employer` on a random uuid (rejected).
 - **Aggregate and split tests:** seed a priced domestic subcontract and prove that no dashboard, cost report, earned-value widget, export, search result, notification or audit view for a consultant, PMC, cost consultant or client user contains the price, a sum including it or a count of its priced lines (AC-73). Prove that a WSH table has no money column (the fitness test above) and that a delay attributed to a subcontractor notifies the consultants and the client without any amount (AC-74, AC-75).
+- **Foreign-contract writes:** the matrix asserts that an `INSERT` onto, and an `UPDATE` that moves a row onto, a contract the participant is not on both fail (`WITH CHECK`).
 - A **cross-contract matrix** test: three contracts on one project (client to main contractor, main contractor to domestic subcontractor, client to cost consultant), each participant tries select, insert, update and delete on each, and the expected rows and errors (`404`, `422`, `403`) are asserted. A pooling test runs it under PgBouncer transaction pooling with one server connection. A test proves that a tenant administrator who is not on a contract cannot read it.
 
 #### Consequences
