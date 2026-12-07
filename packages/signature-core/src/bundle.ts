@@ -107,8 +107,19 @@ function sealKeyId(envelope: unknown): string | null {
 /**
  * Verifies a bundle with no platform access. Never throws for bad input: a
  * malformed bundle is `invalid` with the finding `BUNDLE_INVALID`.
+ *
+ * Trust comes from the caller, never from the bundle. `trustedKeys` is the
+ * key set the verifier pins (for example a JWKS shipped with it or taken from
+ * the tenant). The envelope's key id must be in it, and key status and
+ * compromise time are read from it. The bundle's own `publicKeys` and `anchor`
+ * are attacker-controllable claims: they are ignored, and the anchor step is
+ * reported as skipped because an offline verifier cannot check it.
  */
-export function verifyBundle(bundle: unknown, verifiedAt: string): VerificationResult {
+export function verifyBundle(
+  bundle: unknown,
+  trustedKeys: readonly StoredKey[],
+  verifiedAt: string,
+): VerificationResult {
   const parsed = bundleSchema.safeParse(bundle);
   if (!parsed.success) {
     return invalidBundle(
@@ -123,7 +134,7 @@ export function verifyBundle(bundle: unknown, verifiedAt: string): VerificationR
   if (signature === null) return invalidBundle('sealSignature is not strict base64url', verifiedAt);
 
   const kid = sealKeyId(data.envelope);
-  const stored = data.publicKeys.find((key) => key.kid === kid);
+  const trusted = trustedKeys.find((key) => key.kid === kid);
   const input: VerifyInput = {
     statement: data.statement,
     statementSha256: data.statementSha256,
@@ -133,15 +144,11 @@ export function verifyBundle(bundle: unknown, verifiedAt: string): VerificationR
     requirement: data.requirement,
     lifecycle: { revokedAt: null, supersededBySignatureId: null },
     columns: { status: 'skipped' },
-    key: { status: 'ok', value: stored ?? null },
+    key: { status: 'ok', value: trusted ?? null },
     chain: { status: 'ok', value: data.chain },
     subjectSnapshot: { status: 'skipped' },
     attachments: { status: 'skipped' },
-    // The anchor only counts for this evidence: a verdict about another hash is a mismatch.
-    anchor: {
-      status: 'ok',
-      value: data.anchor.evidenceSha256 === data.evidenceSha256 ? data.anchor.verdict : 'mismatch',
-    },
+    anchor: { status: 'skipped' },
     rendition: { status: 'skipped' },
     verifiedAt,
   };

@@ -9,26 +9,43 @@ the audit writer and the real key port.
 
 ## What it provides
 
-| Area | Exports | Design section |
-| --- | --- | --- |
-| JSON canonicalisation | `canonicalize`, `canonicalBytes` (RFC 8785 JCS, written here, see `src/canonical.ts` for why) | 4.1 |
-| Statement | `buildStatement`, `parseStatement`, `safeParseStatement`, `canonicalStatementBytes`, `hashStatement` | 4.1, 9.4 |
-| Intent texts (EN and AR) | `INTENT_TEXTS`, `latestIntentText`, `findIntentText` | 4.3 |
-| Evidence envelope | `buildEnvelope`, `parseEnvelope`, `hashEnvelope`, `evidenceDigest`, `hashChannelFields` | 5.2 |
-| Seal | `sealEnvelope`, `checkSeal`, `sealMessage`, `SealKeyPort` | 5.2 |
-| Verifier | `verifySignature` and its input and result types | 5.4 |
-| Offline bundle | `buildBundle`, `verifyBundle`, and the `pm-verify-bundle` command | 5.4 |
+| Area                     | Exports                                                                                              | Design section |
+| ------------------------ | ---------------------------------------------------------------------------------------------------- | -------------- |
+| JSON canonicalisation    | `canonicalize`, `canonicalBytes` (RFC 8785 JCS, written here, see `src/canonical.ts` for why)        | 4.1            |
+| Statement                | `buildStatement`, `parseStatement`, `safeParseStatement`, `canonicalStatementBytes`, `hashStatement` | 4.1, 9.4       |
+| Intent texts (EN and AR) | `INTENT_TEXTS`, `latestIntentText`, `findIntentText`                                                 | 4.3            |
+| Evidence envelope        | `buildEnvelope`, `parseEnvelope`, `hashEnvelope`, `evidenceDigest`, `hashChannelFields`              | 5.2            |
+| Seal                     | `sealEnvelope`, `checkSeal`, `sealMessage`, `SealKeyPort`                                            | 5.2            |
+| Verifier                 | `verifySignature` and its input and result types                                                     | 5.4            |
+| Offline bundle           | `buildBundle`, `verifyBundle`, and the `pm-verify-bundle` command                                    | 5.4            |
 
 ### Build, seal, verify
 
 ```ts
-import { buildStatement, hashStatement, buildEnvelope, sealEnvelope, verifySignature } from '@pm/signature-core';
+import {
+  buildStatement,
+  hashStatement,
+  buildEnvelope,
+  sealEnvelope,
+  verifySignature,
+} from '@pm/signature-core';
 
-const statement = buildStatement({ kind: 'signature', /* ids, subject, signer, mark, signedAt */ intent: { code: 'approve_record', localeShown: 'en' } });
-const envelope = buildEnvelope({ statementSha256: hashStatement(statement), /* auth, channelSha256, columnsHmac, prevEvidenceSha256 */ keyId });
+const statement = buildStatement({
+  kind: 'signature',
+  /* ids, subject, signer, mark, signedAt */ intent: { code: 'approve_record', localeShown: 'en' },
+});
+const envelope = buildEnvelope({
+  statementSha256: hashStatement(statement),
+  /* auth, channelSha256, columnsHmac, prevEvidenceSha256 */ keyId,
+});
 const { evidenceSha256, sealSignature } = await sealEnvelope(keyPort, envelope);
 // Store statement, envelope, evidenceSha256 and sealSignature; later:
-const result = verifySignature({ statement, envelope, evidenceSha256, sealSignature, /* lookups */ });
+const result = verifySignature({
+  statement,
+  envelope,
+  evidenceSha256,
+  sealSignature /* lookups */,
+});
 ```
 
 `buildStatement` fills the intent texts from the registry (the client never supplies them), sorts the
@@ -41,12 +58,12 @@ Builders throw `SignatureCoreError` with a stable `code` for programmer errors (
 `verifySignature` takes every database and storage lookup as an input (`Lookup<T>` is `ok`,
 `unavailable` or `skipped`), reports **every** failing finding, and returns a verdict:
 
-| Verdict | Meaning |
-| --- | --- |
-| `valid` | No integrity finding, no revocation, no newer version |
-| `superseded` / `revoked` | Valid evidence whose lifecycle says so (revoked wins) |
-| `invalid` | At least one `integrity` finding |
-| `indeterminate` | No integrity finding, but a lookup was `unavailable` (for example storage down) |
+| Verdict                  | Meaning                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------- |
+| `valid`                  | No integrity finding, no revocation, no newer version                           |
+| `superseded` / `revoked` | Valid evidence whose lifecycle says so (revoked wins)                           |
+| `invalid`                | At least one `integrity` finding                                                |
+| `indeterminate`          | No integrity finding, but a lookup was `unavailable` (for example storage down) |
 
 Finding codes are in `FINDING_CODES`. `ATTACHMENTS_ADDED_AFTER` is `informational` and never makes a
 signature invalid. `skippedSteps` lists steps the caller could not run (an offline bundle skips the
@@ -56,11 +73,15 @@ column HMACs, the stored snapshot, the attachments and the rendition).
 
 ```sh
 pnpm --filter @pm/signature-core build
-node packages/signature-core/dist/cli.js evidence-bundle.json   # exit 0 valid, 1 not valid, 2 usage
+node packages/signature-core/dist/cli.js evidence-bundle.json --trusted-keys trusted-keys.json
+# exit 0 valid, 1 not valid, 2 usage
 ```
 
-It proves integrity and the seal. It does not prove live revocation (`LIVE_STATUS_NOT_CHECKED`), and
-the anchor verdict inside a bundle is the platform's own claim. The bundle holds the statement
+It proves integrity and the seal against a **pinned trusted key set** that the verifier obtains out of
+band (`--trusted-keys`, a JSON array of `{ kid, publicKey, status, compromisedAt }`). Keys, key status
+and the anchor verdict inside the bundle are claims by whoever made it, so they are ignored: a bundle
+forged with its own key fails as `KEY_UNKNOWN` or `SEAL_INVALID`, and the anchor step is reported as
+skipped. It does not prove live revocation (`LIVE_STATUS_NOT_CHECKED`). The bundle holds the statement
 verbatim, including `subject.ref`, so the export endpoint must gate it by the subject record's
 visibility.
 
@@ -102,10 +123,10 @@ pnpm --filter @pm/signature-core build
 
 Where to look when something breaks:
 
-| Symptom | First check |
-| --- | --- |
-| `STATEMENT_HASH_MISMATCH` | Did a stored field change, or did the canonicaliser change? Run `golden.test.ts` |
-| `SEAL_INVALID` with `SIGNATURE_MALFORMED` | The key port returned DER instead of the raw 64-byte form (r then s) |
-| `SEAL_INVALID` with `SIGNATURE_MISMATCH` | Wrong key id, or the port signed without the domain prefix (see `sealMessage`) |
-| `CANONICALIZATION_FAILED` | The error text names the path: `undefined`, a float NaN, a lone surrogate or deep nesting |
-| `intents.test.ts` fails | A text was edited without a new version |
+| Symptom                                   | First check                                                                               |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `STATEMENT_HASH_MISMATCH`                 | Did a stored field change, or did the canonicaliser change? Run `golden.test.ts`          |
+| `SEAL_INVALID` with `SIGNATURE_MALFORMED` | The key port returned DER instead of the raw 64-byte form (r then s)                      |
+| `SEAL_INVALID` with `SIGNATURE_MISMATCH`  | Wrong key id, or the port signed without the domain prefix (see `sealMessage`)            |
+| `CANONICALIZATION_FAILED`                 | The error text names the path: `undefined`, a float NaN, a lone surrogate or deep nesting |
+| `intents.test.ts` fails                   | A text was edited without a new version                                                   |
