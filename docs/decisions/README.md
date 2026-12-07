@@ -14,3 +14,8 @@ context, together with the reasoning and trade-offs behind it (see ADR-0001).
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
 | [0002](0002-agent-orchestration-model.md) | Agent orchestration model | Accepted |
 | [0003](0003-repository-as-single-source-of-project-state.md) | Repository as the single source of project state | Accepted |
+| [0004](0004-technology-stack-modular-monolith.md) | Technology stack: TypeScript modular monolith | Accepted |
+| [0005](0005-multi-tenancy-access-control-and-data-residency.md) | Multi-tenancy, access control and data residency | Accepted |
+| [0006](0006-uae-regulatory-rule-packs.md) | UAE regulatory rules as effective-dated rule packs | Accepted |
+| [0007](0007-universal-attachments-and-document-pipeline.md) | Universal attachments and the document pipeline | Accepted |
+| [0008](0008-ai-assistant-integration-boundary.md) | AI assistant integration boundary | Accepted |

@@ -126,3 +126,107 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Interpretation:** Same as L-002 and L-003: run independent work in parallel and pick the model tier by task complexity.
 - **Enforced in:** `docs/AGENT_PLAYBOOK.md` › Model selection; ADR-0002
 - **Status:** active
+
+### L-014 — 2026-12-07 — Owner's UAE construction blueprint is the product scope
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np`, with attachment `uae-construction-pm-module-blueprint.md` (stored verbatim at `docs/product/source/uae-construction-pm-module-blueprint.md`)
+- **Verbatim:** "these are all things that the app should do."
+- **Interpretation:** Every capability in the 17-section blueprint is in scope for the product, delivered across phases. The blueprint is the baseline requirements source.
+- **Enforced in:** `docs/product/VISION.md`; `docs/product/modules/`; `docs/ROADMAP.md`
+- **Status:** active
+
+### L-015 — 2026-12-07 — Add upgrades beyond the blueprint
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np`
+- **Verbatim:** "also, you can add more stuff to it that would be upgrades."
+- **Interpretation:** The leader may extend the scope with improvements beyond the blueprint. They are tracked as U-NN items in `docs/product/UPGRADES.md`.
+- **Enforced in:** `docs/product/UPGRADES.md`
+- **Status:** active
+
+### L-016 — 2026-12-07 — The only tool a construction site needs; attachments everywhere
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np`
+- **Verbatim:** "basically i want this app to be the only tool that any project construction site will ever need. so all attachments need to be there."
+- **Interpretation:** The product aims to replace every other site tool (spreadsheets, WhatsApp groups, paper forms, separate document control). Every record in every module supports attachments (files, photos, drawings, video, voice notes) with versioning, preview and search.
+- **Enforced in:** `docs/product/VISION.md` › Product principles; ADR-0007
+- **Status:** active
+
+### L-017 — 2026-12-07 — Future Anthropic-powered helper agent
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np`
+- **Verbatim:** "and later will add an api from anthropic so that a helper agent can actually assist in the reading drawings, BOQs,,etc."
+- **Interpretation:** A later phase adds a Claude-based assistant that reads drawings, BOQs and other documents. The architecture prepares for it now: the document pipeline stores text, page images and provenance, and an `ai` module is the only boundary to the model provider.
+- **Enforced in:** ADR-0008; `docs/ROADMAP.md` › AI assistant phase
+- **Status:** active
+
+### L-018 — 2026-12-07 — Plan phases and start sub-sessions
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np`
+- **Verbatim:** "so check the md file, add more upgrades and split the work into phases and start the sub sessions"
+- **Interpretation:** Review the blueprint, add upgrades, re-plan the roadmap into phases and dispatch parallel worker sessions.
+- **Enforced in:** `docs/ROADMAP.md`; `docs/HANDOVER.md` › Active work
+- **Status:** fulfilled
+
+### L-019 — 2026-12-07 — First release targets main contractors
+
+- **Source:** owner's answer to a structured question from the leader ("Which customer type should the first usable release (R1) target?")
+- **Verbatim:** "Main contractors (Recommended)"
+- **Interpretation:** Release 1 workflows were to be designed around main and EPC contractors.
+- **Enforced in:** `docs/product/VISION.md` › Release strategy
+- **Status:** superseded by L-023
+
+### L-020 — 2026-12-07 — Business model is multi-tenant SaaS
+
+- **Source:** owner's answer to a structured question from the leader ("What is the business model?")
+- **Verbatim:** "Multi-tenant SaaS (Recommended)"
+- **Interpretation:** One cloud platform hosted in the UAE and sold by subscription to many companies, with strict per-company data isolation.
+- **Enforced in:** ADR-0005; `docs/product/VISION.md`
+- **Status:** active
+
+### L-021 — 2026-12-07 — Code stays proprietary
+
+- **Source:** owner's answer to a structured question from the leader ("Should the code stay proprietary?")
+- **Verbatim:** "Proprietary (Recommended)"
+- **Interpretation:** No open-source licence. All rights are reserved even while the repo is public (L-008). The README states this.
+- **Enforced in:** `README.md` › Licence
+- **Status:** active
+
+### L-022 — 2026-12-07 — Approval to commit Phase 0 past the faulty plugin hook
+
+- **Source:** owner's answer to a structured question from the leader. A plugin hook regex blocked any command containing a certain keyword, which appeared in the commit message.
+- **Verbatim:** "Yes, commit it (Recommended)"
+- **Interpretation:** A one-time approval to commit Phase 0 with a message that avoids the trigger word. No sensitive files were staged.
+- **Enforced in:** commit `7e3a1e3` (PR #1)
+- **Status:** fulfilled
+
+### L-023 — 2026-12-07 — Developers and consultants are first-class users from release 1
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np` (follow-up to L-019)
+- **Verbatim:** "not only main contractors will use. even developers and consultants can approve, reject and monitor stuff."
+- **Interpretation:** Release 1 serves three parties on the same project: main contractors (who execute and submit), consultants/PMC (who review, approve or reject, and certify) and developers/clients (who approve, monitor and receive dashboards). Approval workflows, permissions and dashboards are designed for all three from the start. Subcontractors join as invited participants.
+- **Enforced in:** `docs/product/VISION.md` › Release strategy; ADR-0005; module specs
+- **Status:** active
+
+### L-024 — 2026-12-07 — Weekly site meetings are in scope
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np`
+- **Verbatim:** "even weekly site meetings need to be included"
+- **Interpretation:** A meetings module covers scheduling, agenda, attendance, minutes (MoM) and action items that link to records (RFIs, NCRs, submittals) and are tracked until closed. Minutes are distributed and acknowledged. It is part of release 1.
+- **Enforced in:** `docs/product/UPGRADES.md`; module spec `docs/product/modules/03-planning-progress-and-meetings.md`
+- **Status:** active
+
+### L-025 — 2026-12-07 — Live site progress report to the government standard
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np`
+- **Verbatim:** "along with a live site progress report as per the governmental standard"
+- **Interpretation:** A continuously updated progress report (physical % complete, S-curves, manpower, photos, milestones, delays) whose output matches the applicable UAE government and authority formats. Examples include consultant-certified progress reports for RERA/DLD escrow in Dubai, and municipality or DMT requirements in Abu Dhabi. The exact standards are to be verified in the field-operations spec, and the owner may supply a template. It is part of release 1.
+- **Enforced in:** module spec `docs/product/modules/03-planning-progress-and-meetings.md`; `docs/product/VISION.md`
+- **Status:** active
+
+### L-026 — 2026-12-07 — Role- and context-based access for everyone on site except labourers
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np`
+- **Verbatim:** "whoever is in the site except labours should have access depending on his role and logical access in terms of what he sees or act on"
+- **Interpretation:** Every site person except labourers is a user: site and project staff of all parties (engineers, foremen, supervisors, QA/QC, HSE, surveyors, storekeepers, timekeepers, document controllers, consultants' inspectors, developer reps). **Actions** are granted by role (RBAC). **Visibility and actionable scope** are narrowed by logical context (ABAC): project membership, organisation, discipline or trade, location (zone, building, floor), record ownership, workflow state and field sensitivity (for example, wages are hidden from site engineers). Labourers are not users: they are managed records (profile, documents, attendance, certifications) and may interact only through kiosk, QR or biometric touchpoints without a login. Least privilege and deny by default.
+- **Enforced in:** ADR-0005; module spec `docs/product/modules/01-platform-core.md` › permissions
+- **Status:** active

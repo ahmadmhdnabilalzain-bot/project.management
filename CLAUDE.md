@@ -7,8 +7,8 @@ Claude account that picks up this project. Read it in full, then follow
 ## Project
 
 - **Repository:** `ahmadmhdnabilalzain-bot/project.management`. It stays public until the build is finished (L-008).
-- **Product:** a project-management product. Business scope is set by the owner (see the handover).
-- **Stack:** not chosen yet. It will be decided by ADR in Phase 2 (`docs/ROADMAP.md`).
+- **Product:** a UAE construction project-management platform, meant to be the only tool a site needs (L-014, L-016). It is multi-tenant SaaS (L-020) shared by developers, consultants, contractors and subcontractors (L-023). Start with `docs/product/VISION.md`.
+- **Stack:** a TypeScript modular monolith (NestJS API, React/Vite web, Expo mobile, PostgreSQL with RLS, Keycloak). See ADR-0004 to ADR-0008 in `docs/decisions/`.
 
 ## Operating rules
 
