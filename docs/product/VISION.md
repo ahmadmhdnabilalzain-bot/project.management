@@ -3,9 +3,10 @@
 ## One line
 
 The single operating system for a UAE construction project. Everyone on the
-project works in it: developer, consultant, main contractor and
-subcontractors. It covers the whole lifecycle from tender to the end of the
-defects liability period, so no site needs another tool (L-016).
+project works in it: the investor (owner and developer), consultants,
+contractors and subcontractors. It covers the project from tender to
+handover, so no site needs another tool (L-016). The scope ends at handover
+(L-042). The year after handover is decided per customer (L-049).
 
 ## Who it serves
 
@@ -14,11 +15,15 @@ permits (L-023):
 
 | Party | Typical roles | What they do in the product |
 | --- | --- | --- |
-| **Developer / client** | Development manager, project director, finance, sales | Approve or reject, monitor live progress and cost, release payments and escrow, accept handover |
-| **Consultant / PMC** | Resident engineer, inspectors, document controller, QS | Review and approve submittals, answer RFIs, inspect (WIR/MIR), issue NCRs and instructions, certify IPCs and progress |
-| **Main / EPC contractor** | PM, site engineers, planners, QA/QC, HSE, QS, storekeepers, HR/timekeepers | Execute and record: submit, report daily, manage labour, procurement, plant, cost and claims |
+| **Investor (owner and developer)** | Development manager, project director, finance | The owner and the developer are one party type, the investor (L-045). Approve or reject what is raised to them, watch progress against the handover date, issues, delays and who causes them, deviations, variations and inspection results, and accept handover. May appoint a main and an MEP consultant, and a main and an MEP contractor, directly |
+| **Consultant / PMC** | Main and MEP consultants, resident engineer, inspectors, document controller, QS | Run the design and the tender, compare bids and recommend the award, review and approve submittals, answer RFIs, inspect (WIR/MIR), issue NCRs and instructions, decide deviations, certify IPCs and progress |
+| **Bidders (tender stage)** | Invited contractors | Limited guests during tender: receive the tender package, ask clarifications, submit sealed bids. They never see each other's bids (L-049) |
+| **Main / EPC contractor** (and MEP contractor) | PM, site engineers, planners, QA/QC, HSE, QS, storekeepers, HR/timekeepers | Execute and record: submit, report daily, manage labour, procurement, plant, cost and claims |
 | **Subcontractors** | PM, foremen, QS | Submit WIRs, shop drawings, labour lists and payment applications, and close NCRs and snags |
 | **Authorities (indirect)** | DM, DDA, DMT, Civil Defence, DEWA… | Not users. Their permits, NOCs and report formats are tracked and produced by the product |
+
+Every organisation has its own document controller, staff and finance, and runs
+its own side of the project in the product (L-045).
 
 Business model: multi-tenant SaaS hosted in the UAE (L-020). The code is
 proprietary (L-021).
@@ -36,7 +41,7 @@ These apply to every module and are checked in every spec and review.
 7. **Works on site.** Field capture is designed for phones, gloves, sunlight and basements. It is offline-first in native apps.
 8. **UAE rules are data, not code.** Authorities, rates, calendars, overtime, VAT and report formats live in effective-dated rule packs per emirate, with sources cited (ADR-0006).
 9. **Cross-module integrity.** The product enforces what paper can't. A permit to work can't go to an uncertified operator. A PO is flagged if the supplier's trade licence has expired. Work on a hold point can't proceed before sign-off. Nobody builds from a superseded drawing.
-10. **AI-ready, human-decided.** Documents are stored so a Claude-based assistant can read them later (L-017, ADR-0008). AI suggests and drafts; people approve.
+10. **AI-ready, human-decided.** AI is a chat assistant on every screen for every party, and review hints on drawings, specifications and submittals (L-017, L-048, L-049, ADR-0008). The assistant answers only from recorded project data, under the asking user's access rules. Hints advise like an auditor and never block. AI suggests and drafts; people approve.
 
 ## Release strategy
 
@@ -46,11 +51,17 @@ designed for phones.
 
 | Release | Theme | Scope (module specs in `modules/`) |
 | --- | --- | --- |
-| **R1** | Collaborate & control the site | Platform core (01): organisations, multi-party projects, roles, attachments, approval engine, notifications, audit, search, bilingual UI, dashboards. Document control and approvals (02): CDE and drawing register, submittals, RFIs, instructions and correspondence, transmittals, NOC/authority tracker. Site operations (03, 04): daily site reports, **live site progress report in government formats** (L-025), **weekly site meetings** (L-024), QA/QC (ITP, WIR, MIR, NCR), HSE core, snagging. Developer and consultant monitoring dashboards. |
-| **R2** | Plan, measure & get paid | Scheduling (P6/MSP import, baselines, lookahead, EVM), BOQ and estimation, contracts, IPCs, variations and EOT claims, subcontracts and back-charges, bonds and insurance, risk register, native mobile apps (offline-first) |
+| **R1** | Collaborate & control the site | Platform core (01): organisations, multi-party projects, roles, attachments, approval engine, notifications, audit, search, bilingual UI, dashboards. **Tender stage** (L-049): issue to bidders, sealed bids, comparison, award. Document control and approvals (02): CDE and drawing register, submittals, RFIs, instructions and correspondence, transmittals, NOC/authority tracker. Site operations (03, 04): daily site reports, **live site progress report in government formats** (L-025), **weekly site meetings** (L-024), QA/QC (ITP, WIR, MIR, NCR), HSE core and **incidents**, snagging. **Variation, specification deviation and extension-of-time records** (L-045; their valuation is R2). **Staff and company documents with expiry alerts, the share-with-PRO hand-off and the project organisation chart** (L-046). **AI assistant widget on every screen** and review hints (L-048, L-049). Investor and consultant monitoring dashboards, and the demo entry (demo profile only). |
+| **R2** | Plan, measure & get paid | Scheduling (P6/MSP import, baselines, lookahead, EVM), BOQ and estimation, contracts, IPCs, valuation of variations and EOT claims, subcontracts and back-charges, bonds and insurance, risk register, native mobile apps (offline-first) |
 | **R3** | Resources & supply chain | Workforce compliance, attendance and productivity, payroll and WPS, procurement, imports and customs, inventory, concrete, plant and fleet, camps and transport |
-| **R4** | Finance, compliance & closeout | Project accounting and cost control, VAT and corporate-tax engine, multi-currency, PDC register, sustainability (Al Sa'fat, Estidama), T&C, handover, warranties, DLP helpdesk, disputes vault, developer escrow and sales, ERP integrations |
-| **R5** | AI assistant | Drawing and BOQ reading, submittal-versus-spec checks, letter and report drafting, natural-language questions over project data (L-017) |
+| **R4** | Finance, compliance & handover | Project accounting and cost control, VAT and corporate-tax engine, multi-currency, PDC register, sustainability (Al Sa'fat, Estidama), T&C, handover and its document pack, warranties, disputes vault, developer escrow, ERP integrations |
+| **R5** | Deeper AI | Drawing and BOQ reading, submittal-versus-spec checks, letter and report drafting, deeper questions over project data (L-017). The assistant widget and the first review hints arrive earlier (L-048) |
+
+**Scope notes.**
+
+- **Everything about the project (L-047).** Incidents, finance, HR, inventory, purchasing, logistics and equipment hire (for example cranes) are in scope. The deep engines that need verified rules (payroll, WPS, VAT, the ledger, full inventory) come in later releases, and the demo labels what is planned and what is built.
+- **Unit sales to buyers are out of scope** (L-049). They belong to real estate agencies.
+- **After handover.** The defects liability period, final account, last retention release and bond return are not included now. They are decided per customer (L-049), so there is no DLP helpdesk in this plan.
 
 ## Assumptions to validate with the owner
 
@@ -61,4 +72,6 @@ designed for phones.
 ## Non-goals for now
 
 - Replacing a full corporate general ledger in R1–R3. Project-level cost and commercial control are native, and GL posting goes to the customer's ERP. Whether to build a native GL is an R4 decision.
+- Unit sales to buyers, rentals, residents and facility management (L-042, L-049).
+- The year after handover: defects liability period, final account, last retention release and bond return. Decided per customer (L-049).
 - Design authoring (CAD/BIM modelling). We view, mark up, link and extract; we don't author models.

@@ -114,6 +114,93 @@ ship in different releases.
 | U-59 | **Email-in and call log.** A project address that turns a forwarded email into a correspondence record with its attachments, linked to the right records. A call-note entry for a phone call | The owner wants nobody to need email. Some parties will still send it | R2 | 02 (§5.5), 01 (§5.4) | All parties | None |
 | U-60 | **Demo entry for selling.** A guest entry with a project name, then party, company and role, then straight in. Demo data covers a full submittal loop with a stamp, a blocker and the client's countdown. A quick role switch for the presenter. The entry exists only when `DEPLOYMENT_PROFILE=demo` and the server refuses it in every other profile. The presenter's role switch never exists in production | The owner's first L-041 bullet | R1 (the demo environment) | 01 (§8.1 new journey), ADR-0012 (demo profile) | Vendor sales staff, prospects | Synthetic data only |
 
+## Coverage and brainstorm upgrades (L-045 to L-047)
+
+Added from `docs/product/research/coverage-l014-l047-and-brainstorm.md`
+(leader PR #86). U-61 to U-66 come straight from the owner's messages
+L-045 and L-046. U-67 to U-99 come from the coverage matrix and the leader's
+brainstorm (L-047). Releases are **proposed**: every R1 item needs owner
+sign-off (see `r1-scope-signoff.md`). Scope ends at handover (L-042) and unit
+sales are out of scope (L-049). **Effort:** S is up to about 2 weeks for one
+worker, M up to about 6 weeks, L more.
+
+Each row was re-checked against U-01 to U-60 and the blueprint ids. No row is a
+real duplicate, so none was dropped. These overlaps are deliberate and the new
+row adds the part that is missing:
+
+- U-62 and U-69 build on BP-8.1.1 and BP-8.1.2 (spec 06, R3). U-62 moves them to R1 for staff of every party, and U-69 adds one calendar over all expiring items.
+- U-70 overlaps U-10 (scheduled reports) and U-34 (AI drafting) only for delivery and narration. U-70 is a fixed owner digest, with the AI narration added in R5.
+- U-76 and U-77 extend U-21 (permits checked against crane inspections) with a lift-plan record and a lifting-gear register.
+- U-78 acts on the weather data that U-17 captures. U-17 captures, U-78 raises holds and alerts.
+- U-96 compiles authority packs. U-43 issues transmittals on hand-off. They share the transmittal engine.
+- U-93 combines signals that U-27 scores after the fact. U-93 is a live traffic light.
+
+The tender stage (L-049) is not in this list. Its design is in progress and it
+has no upgrade id yet.
+
+Every UAE-specific rule keeps the official source from the research, or is
+marked UNVERIFIED with how to check it. Rule figures can change by year, so
+re-read the cited page before a rule pack is seeded (ADR-0006).
+
+### R1 proposals
+
+| ID | Upgrade | Why it matters | Owner ref | Release | Effort | Depends on | Source and verification |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| U-61 | **Project organisation chart.** A chart of the project's organisations and key named people, built from participants and roles: owner, consultants, contractors and subcontractors by system. | The owner asked for one chart that labels every important person on the project (L-046). Everyone knows who to call. Used by every party. | L-046 | R1 | S | 01 §3 participants and roles | Owner L-046 |
+| U-62 | **Staff and company document register.** Staff and company documents for every party, with expiry dates and restricted visibility. A document-type catalogue, no wage data. Pulls BP-8.1.1 and BP-8.1.2 out of R3 for staff of all parties. | Every party's staff documents (visa, labour card, certificates) live in the app. Only the employer sees a document. Other parties see only valid, expiring or expired (L-046). Used by HR, PRO, HSE. | L-046 | R1 (R3 full) | M | 06 §5.1, ADR-0007 | Owner L-046. Document types per position are UNVERIFIED, see U-71 |
+| U-63 | **Share with PRO.** A button on any expiring document that sends it to the organisation's PRO contact and opens a tracked task with status and receipt. Email carries a link only, later. | The owner's "share with PRO" button (L-046). The company acts on an expiring visa before it lapses. Used by HR, PRO. | L-046 | R1 | S | U-62, U-09 | Owner L-046 |
+| U-64 | **Specification deviation and concession register.** A request, a justification, a consultant decision, and a client decision where needed, linked to the specification clause, the submittal and the NCR. | The client paid on specifications and drawings, so deviations from them matter to the client (L-045). Used by consultant, client, contractor. | L-045 | R1 | M | U-46, 02 §5.3, 04 NCR | Owner L-045 |
+| U-65 | **Variation early-warning register.** A potential change with cause, time and scope effect and status. Money attaches in R2 (05 §5.5). | The client sees variations early, for example work held by heavy rain (L-045). Nothing exists at R1 today. Used by client, consultant, main contractor. | L-045 | R1 | M | 03 BP-5.3.1e, U-17, 05 §5.5 | Owner L-045 |
+| U-66 | **Authority inspection visit log.** Authority, type, date, outcome, comments, report file and follow-up actions, visible to all parties. | Authority inspections have dates, and their reports and comments must reach everyone, including the client (L-045). The permit tracker has no visit record today. Used by all parties. | L-045 | R1 | S | 02 §5.1 | Owner L-045 |
+| U-68 | **Handover readiness meter.** One percentage and the blocking list for handover | One percentage and a list of what still blocks handover: authority certificates, snags, tests, O&M pack, countdown Used by: Developer, PMC, main contractor PM. | L-045 | R1 | S | L-040 dossier, U-53, U-56 | Owner L-040, L-045 |
+| U-70 | **Owner Monday brief.** Weekly digest for the client, AI narration later | A fixed weekly digest (progress, delays and who, issues, deviations, variations, inspections, top blockers). AI narration is added in R5 Used by: Developer director, PMC. | L-045 | R1 | S | U-10, 03 §8.3, U-64, U-65 | Owner L-045. Overlaps U-34 only for the narration |
+| U-73 | **Client decisions and selections log.** Open client decisions with due date and effect of delay | Items waiting for the client (finishes, colours, scope choices) with due dates and the cost and time effect of lateness Used by: Developer, PMC, consultant. | leader brainstorm | R1 | S | 01 §5.1 | Leader. A common source of delay |
+| U-86 | **Emergency contact tree.** Emergency organisation chart and contacts | Who does what in an emergency, with phone numbers and the Civil Defence and hospital contacts Used by: HSE, security, project manager. | leader brainstorm | R1 | S | U-61 | Leader |
+| U-71 | **Required documents per position.** Position templates of required staff documents | A template of documents each position must hold (for example HSE manager certificate, crane operator licence). Companies edit it Used by: HR, PRO, HSE officer. | L-046 | R1 | S | U-62. Needs research of official requirements | UNVERIFIED per position. Check the municipality and MoHRE lists |
+| U-69 | **Expiry watchtower.** One calendar for every expiring item | One calendar of every expiring item: staff documents, company licences, permits, plant certificates, bonds, insurance Used by: Every party's admin, HSE, PRO. | L-046 | R1 | M | U-62, G-14, 02 §5.1 | Owner L-046 |
+| U-67 | **Authority-approved drawing baseline and compare.** Flag the stamped set and compare with submissions | The consultant checks a shop drawing against the authority-stamped set at once Used by: Lead consultant, supervision consultant, document controller. | L-045 | R1 flag, R2 overlay | M | 02 §5.2, U-47 | Owner L-045 |
+
+### R2 proposals
+
+| ID | Upgrade | Why it matters | Owner ref | Release | Effort | Depends on | Source and verification |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| U-77 | **Lifting gear register.** Gear examination status | Slings, shackles and other gear tracked with examination dates and quarantine Used by: Rigger, storekeeper, HSE. | leader brainstorm | R2 | S | 06 §5.9 | DM GU48 covers "lifting equipment and gears" and a 12-month examination, see the guideline above |
+| U-87 | **Incident class extensions.** Property damage, dangerous occurrence, third-party claim | Adds property damage, dangerous occurrence, utility strike and third-party claim, with an insurer notice clock Used by: HSE, insurance officer, QS. | L-047 | R2 | S | 04 R-36, G-18 | Notice periods are policy data. UNVERIFIED |
+| U-88 | **Cube and sample QR labels.** Traceable samples | A QR on each cube links pour card, truck ticket, location and lab. The lab scans on collection Used by: Site engineer, lab, QA/QC. | leader brainstorm | R2 | S | U-55, 04 BP-6.3.1 | Leader |
+| U-91 | **Liquidated-damages exposure meter.** Contract-scoped delay exposure | Shows the accruing exposure for the contract if delay continues. Visible only to contract parties Used by: Developer, PMC, main contractor. | leader brainstorm | R2 | S | 05 BP-11.1.1, U-52, CON scope | Rates from the contract, not a rule |
+| U-95 | **Contractor insurance adequacy check.** Policy against contract minimums | Checks each policy against the minimums the contract states Used by: Developer, PMC, insurance officer. | leader brainstorm | R2 | S | 05 BP-14.2.1 | Contract terms, not a rule |
+| U-97 | **Photo audit sampling.** Sample photos against claimed progress | The consultant samples geotagged photos against a claimed percent complete Used by: Supervision consultant, PQS. | leader brainstorm | R2 | S | U-18, 03 §5.4 | Leader |
+| U-98 | **Safety observation heat map.** Hot spots by place, trade, time | Observations and incidents by location, trade and time of day Used by: HSE, project manager. | leader brainstorm | R2 | S | 04 BP-7.3.2 | Leader |
+| U-99 | **Manpower shortfall alert.** Labour against plan | Daily labour against the planned histogram, by trade, with the responsible party Used by: Planner, main contractor PM, PMC. | leader brainstorm | R2 | S | 03 BP-5.3.1b, BP-5.1.3 | Leader |
+| U-76 | **Critical lift plan record.** Lift plan linked to permit and crane certificate | Crane, load, radius, rigging, exclusion zone and appointed persons on one record linked to the permit and the crane certificate Used by: Lifting supervisor, HSE, TPI. | L-047 | R2 | M | 04 §5.5, U-21 | Cranes need EIAC-accredited examination, [DM guideline GU48](https://www.dm.gov.ae/wp-content/uploads/2024/07/DM-HSD-GU48-ECLA2_Technical-Guidelines-for-Examination-and-Certification-of-Cranes-Hoists-Lifts-and-Other-Lifting-Equipment_V4.pdf). Wind limits come from the manufacturer and are UNVERIFIED for DM |
+| U-78 | **Weather-triggered holds and alerts.** Rules on wind, heat, dust, rain | Rules that raise a hold or alert on lifts, pours and hot works for wind, heat, dust or rain Used by: HSE, site engineer, crane supervisor. | leader brainstorm | R2 | M | U-17, 04 §5.5 | Re-examination after weather that affects stability, [DM Safety Guide](https://dmpmedia.dm.gov.ae/uploads/2026/07/Safety-Guide-for-Construction-Works.pdf). NCM has no documented public API ([NCM weather bulletins](https://www.ncm.gov.ae) are web and PDF). Check NCM and Bayanat before building |
+| U-79 | **Ramadan and summer work-pattern planner.** Calendar and cost effect of reduced hours | The calendar switches to reduced hours and the summer ban window, shows the effect on durations and the overtime cost of night shifts Used by: Planner, project manager, HR. | leader brainstorm | R2 | M | 01 §6.6 calendars, 06 §6.3 | [Midday break 12:30 to 15:00, 15 June to 15 September, and Ramadan hours cut by 2](https://u.ae/en/information-and-services/jobs/sector-of-employment/employment-in-the-private-sector/working-hours) |
+| U-72 | **Ready-to-mobilise gate.** Subcontractor readiness check | A subcontractor shows "ready" only when its licence, insurance, staff documents, method statement and induction are valid Used by: Main contractor PM, HSE, subcontractor PM. | L-046 | R2 | M | U-62, 06 R-5 | Owner L-046 |
+| U-74 | **Order-by planner.** Order dates from programme and lead time | Back-calculates order and submit-by dates from the programme, lead time and approval time. Flags long-lead items at risk Used by: Main contractor, planner, procurement. | leader brainstorm | R2 | M | U-52, U-54, 02 §5.3 | Leader |
+| U-85 | **Muster roll-call and site broadcast.** Emergency and weather broadcast with roll call | Emergency and weather broadcast to site staff and foremen, with roll call and a missing-person list Used by: HSE, security, foremen. | leader brainstorm | R2 | M | U-09, ADR-0010, U-11 | PDPL controls apply to phone numbers (06 §7.1) |
+| U-96 | **Authority submission pack builder.** Compile authority packs | Compiles the documents an authority checklist asks for, with cover letter and transmittal Used by: PRO, document controller. | leader brainstorm | R2 | M | 02 §5.1, U-43 | Leader |
+
+### R3 proposals
+
+| ID | Upgrade | Why it matters | Owner ref | Release | Effort | Depends on | Source and verification |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| U-81 | **Emiratisation target tracker.** Target and checkpoints | Target, half-year and year-end checkpoints, shortfall and the cost of missing it, per tenant company Used by: HR director, company owner. | leader brainstorm | R3 | S | 06 workforce | [u.ae Emiratisation](https://u.ae/en/information-and-services/jobs/Sector-of-employment/employment-in-the-private-sector/emiratis-employment-in-private-sector) and [MoHRE notice, Oct 2025](https://www.mohre.gov.ae/en/media-center/news/27/10/2025/mohre-urges-private-sector-companies-subject-to-emiratisation-policies-to-ensure-2025-targets-are): 2% a year for skilled jobs at 50 or more workers, 1% by 30 June. Contribution figures differ by year and are UNVERIFIED for 2027 |
+| U-84 | **Late-wage escalation monitor.** Days since wage due date and escalation steps | Shows days since the wage due date and the MoHRE escalation steps per organisation, for the host and the subcontractor Used by: HR, finance, main contractor PM. | leader brainstorm | R3 | S | 06 §5.2 payroll | Spec 06 §7 UR-10, UR-11 (Resolution 340 of 2026). Re-read the MoHRE text before seeding |
+| U-92 | **Fuel and plant anomaly detection.** Fuel and idle flags | Flags fuel use out of line with engine hours, and idle plant on site Used by: Plant manager, QS. | leader brainstorm | R3 | S | 06 `plant_log` | Leader |
+| U-75 | **Hired plant control.** Off-hire, timesheets, idle cost, invoice reconcile | Off-hire reminders, signed daily operator timesheets, idle-cost alerts, reconciliation of the hire invoice with timesheets Used by: Plant manager, QS, site manager. | L-047 | R3 (minimal R2) | M | 06 §4.3 `hire_agreement`, `plant_log` | Leader. Owner L-047 |
+| U-82 | **Workforce compliance score.** Per-organisation readiness | A per-organisation readiness score from visa, labour card, medical, induction and unemployment insurance status Used by: Main contractor HR, PMC, HSE. | L-046 | R3 | M | U-62, 06 R-5 | [Unemployment insurance scheme](https://u.ae/en/information-and-services/jobs/Workplace-regulations/insurance/unemployment-insurance-scheme): the worker is fined AED 400 for missing it. Confirm the current rules |
+| U-80 | **Labour accommodation compliance register.** Camp licence and checks | Camp licence, MoHRE system registration, space and facility checklist, inspection log Used by: HR, camp boss, HSE. | leader brainstorm | R3 | M | 06 BP-8.4.1 | [u.ae labour accommodation](https://u.ae/en/information-and-services/jobs/Sector-of-employment/employment-in-the-private-sector/labour-accommodation): employers with 50 or more workers on AED 1,500 or less must house them, at least 3 square metres each. Resolution 44 of 2022 was amended in 2024, so verify the current text |
+| U-83 | **Work-permit quota and manpower plan.** Headcount against quota | Planned headcount by month against the establishment's quota and the permits and guarantees needed Used by: HR, PRO, project manager. | L-046 | R3 | M | 06 workforce, 03 resource plan | [MoHRE work permit quotas](https://www.mohre.gov.ae/en/services/work-permit-quotas-for-establishments-2022) and [new work permit](https://www.mohre.gov.ae/en/services/recruiting-a-worker-from-overseas-2022). Validity and guarantee figures conflict between pages, so UNVERIFIED. Check a licensed PRO or the MoHRE service page |
+| U-89 | **Supplier price index.** Internal price history and flags | An internal price history by item from RFQs and POs, with a flag when a PO price is out of range Used by: Procurement, QS, commercial manager. | leader brainstorm | R3 | M | 05 RFQ, 06 PO | Leader. No official UAE index was used. If one is wanted, verify a source first |
+| U-90 | **Delivery note to goods receipt by OCR.** Photo to goods receipt | A photo of the delivery note fills the goods receipt for check Used by: Storekeeper. | leader brainstorm | R3 | M | U-01, 06 BP-10.1.1, ADR-0008 | Leader |
+| U-93 | **Subcontractor early-warning radar.** Traffic light per subcontractor | Combines labour on site against plan, wage status, document validity and delays into a traffic light Used by: Main contractor PM, PMC. | leader brainstorm | R3 | M | U-82, U-84, 03 | Leader |
+
+### Entity finance, R2 to R4
+
+| ID | Upgrade | Why it matters | Owner ref | Release | Effort | Depends on | Source and verification |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| U-94 | **Entity finance views.** Consultant fees and subcontractor receivables | Consultant fee and invoice tracker, subcontractor receivables and cash view Used by: Consultant finance, subcontractor QS. | L-045 | R2 to R4 | L | 05, 07 | Owner L-045. Needs a ruling on how far the product goes before the customer's ERP |
+
 ### Acceptance lines
 
 Proposed, testable lines for the spec owners to refine. Each upgrade has one
