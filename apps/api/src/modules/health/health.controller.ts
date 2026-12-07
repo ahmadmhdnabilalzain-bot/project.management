@@ -11,16 +11,17 @@ import { Route } from '../../platform/http/route.decorator.js';
 import { HealthService } from './health.service.js';
 
 /** Liveness and readiness are public by design: orchestrators probe them without a session. */
-@Public()
 @Controller()
 export class HealthController {
   constructor(@Inject(HealthService) private readonly health: HealthService) {}
 
+  @Public()
   @Route(livenessRoute)
   getHealth(): HealthResponse {
     return this.health.liveness();
   }
 
+  @Public()
   @Route(readinessRoute)
   async getReady(@Res({ passthrough: true }) reply: FastifyReply): Promise<ReadinessResponse> {
     const readiness = await this.health.readiness();

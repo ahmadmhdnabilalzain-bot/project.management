@@ -18,7 +18,7 @@ export interface PermissionRequirement {
   readonly resolve: ResourceResolver;
 }
 
-/** Requires `permission` on the resource the resolver returns. Use with `@UseGuards(PolicyGuard)`. */
+/** Requires `permission` on the resource the resolver returns. The global `PolicyGuard` (registered by `AuthzModule`) enforces it. */
 export function RequirePermission(
   permission: Permission,
   resolve: ResourceResolver,

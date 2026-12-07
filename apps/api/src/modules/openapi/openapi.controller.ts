@@ -5,11 +5,11 @@ import { Route } from '../../platform/http/route.decorator.js';
 import { OpenApiService } from './openapi.service.js';
 
 /** The OpenAPI document is public by design. */
-@Public()
 @Controller()
 export class OpenApiController {
   constructor(@Inject(OpenApiService) private readonly openApi: OpenApiService) {}
 
+  @Public()
   @Route(openApiRoute)
   getDocument(): OpenApiDocument {
     return this.openApi.document;

@@ -9,7 +9,9 @@ and party ceilings in `src/generated/` come from spec 01 through
 
 - **A3 and A4 fail closed.** A role that carries A3 (discipline) or A4 (location) needs a non-empty
   `disciplines` or `locationPrefixes` list on the assignment. `validateAssignment` rejects an
-  assignment without one; `decide` denies it if one slips through.
+  assignment without one; `decide` denies it if one slips through. Wire it into the
+  role-assignment write path in `apps/api/src/modules/tenancy` so no assignment is stored
+  unvalidated; it has no production caller yet.
 - **A5 needs `createdBy`.** For `create` actions on roles that carry A5, the resolver must set
   `resource.createdBy` to the acting user, or the decision denies with `NOT_OWNER`.
 - **R-54 needs `makerUserIds`.** The maker-checker permissions deny unless the resolver sets
