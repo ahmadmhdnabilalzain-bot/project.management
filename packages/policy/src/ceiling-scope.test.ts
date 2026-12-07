@@ -65,6 +65,12 @@ describe('party ceilings (spec 01 3.4.1)', () => {
     ]);
   });
 
+  it('keeps ncr:view_cost out of the consultant ceiling (L-039, spec 01 3.4.1)', () => {
+    expect(PARTY_CEILINGS.consultant).not.toContain('ncr:view_cost');
+    expect(PARTY_CEILINGS.developer).toContain('ncr:view_cost');
+    expect(PARTY_CEILINGS.contractor).toContain('ncr:view_cost');
+  });
+
   it('gives the record-only classes only the baseline (spec 01 3.3.1)', () => {
     const baseline = [...PARTY_CEILINGS.authority].sort();
     expect([...PARTY_CEILINGS.financier].sort()).toEqual(baseline);
