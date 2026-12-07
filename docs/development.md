@@ -141,6 +141,7 @@ the PR against its base and gates the heavy jobs. No third-party action is used.
 | `code` | any changed file is not under `docs/` and does not end in `.md` | `lint`, `typecheck`, `test`, `build`, `codeql` |
 | `deps` | a `package.json`, `pnpm-lock.yaml` or `pnpm-workspace.yaml` changed anywhere | `dependency-audit` (also runs when `code` is true) |
 | `docker` | anything under `infra/docker/` or `.github/workflows/` changed | `compose-images`, `image-scan-dev-stack` |
+| `helm` | anything under `infra/helm/`, `scripts/tests/check_helm*`, `.github/workflows/`, or the `Makefile` changed | `helm-check` |
 
 `markdown-lint`, `governance`, `secret-scan`, `workflow-lint` and
 `dependency-review` always run. Pushes to `main` and scheduled runs set every
@@ -369,3 +370,12 @@ The demo environment runs on Render (compute) and Neon (PostgreSQL). The runbook
 `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` and
 `S3_FORCE_PATH_STYLE` (all-or-nothing); the web build reads `VITE_DEPLOYMENT_PROFILE`.
 Demo data is synthetic only.
+
+The client-production Helm chart (`infra/helm/pm-platform`) is checked by the
+`helm-check` job, which is not a required check. It installs helm 3.22.2 and
+kubeconform 0.8.0 from their official releases, verifies each SHA-256 against the
+release checksum file, then runs `CI=true make helm-check` (helm lint, a render with
+`ci/ci-values.yaml`, strict kubeconform validation, and the restricted-v2 and
+secret-scope assertions). Locally, install both tools (versions at the top of the
+`Makefile`) and run `make helm-check`; without them the checks skip, and with `CI=true`
+they fail.

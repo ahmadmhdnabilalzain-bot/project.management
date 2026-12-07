@@ -137,7 +137,13 @@ class Schema(unittest.TestCase):
             "oidc.issuerUrl",
             "objectStorage.bucket",
         ):
-            self.assertIn(required, result.stderr)
+            # helm's schema errors name the path as `a.b.c` in some releases and as the
+            # JSON pointer `/a/b/c` in others (3.22 prints the pointer). Accept either.
+            self.assertTrue(
+                required in result.stderr
+                or "/" + required.replace(".", "/") in result.stderr,
+                f"{required} not named in:\n{result.stderr}",
+            )
 
     def test_unknown_key_is_rejected(self) -> None:
         result = render({"surprise": True}, check=False)

@@ -5,6 +5,8 @@ ACTIONLINT_VERSION        := 1.7.12
 ZIZMOR_VERSION            := 1.33.1
 GITLEAKS_VERSION          := 8.30.1
 TRIVY_VERSION             := 0.77.0
+HELM_VERSION              := 3.22.2
+KUBECONFORM_VERSION       := 0.8.0
 
 .DEFAULT_GOAL := help
 .PHONY: help install dev-up dev-down lint typecheck test build lint-md governance lint-workflows secret-scan check
@@ -88,5 +90,6 @@ check: lint-md governance lint-workflows secret-scan lint typecheck test build #
 # Renders infra/helm/pm-platform and asserts restricted-v2 settings, secret scoping and schema
 # strictness. Needs helm 3 ($$HELM_BIN or PATH) and kubeconform ($$KUBECONFORM_BIN or PATH).
 # Locally a missing binary skips those checks; with CI=true it fails.
+# CI pins helm $(HELM_VERSION) and kubeconform $(KUBECONFORM_VERSION) with checksums (job helm-check).
 helm-check: ## Lint and render the Helm chart; assert restricted-v2, schema and secret scoping
 	python3 -m unittest discover -s scripts/tests -p 'check_helm*.py' -v
