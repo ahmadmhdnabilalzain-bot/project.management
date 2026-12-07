@@ -345,23 +345,43 @@ describe('row-level security fitness function on the event tables', () => {
     ]);
   });
 
-  it('does not let an allowlisted policy apply to PUBLIC', async () => {
+  const probeAllowance = {
+    'fitness_probe.notes.relay_select': {
+      roles: ['pm_relay'],
+      command: 'SELECT',
+      reason: 'reviewed for pm_relay SELECT only',
+    },
+  };
+  const probePolicy = async (command: string, role: string) => {
     await postgres.adminPool.query(
       `drop schema if exists fitness_probe cascade; create schema fitness_probe;
        create table fitness_probe.notes (id int);
        alter table fitness_probe.notes enable row level security;
        alter table fitness_probe.notes force row level security;
-       create policy open_door on fitness_probe.notes using (true);`,
+       create policy relay_select on fitness_probe.notes for ${command} to ${role} using (true);`,
     );
     try {
-      const violations = await findRlsViolations(postgres.adminPool, {
+      return await findRlsViolations(postgres.adminPool, {
         schemas: ['fitness_probe'],
-        policyAllowlist: { 'fitness_probe.notes.open_door': 'would be a leak for public' },
+        policyAllowlist: probeAllowance,
       });
-
-      expect(violations).toEqual([expect.objectContaining({ rule: 'policy-ignores-tenant' })]);
     } finally {
       await postgres.adminPool.query('drop schema fitness_probe cascade');
     }
+  };
+
+  it.each([
+    ['the runtime role pm_app', 'select', 'pm_app'],
+    ['PUBLIC', 'select', 'public'],
+    ['pm_relay with another command', 'delete', 'pm_relay'],
+    ['pm_relay plus pm_app', 'select', 'pm_relay, pm_app'],
+  ])('does not exempt an allowlisted policy swapped to %s', async (_label, command, role) => {
+    expect(await probePolicy(command, role)).toEqual([
+      expect.objectContaining({ rule: 'policy-ignores-tenant' }),
+    ]);
+  });
+
+  it('exempts a policy whose roles and command equal the reviewed entry', async () => {
+    expect(await probePolicy('select', 'pm_relay')).toEqual([]);
   });
 });

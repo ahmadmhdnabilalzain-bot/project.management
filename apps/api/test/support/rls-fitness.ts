@@ -10,11 +10,19 @@ const NON_APPLICATION_SCHEMAS = ['pg_catalog', 'information_schema', 'pg_toast',
 export type RlsAllowlist = Readonly<Record<string, string>>;
 
 /**
- * A role-targeted policy that is deliberately not tenant-scoped: "schema.table.policy" -> why
- * a reviewer accepted it. Narrower than a table exemption: the table's tenant policies are still
- * checked, and the policy must apply to named non-public roles only (see `findRlsViolations`).
+ * A policy that is deliberately not tenant-scoped, bound to the exact roles and command
+ * it was reviewed for. If the live policy's roles or command differ in any way (for
+ * example `TO pm_app` instead of `TO pm_relay`), the exemption does not apply and the
+ * policy is checked like any other.
  */
-export type RlsPolicyAllowlist = Readonly<Record<string, string>>;
+export interface RlsPolicyAllowance {
+  readonly roles: readonly string[];
+  /** `pg_policies.cmd`: SELECT, INSERT, UPDATE, DELETE or ALL. */
+  readonly command: string;
+  readonly reason: string;
+}
+/** "schema.table.policy" -> allowance. */
+export type RlsPolicyAllowlist = Readonly<Record<string, RlsPolicyAllowance>>;
 
 export interface RlsViolation {
   readonly table: string;
@@ -32,6 +40,7 @@ interface PolicyRow {
   qualified_name: string;
   policyname: string;
   roles: string[];
+  cmd: string;
   qual: string | null;
   with_check: string | null;
 }
@@ -50,10 +59,20 @@ const TENANT_SETTING = 'app.tenant_id';
  *
  * @param schemas Restrict the scan (used by the self-tests); defaults to every application schema.
  * @param allowlist `"schema.table"` -> reason. An entry without a reason is rejected.
- * @param policyAllowlist `"schema.table.policy"` -> reason, for a policy that is not tenant-scoped
- *   because it serves a dedicated cross-tenant role (ADR-0013 D2). The policy must name its roles
- *   (never `public`), so it cannot widen what the runtime role sees. A reason is required.
+ * @param policyAllowlist `"schema.table.policy"` -> exact roles, command and reason, for a policy
+ *   that is not tenant-scoped because it serves a dedicated cross-tenant role (ADR-0013 D2).
  */
+/** True only when the live policy's roles (as a set) and command equal the reviewed entry exactly. */
+function matchesAllowance(policy: PolicyRow, allowance: RlsPolicyAllowance): boolean {
+  const live = [...policy.roles].sort();
+  const reviewed = [...allowance.roles].sort();
+  return (
+    policy.cmd === allowance.command &&
+    live.length === reviewed.length &&
+    live.every((role, index) => role === reviewed[index])
+  );
+}
+
 export async function findRlsViolations(
   pool: pg.Pool,
   options: {
@@ -69,7 +88,7 @@ export async function findRlsViolations(
     }
   }
   const policyAllowlist = options.policyAllowlist ?? {};
-  for (const [policy, reason] of Object.entries(policyAllowlist)) {
+  for (const [policy, { reason }] of Object.entries(policyAllowlist)) {
     if (reason.trim() === '') {
       throw new Error(`RLS policy allowlist entry "${policy}" needs a reason.`);
     }
@@ -90,7 +109,7 @@ export async function findRlsViolations(
     [NON_APPLICATION_SCHEMAS, schemaFilter],
   );
   const policies = await pool.query<PolicyRow>(
-    `select schemaname || '.' || tablename as qualified_name, policyname, roles::text[] as roles, qual, with_check
+    `select schemaname || '.' || tablename as qualified_name, policyname, roles::text[] as roles, cmd, qual, with_check
        from pg_policies
       where schemaname <> all ($1::text[])
         and ($2::text[] is null or schemaname = any ($2::text[]))
@@ -121,8 +140,8 @@ export async function findRlsViolations(
     if (policy.qualified_name in allowlist) {
       continue;
     }
-    const allowedPolicy = `${policy.qualified_name}.${policy.policyname}` in policyAllowlist;
-    if (allowedPolicy && !policy.roles.includes('public')) {
+    const allowance = policyAllowlist[`${policy.qualified_name}.${policy.policyname}`];
+    if (allowance !== undefined && matchesAllowance(policy, allowance)) {
       continue;
     }
     for (const [clause, expression] of [
