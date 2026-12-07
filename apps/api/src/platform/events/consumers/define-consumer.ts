@@ -1,13 +1,19 @@
 import { EVENT_CONTRACTS, type EventContract } from '@pm/contracts';
 import { createSubscriptionLookup, type SubscriptionLookup } from '../subscriptions.js';
+import {
+  assertScopeAllowsSubscriptions,
+  type ConsumerScope,
+  type EventScopeClass,
+} from './event-scope.js';
 import type { ConsumerHandler } from './handler.js';
+import { MAX_DELIVERY_ATTEMPTS } from './retry-policy.js';
 
 /** `module.kebab-name`: unique, stable and lowercase (ADR-0013 D4). It names the queue and the inbox rows. */
 export const CONSUMER_NAME_PATTERN =
   /^[a-z][a-z0-9]*(-[a-z0-9]+)*(\.[a-z][a-z0-9]*(-[a-z0-9]+)*)+$/;
 
 const DEFAULT_CONCURRENCY = 8;
-const DEFAULT_MAX_ATTEMPTS = 8;
+const DEFAULT_MAX_ATTEMPTS = MAX_DELIVERY_ATTEMPTS;
 
 /** Who a handler acts as. The allow-list of capabilities belongs to the policy service. */
 export type ConsumerRunAs =
@@ -23,7 +29,14 @@ export interface ConsumerSpec {
    */
   readonly ordering: 'none';
   readonly runAs: ConsumerRunAs;
+  /**
+   * Defaults to `'project'`, which cannot subscribe to events about contract-scoped
+   * (CON) records: only `'contract_party'` can (ADR-0005 R9). Only a start-up
+   * subscription guard today: no party binding or `runAs` party exists yet (see `ConsumerScope`).
+   */
+  readonly scope?: ConsumerScope;
   readonly concurrency?: number;
+  /** Deliveries per event, 1 to {@link MAX_DELIVERY_ATTEMPTS}: the relay stamps the ceiling on every job. */
   readonly maxAttempts?: number;
   readonly handler: ConsumerHandler;
 }
@@ -35,12 +48,16 @@ export interface ConsumerDefinition extends Required<Omit<ConsumerSpec, 'handler
 export interface DefineConsumerOptions {
   /** The contract registry subscriptions are checked against. Defaults to every registered contract. */
   readonly contracts?: readonly EventContract[];
+  /** The class of each event type, for the CON scope check. Defaults to `EVENT_SCOPE_CLASSES`. */
+  readonly eventScopes?: Readonly<Record<string, EventScopeClass>>;
 }
 
 /**
  * Declares a consumer. Misdeclaration is a programming error, so it throws at
  * start-up rather than failing later in a queue: a bad name, an unregistered or
- * duplicated subscription, or an ordering mode this slice does not build.
+ * duplicated subscription, a subscription to a CON event without scope
+ * `contract_party`, attempts above the delivery ceiling, or an ordering mode this
+ * slice does not build.
  */
 export function defineConsumer(
   spec: ConsumerSpec,
@@ -69,6 +86,8 @@ export function defineConsumer(
       `Consumer "${spec.name}" asks for ordering "${ordering}", which is not built yet (ADR-0013 D5).`,
     );
   }
+  const scope = spec.scope ?? 'project';
+  assertScopeAllowsSubscriptions(spec.name, scope, spec.subscribes, options.eventScopes);
   const concurrency = spec.concurrency ?? DEFAULT_CONCURRENCY;
   const maxAttempts = spec.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
   [concurrency, maxAttempts].forEach((value) => {
@@ -76,18 +95,25 @@ export function defineConsumer(
       throw new Error(`Consumer "${spec.name}" needs positive integer concurrency and attempts.`);
     }
   });
-  return Object.freeze({ ...spec, concurrency, maxAttempts });
+  if (maxAttempts > MAX_DELIVERY_ATTEMPTS) {
+    throw new Error(
+      `Consumer "${spec.name}" asks for ${String(maxAttempts)} attempts; the ceiling is ${String(MAX_DELIVERY_ATTEMPTS)}.`,
+    );
+  }
+  return Object.freeze({ ...spec, scope, concurrency, maxAttempts });
+}
+
+export interface ConsumerRegistry {
+  readonly consumers: readonly ConsumerDefinition[];
+  readonly subscriptions: SubscriptionLookup;
+  find(name: string): ConsumerDefinition | undefined;
 }
 
 /**
  * Every consumer of the process, checked for unique names. The relay and the worker
  * both build their subscription lookup from it, so they cannot disagree.
  */
-export function createConsumerRegistry(consumers: readonly ConsumerDefinition[]): {
-  readonly consumers: readonly ConsumerDefinition[];
-  readonly subscriptions: SubscriptionLookup;
-  find(name: string): ConsumerDefinition | undefined;
-} {
+export function createConsumerRegistry(consumers: readonly ConsumerDefinition[]): ConsumerRegistry {
   const names = new Set<string>();
   consumers.forEach((consumer) => {
     if (names.has(consumer.name)) {
