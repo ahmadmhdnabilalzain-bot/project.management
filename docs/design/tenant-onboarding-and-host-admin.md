@@ -96,7 +96,7 @@ sequenceDiagram
     API-->>Op: 201 tenant id, invitation id, one-time out-of-band code
 ```
 
-1. **Transaction A, registry.** `registry_create_tenant` (assumed) is a `SECURITY DEFINER` function with a pinned `search_path = pg_catalog, pg_temp`, `EXECUTE` revoked from `PUBLIC` and granted to `pm_operator` only. It is **owned by the NOLOGIN role `pm_registry`**, and `tenants` gets `INSERT` and `UPDATE` policies `TO pm_registry` only, the `pm_search_writer` pattern. No `FORCE ROW LEVEL SECURITY` exception is added, and `pm_app` cannot write the registry. Any change to `pm_app`'s `SELECT` on `tenants` is a named migration (12.1). It takes **no tenant argument**: it generates the id, because the tenant does not exist yet. It is the only registry function that creates a row. Every later registry function reads the tenant from `app.tenant_id` and raises if it is null, as Amendment 1 requires. The row starts as `provisioning`. A unique index on the hash of the idempotency key makes a repeat return the same row.
+1. **Transaction A, registry.** `registry_create_tenant` (assumed) is a `SECURITY DEFINER` function with a pinned `search_path = pg_catalog, pg_temp`, `EXECUTE` revoked from `PUBLIC` and granted to `pm_operator` only. It is **owned by the NOLOGIN role `pm_registry`**, and `tenants` gets `INSERT` and `UPDATE` policies `TO pm_registry` only, the `pm_search_writer` pattern. No `FORCE ROW LEVEL SECURITY` exception is added, and `pm_app` cannot write the registry. Any change to `pm_app`'s `SELECT` on `tenants` is a named migration (12.1). It takes **no tenant argument**: it generates the id, because the tenant does not exist yet. It is the only registry function that creates a row. Every later registry function reads the tenant from `app.tenant_id` and raises if it is null, as Amendment 1 requires. The row starts as `provisioning`. It is idempotent on `slug`: a repeat for a `provisioning` row with the same slug and the same operator reference returns that row, and any other repeat is `422 TENANT_SLUG_TAKEN`. Repeats of the whole request are handled by the platform idempotency store (3.3), not by a column.
 2. **Transaction B, tenant-scoped.** The service calls `withTenant(tenantId)` on the app pool. It inserts, in one transaction:
    - the `tenant_profile` row (3.6);
    - the tenant-owned `organisation` row (`tenant_owned = true`, kind `company`) with the licence data;
@@ -105,14 +105,18 @@ sequenceDiagram
    - the first admin's `users` row (`status = invited`, `identity_id` null), the membership and the `tenant_admin` role assignment;
    - the `invitation` row of purpose `first_admin` with its out-of-band code hash (6.4);
    - the audit event and the two outbox events, in the same transaction (ADR-0013).
-3. **Transaction C, registry.** `registry_set_status('active')` (with the setup state) on the operator pool inside a transaction that sets `app.tenant_id`. `registry_set_status` is a registered `SECURITY DEFINER` function with mutation tests (a fitness-registry entry, section 12.1). **It writes the tenant's audit row and its outbox row in the same transaction as the status change**, so a status change can never exist without its audit trail and event. While a tenant is `provisioning`, accepting any invitation of that tenant returns the same uniform `422 INVITATION_INVALID` as any invalid invitation.
+3. **Transaction C, registry.** `registry_set_status('active')` (with the setup state) on the operator pool inside a transaction that sets `app.tenant_id`. `registry_set_status` is a registered `SECURITY DEFINER` function with mutation tests (a fitness-registry entry, section 12.1). It can write the audit and outbox rows because of the two `TO pm_registry` insert policies in 12.4. A mutation test removes each policy or its tenant check and asserts that the status change fails. **It writes the tenant's audit row and its outbox row in the same transaction as the status change**, so a status change can never exist without its audit trail and event. While a tenant is `provisioning`, accepting any invitation of that tenant returns the same uniform `422 INVITATION_INVALID` as any invalid invitation.
 
 ### 3.3 Idempotency and failure
 
-- **Same key, same body:** `200` with the same tenant and invitation ids. The out-of-band code is not shown again. A new code needs the re-issue action (`POST /operator/v1/tenants/:tenantId/first-admin-invitation`), which rotates the token and the code and is audited.
-- **Same key, different body hash:** `422 IDEMPOTENCY_KEY_REUSED`.
-- **Two concurrent requests with one key:** the loser gets `409 PROVISIONING_IN_PROGRESS` with `Retry-After`.
-- **A crash after A and before B:** the registry row stays `provisioning`. A repeat with the same key resumes at B. B is idempotent because every insert is keyed (`ON CONFLICT DO NOTHING` on the natural key) and a finished B is detected by the `tenant_profile` row.
+**One store.** Provisioning uses the **one platform idempotency store** defined by the API conventions (R6), not its own column. That store keys a record by `(tenant, user, method, route template, key)` and keeps the request body hash and the stored response. The pre-tenant operator route has no tenant, so this design **extends the store with a reserved operator scope**: the key is `(operator_id, method, route template, key)` in the same store, with the same retention, the same body-hash rule and the same race handling, and the operator scope can never match a tenant scope. Every `Idempotency-Key` mentioned for the tenant routes (7.3, section 11) uses the same store with the ordinary tenant scope.
+
+**Replay order.** Authenticate, then authorise, then replay, then state checks. An unauthenticated or unauthorised caller never sees a stored response, and a replay does not re-run state checks that could now fail. **Only 2xx responses are stored.** A failed attempt (a `4xx` or `5xx`) is not stored, so a retry runs again. That is what lets a request resume after a crash between transactions A and B (below).
+
+- **Same key, same body, after a stored 2xx:** the stored response is replayed (`200`) with the same tenant and invitation ids. The out-of-band code is not shown again. A new code needs the re-issue action (`POST /operator/v1/tenants/:tenantId/first-admin-invitation`), which rotates the token and the code and is audited.
+- **Same key, different body hash:** `422 IDEMPOTENCY_KEY_REUSED` (store rule).
+- **Two concurrent requests with one key:** the loser gets `409 IDEMPOTENCY_IN_PROGRESS` with `Retry-After`.
+- **A crash after A and before B:** the registry row stays `provisioning`. A repeat with the same key finds no stored response (nothing was stored), re-enters, finds the `provisioning` row by slug and resumes at B. B is idempotent because every insert is keyed (`ON CONFLICT DO NOTHING` on the natural key) and a finished B is detected by the `tenant_profile` row.
 - **A tenant stuck in `provisioning` for more than 24 hours** is flagged on the operator console. An operator marks it `abandoned` (nothing to delete: no tenant data was committed) or resumes it.
 - **A tenant whose first admin has not accepted after 30 days** is flagged for the operator. Nothing is deleted automatically.
 - **Deployment profile check.** `registry_create_tenant` refuses a `deploymentProfile` different from the deployment's validated `DEPLOYMENT_PROFILE` (`422 DEPLOYMENT_PROFILE_MISMATCH`). The production profile requires `dataRegion` to be in the deployment's configured UAE region list (ADR-0012, the `ST-20` pattern). This is the only place the profile matters to onboarding. There is **no demo branch** in this module (3.7).
@@ -129,20 +133,20 @@ Rule packs are platform data, not tenant data. A tenant cannot edit them (`rulep
 
 ### 3.5 Who may host (L-043)
 
-Only an organisation whose party class is `developer` or `consultant` can have a tenant and host a project. The owner's words: the host is "either the consultant or the owner of the project".
+Only an organisation of one of four party types can have a tenant and host a project. The owner's rulings: L-043, "either the consultant or the owner of the project", and L-045, the customer and host is **the investor or a consultant**, where the investor is the owner and the owner and the developer are one party type (PARTIES.md in PR #62 merges them). The allowed host types are the owner (`developer`), the PMC (`pmc`), the main (lead) consultant (`lead_consultant`) and an MEP consultant that the owner appoints directly. **The PQS (`cost_consultant`) and any contractor are not hosts.** Type ids are those of PARTIES.md in PR #62.
 
 | Class | Host party types allowed | Not allowed |
 | --- | --- | --- |
-| `developer` | `developer`, `pmc`, `cost_consultant` (the owner side, L-040) | none |
-| `consultant` | `lead_consultant`, `supervision_consultant` | `design_subconsultant` (appointed by a lead consultant, so it cannot be the project's host. **Leader to confirm**, question L-1) |
+| `developer` | `developer` (the owner, who is also the developer: one type), `pmc` | `cost_consultant` (the PQS) |
+| `consultant` | `lead_consultant` (the main consultant), and a `design_subconsultant` with specialism `mep` **that the owner appoints directly** (`appointed_by` is the owner's participant) | `supervision_consultant`, every other `design_subconsultant` and any `design_subconsultant` appointed by a lead consultant |
 | every other class (`contractor`, `subcontractor`, `supplier`, `verifier`, `financier`, `authority`, `operator`) | none | All of them. They are guests |
 
 Enforced in four layers, so that one missed check cannot let a contractor host:
 
-1. **Schema.** `hostPartyType` is an enum of the five allowed types. Anything else is `422 HOST_PARTY_NOT_ALLOWED`.
+1. **Schema.** `hostPartyType` is an enum of the four allowed types (`developer`, `pmc`, `lead_consultant`, `design_subconsultant`). For `design_subconsultant` the request must also carry `specialism = mep` and name the appointing owner organisation. Anything else is `422 HOST_PARTY_NOT_ALLOWED`.
 2. **Service.** Provisioning and project creation derive the class from the party catalogue (never from the request) and refuse outside the table above.
-3. **Registry.** `tenants.host_class` has `CHECK (host_class IN ('developer','consultant'))`, set once at provisioning. Changing it is an operator action with a new `verificationRef`, a second operator and an audit event.
-4. **Project.** `participant` gains `is_host boolean` (assumed). A partial unique index allows one host participant per project. A check makes `is_host` require a party class of `developer` or `consultant`. A project cannot be created without its host participant (they are inserted in the same transaction).
+3. **Registry.** `tenants.host_class` has `CHECK (host_class IN ('developer','consultant'))` (the coarse class) and `tenants.host_party_type` (assumed) has `CHECK (host_party_type IN ('developer','pmc','lead_consultant','design_subconsultant'))`, both set once at provisioning. Changing it is an operator action with a new `verificationRef`, a second operator and an audit event.
+4. **Project.** `participant` gains `is_host boolean` (assumed). A partial unique index allows one host participant per project. A check makes `is_host` require one of the four host types, and for `design_subconsultant` a `specialism` of `mep` and an `appointed_by_participant_id` that is a `developer` participant. When the host is an MEP consultant, project creation also creates the owner as a guest participant in the same transaction (the owner is then invited as in 7.3). A project cannot be created without its host participant (they are inserted in the same transaction).
 
 **Why the registry is operator-verified.** A contractor could type "developer" into a form. Self-declaration is therefore never enough: the operator checks the order form and the trade licence and records the reference. If the host is a consultant acting for an owner, the owner appears as a guest participant of class `developer` once the host invites it.
 
@@ -330,7 +334,7 @@ Acceptance needs five things together: **possession of the token**, **an authent
 3. **Step-up.** The policy metadata is `stepUp: { minAcr: 'pm-mfa', maxAuthAgeSeconds: 300 }` (ADR-0011 D5). Authentication strength is read only from tokens of the platform realm, never from a claim asserted by a customer's identity provider (T-43). A stale session returns `401 STEP_UP_REQUIRED` and the SPA runs the step-up flow, which keeps the same session and the pending invitation.
 4. **Out-of-band code**, when `oob_code_hash` is set: compare in constant time. Five wrong codes lock the invitation (`failed_attempts`). The code is not valid for any other invitation.
 5. **E-mail binding.** For a platform-realm identity with `email_verified = true`, the normalised e-mail must equal the invited one (`invitation_policy.email_binding`, default `enforce`). A mismatch is a failed attempt with the uniform answer. This is a **gate on a token holder**, not a way to find or merge identities: no step searches for an identity by e-mail, and nothing links by e-mail (ADR-0011 D7). Federated customer identity providers are out of R1 (6.7).
-6. **Link.** Set `users.identity_id` to the session's `identityId` (derived from the verified `iss` and `sub`, never from the request), call `register_identity_tenant(identityId)` (merged in migration 0001, reads `app.tenant_id` and checks that a live user of the tenant holds the identity), set the user to `active`, mark the invitation `accepted` with `accepted_at` and `accepted_identity_id`, clear the encrypted e-mail, and activate the participant when `purpose = org_admin`. A unique `(tenant_id, identity_id)` makes a second link of the same identity to the same tenant fail with `409 IDENTITY_ALREADY_LINKED`. The identity's holder learns only that they already have a row there.
+6. **Link.** Set `users.identity_id` to the session's `identityId` (derived from the verified `iss` and `sub`, never from the request), call `register_identity_tenant(identityId)` (merged in migration 0001, reads `app.tenant_id` and checks that a live user of the tenant holds the identity), set the user to `active`, mark the invitation `accepted` with `accepted_at` and `accepted_identity_id`, clear the encrypted e-mail, and activate the participant when `purpose = org_admin`. A unique `(tenant_id, identity_id)` makes a second link of the same identity to the same tenant fail with `422 IDENTITY_ALREADY_LINKED`. The identity's holder learns only that they already have a row there.
 7. Write the audit events (`invitation.accepted`, `identity.linked`) and the outbox events, in the same transaction.
 8. After commit: rotate the session id (ADR-0011 D7), set `activeTenantId` and `userId`, return the next route (project picker, or the project when one participant is the only choice).
 
@@ -344,7 +348,7 @@ Acceptance needs five things together: **possession of the token**, **an authent
 - **Change of address** is not allowed on an existing invitation. Revoke and create a new one. The e-mail-binding rule makes this the only safe option.
 - **Revoke** (`invitation:revoke`): `status = revoked`. It cannot revoke an accepted invitation. Removing an accepted person is `user:suspend`. Revoking the last open `first_admin` invitation of a tenant that has no active admin shows the operator a "no tenant admin" flag.
 - **Expiry:** enforced by `expires_at` in every query. A per-tenant sweeper marks rows `expired` and erases the encrypted address 30 days after the end. The sweeper runs under that tenant's scope (T-16).
-- **Last admin.** The last active tenant admin cannot be suspended, removed or lose the role: `409 LAST_TENANT_ADMIN`. The console nudges the host to have at least two admins within 14 days.
+- **Last admin.** The last active tenant admin cannot be suspended, removed or lose the role: `422 LAST_TENANT_ADMIN`. The console nudges the host to have at least two admins within 14 days.
 
 ### 6.6 Abuse limits and uniform answers
 
@@ -356,6 +360,8 @@ Acceptance needs five things together: **possession of the token**, **an authent
 | Preview and accept attempts | 10 per minute per IP, 20 per hour per tenant scope, 5 failures per invitation then locked |
 | E-mail sends to one recipient across the platform | 5 per 24 hours. The limiter is a Valkey counter keyed by an HMAC of the address. It stores no tenant data. Over the limit, the send is **silently delayed** and the inviter sees `delayed`. A visible refusal would tell the inviter that other tenants wrote to that person |
 | Failed attempts and replays | Audited. An alert fires above a threshold per tenant |
+
+**Demo deployments send invitation e-mail to the mail sandbox only** (ADR-0012). The mail worker reads the validated `DEPLOYMENT_PROFILE`: in `demo` the transport is bound to the sandbox host at start-up and no recipient address can override it. Production and local profiles never use the sandbox transport. The worker refuses to start if the transport and the profile disagree.
 
 **One answer for every invalid token.** Unknown, malformed, expired, used, revoked, locked, wrong tenant, wrong e-mail and wrong code all return the merged uniform `422 INVITATION_INVALID` with the same body and similar timing. The text tells the person to ask the sender for a new invitation. Creating an invitation for an address that already exists in the identity provider looks identical to creating one for a new address (T-12 control 1): the platform has no directory of addresses to search, and it never calls the identity provider to check.
 
@@ -383,7 +389,7 @@ Acceptance needs five things together: **possession of the token**, **an authent
 The host admin (or a project admin for organisations they are inviting) creates organisation rows in the host tenant (class TEN, ADR-0005 Amendment 1).
 
 - **Fields:** legal name EN and AR, trade licence number and expiry, emirate, TRN, `kind` (`company` or `jv`, assumed), `access_mode` (`user` or `record_only`), parent organisation, `tenant_owned`.
-- **Duplicates:** `(emirate, trade_licence_no)` is unique inside the tenant. A duplicate returns `409 ORGANISATION_DUPLICATE` with the id of the existing row, which the caller may see because it is in the same tenant. **Nothing compares licence numbers across tenants** (Amendment 1).
+- **Duplicates:** `(emirate, trade_licence_no)` is unique inside the tenant. A duplicate returns `422 ORGANISATION_DUPLICATE` with the id of the existing row, which the caller may see because it is in the same tenant. **Nothing compares licence numbers across tenants** (Amendment 1).
 - **Licence expiry** feeds the alert job (spec 01 6.10).
 - **Stamp and signatories.** An organisation admin uploads the company stamp (through the attachments pipeline, ADR-0007) and names its authorised signatories. The data model and the verification rules belong to the digital signatures session. This design reserves the permissions (section 13) and the two onboarding checklist items, and nothing else.
 - **A person's company is repeated per host.** A subcontractor working for three hosts has three organisation rows. The invited organisation's admin confirms and corrects the details the host typed. This cost is accepted in Amendment 1 and is the revisit trigger there.
@@ -392,8 +398,8 @@ The host admin (or a project admin for organisations they are inviting) creates 
 
 `POST /api/projects` (permission `project:create`, tenant scope):
 
-1. Check the tenant is `active` and its `host_class` is valid (3.5). A tenant that is `read_only` or worse returns `403 TENANT_READ_ONLY` or `TENANT_SUSPENDED`.
-2. Validate: name EN and AR, code (unique per tenant after normalising, `409 PROJECT_CODE_TAKEN`), emirate profile (in `enabled_jurisdictions`), dates, currency (default AED), calendar and the role-template set, and the creator's `hostPartyType` (must be a host party type of the tenant's class and the creator's organisation must be the tenant-owned one).
+1. Check the tenant is `active` and its `host_class` is valid (3.5). A tenant that is `read_only` or worse returns `422 TENANT_READ_ONLY` or `422 TENANT_SUSPENDED`.
+2. Validate: name EN and AR, code (unique per tenant after normalising, `422 PROJECT_CODE_TAKEN`), emirate profile (in `enabled_jurisdictions`), dates, currency (default AED), calendar and the role-template set, and the creator's `hostPartyType` (must be a host party type of the tenant's class and the creator's organisation must be the tenant-owned one).
 3. In one transaction: insert the project in `Setup`; call `register_project_host(projectId)` (Amendment 1, reads `app.tenant_id`, raises if null); insert the **host participant** (`is_host = true`, `active`); insert the creator's `project_member` with the project admin role; write the audit event and the outbox event.
 4. The project moves `Setup` to `Active` (spec 01 5.5) when the project admin activates it. Activation requires roles installed and calendars set. It does not require any guest to have accepted.
 
@@ -462,8 +468,8 @@ stateDiagram-v2
 | State | Tenant users | Operator | Background work |
 | --- | --- | --- | --- |
 | `active` | Normal | Registry only | Normal |
-| `read_only` | Reads and exports. Writes refused with `403 TENANT_READ_ONLY` | Same | Notifications continue. Scheduled jobs that write are paused |
-| `suspended` | Refused with `403 TENANT_SUSPENDED` | Same | Queued jobs for the tenant are skipped and the outbox relay holds its events. API keys and webhooks stop |
+| `read_only` | Reads and exports. Writes refused with `422 TENANT_READ_ONLY` | Same | Notifications continue. Scheduled jobs that write are paused |
+| `suspended` | Refused with `422 TENANT_SUSPENDED` | Same | Queued jobs for the tenant are skipped and the outbox relay holds its events. API keys and webhooks stop |
 | `offboarding` | Read-only plus the export screens | Same | As `read_only` |
 | `retained` | Refused. Access only by legal request through break-glass | Same | Stopped. Only retention jobs run |
 | `deleted` | None | None | None |
@@ -554,7 +560,7 @@ All routes declare a permission or a documented exemption (R-1, AC-5). Request a
 
 ### 11.2 Tenant plane
 
-The API itself serves `/v1/...`, and **project-owned routes are `/v1/projects/{projectId}/...`**. The paths in this section are written with the `/api` prefix of the BFF in front of it (ADR-0011): `/api/projects/:projectId/participants` is `/v1/projects/{projectId}/participants` on the API. Every `PATCH` carries the record's `row_version` and a stale one returns `409 STALE_VERSION` (merged).
+The API itself serves `/v1/...`, and **project-owned routes are `/v1/projects/{projectId}/...`**. The paths in this section are written with the `/api` prefix of the BFF in front of it (ADR-0011): `/api/projects/:projectId/participants` is `/v1/projects/{projectId}/participants` on the API. **Every `PATCH`, and `PUT /tenant/profile`, carries the record's version in an `If-Match` header** (an ETag of the form `"<rowVersion>"`). Responses carry `rowVersion` in the body and the same ETag. A missing header is `400 VALIDATION_FAILED` and a stale one is `409 STALE_VERSION` (merged). Bodies never carry `row_version`.
 
 | Method and path | Permission | Notes |
 | --- | --- | --- |
@@ -588,17 +594,17 @@ Existing codes are used where they fit (`UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`
 | `PARTY_TYPE_NOT_AVAILABLE` | 422 | The party type exists but its release is later than the running release, or it is out of scope (L-042) |
 | `PARTY_TYPE_NOT_ALLOWED` | 422 | The inviter may not appoint that type, or the type breaks its class ceiling |
 | `INVITATION_INVALID` | 422 | Merged. Every invalid, expired, used, revoked, locked or mismatched invitation, and any invitation of a tenant still `provisioning`. One answer (6.6) |
-| `IDENTITY_ALREADY_LINKED` | 409 | The accepting identity already has a user row in this tenant |
-| `LAST_TENANT_ADMIN` | 409 | The change would leave a tenant with no active admin |
-| `ORGANISATION_DUPLICATE` | 409 | Same `(emirate, trade_licence_no)` in this tenant. Carries the existing id |
-| `PROJECT_CODE_TAKEN` | 409 | Project code exists in this tenant |
-| `TENANT_SLUG_TAKEN` | 409 | Operator plane only |
-| `TENANT_SUSPENDED` | 403 | Tenant state is `suspended` or `retained` |
-| `TENANT_READ_ONLY` | 403 | A write in `read_only` or `offboarding` |
+| `IDENTITY_ALREADY_LINKED` | 422 | The accepting identity already has a user row in this tenant |
+| `LAST_TENANT_ADMIN` | 422 | The change would leave a tenant with no active admin |
+| `ORGANISATION_DUPLICATE` | 422 | Same `(emirate, trade_licence_no)` in this tenant. Carries the existing id |
+| `PROJECT_CODE_TAKEN` | 422 | Project code exists in this tenant |
+| `TENANT_SLUG_TAKEN` | 422 | Operator plane only |
+| `TENANT_SUSPENDED` | 422 | Tenant state is `suspended` or `retained`. A closed state blocking the request is a business rule, so it is 422. `403` stays for a caller who lacks the permission |
+| `TENANT_READ_ONLY` | 422 | A write in `read_only` or `offboarding` |
 | `RULE_PACK_UNAVAILABLE` | 422 | A selected jurisdiction has no installed pack |
 | `DEPLOYMENT_PROFILE_MISMATCH` | 422 | The requested profile or region does not match this deployment |
 | `IDEMPOTENCY_KEY_REUSED` | 422 | Same key, different body |
-| `PROVISIONING_IN_PROGRESS` | 409 | A concurrent request with the same key |
+| `IDEMPOTENCY_IN_PROGRESS` | 409 | A concurrent request with the same idempotency key. This is the only 409 added here besides `STALE_VERSION` |
 | `OPERATOR_ACCESS_NOT_GRANTED` | 403 | A support session acts outside its grant, or after it expired |
 | `REFERENCE_INVALID` | 422 | A body reference (organisation, participant) is missing or not visible (spec 01 R-46) |
 
@@ -612,7 +618,7 @@ Object-level misses follow R-38 and R-46: a path id that is not visible is `404 
 
 | Item | Change |
 | --- | --- |
-| `tenants` (the registry, assumed) | Add `slug`, `status`, `setup_state`, `host_class`, `deployment_profile`, `data_region`, `provisioning_key_hash`, `provisioned_by` (an operator reference, not a name), `status_changed_at`, `row_version`. Checks: `host_class IN ('developer','consultant')`; status and setup-state enums; unique `slug`; unique `provisioning_key_hash`. After the tenancy core lands, `pm_app` has no direct grant on it (functions only) |
+| `tenants` (the registry, assumed) | Add `slug`, `status`, `setup_state`, `host_class`, `host_party_type`, `deployment_profile`, `data_region`, `provisioned_by` (an operator reference, not a name), `status_changed_at`, `row_version`. Checks: `host_class IN ('developer','consultant')`; status and setup-state enums; unique `slug`. After the tenancy core lands, `pm_app` has no direct grant on it (functions only) |
 | New functions, all `SECURITY DEFINER`, `search_path = pg_catalog, pg_temp`, `EXECUTE` revoked from `PUBLIC` | `registry_create_tenant(...)` (operator, returns the new id, no tenant argument), `registry_set_status(p_status)`, `registry_set_setup_state(p_state)`, `registry_mark_ready()` (app, monotonic `admin_invited` to `ready`), `tenant_status()` (app, reads `app.tenant_id`, returns status, host class and profile only), `purge_tenant_global_rows()` (operator). Every one except creation reads `app.tenant_id` and raises when it is null |
 | Roles | `pm_registry` (NOLOGIN, created with SQL, owns the registry functions, holds the only write policies on `tenants`). `pm_operator` (login, created with SQL, `NOBYPASSRLS`, no table grants, `EXECUTE` on the operator functions). `pm_app` keeps its grants. Any change to `pm_app`'s `SELECT` on `tenants` is its own named migration |
 | Fitness test | Adds every new function, including `registry_create_tenant` and `registry_set_status`, and the two roles to the reviewed allow-list with a reason each (T-13). Each registered function has a mutation test: changing its tenant check, its role check or its audit and outbox write makes a test fail. A function not on the list fails the test |
@@ -643,7 +649,7 @@ Numbers are taken at landing time, after the slices in HANDOVER recommendation 1
 
 | Migration (name only) | Content |
 | --- | --- |
-| `tenant_registry_and_operator_roles` | Registry columns, the `pm_registry` and `pm_operator` roles, the `INSERT` and `UPDATE` policies `TO pm_registry` only, `registry_create_tenant`, `registry_set_status` (audit and outbox in the same transaction), `tenant_status`, `registry_mark_ready`, `purge_tenant_global_rows`, and their grants. Any change to `pm_app`'s `SELECT` on `tenants` is a separate migration of its own, named `tenants_app_select_change` |
+| `tenant_registry_and_operator_roles` | Registry columns, the `pm_registry` and `pm_operator` roles, the `INSERT` and `UPDATE` policies `TO pm_registry` only on `tenants`, **and `INSERT` policies `TO pm_registry` on `audit_event` and `outbox_event`** (merged 0004 gives `outbox_event` an `INSERT` policy for `pm_app` only, and `pm_registry` has policies on `tenants` only). Each new policy requires the tenant variable (`tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid`) with no bypass and no `SELECT`, `UPDATE` or `DELETE`. `registry_create_tenant`, `registry_set_status`, `tenant_status`, `registry_mark_ready`, `purge_tenant_global_rows`, and their grants. Any change to `pm_app`'s `SELECT` on `tenants` is a separate migration of its own, named `tenants_app_select_change` |
 | `invitations_purpose_and_delivery` | Extends `user_invitations` (`purpose`, `status`, `organisation_id`, `participant_id`, out-of-band columns, counters, encrypted e-mail) and adds `invitation_deliveries` |
 | `users_status` | Adds `users.status` (`invited`, `active`, `suspended`, `removed`). Existing rows: a row with `identity_id` not null becomes `active`, a row with a null identity becomes `invited`, a soft-deleted row becomes `removed` |
 | `party_types_v2` | **Replaces the 5-class `participants_party_type_valid` check** (and `organisations_party_types_valid`) with the type catalogue of PARTIES.md, and adds `participants.is_host`, `access_mode`, `appointed_by_participant_id`, the host check and the `project_members` access-mode check. **Old rows map to the default type of their class** (PARTIES.md "Old ids"): `developer` stays `developer`, `consultant` becomes `lead_consultant`, `contractor` becomes `main_contractor`, `subcontractor` becomes `domestic_subcontractor`, `supplier` stays `supplier`. `party_class` is derived. An administrator can retype a participant afterwards (an audited change) |
@@ -724,13 +730,14 @@ Unit, integration (Testcontainers, runs in CI only), API and end-to-end tests. "
 | ID | Test | Layer |
 | --- | --- | --- |
 | TO-T01 | Provisioning twice with one idempotency key yields one tenant, one admin, one invitation. Same key and different body is `IDEMPOTENCY_KEY_REUSED` | Integration |
-| TO-T02 | Two concurrent provisioning requests with one key: one wins, one gets `PROVISIONING_IN_PROGRESS` | Integration |
+| TO-T02 | Two concurrent provisioning requests with one key: one wins, one gets `IDEMPOTENCY_IN_PROGRESS` | Integration |
 | TO-T03 | A crash injected between transactions A and B leaves `provisioning`, and a repeat completes it without duplicates | Integration |
 | TO-T04 | `deploymentProfile` or region different from the deployment's is `DEPLOYMENT_PROFILE_MISMATCH`. Production refuses a non-UAE region | Integration |
 | TO-T05 | A contractor, subcontractor, supplier, verifier, financier, authority and operator class host is refused at schema, service, registry check and `participant` check. Each layer is tested alone by bypassing the one above it | Unit and integration |
 | TO-T06 | `pm_operator` has no table privileges, `rolbypassrls = false` for `pm_app`, `pm_operator` and `pm_registry`, only `pm_registry` has write policies on `tenants`, and the function allow-list matches. Mutation tests for `registry_create_tenant` and `registry_set_status` | Integration (fitness) |
+| TO-T06d | **Mutation:** dropping the `pm_registry` insert policy on `audit_event` or on `outbox_event`, or weakening its tenant check to allow another tenant's id, makes `registry_set_status` fail or a test fail. `pm_registry` cannot read or change either table | Integration (mutation) |
 | TO-T06b | `registry_set_status` writes the audit row and the outbox row in its own transaction. A failure in either rolls the status back. Accepting an invitation while the tenant is `provisioning` returns the uniform `422 INVITATION_INVALID` | Integration |
-| TO-T06c | `PATCH` routes require `row_version` and return `409 STALE_VERSION` on a stale one | API |
+| TO-T06c | Every `PATCH` and `PUT /tenant/profile` requires `If-Match`, returns the ETag and `rowVersion`, and returns `409 STALE_VERSION` on a stale one | API |
 | TO-T07 | An operator session cannot call tenant routes and a tenant session cannot call operator routes | API |
 | TO-T08 | The operator console response contains no tenant row content | API |
 | TO-T09 | Token round trip: the mail worker decrypts the delivery row, sends, and deletes it. An expired undelivered row is removed. A resend kills the old token and creates a new delivery row | Unit and integration |
@@ -761,6 +768,7 @@ Unit, integration (Testcontainers, runs in CI only), API and end-to-end tests. "
 | TO-T34 | `view_as_readonly` masks S2 to S4, refuses downloads, exports and signatures, and returns **no CON or PRV row** (seed a subcontract price and a party-private note and assert both are absent). A host's consent changes nothing here | API |
 | TO-T35 | Onboarding module and the demo module do not import each other (dependency rule) | Lint |
 | TO-T36 | Every new route declares a permission. Every new string exists in the catalogue. No (O) string in a tenant template | Boot test and contract test |
+| TO-T38 | **Demo e-mail:** with `DEPLOYMENT_PROFILE=demo` an invitation e-mail reaches the sandbox transport and no other, whatever the recipient address. A start-up with a demo profile and a real transport fails. A production profile with the sandbox transport fails | Integration |
 | TO-T37 | End to end (Playwright, EN and AR, RTL): operator provisions, first admin accepts with code, creates a project, invites a contractor, the contractor accepts and lands on the picker. Axe checks pass on every screen in 10 | End to end |
 
 ## 16. Threat model mapping
@@ -807,7 +815,7 @@ Unit, integration (Testcontainers, runs in CI only), API and end-to-end tests. "
 
 ### For the leader (technical)
 
-- **L-1.** Is `design_subconsultant` excluded from hosting (3.5)? L-043 says "the consultant".
+- **L-1 (answered by L-045).** Hosts are the owner, the PMC, the main consultant and an MEP consultant the owner appoints directly. The PQS is not a host. Confirm that `supervision_consultant` is also not a host, as the review's list implies.
 - **L-2.** Extend ADR-0011 with `pendingInvitation` (6.4), or use the in-memory fallback?
 - **L-3.** Realm approach for invitation-only registration, and whether it needs a custom Keycloak authenticator (6.7). Also whether R1 supports federated customer identity providers at all (GOV-25 asks for SSO).
 - **L-4.** Confirm the reading of the "no tenant argument" ruling for `registry_create_tenant` (17, item 2). The role split is settled by the review (17, item 3).
