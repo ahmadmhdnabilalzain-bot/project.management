@@ -87,7 +87,7 @@ Rule keys live in the `rules` module (ADR-0006), effective-dated, with source, v
 
 | Key | Jurisdiction | Applies to (cases and event classes) | Trigger | Duration | Recipient and channel |
 | --- | --- | --- | --- | --- | --- |
-| `hse.incident.notify.mohre` | Federal | Cases of class medical treatment, restricted work, lost time, fatality. First aid: configurable, default off, **UNVERIFIED** | `occurred_at` | 48 hours (elapsed, calendar) | MoHRE: website, service centre or app |
+| `hse.incident.notify.mohre` | Federal | Cases of class medical treatment, restricted work, lost time, fatality. **This class mapping is provisional and UNVERIFIED** (N-1: Ministerial Resolution No. 657 of 2022 was not read), the 48-hour duration is verified. First aid: configurable, default off, **UNVERIFIED** | `occurred_at` | 48 hours (elapsed, calendar) | MoHRE: website, service centre or app |
 | `hse.incident.notify.dm.immediate` (**empty, UNVERIFIED, not seeded**) | Dubai | Fatality, lost time needing hospital transfer, and the occurrence types fire, explosion, structural collapse, scaffold collapse, crane or machinery breakdown | `occurred_at` | Immediate. No hours | Police 999, Civil Defence 997 where N-2 applies, DM 800900. Shown as a call to make, with a recorded time |
 | `hse.incident.notify.dm.written` (**empty, UNVERIFIED, not seeded**) | Dubai | Accidents (cases of any injury class above first aid, dangerous occurrence, property damage). First aid and near miss: **UNVERIFIED**, default off | `occurred_at` | 72 hours (elapsed, calendar) | DM Specialised Department, the DM-approved form |
 | `hse.incident.notify.dda.report` | DDA zones | Fatality, dangerous occurrence. "Major injury" mapped to lost time: **UNVERIFIED** | `occurred_at` | 1 working day | DDA Compliance, form or e-mail |
@@ -233,9 +233,40 @@ The reporter may belong to another organisation than the employer, and a grant i
 | No tenant argument | The function takes `incident_id`, a mode (`record_person`, `grant`, `revoke`) and the payload. Tenant and project come only from `current_setting('app.tenant_id')` and `current_setting('app.project_id')` inside the body, so a caller cannot name another tenant. Test: a call with a forged tenant in the payload is refused and writes nothing |
 | Fitness-registry entry | The registry lists the function, its owner role, its callers and its tests. The fitness test fails the build on any `SECURITY DEFINER` function not in the registry, and on a registered one that loses a property |
 
+**Owner role and policies under FORCE RLS (leader ruling R10).** `FORCE ROW LEVEL SECURITY` stays on every table, and this design adds **no** exception to it. The function is owned by a dedicated `NOLOGIN` role `pm_hse` and is not owned by the table owner or a superuser. Each table the function reads or writes carries an extra policy for `pm_hse` only, which holds the tenant and project predicates from the transaction settings and nothing else:
+
+```sql
+-- One per table it touches: incident_persons, incident_medical, incident_statements,
+-- incident_notice_forms (write) and incident_private_access (read and write), plus a
+-- read policy on incidents for the caller check.
+CREATE POLICY hse_definer ON incident_persons
+  AS PERMISSIVE FOR ALL TO pm_hse
+  USING (
+        tenant_id  = nullif(current_setting('app.tenant_id',  true), '')::uuid
+    AND project_id = nullif(current_setting('app.project_id', true), '')::uuid)
+  WITH CHECK (<the same predicate>);
+```
+
+`pm_hse` holds only the grants it needs: `INSERT` (and `UPDATE` of `revoked_at` on the access table) on the five tables, `SELECT` on `incidents` and on the participant table for the caller check, and `USAGE` on the schema. It has no `BYPASSRLS`, is not a member of any other role, and owns no table. `pm_app` gets `EXECUTE` on the function and **no** grant on the PRV tables' write paths beyond what its own policies allow. The function body reads the tenant and project from the transaction settings, so `pm_hse` can never touch another tenant's rows even through a defect. The `hse_definer` policies, the `pm_hse` grants and the owner role are entries in the fitness registry, which fails the build if a policy `TO pm_hse` exists that is not registered, if `pm_hse` holds a grant beyond the registered list, or if a `pm_hse` policy lacks the tenant or project predicate. ADR-0016 condition h is the pattern.
+
+**Policy of `incident_private_access` for `pm_app`, and why it cannot recurse.** The PRV policies read the access table in a subquery, so the access table's own policy must not read a PRV table, or the evaluation would loop. It does not:
+
+```sql
+CREATE POLICY own_keys ON incident_private_access
+  AS RESTRICTIVE FOR SELECT TO pm_app
+  USING (
+        tenant_id  = nullif(current_setting('app.tenant_id',  true), '')::uuid
+    AND project_id = nullif(current_setting('app.project_id', true), '')::uuid
+    AND principal_key = ANY (
+          string_to_array(coalesce(current_setting('app.principal_keys', true), ''), ',')));
+-- No INSERT, UPDATE or DELETE policy for pm_app: only pm_hse writes (the function).
+```
+
+The caller reads only the access rows that name one of its own keys. The predicate uses transaction settings and the row's own columns only. It never references `incident_persons`, `incident_medical`, `incident_statements`, `incident_notice_forms` or any other PRV table, so the PRV policies' `EXISTS` subquery terminates at the access table. A fitness test parses the policy text and fails the build if the `incident_private_access` policy mentions any table name. The PRV policies' subquery runs under `pm_app` and therefore sees exactly the caller's own rows, which is the set the PRV decision needs. `app.principal_keys` is set once per transaction by the API core request context, next to `app.tenant_id` and `app.party_org_id` (leader ruling, answers T-8).
+
 **Caller check, inside the function.** Mode `record_person`: the incident exists in the session's tenant and project, is `reported` or `classified`, was reported by `app.user_id`, and the `app.participant_id` is an active participant of the project. Mode `grant` and `revoke`: the caller holds an `employer` row for the scope on that incident (read from `incident_private_access`) and the application layer has already checked the grant permission of request C-7. The function raises a fixed error code that the use case maps to `403 FORBIDDEN` or `404 NOT_FOUND`. It reads and returns nothing but the ids it wrote.
 
-**Mutation tests** (the slice is not accepted without them): remove the search-path pin, the `REVOKE ... FROM PUBLIC`, the reporter check, the project-membership check or the employer-row check in grant mode, or add a tenant argument, and in each case a named test fails.
+**Mutation tests** (the slice is not accepted without them): remove the search-path pin, the `REVOKE ... FROM PUBLIC`, the reporter check, the project-membership check or the employer-row check in grant mode, or add a tenant argument, and in each case a named test fails. In addition: **(a)** a reporter from another organisation than the employer calls the report route and the person row is created, then reads it back through `GET .../person` and gets `404`, and reads zero rows from `incident_persons` at the database level, because no access row names the reporter. **(b)** Dropping the `hse_definer` policy `TO pm_hse` makes the function fail (a named integration test), which proves the function works through the policy and not through an exception. **(c)** Adding a `BYPASSRLS` attribute, a table ownership or an unregistered grant to `pm_hse` fails the fitness test. **(d)** A policy on `incident_private_access` that references a PRV table fails the no-recursion test.
 
 **Staff documents, by reference.** When the injured person has a staff record in the staff-documents design, `staff_person_id` on the case points at it, and the investigation screen asks the design's read port for the person's **readiness categories only** (induction, role competency, right to work, shown as `valid` or `expired`, never a document or number). That answers "was the injured person inducted and competent for this task?" without copying the file. The port is `StaffReadiness.statusFor(tx, staffPersonId, asOf)`. It is **assumed, not read** (T-2), and the screen works without it.
 
@@ -502,6 +533,8 @@ Paths omit the prefix.
 | `GET /hse/days-since-lost-time` | `hsekpi:view` | 200 | none |
 | `POST /hse/reports` | `hsekpi:export` | 202 (document job, `commercialScope: none`) | `FORBIDDEN` |
 
+**All `POST` rows above except `POST /incidents` and `POST /man-hours` also return `428 PRECONDITION_REQUIRED` (no `If-Match`) and `409 STALE_VERSION` (stale `If-Match`)**, per section 7.1. They are not repeated in each row. The generated route test checks that every such route declares both codes.
+
 An incident carries no `DELETE` route. The engine decision endpoint is the one way to classify and to close, and the client reads `openStepId` from the record.
 
 ### 7.3 Problem codes added to `packages/contracts`
@@ -754,7 +787,7 @@ Dependencies from other slices: tenancy core, audit log, project structure, the 
 | T-5 | The working-day calendar key `uae.working_week` is not in any rule pack. Who owns it and verifies it (DDA "working day")? |
 | T-6 | ER-H1, a request to ADR-0014: a template rule that makes a step exist only when a fact holds (`when: facts.serious = true`), and a handler refusal that rolls the decision back with a problem code (as in `docs/design/04-quality.md` section 4.3) |
 | T-7 | ER-H2, a request to ADR-0014: a template constraint `actor_not` that names a step of the same instance (`step:submit_investigation.actor`). The design no longer needs a cross-instance reference |
-| T-8 | Session setup must set `app.principal_keys` (participant, user and held-role keys) for the PRV policies. Which slice owns it? It extends the session variables of Amendment 2 |
+| T-8 | Answered by the leader: `app.principal_keys` (participant, user and held-role keys) is set once per transaction by the API core request context, next to `app.tenant_id` and `app.party_org_id`. The session variable is used as written in section 3.4 |
 
 ### 12.3 Catalogue requests (resource and action, written separately; nothing here is used as a permission until added)
 
@@ -785,6 +818,7 @@ New identifiers: template keys `04.incident` (exists in the integration map) and
 - **D-2 Deviation from spec 04 R-36 and U-87.** Dangerous occurrence, property damage and environmental are in R1 (B-4).
 - **D-3 Addition.** A case-level model (`incident_cases`) and a PRV split. Spec 04 §4 lists one `incident` entity with masked persons. The split is needed so a database policy can enforce the privacy (H-2).
 - **D-5 Deviation from spec 04 §3.5.** Spec 04 lists the consultant HSE adviser and the investigator as default readers of identity and witness statements. The leader's review makes the employer the only default reader and every wider access an explicit, audited grant.
+- **D-7 Definer under FORCE RLS.** Ruling R10 applies: dedicated owner role `pm_hse`, policies `TO pm_hse`, registered grants, no new RLS exception (section 3.4).
 - **D-6 Rule seeds.** Only MoHRE and DDA entries are seeded. The Dubai Municipality entries, and the five-year site-record rule, wait for a person to confirm the document.
 - **D-4 Addition.** `reported_kind`, `potential_severity` and `occurrence_type` columns, the cause categories, and the consultant review of serious investigations are product design, not statute.
 - **U-1** DM clauses 2-4-5 and 2-4-6 were read from a PDF headed "Code of Construction Safety Practice" at the URL named in N-2. Its document identity and date are not confirmed, so no DM entry is seeded.
