@@ -199,7 +199,7 @@ Unique on `(incident_id, case_id, scope, principal_key)` where not revoked. The 
 -- incident_notice_forms are identical apart from the scope (and, for the last two, no case_id).
 -- Restrictive policies narrow a permissive one. They are written TO pm_app, so pm_hse is bound by none.
 CREATE POLICY prv_access ON incident_persons
-  AS RESTRICTIVE FOR ALL TO pm_app
+  AS RESTRICTIVE FOR SELECT TO pm_app
   USING (
         tenant_id  = nullif(current_setting('app.tenant_id',  true), '')::uuid
     AND project_id = nullif(current_setting('app.project_id', true), '')::uuid
@@ -213,22 +213,21 @@ CREATE POLICY prv_access ON incident_persons
              AND coalesce(a.expires_on, 'infinity'::date) >= current_date
              AND a.principal_key = ANY (
                    string_to_array(coalesce(current_setting('app.principal_keys', true), ''), ',')))
-  )
-  WITH CHECK (<the same predicate>);
+  );
+-- A SELECT policy takes USING only. pm_app has no INSERT, UPDATE or DELETE policy on these tables.
 ```
 
 **The permissive base policy.** PostgreSQL grants a row only when at least one `PERMISSIVE` policy passes, and restrictive policies are AND-ed on top. A table with only restrictive policies lets `pm_app` read and write nothing. So each of the five tables (`incident_persons`, `incident_medical`, `incident_statements`, `incident_notice_forms`, `incident_private_access`) carries a permissive `tenant_project_scope` policy `TO pm_app`, the ADR-0005 pattern used by the CON class, with the restrictive `prv_access` (or `own_keys` for the access table) on top:
 
 ```sql
 CREATE POLICY tenant_project_scope ON incident_persons
-  AS PERMISSIVE FOR ALL TO pm_app
+  AS PERMISSIVE FOR SELECT TO pm_app
   USING (
         tenant_id  = nullif(current_setting('app.tenant_id',  true), '')::uuid
-    AND project_id = nullif(current_setting('app.project_id', true), '')::uuid)
-  WITH CHECK (<the same predicate>);
+    AND project_id = nullif(current_setting('app.project_id', true), '')::uuid);
 ```
 
-The effective rule for `pm_app` is then: tenant and project (permissive) AND the caller's grant (restrictive). Writes by `pm_app` into the PRV tables stay impossible, because `pm_app` holds no `INSERT`, `UPDATE` or `DELETE` grant on them (only `SELECT`): the writes go through the function.
+The effective rule for `pm_app` is then: tenant and project (permissive) AND the caller's grant (restrictive). Writes by `pm_app` into the PRV tables are impossible twice over: `pm_app` has **no `INSERT`, `UPDATE` or `DELETE` policy** on the five tables (so the row-level check refuses them even if a grant were added by mistake), and it holds no `INSERT`, `UPDATE` or `DELETE` grant on them (only `SELECT`): the writes go through the function.
 
 **Default access is the employer only.** At creation the registered function writes one row per scope for the employer's participant (`participant:<employer>`, `basis employer`): `identity` and `medical` for each case, `statement` and `notice_form` for the incident. That is the employer's HSE manager and its medical or HR officer, further narrowed by the permissions below. **Nobody else gets a default row**, not the main contractor, not the consultant, not the investigator. The leader ruled this (review of PR #91); it replaces the earlier default grants to the main contractor and the consultant HSE adviser that spec 04 §3.5 suggests, which is a deviation from the spec (D-5).
 
@@ -249,22 +248,26 @@ The reporter may belong to another organisation than the employer, and a grant i
 
 **Owner role and policies under FORCE RLS (leader ruling R10).** `FORCE ROW LEVEL SECURITY` stays on every table, and this design adds **no** exception to it. The function is owned by a dedicated `NOLOGIN` role `pm_hse` and is not owned by the table owner or a superuser. Each table the function reads or writes carries an extra policy for `pm_hse` only, which holds the tenant and project predicates from the transaction settings and nothing else:
 
+PostgreSQL's `FOR` takes exactly one command, a `SELECT` policy takes `USING` only and an `INSERT` policy takes `WITH CHECK` only. So the function's access is one **named, permissive policy per command**, each `TO pm_hse`, each carrying only the tenant and project predicate from transaction settings (written once as `P`):
+
 ```sql
--- One per table it touches, with only the command sets the function needs:
---   FOR SELECT, INSERT          on incident_persons, incident_medical, incident_statements,
---                               incident_notice_forms
---   FOR SELECT, INSERT, UPDATE  on incident_private_access (UPDATE sets revoked_at only)
---   FOR SELECT                  on incidents (the caller check)
--- Each policy's command set equals the grants of pm_hse below, so no policy outruns a grant.
-CREATE POLICY hse_definer ON incident_persons
-  AS PERMISSIVE FOR SELECT, INSERT TO pm_hse
-  USING (
-        tenant_id  = nullif(current_setting('app.tenant_id',  true), '')::uuid
-    AND project_id = nullif(current_setting('app.project_id', true), '')::uuid)
-  WITH CHECK (<the same predicate>);
+-- P = tenant_id  = nullif(current_setting('app.tenant_id',  true), '')::uuid
+--     AND project_id = nullif(current_setting('app.project_id', true), '')::uuid
+-- incident_persons, incident_medical, incident_statements, incident_notice_forms:
+CREATE POLICY hse_definer_select ON incident_persons AS PERMISSIVE FOR SELECT TO pm_hse USING (P);
+CREATE POLICY hse_definer_insert ON incident_persons AS PERMISSIVE FOR INSERT TO pm_hse WITH CHECK (P);
+-- incident_private_access (the revoke path needs SELECT as well as UPDATE):
+CREATE POLICY hse_definer_select ON incident_private_access AS PERMISSIVE FOR SELECT TO pm_hse USING (P);
+CREATE POLICY hse_definer_insert ON incident_private_access AS PERMISSIVE FOR INSERT TO pm_hse WITH CHECK (P);
+CREATE POLICY hse_definer_update ON incident_private_access AS PERMISSIVE FOR UPDATE TO pm_hse
+  USING (P) WITH CHECK (P);                       -- the UPDATE grant is on revoked_at only
+-- incidents (the caller check): SELECT only.
+CREATE POLICY hse_definer_select ON incidents AS PERMISSIVE FOR SELECT TO pm_hse USING (P);
 ```
 
-`pm_hse` holds only the grants it needs: `SELECT` and `INSERT` on the four PRV tables, `SELECT`, `INSERT` and `UPDATE (revoked_at)` on the access table, `SELECT` on `incidents` for the caller check, and `USAGE` on the schema. It holds **no grant on the participant table**: the active-participant check uses `app.participant_id`, which the API core request context sets once per transaction after it has validated the participant (leader ruling). If a later check needs more than the id, a registered tenant-and-project read policy `TO pm_hse` on the participant table is added, and the API core slice carries it. It has no `BYPASSRLS`, is not a member of any other role, and owns no table. `pm_app` gets `EXECUTE` on the function and **no** grant on the PRV tables' write paths beyond what its own policies allow. The function body reads the tenant and project from the transaction settings, so `pm_hse` can never touch another tenant's rows even through a defect. The `hse_definer` policies, the `pm_hse` grants and the owner role are entries in the fitness registry, with the five `tenant_project_scope` policies and the restrictive policies and their role targets, which fails the build if a policy `TO pm_hse` exists that is not registered, if `pm_hse` holds a grant beyond the registered list, or if a `pm_hse` policy lacks the tenant or project predicate. ADR-0016 condition h is the pattern.
+Twelve policies in all: `hse_definer_select` and `hse_definer_insert` on each of the four PRV tables (eight), `hse_definer_select`, `hse_definer_insert` and `hse_definer_update` on the access table (three), and `hse_definer_select` on `incidents` (one). Each policy's command equals a grant of `pm_hse`, so no policy outruns a grant.
+
+`pm_hse` holds only the grants it needs: `SELECT` and `INSERT` on the four PRV tables, `SELECT`, `INSERT` and `UPDATE (revoked_at)` on the access table, `SELECT` on `incidents` for the caller check, and `USAGE` on the schema. It holds **no grant on the participant table**: the active-participant check uses `app.participant_id`, which the API core request context sets once per transaction after it has validated the participant (leader ruling). If a later check needs more than the id, a registered tenant-and-project read policy `TO pm_hse` on the participant table is added, and the API core slice carries it. It has no `BYPASSRLS`, is not a member of any other role, and owns no table. `pm_app` gets `EXECUTE` on the function and **no** grant on the PRV tables' write paths beyond what its own policies allow. The function body reads the tenant and project from the transaction settings, so `pm_hse` can never touch another tenant's rows even through a defect. The `hse_definer` policies, the `pm_hse` grants and the owner role are entries in the fitness registry, each **by name and command** (the twelve `hse_definer_*` policies above, the five `tenant_project_scope` policies `FOR SELECT TO pm_app`, and the `prv_access` and `own_keys` policies `FOR SELECT TO pm_app`), which fails the build if a policy `TO pm_hse` exists that is not registered, if `pm_hse` holds a grant beyond the registered list, or if a `pm_hse` policy lacks the tenant or project predicate. ADR-0016 condition h is the pattern.
 
 **Policy of `incident_private_access` for `pm_app`, and why it cannot recurse.** The PRV policies read the access table in a subquery, so the access table's own policy must not read a PRV table, or the evaluation would loop. It does not:
 
@@ -283,7 +286,7 @@ The caller reads only the access rows that name one of its own keys. The predica
 
 **Caller check, inside the function.** Mode `record_person`: the incident exists in the session's tenant and project, is `reported` or `classified`, was reported by `app.user_id`, and `app.participant_id` is set (the request context only sets it for an active participant of the project, so the function does not read the participant table). Mode `grant` and `revoke`: the caller holds an `employer` row for the scope on that incident. The check runs **under `pm_hse`** with its `hse_definer` read policy on `incident_private_access`, and the function body filters by `principal_key = ANY (string_to_array(current_setting('app.principal_keys', true), ','))` itself, because the `own_keys` policy binds `pm_app` and not `pm_hse`. The application layer has already checked the grant permission of request C-7. The function raises a fixed error code that the use case maps to `403 FORBIDDEN` or `404 NOT_FOUND`. It reads and returns nothing but the ids it wrote.
 
-**Mutation tests** (the slice is not accepted without them): remove the search-path pin, the `REVOKE ... FROM PUBLIC`, the reporter check, the `app.participant_id` check or the employer-row check in grant mode, or add a tenant argument, and in each case a named test fails. In addition: **(a)** a reporter from another organisation than the employer calls the report route and the person row is created, then reads it back through `GET .../person` and gets `404`, and reads zero rows from `incident_persons` at the database level, because no access row names the reporter. **(b)** Dropping the `hse_definer` policy `TO pm_hse` makes the function fail (a named integration test), which proves the function works through the policy and not through an exception. **(c)** Adding a `BYPASSRLS` attribute, a table ownership or an unregistered grant to `pm_hse` fails the fitness test. **(d)** A policy on `incident_private_access` that references a PRV table fails the no-recursion test. **(e)** `pm_hse` is bound by no `RESTRICTIVE` policy: a fitness test lists every policy on the five tables, and fails if a restrictive one has no `TO pm_app` or applies to `pm_hse` or `PUBLIC`. A second test removes `tenant_project_scope` from one table and shows `pm_app` then reads nothing, and removes `TO pm_app` from `prv_access` and shows the cross-organisation reporter's insert fails, so each policy's role target is pinned.
+**Mutation tests** (the slice is not accepted without them): remove the search-path pin, the `REVOKE ... FROM PUBLIC`, the reporter check, the `app.participant_id` check or the employer-row check in grant mode, or add a tenant argument, and in each case a named test fails. In addition: **(a)** a reporter from another organisation than the employer calls the report route and the person row is created, then reads it back through `GET .../person` and gets `404`, and reads zero rows from `incident_persons` at the database level, because no access row names the reporter. **(b)** Dropping the policy `hse_definer_insert` on `incident_persons` makes the report route fail with the function's error, and dropping `hse_definer_select` on `incident_private_access` makes the revoke path fail (two named integration tests), which proves the function works through the policy and not through an exception. **(c)** Adding a `BYPASSRLS` attribute, a table ownership or an unregistered grant to `pm_hse` fails the fitness test. **(d)** A policy on `incident_private_access` that references a PRV table fails the no-recursion test. **(e)** `pm_hse` is bound by no `RESTRICTIVE` policy: a fitness test lists every policy on the five tables, and fails if a restrictive one has no `TO pm_app` or applies to `pm_hse` or `PUBLIC`. **`pm_app` has no `INSERT`, `UPDATE` or `DELETE` policy on the five tables**: the same test fails the build if any policy `TO pm_app` on them has a command other than `SELECT`. A second test removes `tenant_project_scope` from one table and shows `pm_app` then reads nothing, and removes `TO pm_app` from `prv_access` and shows the cross-organisation reporter's insert fails, so each policy's role target is pinned.
 
 **Staff documents, by reference.** When the injured person has a staff record in the staff-documents design, `staff_person_id` on the case points at it, and the investigation screen asks the design's read port for the person's **readiness categories only** (induction, role competency, right to work, shown as `valid` or `expired`, never a document or number). That answers "was the injured person inducted and competent for this task?" without copying the file. The port is `StaffReadiness.statusFor(tx, staffPersonId, asOf)`. It is **assumed, not read** (T-2), and the screen works without it.
 
@@ -835,7 +838,7 @@ New identifiers: template keys `04.incident` (exists in the integration map) and
 - **D-2 Deviation from spec 04 R-36 and U-87.** Dangerous occurrence, property damage and environmental are in R1 (B-4).
 - **D-3 Addition.** A case-level model (`incident_cases`) and a PRV split. Spec 04 §4 lists one `incident` entity with masked persons. The split is needed so a database policy can enforce the privacy (H-2).
 - **D-5 Deviation from spec 04 §3.5.** Spec 04 lists the consultant HSE adviser and the investigator as default readers of identity and witness statements. The leader's review makes the employer the only default reader and every wider access an explicit, audited grant.
-- **D-7 Definer under FORCE RLS.** Ruling R10 applies: dedicated owner role `pm_hse`, policies `TO pm_hse` with explicit command sets, registered grants, a permissive `tenant_project_scope` policy `TO pm_app` under every restrictive one, no restrictive policy that binds `pm_hse`, no new RLS exception (section 3.4).
+- **D-7 Definer under FORCE RLS.** Ruling R10 applies: dedicated owner role `pm_hse`, one named policy per command `TO pm_hse` (`hse_definer_select`, `hse_definer_insert`, `hse_definer_update`), registered grants, a permissive `tenant_project_scope` policy `FOR SELECT TO pm_app` under every restrictive `FOR SELECT` one, no `INSERT`, `UPDATE` or `DELETE` policy for `pm_app` on the five tables, no restrictive policy that binds `pm_hse`, no new RLS exception (section 3.4).
 - **D-6 Rule seeds.** Only MoHRE and DDA entries are seeded. The Dubai Municipality entries, and the five-year site-record rule, wait for a person to confirm the document.
 - **D-4 Addition.** `reported_kind`, `potential_severity` and `occurrence_type` columns, the cause categories, and the consultant review of serious investigations are product design, not statute.
 - **U-1** DM clauses 2-4-5 and 2-4-6 were read from a PDF headed "Code of Construction Safety Practice" at the URL named in N-2. Its document identity and date are not confirmed, so no DM entry is seeded.
