@@ -116,7 +116,11 @@ class Browser {
   }
 
   /** Full sign-in through the fake identity provider. Returns the callback response. */
-  async signIn(subject: string, returnTo = '/'): Promise<Awaited<ReturnType<Browser['request']>>> {
+  async signIn(
+    subject: string,
+    returnTo = '/',
+    authTime?: number | 'omit',
+  ): Promise<Awaited<ReturnType<Browser['request']>>> {
     const login = await this.request(
       'GET',
       `/api/auth/login?return_to=${encodeURIComponent(returnTo)}`,
@@ -126,6 +130,7 @@ class Browser {
       sub: subject,
       nonce: target.searchParams.get('nonce') ?? '',
       challenge: target.searchParams.get('code_challenge') ?? '',
+      ...(authTime === undefined ? {} : { authTime }),
     });
     return this.request(
       'GET',
@@ -346,7 +351,78 @@ describe('auth-session HTTP API', () => {
     });
   });
 
+  describe('recent sign-in for the device-revoke routes (ADR-0011 D12)', () => {
+    const ROUTES = [
+      ['revoke one', 'DELETE', '/api/auth/sessions/AAAAAAAAAAAAAAAA'],
+      ['revoke all others', 'DELETE', '/api/auth/sessions'],
+    ] as const;
+    const nowSeconds = () => Math.floor(Date.now() / 1000);
+
+    it.each(ROUTES)('%s refuses a stale sign-in with 401 STEP_UP_REQUIRED', async (_n, _m, url) => {
+      const s = await start();
+      s.identities.link('sub-stale', [randomUUID()]);
+      const browser = new Browser(s);
+      await browser.signIn('sub-stale', '/', nowSeconds() - 3_600);
+
+      const response = await browser.csrf('DELETE', url);
+
+      expect(response.statusCode).toBe(401);
+      expect(response.json()).toMatchObject({ code: 'STEP_UP_REQUIRED' });
+    });
+
+    it.each(ROUTES)('%s treats a missing auth_time as stale', async (_n, _m, url) => {
+      const s = await start();
+      s.identities.link('sub-noauth', [randomUUID()]);
+      const browser = new Browser(s);
+      await browser.signIn('sub-noauth', '/', 'omit');
+
+      const response = await browser.csrf('DELETE', url);
+
+      expect(response.statusCode).toBe(401);
+      expect(response.json()).toMatchObject({ code: 'STEP_UP_REQUIRED' });
+    });
+
+    it.each(ROUTES)('%s accepts a fresh sign-in', async (_n, _m, url) => {
+      const s = await start();
+      s.identities.link('sub-fresh', [randomUUID()]);
+      const browser = new Browser(s);
+      await browser.signIn('sub-fresh', '/', nowSeconds());
+
+      const response = await browser.csrf('DELETE', url);
+
+      // The handle in the first route is not one of the caller own sessions: 404 proves the
+      // step-up check passed. The second route succeeds with nothing to revoke.
+      expect(response.statusCode).toBe(url.endsWith('AAAAAAAAAAAAAAAA') ? 404 : 200);
+    });
+
+    it('lets the configured window decide: just inside passes, just outside fails', async () => {
+      const s = await start();
+      s.identities.link('sub-edge', [randomUUID()]);
+      const inside = new Browser(s);
+      await inside.signIn('sub-edge', '/', nowSeconds() - 240);
+      expect((await inside.csrf('DELETE', '/api/auth/sessions')).statusCode).toBe(200);
+
+      const outside = new Browser(s);
+      await outside.signIn('sub-edge', '/', nowSeconds() - 360);
+      expect((await outside.csrf('DELETE', '/api/auth/sessions')).statusCode).toBe(401);
+    });
+  });
+
   describe('failure modes', () => {
+    it.each([
+      ['revoke one', '/api/auth/sessions/AAAAAAAAAAAAAAAA', 30],
+      ['revoke all others', '/api/auth/sessions', 10],
+    ] as const)('rate-limits %s before it checks CSRF', async (_name, url, perIpLimit) => {
+      const s = await start();
+      const browser = new Browser(s);
+      const statuses: number[] = [];
+      for (let i = 0; i <= perIpLimit; i += 1) {
+        statuses.push((await browser.request('DELETE', url)).statusCode);
+      }
+      expect(statuses.slice(0, perIpLimit).every((code) => code === 403)).toBe(true);
+      expect(statuses[perIpLimit]).toBe(429);
+    });
+
     it('rate-limits before it checks CSRF, so forged requests cannot be sent without limit', async () => {
       const s = await start();
       const browser = new Browser(s);

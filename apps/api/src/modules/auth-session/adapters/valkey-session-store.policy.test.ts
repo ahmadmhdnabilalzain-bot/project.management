@@ -33,6 +33,22 @@ describe('ValkeySessionStore.assertNoEviction', () => {
     );
   });
 
+  it('warns for NOPERM, but a bare ERR is an error, not a blocked CONFIG', async () => {
+    const warn = vi.fn();
+    await storeWith(() =>
+      Promise.reject(new Error('NOPERM this user has no permissions to run the config command')),
+    ).assertNoEviction(warn);
+    expect(warn).toHaveBeenCalledTimes(1);
+
+    const other = vi.fn();
+    await expect(
+      storeWith(() => Promise.reject(new Error('ERR something else went wrong'))).assertNoEviction(
+        other,
+      ),
+    ).rejects.toBeInstanceOf(SessionStoreUnavailableError);
+    expect(other).not.toHaveBeenCalled();
+  });
+
   it('treats an unreachable server as unavailable, not as a blocked CONFIG', async () => {
     await expect(
       storeWith(() => Promise.reject(new Error('connect ECONNREFUSED'))).assertNoEviction(vi.fn()),

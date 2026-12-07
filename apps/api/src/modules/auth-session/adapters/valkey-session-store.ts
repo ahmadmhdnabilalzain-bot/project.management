@@ -80,10 +80,8 @@ export class ValkeySessionStore implements SessionStore {
       reply = await this.redis.config('GET', 'maxmemory-policy');
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      if (
-        /unknown command|NOPERM|not allowed|ERR/i.test(message) &&
-        !/ECONN|timeout/i.test(message)
-      ) {
+      // Only a refusal to run CONFIG (a managed provider blocking it) downgrades to a warning.
+      if (/NOPERM|unknown command/i.test(message)) {
         onUnverifiable(`CONFIG GET maxmemory-policy was refused: ${message}`);
         return;
       }

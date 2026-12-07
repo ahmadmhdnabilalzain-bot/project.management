@@ -20,6 +20,7 @@ interface IssuedCode {
   readonly challenge: string;
   readonly sub: string;
   readonly sid: string;
+  readonly authTime: number | 'omit' | undefined;
 }
 
 /**
@@ -50,13 +51,21 @@ export class FakeIdp {
   }
 
   /** What the browser would carry back after the user signs in: an authorization code. */
-  issueCode(input: { sub: string; nonce: string; challenge: string; sid?: string }): string {
+  issueCode(input: {
+    sub: string;
+    nonce: string;
+    challenge: string;
+    sid?: string;
+    /** Seconds since the epoch; `'omit'` leaves `auth_time` out of the ID token. */
+    authTime?: number | 'omit';
+  }): string {
     const code = `code-${randomUUID()}`;
     this.codes.set(code, {
       nonce: input.nonce,
       challenge: input.challenge,
       sub: input.sub,
       sid: input.sid ?? `kc-${randomUUID()}`,
+      authTime: input.authTime,
     });
     return code;
   }
@@ -115,7 +124,16 @@ export class FakeIdp {
       this.refreshTokens.set(refreshToken, issued.sub);
       return Promise.resolve(
         json({
-          id_token: this.mint({ sub: issued.sub, nonce: issued.nonce, sid: issued.sid }),
+          id_token: this.mint({
+            sub: issued.sub,
+            nonce: issued.nonce,
+            sid: issued.sid,
+            ...(issued.authTime === 'omit'
+              ? { overrides: { auth_time: undefined } }
+              : issued.authTime === undefined
+                ? {}
+                : { authTime: issued.authTime }),
+          }),
           refresh_token: refreshToken,
           token_type: 'Bearer',
         }),
