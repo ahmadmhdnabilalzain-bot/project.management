@@ -513,6 +513,9 @@ The owner's sign-off puts the consultant's review stamp in R1. A review-code sta
 - It is applied with the **same checks** as any stamp (section 9.4 step 2): an active stamp and version, an active signatory, `stamp:apply`, a fresh step-up and a matching file hash. With no active `review` stamp the code is `STAMP_NOT_CONFIGURED`, the same code as for the company stamp.
 - The source is the rendition the reviewer reviewed, so the new rendition carries the earlier stamps. A new file version always needs a new application (section 9.5).
 - Document control binds the application to the decision: the stamp is applied first, and the engine decision carries its `signatureEventId` (`docs/design/02-document-control.md` section 2.4.4a). The engine binds the signature in the decision transaction (slice S5). A stamp applied and never used by a decision stays unbound and invisible to the next organisation, and it expires as any unbound signature does.
+- **Maximum age.** Document control refuses a decision whose stamp is older than the unbound-signature lifetime (30 minutes, section 6), because the rendition prints the date the stamp was applied. An older stamp is refused with `REVIEW_STAMP_REQUIRED` and the reviewer applies a new one.
+- **Retention.** The retention job deletes the unconsumed stamp renditions after that lifetime. The sealed event stays and is `unbound`.
+- **Binding.** The stamp binds the step, the outcome and the decider. A reassignment or delegation after stamping needs a new stamp.
 - A price-bearing file's review stamp is price-bearing and contract-scoped (section 9.7, last bullet).
 
 Tests: apply with the wrong code for the decision and expect `REVIEW_STAMP_CODE_MISMATCH` from document control, apply as a non-signatory and expect 403, apply with no active stamp and expect `STAMP_NOT_CONFIGURED`, and mutate `outcomeLetter` in the stored statement and expect verification to flag it.
