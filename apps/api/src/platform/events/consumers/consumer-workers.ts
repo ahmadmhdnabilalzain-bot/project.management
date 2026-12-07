@@ -101,8 +101,14 @@ export class ConsumerWorkers {
         this.workers.push(this.startOne(consumer));
       }
     } catch (error) {
-      // Do not leave half a worker set running when a later consumer fails to start.
-      await this.close();
+      // Do not leave half a worker set running when a later consumer fails to start. A
+      // failure while cleaning up is logged and never replaces the error that caused it.
+      await this.close().catch((closeError: unknown) => {
+        this.dependencies.logger.error(
+          { service: 'worker', cause: errorClassName(closeError) },
+          'cleanup after failed start',
+        );
+      });
       throw error;
     }
     this.dependencies.logger.info(
@@ -114,8 +120,11 @@ export class ConsumerWorkers {
   /** Stops taking jobs and waits for the active ones to finish (graceful shutdown). */
   async close(): Promise<void> {
     const workers = this.workers.splice(0);
-    await Promise.all(workers.map((worker) => worker.close()));
-    this.started = false;
+    try {
+      await Promise.all(workers.map((worker) => worker.close()));
+    } finally {
+      this.started = false;
+    }
   }
 
   private startOne(consumer: ConsumerDefinition): QueueWorker {
