@@ -1,0 +1,15 @@
+{
+  "appName": "Project Management",
+  "loading": "Loading…",
+  "retry": "Try again",
+  "notFound": {
+    "title": "Page not found",
+    "body": "The page you asked for does not exist or has moved.",
+    "action": "Back to the dashboard"
+  },
+  "error": {
+    "title": "Something went wrong",
+    "body": "The page could not be shown. Try again, and contact support if it keeps happening.",
+    "reference": "Reference: {{requestId}}"
+  }
+}

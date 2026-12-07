@@ -1,0 +1,17 @@
+{
+  "skipToContent": "Skip to main content",
+  "language": {
+    "switchTo": "Switch language to {{language}}",
+    "targetName": "العربية"
+  },
+  "userMenu": {
+    "label": "Account menu for {{name}}",
+    "signOut": "Sign out"
+  },
+  "nav": {
+    "label": "Main navigation",
+    "dashboard": "Dashboard",
+    "status": "System status",
+    "modulesSoon": "Project modules will appear here."
+  }
+}
