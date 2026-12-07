@@ -31,7 +31,7 @@ function setup(repository: Parameters<typeof createStub<OrganisationRepository>>
 
 const CURRENT_VERSION = 5;
 const NEXT_VERSION = CURRENT_VERSION + 1;
-const validInput = { legalNameEn: 'Acme Contracting LLC', partyTypes: ['contractor'] };
+const validInput = { legalNameEn: 'Acme Contracting LLC', partyTypes: ['main_contractor'] };
 
 describe('OrganisationService.create', () => {
   it('inserts inside the actor tenant, stamps the actor and logs without names', async () => {

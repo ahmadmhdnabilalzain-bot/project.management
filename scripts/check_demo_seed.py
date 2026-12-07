@@ -86,7 +86,7 @@ PARTY_CATALOGUE: dict[str, tuple[str, str, str, str]] = {
     "tpi_agency": ("verifier", "verification", "user", "R2"),
     "commissioning_agent": ("verifier", "verification", "user", "R3"),
     "authority": ("authority", "verification", "record", "R1"),
-    "fm_operator": ("operator", "verification", "user", "R3"),
+    "fm_operator": ("operator", "verification", "record", "R3"),
 }
 R1_TYPES = {t for t, meta in PARTY_CATALOGUE.items() if meta[3] == "R1"}
 

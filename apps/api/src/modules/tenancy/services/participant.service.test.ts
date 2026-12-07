@@ -3,6 +3,7 @@ import {
   PARTICIPANT_STATUSES,
   type ParticipantTransition,
 } from '@pm/contracts';
+import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
 import { describe, expect, it, vi } from 'vitest';
 import { createStub } from '../../../../test/support/create-stub.js';
 import {
@@ -37,7 +38,7 @@ function setup(
 }
 
 const HTTP_UNPROCESSABLE = 422;
-const invite = { projectId: ID_4, organisationId: ID_1, partyType: 'contractor' };
+const invite = { projectId: ID_4, organisationId: ID_1, partyType: 'main_contractor' };
 
 describe('ParticipantService.invite', () => {
   it('records the organisation, party type and inviter', async () => {
@@ -51,9 +52,58 @@ describe('ParticipantService.invite', () => {
 
     expect(insert).toHaveBeenCalledWith(expect.anything(), context.tenantId, context.actorUserId, {
       ...invite,
+      accessMode: 'user',
+      specialism: null,
+      authorityKind: null,
       contractReference: null,
     });
   });
+
+  it('gives a record-only party the record-only mode, from the catalogue (L-040)', async () => {
+    const insert = vi.fn().mockResolvedValue(participantFixture());
+    const service = setup(
+      { projectExists: () => Promise.resolve(true), insert },
+      { findById: () => Promise.resolve(organisationFixture({ partyTypes: ['authority'] })) },
+    );
+
+    await service.invite(context, {
+      ...invite,
+      partyType: 'authority',
+      authorityKind: 'civil_defence',
+    });
+
+    expect(insert).toHaveBeenCalledWith(
+      expect.anything(),
+      context.tenantId,
+      context.actorUserId,
+      expect.objectContaining({
+        partyType: 'authority',
+        accessMode: 'record_only',
+        authorityKind: 'civil_defence',
+      }),
+    );
+  });
+
+  it('refuses a login for a record-only party before touching the database (R-62)', async () => {
+    const insert = vi.fn();
+    const service = setup({ projectExists: () => Promise.resolve(true), insert });
+
+    await expect(
+      service.invite(context, { ...invite, partyType: 'fm_operator', accessMode: 'user' }),
+    ).rejects.toBeInstanceOf(RequestValidationError);
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it.each(['consultant', 'contractor', 'subcontractor'])(
+    'refuses the retired v1 id %s (it is a class id now)',
+    async (legacy) => {
+      const service = setup({});
+
+      await expect(
+        service.invite(context, { ...invite, partyType: legacy }),
+      ).rejects.toBeInstanceOf(RequestValidationError);
+    },
+  );
 
   it('requires an existing project', async () => {
     const service = setup({ projectExists: () => Promise.resolve(false) });
@@ -82,11 +132,11 @@ describe('ParticipantService.invite', () => {
     const insert = vi.fn();
     const service = setup(
       { projectExists: () => Promise.resolve(true), insert },
-      { findById: () => Promise.resolve(organisationFixture({ partyTypes: ['contractor'] })) },
+      { findById: () => Promise.resolve(organisationFixture({ partyTypes: ['main_contractor'] })) },
     );
 
     await expect(
-      service.invite(context, { ...invite, partyType: 'consultant' }),
+      service.invite(context, { ...invite, partyType: 'lead_consultant' }),
     ).rejects.toMatchObject({
       rule: 'PARTY_TYPE_NOT_ALLOWED',
       code: 'VALIDATION_FAILED',

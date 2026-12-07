@@ -18,7 +18,7 @@ describe('createOrganisationSchema', () => {
   it('applies null defaults for optional fields', () => {
     const parsed = createOrganisationSchema.parse({
       legalNameEn: ' Acme ',
-      partyTypes: ['contractor'],
+      partyTypes: ['main_contractor'],
     });
 
     expect(parsed).toMatchObject({
@@ -119,7 +119,7 @@ describe('inviteParticipantSchema and addProjectMemberSchema', () => {
       inviteParticipantSchema.safeParse({
         projectId: 'x',
         organisationId: ID,
-        partyType: 'consultant',
+        partyType: 'lead_consultant',
       }).success,
     ).toBe(false);
     expect(addProjectMemberSchema.safeParse({ participantId: ID, userId: 'nope' }).success).toBe(

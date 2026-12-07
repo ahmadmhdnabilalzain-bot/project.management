@@ -136,6 +136,33 @@ describe('ProjectMemberService.addMember', () => {
     });
   });
 
+  it('refuses a seat for a record-only participant: nobody from it logs in (R-62)', async () => {
+    const insert = vi.fn();
+    const service = setup(
+      { insertMember: insert },
+      {
+        findByIdForShare: () =>
+          Promise.resolve(
+            participantFixture({
+              status: 'active',
+              partyType: 'authority',
+              partyClass: 'authority',
+              tier: 'verification',
+              accessMode: 'record_only',
+            }),
+          ),
+      },
+      { findUserById: existingUser },
+    );
+
+    await expect(service.addMember(context, input)).rejects.toMatchObject({
+      rule: 'RECORD_ONLY_PARTICIPANT',
+      code: 'VALIDATION_FAILED',
+      status: 422,
+    });
+    expect(insert).not.toHaveBeenCalled();
+  });
+
   it('turns a second seat for the same user on a project into DUPLICATE (409)', async () => {
     const service = setup(
       {

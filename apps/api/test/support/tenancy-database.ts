@@ -119,7 +119,7 @@ async function seedTenant(
     id: f.organisation,
     tenantId,
     legalNameEn: `${label} Contracting`,
-    partyTypes: ['contractor'],
+    partyTypes: ['main_contractor'],
   });
   await admin
     .insert(memberships)
@@ -130,7 +130,7 @@ async function seedTenant(
     tenantId,
     projectId: f.project,
     organisationId: f.organisation,
-    partyType: 'contractor',
+    partyType: 'main_contractor',
     status: 'active',
   });
   await admin.insert(projectMembers).values({

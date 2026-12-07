@@ -1,0 +1,71 @@
+-- Party catalogue v2 (spec 01 R-55, PARTIES.md section 1.1): party types, derived party class and tier,
+-- access mode, specialism and authority kind.
+--
+-- Old ids move to the default type of their class (R-55). This table is the whole mapping, and any other
+-- value stops the migration instead of getting a default:
+--   developer     -> developer
+--   consultant    -> lead_consultant
+--   contractor    -> main_contractor
+--   subcontractor -> domestic_subcontractor
+--   supplier      -> supplier
+-- The mapping is injective, so the live-row uniqueness of (project, organisation, party type) holds before
+-- and after. Every migrated participant keeps access_mode 'user', which is what the old ids meant.
+ALTER TABLE "organisations" DROP CONSTRAINT "organisations_party_types_valid";--> statement-breakpoint
+ALTER TABLE "participants" DROP CONSTRAINT "participants_party_type_valid";--> statement-breakpoint
+DROP INDEX "participants_project_organisation_party_live_unique";--> statement-breakpoint
+-- The tables are FORCE ROW LEVEL SECURITY and this role has no BYPASSRLS, so the data fix would see no row.
+-- The table owner lifts FORCE for the two UPDATEs and puts it back in this same transaction.
+ALTER TABLE "participants" NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "organisations" NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+DO $$
+DECLARE
+  unmapped text;
+BEGIN
+  SELECT string_agg(DISTINCT used_type, ', ' ORDER BY used_type) INTO unmapped
+  FROM (
+    SELECT party_type AS used_type FROM participants
+    UNION ALL
+    SELECT unnest(party_types) FROM organisations
+  ) AS used
+  WHERE used_type NOT IN ('developer', 'consultant', 'contractor', 'subcontractor', 'supplier');
+  IF unmapped IS NOT NULL THEN
+    RAISE EXCEPTION 'party catalogue v2: no mapping for party type value(s): %', unmapped;
+  END IF;
+END
+$$;--> statement-breakpoint
+UPDATE "participants" SET "party_type" = CASE "party_type"
+  WHEN 'developer' THEN 'developer'
+  WHEN 'consultant' THEN 'lead_consultant'
+  WHEN 'contractor' THEN 'main_contractor'
+  WHEN 'subcontractor' THEN 'domestic_subcontractor'
+  WHEN 'supplier' THEN 'supplier'
+END;--> statement-breakpoint
+UPDATE "organisations" SET "party_types" = ARRAY(
+  SELECT CASE old_type
+    WHEN 'developer' THEN 'developer'
+    WHEN 'consultant' THEN 'lead_consultant'
+    WHEN 'contractor' THEN 'main_contractor'
+    WHEN 'subcontractor' THEN 'domestic_subcontractor'
+    WHEN 'supplier' THEN 'supplier'
+  END
+  FROM unnest("party_types") WITH ORDINALITY AS old(old_type, position)
+  ORDER BY position
+);--> statement-breakpoint
+ALTER TABLE "participants" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "organisations" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "participants" ADD COLUMN "party_class" text GENERATED ALWAYS AS (case "party_type" when 'developer' then 'developer' when 'pmc' then 'developer' when 'cost_consultant' then 'developer' when 'lead_consultant' then 'consultant' when 'mep_consultant' then 'consultant' when 'design_subconsultant' then 'consultant' when 'supervision_consultant' then 'consultant' when 'main_contractor' then 'contractor' when 'enabling_contractor' then 'contractor' when 'nominated_subcontractor' then 'subcontractor' when 'domestic_subcontractor' then 'subcontractor' when 'supplier' then 'supplier' when 'manpower_agency' then 'supplier' when 'testing_lab' then 'verifier' when 'tpi_agency' then 'verifier' when 'commissioning_agent' then 'verifier' when 'hotel_operator' then 'verifier' when 'escrow_bank' then 'financier' when 'insurer_broker' then 'financier' when 'bonding_bank' then 'financier' when 'authority' then 'authority' when 'master_developer' then 'authority' when 'fm_operator' then 'operator' end) STORED NOT NULL;--> statement-breakpoint
+ALTER TABLE "participants" ADD COLUMN "tier" text GENERATED ALWAYS AS (case "party_type" when 'developer' then 'ownership' when 'pmc' then 'ownership' when 'cost_consultant' then 'ownership' when 'lead_consultant' then 'consultancy' when 'mep_consultant' then 'consultancy' when 'design_subconsultant' then 'consultancy' when 'supervision_consultant' then 'consultancy' when 'main_contractor' then 'execution' when 'enabling_contractor' then 'execution' when 'nominated_subcontractor' then 'execution' when 'domestic_subcontractor' then 'execution' when 'supplier' then 'execution' when 'manpower_agency' then 'execution' when 'testing_lab' then 'verification' when 'tpi_agency' then 'verification' when 'commissioning_agent' then 'verification' when 'hotel_operator' then 'verification' when 'escrow_bank' then 'ownership' when 'insurer_broker' then 'execution' when 'bonding_bank' then 'execution' when 'authority' then 'verification' when 'master_developer' then 'verification' when 'fm_operator' then 'verification' end) STORED NOT NULL;--> statement-breakpoint
+ALTER TABLE "participants" ADD COLUMN "access_mode" text DEFAULT 'user' NOT NULL;--> statement-breakpoint
+ALTER TABLE "participants" ADD COLUMN "specialism" text;--> statement-breakpoint
+ALTER TABLE "participants" ADD COLUMN "authority_kind" text;--> statement-breakpoint
+ALTER TABLE "project_members" ADD COLUMN "participant_access_mode" text DEFAULT 'user' NOT NULL;--> statement-breakpoint
+ALTER TABLE "participants" ADD CONSTRAINT "participants_tenant_id_id_access_mode_unique" UNIQUE("tenant_id","id","access_mode");--> statement-breakpoint
+ALTER TABLE "project_members" ADD CONSTRAINT "project_members_participant_user_mode_fk" FOREIGN KEY ("tenant_id","participant_id","participant_access_mode") REFERENCES "public"."participants"("tenant_id","id","access_mode") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "participants_project_organisation_party_live_unique" ON "participants" USING btree ("tenant_id","project_id","organisation_id","party_type",coalesce("specialism", ''),coalesce("authority_kind", '')) WHERE "participants"."status" <> 'removed' and "participants"."deleted_at" is null;--> statement-breakpoint
+ALTER TABLE "organisations" ADD CONSTRAINT "organisations_party_types_valid" CHECK (cardinality("organisations"."party_types") >= 1 and "organisations"."party_types" <@ array['developer', 'pmc', 'cost_consultant', 'lead_consultant', 'mep_consultant', 'design_subconsultant', 'supervision_consultant', 'main_contractor', 'enabling_contractor', 'nominated_subcontractor', 'domestic_subcontractor', 'supplier', 'manpower_agency', 'testing_lab', 'tpi_agency', 'commissioning_agent', 'hotel_operator', 'escrow_bank', 'insurer_broker', 'bonding_bank', 'authority', 'master_developer', 'fm_operator']::text[]);--> statement-breakpoint
+ALTER TABLE "participants" ADD CONSTRAINT "participants_access_mode_valid" CHECK ("participants"."access_mode" in ('user', 'record_only'));--> statement-breakpoint
+ALTER TABLE "participants" ADD CONSTRAINT "participants_access_mode_by_type" CHECK (("participants"."party_type" in ('authority', 'master_developer', 'fm_operator') and "participants"."access_mode" = 'record_only') or ("participants"."party_type" in ('developer', 'pmc', 'cost_consultant', 'lead_consultant', 'mep_consultant', 'design_subconsultant', 'supervision_consultant', 'main_contractor', 'enabling_contractor', 'nominated_subcontractor', 'domestic_subcontractor', 'supplier', 'manpower_agency', 'commissioning_agent', 'hotel_operator') and "participants"."access_mode" = 'user') or "participants"."party_type" not in ('authority', 'master_developer', 'fm_operator', 'developer', 'pmc', 'cost_consultant', 'lead_consultant', 'mep_consultant', 'design_subconsultant', 'supervision_consultant', 'main_contractor', 'enabling_contractor', 'nominated_subcontractor', 'domestic_subcontractor', 'supplier', 'manpower_agency', 'commissioning_agent', 'hotel_operator'));--> statement-breakpoint
+ALTER TABLE "participants" ADD CONSTRAINT "participants_specialism_valid" CHECK ("participants"."specialism" is null or ("participants"."party_type" = 'design_subconsultant' and "participants"."specialism" in ('architecture', 'structural', 'geotechnical', 'mep', 'facade', 'acoustic', 'vertical_transport', 'fire_life_safety', 'sustainability', 'bim', 'landscape', 'interior_design', 'traffic', 'surveying')) or ("participants"."party_type" in ('nominated_subcontractor', 'domestic_subcontractor') and "participants"."specialism" in ('mep', 'facade', 'fit_out', 'civil', 'other')));--> statement-breakpoint
+ALTER TABLE "participants" ADD CONSTRAINT "participants_authority_kind_valid" CHECK ("participants"."authority_kind" is null or ("participants"."party_type" = 'authority' and "participants"."authority_kind" in ('municipality', 'civil_defence', 'utility', 'telecom', 'planning_or_free_zone', 'roads_transport', 'security_regulator', 'land_department', 'other')));--> statement-breakpoint
+ALTER TABLE "participants" ADD CONSTRAINT "participants_party_type_valid" CHECK ("participants"."party_type" in ('developer', 'pmc', 'cost_consultant', 'lead_consultant', 'mep_consultant', 'design_subconsultant', 'supervision_consultant', 'main_contractor', 'enabling_contractor', 'nominated_subcontractor', 'domestic_subcontractor', 'supplier', 'manpower_agency', 'testing_lab', 'tpi_agency', 'commissioning_agent', 'hotel_operator', 'escrow_bank', 'insurer_broker', 'bonding_bank', 'authority', 'master_developer', 'fm_operator'));--> statement-breakpoint
+ALTER TABLE "project_members" ADD CONSTRAINT "project_members_participant_is_user" CHECK ("project_members"."participant_access_mode" = 'user');
