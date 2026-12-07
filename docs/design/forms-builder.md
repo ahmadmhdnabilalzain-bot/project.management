@@ -85,7 +85,7 @@ The forms builder does **not** replace typed records that other specs own: the D
 | `form_answer_index` | Derived typed rows for reporting, rebuildable | GRT (child of `form_submission`) |
 | `con_form_submission`, `con_form_submission_revision`, `con_form_answer_index` | The same three tables for a form with `commercialScope: contract` (section 2.4.7). Identical columns plus `contract_id` | CON (ADR-0005 Amendment 4, PR #62) |
 
-Attachments are not a forms table. They are `attachment_link` rows owned by ADR-0007 (section 2.4.6). Signatures are `signature_event` rows owned by U-14. The idempotency store is the single platform store of `docs/api/conventions.md` (PR #71), section 5.3.
+Attachments are not a forms table. They are `attachment_link` rows owned by ADR-0007, and for a `contract` form `con_attachment_link` rows with `contract_id NOT NULL` (section 2.4.6). Signatures are `signature_event` rows owned by U-14, and for a `contract` form `con_signature_*` rows (section 2.4.5). **One class per table (ruling R9):** CON-derived rows always live in sibling tables, never in a table with a nullable `contract_id` and a conditional policy. The idempotency store is the single platform store of `docs/api/conventions.md` (PR #71), section 5.3.
 
 Every table has `tenant_id` as the first column of each unique index and each foreign key, composite foreign keys, `ENABLE` plus `FORCE ROW LEVEL SECURITY`, and the common envelope of design 02 §2.1 (`id`, audit columns, `row_version`). The fitness tests for RLS and the registry apply unchanged.
 
@@ -235,11 +235,15 @@ A `signature` field holds a `signatureEventId`. Signing follows the **challenge-
 4. **Submit consumes.** Submit re-builds the snapshot from the locked draft and checks that each signature's subject digest equals `snapshot_sha256`, that its signer held `signerPermission` and the party ceiling, and that no event is reused. Then it creates the immutable revision whose stored `answers` are **exactly the signed snapshot** plus the signature ids, and marks the signatures bound. Any mismatch is `422 FORM_SIGNATURE_STALE`.
 5. **Unlock.** `POST .../unlock` discards the lock. Unbound signatures on that draft are withdrawn through the signatures module (they expire after 30 minutes in any case, PR #72) and the signature answers are cleared. This is deterministic and shown to the user in a confirmation, never silent.
 
+**Contract forms.** For a `con_form_submission` the signature evidence is stored in the `con_signature_*` sibling tables that PR #72 is splitting out of its evidence tables (class CON, `contract_id NOT NULL`), so a signature on a contract form is never a row of a non-CON table. Forms returns the `contractId` from `SignableRecordPort.load` and the signatures module picks the sibling tables from it (request FR-7).
+
 A signature is therefore always over what was stored, because the stored revision is built from the snapshot that was signed. Keyboard users cannot draw: the typed method (the user's name, confirmed) is the accessible alternative that WCAG 2.2 SC 2.5.7 requires wherever a drag or path gesture is the only path, so a form that allows `drawn` must also allow `typed`. The definition lint enforces it. **There is no offline signing in R1.** A signature needed at sync time needs a fresh step-up online (section 5.3).
 
 #### 2.4.6 Attachments
 
 Photos and files are attached through the ADR-0007 pipeline: a presigned upload, then `confirm`, then malware scan, then `document.ready` (E-04). The attachment link is `attachment_link(record_type = 'form_submission', record_id, document_version_id, role = 'form_field', slot = '<field key>' or '<field key>/<rowId>')`. ADR-0007 and spec 01 define `attachment_link` with `role` only, so **request FR-2 asks for a nullable `slot` column** (the other option, packing the slot into `role`, would break the role vocabulary). Forms validates on every save that each referenced `document_version` is linked to this submission with that slot, is visible to the caller and, at submit, is `ready` (clean). A reference that does not exist or that the caller may not see returns `422 REFERENCE_INVALID`, never a hint which of the two it was.
+
+**Contract forms (ruling R9).** Files attached to a `con_form_submission` are CON-derived, so their links are **`con_attachment_link` rows with `contract_id NOT NULL`**, a CON sibling of `attachment_link` (requests FR-2 and FR-11), never rows of the polymorphic `attachment_link`. The forms module picks the table from the submission's table, and the same `slot` and revision lock apply. A consultant who is not a member of the contract cannot read the links, and cannot learn that a file exists.
 
 #### 2.4.7 Commercial scope (money, L-039)
 
@@ -702,7 +706,7 @@ Exports go through the reports module (`export` action, spec 01 §9). Forms supp
 3. **XLSX text is written as a string cell** (shared or inline string), **never as a formula element**, so Excel does not evaluate it. The writer's API must make "formula" an explicit separate call that the export code never uses.
 4. CSV is UTF-8 with a byte-order mark so Excel reads Arabic, uses `\r\n` and double-quote escaping, and has a header row from the pinned version's labels in the requested language.
 5. Test vectors: every OWASP payload class and `=HYPERLINK(...)`, `=cmd|' /C calc'!A0`, `@SUM(1+1)`, `+1+1`, `-2+3`, a leading tab and carriage return, an Arabic value starting with a bidi control followed by `=`, and a 32,767-character cell. The test opens the XLSX and asserts that no cell contains `<f>`, and asserts every CSV text cell begins with a safe character.
-6. Export is bounded (rows, columns, time) and runs as an idempotent background job with a signed, short-lived download URL and an audit entry. A submission's **attachments** are exported only as references or a bundle through the documents module, with its own permission.
+6. **Exports of a `contract` form are refused until the CON policy lands** (`422 EXPORT_NOT_AVAILABLE`, fail closed, like search and aggregates). After it lands they are CON document jobs: ADR-0017 `commercialScope: contract` through the `contract_document_job` sibling, with the contract-party check on every row. Export is bounded (rows, columns, time) and runs as an idempotent background job with a signed, short-lived download URL and an audit entry. A submission's **attachments** are exported only as references or a bundle through the documents module, with its own permission.
 
 The XLSX library is the reports module's choice. This design does not propose one. It states only the requirements above.
 
@@ -775,7 +779,7 @@ The engine's own events (`workflow.closed` E-01, `workflow.returned` E-72, `work
 
 ### 8.3 Error codes
 
-Added to the catalogue in `packages/contracts/src/problem.ts` (Standards §5), all `422` unless stated: `FORM_DEFINITION_INVALID`, `FORM_VERSION_NOT_PUBLISHED`, `FORM_VERSION_IMMUTABLE`, `FORM_VERSION_RETIRED`, `FORM_VERSION_REVOKED`, `FORM_SUBMISSION_LOCKED`, `FORM_SIGNATURE_STALE`, `FORM_LIMIT_EXCEEDED` (`400`, inside `VALIDATION_FAILED`). There is **no** `FORM_NOT_FOUND` and no `FORM_FIELD_CONFLICT`: a path id is `404 NOT_FOUND` and a draft conflict is `409 STALE_VERSION` with `conflicts[]` (rulings R3 and R4). Reused: `REFERENCE_INVALID` (already in `@pm/contracts`), `STALE_VERSION`, `SEGREGATION_OF_DUTIES`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`, `IDEMPOTENCY_IN_PROGRESS` (`409`), `FORBIDDEN`, `NOT_FOUND`.
+Added to the catalogue in `packages/contracts/src/problem.ts` (Standards §5), all `422` unless stated: `FORM_DEFINITION_INVALID`, `FORM_VERSION_NOT_PUBLISHED`, `FORM_VERSION_IMMUTABLE`, `FORM_VERSION_RETIRED`, `FORM_VERSION_REVOKED`, `FORM_SUBMISSION_LOCKED`, `FORM_SIGNATURE_STALE`, `EXPORT_NOT_AVAILABLE`, `FORM_LIMIT_EXCEEDED` (`400`, inside `VALIDATION_FAILED`). There is **no** `FORM_NOT_FOUND` and no `FORM_FIELD_CONFLICT`: a path id is `404 NOT_FOUND` and a draft conflict is `409 STALE_VERSION` with `conflicts[]` (rulings R3 and R4). Reused: `REFERENCE_INVALID` (already in `@pm/contracts`), `STALE_VERSION`, `SEGREGATION_OF_DUTIES`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`, `IDEMPOTENCY_IN_PROGRESS` (`409`), `FORBIDDEN`, `NOT_FOUND`.
 
 ### 8.4 Requests to other owners
 
@@ -784,23 +788,23 @@ I cannot edit the specs, the glossary, the integration map or the ADRs. These ar
 | ID | To | Request |
 | --- | --- | --- |
 | FR-1 | Spec 01 §3.3 permission catalogue | Add `form_template:retire`, and `form_submission:edit`, `export`, `withdraw`. State which party types hold them by default |
-| FR-2 | ADR-0007 and spec 01 `attachment_link` | Add a nullable `slot` column (the form field or row) and the role value `form_field`. Expose the document's geotag evidence (EXIF location and time) to forms for `requireGeotag`. Let a module **lock the links of a submitted revision** against unlinking and re-slotting through a flag set in the submitting transaction |
+| FR-2 | ADR-0007 and spec 01 `attachment_link` | Add a nullable `slot` column (the form field or row) and the role value `form_field`. Expose the document's geotag evidence (EXIF location and time) to forms for `requireGeotag`. Let a module **lock the links of a submitted revision** against unlinking and re-slotting through a flag set in the submitting transaction. Add the CON sibling **`con_attachment_link`** (`contract_id NOT NULL`, same columns) for the attachments of contract-scoped records, ruling R9 |
 | FR-3 | ADR-0014 owner | (a) Allow tenant-defined template keys under a registered record type. (b) Allow a dynamic facts schema with flat keys: `formKey`, `formVersion`, and `f_` followed by a field key. (c) Type decision `form_data` as a `form_submission` id. (d) Hooks `onStepOpened` and `onStepDecided` (design 02's ER-6 covers the hooks) |
 | FR-4 | Integration map | Allocate E-ids for FE-1 to FE-3. Add template key `01.form_submission` to §2, a port row for `FormsPort` and `FormsReadPort`, and the gaps closed by this design (G-12 for forms) |
 | FR-5 | Numbering owner | `FRM-<project>-<seq>` as a standalone submission number, through `NumberingService.allocateNumber` (ruling R8) |
 | FR-6 | `packages/contracts` | An optional machine `code` on each `errors[]` entry of Problem Details, and the new codes of section 8.3. Export the RFC 8785 canonicaliser so the API can pass it to `@pm/forms` hashing, with the shared test vector |
-| FR-7 | Digital-signatures design (U-14, PR #72) | Align with the challenge-and-commit model: forms implements `SignableRecordPort.load(recordRef, expectedVersion, actor)` on a **locked** draft and returns the snapshot that submit stores, so the **submit-time snapshot is the signed subject**. The signatures module owns challenges, step-up, evidence and withdrawal of unbound signatures. There is no offline signing in R1: a signature at sync needs a fresh step-up online. Confirm the snapshot schema version and the attachment manifest shape forms returns |
+| FR-7 | Digital-signatures design (U-14, PR #72) | Align with the challenge-and-commit model: forms implements `SignableRecordPort.load(recordRef, expectedVersion, actor)` on a **locked** draft and returns the snapshot that submit stores, so the **submit-time snapshot is the signed subject**. The signatures module owns challenges, step-up, evidence and withdrawal of unbound signatures. There is no offline signing in R1: a signature at sync needs a fresh step-up online. Return the `contractId` of a contract form so evidence goes to the `con_signature_*` siblings. Confirm the snapshot schema version and the attachment manifest shape forms returns |
 | FR-8 | Policy service (`@pm/policy`) | Resource attributes for forms (`definition_key`, `slot`, host reference), the host guard hook, and the party ceiling from `audience.parties` |
 | FR-9 | Dashboards and reports owner (U-10) | Consume `FormsReadPort.aggregate` and the canned metrics of section 4.3. Own the export writers and the rules of section 6.5 |
 | FR-10 | Search owner (ADR-0016) | Register `form_submission` with the projection of section 4.4 |
-| FR-11 | Tenancy slice (ADR-0005 Amendments 2 and 4) | Registry support for GRT and CON children of a polymorphic parent, a **registry exception** for `form_version` (TEN with a nullable `project_id`, readable by SQL across the host tenant's projects) and a ruling on question FQ-5, the CON sibling tables of section 2.2, and registering `form_version`'s status function in the definer list |
+| FR-11 | Tenancy slice (ADR-0005 Amendments 2 and 4) | Registry support for GRT and CON children of a polymorphic parent, a **registry exception** for `form_version` (TEN with a nullable `project_id`, readable by SQL across the host tenant's projects) and a ruling on question FQ-5, the CON sibling tables of section 2.2 (`con_form_*`, `con_attachment_link`, `con_signature_*`, each with `contract_id NOT NULL`), and registering `form_version`'s status function in the definer list |
 | FR-12 | Spec editors | The spec edits of section 8.5 |
 | FR-13 | Blockers, notifications, document jobs owners (R8) | Forms uses the `Blockers` port (PR #79) if a failed checklist item must appear in the blocker register, the ADR-0015 planner for every notification with no direct sends (PR #59) and ADR-0017 document jobs with `commercialScope` (PR #60). It builds none of them locally |
 
 ### 8.5 Spec edits this design needs
 
 1. **Spec 01 §8.7.** Move conditional logic (`visibleWhen`, `requiredWhen`, `rules`) and basic computed fields to R1, or confirm that R1 forms are static plus the N/A-reason rule. Add the field types of section 2.4.2, the answer and hash rules, the S0 and S1 restriction, and the embedded and standalone shapes. (Question FQ-1.)
-2. **Spec 01 §4.2.** Add `form_version`, `form_submission_revision` and `form_answer_index`, and the `slot` on `attachment_link`.
+2. **Spec 01 §4.2.** Add `form_version`, `form_submission_revision` and `form_answer_index`, the `slot` on `attachment_link`, and the CON siblings `con_form_submission`, `con_form_submission_revision`, `con_form_answer_index`, `con_attachment_link` and `con_signature_*` (all `contract_id NOT NULL`).
 3. **Spec 01 §3.3.** FR-1.
 4. **Spec 04 §13.2 question 1** is answered by this design: the R1 forms builder supports conditional logic, mandatory items, per-item results, signatures and photos (section 1.2). Spec 04 §3.4's organisation-owned checklist templates move to R2 (question FQ-5).
 5. **INTEGRATION_MAP.** FR-4.
@@ -854,6 +858,7 @@ Slices are small PRs, each under about 400 changed lines of non-generated code w
 11. **FB-AC-11** Given a `contract` form and a consultant who is not a member of the contract, when the consultant lists submissions, searches, or opens a dashboard, then no row of that form is returned or counted, and the events of that form are not delivered to non-contract consumers.
 12. **FB-AC-12** Given a label or an answer containing U+202E, when it is saved, then the request fails with `VALIDATION_FAILED` (`BIDI_CONTROL`).
 13. **FB-AC-13** Given a client-chosen `clientId` that equals another user's create, then the response is identical to a fresh create and neither user sees the other's submission.
+14. **FB-AC-14** Given a `contract` form with a submission, a photo and a signature, and a consultant who is not a member of the contract, when the consultant reads the submission, its `con_attachment_link` rows, its `con_signature_*` rows or requests an export, then nothing is returned and the export is refused. The attachment and the signature rows are in CON tables with `contract_id NOT NULL` (a fitness test rejects a nullable `contract_id` on any `con_*` table).
 
 ## 10. Open questions
 
