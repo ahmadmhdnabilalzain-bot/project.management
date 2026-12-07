@@ -23,7 +23,7 @@ The single reference every API module follows. If a module needs to break a rule
 | RFC 3339 | Timestamps | Proposed Standard |
 | RFC 8594 `Sunset` and RFC 9745 `Deprecation` header fields | Deprecation notice (section 1.3) | RFC 8594 Informational, RFC 9745 Proposed Standard |
 | RFC 9651 Structured Field Values for HTTP | Syntax of `Idempotency-Key` and the rate-limit fields | Proposed Standard |
-| IETF `draft-ietf-httpapi-idempotency-key-header` | `Idempotency-Key` request header (section 4) | **Internet-Draft, not an RFC.** The header name and the idea are stable across revisions. The exact revision number and the draft's wording of the error statuses are **UNVERIFIED** here, so this document fixes the behaviour itself and cites the draft only as the origin |
+| IETF `draft-ietf-httpapi-idempotency-key-header` | `Idempotency-Key` request header (section 4) | **Internet-Draft, not an RFC.** Revision `-09`, dated 21 November 2026, expires 25 May 2027 (confirmed by the leader's reviewer). It specifies `400` for a missing key, `422` for a reused key and `409` for a request in flight, which this document follows. Replay marking is not in the draft, so `Idempotent-Replayed` is a repository extension |
 | IETF `draft-ietf-httpapi-ratelimit-headers` | `RateLimit` and `RateLimit-Policy` fields (section 8.4) | **Internet-Draft, not an RFC.** Field syntax changed between revisions and the current one is **UNVERIFIED**. Clients must rely on `Retry-After`, which is normative |
 | OpenAPI 3.1.0 | The published contract (section 9) | Specification |
 | JSON Schema 2020-12 | The schema dialect of OpenAPI 3.1 | Specification |
@@ -47,12 +47,12 @@ The single reference every API module follows. If a module needs to break a rule
 | Nesting | At most project, then record, then one sub-collection | `/v1/projects/{projectId}/submittals/{submittalId}/comments` |
 | State change or command | `POST` to a verb segment under the record | `POST .../rfis/{rfiId}/submit` |
 | Collection-level command | `POST` to a verb segment under the collection | `POST /v1/me/work-items/acknowledge` (ADR-0015) |
-| Operation that spans no resource | `POST` to a noun that names the job | `POST /v1/projects/{projectId}/report-exports` |
+| Long-running operation | `POST` to a noun that names the job; the result is a job under the same project | `POST /v1/projects/{projectId}/report-exports`, then `/v1/projects/{projectId}/jobs/{jobId}` |
 
 Rules:
 
 1. **Project-scoped records are addressed only through the project path.** `/v1/projects/{projectId}/rfis/{rfiId}` is the one URL for an RFI. A record whose project differs from `{projectId}` is a miss: `404 NOT_FOUND`, the same as a record that does not exist. This gives the policy service its project context from the URL. **Every project-owned resource sits under `/v1/projects/{projectId}`, with no exceptions** (leader ruling). Workflow decisions, for example, are `POST /v1/projects/{projectId}/workflow/steps/{stepId}/decisions`, not a top-level `/v1/workflow/...` route.
-2. **Tenant-level resources** (organisations, users, templates, jobs) sit directly under `/v1`.
+2. **Tenant-level resources** (organisations, users, templates, and the jobs that belong to no project) sit directly under `/v1`. Everything else sits under a project (rule 1).
 3. **"Me" resources** (`/v1/me/...`) are the caller's own data.
 4. **Verbs only for commands.** A command is a `POST` whose result is a state change that is not a field edit (`submit`, `approve`, `acknowledge`). Plain edits are `PATCH`. Do not invent `/getRfi` or `/updateRfi`.
 5. **Methods.** `GET` and `HEAD` never change state. `POST` creates or runs a command. `PATCH` is partial update (section 5.1). `PUT` replaces a singleton that has no identity of its own (for example `PUT /v1/me/notification-preferences`). `DELETE` removes or archives.
@@ -79,7 +79,7 @@ Every list endpoint is paginated (Standards §9). **Leader ruling:** keyset, opa
 | Request | `?limit=` (integer) and `?cursor=` (opaque string) |
 | `limit` | Default 50, maximum 200 (product default (configurable) per resource; a resource may lower the maximum, never raise it). Above the maximum is `400 VALIDATION_FAILED`, not a silent clamp, so a client bug shows up |
 | Order | Default sort per resource, overridable through the allow-list of section 3. Keyset needs a total order, so the server always appends the primary key `id` as the last, ascending tiebreaker |
-| Null sort keys | `NULLS LAST` for ascending and for descending, fixed for every resource, so the order does not depend on direction |
+| Null sort keys | `NULLS LAST` for ascending **and** for descending, written explicitly in every query, because PostgreSQL's default for `DESC` is `NULLS FIRST`. Each list's index declares the same order (`ORDER BY name DESC NULLS LAST, id`), or the planner cannot use it for the keyset scan |
 | Response | An envelope: `{ "data": [...], "page": { "limit": 50, "nextCursor": "..." \| null } }` |
 | `Link` | The next page is also given as `Link: <...?cursor=...>; rel="next"` (RFC 8288), omitted on the last page. Backward paging is not supported. A client that needs to go back keeps its own stack of cursors |
 | Empty last page | A page may be empty only when `nextCursor` is `null` |
@@ -113,7 +113,7 @@ The cursor is **opaque to clients and signed by the server**:
 
 ## 4. Idempotency keys
 
-Retrying a `POST` after a timeout, a dropped connection or an offline replay must not create a second record or run a command twice. **Leader addendum:** this covers chat sends and the mobile offline queue as well as form submissions.
+Retrying a `POST` after a timeout, a dropped connection or an offline replay must not create a second record or run a command twice. This covers form submissions, chat sends and the mobile offline queue. **Leader ruling R6:** one platform store serves every module. No module keeps its own idempotency table.
 
 ### 4.1 The header
 
@@ -121,38 +121,43 @@ Retrying a `POST` after a timeout, a dropped connection or an offline replay mus
 
 ### 4.2 Where it applies
 
-- **Required** on every `POST` that creates a record or runs a command with a side effect. The route contract declares `idempotency: 'required'`. A missing key is `400 IDEMPOTENCY_KEY_REQUIRED`. Routes the contract marks `required` include creates, commands (`submit`, `approve`), bulk actions, job starts, upload starts, chat sends.
+- **Required** on every `POST` that creates a record or runs a command with a side effect. The route contract declares `idempotency: 'required'`. A missing key is `400 IDEMPOTENCY_KEY_REQUIRED`. Required routes include creates, commands (`submit`, `approve`), bulk actions, job starts, upload starts and chat sends.
 - **Optional** on `POST` routes that are naturally idempotent (a lookup done with `POST` for a large query body).
 - **Not used** on `GET`, `HEAD`, `PUT` and `DELETE`: idempotent by method. `PATCH` is protected by `If-Match` (section 5), which also stops a double application.
 - **A key sent to a route that does not declare idempotency is ignored** and never stored. The route contract is the authority, so the server does not guess.
 
-### 4.3 Storage and scope
+### 4.3 Storage, scope and fingerprint
 
-- **Table `idempotency_key`**, tenant-owned with RLS like every table (ADR-0005). Primary key `(tenant_id, principal_id, key)`.
-- **Scope is the tenant and the authenticated principal.** Two users, or one user in two tenants, may use the same key text without colliding, and one user can never replay or learn about another's key.
-- **Columns.** `request_fingerprint` (SHA-256 of the method, the route template, the path parameters and the canonicalised body), `state` (`in_progress` or `completed`), `response_status`, `response_headers` (an allow-list: `Location`, `ETag`, `Content-Type`), `response_body` (up to 64 KiB, product default (configurable)), `created_at`, `expires_at`.
-- **Same transaction as the write.** The key row is inserted by `INSERT ... ON CONFLICT DO NOTHING` as the first statement of the request's tenant transaction, and the completed response is written in that same transaction. So the key row and the business change commit or roll back together. There is no "the work happened but the key was lost" case, and no stored result for a failed attempt.
-- **What is stored.** Only responses of committed work: `2xx` and the deterministic `4xx` the handler raised after the key was claimed (for example a `409` or `422` rule failure). Never `5xx`, and never failures that happen before the key is claimed (`400`, `401`, `403`, `404`, `412`, `428`): the retry re-evaluates them with current state.
-- **Retention.** 7 days (product default (configurable)), long enough for a field crew's offline queue to flush after a weekend. A cleanup job deletes expired rows. Responses are S-class data held in the tenant's own database and are covered by the tenant's retention and erasure rules (ADR-0005).
+- **Table `idempotency_key`**, tenant-owned with RLS like every table (ADR-0005). Primary key `(tenant_id, user_id, key)`.
+- **Scope is the tenant and the tenant-scoped user.** `user_id` is the `users.id` row of the session's active tenant (ADR-0011 D7), **never the global identity id**. Two users, or one person in two tenants, may use the same key text without colliding, and no user can replay or learn about another user's key.
+- **The fingerprint** is the SHA-256 of the **method, the route template, the path parameter values and the canonicalised body**. The route is therefore covered: the same key sent to a different route, a different record or a different body has a different fingerprint and is `422 IDEMPOTENCY_KEY_REUSED`. It is not executed.
+- **Columns.** `request_fingerprint`, `response_status`, `response_headers` (an allow-list: `Location`, `ETag`, `Content-Type`), `response_body` (up to 64 KiB, product default (configurable)), `created_at`, `expires_at`. There is no `in_progress` state: a row exists only for committed work.
+- **Same transaction as the write.** The row is inserted by `INSERT ... ON CONFLICT DO NOTHING` inside the request's tenant transaction, and the response is written into it before commit. The key row and the business change commit or roll back together. There is no "the work happened but the key was lost" case.
+- **Only `2xx` responses are stored and replayed.** A `4xx` or `5xx` rolls the transaction back, and the key row with it, so every retry after a failure is evaluated again against current state.
+- **Retention.** 7 days (product default (configurable)), long enough for a field crew's offline queue to flush after a weekend. A cleanup job deletes expired rows. A stored response is tenant data under the tenant's retention and erasure rules (ADR-0005).
 
 ### 4.4 Behaviour
 
+The order of evaluation is **authenticate, authorise, replay lookup, then state checks** (preconditions, references, rules). A replay never skips authentication or authorisation, and it never re-runs state checks.
+
 | Case | Response |
 | --- | --- |
-| First use of a key | Run the request. Return the normal response |
-| Same key, same fingerprint, work completed | **Replay**: the stored status, body and allow-listed headers, plus `Idempotent-Replayed: true`. `X-Request-Id` is the new request's id |
-| Same key, same fingerprint, first request still running | `409` `IDEMPOTENCY_IN_PROGRESS` with `Retry-After: 2`. The client retries |
-| Same key, different method, route, path parameters or body | `422` `IDEMPOTENCY_KEY_REUSED`. The body is not executed |
-| Key expired | Treated as new. Clients that can replay older than 7 days use a client-generated id (section 4.5) |
-| The first attempt rolled back (crash, deadlock, `5xx`) | No row exists, so the retry is a first use |
+| First use of a key | Run the request in the transaction that holds the key row. Return the normal response |
+| Same key, same fingerprint, the first request committed | **Replay** the stored `2xx`: status, body and allow-listed headers, plus `Idempotent-Replayed: true`. The response carries the new request's `X-Request-Id`. Stale `If-Match` and changed state are not re-checked |
+| Same key, same fingerprint, the first request is still running | The second insert **waits on the unique index** under a bounded `lock_timeout` (product default (configurable): 2 seconds). If the first commits, the second replays it. If the first rolls back, the second runs. If the timeout expires, the answer is `409 IDEMPOTENCY_IN_PROGRESS` with `Retry-After: 2`. Only that timeout produces this code |
+| Same key, different fingerprint | `422 IDEMPOTENCY_KEY_REUSED`. Not executed |
+| The first attempt failed (`4xx`, `5xx`, crash) | No row exists, so the retry is a first use |
+| Key expired | Treated as new. A client that may replay older than 7 days also uses a client-generated id (section 4.5) |
 
-A replay re-checks **nothing**: the stored result is returned as it was. The caller's identity and tenant are part of the key's scope, so it cannot be replayed by anyone else. After a replay of a `201`, the `Location` still points to the created record, even if it has since been archived.
+A replayed `201` still carries the original `Location`, even if the record has since been archived.
+
+**Standards position.** The header and the status choices follow `draft-ietf-httpapi-idempotency-key-header` (section 0.1): `400` for a missing key, `422` for a reused key, `409` for a request in flight. The `Idempotent-Replayed` response header is a **repository extension** and is not in the draft.
 
 ### 4.5 Chat sends and offline queues
 
-- A chat message or an offline-created record carries a **client-generated id** in the body (`clientId`, a UUID) as well as the header. A unique constraint `(tenant_id, client_id)` on the target table makes the create idempotent for ever, beyond the 7-day key window, and gives the mobile sync engine a stable local identity.
-- **Why `(tenant_id, client_id)` and not `client_id` alone.** A global unique index would let tenant A discover that tenant B holds an id by getting a unique-violation. The composite keeps ids tenant-private (ADR-0005; hidden is indistinguishable from missing).
-- A create that repeats a `clientId` with an **identical** body returns the existing record (`200` with the same representation, `Idempotent-Replayed: true`). With a **different** body it is `409 ALREADY_EXISTS`.
+- A chat message or an offline-created record carries a **client-generated id** in the body (`clientId`, a UUID) as well as the header. A unique constraint `(tenant_id, client_id)` on the target table makes the create idempotent beyond the 7-day key window, and gives the mobile sync engine a stable local identity.
+- **Why `(tenant_id, client_id)` and not `client_id` alone.** A global unique index would let tenant A learn that tenant B holds an id from a unique-violation. The composite keeps ids tenant-private (hidden is indistinguishable from missing, ADR-0005).
+- A create that repeats a `clientId` with an **identical** body returns the existing record (`200` with the same representation, `Idempotent-Replayed: true`). With a **different** body it is `422 CLIENT_ID_REUSED`.
 - Ordered offline queues send each item with its own key and `If-Match` for edits (section 5.5). The sync protocol itself is the R2 sync ADR, not this document.
 
 ## 5. Optimistic concurrency
@@ -179,12 +184,13 @@ Every mutable, versioned record has `row_version`, an integer counter that start
 **Leader ruling:** a stale version is `409 STALE_VERSION`, as spec 01 R-5 and U-13 already say. This document first proposed `412`, and the ruling replaces it.
 
 - **Known deviation from RFC 9110.** §13.1.1 says a server that receives an `If-Match` whose condition is false **MUST NOT** perform the method and responds `412 Precondition Failed`. This API answers `409` instead, so a generic HTTP client or gateway that special-cases 412 does not recognise the failure. The cost is accepted for one status family: every "your change conflicts with the current state" outcome is `409`, and the `code` tells the cases apart. Clients **MUST** branch on `code`, not on the status alone.
+- Under ruling R3 the `409` family is exactly `STALE_VERSION`, `STEP_NOT_OPEN` and `IDEMPOTENCY_IN_PROGRESS`.
 - **Missing `If-Match`** stays `428 PRECONDITION_REQUIRED` (RFC 6585), because that is a client bug and not a conflict.
 - The problem body carries `params.currentRowVersion`, so the client can detect a no-op race without another request. The caller already passed the visibility and permission checks (section 6.5), so this reveals nothing they could not read.
 
 ### 5.4 Body-carried versions
 
-A single-record write **uses `If-Match`, not a body field**. ADR-0015 shows `expected_version` in a body for `PUT /v1/me/notification-preferences`; that should become `If-Match` with the singleton's `ETag` (listed in the Gaps). The one place a version travels in a body is a **bulk item** (section 8.1), where there is no per-item header; the item carries `ifMatch` (the quoted ETag) and its result reports `409 STALE_VERSION` for that item.
+A write **always uses `If-Match`, never a body field** (leader ruling R2). ADR-0015 shows `expected_version` in a body for `PUT /v1/me/notification-preferences`; that becomes `If-Match` with the singleton's `ETag` (listed in the Gaps). **There are no version fields in request bodies**, so a bulk action never edits versioned records: it is limited to commands that carry no version (acknowledge, delegate). Anything that edits a versioned record is a per-record `PATCH`.
 
 ### 5.5 Client behaviour
 
@@ -203,7 +209,7 @@ Every non-success response from a domain route is `application/problem+json` (RF
 | `title` | string | Short, localised (section 7.6). Constant per code and language |
 | `status` | integer 400 to 599 | Equals the HTTP status |
 | `detail` | string | One safe sentence for a person, localised. **Never** SQL, stack, file paths, internal ids, library messages or another party's data. Clients must not parse it (RFC 9457 §3.1.4) |
-| `instance` | string | The request path without the query string |
+| `instance` | string | The request path without the query string. Use `requestId` (next row), not `instance`, to find the exact occurrence in the logs |
 | `code` | string | The stable `SCREAMING_SNAKE_CASE` code of section 6.3. **The only member clients branch on** |
 | `requestId` | string | Equals the `X-Request-Id` response header (Standards §5) |
 | `errors` | array | Present only for `VALIDATION_FAILED`: `{ path, code, message }` per failing field |
@@ -222,12 +228,12 @@ Field errors: `path` is the dot-separated path in the request (`items.3.quantity
 
 **The pattern, for every module:**
 
-1. A rule that rejects an otherwise well-formed request, because of business logic that does **not** depend on a concurrent change, is **`422`** with its own code. Examples: `PARTY_TYPE_NOT_ALLOWED`, `MANDATORY_CLASS_LOCKED`, and the document-control resubmission gate `RESUBMISSION_ACTIONS_OPEN` (a revision cannot be submitted while comment actions are open, with `params.openCount`).
-2. A rule that fails because of the **current state of the target** is **`409`** with its own code: `HAS_CHILDREN`, `ALREADY_EXISTS`, `INVALID_STATE_TRANSITION` (the command is not allowed from the record's current state, with `params.currentState` and `params.command`).
-3. A reference in the **body** to a record that is missing or hidden is **`422 REFERENCE_INVALID`** (leader ruling; a *query-string* id that scopes a read is a `404`, section 6.5), with the field error naming the path. Hidden and missing are indistinguishable (section 6.5).
-4. The code name is a noun phrase for the violated rule, not for the HTTP status. Codes are added to `PROBLEM_CODES` in the same change as the module, with a status, an English and an Arabic title, and a test (ADR-0011 D10 sets the same rule). **A code is never reused for a different condition and never inlined as a string.**
-5. **There is no generic `BUSINESS_RULE_VIOLATION` code with a `rule` member** (leader ruling). Each rule has its own top-level `code`, defined in `@pm/contracts`: `MANDATORY_CLASS_LOCKED`, `RESUBMISSION_ACTIONS_OPEN`, `PRICING_NOT_AVAILABLE`, `PARTY_TYPE_NOT_ALLOWED`. `params` carries values, never the rule's identity.
-6. Business-rule codes are **module-owned** but listed in section 6.3, so a clash is found at review.
+1. **`409` is only for the concurrent-change family** (leader ruling R3): `STALE_VERSION`, `STEP_NOT_OPEN` (a workflow decision on a step that is no longer the open step) and `IDEMPOTENCY_IN_PROGRESS`. The cause is another request changing or holding the same thing, and a retry after a refresh may succeed.
+2. **Every other business rule is `422` with its own stable top-level code**, whether it is a state rule, a duplicate or a closed period: `PARTY_TYPE_NOT_ALLOWED`, `MANDATORY_CLASS_LOCKED`, `RESUBMISSION_ACTIONS_OPEN` (a revision cannot be submitted while comment actions are open, with `params.openCount`), `PRICING_NOT_AVAILABLE`, `HAS_CHILDREN`, `DUPLICATE_SIBLING_CODE`, `PARENT_CYCLE`, `DEPTH_EXCEEDED`, `JOB_ALREADY_FINISHED`.
+3. A reference in the **body** to a record that is missing or hidden is **`422 REFERENCE_INVALID`** (leader ruling), with the field error naming the path. A *query-string* id that scopes a read is a `404` (section 6.5). Hidden and missing are indistinguishable.
+4. **Rule codes are specific, never generic.** There is **no** `CONFLICT`, no `BUSINESS_RULE_VIOLATION` with a `rule` member, no `INVALID_STATE_TRANSITION`, no `ALREADY_EXISTS` and no `POLICY_DENIED` (leader rulings). `params` carries values, never the rule's identity. No `FOO_NOT_FOUND` variants either: a missing path id is `NOT_FOUND`.
+5. The code name is a noun phrase for the violated rule, not for the HTTP status. Codes live in `@pm/contracts` (`PROBLEM_CODES`), are added in the same change as the module, with a status, an English and an Arabic title and a test (ADR-0011 D10 sets the same rule). **A code is never reused for a different condition and never inlined as a string.**
+6. Rule codes are **module-owned** but listed in section 6.3, so a clash is found at review.
 
 ### 6.3 The code table
 
@@ -250,21 +256,25 @@ Field errors: `path` is the dot-separated path in the request (`items.3.quantity
 | `NOT_FOUND` | 404 | A path id is missing **or hidden** | Main |
 | `METHOD_NOT_ALLOWED` | 405 | | Main |
 | `REQUEST_TIMEOUT` | 408 | The request body did not arrive in time | Proposed |
-| `IDEMPOTENCY_IN_PROGRESS` | 409 | The first request with this key is still running | Proposed |
-| `ALREADY_EXISTS` | 409 | A uniqueness rule within the caller's own scope is violated (a repeated `clientId` with a different body, a duplicate code) | Proposed |
-| `HAS_CHILDREN` | 409 | The record has children and cannot be archived (spec 01 R-50) | Spec 01 |
-| `INVALID_STATE_TRANSITION` | 409 | The command is not allowed from the record's current state | Proposed |
-| `UPLOAD_INCOMPLETE` | 409 | `complete` was called but the object is not in storage | Proposed (ADR-0007 module) |
-| `STALE_VERSION` | 409 | `If-Match` does not match the current `rowVersion` (section 5.3) | Spec 01 R-5 |
+| `IDEMPOTENCY_IN_PROGRESS` | 409 | A duplicate waited on the unique index until `lock_timeout` expired (section 4.4). `Retry-After` is set | Proposed |
+| `STALE_VERSION` | 409 | `If-Match` does not match the current `rowVersion` (section 5.3) | Spec 01 R-5, PR #78 |
+| `STEP_NOT_OPEN` | 409 | A workflow decision targets a step that is not the open step | Leader ruling R3; ADR-0014 module |
+| `HAS_CHILDREN` | 422 | The record has children and cannot be archived (spec 01 R-50) | Spec 01 |
+| `UPLOAD_INCOMPLETE` | 422 | `complete` was called but the object is not in storage | Proposed (ADR-0007 module) |
 | `PAYLOAD_TOO_LARGE` | 413 | Body over the limit | Main |
 | `URI_TOO_LONG` | 414 | | Main |
 | `UNSUPPORTED_MEDIA_TYPE` | 415 | | Main |
 | `REFERENCE_INVALID` | 422 | A body reference is missing or hidden | Spec 01 R-46 |
 | `IDEMPOTENCY_KEY_REUSED` | 422 | The key was used with a different request | Proposed |
 | `MANDATORY_CLASS_LOCKED` | 422 | A request tries to disable a locked notification channel | ADR-0015, accepted |
-| `RESUBMISSION_ACTIONS_OPEN` | 422 | A revision cannot be submitted while comment actions are open. `params.openCount` | Proposed (spec 02 gate) |
-| `PRICING_NOT_AVAILABLE` | 422 | Pricing is not available for the requested item or context | Leader's example; owned by the commercial module |
-| `PARTY_TYPE_NOT_ALLOWED` | 422 | The organisation's party type may not take this role or action | Leader's example; owned by the tenancy module |
+| `RESUBMISSION_ACTIONS_OPEN` | 422 | A revision cannot be submitted while comment actions are open. `params.openCount` | Leader ruling; spec 02 gate |
+| `PRICING_NOT_AVAILABLE` | 422 | Pricing is not available for the requested item or context | Leader ruling; commercial module |
+| `PARTY_TYPE_NOT_ALLOWED` | 422 | The organisation's party type may not take this role or action | Leader ruling; tenancy module |
+| `DUPLICATE_SIBLING_CODE` | 422 | A sibling in the same parent already uses this code | Project-structure module, see section 15 |
+| `PARENT_CYCLE` | 422 | A move would make a node its own ancestor | Project-structure module |
+| `DEPTH_EXCEEDED` | 422 | The hierarchy would exceed the maximum depth | Project-structure module |
+| `CLIENT_ID_REUSED` | 422 | A `clientId` was repeated with a different body (section 4.5) | Proposed |
+| `JOB_ALREADY_FINISHED` | 422 | Cancel was requested for a job in a terminal state | Proposed |
 | `UPLOAD_CONTENT_MISMATCH` | 422 | Stored object size, hash or sniffed type differs from what was declared | Proposed (ADR-0007 module) |
 | `PRECONDITION_REQUIRED` | 428 | `If-Match` missing on a versioned write | Proposed |
 | `RATE_LIMITED` | 429 | Too many requests. `Retry-After` is set | ADR-0011 |
@@ -282,8 +292,8 @@ Further module codes follow the pattern of section 6.2. The login redirect vocab
 | 401 | Re-authenticate (`SESSION_EXPIRED`) or step up (`STEP_UP_REQUIRED`), then retry |
 | 403 | Show "not permitted". Do not retry |
 | 404 | The thing is not there for this caller. Do not retry |
-| 409 | The action is not possible now. `STALE_VERSION`: refetch, merge, retry with the new `ETag`. `IDEMPOTENCY_IN_PROGRESS`: retry after `Retry-After`. Others: refresh state |
-| 422 | Fix the input or the reference |
+| 409 | A concurrent change. `STALE_VERSION`: refetch, merge, retry with the new `ETag`. `STEP_NOT_OPEN`: refresh the workflow. `IDEMPOTENCY_IN_PROGRESS`: retry after `Retry-After` |
+| 422 | Fix the input, the reference or the situation the rule names. Do not retry unchanged |
 | 428 | A client bug: send `If-Match` |
 | 429, 503 | Retry after `Retry-After` with backoff and jitter (Standards §4) |
 | 5xx | Retry only if the operation is idempotent (`GET`, or a `POST` with an `Idempotency-Key`) |
@@ -299,10 +309,10 @@ The server evaluates in this order and returns the first failure. The order exis
 5. **Object visibility:** a missing **or hidden** id in the path, **or in a query parameter that scopes a read** (for example `?targetId=`), is `404 NOT_FOUND` (leader ruling). A query id behaves like a path id because it selects what is read. A filter value that merely narrows a list (`filter[status]`) is not a scope and never produces a 404. The two cases are indistinguishable in status, code, body, headers and timing class (spec 01 R-38 and R-46). RLS is what makes a hidden row not exist for the query.
 6. **Permission on the visible object:** `403 FORBIDDEN`.
 7. **Body shape:** `400 VALIDATION_FAILED`.
-8. **Idempotency claim:** `400`, `409 IDEMPOTENCY_IN_PROGRESS`, `422 IDEMPOTENCY_KEY_REUSED`, or a replay.
+8. **Idempotency claim:** `400`, `409 IDEMPOTENCY_IN_PROGRESS` after the lock timeout, `422 IDEMPOTENCY_KEY_REUSED`, or a replay of a stored `2xx` (which ends evaluation: preconditions and rules are not re-run).
 9. **Preconditions:** `428`, then `409 STALE_VERSION`.
 10. **References in the body:** `422 REFERENCE_INVALID`.
-11. **Rules and state:** `422` and `409` rule codes.
+11. **Rules and state:** `422` rule codes, or `409 STEP_NOT_OPEN` for the workflow concurrency case.
 
 Why 403 before `STALE_VERSION`: a caller who may not act must not learn the current version. Why 404 for hidden objects before anything else: it is the only check that must not depend on the caller's permissions.
 
@@ -312,7 +322,7 @@ A **body** reference that is hidden is `422 REFERENCE_INVALID`, never `404` and 
 
 - `detail` and `errors[].message` come from a fixed catalogue keyed by `code`, never from a thrown error's `message`. Framework errors map to fixed wording (as `FASTIFY_CLIENT_FAILURES` does today).
 - Stack traces, SQL, constraint names, table names, file paths, library versions and other tenants' data are never in a response. They are in the log with the `requestId` and the `cause` chain (Standards §4, §5).
-- A database unique-violation is translated by the repository into `ALREADY_EXISTS` or a rule code, never surfaced raw.
+- A database unique-violation is translated by the repository into the rule's own `422` code, never surfaced raw.
 
 ### 6.7 Exceptions
 
@@ -320,13 +330,13 @@ Operational probes return their own small bodies: `/health` and `/ready` return 
 
 ## 7. Data conventions
 
-### 7.1 Naming and casing (proposed)
+### 7.1 Naming and casing (leader ruling R1)
 
-JSON member names and query parameter names are **camelCase** (`createdAt`, `rowVersion`). The existing wire contract already uses camelCase (`requestId`), and TypeScript clients need no renaming. Database columns stay `snake_case` and the repository maps them. Specs write the stored names (`row_version`, `amount_minor`); the wire name is the camelCase of it (`rowVersion`, `amountMinor`). **This is a proposal**: ADR-0015 writes `expected_version` and the leader should confirm camelCase before a second module ships.
+JSON member names and query parameter names are **camelCase** (`createdAt`, `rowVersion`). The existing wire contract already uses camelCase (`requestId`), and TypeScript clients need no renaming. Database columns stay `snake_case` and the repository maps them. Specs write the stored names (`row_version`, `amount_minor`); the wire name is the camelCase of it (`rowVersion`, `amountMinor`). This is a leader ruling (R1), and it matches `@pm/contracts` (`projectId`, `stepId`). ADR-0015's `expected_version` is superseded by `If-Match` (section 5.4).
 
 ### 7.2 Ids
 
-- **Format.** A UUID in lowercase canonical text (`018f3a9e-...`), generated by the server (`gen_random_uuid()`, UUIDv4). Parsed with `z.uuid()`. A malformed id in a path is `400 VALIDATION_FAILED`.
+- **Format.** A UUID in lowercase canonical text (`6f9d2c41-...`), generated by the server (`gen_random_uuid()`, UUIDv4). Parsed with `z.uuid()`. A malformed id in a path is `400 VALIDATION_FAILED`.
 - **Opaque.** Clients never parse, order or construct ids, and ids carry no meaning or tenant. Standards §8: not sequential, not guessable.
 - **Human references** (RFI-0042, drawing numbers) are separate, visible fields (`reference`), unique within their scope, never used as path ids.
 - **Client-generated ids** exist only as `clientId` (section 4.5), always scoped by tenant.
@@ -370,6 +380,14 @@ JSON member names and query parameter names are **camelCase** (`createdAt`, `row
 - **Unknown keys** are rejected on every request body (strict schemas). A client cannot smuggle a field such as `tenantId` or `rowVersion` into a write.
 - **Server-owned fields** (`id`, `tenantId`, `createdAt`, `createdBy`, `updatedAt`, `updatedBy`, `rowVersion`) are never accepted in a request, and `tenantId` is **not returned** unless a platform resource needs it (the client never needs its own tenant id to call the API).
 
+### 7.8 Money visibility (leader ruling R7, L-039)
+
+Anything derived from a contract-scoped (CON) record is itself CON, with its `contract_id` and the `contract_party` policy of ADR-0005 Amendment 4 (PR #62). That covers child rows, snapshots, renditions, comments, search-index rows, events and notifications.
+
+- **A response, an event or a list row for a WSH or GRT record carries no amount and no id of a CON row.** At most it carries a boolean `hasCost`.
+- **Free text on a WSH or GRT row that could hold a price is a leak.** The text belongs on the CON row. A field that can hold a price is never a free-text field on a visible record.
+- Sorting, filtering, counts and cursors obey the same rule (sections 2.2 and 2.3): a CON field is never a key for a caller outside the contract.
+
 ## 8. Bulk operations, long-running work, files and rate limits
 
 ### 8.1 Bulk operations
@@ -379,7 +397,7 @@ Bulk exists only where a spec allows it (spec 01 §5.2 allows acknowledge and de
 - `POST /v1/<collection>/<action>` with `{ "items": [ ... ] }`. At most **100** items (product default (configurable)); more is `400 VALIDATION_FAILED`. `Idempotency-Key` is required.
 - **Atomic by default.** All items succeed or none are applied, in one transaction. Any failure returns one problem (`422 REFERENCE_INVALID` for a bad reference, with `errors[].path = "items.3.id"`, for example). A caller must not be able to tell hidden ids from missing ones, so the problem names the first failing path only and not the set.
 - **Partial mode** is opt-in per route (`bulk: 'partial'` in the contract), used only where partial success is the point (an import row set). It returns `200` with `{ "results": [ { "index": 0, "status": 201, "resource": {...} }, { "index": 1, "status": 422, "problem": {...} } ] }`. Each `problem` is a full Problem Details object. `207 Multi-Status` is **not** used (it is a WebDAV status with XML expectations).
-- A bulk item that edits a versioned record carries `ifMatch` (section 5.4).
+- A bulk action never edits a versioned record (section 5.4).
 - **Larger or slower than the bound** is not a bulk call: it is a job (section 8.2).
 
 ### 8.2 Long-running work: one async pattern
@@ -390,15 +408,15 @@ Bulk exists only where a spec allows it (spec 01 §5.2 allows acknowledge and de
 
 ```http
 HTTP/1.1 202 Accepted
-Location: /api/v1/jobs/018f3a9e-6c0e-7b1d-9a52-3f1d0c2b7a10
+Location: /api/v1/projects/2c7e9a10-5d3b-4f86-8a41-0b6d9e3f7c52/jobs/6f9d2c41-3b7a-4e58-9a12-8d0c5e7b1f34
 Retry-After: 2
 Content-Type: application/json
 X-Request-Id: ...
 
-{ "id": "018f3a9e-6c0e-7b1d-9a52-3f1d0c2b7a10", "kind": "drawing_set_process", "status": "queued", ... }
+{ "id": "6f9d2c41-3b7a-4e58-9a12-8d0c5e7b1f34", "kind": "drawing_set_process", "status": "queued", ... }
 ```
 
-**2. Poll.** `GET /v1/jobs/{jobId}` returns the job resource. The job's own failure is **data**, so a failed job is still `200`:
+**2. Poll.** `GET /v1/projects/{projectId}/jobs/{jobId}` returns the job resource. The job's own failure is **data**, so a failed job is still `200`:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -413,10 +431,11 @@ X-Request-Id: ...
 
 While `queued` or `running` the response has `Retry-After` (seconds) as the polling hint.
 
-**3. Cancel.** `POST /v1/jobs/{jobId}/cancel` returns `202` and is idempotent. A job already terminal returns `409 INVALID_STATE_TRANSITION`.
+**3. Cancel.** `POST /v1/projects/{projectId}/jobs/{jobId}/cancel` returns `202` and is idempotent. A job already terminal returns `422 JOB_ALREADY_FINISHED`.
 
 Rules:
 
+- **Jobs are project-owned (leader ruling R5).** A job started from a project route lives under `/v1/projects/{projectId}/jobs`. **`/v1/jobs/{jobId}` exists only for jobs that belong to no project** (for example a tenant-level import or export), and its start route is the tenant-level route that created it. A project job is never reachable through `/v1/jobs`.
 - **Visibility.** A job is visible to its creator and to users with the permission on its target. Anyone else gets `404 NOT_FOUND`, the same as an unknown id.
 - **Idempotent start.** A replay of the start with the same key returns the **same** `202` and the same job id.
 - **The worker runs in the tenant context** that created the job (RLS applies in the job as in a request) and writes the result in a transaction. Jobs are idempotent and resumable (Standards §11), with a dead-letter path for poison messages.
@@ -431,7 +450,7 @@ The API never proxies file bytes. ADR-0007 owns the pipeline; this is its HTTP s
    `{ "id": "...", "expiresAt": "...", "target": { "method": "PUT", "url": "https://...", "headers": { "content-type": "...", "x-amz-checksum-sha256": "..." } } }`.
    Large files use a multipart variant that returns one URL per part.
 2. **Transfer.** The client `PUT`s the bytes straight to object storage with exactly the signed headers. **The presigned URL is a bearer credential:** it is never logged, never put in a URL the app logs, expires within 15 minutes (product default (configurable)), and is bound by the signature to the size, content type and checksum declared in step 1. The bucket's CORS and the web app's `connect-src` allow the storage origin (infrastructure, ADR-0012).
-3. **Complete.** `POST /v1/uploads/{uploadId}/complete` (idempotent). The server checks the object exists (`409 UPLOAD_INCOMPLETE` if not), that size and hash match (`422 UPLOAD_CONTENT_MISMATCH`) and sniffs the content type (never trusting the extension, ADR-0007), then creates the document version. Scanning, preview and extraction run as jobs; the response is `201` with the document in `processingStatus: "pending"`, or `202` with a job when the work is large (section 8.2).
+3. **Complete.** `POST /v1/projects/{projectId}/uploads/{uploadId}/complete` (idempotent). The server checks the object exists (`422 UPLOAD_INCOMPLETE` if not), that size and hash match (`422 UPLOAD_CONTENT_MISMATCH`) and sniffs the content type (never trusting the extension, ADR-0007), then creates the document version. Scanning, preview and extraction run as jobs; the response is `201` with the document in `processingStatus: "pending"`, or `202` with a job when the work is large (section 8.2).
 4. **Download.** `GET /v1/projects/{projectId}/documents/{documentId}/versions/{n}/content` is authorised by the policy service and answers **`303 See Other`** with `Location:` a presigned `GET` URL valid for 5 minutes (product default (configurable)) and `Cache-Control: no-store`. The `Authorization` header is not forwarded to a different origin by browsers, which is what is wanted.
 5. **Never** a public bucket URL, never a long-lived URL stored in a record, and never an anonymous drawing view (L-033).
 
@@ -509,6 +528,19 @@ And, per this document, `Cache-Control` (section 10.2). `Content-Type` is always
 - Every error is logged once at the boundary with `code`, `status`, `requestId`, the tenant id and the cause chain. 4xx are `warn`, 5xx are `error` (the existing filter behaviour).
 - RED metrics (rate, errors, duration) are labelled by `operationId`, status class and `code` for 4xx and 5xx, never by path with ids.
 - Log lines contain identifiers, never payloads, tokens or personal data (Standards §5).
+
+### 11.1 One shared piece per job (leader ruling R8)
+
+An endpoint uses the platform's shared piece and never a local copy:
+
+| Job | Shared piece |
+| --- | --- |
+| Open blockers on a record | The `Blockers` port and register (PR #79) |
+| Record numbers | `NumberingService.allocateNumber` |
+| Approval and review workflow | The ADR-0014 engine (PR #43) |
+| Notifications | The ADR-0015 planner, never a direct send (PR #59) |
+| Generated documents and exports | ADR-0017 document jobs with `commercialScope` (PR #60) |
+| Idempotency | The one store of section 4 |
 
 ## 12. Worked examples
 
@@ -596,7 +628,7 @@ export const createProjectRoute = defineRoute({
   idempotency: 'required',
   request: { body: createProjectSchema /* z.object({ name: z.string().trim().min(1).max(200) }).strict() */ },
   responses: { 201: { description: 'Created.', schema: projectSchema } },
-  problems: ['VALIDATION_FAILED', 'FORBIDDEN', 'IDEMPOTENCY_KEY_REQUIRED', 'IDEMPOTENCY_IN_PROGRESS', 'IDEMPOTENCY_KEY_REUSED', 'ALREADY_EXISTS'],
+  problems: ['VALIDATION_FAILED', 'FORBIDDEN', 'IDEMPOTENCY_KEY_REQUIRED', 'IDEMPOTENCY_IN_PROGRESS', 'IDEMPOTENCY_KEY_REUSED'],
 });
 ```
 
@@ -628,7 +660,7 @@ Location: /api/v1/projects/5b1f2c3e-0d4a-4e8b-9c7d-1a2b3c4d5e6f
 ETag: "1"
 ```
 
-The same key with `{ "name": "Other" }` is `422 IDEMPOTENCY_KEY_REUSED`. A second request while the first is in flight is `409 IDEMPOTENCY_IN_PROGRESS` with `Retry-After: 2`.
+The same key with `{ "name": "Other" }`, or on another route, is `422 IDEMPOTENCY_KEY_REUSED`. A duplicate that waits longer than the lock timeout for the first request is `409 IDEMPOTENCY_IN_PROGRESS` with `Retry-After: 2`.
 
 ### 12.3 An update with `If-Match`
 
@@ -689,9 +721,9 @@ A reviewer rejects a module PR that cannot tick every line:
 
 ## 14. Open questions for the leader
 
-1. **Casing.** camelCase on the wire (section 7.1) versus the `snake_case` that ADR-0015 writes. Proposed: camelCase.
-2. **`STALE_VERSION` is 409** by ruling, which deviates from RFC 9110 §13.1.1 (section 5.3). No spec change is needed. Revisit only if a gateway or client library needs 412.
-3. **Prefix handling.** ADR-0011 says an ALB routes `/api/*` to the API (no rewrite), while the Vite dev proxy strips `/api` (`apps/web/vite.config.ts:16-20`). Section 1.1 assumes the API serves paths as the public sees them (`/api/v1/...`, with `/health` and `/ready` at the root for probes). That needs ADR-0011 or ADR-0012 to confirm and the dev proxy to stop rewriting.
+1. **Casing is settled** (ruling R1: camelCase on the wire, snake_case in the database). ADR-0015's `expected_version` is superseded by `If-Match` (R2).
+2. **`STALE_VERSION` is 409** by ruling R2 and R3, which deviates from RFC 9110 §13.1.1 (section 5.3). Revisit only if a gateway or client library needs 412.
+3. **Prefix handling (still open; the leader rules on it with the auth-session module).** ADR-0011 says an ALB routes `/api/*` to the API (no rewrite), while the Vite dev proxy strips `/api` (`apps/web/vite.config.ts:16-20`). Section 1.1 assumes the API serves paths as the public sees them (`/api/v1/...`, with `/health` and `/ready` at the root for probes). That needs ADR-0011 or ADR-0012 to confirm and the dev proxy to stop rewriting.
 4. **Fractional quantities** (section 7.4) as decimal strings with a unit code.
 5. **Product defaults** in sections 2, 4, 8 (page size, key retention, rate limits, job retention) are starting values, all configurable.
 6. **Cursor and rate-limit IETF drafts** are not RFCs; revisit when they are published.
@@ -702,7 +734,7 @@ Each row is a difference on `main` at the time of writing. **No code was changed
 
 | # | Where | Today | Change needed |
 | --- | --- | --- | --- |
-| 1 | `packages/contracts/src/problem.ts:7-25` | 11 codes only. `REFERENCE_INVALID`, `STALE_VERSION`, `PRECONDITION_REQUIRED`, `ALREADY_EXISTS`, `HAS_CHILDREN`, `INVALID_STATE_TRANSITION`, `REQUEST_TIMEOUT`, the idempotency codes, `RATE_LIMITED` and the codes of section 6.3 are missing | Add them with statuses, in the same change as their first user. Add a code-to-status table test |
+| 1 | `packages/contracts/src/problem.ts:7-25` | 11 codes only. `PRECONDITION_REQUIRED`, `HAS_CHILDREN`, `REQUEST_TIMEOUT`, the idempotency codes, `RATE_LIMITED` and the codes of section 6.3 are missing | Add them with statuses, in the same change as their first user. Add a code-to-status table test |
 | 2 | `packages/contracts/src/problem.ts:12-17` | The comment on `forbidden` says the policy service's denial "gets its own `POLICY_DENIED` code" | Reword: there is no `POLICY_DENIED`; a forbidden action on a visible object is `FORBIDDEN` |
 | 3 | `packages/contracts/src/problem.ts:34-38` | A field error is `{ path, message }`, with no code | Add `code` (section 6.1) |
 | 4 | `packages/contracts/src/problem.ts:45-54` | No `params` member; extension members are not registered | Add optional `params` (scalar values only) and the registered `acr`, `maxAge` |
@@ -731,5 +763,18 @@ Each row is a difference on `main` at the time of writing. **No code was changed
 | 27 | `apps/api/src/modules/health/health.controller.ts:22-27` | Not-ready returns the readiness body (a documented exception, section 6.7) | None. Kept as is |
 | 28 | ADR-0015 D4 (PR #59) | `PUT /v1/me/notification-preferences` carries `expected_version` in the body | Use `If-Match` and the `ETag` (section 5.4) |
 | 29 | ADR-0011 D10 and ADR-0015 | New codes are listed per ADR | Reconcile into section 6.3 when each merges, so the table stays the single catalogue |
+
+### 15.1 Contradictions found in PR #78
+
+PR #78 (branch `claude/dazzling-planck-ckn29p`, the API core, policy service and outbox) is landing and already has `REFERENCE_INVALID`, `STALE_VERSION` and a generic `CONFLICT` in `problem.ts`. **The `file:line` references above are against `main` before #78.** They are re-baselined and the rows that #78 already closes (gap 1 in part: `REFERENCE_INVALID` and `STALE_VERSION` exist; gap 7 in part) are updated once #78 is on `main`. The rulings below decide each contradiction; **this document wins every time, and the code follow-ups are the leader's.**
+
+| # | Contradiction | Ruling | Change needed |
+| --- | --- | --- | --- |
+| 30 | **Concurrency.** The column and argument are named `version`. `problem.ts` says "the caller's `version`". The version is passed in a body or service argument | R2: column `row_version`, service argument `expectedRowVersion`, version in `If-Match`, responses carry `rowVersion` and an `ETag`, no version in a request body | Forward migration renaming `version` to `row_version`; rename the service argument; read `If-Match` in the controller; return `rowVersion` and `ETag`; fix the `problem.ts` comment |
+| 31 | **Generic `CONFLICT` (409).** Tenancy and project-structure errors return `409 CONFLICT` | R3: `CONFLICT` leaves the wire. `409` is only `STALE_VERSION`, `STEP_NOT_OPEN` and `IDEMPOTENCY_IN_PROGRESS` | Remove `PROBLEM_CODES.conflict`; each former conflict gets its own `422` code (`DUPLICATE_SIBLING_CODE`, and so on) |
+| 32 | **Business rules as `VALIDATION_FAILED`.** Tenancy and project-structure rules return `422 VALIDATION_FAILED` | R3 and section 6.2: `VALIDATION_FAILED` stays `400` with `errors[]` for schema, shape and size only. Each rule has its own top-level `422` code | Add `PARTY_TYPE_NOT_ALLOWED`, `PARENT_CYCLE`, `DEPTH_EXCEEDED`, `DUPLICATE_SIBLING_CODE` and the rest to `PROBLEM_CODES`, with EN and AR titles and tests |
+| 33 | **`tenantId` and timestamps in responses.** Representations may return `tenantId`, and timestamps may lack `Z` or milliseconds | Section 7.7: `tenantId` is not returned. Section 7.3: instants are UTC, `Z`, milliseconds | Drop `tenantId` from response schemas; serialise instants through one helper |
+| 34 | **`POLICY_DENIED` in a comment.** `problem.ts` still mentions it | No `POLICY_DENIED` exists. A forbidden action on a visible object is `FORBIDDEN` | Reword the comment (also gap 2). Field errors gain a `code` (gap 3) |
+| 35 | **Idempotency principal.** A module could key on the global identity | R6: the key is `(tenant_id, user_id, key)` with the tenant-scoped `users.id` | Use the session's tenant-scoped user id; never `identityId` |
 
 Where this document and the code disagree, the code on `main` is the current behaviour and this document is the target. A PR that closes a gap updates the "Gaps" row it closes in the same change.
