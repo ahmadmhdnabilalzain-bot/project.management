@@ -21,4 +21,5 @@ context, together with the reasoning and trade-offs behind it (see ADR-0001).
 | [0008](0008-ai-assistant-integration-boundary.md) | AI assistant integration boundary | Accepted |
 | [0009](0009-hosting-and-deployment.md) | Host on AWS Middle East (UAE) and deploy with OpenTofu and GitHub OIDC | Accepted |
 | [0010](0010-site-devices-kiosks-and-qr-access.md) | Site devices, kiosks and anonymous QR access | Accepted |
+| [0011](0011-browser-session-model-bff.md) | Browser session model: backend-for-frontend with server-side sessions | Proposed |
 | [0018](0018-observability.md) | Observe the platform with OpenTelemetry and redact by allow-list inside each process | Proposed |
