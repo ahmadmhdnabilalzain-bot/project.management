@@ -255,6 +255,9 @@ importers:
       '@pm/policy':
         specifier: workspace:*
         version: link:../../packages/policy
+      '@pm/rules':
+        specifier: workspace:*
+        version: link:../../packages/rules
       bullmq:
         specifier: 6.7.10
         version: 6.7.10(ioredis@6.1.1)(pg@8.23.1)
