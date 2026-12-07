@@ -25,7 +25,7 @@ describe('authentication gate', () => {
   it('shows_the_shell_and_the_users_name_once_signed_in', async () => {
     await renderApp({ auth: fakeAuth({ name: 'Layla Hassan' }) });
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'My work' })).toBeInTheDocument();
     expect(screen.getByText('Welcome, Layla Hassan')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: /Account menu for Layla Hassan/ }),
@@ -59,7 +59,7 @@ describe('routing', () => {
 
   it('marks_the_current_page_in_the_side_navigation', async () => {
     await renderApp({ path: '/' });
-    expect(await screen.findByRole('link', { name: 'Dashboard' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Home' })).toHaveAttribute(
       'aria-current',
       'page',
     );

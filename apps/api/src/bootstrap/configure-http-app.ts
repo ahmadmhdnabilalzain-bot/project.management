@@ -50,7 +50,7 @@ export async function configureHttpApp(
   fastify.addHook('onRequest', (request, reply, done) => {
     void reply.header(REQUEST_ID_HEADER, request.id);
     // Calling `done` inside `run` makes everything after this hook share the context.
-    runWithRequestContext({ requestId: request.id }, done);
+    runWithRequestContext({ requestId: request.id, clientIp: request.ip }, done);
   });
 
   // A JSON API renders nothing, so the policy is as strict as it gets: no
