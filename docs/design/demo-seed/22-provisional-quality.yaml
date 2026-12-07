@@ -1,0 +1,27 @@
+# PROVISIONAL: the NCR model belongs to docs/design/04-quality.md (section 2.6, class WSH), so field names may change.
+# G-24: one NCR against the CCTV subcontractor's work, open, owned by the QA/QC engineer (u-dina). The close-rule data
+# (the back-charge decision or recorded estimate) waits for the G-24 design fix, so only the NCR is seeded. Until slice S5b the
+# cost state is "not_assessed" (design 04 section 2.6). The NCR carries no price, no rate and no cost text (R7, L-039): the cost
+# is on a separate contract-scoped row that this file does not hold. The CCTV subcontract is con-sentinel.
+provisional_quality:
+  ncrs:
+    - id: 'ncr-001'
+      ref: 'NCR-LH-0001'
+      source_kind: 'audit'
+      category: 'workmanship'
+      severity: 'major'
+      description: 'CCTV conduit on the L7 corridor is not routed as on the approved shop drawing. Two runs cross the fire-rated partition without a sleeve.'
+      location: 'L7 corridor'
+      responsible_company: 'nsc-sentinel-vision'
+      contract: 'con-sentinel'
+      issuer_company: 'gc-ironbark'
+      raised_by: 'u-dina'
+      status: 'issued'
+      raised_day: -4
+      due_day: 3
+      causes_delay: true
+      delay_days_estimate: 3
+      affected_work_package: 'wp-security-elv'
+      cost_state: 'not_assessed'
+      disposition: null
+      closed_day: null

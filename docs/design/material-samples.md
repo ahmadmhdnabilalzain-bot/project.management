@@ -575,7 +575,7 @@ Named mutation checks for the independent reviewer: remove the publication port 
 
 ## 10. Demo seed
 
-The demo project is the synthetic "Larkspur Heights Tower" of `docs/design/demo-seed/` (on PR #82, until it merges). This design adds one file, `06-material-samples.yaml`, and asks for the schema and the checker to learn two new top-level keys (`material_samples`, `material_checks`) in slice MS-7. Everything is fictional, dates are whole-day offsets from the clone day, and no price appears (L-039). The deviation belongs to PR #83's seed (`deviations`), and the check refers to it by id. The `ref` is the submittal's own reference, with the type code of document control.
+The demo project is the synthetic "Larkspur Heights Tower" of `docs/design/demo-seed/` (on PR #82, until it merges). This design adds one file, `15-provisional-material-samples.yaml` (slots 06, 12 and 13 belong to the organisation, responsibility and emergency files), and asks for the schema and the checker to learn two new top-level keys (`material_samples`, `material_checks`) in slice MS-7. Everything is fictional, dates are whole-day offsets from the clone day, and no price appears (L-039). The deviation belongs to PR #83's seed (`deviations`), and the check refers to it by id. The `ref` is the submittal's own reference, with the type code of document control.
 
 ```yaml
 # Material samples (kind material_sample): three approved and published, one in review.
@@ -695,7 +695,7 @@ Each slice is one PR (Standards §14), with a forward-only migration, tests firs
 | MS-4 Register reads, search, QR, W42 | Lists, facets, the card, `forLocation`, search documents, the QR adapter, W42 | `ms_register_search` | AC-MS-11, 12, 26, 27. Aggregate-leak suite entry |
 | MS-5 Installed-material check | `material_checks`, create, the immutability trigger, the `DeviationRegister.raise` call, the mirror consumer, events | `ms_material_checks` | AC-MS-13 to 16, 18, 19, 20, 22, 29 |
 | MS-6 MIR link | `approvedFacts`, the card's MIR list through the quality port | none | AC-MS-21, 25, with the quality module's slice |
-| MS-7 Demo seed and acceptance run | `06-material-samples.yaml`, schema and checker extension, the demo story through the UI | none | The demo story end to end. AC-MS-17 across the seeded data |
+| MS-7 Demo seed and acceptance run | `15-provisional-material-samples.yaml`, schema and checker extension, the demo story through the UI | none | The demo story end to end. AC-MS-17 across the seeded data |
 
 MS-3 and MS-4 can run in parallel after MS-2. MS-5 cannot ship before the deviation register's `sample_mismatch` support exists, so the slice order is the control and there is no flag and no stand-in for it.
 

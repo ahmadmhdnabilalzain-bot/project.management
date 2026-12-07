@@ -1,0 +1,147 @@
+# PROVISIONAL: the hint model belongs to docs/design/ai-review-hints.md (sections 2, 3 and 5.5), so field names may change.
+# AI review hints in the demo (design 5.5): the demo uses the fake adapter, which returns deterministic hints from planted defects
+# on synthetic sheets. Only class (a) checks 1 to 6 and 8 are on (check ids R1-01 to R1-06 and R1-08). Class (b), every code-compliance
+# claim and checks 7, 9 and 10 are off. Each sheet below is metadata only (the demo has no real drawing): its title block, revision
+# table, sheet index, callouts, legend and symbols. Three sheets each carry one planted defect and one sheet is clean. The checker
+# recomputes the hints from the metadata and compares them with `expected_hints`, so a hint cannot drift from the sheet.
+# Names are fictional and no real authority, firm or code text appears. No hint sets a code or a verdict (ADR-0008 D1).
+provisional_ai_hints:
+  demo:
+    adapter: 'fake'
+    classes_enabled:
+      - 'a'
+    checks_enabled:
+      - 'R1-01'
+      - 'R1-02'
+      - 'R1-03'
+      - 'R1-04'
+      - 'R1-05'
+      - 'R1-06'
+      - 'R1-08'
+    class_b_enabled: false
+    code_citations_enabled: false
+    label: 'General engineering practice, not a code citation'
+  sheets:
+    - id: 'ahs-001'
+      sheet_no: 'PLT-ARC-001'
+      title: 'Planted sheet: ceiling grid layout with a mismatched revision letter'
+      submittal: 'sub-003'
+      document: null
+      planted_defect: 'revision_mismatch'
+      title_block_revision: 'C'
+      revision_table:
+        - revision: 'A'
+          day: -120
+        - revision: 'B'
+          day: -75
+        - revision: 'C'
+          day: -40
+        - revision: 'D'
+          day: -9
+      sheet_index:
+        - 'PLT-ARC-001'
+      callouts: []
+      legend:
+        - 'grid_main_runner'
+        - 'grid_cross_tee'
+      symbols_used:
+        - 'grid_main_runner'
+        - 'grid_cross_tee'
+    - id: 'ahs-002'
+      sheet_no: 'PLT-ARC-002'
+      title: 'Planted sheet: facade bracket plan with a callout to a missing sheet'
+      submittal: 'sub-008'
+      document: null
+      planted_defect: 'missing_sheet_callout'
+      title_block_revision: 'B'
+      revision_table:
+        - revision: 'A'
+          day: -90
+        - revision: 'B'
+          day: -30
+      sheet_index:
+        - 'PLT-ARC-002'
+        - 'PLT-ARC-102'
+        - 'PLT-ARC-103'
+      callouts:
+        - id: 'cal-002-1'
+          text: 'See bracket detail 3'
+          target_sheet: 'PLT-ARC-103'
+        - id: 'cal-002-2'
+          text: 'See fire stop detail 7'
+          target_sheet: 'PLT-ARC-107'
+      legend:
+        - 'bracket_type_a'
+        - 'fire_stop'
+      symbols_used:
+        - 'bracket_type_a'
+        - 'fire_stop'
+    - id: 'ahs-003'
+      sheet_no: 'PLT-ELV-003'
+      title: 'Planted sheet: CCTV layout with a symbol that the legend does not define'
+      submittal: 'sub-007'
+      document: 'doc-elv-cctv-301'
+      planted_defect: 'undefined_symbol'
+      title_block_revision: 'B'
+      revision_table:
+        - revision: 'A'
+          day: -30
+        - revision: 'B'
+          day: -9
+      sheet_index:
+        - 'PLT-ELV-003'
+      callouts: []
+      legend:
+        - 'camera_fixed'
+        - 'recorder_nvr'
+        - 'junction_box'
+      symbols_used:
+        - 'camera_fixed'
+        - 'camera_dome'
+        - 'recorder_nvr'
+        - 'junction_box'
+    - id: 'ahs-004'
+      sheet_no: 'PLT-STR-004'
+      title: 'Clean sheet: transfer beam reinforcement with no planted defect'
+      submittal: 'sub-010'
+      document: null
+      planted_defect: null
+      title_block_revision: 'A'
+      revision_table:
+        - revision: 'A'
+          day: -35
+      sheet_index:
+        - 'PLT-STR-004'
+        - 'PLT-STR-104'
+      callouts:
+        - id: 'cal-004-1'
+          text: 'See section 2'
+          target_sheet: 'PLT-STR-104'
+      legend:
+        - 'rebar_t20'
+        - 'rebar_t12'
+      symbols_used:
+        - 'rebar_t20'
+        - 'rebar_t12'
+  expected_hints:
+    - id: 'ah-001'
+      sheet: 'ahs-001'
+      check_id: 'R1-02'
+      kind: 'revision_mismatch'
+      subject: 'title_block'
+      message: 'The title block says revision C, but the revision table lists revision D as the latest.'
+      confidence: 'high'
+    - id: 'ah-002'
+      sheet: 'ahs-002'
+      check_id: 'R1-04'
+      kind: 'missing_sheet_callout'
+      subject: 'cal-002-2'
+      message: 'Callout "See fire stop detail 7" points to sheet PLT-ARC-107, which is not in the sheet index.'
+      confidence: 'high'
+    - id: 'ah-003'
+      sheet: 'ahs-003'
+      check_id: 'R1-05'
+      kind: 'undefined_symbol'
+      subject: 'camera_dome'
+      message: 'The symbol camera_dome is used on the sheet but the legend does not define it.'
+      confidence: 'high'
