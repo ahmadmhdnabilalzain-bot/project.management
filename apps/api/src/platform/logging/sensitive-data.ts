@@ -74,8 +74,23 @@ export function isSensitiveKey(key: string): boolean {
   return SENSITIVE_KEYS.has(normalise(key)) || ENCRYPTED_FIELD.test(key);
 }
 
-/** A presigned URL is a bearer credential: blank the value of every `X-Amz-*` query parameter. */
-const PRESIGNED_PARAMETER = /([?&;]X-Amz-[A-Za-z0-9-]+=)[^&\s"'<>]*/gi;
+/**
+ * A presigned URL is a bearer credential: blank the value of every `X-Amz-*`
+ * query parameter. Also matches the percent-encoded forms a URL takes when it is
+ * nested inside another URL or logged after encoding (`X%2DAmz%2DSignature%3D...`,
+ * lowercase `%2d`, double-encoded `%252D`, encoded dashes inside the name such as
+ * `X-Amz-Security%2DToken`), and a parameter at the start of a string or of a line.
+ * Deeper (triple) encoding is not decoded; a presigned URL should never be logged at all.
+ *
+ * Group 1 keeps the separator and name; the value runs to the next `&` / `%26`,
+ * fragment, whitespace or quote.
+ */
+const DASH = '(?:-|%2D|%252D)';
+const EQUALS = '(?:=|%3D|%253D)';
+const PRESIGNED_PARAMETER = new RegExp(
+  `((?:^|[?&;]|%3F|%26|%3B|%253F|%2526|%253B)X${DASH}Amz(?:${DASH}|[A-Za-z0-9])+${EQUALS})(?:(?!%26|%2526|%23)[^&#\\s"'<>])*`,
+  'gim',
+);
 
 export function scrubString(value: string): string {
   return value.replaceAll(PRESIGNED_PARAMETER, `$1${REDACTED}`);
