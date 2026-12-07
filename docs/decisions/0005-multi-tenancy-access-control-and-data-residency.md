@@ -85,7 +85,7 @@ Spec 01 sections 4.2 and 4.5 say that organisation and user data are global and 
 The global tables follow one DDL rule. Each is **owned by `pm_migrator`, has row-level security enabled with no policy, and has no grants to `pm_app`**. They are **not** `FORCE`d, because the `SECURITY DEFINER` functions run as the owner and rely on the owner's bypass. With no policy, no other role can read a row even if a grant is added by mistake.
 
 - **The `identity` table** maps a verified token to one global `identity_id`. It holds no personal data: only the issuer, the subject and a creation time.
-- **Two functions** look up and create an identity. They take no tenant, because no tenant exists yet at sign-in. Callers pass only the issuer and subject taken from a verified token (ADR-0011). `EXECUTE` goes to `pm_app`, the runtime role that ADR-0011 uses, and never to `PUBLIC`. `ensure_identity` is the one writer with no tenant context: it runs at first sign-in and writes a row that holds no tenant data.
+- **Two functions** look up and create an identity. They take no tenant, because no tenant exists yet at sign-in. Callers pass only the issuer and subject taken from a verified token (ADR-0011). `EXECUTE` goes to `pm_app`, the runtime role that ADR-0011 uses, and never to `PUBLIC`. `ensure_identity` is the one writer with no tenant context: it runs at first sign-in and writes a row that holds no tenant data. The **issuer must equal the configured issuer** (ADR-0011), checked by the caller before the call, and the calls are **rate-limited**, so the table cannot be filled with arbitrary subjects.
 
 ```sql
 CREATE TABLE identity (
@@ -277,7 +277,7 @@ Every `SECURITY DEFINER` function is on the fitness-test registry. The registry 
 
 | Concern | Tenant-scoped rows (ruling) | Global directory |
 | --- | --- | --- |
-| Isolation | Every directory table is covered by the same row-level security. The only global data is the tenant registry and two narrow indexes, all with no direct access. No organisation or user enumeration across tenants | A global table needs special link-based policies, and enumeration becomes a design risk (threat T-12). The allow-list of global tables grows |
+| Isolation | Every directory table is covered by the same row-level security. The only global data is the tenant registry, `identity` and two narrow indexes, all with no direct access. No organisation or user enumeration across tenants | A global table needs special link-based policies, and enumeration becomes a design risk (threat T-12). The allow-list of global tables grows |
 | Simplicity | One rule for every table. Joins and foreign keys never cross tenants | Two kinds of table, and cross-tenant joins in the data layer |
 | Deletion and tenant exit | Erasure, export and crypto-shredding with the tenant's data key (D-07) cover the whole directory | A person's global profile has no single owner, so erasure needs a rule for who may delete it |
 | Duplicate profiles | The same person and the same company exist once per tenant. Name, locale, mobile and MFA state can drift between rows. The identity provider stays the source of name, locale and mobile and updates each row at sign-in. The tenant row owns job title and status | One profile, one source of truth |
@@ -319,7 +319,7 @@ The migration `apps/api/drizzle/0001_tenancy_core.sql` already creates `identity
 
 1. `identity_tenant` is created **without row-level security**. Enable it with no policy, as the DDL rule says. The lack of grants already blocks `pm_app`.
 2. The `identity` table, `identity_for_subject` and `ensure_identity` do not exist yet.
-3. The project-to-host-tenant index, `register_project_host` and `host_tenant_for_project(p_identity_id, p_project_id)` do not exist yet, and the lookup needs rate limiting.
+3. The project-to-host-tenant index, `register_project_host` and `host_tenant_for_project(p_identity_id, p_project_id)` do not exist yet, and the lookup needs rate limiting. Its composite foreign key `(tenant_id, project_id)` needs `UNIQUE (tenant_id, id)` on `projects`, which migration 0003 on PR #78 already adds.
 4. The mutation and negative tests above, for every function in the registry, and the fitness-test allow-list entries for the four global tables and the functions.
 5. The grant functions with the null-variable raises and the participant check (Amendment 2), and the tenant-registry functions.
 6. `tenants_for_identity` callers must take the identity id only from the verified session, with a log redaction test for identity ids.
@@ -358,10 +358,10 @@ A missing variable reads as `NULL` (the `nullif(..., '')` form in `current-tenan
 | --- | --- | --- | --- |
 | TEN, tenant-wide | Users, organisations, memberships, roles, settings | `tenant_id` equals `app.tenant_id` (as today) | none |
 | WSH, workspace-shared within a project | RFIs, submittals, snags, daily reports and other records many parties work on that carry no commercial or personal data, and the grant table | `tenant_id` and `project_id` equal their variables. Which party may see a row stays in the policy service and the query predicate (threat T-02), with a generated test per route (`ST-05`) | none |
-| GRT, grant-shared | Shared records with commercial content: IPCs, variations, payment certificates, JV statements | WSH predicate plus a grant check (SQL below) | none. Access comes from `record_party_grant` |
+| GRT, grant-shared | Records shared by explicit grant that carry **no amounts, no contract ids and no price-bearing text**, at most a `has_cost` flag: for example a submittal or an NCR without cost | WSH predicate plus a grant check (SQL below) | none. Access comes from `record_party_grant` |
 | PRV, party-private | Data that belongs to one organisation: sensitivity class S1 data such as tender margin, internal rate build-up, bank details, wages, worker identity, a party's internal notes | `tenant_id`, `project_id` and `owner_org_id` all equal their variables | `owner_org_id uuid NOT NULL` |
 
-Rule of thumb: personal or party-internal data is PRV, commercial data shared by named parties is GRT, everything else on a project is WSH. A table with no `project_id` (organisation-wide data such as a party's consolidated cost summary) uses the PRV predicate without the project line. If a record needs both shared and private fields, split it: a shared header row (GRT or WSH) and a private satellite row per party (PRV).
+Rule of thumb: personal or party-internal data is PRV, records shared by named parties that carry no amounts are GRT, everything else on a project that carries no amounts is WSH. **WSH and GRT never carry amounts, contract ids or price-bearing text.** Commercial and contract money is class CON (Amendment 4, added by the party-catalogue change in PR #62). A table with no `project_id` (organisation-wide data such as a party's consolidated cost summary) uses the PRV predicate without the project line. If a record needs both shared and private fields, split it: a shared header row (GRT or WSH) and a private satellite row per party (PRV).
 
 **3. The predicate, written out.** PRV table, for example `ipc_cost_build_up`. The permissive policy is the current tenant policy, one equality with no `OR` and no role check. The party policy is **restrictive**, so it is `AND`-ed with every permissive policy and a later permissive policy cannot widen access. It repeats `tenant_id` so the existing fitness check ("every policy references `app.tenant_id`", `apps/api/test/support/rls-fitness.ts`) still passes.
 
@@ -410,18 +410,18 @@ CREATE INDEX record_party_grant_org_idx
 -- RLS: FORCE; one permissive WSH policy: tenant_id and project_id equal their variables.
 -- pm_app holds SELECT only. INSERT, UPDATE and DELETE are not granted.
 
--- GRT table, for example an IPC that contractor and consultant both see:
-CREATE POLICY party_isolation ON ipc
+-- GRT table, for example a submittal that contractor and consultant both see (no amounts):
+CREATE POLICY party_isolation ON submittal
   AS RESTRICTIVE FOR ALL
   USING (
         tenant_id  = nullif(current_setting('app.tenant_id',  true), '')::uuid
     AND project_id = nullif(current_setting('app.project_id', true), '')::uuid
     AND EXISTS (
           SELECT 1 FROM record_party_grant g
-           WHERE g.tenant_id   = ipc.tenant_id
-             AND g.project_id  = ipc.project_id
-             AND g.record_type = 'ipc'
-             AND g.record_id   = ipc.id
+           WHERE g.tenant_id   = submittal.tenant_id
+             AND g.project_id  = submittal.project_id
+             AND g.record_type = 'submittal'
+             AND g.record_id   = submittal.id
              AND g.org_id      = nullif(current_setting('app.party_org_id', true), '')::uuid)
   )
   WITH CHECK (
@@ -434,7 +434,7 @@ CREATE POLICY party_isolation ON ipc
 - A submittal that contractor and consultant both see has two grant rows (originator, reviewer). The contractor's internal notes on it are a PRV satellite row owned by the contractor. The consultant cannot read them, even by id.
 - The grant check is a semi-join, supported by the index `record_party_grant_org_idx` on `(tenant_id, org_id, record_type, record_id)` (in the SQL above).
 - **Write rights on a GRT row rest on the policy service.** A grantee with the `copy` role passes the `USING` clause and can read the row. That does not imply it may write. The restrictive policy limits which rows are visible, and the policy service decides which actions are allowed.
-- **Policy expressions use only leakproof operators.** They compare `uuid` values with plain equality, which PostgreSQL marks leakproof. The planner may then apply them early and use the scope indexes. A migration test checks `pg_proc.proleakproof` for every function a policy calls, and a new function in a policy needs a written reason.
+- **Policy expressions use only leakproof operators.** They compare `uuid` values with plain equality, which PostgreSQL marks leakproof. The planner may then apply them early and use the scope indexes. A migration test checks `pg_proc.proleakproof` for **every function or operator applied to a column** in a policy. `current_setting` is not leakproof, but it is applied to a setting and not to a column, so it is evaluated once. A new function or operator on a column in a policy needs a written reason.
 - `WITH CHECK` on a GRT table cannot test the grant, because the grant row is written in the same transaction and does not exist when the record is first inserted. A deferred constraint trigger on every GRT table fails the commit if the record has no `originator` grant.
 
 **5. Policy-scope rulings.** These bind the policy service and the role-template generator (spec 01 sections 3.3 and 3.4). They use the (T) and (G) marks of the permission catalogue.
@@ -445,10 +445,10 @@ CREATE POLICY party_isolation ON ipc
 - A **default grant must lie within its party's ceiling**. This is a hard generator rule: the template generator fails the build otherwise.
 - **Only the party `any` is unrestricted.** No other party is.
 - **`hostTenant` and `platformStaff` are principal flags, not parties.**
-- There is **no `POLICY_DENIED` problem code**. An object the caller may not see returns `404` (D-04). Specifically: a **path id** that is missing or hidden returns `404 NOT_FOUND`. A **body id** that is missing or hidden returns `422 REFERENCE_INVALID`, with the same response and the same timing for both cases. A **forbidden action on a visible object** returns `403 FORBIDDEN`.
+- There is **no `POLICY_DENIED` problem code**. An object the caller may not see returns `404` (D-04). Specifically: a **path id** that is missing or hidden returns `404 NOT_FOUND`. A **query-string id** that scopes a read is also `404 NOT_FOUND`. A **body id** that is missing or hidden returns `422 REFERENCE_INVALID`, with the same response and the same timing for both cases. A **forbidden action on a visible object** returns `403 FORBIDDEN`.
 - **Platform staff get no bypass** (section 6).
 
-**6. Platform staff and operators.** Nobody gets a bypass. `pm_app`, the support role and any reporting role are `NOBYPASSRLS` and subject to these policies. The schema owner `pm_migrator` is subject to them too, because every table is `FORCE`d. Support "view as" sets the three variables to the target tenant, project and organisation after the tenant has consented, writes an audit event naming both identities, and is read-only (threat T-27). Data backfills run as a named job role that sets the variables for one tenant and organisation at a time. The four global tables from Amendment 1 (the tenant registry, `identity` and two narrow indexes) are the only tables outside these classes, on the reviewed allow-list.
+**6. Platform staff and operators.** Nobody gets a bypass. `pm_app`, the support role and any reporting role are `NOBYPASSRLS` and subject to these policies. The schema owner `pm_migrator` is subject to them too, because every table is `FORCE`d. Support "view as" sets the three variables to the target tenant, project and organisation after the tenant has consented, writes an audit event naming both identities, and is read-only (threat T-27). Data backfills run as a named job role that sets the variables for one tenant and organisation at a time. The four global tables from Amendment 1 (the tenant registry, `identity` and two narrow indexes) are outside the tenant classes and are **not** `FORCE`d (Amendment 1). They sit on the reviewed allow-list. The only other registered exceptions to `FORCE` on application tables are the search candidate function (ADR-0016) and `chat_is_member` (ADR-0020). The grant functions are owned by `pm_migrator`. A definer writer owned by any other role follows the `pm_search_writer` pattern.
 
 **7. Limits we accept.** The variables are ordinary settings, so an attacker who achieves SQL injection can set them (threat T-06). This layer limits mistakes and missed predicates. It does not replace injection prevention. Referential-integrity checks bypass row security, so every child table uses composite foreign keys that include `tenant_id` and `project_id`, and every unique index on a PRV table includes `tenant_id` and `owner_org_id`. That stops a unique-violation message from revealing another party's value.
 
@@ -460,17 +460,18 @@ CREATE POLICY party_isolation ON ipc
 
 **9. Test obligations.**
 
+- **Each table has exactly one class.** A row derived from a CON record never sits in a WSH, GRT, PRV or TEN table with a nullable `contract_id` and a conditional policy, because the rule below forbids `OR` in policies. Such a row lives in a **sibling table** with `contract_id NOT NULL`, the CON restrictive policy and the parent's other policies. A reader that needs both uses a `security_invoker` view that is a `UNION ALL` of the two tables.
 - Extend the fitness test: every table is in the registry with one class; PRV and GRT tables have the restrictive policy; PRV policies reference `app.party_org_id`; no policy expression contains `OR`; every composite foreign key includes the tenant column; the global tables and `SECURITY DEFINER` functions are on the allow-list with reasons; `pm_app` has no write grant on `record_party_grant`.
 - Extend the generated cross-tenant matrix (`ST-02`) to a **cross-party** matrix: two organisations on one project, each owning rows. Try select, insert, update, delete and `set_config` abuse as the other organisation and expect zero rows or a denial.
 - A grant-function test proves that a party that neither owns a record nor holds its originator grant cannot grant or revoke access to it.
 - A pooling test runs the interleaved two-party suite through PgBouncer in transaction pooling mode with a pool of one server connection, and proves no party sees another's rows.
 - A route test proves that an organisation outside a record's grants gets `404` (D-04) and that the response and its timing do not differ from "no such record".
-- **Performance gate (not yet measured).** On the seeded dataset in spec 01 (2 million rows per project), the read and write budgets in spec 01 must still hold with the party policy on, with `EXPLAIN (ANALYZE)` evidence in the PR. If a GRT list query misses its budget, the table moves to WSH with its reason recorded in the registry, and the policy service remains the control.
+- **Performance gate (not yet measured).** On the seeded dataset in spec 01 (2 million rows per project), the read and write budgets in spec 01 must still hold with the party policy on, with `EXPLAIN (ANALYZE)` evidence in the PR. If a list query on a GRT table misses its budget, the table moves to WSH with its reason recorded in the registry, and the policy service remains the control.
 
 #### Consequences
 
 - **Positive:** a missing predicate in application code no longer leaks commercial or personal data between parties. The rule is mechanical, so AI workers can follow it and the fitness test can enforce it.
-- **Negative:** every project-scoped request sets three variables. GRT lists pay a semi-join. Every party table has a longer index. WSH tables keep the policy service as the only barrier between parties, which we accept for low-sensitivity workflow data. Grant writes need a function per operation.
+- **Negative:** every project-scoped request sets three variables. Lists on GRT tables pay a semi-join. Every party table has a longer index. WSH tables keep the policy service as the only barrier between parties, which we accept for low-sensitivity workflow data that carries no amounts. Grant writes need a function per operation.
 - **Follow-ups:** the code worker for Phase 3 extends `withTenant`, `current-tenant.ts` and `rls-fitness.ts`, and adds the registry. The spec-edit pass tags each entity in specs 05 to 07 with its class.
 - **Revisit when:** the performance gate fails, a query planner change defeats the grant semi-join, or a customer needs a stronger wall between parties than one database can give (a dedicated deployment, Phase 11).
 
@@ -485,16 +486,16 @@ Spec 05 says a joint venture (JV) is hosted by the lead partner's tenant and the
 - **A JV is an organisation row of type `jv` in the host tenant**, linked to its member organisations through effective-dated shares (`jv_venture` and `JvShare`, spec 05 R-34: shares sum to 100%). It may carry its own trade licence and tax registration.
 - **A JV project is hosted by the project's host tenant like any other project** (L-043). The JV is an organisation of type `jv` inside that tenant, with partners as participants. Partner companies are organisation rows in the host tenant (Amendment 1), and each is a participant on the project.
 - **JV staff are members of the JV organisation** and act with `party_org_id` set to the JV organisation. A person who is also a partner's employee holds both memberships and names one for each request, and the server checks it (Amendment 2, section 1).
-- **JV-owned records that partners may see are class GRT**, through explicit grants, one per partner. **Class PRV records stay private to the owning organisation**: the JV's private records are visible to the JV organisation only, and a partner's internal data (spec 05 sensitivity S1, "JV partner internal costs") is visible to that partner only.
+- **JV-owned shared records are class GRT only when they hold no amounts**, through explicit grants, one per partner. **Amounts live in CON rows scoped to the JV contract** (Amendment 4, PR #62), never in a GRT, WSH or PRV table. **Class PRV records stay private to the owning organisation**: the JV's private records are visible to the JV organisation only, and a partner's internal data (spec 05 sensitivity S1, "JV partner internal costs") is visible to that partner only.
 
 | Concept | Mapping |
 | --- | --- |
 | JV | Organisation row of type `jv` plus `JvShare` rows linking member organisations |
 | Partners | Organisation rows in the host tenant, each a participant with party type contractor and a `jv_partner` role. Partner staff have user rows in the host tenant, tied to their own login |
 | JV staff | Members of the JV organisation. Act with `party_org_id` equal to the JV organisation |
-| JV-owned shared records | Class GRT. A grant row for each partner, written through the grant functions |
+| JV-owned shared records | Class GRT when they hold no amounts. A grant row for each partner, written through the grant functions. Amounts live in CON rows scoped to the JV contract |
 | JV-private and partner-private records | Class PRV, owner is the JV organisation or the partner |
-| Partner statement | A GRT or WSH projection that each partner reads through its grant. Exported for the partner's own books, never joined to the partner's own tenant |
+| Partner statement | The non-amount parts are a GRT or WSH projection that each partner reads through its grant. The amounts are read from CON rows of the JV contract. Exported for the partner's own books, never joined to the partner's own tenant |
 | Partner exit | Removing a partner removes its participation and revokes its grants. The host tenant does not change |
 
 Follow-ups for the spec-edit pass: spec 05 Q-T12 and section 2 record this decision and drop "hosted by the lead partner's tenant".
