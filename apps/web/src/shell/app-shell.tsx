@@ -1,0 +1,36 @@
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { SideNav } from './side-nav';
+import { TopBar } from './top-bar';
+
+export const MAIN_CONTENT_ID = 'main-content';
+
+/**
+ * The frame every authenticated page renders in: skip link, top bar, side
+ * navigation and the single `<main>` landmark.
+ */
+export function AppShell({ children }: { readonly children: ReactNode }) {
+  const { t } = useTranslation('shell');
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <a
+        href={`#${MAIN_CONTENT_ID}`}
+        className="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-20 focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:text-brand-800"
+        onClick={(event) => {
+          // A hash link would fight the router; move focus to <main> directly.
+          event.preventDefault();
+          document.getElementById(MAIN_CONTENT_ID)?.focus();
+        }}
+      >
+        {t('skipToContent')}
+      </a>
+      <TopBar />
+      <div className="flex flex-1 flex-col md:flex-row">
+        <SideNav />
+        <main id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 p-6 focus:outline-none">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}
