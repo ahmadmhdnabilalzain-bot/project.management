@@ -11,3 +11,18 @@ allowBuilds:
   esbuild: false
   protobufjs: false
   ssh2: false
+
+# Transitive security fixes where no parent release exists yet. Scoped
+# `parent>child` so each override is dropped (and is easy to find) when the
+# parent ships its own fix. Remove an entry once `pnpm audit` is clean without it.
+overrides:
+  # Testcontainers 12.2.2 (latest) pins archiver 7 -> archiver-utils 5 (latest) ->
+  # glob 10 -> minimatch 9: GHSA-3g3m-2fjr-6pw4, GHSA-c6wh-w8c3-cv3g (glob),
+  # GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4 (minimatch). archiver 8 would drop
+  # glob but is ESM-only and breaks Testcontainers' CommonJS import, so only the
+  # glob inside archiver-utils is raised (glob 14 keeps `glob.sync`). Dev/test only.
+  'archiver-utils>glob': 14.0.7
+  # drizzle-kit 0.31.11 (latest stable; 1.0 is still a release candidate) loads
+  # configs through @esbuild-kit, which pins esbuild 0.18: GHSA-67mh-4wv8-2f99
+  # (fixed in 0.25.0). Use the 0.25.12 drizzle-kit already depends on. Dev only.
+  '@esbuild-kit/core-utils>esbuild': 0.25.12
