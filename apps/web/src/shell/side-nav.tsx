@@ -9,7 +9,7 @@ import { useCan } from './permissions';
 const linkClass =
   'flex min-h-11 items-center gap-3 rounded-control px-3 py-2 font-medium text-text-muted transition-colors duration-(--dur-fast) ease-out hover:bg-surface-2 hover:text-text aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent-text';
 
-/** An entry with its link resolved: a project-scoped entry gets the project id of the URL. */
+/** An entry with its link resolved: a project entry gets the project id of the URL, never a literal `$projectId`. */
 interface ResolvedEntry {
   readonly entry: NavEntry;
   readonly to: string;
@@ -17,7 +17,8 @@ interface ResolvedEntry {
 
 /**
  * Entries the user may see: those with no required permission, or whose permission `can` grants.
- * A project-scoped entry also needs a project in the URL, and links to that project.
+ * A project entry also needs a project in the URL (the current project), and links to that
+ * project. With no project it is hidden.
  */
 function useVisibleEntries(): readonly ResolvedEntry[] {
   const registry = useNavRegistry();
@@ -30,8 +31,8 @@ function useVisibleEntries(): readonly ResolvedEntry[] {
     .entries()
     .filter((entry) => entry.requiredPermission === undefined || can(entry.requiredPermission))
     .flatMap((entry): ResolvedEntry[] => {
-      if (entry.scope !== 'project') return [{ entry, to: entry.to }];
-      if (typeof projectId !== 'string') return [];
+      if (entry.scope === 'app') return [{ entry, to: entry.to }];
+      if (typeof projectId !== 'string' || projectId === '') return [];
       return [{ entry, to: entry.to.replace('$projectId', encodeURIComponent(projectId)) }];
     });
 }

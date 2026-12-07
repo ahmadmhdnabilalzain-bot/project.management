@@ -28,6 +28,9 @@ rulings that sit between the two.
 - Subcontract money (CON) never reaches the consultant or the client, but subcontractor delays do (L-039). Only the employer side of a contract adds or removes contract parties. The `contract` header is WSH and holds no amounts. A nominated subcontractor's money stays hidden until the owner answers question m.
 - CON writes happen only inside a transaction of a contract-party actor, or through a registered job role with a fitness entry and mutation tests.
 - Project hierarchy subtree queries use `starts_with`, never `LIKE`.
+- **Restrictive class policies are named and real.** The fitness rule `class-restrictive-policy-missing` (#125) looks for `grt_record_grant` on GRT tables, `prv_owner_org` on PRV tables and `con_contract_party` on CON tables. When the first GRT, PRV and CON slices land, the rule must also reject a trivial predicate (`true`, or one that does not read `app.participant_id`, `app.party_org_id` or the contract-party membership). Each of those slices adds that check and a mutation test.
+- **CON consumers run as the contract party.** An outbox consumer that reads or writes CON rows binds the event's contract party and runs inside that party's transaction scope. The start-up guard in `event-scope.ts` is not enough on its own. The first CON consumer slice adds a per-event check and a test that a consumer of another party gets nothing.
+- **ADR-0014 engine, slice 1.** A `RecordStateHandler` that returns a `followOn` fails closed with 422 `FOLLOW_ON_NOT_SUPPORTED` until slice 2 implements follow-ons in the same transaction (ER-10). Work items are PRV: only the owning organisation reads them. The roles `pm_timer` and `pm_workflow_definer` are created with SQL on Neon and in the Helm chart, never in a console.
 
 ## 3. Definer functions (R10)
 
@@ -60,6 +63,7 @@ Each of these exists once and every module uses it:
 - ADR-0017 document jobs with `commercialScope`;
 - `ContractDates.get` over the WSH insert-only `contract_date_entries` table, owned by the variations and EOT design with spec 05;
 - `ApprovedSamples.get` and `MaterialSamples.publishApproved`, owned by the material-samples design.
+- **One owner per shared table** (R1 build plan, risk 5): `authority_inspections` is owned by the authority design (AA-4), and quality reads it through that module's port. `project_person` is owned by staff documents (SD-4). The tables the AI features share are owned by the project assistant (AS-0), and AI hints (AIH-1) adds only its own tables. A slice that needs another module's table uses that module's port, never the table.
 
 ## 6. Domain rulings
 
@@ -69,6 +73,17 @@ Each of these exists once and every module uses it:
 - **Deadlines:** one clock. The deadline is checked against server time after the row lock is taken, in the same transaction as the insert, with `clock_timestamp()`. Expensive work runs before the lock. There are no in-flight counters.
 - **Tender:** TND class with the `pm_bidder` and `pm_seal` roles. `pm_seal` holds `UPDATE (row_version)` on `tenders` with a `TO pm_seal` policy and takes `SELECT ... FOR UPDATE` on the tender row. The tick, the opening and the award take the same lock. Bidders read only their own organisation and user rows. Onboarding has a `tender_guest` invitation kind.
 - **Material samples (L-050):** submittal kind `material_sample`, with the photo roles `sample_submitted` and `sample_approved` on the GRT revision. Every as-approved photo needs its own price-free confirmation, and the consultant confirms it before it is published. Publication links are the one sanctioned exception to R9 for GRT: fitness-registered, insert-only and audited. A takedown is an insert-only retraction row written by a definer.
+- **Approved materials publication (U-51).** `approved_materials`, which the delivery log and stock lite read, is the second sanctioned exception to R9. It is a registered, fitness-listed, insert-only publication, written by a definer when a material submittal is approved, with an insert-only retraction row, the same pattern as the approved-sample publication links. No other R9 exception exists.
+- **Contracts (P-CON, `docs/design/contracts-minimal.md`).** ADR-0005 Amendment 4 is the schema of record, with these rulings on the design's Q-CON-1 to Q-CON-8:
+  - New tables are singular (`contract`, `contract_party`, `contract_commercial`). `participants` keeps its name.
+  - The CON restrictive policy is named `con_contract_party` everywhere. Designs that say `contract_isolation` mean this policy.
+  - Contract definers are owned by the NOLOGIN role `pm_contract_definer` with `definer_scope` policies (R10), not by `pm_migrator`.
+  - The header is WSH and holds no amounts. Money lives in `contract_commercial` (CON, one row per contract). Only the employer side writes it; the contractor side reads it.
+  - With two main contracts (L-045), the first parentless `main` contract is primary and stays primary in R1.
+  - `reference` is NOT NULL, allocated by `NumberingService` when absent.
+  - `ContractDates` is built in P-CON-2, not in variations V4. Ports take the caller's transaction, not a `viewer` argument.
+  - Ending an appointment whose holder has a role on a contract where the appointer is not the employer is refused with 422 `APPOINTMENT_HAS_FOREIGN_CONTRACT_ROLES`.
+  - No contract status or closure in R1. A subcontract is a `contract` of kind `subcontract`, and plant hire uses kind `supply`.
 - **Staff documents (L-046):** class PRV, visible only to the employer. For viewers without a grant, per-employer counts show only for employers with at least 5 people. Smaller employers fold into one "other employers" row, shown only if it has at least 5. `person_induction_state` is GRT, and `project_person` is WSH.
 - **Handover:** a per-project advisory lock, exclusive in certification and shared in the population writers. An empty close-out checklist is 422 `CLOSEOUT_CHECKLIST_EMPTY` unless there is an audited `packageNotRequired` declaration. The taking-over certificate is R1. `handover_settings` is WSH.
 - **Attachments:** slice 1 is TEN-class. Before any GRT, CON or PRV module attaches files, attachments gain `grt_`, `con_` and `prv_` siblings that carry the parent's policies. A file or its metadata is returned only through a parent record the caller can read, and 404 otherwise.
@@ -90,4 +105,7 @@ Each of these exists once and every module uses it:
 - Neon roles are created with SQL, never in the console, and a check asserts `rolbypassrls = false`.
 - Gitleaks: the only accepted way to clear a fixed false positive is a `.gitleaksignore` fingerprint pinned to commit, file, rule and line, with a comment saying the commit never reaches main. Path-wide and rule-wide ignores are not allowed.
 - The third-party dev-stack image scan is informational and never a required check. The blocking image scan covers our own images only.
+- **Identity and sessions (ADR-0005 Amendment 1, ADR-0011).** There is no `ensure_identity`. Identity rows are resolved and created only through `identity_for_subject`, owned by `pm_identity`. The production profile refuses the local key provider, so a managed key adapter is a prerequisite for the BFF in production. Sessions use their own Valkey instance with `maxmemory-policy noeviction`, separate from the queue instance.
+- **Telemetry mode.** The production profile needs an explicit `TELEMETRY_MODE`, and accepts only `off` or `otlp`. `console` is for local and demo use.
+- **Problem details never leak internals.** A 5xx response carries a generic `detail`. The domain error's own message goes to the log through the error serializer, never into the response.
 - Security log lines: sign-in and sign-out, rate-limit refusals, policy refusals, step-up, QR resolution and device ingest refusals all log through `securityEvent` (`apps/api/src/platform/logging/security-event.ts`). It is the only logger call that may carry the client IP, and only when `SECURITY_LOG_CLIENT_IP` is on. The audit log never holds an IP. No module writes its own security log line.

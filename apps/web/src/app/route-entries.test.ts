@@ -33,6 +33,35 @@ const pathsOf = (entries: readonly RouteEntry[]): string[] => {
   return Object.keys(router.routesByPath).sort();
 };
 
+/** Static `import`/`export ... from` statements that are not `import type`, including a bare `import './page'`. */
+function nonTypeStaticImports(source: string): string[] {
+  const withFrom = source.match(/^\s*(import|export)\s[^(]*?\sfrom\s+['"][^'"]+['"]/gm) ?? [];
+  const bare = source.match(/^\s*import\s+['"][^'"]+['"]/gm) ?? [];
+  return [...withFrom, ...bare]
+    .map((statement) => statement.trim())
+    .filter((statement) => !/^import\s+type\s/.test(statement));
+}
+
+describe('nonTypeStaticImports', () => {
+  it.each([
+    ['a named import', "import { Page } from './page';"],
+    ['a default import', "import Page from './page';"],
+    ['a bare side-effect import', "import './page';"],
+    ['a re-export', "export * from './page';"],
+    ['a named re-export', "export { Page } from './page';"],
+  ])('flags_%s', (_name, source) => {
+    expect(nonTypeStaticImports(source)).toHaveLength(1);
+  });
+
+  it.each([
+    ['a type import', "import type { RouteEntry } from '../../app/route-entries';"],
+    ['a dynamic import', "load: async () => (await import('./route.lazy')).lazyRoute,"],
+    ['a comment', "// import './page' is not allowed here"],
+  ])('allows_%s', (_name, source) => {
+    expect(nonTypeStaticImports(source)).toEqual([]);
+  });
+});
+
 describe('route entries', () => {
   it('never_import_anything_statically_but_types', () => {
     const offenders: string[] = [];
@@ -45,10 +74,8 @@ describe('route entries', () => {
       } catch {
         continue;
       }
-      const statics = source.match(/^\s*(import|export)\s[^(]*?\sfrom\s+['"][^'"]+['"]/gm) ?? [];
-      for (const statement of statics) {
-        if (!/^\s*import\s+type\s/.test(statement))
-          offenders.push(`${feature.name}: ${statement.trim()}`);
+      for (const statement of nonTypeStaticImports(source)) {
+        offenders.push(`${feature.name}: ${statement}`);
       }
     }
     expect(
