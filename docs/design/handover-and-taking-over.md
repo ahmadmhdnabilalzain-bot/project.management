@@ -80,7 +80,7 @@ Design 04 (quality) section 2.1 applies word for word: `tenant_id` on every tabl
 
 ### 2.2 Table classes
 
-Classes are those of ADR-0005 Amendments 2 and 4. Every table is in the registry that the schema code and the fitness test read. No table is CON, GRT or PRV, and no policy contains an `OR` (R9).
+Classes are those of ADR-0005 Amendments 2 and 4. Every table is in the registry that the schema code and the fitness test read. No table is CON or PRV. The only GRT tables are the two `grt_` siblings of section 2.4, and no policy contains an `OR` (R9).
 
 | Table | Class | Notes |
 | --- | --- | --- |
@@ -89,11 +89,12 @@ Classes are those of ADR-0005 Amendments 2 and 4. Every table is in the registry
 | `handover_sections`, `handover_section_locations` | WSH | A section and its location nodes |
 | `handover_attestations` | WSH | The employer's audited attestations that fail-closed conditions are accepted (section 2.8). Insert-only apart from revocation |
 | `closeout_items`, `closeout_item_rounds`, `closeout_item_round_files` | WSH | The package. Visible to every project member, with the subcontractor own-scope rule (spec 01 A2) |
+| `grt_closeout_item_rounds`, `grt_closeout_item_round_files` | GRT | The submissions of a **subcontractor's** item before the main contractor forwards it. Grantees: the providing subcontractor and the main contractor, written when the round is created (the grant functions of ADR-0005 Amendment 2). Read together with the WSH tables only through the `security_invoker` views `closeout_item_rounds_all` and `closeout_item_round_files_all` (`UNION ALL`, R9) |
 | `tocs`, `toc_outstanding_items` | WSH | The certificate and its schedule of outstanding items |
 | `handover_package_issues`, `handover_package_issue_items` | WSH | The issue snapshot, insert-only |
 | `handover_readiness_snapshots` | WSH | Derived, one row per scope and day, insert-only |
 
-Why WSH and not GRT: every row here is site status, readable by every project member (L-039, L-045). The owner must see what blocks handover, and so must the consultant and the contractor. Nothing is commercial, so nothing needs a grant or a contract party. The subcontractor own-scope rule limits what a subcontractor sees to its own package items and the project-level TOC and meter counts, and is a policy-service rule, not a class.
+Why WSH for most of it: the item, its status, the forwarded rounds, the TOC and the meter are site status, readable by every project member (L-039, L-045). The owner must see what blocks handover, and so must the consultant and the contractor. Why GRT for a subcontractor's own submissions: a subcontractor's files, hashes, counts and notes can carry a subcontract price, and the main contractor's margin must not reach the consultant or the client (L-039). The subcontractor own-scope rule limits what a subcontractor sees to its own package items and the project-level TOC and meter counts, and is a policy-service rule, not a class.
 
 ### 2.3 Settings, sections and the checklist generator
 
@@ -148,8 +149,8 @@ A section can exist only when `sectional_enabled` is true (`422 SECTIONAL_HANDOV
 | `applicability` | text NOT NULL DEFAULT `applies` | `applies` or `not_applicable`. A not applicable item has a reason and the user who set it, and leaves the meter. Only the host or the consultant can set it (`closeout:approve`) |
 | `applicability_reason`, `applicability_by` | text, uuid | |
 | `due_on` | date NULL | The provider's due date. Defaults from the handover milestone minus a project offset when the progress design has one, otherwise NULL |
-| `status` | text NOT NULL | `draft`, `in_review`, `returned`, `accepted`, `reopened`, `waived`, `not_applicable` (section 4.1) |
-| `current_round_no`, `accepted_round_no` | integer | 0 until the first submission |
+| `status` | text NOT NULL | `draft`, `with_contractor`, `in_review`, `returned`, `accepted`, `reopened`, `waived`, `not_applicable` (section 4.1). `with_contractor` is a subcontractor's item that has been submitted and not yet forwarded: the item shows this status and **no round, count, hash, note or file** to anyone outside the provider and the main contractor |
+| `current_round_no`, `accepted_round_no` | integer | 0 until the first WSH round. They count **WSH rounds only**, so a subcontractor's internal resubmissions are invisible outside its chain |
 | `accepted_at`, `accepted_by` | | |
 | `reopened_at`, `reopened_by` | | Set when an accepted item is reopened (section 4.2) |
 | `waived_at`, `waived_by`, `waiver_instance_id` | | The waiver comes from an engine instance. `waiver_instance_id` is a plain id |
@@ -172,23 +173,23 @@ Constraints: `UNIQUE (tenant_id, project_id, ref)`, `UNIQUE (tenant_id, id)`, `U
 
 #### `closeout_item_rounds` (class WSH, append-only)
 
-One row per submission of an item. A resubmission is a new round, so an earlier round is never edited (spec 01 R-8).
+One row per submission **that the project may see**: the submission of an item that a contractor provides, or the **forwarded** round of a subcontractor's item (next subsection). A resubmission is a new round, so an earlier round is never edited (spec 01 R-8).
 
 | Column | Type | Notes |
 | --- | --- | --- |
 | `item_id`, `round_no` | | `UNIQUE (tenant_id, item_id, round_no)` |
 | `submitted_by`, `submitted_org_id`, `submitted_at` | | |
-| `price_free_declared` | boolean NOT NULL | `CHECK (price_free_declared)`. The submitter attests that no file of the round carries a contract-scoped price (section 2.5) |
+| `price_free_declared` | boolean NOT NULL | `CHECK (price_free_declared)`. The submitter, or the main contractor for a forwarded round, attests that no file of the round carries a contract-scoped price (section 2.5) |
 | `note` | text NULL | The submitter's note. Money guard applies |
 | `manifest_sha256` | text NOT NULL | SHA-256 over the sorted list of `(document_version_id, file_sha256)` of the round's files. Evidence that the round did not change |
 | `file_count` | integer NOT NULL | At least 1 |
-| `files_released_at` | timestamptz NULL | When the round's files became readable by the consultant and the developer side (section 2.5). Set at submit for an item with no `via_participant_id`, and when `contractor_check` closes approved for one that has it |
+| `forwarded_by_org_id`, `review_stamp_event_id` | uuid, uuid NULL | Set on a round that the main contractor forwarded from a subcontractor's submission: the forwarding organisation and its review stamp (design 02, its question Q-12 on the main contractor's review stamp). A trigger refuses an insert for an item with `via_participant_id` unless both are set, so a subcontractor's submission can never be written to this table directly |
 | `files_hidden_at`, `files_hidden_reason` | timestamptz, text NULL | Set when a reviewer returns the round with `hideFiles` (reason code `contains_price`). After it, only the provider and the main contractor's chain read the files |
 | `outcome` | text NOT NULL DEFAULT `pending` | `pending`, `accepted`, `returned`. Set by the state handler in the engine's transaction |
 | `decided_at` | timestamptz NULL | |
 | `workflow_instance_id`, `workflow_cycle` | uuid, integer | The instance and cycle that reviewed this round. No foreign key |
 
-Application grants allow `INSERT`, `SELECT` and an `UPDATE` of `outcome`, `decided_at`, `files_released_at`, `files_hidden_at` and `files_hidden_reason` by the state handler only (a column-level grant and a trigger that refuses any other column once `outcome <> 'pending'`).
+Application grants allow `INSERT`, `SELECT` and an `UPDATE` of `outcome`, `decided_at`, `files_hidden_at` and `files_hidden_reason` by the state handler only (a column-level grant and a trigger that refuses any other column once `outcome <> 'pending'`).
 
 #### `closeout_item_round_files` (class WSH, insert-only)
 
@@ -202,13 +203,26 @@ Application grants allow `INSERT`, `SELECT` and an `UPDATE` of `outcome`, `decid
 
 While an item is in `draft` or `returned`, its files are attachment links with role `handover_document` on the item (ADR-0007). **At submit** the use case copies the current links into this table in the same transaction as the round, so the round owns an immutable list. For `as_built_drawing` the provider links published as-built revisions from the drawing register instead of uploading a copy: the rows have `source_kind = 'drawing_revision'` and the file stays in design 02. A superseded revision stays in the round that used it.
 
+#### `grt_closeout_item_rounds` and `grt_closeout_item_round_files` (class GRT)
+
+Leader ruling (R9, no `OR`). When the provider of an item is a subcontractor (`via_participant_id` is set), every submission is written to these two tables and **never** to the WSH tables.
+
+- **Columns.** The same columns as the WSH tables, without `forwarded_by_org_id` and `review_stamp_event_id`, plus `forwarded_round_id` (a plain id, NULL until forwarded) and `record_type = 'closeout_item_round'` for the grant. Composite foreign keys stay inside the GRT tables. A GRT row may point at a WSH row, never the other way, so no WSH row carries the id of a GRT row.
+- **Grantees.** The providing subcontractor (`originator`) and the main contractor organisation (`reviewer`), written in the same transaction as the round by the platform grant function. Nobody else holds a grant, so the consultant, the developer side, the PMC and a record-only recipient read zero rows. The policy is the parent's grant policy only.
+- **Reading.** Readers that need both kinds use the `security_invoker` views `closeout_item_rounds_all` and `closeout_item_round_files_all` (`UNION ALL`), so each branch is evaluated under the caller's own policy. The consultant's route and the meter read the WSH tables and the item row only.
+- **Forwarding.** When the main contractor approves `contractor_check`, the state handler, in the engine's transaction: (1) writes a **new WSH round** numbered from the WSH counter, with `forwarded_by_org_id` set to the main contractor, `review_stamp_event_id` set to the main contractor's review stamp (`STAMP_NOT_CONFIGURED`, the signatures design's code, if it has none), the main contractor's own `price_free_declared` (the decision carries `priceFreeDeclared: true`, otherwise `422 CLOSEOUT_PRICE_FREE_DECLARATION_REQUIRED`) and its own note; (2) copies the **approved** file list into the WSH `closeout_item_round_files`, with the same `document_version_id` and hashes, linked by a WSH attachment link whose linking organisation is the main contractor; (3) sets `forwarded_round_id` and outcome `forwarded` on the GRT round; (4) opens `consultant_review` on the WSH round and sets the item status `in_review`. Only that WSH round is visible to the consultant and the developer side.
+- **A returned GRT round never becomes visible.** If the main contractor returns it, the item goes back to the subcontractor, no WSH row is written, and the consultant cannot tell whether the subcontractor resubmitted once or five times.
+- **Until forwarding.** The item row is WSH and its existence, title and status are not secret, so it shows `with_contractor` and nothing else about the submission. The meter, the blocking list and the owner tile count the unit as unmet and held by the main contractor (`heldByOrgId` is the `via` organisation, `heldByRole = 'provider'`).
+- **Draft files** that are not yet in a round are attachment links on the item readable by the provider organisation only. Files of a GRT round are read through the attachments `grt_` sibling (ADR-0007). Files of a WSH round are read by project members with `closeout:view` and `document:view`, unless hidden (section 2.5).
+- **Decision comments.** The engine holds the comments of a decision for the chain (ADR-0014 D9). The main contractor's `contractor_check` comment could mention a price, so Q-14 asks that a later-step assignee outside the main contractor's organisation cannot read it before forwarding.
+
 ### 2.5 No prices in package files
 
 R7 says a WSH row carries no amount and a free-text field that could hold a price is a leak. A **file** on a WSH row is not covered by the money guard, because the guard reads text and not documents, and an asset register or a warranty certificate can carry prices. The rule here is deliberately small:
 
 1. The submitter ticks `price_free_declared` at every submission. It is part of the audited round. A submission without it is `422 CLOSEOUT_PRICE_FREE_DECLARATION_REQUIRED`.
-2. **Files of a subcontractor's item are hidden from the consultant and the developer side until the main contractor has approved them.** The attachments module decides a read through the parent-readability rule of ADR-0007 (it asks the owning module whether the viewer may read the parent's files), and this module answers `closeout_files_readable(item, round, viewer)`: draft files that are not yet in a round are readable by the provider organisation only. The files of a round are always readable by the provider organisation and the main contractor's chain. Any other viewer (the consultant, the developer side, the PMC, a record-only recipient) reads them only when `files_released_at` is set and `files_hidden_at` is null. For an item without `via_participant_id` the release happens at submit. For a subcontractor's item it happens when `contractor_check` closes approved, so a subcontract price is seen by the main contractor first and a return at that step keeps it from the consultant. A listing, a count, a total size, a download-all archive and an ETag omit unreleased files, and a direct request is `404 NOT_FOUND`, the same as a missing file (ADR-0007: hidden is missing).
-3. **A file found to carry a price is hidden.** The reviewer's return decision carries `hideFiles: true` with reason `contains_price` (a closed list). The state handler sets `files_hidden_at` on the round, so from then on only the provider and the main contractor's chain read the files, and the round stays in the audit log with its manifest hash. Hiding changes the parent's readability and not an attachment's state, so `ATTACHMENT_STATE_CHANGED` (owned by attachments) is neither returned nor redefined here: it applies only if an attachment action races with the attachments module's own state change. A reviewer who already downloaded the file before the return is recorded in the access log (spec 01 §4.3), and that is the limit of the platform's reach (Q-5 asks whether the document-control classification table should be reused).
+2. **A subcontractor's submissions are GRT, and only the main contractor's forwarded round is WSH** (section 2.4). A subcontract price in a file, a hash, a file count or a note therefore reaches the main contractor first. The main contractor re-attests `priceFreeDeclared` when it forwards, which is its check that the files carry no subcontract price, and a return at that step keeps the files from the consultant for good.
+3. **A file found to carry a price is hidden.** A reviewer's return decision on a WSH round carries `hideFiles: true` with reason `contains_price` (a closed list). The state handler sets `files_hidden_at` on that round, and from then on only the provider organisation and the forwarding or submitting main contractor read its files. The attachments module decides a read through the parent-readability rule of ADR-0007 and this module answers `closeout_files_readable(round, viewer)`. Hiding changes the parent's readability and not an attachment's state, so `ATTACHMENT_STATE_CHANGED` (owned by attachments) is neither returned nor redefined here. A reviewer who downloaded the file before the return is recorded in the access log (spec 01 §4.3), and that is the limit of the platform's reach (Q-5).
 4. The platform never copies a package file into a record visible outside the project.
 
 This is an honest limitation: the platform does not read prices out of files, and it does not claim to.
@@ -362,7 +376,7 @@ interface BlockingItem {
 }
 ```
 
-`heldByOrgId` is the **ball in court**: the provider organisation when an item is `draft`, `returned` or `reopened`, the reviewer's organisation when it is `in_review`, the obtaining organisation for an authority requirement, the assigned subcontractor for a critical snag, and NULL (with `heldByRole = 'unassigned'`) when nobody holds it. This is what lets the contractor see exactly what blocks handover and the owner see who is holding it. A subcontractor sees only the rows it holds or provides (the own-scope rule), and the project-level percentage is shown to it only if `toc:view` is in its ceiling (section 14.2, Q-10).
+`heldByOrgId` is the **ball in court**: the provider organisation when an item is `draft`, `returned` or `reopened`, the main contractor (the `via` organisation) when it is `with_contractor`, the reviewer's organisation when it is `in_review`, the obtaining organisation for an authority requirement, the assigned subcontractor for a critical snag, and NULL (with `heldByRole = 'unassigned'`) when nobody holds it. This is what lets the contractor see exactly what blocks handover and the owner see who is holding it. A subcontractor sees only the rows it holds or provides (the own-scope rule), and the project-level percentage is shown to it only if `toc:view` is in its ceiling (section 14.2, Q-10).
 
 ### 3.4 Worked examples
 
@@ -432,9 +446,12 @@ forecastReadyOn = today + ceil(remaining / rate_per_day)               -- null w
 ```mermaid
 stateDiagram-v2
     [*] --> draft: item created or generated
-    draft --> in_review: provider submits a round
+    draft --> in_review: provider (a contractor) submits a round
+    draft --> with_contractor: provider (a subcontractor) submits to the main contractor
+    with_contractor --> in_review: main contractor approves and forwards
+    with_contractor --> returned: main contractor returns
     in_review --> accepted: consultant approves
-    in_review --> returned: contractor check or consultant returns
+    in_review --> returned: consultant returns
     returned --> in_review: provider resubmits a new round
     accepted --> reopened: consultant reopens with a reason
     reopened --> in_review: provider resubmits a new round
@@ -449,8 +466,8 @@ stateDiagram-v2
 | --- | --- | --- |
 | Create or edit an item (title, provider, due date, section) | The main contractor, the host or the consultant (`closeout:create`, `closeout:edit`) | Editable while `draft`, `returned` or `reopened`. `required` may be turned off only by the host or the consultant (`closeout:approve`). A provider can change its own `handler_user_id` and `due_on` |
 | Attach files | The provider organisation (`attachment:add` plus `closeout:edit`) | Files are attachment links with role `handover_document` on the item. They are not part of the record until submit |
-| Submit | The provider organisation (`closeout:submit`) | At least one file or linked as-built revision (`CLOSEOUT_FILES_REQUIRED`). `price_free_declared` true (`CLOSEOUT_PRICE_FREE_DECLARATION_REQUIRED`). A reviewer resolved (design 02 `ROUTE_UNRESOLVED`). For `as_built_drawing`, at least one published as-built revision of the item's discipline (`CLOSEOUT_AS_BUILT_REQUIRED`). Writes the round, copies the files, starts `04.closeout_review` |
-| Contractor check | The main contractor for the provider's chain (`closeout:review`) | Only when `via_participant_id` is set, that is, when a subcontractor provides the item. Outcomes `approved` (forward) or `revise_and_resubmit` (return) |
+| Submit | The provider organisation (`closeout:submit`) | At least one file or linked as-built revision (`CLOSEOUT_FILES_REQUIRED`). `price_free_declared` true (`CLOSEOUT_PRICE_FREE_DECLARATION_REQUIRED`). A reviewer resolved (design 02 `ROUTE_UNRESOLVED`). For `as_built_drawing`, at least one published as-built revision of the item's discipline (`CLOSEOUT_AS_BUILT_REQUIRED`). A contractor's item writes a WSH round and starts `04.closeout_review` at `consultant_review`. A subcontractor's item writes a **GRT** round and grants, sets the status `with_contractor` and starts at `contractor_check` |
+| Contractor check | The main contractor for the provider's chain (`closeout:review`) | Only when `via_participant_id` is set. Outcomes `approved` (the decision carries `priceFreeDeclared: true`, and the handler forwards, section 2.4) or `revise_and_resubmit` (return, nothing is forwarded) |
 | Accept or return | The consultant participant (`closeout:review`) | Outcomes `approved` (item `accepted`) or `revise_and_resubmit` (`returned`). A returned decision needs a comment, held on the decision (ADR-0014) and not on the item |
 | Waive | The employer side (`closeout:approve`) through `04.closeout_waiver` | Only an item that is not `accepted`. Needs a reason. The item is `waived` when the instance closes `approved`. A rejected waiver leaves the item as it was |
 | Reopen | The consultant (`closeout:reopen`) | Only an `accepted` item, with a reason (`CLOSEOUT_ITEM_NOT_REOPENABLE` otherwise). Starts a new instance linked to the earlier one (ER-9) and the item is `reopened`. Notifies the provider and the main contractor |
@@ -468,7 +485,7 @@ Registered with `registerNotificationType` and `registerRecordType` at boot (ADR
 
 | Step | Assignee rule | Permission | Outcomes | Constraints and SLA |
 | --- | --- | --- | --- | --- |
-| `contractor_check` (`when facts.providerIsSubcontractor`) | `role_in_participant`: the `via_participant_id` | `closeout:review` | `approved`, `revise_and_resubmit` | `actor_not: ["instance.submitter"]`. SLA 3 business days (product default). Closing `approved` sets `files_released_at` on the round (section 2.5) |
+| `contractor_check` (`when facts.providerIsSubcontractor`) | `role_in_participant`: the `via_participant_id` | `closeout:review` | `approved`, `revise_and_resubmit` | `actor_not: ["instance.submitter"]`. SLA 3 business days (product default). Closing `approved` forwards the round to the consultant side (section 2.4) |
 | `consultant_review` | `role_in_participant`: the `reviewer_participant_id` | `closeout:review` | `approved`, `revise_and_resubmit` | `actor_not: ["instance.submitter", "step:contractor_check.actor"]`. SLA `review_sla_days` from the project settings. Escalation to the consultant's project lead, then to the developer's project manager. Never auto-approves (ADR-0014 D5, no `allow_deemed`) |
 
 The `RecordStateHandler` runs inside the engine's transaction. It writes the round outcome, sets the item status and `accepted_*`, appends the audit event and the outbox event `closeout_item.status_changed.v1`, and, on a return after the SLA, closes any register blocker the module raised. It is idempotent and never calls the engine's write API.
@@ -478,7 +495,7 @@ The `RecordStateHandler` runs inside the engine's transaction. It writes the rou
 ### 4.4 Who may see what
 
 - **Items.** Every project member with `closeout:view` sees items, rounds and the status of every chain step. A subcontractor sees only the items it provides (the own-scope rule), because a subcontractor's O&M manual is its own deliverable and the status of another trade's manual is not its business.
-- **Files.** The rule of section 2.5 applies: the provider organisation and the main contractor's chain read a round's files, and the consultant and the developer side read them only after release and never after a hide. A file is never visible to an unrelated subcontractor. Reading also needs `document:view` (spec 01 R-17).
+- **Files.** The provider organisation and the main contractor read a subcontractor's GRT round and files. The consultant and the developer side read only WSH rounds, that is, the contractor's own submissions and the main contractor's forwarded rounds, and only until a hide (section 2.5). A file is never visible to an unrelated subcontractor. Reading also needs `document:view` (spec 01 R-17).
 - **Comments of a review decision** are held by the engine on the decision (ADR-0014 D9, non-commercial instance) and shown to the chain.
 
 ### 4.5 Issuing the package to recipients
@@ -580,10 +597,10 @@ Notes:
 
 At `issue_*` the state handler calls `assertIssuable` again, inside the engine's transaction, and a failure there rolls the decision back with the same 422 code. Between the request and the certification, any of the four populations can regress (a reopened item, a failed authority inspection, a new critical snag). The daily meter job and the event handlers set `tocs.prerequisites_regressed = true` and notify the reviewers as soon as `assertIssuable` would fail for a TOC in `requested`, `under_inspection` or `recommended`. The flag is information. The authority is the re-check at certification.
 
-**The race, and its lock (leader ruling).** Between the read of the four populations and the commit of the certification, another transaction can change a population (reopen an item, waive one, log a critical snag, release or add a hold point, change a requirement). Without a lock the gate can pass on a snapshot that is already false. A platform helper `withProjectGateLock(tx, projectId, mode)` takes a per-project transaction advisory lock, `pg_advisory_xact_lock` (exclusive) or `pg_advisory_xact_lock_shared`, on a key derived from the tenant and the project (the two-integer form, so tenants cannot collide), and releases it at commit:
+**The race, and its lock (leader ruling).** Between the read of the four populations and the commit of the certification, another transaction can change a population (reopen an item, waive one, log a critical snag, release or add a hold point, change a requirement). Without a lock the gate can pass on a snapshot that is already false. A platform helper `withProjectGateLock(tx, projectId, mode)` takes a per-project transaction advisory lock, `pg_advisory_xact_lock` (exclusive) or `pg_advisory_xact_lock_shared`, on a key derived from the tenant and the project (the two-integer form, so that two projects' keys are unlikely to collide. A collision only adds waiting and never gives a wrong result), and releases it at commit:
 
 - **Exclusive** in the certification step, **after** the engine's record and instance locks (ADR-0014 D8) and **before** `assertIssuable`.
-- **Shared** in every writer that changes a gate population: reopen, waive, not-applicable and attestation in this module, and, by request, the critical-snag and hold-point writers of quality and the requirement writers of the authority design (section 13.1). Shared holders do not block each other, so ordinary work is not serialised. A certification waits for in-flight writers and blocks new ones for its short transaction, bounded by `lock_timeout` (product default 2 seconds). A timeout is `503 SERVICE_UNAVAILABLE` with `Retry-After`, and the client retries.
+- **Shared** in every writer that changes a gate population: reopen, waive, not-applicable and attestation in this module, and, by request, the critical-snag and hold-point writers of quality and the requirement writers of the authority design (section 13.1). Shared holders do not block each other, so ordinary work is not serialised. A certification waits for in-flight writers and blocks new ones for its short transaction, bounded by `lock_timeout` (product default 2 seconds). A timeout is `503 HANDOVER_GATE_BUSY` with `Retry-After` (its own code, because `SERVICE_UNAVAILABLE` means a dependency is down), and the client retries.
 - **Not SERIALIZABLE.** Serializable isolation protects only transactions that are all serializable, and the writers live in other modules. An advisory lock works across modules because every writer calls the same helper. A fitness test fails the build if a writer of a gate population does not call it.
 - **No deadlock.** The certification takes record, instance, then the gate lock. A writer takes the shared gate lock first and then its own item or instance lock, and never needs the TOC row, so the two orders cannot form a cycle. A concurrent test runs both orders.
 - **After `certified`.** A reopen that commits after the certification does not change the certified TOC, which is a recorded fact. The meter drops, the band stays `certified`, and the reopened item is listed against the project.
@@ -627,6 +644,7 @@ Every port below is **consumed and never redefined**. The owner is the design or
 | `ContractRoles.forMainContract(tx, { projectId })` | Platform, ADR-0005 Amendment 4 (PR #62) and spec 05 | `{ contractId, contractForm, employerParticipantId, roleHolders: { engineer?, pmc?, ... } }` from the **WSH** contract header only, never `contract_party` | Requested. The role holders carry no amount, so they belong in the WSH header (Q-3) |
 | `Milestones.handoverMarker` | `docs/design/live-progress-report.md` section 4.4 (main) | The countdown and the planned date for the band | Defined. Section 13.1 asks that E-37 certifies the `handover` milestone |
 | `ParticipantDirectory` | Platform (used by PR #96 section 5.5) | Participants by party type, the appointment chain | Defined |
+| Grant functions (`SECURITY DEFINER`), review stamp | ADR-0005 Amendment 2 (PR #62), `docs/design/digital-signatures-basic.md` | The grants on a GRT round, and the main contractor's review stamp on a forwarded round | Defined (grants), requested (stamp as a callable port) |
 | `ProjectProfile.startDate(tx, { projectId })` | Platform, project structure (spec 01 §4.2) | The project start date for the completion-date rule. If a project has none, only the "not in the future" part applies | Requested |
 | `withProjectGateLock(tx, projectId, mode)` | Platform, requested here | The advisory lock of section 5.5, called by every writer of a gate population | Requested |
 | `SignatureService` and `SignableRecordPort` | `docs/design/digital-signatures-basic.md` | The TOC signatures | Defined |
@@ -654,14 +672,14 @@ Every route is under `/v1/projects/{projectId}` (R5). JSON is camelCase (R1). A 
 | `POST /closeout-items/{itemId}/waiver-requests` | `closeout:create` | 200 (starts `04.closeout_waiver` and returns the item) | `CLOSEOUT_ITEM_NOT_WAIVABLE`, `MONEY_IN_TEXT` |
 | `POST /closeout-items/{itemId}/not-applicable` | `closeout:approve` | 200 | `CLOSEOUT_ITEM_NOT_EDITABLE`, `VALIDATION_FAILED` |
 | `GET /closeout-items/{itemId}/rounds` | `closeout:view` | 200 | `NOT_FOUND` |
-| `GET /handover-meter` (`?sectionId`) | `toc:view` | 200. The meter of section 3 with the four gate results and the top 20 blocking items | `NOT_FOUND` (a missing or hidden `sectionId` is a query id that scopes the read, conventions section 6.5) |
+| `GET /handover-meter` (`?sectionId`) | `toc:view` | 200. The meter of section 3 with the four gate results and the top 20 blocking items. An item that is `with_contractor` appears with its status and holder only: no round, count, hash, note or file (section 2.4) | `NOT_FOUND` (a missing or hidden `sectionId` is a query id that scopes the read, conventions section 6.5) |
 | `GET /handover-meter/blocking-items` | `toc:view` | 200 (keyset) | Filters `component`, `heldByOrgId`. Sort keys are never a masked field |
 | `GET /handover-meter/history` | `toc:view` | 200 (the snapshots, keyset by date) | |
 | `GET /tocs`, `GET /tocs/{tocId}`, `GET /tocs/{tocId}/outstanding-items` | `toc:view` | 200 | `NOT_FOUND` |
 | `POST /tocs`, `PATCH /tocs/{tocId}` | `toc:create` (scope, `conditions`, in `draft` or `refused`), `toc:review` (`completionDate` only, in `under_inspection` or `recommended`) | 201, 200 | `TOC_SCOPE_OVERLAP`, `TOC_NOT_EDITABLE`, `TOC_COMPLETION_DATE_INVALID`, `SECTIONAL_HANDOVER_NOT_ENABLED`, `MONEY_IN_TEXT`, `REFERENCE_INVALID`, `STALE_VERSION` |
 | `POST /tocs/{tocId}/request` | `toc:submit` | 200 | `TOC_ISSUER_NOT_RESOLVED`, `HOLD_POINTS_UNRELEASED`, `CRITICAL_SNAGS_OPEN`, `CLOSEOUT_ITEMS_OPEN`, `MANDATORY_APPROVAL_MISSING`, `TOC_NOT_EDITABLE`, `TOC_SCOPE_OVERLAP` |
 | `POST /tocs/{tocId}/withdraw` | `toc:submit` | 200 | `TOC_NOT_WITHDRAWABLE` |
-| `GET /handover-attestations`, `POST /handover-attestations`, `POST /handover-attestations/{attestationId}/revoke` | `toc:view`, `toc:approve` | 200, 201, 200 | `MONEY_IN_TEXT`, `REFERENCE_INVALID`, `VALIDATION_FAILED`. Only the employer participant of the main contract (or a delegate holding `toc:approve`) records or revokes one |
+| `GET /handover-attestations`, `POST /handover-attestations`, `POST /handover-attestations/{attestationId}/revoke` | `toc:view`, `toc:approve` | 200, 201, 200 | The create body is `{ "authorityOutputsAttested": true, "reason": "...", "sectionId": null }` or `{ "packageNotRequired": true, "reason": "...", "sectionId": null }`, exactly one flag true (`VALIDATION_FAILED` otherwise). `MONEY_IN_TEXT`, `REFERENCE_INVALID`. Only the employer participant of the main contract (or a delegate holding `toc:approve`) records or revokes one |
 | `GET /handover-package-issues`, `GET /handover-package-issues/{issueId}` | `closeout:view` | 200 | `NOT_FOUND` |
 | `POST /handover-package-issues` | `closeout:submit`, `transmittal:create`, `transmittal:send` | 201 | `PACKAGE_NOT_COMPLETE`, `TRANSMITTAL_RECIPIENT_NOT_ENTITLED` (document control's), `REFERENCE_INVALID` |
 
@@ -729,6 +747,7 @@ Added in the same change as the module, each with a status, an English and an Ar
 | `CRITICAL_SNAGS_OPEN` | 422 | A scope has an open critical snag (gate check 2) | `openCount` |
 | `CLOSEOUT_ITEMS_OPEN` | 422 | A scope has a required package item that is not accepted, waived or not applicable (gate check 3) | `openCount`, `items[]` (at most 20) |
 | `CLOSEOUT_CHECKLIST_EMPTY` | 422 | The scope has no required, applicable package item and no active `package_not_required` attestation (gate check 3) | none |
+| `HANDOVER_GATE_BUSY` | 503 | The certification could not take the project gate lock within `lock_timeout` (section 5.5). Retry with `Retry-After`. Not a dependency failure | none |
 | `AUTHORITY_OUTPUTS_UNVERIFIED` | 422 | The authority `handover` gate has coverage that is not `verified` or an empty counted set, and no active `authority_outputs` attestation (gate check 4b) | `coverage` |
 | `TOC_ISSUER_NOT_RESOLVED` | 422 | The contract form needs an Engineer and no participant holds the role | `contractForm` |
 | `TOC_SCOPE_OVERLAP` | 422 | Another open or certified TOC covers part of the scope | `conflictingTocId` |
@@ -739,7 +758,7 @@ Added in the same change as the module, each with a status, an English and an Ar
 | `SECTIONAL_BASIS_REQUIRED` | 422 | The setting is switched on without the contract basis | none |
 | `SECTION_LOCATION_OVERLAP` | 422 | A location already belongs to another active section | `locationNodeId` |
 | `SECTION_HAS_TOC` | 422 | A change to a section, or to the setting, while a TOC of the section exists | none |
-| `CLOSEOUT_ITEM_NOT_EDITABLE` | 422 | An edit to an item in `in_review`, `accepted`, `waived` or `not_applicable` | none |
+| `CLOSEOUT_ITEM_NOT_EDITABLE` | 422 | An edit to an item in `with_contractor`, `in_review`, `accepted`, `waived` or `not_applicable` | none |
 | `CLOSEOUT_FILES_REQUIRED` | 422 | A submit with no file or linked revision | none |
 | `CLOSEOUT_PRICE_FREE_DECLARATION_REQUIRED` | 422 | A submit without the declaration of section 2.5 | none |
 | `CLOSEOUT_AS_BUILT_REQUIRED` | 422 | An as-built submit with no published as-built revision of the discipline | `disciplineId` |
@@ -846,12 +865,13 @@ Each criterion is a Given, When, Then and has at least one automated test. Crite
 - **AC-HO-41** Given a failure in the audit write, outbox write or the state handler, then the whole command rolls back (Standards §4).
 - **AC-HO-42** Given a review step past its SLA, then a register blocker with source kind `handover` is raised once (convergent on the source) whose blocked organisation is the submitter and whose blocking organisation is the reviewer, and it carries no amount.
 - **AC-HO-43** Given a repeated `POST` with the same `Idempotency-Key`, then the stored response is replayed and no second round, TOC or issue is created.
-- **AC-HO-44** Given a certification and a reopen of a required item that start at the same moment, then exactly one order is observed: either the reopen commits first and the certification is refused with `CLOSEOUT_ITEMS_OPEN`, or the certification commits first, the TOC is `certified` and unchanged, and the item is `reopened` afterwards. The test runs both orders, asserts no deadlock, and asserts that a writer that skips the shared lock fails the fitness test. A lock wait past `lock_timeout` is `503` with `Retry-After`.
-- **AC-HO-45** Given a subcontractor's item with `contractor_check` open, when the consultant or a developer-side user requests the round's file, its listing entry, its count or its download, then the answer is `404 NOT_FOUND`, identical to a missing file in body and timing class, and the attachment list, count, total size and archive are the same whether or not the file exists. When `contractor_check` closes approved, the consultant can read it. When `contractor_check` returns the round, the consultant never can.
-- **AC-HO-46** Given a round returned with `hideFiles: true`, then the provider and the main contractor's chain still read the files and every other viewer gets `404 NOT_FOUND`, the round and its manifest hash stay in the audit log, and the access log shows who downloaded earlier.
+- **AC-HO-44** Given a certification and a reopen of a required item that start at the same moment, then exactly one order is observed: either the reopen commits first and the certification is refused with `CLOSEOUT_ITEMS_OPEN`, or the certification commits first, the TOC is `certified` and unchanged, and the item is `reopened` afterwards. The test runs both orders, asserts no deadlock, and asserts that a writer that skips the shared lock fails the fitness test. A lock wait past `lock_timeout` is `503 HANDOVER_GATE_BUSY` with `Retry-After`.
+- **AC-HO-45** Given a subcontractor's item with `contractor_check` open, when the consultant or a developer-side user reads `closeout_item_rounds_all`, the rounds route, the item or the file, then the view returns zero round rows for that item, the item's status is `with_contractor` with no round count, hash, note or file, the file request is `404 NOT_FOUND` identical to a missing file in body and timing class, and the meter, the blocking list and the owner tile show the unit as unmet and held by the main contractor. When the main contractor approves, exactly one WSH round with the main contractor's review stamp and the forwarded files is visible. A returned GRT round never becomes visible, and the item looks the same to the consultant after one subcontractor resubmission as after five.
+- **AC-HO-46** Given a WSH round returned with `hideFiles: true`, then the provider and the main contractor still read the files and every other viewer gets `404 NOT_FOUND`, the round and its manifest hash stay in the audit log, and the access log shows who downloaded earlier.
 - **AC-HO-47** Given a completion date in the future or before the project start date, at `recommend` or by `PATCH`, then `TOC_COMPLETION_DATE_INVALID` with `params.reason`. Given a valid correction by the recommending consultant in `recommended` with a current `If-Match`, then the date changes, `rowVersion` increments, `completion_date_corrected_at` is set, the issuer is notified and the audit event holds both dates. A stale `If-Match` is `409 STALE_VERSION`, and a correction after `certified` is `TOC_NOT_EDITABLE`.
 - **AC-HO-48** Given a `refused` TOC, then a second TOC for the same scope is `TOC_SCOPE_OVERLAP` until the first is withdrawn or certified.
 - **AC-HO-49** Given an as-built link to a revision that is not `published`, then `CLOSEOUT_AS_BUILT_REQUIRED`, and a round file row never carries the id of a revision the caller could not read.
+- **AC-HO-50** Mutation test for AC-HO-45: a build that writes a subcontractor's round into the WSH `closeout_item_rounds` table makes the test fail, and the insert trigger of section 2.4 refuses such a row at the database. A fitness test asserts that no code path inserts into the WSH rounds table for an item with `via_participant_id` except the forwarding handler.
 
 ## 12. Slice plan and tests
 
@@ -860,8 +880,8 @@ Each slice is one PR of under 400 changed lines of non-generated code where poss
 | Slice | Content | Depends on | Tests beyond T-common |
 | --- | --- | --- | --- |
 | HO-S1 Foundations | Module skeleton, problem codes in `@pm/contracts`, registry entries, numbering series, `handover_settings`, `handover_attestations`, `closeout_checklist_lines`, the fitness test of AC-HO-40 | `NumberingService`, tenancy core, audit | AC-HO-39, AC-HO-40. Weights sum check. Settings audit. Attestation validity |
-| HO-S2 Package items | `closeout_items`, the generator, `closeout_item_rounds`, `closeout_item_round_files`, submit with the three guards, attachment role, as-built links through a fake of `DrawingRegister`, the money guard | HO-S1, ADR-0007, design 02 route port | AC-HO-13, 14, 16, 17, 21, 23, 45, 46, 49. The parent-readability rule with the attachments module (a fake first). Immutability triggers. Generator idempotency under 20 parallel runs |
-| HO-S3 Item review | Templates `04.closeout_review` and `04.closeout_waiver`, state handler, reopen, not applicable, work items, notifications of 9.3 for items | HO-S2, ADR-0014, ADR-0015 | AC-HO-15, 18, 19, 20, 5 (reopen part). Handler failure rolls back. Concurrent reopen and decision: exactly one wins |
+| HO-S2 Package items | `closeout_items`, the generator, `closeout_item_rounds`, `closeout_item_round_files`, their `grt_` siblings, the two `UNION ALL` views and the insert trigger, submit with the three guards, attachment role, as-built links through a fake of `DrawingRegister`, the money guard | HO-S1, ADR-0007, design 02 route port | AC-HO-13, 14, 16, 17, 21, 23, 45, 46, 49, 50. The parent-readability rule with the attachments module (a fake first). Immutability triggers. Generator idempotency under 20 parallel runs |
+| HO-S3 Item review | Templates `04.closeout_review` and `04.closeout_waiver`, state handler, the forwarding of a subcontractor's round with the review stamp, reopen, not applicable, work items, notifications of 9.3 for items | HO-S2, ADR-0014, ADR-0015 | AC-HO-15, 18, 19, 20, 5 (reopen part). Handler failure rolls back. Concurrent reopen and decision: exactly one wins |
 | HO-S4 The meter | The pure formula, `HandoverMeter.read`, the three component readers, `GET /handover-meter` and its blocking list and history, the daily snapshot job, the forecast and band, `handover_readiness.changed.v1` | HO-S2, the quality and authority ports (fakes first) | AC-HO-1 to 12. Property test against an independent rational implementation. Query-count test. Worked-example fixtures |
 | HO-S5 TOC request and gate | `tocs`, `toc_outstanding_items`, `resolveIssuer`, `assertIssuable`, the draft, edit and request routes, the contract role port fake | HO-S4, the contract port | AC-HO-24 to 28, 34, 47, 48. Table-driven issuer test. Attestation synthetic units. Fixed order test. Failed request leaves no instance |
 | HO-S6 TOC workflow and certificate | Template `04.toc`, state handler, `SignableRecordPort`, certification with signature and step-up, regression flag, the certificate job, E-37, the withdraw route | HO-S5, ADR-0014, signatures, ADR-0017 | AC-HO-29 to 33, 44. The `withProjectGateLock` helper and its fitness test, both lock orders, `STEP_UP_REQUIRED`. Handler rollback. Certified row immutable. Certificate hash recorded |
@@ -894,6 +914,8 @@ These are requests. This design edits none of them. The leader decides each one.
 4. **Blocker register (PR #84 and the design on main).** Add the source kind `handover` to the closed list of `source_kind`, and allow a system-origin `raise` for a module registered as a source (the daily SLA consumer has no user).
 5. **Progress design (`live-progress-report.md`).** Consume `toc.certified.v1` (E-37) to certify the `handover` milestone and stop the countdown (it now says only "when the milestone is certified (E-22)"), and optionally a milestone per section (kind `handover`, with `stage_key`).
 6. **Dashboards design (PR #76).** Read `HandoverMeter.read` for the owner's handover tile and the blocking list by party.
+7. **API conventions (PR #81).** Add `HANDOVER_GATE_BUSY` (503, `Retry-After`) to section 6.3 and say that `SERVICE_UNAVAILABLE` is for a dependency that is down.
+8. **Merge order.** PR #82 (quality) and PR #96 (authority) do not merge the code of their writers (critical snag, hold point, requirement, inspection result, waiver) without the `withProjectGateLock` helper, because the certification lock of section 5.5 protects nothing otherwise.
 
 ### 13.2 Specs 04 and 01, catalogue, integration map, glossary
 
@@ -942,6 +964,7 @@ Withdraw E-38 and E-39 as above. No new event is invented beyond section 8.1.
 | Q-11 | May a PMC certify for the employer? Today only the `employer` participant of the main contract (or a delegate) does. A contract that names the PMC as the employer's representative would then use a contract role on the header | By contract role, not by party type |
 | Q-12 | A link from an approved MAS to a package item (U-56, R2) needs a plain-id column and a port to the submittal. Not built here. Should `closeout_items` reserve `source_submittal_id` now? | Reserve it as a nullable plain id in an expand migration when U-56 starts, not now |
 | Q-13 | Spec 04 R-46's sectional DLP is out of scope. A section TOC records the completion date only. Confirm | As written |
+| Q-14 | The main contractor's `contractor_check` comment is held by the engine for the chain (ADR-0014 D9) and could mention a subcontract price. Confirm that an assignee of a later step outside the main contractor's organisation cannot read it until the round is forwarded, or that the comment is held in a GRT table | Held in the GRT table for a subcontractor's item |
 
 ### 14.3 Unverified facts that this design depends on
 
