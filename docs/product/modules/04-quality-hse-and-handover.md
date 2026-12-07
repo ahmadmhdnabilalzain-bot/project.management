@@ -69,10 +69,10 @@ about DM, OSHAD SF and MoHRE; it is covered by section 7 of this spec.
 | BMS, CCTV, access control, elevator/escalator third-party safety certification | BP-15.1.1c | R4 | |
 | Mobile snagging with floor-plan pinpointing, photo/video annotation, trade assignment, contractor and consultant verification | BP-15.2.1 | R1 | Offline sync arrives with native apps in R2 |
 | Taking-Over Certificate triggering DLP start and first half of retention release | BP-15.2.2 | R4 | Retention release is computed in spec 05/07. **Proposed:** TOC and DLP clock earlier than R4 if a pilot needs it (section 13) |
-| O&M manuals, as-built drawings, spare-parts receipts, training logs for FM | BP-15.3.1 | R4 | |
+| O&M manuals, as-built drawings, spare-parts receipts, training logs, handed over to the project owner | BP-15.3.1 | R4 | |
 | Warranty and Decennial Liability register: 10-year statutory, 10 to 25 year waterproofing/roofing/curtain wall, 1 to 5 year MEP | BP-15.3.2 | R4 | Article references verified from secondary source only (section 7, UAE-8). Expiry reminders are notifications only (R-47, G-21) |
-| DLP helpdesk: defect notifications, SLA tracking, defect vs wear-and-tear | BP-15.4.1 | R4 | |
-| Defects Liability Certificate and final account: final variation settlement, release of remaining 5% retention, return of performance bond | BP-15.4.2 | R4 | Money movements are specs 05 and 07. This module owns the certificate and the readiness checklist |
+| DLP helpdesk: defect notifications, SLA tracking, defect vs wear-and-tear | BP-15.4.1 | R4 | Defects are logged only by the developer's or consultant's team (L-042). Pending owner question l (close-out after handover); kept until ruled. |
+| Defects Liability Certificate and final account: final variation settlement, release of remaining 5% retention, return of performance bond | BP-15.4.2 | R4 | Pending owner question l (close-out after handover); kept until ruled. Money movements are specs 05 and 07. This module owns the certificate and the readiness checklist |
 
 ### 2.2 Upgrade coverage
 
@@ -81,7 +81,7 @@ about DM, OSHAD SF and MoHRE; it is covered by section 7 of this spec.
 | Multilingual TBT, induction and safety notice content: Urdu, Hindi, Bengali, Malayalam, Tagalog, Nepali, plus English and Arabic | U-11 | R2 | R1 stores language per content item and supports English and Arabic only |
 | Competency-aware permits (valid certificates) and crane-inspection-aware lifting permits | U-21 | R2 | Needs worker certificate data (spec 06 workforce, R3). Until then R2 uses manually entered permit-holder competency |
 | IoT and telematics: concrete maturity sensors, noise and dust monitors, equipment telematics, time-lapse cameras | U-22 | R4 | Ingest API and time-series store designed to accept the feeds. Not built before R4 |
-| COBie / FM handover export of assets, warranties, O&M data | U-28 | R4 | Section 10. Entity `facility_asset` (`FAS-`) |
+| COBie handover export of assets, warranties, O&M data to the project owner | U-28 | R4 | Section 10. The FM operator is only an optional named recipient of handover documents (L-042). Entity `facility_asset` (`FAS-`) |
 | Embodied-carbon dashboard for concrete and steel from delivery data with EPD references | U-29 | R4 | Needs delivery data from spec 06 |
 
 Consumed platform upgrades (not redefined here): U-01 attachments, U-03
@@ -542,9 +542,11 @@ stateDiagram-v2
 
 ### 5.9 DLP helpdesk ticket
 
+Pending owner question l (close-out after handover); kept until ruled.
+
 ```mermaid
 stateDiagram-v2
-    [*] --> Logged: developer or FM logs (portal; the unit QR opens sign-in)
+    [*] --> Logged: developer or consultant team logs (portal)
     Logged --> Triaged: consultant classifies (Defect, Wear and tear, Out of scope)
     Triaged --> Declined: classed Wear and tear or Out of scope with reason
     Triaged --> Assigned: classed Defect, assigned to contractor/subcontractor
@@ -562,9 +564,9 @@ SLA defaults: response within 24 hours for emergency (water leak, no power,
 fire system impairment), 3 working days for urgent, 7 working days for routine.
 Breach escalates to the contractor PM and the developer representative.
 
-The unit QR shows a sign-in prompt only. Occupant defect reporting through the
-unit QR is **pending owner decision (occupant defect reporting)**: until the
-owner decides, the product accepts no anonymous or occupant submission.
+Out of scope (L-042): the platform ends at handover. There is no occupant or
+unit-QR defect reporting, and defects in the DLP are logged only by the
+developer's or consultant's team, and the contractor fixes them.
 
 ## 6. Business rules and validations
 
@@ -642,7 +644,7 @@ marked **[X]**.
 - **R-44** A snag cannot be set `Rectified` without at least one photo taken after the snag was logged (EXIF or server time later than the log time).
 - **R-45 [X]** TOC request is blocked while: any hold point on active ITPs is unreleased; any Critical-category snag is open; or any required T&C certificate for a system in scope is missing. Non-critical open snags go onto the schedule of outstanding items attached to the TOC.
 - **R-46** The DLP clock starts on the **certified TOC date** (the completion date the consultant records at `Certified`), not on the later date the developer accepts taking over. The DLP end date is that date + defects notification period (contract term from event E-41 `contract.terms_published`, spec 05 `contracts`), extended per recorded extension. Sectional TOCs start their own DLP for the section. The warranty start date for each warranty can be the TOC date, the asset commissioning date or a manual date, per warranty type.
-- **R-47** A warranty expiring within 90, 60 and 30 days (configurable) alerts the facility-management contact and the developer. This is notifications only: no other module consumes warranty data (G-21).
+- **R-47** A warranty expiring within 90, 60 and 30 days (configurable) alerts the developer and the project owner's named contact (L-042: no facility-management feature). This is notifications only: no other module consumes warranty data (G-21).
 - **R-48** A DLC cannot be certified while a DLP ticket classed `Defect` is open. A ticket classed `Wear and tear` must have a reason and the classifier's identity (audit).
 - **R-49 [X]** O&M, as-built and training evidence required by the close-out checklist must be complete before the DLC. Missing items are listed and block the final-account readiness flag (spec 05/07 consume it).
 - **R-50** COBie export rejects `facility_asset` rows with missing required fields and lists them (section 10).
@@ -703,7 +705,7 @@ for phones; offline capture arrives in R2 with native apps.
 | Raise a safety observation (foreman, for the crew) | 1. A labourer tells the foreman about a hazard or a good practice. 2. The foreman opens the observation form, picks the type, risk rating and location (drawing pin), adds a photo, and optionally sets "reported on behalf of" (a worker or crew). 3. The system creates the action with its due date (R-35) and notifies the HSE officer. 4. The assignee corrects the condition and attaches a photo. 5. The HSE officer closes it. No labourer touchpoint reports observations. | Observation form (mobile), my-actions list |
 | Report an incident | 1. Any signed-in user reports from the app, or after a site QR scan that prompts sign-in. A foreman reports for labourers; labourers do not report from a kiosk. 2. HSE officer classifies. 3. Notification countdown starts. 4. HSE manager sends and records the notification. 5. Investigation and actions follow. | Quick report screen, incident detail, notification panel with countdown, investigation form |
 | Snag a unit | 1. Inspector opens the floor plan, taps the location, takes a photo, picks the trade. 2. Contractor assigns trade. 3. Trade rectifies with photo. 4. Contractor verifies, consultant accepts. | Floor-plan snag view, snag form, trade worklist, verification list |
-| Take over and run the DLP | 1. Contractor assembles close-out items and T&C certificates. 2. TOC is requested, certified and accepted. 3. FM or the developer logs defects through the portal (the unit QR opens sign-in; occupant reporting is pending owner decision (occupant defect reporting)). 4. Consultant classifies. 5. Assigned trade rectifies. 6. DLC and final-account readiness. | Close-out checklist, TOC request, DLP portal, classification queue, DLC readiness board |
+| Take over and run the DLP (pending owner question l, close-out after handover; kept until ruled) | 1. Contractor assembles close-out items and T&C certificates. 2. TOC is requested, certified and accepted. 3. The developer's or consultant's team logs defects through the portal (no occupant or unit-QR reporting, L-042). 4. Consultant classifies. 5. Assigned trade rectifies. 6. DLC and final-account readiness. | Close-out checklist, TOC request, DLP portal, classification queue, DLC readiness board |
 
 ### 8.2 Screen list
 
@@ -731,8 +733,8 @@ and DLC screens; DLP ticket portal and queue.
 | Statutory notification log | HSE manager | Each notifiable incident, authority, deadline, sent time, margin | Period | PDF and Excel; official authority form (format UNVERIFIED) |
 | Sustainability report | Developer, consultant | Credit status per scheme, waste diversion, env readings, embodied carbon | Scheme, period | PDF and Excel; bilingual |
 | Snag report | All parties | Counts by trade, location, age, burn-down to TOC | Building, floor, trade | PDF and Excel |
-| Taking-over and close-out pack | Developer, FM | TOC, outstanding items, O&M, warranties, as-builts, COBie file | Project | PDF bundle plus COBie (U-28) |
-| Warranty and DLP report | Developer, FM | Warranties by expiry, DLP tickets by state and SLA | Facility asset, expiry window | PDF and Excel |
+| Taking-over and close-out pack | Developer | TOC, outstanding items, O&M, warranties, as-builts, COBie file | Project | PDF bundle plus COBie (U-28) |
+| Warranty and DLP report | Developer | Warranties by expiry, DLP tickets by state and SLA | Facility asset, expiry window | PDF and Excel |
 | Weekly meeting extract (agenda sections) | Meeting chair, all parties | Open NCRs, hold points due, inspections planned, open observations, expiring PTWs, incident count and HSE KPIs since the last meeting, filtered to what the viewer may see (port P-06 `AgendaSourceProvider`, spec 03 §8.4) | Project, period, viewer | Agenda section in the meeting, PDF in the MoM; bilingual |
 
 ## 10. Integrations
@@ -748,7 +750,7 @@ and DLC screens; DLP ticket portal and queue.
 | Supply chain (spec 06 `supply-chain`) | Both | Out: E-29 `mir.result_recorded` (goods receipt, quarantine). In: E-62 `pour.completed` (creates the cube set, R-18), E-54 `grn.accepted` (embodied-carbon delivery lines, U-29), E-59 `plant_certificate.status_changed` (lifting permit prerequisites) | Events | R3 |
 | Rules module (spec 01 `platform`) | In | E-06 `rule_pack.published`: midday break, incident notice deadlines, `warranty.decennial` entries (R-29, R-37, R-53) | Event | R1 |
 | IoT / telematics (U-22) | In | Concrete maturity, noise, dust, equipment telematics, camera stills | MQTT/HTTP ingest, JSON; time-series store | R4 |
-| COBie / FM export (U-28) | Out | `facility_asset` rows as components, with facilities, floors, spaces, systems, types, attributes, documents, warranties | COBie spreadsheet (XLSX) and COBie IFC where a model is linked; FM system import as agreed | R4 |
+| COBie export (U-28) | Out | `facility_asset` rows as components, with facilities, floors, spaces, systems, types, attributes, documents, warranties | COBie spreadsheet (XLSX) and COBie IFC where a model is linked; FM system import as agreed | R4 |
 | EPD data (U-29) | In | EPD references and GWP factors for concrete and steel | CSV / EPD registry lookup (source chosen in R4) | R4 |
 | Authority submissions | Out | Incident notifications, waste manifests, permit applications as the authority allows | PDF forms; portal integration only where an authority offers one | R1 (forms), later portals |
 | Email / WhatsApp (U-09) | Out | Inspection requests, permit renewals, deadlines | Notification templates | R1 (email, in-app), R2 (WhatsApp) |
@@ -839,7 +841,7 @@ roles in section 3 and the numbered rules in section 6.
 4. **Heat-stress thresholds.** Which thresholds (TWL, WBGT or heat index) do customers use? Absent an official source, R1 stores readings and the project's own limits only (R-31).
 5. **KPI definitions.** Do customers' contracts mandate specific LTIFR or TRIR normalisers or lost-time definitions? Defaults are marked UNVERIFIED.
 6. **Which emirates at pilot.** Dubai first per `VISION.md`. Abu Dhabi OSHAD behaviours are UNVERIFIED and will need their own review before an Abu Dhabi pilot.
-7. **Occupant defect reporting (unit QR)** is **pending owner decision (occupant defect reporting)**. Who counts as an occupant, and should they use an invited guest account or an anonymous submission with email verification? Until decided, the unit QR shows a sign-in prompt only.
+7. Out of scope (L-042): the platform ends at handover; there is no occupant or unit-QR defect reporting.
 
 ### 13.2 Technical questions for the leader
 
