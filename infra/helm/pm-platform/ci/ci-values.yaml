@@ -1,0 +1,60 @@
+# Values used by `make helm-check` and CI to render the chart. Placeholder names only:
+# no real host, no secret value. Secret names here do not need to exist for rendering.
+image:
+  api:
+    repository: registry.example.test/pm/api
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000001
+  web:
+    repository: registry.example.test/pm/web
+    tag: ci
+
+database:
+  app:
+    secretRef:
+      name: pm-db-app
+      key: DATABASE_URL
+  migrator:
+    secretRef:
+      name: pm-db-migrator
+      key: DATABASE_MIGRATION_URL
+
+objectStorage:
+  endpoint: https://s3.example.test
+  bucket: pm-ci
+  region: me-central-1
+  credentialsSecretRef:
+    name: pm-s3
+
+oidc:
+  issuerUrl: https://id.example.test/realms/pm
+  clientId: pm-api
+  clientSecretRef:
+    name: pm-oidc
+
+valkey:
+  urlSecretRef:
+    name: pm-valkey
+
+smtp:
+  host: smtp.example.test
+  authSecretRef:
+    name: pm-smtp
+
+ingress:
+  enabled: true
+  className: nginx
+  host: pm.example.test
+  tls:
+    secretName: pm-tls
+
+api:
+  autoscaling:
+    enabled: true
+web:
+  autoscaling:
+    enabled: true
+
+networkPolicy:
+  egress:
+    externalCidrs:
+      - 10.0.0.0/8
