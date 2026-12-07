@@ -16,7 +16,7 @@ describe('TenancyRuleError', () => {
     [TENANCY_RULES.duplicate, 'CONFLICT', HTTP_CONFLICT],
     [TENANCY_RULES.illegalTransition, 'CONFLICT', HTTP_CONFLICT],
     [TENANCY_RULES.participantNotActive, 'CONFLICT', HTTP_CONFLICT],
-    [TENANCY_RULES.referenceInvalid, 'VALIDATION_FAILED', HTTP_UNPROCESSABLE],
+    [TENANCY_RULES.referenceInvalid, 'REFERENCE_INVALID', HTTP_UNPROCESSABLE],
     [TENANCY_RULES.parentCycle, 'VALIDATION_FAILED', HTTP_UNPROCESSABLE],
     [TENANCY_RULES.notInOrganisation, 'VALIDATION_FAILED', HTTP_UNPROCESSABLE],
     [TENANCY_RULES.partyTypeNotAllowed, 'VALIDATION_FAILED', HTTP_UNPROCESSABLE],
@@ -38,7 +38,7 @@ describe('referenceInvalid', () => {
   it('is a 422 REFERENCE_INVALID naming the entity, never a 404', () => {
     expect(referenceInvalid('project')).toMatchObject({
       rule: TENANCY_RULES.referenceInvalid,
-      code: 'VALIDATION_FAILED',
+      code: 'REFERENCE_INVALID',
       status: HTTP_UNPROCESSABLE,
       message: 'The referenced project does not exist.',
     });

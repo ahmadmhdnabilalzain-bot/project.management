@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TreeRepository } from '../src/modules/project-structure/tree.repository.js';
 import { TreeService } from '../src/modules/project-structure/tree.service.js';
+import type { StructureNode } from '@pm/contracts';
+import { createBarrier } from './support/races.js';
 import {
   createNode as create,
   ctxA,
@@ -13,11 +15,43 @@ import {
 
 const POOL_CONCURRENT = 4;
 const quietLogger = { info: () => undefined };
+const RACING_REQUESTS = 2;
+const BARRIER_TIMEOUT_MS = 800;
+const MAX_LEVELS = 32;
+const CHAIN_ZONES = 29;
+
+/**
+ * Holds every move at the point where its cycle and depth checks are done and
+ * its write is next, until both racers are there. Without the per-project lock
+ * both pass their checks on the same state; with it the second request is
+ * still blocked on the lock, the barrier times out, and it re-reads afterwards.
+ */
+class GatedTreeRepository extends TreeRepository {
+  constructor(private readonly gate: () => Promise<void>) {
+    super('location');
+  }
+
+  override async deepestDepthInSubtree(
+    ...args: Parameters<TreeRepository['deepestDepthInSubtree']>
+  ): Promise<number> {
+    const deepest = await super.deepestDepthInSubtree(...args);
+    await this.gate();
+    return deepest;
+  }
+}
 
 let fixture: ProjectStructureFixture;
 let postgres: ProjectStructureFixture['postgres'];
 let locations: TreeService;
 let wbs: TreeService;
+
+const racingService = (): TreeService =>
+  new TreeService(
+    'location',
+    postgres.createAppDatabase(POOL_CONCURRENT),
+    new GatedTreeRepository(createBarrier(RACING_REQUESTS, BARRIER_TIMEOUT_MS)),
+    quietLogger,
+  );
 
 beforeAll(async () => {
   fixture = await provisionProjectStructureFixture();
@@ -153,17 +187,12 @@ describe('the service against real Postgres', () => {
   });
 
   it('serialises concurrent moves that would otherwise create a cycle', async () => {
-    const concurrent = postgres.createAppDatabase(POOL_CONCURRENT);
-    const service = new TreeService(
-      'location',
-      concurrent,
-      new TreeRepository('location'),
-      quietLogger,
-    );
+    const service = racingService();
     const plot = await create(service, ctxA, PROJECT_A2, null, 'plot', 'P');
     const left = await create(service, ctxA, PROJECT_A2, plot.id, 'zone', 'L');
     const right = await create(service, ctxA, PROJECT_A2, plot.id, 'zone', 'R');
 
+    // Both moves have read the tree (cycle and depth checks done) before either writes.
     const outcomes = await Promise.allSettled([
       service.moveNode(ctxA, left.id, { newParentId: right.id }),
       service.moveNode(ctxA, right.id, { newParentId: left.id }),
@@ -175,5 +204,39 @@ describe('the service against real Postgres', () => {
     const paths = (await service.getSubtree(ctxA, PROJECT_A2, '/P')).map((node) => node.path);
     expect(paths).toHaveLength(3);
     expect(new Set(paths).size).toBe(3);
+  });
+
+  it('serialises concurrent moves that would together exceed the depth limit', async () => {
+    const service = racingService();
+    const plot = await create(service, ctxA, PROJECT_A2, null, 'plot', 'DP');
+    // Chain DP > 29 zones: the tip sits at depth 29, so a two-level subtree under it ends at depth 31, the last allowed.
+    const tip = await Array.from({ length: CHAIN_ZONES }).reduce<Promise<StructureNode>>(
+      async (parent, _unused, index) =>
+        create(service, ctxA, PROJECT_A2, (await parent).id, 'zone', `C${index}`),
+      Promise.resolve(plot),
+    );
+    const subtree = await create(service, ctxA, PROJECT_A2, plot.id, 'zone', 'S');
+    const deepest = await create(service, ctxA, PROJECT_A2, subtree.id, 'zone', 'S1');
+    const extra = await create(service, ctxA, PROJECT_A2, plot.id, 'zone', 'X');
+
+    // Alone, each move is legal. Together they would put X at level 33.
+    const outcomes = await Promise.allSettled([
+      service.moveNode(ctxA, subtree.id, { newParentId: tip.id }),
+      service.moveNode(ctxA, extra.id, { newParentId: deepest.id }),
+    ]);
+
+    expect(outcomes.map((outcome) => outcome.status).sort()).toEqual(['fulfilled', 'rejected']);
+    const rejected = outcomes.find((outcome) => outcome.status === 'rejected');
+    expect(rejected).toMatchObject({ reason: { reason: 'DEPTH_EXCEEDED' } });
+    const { rows } = await postgres.adminPool.query<{ worst: number; bad: string }>(
+      `select max(depth) as worst,
+              count(*) filter (
+                where depth <> array_length(string_to_array(path, '/'), 1) - 2
+              )::text as bad
+         from location_nodes where project_id = $1 and deleted_at is null`,
+      [PROJECT_A2],
+    );
+    expect(rows[0]?.worst).toBeLessThan(MAX_LEVELS);
+    expect(rows[0]?.bad).toBe('0');
   });
 });

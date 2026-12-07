@@ -391,7 +391,7 @@ describe('error semantics: path ids are 404, body ids are 422', () => {
   ])('%s (body) is 422 REFERENCE_INVALID', async (_label, attempt) => {
     await expect(attempt()).rejects.toMatchObject({
       rule: 'REFERENCE_INVALID',
-      code: 'VALIDATION_FAILED',
+      code: 'REFERENCE_INVALID',
       status: HTTP_UNPROCESSABLE,
     });
   });

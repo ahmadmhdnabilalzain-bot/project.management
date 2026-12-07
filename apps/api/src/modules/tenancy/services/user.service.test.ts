@@ -283,7 +283,7 @@ describe('UserService.removeUser', () => {
   it('soft-deletes, then drops the old identity from the index', async () => {
     const calls: string[] = [];
     const { service } = setup({
-      findUserById: () => Promise.resolve(userFixture({ identityId: IDENTITY })),
+      lockUserById: () => Promise.resolve(userFixture({ identityId: IDENTITY })),
       softDelete: () => {
         calls.push('delete');
         return Promise.resolve(userFixture());
@@ -301,7 +301,7 @@ describe('UserService.removeUser', () => {
 
   it('leaves the index alone for a user that never signed in', async () => {
     const { service } = setup({
-      findUserById: () => Promise.resolve(userFixture()),
+      lockUserById: () => Promise.resolve(userFixture()),
       softDelete: () => Promise.resolve(userFixture()),
     });
 
@@ -309,7 +309,7 @@ describe('UserService.removeUser', () => {
   });
 
   it('reports an unknown user as not found', async () => {
-    const { service } = setup({ findUserById: () => Promise.resolve(undefined) });
+    const { service } = setup({ lockUserById: () => Promise.resolve(undefined) });
 
     await expect(service.removeUser(context, ID_2)).rejects.toBeInstanceOf(TenancyNotFoundError);
   });

@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { locationNodes, wbsNodes } from '../src/platform/database/schema/index.js';
 import {
   ACTOR,
+  ACTOR_B,
   createNode as create,
   ctxA,
   ctxB,
@@ -55,7 +56,7 @@ describe('integrity enforced by the database itself', () => {
     const attempt = adminExec(
       `insert into location_nodes (tenant_id, project_id, parent_id, node_type, code, name_en, path, depth, created_by, updated_by)
        values ($1, $2, $3, 'building', 'B', 'B', '/FKT/B', 1, $4, $4)`,
-      [TENANT_B, PROJECT_B1, parent.id, ACTOR],
+      [TENANT_B, PROJECT_B1, parent.id, ACTOR_B],
     );
 
     await expect(attempt).rejects.toThrow('location_nodes_parent_same_project_fk');
@@ -103,9 +104,9 @@ describe('integrity enforced by the database itself', () => {
   it('allows a single live WBS root per project at the database level', async () => {
     const insert = `insert into wbs_nodes (tenant_id, project_id, node_type, code, name_en, path, depth, created_by, updated_by)
                     values ($1, $2, 'project', $3, 'Root', '/' || $3, 0, $4, $4)`;
-    await adminExec(insert, [TENANT_B, PROJECT_B1, 'R1', ACTOR]);
+    await adminExec(insert, [TENANT_B, PROJECT_B1, 'R1', ACTOR_B]);
 
-    await expect(adminExec(insert, [TENANT_B, PROJECT_B1, 'R2', ACTOR])).rejects.toThrow(
+    await expect(adminExec(insert, [TENANT_B, PROJECT_B1, 'R2', ACTOR_B])).rejects.toThrow(
       /wbs_nodes_project_root_live_uq/,
     );
   });
@@ -141,7 +142,7 @@ describe('tenant isolation (row-level security) on both trees', () => {
         tx.execute(
           sql.raw(
             `insert into ${name} (tenant_id, project_id, node_type, code, name_en, path, depth, created_by, updated_by)
-           values ('${TENANT_B}', '${PROJECT_B1}', '${name === 'wbs_nodes' ? 'project' : 'plot'}', 'SMUGGLE', 'S', '/SMUGGLE', 0, '${ACTOR}', '${ACTOR}')`,
+           values ('${TENANT_B}', '${PROJECT_B1}', '${name === 'wbs_nodes' ? 'project' : 'plot'}', 'SMUGGLE', 'S', '/SMUGGLE', 0, '${ACTOR_B}', '${ACTOR_B}')`,
           ),
         ),
       );

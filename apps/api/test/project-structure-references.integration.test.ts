@@ -4,6 +4,7 @@ import type { StructureNode } from '@pm/contracts';
 import { mapExceptionToProblem } from '../src/platform/http/map-exception.js';
 import {
   ACTOR,
+  ACTOR_B,
   createNode as create,
   ctxA,
   failureMessage,
@@ -143,7 +144,7 @@ describe('a node cannot name another tenant project (composite project foreign k
       await fixture.postgres.adminPool.query<{ id: string }>(
         `insert into location_nodes (tenant_id, project_id, node_type, code, name_en, path, depth, created_by, updated_by)
          values ($1, $2, 'plot', 'BPLOT', 'B plot', '/BPLOT', 0, $3, $3) returning id`,
-        [TENANT_B, PROJECT_B1, ACTOR],
+        [TENANT_B, PROJECT_B1, ACTOR_B],
       )
     ).rows;
 
@@ -158,9 +159,30 @@ describe('a node cannot name another tenant project (composite project foreign k
       expect(error).toMatchObject({ reason: 'REFERENCE_INVALID', status: HTTP_UNPROCESSABLE });
       expect(mapExceptionToProblem(error, PROBLEM_CONTEXT).problem).toMatchObject({
         status: HTTP_UNPROCESSABLE,
-        code: 'VALIDATION_FAILED',
+        code: 'REFERENCE_INVALID',
       });
     });
+  });
+
+  it.each([
+    ['location_nodes', 'created_by', 'location_nodes_created_by_fk'],
+    ['location_nodes', 'updated_by', 'location_nodes_updated_by_fk'],
+    ['wbs_nodes', 'created_by', 'wbs_nodes_created_by_fk'],
+    ['wbs_nodes', 'updated_by', 'wbs_nodes_updated_by_fk'],
+  ])('%s.%s must name a user of the same tenant (%s)', async (table, column, constraint) => {
+    const nodeType = table === 'wbs_nodes' ? 'project' : 'plot';
+    const stranger = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+    const other = column === 'created_by' ? 'updated_by' : 'created_by';
+
+    const message = await failureMessage(
+      fixture.postgres.adminPool.query(
+        `insert into ${table} (tenant_id, project_id, node_type, code, name_en, path, depth, ${column}, ${other})
+         values ($1, $2, $3, 'NOUSER', 'x', '/NOUSER', 0, $4, $5)`,
+        [TENANT_A, PROJECT_A1, nodeType, stranger, ACTOR],
+      ),
+    );
+
+    expect(message).toContain(constraint);
   });
 
   it('getSubtree for a project that does not exist, or is hidden, is 404, not an empty tree', async () => {

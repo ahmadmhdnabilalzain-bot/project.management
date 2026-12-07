@@ -149,7 +149,8 @@ export class UserService {
   /** Removes a user (soft delete), clears its login identity and drops it from the global login index. */
   async removeUser(context: ActorContext, userId: string): Promise<void> {
     await this.database.withTenant(context.tenantId, async (tx) => {
-      const current = await this.users.findUserById(tx, userId);
+      // Row lock: an invitation accepted meanwhile waits, so the identity read here is the one to unregister.
+      const current = await this.users.lockUserById(tx, userId);
       if (current === undefined) {
         throw new TenancyNotFoundError('User');
       }

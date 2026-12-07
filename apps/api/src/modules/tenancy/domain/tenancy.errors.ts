@@ -26,7 +26,7 @@ const RULE_PROBLEMS = {
   [TENANCY_RULES.illegalTransition]: { code: PROBLEM_CODES.conflict, status: HTTP_CONFLICT },
   [TENANCY_RULES.participantNotActive]: { code: PROBLEM_CODES.conflict, status: HTTP_CONFLICT },
   [TENANCY_RULES.referenceInvalid]: {
-    code: PROBLEM_CODES.validationFailed,
+    code: PROBLEM_CODES.referenceInvalid,
     status: HTTP_UNPROCESSABLE,
   },
   [TENANCY_RULES.parentCycle]: { code: PROBLEM_CODES.validationFailed, status: HTTP_UNPROCESSABLE },
