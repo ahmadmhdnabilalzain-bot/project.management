@@ -53,8 +53,8 @@ export class AttachmentFilenameInvalidError extends DomainError {
 export class AttachmentUploadMissingError extends DomainError {
   constructor() {
     super(
-      PROBLEM_CODES.badRequest,
-      400,
+      PROBLEM_CODES.uploadNotFound,
+      422,
       'No uploaded file was found. Upload it, then confirm again.',
     );
   }
@@ -64,7 +64,7 @@ export class AttachmentUploadMissingError extends DomainError {
 export class AttachmentUploadMismatchError extends DomainError {
   constructor() {
     super(
-      PROBLEM_CODES.validationFailed,
+      PROBLEM_CODES.uploadMismatch,
       422,
       'The uploaded file does not match the declared size or type and was rejected.',
     );
@@ -93,6 +93,10 @@ export class AttachmentStorageUnavailableError extends DomainError {
 /** A concurrent change won the race and the request cannot be applied. Safe to retry. */
 export class AttachmentConcurrentChangeError extends DomainError {
   constructor() {
-    super(PROBLEM_CODES.badRequest, 400, 'The attachment changed while processing. Try again.');
+    super(
+      PROBLEM_CODES.attachmentStateChanged,
+      422,
+      'The attachment changed while processing. Try again.',
+    );
   }
 }

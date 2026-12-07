@@ -115,7 +115,8 @@ describe('attachments HTTP API: upload, confirm, scan, download', () => {
       method: 'POST',
       url: `/v1/attachments/${attachment.id}/complete`,
     });
-    expect(beforeUpload.statusCode).toBe(400);
+    expect(beforeUpload.statusCode).toBe(422);
+    expect(beforeUpload.json<{ code: string }>().code).toBe('UPLOAD_NOT_FOUND');
 
     storage.simulateUpload(
       `t/${callerA1.tenantId}/pending/${attachment.id}`,
@@ -158,7 +159,7 @@ describe('attachments HTTP API: upload, confirm, scan, download', () => {
   });
 
   it('refuses mark-clean outside the local profile with 403', async () => {
-    const { app: running } = await start({ wired: true, env: { DEPLOYMENT_PROFILE: 'staging' } });
+    const { app: running } = await start({ wired: true, env: { DEPLOYMENT_PROFILE: 'demo' } });
 
     const response = await running.inject({
       method: 'POST',

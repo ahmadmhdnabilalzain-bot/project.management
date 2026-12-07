@@ -71,7 +71,7 @@ describe('requestDownload', () => {
 });
 
 describe('markCleanForLocalDevelopment', () => {
-  it.each(['demo', 'staging', 'production'])('is refused in the %s profile', async (profile) => {
+  it.each(['demo', 'production'])('is refused in the %s profile', async (profile) => {
     const context = setup({ env: { DEPLOYMENT_PROFILE: profile } });
     const attachment = await uploaded(context);
 

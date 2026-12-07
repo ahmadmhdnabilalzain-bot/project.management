@@ -45,7 +45,7 @@ describe('storage and attachment configuration', () => {
     expect(attempt).toThrow(/STORAGE_ACCESS_KEY_ID[\s\S]*STORAGE_SECRET_ACCESS_KEY/);
   });
 
-  it.each(['demo', 'staging', 'production'] as const)(
+  it.each(['demo', 'production'] as const)(
     'refuses to start in the %s profile without storage, naming every variable',
     (profile) => {
       const attempt = () => loadConfig({ ...base, DEPLOYMENT_PROFILE: profile });

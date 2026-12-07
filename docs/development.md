@@ -6,12 +6,12 @@ is [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md).
 
 ## Layout
 
-| Path | What it is |
-| --- | --- |
-| `apps/api` | NestJS (Fastify) modular-monolith API. See its [README](../apps/api/README.md). |
+| Path                 | What it is                                                                                           |
+| -------------------- | ---------------------------------------------------------------------------------------------------- |
+| `apps/api`           | NestJS (Fastify) modular-monolith API. See its [README](../apps/api/README.md).                      |
 | `packages/contracts` | Zod schemas and route contracts shared by every client; the OpenAPI document is generated from them. |
-| `packages/config` | Shared TypeScript, ESLint and Prettier presets. |
-| `infra/docker` | `docker-compose.yml` for the local stack and the Postgres role bootstrap script. |
+| `packages/config`    | Shared TypeScript, ESLint and Prettier presets.                                                      |
+| `infra/docker`       | `docker-compose.yml` for the local stack and the Postgres role bootstrap script.                     |
 
 ## Prerequisites
 
@@ -55,14 +55,14 @@ Swagger UI is at <http://localhost:3000/docs> outside production.
 to `127.0.0.1` only, and all credentials in that file are throwaway local
 defaults.
 
-| Service | Host port | Purpose |
-| --- | --- | --- |
-| postgres | 5432 | Primary database (roles `pm_migrator` and `pm_app`, database `pm`) |
-| valkey | 6379 | Queues and timers (BullMQ) |
-| minio | 9000 (S3), 9001 (console) | S3-compatible object storage |
-| keycloak | 8080 | Identity provider, dev mode (admin user `admin`) |
-| mailpit | 1025 (SMTP), 8025 (UI) | Catches outgoing mail |
-| gotenberg | 3001 | HTML/Office to PDF conversion |
+| Service   | Host port                 | Purpose                                                            |
+| --------- | ------------------------- | ------------------------------------------------------------------ |
+| postgres  | 5432                      | Primary database (roles `pm_migrator` and `pm_app`, database `pm`) |
+| valkey    | 6379                      | Queues and timers (BullMQ)                                         |
+| minio     | 9000 (S3), 9001 (console) | S3-compatible object storage                                       |
+| keycloak  | 8080                      | Identity provider, dev mode (admin user `admin`)                   |
+| mailpit   | 1025 (SMTP), 8025 (UI)    | Catches outgoing mail                                              |
+| gotenberg | 3001                      | HTML/Office to PDF conversion                                      |
 
 `make dev-down` stops the stack and keeps the data volumes. To wipe all local
 data, run `docker compose -f infra/docker/docker-compose.yml down -v`.
@@ -76,16 +76,16 @@ data, run `docker compose -f infra/docker/docker-compose.yml down -v`.
 
 ## Run, test and check
 
-| Task | Command |
-| --- | --- |
-| Lint (ESLint + Prettier check) | `make lint` or `pnpm lint` |
-| Type-check | `make typecheck` or `pnpm typecheck` |
-| All tests (unit + integration) | `make test` or `pnpm test` |
-| Unit tests only (no Docker) | `pnpm --filter @pm/api test:unit` |
-| Integration tests only | `pnpm --filter @pm/api test:integration` |
-| Build | `make build` or `pnpm build` |
-| Format files | `pnpm format` |
-| Everything CI runs | `make check` |
+| Task                           | Command                                  |
+| ------------------------------ | ---------------------------------------- |
+| Lint (ESLint + Prettier check) | `make lint` or `pnpm lint`               |
+| Type-check                     | `make typecheck` or `pnpm typecheck`     |
+| All tests (unit + integration) | `make test` or `pnpm test`               |
+| Unit tests only (no Docker)    | `pnpm --filter @pm/api test:unit`        |
+| Integration tests only         | `pnpm --filter @pm/api test:integration` |
+| Build                          | `make build` or `pnpm build`             |
+| Format files                   | `pnpm format`                            |
+| Everything CI runs             | `make check`                             |
 
 **`pnpm test` (and `make test`, `make check`) needs Docker.** The integration
 tests use Testcontainers to start a throwaway Postgres, and they deliberately do
@@ -100,13 +100,13 @@ eight required jobs and are **not required checks yet**; the leader adds them
 once they are stable. Tool versions and checksums are pinned in
 `.github/workflows/ci.yml` and `.github/workflows/codeql.yml`.
 
-| Job | Runs on | Blocks | Run locally |
-| --- | --- | --- | --- |
-| `dependency-audit` (ci.yml) | PR, push to `main` | HIGH or CRITICAL advisories in `pnpm-lock.yaml`. Lower severities are printed, not blocking. | `pnpm audit --audit-level=high` |
-| `dependency-review` (ci.yml) | PR only | New dependencies with a HIGH+ advisory, or an AGPL, GPL or SSPL licence (the code is proprietary, L-021). | Not possible: needs GitHub's dependency graph. Check licences with `pnpm licenses list`. |
-| `codeql` (codeql.yml) | PR, push to `main`, weekly | Alerts from the `security-extended` JavaScript/TypeScript queries. Results also appear under Security, Code scanning. | Not practical: use the CodeQL CLI only to reproduce one alert. |
-| `sbom` (ci.yml) | push to `main` | Nothing. Uploads a CycloneDX SBOM (`sbom-cyclonedx`) as a workflow artifact kept 30 days. | `trivy fs --format cyclonedx --output sbom.cdx.json .` |
-| `image-scan-dev-stack` (ci.yml) | PR, push to `main` | **Nothing (informational, never a required check).** Scans the third-party dev-stack images in `infra/docker/docker-compose.yml` for fixable HIGH or CRITICAL findings, uploads SARIF to code scanning (one category per image) and writes a per-image count table to the job summary. A pull or scan error still fails the job. | `docker compose -f infra/docker/docker-compose.yml config --images` lists the images; scan each with `trivy image --severity HIGH,CRITICAL --ignore-unfixed <image>`. |
+| Job                             | Runs on                    | Blocks                                                                                                                                                                                                                                                                                                                           | Run locally                                                                                                                                                           |
+| ------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dependency-audit` (ci.yml)     | PR, push to `main`         | HIGH or CRITICAL advisories in `pnpm-lock.yaml`. Lower severities are printed, not blocking.                                                                                                                                                                                                                                     | `pnpm audit --audit-level=high`                                                                                                                                       |
+| `dependency-review` (ci.yml)    | PR only                    | New dependencies with a HIGH+ advisory, or an AGPL, GPL or SSPL licence (the code is proprietary, L-021).                                                                                                                                                                                                                        | Not possible: needs GitHub's dependency graph. Check licences with `pnpm licenses list`.                                                                              |
+| `codeql` (codeql.yml)           | PR, push to `main`, weekly | Alerts from the `security-extended` JavaScript/TypeScript queries. Results also appear under Security, Code scanning.                                                                                                                                                                                                            | Not practical: use the CodeQL CLI only to reproduce one alert.                                                                                                        |
+| `sbom` (ci.yml)                 | push to `main`             | Nothing. Uploads a CycloneDX SBOM (`sbom-cyclonedx`) as a workflow artifact kept 30 days.                                                                                                                                                                                                                                        | `trivy fs --format cyclonedx --output sbom.cdx.json .`                                                                                                                |
+| `image-scan-dev-stack` (ci.yml) | PR, push to `main`         | **Nothing (informational, never a required check).** Scans the third-party dev-stack images in `infra/docker/docker-compose.yml` for fixable HIGH or CRITICAL findings, uploads SARIF to code scanning (one category per image) and writes a per-image count table to the job summary. A pull or scan error still fails the job. | `docker compose -f infra/docker/docker-compose.yml config --images` lists the images; scan each with `trivy image --severity HIGH,CRITICAL --ignore-unfixed <image>`. |
 
 When a job fails:
 
@@ -135,11 +135,11 @@ Most pull requests change only documents, and CI capacity is limited, so a
 `changes` job (`scripts/ci_changes.py`, in both `ci.yml` and `codeql.yml`) diffs
 the PR against its base and gates the heavy jobs. No third-party action is used.
 
-| Flag | True when | Jobs it gates |
-| --- | --- | --- |
-| `code` | any changed file is not under `docs/` and does not end in `.md` | `lint`, `typecheck`, `test`, `build`, `codeql` |
-| `deps` | a `package.json`, `pnpm-lock.yaml` or `pnpm-workspace.yaml` changed anywhere | `dependency-audit` (also runs when `code` is true) |
-| `docker` | anything under `infra/docker/` or `.github/workflows/` changed | `compose-images`, `image-scan-dev-stack` |
+| Flag     | True when                                                                    | Jobs it gates                                      |
+| -------- | ---------------------------------------------------------------------------- | -------------------------------------------------- |
+| `code`   | any changed file is not under `docs/` and does not end in `.md`              | `lint`, `typecheck`, `test`, `build`, `codeql`     |
+| `deps`   | a `package.json`, `pnpm-lock.yaml` or `pnpm-workspace.yaml` changed anywhere | `dependency-audit` (also runs when `code` is true) |
+| `docker` | anything under `infra/docker/` or `.github/workflows/` changed               | `compose-images`, `image-scan-dev-stack`           |
 
 `markdown-lint`, `governance`, `secret-scan`, `workflow-lint` and
 `dependency-review` always run. Pushes to `main` and scheduled runs set every
@@ -147,7 +147,7 @@ flag, so nothing is skipped there.
 
 The gate **fails closed**. GitHub counts a job skipped by `if` as a pass for a
 required check, so a wrong skip would let an unchecked change merge. Each gated
-job therefore runs unless `changes` succeeded *and* said the group is not
+job therefore runs unless `changes` succeeded _and_ said the group is not
 needed: `!cancelled() && (needs.changes.result != 'success' || <flag> == 'true')`.
 An empty diff counts as code, `git diff` runs with `--no-renames` (a file moved
 into `docs/` still shows its deleted code path), and any error in the script
@@ -183,7 +183,7 @@ realm import in `infra/docker/keycloak/import/`.
 - The job name `image-scan` is reserved for the images **we build and ship**. It is added with the first Dockerfiles.
 - When it exists it blocks on HIGH or CRITICAL findings that have a fix available (`ignore-unfixed`).
 - An exception is allowed only as an entry in `.trivyignore.yaml` with a `statement` (the reason) and an `expired_at` date at most 30 days out. A bare `.trivyignore` list is not allowed.
-- `sbom` shows as *skipped* on pull requests because it runs only on pushes to `main`: one SBOM per merged commit. Its artifact appears on the `main` run.
+- `sbom` shows as _skipped_ on pull requests because it runs only on pushes to `main`: one SBOM per merged commit. Its artifact appears on the `main` run.
 
 ### Private-repo fallback
 
@@ -239,19 +239,19 @@ The API reads these once at startup in `apps/api/src/config`. They are validated
 with a Zod schema: if any is missing or invalid, the process exits with one
 message listing **every** problem. Nothing else in the code reads `process.env`.
 
-| Variable | Required | Default | Description |
-| --- | --- | --- | --- |
-| `DATABASE_URL` | yes | none | Postgres connection URL for the runtime role `pm_app` (`postgres://` or `postgresql://`). |
-| `NODE_ENV` | no | `development` | `development`, `test` or `production`. Production disables Swagger UI. |
-| `HOST` | no | `0.0.0.0` | Interface to bind. |
-| `PORT` | no | `3000` | TCP port, 1 to 65535. |
-| `LOG_LEVEL` | no | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`. |
-| `APP_VERSION` | no | `0.0.0-dev` | Version stamped on every log line and the OpenAPI document. Set to the release or commit in deployments. |
-| `DATABASE_POOL_MAX` | no | `10` | Maximum pooled connections, 1 to 100. |
-| `DATABASE_CONNECT_TIMEOUT_MS` | no | `5000` | Time allowed to obtain a connection, 100 to 60000. |
-| `DATABASE_STATEMENT_TIMEOUT_MS` | no | `10000` | Server-side limit for one statement, 100 to 300000. |
-| `TRUST_PROXY_HOPS` | no | `0` | Reverse proxies whose `X-Forwarded-For` entries are trusted: `0` to `2`. Use `1` behind the ALB. Anything else is rejected at startup. With `0` the header is ignored for the client address. With `1` or more the network must let only the load balancer reach the API, or a direct client could forge the header. |
-| `READINESS_TIMEOUT_MS` | no | `2000` | Upper bound for the `/ready` database check, 100 to 30000. A hung database returns 503 within this time. |
+| Variable                        | Required | Default       | Description                                                                                                                                                                                                                                                                                                          |
+| ------------------------------- | -------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                  | yes      | none          | Postgres connection URL for the runtime role `pm_app` (`postgres://` or `postgresql://`).                                                                                                                                                                                                                            |
+| `NODE_ENV`                      | no       | `development` | `development`, `test` or `production`. Production disables Swagger UI.                                                                                                                                                                                                                                               |
+| `HOST`                          | no       | `0.0.0.0`     | Interface to bind.                                                                                                                                                                                                                                                                                                   |
+| `PORT`                          | no       | `3000`        | TCP port, 1 to 65535.                                                                                                                                                                                                                                                                                                |
+| `LOG_LEVEL`                     | no       | `info`        | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`.                                                                                                                                                                                                                                                      |
+| `APP_VERSION`                   | no       | `0.0.0-dev`   | Version stamped on every log line and the OpenAPI document. Set to the release or commit in deployments.                                                                                                                                                                                                             |
+| `DATABASE_POOL_MAX`             | no       | `10`          | Maximum pooled connections, 1 to 100.                                                                                                                                                                                                                                                                                |
+| `DATABASE_CONNECT_TIMEOUT_MS`   | no       | `5000`        | Time allowed to obtain a connection, 100 to 60000.                                                                                                                                                                                                                                                                   |
+| `DATABASE_STATEMENT_TIMEOUT_MS` | no       | `10000`       | Server-side limit for one statement, 100 to 300000.                                                                                                                                                                                                                                                                  |
+| `TRUST_PROXY_HOPS`              | no       | `0`           | Reverse proxies whose `X-Forwarded-For` entries are trusted: `0` to `2`. Use `1` behind the ALB. Anything else is rejected at startup. With `0` the header is ignored for the client address. With `1` or more the network must let only the load balancer reach the API, or a direct client could forge the header. |
+| `READINESS_TIMEOUT_MS`          | no       | `2000`        | Upper bound for the `/ready` database check, 100 to 30000. A hung database returns 503 within this time.                                                                                                                                                                                                             |
 
 With `NODE_ENV=production` the API refuses to start if `DATABASE_URL` uses the
 `pm_migrator` user or one of the local-development default passwords. The error
@@ -293,18 +293,18 @@ binds `DenyAllAttachmentAccessPolicy` and `UnauthenticatedCallerResolver`, so ev
 
 **Configuration** (read in `apps/api/src/config`, like every variable):
 
-| Variable | Required | Default | Description |
-| --- | --- | --- | --- |
-| `DEPLOYMENT_PROFILE` | no | `local` if `NODE_ENV=test`, else `production` (fail closed) | `local`, `demo`, `staging` or `production`. `local` enables dev-only shortcuts (no malware scan) and is refused with `NODE_ENV=production`; **set `DEPLOYMENT_PROFILE=local` explicitly for local development**. A startup warning is logged whenever it is active. Every profile except `local` needs the `STORAGE_*` credentials or the API refuses to start. |
-| `STORAGE_BUCKET` | with the two below | none | Bucket name. Set `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY_ID` and `STORAGE_SECRET_ACCESS_KEY` together. Required outside the `local` profile and under `NODE_ENV=production` (startup fails, naming each missing variable). In `local` with none set, uploads and downloads answer `503`. |
-| `STORAGE_ACCESS_KEY_ID` | with the bucket | none | Access key id. |
-| `STORAGE_SECRET_ACCESS_KEY` | with the bucket | none | Secret key. Never logged. The local MinIO password is refused in production. |
-| `STORAGE_ENDPOINT_URL` | no | AWS S3 | Endpoint of any S3-compatible service (MinIO, Cloudflare R2). |
-| `STORAGE_REGION` | no | `auto` | Signing region. `auto` suits R2; AWS and MinIO need the real one (MinIO: `us-east-1`). |
-| `STORAGE_FORCE_PATH_STYLE` | no | `false` | `true` for MinIO (`host/bucket/key` URLs). |
-| `ATTACHMENT_MAX_SIZE_BYTES` | no | `104857600` | Largest accepted file, 1 to 5368709120. |
-| `ATTACHMENT_ALLOWED_CONTENT_TYPES` | no | PDF, JPEG, PNG, WebP, HEIC, text, CSV, Word, Excel | Comma-separated allow-list. SVG and HTML are deliberately absent. |
-| `ATTACHMENT_URL_TTL_SECONDS` | no | `300` | Lifetime of presigned URLs, 10 to 300 (threat model T-18). |
+| Variable                           | Required           | Default                                                     | Description                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------------------------- | ------------------ | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DEPLOYMENT_PROFILE`               | no                 | `local` if `NODE_ENV=test`, else `production` (fail closed) | `local`, `demo` or `production` (ADR-0012). `local` enables dev-only shortcuts (no malware scan) and is refused with `NODE_ENV=production`; **set `DEPLOYMENT_PROFILE=local` explicitly for local development**. A startup warning is logged whenever it is active. Every profile except `local` needs the `STORAGE_*` credentials or the API refuses to start. |
+| `STORAGE_BUCKET`                   | with the two below | none                                                        | Bucket name. Set `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY_ID` and `STORAGE_SECRET_ACCESS_KEY` together. Required outside the `local` profile and under `NODE_ENV=production` (startup fails, naming each missing variable). In `local` with none set, uploads and downloads answer `503`.                                                                          |
+| `STORAGE_ACCESS_KEY_ID`            | with the bucket    | none                                                        | Access key id.                                                                                                                                                                                                                                                                                                                                                  |
+| `STORAGE_SECRET_ACCESS_KEY`        | with the bucket    | none                                                        | Secret key. Never logged. The local MinIO password is refused in production.                                                                                                                                                                                                                                                                                    |
+| `STORAGE_ENDPOINT_URL`             | no                 | AWS S3                                                      | Endpoint of any S3-compatible service (MinIO, Cloudflare R2).                                                                                                                                                                                                                                                                                                   |
+| `STORAGE_REGION`                   | no                 | `auto`                                                      | Signing region. `auto` suits R2; AWS and MinIO need the real one (MinIO: `us-east-1`).                                                                                                                                                                                                                                                                          |
+| `STORAGE_FORCE_PATH_STYLE`         | no                 | `false`                                                     | `true` for MinIO (`host/bucket/key` URLs).                                                                                                                                                                                                                                                                                                                      |
+| `ATTACHMENT_MAX_SIZE_BYTES`        | no                 | `104857600`                                                 | Largest accepted file, 1 to 5368709120.                                                                                                                                                                                                                                                                                                                         |
+| `ATTACHMENT_ALLOWED_CONTENT_TYPES` | no                 | PDF, JPEG, PNG, WebP, HEIC, text, CSV, Word, Excel          | Comma-separated allow-list. SVG and HTML are deliberately absent.                                                                                                                                                                                                                                                                                               |
+| `ATTACHMENT_URL_TTL_SECONDS`       | no                 | `300`                                                       | Lifetime of presigned URLs, 10 to 300 (threat model T-18).                                                                                                                                                                                                                                                                                                      |
 
 **Try it against the dev MinIO** (`make dev-up`; create the bucket once with the MinIO console on
 port 9001, or `mc mb`):
@@ -318,8 +318,9 @@ export DEPLOYMENT_PROFILE=local STORAGE_ENDPOINT_URL=http://localhost:9000 \
 **Implementation notes, slice 1** (decisions and deferrals, so slice 2 starts from facts):
 
 - **Key layout.** ADR-0007 describes content-addressed storage. Slice 1 uses `t/<tenant>/<stage>/<uuid>` instead: a random key carries no content hash, so it is no existence oracle and allows no dedup, inside or across tenants (D-16). Content hashing, if wanted, is slice 2's SHA-256 recompute and lives in the database, never in the key.
-- **Error mapping.** An attachment id in the URL that is missing or hidden is `404 NOT_FOUND` (D-04). A `recordId` in the request body that the caller cannot attach to is `422 REFERENCE_INVALID`.
+- **Error mapping.** An attachment id in the URL that is missing or hidden is `404 NOT_FOUND` (D-04). A `recordId` in the request body that the caller cannot attach to is `422 REFERENCE_INVALID`. Each `complete` rule has its own stable 422 code: `UPLOAD_NOT_FOUND`, `UPLOAD_MISMATCH`, `ATTACHMENT_STATE_CHANGED`.
 - **Deferred to slice 2:** the per-tenant data key through the key-management port (D-07); the SHA-256 recompute; the `locked/<version_id>` stage for S3 object lock; EXIF stripping (T-19); a sweeper for abandoned `pending_upload` rows and orphaned `pending` objects; project scope (a nullable `project_id` with a composite `(tenant_id, project_id)` foreign key, before the policy service lands).
+- **Also deferred.** (R5) Routes move under `/v1/projects/{projectId}` once `project_id` lands in slice 2, before the policy wiring. (R7, L-039) An attachment inherits its parent record's class: one on a CON record lives in a CON sibling table (ruling R9: one class per table, no nullable `contract_id` with a conditional policy) and the policy port checks it. (R2) There is no `rowVersion` or ETag in responses yet; mutating routes take `If-Match` when slice 2 adds client-visible state changes.
 - **Migration follow-ups.** `0001` is renumbered when the API core slice lands. Any foreign key on `uploaded_by` to a tenant-scoped `users` table must be composite `(tenant_id, id)`.
 
 **Tests.** Unit tests (service rules, state machine, filename handling, HTTP surface, presigned
@@ -332,7 +333,7 @@ including signature checks) use Testcontainers like the rest of `test:integratio
 - `503` with "File storage is not available": local profile with no `STORAGE_*` variables set.
 - `503` with "temporarily unavailable": the provider call failed; the log line carries the SDK error as `cause` and the operation name (`head`, `copy`, ...). Check the endpoint, the path-style flag and the credentials.
 - The client's `PUT` gets `403 SignatureDoesNotMatch`: it must send exactly the returned `content-type` and `content-length`, and not after the URL expired.
-- `complete` answers `422` and the attachment is `rejected`: the stored size or type differs from the declaration. Request a new slot.
+- `complete` answers `422 UPLOAD_MISMATCH` and the attachment is `rejected`: the stored size or type differs from the declaration. Request a new slot. `422 UPLOAD_NOT_FOUND` means nothing reached storage yet (upload, then retry); `422 ATTACHMENT_STATE_CHANGED` means a concurrent request won (re-read and retry).
 - Logs never contain presigned URLs: the logger strips `X-Amz-*` values (`platform/logging/sensitive-data.ts`). Do not log a URL anyway.
 
 ## Observability
@@ -361,8 +362,8 @@ An anonymous visit redirects to Keycloak. Sign in with the **dev-only** realm
 user below, which exists only in the local `pm-dev` realm
 (`infra/docker/keycloak/import/pm-dev-realm.json`, imported on first Keycloak start):
 
-| Realm | Client | Username | Password |
-| --- | --- | --- | --- |
+| Realm    | Client                  | Username   | Password            |
+| -------- | ----------------------- | ---------- | ------------------- |
 | `pm-dev` | `pm-web` (public, PKCE) | `dev.user` | `dev-only-password` |
 
 The standalone `pnpm --filter @pm/web ...` commands (lint, typecheck, test, e2e) read `@pm/contracts` from its `dist`, so run `pnpm --filter @pm/contracts build` first. The root commands (`pnpm lint`, `pnpm test`, ...) build it for you.
@@ -370,12 +371,12 @@ The standalone `pnpm --filter @pm/web ...` commands (lint, typecheck, test, e2e)
 To re-import the realm after editing the JSON, wipe the Keycloak volume:
 `docker compose -f infra/docker/docker-compose.yml down -v`, then start it again.
 
-| Task | Command |
-| --- | --- |
-| Unit and accessibility tests | `pnpm --filter @pm/web test` |
-| End-to-end smoke (needs Keycloak and a Chromium; run once: `pnpm --filter @pm/web exec playwright install chromium`) | `pnpm --filter @pm/web e2e` |
-| Production build, then the 200 KB gzip initial-JS budget check | `pnpm --filter @pm/web build` |
-| Lint, including the physical-direction check | `pnpm --filter @pm/web lint` |
+| Task                                                                                                                 | Command                       |
+| -------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| Unit and accessibility tests                                                                                         | `pnpm --filter @pm/web test`  |
+| End-to-end smoke (needs Keycloak and a Chromium; run once: `pnpm --filter @pm/web exec playwright install chromium`) | `pnpm --filter @pm/web e2e`   |
+| Production build, then the 200 KB gzip initial-JS budget check                                                       | `pnpm --filter @pm/web build` |
+| Lint, including the physical-direction check                                                                         | `pnpm --filter @pm/web lint`  |
 
 The e2e test runs locally only. It signs in through Keycloak, checks the
 shell, switches to Arabic (`dir=rtl`), runs axe (including colour contrast) in
@@ -388,11 +389,11 @@ missing or invalid value stops the app with a message naming the key. Every
 `VITE_*` value is **public** (Vite inlines it into the bundle): never put a
 secret here.
 
-| Variable | Required | Description |
-| --- | --- | --- |
+| Variable              | Required   | Description                                                                     |
+| --------------------- | ---------- | ------------------------------------------------------------------------------- |
 | `VITE_OIDC_AUTHORITY` | production | Keycloak realm URL. Development default: `http://127.0.0.1:8080/realms/pm-dev`. |
-| `VITE_OIDC_CLIENT_ID` | production | Public OIDC client id. Development default: `pm-web`. |
-| `VITE_API_BASE_PATH` | production | Path the browser calls the API on. Development default: `/api`. |
+| `VITE_OIDC_CLIENT_ID` | production | Public OIDC client id. Development default: `pm-web`.                           |
+| `VITE_API_BASE_PATH`  | production | Path the browser calls the API on. Development default: `/api`.                 |
 
 In development, Vite proxies `/api/*` to the API on `127.0.0.1:3000` (stripping
 `/api`), so no CORS is needed. See `apps/web/.env.example`.
@@ -407,22 +408,22 @@ In development, Vite proxies `/api/*` to the API on `127.0.0.1:3000` (stripping
 
 ### Web app troubleshooting
 
-| Symptom | Likely cause and fix |
-| --- | --- |
-| The web app shows "Application cannot start" | A `VITE_*` value is missing or invalid in a production build. The message names each key; see **Web app** above. |
-| Sign-in fails with "Invalid parameter: redirect_uri" | The page is not on `http://127.0.0.1:5173` or `http://localhost:5173`, the only redirect URIs the dev realm allows. Vite uses a strict port for this reason. |
-| Keycloak shows no `pm-dev` realm | The realm is imported only when Keycloak starts with an empty data volume. Run `docker compose -f infra/docker/docker-compose.yml down -v`, then start Keycloak again. |
+| Symptom                                              | Likely cause and fix                                                                                                                                                   |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The web app shows "Application cannot start"         | A `VITE_*` value is missing or invalid in a production build. The message names each key; see **Web app** above.                                                       |
+| Sign-in fails with "Invalid parameter: redirect_uri" | The page is not on `http://127.0.0.1:5173` or `http://localhost:5173`, the only redirect URIs the dev realm allows. Vite uses a strict port for this reason.           |
+| Keycloak shows no `pm-dev` realm                     | The realm is imported only when Keycloak starts with an empty data volume. Run `docker compose -f infra/docker/docker-compose.yml down -v`, then start Keycloak again. |
 
 ## Troubleshooting
 
-| Symptom | Likely cause and fix |
-| --- | --- |
-| The API exits at start with `Invalid configuration: ...` | An environment variable is missing or invalid. The message names each one; see the table above. |
-| `role "pm_app" does not exist` while migrating | The database was created without the bootstrap script. Run `docker compose -f infra/docker/docker-compose.yml down -v`, then `make dev-up`, or run `01-roles.sql` as the superuser. |
-| `/ready` returns 503 | The API cannot reach Postgres. Run `docker compose -f infra/docker/docker-compose.yml ps`, check `DATABASE_URL`, and look for `Readiness check failed` in the logs: it carries the cause. |
-| Integration tests fail to start (`Could not find a working container runtime`) | Docker is not running or not reachable. Start Docker, or set `DOCKER_HOST`. Unit tests do not need Docker. |
-| Image pull fails with `429 Too Many Requests` | Docker Hub anonymous pull rate limit. Run `docker login`, or retry later. |
-| `Unsupported engine` or version warnings from pnpm | Wrong Node.js. Run `nvm use` (reads `.nvmrc`) and `corepack enable`. |
-| `ERR_PNPM_IGNORED_BUILDS` after adding a dependency | pnpm 12 stops on dependency install scripts that have not been reviewed. Decide in `allowBuilds` in `pnpm-workspace.yaml`. |
-| ESLint reports a type error about a workspace package | Packages are consumed from `dist`. Run `pnpm build` (Turborepo does this for you when you use `pnpm lint`, `pnpm typecheck` or `pnpm test`). |
-| A `pm_*` volume holds stale data after schema changes in dev | `docker compose -f infra/docker/docker-compose.yml down -v`, then `make dev-up` and migrate again. |
+| Symptom                                                                        | Likely cause and fix                                                                                                                                                                      |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The API exits at start with `Invalid configuration: ...`                       | An environment variable is missing or invalid. The message names each one; see the table above.                                                                                           |
+| `role "pm_app" does not exist` while migrating                                 | The database was created without the bootstrap script. Run `docker compose -f infra/docker/docker-compose.yml down -v`, then `make dev-up`, or run `01-roles.sql` as the superuser.       |
+| `/ready` returns 503                                                           | The API cannot reach Postgres. Run `docker compose -f infra/docker/docker-compose.yml ps`, check `DATABASE_URL`, and look for `Readiness check failed` in the logs: it carries the cause. |
+| Integration tests fail to start (`Could not find a working container runtime`) | Docker is not running or not reachable. Start Docker, or set `DOCKER_HOST`. Unit tests do not need Docker.                                                                                |
+| Image pull fails with `429 Too Many Requests`                                  | Docker Hub anonymous pull rate limit. Run `docker login`, or retry later.                                                                                                                 |
+| `Unsupported engine` or version warnings from pnpm                             | Wrong Node.js. Run `nvm use` (reads `.nvmrc`) and `corepack enable`.                                                                                                                      |
+| `ERR_PNPM_IGNORED_BUILDS` after adding a dependency                            | pnpm 12 stops on dependency install scripts that have not been reviewed. Decide in `allowBuilds` in `pnpm-workspace.yaml`.                                                                |
+| ESLint reports a type error about a workspace package                          | Packages are consumed from `dist`. Run `pnpm build` (Turborepo does this for you when you use `pnpm lint`, `pnpm typecheck` or `pnpm test`).                                              |
+| A `pm_*` volume holds stale data after schema changes in dev                   | `docker compose -f infra/docker/docker-compose.yml down -v`, then `make dev-up` and migrate again.                                                                                        |

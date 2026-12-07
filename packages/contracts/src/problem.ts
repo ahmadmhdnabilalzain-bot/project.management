@@ -18,6 +18,12 @@ export const PROBLEM_CODES = {
   notFound: 'NOT_FOUND',
   /** 422: an id in the request body names an object that does not exist or is not visible. */
   referenceInvalid: 'REFERENCE_INVALID',
+  /** 422: `complete` was called before the client's upload reached storage. */
+  uploadNotFound: 'UPLOAD_NOT_FOUND',
+  /** 422: the uploaded object's size or type differs from its declaration; the attachment is rejected. */
+  uploadMismatch: 'UPLOAD_MISMATCH',
+  /** 422: a concurrent request changed the attachment first; re-read it and retry. */
+  attachmentStateChanged: 'ATTACHMENT_STATE_CHANGED',
   methodNotAllowed: 'METHOD_NOT_ALLOWED',
   payloadTooLarge: 'PAYLOAD_TOO_LARGE',
   uriTooLong: 'URI_TOO_LONG',

@@ -14,7 +14,7 @@ describe('AttachmentsModule startup', () => {
     );
   });
 
-  it.each(['demo', 'staging', 'production'])('stays quiet in the %s profile', (profile) => {
+  it.each(['demo', 'production'])('stays quiet in the %s profile', (profile) => {
     const logger = { warn: vi.fn() };
 
     new AttachmentsModule(testConfig({ DEPLOYMENT_PROFILE: profile }), logger).onModuleInit();

@@ -45,7 +45,7 @@ const DEFAULT_ATTACHMENT_CONTENT_TYPES = [
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 ].join(',');
 
-const DEPLOYMENT_PROFILES = ['local', 'demo', 'staging', 'production'] as const;
+const DEPLOYMENT_PROFILES = ['local', 'demo', 'production'] as const;
 
 const baseEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
