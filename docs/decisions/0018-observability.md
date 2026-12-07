@@ -96,7 +96,8 @@ Export is OTLP/HTTP to `OTEL_EXPORTER_OTLP_ENDPOINT`. A sidecar or a node-local 
 - Logs: stdout JSON appears in the Render log explorer with the platform's own labels. SLO checks in the demo are log queries over the request log line (`responseTime`, `res.statusCode`, `requestId`).
 - Platform metrics (CPU, memory and so on): Render can push them to an OpenTelemetry-compatible provider, but only for workspaces on a Pro plan or higher. Whether the demo workspace has one is an owner decision. Without it the demo has no resource metrics.
 - Traces: Render's documentation lists log streaming and metrics streaming only. We found no trace ingestion. If the owner wants demo traces, we run a collector as a Render private service and forward to a backend of the owner's choice. The data is synthetic, so egress is acceptable for the demo only. UNVERIFIED: any first-party Render trace feature.
-- Health checks: Render treats a health check as a routing and restart signal. A failing check stops routing after 15 seconds and restarts the instance after 60 seconds [V14]. So the demo's `healthCheckPath` must be `/startup` (O7), which latches to 200 once startup succeeded. Pointing it at the readiness endpoint would restart every instance in a loop during a database outage and fix nothing.
+- Processes: in the demo the relay may run inside the worker (`worker --with-relay`, accepted only when `DEPLOYMENT_PROFILE=demo`, ADR-0013 D11). That single process reports as `worker`, exports the relay metrics as well, and its `/readyz` includes the relay checks.
+- Health checks: Render treats a health check as a routing and restart signal. A failing check stops routing after 15 seconds and restarts the instance after 60 seconds [V14]. So the demo's `healthCheckPath` must be `/startupz` (O7), which latches to 200 once startup succeeded. Pointing it at the readiness endpoint would restart every instance in a loop during a database outage and fix nothing.
 - Client IP is not written to demo logs (`SECURITY_LOG_CLIENT_IP=false`): the demo's real users are prospects, and the data policy there is "synthetic data only".
 
 **Configuration** (all validated by the config module, fail fast with the key name, no other module reads `process.env`):
@@ -111,7 +112,7 @@ Export is OTLP/HTTP to `OTEL_EXPORTER_OTLP_ENDPOINT`. A sidecar or a node-local 
 | `TELEMETRY_METRIC_INTERVAL_MS` | 5,000 to 300,000 | 30,000 | Export interval. 30 seconds is half the OpenTelemetry default so relay-lag alerts react faster |
 | `SECURITY_LOG_CLIENT_IP` | boolean | `true` in `production`; `false` in `local` and `demo` | Whether security events carry the client address (O6) |
 
-`OTEL_SERVICE_NAME` is not read. The service name comes from the process role (`pm-api`, `pm-relay`, `pm-worker`) so it cannot drift. We pass every option to the SDK explicitly, so stray `OTEL_*` variables set by a platform cannot change behaviour (a test sets conflicting ones and asserts ours win). Resource attributes: `service.name`, `service.version` (`APP_VERSION`), `service.instance.id`, and `deployment.environment.name` set to the deployment profile [V19].
+`OTEL_SERVICE_NAME` is not read. The service name comes from the process role (`api`, `relay`, `worker`, the same values the log field `service` carries, ADR-0013 D9) so it cannot drift. We pass every option to the SDK explicitly, so stray `OTEL_*` variables set by a platform cannot change behaviour (a test sets conflicting ones and asserts ours win). Resource attributes: `service.name`, `service.version` (`APP_VERSION`), `service.instance.id`, and `deployment.environment.name` set to the deployment profile [V19].
 
 ### O4. Sampling
 
@@ -123,7 +124,7 @@ Export is OTLP/HTTP to `OTEL_EXPORTER_OTLP_ENDPOINT`. A sidecar or a node-local 
   - a remote parent that is not sampled is dropped;
   - spans of a consumer whose origin link is sampled are sampled (O9), so both halves of a causal chain exist together.
 - **Tail sampling** is done where we run a collector: keep every trace with an error status and every trace slower than the route class's SLO threshold (1 second as the default), and ratio-sample the rest. The collector's `tail_sampling` processor is beta for traces and stateful, so replicas must be sharded by trace id [V13]. Where a client runs no collector, head sampling alone applies and the logs cover errors.
-- **Probes and noise are not traced:** `/health`, `/ready` and `/startup` are excluded through `ignoreIncomingRequestHook` and `config: { otel: false }` on those routes [V5], [V6]. The pg connection spans are off (`ignoreConnectSpans`), and spans without a parent are not created for database or Valkey calls (`requireParentSpan`), which removes migration and background-loop noise.
+- **Probes and noise are not traced:** `/healthz`, `/readyz` and `/startupz` are excluded through `ignoreIncomingRequestHook` and `config: { otel: false }` on those routes [V5], [V6]. The pg connection spans are off (`ignoreConnectSpans`), and spans without a parent are not created for database or Valkey calls (`requireParentSpan`), which removes migration and background-loop noise.
 - **Defaults:** 10% in production is a starting point sized for the R1 design point (5,000 concurrent users). It is a pilot calibration item, not a measured value (Standards section 1).
 
 ### O5. Cardinality, and the tenant question
@@ -188,49 +189,46 @@ Per-tenant usage figures for capacity or billing come from the database (usage t
 | `messaging.message.id` | S0 | The outbox event id, a random UUID |
 | `pm.route.class` | S0 | `read`, `write`, `search` or `file` |
 | `pm.tenant.bucket` | S0 | One of 16 values from an HMAC of the tenant id. Not reversible without the key |
-| `pm.queue` | S0 | Queue name from a closed set in code |
-| `pm.queue.state` | S0 | `waiting`, `active`, `delayed`, `failed` or `dead` |
 | `pm.telemetry.signal` | S0 | `trace`, `metric` or `log` |
-| `pm.job.name` | S0 | Job name from a closed set in code |
-| `pm.job.attempt` | S0 | Integer |
-| `pm.job.outcome` | S0 | `completed`, `failed` or `retried` |
-| `pm.event.type` | S0 | Event type from the event catalogue (ADR-0013), a closed set |
+| `pm.attempt` | S0 | Delivery attempt, an integer |
+| `pm.consumer` | S0 | Consumer name from the subscription registry (ADR-0013 D4), a closed set in code |
+| `pm.event.type` | S0 | Event type from the catalogue, pattern `x.y.v1` (ADR-0013 D1), a closed set |
 | `pm.error.code` | S0 | Stable error code from the catalogue (Standards section 4) |
 | `pm.email.outcome` | S0 | `accepted`, `transient_failure`, `permanent_failure` or `recipient_rejected` |
 | `pm.db.error.class` | S0 | Two-character SQLSTATE class |
 
-Two keys were considered and are not on the list. `pm.tenant.id` is replaced by the bucket, because the raw id is not needed on a span (O5). `pm.request.id` is not exported: the request id is client-supplied and matches `^[A-Za-z0-9._-]{1,128}$`, so a client can put a value of its choosing in it. Support goes from the request id to the trace through the logs, which carry both `requestId` and `trace_id`. Metric attributes use the same keys and the same rule.
+Two keys were considered and are not on the list. `pm.tenant.id` is replaced by the bucket, because the raw id is not needed on a span (O5). `pm.request.id` is not exported: the request id is client-supplied and matches `^[A-Za-z0-9._-]{1,128}$`, so a client can put a value of its choosing in it. Support goes from the request id to the trace through the logs, which carry both `requestId` and `trace_id`. Metric attributes follow the same rule (S0 only, closed value sets) but have their own declared list in O8. Where ADR-0013 D9 already fixed a metric's labels (`consumer`, `event_type`, `outcome`, `reason`, `queue`, `state`), those names are used exactly as written there.
 
 The semantic conventions say instrumentations "SHOULD" redact the signing query parameters and replace values with `REDACTED` [V7]. `instrumentation-http` implements this with a default list and experimental options [V6]. We do not depend on a SHOULD or an experimental option. Layer 0 removes the query string from the spans entirely, and layer 2 would drop it even if a future version added it back.
 
 ### O7. Health checks
 
-Three endpoints on every process role. They keep the paths the code already serves (`/health`, `/ready`) and add `/startup`. Standards section 5 writes `/healthz` and `/readyz`; the mismatch is listed under "Open questions". None of the endpoints needs authentication, none is routed through the public edge (the ALB or ingress sends only `/api/*` to the API, ADR-0009), and none is traced or access-logged.
+Three endpoints on every process role: `/healthz`, `/readyz` and `/startupz`. The first two are the names in Standards section 5, in the ADR-0012 conformance smoke test and in ADR-0013 D11 (relay and worker). `/startupz` is new. The API serves `/health` and `/ready` today, so slice 5 renames those two routes in `packages/contracts` and the API, with no alias (one obvious path, Standards section 1), and updates `PROBE_PATHS`, the Compose health checks and the docs. None of the endpoints needs authentication, none is routed through the public edge (the ALB or ingress sends only `/api/*` to the API, ADR-0009), and none is traced or access-logged.
 
 | Endpoint | Meaning | Returns 200 when | Returns 503 when | Never does |
 | --- | --- | --- | --- | --- |
-| `GET /health` (liveness) | The process can answer. A failure means a restart will help | The event loop answers and the process is not in a fatal state (for example the relay's polling loop has stopped and could not restart) | A fatal state was recorded | Touch the database, Valkey or any other dependency. A dependency outage must never restart healthy processes |
-| `GET /startup` | Startup has finished. Latched | Config is valid, the database accepts a connection and the schema version equals the expected migration head, Valkey answers and its policy check passed (when Valkey is configured), and (relay) the polling loop has run once. Once 200, it stays 200 until the process exits | Any of those has not yet succeeded | Flip back to 503 after it has succeeded |
-| `GET /ready` (readiness) | This instance can usefully take the work routed to it | Every check below passes | Any check below fails, or the process is draining after SIGTERM | Expose error text, versions or numbers. The body is statuses only |
+| `GET /healthz` (liveness) | The process can answer. A failure means a restart will help | The event loop answers and the process is not in a fatal state (for example the relay's polling loop has stopped and could not restart) | A fatal state was recorded | Touch the database, Valkey or any other dependency. A dependency outage must never restart healthy processes |
+| `GET /startupz` | Startup has finished. Latched | Config is valid, the database accepts a connection and the schema version equals the expected migration head, Valkey answers and its policy check passed (when Valkey is configured; relay and worker refuse to start otherwise, ADR-0013 D12), and (relay) the polling loop has run once. Once 200, it stays 200 until the process exits | Any of those has not yet succeeded | Flip back to 503 after it has succeeded |
+| `GET /readyz` (readiness) | This instance can usefully take the work routed to it | Every check below passes | Any check below fails, or the process is draining after SIGTERM | Expose error text, versions or numbers. The body is statuses only |
 
 **Readiness checks per role:**
 
 | Check | Role | Passes when | Fails when |
 | --- | --- | --- | --- |
 | `database` | api, relay, worker | `SELECT 1` as the runtime role returns within `READINESS_TIMEOUT_MS` (2 seconds, existing) | Timeout or error |
-| `valkey` | api (sessions and rate limits, ADR-0011), relay, worker | `PING` answers within the timeout **and** `INFO memory` reports `maxmemory_policy:noeviction` [V15], [V16] | No answer, or any other eviction policy. BullMQ cannot work correctly if Valkey evicts keys, and an evicted session or job is silent data loss. The policy is re-read at most every 30 seconds |
-| `outbox` | relay only | Oldest unpublished outbox row is younger than 300 seconds, and the polling loop beat within the last 30 seconds | Either condition fails |
-| `outbox` | api | **Reported, never failing**: `ok` below 60 seconds of lag, `degraded` at 60 seconds or more | Never |
+| `valkey` | api (its session store, ADR-0011), relay and worker (the queue instance, ADR-0013). Client production keeps these on separate instances; the demo may share one | `PING` answers within the timeout **and** `INFO memory` reports `maxmemory_policy:noeviction` and a non-zero `maxmemory` [V15], [V16] | No answer, any other eviction policy, or no memory limit. BullMQ cannot work correctly if Valkey evicts keys, and an evicted session or job is silent data loss. The policy is re-read every 5 minutes, the interval ADR-0013 D12 sets |
+| `outbox` | relay only (and a worker running `--with-relay`) | The oldest unpublished, not quarantined `outbox_event` row is younger than 300 seconds, and the polling loop beat within the last 30 seconds | Either condition fails. ADR-0013 D11 has the relay's readiness check only the database and Valkey, so this adds a lag condition to it |
+| `outbox` | api | **Reported, never failing**: `ok` below 30 seconds of lag, `degraded` at 30 seconds or more (ADR-0013 D9's warn threshold) | Never |
 
-**Why relay lag fails the relay's readiness but not the API's.** Readiness answers "should the load balancer send traffic here". Taking API replicas out of rotation does not repair a stuck relay. Every API replica would report the same lag, so all of them would go unready together, and a background-delivery problem would become a full outage with users locked out, while the API can still commit its business writes and outbox rows safely. The API therefore reports `outbox: degraded` in its body and pages through alert A-07, and the relay and worker, whose job is the pipeline, fail their own readiness. This differs from the task brief, which listed relay lag among the readiness conditions. It is flagged in "Open questions" with the one-line change if the leader wants the API to fail too.
+**Why relay lag fails the relay's readiness but not the API's.** Readiness answers "should the load balancer send traffic here". Taking API replicas out of rotation does not repair a stuck relay. Every API replica would report the same lag, so all of them would go unready together, and a background-delivery problem would become a full outage with users locked out, while the API can still commit its business writes and outbox rows safely. The API therefore reports `outbox: degraded` in its body and pages through alert A-07, and the relay and worker, whose job is the pipeline, fail their own readiness. This deliberately narrows the idea that readiness fails on relay lag. It is flagged in "Open questions" with the one-line change if the leader wants the API to fail too.
 
 **Behaviour:**
 
 - Results are cached for 5 seconds (30 for the Valkey policy) and computed under a single in-flight lock, so a probe stampede or a public probe cannot become a database load source. This matters on Render, where the service is reachable from the internet.
-- On SIGTERM the process flips `/ready` to 503 at once (draining) while `/health` stays 200, finishes in-flight requests, flushes telemetry for at most 5 seconds, then exits. A failed flush never blocks exit.
+- On SIGTERM the process flips `/readyz` to 503 at once (draining) while `/healthz` stays 200, finishes in-flight requests, flushes telemetry for at most 5 seconds, then exits. A failed flush never blocks exit.
 - The response body extends the existing contract additively: `checks` gains `valkey` and `outbox`, and the status enum gains `degraded`.
-- **Kubernetes and OpenShift defaults** (tuned in the Helm chart): `startupProbe` on `/startup` every 2 seconds, up to 60 failures; `livenessProbe` on `/health` every 10 seconds, timeout 2 seconds, 3 failures; `readinessProbe` on `/ready` every 5 seconds, timeout 2 seconds, 2 failures.
-- **Render:** `healthCheckPath: /startup`, for the reasons in O3 [V14].
+- **Kubernetes and OpenShift defaults** (tuned in the Helm chart): `startupProbe` on `/startupz` every 2 seconds, up to 60 failures; `livenessProbe` on `/healthz` every 10 seconds, timeout 2 seconds, 3 failures; `readinessProbe` on `/readyz` every 5 seconds, timeout 2 seconds, 2 failures.
+- **Render:** `healthCheckPath: /startupz`, for the reasons in O3 [V14].
 - **Synthetic availability check** (for the 99.9% SLO) is made from outside the cluster against a path that crosses the real edge (TLS, ingress, BFF). A dedicated unauthenticated `GET /api/v1/status` that does a cheap database round trip is proposed; it needs a contract entry and is listed under follow-ups.
 
 ### O8. Metrics, SLOs and alerts
@@ -241,11 +239,12 @@ Three endpoints on every process role. They keep the paths the code already serv
 | --- | --- | --- | --- |
 | `http.server.request.duration` | histogram, `s`. Buckets 0.005, 0.01, 0.025, 0.05, 0.1, 0.2, **0.3**, 0.4, **0.6**, **0.8**, 1, 1.5, 2.5, 5, 10 | `http.request.method`, `http.route`, `http.response.status_code`, `pm.route.class` (`read`, `write`, `search`, `file`) | instrumentation-http plus a Fastify hook that sets the route and class. Buckets sit on the spec thresholds (300, 600 and 800 ms) so the SLI "share of requests at or under the threshold" is exact, not interpolated |
 | `db.client.operation.duration` | histogram, `s` | `db.system.name`, `db.operation.name`, `db.collection.name` | instrumentation-pg |
-| `pm.job.duration` | histogram, `s` | `pm.queue`, `pm.job.name`, `pm.job.outcome` (`completed`, `failed`, `retried`) | worker wrapper |
-| `pm.job.wait` | histogram, `s`. Time from due to start | `pm.queue` | worker wrapper |
-| `pm.outbox.publish.delay` | histogram, `s`. Publish time minus commit time | none | relay |
+| `events_consumer_duration_seconds` | histogram | `consumer` | ADR-0013 D9 (consumer wrapper) |
+| `events_publish_latency_seconds` | histogram | none | ADR-0013 D9: `occurred_at` to handler start |
 | `pm.email.send.duration` and `pm.email.send.count` | histogram `s`, counter | `pm.email.outcome` (`accepted`, `transient_failure`, `permanent_failure`, `recipient_rejected`) | email adapter |
 | `pm.notification.delivery.duration` | histogram, `s`. Event time to in-app notification written | none | notifications module |
+
+Event-pipeline metrics (relay lag, queue depth, dead letters, quarantine, Valkey memory, consumer failures and outcomes) are **defined by ADR-0013 D9 and used here unchanged**, under the names it gives. This ADR adds the attribute allow-list and the SLOs on top of them. The `pm.*` metrics below cover everything outside the event pipeline.
 
 #### USE metrics (every resource)
 
@@ -255,9 +254,9 @@ Three endpoints on every process role. They keep the paths the code already serv
 | CPU and memory of the container | Platform metrics (Render metrics stream on a Pro plan, Kubernetes `kubelet` metrics, the client's cloud) | CPU throttling, OOM kills | restarts |
 | Database connection pool | `pg` pool in-use over max (instrumentation-pg pool metrics; exact names confirmed in slice 4) | waiting clients | connect errors and timeouts |
 | PostgreSQL | Provider metrics: connections, CPU, storage | replication lag, lock waits | `pm.db.errors{pm.db.error.class}` |
-| Valkey | `pm.valkey.memory.used_ratio` (from `INFO`) | blocked clients | `evicted_keys` must stay 0, `pm.valkey.policy_ok` |
-| Queues | `pm.queue.depth{pm.queue,state}` | `pm.job.wait`, oldest waiting age | failed and dead-letter depth |
-| Outbox | `pm.outbox.unpublished` | `pm.outbox.lag.age` (age of oldest unpublished row) | publish failures |
+| Valkey | `events_valkey_memory_ratio` (ADR-0013 D9) | blocked clients | `evicted_keys` must stay 0 (`pm.valkey.evicted_keys`) |
+| Queues | `bullmq_job_count{queue,state}` | `events_queue_oldest_waiting_age_seconds` | failed and dead-letter count per queue |
+| Outbox | `events_outbox_unpublished_total` | `events_relay_oldest_unpublished_age_seconds` | `events_outbox_quarantined_total`, `events_relay_last_success_timestamp_seconds` |
 | Telemetry pipeline | n/a | `pm.telemetry.queue_full` | `pm.telemetry.export_failures`, `pm.telemetry.attributes_dropped` |
 
 #### Declared attribute list of every metric
@@ -268,16 +267,18 @@ An instrument is created only through the typed factory with the attributes belo
 | --- | --- | --- |
 | `http.server.request.duration` | `http.request.method`, `http.route`, `http.response.status_code`, `pm.route.class` | 5,000 (limit set explicitly, O5) |
 | `db.client.operation.duration` | `db.system.name`, `db.operation.name`, `db.collection.name` | about 500 |
-| `pm.job.duration` | `pm.queue`, `pm.job.name`, `pm.job.outcome` | queues times jobs times 3 |
-| `pm.job.wait` | `pm.queue` | number of queues |
-| `pm.queue.depth` | `pm.queue`, `pm.queue.state` | queues times 5 |
-| `pm.outbox.publish.delay`, `pm.outbox.unpublished`, `pm.outbox.lag.age` | none | 1 |
+| `events_consumer_duration_seconds`, `events_queue_oldest_waiting_age_seconds` | `consumer` | number of consumers |
+| `events_publish_latency_seconds`, `events_outbox_unpublished_total`, `events_outbox_quarantined_total`, `events_relay_oldest_unpublished_age_seconds`, `events_relay_last_success_timestamp_seconds` | none | 1 each |
+| `events_relay_paused` | `reason` (`memory`, `queue_depth`) | 2 |
+| `bullmq_job_count` | `queue`, `state` | consumers times 4 |
+| `events_consumer_outcomes_total` | `consumer`, `outcome` | consumers times 4 |
+| `events_consumer_failures_total` | `consumer`, `event_type`, `reason` | the product of the three, which ADR-0013 D9 leaves unbounded. Slice 4's budget test checks it, and the limit is set to 5,000 for this instrument |
 | `pm.email.send.duration`, `pm.email.send.count` | `pm.email.outcome` | 4 |
 | `pm.notification.delivery.duration` | none | 1 |
 | `pm.tenant.requests`, `pm.tenant.rate_limited` | `pm.tenant.bucket` | 16 |
 | `pm.rate_limit.rejections` | `pm.route.class` | 4 |
 | `pm.auth.failures` | none | 1 |
-| `pm.valkey.memory.used_ratio`, `pm.valkey.policy_ok`, `pm.valkey.evicted_keys` | none | 1 each |
+| `events_valkey_memory_ratio`, `pm.valkey.evicted_keys` | none | 1 each |
 | `pm.db.errors` | `pm.db.error.class` | SQLSTATE classes in use, about 20 |
 | `pm.process.fatal` | none | 1 |
 | `pm.telemetry.attributes_dropped`, `pm.telemetry.export_failures`, `pm.telemetry.queue_full` | `pm.telemetry.signal` | 3 |
@@ -294,12 +295,11 @@ The latency and availability targets are the spec 01 non-functional requirements
 | SLO-3 | Read latency: share of `read` requests (excluding file transfer) completed in 300 ms or less | at least 95% (p95 at or under 300 ms) | 5% |
 | SLO-4 | Write latency: `write` requests in 600 ms or less | at least 95% | 5% |
 | SLO-5 | Search latency: `search` requests in 800 ms or less | at least 95% | 5% |
-| SLO-6 | Relay lag: outbox rows published within 5 seconds of commit | at least 99% (p95 at or under 1 second as a working target) | 1% |
+| SLO-6 | Event latency: events reaching their consumer's handler within 5 seconds of occurring (`events_publish_latency_seconds`) | at least 99% (p95 at or under 1 second as a working target) | 1% |
 | SLO-7 | Notification delivery: event to in-app notification | p95 under 5 seconds (spec 01) | 5% |
 | SLO-8 | Email delivery: emails accepted by the SMTP provider within 60 seconds of being queued, excluding recipient-rejected addresses | at least 99% | 1% |
 | SLO-9 | Email failure: permanent failures not caused by the recipient address | at most 1% | 1% |
 | SLO-10 | File pipeline: upload to Ready for a 10 MB PDF | p95 under 60 seconds (spec 01), measured once the attachments pipeline lands | 5% |
-| SLO-11 | Job freshness: jobs started within 30 seconds of becoming due | at least 99% | 1% |
 
 Email "delivery" in SLO-8 means acceptance by the provider, which is all the application can observe. Inbox delivery and bounces need the provider's event feed and are a follow-up (UNVERIFIED for each client's SMTP provider).
 
@@ -314,10 +314,10 @@ Alerts use multiple-window burn rates [V17]: a page at a burn rate of 14.4 over 
 | A-03 | SLO-1 burn rate over 1 for 3 days and 6 hours | Ticket | same |
 | A-04 | Share of requests slower than the class threshold: over 15% for 15 minutes (page), over 5% for 1 hour (ticket), per class | Page, ticket | `docs/runbooks/api-latency.md` |
 | A-05 | Readiness failing on any instance for 2 minutes, or on all instances at once | Page | `docs/runbooks/readiness-failing.md` |
-| A-06 | Valkey policy not `noeviction`, or `evicted_keys` rate above 0 | Page | `docs/runbooks/valkey-eviction.md` |
-| A-07 | Outbox oldest unpublished age over 60 seconds for 5 minutes | Page | `docs/runbooks/outbox-lag.md` |
-| A-08 | Dead-letter depth above 0 for 15 minutes, or failed-job ratio over 5% for 15 minutes | Ticket | `docs/runbooks/jobs-failing.md` |
-| A-09 | `pm.job.wait` p95 over 30 seconds for 10 minutes | Ticket | `docs/runbooks/jobs-failing.md` |
+| A-06 | Valkey policy not `noeviction`, `maxmemory` zero (also fails readiness, ADR-0013 D12), or `evicted_keys` rate above 0 | Page | `docs/runbooks/valkey-eviction.md` |
+| A-07 | Relay lag: `events_relay_oldest_unpublished_age_seconds` over 30 seconds for 5 minutes (ticket), over 120 seconds for 5 minutes (page). Thresholds from ADR-0013 D9 | Ticket, page | `docs/runbooks/outbox-lag.md` |
+| A-08 | Dead letters, quarantine, consumer failure rate (over 5% for 10 minutes) and queue wait (oldest waiting over 5 minutes, page at 30 minutes). Defined and owned by ADR-0013 D9, listed here so one table shows every alert | Ticket, page | `docs/runbooks/jobs-failing.md` |
+| A-09 | Valkey memory ratio over 70% (ticket) or 85% (page), ADR-0013 D9. The session store alerts at 70% (ADR-0011) | Ticket, page | `docs/runbooks/valkey-memory.md` |
 | A-10 | Email permanent-failure ratio over 1% for 1 hour (at least 20 sends); or no accepted email for 10 minutes while sends were attempted | Ticket; page | `docs/runbooks/email-delivery.md` |
 | A-11 | DB pool waiting clients above 0 for 5 minutes, or in-use over 90% for 10 minutes | Ticket | `docs/runbooks/db-pool-saturation.md` |
 | A-12 | Event-loop utilisation over 0.9 for 10 minutes | Ticket | `docs/runbooks/event-loop-saturation.md` |
@@ -332,9 +332,9 @@ One request is followed by three ids that a person can hold: the **request id** 
 - **Request to logs.** `requestId` on every line (done). The PinoInstrumentation adds `trace_id`, `span_id` and `trace_flags`, the OpenTelemetry names for log and trace correlation [V10]. These three keep the specification's snake_case names so any log backend correlates without configuration, while our business fields stay camelCase. The field catalogue records this on purpose.
 - **Request to trace.** Support starts from the request id a user quotes, finds the log line (which carries `requestId` and `trace_id`), and opens the trace by `trace_id`. The request id is not a span attribute (O6 allow-list note). Problem Details keep `requestId` only; trace ids are not given to clients.
 - **Inbound trace context.** Only W3C Trace Context is propagated. An outside caller's `traceparent` is accepted for parentage but never for the sampling decision (O4).
-- **Into the outbox.** When a handler writes an outbox row inside its transaction, it stores the current span context as a `traceparent` string in the envelope, next to `requestId` (ADR-0013 and threat T-16 define the envelope: `{ tenantId, projectId, actor, requestId, schemaVersion }`). `traceparent` is optional and is parsed by the same Zod schema, with the strict pattern `^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$`. A malformed value fails parsing like any other bad field. This is an additive envelope change owned by ADR-0013's implementation and needs its `schemaVersion` bump.
-- **Relay and worker.** The relay starts a `messaging` publish span **linked** to the stored context, copies `traceparent` and `requestId` into the BullMQ job, and the worker starts a `process` span, again **linked, not parented** to the origin. A link keeps each trace bounded: a retry hours later or an SLA timer days later would otherwise stretch one trace over days. Backends that support links show the chain. A custom sampler samples any span with a sampled link (the sampler receives the links, per the SDK specification).
-- **Logs in consumers.** The consumer's logger context takes `requestId` from the envelope, plus `eventId`, `jobId` and `attempt`. One search on the user's request id therefore finds the request lines and every job line it caused. The messaging semantic conventions are still in Development [V2], so these spans use `messaging.*` keys only for system, operation and message id, and everything else is `pm.*`.
+- **Into the outbox.** ADR-0013 D1 already stores `traceparent` and `tracestate` on `outbox_event`, next to `correlation_id` (the request id), so no envelope change is needed. The producer helper writes the active span's `traceparent`. We never set `tracestate` (it carries vendor state, and we add none), and `traceparent` is parsed with the strict pattern `^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$` at the producer and again where the envelope is parsed (ADR-0013 D3). A malformed value fails parsing like any other bad field.
+- **Relay and worker.** ADR-0013 D9 has the consumer span take the stored context as its remote parent, plus a link to the relay's publish span, so one trace shows the request, the insert, the publish and the handling. This ADR keeps that for the normal case and **narrows it**: the stored context is the parent only when the attempt is 1 and the handler starts within 300 seconds of `occurred_at`. Otherwise the consumer starts a new trace with a **link** to the stored context and to the publish span. Without this rule a retry hours later, or an SLA timer days later, would stretch one trace over days and be unreadable. Backends that support links show the chain. A custom sampler samples any span with a sampled link or sampled parent (the sampler receives the links, per the SDK specification). This changes the wording of ADR-0013 D9 and is flagged in "Open questions".
+- **Logs in consumers.** Log fields follow ADR-0013 D9: `service` (`relay` or `worker`), `consumer`, `eventId`, `eventType`, `tenantId`, `correlationId`, `attempt`, `durationMs` and `code`, and the wrapper sets `requestId` to the envelope's `correlationId`. One search on the user's request id therefore finds the request lines and every job line it caused. The messaging semantic conventions are still in Development [V2], so these spans use `messaging.*` keys only for system, operation and message id, and everything else is `pm.*`.
 - **Responses.** `X-Request-Id` on every response (done) and `requestId` in Problem Details (done).
 
 ### O10. Support access, retention and residency
@@ -418,7 +418,7 @@ STRIDE-style rows for what this ADR adds. They extend T-29 and T-27 and are numb
   - Demo has no traces and no resource metrics unless the owner pays for a Render Pro plan and a backend.
 - **Follow-ups:**
   - Implementation slices and tests below.
-  - ADR-0013 implementation: add the optional `traceparent` field and bump `schemaVersion`.
+  - ADR-0013 implementation: the relay and worker emit the D9 metrics through the attribute allow-list (O8), and the consumer span follows the parent-or-link rule (O9).
   - Contracts: add `startupRoute`, extend `ReadinessResponse`, add `GET /api/v1/status`.
   - Threat model: adopt OB-1 to OB-8 and add the telemetry canary row to ST-16.
   - Standards section 5: align the probe names (see open questions).
@@ -443,8 +443,8 @@ Slices are small, independent PRs (Standards section 12: aim for under 400 chang
 | 2 | Config schema for `TELEMETRY_*` and `OTEL_*` (production requires `TELEMETRY_MODE`), `platform/telemetry/register.ts` loaded with `--import`, resource, sampler, bounded processors, graceful flush, no-op `local`, startup self-check, `@fastify/otel` attach spike. Uses the 3.x API shapes found in the spike (V21) | 1 |
 | 3 | Span scrubbing exporter, metric views and typed instrument factories, instrumentation list with safe options, canary and property tests (the security core) | 1, 2 |
 | 4 | RED metrics: HTTP histogram with SLO buckets and `pm.route.class`, route registry hook, pg pool metrics, runtime metrics, cardinality limits and budget test, the declared-attribute table as code, pino correlation fields | 3 |
-| 5 | Health: `/startup`, cached readiness with draining and shutdown flush, contract additions, probe exclusion from logs, traces and metrics. Valkey check and outbox check follow as 5b and 5c when those dependencies exist | 2 |
-| 6 | Envelope `traceparent`, relay and worker spans with links, link-aware sampler, consumer log context. Evaluate `bullmq-otel` | ADR-0013 implementation |
+| 5 | Health: rename the two existing routes to `/healthz` and `/readyz` (contracts, API, `PROBE_PATHS`, Compose health checks, docs), add `/startupz`, cached readiness with draining and shutdown flush, contract additions, probe exclusion from logs, traces and metrics. Valkey check and outbox check follow as 5b and 5c when those dependencies exist | 2 |
+| 6 | Relay and worker spans with the parent-or-link rule, link-aware sampler, consumer log context. Evaluate `bullmq-otel` | ADR-0013 implementation |
 | 7 | Deployment assets: reference collector configuration (redaction, tail sampling, OTLP out), Compose observability profile, Helm values and probes, Render demo settings and log queries | 2, ADR-0012 deployment |
 | 8 | SLO and alert rule files, one runbook per alert, CI check that every alert has a runbook | 4, 5, 6 |
 | 9 | CI gates: canary end-to-end job, cardinality budget, metric-name contract test (dashboards and alerts against emitted names) | 3, 4, 8 |
@@ -458,11 +458,11 @@ Every test below is a test of behaviour, and the security tests fail when the co
 | T1 | **Canary.** Seed distinct recognisable values for every S3 and S4 field name, a presigned URL, a bearer token, a session cookie, a request body and a unique-violation database error. Send them in the body, query string, headers and path through the running app with in-memory span, metric and log exporters. Serialise everything exported and assert that no canary substring appears anywhere, including span events, links, status messages and resource attributes (ST-16, v5.0.0-16.2.5) | e2e |
 | T2 | **A span never carries a redacted field.** Property test (fast-check): for arbitrary attribute maps, the scrubbing exporter's output keys are a subset of the allow-list, no key passes `isSensitiveKey`, and no value matches a presigned-URL parameter | unit |
 | T3 | **Allow-list is deny by default and S0 only.** A span with an unknown key (including an unlisted `pm.*` key) exports without it and increments `pm.telemetry.attributes_dropped`. Every allow-list entry has a data class and it is `S0`. Removing the filter makes the test fail | unit |
-| T13 | **Span names.** Pass unchanged: `GET /v1/projects/{projectId}`, `GET /v1/projects/:projectId`, `GET /v1/files/*`, `PATCH /v1/projects/{projectId}/wbs/{nodeId}/tasks/{taskId}`, `GET /health`. **Negative cases, all become `{METHOD} unmatched`:** `GET /v1/projects/0b6f1c2e-8d4a-4f3b-9c1e-2a7d5e6f7a81/workflow/steps/3f2504e0-4f89-11d3-9a0c-0305e82c3301/decisions`, `GET /v1/projects/42/files/report.pdf`, a path with `@`, `?` or `=`, and a hex id that starts with a letter. A request whose route is not in the registry never produces a name from its path | unit |
+| T13 | **Span names.** Pass unchanged: `GET /v1/projects/{projectId}`, `GET /v1/projects/:projectId`, `GET /v1/files/*`, `PATCH /v1/projects/{projectId}/wbs/{nodeId}/tasks/{taskId}`, `GET /healthz`. **Negative cases, all become `{METHOD} unmatched`:** `GET /v1/projects/0b6f1c2e-8d4a-4f3b-9c1e-2a7d5e6f7a81/workflow/steps/3f2504e0-4f89-11d3-9a0c-0305e82c3301/decisions`, `GET /v1/projects/42/files/report.pdf`, a path with `@`, `?` or `=`, and a hex id that starts with a letter. A request whose route is not in the registry never produces a name from its path | unit |
 | T4 | **Cardinality.** 10,000 requests with random paths, methods and user agents keep each instrument under its limit and every label value inside its declared set. Unknown methods become `_OTHER`, unknown routes `unmatched` | integration |
 | T5 | **Sampler.** A remote parent flagged sampled is not honoured when the ratio is 0; a sampled link makes the consumer span sampled; baggage is not propagated | unit |
-| T6 | **Health.** Database down: `/ready` 503 with `database: down`, `/health` 200. Valkey policy `allkeys-lru`: 503 with `valkey: down`. Relay lag 301 seconds: relay `/ready` 503, API `/ready` 200 with `outbox: degraded`. `/startup` latches 200. The body never contains error text. Probes are not logged or traced. Results are cached for 5 seconds. Draining flips `/ready` first | integration (Testcontainers) |
-| T7 | **Correlation.** A request with `x-request-id` produces log lines with the same `requestId`, `trace_id` and `span_id`, and no exported span carries the request id. The outbox row stores `traceparent`. The consumer span has a link to the origin. Consumer log lines carry the origin `requestId`. A malformed `traceparent` fails envelope parsing and goes to the dead-letter path | integration |
+| T6 | **Health.** Database down: `/readyz` 503 with `database: down`, `/healthz` 200. Valkey policy `allkeys-lru`, or `maxmemory` 0: 503 with `valkey: down` after the 5-minute re-read (fake clock). Relay lag 301 seconds: relay `/readyz` 503, API `/readyz` 200 with `outbox: degraded`. `/startupz` latches 200. The body never contains error text. Probes are not logged or traced. Results are cached for 5 seconds. Draining flips `/readyz` first | integration (Testcontainers) |
+| T7 | **Correlation.** A request with `x-request-id` produces log lines with the same `requestId`, `trace_id` and `span_id`, and no exported span carries the request id. The outbox row stores `traceparent`. A first-attempt consumer span starting within 300 seconds is a child of the stored context, with a link to the publish span; a second attempt, or a start after 300 seconds, is a new trace with a link. Consumer log lines carry the origin `requestId`. A malformed `traceparent` fails envelope parsing and goes to the dead-letter path | integration |
 | T8 | **No-op local.** With `TELEMETRY_MODE=off` the tracer returns non-recording spans, no connection to the OTLP port is attempted, and the app boots | unit |
 | T9 | **Shutdown.** On SIGTERM the process exits within 5 seconds of flushing even when the collector is unreachable | integration |
 | T10 | **Config.** Production without `TELEMETRY_MODE` fails naming the key. An `http://` non-local endpoint fails in production. Conflicting `OTEL_*` variables are ignored | unit |
@@ -472,13 +472,14 @@ Every test below is a test of behaviour, and the security tests fail when the co
 ## Open questions for the leader
 
 1. **Relay lag and API readiness (deviation from the brief).** O7 makes relay lag fail the relay's and worker's readiness and only report `degraded` on the API. To make the API fail too, change the API's `outbox` check to fail at 300 seconds. The cost is a possible full outage from a background fault.
-2. **Probe path names.** The code serves `/health` and `/ready`; Standards section 5 names `/healthz` and `/readyz`. This ADR keeps the served paths and adds `/startup`. Renaming is cheap now and costly after clients depend on it. Either rename the code or loosen the Standards wording to "for example".
+2. **Probe path names (please confirm).** Standards section 5, ADR-0012 and ADR-0013 all name `/healthz` and `/readyz`, while the API serves `/health` and `/ready`. This ADR adopts the former and renames the two routes in slice 5, with no alias. Renaming now is cheap; after clients depend on the paths it is not.
 3. **S2 label.** The ruling calls client IP "personal data (S2)"; spec 01 section 3.5 gives personal data class S3 and S2 to commercial data. No rule here depends on the difference, but the glossary and threat model should use one label.
 4. **Client IP scope.** O6 limits the IP to security events. If the leader wants it on every request log line (for example for abuse analysis), the cost is wider exposure for 30 days or more; say so and the slice changes one field.
 5. **Demo observability budget.** Render metrics streaming needs a Pro plan or higher [V14], and demo traces need a backend. Owner decision on cost, or accept logs only for the demo.
-6. **SLO numbers and error budget policy.** SLO-6 to SLO-11 are new proposals, and the budget policy (freeze on exhaustion) needs the leader's agreement.
+6. **SLO numbers and error budget policy.** SLO-6 to SLO-10 are new proposals, and the budget policy (freeze on exhaustion) needs the leader's agreement.
 7. **Valkey policy on managed services.** A provider that hides `INFO memory` would fail readiness. Decide whether a client may sign off an exception.
-8. **Who operates client telemetry stacks** depends on owner question g. This ADR works either way, but alert routing and on-call differ.
+8. **Three places this ADR differs from or adds to ADR-0013 (both Proposed).** (a) The consumer span is the producer's child only for a first attempt within 300 seconds, otherwise a linked new trace (O9). (b) Relay readiness also fails on relay lag of 300 seconds (O7); D11 checks the database and Valkey only. (c) D9 labels (`consumer`, `event_type`, `outcome`, `reason`) are unprefixed, and `events_consumer_failures_total` has no cardinality bound. Either change D9 and D11, or this ADR yields.
+9. **Who operates client telemetry stacks** depends on owner question g. This ADR works either way, but alert routing and on-call differ.
 
 ## Verification log
 
@@ -527,4 +528,4 @@ External facts checked on 2026-12-07 against official sources. Anything not conf
 - Collector Prometheus-format export for clients that only run Prometheus (slice 7).
 - Legal retention periods for logs under UAE government rules (`docs/security/government-compliance.md` lists none we could verify).
 - Each client SMTP provider's bounce and complaint feed.
-- ADR-0012 and ADR-0013 are not on `main` yet, so statements about them (profiles, outbox envelope, process roles) follow the leader's summaries and must be re-checked when those ADRs merge.
+- ADR-0012 and ADR-0013 (both Proposed on `main`) were read and this ADR was aligned to them: profiles, process roles and `--with-relay`, the `outbox_event` columns, the D9 metric names and alert thresholds, `/healthz` and `/readyz`, and the D12 Valkey policy check. Re-check if either changes.
