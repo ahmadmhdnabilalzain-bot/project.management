@@ -107,11 +107,13 @@ The rules that keep the line sharp:
 | `client_decision_updates` | GRT child, append-only | Same, plus a trigger that refuses `UPDATE`, `DELETE` and `TRUNCATE` for every role | The history: submissions, re-dates, returns, decisions, overdue marks |
 | `client_decision_settings` | **TEN** (project scoped) | Tenant and project equal the session variables. Written by a tenant or project administrator, read by the policy service and the module | Per-project defaults (section 2.5) |
 
+**Role binding.** The permissive project policy and the restrictive class policies are explicitly `TO pm_app`, and the participant comes from `app.participant_id`. The only other role with a policy is `pm_decisions_job` (section 4.1a), with its own tenant-and-project-only policy.
+
 There is **no WSH table and no CON table in this design**, so no policy has an `OR` and no WSH row refers to a GRT row. The only foreign keys are GRT to GRT inside this family and composite keys to platform tables (organisations, participants, WBS and LBS nodes). Every id that points to another module's record (RFI, submittal, minutes item, variation, deviation, blocker, sample) is a plain `uuid`, validated through the owner's port at write time (the pattern of the variations design for `instruction_id`).
 
 **Readers that need two classes.** The assistant, search hydration and the dashboards read through the owning module's port, never through a join across classes. A `security_invoker` `UNION ALL` view is needed only where two tables of one family exist, and none does here.
 
-**Fitness tests** (registered in the Amendment 4 fitness registry): (1) every table above is registered with its class; (2) no table in the family has a column that matches `*_minor`, `currency` or `*_amount`; (3) no column of this family stores the id of a CON record, and the `linked_kind` allow-list (section 2.6) contains no type that the registry classes as CON; (4) every policy has `FORCE ROW LEVEL SECURITY` and no `OR`; (5) `client_decision_updates` refuses `UPDATE`, `DELETE` and `TRUNCATE` for `pm_app`, `pm_migrator` and a superuser in replica mode.
+**Fitness tests** (registered in the Amendment 4 fitness registry): (1) every table above is registered with its class; (2) no table in the family has a column that matches `*_minor`, `currency` or `*_amount`; (3) no column of this family stores the id of a CON record, and the `linked_kind` allow-list (section 2.6) contains no type that the registry classes as CON; (4) every policy has `FORCE ROW LEVEL SECURITY` and no `OR`; (5) the role `pm_decisions_job`, its policy and its column grant are registered, and the registry test fails if the grant is widened beyond the derived columns; (6) `client_decision_updates` refuses `UPDATE`, `DELETE` and `TRUNCATE` for `pm_app`, `pm_migrator` and a superuser in replica mode.
 
 ### 2.3 `client_decisions`
 
@@ -314,7 +316,7 @@ Registered at boot (ADR-0014 D1). Facts are ids, enums and flags only: `category
 
 - **Why the engine is used.** The engine already gives assignees, delegation and out-of-office, reminders, escalation, the work-item projection, the notification decisions and an optional signature. A second clock would duplicate a legal-evidence mechanism.
 - **Signature.** When `signature_required` is true, the `decide` step declares `signatureRequired` (PR #72) and the engine route takes a `signatureEventId`. The default is off.
-- **State handler.** The module registers a `RecordStateHandler`, called inside the engine transaction. `onUnassignable` (ADR-0014 ER-6) appends an `unassignable` update and notifies the requester (type `02.decision.unassignable`, class `deadline`) and the engine routes the ball to the addressed organisation's tenant admin, so the step never stalls unseen. It raises no blocker by itself, because the breach path of section 4 still applies at the due time. `onStepOpened` clears `overdue_since`. `onStepDecided` writes the selection, the note and `decided_late_working_days`. `onReturned` sets `returned`. `onClosed` sets `decided`. It never calls the engine write API and never calls another module's write API. It publishes events through the outbox.
+- **State handler.** The module registers a `RecordStateHandler`, called inside the engine transaction. `onUnassignable` (ADR-0014 ER-6) routes to the **holders of the named permission** `client_decision:approve` in the addressed organisation's tenant administration (never to a hard-coded role), appends an `unassignable` update and notifies the requester (type `02.decision.unassignable`, class `deadline`) and the engine routes the ball to the addressed organisation's tenant admin, so the step never stalls unseen. It raises no blocker by itself, because the breach path of section 4 still applies at the due time. `onStepOpened` clears `overdue_since`. `onStepDecided` writes the selection, the note and `decided_late_working_days`. `onReturned` sets `returned`. `onClosed` sets `decided`. It never calls the engine write API and never calls another module's write API. It publishes events through the outbox.
 - **Resubmission and the clock.** A resubmission starts a new cycle, and the engine step is due at `max(due_on, step open time + min_response_working_days)`. The decision **record** keeps `due_on`, so a decision resubmitted after the need date shows as late (its blocker `needed_by` is in the past) while the owner side still gets a fair minimum to answer before the engine marks the step overdue.
 - **The decision itself** goes through the engine route `POST /v1/projects/{projectId}/workflow/steps/{stepId}/decisions` (body `outcome`, `comment`, `formData`, `signatureEventId`, headers `Idempotency-Key` and `If-Match`). This module adds no duplicate endpoint. `formData` carries `selectedOptionNo` for a `choice` (the template's Zod `formSchema` requires it for `approved`). A selected option whose register row is not `current` is `422 DECISION_SAMPLE_NOT_CURRENT`, raised by the template's guard hook.
 - **Money guard on the owner's text.** The engine route runs `MoneyGuard.check` on the `comment` and on text `formData` of an instance with no `commercial` block, naming the field in `params.field` (request ER-CD2, section 12). The module has no handler re-check.
@@ -344,7 +346,16 @@ A decided decision is immutable. A change of mind is a new decision:
 
 ### 4.1 Detecting overdue
 
-The engine step breach is the **single source of overdue**. When the `decide` step passes its due time the engine emits `workflow.sla_breached.v1` (E-02). A consumer of this module (idempotent through the ADR-0013 inbox, in `withTenant`) handles it. There is no second timer, no cross-tenant sweep and no new database role in this design.
+The engine step breach is the **single source of overdue**. When the `decide` step passes its due time the engine emits `workflow.sla_breached.v1` (E-02). A consumer of this module (idempotent through the ADR-0013 inbox, in `withTenant`) handles it. There is no second timer and no cross-tenant sweep. The grant-only policy hides decisions from a consumer that has no party binding, so this design **registers one job role** (section 4.1a).
+
+### 4.1a The job role `pm_decisions_job` (R10 pattern)
+
+The breach consumer and the re-derivation consumer (section 2.4) run in `withTenant` with **no party binding**. Under the grant-only policy they would see zero rows, update nothing and fail silently. Both therefore `SET LOCAL ROLE pm_decisions_job` inside their transaction:
+
+- `pm_decisions_job` is `NOLOGIN` and `NOBYPASSRLS`. It has a policy `FOR SELECT, UPDATE TO pm_decisions_job` on `client_decisions` with **only the tenant and project predicates** from the `app.tenant_id` and `app.project_id` settings, and no grant or participant predicate.
+- Its privileges are `SELECT` on `client_decisions` and `UPDATE` limited by a **column grant** to the derived columns: `overdue_since`, `due_on`, `due_basis`, `baseline_id`, `activity_planned_start`, `blocker_id` and `row_version`. It can write no title, option, status, selection or grant, and it has no privilege on any other table of the family except `INSERT` on `client_decision_updates` (the append-only history).
+- `Blockers.raise` is called with the decision's stored `raised_by_org_id` and `raised_by_participant_id` as the **attributed actor** (request BL-CD2, section 12). The role itself never reaches the blocker tables.
+- The role, the policy and the column grant are **registered in the fitness registry** (section 2.2).
 
 ### 4.2 Raising the blocker
 
@@ -442,7 +453,7 @@ Producers register types and never send. None is commercial.
 | `02.decision.returned` | Returned | The requester's creator | `assignment` |
 | `02.decision.decided` | Decided | Requester, affected organisation, copy grantees | `outcome` |
 | `02.decision.redated` | Date moved | The addressee candidates | `activity` |
-| `02.decision.unassignable` | The step has no candidate (`onUnassignable`) | The requester's creator and the addressed organisation's tenant admin | `deadline` |
+| `02.decision.unassignable` | The step has no candidate (`onUnassignable`) | The requester's creator and the holders of the unassignable-escalation permission named in ADR-0014 in the addressed organisation | `deadline` |
 | `02.decision.superseded` | A newer decision supersedes | Previous grantees | `outcome` |
 
 Params are S0: `ref`, `categoryCode`, `dueOn`, `daysLate`. Email follows the user's preferences and quiet hours. The body has the S0 fields and a deep link. Every notification is addressed to one recipient and re-checks `canView` at plan, send and read time (ADR-0015 D5).
@@ -514,15 +525,15 @@ The assembler composes the brief by calling **the same read services as the scre
 | # | Section | Widget | Read port or route | Owning design | Release |
 | --- | --- | --- | --- | --- | --- |
 | 1 | **Needs your attention: decisions** (open decisions, overdue first, declared effect) | `Wdec` (id requested from PR #76) | `ClientDecisions.waiting`, `ClientDecisions.summary` | This design | R1 |
-| 2 | **Needs your attention: approvals** (variations, variation prior approvals, deviations, EOT acceptances waiting for the owner: count, oldest age, by record type, top N with reference, cause, `hasCost`, days) | W32 (approval queue) | `OwnerApprovals.summary` and the WSH list (see the finding in section 7.6) | PR #83 section 7 | R1 |
+| 2 | **Needs your attention: approvals** (variations, `prior_approval` items, deviations, EOT acceptances waiting for the owner: count, oldest age, by record type, top N with reference, cause, `hasCost`, days) | W32 (approval queue) | `OwnerApprovals.summary` and the WSH list (see the finding in section 7.6) | PR #83 section 7 | R1 |
 | 3 | **Progress against handover** (certified progress as the headline, claimed secondary, handover countdown, timeline adherence, S-curve) | W03, W36 | Progress reads: `GET /progress/overview`, `GET /progress/s-curve`, milestones | `live-progress-report.md` | R1 |
 | 4 | **Progress and delay alerts** | W37 | Progress reads: `GET /progress/alerts` | `live-progress-report.md` | R1 |
 | 5 | **Delays by cause** (one row per cause class of the canonical set: open blockers, blockers late against `needed_by`, hours lost from daily logs. `neutral` rows split by `neutral_cause`) | W35, W33 | `Blockers.summary` (`byCauseClass`, `neutralCause` filter) and `SiteReportInputs.hindrances` (`byCauseClass`) | PR #84 section 2.2a and 8.1, `03-meetings-and-daily-logs.md` | R1 |
-| 6 | **Current issues** (top N blockers by impact and age with who blocks whom, open NCR and snag counts) | W35, W08, W11 | `Blockers` list (`role=all`) and the quality read port (`QualityReadPort`, EV-2) | PR #84, `04-quality.md` | R1 |
-| 7 | **Latest weekly minutes** (meeting reference and date, version status, decision count, open actions by responsible party, top N overdue actions owned by owner-side organisations) | W22 | `LatestMinutes.get` | `03-meetings-and-daily-logs.md` section 2.7a | R1 |
+| 6 | **Current issues** (top N blockers by impact and age with who blocks whom, open NCR and snag counts) | W41 (current issues), W35 | `Blockers` list (`role=all`) and the quality read port (`QualityReadPort`, EV-2) | PR #84, `04-quality.md` | R1 |
+| 7 | **Latest weekly minutes** (meeting reference and date, version status, decision count, open actions by responsible party, top N overdue actions owned by owner-side organisations) | W43 | `LatestMinutes.get` | `03-meetings-and-daily-logs.md` section 2.7a | R1 |
 | 8 | **Specification deviations** (open by severity, decided by the consultant alone, decided by the owner, oldest age) | W42 | The deviations status rollup (`DashboardQueryService`) | PR #83 section 12.1 | R1 |
 | 9 | **Variations** (status, cause, days, `hasCost` flag, by responsible party. **No amount**) | W15 (the WSH part, W15a in PR #83) | The variations status rollup (WSH rows only) | PR #83 section 12.1 | R1 |
-| 10 | **Inspection results** (WIR and MIR results this period, authority inspections with date, result and open authority comments, upcoming inspections within `lookAheadDays`) | W07, W23 | `QualityReadPort` (EV-2) | `04-quality.md` section 2.5.1 | R1 |
+| 10 | **Inspection results** (WIR and MIR results this period, authority inspections with date, result and open authority comments, upcoming inspections within `lookAheadDays`) | W44 (authority inspections), W07 | `QualityReadPort` (EV-2) | `04-quality.md` section 2.5.1 | R1 |
 
 Notes:
 
@@ -624,6 +635,7 @@ The permission strings follow spec 01 and use **standard actions only**. New res
 | T-CD-ISO4 | Seed a main-contract variation (WSH row, CON row with a sentinel amount) and a **subcontract variation** with a different sentinel. Render the brief for the developer, the PMC and (as a hostile fixture) the lead consultant. Assert both sentinels, any figure derived from them and the subcontract's existence are absent from the PDF text, the notification, the email and the Reports list |
 | T-CD-ISO5 | Hostile fixture for the brief: a recipient who lacks access (not owner-side, or who left the project between create and run) gets **no Reports entry, no notification, no count increment, no digest line and no email** on every path, and a `skipped_no_access` row exists. Adding a contractor as recipient is `422 REPORT_RECIPIENT_NOT_ELIGIBLE` |
 | T-CD-ISO6 | The brief for developer A in organisation 1 and developer B in organisation 2 on different projects of different tenants shares no row, cache entry or file |
+| T-CD-JOB1 | The breach consumer and the re-derivation consumer run with no grant row for the decision's organisation and still mark the row overdue or re-derive the date. A write to any other column through `pm_decisions_job` is refused. `Blockers.raise` receives the stored `raised_by_org_id` and `raised_by_participant_id` as the attributed actor |
 | T-CD-ISO7 | Run the assembler as an organisation that holds no grant on a decision, a minutes item and a GRT blocker. Each is absent, not "hidden" |
 
 ### 9.2 Behaviour tests
@@ -669,7 +681,9 @@ The reviewer mutates the implementation and the suite must fail for each mutant.
 12. read the commercial half of the work items in a `none` job and print an amount;
 13. allow a `linked_kind` that the registry classes as CON;
 14. let a re-date move the date later without a reason;
-15. let `decided_late_working_days` be updated after it is set.
+15. let `decided_late_working_days` be updated after it is set;
+16. drop the `pm_decisions_job` policy: the breach test then sees the row unchanged and fails;
+17. widen the column grant of `pm_decisions_job` to `status` or `selected_option_id`: the registry test fails.
 
 ### 9.4 Observability and troubleshooting
 
