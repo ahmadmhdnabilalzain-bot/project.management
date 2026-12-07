@@ -12,11 +12,11 @@ All pages and documents were fetched on **2026-12-07** (the access date of every
 
 | Status | Meaning |
 | --- | --- |
-| VERIFIED | The statement is in an official text (ministry, MoF, government portal, official gazette copy) that was fetched and read, and the row cites the article. |
+| VERIFIED | The statement is in an official text (ministry, MoF, government portal, official gazette copy) that was fetched and read, and the row cites the article. Where the only copy read is an English translation (MoHRE and MoF PDFs), VERIFIED means verified against the translation only: the Arabic text prevails and has not been compared. |
 | UNVERIFIED | The statement was not confirmed from an official text. Either the official page could not be opened (the reason is in the row), or only press or law-firm commentary supports it, or the referenced instrument was not read. |
 | NEEDS-PROFESSIONAL-REVIEW | The text was read, but applying it needs a professional judgement (tax adviser, lawyer, auditor). |
 
-Row counts (sections 2 to 4): **54 VERIFIED, 20 UNVERIFIED, 7 NEEDS-PROFESSIONAL-REVIEW** (81 rows).
+Row counts (sections 2 to 4): **53 VERIFIED, 20 UNVERIFIED, 8 NEEDS-PROFESSIONAL-REVIEW** (81 rows).
 
 Notes on the official copies used:
 
@@ -33,7 +33,7 @@ Columns: **Rule id** matches the spec's id where one exists (`UAE-n` spec 04, `U
 
 | Rule id | Fact | Effective | Instrument and article | Official URL | Consumed by | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| UAE-1, UR-13 | All work performed directly under the sun and in open places is not allowed between 12:30 and 15:00 from 15 June to 15 September every year. No work resumes before 15:00. The page lists the window as "Effective Dates: 15 June - 15 September of every year", "Timing: 12:30 PM - 3:00 PM" | From 3 Feb 2022 (date of issue; in force on issue, Art. 7). Recurs every year. Open | Ministerial Resolution No. 44 of 2022, Art. 3. The MoHRE page also names Administrative Decision No. 19 of 2023 (midday-ban section, text not read) | <https://mohre.gov.ae/assets/download/4f4a2f6a/ministerial-resolution-no-44-of-2022-and-its-amendments.aspx> and <https://www.mohre.gov.ae/en/guidance-and-awareness-portal-new/the-midday-break> | Spec 04 UAE-1, R-29, R-30; spec 03 §7.4 and R-31; spec 06 UR-13. Key `hse.midday_break` | VERIFIED |
+| UAE-1, UR-13 | All work performed directly under the sun and in open places is not allowed between 12:30 and 15:00 from 15 June to 15 September every year. No work resumes before 15:00. The page lists the window as "Effective Dates: 15 June - 15 September of every year", "Timing: 12:30 PM - 3:00 PM" | From 3 Feb 2022 (date of issue; in force on issue, Art. 7). Recurs every year. Open | Ministerial Resolution No. 44 of 2022, Art. 3. The MoHRE page also names Administrative Decision No. 19 of 2023 (midday-ban section, text not read; it may amend the dates or hours, so the row needs professional review for amendments) | <https://mohre.gov.ae/assets/download/4f4a2f6a/ministerial-resolution-no-44-of-2022-and-its-amendments.aspx> and <https://www.mohre.gov.ae/en/guidance-and-awareness-portal-new/the-midday-break> (the page opened for this session on 2026-12-07, but the leader's review reports a 404, so it may be intermittent: Res. 44/2022 Art. 3 is the stable source) | Spec 04 UAE-1, R-29, R-30; spec 03 §7.4 and R-31; spec 06 UR-13. Key `hse.midday_break` | NEEDS-PROFESSIONAL-REVIEW |
 | RP-01 | Exempted activities, as listed on the MoHRE page: laying asphalt or pouring concrete where it is unfeasible to postpone until after the break; work needed to contain hazards or repair damage affecting the community (for example water supply interruptions); works that require a permit from a relevant government authority | Recurs every year. Open | Res. 44/2022 Art. 3 (a procedures manual specifies the exempted processes); page text | <https://www.mohre.gov.ae/en/guidance-and-awareness-portal-new/the-midday-break> | Spec 04 R-30 (exemption basis list) | VERIFIED |
 | RP-02 | The procedures manual that lists every exempted process and the employer obligations during an exemption (Administrative Decision No. 19 of 2023) was not read, so the list in RP-01 may be incomplete | n/a | Res. 44/2022 Art. 3; Administrative Decision No. 19 of 2023 | MoHRE page above names it; the PDF was not fetched | Spec 04 R-30 | UNVERIFIED |
 | RP-03 | Employer obligations during the ban: shaded areas for workers during the ban or while carrying out allowed duties; adequate cooling devices; sufficient drinking water; first-aid equipment at work sites | Recurs every year. Open | MoHRE page "Obligations of the Business Owners" (no article number shown) | <https://www.mohre.gov.ae/en/guidance-and-awareness-portal-new/the-midday-break> | Spec 04 R-29 to R-31 | VERIFIED |
@@ -237,9 +237,736 @@ Everything marked UNVERIFIED above, grouped by what is needed. The cloud fetch w
 1. VAT: date of supply for retention (V-6); Art. 25 versus Art. 26 for each contract type (TR-2); place-of-supply for imported services (RP-22); whether any reverse charge applies to construction services (RP-23).
 2. Corporate tax: entertainment deduction (C-2), fines versus contractual damages and liquidated damages (C-3), and transfer pricing (C-4).
 
-## 8. Notes for the seed migration
+## 8. Seed entries for the `@pm/rules` loader
 
-- Use the rule `kind`: statutory for the rows above. Contractual defaults (retention percentage, liquidated damages cap, payment terms) are not in this document (ADR-0006).
-- Dates are half-open `[effective_from, effective_to)` in the `@pm/rules` format. Where the table gives a start date and no end date, the rule is open-ended.
-- A pack source may be marked `verified` only where the row here is VERIFIED, with `verified_by` and `verified_on` set by the person who checks the row. Rows marked UNVERIFIED or NEEDS-PROFESSIONAL-REVIEW must stay in packs marked unverified, so `context: "production"` refuses them until review.
-- Money rule values use integer minor units with a currency code; percentages use basis points, as in the `@pm/rules` README.
+This section turns the VERIFIED rows (and the midday-break row, which is NEEDS-PROFESSIONAL-REVIEW) into the manifest shape of `packages/rules` (PR #44, `manifest.ts`, re-checked 2026-12-07 at commit `c87c22b`; the PR is being revised, so re-check field names before seeding). It is draft data, not a released pack: the version is `0.1.0`, no `content_hash` is set, and `sealPack` computes it at seed time.
+
+### 8.1 Sources
+
+Every source below is `verified: false`. `verified_by` and `verified_on` stay empty until a human checks the source and the rule values that cite it. Under `context: "production"` the loader refuses a pack with an unverified source, which is the intended safeguard.
+
+| id | title | issuer | url | retrieved_on | verified |
+| --- | --- | --- | --- | --- | --- |
+| `fed-dl-33-2021` | Federal Decree-Law No. 33 of 2021 on labour relations, with amendments (English translation) | MoHRE | <https://www.mohre.gov.ae/assets/download/7b5f3974/Federal%20Decree-Law%20No.%2033%20of%202021%20Regarding%20the%20Regulation%20of%20Employment%20Relationship%20and%20its%20amendments_638990571068264034.pdf.aspx> | 2026-12-07 | false |
+| `fed-cr-1-2022` | Cabinet Resolution No. 1 of 2022, Implementing Regulation of the labour law (same PDF, English translation) | MoHRE | <https://www.mohre.gov.ae/assets/download/7b5f3974/Federal%20Decree-Law%20No.%2033%20of%202021%20Regarding%20the%20Regulation%20of%20Employment%20Relationship%20and%20its%20amendments_638990571068264034.pdf.aspx> | 2026-12-07 | false |
+| `fed-mr-44-2022` | Ministerial Resolution No. 44 of 2022 and its amendments (English translation) | MoHRE | <https://mohre.gov.ae/assets/download/4f4a2f6a/ministerial-resolution-no-44-of-2022-and-its-amendments.aspx> | 2026-12-07 | false |
+| `mohre-midday-page` | MoHRE guidance page: the midday break | MoHRE | <https://www.mohre.gov.ae/en/guidance-and-awareness-portal-new/the-midday-break> | 2026-12-07 | false |
+| `fed-mr-340-2026` | Ministerial Resolution No. 340 of 2026 on the Wage Protection System | MoHRE | <https://www.mohre.gov.ae/assets/download/1f19ab7b/Ministerial%20Resolution%20No.%200340%20of%202026.pdf.aspx> | 2026-12-07 | false |
+| `uae-working-hours` | Working hours in the private sector | u.ae | <https://u.ae/en/information-and-services/jobs/sector-of-employment/employment-in-the-private-sector/working-hours> | 2026-12-07 | false |
+| `mof-vat-decree-law` | Federal Decree-Law No. 8 of 2017 on VAT, consolidated with amendments (not an official translation) | Ministry of Finance | <https://mof.gov.ae/wp-content/uploads/2025/12/Federal-Decree-Law-No.-8-of-2017-and-amendments-en-3.12.25.pdf> | 2026-12-07 | false |
+| `mof-vat-exec-reg` | Cabinet Decision No. 52 of 2017, VAT Executive Regulation, consolidated (not an official translation) | Ministry of Finance | <https://mof.gov.ae/wp-content/uploads/2026/10/Cabinet-Decision-No.-52-of-2017-of-the-Executive-Regulation-of-Federal-Decree-Law-No-8-of-2017-and-its-amendments_En.pdf> | 2026-12-07 | false |
+| `mof-ct-decree-law` | Federal Decree-Law No. 47 of 2022 on corporate tax, consolidated (not an official translation) | Ministry of Finance | <https://mof.gov.ae/wp-content/uploads/2026/01/Federal-Decree-Law-No.-47-of-2022-and-its-amendments-en-v13.1.26.pdf> | 2026-12-07 | false |
+| `mof-cd-116-2022` | Cabinet Decision No. 116 of 2022 on the taxable income subject to corporate tax | Ministry of Finance | <https://mof.gov.ae/wp-content/uploads/2023/04/Cabinet-Decision-No-116-of-2022-on-the-annual-Taxable-Income-subject-to-Corporate-Tax.pdf> | 2026-12-07 | false |
+| `dld-faq` | Dubai Land Department frequently asked questions (development services) | Dubai Land Department | <https://dubailand.gov.ae/en/frequently-asked-questions/> | 2026-12-07 | false |
+
+### 8.2 Precedence ruling
+
+No entry is `binding`. Federal labour-law rules are not `binding`: DIFC and ADGM have their own employment laws, so a free-zone pack must be able to override within its zone. Every entry uses plain `most_specific_wins`. No instrument read in this pass says it binds lower jurisdictions. The federal VAT and corporate-tax rules are also marked `most_specific_wins`, but they are federal-only and no emirate or free-zone pack should redefine them. If a professional reviewer finds an instrument that binds lower jurisdictions, change that one entry to `binding`.
+
+### 8.3 Federal pack entries
+
+Key names follow the `percentage_bp` rule: overtime and rest-day premiums end in `_bp` (2500 and 5000), so they replace the `*_multiplier` names in spec 06, which needs a rename. Where an official text gives no commencement date, the entry takes the pack start and says so in its `note`. A seed reviewer must replace that date once the instrument is read. For VAT, the entries start on the date of the amendment read (1 Jan 2023), because the earlier text was not read.
+
+```json
+{
+  "pack_id": "federal",
+  "title": "Federal UAE source draft",
+  "jurisdiction": {
+    "level": "federal"
+  },
+  "version": "0.1.0",
+  "effective_from": "2018-01-01",
+  "rules": [
+    {
+      "key": "hse.midday_break.window",
+      "value": {
+        "type": "parameters",
+        "value": {
+          "start_month_day": "06-15",
+          "end_month_day": "09-15",
+          "start_time": "12:30",
+          "end_time": "15:00"
+        }
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-mr-44-2022",
+      "effective_from": "2022-02-03",
+      "note": "Rows UAE-1, UR-13 (status NEEDS-PROFESSIONAL-REVIEW: Administrative Decision 19/2023 unread). Recurs every year; the dates are month-day pairs in UAE local time"
+    },
+    {
+      "key": "hse.hso.min_workers_construction",
+      "value": {
+        "type": "number",
+        "value": 100,
+        "unit": "workers"
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-mr-44-2022",
+      "effective_from": "2022-02-03",
+      "note": "Row UAE-3 (HSO required for every industrial establishment and for construction establishments with this many workers or more)"
+    },
+    {
+      "key": "labour.accommodation.min_workers",
+      "value": {
+        "type": "number",
+        "value": 50,
+        "unit": "workers"
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-mr-44-2022",
+      "effective_from": "2022-02-03",
+      "note": "Row UR-14 (rule); text as amended by Ministerial Resolution 516 of 2024, amendment date not read"
+    },
+    {
+      "key": "labour.accommodation.max_monthly_wage",
+      "value": {
+        "type": "money",
+        "amount_minor": 150000,
+        "currency": "AED"
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-mr-44-2022",
+      "effective_from": "2022-02-03",
+      "note": "Row UR-14 (rule); local authorities may raise it after consulting MoHRE"
+    },
+    {
+      "key": "labour.hours.normal_daily",
+      "value": {
+        "type": "number",
+        "value": 8,
+        "unit": "hours"
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row UR-1 (Art. 17(1))"
+    },
+    {
+      "key": "labour.hours.normal_weekly",
+      "value": {
+        "type": "number",
+        "value": 48,
+        "unit": "hours"
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row UR-1 (Art. 17(1))"
+    },
+    {
+      "key": "labour.hours.max_without_break",
+      "value": {
+        "type": "number",
+        "value": 5,
+        "unit": "hours"
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row RP-05 (Art. 18; breaks total at least one hour and are not counted as working hours)"
+    },
+    {
+      "key": "labour.hours.ramadan_reduction",
+      "value": {
+        "type": "number",
+        "value": 2,
+        "unit": "hours"
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-cr-1-2022",
+      "effective_from": "2022-02-02",
+      "note": "Row UR-2 (Implementing Regulation Art. 15(2)); the Ramadan dates are announced data, not part of this rule"
+    },
+    {
+      "key": "labour.overtime.day_premium_bp",
+      "value": {
+        "type": "percentage_bp",
+        "basis_points": 2500
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row UR-3 (premium): not less than 25% on top of the basic wage for the hour (Art. 19(2))"
+    },
+    {
+      "key": "labour.overtime.night_premium_bp",
+      "value": {
+        "type": "percentage_bp",
+        "basis_points": 5000
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row UR-3 (premium): not less than 50% between 22:00 and 04:00 (Art. 19(3)); shift workers excluded"
+    },
+    {
+      "key": "labour.overtime.night_window",
+      "value": {
+        "type": "parameters",
+        "value": {
+          "from": "22:00",
+          "to": "04:00"
+        }
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row UR-3 (premium)"
+    },
+    {
+      "key": "labour.overtime.max_daily",
+      "value": {
+        "type": "number",
+        "value": 2,
+        "unit": "hours"
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row UR-3 (limits): exception for work needed to prevent serious loss or accident (Art. 19(1))"
+    },
+    {
+      "key": "labour.hours.max_per_three_weeks",
+      "value": {
+        "type": "number",
+        "value": 144,
+        "unit": "hours"
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-cr-1-2022",
+      "effective_from": "2022-02-02",
+      "note": "Row UR-3 (limits) (Implementing Regulation Art. 15(3))"
+    },
+    {
+      "key": "labour.restday.premium_bp",
+      "value": {
+        "type": "percentage_bp",
+        "basis_points": 5000
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row UR-4: another day off, or the day's wage plus not less than 50% of the basic wage for that day (Art. 19(4))"
+    },
+    {
+      "key": "labour.restday.max_consecutive",
+      "value": {
+        "type": "number",
+        "value": 2,
+        "unit": "days"
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row UR-4 (Art. 19(5)); day workers excepted"
+    },
+    {
+      "key": "labour.restday.min_days_per_week",
+      "value": {
+        "type": "number",
+        "value": 1,
+        "unit": "days"
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row RP-08 (Art. 21); the law does not name the day"
+    },
+    {
+      "key": "labour.holiday.premium_bp",
+      "value": {
+        "type": "percentage_bp",
+        "basis_points": 5000
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row UR-5 (pay): another day off, or the day's wage plus not less than 50% (Art. 28(2))"
+    },
+    {
+      "key": "labour.leave.annual.days_per_year",
+      "value": {
+        "type": "number",
+        "value": 30,
+        "unit": "days"
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row UR-6 (Art. 29(1))"
+    },
+    {
+      "key": "labour.leave.annual.days_per_month_partial",
+      "value": {
+        "type": "number",
+        "value": 2,
+        "unit": "days"
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row UR-6: service over 6 months and under a year (Art. 29(1))"
+    },
+    {
+      "key": "labour.leave.annual.carry_forward_max_bp",
+      "value": {
+        "type": "percentage_bp",
+        "basis_points": 5000
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-cr-1-2022",
+      "effective_from": "2022-02-02",
+      "note": "Row RP-14: at most half of the annual leave (Implementing Regulation Art. 19; the clause cross-reference is a source conflict, see section 5)"
+    },
+    {
+      "key": "labour.leave.sick.max_days_per_year",
+      "value": {
+        "type": "number",
+        "value": 90,
+        "unit": "days"
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row UR-7 (Art. 31); after probation"
+    },
+    {
+      "key": "labour.leave.sick.pay_tiers",
+      "value": {
+        "type": "parameters",
+        "value": {
+          "full_pay_days": 15,
+          "half_pay_days": 30,
+          "rest": "unpaid"
+        }
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row UR-7 (Art. 31)"
+    },
+    {
+      "key": "labour.leave.sick.notify_working_days",
+      "value": {
+        "type": "number",
+        "value": 3,
+        "unit": "working days"
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row UR-7 (Art. 31(1)); a medical report is required"
+    },
+    {
+      "key": "labour.leave.maternity.pay_tiers",
+      "value": {
+        "type": "parameters",
+        "value": {
+          "total_days": 60,
+          "full_pay_days": 45,
+          "half_pay_days": 15
+        }
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row UR-8 (Art. 30)"
+    },
+    {
+      "key": "labour.leave.parental.days",
+      "value": {
+        "type": "number",
+        "value": 5,
+        "unit": "working days"
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row UR-8 (Art. 30(4)): within 6 months of birth"
+    },
+    {
+      "key": "labour.leave.bereavement.days",
+      "value": {
+        "type": "parameters",
+        "value": {
+          "spouse": 5,
+          "close_family": 3
+        }
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row UR-8 (Art. 32(1)): close family as listed in the Art. 32(1) text"
+    },
+    {
+      "key": "labour.eosb.days_per_year_first_five",
+      "value": {
+        "type": "number",
+        "value": 21,
+        "unit": "days of wage"
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row UR-9 (Art. 51); last basic wage; proportional for parts of a year after one year"
+    },
+    {
+      "key": "labour.eosb.days_per_year_after_five",
+      "value": {
+        "type": "number",
+        "value": 30,
+        "unit": "days of wage"
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row UR-9 (Art. 51)"
+    },
+    {
+      "key": "labour.eosb.min_service_years",
+      "value": {
+        "type": "number",
+        "value": 1,
+        "unit": "years"
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row UR-9 (Art. 51)"
+    },
+    {
+      "key": "labour.eosb.cap_wage_years",
+      "value": {
+        "type": "number",
+        "value": 2,
+        "unit": "years of wage"
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row UR-9 (Art. 51): total not more than two years' wage"
+    },
+    {
+      "key": "labour.settlement.pay_within_days",
+      "value": {
+        "type": "number",
+        "value": 14,
+        "unit": "days"
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row RP-17 (Art. 53, as amended by Federal Decree-Law 9 of 2024; amendment date not read)"
+    },
+    {
+      "key": "labour.calendar.days_per_month",
+      "value": {
+        "type": "number",
+        "value": 30,
+        "unit": "days"
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row RP-20 (Art. 67)"
+    },
+    {
+      "key": "labour.calendar.days_per_year",
+      "value": {
+        "type": "number",
+        "value": 365,
+        "unit": "days"
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row RP-20 (Art. 67)"
+    },
+    {
+      "key": "labour.wage.default_currency",
+      "value": {
+        "type": "string",
+        "value": "AED"
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row RP-21 (Art. 22(3)): another currency only if the contract says so"
+    },
+    {
+      "key": "labour.deduction.overpayment_recovery_max_bp",
+      "value": {
+        "type": "percentage_bp",
+        "basis_points": 2000
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row UR-23 (Art. 25(1)); other caps are in the same Article. The overall cap used in spec 06 was not re-checked"
+    },
+    {
+      "key": "labour.deduction.penalty_max_bp",
+      "value": {
+        "type": "percentage_bp",
+        "basis_points": 500
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row UR-23 (Art. 25(1))"
+    },
+    {
+      "key": "labour.deduction.judgment_debt_max_bp",
+      "value": {
+        "type": "percentage_bp",
+        "basis_points": 2500
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row UR-23 (Art. 25(1)); alimony may exceed it"
+    },
+    {
+      "key": "labour.deduction.damage_max_days_per_month",
+      "value": {
+        "type": "number",
+        "value": 5,
+        "unit": "days of wage"
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-dl-33-2021",
+      "effective_from": "2022-02-02",
+      "note": "Row UR-23 (Art. 25(1))"
+    },
+    {
+      "key": "wps.payment.due_day",
+      "value": {
+        "type": "number",
+        "value": 1,
+        "unit": "day of month"
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-mr-340-2026",
+      "effective_from": "2026-06-01",
+      "note": "Row UR-10 (due date): the first day of each Gregorian month for the preceding month's wages (Art. 1); replaces Ministerial Resolution 598 of 2022 (Art. 7)"
+    },
+    {
+      "key": "wps.compliance.min_share_bp",
+      "value": {
+        "type": "percentage_bp",
+        "basis_points": 8500
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-mr-340-2026",
+      "effective_from": "2026-06-01",
+      "note": "Row UR-10 (85% test) (Art. 2(1), (2))"
+    },
+    {
+      "key": "wps.late.escalation_days",
+      "value": {
+        "type": "parameters",
+        "value": {
+          "alerts_from_day": 2,
+          "permit_suspension_day": 5,
+          "fine_day": 11,
+          "dispute_registration_day": 16,
+          "travel_ban_day": 21
+        }
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "fed-mr-340-2026",
+      "effective_from": "2026-06-01",
+      "note": "Row UR-11 (Art. 3 and Annex 1), days counted from the due date; the conditions for each step are in the Annex"
+    },
+    {
+      "key": "vat.rate.standard",
+      "value": {
+        "type": "percentage_bp",
+        "basis_points": 500
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "mof-vat-decree-law",
+      "effective_from": "2018-01-01",
+      "note": "Row V-1 (Art. 3)"
+    },
+    {
+      "key": "vat.invoice.issue_days",
+      "value": {
+        "type": "number",
+        "value": 14,
+        "unit": "days"
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "mof-vat-decree-law",
+      "effective_from": "2023-01-01",
+      "note": "Row V-5 (Art. 67(1), (2)); text as amended by Decree-Law 18 of 2022, history before 2023 not read"
+    },
+    {
+      "key": "vat.rcm.enabled",
+      "value": {
+        "type": "boolean",
+        "value": true
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "mof-vat-decree-law",
+      "effective_from": "2023-01-01",
+      "note": "Row V-8 (Art. 48(1)); text as amended, history before 2023 not read. Conditions are in rows V-9 and V-10 (informational)"
+    },
+    {
+      "key": "tax.records.retention.real_estate_years",
+      "value": {
+        "type": "number",
+        "value": 15,
+        "unit": "years"
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "mof-vat-exec-reg",
+      "effective_from": "2018-01-01",
+      "note": "Row RP-26 (Executive Regulation Art. 71(2)); counted from the end of the tax period"
+    },
+    {
+      "key": "tax.records.retention.capital_asset_min_years",
+      "value": {
+        "type": "number",
+        "value": 10,
+        "unit": "years"
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "mof-vat-decree-law",
+      "effective_from": "2018-01-01",
+      "note": "Row RP-26 (Decree-Law Art. 60(2))"
+    },
+    {
+      "key": "ct.rate.standard",
+      "value": {
+        "type": "percentage_bp",
+        "basis_points": 900
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "mof-ct-decree-law",
+      "effective_from": "2023-06-01",
+      "note": "Row C-1 (Art. 3(1)): rate on taxable income above the zero band"
+    },
+    {
+      "key": "ct.threshold.zero_band",
+      "value": {
+        "type": "money",
+        "amount_minor": 37500000,
+        "currency": "AED"
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "mof-cd-116-2022",
+      "effective_from": "2023-06-01",
+      "note": "Row C-1 (Cabinet Decision 116 of 2022 Arts. 2, 3): income up to this amount is taxed at 0%"
+    }
+  ]
+}
+```
+
+### 8.4 Dubai pack entries
+
+```json
+{
+  "pack_id": "dubai",
+  "title": "Dubai source draft",
+  "jurisdiction": {
+    "level": "emirate",
+    "emirate": "dubai"
+  },
+  "version": "0.1.0",
+  "effective_from": "2007-01-01",
+  "rules": [
+    {
+      "key": "escrow.retention_bp",
+      "value": {
+        "type": "percentage_bp",
+        "basis_points": 500
+      },
+      "kind": "statutory",
+      "precedence": "most_specific_wins",
+      "source": "dld-faq",
+      "effective_from": "2007-01-01",
+      "note": "Row RP-32 (Law No. 8 of 2007 Art. 14, described in the DLD FAQ): retained for one year after completion. Key owned by spec 05; the commencement date is not read, so the entry uses the pack start (the year of the law)"
+    }
+  ]
+}
+```
+
+The Abu Dhabi pack has no seed entry: every Abu Dhabi row is either announcement-only (RP-34) or UNVERIFIED.
+
+### 8.5 No rule key (informational)
+
+These rows have no rule key, so there is nothing to seed. They are facts a human or a later spec edit will use.
+
+| Row | Why there is no key |
+| --- | --- |
+| RP-01 | The list of exempt activities is prose. |
+| RP-03 | Employer obligations in prose (shade, water, first aid). |
+| UAE-2 (2025) | A penalty for one season only, from a news release. |
+| UAE-5 | The notification rule rests on a u.ae page; the instrument it cites (Ministerial Resolution 657 of 2022) was not read. |
+| RP-06 | A rule on what counts as working time, with exceptions in prose. |
+| RP-09, RP-33, RP-37 | Government-entity working week, not a private-sector rule. |
+| UR-5 (list), RP-11 | The holiday list, and the non-transfer rule: the instrument date (Cabinet Resolution 27 of 2024) was not read, so no `effective_from` can be set. The dates of moon-sighted holidays are announced data (RP-13). |
+| RP-15 | A misconduct definition in prose. |
+| RP-18 | The part-time gratuity formula needs a formula type that the manifest lacks. |
+| UR-10 (exclusions) | A list of excluded categories. |
+| V-2, V-3, V-4, V-9, V-10, RP-24, RP-25 | VAT rules written as conditions or lists. Spec 07 keys such as `vat.supply.general` need a `parameters` value that spec 07's authors define. |
+| RP-27 | Free-zone rate and top-up tax need conditions that were not read. |
+| RP-29, UAE-4 (decree) | Dubai Decree 19 of 2025 is an instrument reference, and the Code it points to was not read. |
+| RP-31 | DLD technical-report validity (3 months): the FAQ gives no instrument or commencement date. Seed it once the instrument is read. |
+| RP-34 | An announcement of Abu Dhabi decisions, not a rule value. |
+
+## 9. Notes for the seed migration
+
+- Use `kind: statutory` for every entry in this document. Contractual defaults (retention percentage, liquidated damages cap, payment terms) are not in this document (ADR-0006).
+- Dates are half-open `[effective_from, effective_to)` in the `@pm/rules` format. A rule with a start date and no end date is open-ended.
+- A source may be marked `verified` only by a human, with `verified_by` and `verified_on`. Rows marked UNVERIFIED or NEEDS-PROFESSIONAL-REVIEW must stay in packs with an unverified source, so `context: "production"` refuses them until review.
+- Money values use integer minor units with a currency code. Percentages use basis points, as in the `@pm/rules` README.
