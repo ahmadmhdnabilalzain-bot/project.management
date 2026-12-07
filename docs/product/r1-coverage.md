@@ -9,7 +9,7 @@ The owner signed off R1 and said "the demo need to be perfect" (L-052). This mat
 
 | PR | Design |
 | --- | --- |
-| #90 | `pr90:docs/design/06-plant-and-equipment-hire.md` (plant hire, not an R1 sign-off row) |
+| #90 | `docs/design/06-plant-and-equipment-hire.md` (plant hire, not an R1 sign-off row) |
 
 ## How to read a row
 

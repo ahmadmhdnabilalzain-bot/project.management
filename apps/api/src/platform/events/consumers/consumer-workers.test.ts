@@ -27,11 +27,18 @@ interface CreatedWorker {
   readonly process: (job: QueueJob) => Promise<void>;
   readonly options: QueueWorkerOptions;
   closed: boolean;
+  closeCalls: number;
   errorListener?: (error: Error) => void;
   failedListener?: (job: QueueJob | undefined, error: Error) => void;
 }
 
-function harness(memory = GOOD_POLICY, failOnQueue?: string, closeFails = false) {
+/** `closeFails`: true for every worker, or the set of queue names whose close rejects (mutable, so a test can heal them). */
+function harness(
+  memory = GOOD_POLICY,
+  failOnQueue?: string,
+  closeFails: boolean | Set<string> = false,
+  withThird = false,
+) {
   const created: CreatedWorker[] = [];
   const logs: { level: string; fields: Record<string, unknown>; message: string }[] = [];
   const log =
@@ -43,7 +50,7 @@ function harness(memory = GOOD_POLICY, failOnQueue?: string, closeFails = false)
     if (queueName === failOnQueue) {
       throw new Error('cannot create the worker');
     }
-    const record: CreatedWorker = { queueName, process, options, closed: false };
+    const record: CreatedWorker = { queueName, process, options, closed: false, closeCalls: 0 };
     created.push(record);
     const worker: QueueWorker = {
       on: (event: 'error' | 'failed', listener: never) => {
@@ -54,8 +61,13 @@ function harness(memory = GOOD_POLICY, failOnQueue?: string, closeFails = false)
         }
       },
       close: () => {
+        record.closeCalls += 1;
+        const fails = closeFails instanceof Set ? closeFails.has(queueName) : closeFails;
+        if (fails) {
+          return Promise.reject(new TypeError('close failed postgres://user:pw@host/db'));
+        }
         record.closed = true;
-        return closeFails ? Promise.reject(new TypeError('close failed')) : Promise.resolve();
+        return Promise.resolve();
       },
     };
     return worker;
@@ -89,6 +101,17 @@ function harness(memory = GOOD_POLICY, failOnQueue?: string, closeFails = false)
       runAs: { originalActor: true },
       handler: () => Promise.resolve(),
     }),
+    ...(withThird
+      ? [
+          defineConsumer({
+            name: 'gamma.third',
+            subscribes: ['workflow.closed.v1'],
+            ordering: 'none',
+            runAs: { originalActor: true },
+            handler: () => Promise.resolve(),
+          }),
+        ]
+      : []),
   ];
   const workers = new ConsumerWorkers(createConsumerRegistry(consumers), {
     runtime,
@@ -135,14 +158,60 @@ describe('ConsumerWorkers', () => {
   it('keeps the original start error when cleaning up fails too, and logs the cleanup failure', async () => {
     const { workers, created, logs } = harness(GOOD_POLICY, 'events.beta.second', true);
     await expect(workers.start()).rejects.toThrow('cannot create the worker');
-    expect(first(created).closed).toBe(true);
+    expect(first(created).closeCalls).toBe(1);
     const cleanup = logs.find((line) => line.message === 'cleanup after failed start');
     expect(cleanup).toMatchObject({
       level: 'error',
-      fields: { service: 'worker', cause: 'TypeError' },
+      fields: { service: 'worker', cause: 'AggregateError' },
     });
-    // The failed cleanup does not leave the set stuck: it can try to start again.
-    await expect(workers.start()).rejects.toThrow('cannot create the worker');
+    expect(logs.some((line) => line.message === 'worker close failed')).toBe(true);
+    // The worker that would not close is still tracked, so the set is not started a second time.
+    await expect(workers.start()).rejects.toThrow(/already started/);
+  });
+
+  it('closes every worker even when some fail, keeps the failed ones, and a second close finishes them', async () => {
+    const failing = new Set(['events.alpha.first', 'events.gamma.third']);
+    const { workers, created, logs } = harness(GOOD_POLICY, undefined, failing, true);
+    await workers.start();
+
+    const error = await workers.close().catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(AggregateError);
+    expect((error as AggregateError).errors).toHaveLength(2);
+    expect((error as AggregateError).message).toContain('2 of 3');
+    // The aggregate holds sanitised errors only: no message, stack or cause of the originals.
+    const carried = (error as AggregateError).errors as Error[];
+    expect(carried.map((item) => item.message)).toEqual([
+      'alpha.first: TypeError',
+      'gamma.third: TypeError',
+    ]);
+    expect(carried.every((item) => item.cause === undefined)).toBe(true);
+    const serialised = JSON.stringify([
+      carried.map((item) => [item.message, item.stack, item.cause]),
+      (error as AggregateError).message,
+      logs,
+    ]);
+    expect(serialised).not.toContain('postgres://');
+    expect(serialised).not.toContain('user:pw');
+    // All three closes were awaited, not just the first to fail.
+    expect(created.map((worker) => worker.closeCalls)).toEqual([1, 1, 1]);
+    expect(created.map((worker) => worker.closed)).toEqual([false, true, false]);
+    const failures = logs.filter((line) => line.message === 'worker close failed');
+    expect(failures.map((line) => line.fields)).toEqual([
+      { service: 'worker', consumer: 'alpha.first', cause: 'TypeError' },
+      { service: 'worker', consumer: 'gamma.third', cause: 'TypeError' },
+    ]);
+    // The set still counts as started, so it cannot be started over the two it still holds.
+    await expect(workers.start()).rejects.toThrow(/already started/);
+
+    failing.clear();
+    await workers.close();
+
+    // The two retained workers were closed again; the one already closed was left alone.
+    expect(created.map((worker) => worker.closeCalls)).toEqual([2, 1, 2]);
+    expect(created.every((worker) => worker.closed)).toBe(true);
+    await workers.start();
+    expect(created).toHaveLength(6);
   });
 
   it('refuses a Valkey that is not noeviction before it creates any worker', async () => {
