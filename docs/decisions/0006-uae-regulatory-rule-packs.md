@@ -41,7 +41,7 @@ the law changes and a code release for every regulatory update.
 
 Decided by the leader while reviewing the `@pm/rules` library (PR #44). The ADR status stays Accepted.
 
-- **Binding precedence.** Resolution is most specific jurisdiction first (free zone, then emirate, then federal). A rule entry may set `precedence: "binding"`: no more specific jurisdiction may define the same key on overlapping dates, and a pack set that does is rejected at load (`RULE_PRECEDENCE_CONFLICT`). This is **not** the same as `statutory`. `statutory` says a **tenant** cannot override the entry; `binding` says a **more specific jurisdiction** cannot. An entry can be one, both or neither.
+- **Binding precedence.** Resolution is most specific jurisdiction first (free zone, then emirate, then federal). A rule entry may set `precedence: "binding"`: no more specific jurisdiction may define the same key on overlapping dates, and a pack set that does is rejected at load (`RULE_PRECEDENCE_CONFLICT`). This is **not** the same as `statutory`. `statutory` says a **tenant** cannot override the entry; `binding` says a **more specific jurisdiction** cannot. An entry can be one, both or neither. Use `binding` only where the legal instrument itself binds lower jurisdictions. Federal labour rules are **not** binding: DIFC and ADGM have their own employment laws, so a free-zone pack can override them within its zone.
 - **Jurisdiction object form.** A jurisdiction is `{ level: "federal" }`, `{ level: "emirate", emirate }` or `{ level: "free_zone", emirate, code }`, with a canonical id: `federal`, `emirate:dubai`, `free_zone:dubai:dda`. A free zone names its emirate, which gives the resolution chain. Mapping from spec 01's flat ids:
 
   | Spec 01 id | Canonical id |

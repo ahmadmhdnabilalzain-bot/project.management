@@ -7,6 +7,11 @@ jurisdiction rules, so no business module embeds a statutory constant. It has no
 database, no HTTP and no NestJS. The `rules` module in the API (spec 01 §6.9)
 will wrap it.
 
+> **Every rule value needs professional verification before production use.** Nothing in
+> a pack is law until a named person has checked its source and the value, and regulated
+> outputs (payroll and WPS, VAT, corporate tax) also need professional review before go-live
+> (ADR-0006, threat model D-13). `verified: true` is a claim by a human, not by this library.
+
 ## Use
 
 ```ts
@@ -55,6 +60,15 @@ newer, more specific packs are added later.
 | Verification | A source is verified only with `verified_by` and `verified_on`. A pack is verified only when every source is. |
 | Hash | `sha256:` over the UTF-8 bytes of the canonical JSON (sorted keys) of the pack without its `content_hash`. `sealPack(draft)` computes it. SHA-256 sits behind one port, `sha256(bytes)`; pass another implementation to `computeContentHash` (WebCrypto, pure JS) and every hash stays the same. |
 | Text | Every string and object key in a pack must be Unicode **NFC** and well-formed. Text is hashed as given, so `é` and `e` plus a combining accent would hash differently, and a pack re-saved by another tool would break the pins that point at it. The loader rejects such a pack with `RULE_PACK_INVALID`; normalise with `text.normalize('NFC')` when authoring. |
+
+## How to add or change a pack
+
+1. **Author a draft** JSON: `pack_id`, `title`, `jurisdiction`, `version`, `effective_from`, optional `effective_to`, `sources` and `rules`, without `content_hash`. Use NFC text.
+2. **Seal it:** `sealPack(draft)` validates the draft and returns the manifest with its `content_hash`. Commit the sealed JSON in a reviewed change (a rule-pack migration with its source citation).
+3. **Verify the source by hand.** Set `verified: true` with `verified_by` and `verified_on` on a source **only after a human has read the official text and checked the value**. Leave `verified: false` until then; production refuses such a pack.
+4. **Supersede cleanly.** To replace a value, publish a new pack and end the predecessor with `effective_to` equal to the new pack's `effective_from` (half-open: no gap, no overlap). A pack that overlaps another for the same key and jurisdiction is rejected at load.
+5. **Bump the version** (semver). A pack is identified by `pack_id` + `version` + `content_hash`.
+6. **Never edit a released pack.** Any edit changes its hash, breaks every pin that points at it, and is refused at load. Fix a mistake by releasing a new version.
 
 ## Errors
 

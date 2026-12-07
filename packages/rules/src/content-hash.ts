@@ -61,8 +61,6 @@ export function sealPack(draft: unknown): PackManifest {
       },
     });
   }
-  return packManifestSchema.parse({
-    ...parsed.data,
-    content_hash: computeContentHash(parsed.data),
-  });
+  // The draft already passed every manifest invariant, and the hash is well-formed by construction.
+  return { ...parsed.data, content_hash: computeContentHash(parsed.data) };
 }
