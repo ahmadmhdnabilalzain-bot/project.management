@@ -237,16 +237,16 @@ record-only (L-040). Suppliers and manpower agencies log in from R3.
 | 7 | Joins the MEP coordination meeting | Spec 03 §4.4 (`technical_coordination`) | Covered | none |
 | 8 | Submits a payment application | Spec 05 §5.4 (R2) | Covered (R2). Visible to its contracting parties only | none |
 
-### 4.14 Handover-document recipient — `fm_operator`, record-only (L-042)
+### 4.14 Handover-document recipient
 
 Scope ends at handover (L-042). There are no facility-management features and
-no occupant features. The operator is at most a named recipient of the handover
+no occupant features. The recipient (party type `fm_operator`, record-only) is at most a named recipient of the handover
 documents. This is not counted as a persona.
 
 | # | A normal day | Where it lives | Status | Upgrade |
 | --- | --- | --- | --- | --- |
-| 1 | Is named as the recipient of the handover documents | PARTIES §2.4, spec 04 §5.8 (R3) | Covered (R3) | none |
-| 2 | Receives O&M manuals, warranties and as-builts, already collected during construction | Handover pack export is U-28 (R4) | GAP for collection during construction. U-56 collects, U-28 exports | U-56 |
+| 1 | Is named as the recipient of the handover documents | PARTIES §2.4, spec 04 §5.8 (handover and the taking-over certificate are R4) | Covered (R4) | none |
+| 2 | Receives O&M manuals, warranties and as-builts, already collected during construction | Handover pack export is U-28 (R4) | Export is covered (R4). GAP for collection during construction. U-56 collects, U-28 exports | U-56 |
 | 3 | Sees the handover date and what is still open before it | None | GAP | U-53 |
 
 ### 4.15 Sales demo presenter — platform vendor staff, not a party type
@@ -287,7 +287,7 @@ IDs continue after U-37. Release is the **proposed** earliest delivery.
 | U-48b | **BOQ revisions in the same chain.** A BOQ revision is submitted, reviewed, commented and resubmitted in the same chain | The owner says the same flow applies to BOQs | R2 (needs the BOQ module) | 02 (§5.3), 05 (BOQ) | `main_contractor`, `cost_consultant`, `pmc` | BOQ rates follow the contract (CON) |
 | U-49a | **Pre-submission rule checks.** Before submit, rule-based checks on the file (title block present, revision matches, filename scheme, stamp present, required fields). No AI | Fewer returned packages | R1 | 02 (§5.3) | `main_contractor`, subcontractors | None |
 | U-49b | **AI review hints.** AI hints for the uploader and the reviewer on possible mistakes in a drawing. **Hints only. It never writes the review and a person decides** | The owner asked for it (L-041). Rides on ADR-0008 and U-31, U-33. Depends on owner question k (where drawings may be processed) | R5 | 02 (§11), ADR-0008 amendment | `main_contractor`, subcontractors, consultants | None |
-| U-50 | **Site instruction and verbal-instruction log.** A contractor-to-subcontractor site instruction with acknowledgement, location, and flags for cost and time effect, linked to a possible variation. A log entry for a phone call or a verbal order, confirmed by the other party within a set time | Spec 02 §5.5 has the consultant's EI and AI. It has no record for instructions further down the chain or for verbal ones | R1 | 02 (§5.5), 05 (§5.5 link to variations) | `main_contractor`, subcontractors, consultants | The cost-effect flag and all amounts follow the contract (CON, contract-scoped). Only the time-effect flag is project-visible |
+| U-50 | **Site instruction and verbal-instruction log.** A contractor-to-subcontractor site instruction with acknowledgement, location, and flags for cost and time effect, linked to a possible variation. A log entry for a phone call or a verbal order, confirmed by the other party within a set time | Spec 02 §5.5 has the consultant's EI and AI. It has no record for instructions further down the chain or for verbal ones | R2 | 02 (§5.5), 05 (§5.5 link to variations) | `main_contractor`, subcontractors, consultants | The cost-effect flag and all amounts follow the contract (CON, contract-scoped). Only the time-effect flag is project-visible |
 
 ### 5.3 Site, supply and progress
 
@@ -298,13 +298,13 @@ IDs continue after U-37. Release is the **proposed** earliest delivery.
 | U-53 | **Handover countdown and timeline adherence.** A project and package countdown to the contract completion date and the milestone dates. A simple adherence figure (planned against actual progress) and a forecast completion date. R2 uses SPI | The owner wants "time to handover" and "timeline adherence" for the client | R1 (lite), R2 (SPI-based forecast) | 03 (§5.4, §9), 05 (contract dates), 04 (§5.8, handover only. Close-out after the TOC is question l) | `developer`, `pmc`, `main_contractor` | Dates only. The contract sum is CON |
 | U-54 | **Weekly work plan, look-ahead commitments and percent plan complete.** A trade-level weekly plan that each subcontractor commits to, with constraint status (drawing, material, permit, blocker) and a percent-plan-complete score | Look-ahead is a manual list in R1. Trades need to commit and be measured | R2 | 03 (§4.5, R-23), 02, 04, 06 | `main_contractor`, subcontractors | None |
 | U-55 | **Test and inspection scheduling for labs and TPI.** Sample collection and inspection visit booking, with the site and the element, and a calendar for the lab | A lab needs to book, not phone | R2 | 04 (§5.4), 06 (§5.9, §5.11) | `testing_lab`, `tpi_agency`, `main_contractor` | None. The lab order value follows its contract |
-| U-56 | **O&M, warranty and as-built collection during construction.** As each MAS is approved, the platform lists the O&M manual, warranty and as-built still owed. The handover document pack builds itself for the recipient (read-only, no FM features, L-042) | Handover is a collection problem, not a final-month problem. U-56 is collection. U-28 is export | R2 | 02 (§5.3), 04 (§5.8), U-28 | `main_contractor`, subcontractors, `fm_operator` | Warranty values follow the contract |
+| U-56 | **O&M, warranty and as-built collection during construction.** As each MAS is approved, the platform lists the O&M manual, warranty and as-built still owed. The handover document pack builds itself for the recipient (read-only, no FM features, L-042) | Handover is a collection problem, not a final-month problem. U-56 is collection. U-28 is export | R2 | 02 (§5.3), 04 (§5.8), U-28 | `main_contractor`, subcontractors, handover-document recipient (record-only) | Warranty values follow the contract |
 
 ### 5.4 Access, language and entry
 
 | ID | Upgrade | Why it matters | Release | Specs changed | Parties served | Money (L-039) |
 | --- | --- | --- | --- | --- | --- | --- |
-| U-57 | **Offline-tolerant capture in R1 web.** Save drafts of a DSR, WIR, snag and photo on the device when there is no signal, and send when it returns. A web-app install with a retry queue. Native offline apps stay R2 | R1 pilots will meet basements and stores with no signal. R2 native offline is too late for them | R1 | 01 (§8.10), 02 (§8.2), 03 (§5.1) | All field roles | None |
+| U-57 | **Offline-tolerant capture in web, before the native apps.** Save drafts of a DSR, WIR, snag and photo on the device when there is no signal, and send when it returns. A web-app install with a retry queue. Native offline apps stay R2 | Basements and stores have no signal. Worth building only if the native offline apps (spec 01 §8.10) slip. Moved out of R1 because no L-041 item depends on it | R2 | 01 (§8.10), 02 (§8.2), 03 (§5.1) | All field roles | None |
 | U-58 | **Cross-language comment translation.** A comment or chat message in Arabic can be shown in English and the other way round, marked as machine translated. Official outputs stay bilingual as written by a person (spec 01 R-33) | Parties write in their own language. Records must stay readable to every party | R2 | 01 (§8.11), ADR-0008 | All login parties | None |
 | U-59 | **Email-in and call log.** A project address that turns a forwarded email into a correspondence record with its attachments, linked to the right records. A call-note entry for a phone call | The owner wants nobody to need email. Some parties will still send it | R2 | 02 (§5.5), 01 (§5.4) | All parties | None |
 | U-60 | **Demo entry for selling.** A guest entry with a project name, then party, company and role, then straight in. Demo data covers a full submittal loop with a stamp, a blocker and the client's countdown. A quick role switch for the presenter. The entry exists only when `DEPLOYMENT_PROFILE=demo` and the server refuses it in every other profile. The presenter's role switch never exists in production | The owner's first L-041 bullet | R1 (the demo environment) | 01 (§8.1 new journey), ADR-0012 (demo profile) | Vendor sales staff, prospects | Synthetic data only |
@@ -376,25 +376,23 @@ none of it is final until the owner signs off.
 | U-48a Specification sections in the chain | One more reviewed kind | 02 | New kind and a section register | Specifications are reviewed outside the platform |
 | U-49a Pre-submission rule checks | Basic file checks before submit | 02 | Rules must be tuned per project | More returned packages |
 | U-43 Automatic transmittal | Auto-create transmittals on hand-off | 02 | Noise if every step sends one. Needs a quiet default | Transmittals stay manual |
-| U-50 Site instruction and call log | A new record kind | 02, 05 | New numbering and permissions | Instructions down the chain stay on paper |
 | U-44 Inspection and meeting calendar | A lite read view: inspections and meetings shown to the people involved, with invite files | 03, 04, 01 | Calendar and slot rules | Each party reads its own notifications |
 | U-51 Delivery log and inventory lite | A lite read view of material arrival and site inventory status in R1, before the full R3 supply chain | 06, 04, 02 | Must be replaced by R3 GRN. Needs a migration path | No material arrival in R1 |
 | U-52 Baseline and delay alerts (lite) | Excel baseline and a delay flag | 03 | Extra data entry at project start | Client cannot see delay in R1 |
 | U-53 Handover countdown (lite) | A date and a counter | 03, 05, 04 | Needs the contract dates before spec 05 (R2) | No countdown |
 | U-42 Discussion and chat | Threads and chat | 01, ADR-0020 | Moderation, retention, notification volume | Parties keep using WhatsApp and email |
-| U-57 Offline-tolerant web | Draft queue in R1 web | 01, 02, 03 | Sync and conflict rules earlier than R2 | Field loss of data in basements |
 | U-60 Demo entry | A demo-only entry | 01, ADR-0012 | Demo data upkeep | Sales demo needs manual setup |
 
 **Size warning.** This list is large for one release. L-034 says speed first.
-The leader's rule for the cut: anything the owner named in L-041 gets at least
-a lite R1 version, and is not deferred. By that rule these stay in R1:
-U-38, U-39 (needed by U-38), U-40 and U-41 (thin first versions using R1
-records only), U-42, U-44 (lite read view), U-45, U-46, U-47, U-48a, U-49a
-(rule checks only, the AI part is U-49b in R5), U-51 (lite read view), U-52
-(lite), U-53 (lite) and U-60. These are not named in L-041, so the owner may
-defer them to R2: U-43 (spec 02 already has manual transmittals), U-50 (the
-consultant's instruction exists in spec 02 §5.5) and U-57 (R1 is web, native
-offline is R2). This is a recommendation, not a decision.
+The leader's cut rule: anything the owner named in L-041 gets at least a lite
+R1 version and is not deferred. An item the owner did not name stays in R1 only
+if an R1 item the owner named depends on it. The table above is the result.
+One line of reason per item:
+
+- **U-38, U-39, U-40, U-41, U-42, U-44, U-45, U-46, U-47, U-48a, U-49a, U-51, U-52, U-53, U-60:** named in L-041, so they stay in R1. U-39 is needed by U-38. U-40 and U-41 are thin first versions on R1 records. U-44 and U-51 are lite read views. U-49a is rule checks only, and the AI part is U-49b in R5.
+- **U-43 (automatic transmittal):** stays in R1. The R1 review chain issues documents by transmittal (leader ruling, document control design), so U-43 is a dependency of an L-041 item.
+- **U-50 (site instruction and call log):** moved to R2. No R1 item named in L-041 depends on it, and spec 02 already has the consultant's instruction.
+- **U-57 (offline-tolerant web):** moved to R2. No R1 item named in L-041 depends on it, and native offline is R2.
 
 ## 8. Edit list for spec owners
 
@@ -417,7 +415,7 @@ offline is R2). This is a recommendation, not a decision.
 4. **Q4.** Do you want the stamp to be a picture of the company stamp, or only a typed company name and date? Does any authority or client you serve reject an electronic stamp? (We could not verify this. See section 10.)
 5. **Q5.** Site inventory in R1: is a simple "what arrived, for which approved material" log enough for the pilot, or must it show stock quantities per store?
 6. **Q6.** Baseline programme in R1: will the pilot contractor give you the programme as an Excel list, or only as a Primavera or Microsoft Project file?
-7. **Q7.** R1 size. Section 7 adds 18 changes. Which ones must a pilot have? The suggested cut is in the size warning.
+7. **Q7.** R1 size. Section 7 adds 16 changes. Which ones must a pilot have? The suggested cut is in the size warning.
 8. **Question l.** Is close-out after the taking-over certificate (defects liability period defects, final account, retention release, bond return) in scope? Pending owner. It affects U-53 and any defects liability period cite in this file.
 
 ## 10. Deviations and UNVERIFIED items
