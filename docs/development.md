@@ -421,6 +421,13 @@ including signature checks) use Testcontainers like the rest of `test:integratio
 - Telemetry is deny by default. `scrubAttributes(attrs)` drops every key not in `DECLARED_ATTRIBUTES` and scrubs the values of the rest.
 - To declare a new attribute key: add a row (key, class `S0`, what it holds and why it is safe) to the allow-list table in `docs/decisions/0018-observability.md`, add the same key to `DECLARED_ATTRIBUTES`, and run `pnpm --filter @pm/api run test:unit`. A test compares the code list with the ADR table and fails if they differ. Only `S0` keys are accepted, and project keys carry the `pm.` prefix.
 
+### Telemetry startup
+
+- The API starts with `node --import ./dist/platform/telemetry/register.js dist/main.js` (the `start` script, the Dockerfile and the Render demo already do). The loader reads the config module and, when `TELEMETRY_MODE` is not `off`, registers the OpenTelemetry provider with the process-role resource, the head sampler (a remote `traceparent` that says "sampled" is re-decided by `TELEMETRY_TRACE_SAMPLE_RATIO`), async context and W3C Trace Context (no baggage). `OTEL_SERVICE_NAME` and other stray `OTEL_*` variables are not read.
+- Slice 2 attaches no exporter: with the mode on, nothing is exported and the process prints a `TelemetryWarning` at start. Exporters arrive in slice 3, behind the attribute allow-list.
+- If telemetry is on and the loader did not run, startup stops with "telemetry enabled but SDK not registered (is `--import` missing?)". For a local `tsx` run, leave `TELEMETRY_MODE` at its default `off`.
+- `main.ts` flushes the SDK on shutdown (bounded to 5 seconds). The startup log line shows `telemetryMode`.
+
 ### Audit log
 
 `apps/api/src/platform/audit` is the append-only, tamper-evident audit log (spec 01 R-11 and R-12, threat model T-28).

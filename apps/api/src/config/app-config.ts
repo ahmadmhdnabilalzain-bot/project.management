@@ -1,10 +1,5 @@
 import { z } from 'zod';
-import {
-  type TelemetryConfig,
-  checkTelemetryEnv,
-  telemetryEnvShape,
-  toTelemetryConfig,
-} from './telemetry-config.js';
+import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 
@@ -271,7 +266,7 @@ export interface AppConfig {
   /** Security-event log lines carry the client IP. Never ordinary lines, spans, metrics or audit. */
   readonly securityLogClientIp: boolean;
   /** OpenTelemetry settings (ADR-0018). */
-  readonly telemetry: TelemetryConfig;
+  readonly telemetry: ReturnType<typeof toTelemetryConfig>;
   readonly server: { readonly host: string; readonly port: number };
   /** Swagger UI is served outside production only. */
   readonly swaggerUiEnabled: boolean;
