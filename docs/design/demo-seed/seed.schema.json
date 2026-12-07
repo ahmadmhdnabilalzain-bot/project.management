@@ -904,15 +904,7 @@
                 "$ref": "#/$defs/id_or_null"
               }
             },
-            "required": [
-              "id",
-              "company",
-              "department",
-              "title",
-              "person",
-              "persona",
-              "reports_to"
-            ],
+            "required": ["id", "company", "department", "title", "person", "persona", "reports_to"],
             "additionalProperties": false
           },
           "minItems": 1
@@ -935,21 +927,13 @@
                 "$ref": "#/$defs/person_name"
               }
             },
-            "required": [
-              "id",
-              "company",
-              "trade",
-              "person"
-            ],
+            "required": ["id", "company", "trade", "person"],
             "additionalProperties": false
           },
           "minItems": 1
         }
       },
-      "required": [
-        "positions",
-        "workers"
-      ],
+      "required": ["positions", "workers"],
       "additionalProperties": false
     },
     "provisional_staff_documents": {
@@ -980,11 +964,7 @@
                 "$ref": "#/$defs/day"
               },
               "compliance": {
-                "enum": [
-                  "valid",
-                  "expiring_30",
-                  "expired"
-                ]
+                "enum": ["valid", "expiring_30", "expired"]
               },
               "visibility": {
                 "const": "employer_only"
@@ -1026,11 +1006,10 @@
                 "$ref": "#/$defs/day"
               },
               "compliance": {
-                "enum": [
-                  "valid",
-                  "expiring_30",
-                  "expired"
-                ]
+                "enum": ["valid", "expiring_30", "expired"]
+              },
+              "visibility": {
+                "const": "employer_only"
               }
             },
             "required": [
@@ -1039,7 +1018,8 @@
               "type",
               "number",
               "expiry_day",
-              "compliance"
+              "compliance",
+              "visibility"
             ],
             "additionalProperties": false
           },
@@ -1063,10 +1043,7 @@
                 "$ref": "#/$defs/text"
               },
               "status": {
-                "enum": [
-                  "in_progress",
-                  "done"
-                ]
+                "enum": ["in_progress", "done"]
               },
               "shared_by": {
                 "$ref": "#/$defs/id"
@@ -1089,21 +1066,13 @@
                       "$ref": "#/$defs/text"
                     },
                     "status": {
-                      "enum": [
-                        "done",
-                        "in_progress",
-                        "pending"
-                      ]
+                      "enum": ["done", "in_progress", "pending"]
                     },
                     "day": {
                       "$ref": "#/$defs/day"
                     }
                   },
-                  "required": [
-                    "name",
-                    "status",
-                    "day"
-                  ],
+                  "required": ["name", "status", "day"],
                   "additionalProperties": false
                 },
                 "minItems": 1
@@ -1126,11 +1095,7 @@
           "minItems": 1
         }
       },
-      "required": [
-        "staff_documents",
-        "company_documents",
-        "pro_cases"
-      ],
+      "required": ["staff_documents", "company_documents", "pro_cases"],
       "additionalProperties": false
     },
     "provisional_approvals": {
@@ -1152,11 +1117,7 @@
                 "$ref": "#/$defs/text"
               },
               "stage": {
-                "enum": [
-                  "design",
-                  "pre_construction",
-                  "construction"
-                ]
+                "enum": ["design", "pre_construction", "construction"]
               },
               "authority_company": {
                 "$ref": "#/$defs/id"
@@ -1165,18 +1126,10 @@
                 "$ref": "#/$defs/id"
               },
               "applicant_role": {
-                "enum": [
-                  "consultant",
-                  "contractor",
-                  "owner"
-                ]
+                "enum": ["consultant", "contractor", "owner"]
               },
               "status": {
-                "enum": [
-                  "approved",
-                  "pending",
-                  "failed"
-                ]
+                "enum": ["approved", "pending", "failed"]
               },
               "submitted_day": {
                 "$ref": "#/$defs/day"
@@ -1270,11 +1223,7 @@
                 "$ref": "#/$defs/day"
               },
               "outcome": {
-                "enum": [
-                  "pass",
-                  "pass_with_comments",
-                  "fail"
-                ]
+                "enum": ["pass", "pass_with_comments", "fail"]
               },
               "report_uploaded_day": {
                 "$ref": "#/$defs/day"
@@ -1300,19 +1249,10 @@
                       "$ref": "#/$defs/day"
                     },
                     "status": {
-                      "enum": [
-                        "open",
-                        "closed"
-                      ]
+                      "enum": ["open", "closed"]
                     }
                   },
-                  "required": [
-                    "id",
-                    "text",
-                    "owner",
-                    "due_day",
-                    "status"
-                  ],
+                  "required": ["id", "text", "owner", "due_day", "status"],
                   "additionalProperties": false
                 }
               }
@@ -1337,10 +1277,7 @@
           "minItems": 1
         }
       },
-      "required": [
-        "approvals",
-        "authority_inspections"
-      ],
+      "required": ["approvals", "authority_inspections"],
       "additionalProperties": false
     },
     "provisional_tender": {
@@ -1359,9 +1296,7 @@
               "$ref": "#/$defs/id"
             },
             "stage": {
-              "enum": [
-                "awarded"
-              ]
+              "enum": ["awarded"]
             },
             "price_visibility": {
               "const": "client_side_and_tender_consultant_only"
@@ -1417,11 +1352,7 @@
                     "$ref": "#/$defs/text"
                   }
                 },
-                "required": [
-                  "id",
-                  "day",
-                  "title"
-                ],
+                "required": ["id", "day", "title"],
                 "additionalProperties": false
               },
               "minItems": 1
@@ -1441,11 +1372,7 @@
                     "$ref": "#/$defs/id_or_null"
                   },
                   "status": {
-                    "enum": [
-                      "awarded",
-                      "evaluated",
-                      "rejected_non_compliant"
-                    ]
+                    "enum": ["awarded", "evaluated", "rejected_non_compliant"]
                   },
                   "price_aed": {
                     "type": "integer",
@@ -1459,22 +1386,13 @@
                     "type": "number"
                   },
                   "commercial_score": {
-                    "type": [
-                      "number",
-                      "null"
-                    ]
+                    "type": ["number", "null"]
                   },
                   "total_score": {
-                    "type": [
-                      "number",
-                      "null"
-                    ]
+                    "type": ["number", "null"]
                   },
                   "rank": {
-                    "type": [
-                      "integer",
-                      "null"
-                    ],
+                    "type": ["integer", "null"],
                     "minimum": 0
                   },
                   "note": {
@@ -1515,12 +1433,7 @@
                   "$ref": "#/$defs/text"
                 }
               },
-              "required": [
-                "bidder",
-                "recommended_by",
-                "day",
-                "note"
-              ],
+              "required": ["bidder", "recommended_by", "day", "note"],
               "additionalProperties": false
             },
             "owner_decision": {
@@ -1533,17 +1446,10 @@
                   "$ref": "#/$defs/day"
                 },
                 "outcome": {
-                  "enum": [
-                    "approved",
-                    "rejected"
-                  ]
+                  "enum": ["approved", "rejected"]
                 }
               },
-              "required": [
-                "decided_by",
-                "day",
-                "outcome"
-              ],
+              "required": ["decided_by", "day", "outcome"],
               "additionalProperties": false
             },
             "award": {
@@ -1566,13 +1472,7 @@
                   "$ref": "#/$defs/day"
                 }
               },
-              "required": [
-                "bidder",
-                "company",
-                "contract",
-                "price_aed",
-                "day"
-              ],
+              "required": ["bidder", "company", "contract", "price_aed", "day"],
               "additionalProperties": false
             }
           },
@@ -1601,9 +1501,7 @@
           "additionalProperties": false
         }
       },
-      "required": [
-        "tender"
-      ],
+      "required": ["tender"],
       "additionalProperties": false
     },
     "provisional_variations": {
@@ -1636,16 +1534,31 @@
               },
               "cause": {
                 "enum": [
-                  "delay_weather",
                   "scope_change",
                   "design_change",
                   "site_condition",
-                  "delay_authority",
-                  "delay_owner_or_consultant",
+                  "delay",
                   "statutory_change",
                   "deviation_ratified",
                   "other"
                 ]
+              },
+              "delay_responsible": {
+                "enum": [
+                  "owner",
+                  "consultant",
+                  "main_contractor",
+                  "mep_contractor",
+                  "subcontractor",
+                  "supplier",
+                  "authority",
+                  "neutral",
+                  "unknown",
+                  null
+                ]
+              },
+              "neutral_cause": {
+                "enum": ["weather", "force_majeure", "other", null]
               },
               "status": {
                 "enum": [
@@ -1692,10 +1605,7 @@
                 "$ref": "#/$defs/day_or_null"
               },
               "related": {
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": ["string", "null"],
                 "pattern": "^[a-z_]+:[a-z][a-z0-9-]{1,40}$"
               }
             },
@@ -1706,6 +1616,8 @@
               "title",
               "origin",
               "cause",
+              "delay_responsible",
+              "neutral_cause",
               "status",
               "has_cost",
               "time_effect_days_claimed",
@@ -1739,27 +1651,15 @@
                 "minimum": 0
               },
               "assessed_aed": {
-                "type": [
-                  "integer",
-                  "null"
-                ],
+                "type": ["integer", "null"],
                 "minimum": 0
               },
               "approved_aed": {
-                "type": [
-                  "integer",
-                  "null"
-                ],
+                "type": ["integer", "null"],
                 "minimum": 0
               },
               "valuation_basis": {
-                "enum": [
-                  "lump_sum",
-                  "measured_rates",
-                  "daywork",
-                  "provisional_sum",
-                  "omission"
-                ]
+                "enum": ["lump_sum", "measured_rates", "daywork", "provisional_sum", "omission"]
               },
               "visible_to": {
                 "const": "contract_parties_only"
@@ -1802,17 +1702,22 @@
               },
               "responsible": {
                 "enum": [
-                  "neutral_event",
-                  "contractor",
-                  "owner_or_consultant"
+                  "owner",
+                  "consultant",
+                  "main_contractor",
+                  "mep_contractor",
+                  "subcontractor",
+                  "supplier",
+                  "authority",
+                  "neutral",
+                  "unknown"
                 ]
               },
+              "neutral_cause": {
+                "enum": ["weather", "force_majeure", "other", null]
+              },
               "status": {
-                "enum": [
-                  "claimed",
-                  "granted",
-                  "rejected"
-                ]
+                "enum": ["claimed", "granted", "rejected"]
               },
               "decided_day": {
                 "$ref": "#/$defs/day_or_null"
@@ -1825,6 +1730,7 @@
               "days_claimed",
               "days_decided",
               "responsible",
+              "neutral_cause",
               "status",
               "decided_day"
             ],
@@ -1873,22 +1779,13 @@
                 ]
               },
               "severity": {
-                "enum": [
-                  "minor",
-                  "major",
-                  "critical"
-                ]
+                "enum": ["minor", "major", "critical"]
               },
               "affects_authority_approval": {
                 "type": "boolean"
               },
               "status": {
-                "enum": [
-                  "raised",
-                  "under_review",
-                  "awaiting_owner",
-                  "decided"
-                ]
+                "enum": ["raised", "under_review", "awaiting_owner", "decided"]
               },
               "has_cost": {
                 "type": "boolean"
@@ -1938,12 +1835,7 @@
           "minItems": 1
         }
       },
-      "required": [
-        "variations",
-        "variation_commercial",
-        "eot_claims",
-        "deviations"
-      ],
+      "required": ["variations", "variation_commercial", "eot_claims", "deviations"],
       "additionalProperties": false
     },
     "provisional_assistant": {
@@ -1964,10 +1856,7 @@
                 "$ref": "#/$defs/text"
               },
               "answer_kind": {
-                "enum": [
-                  "records",
-                  "nothing_recorded"
-                ]
+                "enum": ["records", "nothing_recorded"]
               },
               "query": {
                 "type": "object",
@@ -1986,33 +1875,19 @@
                           "pattern": "^[a-z_]+$"
                         },
                         "op": {
-                          "enum": [
-                            "eq",
-                            "gte",
-                            "lte"
-                          ]
+                          "enum": ["eq", "gte", "lte"]
                         },
                         "value": {
-                          "type": [
-                            "string",
-                            "integer"
-                          ]
+                          "type": ["string", "integer"]
                         }
                       },
-                      "required": [
-                        "field",
-                        "op",
-                        "value"
-                      ],
+                      "required": ["field", "op", "value"],
                       "additionalProperties": false
                     },
                     "minItems": 1
                   }
                 },
-                "required": [
-                  "collection",
-                  "where"
-                ],
+                "required": ["collection", "where"],
                 "additionalProperties": false
               },
               "expected_ids": {
@@ -2041,9 +1916,7 @@
           "minItems": 5
         }
       },
-      "required": [
-        "questions"
-      ],
+      "required": ["questions"],
       "additionalProperties": false
     }
   },

@@ -100,10 +100,10 @@ provisional_approvals:
       applicant_company: 'gc-ironbark'
       applicant_role: 'contractor'
       status: 'approved'
-      submitted_day: -538
-      decided_day: -530
+      submitted_day: -393
+      decided_day: -387
       reference: '999-PRM-0006'
-      valid_until_day: -300
+      valid_until_day: -223
       prerequisites:
         - 'apr-005'
       permit: null
@@ -117,8 +117,8 @@ provisional_approvals:
       applicant_company: 'gc-ironbark'
       applicant_role: 'contractor'
       status: 'approved'
-      submitted_day: -470
-      decided_day: -466
+      submitted_day: -344
+      decided_day: -342
       reference: '999-INS-0007'
       valid_until_day: null
       prerequisites:
@@ -136,10 +136,10 @@ provisional_approvals:
       applicant_company: 'gc-ironbark'
       applicant_role: 'contractor'
       status: 'approved'
-      submitted_day: -412
-      decided_day: -410
+      submitted_day: -303
+      decided_day: -302
       reference: '999-INS-0008'
-      valid_until_day: -403
+      valid_until_day: -297
       prerequisites:
         - 'apr-007'
       permit: null
@@ -155,10 +155,10 @@ provisional_approvals:
       applicant_company: 'gc-ironbark'
       applicant_role: 'contractor'
       status: 'approved'
-      submitted_day: -255
-      decided_day: -252
+      submitted_day: -191
+      decided_day: -189
       reference: '999-INS-0009'
-      valid_until_day: -245
+      valid_until_day: -184
       prerequisites:
         - 'apr-008'
       permit: null
@@ -193,10 +193,10 @@ provisional_approvals:
         - 'u-salma'
         - 'u-faris'
       authority_officer_ref: '999-OFFICER-0017'
-      scheduled_day: -252
-      inspected_day: -252
+      scheduled_day: -189
+      inspected_day: -189
       outcome: 'pass'
-      report_uploaded_day: -251
+      report_uploaded_day: -188
       uploaded_by: 'u-dina'
       comments: []
     - id: 'ai-002'

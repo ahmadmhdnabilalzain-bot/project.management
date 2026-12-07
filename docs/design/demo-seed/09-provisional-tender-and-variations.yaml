@@ -26,12 +26,46 @@ provisional_tender:
       - 'doc-spec-095100'
       - 'doc-prog-baseline'
     addenda:
-      - {id: 'add-001', day: -822, title: 'Addendum 1: revised basement waterproofing detail'}
-      - {id: 'add-002', day: -805, title: 'Addendum 2: bill of quantities corrections'}
+      - id: 'add-001'
+        day: -822
+        title: 'Addendum 1: revised basement waterproofing detail'
+      - id: 'add-002'
+        day: -805
+        title: 'Addendum 2: bill of quantities corrections'
     bidders:
-      - {id: 'bid-redsand', name: 'Redsand Builders LLC', company: null, status: 'rejected_non_compliant', price_aed: 81900000, programme_months: 24, technical_score: 61.0, commercial_score: null, total_score: null, rank: null, note: 'The contractor classification does not allow a building of this height'}
-      - {id: 'bid-ironbark', name: 'Ironbark Contracting LLC', company: 'gc-ironbark', status: 'awarded', price_aed: 84000000, programme_months: 22, technical_score: 88.0, commercial_score: 100.0, total_score: 92.8, rank: 1, note: 'Lowest compliant price and the strongest programme'}
-      - {id: 'bid-dunemark', name: 'Dunemark Construction LLC', company: null, status: 'evaluated', price_aed: 88700000, programme_months: 23, technical_score: 82.0, commercial_score: 94.7, total_score: 87.1, rank: 2, note: 'Compliant, but higher priced and a longer programme'}
+      - id: 'bid-redsand'
+        name: 'Redsand Builders LLC'
+        company: null
+        status: 'rejected_non_compliant'
+        price_aed: 81900000
+        programme_months: 24
+        technical_score: 61.0
+        commercial_score: null
+        total_score: null
+        rank: null
+        note: 'The contractor classification does not allow a building of this height'
+      - id: 'bid-ironbark'
+        name: 'Ironbark Contracting LLC'
+        company: 'gc-ironbark'
+        status: 'awarded'
+        price_aed: 84000000
+        programme_months: 22
+        technical_score: 88.0
+        commercial_score: 100.0
+        total_score: 92.8
+        rank: 1
+        note: 'Lowest compliant price and the strongest programme (22 months)'
+      - id: 'bid-dunemark'
+        name: 'Dunemark Construction LLC'
+        company: null
+        status: 'evaluated'
+        price_aed: 88700000
+        programme_months: 23
+        technical_score: 82.0
+        commercial_score: 94.7
+        total_score: 87.1
+        rank: 2
+        note: 'Compliant, but higher priced and a longer programme'
     recommendation:
       bidder: 'bid-ironbark'
       recommended_by: 'u-anouk'
@@ -54,7 +88,9 @@ provisional_variations:
       contract: 'con-main'
       title: 'Dewatering and site recovery after the heavy rain stoppage'
       origin: 'contractor_request'
-      cause: 'delay_weather'
+      cause: 'delay'
+      delay_responsible: 'neutral'
+      neutral_cause: 'weather'
       status: 'approved'
       has_cost: true
       time_effect_days_claimed: 4
@@ -73,6 +109,8 @@ provisional_variations:
       title: 'Upgrade the lobby floor finish from porcelain to natural stone'
       origin: 'owner_request'
       cause: 'scope_change'
+      delay_responsible: null
+      neutral_cause: null
       status: 'awaiting_owner'
       has_cost: true
       time_effect_days_claimed: 0
@@ -86,10 +124,30 @@ provisional_variations:
       awaiting_owner_since_day: -6
       related: 'submittals:sub-009'
   variation_commercial:
-    - {variation: 'var-001', contract: 'con-main', quoted_aed: 186000, assessed_aed: 162000, approved_aed: 162000, valuation_basis: 'daywork', visible_to: 'contract_parties_only'}
-    - {variation: 'var-002', contract: 'con-main', quoted_aed: 1380000, assessed_aed: 1260000, approved_aed: null, valuation_basis: 'measured_rates', visible_to: 'contract_parties_only'}
+    - variation: 'var-001'
+      contract: 'con-main'
+      quoted_aed: 186000
+      assessed_aed: 162000
+      approved_aed: 162000
+      valuation_basis: 'daywork'
+      visible_to: 'contract_parties_only'
+    - variation: 'var-002'
+      contract: 'con-main'
+      quoted_aed: 1380000
+      assessed_aed: 1260000
+      approved_aed: null
+      valuation_basis: 'measured_rates'
+      visible_to: 'contract_parties_only'
   eot_claims:
-    - {id: 'eot-001', variation: 'var-001', delay_event: 'Heavy rain stopped all external work for four days', days_claimed: 4, days_decided: 3, responsible: 'neutral_event', status: 'granted', decided_day: -41}
+    - id: 'eot-001'
+      variation: 'var-001'
+      delay_event: 'Heavy rain stopped all external work for four days'
+      days_claimed: 4
+      days_decided: 3
+      responsible: 'neutral'
+      neutral_cause: 'weather'
+      status: 'granted'
+      decided_day: -41
   deviations:
     - id: 'dev-001'
       ref: 'DEV-FC-001'

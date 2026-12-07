@@ -42,10 +42,10 @@ contracts:
         role: 'pmc'
   - id: 'con-mepc'
     kind: 'consultant_agreement'
-    title: 'MEP design and supervision sub-consultancy agreement'
+    title: 'MEP design and supervision consultancy agreement'
     amount_aed: 1150000
     parties:
-      - 'lead-alder-finch'
+      - 'dev-cedar-plateau'
       - 'mepc-cobalt-grove'
     contract_roles: []
   - id: 'con-sentinel'

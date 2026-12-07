@@ -449,7 +449,7 @@ class RuleTests(unittest.TestCase):
         self.assertTrue(any(f.rule == "STORY" and "exactly one slipping" in f.message for f in found))
 
     def test_story_requires_a_slip_to_match_the_forecast(self) -> None:
-        found = run(lambda d: by_id(d, "milestones", "ms-enclosure").update(forecast_day=30))
+        found = run(lambda d: by_id(d, "milestones", "ms-enclosure").update(forecast_day=by_id(DOC, "milestones", "ms-enclosure")["baseline_day"]))
         self.assertIn("STORY", rules(found))
 
     def test_story_requires_the_handover_milestone_on_the_handover_date(self) -> None:
@@ -530,6 +530,10 @@ class ReferenceProjectTests(unittest.TestCase):
     def test_a_missing_mep_consultant_is_refused(self) -> None:
         found = run(lambda d: by_id(d, "companies", "mepc-cobalt-grove").update(specialism="structural"))
         self.assertTrue(has(found, "PARTY", "MEP consultant"))
+
+    def test_the_owner_appoints_the_mep_consultant_directly(self) -> None:
+        found = run(lambda d: by_id(d, "companies", "mepc-cobalt-grove").update(appointed_by="lead-alder-finch"))
+        self.assertTrue(has(found, "PARTY", "owner appoints the MEP consultant"))
 
     def test_the_mep_contractor_must_be_appointed_by_the_owner(self) -> None:
         found = run(lambda d: by_id(d, "companies", "mep-palmcool").update(appointed_by="gc-ironbark"))
@@ -659,6 +663,13 @@ class StaffDocumentTests(unittest.TestCase):
         found = run(lambda d: prov(d, DOCS, "pro_cases")[0].update(document=other["id"]))
         self.assertTrue(has(found, "PROV-DOCS", "same company"))
 
+    def test_company_documents_are_private_to_the_company(self) -> None:
+        self.assertTrue(all(d["visibility"] == "employer_only" for d in DOC[DOCS]["company_documents"]))
+        found = run(lambda d: prov(d, DOCS, "company_documents")[0].update(visibility="project"))
+        self.assertIn("SCHEMA", rules(found))
+        found = run(lambda d: prov(d, DOCS, "company_documents")[0].pop("visibility"))
+        self.assertIn("SCHEMA", rules(found))
+
     def test_pro_steps_run_in_order(self) -> None:
         found = run(lambda d: prov(d, DOCS, "pro_cases")[0]["steps"].reverse())
         self.assertTrue(has(found, "PROV-DOCS", "in order"))
@@ -779,6 +790,13 @@ class TenderTests(unittest.TestCase):
         found = run(lambda d: d[TENDER]["tender"]["recommendation"].update(recommended_by="u-faris"))
         self.assertTrue(has(found, "PROV-TENDER", "consultant running the tender"))
 
+    def test_the_winning_programme_matches_the_project_timeline(self) -> None:
+        self.assertEqual(22, DOC[TENDER]["tender"]["bidders"][1]["programme_months"])
+        found = run(lambda d: d[TENDER]["tender"]["bidders"][1].update(programme_months=31))
+        self.assertTrue(has(found, "PROV-TENDER", "project timeline"))
+        found = run(lambda d: d["project"].update(handover_day=420))
+        self.assertTrue(has(found, "PROV-TENDER", "project timeline"))
+
     def test_an_addendum_is_issued_while_the_tender_is_open(self) -> None:
         found = run(lambda d: d[TENDER]["tender"]["addenda"][0].update(day=d[TENDER]["tender"]["bid_deadline_day"] + 3))
         self.assertTrue(has(found, "PROV-TENDER", "addenda"))
@@ -827,6 +845,28 @@ class VariationTests(unittest.TestCase):
     def test_a_deviation_source_must_resolve(self) -> None:
         found = run(lambda d: prov(d, VAR, "deviations")[0].update(source="submittals:sub-999"))
         self.assertTrue(has(found, "REF", "source"))
+
+    def test_the_delay_cause_comes_from_the_canonical_set(self) -> None:
+        found = run(lambda d: prov(d, VAR, "eot_claims")[0].update(responsible="mixed"))
+        self.assertIn("SCHEMA", rules(found))
+        for responsible in ("owner", "consultant", "main_contractor", "mep_contractor", "subcontractor", "supplier", "authority", "unknown"):
+            with self.subTest(responsible):
+                def other(d: dict, r: str = responsible) -> None:
+                    prov(d, VAR, "eot_claims")[0].update(responsible=r, neutral_cause=None)
+                    prov_item(d, VAR, "variations", "var-001").update(delay_responsible=r, neutral_cause=None)
+                self.assertEqual([], [f for f in run(other) if f.rule == "SCHEMA"])
+
+    def test_a_neutral_delay_names_its_neutral_cause(self) -> None:
+        found = run(lambda d: prov_item(d, VAR, "variations", "var-001").update(neutral_cause=None))
+        self.assertTrue(has(found, "PROV-VARIATION", "neutral_cause"))
+        found = run(lambda d: prov(d, VAR, "eot_claims")[0].update(neutral_cause="other"))
+        self.assertTrue(has(found, "PROV-VARIATION", "agree on who is responsible"))
+        found = run(lambda d: prov(d, VAR, "eot_claims")[0].update(neutral_cause="flood"))
+        self.assertIn("SCHEMA", rules(found))
+
+    def test_only_a_delay_variation_names_a_responsible_party(self) -> None:
+        found = run(lambda d: prov_item(d, VAR, "variations", "var-002").update(delay_responsible="owner"))
+        self.assertTrue(has(found, "PROV-VARIATION", "delay_responsible"))
 
     def test_a_variation_is_on_the_main_contract(self) -> None:
         found = run(lambda d: prov_item(d, VAR, "variations", "var-001").update(contract="con-meadowlark"))

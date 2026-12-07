@@ -179,6 +179,9 @@ COMPANY_DOC_CODES = {
     "O-TRADE", "O-MOHRE-EST", "O-CLASS-DM", "O-CLASS-ADM", "O-DCD", "O-UTIL", "O-INS-PROJ", "O-INS-WORKER",
     "O-INS-PI", "O-INS-DECENNIAL", "O-VAT", "O-ISO", "O-PERMIT",
 }
+# Canonical delay responsibility set (leader ruling): neutral carries a neutral cause, there is no "mixed".
+DELAY_RESPONSIBLE = {"owner", "consultant", "main_contractor", "mep_contractor", "subcontractor", "supplier", "authority", "neutral", "unknown"}
+NEUTRAL_CAUSES = {"weather", "force_majeure", "other"}
 EXPIRED_SHARE = (0.08, 0.12)   # about 10% of documents are expired
 EXPIRING_SHARE = (0.12, 0.18)  # about 15% expire within 30 days
 EXPIRING_DAYS = 30
@@ -946,8 +949,12 @@ def check_reference_set(doc: dict) -> list[Finding]:
 
     if not any(c["party_type"] == "lead_consultant" for c in companies):
         out.append(Finding("PARTY", "$.companies", "the reference project needs a main consultant"))
-    if not any(c["party_type"] == "design_subconsultant" and c.get("specialism") == "mep" for c in companies):
-        out.append(Finding("PARTY", "$.companies", "the reference project needs an MEP consultant (design sub-consultant, specialism mep)"))
+    mep_consultants = [c for c in companies if c["party_type"] == "lead_consultant" and c.get("specialism") == "mep"]
+    if not mep_consultants:
+        out.append(Finding("PARTY", "$.companies", "the reference project needs an MEP consultant (a lead consultant with specialism mep)"))
+    for company in mep_consultants:
+        if by_id.get(company.get("appointed_by", ""), {}).get("party_type") != "developer":
+            out.append(Finding("PARTY", "$.companies", f"the owner appoints the MEP consultant directly (L-045): {company['id']}"))
     direct = [c for c in companies if c["party_type"] == "main_contractor" and by_id.get(c.get("appointed_by", ""), {}).get("party_type") == "developer"]
     if len(direct) < 2 or not any(c.get("specialism") == "mep" for c in direct):
         out.append(Finding("PARTY", "$.companies", "the main contractor and the MEP contractor must both be appointed directly by the owner"))
@@ -1196,6 +1203,10 @@ def check_prov_docs(doc: dict) -> list[Finding]:
     for i, d in enumerate(staff):
         if holders.get(d["holder"]) not in (None, d["company"]):
             out.append(Finding("PROV-DOCS", f"$.provisional_staff_documents.staff_documents[{i}].company", "a document belongs to the holder's employer"))
+    for kind, items in (("staff_documents", staff), ("company_documents", firm)):
+        for i, d in enumerate(items):
+            if d.get("visibility") != "employer_only":
+                out.append(Finding("PROV-DOCS", f"$.provisional_staff_documents.{kind}[{i}].visibility", "documents are visible to the employing company only (L-046)"))
     out += _check_spread(staff, "$.provisional_staff_documents.staff_documents")
     out += _check_spread(firm, "$.provisional_staff_documents.company_documents")
     for cid, company in companies.items():
@@ -1309,6 +1320,10 @@ def check_prov_tender(doc: dict) -> list[Finding]:
              tender["evaluation_complete_day"], tender["owner_approval_day"], tender["award_day"], start_day]
     if any(a >= b for a, b in zip(chain, chain[1:], strict=False)):
         out.append(Finding("PROV-TENDER", base, "dates run in order: issued, clarifications close, bids due, bids opened (after the deadline), evaluation, owner approval, award, project start"))
+    months = round((doc["project"]["handover_day"] - start_day) / 30.4)
+    winner_bid = next((b for b in tender["bidders"] if b["id"] == tender["award"]["bidder"]), None)
+    if winner_bid and winner_bid["programme_months"] != months:
+        out.append(Finding("PROV-TENDER", f"{base}.bidders", f"the winning programme ({winner_bid['programme_months']} months) must match the project timeline ({months} months)"))
     if tender["technical_weight"] + tender["commercial_weight"] != 100:
         out.append(Finding("PROV-TENDER", f"{base}.technical_weight", "weights add up to 100"))
     for j, addendum in enumerate(tender["addenda"]):
@@ -1384,6 +1399,12 @@ def check_prov_variations(doc: dict) -> list[Finding]:
             out.append(Finding("PROV-VARIATION", f"{path}.has_cost", "has_cost is true exactly when a commercial record exists"))
         if v["time_effect_days_assessed"] > v["time_effect_days_claimed"]:
             out.append(Finding("PROV-VARIATION", f"{path}.time_effect_days_assessed", "the assessed days are not more than the claimed days"))
+        if (v["cause"] == "delay") != (v["delay_responsible"] is not None):
+            out.append(Finding("PROV-VARIATION", f"{path}.delay_responsible", "a delay variation names who is responsible, and no other does"))
+        if v["delay_responsible"] is not None and v["delay_responsible"] not in DELAY_RESPONSIBLE:
+            out.append(Finding("PROV-VARIATION", f"{path}.delay_responsible", f"must be one of {sorted(DELAY_RESPONSIBLE)}"))
+        if (v["delay_responsible"] == "neutral") != (v["neutral_cause"] is not None) or (v["neutral_cause"] is not None and v["neutral_cause"] not in NEUTRAL_CAUSES):
+            out.append(Finding("PROV-VARIATION", f"{path}.neutral_cause", "a neutral delay carries weather, force_majeure or other, and nothing else does"))
         if v["time_effect_days_claimed"] > 0 and not v["affects_completion"]:
             out.append(Finding("PROV-VARIATION", f"{path}.affects_completion", "a time effect means the completion date is affected"))
         if v["status"] == "awaiting_owner":
@@ -1410,11 +1431,15 @@ def check_prov_variations(doc: dict) -> list[Finding]:
     for i, e in enumerate(eots):
         path = f"$.provisional_variations.eot_claims[{i}]"
         variation = next((v for v in variations if v["id"] == e["variation"]), None)
+        if e["responsible"] not in DELAY_RESPONSIBLE or (e["responsible"] == "neutral") != (e["neutral_cause"] in NEUTRAL_CAUSES):
+            out.append(Finding("PROV-VARIATION", f"{path}.responsible", "responsibility comes from the canonical set, and a neutral claim names its neutral cause"))
+        if variation and (variation["delay_responsible"], variation["neutral_cause"]) != (e["responsible"], e["neutral_cause"]):
+            out.append(Finding("PROV-VARIATION", f"{path}.responsible", "the EOT claim and its variation agree on who is responsible"))
         if variation and e["days_decided"] != variation["time_effect_days_assessed"]:
             out.append(Finding("PROV-VARIATION", f"{path}.days_decided", "the granted days match the variation's assessed days"))
         if e["days_decided"] > e["days_claimed"] or (e["status"] == "granted") != (e["decided_day"] is not None):
             out.append(Finding("PROV-VARIATION", path, "granted days are not above the claim, and a granted claim has a decision day"))
-    if not any(v["cause"] == "delay_weather" and v["status"] == "approved" for v in variations) or not eots:
+    if not any(v["neutral_cause"] == "weather" and v["status"] == "approved" for v in variations) or not eots:
         out.append(Finding("PROV-VARIATION", "$.provisional_variations", "needs a variation after a heavy-rain stoppage, with its EOT claim"))
     if sum(v["status"] == "awaiting_owner" for v in variations) != 1:
         out.append(Finding("PROV-VARIATION", "$.provisional_variations.variations", "needs exactly one variation awaiting the owner's approval"))
