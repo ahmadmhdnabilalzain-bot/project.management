@@ -15,7 +15,7 @@ export function UserMenu() {
       <button
         ref={triggerRef}
         type="button"
-        className="flex min-h-9 items-center gap-2 rounded-control px-3 py-1.5 text-sm font-medium hover:bg-white/10"
+        className="flex min-h-11 items-center gap-2 rounded-control px-3 py-1.5 text-sm font-medium text-text transition-colors duration-(--dur-fast) ease-out hover:bg-surface-2 md:min-h-9"
         aria-expanded={isOpen}
         aria-controls={panelId}
         aria-label={t('userMenu.label', { name: displayName })}
@@ -23,7 +23,7 @@ export function UserMenu() {
       >
         <span
           aria-hidden="true"
-          className="grid size-7 place-items-center rounded-full bg-white/20"
+          className="grid size-7 place-items-center rounded-full bg-avatar-1 text-xs font-medium text-avatar-ink-1"
         >
           {displayName.slice(0, 1).toUpperCase()}
         </span>
@@ -32,11 +32,11 @@ export function UserMenu() {
       {isOpen && (
         <div
           id={panelId}
-          className="on-light absolute end-0 top-full z-10 mt-1 min-w-40 rounded-control border border-line bg-surface p-1 text-ink shadow-popover"
+          className="absolute end-0 top-full z-10 mt-1 min-w-40 rounded-panel border border-card-line bg-raised p-1 text-text shadow-elev-2"
         >
           <button
             type="button"
-            className="min-h-9 w-full rounded px-3 py-2 text-start hover:bg-surface-muted"
+            className="min-h-11 w-full rounded-control px-3 py-2 text-start hover:bg-surface-2 md:min-h-9"
             onClick={signOut}
           >
             {t('userMenu.signOut')}

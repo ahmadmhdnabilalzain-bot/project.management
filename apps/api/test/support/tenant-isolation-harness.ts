@@ -7,6 +7,7 @@ import { createPool } from '../../src/platform/database/create-pool.js';
 import { Database } from '../../src/platform/database/database.js';
 import { projects, tenants } from '../../src/platform/database/schema/index.js';
 import { POSTGRES_IMAGE } from './postgres-image.js';
+import { createPoolShutdownGuard } from './pool-shutdown.js';
 
 /** Keep in sync with infra/docker/docker-compose.yml. */
 const ROLES_SCRIPT = fileURLToPath(
@@ -58,12 +59,17 @@ export async function startTenantIsolationHarness(): Promise<TenantIsolationHarn
 
   // Migrations run as the schema owner, exactly as in a real deployment. The owner
   // is subject to RLS (FORCE), so tenant fixtures are provisioned as the superuser.
-  const ownerPool = new pg.Pool({
-    connectionString: urlFor('pm_migrator', 'pm_migrator_dev'),
-    max: 2,
-  });
+  const shutdown = createPoolShutdownGuard();
+  const ownerPool = shutdown.watch(
+    new pg.Pool({
+      connectionString: urlFor('pm_migrator', 'pm_migrator_dev'),
+      max: 2,
+    }),
+  );
   await migrate(drizzle(ownerPool), { migrationsFolder: MIGRATIONS_FOLDER });
-  const adminPool = new pg.Pool({ connectionString: container.getConnectionUri(), max: 2 });
+  const adminPool = shutdown.watch(
+    new pg.Pool({ connectionString: container.getConnectionUri(), max: 2 }),
+  );
   const admin = drizzle(adminPool);
   await admin.insert(tenants).values([
     { id: TENANT_A, name: 'Tenant A' },
@@ -85,9 +91,7 @@ export async function startTenantIsolationHarness(): Promise<TenantIsolationHarn
         connectTimeoutMs: 5_000,
         statementTimeoutMs: 10_000,
       },
-      (error) => {
-        throw error;
-      },
+      shutdown.onIdleClientError,
     ),
     10_000,
   );
@@ -98,6 +102,7 @@ export async function startTenantIsolationHarness(): Promise<TenantIsolationHarn
     adminPool,
     database,
     async stop() {
+      shutdown.beginShutdown();
       await database.onApplicationShutdown();
       await ownerPool.end();
       await adminPool.end();

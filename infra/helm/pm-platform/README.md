@@ -49,7 +49,7 @@ helm install pm ./infra/helm/pm-platform -n pm --create-namespace -f my-values.y
 What happens, in order:
 
 1. A `pre-install` hook creates a ServiceAccount, then the migration Job. The Job runs `node migrate.mjs` as `pm_migrator`. If it fails, the release is not installed.
-2. The API and web Deployments start. The API's readiness probe (`/ready`) stays red until PostgreSQL answers.
+2. The API and web Deployments start. The API's readiness probe (`/api/ready`) stays red until PostgreSQL answers.
 3. The Ingress or Route publishes the **web edge only**. The API Service is `ClusterIP` and a NetworkPolicy lets only the web pods reach it.
 
 ## Security posture

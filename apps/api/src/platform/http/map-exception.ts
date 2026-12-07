@@ -23,6 +23,8 @@ export interface MappedProblem {
 const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.badRequest]: 'Bad Request',
   [PROBLEM_CODES.validationFailed]: 'Validation Failed',
+  [PROBLEM_CODES.idempotencyKeyRequired]: 'Idempotency Key Required',
+  [PROBLEM_CODES.idempotencyKeyInvalid]: 'Idempotency Key Invalid',
   [PROBLEM_CODES.referenceInvalid]: 'Reference Invalid',
   [PROBLEM_CODES.projectCodeMissing]: 'Project Code Missing',
   [PROBLEM_CODES.segregationOfDuties]: 'Segregation Of Duties',
@@ -38,6 +40,9 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.attachmentStateChanged]: 'Attachment state changed',
   [PROBLEM_CODES.conflict]: 'Conflict',
   [PROBLEM_CODES.staleVersion]: 'Stale Version',
+  [PROBLEM_CODES.idempotencyInProgress]: 'Idempotency Request In Progress',
+  [PROBLEM_CODES.idempotencyKeyReused]: 'Idempotency Key Reused',
+  [PROBLEM_CODES.preconditionRequired]: 'Precondition Required',
   [PROBLEM_CODES.methodNotAllowed]: 'Method Not Allowed',
   [PROBLEM_CODES.payloadTooLarge]: 'Payload Too Large',
   [PROBLEM_CODES.uriTooLong]: 'URI Too Long',

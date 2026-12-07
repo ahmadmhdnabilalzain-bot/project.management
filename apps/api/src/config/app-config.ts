@@ -64,6 +64,11 @@ const baseEnvSchema = z.object({
   HOST: z.string().min(1).default('0.0.0.0'),
   PORT: integerVariable(1, 65535).default(3000),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
+  /**
+   * Whether security-event log lines carry the client IP (ADR-0018 O6, T11: it is personal data).
+   * Unset means true in `production` and false in `local` and `demo` (see `toAppConfig`).
+   */
+  SECURITY_LOG_CLIENT_IP: z.preprocess(blankToUndefined, z.enum(['true', 'false']).optional()),
   APP_VERSION: z.string().min(1).default('0.0.0-dev'),
   /**
    * Defaults to `local` under NODE_ENV=test and to `production` otherwise (see `effectiveProfile`):
@@ -261,6 +266,8 @@ export interface AppConfig {
   /** `local`, `demo` (synthetic data only) or `production`. */
   readonly deploymentProfile: DeploymentProfile;
   readonly logLevel: Env['LOG_LEVEL'];
+  /** Security-event log lines carry the client IP. Never ordinary lines, spans, metrics or audit. */
+  readonly securityLogClientIp: boolean;
   readonly server: { readonly host: string; readonly port: number };
   /** Swagger UI is served outside production only. */
   readonly swaggerUiEnabled: boolean;
@@ -339,6 +346,10 @@ export function toAppConfig(env: Env): AppConfig {
     isProduction,
     deploymentProfile: effectiveProfile(env),
     logLevel: env.LOG_LEVEL,
+    securityLogClientIp:
+      env.SECURITY_LOG_CLIENT_IP === undefined
+        ? effectiveProfile(env) === 'production'
+        : env.SECURITY_LOG_CLIENT_IP === 'true',
     server: { host: env.HOST, port: env.PORT },
     swaggerUiEnabled: !isProduction,
     trustProxyHops: env.TRUST_PROXY_HOPS,

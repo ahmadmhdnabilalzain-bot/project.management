@@ -10,6 +10,7 @@ import {
   PROJECT_A1,
   PROJECT_A2,
   provisionProjectStructureFixture,
+  versionOf,
   type ProjectStructureFixture,
 } from './support/project-structure-fixture.js';
 
@@ -134,8 +135,8 @@ describe('the service against real Postgres', () => {
     const unit = await create(locations, ctxA, PROJECT_A1, floor.id, 'unit', 'U1');
     const other = await create(locations, ctxA, PROJECT_A1, null, 'plot', 'Q');
 
-    await locations.moveNode(ctxA, zone.id, { newParentId: other.id });
-    await locations.renameNode(ctxA, zone.id, { code: 'ZA' });
+    const moved = await locations.moveNode(ctxA, zone.id, { newParentId: other.id });
+    await locations.renameNode(ctxA, zone.id, { code: 'ZA' }, versionOf(moved));
 
     const subtree = await locations.getSubtree(ctxA, PROJECT_A1, '/Q/ZA');
     expect(subtree.map((node) => [node.path, node.depth])).toEqual([

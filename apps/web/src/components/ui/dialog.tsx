@@ -48,7 +48,7 @@ export function Dialog({ isOpen, onClose, title, description, children, footer }
       ref={dialogRef}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
-      className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-card border border-line bg-surface p-0 text-ink shadow-popover backdrop:bg-black/50"
+      className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-card border border-card-line bg-raised p-0 text-text shadow-elev-3 backdrop:bg-scrim/50"
       onCancel={(event) => {
         // Keep `isOpen` the single source of truth instead of letting the browser close it.
         event.preventDefault();
@@ -61,13 +61,13 @@ export function Dialog({ isOpen, onClose, title, description, children, footer }
       {isOpen && (
         <div className="flex flex-col gap-4 p-6">
           <div className="flex items-start justify-between gap-3">
-            <h2 id={titleId} className="text-xl font-semibold">
+            <h2 id={titleId} className="text-xl">
               {title}
             </h2>
             <IconButton label={t('close')} icon={<CloseIcon />} onClick={onClose} />
           </div>
           {description && (
-            <p id={descriptionId} className="text-ink-muted">
+            <p id={descriptionId} className="text-text-muted">
               {description}
             </p>
           )}

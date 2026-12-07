@@ -13,6 +13,7 @@ import {
   TENANT_A,
   type ProjectStructureFixture,
   failureOf,
+  versionOf,
 } from './support/project-structure-fixture.js';
 
 let fixture: ProjectStructureFixture;
@@ -186,7 +187,7 @@ describe('relocating a subtree with a non-zero depth delta (real Postgres)', () 
     const zone = await create(locations, ctxA, project, root.id, 'zone', 'OLD');
     await create(locations, ctxA, project, zone.id, 'building', 'BB');
 
-    await locations.renameNode(ctxA, zone.id, { code: 'new' });
+    await locations.renameNode(ctxA, zone.id, { code: 'new' }, versionOf(zone));
 
     const layout = await layoutOf(project, ['REN']);
     expect(Object.keys(layout).filter((path) => path.startsWith('/REN'))).toEqual([
@@ -243,7 +244,9 @@ describe('the archive chain (real Postgres)', () => {
 
     const asParent = await failureOf(create(locations, ctxA, project, root.id, 'zone', 'X'));
     const asTarget = await failureOf(locations.moveNode(ctxA, spare.id, { newParentId: root.id }));
-    const renamed = await failureOf(locations.renameNode(ctxA, root.id, { nameEn: 'Back' }));
+    const renamed = await failureOf(
+      locations.renameNode(ctxA, root.id, { nameEn: 'Back' }, versionOf(root)),
+    );
 
     expect(asParent).toMatchObject({ reason: 'REFERENCE_INVALID' });
     expect(asTarget).toMatchObject({ reason: 'REFERENCE_INVALID' });

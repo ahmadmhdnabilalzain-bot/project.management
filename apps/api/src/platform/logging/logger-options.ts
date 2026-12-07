@@ -23,7 +23,10 @@ export const LOG_REDACTED_PATHS = [
   '*.refreshToken',
 ] as const;
 
-const PROBE_PATHS = new Set(['/health', '/ready']);
+/** The `stream` value that marks a security-event line (see `security-event.ts`). */
+export const SECURITY_STREAM = 'security';
+
+const PROBE_PATHS = new Set(['/api/health', '/api/ready']);
 
 /**
  * Structured JSON logging (Standards §5): one object per line with an ISO-8601
@@ -64,13 +67,19 @@ export function createLoggerOptions(config: AppConfig): Options {
     },
     redact: { paths: [...LOG_REDACTED_PATHS], censor: '[redacted]' },
     genReqId: (request: IncomingMessage) => resolveRequestId(request),
-    // Adds request/tenant ids to every line logged during a request, from any layer.
-    mixin: () => {
+    // Adds request/tenant ids to every line logged during a request, from any layer. The client
+    // address is personal data (ADR-0018 O6, T11): it is added only to security-event lines (the
+    // `securityEvent` helper marks them `stream: "security"`) and only when the deployment
+    // enables it. Ordinary request lines never carry it, whatever the request context holds.
+    mixin: (mergeObject: object) => {
       const { requestId, clientIp, tenantId } = getRequestContext() ?? {};
+      const isSecurityEvent = (mergeObject as { stream?: unknown }).stream === SECURITY_STREAM;
       return {
         ...(requestId !== undefined && { requestId }),
-        ...(clientIp !== undefined && { clientIp }),
         ...(tenantId !== undefined && { tenantId }),
+        ...(config.securityLogClientIp &&
+          isSecurityEvent &&
+          clientIp !== undefined && { clientIp }),
       };
     },
     serializers: {

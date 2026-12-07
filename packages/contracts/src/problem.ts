@@ -7,6 +7,10 @@ import { z } from 'zod';
 export const PROBLEM_CODES = {
   badRequest: 'BAD_REQUEST',
   validationFailed: 'VALIDATION_FAILED',
+  /** 400: a route that requires an `Idempotency-Key` header got none (docs/api/conventions.md section 4.2). */
+  idempotencyKeyRequired: 'IDEMPOTENCY_KEY_REQUIRED',
+  /** 400: the `Idempotency-Key` header is malformed (section 4.1). */
+  idempotencyKeyInvalid: 'IDEMPOTENCY_KEY_INVALID',
   /** 422: an id in the request body names something that is missing or hidden for this tenant. */
   referenceInvalid: 'REFERENCE_INVALID',
   /** 422: the project has no code yet, so its records cannot be numbered (`NumberingService`). */
@@ -38,8 +42,14 @@ export const PROBLEM_CODES = {
   rateLimited: 'RATE_LIMITED',
   /** 409: the request clashes with the current state of the resource (duplicate, illegal transition). */
   conflict: 'CONFLICT',
-  /** 409: optimistic concurrency, the caller's `version` is no longer current (spec 01 R-5). */
+  /** 409: optimistic concurrency, the caller's `If-Match` row version is no longer current (spec 01 R-5, conventions section 5). */
   staleVersion: 'STALE_VERSION',
+  /** 409: another request holds the same idempotency key and did not finish within the lock timeout (conventions section 4.4). */
+  idempotencyInProgress: 'IDEMPOTENCY_IN_PROGRESS',
+  /** 422: an idempotency key was reused with a different request (conventions section 4.4). */
+  idempotencyKeyReused: 'IDEMPOTENCY_KEY_REUSED',
+  /** 428: a write to a versioned record carried no `If-Match` header (conventions section 5.2). */
+  preconditionRequired: 'PRECONDITION_REQUIRED',
   methodNotAllowed: 'METHOD_NOT_ALLOWED',
   payloadTooLarge: 'PAYLOAD_TOO_LARGE',
   uriTooLong: 'URI_TOO_LONG',

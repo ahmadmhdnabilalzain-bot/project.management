@@ -666,7 +666,7 @@ Each slice is a small PR with its own tests. Dependencies are in the last column
 | --- | --- | --- | --- |
 | S1 | `@pm/signature-core`: JCS, statement builder, intent texts, evidence envelope, verifier, offline bundle verifier. No I/O | Golden vectors, mutation per field, all findings | None |
 | S2 | Key port `sign` and `publicKey` (ADR-0012 extension), development adapter, `signature_key` table and rotation job | Port contract tests, rotation and compromise | ADR-0012, tenancy core |
-| S3 | Schema, RLS, append-only triggers, grants for all tables above | RLS fitness, trigger tests, unique chain | Tenancy core, audit log |
+| S3 | Schema, RLS, append-only triggers, grants for all tables above | RLS fitness, trigger tests, unique chain | Tenancy core, audit log, **D-2** (the document-control registry feature for child-of-record policies, section 14 item 7) |
 | S4 | Challenge and commit services, step-up guard, policy checks, `SignableRecordPort`, audit events, problem codes | Replay, changed subject, stale auth, wrong sub, idempotency | S1 to S3, ADR-0011 module, policy service |
 | S5 | Engine integration: `bind` in the decision transaction, unbound expiry, withdraw | Bind once, wrong step, concurrent binds | S4, ADR-0014 engine |
 | S6 | Verification service, history and verify endpoints, verify-file, evidence bundle | Every finding reachable end to end | S4, audit chain verify |

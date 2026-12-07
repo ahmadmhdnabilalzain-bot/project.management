@@ -29,14 +29,16 @@ describe('logger options', () => {
     expect(lastLine()).not.toHaveProperty('tenantId');
   });
 
-  it('adds the resolved client address to every line logged inside a request context', () => {
+  it('never adds the client address to an ordinary line, even inside a request context', () => {
     const { logger, lastLine } = createCapturingLogger();
 
     runWithRequestContext({ requestId: 'req-42', clientIp: '198.51.100.7' }, () => {
       logger.info('inside');
     });
 
-    expect(lastLine()).toMatchObject({ requestId: 'req-42', clientIp: '198.51.100.7' });
+    expect(lastLine()).toMatchObject({ requestId: 'req-42' });
+    expect(lastLine()).not.toHaveProperty('clientIp');
+    expect(JSON.stringify(lastLine())).not.toContain('198.51.100.7');
   });
 
   it('adds tenantId once a tenant context exists, keeping the requestId', () => {
