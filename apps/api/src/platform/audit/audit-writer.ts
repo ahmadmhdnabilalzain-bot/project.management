@@ -72,8 +72,8 @@ export class AuditWriter {
       tenantId,
       seq: (head?.seq ?? 0) + 1,
       prevHash: head?.hash ?? AUDIT_GENESIS_HASH,
-      // The clock has millisecond precision, so the stored value hashes identically when read back.
-      occurredAt: this.now(),
+      // Millisecond precision, explicitly, so the hashed ISO string equals what timestamptz returns.
+      occurredAt: new Date(Math.trunc(this.now().getTime())),
       actorType: event.actorType,
       actorId: event.actorId,
       actingForId: event.actingForId,
@@ -94,11 +94,12 @@ export class AuditWriter {
 
 async function currentTenant(transaction: TenantTransaction): Promise<string> {
   const result = await transaction.execute<{ tenant_id: string | null }>(
-    sql`select nullif(current_setting('app.tenant_id', true), '') as tenant_id`,
+    sql`select nullif(current_setting('app.tenant_id', true), '')::uuid::text as tenant_id`,
   );
   const tenantId = result.rows[0]?.tenant_id;
   if (tenantId === undefined || tenantId === null) {
     throw new AuditTenantContextMissingError();
   }
-  return tenantId;
+  // Lowercase, the form Postgres returns for a uuid column.
+  return tenantId.toLowerCase();
 }

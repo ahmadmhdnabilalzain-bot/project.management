@@ -43,8 +43,28 @@ ALTER TABLE "audit_event" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 -- future default-privilege change; PUBLIC gets nothing.
 REVOKE ALL ON "audit_event" FROM PUBLIC;--> statement-breakpoint
 GRANT SELECT, INSERT ON "audit_event" TO "pm_app";--> statement-breakpoint
-REVOKE UPDATE, DELETE, TRUNCATE ON "audit_event" FROM "pm_app";
+REVOKE UPDATE, DELETE, TRUNCATE ON "audit_event" FROM "pm_app";--> statement-breakpoint
+-- Defence in depth (T-28 mitigation 1): triggers refuse UPDATE, DELETE and TRUNCATE for
+-- EVERY role, including the table owner (pm_migrator) and superusers. ENABLE ALWAYS keeps
+-- them firing even under `session_replication_role = replica`. The only way past them is
+-- ALTER TABLE ... DISABLE TRIGGER, which needs ownership and leaves a DDL trail. The
+-- retention purge (tenant life + 10 years) is therefore a controlled migration that
+-- disables these triggers inside one deployment transaction and enables them again
+-- (ENABLE ALWAYS) before it commits.
+CREATE FUNCTION "audit_event_forbid_change"() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+	RAISE EXCEPTION 'audit_event is append-only: % is not allowed', TG_OP
+		USING ERRCODE = 'insufficient_privilege';
+END;
+$$;--> statement-breakpoint
+CREATE TRIGGER "audit_event_no_update_delete" BEFORE UPDATE OR DELETE ON "audit_event"
+	FOR EACH ROW EXECUTE FUNCTION "audit_event_forbid_change"();--> statement-breakpoint
+CREATE TRIGGER "audit_event_no_truncate" BEFORE TRUNCATE ON "audit_event"
+	FOR EACH STATEMENT EXECUTE FUNCTION "audit_event_forbid_change"();--> statement-breakpoint
+ALTER TABLE "audit_event" ENABLE ALWAYS TRIGGER "audit_event_no_update_delete";--> statement-breakpoint
+ALTER TABLE "audit_event" ENABLE ALWAYS TRIGGER "audit_event_no_truncate";
 --
--- Rollback/restore: this migration only adds `audit_event`. To roll back before any
--- event exists, DROP TABLE "audit_event". Once events exist, restore from backup and
+-- Rollback/restore: this migration only adds `audit_event` and its trigger function. To roll
+-- back before any event exists, DROP TABLE "audit_event" then DROP FUNCTION "audit_event_forbid_change". Once events exist, restore from backup and
 -- compare the chain head with the latest anchor; never drop evidence.

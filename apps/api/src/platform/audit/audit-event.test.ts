@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AuditEventInvalidError, parseAuditEvent } from './audit-event.js';
+import { AuditEventInvalidError, canonicalIp, parseAuditEvent } from './audit-event.js';
 
 const ACTOR = '22222222-2222-4222-8222-222222222222';
 const RECORD = '33333333-3333-4333-8333-333333333333';
@@ -53,5 +53,33 @@ describe('parseAuditEvent', () => {
     ['an actor id that is not a UUID', { actorType: 'user', actorId: 'alice', action: 'a.b' }],
   ] as const)('rejects %s', (_label, input) => {
     expect(() => parseAuditEvent(input)).toThrow(AuditEventInvalidError);
+  });
+});
+
+describe('canonical forms', () => {
+  it('lowercases UUIDs', () => {
+    const event = parseAuditEvent({
+      actorType: 'user',
+      actorId: ACTOR.toUpperCase(),
+      action: 'a.b',
+      recordType: 'document',
+      recordId: RECORD.toUpperCase(),
+    });
+
+    expect(event.actorId).toBe(ACTOR);
+    expect(event.recordId).toBe(RECORD);
+  });
+
+  it.each([
+    ['203.0.113.7', '203.0.113.7'],
+    ['2001:0DB8:0:0:0:0:0:1', '2001:db8::1'],
+    ['2001:db8::1', '2001:db8::1'],
+    ['::1', '::1'],
+    ['::FFFF:192.0.2.1', '::ffff:c000:201'],
+  ])('writes %s as %s', (input, expected) => {
+    expect(canonicalIp(input)).toBe(expected);
+    expect(
+      parseAuditEvent({ actorType: 'system', actorId: null, action: 'a.b', ip: input }).ip,
+    ).toBe(expected);
   });
 });

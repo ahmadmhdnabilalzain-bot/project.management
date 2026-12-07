@@ -1,6 +1,7 @@
 import { isIP } from 'node:net';
 import { z } from 'zod';
 
+const IPV4 = 4;
 const MAX_ACTION_LENGTH = 100;
 const MAX_DEVICE_ID_LENGTH = 128;
 const MAX_APP_VERSION_LENGTH = 64;
@@ -14,6 +15,21 @@ const DEVICE_ID = /^[A-Za-z0-9._:-]+$/;
 // Application version: accepts "1.4.2+build.7", rejects "1.4 beta".
 const APP_VERSION = /^[A-Za-z0-9._+-]+$/;
 
+/** A UUID in lowercase, the form Postgres returns, so the hashed text equals the stored text. */
+const canonicalUuid = z.uuid().transform((value) => value.toLowerCase());
+
+/**
+ * One stored and hashed form per address: IPv4 as written (Node rejects leading
+ * zeros), IPv6 as the WHATWG URL parser writes it (lowercase, zeros compressed,
+ * IPv4-mapped tails in hex), so "2001:DB8:0:0:0:0:0:1" and "2001:db8::1" are the same event field.
+ */
+export function canonicalIp(address: string): string {
+  if (isIP(address) === IPV4) {
+    return address;
+  }
+  return new URL(`http://[${address}]`).hostname.slice(1, -1);
+}
+
 /**
  * What a caller reports. There is deliberately no field for free text or for
  * state values (D-14): identifiers and codes only. `before` and `after` are
@@ -24,18 +40,19 @@ const auditEventInputSchema = z
   .object({
     actorType: z.enum(['user', 'system', 'api_key']),
     /** Required unless the actor is `system`, which must not have one. */
-    actorId: z.uuid().nullable().default(null),
-    actingForId: z.uuid().nullable().default(null),
+    actorId: canonicalUuid.nullable().default(null),
+    actingForId: canonicalUuid.nullable().default(null),
     /** A dotted lowercase code, e.g. `document.approve`. */
     action: z.string().max(MAX_ACTION_LENGTH).regex(ACTION_CODE),
     recordType: z.string().regex(RECORD_TYPE).nullable().default(null),
-    recordId: z.uuid().nullable().default(null),
+    recordId: canonicalUuid.nullable().default(null),
     ip: z
       .string()
       .refine(
         (value) => isIP(value) !== 0 && !value.includes('%'),
         'must be an IPv4 or IPv6 address without a zone',
       )
+      .transform(canonicalIp)
       .nullable()
       .default(null),
     deviceId: z.string().regex(DEVICE_ID).max(MAX_DEVICE_ID_LENGTH).nullable().default(null),

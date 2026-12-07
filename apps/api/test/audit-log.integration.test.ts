@@ -137,6 +137,68 @@ describe('audit log privileges (R-11, AC-25)', () => {
   });
 });
 
+describe('append-only triggers (every role)', () => {
+  const triggerTenant = randomUUID();
+
+  /** Runs `text` on a session with the tenant bound, so row-level security does not hide the rows. */
+  async function asRole(
+    pool: pg.Pool,
+    text: string,
+  ): Promise<{ error: string | undefined; rowCount: number | null }> {
+    const client = await pool.connect();
+    try {
+      await client.query(`select set_config('app.tenant_id', $1, false)`, [triggerTenant]);
+      const result = await client.query(text);
+      return { error: undefined, rowCount: result.rowCount };
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : String(error), rowCount: null };
+    } finally {
+      client.release();
+    }
+  }
+
+  beforeAll(async () => {
+    await appendEvents(triggerTenant, 2);
+  });
+
+  it('refuses update, delete and truncate for a superuser', async () => {
+    const update = await asRole(adminPool, `update audit_event set action = 'a.b'`);
+    const remove = await asRole(adminPool, 'delete from audit_event');
+    const truncate = await asRole(adminPool, 'truncate table audit_event');
+
+    expect(update.error).toMatch(/append-only/);
+    expect(remove.error).toMatch(/append-only/);
+    expect(truncate.error).toMatch(/append-only/);
+  });
+
+  it('leaves every row untouched for the table owner (migrator)', async () => {
+    // The owner is subject to row-level security, which has no update or delete policy, so
+    // its UPDATE and DELETE match no row. TRUNCATE ignores row policies and hits the trigger.
+    const update = await asRole(ownerPool, `update audit_event set action = 'a.b'`);
+    const remove = await asRole(ownerPool, 'delete from audit_event');
+    const truncate = await asRole(ownerPool, 'truncate table audit_event');
+
+    expect(update).toEqual({ error: undefined, rowCount: 0 });
+    expect(remove).toEqual({ error: undefined, rowCount: 0 });
+    expect(truncate.error).toMatch(/append-only/);
+    const remaining = await adminPool.query(`select 1 from audit_event where tenant_id = $1`, [
+      triggerTenant,
+    ]);
+    expect(remaining.rowCount).toBe(2);
+  });
+
+  it('refuses even a superuser who skips triggers for replication', async () => {
+    const client = await adminPool.connect();
+    try {
+      await client.query(`set session_replication_role = replica`);
+      await expect(client.query('delete from audit_event')).rejects.toThrow(/append-only/);
+    } finally {
+      await client.query('reset session_replication_role');
+      client.release();
+    }
+  });
+});
+
 describe('audit chain', () => {
   it('starts at seq 1 with the genesis prev_hash and links each event to the previous hash', async () => {
     await appendEvents(TENANT_B, 3);
@@ -224,12 +286,69 @@ describe('audit chain', () => {
     await expect(attempt).rejects.toThrow(/malformed/);
   });
 
+  it('canonicalises ids, tenant and IPv6 so the chain verifies from the stored rows', async () => {
+    const tenantId = randomUUID();
+    const upperActor = randomUUID().toUpperCase();
+    const upperRecord = randomUUID().toUpperCase();
+    // withTenant binds the tenant exactly as passed: an uppercase id must still hash in lowercase form.
+    await database.withTenant(tenantId.toUpperCase(), async (tx) => {
+      await writer.record(tx, {
+        ...userEvent(),
+        actorId: upperActor,
+        actingForId: randomUUID().toUpperCase(),
+        recordId: upperRecord,
+        ip: '2001:0DB8:0000:0000:0000:0000:0000:0001',
+      });
+      await writer.record(tx, { ...userEvent(), ip: '::FFFF:192.0.2.1' });
+    });
+
+    const rows = await database.withTenant(tenantId, (tx) =>
+      tx.select().from(auditEvents).orderBy(asc(auditEvents.seq)),
+    );
+
+    expect(rows[0]).toMatchObject({
+      tenantId,
+      actorId: upperActor.toLowerCase(),
+      recordId: upperRecord.toLowerCase(),
+      ip: '2001:db8::1',
+    });
+    expect(rows[1]?.ip).toBe('::ffff:c000:201');
+    expect(await verify(tenantId)).toMatchObject({ ok: true, headSeq: 2 });
+  });
+
   it('refuses to record without a tenant transaction', async () => {
     const attempt = database.client.transaction((tx) => writer.record(tx, userEvent()));
 
     await expect(attempt).rejects.toThrow(/withTenant/);
   });
 });
+
+/**
+ * What a privileged operator (or the retention-purge migration) has to do: disable the
+ * append-only trigger, change rows, enable it again, all in one transaction. A plain
+ * superuser UPDATE is refused (see the privileges tests).
+ */
+async function tamper(statements: readonly (readonly [string, unknown[]])[]): Promise<void> {
+  const client = await adminPool.connect();
+  try {
+    await client.query('begin');
+    await client.query('alter table audit_event disable trigger audit_event_no_update_delete');
+    await statements.reduce(
+      (previous, [text, values]) =>
+        previous.then(() => client.query(text, values)).then(() => undefined),
+      Promise.resolve(),
+    );
+    await client.query(
+      'alter table audit_event enable always trigger audit_event_no_update_delete',
+    );
+    await client.query('commit');
+  } catch (error) {
+    await client.query('rollback');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
 
 describe('tamper detection', () => {
   const tamperTenant = randomUUID();
@@ -238,10 +357,12 @@ describe('tamper detection', () => {
     await appendEvents(tamperTenant, 5);
     expect(await verify(tamperTenant)).toMatchObject({ ok: true, headSeq: 5 });
 
-    await adminPool.query(
-      `update audit_event set action = 'document.reject' where tenant_id = $1 and seq = 3`,
-      [tamperTenant],
-    );
+    await tamper([
+      [
+        `update audit_event set action = 'document.reject' where tenant_id = $1 and seq = 3`,
+        [tamperTenant],
+      ],
+    ]);
 
     expect(await verify(tamperTenant)).toEqual({
       ok: false,
@@ -254,7 +375,7 @@ describe('tamper detection', () => {
     const tenantId = randomUUID();
     await appendEvents(tenantId, 5);
 
-    await adminPool.query(`delete from audit_event where tenant_id = $1 and seq = 2`, [tenantId]);
+    await tamper([[`delete from audit_event where tenant_id = $1 and seq = 2`, [tenantId]]]);
 
     expect(await verify(tenantId)).toEqual({ ok: false, brokenAtSeq: 2, reason: 'seq_gap' });
     // A partial verification starting after the gap still links to its (trusted) predecessor.
@@ -275,11 +396,15 @@ describe('tamper detection', () => {
     const byseq = new Map(rows.map((row) => [row.seq, row.id]));
 
     // Swap the seq of rows 2 and 3 through a temporary value (the unique index forbids a direct swap).
-    const setSeq = (id: string | undefined, seq: number) =>
-      adminPool.query(`update audit_event set seq = $2 where id = $1`, [id, seq]);
-    await setSeq(byseq.get(2), TEMPORARY_SEQ);
-    await setSeq(byseq.get(3), 2);
-    await setSeq(byseq.get(2), 3);
+    const setSeq = (id: string | undefined, seq: number): readonly [string, unknown[]] => [
+      `update audit_event set seq = $2 where id = $1`,
+      [id, seq],
+    ];
+    await tamper([
+      setSeq(byseq.get(2), TEMPORARY_SEQ),
+      setSeq(byseq.get(3), 2),
+      setSeq(byseq.get(2), 3),
+    ]);
 
     expect(await verify(tenantId)).toMatchObject({ ok: false, brokenAtSeq: 2 });
   });
