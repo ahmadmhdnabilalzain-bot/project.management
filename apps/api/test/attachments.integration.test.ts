@@ -182,7 +182,10 @@ describe('attachments table: tenant isolation', () => {
   });
 
   it('passes the row-level security fitness function', async () => {
-    expect(await findRlsViolations(adminPool)).toEqual([]);
+    // The tenants table is keyed by its own id; every other table uses tenant_id.
+    expect(
+      await findRlsViolations(adminPool, { tenantColumns: { 'public.tenants': 'id' } }),
+    ).toEqual([]);
     const { rows } = await adminPool.query<{ policyname: string }>(
       `select policyname from pg_policies where tablename = 'attachments'`,
     );
