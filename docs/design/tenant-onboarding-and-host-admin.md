@@ -355,7 +355,8 @@ Acceptance needs five things together: **possession of the token**, **an authent
 
 | Control | Default (configurable) |
 | --- | --- |
-| Create invitations | 30 per inviter per hour, 200 per tenant per hour |
+| Create single invitations | 30 per inviter per hour, 200 per tenant per hour. Batch rows do **not** count here (6.8 has its own allowance) |
+| Create batch invitations | Up to 200 rows per batch, 3 batches per inviter per hour, 1,000 invitations per tenant per day (6.8). Only holders of `user:invite_batch` |
 | Pending invitations per tenant and e-mail (by HMAC) | 3 |
 | Resend | 3 per invitation per 24 hours, 60 seconds apart |
 | Preview and accept attempts | 10 per minute per IP, 20 per hour per tenant scope, 5 failures per invitation then locked |
@@ -387,7 +388,7 @@ Acceptance needs five things together: **possession of the token**, **an authent
 
 A host or an organisation admin often has to bring on 50 to 200 people at once. The batch route uses the **same invitation engine** as the single route (6.1 to 6.7). It adds no second path for tokens, links or acceptance.
 
-**Request.** `POST /api/users/batch-invitations` (permission `user:invite`, plus `role:assign` for the roles named), with one `Idempotency-Key`:
+**Request.** `POST /api/users/batch-invitations` (permission **`user:invite_batch`**, held by tenant admins only, plus `role:assign` for the roles named), with one `Idempotency-Key`:
 
 - as a JSON array of **up to 200 rows**: `{ email, displayName, organisationId, roleKeys[], jobTitle?, locale? }`; or
 - as a CSV upload (`multipart/form-data`, UTF-8, one header row with those column names, at most 200 data rows and 256 KB).
@@ -396,8 +397,8 @@ More than 200 rows is `422 VALIDATION_FAILED`. The invitation purpose is `member
 
 **Validate every row first, then commit all or nothing.**
 
-1. **Validation pass, no writes.** For each row: the strict schema, address syntax and normalisation, a duplicate address inside the batch, the inviter's authority over the organisation (A2) and over each role (the inviter holds every permission it delegates, T-03, and the party ceiling applies), and a CSV cell that starts with `=`, `+`, `-`, `@`, tab or carriage return (refused, because the value is exported later, T-41). A row whose address already belongs to a user of another organisation of the tenant is **not** reported as an error that reveals it, and follows the single-route rule in 6.6.
-2. **Rate check for the whole batch.** The existing limits of 6.6 apply **per row**: a batch of `n` rows uses `n` of the inviter's hourly allowance and `n` of the tenant's. If the remaining allowance is below `n`, the batch is refused as `429 RATE_LIMITED` before any write. See the open question about the default of 30 per inviter per hour.
+1. **Validation pass, no writes. Per-row checks run for every row** (when the batch is within its allowance; a batch over an allowance is refused before row validation by step 2, which keeps one code for that case). For each row: the strict schema, address syntax and normalisation, a duplicate address inside the batch, the inviter's authority over the organisation (A2) and over each role (the inviter holds every permission it delegates, T-03, and the party ceiling applies), and a CSV cell that starts with `=`, `+`, `-`, `@`, tab or carriage return (refused, because the value is exported later, T-41). A row whose address already belongs to a user of another organisation of the tenant is **not** reported as an error that reveals it, and follows the single-route rule in 6.6.
+2. **Batch allowance, checked for the whole batch before any write.** Batches have **their own allowance**, separate from the single-invitation limits of 6.6 (30 per inviter per hour stays as it is for single invitations). All values are configuration: **at most 200 rows per batch, 3 batches per inviter per hour, and 1,000 invitations per tenant per day**. A batch that would exceed **any** of the three is **refused whole with one code, `422 INVITATION_BATCH_LIMIT_EXCEEDED`**, and the problem body carries the allowance in a `params` extension member (`limit`, `window`, `used`, `requested` and which of the three tripped). Nothing is written and nothing counts against the allowance for a refused batch. The per-recipient e-mail limit of 6.6 still applies at send time through the planner. A refusal is not a `429`: the caller is allowed to retry once the window has passed, but the rule is a business limit, so it is a `422` like the other closed-state refusals.
 3. **Any failure in 1 or 2** returns `422 VALIDATION_FAILED` and writes nothing. The problem body has the standard `errors[]` with the path of each offending field (`rows.17.email`) and a `rows` extension member that lists **the result of every row** (`ok` or the error code), so one round trip shows all problems. A rejected batch is not stored by the idempotency store (only 2xx responses are), so a corrected resubmission with the same key runs normally.
 4. **Commit pass, one transaction** under `withTenant`: create every unlinked user row, membership, role assignment and invitation (with its delivery row), then the audit events and outbox events. A failure at commit (for example a unique-constraint race) rolls back the whole batch and returns the same `422` shape. Nothing is ever half created.
 
@@ -407,7 +408,7 @@ More than 200 rows is `422 VALIDATION_FAILED`. The invitation purpose is `member
 
 **E-mail goes through the planner.** Each row emits `invitation.issued.v1`. The notifications module (ADR-0015, PR #59) consumes it and **its planner decides when and how each e-mail is sent**, including spreading a batch over time and the per-recipient limits of 6.6. The tenancy module **never calls a mail transport directly**, for a batch or a single invitation, and in demo deployments the planner's transport is the sandbox (6.6). A row's delivery state is shown afterwards in the user list (`queued`, `sent`, `delayed`, `bounced`).
 
-**Tests (section 15.2):** TO-T39 to TO-T46.
+**Tests (section 15.2):** TO-T39 to TO-T47.
 
 ## 7. Organisations, parties and projects
 
@@ -617,6 +618,7 @@ Existing codes are used where they fit (`UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`
 
 | Code | Status | When |
 | --- | --- | --- |
+| `INVITATION_BATCH_LIMIT_EXCEEDED` | 422 | A batch is over its row limit, the inviter's hourly batch count or the tenant's daily total. The `params` member says which allowance and the figures (6.8) |
 | `HOST_PARTY_NOT_ALLOWED` | 422 | Only the consultant (including a PMC) or the project owner can host. The host organisation or the project's host participant is of any other type, a contractor among them (L-043) |
 | `PARTY_TYPE_NOT_AVAILABLE` | 422 | The party type exists but its release is later than the running release, or it is out of scope (L-042) |
 | `PARTY_TYPE_NOT_ALLOWED` | 422 | The inviter may not appoint that type, or the type breaks its class ceiling |
@@ -690,6 +692,7 @@ Spec 01 section 3.3 owns the catalogue. **Existing strings used here:** `tenant:
 
 | String | Scope | Release | Held by (proposed) | Why |
 | --- | --- | --- | --- | --- |
+| `user:invite_batch` | T | R1 | Tenant admin only (not organisation admins) | Send a batch of up to 200 invitations (6.8). Single invitations stay under `user:invite` |
 | `invitation:view` | T | R1 | Tenant admin, organisation admin (own organisation, A2) | List and see delivery state |
 | `invitation:revoke` | T | R1 | Tenant admin, organisation admin (own) | Revoke. Resend uses `user:invite` |
 | `participant:accept` | project | R1 | Organisation admin of the invited organisation | Accept an additional appointment in the app |
@@ -800,8 +803,9 @@ Unit, integration (Testcontainers, runs in CI only), API and end-to-end tests. "
 | TO-T39 | **Batch atomicity:** a batch with one invalid row among 200 writes nothing (no user, invitation, audit or outbox row) and returns every row's result. A fault injected at commit rolls back all rows | Integration |
 | TO-T40 | A batch of 200 valid rows creates 200 users and 200 invitations, one audit event per row with the same `batchId`, and no raw token in any response, log or event | Integration |
 | TO-T41 | The same `Idempotency-Key` and body replays the stored 201. The same key with another body is `IDEMPOTENCY_KEY_REUSED`. A rejected batch is not stored and a corrected resubmission succeeds | API |
-| TO-T42 | Per-row rate limits: a batch larger than the remaining allowance is `RATE_LIMITED` and writes nothing. Rows count against the tenant limit too | API |
-| TO-T43 | 201 rows, a duplicate address inside the batch, a role the inviter does not hold, an organisation outside the inviter's scope and a CSV formula cell are each rejected with the right row path | API |
+| TO-T42 | **Batch allowance:** a 201-row batch, a fourth batch by one inviter within the hour and a batch that would take the tenant over 1,000 in a day are each refused whole with `INVITATION_BATCH_LIMIT_EXCEEDED` and a `params` member naming the allowance, and nothing is written or counted. A refused batch leaves the single-invitation limit (30 per hour) untouched, and batch rows do not use it. Time is injected for the window edges | API |
+| TO-T47 | Only a holder of `user:invite_batch` can call the batch route. An organisation admin who holds `user:invite` is refused with `FORBIDDEN`. A tenant admin who holds it can send, and per-row checks (organisation scope, role set, address, formula cell) still reject bad rows with their row paths | API and policy |
+| TO-T43 | A duplicate address inside the batch, a role the inviter does not hold, an organisation outside the inviter's scope and a CSV formula cell are each rejected with the right row path | API |
 | TO-T44 | An address that belongs to a user of another organisation in the tenant gives `no_action` and nothing that tells the batch inviter it exists elsewhere (byte-identical to the single route) | API |
 | TO-T45 | The tenancy module has no import of a mail transport. E-mails for a batch are produced only through `invitation.issued.v1` and the ADR-0015 planner (dependency rule and an integration test with a fake planner) | Lint and integration |
 | TO-T46 | The CSV parser handles a byte-order mark, quoted commas, Arabic names and right-to-left text, and rejects a non-UTF-8 file and a missing header | Unit |
@@ -851,7 +855,7 @@ Unit, integration (Testcontainers, runs in CI only), API and end-to-end tests. "
 
 ### For the leader (technical)
 
-- **L-10.** The default of 30 invitations per inviter per hour (6.6) is below the 200-row batch (6.8). Should the per-inviter default be raised for tenant admins (for example to 200 per hour), or is the batch limited by the lower of the two? The design applies the existing limits per row and refuses the whole batch over the allowance.
+- **L-10 (answered by the leader).** Single invitations keep 30 per inviter per hour. Batches have a separate configurable allowance (200 rows per batch, 3 batches per inviter per hour, 1,000 invitations per tenant per day), and only tenant admins hold the batch permission (6.8).
 - **L-2.** Extend ADR-0011 with `pendingInvitation` (6.4), or use the in-memory fallback?
 - **L-3.** Realm approach for invitation-only registration, and whether it needs a custom Keycloak authenticator (6.7). Also whether R1 supports federated customer identity providers at all (GOV-25 asks for SSO).
 - **L-4.** Confirm the reading of the "no tenant argument" ruling for `registry_create_tenant` (17, item 2). The role split is settled by the review (17, item 3).
