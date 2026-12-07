@@ -7,12 +7,12 @@ contracts:
     title: 'Main construction contract'
     amount_aed: 214000000
     parties:
-      - 'dev-harbor-dune'
-      - 'gc-basalt-rock'
+      - 'dev-cedar-plateau'
+      - 'gc-ironbark'
     contract_roles:
       - company: 'pmc-northgate'
         role: 'pmc'
-      - company: 'qs-quantum-ledger'
+      - company: 'qs-brasswell'
         role: 'pqs'
       - company: 'sup-keystone'
         role: 'engineer'
@@ -21,7 +21,7 @@ contracts:
     title: 'Lead consultant agreement'
     amount_aed: 9600000
     parties:
-      - 'dev-harbor-dune'
+      - 'dev-cedar-plateau'
       - 'lead-alder-finch'
     contract_roles:
       - company: 'pmc-northgate'
@@ -31,32 +31,32 @@ contracts:
     title: 'CCTV and security systems subcontract'
     amount_aed: 3850000
     parties:
-      - 'gc-basalt-rock'
+      - 'gc-ironbark'
       - 'nsc-sentinel-vision'
     contract_roles: []
-  - id: 'con-skyline'
+  - id: 'con-meadowlark'
     kind: 'domestic_subcontract'
     title: 'Ceilings and partitions subcontract'
     amount_aed: 9400000
     parties:
-      - 'gc-basalt-rock'
-      - 'dom-skyline-ceilings'
+      - 'gc-ironbark'
+      - 'dom-meadowlark-ceilings'
     contract_roles: []
   - id: 'con-palmcool'
     kind: 'domestic_subcontract'
     title: 'MEP works subcontract'
     amount_aed: 41000000
     parties:
-      - 'gc-basalt-rock'
+      - 'gc-ironbark'
       - 'dom-palmcool-mep'
     contract_roles: []
-  - id: 'con-gulfstream'
+  - id: 'con-tidewater'
     kind: 'supply_order'
     title: 'Electrical supplies order'
     amount_aed: 2700000
     parties:
-      - 'gc-basalt-rock'
-      - 'sup-gulfstream-electrical'
+      - 'gc-ironbark'
+      - 'sup-tidewater-electrical'
     contract_roles: []
 payments:
   - id: 'pay-001'
@@ -70,7 +70,7 @@ payments:
     amount_aed: 12400000
     status: 'submitted'
   - id: 'pay-003'
-    contract: 'con-skyline'
+    contract: 'con-meadowlark'
     period: 'Month 4'
     amount_aed: 640000
     status: 'submitted'

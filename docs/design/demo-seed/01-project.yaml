@@ -1,13 +1,16 @@
-# Falcon Crest Tower: the demo template project (synthetic data only).
+# Larkspur Heights Tower: the demo template project (synthetic data only).
 # Every *_day field is whole days relative to the sandbox clone day (day 0).
 # Exactly one milestone is "slipping". Work package weights sum to 100.
 schema_version: 1
 project:
-  id: 'falcon-crest'
-  name: 'Falcon Crest Tower'
+  id: 'larkspur-heights'
+  # L-043: the sandbox tenant is hosted by the developer. u-sami holds the host-level project role.
+  host_company: 'dev-cedar-plateau'
+  host_persona: 'u-sami'
+  name: 'Larkspur Heights Tower'
   aliases:
-    - 'Falcon Crest'
-    - 'Falcon Crest Residences'
+    - 'Larkspur Heights'
+    - 'Larkspur Heights Residences'
   description: 'Mid-rise residential tower, ground plus 22 floors over a two-level podium, Jumeirah Village Circle, Dubai.'
   city: 'Dubai'
   progress_pct: 54.5
@@ -21,25 +24,25 @@ work_packages:
     weight: 10
     planned_pct: 100
     actual_pct: 100
-    company: 'gc-basalt-rock'
+    company: 'gc-ironbark'
   - id: 'wp-superstructure'
     name: 'Superstructure (podium and tower frame)'
     weight: 25
     planned_pct: 100
     actual_pct: 92
-    company: 'gc-basalt-rock'
+    company: 'gc-ironbark'
   - id: 'wp-facade'
     name: 'Facade and glazing'
     weight: 15
     planned_pct: 55
     actual_pct: 45
-    company: 'gc-basalt-rock'
+    company: 'gc-ironbark'
   - id: 'wp-blockwork'
     name: 'Blockwork and plaster'
     weight: 10
     planned_pct: 65
     actual_pct: 60
-    company: 'gc-basalt-rock'
+    company: 'gc-ironbark'
   - id: 'wp-mep-first-fix'
     name: 'MEP first fix'
     weight: 15
@@ -51,7 +54,7 @@ work_packages:
     weight: 8
     planned_pct: 25
     actual_pct: 12
-    company: 'dom-skyline-ceilings'
+    company: 'dom-meadowlark-ceilings'
   - id: 'wp-security-elv'
     name: 'Security and CCTV (ELV)'
     weight: 4
@@ -63,13 +66,13 @@ work_packages:
     weight: 10
     planned_pct: 0
     actual_pct: 0
-    company: 'gc-basalt-rock'
+    company: 'gc-ironbark'
   - id: 'wp-external'
     name: 'External works and landscaping'
     weight: 3
     planned_pct: 0
     actual_pct: 0
-    company: 'gc-basalt-rock'
+    company: 'gc-ironbark'
 milestones:
   - id: 'ms-excavation'
     name: 'Excavation and piling complete'

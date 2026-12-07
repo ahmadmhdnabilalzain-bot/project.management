@@ -70,6 +70,12 @@
         },
         "currency": {
           "const": "AED"
+        },
+        "host_company": {
+          "$ref": "#/$defs/id"
+        },
+        "host_persona": {
+          "$ref": "#/$defs/id"
         }
       },
       "required": [
@@ -82,7 +88,9 @@
         "planned_pct",
         "start_day",
         "handover_day",
-        "currency"
+        "currency",
+        "host_company",
+        "host_persona"
       ],
       "additionalProperties": false
     },

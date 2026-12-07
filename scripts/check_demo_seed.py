@@ -16,13 +16,18 @@ Rules (each finding carries its rule id, so tests can pin each one):
 
   SCHEMA    the merged dataset validates against seed.schema.json
   SYNC      the schema enums match PARTY_CATALOGUE and ROLE_TYPES below
-  UNIQUE    ids are unique across the whole dataset, persona emails too
+  UNIQUE    ids are unique across the whole dataset, persona emails and company
+            names too (names are compared after folding)
   REF       every reference (company, persona, record, ``collection:id``) resolves
   EMAIL     the only email addresses are on example.com
-  DENY      no name from deny-list.txt appears anywhere
-  TEXT      no HTML angle brackets, control or bidirectional-override characters
+  DENY      no name from deny-list.txt appears anywhere, after folding away Unicode
+            tricks (see ``fold``): zero-width characters, homoglyphs, fullwidth
+            letters, run-together words
+  TEXT      no HTML angle brackets and no control or format characters (zero-width,
+            bidirectional controls)
   PARTY     every R1 party type is present, modes and persona counts follow the
-            catalogue, and every persona's role is allowed for its party type
+            catalogue, every persona's role is allowed for its party type, and the
+            project host (L-043) is a developer or consultant with a host persona
   STORY     the template tells the agreed story (progress, submittals, RFIs,
             meetings, inspections, deliveries, milestones, blockers)
   MONEY     subcontract and supply money is visible only to its two parties (L-039)
@@ -34,6 +39,7 @@ import argparse
 import json
 import re
 import sys
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -138,7 +144,9 @@ LINK_FIELDS = {  # (collection, field) -> target collection
 }
 
 EMAIL_RE = re.compile(r"[^\s@\"',;<>()\[\]]+@[^\s@\"',;<>()\[\]]+")
-FORBIDDEN_CHARS_RE = re.compile("[<>\x00-\x08\x0b-\x1f\x7f‪-‮⁦-⁩]")
+FORBIDDEN_CATEGORIES = {"Cc", "Cf", "Co", "Cs", "Cn"}  # control, format (zero-width, bidi), private, unassigned
+HOST_PERSONA_ROLES = {"project_director", "lead_consultant_design_manager"}  # never an administrator role
+HOST_CLASSES = {"developer", "consultant"}  # L-043: the host is the project owner or the consultant
 
 
 @dataclass(frozen=True)
@@ -496,6 +504,50 @@ def load_schema(path: Path) -> dict:
 # Rules. Each takes the merged document (already schema-valid, so the shapes
 # can be relied on) and returns findings.
 # ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Folding. The deny-list must not be beatable by typography, so every string
+# and every deny entry is folded the same way before matching: NFKD (fullwidth
+# and compatibility forms become plain letters, accents split off), drop
+# combining marks, control and format characters (zero-width spaces, bidi
+# controls), case-fold, then map Cyrillic, Greek and other Latin look-alikes to
+# Latin. Digit-for-letter leetspeak ("Em4ar") is NOT folded: it would corrupt
+# honest text, and the review of every change to the dataset still applies.
+# ---------------------------------------------------------------------------
+_CONFUSABLES = str.maketrans({
+    "а": "a", "в": "b", "е": "e", "ё": "e", "к": "k", "м": "m", "н": "h", "о": "o", "р": "p",
+    "с": "c", "т": "t", "у": "y", "х": "x", "і": "i", "ї": "i", "ј": "j", "ѕ": "s", "ԁ": "d",
+    "һ": "h", "ԛ": "q", "ԝ": "w", "α": "a", "β": "b", "γ": "y", "ε": "e", "η": "n", "ι": "i",
+    "κ": "k", "μ": "u", "ν": "v", "ο": "o", "ρ": "p", "τ": "t", "υ": "u", "χ": "x", "ω": "w",
+    "ı": "i", "ɑ": "a", "ɡ": "g", "ø": "o", "ð": "d", "þ": "p",
+    "ى": "ي", "ة": "ه",  # Arabic alef maqsura and ta marbuta
+})
+
+
+def fold(text: str) -> str:
+    """Fold ``text`` for deny-list matching (see the section comment)."""
+    decomposed = unicodedata.normalize("NFKD", text)
+    kept = "".join(c for c in decomposed if unicodedata.category(c) not in ("Mn", "Me", "Cc", "Cf"))
+    return unicodedata.normalize("NFKC", kept).casefold().translate(_CONFUSABLES)
+
+
+def _tokens(folded: str) -> list[str]:
+    """Words of a folded string, with runs of single letters joined ("e m a a r" or "e.m.a.a.r")."""
+    raw = re.sub(r"[\W_]+", " ", folded).split()
+    out: list[str] = []
+    run = ""
+    for token in raw:
+        if len(token) == 1:
+            run += token
+            continue
+        if run:
+            out.append(run)
+            run = ""
+        out.append(token)
+    if run:
+        out.append(run)
+    return out
+
+
 def _walk_strings(value: Any, path: str = "$"):
     if isinstance(value, str):
         yield path, value
@@ -542,6 +594,12 @@ def check_unique(doc: dict) -> list[Finding]:
                 visit(item, f"{path}[{i}]")
 
     visit(doc, "$")
+    names: dict[str, str] = {}
+    for i, company in enumerate(_items(doc, "companies")):
+        key = "".join(_tokens(fold(company["name"])))
+        if key in names:
+            out.append(Finding("UNIQUE", f"$.companies[{i}].name", f"company name duplicates {names[key]!r} (compared after folding)"))
+        names[key] = company["id"]
     emails: dict[str, str] = {}
     for i, persona in enumerate(_items(doc, "personas")):
         email = persona["email"].lower()
@@ -570,6 +628,8 @@ def check_refs(doc: dict) -> list[Finding]:
     for (collection, field), target in LINK_FIELDS.items():
         for i, item in enumerate(_items(doc, collection)):
             need(f"$.{collection}[{i}].{field}", item.get(field), target)
+    need("$.project.host_company", doc["project"].get("host_company"), "companies")
+    need("$.project.host_persona", doc["project"].get("host_persona"), "personas")
     for i, meeting in enumerate(_items(doc, "meetings")):
         for j, attendee in enumerate(meeting["attendees"]):
             need(f"$.meetings[{i}].attendees[{j}]", attendee, "personas")
@@ -599,25 +659,71 @@ def check_email(doc: dict) -> list[Finding]:
     return out
 
 
+def _compile_deny(entries: list[str]) -> list[tuple[str, bool, list[str]]]:
+    """Return (label, whole_word_only, folded tokens) per deny-list line.
+
+    A line ``word: Mace`` matches only a whole word (for short names that are also
+    ordinary words or surnames). Any other line matches when the folded name occurs
+    inside a word (``EmaarProperties``) or, for multi-word names, across consecutive
+    words, with spaces and punctuation ignored.
+    """
+    compiled = []
+    for entry in entries:
+        whole = entry.lower().startswith("word:")
+        label = entry[5:].strip() if whole else entry
+        compiled.append((label, whole, _tokens(fold(label))))
+    return compiled
+
+
 def check_deny(doc: dict, names: list[str]) -> list[Finding]:
-    patterns = [
-        (name, re.compile(r"(?<!\w)" + r"\s+".join(map(re.escape, name.split())) + r"(?!\w)", re.IGNORECASE))
-        for name in names
-    ]
+    compiled = _compile_deny(names)
     out = []
     for path, text in _walk_strings(doc):
-        for name, pattern in patterns:
-            if pattern.search(text):
-                out.append(Finding("DENY", path, f"contains the real-world name {name!r} (deny-list)"))
+        tokens = _tokens(fold(text))
+        squashed = "".join(tokens)
+        for label, whole, needle in compiled:
+            joined = "".join(needle)
+            if whole:
+                hit = needle == tokens or any(tokens[i : i + len(needle)] == needle for i in range(len(tokens)))
+            elif len(needle) == 1:
+                hit = any(joined in token for token in tokens)
+            else:
+                hit = joined in squashed
+            if hit:
+                out.append(Finding("DENY", path, f"contains the real-world name {label!r} (deny-list, after folding)"))
     return out
 
 
 def check_text(doc: dict) -> list[Finding]:
     return [
-        Finding("TEXT", path, "contains an angle bracket, control or bidirectional-override character")
+        Finding("TEXT", path, "contains an angle bracket, control, format (zero-width or bidirectional) or unassigned character")
         for path, text in _walk_strings(doc)
-        if FORBIDDEN_CHARS_RE.search(text)
+        if any(c in "<>" or unicodedata.category(c) in FORBIDDEN_CATEGORIES for c in text)
     ]
+
+
+def _check_host(doc: dict, companies: dict[str, dict]) -> list[Finding]:
+    """L-043: the host of the project (and so of the sandbox tenant) is the developer or the consultant."""
+    out = []
+    project = doc["project"]
+    host = companies.get(project["host_company"])
+    if host is None:
+        return out  # reported by REF
+    meta = PARTY_CATALOGUE.get(host["party_type"])
+    if meta is None or meta[0] not in HOST_CLASSES:
+        out.append(Finding("PARTY", "$.project.host_company", (
+            f"the host must be a developer or consultant organisation (L-043), not {host['party_type']!r}")))
+    elif host["access_mode"] != "user":
+        out.append(Finding("PARTY", "$.project.host_company", "the host must be a company people log in for"))
+    persona = next((p for p in _items(doc, "personas") if p["id"] == project["host_persona"]), None)
+    if persona is not None:
+        if persona["company"] != host["id"]:
+            out.append(Finding("PARTY", "$.project.host_persona", "the host persona must belong to the host company"))
+        if persona["role"] not in HOST_PERSONA_ROLES:
+            out.append(Finding("PARTY", "$.project.host_persona", (
+                f"the host persona holds the host-level project role, one of {sorted(HOST_PERSONA_ROLES)} "
+                "(tenant administration stays with no persona)")))
+    return out
 
 
 def check_party(doc: dict) -> list[Finding]:
@@ -650,6 +756,7 @@ def check_party(doc: dict) -> list[Finding]:
                 f"role {persona['role']!r} is not allowed for party type {company['party_type']!r}")))
         if company["access_mode"] == "record":
             out.append(Finding("PARTY", f"$.personas[{i}].company", "a record-only company cannot have personas"))
+    out += _check_host(doc, companies)
     low, high = PERSONAS_PER_USER_COMPANY
     for company in companies.values():
         if company["access_mode"] == "user" and not low <= personas_of[company["id"]] <= high:

@@ -1,6 +1,6 @@
 # Demo seed dataset
 
-The synthetic "Falcon Crest Tower" project that every demo sandbox is cloned from (owner instruction L-041). The design is in [`../demo-persona-entry.md`](../demo-persona-entry.md).
+The synthetic "Larkspur Heights Tower" project that every demo sandbox is cloned from (owner instruction L-041). The design is in [`../demo-persona-entry.md`](../demo-persona-entry.md).
 
 | File | Content |
 | --- | --- |

@@ -169,7 +169,7 @@ deliveries:
   - id: 'dl-001'
     material: 'Acoustic ceiling tiles, L12 to L14'
     supplier_company: 'sup-coral-boards'
-    buyer_company: 'dom-skyline-ceilings'
+    buyer_company: 'dom-meadowlark-ceilings'
     expected_day: -1
     received_day: -1
     status: 'received'
@@ -177,8 +177,8 @@ deliveries:
     unit: 'm2'
   - id: 'dl-002'
     material: 'Electrical conduit and trunking for ELV'
-    supplier_company: 'sup-gulfstream-electrical'
-    buyer_company: 'gc-basalt-rock'
+    supplier_company: 'sup-tidewater-electrical'
+    buyer_company: 'gc-ironbark'
     expected_day: -6
     received_day: null
     status: 'late'
@@ -186,8 +186,8 @@ deliveries:
     unit: 'm'
   - id: 'dl-003'
     material: 'Curtain wall brackets, batch 2'
-    supplier_company: 'sup-dune-steel'
-    buyer_company: 'gc-basalt-rock'
+    supplier_company: 'sup-sandridge-steel'
+    buyer_company: 'gc-ironbark'
     expected_day: 4
     received_day: null
     status: 'expected'
@@ -195,7 +195,7 @@ deliveries:
     unit: 'nos'
   - id: 'dl-004'
     material: 'Chilled water pipe DN100'
-    supplier_company: 'sup-gulfstream-electrical'
+    supplier_company: 'sup-tidewater-electrical'
     buyer_company: 'dom-palmcool-mep'
     expected_day: -10
     received_day: -10
@@ -205,7 +205,7 @@ deliveries:
   - id: 'dl-005'
     material: 'Apartment door frames, L13'
     supplier_company: 'sup-coral-boards'
-    buyer_company: 'gc-basalt-rock'
+    buyer_company: 'gc-ironbark'
     expected_day: -3
     received_day: -3
     status: 'rejected'
@@ -218,28 +218,28 @@ inventory:
     quantity: 1200
     unit: 'm2'
     min_level: 300
-    holder_company: 'dom-skyline-ceilings'
+    holder_company: 'dom-meadowlark-ceilings'
   - id: 'inv-002'
     item: 'Cement, 50 kg bags'
     location: 'Main store'
     quantity: 240
     unit: 'bags'
     min_level: 400
-    holder_company: 'gc-basalt-rock'
+    holder_company: 'gc-ironbark'
   - id: 'inv-003'
     item: 'Conduit 20 mm'
     location: 'Main store'
     quantity: 0
     unit: 'm'
     min_level: 500
-    holder_company: 'gc-basalt-rock'
+    holder_company: 'gc-ironbark'
   - id: 'inv-004'
     item: 'Reinforcement bar 16 mm'
     location: 'Laydown yard'
     quantity: 18
     unit: 'tonnes'
     min_level: 10
-    holder_company: 'gc-basalt-rock'
+    holder_company: 'gc-ironbark'
   - id: 'inv-005'
     item: 'Chilled water pipe DN100'
     location: 'Store A'
@@ -358,7 +358,7 @@ blockers:
     title: 'L12 to L14 ceiling is not ready, so the CCTV first fix cannot start'
     blocked_company: 'nsc-sentinel-vision'
     blocked_ref: 'work_packages:wp-security-elv'
-    blocking_company: 'dom-skyline-ceilings'
+    blocking_company: 'dom-meadowlark-ceilings'
     blocking_ref: 'work_packages:wp-ceilings'
     raised_day: -7
     needed_by_day: 12
@@ -367,7 +367,7 @@ blockers:
     impact: 'CCTV first fix on L12 to L14 starts at the earliest 6 days after the ceiling grid closes.'
   - id: 'blk-002'
     title: 'The MEP ceiling void inspection must pass before the ceiling can close'
-    blocked_company: 'dom-skyline-ceilings'
+    blocked_company: 'dom-meadowlark-ceilings'
     blocked_ref: 'work_packages:wp-ceilings'
     blocking_company: 'dom-palmcool-mep'
     blocking_ref: 'inspections:wir-204'
@@ -391,7 +391,7 @@ blockers:
     title: 'The ELV conduit delivery is late'
     blocked_company: 'nsc-sentinel-vision'
     blocked_ref: 'work_packages:wp-security-elv'
-    blocking_company: 'sup-gulfstream-electrical'
+    blocking_company: 'sup-tidewater-electrical'
     blocking_ref: 'deliveries:dl-002'
     raised_day: -5
     needed_by_day: 6
@@ -400,7 +400,7 @@ blockers:
     impact: 'Conduit is needed before cable pulling on L12.'
   - id: 'blk-005'
     title: 'Civil defence panel location was unclear on L1'
-    blocked_company: 'gc-basalt-rock'
+    blocked_company: 'gc-ironbark'
     blocked_ref: 'work_packages:wp-mep-first-fix'
     blocking_company: 'lead-alder-finch'
     blocking_ref: 'rfis:rfi-006'

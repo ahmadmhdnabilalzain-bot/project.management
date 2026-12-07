@@ -66,7 +66,7 @@ class ShippedDatasetTests(unittest.TestCase):
             for file in SEED_DIR.iterdir():
                 (target / file.name).write_text(file.read_text(encoding="utf-8"), encoding="utf-8")
             parties = target / "02-parties.yaml"
-            parties.write_text(parties.read_text(encoding="utf-8").replace("Basalt Rock Contracting LLC", "Emaar Contracting"), encoding="utf-8")
+            parties.write_text(parties.read_text(encoding="utf-8").replace("Ironbark Contracting LLC", "Emaar Contracting"), encoding="utf-8")
             out, err = io.StringIO(), io.StringIO()
             with redirect_stdout(out), redirect_stderr(err):
                 self.assertEqual(1, cds.main(["--dir", str(target)]))
@@ -228,17 +228,112 @@ class RuleTests(unittest.TestCase):
     def test_deny_is_case_insensitive_and_covers_any_field(self) -> None:
         self.assertIn("DENY", rules(run(lambda d: d["rfis"][0].update(subject="Query from ALDAR site team"))))
 
-    def test_deny_matches_whole_words_only(self) -> None:
-        # "Alder" (a shipped fictional name) must not trip the real name "Aldar".
-        self.assertNotIn("DENY", rules(run(lambda d: d["rfis"][0].update(subject="Turnerless Aldarian question"))))
+    def test_short_common_names_match_whole_words_only(self) -> None:
+        # "word:" entries (Turner, Mace, Foster, Jacobs, SOM) must not fire inside other words.
+        for text in ("Turnerless fence", "Macey Gray lane", "Fosterage of ideas", "Jacobsen detail", "Some custom item"):
+            with self.subTest(text):
+                self.assertNotIn("DENY", rules(run(lambda d, x=text: d["rfis"][0].update(subject=x))))
+        for text in ("Turner site visit", "Contact Mace today", "Mace.", "a (Foster) note"):
+            with self.subTest(text):
+                self.assertIn("DENY", rules(run(lambda d, x=text: d["rfis"][0].update(subject=x))))
+
+    def test_long_names_match_inside_a_word(self) -> None:
+        self.assertIn("DENY", rules(run(lambda d: d["rfis"][0].update(subject="Aldarian tower"))))
 
     def test_deny_matches_multi_word_names_across_spacing(self) -> None:
         self.assertIn("DENY", rules(run(lambda d: d["companies"][0].update(name="Dubai   Properties Group"))))
 
     def test_deny_list_is_loaded_from_the_dataset_folder_and_is_not_empty(self) -> None:
-        self.assertIn("Emaar", DENY)
-        self.assertIn("Aldar", DENY)
-        self.assertIn("Turner", DENY)
+        for name in ("Emaar", "Aldar", "word: Turner", "Arcadis", "Mott MacDonald", "ADNOC", "Imdaad", "Tristar"):
+            self.assertTrue(any(name.lower() in entry.lower() for entry in DENY), name)
+
+    # DENY: evasions found in the leader's review of PR #68 ----------------
+    def _denied(self, text: str) -> bool:
+        return "DENY" in rules(run(lambda d: d["rfis"][0].update(subject=text)))
+
+    def test_deny_catches_a_zero_width_space(self) -> None:
+        found = run(lambda d: d["rfis"][0].update(subject="Em\u200baar"))
+        self.assertIn("DENY", rules(found))
+        self.assertIn("TEXT", rules(found))  # the format character is refused on its own as well
+
+    def test_deny_catches_other_invisible_and_bidi_characters(self) -> None:
+        for char in ("\u200c", "\u200d", "\u200e", "\u2060", "\u2063", "\ufeff", "\u00ad", "\u202e"):
+            with self.subTest(hex(ord(char))):
+                self.assertTrue(self._denied(f"Em{char}aar"))
+
+    def test_deny_catches_cyrillic_homoglyphs(self) -> None:
+        self.assertTrue(self._denied("\u0415m\u0430\u0430r"))  # Cyrillic E, a, a
+        self.assertTrue(self._denied("Dubai \u0420roperties"))  # Cyrillic R looks like P: folds to "p"
+        self.assertTrue(self._denied("\u0410ld\u0430r"))
+
+    def test_deny_catches_greek_homoglyphs(self) -> None:
+        self.assertTrue(self._denied("\u0395m\u03b1\u03b1r"))  # Greek capital epsilon, alpha
+
+    def test_deny_catches_fullwidth_and_compatibility_letters(self) -> None:
+        self.assertTrue(self._denied("\uff25\uff4d\uff41\uff41\uff52"))  # fullwidth "Emaar"
+        self.assertTrue(self._denied("\u2130maar"))  # script capital E
+
+    def test_deny_catches_run_together_words(self) -> None:
+        self.assertTrue(self._denied("EmaarProperties"))
+        self.assertTrue(self._denied("DubaiPropertiesLLC"))
+        self.assertTrue(self._denied("TurnerAndTownsend"))
+
+    def test_deny_catches_spacing_and_punctuation_inside_a_name(self) -> None:
+        for text in ("E.m.a.a.r", "E m a a r", "E-m-a-a-r", "Dubai-Properties", "Mott_MacDonald", "Al-Habtoor group"):
+            with self.subTest(text):
+                self.assertTrue(self._denied(text))
+
+    def test_deny_catches_accents_and_combining_marks(self) -> None:
+        self.assertTrue(self._denied("\u00c9maar"))
+        self.assertTrue(self._denied("Ema\u0301ar"))
+
+    def test_deny_catches_arabic_script_names_with_marks(self) -> None:
+        self.assertTrue(self._denied("\u0625\u0639\u0645\u0627\u0631"))  # Emaar
+        self.assertTrue(self._denied("\u0625\u064e\u0639\u0645\u0627\u0631"))  # with a vowel mark
+        self.assertTrue(self._denied("\u0627\u0644\u062f\u0627\u0631 \u0627\u0644\u0639\u0642\u0627\u0631\u064a\u0629"))  # Aldar ...
+
+    def test_deny_covers_the_widened_list(self) -> None:
+        for name in ("Arcadis", "Mott MacDonald", "Jacobs", "Brookfield", "Al Habtoor", "ADNOC", "SEWA", "FEWA", "EWEC",
+                     "DEWA", "Laing O'Rourke", "Imdaad", "Tristar", "Select Group"):
+            with self.subTest(name):
+                self.assertTrue(self._denied(f"Prepared with {name}"))
+
+    def test_fold_is_idempotent_and_leaves_plain_text_alone(self) -> None:
+        self.assertEqual("falcon crest", cds.fold("Falcon Crest"))
+        self.assertEqual(cds.fold(cds.fold("\u0415m\u200baar")), cds.fold("\u0415m\u200baar"))
+
+    def test_company_names_must_be_unique_after_folding(self) -> None:
+        for variant in ("CEDAR PLATEAU DEVELOPMENTS LLC", "Cedar  Plateau-Developments LLC", "C\u0435dar Plateau Developments LLC"):
+            with self.subTest(variant):
+                def mutate(d, v=variant):
+                    by_id(d, "companies", "pmc-northgate")["name"] = v
+                self.assertIn("UNIQUE", rules(run(mutate)))
+
+    # HOST (L-043) ---------------------------------------------------------
+    def test_host_must_be_a_developer_or_consultant(self) -> None:
+        for host, persona in (("gc-ironbark", "u-faris"), ("nsc-sentinel-vision", "u-lucia"), ("dom-palmcool-mep", "u-reema")):
+            with self.subTest(host):
+                found = run(lambda d, h=host, p=persona: d["project"].update(host_company=h, host_persona=p))
+                self.assertTrue(any(f.rule == "PARTY" and "host" in f.path for f in found))
+
+    def test_host_may_be_the_lead_consultant(self) -> None:
+        found = run(lambda d: d["project"].update(host_company="lead-alder-finch", host_persona="u-anouk"))
+        self.assertEqual([], found)
+
+    def test_host_persona_must_belong_to_the_host_company(self) -> None:
+        found = run(lambda d: d["project"].update(host_persona="u-anouk"))
+        self.assertTrue(any(f.rule == "PARTY" and "host_persona" in f.path for f in found))
+
+    def test_host_persona_must_hold_a_host_level_role_never_a_site_role(self) -> None:
+        found = run(lambda d: d["project"].update(host_persona="u-nadia"))  # developer representative
+        self.assertTrue(any(f.rule == "PARTY" and "host-level project role" in f.message for f in found))
+
+    def test_host_references_must_resolve(self) -> None:
+        self.assertIn("REF", rules(run(lambda d: d["project"].update(host_company="nobody"))))
+        self.assertIn("REF", rules(run(lambda d: d["project"].update(host_persona="u-nobody"))))
+
+    def test_host_fields_are_required_by_the_schema(self) -> None:
+        self.assertIn("SCHEMA", rules(run(lambda d: d["project"].pop("host_company"))))
 
     # TEXT -----------------------------------------------------------------
     def test_text_rejects_html(self) -> None:
@@ -256,7 +351,7 @@ class RuleTests(unittest.TestCase):
             by_id(d, "companies", "sup-keystone")["party_type"] = "supplier"
             by_id(d, "companies", "sup-keystone")["access_mode"] = "record"
             for persona in [p for p in d["personas"] if p["company"] == "sup-keystone"]:
-                persona["company"] = "gc-basalt-rock"
+                persona["company"] = "gc-ironbark"
         found = run(mutate)
         self.assertTrue(any(f.rule == "PARTY" and "supervision_consultant" in f.message for f in found))
 
@@ -275,8 +370,8 @@ class RuleTests(unittest.TestCase):
     def test_party_rejects_a_user_company_with_too_many_personas(self) -> None:
         def mutate(d):
             for i in range(3):
-                d["personas"].append({"id": f"u-extra{i}", "company": "dev-harbor-dune", "role": "project_director",
-                                      "name": f"Extra Person {chr(65 + i)}", "email": f"extra{i}@harbordune.example.com"})
+                d["personas"].append({"id": f"u-extra{i}", "company": "dev-cedar-plateau", "role": "project_director",
+                                      "name": f"Extra Person {chr(65 + i)}", "email": f"extra{i}@cedarplateau.example.com"})
         self.assertTrue(any(f.rule == "PARTY" and "needs 2 to 4" in f.message for f in run(mutate)))
 
     def test_party_rejects_an_access_mode_that_contradicts_the_catalogue(self) -> None:
@@ -285,7 +380,7 @@ class RuleTests(unittest.TestCase):
 
     def test_party_rejects_a_later_release_type_with_personas(self) -> None:
         # supplier is release R3: in the demo it must stay record-only.
-        found = run(lambda d: by_id(d, "companies", "sup-dune-steel").update(access_mode="user"))
+        found = run(lambda d: by_id(d, "companies", "sup-sandridge-steel").update(access_mode="user"))
         self.assertIn("PARTY", rules(found))
 
     def test_party_requires_an_authority_kind(self) -> None:
@@ -369,7 +464,7 @@ class RuleTests(unittest.TestCase):
         self.assertTrue(any(f.rule == "STORY" and "nominated subcontractor" in f.message for f in run(mutate)))
 
     def test_story_rejects_a_blocker_inside_one_company(self) -> None:
-        found = run(lambda d: by_id(d, "blockers", "blk-002").update(blocking_company="dom-skyline-ceilings"))
+        found = run(lambda d: by_id(d, "blockers", "blk-002").update(blocking_company="dom-meadowlark-ceilings"))
         self.assertIn("STORY", rules(found))
 
     def test_story_requires_an_item_below_minimum_stock(self) -> None:
@@ -384,21 +479,21 @@ class RuleTests(unittest.TestCase):
 
     # MONEY (L-039) --------------------------------------------------------
     def test_money_rejects_a_cost_consultant_role_on_a_domestic_subcontract(self) -> None:
-        found = run(lambda d: by_id(d, "contracts", "con-skyline")["contract_roles"].append({"company": "qs-quantum-ledger", "role": "pqs"}))
-        self.assertTrue(any(f.rule == "MONEY" and "con-skyline" in f.message for f in found))
+        found = run(lambda d: by_id(d, "contracts", "con-meadowlark")["contract_roles"].append({"company": "qs-brasswell", "role": "pqs"}))
+        self.assertTrue(any(f.rule == "MONEY" and "con-meadowlark" in f.message for f in found))
 
     def test_money_rejects_any_extra_role_on_the_nominated_subcontract_and_supply_order(self) -> None:
-        for contract in ("con-sentinel", "con-gulfstream"):
+        for contract in ("con-sentinel", "con-tidewater"):
             with self.subTest(contract):
                 found = run(lambda d, c=contract: by_id(d, "contracts", c)["contract_roles"].append({"company": "pmc-northgate", "role": "pmc"}))
                 self.assertIn("MONEY", rules(found))
 
     def test_money_rejects_a_client_side_party_on_a_subcontract(self) -> None:
-        found = run(lambda d: by_id(d, "contracts", "con-palmcool").update(parties=["dev-harbor-dune", "dom-palmcool-mep"]))
+        found = run(lambda d: by_id(d, "contracts", "con-palmcool").update(parties=["dev-cedar-plateau", "dom-palmcool-mep"]))
         self.assertIn("MONEY", rules(found))
 
     def test_money_rejects_a_main_contract_between_the_wrong_parties(self) -> None:
-        found = run(lambda d: by_id(d, "contracts", "con-main").update(parties=["gc-basalt-rock", "dom-palmcool-mep"]))
+        found = run(lambda d: by_id(d, "contracts", "con-main").update(parties=["gc-ironbark", "dom-palmcool-mep"]))
         self.assertIn("MONEY", rules(found))
 
     def test_money_still_allows_the_main_contract_roles(self) -> None:
