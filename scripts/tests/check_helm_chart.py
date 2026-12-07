@@ -1,0 +1,622 @@
+"""Checks for the pm-platform Helm chart (infra/helm/pm-platform).
+
+Run with `make helm-check`. The file is named `check_*` and not `test_*` on purpose:
+`make governance` discovers `test_*.py` and must not need the helm binary, while
+`make helm-check` discovers this file by its own pattern.
+
+The checks render the chart with `helm template` and assert, on the rendered objects:
+- every pod spec meets the OpenShift restricted-v2 security context;
+- only the migration Job can reach the schema owner's database URL;
+- the values schema rejects unknown keys and missing external endpoints;
+- the objects pass kubeconform in strict mode (when kubeconform is installed).
+
+helm is found through $HELM_BIN or PATH. When it is missing the checks are skipped on a
+developer machine and FAIL when CI=true, so a pipeline that lost the binary goes red
+instead of green. Same for kubeconform ($KUBECONFORM_BIN).
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+import yaml
+
+REPO = Path(__file__).resolve().parents[2]
+CHART = REPO / "infra" / "helm" / "pm-platform"
+CI_VALUES = CHART / "ci" / "ci-values.yaml"
+KUBERNETES_VERSION = "1.31.0"
+
+IN_CI = os.environ.get("CI", "").lower() == "true"
+
+
+def find_tool(env_name: str, binary: str) -> str | None:
+    return os.environ.get(env_name) or shutil.which(binary)
+
+
+HELM = find_tool("HELM_BIN", "helm")
+KUBECONFORM = find_tool("KUBECONFORM_BIN", "kubeconform")
+
+
+def require(tool: str | None, name: str) -> str:
+    """Return the tool path; fail in CI, skip elsewhere, when it is missing."""
+    if tool is not None:
+        return tool
+    message = f"{name} is not installed (set ${name.upper()}_BIN or add it to PATH)"
+    if IN_CI:
+        raise AssertionError(message)
+    raise unittest.SkipTest(message)
+
+
+def run(args: list[str], check: bool = True) -> subprocess.CompletedProcess[str]:
+    result = subprocess.run(args, capture_output=True, text=True, check=False)
+    if check and result.returncode != 0:
+        raise AssertionError(
+            f"{' '.join(args)} failed:\n{result.stdout}\n{result.stderr}"
+        )
+    return result
+
+
+def render(
+    overrides: dict | None = None,
+    extra_args: list[str] | None = None,
+    check: bool = True,
+) -> subprocess.CompletedProcess[str]:
+    """`helm template` with the CI values, optionally deep-merged with `overrides`."""
+    helm = require(HELM, "helm")
+    with tempfile.TemporaryDirectory() as tmp:
+        args = [helm, "template", "rel", str(CHART), "-f", str(CI_VALUES)]
+        if overrides:
+            path = Path(tmp) / "override.yaml"
+            path.write_text(yaml.safe_dump(overrides), encoding="utf-8")
+            args += ["-f", str(path)]
+        return run(args + (extra_args or []), check=check)
+
+
+def objects(rendered: str) -> list[dict]:
+    return [doc for doc in yaml.safe_load_all(rendered) if doc]
+
+
+def pod_specs(objs: list[dict]) -> list[tuple[str, dict]]:
+    """(label, podSpec) for every workload that creates pods."""
+    found = []
+    for obj in objs:
+        if obj["kind"] in ("Deployment", "StatefulSet", "DaemonSet", "Job"):
+            found.append(
+                (
+                    f"{obj['kind']}/{obj['metadata']['name']}",
+                    obj["spec"]["template"]["spec"],
+                )
+            )
+        elif obj["kind"] == "CronJob":
+            found.append(
+                (
+                    f"CronJob/{obj['metadata']['name']}",
+                    obj["spec"]["jobTemplate"]["spec"]["template"]["spec"],
+                )
+            )
+        elif obj["kind"] == "Pod":
+            found.append((f"Pod/{obj['metadata']['name']}", obj["spec"]))
+    return found
+
+
+class ValuesFile(unittest.TestCase):
+    """No helm needed."""
+
+    def test_values_holds_no_secret_value(self) -> None:
+        text = (CHART / "values.yaml").read_text(encoding="utf-8")
+        # A URL with embedded credentials, or a private-key block, would be a secret value.
+        self.assertIsNone(re.search(r"://[^/\s:@]+:[^@\s]+@", text))
+        self.assertNotIn("PRIVATE KEY", text)
+
+    def test_every_default_key_is_in_the_schema(self) -> None:
+        import json
+
+        schema = json.loads((CHART / "values.schema.json").read_text(encoding="utf-8"))
+        self.assertIs(schema.get("additionalProperties"), False)
+        values = yaml.safe_load((CHART / "values.yaml").read_text(encoding="utf-8"))
+        self.assertTrue(
+            set(values) <= set(schema["properties"]),
+            set(values) - set(schema["properties"]),
+        )
+
+
+class Schema(unittest.TestCase):
+    def test_default_values_are_rejected(self) -> None:
+        """The external endpoints have no defaults, so an install without them fails closed."""
+        helm = require(HELM, "helm")
+        result = run([helm, "template", "rel", str(CHART)], check=False)
+        self.assertNotEqual(result.returncode, 0)
+        for required in (
+            "database.app.secretRef.name",
+            "oidc.issuerUrl",
+            "objectStorage.bucket",
+        ):
+            self.assertIn(required, result.stderr)
+
+    def test_unknown_key_is_rejected(self) -> None:
+        result = render({"surprise": True}, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("surprise", result.stderr)
+
+    def test_unknown_nested_key_is_rejected(self) -> None:
+        result = render(
+            {"api": {"extraEnv": [{"name": "X", "value": "y"}]}}, check=False
+        )
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_each_required_external_endpoint_is_enforced(self) -> None:
+        for path in (
+            ("database", "app", "secretRef", "name"),
+            ("database", "migrator", "secretRef", "name"),
+            ("objectStorage", "bucket"),
+            ("objectStorage", "credentialsSecretRef", "name"),
+            ("oidc", "issuerUrl"),
+            ("oidc", "clientId"),
+            ("oidc", "clientSecretRef", "name"),
+            ("valkey", "urlSecretRef", "name"),
+            ("smtp", "host"),
+            ("smtp", "authSecretRef", "name"),
+            ("image", "api", "repository"),
+            ("image", "web", "repository"),
+        ):
+            with self.subTest(path=".".join(path)):
+                overrides: dict = {}
+                node = overrides
+                for part in path[:-1]:
+                    node = node.setdefault(part, {})
+                node[path[-1]] = ""
+                result = render(overrides, check=False)
+                self.assertNotEqual(
+                    result.returncode, 0, f"{'.'.join(path)} empty must fail"
+                )
+
+    def test_plain_http_oidc_issuer_is_rejected(self) -> None:
+        result = render(
+            {"oidc": {"issuerUrl": "http://id.example.test/realms/pm"}}, check=False
+        )
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_ingress_needs_a_host(self) -> None:
+        result = render({"ingress": {"enabled": True, "host": ""}}, check=False)
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_ingress_and_route_are_exclusive(self) -> None:
+        result = render(
+            {"ingress": {"enabled": True}, "route": {"enabled": True}}, check=False
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("alternatives", result.stderr)
+
+
+class Lint(unittest.TestCase):
+    def test_helm_lint_with_ci_values(self) -> None:
+        helm = require(HELM, "helm")
+        run([helm, "lint", str(CHART), "--strict", "-f", str(CI_VALUES)])
+
+
+class Rendered(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.rendered = render().stdout
+        cls.objs = objects(cls.rendered)
+        cls.values = yaml.safe_load(CI_VALUES.read_text(encoding="utf-8"))
+
+    def test_expected_objects_exist(self) -> None:
+        kinds = {(o["kind"], o["metadata"]["name"]) for o in self.objs}
+        for kind in (
+            "Deployment",
+            "Service",
+            "PodDisruptionBudget",
+            "HorizontalPodAutoscaler",
+        ):
+            self.assertEqual(len([k for k in kinds if k[0] == kind]), 2, kind)
+        self.assertEqual(len([k for k in kinds if k[0] == "Job"]), 1)
+        self.assertIn("Ingress", {k[0] for k in kinds})
+        self.assertEqual(len([k for k in kinds if k[0] == "NetworkPolicy"]), 4)
+
+    def test_restricted_v2_pod_specs(self) -> None:
+        specs = pod_specs(self.objs)
+        self.assertEqual(len(specs), 3)  # api, web, migration Job
+        for label, spec in specs:
+            with self.subTest(workload=label):
+                pod_sc = spec.get("securityContext", {})
+                self.assertIs(pod_sc.get("runAsNonRoot"), True)
+                self.assertEqual(
+                    pod_sc.get("seccompProfile", {}).get("type"), "RuntimeDefault"
+                )
+                # OpenShift assigns these from the namespace range; a fixed value is rejected
+                # by restricted-v2 (or pins a UID that may be outside the range).
+                for forbidden in (
+                    "runAsUser",
+                    "runAsGroup",
+                    "fsGroup",
+                    "supplementalGroups",
+                    "seLinuxOptions",
+                ):
+                    self.assertNotIn(forbidden, pod_sc)
+                for forbidden in ("hostNetwork", "hostPID", "hostIPC"):
+                    self.assertNotIn(forbidden, spec)
+                self.assertIs(spec.get("automountServiceAccountToken"), False)
+                for volume in spec.get("volumes", []):
+                    self.assertEqual(set(volume) - {"name"}, {"emptyDir"}, volume)
+                self.assertTrue(spec["containers"])
+                for container in spec["containers"] + spec.get("initContainers", []):
+                    sc = container["securityContext"]
+                    self.assertIs(sc.get("allowPrivilegeEscalation"), False)
+                    self.assertIs(sc.get("privileged"), False)
+                    self.assertIs(sc.get("readOnlyRootFilesystem"), True)
+                    self.assertIs(sc.get("runAsNonRoot"), True)
+                    self.assertEqual(sc.get("capabilities"), {"drop": ["ALL"]})
+                    self.assertEqual(
+                        sc.get("seccompProfile", {}).get("type"), "RuntimeDefault"
+                    )
+                    for forbidden in ("runAsUser", "runAsGroup", "seLinuxOptions"):
+                        self.assertNotIn(forbidden, sc)
+                    self.assertTrue(container["resources"]["requests"])
+                    self.assertTrue(container["resources"]["limits"])
+                    for mount in container.get("volumeMounts", []):
+                        self.assertEqual(mount["mountPath"], "/tmp")
+
+    def test_service_accounts_do_not_mount_tokens(self) -> None:
+        accounts = [o for o in self.objs if o["kind"] == "ServiceAccount"]
+        self.assertEqual(len(accounts), 2)
+        for account in accounts:
+            self.assertIs(account.get("automountServiceAccountToken"), False)
+
+    def test_probes_use_the_real_health_endpoints(self) -> None:
+        expected = {"api": ("/health", "/ready"), "web": ("/healthz", "/healthz")}
+        for obj in self.objs:
+            if obj["kind"] != "Deployment":
+                continue
+            component = obj["metadata"]["labels"]["app.kubernetes.io/component"]
+            container = obj["spec"]["template"]["spec"]["containers"][0]
+            live, ready = expected[component]
+            self.assertEqual(container["livenessProbe"]["httpGet"]["path"], live)
+            self.assertEqual(container["readinessProbe"]["httpGet"]["path"], ready)
+            self.assertEqual(container["startupProbe"]["httpGet"]["path"], live)
+            spreads = obj["spec"]["template"]["spec"]["topologySpreadConstraints"]
+            self.assertTrue(spreads)
+            for spread in spreads:
+                self.assertEqual(
+                    spread["labelSelector"]["matchLabels"][
+                        "app.kubernetes.io/component"
+                    ],
+                    component,
+                )
+
+    def test_only_the_migration_job_gets_the_migrator_secret(self) -> None:
+        migrator = self.values["database"]["migrator"]["secretRef"]["name"]
+        for label, spec in pod_specs(self.objs):
+            text = yaml.safe_dump(spec)
+            references = migrator in text or "DATABASE_MIGRATION_URL" in text
+            if label.startswith("Job/"):
+                self.assertTrue(references, f"{label} must receive the migrator URL")
+                # The Job must not also get the runtime login.
+                self.assertNotIn(
+                    self.values["database"]["app"]["secretRef"]["name"], text
+                )
+            else:
+                self.assertFalse(
+                    references, f"{label} must not reference the migrator secret"
+                )
+        # Nothing else in the release (ConfigMaps, policies, SAs) names it either.
+        for obj in self.objs:
+            if obj["kind"] not in ("Deployment", "Job"):
+                self.assertNotIn(migrator, yaml.safe_dump(obj))
+
+    def test_migration_job_is_a_pre_install_and_pre_upgrade_hook(self) -> None:
+        (job,) = [o for o in self.objs if o["kind"] == "Job"]
+        annotations = job["metadata"]["annotations"]
+        self.assertEqual(annotations["helm.sh/hook"], "pre-install,pre-upgrade")
+        self.assertEqual(
+            annotations["helm.sh/hook-delete-policy"], "before-hook-creation"
+        )
+        self.assertEqual(
+            job["spec"]["template"]["spec"]["containers"][0]["command"],
+            ["node", "migrate.mjs"],
+        )
+        self.assertEqual(job["spec"]["template"]["spec"]["restartPolicy"], "Never")
+
+    def test_api_gets_runtime_url_and_production_profile(self) -> None:
+        api = next(
+            o
+            for o in self.objs
+            if o["kind"] == "Deployment" and o["metadata"]["name"].endswith("-api")
+        )
+        env = {
+            e["name"]: e
+            for e in api["spec"]["template"]["spec"]["containers"][0]["env"]
+        }
+        self.assertEqual(env["DEPLOYMENT_PROFILE"]["value"], "production")
+        self.assertEqual(env["NODE_ENV"]["value"], "production")
+        self.assertEqual(
+            env["DATABASE_URL"]["valueFrom"]["secretKeyRef"]["name"], "pm-db-app"
+        )
+        self.assertNotIn("DATABASE_MIGRATION_URL", env)
+        # Credentials only ever come from Secrets.
+        for name in (
+            "S3_ACCESS_KEY_ID",
+            "S3_SECRET_ACCESS_KEY",
+            "OIDC_CLIENT_SECRET",
+            "VALKEY_URL",
+            "SMTP_USERNAME",
+            "SMTP_PASSWORD",
+        ):
+            self.assertIn("secretKeyRef", env[name]["valueFrom"], name)
+
+    def test_image_digest_wins_over_tag(self) -> None:
+        api = next(
+            o
+            for o in self.objs
+            if o["kind"] == "Deployment" and o["metadata"]["name"].endswith("-api")
+        )
+        web = next(
+            o
+            for o in self.objs
+            if o["kind"] == "Deployment" and o["metadata"]["name"].endswith("-web")
+        )
+        self.assertEqual(
+            api["spec"]["template"]["spec"]["containers"][0]["image"],
+            "registry.example.test/pm/api@" + self.values["image"]["api"]["digest"],
+        )
+        self.assertEqual(
+            web["spec"]["template"]["spec"]["containers"][0]["image"],
+            "registry.example.test/pm/web:ci",
+        )
+        both = objects(render({"image": {"api": {"tag": "ignored"}}}).stdout)
+        api2 = next(
+            o
+            for o in both
+            if o["kind"] == "Deployment" and o["metadata"]["name"].endswith("-api")
+        )
+        self.assertNotIn(
+            "ignored", api2["spec"]["template"]["spec"]["containers"][0]["image"]
+        )
+
+    def test_network_policy_isolates_the_api(self) -> None:
+        policies = {
+            o["metadata"]["name"].rsplit("-", 1)[-1]: o
+            for o in self.objs
+            if o["kind"] == "NetworkPolicy"
+        }
+        deny = policies["deny"]["spec"]
+        self.assertEqual(deny["podSelector"], {})
+        self.assertEqual(set(deny["policyTypes"]), {"Ingress", "Egress"})
+        self.assertNotIn("ingress", deny)
+        self.assertNotIn("egress", deny)
+        api_ingress = policies["api"]["spec"]["ingress"]
+        self.assertEqual(len(api_ingress), 1)
+        (peer,) = api_ingress[0]["from"]
+        self.assertEqual(
+            peer["podSelector"]["matchLabels"]["app.kubernetes.io/component"], "web"
+        )
+        self.assertNotIn("namespaceSelector", peer)
+        # The ingress controller reaches the web edge and nothing else.
+        self.assertIn(
+            "namespaceSelector", policies["web"]["spec"]["ingress"][0]["from"][0]
+        )
+        self.assertNotIn("ingress", policies["migrate"]["spec"])
+
+    def test_the_api_service_is_never_published(self) -> None:
+        for obj in self.objs:
+            if obj["kind"] == "Ingress":
+                for rule in obj["spec"]["rules"]:
+                    for path in rule["http"]["paths"]:
+                        self.assertTrue(
+                            path["backend"]["service"]["name"].endswith("-web")
+                        )
+        for obj in self.objs:
+            if obj["kind"] == "Service":
+                self.assertEqual(obj["spec"]["type"], "ClusterIP")
+
+    def test_route_option_renders_an_edge_tls_route(self) -> None:
+        objs = objects(
+            render(
+                {
+                    "ingress": {"enabled": False},
+                    "route": {"enabled": True, "host": "pm.example.test"},
+                }
+            ).stdout
+        )
+        (route,) = [o for o in objs if o["kind"] == "Route"]
+        self.assertEqual(route["spec"]["tls"]["termination"], "edge")
+        self.assertEqual(
+            route["spec"]["tls"]["insecureEdgeTerminationPolicy"], "Redirect"
+        )
+        self.assertTrue(route["spec"]["to"]["name"].endswith("-web"))
+        self.assertFalse([o for o in objs if o["kind"] == "Ingress"])
+
+
+def policies_by_role(objs: list[dict]) -> dict[str, dict]:
+    return {
+        o["metadata"]["name"].rsplit("-", 1)[-1]: o
+        for o in objs
+        if o["kind"] == "NetworkPolicy"
+    }
+
+
+def egress_ports(rule: dict) -> set[tuple[str, int]]:
+    return {(p["protocol"], int(p["port"])) for p in rule.get("ports", [])}
+
+
+def is_dns_rule(rule: dict, dns_ports: list[int]) -> bool:
+    """Egress to any namespace on UDP and TCP of every DNS port."""
+    return rule.get("to") == [{"namespaceSelector": {}}] and egress_ports(rule) == {
+        (proto, port) for port in dns_ports for proto in ("UDP", "TCP")
+    }
+
+
+def external_rules(policy: dict) -> list[dict]:
+    return [
+        r
+        for r in policy["spec"]["egress"]
+        if any("ipBlock" in peer for peer in r["to"])
+    ]
+
+
+class NetworkEgress(unittest.TestCase):
+    DNS = [53, 5353]
+
+    def policies(self, overrides: dict | None = None) -> dict[str, dict]:
+        return policies_by_role(objects(render(overrides).stdout))
+
+    def test_every_workload_may_resolve_dns_over_udp_and_tcp(self) -> None:
+        policies = self.policies()
+        for role in ("web", "api", "migrate"):
+            with self.subTest(policy=role):
+                rules = policies[role]["spec"]["egress"]
+                self.assertTrue(
+                    any(is_dns_rule(rule, self.DNS) for rule in rules),
+                    f"{role}: no egress rule for DNS on UDP and TCP of {self.DNS}",
+                )
+
+    def test_dns_ports_follow_the_values(self) -> None:
+        policies = self.policies({"networkPolicy": {"dnsPorts": [53]}})
+        for role in ("web", "api", "migrate"):
+            self.assertTrue(
+                any(is_dns_rule(r, [53]) for r in policies[role]["spec"]["egress"]),
+                role,
+            )
+
+    def test_web_egress_is_the_api_and_dns_only(self) -> None:
+        rules = self.policies()["web"]["spec"]["egress"]
+        self.assertEqual(len(rules), 2)
+        api_rules = [r for r in rules if not is_dns_rule(r, self.DNS)]
+        self.assertEqual(len(api_rules), 1)
+        (peer,) = api_rules[0]["to"]
+        self.assertEqual(
+            peer["podSelector"]["matchLabels"]["app.kubernetes.io/component"], "api"
+        )
+        self.assertNotIn("namespaceSelector", peer)
+        self.assertNotIn("ipBlock", peer)
+        self.assertEqual(egress_ports(api_rules[0]), {("TCP", 3000)})
+
+    def test_api_external_egress_ports_follow_the_endpoints(self) -> None:
+        (rule,) = external_rules(self.policies()["api"])
+        # PostgreSQL, Valkey, HTTPS (S3 and OIDC), SMTP submission.
+        self.assertEqual(
+            egress_ports(rule),
+            {("TCP", 5432), ("TCP", 6379), ("TCP", 443), ("TCP", 587)},
+        )
+        self.assertEqual(rule["to"], [{"ipBlock": {"cidr": "10.0.0.0/8"}}])
+
+    def test_smtp_port_change_changes_egress(self) -> None:
+        (rule,) = external_rules(self.policies({"smtp": {"port": 465}})["api"])
+        self.assertIn(("TCP", 465), egress_ports(rule))
+        self.assertNotIn(("TCP", 587), egress_ports(rule))
+
+    def test_database_valkey_and_url_ports_change_egress(self) -> None:
+        policies = self.policies(
+            {
+                "database": {"port": 6432},
+                "valkey": {"port": 6380},
+                "objectStorage": {"endpoint": "https://s3.example.test:9000"},
+                "oidc": {"issuerUrl": "https://id.example.test:8443/realms/pm"},
+            }
+        )
+        (rule,) = external_rules(policies["api"])
+        self.assertEqual(
+            egress_ports(rule),
+            {("TCP", 6432), ("TCP", 6380), ("TCP", 9000), ("TCP", 8443), ("TCP", 587)},
+        )
+        (job_rule,) = external_rules(policies["migrate"])
+        self.assertEqual(egress_ports(job_rule), {("TCP", 6432)})
+
+    def test_plain_http_s3_endpoint_uses_port_80(self) -> None:
+        (rule,) = external_rules(
+            self.policies({"objectStorage": {"endpoint": "http://minio.example.test"}})[
+                "api"
+            ]
+        )
+        self.assertIn(("TCP", 80), egress_ports(rule))
+
+    def test_empty_cidrs_fail_the_render(self) -> None:
+        result = render(
+            {"networkPolicy": {"egress": {"externalCidrs": []}}}, check=False
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("externalCidrs is empty", result.stderr)
+
+    def test_default_values_have_no_any_address_egress(self) -> None:
+        values = yaml.safe_load((CHART / "values.yaml").read_text(encoding="utf-8"))
+        egress = values["networkPolicy"]["egress"]
+        self.assertEqual(egress["externalCidrs"], [])
+        self.assertIs(egress["allowAnyExternalEgress"], False)
+
+    def test_explicit_any_address_opt_in_renders_and_is_port_limited(self) -> None:
+        policies = self.policies(
+            {
+                "networkPolicy": {
+                    "egress": {"externalCidrs": [], "allowAnyExternalEgress": True}
+                }
+            }
+        )
+        for role in ("api", "migrate"):
+            (rule,) = external_rules(policies[role])
+            self.assertEqual(rule["to"], [{"ipBlock": {"cidr": "0.0.0.0/0"}}])
+            self.assertTrue(rule["ports"])
+
+    def test_disabled_network_policy_needs_no_cidrs(self) -> None:
+        result = render(
+            {"networkPolicy": {"enabled": False, "egress": {"externalCidrs": []}}},
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(
+            [o for o in objects(result.stdout) if o["kind"] == "NetworkPolicy"]
+        )
+
+    def test_migration_job_is_cleaned_up_after_it_finishes(self) -> None:
+        (job,) = [o for o in objects(render().stdout) if o["kind"] == "Job"]
+        self.assertEqual(job["spec"]["ttlSecondsAfterFinished"], 3600)
+        (job,) = [
+            o
+            for o in objects(
+                render({"migration": {"ttlSecondsAfterFinished": 60}}).stdout
+            )
+            if o["kind"] == "Job"
+        ]
+        self.assertEqual(job["spec"]["ttlSecondsAfterFinished"], 60)
+
+
+class Kubeconform(unittest.TestCase):
+    def test_rendered_objects_are_valid_kubernetes(self) -> None:
+        kubeconform = require(KUBECONFORM, "kubeconform")
+        for label, overrides in (
+            ("ingress", None),
+            ("route", {"ingress": {"enabled": False}, "route": {"enabled": True}}),
+            ("no-networkpolicy", {"networkPolicy": {"enabled": False}}),
+        ):
+            with self.subTest(variant=label):
+                rendered = render(overrides).stdout
+                with tempfile.NamedTemporaryFile(
+                    "w", suffix=".yaml", delete=False
+                ) as handle:
+                    handle.write(rendered)
+                try:
+                    # Route is an OpenShift CRD kubeconform has no schema for; the Route test
+                    # above asserts its fields instead.
+                    run(
+                        [
+                            kubeconform,
+                            "-strict",
+                            "-summary",
+                            "-kubernetes-version",
+                            KUBERNETES_VERSION,
+                            "-skip",
+                            "Route",
+                            handle.name,
+                        ]
+                    )
+                finally:
+                    os.unlink(handle.name)
+
+
+if __name__ == "__main__":
+    unittest.main()

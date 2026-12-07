@@ -53,7 +53,8 @@ RUN addgroup -S -g 10001 app \
  && adduser -S -u 10001 -G app -H -s /sbin/nologin app \
  && cp /usr/bin/caddy /usr/local/bin/caddy \
  && mkdir -p /srv /tmp/caddy \
- && chown app:app /tmp/caddy
+ && chown app:0 /tmp/caddy \
+ && chmod g=u /tmp/caddy
 
 # Caddy writes nothing it needs to keep (admin API and certificate storage are off).
 ENV XDG_DATA_HOME=/tmp/caddy \
@@ -63,7 +64,13 @@ ENV XDG_DATA_HOME=/tmp/caddy \
 COPY --from=build /repo/apps/web/dist /srv
 COPY infra/edge/Caddyfile /etc/caddy/Caddyfile
 
-USER app
+# Readable by group 0 and everyone, writable by root only (random UID in group 0 on OpenShift).
+RUN chown -R 0:0 /srv /etc/caddy/Caddyfile && chmod -R u=rwX,g=rX,o=rX /srv /etc/caddy/Caddyfile
+
+# Numeric (matches `app` above), so Kubernetes can verify `runAsNonRoot`. OpenShift
+# assigns a random UID in group 0 instead: /tmp/caddy is group-0 writable (g=u), and
+# the Helm chart mounts an emptyDir on /tmp for a read-only root file system.
+USER 10001
 EXPOSE 10000
 
 HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \

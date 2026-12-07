@@ -82,3 +82,11 @@ docker-build-web: ## Build the web image (SPA + Caddy edge); set VITE_OIDC_AUTHO
 		-t pm-web:local .
 
 check: lint-md governance lint-workflows secret-scan lint typecheck test build ## Run every check (docs, workflows, secrets and code)
+
+.PHONY: helm-check
+
+# Renders infra/helm/pm-platform and asserts restricted-v2 settings, secret scoping and schema
+# strictness. Needs helm 3 ($$HELM_BIN or PATH) and kubeconform ($$KUBECONFORM_BIN or PATH).
+# Locally a missing binary skips those checks; with CI=true it fails.
+helm-check: ## Lint and render the Helm chart; assert restricted-v2, schema and secret scoping
+	python3 -m unittest discover -s scripts/tests -p 'check_helm*.py' -v
