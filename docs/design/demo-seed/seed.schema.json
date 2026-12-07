@@ -18,7 +18,6 @@
     "actions",
     "inspections",
     "deliveries",
-    "inventory",
     "tasks",
     "blockers",
     "contracts",
@@ -637,40 +636,6 @@
           "quantity",
           "unit"
         ],
-        "additionalProperties": false
-      },
-      "minItems": 1
-    },
-    "inventory": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "$ref": "#/$defs/id"
-          },
-          "item": {
-            "$ref": "#/$defs/text"
-          },
-          "location": {
-            "$ref": "#/$defs/text"
-          },
-          "quantity": {
-            "type": "number",
-            "minimum": 0
-          },
-          "unit": {
-            "$ref": "#/$defs/text"
-          },
-          "min_level": {
-            "type": "number",
-            "minimum": 0
-          },
-          "holder_company": {
-            "$ref": "#/$defs/id"
-          }
-        },
-        "required": ["id", "item", "location", "quantity", "unit", "min_level", "holder_company"],
         "additionalProperties": false
       },
       "minItems": 1

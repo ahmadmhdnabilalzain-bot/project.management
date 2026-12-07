@@ -467,12 +467,6 @@ class RuleTests(unittest.TestCase):
         found = run(lambda d: by_id(d, "blockers", "blk-002").update(blocking_company="dom-meadowlark-ceilings"))
         self.assertIn("STORY", rules(found))
 
-    def test_story_requires_an_item_below_minimum_stock(self) -> None:
-        def mutate(d):
-            for item in d["inventory"]:
-                item["quantity"] = item["min_level"] + 1
-        self.assertTrue(any(f.rule == "STORY" and "minimum level" in f.message for f in run(mutate)))
-
     def test_story_rejects_dates_that_contradict_the_status(self) -> None:
         found = run(lambda d: by_id(d, "milestones", "ms-topping-out").update(actual_day=None))
         self.assertIn("STORY", rules(found))

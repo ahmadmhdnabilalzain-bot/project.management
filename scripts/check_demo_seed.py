@@ -121,7 +121,7 @@ PCT_TOLERANCE = 0.1
 COLLECTIONS = (
     "work_packages", "milestones", "companies", "personas", "documents",
     "submittals", "rfis", "meetings", "actions", "inspections", "deliveries",
-    "inventory", "tasks", "blockers", "contracts", "payments", "permits",
+    "tasks", "blockers", "contracts", "payments", "permits",
 )
 # collection -> fields holding a company id / persona id / id of another collection.
 COMPANY_FIELDS = {
@@ -129,7 +129,7 @@ COMPANY_FIELDS = {
     "documents": ["owner_company"],
     "submittals": ["contractor_company", "subcontractor_company", "reviewer_company"],
     "rfis": ["addressed_company"], "deliveries": ["supplier_company", "buyer_company"],
-    "inventory": ["holder_company"], "blockers": ["blocked_company", "blocking_company"],
+    "blockers": ["blocked_company", "blocking_company"],
     "permits": ["authority_company"],
 }
 PERSONA_FIELDS = {
@@ -833,7 +833,6 @@ def check_story(doc: dict) -> list[Finding]:
         need(received == (d["received_day"] is not None), f"$.deliveries[{i}]", "received_day is set exactly for a received or rejected delivery")
         if d["status"] == "late":
             need(d["expected_day"] < 0, f"$.deliveries[{i}]", "a late delivery must be past its expected day")
-    need(any(i["quantity"] < i["min_level"] for i in _items(doc, "inventory")), "$.inventory", "needs an item below its minimum level")
 
     milestones = _items(doc, "milestones")
     slipping = [m for m in milestones if m["status"] == "slipping"]

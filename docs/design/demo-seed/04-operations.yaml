@@ -211,42 +211,6 @@ deliveries:
     status: 'rejected'
     quantity: 48
     unit: 'nos'
-inventory:
-  - id: 'inv-001'
-    item: 'Acoustic ceiling tiles'
-    location: 'Store B, podium level 1'
-    quantity: 1200
-    unit: 'm2'
-    min_level: 300
-    holder_company: 'dom-meadowlark-ceilings'
-  - id: 'inv-002'
-    item: 'Cement, 50 kg bags'
-    location: 'Main store'
-    quantity: 240
-    unit: 'bags'
-    min_level: 400
-    holder_company: 'gc-ironbark'
-  - id: 'inv-003'
-    item: 'Conduit 20 mm'
-    location: 'Main store'
-    quantity: 0
-    unit: 'm'
-    min_level: 500
-    holder_company: 'gc-ironbark'
-  - id: 'inv-004'
-    item: 'Reinforcement bar 16 mm'
-    location: 'Laydown yard'
-    quantity: 18
-    unit: 'tonnes'
-    min_level: 10
-    holder_company: 'gc-ironbark'
-  - id: 'inv-005'
-    item: 'Chilled water pipe DN100'
-    location: 'Store A'
-    quantity: 310
-    unit: 'm'
-    min_level: 100
-    holder_company: 'dom-palmcool-mep'
 tasks:
   - id: 'tsk-001'
     title: 'Answer RFI-FC-031 (ceiling height conflict)'
