@@ -139,7 +139,6 @@ No business question is open.
 
 1. **Clear the PR queue first**, using the Active work table below. Merge in this order:
    - the migration chain: #122 as 0011, then #123 as 0012, then #134 as 0013, then #154 renumbered after them;
-   - #160 (its base #143 has merged);
    - everything else as its review passes.
 
    After each merge, tell stacked and migration PRs to merge main.
@@ -178,6 +177,7 @@ No business question is open.
    - #146: assert the attendance tables in `table-classes.test.ts`. When #122 lands, `AuthSessionModule` goes into `MODULES`, or into `DYNAMIC_MODULES` with a reason. The first project module must add a way into a project, since project nav entries show only when the URL names one.
    - #152: add a CI guard that fails on `--diff-filter=MDR` for numbered migrations, snapshots and existing journal entries. Make the renumber script write the snapshot and journal to temp files before renaming. After the first real renumber with the script, change RULINGS §7 from "hand renumbering" to the script. Until then #122, #123 and #134 stay hand-numbered 0011 to 0013.
    - #143: the test pinning the default `onDropped` as a no-op asserts little. Slice 3b (#160) replaces it. A client can put an IP in `Host`, and it is exported as `server.address` on inbound spans. It is the client's own value, so this is accepted.
+   - #160 (observability slice 3b): `isAllowedSegment` in `span-name.ts` still accepts letter-first raw ids such as `user_12345678`. Reject segments containing four or more digits in a row, with a test. Also assert that the `pm.telemetry.export_failures` point carries only `pm.telemetry.signal`.
    - #155: add `PRICING_NOT_AVAILABLE` to the code-ownership disjointness test when the commercial module lands. The inspections repository slice must use `inspectionVisibilityWithin`, or the equivalent SQL AND with `canView` and `withScope`.
    - #153: in M09-5b, add a `createChartFormatters` test under `TZ=America/Los_Angeles`, the named lazy-chunk budget (60 KB gzip at most) and the route axe test. Throw `CHART_NO_CAPTION` on a blank caption, decide on bps or percent for `SCurveChart`, check that the forecast date is after the last actual, and check that bar category ids are unique.
 7. **Other follow-ups:**
@@ -204,7 +204,6 @@ Status words:
 | #123 `claude/p3-attachments-storage` | Attachments slice 2 | MERGE after #122 | Merge main and renumber to 0012. |
 | #134 `claude/p1-adr-devices-qr` | ADR-0014 engine slice 1 | MERGE after #123 | Merge main and renumber to 0013. P-CON-1 replaces its provisional `contract_party`. |
 | #139 `claude/p1-gap-small-fixes` | Quality NCR cost decision (U-65, G-24, U-71) | FIX | The five items in RULINGS §9 (NCR): stale rules in §2.6 and §3.3, the two audit events, the decider-with-delegation rule, the closer barred for the whole decider history, and the CHECK. Docs only. |
-| #160 `claude/p3-obs-slice3b` | Observability slice 3b | Re-review of the fix round (fedff74) started by the old leader | All four items are reported done, and CI is green. Merge if the re-review passes. The forms fuzz timeout did not recur, but it stays a follow-up (Recommendation 7). |
 | #148 `claude/p4-signature-core` | M03-1 signature core | FIX pushed (ddf65d7), re-review | CodeQL flags `hash.ts` twice for "password hashed insecurely". Both are false positives: the tainted value is the `pm-password` ACR label (ADR-0011 D5), hashed as evidence. Leave the code unchanged. The owner's local session dismisses the alerts (local-session brief, Part C). CodeQL is not a required check, so merge on the eight required checks plus the review. Earlier items: test the ACR-level comparison and the NULL-column HMAC branch. `verifyBundle` takes `requirement` from the caller. `hashChannelFields` throws `SignatureCoreError`. Deviations 2 and 4 are accepted. |
 | #150 `claude/p4-progress-core` | M04-1 progress package | FIX | Test the nano tie-break. Fix the design text (WE-3 is 294,000 ppm; WE-5; §2.6 forecast rounding; §3.6 time-zone owner). Add the error codes to the catalogue. |
 | #149 `claude/p3-permission-catalogue` | P-CAT permission catalogue | FIX | (1) Merge main (conflict in `dashboards-and-reports.md`) and regenerate. (2) Add `delivery:view/create/edit` and `site_stock:view/issue/adjust` per `deliveries-and-site-stock.md` §4, with ceiling rows and party-table tests. (3) Land `ncr:decide_cost` (contractor QA/QC manager and engineer, developer representative, PMC; never consultant or subcontractor classes) and remove `ncr:decide_backcharge`. (4) A fitness test: no developer-side or consultant-side role holds `subcontract*` or `subcontract_payment*` (RULINGS §8). (5) Remove `escrow_account` and `escrow_drawdown` (L-055). (6) Add `chat_message:export` to the R-54 separation-of-duties set. |
@@ -214,7 +213,7 @@ Status words:
 | #158 `claude/p3-record-grants` | P-GRT record grants | DRAFT | The worker is building. Review when ready. |
 | #161 `claude/p3-party-catalogue` | P-PTY party catalogue v2 | Fix round pushed (7c61379), waiting on #162 | All four review items are done: no `escrow_bank` (22 types), the migration is `drafts/P-PTY.sql`, the FORCE RLS window is commented, and `RECORD_ONLY_PARTICIPANT` has its own problem code. Only `schema-snapshot.test.ts` fails, and RULINGS §11 lands in #162 to fix it. After #162 merges, the worker merges main. Then confirm green, merge, and run `scripts/renumber_migrations P-PTY` per `docs/development.md`. P-CON-1 waits for this PR. |
 | #165 `claude/p1-seed-ncr-checker` | Seed checker NCR rules | REVIEW after #139 | Ready and green. Adds RULINGS §9 rules (a) to (e) with failing-seed tests. Deviation to check: ncr-001 is replaced by ncr-301 to ncr-304. Merge #139 first; the worker then merges main and re-checks against the final 04-quality.md. |
-| Merged this round | leader | #132, #136, #137, #138, #140, #141, #142, #143, #147, #163, #144, #145, #146, #151, #152, #153, #155, #156, #159 | Done. The old sessions are left for the old account to archive. |
+| Merged this round | leader | #132, #136, #137, #138, #140, #141, #142, #143, #147, #160, #163, #144, #145, #146, #151, #152, #153, #155, #156, #159 | Done. The old sessions are left for the old account to archive. |
 
 ## How to resume
 
