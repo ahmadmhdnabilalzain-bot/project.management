@@ -7,11 +7,7 @@ import {
   partyTierOf,
 } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  type MigrationServer,
-  migrations,
-  startMigrationServer,
-} from './support/migration-stepping.js';
+import { type MigrationServer, startMigrationServer } from './support/migration-stepping.js';
 
 /**
  * The party catalogue in the database (spec 01 R-55, R-62), checked against the
@@ -30,7 +26,7 @@ let admin: MigrationServer['admin'];
 beforeAll(async () => {
   server = await startMigrationServer();
   admin = server.admin;
-  const { owner } = await server.database(server.defaultDatabase, migrations.length);
+  const { owner } = await server.fullDatabase(server.defaultDatabase);
   await owner.end();
   await admin.query(`insert into tenants (id, name) values ($1, 'Party tenant')`, [TENANT]);
   await admin.query(`insert into projects (id, tenant_id, name) values ($1, $2, 'Party tower')`, [

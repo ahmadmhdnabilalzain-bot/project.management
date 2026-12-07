@@ -310,6 +310,7 @@ Field errors: `path` is the dot-separated path in the request (`items.3.quantity
 | `REVIEW_STAMP_REQUIRED` | 422 | A review decision needs a stamp (forwarding or review) that is missing, stale or bound to another step or decider | Document control (PR #69) |
 | `REVIEW_STAMP_CODE_MISMATCH` | 422 | The review stamp shows another code than the decided outcome | Document control |
 | `PRE_SUBMISSION_CHECK_FAILED` | 422 | A blocking pre-submission rule check failed. Carries `errors[]` with the item codes `TITLE_BLOCK_FIELD_MISSING`, `REVISION_NOT_IN_SCHEME`, `REVISION_UNEXPECTED`, `FILE_NAME_PATTERN_MISMATCH` and `STAMP_NOT_AVAILABLE`, path `checks.<checkKey>.files.<n>.<field>` | Document control |
+| `RECORD_ONLY_PARTICIPANT` | 422 | The participant is record-only (an authority, a master developer, an FM operator, or any party set record-only), so no user can be seated for it | Tenancy (P-PTY) |
 | `SPEC_SECTION_UNKNOWN` | 422 | The specification section number is not in the project's section index | Document control |
 | `TRANSMITTAL_AUTOMATIC_IMMUTABLE` | 422 | An automatic transmittal cannot be edited or voided | Document control |
 | `CLASSIFICATION_LOCKED` | 422 | The classification can no longer be changed in the record's current stage | Document control (PR #69) |

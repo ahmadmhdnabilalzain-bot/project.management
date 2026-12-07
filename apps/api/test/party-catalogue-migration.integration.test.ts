@@ -1,9 +1,9 @@
 import { LEGACY_PARTY_TYPE_MAP, partyClassOf, partyTierOf } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  applyMigration,
+  applyUnit,
   type MigrationServer,
-  migrationIndex,
+  migrationUnit,
   startMigrationServer,
 } from './support/migration-stepping.js';
 
@@ -13,7 +13,7 @@ import {
  * mapped by `LEGACY_PARTY_TYPE_MAP`, and any other value stops the migration.
  */
 
-const PARTY_MIGRATION = migrationIndex('party_catalogue_v2');
+const PARTY_MIGRATION = migrationUnit('P-PTY');
 
 let server: MigrationServer;
 
@@ -33,7 +33,7 @@ describe('the party catalogue migration maps the old ids onto the v2 catalogue',
   const OLD_PROJECT = '7b000000-0000-4000-8000-000000000002';
 
   it('moves every old row to the default type of its class and keeps the rest', async () => {
-    const { owner, superuser } = await server.database('pm_legacy_ok', PARTY_MIGRATION);
+    const { owner, superuser } = await server.database('pm_legacy_ok', PARTY_MIGRATION.stopBefore);
     await superuser.query(`insert into tenants (id, name) values ($1, 'Old tenant')`, [OLD_TENANT]);
     await superuser.query(`insert into projects (id, tenant_id, name) values ($1, $2, 'Old')`, [
       OLD_PROJECT,
@@ -65,7 +65,7 @@ describe('the party catalogue migration maps the old ids onto the v2 catalogue',
       );
     }
 
-    await applyMigration(owner, PARTY_MIGRATION);
+    await applyUnit(owner, PARTY_MIGRATION);
 
     const rows = await superuser.query<{
       party_type: string;
@@ -111,7 +111,7 @@ describe('the party catalogue migration maps the old ids onto the v2 catalogue',
   });
 
   it('stops on a value it cannot map instead of defaulting, and changes nothing', async () => {
-    const { owner, superuser } = await server.database('pm_legacy_bad', PARTY_MIGRATION);
+    const { owner, superuser } = await server.database('pm_legacy_bad', PARTY_MIGRATION.stopBefore);
     await superuser.query(`insert into tenants (id, name) values ($1, 'Odd tenant')`, [OLD_TENANT]);
     await superuser.query(`insert into projects (id, tenant_id, name) values ($1, $2, 'Odd')`, [
       OLD_PROJECT,
@@ -132,7 +132,7 @@ describe('the party catalogue migration maps the old ids onto the v2 catalogue',
       `alter table participants add constraint participants_party_type_valid check (true)`,
     );
 
-    await expect(applyMigration(owner, PARTY_MIGRATION)).rejects.toThrow(
+    await expect(applyUnit(owner, PARTY_MIGRATION)).rejects.toThrow(
       /no mapping for party type value\(s\): landlord/,
     );
     const left = await superuser.query<{ party_type: string }>(

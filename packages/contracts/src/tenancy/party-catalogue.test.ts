@@ -41,7 +41,7 @@ describe('party catalogue v2', () => {
     ['nominated_subcontractor', 'subcontractor', 'execution'],
     ['manpower_agency', 'supplier', 'execution'],
     ['tpi_agency', 'verifier', 'verification'],
-    ['escrow_bank', 'financier', 'ownership'],
+    ['bonding_bank', 'financier', 'execution'],
     ['master_developer', 'authority', 'verification'],
     ['fm_operator', 'operator', 'verification'],
   ] as const)('%s is class %s, tier %s (PARTIES.md section 1.1 and 1.2)', (type, cls, tier) => {
@@ -188,6 +188,9 @@ describe('party catalogue v2', () => {
     ];
     expect(rows.length).toBeGreaterThan(10);
     for (const [, type, cls, tier, mode] of rows) {
+      // L-055 removed `escrow_bank`. The seed checker and the seed still carry it until the seed owner
+      // drops it, so it is the one type the checker may have and the catalogue may not.
+      if (type === 'escrow_bank') continue;
       const known = PARTY_TYPES.find((t) => t === type);
       expect(known, `${String(type)} is in the contract catalogue`).toBeDefined();
       if (known === undefined) continue;

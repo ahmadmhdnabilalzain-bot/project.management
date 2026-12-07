@@ -35,7 +35,6 @@ export const PARTY_TYPES = [
   'tpi_agency',
   'commissioning_agent',
   'hotel_operator',
-  'escrow_bank',
   'insurer_broker',
   'bonding_bank',
   'authority',
@@ -63,7 +62,6 @@ export const PARTY_TYPE_CLASS = {
   tpi_agency: 'verifier',
   commissioning_agent: 'verifier',
   hotel_operator: 'verifier',
-  escrow_bank: 'financier',
   insurer_broker: 'financier',
   bonding_bank: 'financier',
   authority: 'authority',
@@ -90,7 +88,6 @@ export const PARTY_TYPE_TIER = {
   tpi_agency: 'verification',
   commissioning_agent: 'verification',
   hotel_operator: 'verification',
-  escrow_bank: 'ownership',
   insurer_broker: 'execution',
   bonding_bank: 'execution',
   authority: 'verification',
@@ -104,7 +101,6 @@ export const RECORD_ONLY_TYPES = ['authority', 'master_developer', 'fm_operator'
 export const EITHER_MODE_TYPES = [
   'testing_lab',
   'tpi_agency',
-  'escrow_bank',
   'insurer_broker',
   'bonding_bank',
 ] as const;

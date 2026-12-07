@@ -61,7 +61,6 @@ export const PARTY_TYPES = [
   'tpi_agency',
   'commissioning_agent',
   'hotel_operator',
-  'escrow_bank',
   'insurer_broker',
   'bonding_bank',
   'authority',
@@ -88,8 +87,8 @@ const EITHER = ['user', 'record_only'] as const;
  * The catalogue. Permanently record-only types allow only `record_only`:
  * `authority` and `master_developer` (L-040) and `fm_operator` (L-042).
  * Types that are record-only in R1 and gain a login later (`testing_lab` and
- * `tpi_agency` from R2, `escrow_bank` if business question i is answered that
- * way, `insurer_broker`, `bonding_bank`) allow both and default to `record_only`.
+ * `tpi_agency` from R2, `insurer_broker`, `bonding_bank`) allow both and default
+ * to `record_only`. There is no `escrow_bank` type (L-055).
  */
 export const PARTY_TYPE_CATALOGUE = {
   developer: {
@@ -188,12 +187,6 @@ export const PARTY_TYPE_CATALOGUE = {
     tier: 'verification',
     accessModes: USER_ONLY,
     defaultAccessMode: 'user',
-  },
-  escrow_bank: {
-    class: 'financier',
-    tier: 'ownership',
-    accessModes: EITHER,
-    defaultAccessMode: 'record_only',
   },
   insurer_broker: {
     class: 'financier',

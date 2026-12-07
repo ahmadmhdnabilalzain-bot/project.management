@@ -40,7 +40,7 @@ const RULE_PROBLEMS = {
     status: HTTP_UNPROCESSABLE,
   },
   [TENANCY_RULES.recordOnlyParticipant]: {
-    code: PROBLEM_CODES.validationFailed,
+    code: PROBLEM_CODES.recordOnlyParticipant,
     status: HTTP_UNPROCESSABLE,
   },
   [TENANCY_RULES.invitationInvalid]: {

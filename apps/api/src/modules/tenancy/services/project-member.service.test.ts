@@ -157,7 +157,7 @@ describe('ProjectMemberService.addMember', () => {
 
     await expect(service.addMember(context, input)).rejects.toMatchObject({
       rule: 'RECORD_ONLY_PARTICIPANT',
-      code: 'VALIDATION_FAILED',
+      code: 'RECORD_ONLY_PARTICIPANT',
       status: 422,
     });
     expect(insert).not.toHaveBeenCalled();

@@ -1,8 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import pg from 'pg';
+import { readDrafts } from '../../src/platform/database/migrations/drafts.js';
+import { applyAllMigrations } from './apply-migrations.js';
 import { createPoolShutdownGuard } from './pool-shutdown.js';
 import { POSTGRES_IMAGE } from './postgres-image.js';
 
@@ -27,11 +30,32 @@ const journal = JSON.parse(readFileSync(`${MIGRATIONS_FOLDER}/meta/_journal.json
   entries: { tag: string }[];
 };
 
-/** Where a migration sits in the journal, found by the name after its number so a renumber does not break callers. */
-export function migrationIndex(name: string): number {
-  const index = journal.entries.findIndex((entry) => entry.tag.endsWith(`_${name}`));
-  if (index < 0) throw new Error(`no migration named ${name} in the journal`);
-  return index;
+/** The SQL of one slice's migration and where it sits relative to the numbered migrations. */
+export interface MigrationUnit {
+  /** Numbered migrations that must be applied before it. */
+  readonly stopBefore: number;
+  readonly statements: readonly string[];
+}
+
+/**
+ * Finds a slice's migration whether it is still a draft (`drafts/<slice-id>.sql`, applied after
+ * every numbered migration) or was renumbered at merge (`NNNN_<slice-id in snake case>.sql`, the
+ * default name of `scripts/renumber_migrations`). So the test survives the renumber.
+ */
+export function migrationUnit(sliceId: string): MigrationUnit {
+  const draft = readDrafts(join(MIGRATIONS_FOLDER, 'drafts')).find(
+    (candidate) => candidate.sliceId === sliceId,
+  );
+  if (draft !== undefined) {
+    return { stopBefore: migrations.length, statements: draft.statements };
+  }
+  const suffix = `_${sliceId.toLowerCase().replaceAll('-', '_')}`;
+  const index = journal.entries.findIndex((entry) => entry.tag.endsWith(suffix));
+  const numbered = migrations[index];
+  if (index < 0 || numbered === undefined) {
+    throw new Error(`no draft and no numbered migration for slice ${sliceId}`);
+  }
+  return { stopBefore: index, statements: numbered.sql };
 }
 
 export interface MigrationServer {
@@ -44,6 +68,8 @@ export interface MigrationServer {
     name: string,
     stopBefore: number,
   ): Promise<{ readonly owner: pg.Pool; readonly superuser: pg.Pool }>;
+  /** A database owned by the migrator with everything applied, as a deployment has it. */
+  fullDatabase(name: string): Promise<{ readonly owner: pg.Pool; readonly superuser: pg.Pool }>;
   stop(): Promise<void>;
 }
 
@@ -65,7 +91,7 @@ export async function startMigrationServer(): Promise<MigrationServer> {
   const admin = shutdown.watch(
     new pg.Pool({ connectionString: container.getConnectionUri(), max: POOL_MAX }),
   );
-  const open = async (name: string, stopBefore: number) => {
+  const open = async (name: string, stopBefore: number | 'all') => {
     const superuser =
       name === container.getDatabase()
         ? admin
@@ -77,8 +103,12 @@ export async function startMigrationServer(): Promise<MigrationServer> {
     const owner = shutdown.watch(
       new pg.Pool({ connectionString: urlFor(name, MIGRATOR), max: POOL_MAX }),
     );
-    for (const migration of migrations.slice(0, stopBefore)) {
-      for (const statement of migration.sql) await owner.query(statement);
+    if (stopBefore === 'all') {
+      await applyAllMigrations(owner);
+    } else {
+      for (const migration of migrations.slice(0, stopBefore)) {
+        for (const statement of migration.sql) await owner.query(statement);
+      }
     }
     return { owner, superuser };
   };
@@ -87,6 +117,7 @@ export async function startMigrationServer(): Promise<MigrationServer> {
     defaultDatabase: container.getDatabase(),
     urlFor,
     database: open,
+    fullDatabase: (name) => open(name, 'all'),
     stop: async () => {
       shutdown.beginShutdown();
       await admin.end();
@@ -95,14 +126,14 @@ export async function startMigrationServer(): Promise<MigrationServer> {
   };
 }
 
-/** Applies one migration the way drizzle does: all its statements in one transaction. */
-export async function applyMigration(owner: pg.Pool, index: number): Promise<void> {
-  const migration = migrations[index];
-  if (migration === undefined) throw new Error(`no migration at index ${String(index)}`);
+/** Applies a migration's statements the way drizzle does: all of them in one transaction. */
+export async function applyUnit(owner: pg.Pool, unit: MigrationUnit): Promise<void> {
   const client = await owner.connect();
   try {
     await client.query('begin');
-    for (const statement of migration.sql) await client.query(statement);
+    for (const statement of unit.statements) {
+      if (statement.trim() !== '') await client.query(statement);
+    }
     await client.query('commit');
   } catch (error) {
     await client.query('rollback');
