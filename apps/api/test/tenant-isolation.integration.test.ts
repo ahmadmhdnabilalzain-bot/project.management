@@ -3,25 +3,25 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../src/platform/database/database.js';
 import { projects, tenants } from '../src/platform/database/schema/index.js';
 import {
-  type DatabaseFixture,
   failureMessage,
   projectNames,
-  startDatabaseFixture,
+  startTenantIsolationHarness,
   TENANT_A,
   TENANT_B,
-} from './support/database-fixture.js';
+  type TenantIsolationHarness,
+} from './support/tenant-isolation-harness.js';
 
-let adminPool: DatabaseFixture['adminPool'];
+let harness: TenantIsolationHarness;
+let adminPool: TenantIsolationHarness['adminPool'];
 let database: Database;
-let fixture: DatabaseFixture;
 
 beforeAll(async () => {
-  fixture = await startDatabaseFixture();
-  ({ adminPool, database } = fixture);
+  harness = await startTenantIsolationHarness();
+  ({ adminPool, database } = harness);
 });
 
 afterAll(async () => {
-  await fixture.stop();
+  await harness.stop();
 });
 
 describe('tenant isolation (row-level security)', () => {
