@@ -1,4 +1,3 @@
-import type { LinkProps } from '@tanstack/react-router';
 import { createContext, useContext, type ReactNode } from 'react';
 import type { IconComponent } from '../components/ui';
 import type { ParseKeys } from 'i18next';
@@ -17,7 +16,8 @@ export interface NavEntry {
    */
   readonly labelKey: ParseKeys<'shell'>;
   readonly icon: IconComponent;
-  readonly to: NonNullable<LinkProps['to']>;
+  /** Where the entry links. A plain path: feature routes are registered from route entries, so the router has no static list of paths to type against. */
+  readonly to: string;
   /** Permission name from the catalogue in spec 01 §3.3, e.g. `rfi:read`. Omit for an entry everyone sees. */
   readonly requiredPermission?: string;
   /** Lower numbers come first; ties sort by `id`. */

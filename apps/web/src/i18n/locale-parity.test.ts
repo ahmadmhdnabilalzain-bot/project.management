@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { discoverNamespaces, groupByLanguage } from './locale-files';
 
 interface Tree {
   readonly [key: string]: string | Tree;
@@ -19,17 +20,14 @@ const placeholders = (text: string): string[] =>
 
 // Every locale file on disk, including the namespaces that load lazily with their feature.
 const files = import.meta.glob<Tree>('../locales/*/*.json', { eager: true, import: 'default' });
-const resources = { en: {} as Record<string, Tree>, ar: {} as Record<string, Tree> };
-for (const [path, tree] of Object.entries(files)) {
-  const [, language, file] = /locales\/(en|ar)\/(.+)\.json$/.exec(path) ?? [];
-  if (language === 'en' || language === 'ar') resources[language][file ?? ''] = tree;
-}
+const resources = groupByLanguage(files);
+const discovered = discoverNamespaces(Object.keys(files));
 
-const namespaces = Object.keys(resources.en);
+const namespaces = discovered.en;
 
 describe('locale files', () => {
   it('have_the_same_namespaces_in_en_and_ar', () => {
-    expect(Object.keys(resources.ar).sort()).toEqual(Object.keys(resources.en).sort());
+    expect(discovered.ar).toEqual(discovered.en);
   });
 
   describe.each(namespaces)('namespace %s', (namespace) => {
