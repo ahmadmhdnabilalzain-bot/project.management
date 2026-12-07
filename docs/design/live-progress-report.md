@@ -326,7 +326,7 @@ interface ProgressSeriesResponse {
   weightSetVersion: number
   computedAt: string
   weeks: { weekEnding: string; certifiedBp: number | null; claimedBp: number | null; plannedBp: number; svPoints: number | null; delayCount: number }[]
-  handoverMarker: { plannedDate: string; originalDate: string | null; plannedDateSource: 'contract_ledger' | 'manual'; forecastDate: string | null; certifiedDate: string | null; daysLeft: number | null }
+  handoverMarker: { plannedDate: string; initialCompletionDate: string | null; plannedDateSource: 'contract_ledger' | 'manual'; forecastDate: string | null; certifiedDate: string | null; daysLeft: number | null }
 }
 ```
 
@@ -392,13 +392,9 @@ The countdown target is the milestone of kind `handover`, the taking-over certif
 - When the handover milestone is certified (`milestone.certified`, E-22) the counter stops and shows the certified date.
 - **The planned handover date is the contract completion date.** It is read through a port owned by spec 05 and the variations and EOT design (PR #83), which keep the **contract-date ledger**: the original completion date plus each approved EOT. This module **reads the ledger and never writes it, and never derives the planned date from the forecast**. The forecast date is a separate fact, shown beside it using §3.5.
 
-```ts
-interface ContractDateLedger {
-  current(projectId: string, viewer: ViewerContext): Promise<{ originalCompletionDate: string; currentCompletionDate: string; approvedExtensionDays: number } | null>
-}
-```
+**Consumer note: `ContractDates.get`.** The read port is `ContractDates.get(viewer, { projectId, contractId?, asOf? })`, owned by the variations and EOT design (PR #83, `docs/design/variations-and-deviations.md` §6.3a) together with spec 05. It returns `{ contractId, initialCompletionDate, currentCompletionDate, adjustments: [{ seq, kind, eotRef?, daysDelta, dateAfter, decidedAt }] }`. This module defines no port of its own. The mapping is: the original date is `initialCompletionDate`, and the **planned handover date is `currentCompletionDate`**. Progress reads those two dates and, at most, `daysDelta` and `dateAfter` from the adjustments. **It never reads or stores `eotRef`**, which is why the result is time only (no amount and no EOT identifier). A frozen report stores the two dates as plain values and no reference. The countdown refreshes on the event `contract_date.adjusted.v1`.
 
-  The result is time only (dates and days, no amount and no EOT identifier). A frozen report stores the two dates as plain values and no reference. Until the ledger exists, the date is entered by the main contractor, labelled `plannedDateSource = 'manual'`, and acknowledged by the consultant and the developer at baseline lock. Once the ledger returns a date it replaces the manual one, and the date then moves only through an approved EOT or variation. The test is `planned_handover_date_comes_from_the_ledger_not_the_forecast`.
+  Until `ContractDates.get` has a provider, the date is entered by the main contractor, labelled `plannedDateSource = 'manual'`, and acknowledged by the consultant and the developer at baseline lock. Once the provider returns a date it replaces the manual one, and the date then moves only through an approved EOT or variation. **A source change is never silent**: when `plannedDateSource` moves from `manual` to `contract_ledger` and the two dates differ, the system writes a one-time entry in the baseline-lock trail and notifies the baseline owner through the planner (ADR-0015). The test is `planned_handover_date_comes_from_the_ledger_not_the_forecast`, with `manual_to_ledger_date_change_writes_a_trail_entry_and_notifies`.
 
 ### 4.5 Delay cause, claim links and weather stoppages (L-045)
 
@@ -467,7 +463,7 @@ Rules:
 2. A row groups delay events by `(causeParty, neutralCause, causeOrgId)`. Concurrent causes are separate delay events (§4.5), so each is counted in its own row. **No overall total is returned**, because overlapping causes would double count, and the widget sums per party only.
 3. Rows are ordered by `daysLost` descending, then by the canonical cause order of §4.5, then by organisation name.
 4. The window is from the project start to the data date. The optional query `periodFrom` limits it to a period.
-5. Visibility follows the delay itself (spec 01 R-66): the consultant and the client see subcontractor delays (L-039), and a subcontractor sees only its own rows (A2). The caller needs `progress:view` and `delay_event:view` (catalogue request 6). A snapshot stores the same rows in the report summary, with the same WSH facts.
+5. Visibility follows the delay itself (spec 01 R-66): the consultant and the client see subcontractor delays (L-039), and a subcontractor sees only its own rows (A2). The caller needs `progress:view` and `delay_event:view` (catalogue request 6). A snapshot stores the whole-project `delaysByParty` set in the report summary, with the same WSH facts. Every read and every export by a subcontractor applies the same A2 filter, so a subcontractor sees only its own rows, as S8 does for packages (`subcontractor_export_of_delays_by_party_holds_only_own_rows`).
 
 **WE-14.** Data date 2026-03-14. Five delay events: D1 `subcontractor` S1 from 2026-03-02 to 2026-03-04 (3 days). D2 `subcontractor` S1 on 2026-03-10 (1 day). D3 `neutral` weather on 2026-03-03 (1 day, concurrent with D1). D4 `owner`, open since 2026-03-12 (12, 13 and 14 March, 3 days). D5 `consultant` from 2026-03-05 to 2026-03-06 (2 days). The result is: S1 `subcontractor` count 2, `daysLost` 4. `owner` count 1, `daysLost` 3. `consultant` count 1, `daysLost` 2. `neutral` (`weather`) count 1, `daysLost` 1. D1 and D3 overlap on 3 March and each counts its own day. No total row exists.
 
@@ -774,7 +770,7 @@ Payload keys are camelCase when serialised (ruling R1). The tables below list th
 | E-27 | `wir.result_recorded.v1` (spec 04, number as on the map) | Counts inspected units for `units_complete` nodes flagged `inspected`. |
 | R2 | E-24, E-41, E-45, E-70, E-71 | Out of R1. The baseline moves to the R2 schedule (E-24), contract dates arrive (E-41), the revised baseline follows an approved EOT (E-45), and EVM cost inputs arrive (E-70 and E-71). The physical S-curve never reads E-70 or E-71. |
 
-The new consumed port is `DelayClaimLinks.forDelays` (§4.5, provided by the variations design and spec 05). The ports used are `ProgressGate.check` (P-01, provided by spec 03 and implemented by spec 04) and `AgendaSourceProvider` (P-06, for the "Progress" and "Look-ahead" agenda sections). P-05 `AcceptedQuantity` is R2.
+The new consumed ports are `DelayClaimLinks.forDelays` (§4.5) and `ContractDates.get` (§4.4), both provided by the variations and EOT design (PR #83) and spec 05, and the event `contract_date.adjusted.v1` refreshes the countdown. The ports used are `ProgressGate.check` (P-01, provided by spec 03 and implemented by spec 04) and `AgendaSourceProvider` (P-06, for the "Progress" and "Look-ahead" agenda sections). P-05 `AcceptedQuantity` is R2.
 
 ## 11. Permissions
 
@@ -890,7 +886,7 @@ Slices S4, S5 and S6 can run in parallel after S3 if they own different files. S
 
 ### 14.2 Unverified
 
-- The FIDIC 1999 programme wording (the research did not fetch the text). The cause-party mapping of an MEP contractor. The `ContractDateLedger` port shape (spec 05 and PR #83 own it). The ADR-0008 Amendment 2 names.
+- The FIDIC 1999 programme wording (the research did not fetch the text). The cause-party mapping of an MEP contractor. The `ContractDates.get` shape as quoted by the leader (PR #83 owns it). The ADR-0008 Amendment 2 names.
 - All figures in §12 (estimates). ADR-0017's job API names and ADR-0014's template mechanics (both are drafts). The widget ids W03 and W33 (they exist in `PARTIES.md` of PR #62, so drop this mark when #62 lands). The project-structure code (not on `main` when this was written, so table and column names for `wbs_nodes` follow spec 01 §4.2 and §10).
 - Authority format facts are those of spec 03 §7.2 and §7.7 and the research file `docs/product/research/government-progress-reporting.md`. This design adds none. The following stay open from that research: the RERA percentage-of-completion guide (Administrative Resolution No. 12 of 2022) was not located, the DM periodic form and the DLD technical report template are not published, the text of Abu Dhabi Circular 9 of 2026 was not found, and no federal standard was found.
 - The lifecycle research (`docs/product/research/uae-project-lifecycle.md`) is on `main`. Its stage names are used as written there. Its facts carry their own status marks and this design adds none.
