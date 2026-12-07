@@ -8,18 +8,13 @@ import {
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { Database } from '../../../platform/database/database.js';
 import type { RequestContext } from '../domain/request-context.js';
-import {
-  HTTP_CONFLICT,
-  TENANCY_RULES,
-  TenancyNotFoundError,
-  TenancyRuleError,
-} from '../domain/tenancy.errors.js';
+import { TENANCY_RULES, TenancyNotFoundError, TenancyRuleError } from '../domain/tenancy.errors.js';
 import { OrganisationRepository } from '../repositories/organisation.repository.js';
 import { isUniqueViolation } from '../repositories/pg-errors.js';
 import { ParticipantRepository } from '../repositories/participant.repository.js';
 import { parseInput } from './parse-input.js';
 
-const PARTICIPANT_UNIQUE = 'participants_project_organisation_party_unique';
+const PARTICIPANT_UNIQUE = 'participants_project_organisation_party_live_unique';
 
 /**
  * An organisation's participation in a project (spec 01 §5.5). Stores the
@@ -63,7 +58,7 @@ export class ParticipantService {
         throw new TenancyRuleError(
           TENANCY_RULES.duplicate,
           'This organisation already takes part in the project with this party type.',
-          { cause: error, status: HTTP_CONFLICT },
+          { cause: error },
         );
       }
       throw error;
@@ -113,7 +108,6 @@ export class ParticipantService {
         throw new TenancyRuleError(
           TENANCY_RULES.illegalTransition,
           `A ${current.status} participant cannot be moved to ${to}.`,
-          { status: HTTP_CONFLICT },
         );
       };
       if (!(from as readonly string[]).includes(current.status)) {

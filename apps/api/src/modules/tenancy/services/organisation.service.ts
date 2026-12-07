@@ -8,12 +8,7 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { RequestContext } from '../domain/request-context.js';
-import {
-  TENANCY_RULES,
-  TenancyNotFoundError,
-  TenancyRuleError,
-  HTTP_CONFLICT,
-} from '../domain/tenancy.errors.js';
+import { TENANCY_RULES, TenancyNotFoundError, TenancyRuleError } from '../domain/tenancy.errors.js';
 import { OrganisationRepository } from '../repositories/organisation.repository.js';
 import { parseInput } from './parse-input.js';
 
@@ -75,7 +70,6 @@ export class OrganisationService {
         throw new TenancyRuleError(
           TENANCY_RULES.staleVersion,
           'The organisation was changed by someone else. Reload and try again.',
-          { status: HTTP_CONFLICT },
         );
       }
       return row;

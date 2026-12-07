@@ -207,3 +207,27 @@ describe('cross-tenant references are impossible even for the table owner', () =
     await expect(adminPool.query(statement)).rejects.toThrow('foreign key');
   });
 });
+
+describe('participant uniqueness (R-22)', () => {
+  it('R-22 counts live rows only: a removed or soft-deleted participant does not block a new one', async () => {
+    const insert = (partyType: string) =>
+      adminPool.query(
+        `insert into participants (tenant_id, project_id, organisation_id, party_type, status) values ($1, $2, $3, $4, 'invited') returning id`,
+        [TENANT_A, A.project, A.organisation, partyType],
+      );
+    const first = await insert('developer');
+    const firstId = (first.rows[0] as { id: string }).id;
+
+    await expect(insert('developer')).rejects.toThrow(
+      'participants_project_organisation_party_live_unique',
+    );
+    await adminPool.query(`update participants set status = 'removed' where id = $1`, [firstId]);
+    const second = await insert('developer');
+    await expect(insert('developer')).rejects.toThrow(
+      'participants_project_organisation_party_live_unique',
+    );
+    const secondId = (second.rows[0] as { id: string }).id;
+    await adminPool.query(`update participants set deleted_at = now() where id = $1`, [secondId]);
+    await expect(insert('developer')).resolves.toBeDefined();
+  });
+});

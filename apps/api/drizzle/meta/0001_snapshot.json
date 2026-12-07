@@ -1,5 +1,5 @@
 {
-  "id": "7184b221-a949-4676-a30d-098e955d5409",
+  "id": "09c3d45f-e453-4b34-99d6-0b9c14eef951",
   "prevId": "e89ad9c1-eac2-41a0-99ea-674008ee31a6",
   "version": "7",
   "dialect": "postgresql",
@@ -596,6 +596,40 @@
         }
       },
       "indexes": {
+        "participants_project_organisation_party_live_unique": {
+          "name": "participants_project_organisation_party_live_unique",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "party_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"participants\".\"status\" <> 'removed' and \"participants\".\"deleted_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "participants_tenant_id_idx": {
           "name": "participants_tenant_id_idx",
           "columns": [
@@ -740,16 +774,6 @@
             "tenant_id",
             "project_id",
             "id"
-          ]
-        },
-        "participants_project_organisation_party_unique": {
-          "name": "participants_project_organisation_party_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "project_id",
-            "organisation_id",
-            "party_type"
           ]
         }
       },

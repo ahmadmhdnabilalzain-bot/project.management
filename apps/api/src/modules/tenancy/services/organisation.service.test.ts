@@ -102,7 +102,11 @@ describe('OrganisationService.update', () => {
     const failure = service.update(context, ID_1, update);
 
     await expect(failure).rejects.toBeInstanceOf(TenancyRuleError);
-    await expect(failure).rejects.toMatchObject({ rule: 'STALE_VERSION', status: HTTP_CONFLICT });
+    await expect(failure).rejects.toMatchObject({
+      rule: 'STALE_VERSION',
+      code: 'STALE_VERSION',
+      status: HTTP_CONFLICT,
+    });
   });
 
   it('reports an unknown organisation as not found', async () => {

@@ -42,7 +42,7 @@ describe('table constraints', () => {
       `insert into participants (tenant_id, project_id, organisation_id, party_type) values ('${TENANT_A}', '${A.project}', '${A.organisation}', 'supplier') returning id`,
     );
 
-    await expect(duplicate).rejects.toThrow('participants_project_organisation_party_unique');
+    await expect(duplicate).rejects.toThrow('participants_project_organisation_party_live_unique');
     await expect(otherPartyType).resolves.toBeDefined();
   });
 
@@ -192,7 +192,7 @@ describe('tenancy services against the real database', () => {
         partyTypes: ['consultant'],
         expectedVersion: 1,
       }),
-    ).rejects.toMatchObject({ rule: 'STALE_VERSION' });
+    ).rejects.toMatchObject({ rule: 'STALE_VERSION', code: 'STALE_VERSION' });
   });
 
   it("hides tenant A's organisation from tenant B as if it did not exist", async () => {
@@ -260,6 +260,20 @@ describe('tenancy services against the real database', () => {
     });
     expect(await participantsService().remove(contextA, participant.id)).toMatchObject({
       status: 'removed',
+    });
+
+    // A removed participant keeps its history and may be re-invited; two live duplicates still fail.
+    const reinvite = {
+      projectId: A.project,
+      organisationId: organisation.id,
+      partyType: 'subcontractor',
+    };
+    const second = await participantsService().invite(contextA, reinvite);
+    expect(second).toMatchObject({ status: 'invited' });
+    expect(second.id).not.toBe(participant.id);
+    await expect(participantsService().invite(contextA, reinvite)).rejects.toMatchObject({
+      rule: 'DUPLICATE',
+      code: 'CONFLICT',
     });
   });
 

@@ -141,6 +141,8 @@ Code: `apps/api/src/modules/tenancy/`; contracts: `packages/contracts/src/tenanc
 - Every reference between tenancy tables is a composite `(tenant_id, id)` foreign key, so the database refuses a row that points at another tenant, even for a privileged role. A project member's project must equal its participant's project.
 - Services take an explicit `RequestContext { tenantId, actorUserId }` and read and write only through `Database.withTenant`. There are no HTTP routes until authentication (ADR-0011) exists. A row of another tenant behaves like a missing row (`NOT_FOUND`).
 - Updating an organisation needs the `version` the caller read; a stale one fails with rule `STALE_VERSION` (409).
+- Rows are tenant-scoped and linked to the global identity-provider `identity_id`. Provisional pending ADR-0005 Amendment 1; spec 01 §4.2 and §4.5 will be edited to match.
+- A removed participant can be re-invited: the R-22 uniqueness is a partial unique index over live rows (not `removed`, not soft-deleted), so history stays and two live duplicates still fail.
 - Not modelled yet: party-scope row filtering (D-05, waits for the ADR-0005 amendment), sharing one organisation across tenants, and the role catalogue.
 
 ## Environment variables (API)

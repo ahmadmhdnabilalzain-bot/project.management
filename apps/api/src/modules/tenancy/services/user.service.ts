@@ -8,12 +8,7 @@ import {
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { Database } from '../../../platform/database/database.js';
 import type { RequestContext } from '../domain/request-context.js';
-import {
-  HTTP_CONFLICT,
-  TENANCY_RULES,
-  TenancyNotFoundError,
-  TenancyRuleError,
-} from '../domain/tenancy.errors.js';
+import { TENANCY_RULES, TenancyNotFoundError, TenancyRuleError } from '../domain/tenancy.errors.js';
 import { isUniqueViolation } from '../repositories/pg-errors.js';
 import { OrganisationRepository } from '../repositories/organisation.repository.js';
 import { UserRepository } from '../repositories/user.repository.js';
@@ -49,7 +44,7 @@ export class UserService {
         throw new TenancyRuleError(
           TENANCY_RULES.duplicate,
           'A user with this login identity already exists.',
-          { cause: error, status: HTTP_CONFLICT },
+          { cause: error },
         );
       }
       throw error;
@@ -95,7 +90,7 @@ export class UserService {
         throw new TenancyRuleError(
           TENANCY_RULES.duplicate,
           'The user is already a member of this organisation.',
-          { cause: error, status: HTTP_CONFLICT },
+          { cause: error },
         );
       }
       throw error;

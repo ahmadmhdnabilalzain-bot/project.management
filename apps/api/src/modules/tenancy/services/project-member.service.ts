@@ -8,12 +8,7 @@ import {
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { Database } from '../../../platform/database/database.js';
 import type { RequestContext } from '../domain/request-context.js';
-import {
-  HTTP_CONFLICT,
-  TENANCY_RULES,
-  TenancyNotFoundError,
-  TenancyRuleError,
-} from '../domain/tenancy.errors.js';
+import { TENANCY_RULES, TenancyNotFoundError, TenancyRuleError } from '../domain/tenancy.errors.js';
 import { ParticipantRepository } from '../repositories/participant.repository.js';
 import { isUniqueViolation } from '../repositories/pg-errors.js';
 import { ProjectMemberRepository } from '../repositories/project-member.repository.js';
@@ -52,7 +47,6 @@ export class ProjectMemberService {
           throw new TenancyRuleError(
             TENANCY_RULES.participantNotActive,
             'Users can only be added through an active participant.',
-            { status: HTTP_CONFLICT },
           );
         }
         if ((await this.users.findUserById(tx, fields.userId)) === undefined) {
@@ -91,7 +85,7 @@ export class ProjectMemberService {
         throw new TenancyRuleError(
           TENANCY_RULES.duplicate,
           'The user is already a member of this project.',
-          { cause: error, status: HTTP_CONFLICT },
+          { cause: error },
         );
       }
       throw error;

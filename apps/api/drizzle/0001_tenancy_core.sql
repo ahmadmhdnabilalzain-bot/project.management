@@ -75,7 +75,6 @@ CREATE TABLE "participants" (
 	"deleted_at" timestamp with time zone,
 	CONSTRAINT "participants_tenant_id_id_unique" UNIQUE("tenant_id","id"),
 	CONSTRAINT "participants_tenant_id_project_id_id_unique" UNIQUE("tenant_id","project_id","id"),
-	CONSTRAINT "participants_project_organisation_party_unique" UNIQUE("tenant_id","project_id","organisation_id","party_type"),
 	CONSTRAINT "participants_party_type_valid" CHECK ("participants"."party_type" in ('developer', 'consultant', 'contractor', 'subcontractor', 'supplier')),
 	CONSTRAINT "participants_status_valid" CHECK ("participants"."status" in ('invited', 'active', 'suspended', 'removed')),
 	CONSTRAINT "participants_contract_reference_not_blank" CHECK ("participants"."contract_reference" is null or length(btrim("participants"."contract_reference")) > 0),
@@ -165,6 +164,7 @@ CREATE INDEX "memberships_tenant_id_idx" ON "memberships" USING btree ("tenant_i
 CREATE INDEX "memberships_organisation_idx" ON "memberships" USING btree ("tenant_id","organisation_id");--> statement-breakpoint
 CREATE INDEX "organisations_tenant_id_idx" ON "organisations" USING btree ("tenant_id");--> statement-breakpoint
 CREATE INDEX "organisations_parent_idx" ON "organisations" USING btree ("tenant_id","parent_org_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "participants_project_organisation_party_live_unique" ON "participants" USING btree ("tenant_id","project_id","organisation_id","party_type") WHERE "participants"."status" <> 'removed' and "participants"."deleted_at" is null;--> statement-breakpoint
 CREATE INDEX "participants_tenant_id_idx" ON "participants" USING btree ("tenant_id");--> statement-breakpoint
 CREATE INDEX "participants_organisation_idx" ON "participants" USING btree ("tenant_id","organisation_id");--> statement-breakpoint
 CREATE INDEX "project_member_roles_tenant_id_idx" ON "project_member_roles" USING btree ("tenant_id");--> statement-breakpoint

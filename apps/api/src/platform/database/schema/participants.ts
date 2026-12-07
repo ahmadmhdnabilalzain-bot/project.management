@@ -1,5 +1,14 @@
 import { sql } from 'drizzle-orm';
-import { check, foreignKey, index, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
+import {
+  check,
+  foreignKey,
+  index,
+  pgTable,
+  text,
+  unique,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { actorForeignKeys } from './actor-keys.js';
 import { actorColumns, envelopeColumns, inList, tenantIdColumn, tenantPolicy } from './common.js';
 import { organisations } from './organisations.js';
@@ -34,12 +43,10 @@ export const participants = pgTable(
       table.projectId,
       table.id,
     ),
-    unique('participants_project_organisation_party_unique').on(
-      table.tenantId,
-      table.projectId,
-      table.organisationId,
-      table.partyType,
-    ),
+    // R-22, live rows only: a removed (or soft-deleted) participant keeps its history and may be re-invited.
+    uniqueIndex('participants_project_organisation_party_live_unique')
+      .on(table.tenantId, table.projectId, table.organisationId, table.partyType)
+      .where(sql`${table.status} <> 'removed' and ${table.deletedAt} is null`),
     index('participants_tenant_id_idx').on(table.tenantId),
     index('participants_organisation_idx').on(table.tenantId, table.organisationId),
     foreignKey({

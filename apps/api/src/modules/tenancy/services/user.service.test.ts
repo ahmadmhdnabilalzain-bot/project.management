@@ -62,6 +62,7 @@ describe('UserService.createUser', () => {
       service.createUser(context, { displayName: 'Sara', identityId: 'kc-1' }),
     ).rejects.toMatchObject({
       rule: 'DUPLICATE',
+      code: 'CONFLICT',
       status: HTTP_CONFLICT,
     });
   });
@@ -141,6 +142,7 @@ describe('UserService.addMembership', () => {
 
     await expect(service.addMembership(context, input)).rejects.toMatchObject({
       rule: 'DUPLICATE',
+      code: 'CONFLICT',
       status: HTTP_CONFLICT,
     });
   });

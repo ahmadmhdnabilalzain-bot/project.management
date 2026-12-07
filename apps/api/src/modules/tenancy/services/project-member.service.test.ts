@@ -89,6 +89,7 @@ describe('ProjectMemberService.addMember', () => {
 
       await expect(service.addMember(context, input)).rejects.toMatchObject({
         rule: 'PARTICIPANT_NOT_ACTIVE',
+        code: 'CONFLICT',
         status: HTTP_CONFLICT,
       });
     },
@@ -127,6 +128,7 @@ describe('ProjectMemberService.addMember', () => {
 
     await expect(service.addMember(context, input)).rejects.toMatchObject({
       rule: 'DUPLICATE',
+      code: 'CONFLICT',
       status: HTTP_CONFLICT,
     });
   });

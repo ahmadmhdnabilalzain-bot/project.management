@@ -81,13 +81,14 @@ describe('ParticipantService.invite', () => {
       {
         projectExists: () => Promise.resolve(true),
         insert: () =>
-          Promise.reject(uniqueViolation('participants_project_organisation_party_unique')),
+          Promise.reject(uniqueViolation('participants_project_organisation_party_live_unique')),
       },
       { findById: () => Promise.resolve(organisationFixture()) },
     );
 
     await expect(service.invite(context, invite)).rejects.toMatchObject({
       rule: 'DUPLICATE',
+      code: 'CONFLICT',
       status: HTTP_CONFLICT,
     });
   });
@@ -131,6 +132,7 @@ describe('ParticipantService lifecycle (spec 01 section 5.5)', () => {
       } else {
         await expect(result).rejects.toMatchObject({
           rule: 'ILLEGAL_TRANSITION',
+          code: 'CONFLICT',
           status: HTTP_CONFLICT,
         });
         expect(transition).not.toHaveBeenCalled();
