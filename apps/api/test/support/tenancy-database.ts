@@ -17,6 +17,7 @@ import {
   users,
 } from '../../src/platform/database/schema/index.js';
 import { POSTGRES_IMAGE } from './postgres-image.js';
+import { createPoolShutdownGuard } from './pool-shutdown.js';
 
 /** Keep in sync with infra/docker/docker-compose.yml. */
 const ROLES_SCRIPT = fileURLToPath(
@@ -157,12 +158,17 @@ export async function startTenancyDatabase(): Promise<TenancyDatabase> {
       { source: ROLES_SCRIPT, target: '/docker-entrypoint-initdb.d/01-roles.sql' },
     ])
     .start();
-  const ownerPool = new pg.Pool({
-    connectionString: urlFor(container, 'pm_migrator', 'pm_migrator_dev'),
-    max: POOL_MAX,
-  });
+  const shutdown = createPoolShutdownGuard();
+  const ownerPool = shutdown.watch(
+    new pg.Pool({
+      connectionString: urlFor(container, 'pm_migrator', 'pm_migrator_dev'),
+      max: POOL_MAX,
+    }),
+  );
   await migrate(drizzle(ownerPool), { migrationsFolder: MIGRATIONS_FOLDER });
-  const adminPool = new pg.Pool({ connectionString: container.getConnectionUri(), max: POOL_MAX });
+  const adminPool = shutdown.watch(
+    new pg.Pool({ connectionString: container.getConnectionUri(), max: POOL_MAX }),
+  );
   await seedTenant(adminPool, TENANT_A, 'A', A);
   await seedTenant(adminPool, TENANT_B, 'B', B);
   const database = new Database(
@@ -173,9 +179,7 @@ export async function startTenancyDatabase(): Promise<TenancyDatabase> {
         connectTimeoutMs: CONNECT_TIMEOUT_MS,
         statementTimeoutMs: STATEMENT_TIMEOUT_MS,
       },
-      (error) => {
-        throw error;
-      },
+      shutdown.onIdleClientError,
     ),
     STATEMENT_TIMEOUT_MS,
   );
@@ -187,9 +191,7 @@ export async function startTenancyDatabase(): Promise<TenancyDatabase> {
         connectTimeoutMs: CONNECT_TIMEOUT_MS,
         statementTimeoutMs: STATEMENT_TIMEOUT_MS,
       },
-      (error) => {
-        throw error;
-      },
+      shutdown.onIdleClientError,
     ),
     STATEMENT_TIMEOUT_MS,
   );
@@ -198,6 +200,7 @@ export async function startTenancyDatabase(): Promise<TenancyDatabase> {
     concurrentDatabase,
     adminPool,
     stop: async () => {
+      shutdown.beginShutdown();
       await concurrentDatabase.onApplicationShutdown();
       await database.onApplicationShutdown();
       await ownerPool.end();
