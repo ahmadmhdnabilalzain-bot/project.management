@@ -40,11 +40,10 @@ function createFakeDatabase() {
 /** name -> value for every set_config statement; the timeout names itself in the SQL text. */
 const settings = (statements: { sql: string; params: unknown[] }[]) =>
   Object.fromEntries(
-    statements.map(({ sql, params }) =>
-      sql.includes("'statement_timeout'")
-        ? ['statement_timeout', params[0] as string]
-        : [params[0] as string, params[1] as string],
-    ),
+    statements.map(({ sql, params }) => [
+      /set_config\('([^']+)'/.exec(sql)?.[1] ?? '',
+      params[0] as string,
+    ]),
   );
 
 describe('withScope', () => {
@@ -70,7 +69,11 @@ describe('withScope', () => {
 
     expect(calls).toEqual(['begin', ...Array<string>(6).fill('set_config'), 'callback', 'commit']);
     expect(statements.map(({ sql }) => sql)).toEqual([
-      ...Array<string>(5).fill('select set_config($1, $2, true)'),
+      "select set_config('app.tenant_id', $1, true)",
+      "select set_config('app.project_id', $1, true)",
+      "select set_config('app.party_org_id', $1, true)",
+      "select set_config('app.participant_id', $1, true)",
+      "select set_config('app.principal_keys', $1, true)",
       "select set_config('statement_timeout', $1, true)",
     ]);
     expect(settings(statements)).toEqual({

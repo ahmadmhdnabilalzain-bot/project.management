@@ -205,6 +205,25 @@ describe('allocateNumber: independence and isolation', () => {
 });
 
 describe('allocateNumber: documented errors', () => {
+  it('refuses a plain withTenant transaction (no project bound) and consumes nothing', async () => {
+    const attempt = database.withTenant(TENANT_A, (tx) =>
+      service.allocateNumber(tx, { projectId: PROJECT_A1, series: 'SCP' }),
+    );
+
+    await expect(attempt).rejects.toMatchObject({ reason: 'SCOPE_MISMATCH', status: 500 });
+    expect(await counterRow(PROJECT_A1, 'SCP')).toBeUndefined();
+  });
+
+  it('refuses a transaction scoped to another project of the same tenant and consumes nothing', async () => {
+    const attempt = database.withScope({ tenantId: TENANT_A, projectId: PROJECT_A2 }, (tx) =>
+      service.allocateNumber(tx, { projectId: PROJECT_A1, series: 'SCP' }),
+    );
+
+    await expect(attempt).rejects.toMatchObject({ reason: 'SCOPE_MISMATCH' });
+    expect(await counterRow(PROJECT_A1, 'SCP')).toBeUndefined();
+    expect(await counterRow(PROJECT_A2, 'SCP')).toBeUndefined();
+  });
+
   it('reports an unknown project as PROJECT_NOT_FOUND (404 NOT_FOUND)', async () => {
     const error = await allocate(TENANT_A, UNKNOWN_PROJECT, 'WIR').catch((e: unknown) => e);
 

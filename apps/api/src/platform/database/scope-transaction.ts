@@ -18,6 +18,14 @@ const principalKeySchema = z
   .max(MAX_PRINCIPAL_KEY_LENGTH)
   .regex(/^[A-Za-z0-9_.:-]+$/);
 
+/** The closed set of settings `withScope` binds. */
+type SettingName =
+  | 'app.tenant_id'
+  | 'app.project_id'
+  | 'app.party_org_id'
+  | 'app.participant_id'
+  | 'app.principal_keys';
+
 /** A scope field that is not what the server's own resolver would produce is a programming error. */
 export class InvalidScopeError extends Error {
   constructor(
@@ -95,7 +103,7 @@ export async function withScope<T>(
   if (!Number.isInteger(timeoutMs) || timeoutMs <= 0) {
     throw new RangeError('withScope requires a positive whole-millisecond statement timeout.');
   }
-  const settings: [name: string, value: string][] = [['app.tenant_id', tenantId.data]];
+  const settings: [name: SettingName, value: string][] = [['app.tenant_id', tenantId.data]];
   if (scope.projectId !== undefined) {
     settings.push(['app.project_id', parseUuid('projectId', scope.projectId)]);
   }
@@ -110,7 +118,8 @@ export async function withScope<T>(
   }
   return database.transaction(async (transaction) => {
     for (const [name, value] of settings) {
-      await transaction.execute(sql`select set_config(${name}, ${value}, true)`);
+      // `name` is one of the closed set of constants above, never input, so it is safe as SQL text.
+      await transaction.execute(sql`select set_config(${sql.raw(`'${name}'`)}, ${value}, true)`);
     }
     await transaction.execute(
       sql`select set_config('statement_timeout', ${String(timeoutMs)}, true)`,

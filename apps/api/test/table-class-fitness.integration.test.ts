@@ -6,6 +6,7 @@ import {
   REVIEWED_RLS_OPTIONS,
   type RlsPolicyAllowlist,
 } from './support/rls-fitness.js';
+import { UNCLASSIFIED_PENDING } from './support/reviewed-table-classes.js';
 import { findTableClassViolations, containsOr } from './support/table-class-fitness.js';
 
 // The table-class rules (ADR-0005 Amendments 2 and 4, rulings R9 and section 2) against the live
@@ -39,6 +40,7 @@ async function probe(
   setup: string,
   tableClasses: Readonly<Record<string, TableClass>> = {},
   policyAllowlist: RlsPolicyAllowlist = {},
+  unclassified?: { check: boolean; pending?: Record<string, string> },
 ) {
   await postgres.adminPool.query(
     `drop schema if exists ${SCRATCH} cascade; create schema ${SCRATCH};`,
@@ -49,11 +51,17 @@ async function probe(
       tableClasses,
       schemas: [SCRATCH],
       policyAllowlist,
+      checkUnclassified: unclassified?.check ?? false,
+      unclassifiedPending: unclassified?.pending ?? {},
     });
   } finally {
     await postgres.adminPool.query(`drop schema ${SCRATCH} cascade`);
   }
 }
+
+/** The class gate a CON table needs next to its scope policy. */
+const conGate = `create policy con_contract_party on ${SCRATCH}.notes as restrictive for all to pm_app
+   using (true) with check (true);`;
 
 const rules = (violations: { rule: string }[]) => violations.map((violation) => violation.rule);
 
@@ -144,8 +152,12 @@ describe('table-class fitness: the rules fire on a bad table', () => {
   });
 
   it('requires contract_id NOT NULL on a CON table', async () => {
-    const nullable = await probe(goodTable('notes', ', contract_id uuid'), { [T]: 'CON' });
-    const notNull = await probe(goodTable('notes', ', contract_id uuid not null'), { [T]: 'CON' });
+    const nullable = await probe(`${goodTable('notes', ', contract_id uuid')}${conGate}`, {
+      [T]: 'CON',
+    });
+    const notNull = await probe(`${goodTable('notes', ', contract_id uuid not null')}${conGate}`, {
+      [T]: 'CON',
+    });
 
     expect(rules(nullable)).toEqual(['class-column-missing']);
     expect(notNull).toEqual([]);
@@ -156,11 +168,43 @@ describe('table-class fitness: the rules fire on a bad table', () => {
       `create table ${T} (tenant_id uuid not null, project_id uuid not null);
        alter table ${T} enable row level security;
        alter table ${T} force row level security;`,
-      { [T]: 'GRT' },
+      { [T]: 'WSH' },
     );
 
     expect(rules(violations)).toEqual(['class-scope-policy-missing']);
   });
+
+  it.each([
+    ['GRT', 'grt_record_grant'],
+    ['PRV', 'prv_owner_org'],
+    ['CON', 'con_contract_party'],
+  ] as const)(
+    'requires %s to carry the RESTRICTIVE %s policy, and only under that name and kind',
+    async (tableClass, policyName) => {
+      const columns = { GRT: '', PRV: ', owner_org_id uuid', CON: ', contract_id uuid not null' }[
+        tableClass
+      ];
+      const base = goodTable('notes', columns);
+      const gate = (name: string, kind: string) =>
+        `create policy ${name} on ${T} as ${kind} for all to pm_app using (true) with check (true);`;
+
+      const none = await probe(base, { [T]: tableClass });
+      const wrongName = await probe(`${base}${gate('some_gate', 'restrictive')}`, {
+        [T]: tableClass,
+      });
+      const permissiveKind = await probe(`${base}${gate(policyName, 'permissive')}`, {
+        [T]: tableClass,
+      });
+      const correct = await probe(`${base}${gate(policyName, 'restrictive')}`, {
+        [T]: tableClass,
+      });
+
+      expect(rules(none)).toEqual(['class-restrictive-policy-missing']);
+      expect(rules(wrongName)).toEqual(['class-restrictive-policy-missing']);
+      expect(rules(permissiveKind)).toContain('class-restrictive-policy-missing');
+      expect(correct).toEqual([]);
+    },
+  );
 
   it.each([
     ['to public', `to public`, SCOPE, 'permissive'],
@@ -212,6 +256,49 @@ describe('table-class fitness: the rules fire on a bad table', () => {
     );
 
     expect(violations).toEqual([]);
+  });
+});
+
+describe('table-class fitness: every table is classified', () => {
+  const T = `${SCRATCH}.notes`;
+  const plain = `create table ${T} (id int); alter table ${T} enable row level security;`;
+
+  it('flags an application table that is not registered, global or pending', async () => {
+    const violations = await probe(plain, {}, {}, { check: true });
+
+    expect(violations).toEqual([expect.objectContaining({ table: T, rule: 'table-unclassified' })]);
+  });
+
+  it('accepts a table that is registered, pending with a reason, or in the global allowlist', async () => {
+    const registered = await probe(plain, { [T]: 'TEN' }, {}, { check: true });
+    const pending = await probe(
+      plain,
+      {},
+      {},
+      { check: true, pending: { [T]: 'TEN; later slice' } },
+    );
+
+    expect(registered).toEqual([]);
+    expect(pending).toEqual([]);
+  });
+
+  it('flags a pending entry that is now classified, and rejects one without a reason', async () => {
+    const stale = await probe(plain, { [T]: 'TEN' }, {}, { check: true, pending: { [T]: 'x' } });
+
+    expect(stale).toEqual([expect.objectContaining({ table: T, rule: 'pending-entry-stale' })]);
+    await expect(probe(plain, {}, {}, { check: true, pending: { [T]: ' ' } })).rejects.toThrow(
+      /needs a reason/,
+    );
+  });
+
+  it('flags a pending entry whose table no longer exists in the live database', async () => {
+    const violations = await findTableClassViolations(postgres.adminPool, {
+      unclassifiedPending: { ...UNCLASSIFIED_PENDING, 'public.ghost_table': 'TEN; gone' },
+    });
+
+    expect(violations).toEqual([
+      expect.objectContaining({ table: 'public.ghost_table', rule: 'pending-entry-stale' }),
+    ]);
   });
 });
 

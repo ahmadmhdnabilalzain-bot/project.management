@@ -1,6 +1,13 @@
 import type pg from 'pg';
 import type { TableClass } from '../../src/platform/database/table-classes.js';
-import { PROJECT_SCOPED_CLASSES, REVIEWED_TABLE_CLASSES } from './reviewed-table-classes.js';
+import {
+  CLASS_RESTRICTIVE_POLICY,
+  PROJECT_SCOPED_CLASSES,
+  REVIEWED_TABLE_CLASSES,
+  UNCLASSIFIED_PENDING,
+} from './reviewed-table-classes.js';
+import { RLS_ALLOWLIST } from './rls-fitness.js';
+import { NON_APPLICATION_SCHEMAS, unclassifiedViolations } from './table-class-unclassified.js';
 import { RLS_POLICY_ALLOWLIST } from './rls-policy-allowlist.js';
 import type { RlsPolicyAllowlist } from './rls-fitness.js';
 
@@ -28,7 +35,10 @@ export type TableClassRule =
   | 'class-column-missing'
   | 'class-scope-policy-missing'
   | 'class-scope-policy-invalid'
-  | 'class-extra-permissive-policy';
+  | 'class-extra-permissive-policy'
+  | 'class-restrictive-policy-missing'
+  | 'table-unclassified'
+  | 'pending-entry-stale';
 
 export interface TableClassViolation {
   readonly table: string;
@@ -36,7 +46,6 @@ export interface TableClassViolation {
   readonly detail: string;
 }
 
-const NON_APPLICATION_SCHEMAS = ['pg_catalog', 'information_schema', 'pg_toast', 'drizzle'];
 const RUNTIME_ROLE = 'pm_app';
 const SCOPE_POLICY = 'tenant_project_scope';
 
@@ -147,6 +156,8 @@ function columnViolations(
  * @param options.tableClasses "schema.table" -> class; defaults to the reviewed registry.
  * @param options.schemas Restrict the policy scan (used by the self-tests).
  * @param options.policyAllowlist Reviewed policies that are not the scope policy (job roles).
+ * @param options.checkUnclassified Every application table must be registered, global, or pending.
+ * @param options.unclassifiedPending Tables awaiting classification; entries need a reason.
  */
 export async function findTableClassViolations(
   pool: pg.Pool,
@@ -154,6 +165,12 @@ export async function findTableClassViolations(
     tableClasses?: Readonly<Record<string, TableClass>>;
     schemas?: readonly string[];
     policyAllowlist?: RlsPolicyAllowlist;
+    /** Require every application table to be classified or on the pending list. Default true. */
+    checkUnclassified?: boolean;
+    /** "schema.table" -> reason for tables not yet classified; defaults to the reviewed list. */
+    unclassifiedPending?: Readonly<Record<string, string>>;
+    /** Global tables, exempt from classification; defaults to the reviewed RLS allowlist. */
+    globalTables?: Readonly<Record<string, string>>;
   } = {},
 ): Promise<TableClassViolation[]> {
   const tableClasses = options.tableClasses ?? REVIEWED_TABLE_CLASSES;
@@ -233,6 +250,19 @@ export async function findTableClassViolations(
         detail: `class ${tableClass} needs a PERMISSIVE ${SCOPE_POLICY} policy TO ${RUNTIME_ROLE}`,
       });
     }
+    const restrictiveName = CLASS_RESTRICTIVE_POLICY[tableClass];
+    if (
+      restrictiveName !== undefined &&
+      !onTable.some(
+        (policy) => policy.policyname === restrictiveName && policy.permissive === 'RESTRICTIVE',
+      )
+    ) {
+      violations.push({
+        table,
+        rule: 'class-restrictive-policy-missing',
+        detail: `class ${tableClass} needs a RESTRICTIVE policy named ${restrictiveName} TO ${RUNTIME_ROLE}`,
+      });
+    }
     for (const policy of onTable) {
       if (policy.policyname === SCOPE_POLICY) {
         violations.push(...scopePolicyViolations(policy));
@@ -244,6 +274,16 @@ export async function findTableClassViolations(
         });
       }
     }
+  }
+  if (options.checkUnclassified ?? true) {
+    violations.push(
+      ...(await unclassifiedViolations(pool, {
+        schemaFilter,
+        registered: new Set(registered),
+        pending: options.unclassifiedPending ?? UNCLASSIFIED_PENDING,
+        globalTables: options.globalTables ?? RLS_ALLOWLIST,
+      })),
+    );
   }
   return violations;
 }
