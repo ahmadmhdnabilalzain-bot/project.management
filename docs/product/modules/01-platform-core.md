@@ -264,29 +264,34 @@ Templates are installed on project creation and may be cloned and edited by the 
 
 #### 3.4.1 Party-type templates
 
-These are the defaults for any member of a participant organisation who holds no more specific site role. They set the ceiling for the party: a site role in 3.4.2 can only receive actions that its party template also grants.
+These are the defaults for any member of a participant organisation who holds no more specific site role. They set the **ceiling** for the party. **Hard rule: a default grant must be inside the ceiling of every party its role lists.** A grant in 3.4.2, 3.4.3 or 3.4.4 that is above the ceiling of a listed party is an error, and the policy generator fails on it. A role that is shared by several parties is split into one row per party when the parties need different grants (for example the two document controllers in 3.4.2).
+
+- **Baseline.** The baseline permissions in 3.3.1 are implicitly inside every ceiling. They are not repeated in the table.
+- **Resources without a row.** A resource that has no row in this table has no party ceiling in the table, and its grants are limited only by the role rows (for example `lbs`, `project`, `participant`).
+- **Tenant-level permissions.** `audit_log:view`, `audit_log:export` and `document:legalhold` sit in no party ceiling on purpose. They are held only by host-tenant roles (Tenant admin, and the Read-only auditor for the `audit_log` pair), which are not party roles. They are the only permissions with a row here that are outside every ceiling.
+- **Extending a ceiling.** A ceiling is extended where a spec shows the party performs the act in real practice. The extensions made in the follow-up round are in the PR description ("Ceiling decisions").
 
 | Resource | Developer | Consultant | Contractor | Subcontractor | Default ABAC |
 | --- | --- | --- | --- | --- | --- |
-| `document` | view, download, export | view, create, edit, download, export | view, create, edit, download, export | view, create, download | A1, A2, A8 |
-| `drawing` | view, download | view, create, edit, approve, download | view, create, submit, download | view, download | A1, A2, A3 |
-| `transmittal` | view | view, create, send, acknowledge | view, create, send, acknowledge | view, acknowledge | A1, A2 |
-| `submittal` | view, approve | view, review, approve, reject | view, create, edit, submit | view, create, edit, submit | A1, A2, A3, A6 |
+| `document` | view, download, export | view, create, edit, download, export, delete | view, create, edit, download, export, delete | view, create, download, edit | A1, A2, A8 |
+| `drawing` | view, download | view, create, edit, approve, download, submit, publish, manage_register | view, create, submit, download, edit, publish, manage_register | view, download | A1, A2, A3 |
+| `transmittal` | view | view, create, send, acknowledge, edit, void | view, create, send, acknowledge, edit, void | view, acknowledge | A1, A2 |
+| `submittal` | view, approve | view, review, approve, reject | view, create, edit, submit, close | view, create, edit, submit | A1, A2, A3, A6 |
 | `rfi` | view, respond | view, respond, close | view, create, edit, submit, close, reopen | view, create, edit, submit | A1, A2, A3, A6 |
 | `correspondence` | view, create, edit, send, acknowledge | view, create, edit, send, acknowledge | view, create, edit, send, acknowledge | view, create, edit, send, acknowledge | A1, A2 |
-| `noc` | view | view | view, create, edit, submit, record_decision, close | none | A1 |
-| `dsr` | view, export | view, review, approve, export | view, create, edit, submit, export | view, create, edit, submit | A1, A2, A4 |
-| `progress_report` | view, export | view, export | view, edit, export | view | A1, A2 |
+| `noc` | view, approve, view_fee | view, view_fee | view, create, edit, submit, record_decision, close, view_fee | none | A1 |
+| `dsr` | view, export | view, review, approve, export | view, create, edit, submit, export | view, create, edit, submit, export | A1, A2, A4 |
+| `progress_report` | view, export | view, export, certify | view, edit, export, submit, record_submission | view | A1, A2 |
 | `meeting` | view, acknowledge | view, create, edit, acknowledge | view, create, edit, acknowledge | view, acknowledge | A1 |
 | `minutes` | view, comment, approve | view, create, issue, comment | view, create, issue, comment | view, comment | A1, A2 |
-| `meeting_action` | view | view, create, edit, close, assign | view, create, edit, close, assign | view, edit | A1, A2 |
-| `wir` | view | view, inspect, approve, reject | view, create, edit, submit, close | view, create, edit, submit | A1, A2, A3, A4, A6 |
+| `meeting_action` | view, create, edit, close, assign | view, create, edit, close, assign | view, create, edit, close, assign | view, edit | A1, A2 |
+| `wir` | view | view, inspect, approve, reject, release_hold | view, create, edit, submit, close | view, create, edit, submit | A1, A2, A3, A4, A6 |
 | `mir` | view | view, inspect, approve, reject | view, create, edit, submit, close | view, create, edit, submit | A1, A2, A3, A4, A6 |
-| `ncr` | view | view, create, edit, issue, verify, close, reopen | view, respond | view, respond | A1, A2, A4 |
+| `ncr` | view, view_cost | view, create, edit, issue, verify, close, reopen, accept_capa, view_cost | view, respond, create, edit, view_cost | view, respond | A1, A2, A4 |
 | `ptw` | view | view, suspend | view, create, edit, submit, issue, authorise, renew, suspend, close | view, create, edit, submit | A1, A2, A4 |
-| `hse_observation` | view | view, create | view, create, edit, assign, close | view, create | A1, A2, A4 |
-| `snag` | view, create | view, create, assign, verify, close | view, create, edit, assign, fix, close | view, edit, fix | A1, A2, A4 |
-| `dashboard` | export | export | create, edit, share, export | none | A1, A2 |
+| `hse_observation` | view | view, create | view, create, edit, assign, close | view, create, edit | A1, A2, A4 |
+| `snag` | view, create, close | view, create, assign, verify, close | view, create, edit, assign, fix, close | view, edit, fix, create | A1, A2, A4 |
+| `dashboard` | export, create, edit, share | export | create, edit, share, export | none | A1, A2 |
 | `report` | view, export | view, export | view, export | view | A1, A2 |
 | `ball_in_court` | read | read | read | read | A2 |
 | `audit_log` | none | none | none | none | Admin roles only |
@@ -306,7 +311,8 @@ Each row lists the role's explicit `resource:action` strings beyond the baseline
 | Quantity surveyor (QS) | Contractor | `boq:view`, `contract:view`, `ipc:view`, `dsr:view`, `document:view`, `document:download`, `report:view`, `report:export` | A1, A2, S2 clearance. Further actions are added in 3.4.4 |
 | QA/QC engineer | Contractor | `itp:view`, `itp:create`, `itp:edit`, `itp:submit`, `wir:view`, `wir:create`, `wir:edit`, `wir:submit`, `wir:close`, `mir:view`, `mir:create`, `mir:edit`, `mir:submit`, `mir:close`, `ncr:view`, `ncr:create`, `ncr:edit`, `ncr:respond`, `snag:view`, `snag:create`, `snag:edit`, `snag:assign`, `snag:fix`, `document:view`, `document:create`, `document:download`, `drawing:view`, `drawing:download`, `drawing_pin:create`, `drawing_pin:edit`, `form_template:view`, `form_submission:view`, `form_submission:create`, `form_submission:submit`, `form_submission:approve` | A1, A3, A4 |
 | HSE officer | Contractor | `hse_observation:view`, `hse_observation:create`, `hse_observation:edit`, `hse_observation:assign`, `hse_observation:close`, `ptw:view`, `ptw:create`, `ptw:edit`, `ptw:submit`, `ptw:issue`, `ptw:renew`, `ptw:suspend`, `ptw:close`, `incident:view`, `incident:create`, `incident:edit`, `incident:investigate`, `incident:close`, `incident:export`, `tbt:view`, `tbt:create`, `tbt:edit`, `tbt:record_attendance`, `worker:view`, `form_submission:view`, `form_submission:create`, `form_submission:submit`, `form_submission:approve`, `document:view`, `document:create`, `document:download`, `meeting:view`, `meeting_action:view`, `meeting_action:create`, `meeting_action:edit` | A1, A4. `incident:view` carries S3 clearance |
-| Document controller | Contractor, Consultant | `document:view`, `document:create`, `document:edit`, `document:delete`, `document:download`, `document:export`, `drawing:view`, `drawing:create`, `drawing:edit`, `drawing:submit`, `drawing:download`, `drawing:manage_register`, `transmittal:view`, `transmittal:create`, `transmittal:edit`, `transmittal:send`, `transmittal:acknowledge`, `transmittal:void`, `correspondence:view`, `correspondence:create`, `correspondence:edit`, `correspondence:send`, `correspondence:acknowledge`, `submittal:view`, `submittal:create`, `submittal:edit`, `submittal:submit`, `rfi:view`, `rfi:create`, `rfi:edit`, `rfi:submit`, `noc:view`, `noc:create`, `noc:edit`, `noc:submit`, `approval_step:reassign`, `report:view`, `report:export` | A1, A2 |
+| Document controller (Contractor) | Contractor | `document:view`, `document:create`, `document:edit`, `document:delete`, `document:download`, `document:export`, `drawing:view`, `drawing:create`, `drawing:edit`, `drawing:submit`, `drawing:download`, `drawing:manage_register`, `transmittal:view`, `transmittal:create`, `transmittal:edit`, `transmittal:send`, `transmittal:acknowledge`, `transmittal:void`, `correspondence:view`, `correspondence:create`, `correspondence:edit`, `correspondence:send`, `correspondence:acknowledge`, `submittal:view`, `submittal:create`, `submittal:edit`, `submittal:submit`, `rfi:view`, `rfi:create`, `rfi:edit`, `rfi:submit`, `noc:view`, `noc:create`, `noc:edit`, `noc:submit`, `approval_step:reassign`, `report:view`, `report:export` | A1, A2 |
+| Document controller (Consultant) | Consultant | `document:view`, `document:create`, `document:edit`, `document:delete`, `document:download`, `document:export`, `drawing:view`, `drawing:create`, `drawing:edit`, `drawing:submit`, `drawing:download`, `drawing:manage_register`, `transmittal:view`, `transmittal:create`, `transmittal:edit`, `transmittal:send`, `transmittal:acknowledge`, `transmittal:void`, `correspondence:view`, `correspondence:create`, `correspondence:edit`, `correspondence:send`, `correspondence:acknowledge`, `submittal:view`, `rfi:view`, `noc:view`, `approval_step:reassign`, `report:view`, `report:export` | A1, A2. The consultant reviews submittals, answers RFIs and sees NOCs. It does not create or submit them (ceiling decision) |
 | Surveyor | Contractor | `lbs:view`, `drawing:view`, `drawing:download`, `drawing_pin:create`, `drawing_pin:edit`, `dsr:view`, `dsr:create`, `dsr:edit`, `document:view`, `document:create`, `snag:view`, `snag:create` | A1, A4 |
 | Storekeeper | Contractor | `lbs:view`, `mir:view`, `mir:create`, `mir:edit`, `mir:submit`, `document:view`, `document:create` | A1, A4. Store records are added by spec 06 |
 | Timekeeper / HR | Contractor | `lbs:view`, `worker:view`, `worker:create`, `worker:edit`, `worker:view_identity`, `document:view`, `document:create` | A1, S3 clearance. No `worker:view_wage` in R1 |
@@ -413,7 +419,8 @@ Each row adds the listed strings to the role of the same name in 3.4.2. The rele
 | Tenant admin | R1 | `report_profile:view`, `report_profile:edit` |
 | Read-only auditor | R1 | `progress:view`, `report_profile:view`, `minutes:view`, `labtest:view`, `hsekpi:view` |
 | Project manager (PM), Contractor and Tenant admin | R1 | `attachment:remove`, `portal_link:view`, `portal_link:create`, `portal_link:revoke`, `qr_code:generate`, `qr_code:revoke`, `rulepack:view`, `signature:verify`, `noc:view_fee` (PM only) |
-| Document controller | R1 | `attachment:remove`, `drawing:publish`, `portal_link:view`, `portal_link:create`, `portal_link:revoke`, `qr_code:generate`, `qr_code:revoke`, `signature:verify` |
+| Document controller (Contractor) | R1 | `attachment:remove`, `drawing:publish`, `portal_link:view`, `portal_link:create`, `portal_link:revoke`, `qr_code:generate`, `qr_code:revoke`, `signature:verify` |
+| Document controller (Consultant) | R1 | `attachment:remove`, `drawing:publish`, `portal_link:view`, `portal_link:create`, `portal_link:revoke`, `qr_code:generate`, `qr_code:revoke`, `signature:verify` |
 | Project director, Developer | R1 (02) | `noc:approve`, `noc:view_fee`, `portal_link:view`, `portal_link:create` |
 | Subcontractor PM | R1 (02) | `portal_link:view`, `portal_link:create` |
 | Resident engineer (RE), Consultant | R1 (02) | `noc:view_fee`, `portal_link:view`, `portal_link:create` |
@@ -512,6 +519,20 @@ tenant
 - A project belongs to exactly one emirate profile. A building can override the profile where a free-zone authority applies (for example DDA or Trakhees). Override is stored as `jurisdiction_override`.
 - **WBS versus LBS.** The **LBS** answers *where*: plot, zone, building, floor, unit. It is a tree of physical places. The **WBS** answers *what*: scope packages, trades and cost codes. It is a tree of work. They are independent and cross-linked: a progress or cost record carries both a WBS node and an LBS node, for example "blockwork (WBS 3.2.1) on level 7, Tower B (LBS)". Neither tree is derived from the other.
 - **Numbering:** `<TYPE>-<SCOPE>-<SEQ>`. The scope token is the project code by default (`RFI-DXB123-0042`). A record that belongs to a wider or narrower scope uses that scope in its place: a tenant, an organisation, a contract or a legal entity (glossary C-23). Every ID format states its scope. A bare `<TYPE>-<seq>` is allowed only for system tables. The type codes are owned by each spec and are unique across specs (`RFI`, `SUB` for a submittal, `NCR`, `WIR`, `DSR`, `MOM`, `SCT` for a subcontract, `TMT` for a transmittal, `FAS` for a facility asset, and so on). `TRN` is reserved for the tax registration number. Sequences are per scope and type, gap-free per transaction, never reused. A rejected draft keeps its number. Tenants can configure a prefix and padding, not reset a sequence.
+- **Codes.** A WBS or location code uses only the characters `A-Z`, `a-z`, `0-9`, `.` and `-`, with 1 to 32 characters. It is normalised to uppercase on input, so uniqueness is per parent on the normalised code. The maximum depth of either tree is 32 (R-47).
+- **WBS nesting.** A project has exactly one WBS root, of type `project`. A `package` goes under the project or another package. An `activity` goes under a package or another activity (R-48).
+- **Location nesting.** The roots are plot, zone or building, and a project may have several roots. A zone goes under a plot or a zone. A building goes under a plot or a zone. A floor goes under a building or a zone. A unit goes under a floor or a zone (R-49).
+
+  | Level | Allowed parent |
+  | --- | --- |
+  | `plot` | none (root) |
+  | `zone` | none (root), `plot`, `zone` |
+  | `building` | none (root), `plot`, `zone` |
+  | `floor` | `building`, `zone` |
+  | `unit` | `floor`, `zone` |
+
+- **Archive.** Only a leaf can be archived, as a soft delete. A node that has children is refused with the code `HAS_CHILDREN` (R-50).
+- **Table names.** The code's tables are `wbs_nodes` and `location_nodes`. This spec keeps the term `lbs_node` and "LBS", because specs 03 and 07, the glossary and the integration map use it. Renaming it to `location_node` in those documents is a follow-up.
 - **Identifiers** of external references (authority permit numbers) are stored as separate fields, never as the primary key.
 
 ### 4.4 Which entities take attachments, links, location and audit
@@ -682,7 +703,7 @@ stateDiagram-v2
 | R-2 | RLS: a query without tenant context returns zero rows. Tenant A can never read tenant B rows | Integration test with two tenants |
 | R-3 | A subcontractor sees only records where `owner_org` or `assigned_org` is its own, or records explicitly shared | Policy matrix test |
 | R-4 | S2 to S4 fields are masked or omitted server-side for users without clearance, and each privileged view is logged | Contract test on response body |
-| R-5 | Optimistic concurrency: an update with a stale `row_version` is rejected with `409` and code `STALE_ROW_VERSION` | API test |
+| R-5 | Optimistic concurrency: an update with a stale `row_version` is rejected with `409` and code `STALE_VERSION` | API test |
 | R-6 | A workflow step can only be completed by its assignee, delegate or a user with `approval_step:reassign`, and only while the record is in the matching state | Policy test |
 | R-7 | Delegation cannot exceed the delegator's own permissions, and a delegate must be eligible for the step | Unit test |
 | R-8 | Resubmission increments the cycle and never edits an earlier cycle's decisions or comments | Property test |
@@ -715,7 +736,7 @@ stateDiagram-v2
 | R-35 | The author can recall a record only while no step has recorded a decision. A recall cancels open steps and stops clocks | Workflow test |
 | R-36 | Delegation follows at most 3 hops. If the delegate has an active delegation, the step goes to the delegate's delegate. A loop or a chain longer than 3 hops sends the step to the escalation target and is reported to the delegator | Unit test |
 | R-37 | The audit log stores identifiers and hashes only, never personal-data values (names, ID numbers, contact details, free text). PDPL erasure pseudonymises the data subject in the business tables and leaves the audit chain unchanged, so erasure never edits the audit log. Counsel confirms this reading before go-live (section 7 rule 6, UNVERIFIED) | Schema test that no audit column can hold a personal value. Erasure test: erase a subject, then verify the audit chain |
-| R-38 | A request for an object outside the caller's tenant, party or project returns `404` with the same body as a missing record, never `403`. `403` with `POLICY_DENIED` is returned only when the object is visible to the caller but the action is not allowed. Both outcomes write an audit event | API test (AC-1 to AC-3) |
+| R-38 | A request for an object outside the caller's tenant, party or project returns `404` with code `NOT_FOUND` and the same body as a missing record, never `403`. `403` with `POLICY_DENIED` is returned only when the object is visible to the caller but the action is not allowed. Both outcomes write an audit event | API test (AC-1 to AC-3) |
 | R-39 | Device ingest (signature profile, managed tier). Every request is signed with HTTP Message Signatures (RFC 9421). The covered components are `@method`, `@target-uri` (or `@authority` plus `@path`) and `content-digest` (RFC 9530, sha-256). The parameters are `created` within 5 minutes of server time, `nonce`, `keyid`, `alg=ecdsa-p256-sha256` and a fixed application `tag`. A request missing a covered component is rejected. Nonces are kept for at least twice the `created` window | Ingest test (AC-49) |
 | R-40 | ECDSA signatures use the raw 64-byte `r` and `s` form. The client converts the DER form that Android Keystore and Secure Enclave return, and the verifier rejects DER input | Unit test with a DER signature |
 | R-41 | Each attendance event is also signed at capture time over device id, a per-device monotonic `seq`, worker handle, direction, `device_ts`, idempotency key and `assurance`. The server detects `seq` gaps and reuse per device and flags the batch `SEQ_GAP` | Ingest test with a gap and a reused `seq` |
@@ -723,6 +744,12 @@ stateDiagram-v2
 | R-43 | Device revocation takes effect within 60 seconds. The verifier reads the device record on every request or caches it for at most 30 seconds. A revoked key may use only the quarantine-only path: its events are stored `unverified` with reason `LATE_FROM_REVOKED_DEVICE` and go to the review queue. Every other endpoint returns `DEVICE_REVOKED`. Nothing is silently dropped | Revocation test (AC-50, AC-51) |
 | R-44 | The tenant for a device request comes from the device record, never from the request body, and the device may write only for its own project. A worker reference that is not deployed on that project is stored `unverified` with reason `WORKER_NOT_DEPLOYED` | Tenant-isolation test |
 | R-45 | Vendor HMAC tier (restricted). A per-device HMAC-SHA256 secret is shown once and stored envelope-encrypted under a KMS key that is separate from the field-encryption key. The verifier holds the decrypted secret in memory for at most 5 minutes. The MAC covers device id, `seq`, timestamp and nonce, and events carry `assurance = vendor_asserted` | Security test |
+| R-46 | API error rule. An id in the URL path that does not exist or is not visible to the caller returns `404` with code `NOT_FOUND`. An id in the request body (a reference to another record) that does not exist or is not visible returns `422` with code `REFERENCE_INVALID`. A missing id and a not-visible id give the same response, so the response never reveals which (R-38). Errors use RFC 9457 Problem Details | API test (AC-59) |
+| R-47 | WBS and location codes use only `A-Z`, `a-z`, `0-9`, `.` and `-`, with 1 to 32 characters. They are normalised to uppercase on input, and uniqueness is per parent on the normalised code. The maximum depth of either tree is 32 | Unit and API test (AC-60) |
+| R-48 | A project has exactly one WBS root, of type `project`. A `package` goes under `project` or `package`. An `activity` goes under `package` or `activity` | API test (AC-60) |
+| R-49 | Location roots are `plot`, `zone` or `building`, and several roots are allowed. A `zone` goes under `plot` or `zone`. A `building` goes under `plot` or `zone`. A `floor` goes under `building` or `zone`. A `unit` goes under `floor` or `zone` | API test (AC-61) |
+| R-50 | Only a leaf node can be archived, as a soft delete. A node with children is refused with code `HAS_CHILDREN` | API test (AC-62) |
+| R-51 | Party ceiling. A default grant in a role template is inside the ceiling of every party the role lists (3.4.1), with the 3.3.1 baseline implicitly inside every ceiling. A role that is shared by parties that need different grants is split into one row per party | Contract test over all templates (AC-63) |
 
 ### 6.6 Business calendars and working days
 
@@ -991,7 +1018,7 @@ Spec 01 owns the `device_credential` record and the ingest API. Spec 06 (`workfo
 - **Other devices.** Weighbridges and GPS trackers (R3 and R4) enrol through the same protocol and have their own registries in their own modules.
 - **Audit.** Security-relevant device events go to `audit_event`: `device.enrol_requested`, `device.enrol_approved`, `device.activated`, `device.key_rotated`, `device.secret_rotated`, `device.relocated`, `device.revoked`, `device.lost_reported`, `device.wipe_acked`, `device.auth_failed` (reasons `DEVICE_UNKNOWN`, `SIGNATURE_INVALID`, `REPLAY_DETECTED`, `CLOCK_SKEW`, `DEVICE_REVOKED`, with a generic 401 to the caller), `device.heartbeat_missed` and `device.heartbeat_recovered`. Attendance event semantics, assurance levels, offline staleness and the review queue are in spec 06 and ADR-0010 D3 and D4.
 
-API requirements (U-13): per-tenant API keys with scopes, rate limits per key, cursor pagination, idempotency keys on writes, ETags, filtering and sorting conventions, versioning in the path, a sandbox tenant, and a changelog. Breaking changes need a deprecation period (product default (configurable): at least 6 months).
+API requirements (U-13): per-tenant API keys with scopes, rate limits per key, cursor pagination, idempotency keys on writes, ETags, filtering and sorting conventions, versioning in the path, a sandbox tenant, and a changelog. Breaking changes need a deprecation period (product default (configurable): at least 6 months). **Errors** use RFC 9457 Problem Details with stable codes: `STALE_VERSION` (409, R-5), `NOT_FOUND` (404), `REFERENCE_INVALID` (422), `POLICY_DENIED` (403) and `HAS_CHILDREN` (R-50). **Error rule (R-46):** an id in the URL path that does not exist or is not visible returns 404 `NOT_FOUND`. An id in the request body that does not exist or is not visible returns 422 `REFERENCE_INVALID`.
 
 Import requirements (U-12): templates downloadable in English and Arabic, dry-run with a row-level error report, mapping screen, rollback of a committed import within a window (product default (configurable): 7 days), and an audit entry per job (R-29).
 
@@ -1111,6 +1138,14 @@ Platform rules for AI (ADR-0008): requests run as the calling user, so the permi
 - **AC-57 (audit holds no personal data)** Given a worker whose personal data is erased on a PDPL request, when erasure runs, then the business tables pseudonymise the subject, and the audit chain still verifies. No audit column holds a name, an ID number or a contact detail (R-37).
 - **AC-58 (offline data classes)** Given a signed-in user on an attested device who syncs a record with S3 and S4 fields, when the offline copy is written, then those fields are omitted or masked. Given a user whose role does not need S2 data, then S2 fields are not stored on the device. Given a device that has not passed attestation, then no S2 data is stored (OFF-15).
 
+### API errors, hierarchy and ceilings
+
+- **AC-59 (404 and 422)** Given an id in the URL path that does not exist, and another that exists but is outside the caller's project, when each is requested, then both return `404` with code `NOT_FOUND` and the same body. Given a request body that references a record id that does not exist, and another that is not visible to the caller, then both return `422` with code `REFERENCE_INVALID` (R-38, R-46).
+- **AC-60 (codes and WBS nesting)** Given a WBS node created with code `a-1.b`, then it is stored as `A-1.B`, and a sibling with code `A-1.B` is refused. Given a code of 33 characters or one with a space, then it is refused. Given a second root, or an `activity` placed directly under the `project` root, then it is refused. Given a tree of depth 33, then it is refused (R-47, R-48).
+- **AC-61 (location nesting)** Given a project with two plots and a building as roots, then all three are accepted. Given a `floor` under a `plot`, or a `unit` under a `building`, then each is refused. Given a `unit` under a `zone`, then it is accepted (R-49).
+- **AC-62 (archive a leaf only)** Given a node with children, when it is archived, then it is refused with `HAS_CHILDREN`. Given a leaf, then it is archived as a soft delete and its code can be read in history (R-50).
+- **AC-63 (party ceiling)** Given a role template that lists the Consultant party and grants `submittal:create`, when the contract test runs, then it fails, because `submittal:create` is not in the Consultant ceiling. Given the templates in 3.4.2 to 3.4.4, then no default grant is above the ceiling of a party its role lists (R-51).
+
 ## 13. Open questions
 
 ### For the owner (business)
@@ -1136,6 +1171,7 @@ Platform rules for AI (ADR-0008): requests run as the calling user, so the permi
 8. **Counsel check (PDPL erasure).** R-37 says the audit log keeps identifiers and hashes only, so erasure pseudonymises business tables and never edits the audit chain. Counsel confirms this before go-live. The legal deadlines stay UNVERIFIED (section 7 rule 6).
 9. **Attendance release (resolved).** Following G-26, attendance events and ingest are R2 (`attendance_event`, `attendance_device`, `attendance_review`), and attendance days, timesheets and payroll are R3 (`attendance_day`). The old `attendance` resource is split in two.
 10. **Defaults accepted by the leader.** `trn:override` is held by the Tax officer, `worker_certificate:revoke` by the HR supervisor, and `attendance_device:approve` by the Contractor project manager (a role other than the enroller roles, HR officer and Security supervisor). `attendance_event:approve` (the supervisor co-sign for a manual event) goes to the project manager and the Security supervisor, which is a default for the leader to confirm.
+11. **Follow-up: `lbs_node` naming.** The code uses the tables `wbs_nodes` and `location_nodes`. Specs 03 and 07, the glossary and the integration map still say `lbs_node`. Rename it to `location_node` there and keep "LBS" as the term, then update this spec.
 
 ### Non-functional requirements
 
