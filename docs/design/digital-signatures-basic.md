@@ -505,7 +505,17 @@ The main contractor applies **its own** `review`-purpose organisation stamp when
 - The subcontractor's stamped rendition is not replaced or edited. The forwarding stamp is a separate derived rendition of the same source file.
 - The stamped rendition of a price-bearing file is itself price-bearing and contract-scoped (section 4.8, ADR-0017 `commercialScope`).
 
-## 10. Data model
+### 9.8 Review-code stamp (L-052, U-47)
+
+The owner's sign-off puts the consultant's review stamp in R1. A review-code stamp is the **same object** as the forwarding stamp of section 9.7: a `review`-purpose `org_stamp` of the reviewing organisation, applied by one of its signatories, with its own `signature_event` and rendition. Nothing new is added to section 9.2. What differs is the content and the step:
+
+- The statement's `stamp` block (section 9.4 step 3) adds `outcomeSemantic` and `outcomeLetter`, so the sealed evidence binds the code, the reviewer, the file hash and the step. The rendition shows the letter and label, the reviewer's name, the organisation's name and the date from the server time of the application.
+- It is applied with the **same checks** as any stamp (section 9.4 step 2): an active stamp and version, an active signatory, `stamp:apply`, a fresh step-up and a matching file hash. With no active `review` stamp the code is `STAMP_NOT_CONFIGURED`, the same code as for the company stamp.
+- The source is the rendition the reviewer reviewed, so the new rendition carries the earlier stamps. A new file version always needs a new application (section 9.5).
+- Document control binds the application to the decision: the stamp is applied first, and the engine decision carries its `signatureEventId` (`docs/design/02-document-control.md` section 2.4.4a). The engine binds the signature in the decision transaction (slice S5). A stamp applied and never used by a decision stays unbound and invisible to the next organisation, and it expires as any unbound signature does.
+- A price-bearing file's review stamp is price-bearing and contract-scoped (section 9.7, last bullet).
+
+Tests: apply with the wrong code for the decision and expect `REVIEW_STAMP_CODE_MISMATCH` from document control, apply as a non-signatory and expect 403, apply with no active stamp and expect `STAMP_NOT_CONFIGURED`, and mutate `outcomeLetter` in the stored statement and expect verification to flag it.
 
 All tables carry the common envelope fields where they make sense (`id`, `tenant_id`, `created_at`). All use `ENABLE` and `FORCE ROW LEVEL SECURITY` with the tenant predicate `tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid` (ADR-0005, document-control design section 2). Classes: TEN, WSH, GRT, PRV are as in that design, and CON is the contract-scoped class of ADR-0005 Amendment 4 (WSH predicate plus `contract_party` membership). **One class per table (leader ruling R9).** A row derived from a CON record never sits in a mixed table with a nullable `contract_id` and a conditional policy, because policies contain no `OR`. **Leader ruling R9-GRT** applies the same rule to grants: a row derived from a GRT record lives in a GRT table carrying the parent's grant policy, and one table never mixes WSH-subject and GRT-subject rows. Every evidence table below therefore has **three** forms: a base table (class WSH, for subjects that are WSH records, no `contract_id` column at all), a `grt_` sibling (class GRT, for subjects that are GRT records such as submittals, with the parent record's grant policy) and a `con_` sibling (class CON, `contract_id NOT NULL`, the CON restrictive policy). The write path picks the table from the subject record's class (section 4.8). **TEN-ORG** is a requested addition: TEN plus `owner_org_id = app.party_org_id`. Both TEN-ORG and `app.party_org_id` are requests to ADR-0005 and to the registry of the RLS fitness test (section 11.3). No table here is exempt from RLS. `signature_key` is tenant-scoped, unlike the session key table.
 
@@ -671,7 +681,7 @@ Each slice is a small PR with its own tests. Dependencies are in the last column
 | S5 | Engine integration: `bind` in the decision transaction, unbound expiry, withdraw | Bind once, wrong step, concurrent binds | S4, ADR-0014 engine |
 | S6 | Verification service, history and verify endpoints, verify-file, evidence bundle | Every finding reachable end to end | S4, audit chain verify |
 | S7 | PDF signature block and verification code through the document pipeline | Rendition hash recorded, band for superseded | S4, ADR-0017 |
-| S8 | Organisation stamps: objects, lifecycle, signatory list, application, rendition record | The five detection checks, lifecycle, revoke with `effective_from` | S4, S7, document-control module |
+| S8 | Organisation stamps: objects, lifecycle, signatory list, application (company, forwarding and review-code stamps, section 9.8), rendition record | The five detection checks, lifecycle, revoke with `effective_from`, the review-code tests of section 9.8 | S4, S7, document-control module |
 | S9 | Revocation and supersession, events E-REQ-1 to E-REQ-4 through the outbox | Maker-checker, event contents, supersession chain | S5, ADR-0013 outbox |
 | S10 | Web signature dialog and mark pad (drawn and typed, bilingual, RTL, keyboard accessible), then mobile | Axe checks, Playwright journey | S4, web frame |
 | S11 (R2) | Offline capture and deferred sealing (section 14, question 5) | Offline then sync flow | Mobile offline slice |

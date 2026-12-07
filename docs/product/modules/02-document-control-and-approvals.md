@@ -57,6 +57,10 @@ Requirement IDs follow `docs/product/modules/TEMPLATE.md`. Releases follow the t
 | Drawing pins carried forward across revisions | U-05 | R1 | RFIs, NCRs, snags, observations and photos are pinned |
 | QR currency check on printed drawings | U-06 | R1 | Signed-in feature. A scan asks for sign-in, then shows Current, Superseded by X, Withdrawn or Archived only if the policy service allows the user to view the drawing. No public status page (owner ruling 2026-12-07, ADR-0010) |
 | Transmittals with receipt acknowledgement | BP-4.2.5, U-08 | R1 | Internal and external |
+| Automatic transmittal on every hand-off between organisations | U-43 | R1 | Submit, forward, return with a review code, issue for construction. The document controller's manual transmittal stays for ad hoc sends |
+| Review stamp with the code on the reviewed PDF | U-47 | R1 | Same stamp configuration as the company stamp |
+| Specification sections in the same review chain, with a section register | U-48a | R1 | Spec sections carry no price |
+| Pre-submission rule checks, no AI | U-49a | R1 | Title block, revision scheme, file name, stamp. Each `block` or `warn` per project |
 | Secure external transmittal links for occasional recipients | U-08 | R1 | Expiring, revocable, audited |
 | Configurable numbering conventions per project | Supports BP-4.1.2, BP-4.2.4, BP-4.2.5 | R1 | Not a blueprint bullet. Needed for every document type here |
 | Approval chains: contractor submits, consultant reviews, developer approves where required | U-03 (uses platform engine) | R1 | Engine is owned by spec 01 |
@@ -141,7 +145,7 @@ All tables are tenant-owned (`tenant_id`, RLS, ADR-0005). The **host organisatio
 | `drawing_revision` | drawing, revision code, status container, suitability or status code, issue date, issued by, supersedes, document version id, reason for issue | `<drawing>-<REV>` | Append-only. The file is a `document_version` (ADR-0007) |
 | `document` / `document_version` | See ADR-0007 | Platform-owned | Document control adds status container and revision code |
 | `markup_layer` | document version, author, annotations, created at | Child | Redlines are separate layers, never changes to the original |
-| `transmittal` | project, from org, to parties, purpose (for information, for approval, for construction, for record), items, issued at, response required by | `TMT-<project>-<seq>` | Immutable once issued. Receipt tracked per recipient. The weekly minutes distribution (spec 03) is a transmittal with purpose "for information" (glossary C-22) |
+| `transmittal` | origin (automatic, from list, manual), trigger, project, from org, to parties, purpose (for information, for approval, for construction, for record), items, issued at, response required by | `TMT-<project>-<seq>` | Immutable once issued. Receipt tracked per recipient. The weekly minutes distribution (spec 03) is a transmittal with purpose "for information" (glossary C-22) |
 | `transmittal_item` | transmittal, record type and id, document version id, revision | Child | Records exactly the version sent |
 | `transmittal_receipt` | transmittal, recipient, sent at, delivered at, first viewed at, acknowledged at, acknowledged by | Child | Server timestamps |
 | `external_link` | transmittal, recipient email, token hash, expiry, passcode flag, max downloads, revoked at | Child | Token stored hashed. See §5.5 |
@@ -389,6 +393,7 @@ stateDiagram-v2
 | Receipt | `sent_at`, `delivered_at`, `first_viewed_at` and `acknowledged_at` are server-side timestamps and are never editable. The acknowledgement carries the recipient's signature (U-14 basic) |
 | Document-controller chain | A subcontractor's document goes to the main contractor's document controller, who reviews it and forwards it under the main contractor's stamp. The consultant receives only that forwarded transmittal (R-44) |
 | Transmittal | An immutable list of document versions with purpose, sent from one organisation to one or more recipients. Issuing a transmittal is the only way to formally issue a controlled document to another organisation |
+| Automatic transmittal (U-43) | The system creates it, already issued, each time a document or submittal passes between organisations: on submit, on forward by the main contractor, on return with a review code, and on issue for construction. It has a number, the sender and recipient organisations, the exact document revisions, the purpose and a link to the workflow step. It starts no acknowledgement and sends no notification of its own. The document controller's manual and from-list transmittals stay for ad hoc sends, and both appear in one register |
 
 **Secure external transmittal links** (U-08) are for occasional recipients with no account, such as an authority, a supplier or a neighbouring consultant:
 
@@ -717,6 +722,27 @@ Each criterion is a testable Given, When, Then.
 6. **AC-53.** Given a tender drawing published as "issued for tender", when the consultant issues an addendum, then a new revision exists, the old one stays immutable, and an invited bidder sees only the revisions of their own tender package (R-46).
 7. **AC-54.** Given a shop drawing submitted for review and an authority-approved revision of the same discipline in the register, when the consultant opens the review, then the approved revision is shown beside it and recorded on the review when a code is applied. With no approved baseline, then the reviewer must acknowledge "no authority-approved baseline" before coding (R-47). Given a code A on a submission that departs from the approved drawing, then saving is blocked until a deviation is recorded.
 8. **AC-55.** Given an MEP contractor appointed directly by the developer and one of its subcontractors, when the subcontractor submits, then the document goes to the MEP contractor's document controller only. When the MEP contractor forwards it, the owner-appointed MEP consultant receives it, and the main consultant does not unless the discipline matches (R-44).
+
+### 12.6 R1 sign-off additions (L-052): U-43, U-47, U-48a, U-49a
+
+Design: `docs/design/02-document-control.md` sections 2.8, 2.4.4a, 2.5.1b and 2.4.7. The criteria adopt the proposed lines of `docs/product/gap-analysis-L041.md` section 5.5.
+
+1. **AC-56.** Given a subcontractor submits a revision to the main contractor, when the submit succeeds, then exactly one transmittal with trigger `submit` exists for the main contractor organisation, with a number from the numbering service, the sender and recipient organisations, the exact file versions sent, the purpose `for_approval` and a link to the opened step. A repeated hook call creates no second one. (U-43 line 1)
+2. **AC-57.** Given a transmittal created by a hand-off, when the recipient first opens an item, then `first_viewed_at` is set by the server. No role can edit `sent_at`, `delivered_at` or `first_viewed_at`, and an automatic transmittal cannot be edited or voided (`TRANSMITTAL_AUTOMATIC_IMMUTABLE`). (U-43 line 2)
+3. **AC-58.** Given the main contractor forwards a code A or B, or the consultant returns a code, or a drawing revision is published with the issue-for-construction code, when each action succeeds, then one transmittal exists with trigger `forward`, `return` or `issue_for_construction` per recipient organisation. When creating the transmittal fails, the hand-off rolls back.
+4. **AC-59.** Given automatic and manual transmittals exist, when a document controller opens the transmittal register, then both appear in one list and the list filters by origin and trigger. An automatic transmittal sends no notification of its own unless the project turns `auto_transmittal_notify` on.
+5. **AC-60.** Given a submitted PDF, when the submit succeeds, then the file carries the sender organisation's stamp with its date and signer, and the stamp event records the hash of the source and of the stamped file. A user who is not an authorised signatory of the organisation's stamp cannot apply it. (U-47 lines 1 and 2)
+6. **AC-61.** Given a consultant step with a review stamp required, when the consultant records a code with the matching review stamp, then the reviewed PDF carries a stamp showing the code letter and label, the reviewer, the organisation and the date. The decision with no stamp is refused (`REVIEW_STAMP_REQUIRED`), and a stamp for another code is refused (`REVIEW_STAMP_CODE_MISMATCH`). (U-47 line 3)
+7. **AC-62.** Given a reviewing organisation with no active stamp, when a reviewer applies the review stamp, then the request is refused with `STAMP_NOT_CONFIGURED`, the same code as for the company stamp.
+8. **AC-63.** Given a specification section in the project's index, when the contractor submits it, the consultant codes C with a comment, then the resubmission is blocked until the action is closed and accepted (`RESUBMISSION_ACTIONS_OPEN`) and then passes. A section number that is not in the index is refused (`SPEC_SECTION_UNKNOWN`). (U-48a line 1)
+9. **AC-64.** Given a project with a section index, when a user opens the specification-section register, then each section shows its number, title, submittal count and status of the latest submittal, and a section with none shows `not_submitted`. (U-48a line 2)
+10. **AC-65.** Given a subcontractor, when it opens the register, then the counts include only submittals it may see.
+11. **AC-66.** Given a drawing whose title block has no revision and a project with `title_block_present` at `block`, when the user submits, then the submit is refused with `PRE_SUBMISSION_CHECK_FAILED`, every failing check is listed in `errors[]`, and the findings are stored on the revision. (U-49a line 1)
+12. **AC-67.** Given the same drawing and the check set to `warn`, when the user submits, then the submit succeeds and the finding is returned as a warning.
+13. **AC-68.** Given a file whose revision marking is not the next code of the project's revision scheme, when the check runs, then `revision_scheme` fails. Given a file name that does not match the project's pattern, then `file_name_convention` fails.
+14. **AC-69.** Given a file with no text layer, when the checks run, then the title-block and revision checks report `not_checkable` and never block.
+15. **AC-70.** Given any run of the checks, when it finishes, then the file's hash is unchanged and no new file version exists. (U-49a line 2)
+16. **AC-71.** Given a failed check, when the AI hint run asks for the findings, then it receives only the check names and sheet numbers.
 
 ## 13. Open questions
 
