@@ -10,6 +10,8 @@ export const authTestEnvironment = {
   OIDC_CLIENT_ID: 'pm-web',
   OIDC_CLIENT_SECRET: 'config-test-only-value',
   SESSION_VALKEY_URL: 'redis://valkey.example.test:6379',
+  // `managed` so production-profile configs validate (the `local` provider is refused there).
+  SESSION_KEY_PROVIDER: 'managed',
   SESSION_LOCAL_KEK: randomBytes(32).toString('base64'),
   AUTH_IP_PEPPER: 'config-test-pepper-of-sixteen-chars',
 } as const;

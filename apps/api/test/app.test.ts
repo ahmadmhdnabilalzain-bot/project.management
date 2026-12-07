@@ -11,6 +11,7 @@ import {
 import { loadConfig } from '../src/config/index.js';
 import { getRequestContext } from '../src/platform/context/request-context.js';
 import { InMemorySessionStore } from '../src/modules/auth-session/adapters/in-memory-session-store.js';
+import { SESSION_KEY_PROVIDER } from '../src/modules/auth-session/ports/session-key-provider.port.js';
 import { SESSION_STORE } from '../src/modules/auth-session/ports/session-store.port.js';
 import { Database } from '../src/platform/database/database.js';
 
@@ -44,6 +45,9 @@ async function startApp(options: {
   const config = loadConfig({
     ...baseEnvironment,
     ...(options.auth === true || options.nodeEnv === 'production' ? authEnvironment : {}),
+    // The local key provider is refused in production; no managed adapter exists, so the provider
+    // token is overridden below.
+    ...(options.nodeEnv === 'production' ? { SESSION_KEY_PROVIDER: 'managed' } : {}),
     NODE_ENV: options.nodeEnv ?? 'test',
     // Production refuses to start without an explicit profile (see app-config.ts).
     ...(options.nodeEnv === 'production' ? { DEPLOYMENT_PROFILE: 'production' } : {}),
@@ -57,7 +61,11 @@ async function startApp(options: {
     .overrideProvider(Database)
     .useValue(databaseStub);
   if (options.auth === true || options.nodeEnv === 'production') {
-    builder = builder.overrideProvider(SESSION_STORE).useValue(new InMemorySessionStore());
+    builder = builder
+      .overrideProvider(SESSION_STORE)
+      .useValue(new InMemorySessionStore())
+      .overrideProvider(SESSION_KEY_PROVIDER)
+      .useValue({});
   }
   const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication<NestFastifyApplication>(createFastifyAdapter(config));

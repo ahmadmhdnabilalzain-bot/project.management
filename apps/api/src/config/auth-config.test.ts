@@ -121,6 +121,26 @@ describe('browser session configuration (ADR-0011)', () => {
       );
     });
 
+    it('refuses the local key provider in production, naming ADR-0011 and the missing managed adapter', () => {
+      const attempt = () => loadConfig({ ...demo, DEPLOYMENT_PROFILE: 'production' });
+      expect(attempt).toThrow(/SESSION_KEY_PROVIDER.*ADR-0011.*managed key adapter/);
+      expect(() =>
+        loadConfig({
+          ...demo,
+          DEPLOYMENT_PROFILE: 'production',
+          SESSION_KEY_PROVIDER: 'managed',
+          OIDC_CLIENT_SECRET: 'a-real-production-client-secret',
+        }),
+      ).not.toThrow();
+      expect(loadConfig(demo).auth?.keyProvider).toBe('local');
+    });
+
+    it('needs the key-encryption key only for the local provider', () => {
+      const { SESSION_LOCAL_KEK: _k, ...noKek } = demo;
+      expect(() => loadConfig(noKek)).toThrow(/SESSION_LOCAL_KEK.*required when/);
+      expect(() => loadConfig({ ...noKek, SESSION_KEY_PROVIDER: 'managed' })).not.toThrow();
+    });
+
     it('refuses the dev client secret in production', () => {
       expect(() =>
         loadConfig({

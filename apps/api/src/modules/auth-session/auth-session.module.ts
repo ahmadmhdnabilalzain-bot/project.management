@@ -1,6 +1,6 @@
 import { type DynamicModule, Inject, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { type AppConfig, APP_CONFIG, type AuthConfig } from '../../config/index.js';
+import type { AuthConfig } from '../../config/index.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
 import { AuthController } from './auth.controller.js';
@@ -68,14 +68,11 @@ export class AuthSessionModule implements OnApplicationShutdown {
         },
         {
           provide: SESSION_KEY_PROVIDER,
-          inject: [PinoLogger, APP_CONFIG],
-          useFactory: (logger: PinoLogger, app: AppConfig): SessionKeyProvider => {
-            logger.setContext('SessionKeyProvider');
-            if (app.deploymentProfile === 'production') {
-              // ADR-0011 provider requirement 4: production should use a managed provider. The
-              // local one is the only adapter so far, so it starts with a warning, never silently.
-              logger.warn(
-                'The local session key provider is in use in the production profile: the key-encryption key is held in process memory. Replace it with a managed key provider.',
+          useFactory: (): SessionKeyProvider => {
+            if (auth.keyProvider !== 'local' || auth.localKeyEncryptionKey === null) {
+              // ADR-0011 provider requirement 4. Fail closed until the adapter exists (slice 2).
+              throw new Error(
+                'SESSION_KEY_PROVIDER=managed has no adapter yet: the managed key adapter (KMS or Vault Transit port) is a slice 2 prerequisite for any production deployment (ADR-0011).',
               );
             }
             return new LocalKeyProvider(auth.localKeyEncryptionKey);

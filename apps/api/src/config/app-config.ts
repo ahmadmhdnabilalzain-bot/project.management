@@ -122,8 +122,12 @@ const baseEnvSchema = z.object({
   OIDC_CLIENT_SECRET: optionalText,
   /** The Valkey instance that holds sessions: `noeviction` and AOF (ADR-0011 provider requirements). */
   SESSION_VALKEY_URL: z.preprocess(blankToUndefined, z.url({ protocol: /^rediss?$/ }).optional()),
-  /** `local`: a key-encryption key from the environment (local and demo only). */
-  SESSION_KEY_PROVIDER: z.enum(['local']).default('local'),
+  /**
+   * `local`: a key-encryption key from the environment (local and demo only; refused in production).
+   * `managed`: a KMS or Vault Transit port. No adapter exists yet (ADR-0011 slice 2), so the API
+   * refuses to start with it: production stays undeployable until one lands.
+   */
+  SESSION_KEY_PROVIDER: z.enum(['local', 'managed']).default('local'),
   /** Base64 of 32 random bytes: the local provider's key-encryption key. Never commit one. */
   SESSION_LOCAL_KEK: optionalText,
   /** Pepper for the keyed hash of client addresses in audit events (ADR-0011 D11). */
@@ -151,7 +155,6 @@ const AUTH_REQUIRED_KEYS = [
   'OIDC_CLIENT_ID',
   'OIDC_CLIENT_SECRET',
   'SESSION_VALKEY_URL',
-  'SESSION_LOCAL_KEK',
   'AUTH_IP_PEPPER',
 ] as const;
 
@@ -287,6 +290,13 @@ function checkAuthConfig(env: Env, context: z.core.$RefinementCtx): void {
         'must be a different Valkey instance from VALKEY_URL outside the local profile: sessions need maxmemory-policy noeviction and must not share memory with queues (ADR-0011)',
     });
   }
+  if (env.SESSION_KEY_PROVIDER === 'local' && env.SESSION_LOCAL_KEK === undefined) {
+    context.addIssue({
+      code: 'custom',
+      path: ['SESSION_LOCAL_KEK'],
+      message: 'is required when SESSION_KEY_PROVIDER is "local"',
+    });
+  }
   if (env.PUBLIC_ORIGIN !== undefined) {
     const origin = new URL(env.PUBLIC_ORIGIN);
     if (origin.origin !== env.PUBLIC_ORIGIN) {
@@ -330,9 +340,16 @@ function checkAuthConfig(env: Env, context: z.core.$RefinementCtx): void {
     });
   }
   if (effectiveProfile(env) === 'production') {
-    // 'local' is the only key-provider adapter today, so it cannot be refused here without making
-    // production impossible to deploy. AuthSessionModule logs a warning at every production start
-    // until a managed adapter (cloud KMS, HSM) lands (ADR-0011 provider requirement 4).
+    // ADR-0011 provider requirement 4: the key-encryption key must not sit in process memory in
+    // production. No managed adapter exists yet, so production stays undeployable (fail closed).
+    if (env.SESSION_KEY_PROVIDER === 'local') {
+      context.addIssue({
+        code: 'custom',
+        path: ['SESSION_KEY_PROVIDER'],
+        message:
+          'must not be "local" in the production profile (ADR-0011 provider requirement 4): the managed key adapter (KMS or Vault Transit port) is not implemented yet, so production cannot start',
+      });
+    }
     if (
       env.OIDC_CLIENT_SECRET !== undefined &&
       DEV_DEFAULT_OIDC_SECRETS.has(env.OIDC_CLIENT_SECRET)
@@ -447,9 +464,10 @@ export interface AuthConfig {
     readonly clientSecret: string;
   };
   readonly sessionValkeyUrl: string;
-  readonly keyProvider: 'local';
+  readonly keyProvider: 'local' | 'managed';
   /** Raw 32-byte key-encryption key of the local provider. */
-  readonly localKeyEncryptionKey: Buffer;
+  /** Set only for the `local` provider. */
+  readonly localKeyEncryptionKey: Buffer | null;
   readonly ipPepper: string;
   readonly idleSeconds: number;
   readonly absoluteSeconds: number;
@@ -505,7 +523,6 @@ function toAuth(env: Env): AuthConfig | null {
     OIDC_CLIENT_ID === undefined ||
     OIDC_CLIENT_SECRET === undefined ||
     SESSION_VALKEY_URL === undefined ||
-    SESSION_LOCAL_KEK === undefined ||
     AUTH_IP_PEPPER === undefined
   ) {
     return null;
@@ -515,7 +532,8 @@ function toAuth(env: Env): AuthConfig | null {
     oidc: { issuer: OIDC_ISSUER_URL, clientId: OIDC_CLIENT_ID, clientSecret: OIDC_CLIENT_SECRET },
     sessionValkeyUrl: SESSION_VALKEY_URL,
     keyProvider: env.SESSION_KEY_PROVIDER,
-    localKeyEncryptionKey: Buffer.from(SESSION_LOCAL_KEK, 'base64'),
+    localKeyEncryptionKey:
+      SESSION_LOCAL_KEK === undefined ? null : Buffer.from(SESSION_LOCAL_KEK, 'base64'),
     ipPepper: AUTH_IP_PEPPER,
     idleSeconds: env.SESSION_IDLE_SECONDS,
     absoluteSeconds: env.SESSION_ABSOLUTE_SECONDS,

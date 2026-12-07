@@ -116,7 +116,7 @@ export function buildFlowHarness(configOverrides: Partial<AuthConfig> = {}) {
   const keyRepository = new MemoryKeyRepository();
   const dataKeys = new DataKeyService(
     keyRepository as unknown as SessionKeyRepository,
-    new LocalKeyProvider(config.localKeyEncryptionKey),
+    new LocalKeyProvider(config.localKeyEncryptionKey ?? randomBytes(32)),
   );
   const identities = new FakeIdentities();
   const events: AuthAuditEvent[] = [];
