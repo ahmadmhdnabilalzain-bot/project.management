@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   check,
+  foreignKey,
   index,
   integer,
   pgPolicy,
@@ -13,6 +14,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { currentTenantId } from './current-tenant.js';
 import { tenants } from './tenants.js';
+import { users } from './users.js';
 
 /**
  * Lifecycle of an attachment (ADR-0007). The allowed transitions live in
@@ -43,7 +45,7 @@ export const attachments = pgTable(
       .references(() => tenants.id, { onDelete: 'restrict' }),
     recordType: text('record_type').notNull(),
     recordId: uuid('record_id').notNull(),
-    /** The user who requested the upload. A user table lands with the tenancy slice; no FK until then. */
+    /** The user who requested the upload; the composite foreign key below keeps them in the same tenant. */
     uploadedBy: uuid('uploaded_by').notNull(),
     originalFilename: text('original_filename').notNull(),
     declaredContentType: text('declared_content_type').notNull(),
@@ -58,6 +60,11 @@ export const attachments = pgTable(
     rowVersion: integer('row_version').notNull().default(1),
   },
   (table) => [
+    foreignKey({
+      name: 'attachments_uploader_fk',
+      columns: [table.tenantId, table.uploadedBy],
+      foreignColumns: [users.tenantId, users.id],
+    }).onDelete('restrict'),
     index('attachments_tenant_id_idx').on(table.tenantId),
     index('attachments_record_idx').on(table.tenantId, table.recordType, table.recordId),
     uniqueIndex('attachments_storage_key_uq').on(table.storageKey),

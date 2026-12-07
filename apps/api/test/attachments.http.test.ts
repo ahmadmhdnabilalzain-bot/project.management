@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import { problemDetailsSchema } from '@pm/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
+import { PolicyGuard } from '../src/platform/authz/policy.guard.js';
 import { configureHttpApp, createFastifyAdapter } from '../src/bootstrap/configure-http-app.js';
 import {
   AttachmentAccessPolicy,
@@ -47,6 +48,10 @@ async function start(options: { wired: boolean; env?: Record<string, string> }) 
     .useValue(storage);
   if (options.wired) {
     builder = builder
+      // The global guard needs a principal and a catalogue permission, neither of which exists yet
+      // for attachments; the policy wiring slice replaces this override with real principals.
+      .overrideProvider(PolicyGuard)
+      .useValue({ canActivate: () => true })
       .overrideProvider(AttachmentRepository)
       .useValue(new InMemoryAttachmentRepository())
       .overrideProvider(AttachmentAccessPolicy)

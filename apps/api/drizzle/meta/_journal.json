@@ -12,8 +12,36 @@
     {
       "idx": 1,
       "version": "7",
-      "when": 1796661669119,
-      "tag": "0001_attachments",
+      "when": 1796660489078,
+      "tag": "0001_tenancy_core",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796660489079,
+      "tag": "0002_audit_event",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796660520806,
+      "tag": "0003_project_structure",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796665902180,
+      "tag": "0004_event_outbox",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796670634161,
+      "tag": "0005_attachments",
       "breakpoints": true
     }
   ]

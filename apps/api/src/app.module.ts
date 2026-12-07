@@ -4,6 +4,10 @@ import { type AppConfig, ConfigModule } from './config/index.js';
 import { AttachmentsModule } from './modules/attachments/attachments.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { OpenApiModule } from './modules/openapi/openapi.module.js';
+import { ProjectStructureModule } from './modules/project-structure/project-structure.module.js';
+import { TenancyModule } from './modules/tenancy/tenancy.module.js';
+import { AuthzModule } from './platform/authz/authz.module.js';
+import { AuditModule } from './platform/audit/audit.module.js';
 import { DatabaseModule } from './platform/database/database.module.js';
 import { ProblemDetailsFilter } from './platform/http/problem-details.filter.js';
 import { LoggingModule } from './platform/logging/logging.module.js';
@@ -18,9 +22,13 @@ export class AppModule {
         ConfigModule.register(config),
         LoggingModule,
         DatabaseModule,
+        AuditModule,
+        AuthzModule,
         HealthModule,
         AttachmentsModule,
         OpenApiModule,
+        TenancyModule,
+        ProjectStructureModule,
       ],
       providers: [{ provide: APP_FILTER, useClass: ProblemDetailsFilter }],
     };

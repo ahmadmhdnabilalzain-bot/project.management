@@ -1,18 +1,13 @@
-import { fileURLToPath } from 'node:url';
-import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AttachmentNotFoundError } from '../src/modules/attachments/attachment.errors.js';
 import { DrizzleAttachmentRepository } from '../src/modules/attachments/attachment.repository.js';
 import type { NewAttachment } from '../src/modules/attachments/attachment.repository.js';
 import { SystemAttachmentRuntime } from '../src/modules/attachments/attachment.runtime.js';
 import { AttachmentService } from '../src/modules/attachments/attachment.service.js';
-import { createPool } from '../src/platform/database/create-pool.js';
-import { Database } from '../src/platform/database/database.js';
-import { attachments, tenants } from '../src/platform/database/schema/index.js';
+import { type Database } from '../src/platform/database/database.js';
+import { attachments, tenants, users } from '../src/platform/database/schema/index.js';
 import { InMemoryObjectStorage } from '../src/platform/storage/index.js';
 import {
   callerA1,
@@ -24,25 +19,12 @@ import {
   USER_1,
   USER_2,
 } from './support/attachments-fixtures.js';
-import { findRlsViolations } from './support/rls-fitness.js';
+import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
+import { failureMessage } from './support/tenant-isolation-harness.js';
 
-/** Keep in sync with infra/docker/docker-compose.yml. */
-const POSTGRES_IMAGE = 'postgres:18.7-alpine';
-const ROLES_SCRIPT = fileURLToPath(
-  new URL('../../../infra/docker/postgres/init/01-roles.sql', import.meta.url),
-);
-const MIGRATIONS_FOLDER = fileURLToPath(new URL('../drizzle', import.meta.url));
-
-let container: StartedPostgreSqlContainer;
-let ownerPool: pg.Pool;
-/** Superuser: provisioning and fixtures (it bypasses RLS even when forced). */
-let adminPool: pg.Pool;
+let postgres: MigratedPostgres;
 let database: Database;
 let repository: DrizzleAttachmentRepository;
-
-function urlFor(role: string, password: string): string {
-  return `postgres://${role}:${password}@${container.getHost()}:${String(container.getPort())}/${container.getDatabase()}`;
-}
 
 let nextId = 0;
 function newAttachment(overrides: Partial<NewAttachment> = {}): NewAttachment {
@@ -65,55 +47,28 @@ function newAttachment(overrides: Partial<NewAttachment> = {}): NewAttachment {
 }
 
 beforeAll(async () => {
-  container = await new PostgreSqlContainer(POSTGRES_IMAGE)
-    .withDatabase('pm')
-    .withCopyFilesToContainer([
-      { source: ROLES_SCRIPT, target: '/docker-entrypoint-initdb.d/01-roles.sql' },
-    ])
-    .start();
-  ownerPool = new pg.Pool({ connectionString: urlFor('pm_migrator', 'pm_migrator_dev'), max: 2 });
-  await migrate(drizzle(ownerPool), { migrationsFolder: MIGRATIONS_FOLDER });
-  adminPool = new pg.Pool({ connectionString: container.getConnectionUri(), max: 2 });
-  await drizzle(adminPool)
+  postgres = await startMigratedPostgres();
+  await drizzle(postgres.adminPool)
     .insert(tenants)
     .values([
       { id: TENANT_A, name: 'Tenant A' },
       { id: TENANT_B, name: 'Tenant B' },
     ]);
+  // Uploaders are users of the attachment's own tenant (composite foreign key).
+  await drizzle(postgres.adminPool)
+    .insert(users)
+    .values([
+      { id: USER_1, tenantId: TENANT_A, displayName: 'Uploader A' },
+      { id: USER_2, tenantId: TENANT_B, displayName: 'Uploader B' },
+    ]);
   // One connection: any leaked tenant setting would show up in the next query.
-  database = new Database(
-    createPool(
-      {
-        url: urlFor('pm_app', 'pm_app_dev'),
-        poolMax: 1,
-        connectTimeoutMs: 5_000,
-        statementTimeoutMs: 10_000,
-      },
-      (error) => {
-        throw error;
-      },
-    ),
-  );
+  database = postgres.createAppDatabase(1);
   repository = new DrizzleAttachmentRepository(database);
 });
 
 afterAll(async () => {
-  await database.onApplicationShutdown();
-  await ownerPool.end();
-  await adminPool.end();
-  await container.stop();
+  await postgres.stop();
 });
-
-/** Drizzle wraps driver errors; the Postgres message is the `cause`. */
-async function failureMessage(attempt: Promise<unknown>): Promise<string> {
-  try {
-    await attempt;
-  } catch (error) {
-    const cause = error instanceof Error ? error.cause : undefined;
-    return cause instanceof Error ? cause.message : String(error);
-  }
-  throw new Error('expected the statement to fail');
-}
 
 describe('attachments table: tenant isolation', () => {
   it('stores and reads an attachment inside its own tenant', async () => {
@@ -181,16 +136,13 @@ describe('attachments table: tenant isolation', () => {
     expect((await repository.findById(TENANT_A, stored.id))?.status).toBe('pending_upload');
   });
 
-  it('passes the row-level security fitness function', async () => {
-    // The tenants table is keyed by its own id; every other table uses tenant_id.
-    expect(
-      await findRlsViolations(adminPool, { tenantColumns: { 'public.tenants': 'id' } }),
-    ).toEqual([]);
-    const { rows } = await adminPool.query<{ policyname: string }>(
+  // The catalogue-wide fitness function (tenant-isolation.rls-fitness) covers this table too.
+  it('has one forced tenant_isolation policy', async () => {
+    const { rows } = await postgres.adminPool.query<{ policyname: string }>(
       `select policyname from pg_policies where tablename = 'attachments'`,
     );
     expect(rows).toEqual([{ policyname: 'tenant_isolation' }]);
-    const forced = await adminPool.query<{ relforcerowsecurity: boolean }>(
+    const forced = await postgres.adminPool.query<{ relforcerowsecurity: boolean }>(
       `select relforcerowsecurity from pg_class where relname = 'attachments'`,
     );
     expect(forced.rows).toEqual([{ relforcerowsecurity: true }]);
@@ -267,7 +219,7 @@ describe('attachments table: state changes', () => {
       ...patch,
     };
 
-    const attempt = adminPool.query(
+    const attempt = postgres.adminPool.query(
       `insert into attachments (${Object.keys(row).join(', ')})
        values (${Object.keys(row)
          .map((_key, index) => `$${String(index + 1)}`)
@@ -286,8 +238,14 @@ describe('attachments table: state changes', () => {
     await expect(attempt).rejects.toThrow();
   });
 
+  it('refuses an uploader from another tenant (composite foreign key)', async () => {
+    const attempt = repository.insert(newAttachment({ uploadedBy: USER_2 }), new Date());
+
+    expect(await failureMessage(attempt)).toMatch(/attachments_uploader_fk/);
+  });
+
   it('refuses an attachment for an unknown tenant', async () => {
-    const attempt = adminPool.query(
+    const attempt = postgres.adminPool.query(
       `insert into attachments (tenant_id, record_type, record_id, uploaded_by, original_filename,
          declared_content_type, size_bytes, storage_key)
        values ('cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'rfi', $1, $2, 'a.pdf', 'application/pdf', 1, 'k-orphan')`,
