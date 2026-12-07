@@ -190,7 +190,7 @@ stateDiagram-v2
     Draft --> Draft: autosave, offline sync
     Submitted --> Returned: reviewer returns with comment (contractor PM)
     Returned --> Draft: author edits
-    Submitted --> CounterSigned: consultant RE counter-signs (dsr:countersign)
+    Submitted --> CounterSigned: consultant RE counter-signs (dsr:approve)
     CounterSigned --> Locked: auto-lock after lock window
     Submitted --> Locked: auto-lock if no counter-sign by lock window
     Locked --> Locked: amendment added (append-only)
@@ -257,7 +257,7 @@ stateDiagram-v2
     Open --> InProgress: owner starts
     InProgress --> Done: owner marks complete with evidence
     Open --> Done: owner marks complete with evidence
-    Done --> Closed: raiser or chair verifies (action:close)
+    Done --> Closed: raiser or chair verifies (meeting_action:close)
     Done --> Open: verifier rejects with reason
     Open --> Cancelled: chair cancels with reason
     InProgress --> Cancelled: chair cancels with reason
@@ -276,7 +276,7 @@ stateDiagram-v2
 ```mermaid
 stateDiagram-v2
     [*] --> Live: continuously computed from DSRs and progress entries
-    Live --> Frozen: contractor freezes period (progress_report:submit_for_certification)
+    Live --> Frozen: contractor freezes period (progress_report:submit)
     Frozen --> UnderReview: consultant opens review
     UnderReview --> Returned: consultant returns with item comments
     Returned --> Frozen: contractor corrects and resubmits

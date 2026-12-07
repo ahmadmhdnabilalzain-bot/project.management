@@ -32,6 +32,15 @@ Intro prose that mentions `resource:action` as a format example.
 Baseline text sits outside the table.
 
 ### 3.4 Role templates
+
+#### 3.4.1 Party-type templates
+
+| Resource | Developer | Consultant | Default ABAC |
+| --- | --- | --- | --- |
+| `rfi` | view | view, respond | A1, A2 |
+| `ipc` | none | view, certify | Admin roles only |
+
+#### 3.4.2 Site-role templates
 """
 
 
@@ -44,11 +53,17 @@ def make_tree(files: dict[str, str]) -> Path:
     return root
 
 
+def with_row(doc: str, row: str) -> str:
+    """Insert one extra catalogue row after the `ipc` row."""
+    return doc.replace("| `ipc` | `view`, `certify` (T) | 05 | R2 | annotation after the backticks is ignored |",
+                       "| `ipc` | `view`, `certify` (T) | 05 | R2 | annotation after the backticks is ignored |\n" + row)
+
+
 class ParseCatalogueTests(unittest.TestCase):
     def test_reads_every_resource_action_pair(self) -> None:
-        pairs = cpc.parse_catalogue(CATALOGUE_DOC)
+        catalogue = cpc.parse_catalogue(CATALOGUE_DOC)
         self.assertEqual(
-            pairs,
+            catalogue.pairs,
             {
                 "rfi:view",
                 "rfi:create",
@@ -59,10 +74,12 @@ class ParseCatalogueTests(unittest.TestCase):
                 "ipc:certify",
             },
         )
+        self.assertEqual(catalogue.resources, {"rfi", "boq", "contract", "ipc"})
+        self.assertEqual(catalogue.problems, [])
 
     def test_stops_at_baseline_subsection(self) -> None:
         doc = CATALOGUE_DOC.replace("Baseline text sits", "The baseline `search:query` sits")
-        self.assertNotIn("search:query", cpc.parse_catalogue(doc))
+        self.assertNotIn("search:query", cpc.parse_catalogue(doc).pairs)
 
     def test_missing_heading_raises(self) -> None:
         with self.assertRaises(cpc.CatalogueError):
@@ -72,6 +89,27 @@ class ParseCatalogueTests(unittest.TestCase):
         doc = "### 3.3 Permission catalogue\n\n| Resource | Actions |\n| --- | --- |\n"
         with self.assertRaises(cpc.CatalogueError):
             cpc.parse_catalogue(doc)
+
+    def test_duplicate_row_is_reported_with_line_number(self) -> None:
+        doc = with_row(CATALOGUE_DOC, "| `rfi` | `view` | 02 | R1 | repeated |")
+        problems = cpc.parse_catalogue(doc).problems
+        messages = [m for _, m in problems]
+        self.assertTrue(any("duplicate catalogue entry `rfi:view`" in m for m in messages))
+        self.assertTrue(any("resource `rfi` is defined in two rows" in m for m in messages))
+        duplicate_line = doc.splitlines().index("| `rfi` | `view` | 02 | R1 | repeated |") + 1
+        self.assertIn(duplicate_line, [n for n, _ in problems])
+
+    def test_duplicate_action_inside_one_cell_is_reported(self) -> None:
+        doc = CATALOGUE_DOC.replace("`view`, `create`, `respond`", "`view`, `create`, `view`")
+        problems = cpc.parse_catalogue(doc).problems
+        self.assertEqual(len(problems), 1)
+        self.assertIn("duplicate catalogue entry `rfi:view`", problems[0][1])
+
+    def test_resource_in_two_rows_is_reported_even_with_different_actions(self) -> None:
+        doc = with_row(CATALOGUE_DOC, "| `boq` | `create` | 05 | R2 | second row for boq |")
+        problems = cpc.parse_catalogue(doc).problems
+        self.assertEqual(len(problems), 1)
+        self.assertIn("resource `boq` is defined in two rows", problems[0][1])
 
 
 class ExtractTokensTests(unittest.TestCase):
@@ -90,6 +128,27 @@ class ExtractTokensTests(unittest.TestCase):
     def test_ignores_plain_text_and_non_permission_shapes(self) -> None:
         text = "rfi:view plain, `Rfi:View`, `12:30`, `a b:c`\n"
         self.assertEqual(cpc.extract_tokens(text), [])
+
+
+class ExtractFencedTokensTests(unittest.TestCase):
+    RESOURCES = {"dsr", "rfi", "document"}
+
+    def test_finds_bare_catalogue_tokens_inside_fences(self) -> None:
+        text = "```mermaid\nstateDiagram-v2\n  A --> B: counter-signs (dsr:countersign)\n```\n"
+        self.assertEqual(cpc.extract_fenced_tokens(text, self.RESOURCES), [(3, "dsr:countersign")])
+
+    def test_ignores_tokens_outside_fences(self) -> None:
+        self.assertEqual(cpc.extract_fenced_tokens("see dsr:submit here\n", self.RESOURCES), [])
+
+    def test_ignores_non_catalogue_resources_urls_and_labels(self) -> None:
+        text = "```\nhttps://example.com/path\nstate: label\nfoo:bar\nuser.dsr:submit\n```\n"
+        self.assertEqual(cpc.extract_fenced_tokens(text, self.RESOURCES), [])
+
+
+class PartyTemplateTests(unittest.TestCase):
+    def test_reads_each_action_in_template_cells_and_skips_none_and_abac(self) -> None:
+        pairs = [p for _, p in cpc.party_template_pairs(CATALOGUE_DOC)]
+        self.assertEqual(pairs, ["rfi:view", "rfi:view", "rfi:respond", "ipc:view", "ipc:certify"])
 
 
 class CheckTests(unittest.TestCase):
@@ -112,7 +171,40 @@ class CheckTests(unittest.TestCase):
             line for line in CATALOGUE_DOC.splitlines() if not line.startswith("| `ipc` |")
         )
         root = make_tree({"01-platform-core.md": without_row, "05-x.md": spec})
-        self.assertEqual(len(cpc.check(root)), 1)
+        self.assertTrue(cpc.check(root))
+
+    def test_duplicate_catalogue_row_fails_the_check(self) -> None:
+        doc = with_row(CATALOGUE_DOC, "| `rfi` | `view` | 02 | R1 | repeated |")
+        problems = cpc.check(make_tree({"01-platform-core.md": doc}))
+        self.assertTrue(any("duplicate catalogue entry `rfi:view`" in p for p in problems))
+        self.assertTrue(all(p.startswith("docs/product/modules/01-platform-core.md:") for p in problems))
+
+    def test_duplicate_action_in_one_cell_fails_the_check(self) -> None:
+        doc = CATALOGUE_DOC.replace("`view`, `create`, `respond`", "`view`, `create`, `view`")
+        problems = cpc.check(make_tree({"01-platform-core.md": doc}))
+        self.assertTrue(any("duplicate catalogue entry" in p for p in problems))
+
+    def test_resource_in_two_rows_fails_the_check(self) -> None:
+        doc = with_row(CATALOGUE_DOC, "| `contract` | `edit` | 05 | R2 | second row |")
+        problems = cpc.check(make_tree({"01-platform-core.md": doc}))
+        self.assertTrue(any("resource `contract` is defined in two rows" in p for p in problems))
+
+    def test_stale_name_inside_a_fenced_mermaid_block_fails(self) -> None:
+        spec = "```mermaid\nstateDiagram-v2\n  A --> B: signs (rfi:countersign)\n```\n"
+        problems = cpc.check(make_tree({"01-platform-core.md": CATALOGUE_DOC, "03-x.md": spec}))
+        self.assertEqual(len(problems), 1)
+        self.assertIn("03-x.md:3", problems[0])
+        self.assertIn("`rfi:countersign`", problems[0])
+
+    def test_valid_names_inside_fenced_blocks_pass(self) -> None:
+        spec = "```mermaid\nstateDiagram-v2\n  A --> B: responds (rfi:respond), certifies (ipc:certify)\n```\n"
+        self.assertEqual(cpc.check(make_tree({"01-platform-core.md": CATALOGUE_DOC, "03-x.md": spec})), [])
+
+    def test_party_template_action_missing_from_catalogue_fails(self) -> None:
+        doc = CATALOGUE_DOC.replace("| `rfi` | view | view, respond |", "| `rfi` | view | view, delete |")
+        problems = cpc.check(make_tree({"01-platform-core.md": doc}))
+        self.assertEqual(len(problems), 1)
+        self.assertIn("party template grants `rfi:delete`", problems[0])
 
     def test_template_file_is_excluded(self) -> None:
         root = make_tree({"01-platform-core.md": CATALOGUE_DOC, "TEMPLATE.md": "`foo:bar`\n"})
@@ -150,6 +242,14 @@ class MainTests(unittest.TestCase):
         code, _, err = self.run_main(root)
         self.assertEqual(code, 1)
         self.assertIn("03-x.md:1", err)
+
+    def test_exit_one_for_duplicate_and_message_names_pair_and_line(self) -> None:
+        doc = with_row(CATALOGUE_DOC, "| `rfi` | `view` | 02 | R1 | repeated |")
+        code, out, err = self.run_main(make_tree({"01-platform-core.md": doc}))
+        self.assertEqual(code, 1)
+        self.assertNotIn("OK", out)
+        self.assertIn("duplicate catalogue entry `rfi:view`", err)
+        self.assertIn("01-platform-core.md:", err)
 
     def test_exit_two_when_catalogue_unreadable(self) -> None:
         root = make_tree({"02-x.md": "text\n"})

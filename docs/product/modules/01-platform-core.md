@@ -113,7 +113,7 @@ Non-standard actions are kept only where the act is distinct in law or in contra
 | `workflow_template` | `view`, `create`, `edit`, `publish` | 01 | R1 | Approval chains |
 | `approval_step` | `review`, `approve`, `reject`, `delegate`, `reassign` | 01 | R1 | Acts on assigned steps (A6) |
 | `form_template` | `view`, `create`, `edit`, `publish` | 01 | R1 | Forms builder |
-| `form_submission` | `view`, `create`, `submit`, `approve` | 01 | R1 | |
+| `form_submission` | `view`, `create`, `submit`, `approve` | 01 | R1 | Filled-in forms from the forms builder (U-07). `approve` decides a submission that feeds a workflow |
 | `notification_pref` | `view`, `edit` | 01 | R1 | Own preferences |
 | `dashboard` | `view`, `create`, `edit`, `share`, `export` | 01 | R1 | Includes portfolio (G). `export` produces Excel or PDF (section 9) |
 | `report` | `view`, `export` | 01 | R1 | Standard reports (section 9). Export obeys sensitivity classes. Specs 05 and 07 use `report:export` for commercial and finance exports |
@@ -131,8 +131,8 @@ Non-standard actions are kept only where the act is distinct in law or in contra
 | `portal_link` | `create`, `revoke`, `view` | 01 | R1 | Secure external links (U-08). Spec 02 external transmittal links use `portal_link:create` |
 | `drawing` | `view`, `create`, `edit`, `submit`, `approve`, `publish`, `download`, `manage_register` | 02 | R1 | `publish` moves a revision to the Published container. `manage_register` administers the register and its numbering scheme |
 | `transmittal` | `view`, `create`, `edit`, `send`, `acknowledge`, `void` | 02 | R1 | Formal issue of documents between parties |
-| `submittal` | `view`, `create`, `edit`, `submit`, `review`, `approve`, `reject`, `close` | 02 | R1 | |
-| `rfi` | `view`, `create`, `edit`, `submit`, `respond`, `close`, `reopen` | 02 | R1 | |
+| `submittal` | `view`, `create`, `edit`, `submit`, `review`, `approve`, `reject`, `close` | 02 | R1 | Material, shop-drawing and method-statement submittals. `review` comments, `approve` and `reject` apply a review code |
+| `rfi` | `view`, `create`, `edit`, `submit`, `respond`, `close`, `reopen` | 02 | R1 | Requests for information. `respond` answers an RFI raised to the actor, `close` ends it, `reopen` returns it to open |
 | `correspondence` | `view`, `create`, `edit`, `send`, `acknowledge` | 02 | R1 | Letters and instructions |
 | `noc` | `view`, `create`, `edit`, `submit`, `record_decision`, `approve`, `close`, `view_fee` | 02 | R1 | Authority permit and NOC record. `approve` is the owner sign-off before submission. `view_fee` reveals permit fees (S2) |
 | `dsr` | `view`, `create`, `edit`, `submit`, `review`, `approve`, `export` | 03 | R1 | Daily site reports. `edit` on a draft is limited to the author (A5). `approve` is the consultant or developer counter-signature |
@@ -148,7 +148,7 @@ Non-standard actions are kept only where the act is distinct in law or in contra
 | `delay_event` | `view`, `create`, `edit`, `link_evidence` | 03 | R2 | Delay events and their evidence chain (U-23) |
 | `itp` | `view`, `create`, `edit`, `submit`, `approve` | 04 | R1 | Inspection and test plans. `edit` covers templates |
 | `wir` | `view`, `create`, `edit`, `submit`, `inspect`, `approve`, `reject`, `close`, `release_hold` | 04 | R1 | `release_hold` signs off a hold point |
-| `mir` | `view`, `create`, `edit`, `submit`, `inspect`, `approve`, `reject`, `close` | 04 | R1 | |
+| `mir` | `view`, `create`, `edit`, `submit`, `inspect`, `approve`, `reject`, `close` | 04 | R1 | Material inspection requests. `inspect` records the inspection result, `approve` and `reject` apply it |
 | `ncr` | `view`, `create`, `edit`, `issue`, `respond`, `verify`, `close`, `reopen`, `accept_capa`, `view_cost` | 04 | R1 | `view_cost` reveals cost and back-charge fields (S2) |
 | `labtest` | `view`, `create`, `edit`, `review` | 04 | R1 | Laboratory test records |
 | `hse_observation` | `view`, `create`, `edit`, `assign`, `close` | 04 | R1 | Safety observations |
@@ -236,7 +236,7 @@ Non-standard actions are kept only where the act is distinct in law or in contra
 | `margin` | `view` | 07 | R2 (tender margin), R4 (finance) | High-sensitivity margin, EAC, CTC and rates (S1) |
 | `vatpolicy` | `configure` | 07 | R4 | Retention VAT mode and finance policy settings |
 
-Entries owned by other specs are authoritative here for naming. A spec that needs a new resource or action proposes it through §13. Rule R-34 requires every `resource:action` string in a role template to exist in this catalogue. The script `scripts/check_permission_catalogue.py` extends the same check to every backticked `resource:action` token in the module specs and fails on any token that is not defined here.
+Entries owned by other specs are authoritative here for naming. A spec that needs a new resource or action proposes it through §13. Rule R-34 requires every `resource:action` string in a role template to exist in this catalogue. The script `scripts/check_permission_catalogue.py` enforces it for all specs: it fails on a duplicate pair, on a resource defined in two rows, on any backticked `resource:action` token (including role-template grants in 3.4.2 to 3.4.4) or bare token in a fenced diagram that is not defined here, and on any action in a 3.4.1 party-template cell that is not defined for its resource.
 
 #### 3.3.1 Baseline permissions
 
