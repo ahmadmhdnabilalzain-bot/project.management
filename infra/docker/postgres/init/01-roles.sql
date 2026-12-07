@@ -20,4 +20,6 @@ SELECT format('ALTER DATABASE %I OWNER TO pm_migrator', current_database()) \gex
 SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app', current_database()) \gexec
 
 ALTER SCHEMA public OWNER TO pm_migrator;
+-- Defence in depth: only the schema owner may create objects, whatever the server default.
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO pm_app;

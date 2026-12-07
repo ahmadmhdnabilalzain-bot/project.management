@@ -2,6 +2,8 @@
 -- Prerequisite: the runtime role `pm_app` must already exist (created by
 -- infrastructure, see infra/docker/postgres/init/01-roles.sql). It has no
 -- BYPASSRLS and owns nothing; this migration only grants it table privileges.
+-- FORCE ROW LEVEL SECURITY makes the owner (pm_migrator) subject to the policies
+-- too: provisioning and fixtures use a privileged role, never the app or owner.
 -- Rollback/restore: this is the first migration, so rolling back means
 -- dropping `projects` then `tenants`, or restoring the pre-migration backup.
 
@@ -14,6 +16,7 @@ CREATE TABLE "projects" (
 );
 --> statement-breakpoint
 ALTER TABLE "projects" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "projects" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "tenants" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"name" text NOT NULL,
@@ -22,6 +25,7 @@ CREATE TABLE "tenants" (
 );
 --> statement-breakpoint
 ALTER TABLE "tenants" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "tenants" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "projects" ADD CONSTRAINT "projects_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "projects_tenant_id_idx" ON "projects" USING btree ("tenant_id");--> statement-breakpoint
 CREATE POLICY "tenant_isolation" ON "projects" AS PERMISSIVE FOR ALL TO public USING ("projects"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK ("projects"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint

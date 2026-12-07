@@ -21,6 +21,8 @@ const TENANT_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 
 let container: StartedPostgreSqlContainer;
 let ownerPool: pg.Pool;
+/** Container superuser: provisioning and fixtures. Superusers bypass RLS even when it is forced. */
+let adminPool: pg.Pool;
 let database: Database;
 
 function urlFor(role: string, password: string): string {
@@ -36,15 +38,17 @@ beforeAll(async () => {
     ])
     .start();
 
-  // Migrations and fixtures run as the schema owner, exactly as in a real deployment.
+  // Migrations run as the schema owner, exactly as in a real deployment. The owner
+  // is subject to RLS (FORCE), so tenant fixtures are provisioned as the superuser.
   ownerPool = new pg.Pool({ connectionString: urlFor('pm_migrator', 'pm_migrator_dev'), max: 2 });
-  const owner = drizzle(ownerPool);
-  await migrate(owner, { migrationsFolder: MIGRATIONS_FOLDER });
-  await owner.insert(tenants).values([
+  await migrate(drizzle(ownerPool), { migrationsFolder: MIGRATIONS_FOLDER });
+  adminPool = new pg.Pool({ connectionString: container.getConnectionUri(), max: 2 });
+  const admin = drizzle(adminPool);
+  await admin.insert(tenants).values([
     { id: TENANT_A, name: 'Tenant A' },
     { id: TENANT_B, name: 'Tenant B' },
   ]);
-  await owner.insert(projects).values([
+  await admin.insert(projects).values([
     { tenantId: TENANT_A, name: 'A / Tower 1' },
     { tenantId: TENANT_A, name: 'A / Tower 2' },
     { tenantId: TENANT_B, name: 'B / Villa' },
@@ -70,6 +74,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await database.onApplicationShutdown();
   await ownerPool.end();
+  await adminPool.end();
   await container.stop();
 });
 
@@ -131,6 +136,16 @@ describe('tenant isolation (row-level security)', () => {
     expect(await failureMessage(attempt)).toMatch(/row-level security/i);
   });
 
+  it('refuses to move a project to another tenant by updating tenant_id', async () => {
+    const attempt = database.withTenant(TENANT_A, (tx) =>
+      tx.update(projects).set({ tenantId: TENANT_B }).where(eq(projects.name, 'A / Tower 1')),
+    );
+
+    expect(await failureMessage(attempt)).toMatch(/row-level security/i);
+    const stillA = await database.withTenant(TENANT_A, (tx) => tx.select().from(projects));
+    expect(projectNames(stillA)).toEqual(['A / Tower 1', 'A / Tower 2']);
+  });
+
   it('updates and deletes cannot touch another tenant rows', async () => {
     const updated = await database.withTenant(TENANT_A, (tx) =>
       tx
@@ -158,10 +173,10 @@ describe('tenant isolation (row-level security)', () => {
 
 describe('database role model', () => {
   it('the runtime role can neither bypass row-level security nor own the tables', async () => {
-    const roles = await ownerPool.query<{ rolsuper: boolean; rolbypassrls: boolean }>(
+    const roles = await adminPool.query<{ rolsuper: boolean; rolbypassrls: boolean }>(
       `select rolsuper, rolbypassrls from pg_roles where rolname = 'pm_app'`,
     );
-    const owners = await ownerPool.query<{ tableowner: string }>(
+    const owners = await adminPool.query<{ tableowner: string }>(
       `select tableowner from pg_tables where schemaname = 'public' and tablename in ('projects', 'tenants')`,
     );
 
@@ -176,14 +191,47 @@ describe('database role model', () => {
   });
 
   it('enforces the project foreign key and NOT NULL tenant at the database level', async () => {
-    const orphan = ownerPool.query(
+    const orphan = adminPool.query(
       `insert into projects (tenant_id, name) values ('cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'Orphan')`,
     );
-    const nameless = ownerPool.query(`insert into projects (tenant_id, name) values ($1, null)`, [
+    const nameless = adminPool.query(`insert into projects (tenant_id, name) values ($1, null)`, [
       TENANT_A,
     ]);
 
     await expect(orphan).rejects.toThrow(/foreign key/i);
     await expect(nameless).rejects.toThrow(/not-null/i);
+  });
+});
+
+describe('row-level security fitness function', () => {
+  // Future modules cannot forget RLS: every table in `public` must follow the pattern.
+  it('every table with RLS enabled also forces it, and every tenant_id table has RLS', async () => {
+    const { rows } = await adminPool.query<{
+      table_name: string;
+      rls_enabled: boolean;
+      rls_forced: boolean;
+      has_tenant_id: boolean;
+    }>(
+      `select c.relname as table_name,
+              c.relrowsecurity as rls_enabled,
+              c.relforcerowsecurity as rls_forced,
+              exists (
+                select 1 from pg_attribute a
+                where a.attrelid = c.oid and a.attname = 'tenant_id'
+                  and a.attnum > 0 and not a.attisdropped
+              ) as has_tenant_id
+         from pg_class c
+         join pg_namespace n on n.oid = c.relnamespace
+        where n.nspname = 'public' and c.relkind in ('r', 'p')
+        order by c.relname`,
+    );
+
+    const missingForce = rows.filter((row) => row.rls_enabled && !row.rls_forced);
+    const tenantTableWithoutRls = rows.filter((row) => row.has_tenant_id && !row.rls_enabled);
+
+    // Guard against a vacuous pass if the catalog query ever matches nothing.
+    expect(rows.length).toBeGreaterThan(0);
+    expect(missingForce.map((row) => row.table_name)).toEqual([]);
+    expect(tenantTableWithoutRls.map((row) => row.table_name)).toEqual([]);
   });
 });

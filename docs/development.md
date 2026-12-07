@@ -87,8 +87,11 @@ data, run `docker compose -f infra/docker/docker-compose.yml down -v`.
 | Format files | `pnpm format` |
 | Everything CI runs | `make check` |
 
-Integration tests start a throwaway Postgres container, so Docker must be
-running. They do not touch the `make dev-up` database.
+**`pnpm test` (and `make test`, `make check`) needs Docker.** The integration
+tests use Testcontainers to start a throwaway Postgres, and they deliberately do
+not skip when Docker is missing: a silent skip would hide a broken tenant
+isolation check. They do not touch the `make dev-up` database. With no Docker,
+run `pnpm --filter @pm/api test:unit` and rely on CI for the integration tests.
 
 ## Migrations
 
@@ -106,8 +109,24 @@ DATABASE_MIGRATION_URL=postgres://pm_migrator:pm_migrator_dev@localhost:5432/pm 
 ```
 
 Never edit a migration that has been applied anywhere. Add a new one instead.
-A new tenant-owned table needs a `tenant_id` column, an index on it, `ENABLE ROW
-LEVEL SECURITY`, a tenant policy, and a cross-tenant test.
+
+A new tenant-owned table needs a `tenant_id` column, an index on it, RLS
+**enabled and forced**, a tenant policy, a `GRANT` to `pm_app`, and a
+cross-tenant test. Template for the SQL (append it to the generated migration):
+
+```sql
+ALTER TABLE "<table>" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "<table>" FORCE ROW LEVEL SECURITY;
+-- CREATE POLICY ... is generated from the Drizzle schema (see projects.ts)
+GRANT SELECT, INSERT, UPDATE, DELETE ON "<table>" TO "pm_app";
+```
+
+`FORCE` makes the table owner (`pm_migrator`) subject to the policies as well,
+so the owner sees no tenant rows without a tenant context. Consequences:
+
+- Provisioning tenants and seeding fixtures needs a privileged role (the Postgres superuser locally; a dedicated provisioning role will arrive with tenant onboarding), never `pm_app` or `pm_migrator`.
+- A **cross-tenant data migration** (backfill, merge, repair) needs a role that has been explicitly granted `BYPASSRLS` for that operation, reviewed in the PR and revoked afterwards.
+- An integration test (the RLS fitness function) fails if any table in `public` has RLS enabled but not forced, or has a `tenant_id` column without RLS.
 
 ## Environment variables (API)
 
@@ -126,6 +145,11 @@ message listing **every** problem. Nothing else in the code reads `process.env`.
 | `DATABASE_POOL_MAX` | no | `10` | Maximum pooled connections, 1 to 100. |
 | `DATABASE_CONNECT_TIMEOUT_MS` | no | `5000` | Time allowed to obtain a connection, 100 to 60000. |
 | `DATABASE_STATEMENT_TIMEOUT_MS` | no | `10000` | Server-side limit for one statement, 100 to 300000. |
+| `READINESS_TIMEOUT_MS` | no | `2000` | Upper bound for the `/ready` database check, 100 to 30000. A hung database returns 503 within this time. |
+
+With `NODE_ENV=production` the API refuses to start if `DATABASE_URL` uses the
+`pm_migrator` user or one of the local-development default passwords. The error
+names the rule, never the value. Hosts such as `localhost` stay allowed.
 
 `DATABASE_MIGRATION_URL` is **not** read by the API. It is read only by
 drizzle-kit (`pnpm --filter @pm/api db:migrate`) and must point at the
@@ -136,7 +160,7 @@ drizzle-kit (`pnpm --filter @pm/api db:migrate`) and must point at the
 - Logs are JSON, one object per line: `timestamp` (UTC ISO 8601), `level`, `service`, `version`, `message`, `requestId`, plus `tenantId` once a tenant is bound. `authorization`, `cookie`, `password` and token fields are redacted by the logger.
 - Every response carries `x-request-id`. Send your own `x-request-id` (letters, digits, `.`, `_`, `-`, up to 128 characters) to correlate a call end to end; anything else is replaced with a generated id.
 - Errors are `application/problem+json` (RFC 9457) with a stable `code` and the same `requestId`. Take the `requestId` from the response and search the logs for it to find the full error, including the stack trace, which is never sent to clients.
-- `/health` is liveness (no dependency checks). `/ready` is readiness: it returns 503 with `{"status":"not_ready"}` when the database is unreachable and logs the cause.
+- `/health` is liveness (no dependency checks). `/ready` is readiness: it returns 503 with `{"status":"not_ready"}` when the database is unreachable or does not answer within `READINESS_TIMEOUT_MS`, and logs the cause.
 
 ## Troubleshooting
 
