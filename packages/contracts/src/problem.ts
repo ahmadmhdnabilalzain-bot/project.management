@@ -7,6 +7,8 @@ import { z } from 'zod';
 export const PROBLEM_CODES = {
   badRequest: 'BAD_REQUEST',
   validationFailed: 'VALIDATION_FAILED',
+  /** 422: an id in the request body names something that is missing or hidden for this tenant. */
+  referenceInvalid: 'REFERENCE_INVALID',
   /** 401: no or invalid credentials. */
   unauthorized: 'UNAUTHORIZED',
   /**

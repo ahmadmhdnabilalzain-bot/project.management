@@ -23,6 +23,7 @@ export interface MappedProblem {
 const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.badRequest]: 'Bad Request',
   [PROBLEM_CODES.validationFailed]: 'Validation Failed',
+  [PROBLEM_CODES.referenceInvalid]: 'Reference Invalid',
   [PROBLEM_CODES.unauthorized]: 'Unauthorized',
   [PROBLEM_CODES.forbidden]: 'Forbidden',
   [PROBLEM_CODES.notFound]: 'Not Found',

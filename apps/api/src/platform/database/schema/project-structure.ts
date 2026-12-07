@@ -15,6 +15,7 @@ import {
 import { currentTenantId } from './current-tenant.js';
 import { projects } from './projects.js';
 import { tenants } from './tenants.js';
+import { users } from './users.js';
 
 /**
  * Per-project work breakdown (WBS) and location breakdown (LBS) trees
@@ -66,7 +67,7 @@ function treeColumns() {
     path: text('path').notNull(),
     /** 0 for a root. Equals the number of path segments minus one. */
     depth: integer('depth').notNull(),
-    /** Provenance without a foreign key: the users table is built in a parallel slice. */
+    /** Provenance: composite foreign keys to `users (tenant_id, id)` are declared on each table. */
     createdBy: uuid('created_by').notNull(),
     updatedBy: uuid('updated_by').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -93,6 +94,16 @@ export const wbsNodes = pgTable(
       name: 'wbs_nodes_project_fk',
       columns: [table.tenantId, table.projectId],
       foreignColumns: [projects.tenantId, projects.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'wbs_nodes_created_by_fk',
+      columns: [table.tenantId, table.createdBy],
+      foreignColumns: [users.tenantId, users.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'wbs_nodes_updated_by_fk',
+      columns: [table.tenantId, table.updatedBy],
+      foreignColumns: [users.tenantId, users.id],
     }).onDelete('restrict'),
     foreignKey({
       name: 'wbs_nodes_parent_same_project_fk',
@@ -142,6 +153,16 @@ export const wbsNodes = pgTable(
 
 /** LBS nodes: spec 01 `lbs_node` level type plot, zone, building, floor or unit. */
 export const locationNodes = pgTable('location_nodes', treeColumns(), (table) => [
+  foreignKey({
+    name: 'location_nodes_created_by_fk',
+    columns: [table.tenantId, table.createdBy],
+    foreignColumns: [users.tenantId, users.id],
+  }).onDelete('restrict'),
+  foreignKey({
+    name: 'location_nodes_updated_by_fk',
+    columns: [table.tenantId, table.updatedBy],
+    foreignColumns: [users.tenantId, users.id],
+  }).onDelete('restrict'),
   foreignKey({
     name: 'location_nodes_project_fk',
     columns: [table.tenantId, table.projectId],

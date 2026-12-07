@@ -75,6 +75,10 @@ ALTER TABLE "location_nodes" ADD CONSTRAINT "location_nodes_parent_same_project_
 ALTER TABLE "wbs_nodes" ADD CONSTRAINT "wbs_nodes_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "wbs_nodes" ADD CONSTRAINT "wbs_nodes_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "wbs_nodes" ADD CONSTRAINT "wbs_nodes_parent_same_project_fk" FOREIGN KEY ("tenant_id","project_id","parent_id") REFERENCES "public"."wbs_nodes"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "location_nodes" ADD CONSTRAINT "location_nodes_created_by_fk" FOREIGN KEY ("tenant_id","created_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "location_nodes" ADD CONSTRAINT "location_nodes_updated_by_fk" FOREIGN KEY ("tenant_id","updated_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "wbs_nodes" ADD CONSTRAINT "wbs_nodes_created_by_fk" FOREIGN KEY ("tenant_id","created_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "wbs_nodes" ADD CONSTRAINT "wbs_nodes_updated_by_fk" FOREIGN KEY ("tenant_id","updated_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "location_nodes_project_path_live_uq" ON "location_nodes" USING btree ("project_id","path" text_pattern_ops) WHERE "location_nodes"."deleted_at" is null;--> statement-breakpoint
 CREATE INDEX "location_nodes_children_idx" ON "location_nodes" USING btree ("project_id","parent_id","sort_order","code");--> statement-breakpoint
 CREATE UNIQUE INDEX "wbs_nodes_project_path_live_uq" ON "wbs_nodes" USING btree ("project_id","path" text_pattern_ops) WHERE "wbs_nodes"."deleted_at" is null;--> statement-breakpoint

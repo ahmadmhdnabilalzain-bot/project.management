@@ -10,9 +10,11 @@ export const PROJECT_A1 = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
 export const PROJECT_A2 = 'a2a2a2a2-a2a2-4a2a-8a2a-a2a2a2a2a2a2';
 export const PROJECT_B1 = 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1';
 export const ACTOR = '99999999-9999-4999-8999-999999999999';
+/** The acting user of tenant B: user ids are globally unique, so it differs from `ACTOR`. */
+export const ACTOR_B = '88888888-8888-4888-8888-888888888888';
 
 export const ctxA: ActorContext = { tenantId: TENANT_A, actorUserId: ACTOR };
-export const ctxB: ActorContext = { tenantId: TENANT_B, actorUserId: ACTOR };
+export const ctxB: ActorContext = { tenantId: TENANT_B, actorUserId: ACTOR_B };
 
 const quietLogger = { info: () => undefined };
 
@@ -43,6 +45,11 @@ export async function provisionProjectStructureFixture(): Promise<ProjectStructu
     `insert into projects (id, tenant_id, name) values
        ($1, $4, 'A / Tower 1'), ($2, $4, 'A / Tower 2'), ($3, $5, 'B / Villa')`,
     [PROJECT_A1, PROJECT_A2, PROJECT_B1, TENANT_A, TENANT_B],
+  );
+  // The acting user exists in both tenants: created_by and updated_by are composite FKs to users.
+  await adminExec(
+    `insert into users (id, tenant_id, display_name) values ($1, $3, 'Actor A'), ($2, $4, 'Actor B')`,
+    [ACTOR, ACTOR_B, TENANT_A, TENANT_B],
   );
   const database = postgres.createAppDatabase(1);
   return {

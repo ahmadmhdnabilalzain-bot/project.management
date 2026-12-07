@@ -1,571 +1,9 @@
 {
-  "id": "302d6409-0559-4bc3-949b-9e2384ea5b5d",
+  "id": "c60b1b7f-0b86-439e-a08f-03170d60a932",
   "prevId": "9fb217a0-2f14-4d8b-b23b-bb16d5b847f8",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "public.location_nodes": {
-      "name": "location_nodes",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "project_id": {
-          "name": "project_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "parent_id": {
-          "name": "parent_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "node_type": {
-          "name": "node_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "code": {
-          "name": "code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name_en": {
-          "name": "name_en",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name_ar": {
-          "name": "name_ar",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sort_order": {
-          "name": "sort_order",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "path": {
-          "name": "path",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "depth": {
-          "name": "depth",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "deleted_at": {
-          "name": "deleted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "location_nodes_project_path_live_uq": {
-          "name": "location_nodes_project_path_live_uq",
-          "columns": [
-            {
-              "expression": "project_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "path",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last",
-              "opclass": "text_pattern_ops"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"location_nodes\".\"deleted_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "location_nodes_children_idx": {
-          "name": "location_nodes_children_idx",
-          "columns": [
-            {
-              "expression": "project_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "parent_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "sort_order",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "code",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "location_nodes_tenant_id_tenants_id_fk": {
-          "name": "location_nodes_tenant_id_tenants_id_fk",
-          "tableFrom": "location_nodes",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "location_nodes_project_fk": {
-          "name": "location_nodes_project_fk",
-          "tableFrom": "location_nodes",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "tenant_id",
-            "project_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "location_nodes_parent_same_project_fk": {
-          "name": "location_nodes_parent_same_project_fk",
-          "tableFrom": "location_nodes",
-          "tableTo": "location_nodes",
-          "columnsFrom": [
-            "tenant_id",
-            "project_id",
-            "parent_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "project_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "location_nodes_tenant_project_id_uq": {
-          "name": "location_nodes_tenant_project_id_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "project_id",
-            "id"
-          ]
-        }
-      },
-      "policies": {
-        "tenant_isolation": {
-          "name": "tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"location_nodes\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid",
-          "withCheck": "\"location_nodes\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "location_nodes_type_valid": {
-          "name": "location_nodes_type_valid",
-          "value": "\"location_nodes\".\"node_type\" in ('plot', 'zone', 'building', 'floor', 'unit')"
-        },
-        "location_nodes_root_type_valid": {
-          "name": "location_nodes_root_type_valid",
-          "value": "\"location_nodes\".\"parent_id\" is not null or \"location_nodes\".\"node_type\" in ('plot', 'zone', 'building')"
-        },
-        "location_nodes_code_valid": {
-          "name": "location_nodes_code_valid",
-          "value": "\"location_nodes\".\"code\" ~ '^[A-Z0-9][A-Z0-9.-]{0,31}$'"
-        },
-        "location_nodes_path_valid": {
-          "name": "location_nodes_path_valid",
-          "value": "\"location_nodes\".\"path\" ~ '^(/[A-Z0-9][A-Z0-9.-]{0,31}){1,32}$'"
-        },
-        "location_nodes_path_ends_with_code": {
-          "name": "location_nodes_path_ends_with_code",
-          "value": "right(\"location_nodes\".\"path\", length(\"location_nodes\".\"code\") + 1) = '/' || \"location_nodes\".\"code\""
-        },
-        "location_nodes_depth_matches_parent": {
-          "name": "location_nodes_depth_matches_parent",
-          "value": "(\"location_nodes\".\"parent_id\" is null) = (\"location_nodes\".\"depth\" = 0)"
-        },
-        "location_nodes_not_own_parent": {
-          "name": "location_nodes_not_own_parent",
-          "value": "\"location_nodes\".\"parent_id\" is distinct from \"location_nodes\".\"id\""
-        },
-        "location_nodes_name_not_blank": {
-          "name": "location_nodes_name_not_blank",
-          "value": "length(btrim(\"location_nodes\".\"name_en\")) > 0 and length(\"location_nodes\".\"name_en\") <= 200"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.wbs_nodes": {
-      "name": "wbs_nodes",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "project_id": {
-          "name": "project_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "parent_id": {
-          "name": "parent_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "node_type": {
-          "name": "node_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "code": {
-          "name": "code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name_en": {
-          "name": "name_en",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name_ar": {
-          "name": "name_ar",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sort_order": {
-          "name": "sort_order",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "path": {
-          "name": "path",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "depth": {
-          "name": "depth",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "deleted_at": {
-          "name": "deleted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cost_code_id": {
-          "name": "cost_code_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "wbs_nodes_project_path_live_uq": {
-          "name": "wbs_nodes_project_path_live_uq",
-          "columns": [
-            {
-              "expression": "project_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "path",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last",
-              "opclass": "text_pattern_ops"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"wbs_nodes\".\"deleted_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "wbs_nodes_project_root_live_uq": {
-          "name": "wbs_nodes_project_root_live_uq",
-          "columns": [
-            {
-              "expression": "project_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"wbs_nodes\".\"parent_id\" is null and \"wbs_nodes\".\"deleted_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "wbs_nodes_children_idx": {
-          "name": "wbs_nodes_children_idx",
-          "columns": [
-            {
-              "expression": "project_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "parent_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "sort_order",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "code",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "wbs_nodes_tenant_id_tenants_id_fk": {
-          "name": "wbs_nodes_tenant_id_tenants_id_fk",
-          "tableFrom": "wbs_nodes",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "wbs_nodes_project_fk": {
-          "name": "wbs_nodes_project_fk",
-          "tableFrom": "wbs_nodes",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "tenant_id",
-            "project_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "wbs_nodes_parent_same_project_fk": {
-          "name": "wbs_nodes_parent_same_project_fk",
-          "tableFrom": "wbs_nodes",
-          "tableTo": "wbs_nodes",
-          "columnsFrom": [
-            "tenant_id",
-            "project_id",
-            "parent_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "project_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "wbs_nodes_tenant_project_id_uq": {
-          "name": "wbs_nodes_tenant_project_id_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "project_id",
-            "id"
-          ]
-        }
-      },
-      "policies": {
-        "tenant_isolation": {
-          "name": "tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"wbs_nodes\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid",
-          "withCheck": "\"wbs_nodes\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "wbs_nodes_type_valid": {
-          "name": "wbs_nodes_type_valid",
-          "value": "\"wbs_nodes\".\"node_type\" in ('project', 'package', 'activity')"
-        },
-        "wbs_nodes_root_is_project": {
-          "name": "wbs_nodes_root_is_project",
-          "value": "(\"wbs_nodes\".\"parent_id\" is null) = (\"wbs_nodes\".\"node_type\" = 'project')"
-        },
-        "wbs_nodes_code_valid": {
-          "name": "wbs_nodes_code_valid",
-          "value": "\"wbs_nodes\".\"code\" ~ '^[A-Z0-9][A-Z0-9.-]{0,31}$'"
-        },
-        "wbs_nodes_path_valid": {
-          "name": "wbs_nodes_path_valid",
-          "value": "\"wbs_nodes\".\"path\" ~ '^(/[A-Z0-9][A-Z0-9.-]{0,31}){1,32}$'"
-        },
-        "wbs_nodes_path_ends_with_code": {
-          "name": "wbs_nodes_path_ends_with_code",
-          "value": "right(\"wbs_nodes\".\"path\", length(\"wbs_nodes\".\"code\") + 1) = '/' || \"wbs_nodes\".\"code\""
-        },
-        "wbs_nodes_depth_matches_parent": {
-          "name": "wbs_nodes_depth_matches_parent",
-          "value": "(\"wbs_nodes\".\"parent_id\" is null) = (\"wbs_nodes\".\"depth\" = 0)"
-        },
-        "wbs_nodes_not_own_parent": {
-          "name": "wbs_nodes_not_own_parent",
-          "value": "\"wbs_nodes\".\"parent_id\" is distinct from \"wbs_nodes\".\"id\""
-        },
-        "wbs_nodes_name_not_blank": {
-          "name": "wbs_nodes_name_not_blank",
-          "value": "length(btrim(\"wbs_nodes\".\"name_en\")) > 0 and length(\"wbs_nodes\".\"name_en\") <= 200"
-        }
-      },
-      "isRLSEnabled": true
-    },
     "public.audit_event": {
       "name": "audit_event",
       "schema": "",
@@ -892,6 +330,306 @@
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
+    },
+    "public.location_nodes": {
+      "name": "location_nodes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "node_type": {
+          "name": "node_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name_en": {
+          "name": "name_en",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name_ar": {
+          "name": "name_ar",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "path": {
+          "name": "path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "depth": {
+          "name": "depth",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "location_nodes_project_path_live_uq": {
+          "name": "location_nodes_project_path_live_uq",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "path",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last",
+              "opclass": "text_pattern_ops"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"location_nodes\".\"deleted_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "location_nodes_children_idx": {
+          "name": "location_nodes_children_idx",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "parent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sort_order",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "location_nodes_tenant_id_tenants_id_fk": {
+          "name": "location_nodes_tenant_id_tenants_id_fk",
+          "tableFrom": "location_nodes",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "location_nodes_created_by_fk": {
+          "name": "location_nodes_created_by_fk",
+          "tableFrom": "location_nodes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "tenant_id",
+            "created_by"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "location_nodes_updated_by_fk": {
+          "name": "location_nodes_updated_by_fk",
+          "tableFrom": "location_nodes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "tenant_id",
+            "updated_by"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "location_nodes_project_fk": {
+          "name": "location_nodes_project_fk",
+          "tableFrom": "location_nodes",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "tenant_id",
+            "project_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "location_nodes_parent_same_project_fk": {
+          "name": "location_nodes_parent_same_project_fk",
+          "tableFrom": "location_nodes",
+          "tableTo": "location_nodes",
+          "columnsFrom": [
+            "tenant_id",
+            "project_id",
+            "parent_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "project_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "location_nodes_tenant_project_id_uq": {
+          "name": "location_nodes_tenant_project_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "project_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {
+        "tenant_isolation": {
+          "name": "tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"location_nodes\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid",
+          "withCheck": "\"location_nodes\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "location_nodes_type_valid": {
+          "name": "location_nodes_type_valid",
+          "value": "\"location_nodes\".\"node_type\" in ('plot', 'zone', 'building', 'floor', 'unit')"
+        },
+        "location_nodes_root_type_valid": {
+          "name": "location_nodes_root_type_valid",
+          "value": "\"location_nodes\".\"parent_id\" is not null or \"location_nodes\".\"node_type\" in ('plot', 'zone', 'building')"
+        },
+        "location_nodes_code_valid": {
+          "name": "location_nodes_code_valid",
+          "value": "\"location_nodes\".\"code\" ~ '^[A-Z0-9][A-Z0-9.-]{0,31}$'"
+        },
+        "location_nodes_path_valid": {
+          "name": "location_nodes_path_valid",
+          "value": "\"location_nodes\".\"path\" ~ '^(/[A-Z0-9][A-Z0-9.-]{0,31}){1,32}$'"
+        },
+        "location_nodes_path_ends_with_code": {
+          "name": "location_nodes_path_ends_with_code",
+          "value": "right(\"location_nodes\".\"path\", length(\"location_nodes\".\"code\") + 1) = '/' || \"location_nodes\".\"code\""
+        },
+        "location_nodes_depth_matches_parent": {
+          "name": "location_nodes_depth_matches_parent",
+          "value": "(\"location_nodes\".\"parent_id\" is null) = (\"location_nodes\".\"depth\" = 0)"
+        },
+        "location_nodes_not_own_parent": {
+          "name": "location_nodes_not_own_parent",
+          "value": "\"location_nodes\".\"parent_id\" is distinct from \"location_nodes\".\"id\""
+        },
+        "location_nodes_name_not_blank": {
+          "name": "location_nodes_name_not_blank",
+          "value": "length(btrim(\"location_nodes\".\"name_en\")) > 0 and length(\"location_nodes\".\"name_en\") <= 200"
+        }
+      },
+      "isRLSEnabled": true
     },
     "public.memberships": {
       "name": "memberships",
@@ -2694,6 +2432,328 @@
         "users_version_positive": {
           "name": "users_version_positive",
           "value": "\"users\".\"version\" >= 1"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.wbs_nodes": {
+      "name": "wbs_nodes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "node_type": {
+          "name": "node_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name_en": {
+          "name": "name_en",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name_ar": {
+          "name": "name_ar",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "path": {
+          "name": "path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "depth": {
+          "name": "depth",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cost_code_id": {
+          "name": "cost_code_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "wbs_nodes_project_path_live_uq": {
+          "name": "wbs_nodes_project_path_live_uq",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "path",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last",
+              "opclass": "text_pattern_ops"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"wbs_nodes\".\"deleted_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "wbs_nodes_project_root_live_uq": {
+          "name": "wbs_nodes_project_root_live_uq",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"wbs_nodes\".\"parent_id\" is null and \"wbs_nodes\".\"deleted_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "wbs_nodes_children_idx": {
+          "name": "wbs_nodes_children_idx",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "parent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sort_order",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "wbs_nodes_tenant_id_tenants_id_fk": {
+          "name": "wbs_nodes_tenant_id_tenants_id_fk",
+          "tableFrom": "wbs_nodes",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "wbs_nodes_project_fk": {
+          "name": "wbs_nodes_project_fk",
+          "tableFrom": "wbs_nodes",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "tenant_id",
+            "project_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "wbs_nodes_created_by_fk": {
+          "name": "wbs_nodes_created_by_fk",
+          "tableFrom": "wbs_nodes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "tenant_id",
+            "created_by"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "wbs_nodes_updated_by_fk": {
+          "name": "wbs_nodes_updated_by_fk",
+          "tableFrom": "wbs_nodes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "tenant_id",
+            "updated_by"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "wbs_nodes_parent_same_project_fk": {
+          "name": "wbs_nodes_parent_same_project_fk",
+          "tableFrom": "wbs_nodes",
+          "tableTo": "wbs_nodes",
+          "columnsFrom": [
+            "tenant_id",
+            "project_id",
+            "parent_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "project_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "wbs_nodes_tenant_project_id_uq": {
+          "name": "wbs_nodes_tenant_project_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "project_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {
+        "tenant_isolation": {
+          "name": "tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"wbs_nodes\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid",
+          "withCheck": "\"wbs_nodes\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "wbs_nodes_type_valid": {
+          "name": "wbs_nodes_type_valid",
+          "value": "\"wbs_nodes\".\"node_type\" in ('project', 'package', 'activity')"
+        },
+        "wbs_nodes_root_is_project": {
+          "name": "wbs_nodes_root_is_project",
+          "value": "(\"wbs_nodes\".\"parent_id\" is null) = (\"wbs_nodes\".\"node_type\" = 'project')"
+        },
+        "wbs_nodes_code_valid": {
+          "name": "wbs_nodes_code_valid",
+          "value": "\"wbs_nodes\".\"code\" ~ '^[A-Z0-9][A-Z0-9.-]{0,31}$'"
+        },
+        "wbs_nodes_path_valid": {
+          "name": "wbs_nodes_path_valid",
+          "value": "\"wbs_nodes\".\"path\" ~ '^(/[A-Z0-9][A-Z0-9.-]{0,31}){1,32}$'"
+        },
+        "wbs_nodes_path_ends_with_code": {
+          "name": "wbs_nodes_path_ends_with_code",
+          "value": "right(\"wbs_nodes\".\"path\", length(\"wbs_nodes\".\"code\") + 1) = '/' || \"wbs_nodes\".\"code\""
+        },
+        "wbs_nodes_depth_matches_parent": {
+          "name": "wbs_nodes_depth_matches_parent",
+          "value": "(\"wbs_nodes\".\"parent_id\" is null) = (\"wbs_nodes\".\"depth\" = 0)"
+        },
+        "wbs_nodes_not_own_parent": {
+          "name": "wbs_nodes_not_own_parent",
+          "value": "\"wbs_nodes\".\"parent_id\" is distinct from \"wbs_nodes\".\"id\""
+        },
+        "wbs_nodes_name_not_blank": {
+          "name": "wbs_nodes_name_not_blank",
+          "value": "length(btrim(\"wbs_nodes\".\"name_en\")) > 0 and length(\"wbs_nodes\".\"name_en\") <= 200"
         }
       },
       "isRLSEnabled": true

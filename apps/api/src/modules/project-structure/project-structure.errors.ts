@@ -45,7 +45,7 @@ export const REASON_PROBLEMS: Readonly<
   },
   [STRUCTURE_ERROR_REASONS.nodeNotFound]: { code: PROBLEM_CODES.notFound, status: HTTP_NOT_FOUND },
   [STRUCTURE_ERROR_REASONS.referenceInvalid]: {
-    code: PROBLEM_CODES.validationFailed,
+    code: PROBLEM_CODES.referenceInvalid,
     status: HTTP_UNPROCESSABLE,
   },
   [STRUCTURE_ERROR_REASONS.nestingNotAllowed]: {

@@ -49,6 +49,10 @@ describe('subtree queries use the path index', () => {
       `insert into projects (id, tenant_id, name) values ($1, $3, 'A / Big'), ($2, $3, 'A / Other')`,
       [PROJECT_BIG, PROJECT_OTHER, TENANT_A],
     );
+    await adminExec(`insert into users (id, tenant_id, display_name) values ($1, $2, 'Actor')`, [
+      ACTOR,
+      TENANT_A,
+    ]);
     database = postgres.createAppDatabase(1);
     locations = new TreeService('location', database, new TreeRepository('location'), quietLogger);
     // Plot P > 40 zones Z1..Z40 > 25 buildings B1..B25 > 20 floors L1..L20 (about 20k rows).
