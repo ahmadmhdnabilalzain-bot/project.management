@@ -6,7 +6,9 @@ code jobs (lint, typecheck, test, build, CodeQL) are skipped for those. The
 decision must FAIL CLOSED: anything uncertain runs everything.
 
 Outputs (written to $GITHUB_OUTPUT as `name=true|false`, and printed):
-  code    true unless every changed file is a document (under docs/ or *.md)
+  code    true unless every changed file is a document: any *.md, or an inert asset
+          (.txt, .svg, .png, .pdf and similar) under docs/. YAML and JSON under docs/
+          count as code, because prettier checks them
   docker  true if anything under infra/docker/ or .github/workflows/ changed
   deps    true if a package.json, pnpm-lock.yaml or pnpm-workspace.yaml changed
   helm    true if the Helm chart, its checks, the Makefile or a workflow changed
@@ -47,8 +49,17 @@ class ChangesError(Exception):
     """The set of changed files could not be determined."""
 
 
+# Under docs/, only these file types are inert: no formatter, linter or test reads them.
+# Anything else there (for example the YAML and JSON of docs/design/demo-seed/, which
+# prettier's `format:check` reads) counts as code, so an unknown file type runs everything.
+DOC_ASSET_SUFFIXES = (".txt", ".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf", ".csv")
+
+
 def is_document(path: str) -> bool:
-    return path.startswith("docs/") or path.endswith(".md")
+    """True only for markdown anywhere, or an inert asset under docs/. Unknown types are code."""
+    if path.endswith(".md"):
+        return True
+    return path.startswith("docs/") and path.lower().endswith(DOC_ASSET_SUFFIXES)
 
 
 def is_deps_file(path: str) -> bool:
