@@ -63,7 +63,7 @@ companies:
     appointed_by: 'dev-cedar-plateau'
   - id: 'mepc-cobalt-grove'
     name: 'Cobalt Grove Engineering Consultants'
-    party_type: 'lead_consultant'
+    party_type: 'mep_consultant'
     specialism: 'mep'
     access_mode: 'user'
     appointed_by: 'dev-cedar-plateau'

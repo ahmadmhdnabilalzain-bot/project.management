@@ -1975,6 +1975,7 @@
         "cost_consultant",
         "escrow_bank",
         "lead_consultant",
+        "mep_consultant",
         "design_subconsultant",
         "supervision_consultant",
         "enabling_contractor",

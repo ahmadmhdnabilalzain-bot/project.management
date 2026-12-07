@@ -528,7 +528,7 @@ class ReferenceProjectTests(unittest.TestCase):
         self.assertEqual(cds.REFERENCE_SYSTEMS | {"ceilings"}, systems)
 
     def test_a_missing_mep_consultant_is_refused(self) -> None:
-        found = run(lambda d: by_id(d, "companies", "mepc-cobalt-grove").update(specialism="structural"))
+        found = run(lambda d: by_id(d, "companies", "mepc-cobalt-grove").update(party_type="design_subconsultant"))
         self.assertTrue(has(found, "PARTY", "MEP consultant"))
 
     def test_the_owner_appoints_the_mep_consultant_directly(self) -> None:

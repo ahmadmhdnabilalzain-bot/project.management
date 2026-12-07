@@ -73,6 +73,7 @@ PARTY_CATALOGUE: dict[str, tuple[str, str, str, str]] = {
     "cost_consultant": ("developer", "ownership", "user", "R1"),
     "escrow_bank": ("financier", "ownership", "record", "R1"),
     "lead_consultant": ("consultant", "consultancy", "user", "R1"),
+    "mep_consultant": ("consultant", "consultancy", "user", "R1"),
     "design_subconsultant": ("consultant", "consultancy", "user", "R1"),
     "supervision_consultant": ("consultant", "consultancy", "user", "R1"),
     "enabling_contractor": ("contractor", "execution", "user", "R2"),
@@ -94,7 +95,7 @@ R1_TYPES = {t for t, meta in PARTY_CATALOGUE.items() if meta[3] == "R1"}
 # yet (the PMC, cost consultant and design-engineer templates). Tenant admin and
 # read-only auditor are deliberately absent: a demo persona never gets an
 # administrator role (no step-up exists in the demo).
-_CONSULTANT = ("lead_consultant", "design_subconsultant", "supervision_consultant")
+_CONSULTANT = ("lead_consultant", "mep_consultant", "design_subconsultant", "supervision_consultant")
 _SUBS = ("nominated_subcontractor", "domestic_subcontractor")
 ROLE_TYPES: dict[str, tuple[str, ...]] = {
     "project_director": ("developer", "pmc"),
@@ -118,7 +119,7 @@ ROLE_TYPES: dict[str, tuple[str, ...]] = {
     "subcontractor_foreman": _SUBS,
     "cost_consultant_lead": ("cost_consultant",),  # proposed
     "cost_consultant_qs": ("cost_consultant",),  # proposed
-    "design_engineer": ("design_subconsultant", "lead_consultant"),  # proposed
+    "design_engineer": ("design_subconsultant", "lead_consultant", "mep_consultant"),  # proposed
 }
 
 PERSONAS_PER_USER_COMPANY = (2, 4)
@@ -163,7 +164,7 @@ HOST_CLASSES = {"developer", "consultant"}  # L-043: the host is the project own
 
 # The reference G+10 project (owner instruction L-045) must have a subcontractor for each of these systems.
 REFERENCE_SYSTEMS = {"fire", "cctv_security", "hvac", "plumbing", "electrical_boards", "lifts", "facade", "waterproofing"}
-CONSULTANT_TYPES = {"lead_consultant", "design_subconsultant", "supervision_consultant"}
+CONSULTANT_TYPES = {"lead_consultant", "mep_consultant", "design_subconsultant", "supervision_consultant"}
 SUBCONTRACTOR_TYPES = {"nominated_subcontractor", "domestic_subcontractor"}
 CONTRACTOR_TYPES = {"main_contractor", *SUBCONTRACTOR_TYPES}
 
@@ -949,9 +950,9 @@ def check_reference_set(doc: dict) -> list[Finding]:
 
     if not any(c["party_type"] == "lead_consultant" for c in companies):
         out.append(Finding("PARTY", "$.companies", "the reference project needs a main consultant"))
-    mep_consultants = [c for c in companies if c["party_type"] == "lead_consultant" and c.get("specialism") == "mep"]
+    mep_consultants = [c for c in companies if c["party_type"] == "mep_consultant"]
     if not mep_consultants:
-        out.append(Finding("PARTY", "$.companies", "the reference project needs an MEP consultant (a lead consultant with specialism mep)"))
+        out.append(Finding("PARTY", "$.companies", "the reference project needs an MEP consultant (party type mep_consultant)"))
     for company in mep_consultants:
         if by_id.get(company.get("appointed_by", ""), {}).get("party_type") != "developer":
             out.append(Finding("PARTY", "$.companies", f"the owner appoints the MEP consultant directly (L-045): {company['id']}"))
