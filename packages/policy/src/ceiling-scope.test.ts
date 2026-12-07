@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { decide } from './decide.js';
 import { assignment, principal, resource } from './fixtures.js';
 import {
+  BASELINE_PERMISSIONS,
   PARTY_CEILING_RESOURCES,
   PARTY_CEILINGS,
   PERMISSION_SCOPES,
@@ -114,23 +115,26 @@ describe('parent write rule helper (spec 01 3.3.1)', () => {
 });
 
 describe('role grants against party ceilings (data consistency)', () => {
-  it('lists single-party role grants above their own ceiling', () => {
+  it('has no default-role grant above the ceiling of a party the role lists', () => {
+    // The 3.3.1 baseline counts as inside every ceiling. Mirrors the generator's hard rule;
+    // there is deliberately no allow-list of known violations.
+    const baseline = new Set<string>(BASELINE_PERMISSIONS);
     const violations = ROLE_IDS.flatMap((id) => {
       const { parties, permissions } = ROLE_GRANTS[id];
-      const [only] = parties;
-      if (parties.length !== 1 || only === undefined || !(only in PARTY_CEILINGS)) return [];
-      const ceiling = PARTY_CEILINGS[only as keyof typeof PARTY_CEILINGS] as readonly string[];
-      return permissions
-        .filter(
-          (p) => PARTY_CEILING_RESOURCES.includes(p.split(':')[0] ?? '') && !ceiling.includes(p),
-        )
-        .map((p) => `${id}: ${p}`);
+      return parties
+        .filter((party): party is keyof typeof PARTY_CEILINGS => party in PARTY_CEILINGS)
+        .flatMap((party) => {
+          const ceiling = PARTY_CEILINGS[party] as readonly string[];
+          return permissions
+            .filter(
+              (p) =>
+                PARTY_CEILING_RESOURCES.includes(p.split(':')[0] ?? '') &&
+                !ceiling.includes(p) &&
+                !baseline.has(p),
+            )
+            .map((p) => `${id} (${party}): ${p}`);
+        });
     });
-    // Spec 01 finding, not a policy bug: many role grants (for example the baseline
-    // dashboard:view) sit above their party ceiling, so decide() denies them. The spec
-    // needs a ruling; this only guards that the data stays well formed.
-    violations.forEach((v) => {
-      expect(v).toContain(': ');
-    });
+    expect(violations).toEqual([]);
   });
 });

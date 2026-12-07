@@ -92,6 +92,7 @@ class Role:
     parties: list[str]
     abac: list[str]
     permissions: set[str] = field(default_factory=set)
+    sources: dict[str, str] = field(default_factory=dict)  # permission -> spec section
     same_as: str | None = None
     abbreviation: str | None = None
 
@@ -265,10 +266,10 @@ def parse_roles(lines: list[str]) -> list[Role]:
     roles: list[Role] = []
     seen: dict[str, int] = {}
     blocks = [
-        (SITE_HEADING, ("#### 3.4.3",), 4),
-        (MODULE_ROLES_HEADING, ("#### 3.4.4",), 5),
+        (SITE_HEADING, ("#### 3.4.3",), 4, "3.4.2"),
+        (MODULE_ROLES_HEADING, ("#### 3.4.4",), 5, "3.4.3"),
     ]
-    for heading, end, width in blocks:
+    for heading, end, width, source in blocks:
         block = section(lines, heading, end)
         for number, cells in table_rows(block):
             if cells[0] == "Role":
@@ -296,6 +297,7 @@ def parse_roles(lines: list[str]) -> list[Role]:
                 role.same_as = same.group(1)
             for match in PERMISSION_RE.finditer(explicit_cell):
                 role.permissions.add(match.group(1))
+                role.sources.setdefault(match.group(1), source)
             roles.append(role)
     if not roles:
         raise SpecError("no roles found in 3.4.2 and 3.4.3")
@@ -332,6 +334,7 @@ def apply_additions(lines: list[str], roles: list[Role]) -> None:
                 if qualifier and role.abbreviation != qualifier:
                     continue
                 role.permissions.add(token)
+                role.sources.setdefault(token, "3.4.4")
 
 
 def parse_roles_site_only(lines: list[str]) -> list[Role]:
@@ -357,6 +360,8 @@ def resolve_aliases(roles: list[Role]) -> None:
         if source.same_as is not None:
             raise SpecError(f"role {role.name!r} aliases another alias")
         role.permissions |= source.permissions
+        for permission, origin in source.sources.items():
+            role.sources.setdefault(permission, f"{origin} (same as {source.name})")
 
 
 PRINT_WIDTH = 100  # packages/config/prettier: keep generated files Prettier-stable
@@ -446,6 +451,26 @@ def render_roles(roles: list[Role], baseline: list[str], catalogue: set[str]) ->
     return "".join(out)
 
 
+def ceiling_violations(
+    roles: list[Role], ceilings: dict[str, list[str]], covered: list[str]
+) -> list[tuple[str, str, str, str]]:
+    """(role, party, permission, source) for each explicit grant above a listed party's ceiling.
+
+    Only the four party types have a ceiling, and only resources with a 3.4.1 row are
+    constrained. Sorted by party, then resource, then permission.
+    """
+    found: list[tuple[str, str, str, str]] = []
+    for role in roles:
+        for party in role.parties:
+            if party not in ceilings:
+                continue
+            allowed = set(ceilings[party])
+            for permission in sorted(role.permissions):
+                if permission.split(":")[0] in covered and permission not in allowed:
+                    found.append((role.name, party, permission, role.sources.get(permission, "?")))
+    return sorted(found, key=lambda v: (v[1], v[2].split(":")[0], v[2], v[0]))
+
+
 def generate(root: Path) -> dict[str, str]:
     """Return {relative output path: content}. Raises SpecError when the spec cannot be read."""
     spec = root / cpc.MODULES_DIR / cpc.CATALOGUE_FILE
@@ -472,9 +497,22 @@ def generate(root: Path) -> dict[str, str]:
             raise SpecError(
                 f"party template {party} grants permissions not in the catalogue: {', '.join(bad)}"
             )
+    ceilings = {
+        party: list(dict.fromkeys([*actions, *baseline])) for party, actions in ceilings.items()
+    }
     roles = parse_roles(lines)
     apply_additions(lines, roles)
     resolve_aliases(roles)
+    violations = ceiling_violations(roles, ceilings, covered)
+    if violations:
+        listing = "\n".join(
+            f"  {role} ({party}): {permission}  [spec 01 {source}]"
+            for role, party, permission, source in violations
+        )
+        raise SpecError(
+            f"{len(violations)} default-role grant(s) exceed the party ceiling in 3.4.1 "
+            "(the 3.3.1 baseline counts as inside every ceiling). Fix the spec:\n" + listing
+        )
     return {
         str(OUT_DIR / CATALOGUE_OUT): render_catalogue(pairs, baseline, ceilings, covered, marks),
         str(OUT_DIR / ROLES_OUT): render_roles(roles, baseline, catalogue),

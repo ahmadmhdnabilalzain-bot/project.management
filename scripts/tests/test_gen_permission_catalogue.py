@@ -35,7 +35,7 @@ Every project role below also holds this baseline.
 
 | Resource | Developer | Consultant | Contractor | Subcontractor | Default ABAC |
 | --- | --- | --- | --- | --- | --- |
-| `rfi` | view | view, respond | view, create | none | A1, A2 |
+| `rfi` | view | view, respond | view, create, respond | view, create, respond | A1, A2 |
 
 #### 3.4.2 Site-role templates
 
@@ -191,13 +191,47 @@ class ScopeAndCeilingTests(unittest.TestCase):
 
     def test_ceiling_resources_list_every_row_even_when_all_parties_get_none(self) -> None:
         spec = SPEC.replace(
-            "| `rfi` | view | view, respond | view, create | none | A1, A2 |",
-            "| `rfi` | view | view, respond | view, create | none | A1, A2 |\n"
-            "| `noc` | none | none | none | none | A1 |",
+            "| `rfi` | view | view, respond | view, create, respond | view, create, respond | A1, A2 |",
+            "| `rfi` | view | view, respond | view, create, respond | view, create, respond | A1, A2 |\n"
+            "| `search` | none | none | none | none | A1 |",
         )
         out = self.render(spec)
         self.assertIn("PARTY_CEILING_RESOURCES", out)
-        self.assertIn("'noc'", out.split("PARTY_CEILING_RESOURCES")[1])
+        self.assertIn("'search'", out.split("PARTY_CEILING_RESOURCES")[1])
+
+
+class CeilingRuleTests(unittest.TestCase):
+    def test_a_grant_above_the_party_ceiling_is_a_hard_error_listing_it(self) -> None:
+        spec = SPEC.replace(
+            "| Project manager (PM) | Contractor | `rfi:create` |",
+            "| Project manager (PM) | Contractor | `rfi:create`, `rfi:view`, `rfi:respond` |",
+        ).replace("view, create, respond | view, create, respond |", "view, create | view, create |")
+        with self.assertRaises(gen.SpecError) as raised:
+            gen.generate(make_tree(spec))
+        self.assertIn("rfi:respond", str(raised.exception))
+        self.assertIn("3.4.2", str(raised.exception))
+
+    def test_main_exits_2_on_ceiling_violations_and_writes_nothing(self) -> None:
+        spec = SPEC.replace("view, create, respond | view, create, respond |", "view, create | view, create |")
+        root = make_tree(spec)
+        code, _, err = run_main([str(root)])
+        self.assertEqual(code, 2)
+        self.assertIn("exceed the party ceiling", err)
+        self.assertFalse((root / gen.OUT_DIR).exists())
+
+    def test_baseline_permissions_count_as_inside_every_ceiling(self) -> None:
+        # `search:query` is baseline; give `search` a 3.4.1 row that lists no party for it.
+        spec = SPEC.replace(
+            "| `rfi` | view | view, respond |",
+            "| `search` | none | none | none | none | A1 |\n| `rfi` | view | view, respond |",
+        ).replace("| Project manager (PM) | Contractor | `rfi:create` |", "| Project manager (PM) | Contractor | `rfi:create`, `search:query` |")
+        out = gen.generate(make_tree(spec))
+        catalogue = out[str(gen.OUT_DIR / gen.CATALOGUE_OUT)]
+        self.assertIn("'search:query'", catalogue.split("PARTY_CEILINGS")[1])
+
+    def test_only_listed_four_party_types_are_constrained(self) -> None:
+        # Tenant admin (host tenant) holds rfi:view and Platform administrator rfi:view: no ceiling.
+        gen.generate(make_tree(SPEC))
 
 
 class MainTests(unittest.TestCase):
