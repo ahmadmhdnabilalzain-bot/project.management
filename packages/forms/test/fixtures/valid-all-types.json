@@ -1,0 +1,202 @@
+{
+  "schema": 1,
+  "key": "hse.site_inspection",
+  "title": { "en": "Site inspection", "ar": "فحص الموقع" },
+  "kind": "inspection",
+  "bind": { "mode": "standalone", "workflowTemplateKey": "01.form_submission" },
+  "audience": { "parties": ["contractor", "owner"] },
+  "facts": ["risk_level", "inspected_on", "hazards_ok"],
+  "sections": [
+    {
+      "key": "overview",
+      "title": { "en": "Overview", "ar": "نظرة عامة" },
+      "visibleWhen": "true",
+      "fields": [
+        {
+          "key": "intro",
+          "type": "info",
+          "label": { "en": "Walk the whole site", "ar": "تفقد الموقع بالكامل" },
+          "help": { "en": "Take photos of each issue.", "ar": "صوّر كل ملاحظة." }
+        },
+        {
+          "key": "site_notes",
+          "type": "text",
+          "label": { "en": "Notes", "ar": "ملاحظات" },
+          "multiline": true,
+          "maxLength": 2000,
+          "format": "plain",
+          "searchable": true,
+          "sensitivity": "S0"
+        },
+        {
+          "key": "permit_ref",
+          "type": "text",
+          "label": { "en": "Permit reference", "ar": "مرجع التصريح" },
+          "format": "identifier",
+          "required": false
+        },
+        {
+          "key": "inspected_on",
+          "type": "date",
+          "label": { "en": "Inspection date", "ar": "تاريخ الفحص" },
+          "min": "2026-01-01",
+          "max": "2030-12-31",
+          "notFuture": true,
+          "fact": true,
+          "required": true
+        },
+        {
+          "key": "started_at",
+          "type": "datetime",
+          "label": { "en": "Started at", "ar": "وقت البدء" },
+          "min": "2026-01-01T00:00:00.000Z",
+          "max": "2030-12-31T23:59:59.999Z",
+          "notFuture": true
+        },
+        {
+          "key": "risk_level",
+          "type": "choice",
+          "label": { "en": "Risk level", "ar": "مستوى الخطر" },
+          "options": [
+            { "key": "low", "label": { "en": "Low", "ar": "منخفض" } },
+            { "key": "medium", "label": { "en": "Medium", "ar": "متوسط" } },
+            { "key": "high", "label": { "en": "High", "ar": "مرتفع" } },
+            { "key": "legacy", "label": { "en": "Legacy", "ar": "قديم" }, "retired": true }
+          ],
+          "required": true,
+          "fact": true
+        },
+        {
+          "key": "hazard_types",
+          "type": "choice",
+          "label": { "en": "Hazard types", "ar": "أنواع المخاطر" },
+          "options": [
+            { "key": "height", "label": { "en": "Height", "ar": "ارتفاع" } },
+            { "key": "electrical", "label": { "en": "Electrical", "ar": "كهرباء" } },
+            { "key": "excavation", "label": { "en": "Excavation", "ar": "حفريات" } }
+          ],
+          "multiple": true,
+          "minSelected": 0,
+          "maxSelected": 3,
+          "visibleWhen": "risk_level in ['medium', 'high']"
+        },
+        {
+          "key": "hazards_ok",
+          "type": "check",
+          "label": { "en": "Hazards controlled", "ar": "المخاطر تحت السيطرة" },
+          "allowNa": true,
+          "naRequiresReason": true,
+          "passValue": "yes",
+          "note": "required_on_fail",
+          "photos": { "max": 3 },
+          "fact": true
+        },
+        {
+          "key": "evidence",
+          "type": "attachment",
+          "label": { "en": "Evidence", "ar": "الأدلة" },
+          "accept": "image",
+          "min": 0,
+          "max": 5,
+          "requireGeotag": true,
+          "requiredWhen": "hazards_ok == 'no'"
+        },
+        {
+          "key": "wind_speed",
+          "type": "number",
+          "label": { "en": "Wind speed", "ar": "سرعة الرياح" },
+          "unit": "m",
+          "scale": 2,
+          "min": "0",
+          "max": "120.5"
+        },
+        {
+          "key": "area",
+          "type": "location",
+          "label": { "en": "Area", "ar": "المنطقة" },
+          "minDepth": 2,
+          "allowPin": true,
+          "primaryLocation": true,
+          "required": true
+        }
+      ]
+    },
+    {
+      "key": "items",
+      "title": { "en": "Open items", "ar": "البنود المفتوحة" },
+      "repeat": { "min": 0, "max": 100, "rowLabelField": "item_ref" },
+      "fields": [
+        {
+          "key": "item_ref",
+          "type": "text",
+          "label": { "en": "Item", "ar": "البند" },
+          "required": true
+        },
+        {
+          "key": "item_state",
+          "type": "choice",
+          "label": { "en": "State", "ar": "الحالة" },
+          "options": [
+            { "key": "open", "label": { "en": "Open", "ar": "مفتوح" } },
+            { "key": "closed", "label": { "en": "Closed", "ar": "مغلق" } }
+          ]
+        },
+        {
+          "key": "item_due",
+          "type": "date",
+          "label": { "en": "Due", "ar": "الاستحقاق" },
+          "visibleWhen": "item_state == 'open'"
+        }
+      ]
+    },
+    {
+      "key": "summary",
+      "title": { "en": "Summary", "ar": "الملخص" },
+      "fields": [
+        {
+          "key": "open_items",
+          "type": "computed",
+          "result": "number",
+          "scale": 0,
+          "expr": "count_where(items.item_state, 'open')",
+          "label": { "en": "Open items", "ar": "البنود المفتوحة" }
+        },
+        {
+          "key": "longest_overdue_days",
+          "type": "computed",
+          "result": "number",
+          "expr": "max(0, date_diff_days(inspected_on, '2026-01-01'))",
+          "label": { "en": "Days since January", "ar": "أيام منذ يناير" }
+        },
+        {
+          "key": "is_clean",
+          "type": "computed",
+          "result": "boolean",
+          "expr": "open_items == 0 and hazards_ok == 'yes'",
+          "label": { "en": "Clean", "ar": "نظيف" }
+        },
+        {
+          "key": "headline",
+          "type": "computed",
+          "result": "text",
+          "expr": "if(is_clean, 'Clean', 'Needs follow-up')",
+          "label": { "en": "Headline", "ar": "العنوان" }
+        },
+        {
+          "key": "inspector_signature",
+          "type": "signature",
+          "label": { "en": "Inspector", "ar": "المفتش" },
+          "methods": ["typed"],
+          "signerPermission": "wir:inspect",
+          "signerParty": "consultant"
+        }
+      ],
+      "rules": [
+        {
+          "expr": "risk_level != 'high' or is_answered(evidence)",
+          "message": { "en": "High risk needs evidence", "ar": "الخطر المرتفع يحتاج أدلة" }
+        }
+      ]
+    }
+  ]
+}
