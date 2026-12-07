@@ -79,7 +79,7 @@ Permissions are `resource:action` entries (ADR-0005). The role grants the action
 
 ### 3.1 Role matrix
 
-Legend: **C** create, **V** view, **E** edit (own drafts), **S** submit, **R** review or assess, **A** approve, reject, certify or instruct (`ipc:certify` and `variation:instruct` are the only non-standard actions, proposed in section 3.4), **X** close, **Ex** export, **–** no access. "own" means the actor's own organisation's records. Rows marked **P** are project-scoped and rows marked **O** are organisation-scoped.
+Legend: **C** create, **V** view, **E** edit (own drafts), **S** submit, **R** review or assess, **A** approve, reject, certify or instruct (`ipc:certify` and `variation:instruct` are the only non-standard actions, adopted into spec 01 section 3.3), **X** close, **Ex** export, **–** no access. "own" means the actor's own organisation's records. Rows marked **P** are project-scoped and rows marked **O** are organisation-scoped.
 
 | Resource | Scope | Developer | Consultant | Contractor | Subcontractor |
 | --- | --- | --- | --- | --- | --- |
@@ -127,7 +127,7 @@ Notes:
 | Class | Examples | Who may see | Handling |
 | --- | --- | --- | --- |
 | **S2 Commercial** (class from spec 01 section 3.5) | Contract rates, IPC lines and amounts, VO values, subcontract rates and values, back-charge amounts, supplier quotes, bond numbers, escrow account details, buyer prices | Roles with commercial clearance, inside their organisation or contract scope | Masked (`••••`) otherwise. Every view of an S2 export is logged |
-| **S1 Party-internal** (class from spec 01 section 3.5) | Tender margin, profit percentage, head-office overhead, internal rate build-up and its cost inputs, bid/no-bid scores, other bidders' prices, JV partner internal costs, notes marked internal | Owning organisation only. Margin fields also need `margin:view` (proposed in spec 07) | Hidden from the developer, consultant and subcontractor. Never exported with client reports. Access is logged |
+| **S1 Party-internal** (class from spec 01 section 3.5) | Tender margin, profit percentage, head-office overhead, internal rate build-up and its cost inputs, bid/no-bid scores, other bidders' prices, JV partner internal costs, notes marked internal | Owning organisation only. Margin fields also need `margin:view` (defined in spec 01 section 3.3, owned by spec 07) | Hidden from the developer, consultant and subcontractor. Never exported with client reports. Access is logged |
 | **S0 Public within project** | Status, dates, EOT days, bond and insurance expiry dates | Anyone with `view` on the record | Normal audit |
 
 Rules for handling:
@@ -137,47 +137,9 @@ Rules for handling:
 - Excel and PDF exports respect field masks. A report built from S1 or S2 fields requires `report:export` plus the commercial clearance or ownership that unmasks those fields, and is watermarked with user and time.
 - Attachments inherit the sensitivity of the parent record (ADR-0007).
 
-### 3.4 Proposed permission catalogue additions
+### 3.4 Permission catalogue
 
-Spec 01 section 3.3 is the catalogue and its R-34 needs every permission string to exist there. Standard actions are `view`, `create`, `edit`, `submit`, `review`, `approve`, `reject`, `close` and `export`. This table is the proposal to spec 01. `boq:view`, `contract:view` and `ipc:view` are granted by spec 01 and defined (owned) here. Mapping to the exact role templates is done in spec 01's reconciliation.
-
-| resource:action | Description | Default roles | Sensitivity |
-| --- | --- | --- | --- |
-| `boq:view` | See BOQ items and contract rates | All parties on the contract | S2 |
-| `boq:create`, `boq:edit` | Import and edit BOQ | Contractor estimator, contractor QS | S2 |
-| `rate_buildup:view`, `rate_buildup:create`, `rate_buildup:edit` | Rate build-ups (owner organisation only) | Contractor estimator | S1 |
-| `tender:view`, `tender:create`, `tender:edit`, `tender:submit`, `tender:approve` | Tender lifecycle and bid approval | Contractor tender manager, bid approver | S1 |
-| `bid_decision:view`, `bid_decision:create`, `bid_decision:approve` | Bid/no-bid scorecard | Contractor commercial | S1 |
-| `rfq:view`, `rfq:create`, `rfq:edit`, `rfq:submit`, `rfq:approve`, `rfq:close` | RFQ package, quote submission by invited vendors, award | Contractor estimator, invited vendor (own quote) | S2 |
-| `contract:view` | See contract register and terms | All parties on the contract | S2 |
-| `contract:create`, `contract:edit`, `contract:approve`, `contract:close` | Register, activate and close a contract | Contractor commercial, developer project director (approve) | S2 |
-| `ipc:view` | See IPCs of the contract | Contractor, consultant, developer | S2 |
-| `ipc:create`, `ipc:edit`, `ipc:submit` | Prepare and submit an IPC | Contractor QS | S2 |
-| `ipc:review` | Review lines | Consultant QS | S2 |
-| `ipc:certify` | Certify the IPC (non-standard, proposal to spec 01 section 13) | Consultant (certifier role) | S2 |
-| `ipc:approve` | Approve payment of a certified IPC | Developer finance | S2 |
-| `ipc:export` | Export IPC statement | Contractor, consultant, developer | S2, masked per class |
-| `subcontract:view`, `subcontract:create`, `subcontract:edit`, `subcontract:approve`, `subcontract:close` | Subcontracts | Contractor commercial, subcontractor (own, view) | S2 |
-| `subcontract_payment:view`, `subcontract_payment:create`, `subcontract_payment:edit`, `subcontract_payment:submit`, `subcontract_payment:review`, `subcontract_payment:approve` | Subcontract payment certificates | Subcontractor (own), contractor QS and PM | S2 |
-| `variation:view`, `variation:create`, `variation:edit`, `variation:submit`, `variation:review`, `variation:approve`, `variation:reject` | PV, VI and VO | Contractor, consultant, developer | S2 |
-| `variation:instruct` | Issue a variation instruction (non-standard, proposal to spec 01 section 13) | Consultant, developer | S2 |
-| `eot_claim:view`, `eot_claim:create`, `eot_claim:edit`, `eot_claim:submit`, `eot_claim:review`, `eot_claim:approve`, `eot_claim:reject` | Delay events and EOT claims | Contractor, consultant, developer | S2 |
-| `back_charge:view`, `back_charge:create`, `back_charge:edit`, `back_charge:approve`, `back_charge:close`, `back_charge:respond` | Back-charges and subcontractor response (`respond` is non-standard, as for `rfi`) | Contractor, subcontractor (own) | S2 |
-| `bond:view`, `bond:create`, `bond:edit`, `bond:close` | Bonds and guarantees | Contractor finance, developer (view) | S2 |
-| `insurance_policy:view`, `insurance_policy:create`, `insurance_policy:edit` | Policies and claims log | Contractor, developer (view) | S0, policy numbers S2 |
-| `risk:view`, `risk:create`, `risk:edit`, `risk:close` | Risk register | Project team of all three parties | S0 |
-| `dispute_matter:view`, `dispute_matter:create`, `dispute_matter:edit`, `dispute_matter:close` | Disputes vault (own side only) | Legal, commercial | S2 |
-| `feasibility_model:view`, `feasibility_model:create`, `feasibility_model:edit`, `feasibility_model:approve` | Feasibility pro-forma | Developer | S1 |
-| `mobilisation:view`, `mobilisation:create`, `mobilisation:edit`, `mobilisation:approve` | Handover certificate and facilities | Contractor, developer (approve) | S0 |
-| `escrow_account:view`, `escrow_account:create`, `escrow_account:edit` | Escrow account set-up | Developer finance | S2 |
-| `escrow_drawdown:view`, `escrow_drawdown:create`, `escrow_drawdown:submit`, `escrow_drawdown:approve` | Drawdown requests | Developer finance | S2 |
-| `escrow_drawdown:certify` | Certify completion percentage for a drawdown (non-standard, proposal to spec 01 section 13) | Consultant | S2 |
-| `sales_contract:view`, `sales_contract:create`, `sales_contract:edit`, `sales_contract:approve` | Off-plan sales contracts and buyer data | Developer sales | S2 (buyer personal data per spec 01 class S3) |
-| `buyer_instalment:view`, `buyer_instalment:create`, `buyer_instalment:edit` | Collections | Developer sales, finance | S2 |
-| `buyer_handover:view`, `buyer_handover:create`, `buyer_handover:edit`, `buyer_handover:close` | Customisation, snag appointment, handover | Developer handover | S2 |
-| `jv_venture:view`, `jv_venture:create`, `jv_venture:edit`, `jv_venture:approve` | Joint ventures and shares | Contractor commercial (each partner) | S1 |
-| `cashflow_forecast:view`, `cashflow_forecast:create`, `cashflow_forecast:edit`, `cashflow_forecast:export` | Forecast versions | Contractor finance, developer finance | S1 |
-| `report:export` (existing) | Exports use the existing permission and the class masks from section 3.3. No separate sensitive-export permission is created | As spec 01 | Per class |
+Adopted into spec 01 §3.3 on 2026-12-07.
 
 ## 4. Domain model
 
@@ -769,7 +731,7 @@ Verified on **2026-12-07** unless stated otherwise. "Rule pack" means the value 
 
 | ID | Jurisdiction | Rule and parameters | Official source URL | Verified | Rule pack | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| UAE-1 | DXB (Dubai) | **Escrow law, Law No. 8 of 2007.** Applies to developers who sell units off-plan and receive payments from purchasers or financiers (Art. 3). A developer applies to the Department to open an escrow account with listed documents (Art. 6). The account is opened under a written agreement with the escrow agent and a copy goes to the Department (Art. 7). The account is in the project's name and used exclusively for that project's construction. Creditors cannot attach it. Each project has its own account (Art. 9). The Department keeps a register of escrow agents (Art. 10). Agents send regular statements and the Department may audit them (Art. 11). Depositors can see their own records (Art. 12). A lender must deposit loan money into the escrow account (Art. 13). The agent keeps **5%** of the account value once the developer gets the completion certificate and releases it one year after units are registered in buyers' names (Art. 14). On an emergency where the project is not completed, the agent consults the Department to complete the project or refund depositors (Art. 15). | [Dubai Legislation Portal, Law No. 8 of 2007](https://dlp.dubai.gov.ae/Legislation%20Reference/2007/Law%20No.%20(8)%20of%202007.html) | 2026-12-07 | Yes. The 5% retention and its one-year release delay are owned by spec 07 (proposed parameter key `escrow.retention_pct`, see Q-T13). The account-per-project flag stays here | Verified against the official portal text. Check for later amendments before go-live (Q-T5) |
+| UAE-1 | DXB (Dubai) | **Escrow law, Law No. 8 of 2007.** Applies to developers who sell units off-plan and receive payments from purchasers or financiers (Art. 3). A developer applies to the Department to open an escrow account with listed documents (Art. 6). The account is opened under a written agreement with the escrow agent and a copy goes to the Department (Art. 7). The account is in the project's name and used exclusively for that project's construction. Creditors cannot attach it. Each project has its own account (Art. 9). The Department keeps a register of escrow agents (Art. 10). Agents send regular statements and the Department may audit them (Art. 11). Depositors can see their own records (Art. 12). A lender must deposit loan money into the escrow account (Art. 13). The agent keeps **5%** of the account value once the developer gets the completion certificate and releases it one year after units are registered in buyers' names (Art. 14). On an emergency where the project is not completed, the agent consults the Department to complete the project or refund depositors (Art. 15). | [Dubai Legislation Portal, Law No. 8 of 2007](https://dlp.dubai.gov.ae/Legislation%20Reference/2007/Law%20No.%20(8)%20of%202007.html) | 2026-12-07 | Yes. Spec 05 owns the escrow retention (5% of the account, released one year after unit registration) with the rule-pack key `escrow.retention_pct`, plus the account-per-project flag. Escrow retention is the amount held in the project escrow account under Art. 14. It is not the contract retention deducted from IPCs, which section 6.1 models and whose VAT treatment spec 07 owns (spec 07 R-28, `vat.retention.mode`) | Verified against the official portal text. Check for later amendments before go-live (Q-T5) |
 | UAE-2 | DXB | **Interim Property Register, Law No. 13 of 2008.** Any disposition of a unit sold off-plan is entered in the Interim Property Register, and a sale or other disposition that transfers or restricts ownership is **void unless entered** in it (Art. 3). The application uses the prescribed form (Art. 5). Registered off-plan units may be sold, mortgaged or otherwise disposed of (Art. 6). Developers may not charge fees on sale or resale beyond administrative costs approved by the Department (Art. 7). The common name for the register entry is "Oqood". | [Dubai Legislation Portal, Law No. 13 of 2008](https://dlp.dubai.gov.ae/Legislation%20Reference/2008/Law%20No.%20(13)%20of%202008.html) | 2026-12-07 | Yes (register step in the sale workflow) | Law text verified. Later amendments exist per commentary (Laws 9 of 2009, 19 of 2017, 19 of 2020), not checked, so UNVERIFIED for those. The Oqood service wording is from DLD's FAQ |
 | UAE-3 | DXB | **DLD fee for registering a real property sale contract: 4% of the sale contract value.** The same table lists 4.25% for rent-to-own and other rates for other transactions. How the 4% is split between developer and buyer is **not verified** here. | [DLD real estate legislation and fees (PDF)](https://dubailand.gov.ae/media/zrrd4qw4/en-legislation.pdf) | 2026-12-07 | Yes (fee rate by transaction type, payer split) | Rate verified. Split UNVERIFIED |
 | UAE-4 | DXB | **Escrow progress and release mechanics.** DLD's FAQ states that the developer and account trustee sign an agreement setting out the construction stages that must be completed to release escrow payments, that the project's progress is shown by its latest approved technical audit, and that the technical report fee is paid through the Oqood self-registration system. The **stage percentages and release caps** are project-specific and were **not** verified. The validity period of the DLD technical report is defined in spec 03 section 7 and is not restated here. | [DLD frequently asked questions](https://dubailand.gov.ae/en/frequently-asked-questions/) | 2026-12-07 | Yes (stage schedule per project, entered by the user) | Mechanism verified. Percentages UNVERIFIED, so the product ships none |
@@ -980,6 +942,6 @@ This module group starts in R2. The criteria below apply to the earliest release
 | Q-T8 | RFQ engine shared with spec 06 | Proposed: build one RFQ engine in R2 (tender use) and extend it for purchasing in R3 |
 | Q-T9 | Mobilisation (BP-2.3) | Proposed R2 with the commercial core. It could move to R1 for the site-handover certificate only |
 | Q-T10 | Retention, advance and VAT | Spec 07 owns VAT time of supply, tax-invoice creation on `ipc.certified`, the 14-day clock and revenue recognition. This spec supplies structured amounts and the event only |
-| Q-T13 | Escrow retention parameter | Leader asked that the 5% escrow retention (UAE-1) be owned by spec 07. Spec 07 currently lists escrow as not in its scope and defines no such parameter. Confirm the owner and the key (`escrow.retention_pct` proposed) |
+| Q-T13 | Escrow retention parameter | Resolved 2026-12-07: spec 05 owns `escrow.retention_pct` |
 | Q-T11 | TRACEABILITY and README | Add BP IDs of this spec to `docs/product/TRACEABILITY.md` and confirm the list of upgrades (U-24 to U-26) in the README table |
 | Q-T12 | JV tenancy | Confirm the ADR-0005 model for a JV where each partner is its own tenant: host tenant is the lead partner, others are participants with scoped views |

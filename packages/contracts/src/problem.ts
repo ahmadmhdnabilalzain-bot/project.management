@@ -7,8 +7,19 @@ import { z } from 'zod';
 export const PROBLEM_CODES = {
   badRequest: 'BAD_REQUEST',
   validationFailed: 'VALIDATION_FAILED',
+  /** 401: no or invalid credentials. */
+  unauthorized: 'UNAUTHORIZED',
+  /**
+   * 403 raised by the framework or a transport-level guard. The policy
+   * service's per-object denial gets its own `POLICY_DENIED` code when it
+   * lands (spec 01); this one deliberately carries no policy meaning.
+   */
+  forbidden: 'FORBIDDEN',
   notFound: 'NOT_FOUND',
   methodNotAllowed: 'METHOD_NOT_ALLOWED',
+  payloadTooLarge: 'PAYLOAD_TOO_LARGE',
+  uriTooLong: 'URI_TOO_LONG',
+  unsupportedMediaType: 'UNSUPPORTED_MEDIA_TYPE',
   internalError: 'INTERNAL_ERROR',
   serviceUnavailable: 'SERVICE_UNAVAILABLE',
 } as const;

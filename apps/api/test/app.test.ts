@@ -12,8 +12,16 @@ const baseEnvironment = {
   LOG_LEVEL: 'silent',
 };
 
-async function startApp(options: { databaseUp: boolean; nodeEnv?: 'production' | 'test' }) {
-  const config = loadConfig({ ...baseEnvironment, NODE_ENV: options.nodeEnv ?? 'test' });
+async function startApp(options: {
+  databaseUp: boolean;
+  nodeEnv?: 'production' | 'test';
+  trustProxyHops?: number;
+}) {
+  const config = loadConfig({
+    ...baseEnvironment,
+    NODE_ENV: options.nodeEnv ?? 'test',
+    TRUST_PROXY_HOPS: String(options.trustProxyHops ?? 0),
+  });
   const databaseStub = {
     ping: () =>
       options.databaseUp ? Promise.resolve() : Promise.reject(new Error('connection refused')),
@@ -22,8 +30,13 @@ async function startApp(options: { databaseUp: boolean; nodeEnv?: 'production' |
     .overrideProvider(Database)
     .useValue(databaseStub)
     .compile();
-  const app = moduleRef.createNestApplication<NestFastifyApplication>(createFastifyAdapter());
+  const app = moduleRef.createNestApplication<NestFastifyApplication>(createFastifyAdapter(config));
   await configureHttpApp(app, config);
+  // Test-only probe so tests can observe the address Fastify resolved for a request.
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .get('/__client-ip', (request) => ({ ip: request.ip }));
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
   return app;
@@ -143,7 +156,10 @@ describe('HTTP surface', () => {
     });
 
     expect(response.statusCode).toBe(413);
-    expect(response.json<{ detail: string }>().detail).toBe('The request body is too large.');
+    expect(response.json<{ detail: string; code: string }>()).toMatchObject({
+      code: 'PAYLOAD_TOO_LARGE',
+      detail: 'The request body is too large.',
+    });
   });
 });
 
@@ -217,5 +233,66 @@ describe('security headers', () => {
     expect(docs.headers['content-type']).toContain('text/html');
     expect(docs.headers['content-security-policy']).toContain("script-src 'self'");
     expect(docs.headers['content-security-policy']).not.toContain("default-src 'none'");
+  });
+});
+
+describe('no CORS (threat model D-03: the web app and the API share one origin)', () => {
+  const allowHeaders = (headers: Record<string, unknown>) =>
+    Object.keys(headers).filter((name) => name.startsWith('access-control-allow-'));
+
+  it('adds no Access-Control-Allow-* headers to a cross-origin request', async () => {
+    app = await startApp({ databaseUp: true });
+
+    const { headers } = await app.inject({
+      method: 'GET',
+      url: '/health',
+      headers: { origin: 'https://evil.example' },
+    });
+
+    expect(allowHeaders(headers)).toEqual([]);
+  });
+
+  it('answers a CORS preflight without Access-Control-Allow-* headers', async () => {
+    app = await startApp({ databaseUp: true });
+
+    const { headers } = await app.inject({
+      method: 'OPTIONS',
+      url: '/health',
+      headers: {
+        origin: 'https://evil.example',
+        'access-control-request-method': 'GET',
+        'access-control-request-headers': 'authorization',
+      },
+    });
+
+    expect(allowHeaders(headers)).toEqual([]);
+  });
+});
+
+describe('trust proxy', () => {
+  const ipSeenBy = async (options: { hops: number; forwardedFor?: string }) => {
+    app = await startApp({ databaseUp: true, trustProxyHops: options.hops });
+    const response = await app.inject({
+      method: 'GET',
+      url: '/__client-ip',
+      remoteAddress: '10.0.0.9',
+      headers:
+        options.forwardedFor === undefined ? {} : { 'x-forwarded-for': options.forwardedFor },
+    });
+    return response.json<{ ip: string }>().ip;
+  };
+
+  it('ignores X-Forwarded-For when no proxy is trusted (0 hops)', async () => {
+    await expect(ipSeenBy({ hops: 0, forwardedFor: '203.0.113.7' })).resolves.toBe('10.0.0.9');
+  });
+
+  it('uses the last forwarded hop behind one trusted proxy (1 hop), not a client-supplied first entry', async () => {
+    await expect(ipSeenBy({ hops: 1, forwardedFor: '198.51.100.1, 203.0.113.7' })).resolves.toBe(
+      '203.0.113.7',
+    );
+  });
+
+  it('falls back to the socket address when no X-Forwarded-For is sent (1 hop)', async () => {
+    await expect(ipSeenBy({ hops: 1 })).resolves.toBe('10.0.0.9');
   });
 });

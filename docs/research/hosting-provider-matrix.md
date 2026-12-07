@@ -38,8 +38,12 @@ Legend: **Yes (listed)** means the provider's official endpoint, region or price
 | KMS / HSM | **Yes (listed).** KMS endpoint `kms.me-central-1.amazonaws.com`. Key price **UNVERIFIED** (price file not served for region). CloudHSM: **UNVERIFIED** | Key Vault Premium priced for `uaenorth` (HSM-protected RSA 2048 key $1.32/month). Managed HSM pool $3.20/hour | Vault: key version $0.5334/month beyond free tier. Private vault $3.724/hour. Dedicated HSM $1.75/partition-hour. UAE availability **UNVERIFIED** |
 | Secrets store | **Yes (listed).** `secretsmanager.me-central-1.amazonaws.com` | Key Vault | Vault: **UNVERIFIED** |
 | Logs and metrics | **Yes (listed).** CloudWatch `logs.` and `monitoring.me-central-1.amazonaws.com`. X-Ray `xray.me-central-1.amazonaws.com` | Azure Monitor: **UNVERIFIED** for UAE North | OCI Logging: $0.05/GB-month beyond free. UAE availability **UNVERIFIED** |
-| Load balancer and TLS | **Yes (listed).** `elasticloadbalancing.` and `acm.me-central-1.amazonaws.com` | Application Gateway or Front Door: **UNVERIFIED** | **UNVERIFIED** |
+| Load balancer, TLS and WAF | **Yes (listed).** `elasticloadbalancing.` and `acm.me-central-1.amazonaws.com`. AWS WAF is listed for the region in the regional services table (<https://api.regional-table.region-services.aws.a2z.com/index.json>, accessed 2026-12-07). Which WAF features are available: confirm at deploy time | Application Gateway or Front Door: **UNVERIFIED** | **UNVERIFIED** |
+| Email | **Yes (listed).** Amazon Simple Email Service (SES) is listed for `me-central-1` in the regional services table (accessed 2026-12-07). Sending, DKIM and SPF: confirm at staging step 8. Whether the account starts in a sandbox: **UNVERIFIED** | Not checked: **UNVERIFIED** | Not checked: **UNVERIFIED** |
+| Backup service | **Yes (listed).** AWS Backup is listed for `me-central-1` in the regional services table (accessed 2026-12-07). Vault lock in region: confirm at staging step 13 | Azure Backup: **UNVERIFIED** | **UNVERIFIED** |
 | Identity federation for CI (OIDC) | **Yes (listed).** `sts.me-central-1.amazonaws.com`. IAM OIDC providers are a global IAM feature, so GitHub federation applies | Entra workload identity federation is a global feature: **UNVERIFIED** against a regional page | OCI identity federation for GitHub: **UNVERIFIED** |
+
+Region enablement (AWS): `me-central-1` is an opt-in Region and is disabled by default. It must be enabled in every account before use (<https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-regions.html>, accessed 2026-12-07, lists it as opt-in "Required"). AWS IAM Identity Center, CloudShell, CloudHSM, GuardDuty and Security Hub are also listed for the region in the regional services table. The table lists services, not features. The AWS Fargate row does not appear under that name, so Fargate rests on the published Fargate prices for the region plus the ECS listing: confirm at deploy time.
 
 Sources for the AWS endpoint rows: `https://docs.aws.amazon.com/general/latest/gr/<service>.html` pages for `rds-service`, `s3`, `eks`, `ecs-service`, `kms`, `elasticache-service`, `ecr`, `asm`, `sts`, `elb`, `acm`, `cwl_region`, `cw_region` and `xray`, all read 2026-12-07.
 
@@ -58,8 +62,12 @@ Pay-as-you-go list prices, USD, accessed 2026-12-07. **Not** a quote.
 | Serverless containers | Fargate ARM $0.04208 per vCPU-h and $0.00464 per GB-h | **UNVERIFIED** | OKE virtual node $0.015/h (different model) |
 | VM, 2 vCPU / 8 GB class | EC2 `m7g.large` $0.10/h | D4s v5 (4 vCPU) $0.235/h Linux | Standard E5 $0.03 per OCPU-h plus $0.002 per GB-h |
 | Key management | **UNVERIFIED** | Premium HSM key $1.32/month | Key version $0.5334/month |
+| Application load balancer | $0.028224/h plus $0.00896 per LCU-hour | **UNVERIFIED** | **UNVERIFIED** |
+| NAT gateway | $0.0528/h plus $0.0528 per GB | **UNVERIFIED** | **UNVERIFIED** |
+| Logs ingestion and storage | CloudWatch Logs $0.63/GB ingested, $0.033/GB-month | **UNVERIFIED** | Logging storage $0.05/GB-month beyond free |
+| Secrets, registry | Secrets Manager $0.40 per secret. ECR $0.10/GB-month | **UNVERIFIED** | **UNVERIFIED** |
 
-Sources: AWS price files `https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/{AmazonRDS,AmazonS3,AmazonElastiCache,AmazonEKS,AmazonECS,AmazonEC2}/current/me-central-1/index.json`. Azure: `https://prices.azure.com/api/retail/prices` filtered to `armRegionName eq 'uaenorth'`. Oracle: `https://apexapps.oracle.com/pls/apex/cetools/api/v1/products/?currencyCode=USD` (last updated 2026-12-03 per the file) and <https://www.oracle.com/cloud/price-list/>. Oracle states one global price list, so UAE regions are assumed to match: **UNVERIFIED** for these regions.
+Sources: AWS price files `https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/{AmazonRDS,AmazonS3,AmazonElastiCache,AmazonEKS,AmazonECS,AmazonEC2,AWSELB,AWSSecretsManager,AmazonECR,AmazonCloudWatch,awswaf}/current/me-central-1/index.json`. Azure: `https://prices.azure.com/api/retail/prices` filtered to `armRegionName eq 'uaenorth'`. Oracle: `https://apexapps.oracle.com/pls/apex/cetools/api/v1/products/?currencyCode=USD` (last updated 2026-12-03 per the file) and <https://www.oracle.com/cloud/price-list/>. Oracle states one global price list, so UAE regions are assumed to match: **UNVERIFIED** for these regions.
 
 ## 4. UAE certifications and government-hosting hooks
 
@@ -79,10 +87,13 @@ Rules about hosting government or semi-government data:
 ## 5. What this table could not settle
 
 1. Per-region **version** of managed PostgreSQL on every provider.
-2. S3 Object Lock (or equivalent) **in the UAE region** on every provider.
+2. S3 Object Lock (or equivalent) **in the UAE region** on every provider. The AWS regional table lists S3 as a service but not the feature.
 3. Whether OCI and Azure services we need are in their UAE regions (OCI cells are mostly UNVERIFIED).
 4. Any local-provider (Core42, e&) service catalogue and price.
 5. Valid-until dates and exact scope of each DESC certificate.
-6. AWS KMS price and CloudHSM availability in the region.
+6. AWS KMS price, the WAF web ACL price, and whether SES starts in a sandbox in the region.
+7. Valkey and AWS Backup vault lock as **features** in `me-central-1`. Both services are listed, the features are not.
 
-These become staging steps 3 to 5 in the ADR: the staging stack itself proves what the region offers, using the provider's own API responses.
+Closed by this revision (2026-12-07): SES, AWS WAF and AWS Backup are listed for `me-central-1` in the regional services table, and the Region is opt-in and disabled by default.
+
+The remaining AWS items become staging steps 4, 5, 8, 10 and 13 in the ADR: the staging stack itself proves what the region offers, using the provider's own API responses.

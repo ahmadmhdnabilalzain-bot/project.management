@@ -1,0 +1,184 @@
+import { PROBLEM_CONTENT_TYPE, problemDetailsSchema, type RouteContract } from '@pm/contracts';
+import type { z } from 'zod';
+import { describeError, logger, type Logger } from '../observability/logger';
+import { API_CLIENT_ERROR, ApiError } from './errors';
+
+type DeclaredStatus<T extends RouteContract> = Extract<keyof T['responses'], number>;
+
+/** Success or declared-error body of a route, typed from the contract's Zod schema for that status. */
+export type RouteResult<T extends RouteContract> = {
+  [S in DeclaredStatus<T>]: {
+    readonly status: S;
+    readonly data: z.infer<T['responses'][S]['schema']>;
+  };
+}[DeclaredStatus<T>];
+
+export interface ApiClientOptions {
+  /** Path prefix, e.g. `/api`. */
+  readonly baseUrl: string;
+  /** Returns the bearer token, or `undefined` when signed out. Called per request, so renewals are picked up. */
+  readonly getAccessToken: () => Promise<string | undefined>;
+  readonly fetchFn?: typeof fetch;
+  readonly timeoutMs?: number;
+  /** Creates the per-call timeout signal. Injected so tests control time. */
+  readonly timeoutSignal?: (milliseconds: number) => AbortSignal;
+  readonly newRequestId?: () => string;
+  readonly log?: Logger;
+}
+
+export interface CallOptions {
+  readonly signal?: AbortSignal;
+}
+
+export interface ApiClient {
+  call<T extends RouteContract>(route: T, options?: CallOptions): Promise<RouteResult<T>>;
+}
+
+const DEFAULT_TIMEOUT_MS = 10_000;
+
+/**
+ * Typed API client driven by the route contracts in `@pm/contracts`.
+ *
+ * - Statuses the contract declares are parsed with that status's Zod schema and
+ *   returned (so a `503` readiness body is data, not an exception).
+ * - Anything else becomes an {@link ApiError} carrying the RFC 9457 `code` and `requestId`.
+ * - Every call has a timeout, carries a correlation ID and the bearer token.
+ *
+ * Only parameterless routes are supported for now; path/query/body support arrives
+ * with the first feature that needs it.
+ */
+export function createApiClient(options: ApiClientOptions): ApiClient {
+  const fetchFn = options.fetchFn ?? ((input, init) => fetch(input, init));
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const timeoutSignal = options.timeoutSignal ?? ((ms: number) => AbortSignal.timeout(ms));
+  const newRequestId = options.newRequestId ?? (() => crypto.randomUUID());
+  const log = options.log ?? logger;
+
+  return {
+    async call<T extends RouteContract>(
+      route: T,
+      callOptions: CallOptions = {},
+    ): Promise<RouteResult<T>> {
+      if (route.path.includes('{')) {
+        throw new ApiError({
+          code: API_CLIENT_ERROR.contractViolation,
+          message: `Route ${route.operationId} has path parameters, which this client does not support yet.`,
+          operation: route.operationId,
+        });
+      }
+      const requestId = newRequestId();
+      const startedAt = performance.now();
+      try {
+        const response = await send(route, requestId, callOptions);
+        return await readResponse(route, response, requestId);
+      } catch (error) {
+        const apiError = error instanceof ApiError ? error : undefined;
+        log.warn('API call failed.', {
+          operation: route.operationId,
+          requestId: apiError?.requestId ?? requestId,
+          durationMs: Math.round(performance.now() - startedAt),
+          ...(apiError ? { code: apiError.code, status: apiError.status } : describeError(error)),
+        });
+        throw error;
+      }
+    },
+  };
+
+  async function send(
+    route: RouteContract,
+    requestId: string,
+    { signal }: CallOptions,
+  ): Promise<Response> {
+    const token = await options.getAccessToken();
+    const headers = new Headers({ Accept: 'application/json', 'X-Request-Id': requestId });
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    const timeout = timeoutSignal(timeoutMs);
+    try {
+      return await fetchFn(`${options.baseUrl}${route.path}`, {
+        method: route.method.toUpperCase(),
+        headers,
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      });
+    } catch (error) {
+      const timedOut = timeout.aborted;
+      throw new ApiError({
+        code: timedOut ? API_CLIENT_ERROR.timeout : API_CLIENT_ERROR.network,
+        message: timedOut
+          ? `${route.operationId} timed out after ${String(timeoutMs)} ms.`
+          : `${route.operationId} could not reach the API.`,
+        operation: route.operationId,
+        requestId,
+        cause: error,
+      });
+    }
+  }
+}
+
+async function readResponse<T extends RouteContract>(
+  route: T,
+  response: Response,
+  clientRequestId: string,
+): Promise<RouteResult<T>> {
+  const requestId = response.headers.get('x-request-id') ?? clientRequestId;
+  const declared = route.responses[response.status];
+  // A declared status must carry valid JSON. An undeclared one (a gateway's HTML 502,
+  // say) is leniently read so it can still be reported as a status problem.
+  const body = await readJson(response, route.operationId, requestId, declared !== undefined);
+
+  if (declared && declared.contentType !== PROBLEM_CONTENT_TYPE) {
+    const parsed = declared.schema.safeParse(body);
+    if (!parsed.success) {
+      throw new ApiError({
+        code: API_CLIENT_ERROR.contractViolation,
+        message: `${route.operationId} returned ${String(response.status)} with a body that does not match the contract.`,
+        operation: route.operationId,
+        status: response.status,
+        requestId,
+        cause: parsed.error,
+      });
+    }
+    return { status: response.status, data: parsed.data } as RouteResult<T>;
+  }
+
+  const problem = problemDetailsSchema.safeParse(body);
+  if (problem.success) {
+    throw new ApiError({
+      code: problem.data.code,
+      message: `${route.operationId} failed: ${problem.data.title}`,
+      operation: route.operationId,
+      status: response.status,
+      requestId: problem.data.requestId,
+      problem: problem.data,
+    });
+  }
+  throw new ApiError({
+    code: API_CLIENT_ERROR.unexpectedStatus,
+    message: `${route.operationId} returned unexpected status ${String(response.status)}.`,
+    operation: route.operationId,
+    status: response.status,
+    requestId,
+  });
+}
+
+async function readJson(
+  response: Response,
+  operation: string,
+  requestId: string,
+  isRequired: boolean,
+): Promise<unknown> {
+  const text = await response.text();
+  if (text === '') return undefined;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch (error) {
+    if (!isRequired) return undefined;
+    throw new ApiError({
+      code: API_CLIENT_ERROR.invalidBody,
+      message: `${operation} returned a body that is not JSON.`,
+      operation,
+      status: response.status,
+      requestId,
+      cause: error,
+    });
+  }
+}
