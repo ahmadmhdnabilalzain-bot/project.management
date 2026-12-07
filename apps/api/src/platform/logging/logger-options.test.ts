@@ -202,6 +202,16 @@ describe('presigned URL redaction (threat model T-18, T-29)', () => {
     ['double-encoded', 'https://b.example/d?X%252DAmz%252DSignature%253DSIG-123'],
     ['a bare query string', 'X-Amz-Signature=SIG-123&X-Amz-Expires=300'],
     ['semicolon-separated parameters', 'https://b.example/d;X-Amz-Signature=SIG-123;a=1'],
+    ['an encoded dash inside the name', 'https://b.example/d?X-Amz-Security%2DToken=SIG-123'],
+    [
+      'several encoded dashes in the name',
+      'https://b.example/d?X%2DAmz%2DSigned%2DHeaders=SIG-123',
+    ],
+    [
+      'a double-encoded separator',
+      'https://app.example/go?next=https%253A%252F%252Fb%252Fd%253FX-Amz-Signature%253DSIG-123',
+    ],
+    ['a parameter at the start of a later line', 'first line\nX-Amz-Signature=SIG-123'],
   ])('strips the signature when it is %s', (_form, url) => {
     const { logger, lastLine } = createCapturingLogger();
 
