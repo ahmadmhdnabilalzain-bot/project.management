@@ -189,12 +189,16 @@ describe('GRT: visible to organisations holding a grant on the record', () => {
   });
 
   it.each(['grt_workflow_instance', 'grt_workflow_step', 'grt_workflow_decision'])(
-    'mutation: dropping class_grt on %s makes the client see the row',
+    'mutation: replacing the grt_record_grant predicate with true on %s makes the client see the row',
     async (table) => {
       const query = `select id from ${table}`;
       expect(await asAppAfter(null, actor.client, query)).toBe(0);
       expect(
-        await asAppAfter(`drop policy class_grt on ${table}`, actor.client, query),
+        await asAppAfter(
+          `alter policy grt_record_grant on ${table} using (true)`,
+          actor.client,
+          query,
+        ),
       ).toBeGreaterThan(0);
     },
   );
@@ -240,12 +244,16 @@ describe('CON: visible only to participants of the contract', () => {
   });
 
   it.each(['con_workflow_instance', 'con_workflow_step', 'con_workflow_decision'])(
-    'mutation: dropping class_con on %s makes the client see the row',
+    'mutation: replacing the con_contract_party predicate with true on %s makes the client see the row',
     async (table) => {
       const query = `select id from ${table}`;
       expect(await asAppAfter(null, actor.client, query)).toBe(0);
       expect(
-        await asAppAfter(`drop policy class_con on ${table}`, actor.client, query),
+        await asAppAfter(
+          `alter policy con_contract_party on ${table} using (true)`,
+          actor.client,
+          query,
+        ),
       ).toBeGreaterThan(0);
     },
   );
@@ -294,19 +302,23 @@ describe('PRV: a work item is private to its owner organisation', () => {
     }
   });
 
-  it("mutation: dropping class_prv_select on work_item shows the reviewer's items to the author", async () => {
+  it("mutation: replacing the prv_owner_org predicate with true on work_item shows the reviewer's items to the author", async () => {
     const query = 'select id from work_item';
     expect(await asAppAfter(null, actor.author, query)).toBe(0);
     expect(
-      await asAppAfter('drop policy class_prv_select on work_item', actor.author, query),
+      await asAppAfter('alter policy prv_owner_org on work_item using (true)', actor.author, query),
     ).toBeGreaterThan(0);
   });
 
-  it('mutation: dropping class_con_select on con_work_item shows the item to a non-party', async () => {
+  it('mutation: replacing the con_contract_party predicate with true on con_work_item shows the item to a non-party', async () => {
     const query = 'select id from con_work_item';
     expect(await asAppAfter(null, actor.client, query)).toBe(0);
     expect(
-      await asAppAfter('drop policy class_con_select on con_work_item', actor.client, query),
+      await asAppAfter(
+        'alter policy con_contract_party on con_work_item using (true)',
+        actor.client,
+        query,
+      ),
     ).toBeGreaterThan(0);
   });
 });

@@ -2,10 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
 import type { Database } from '../../src/platform/database/database.js';
-import type {
-  PartyScope,
-  TenantTransaction,
-} from '../../src/platform/database/tenant-transaction.js';
+import type { RequestScope } from '../../src/platform/database/scope-transaction.js';
+import type { TenantTransaction } from '../../src/platform/database/tenant-transaction.js';
 import { Outbox } from '../../src/platform/events/outbox.js';
 import {
   type ActorContext,
@@ -103,7 +101,7 @@ export const scopeFor = (
   who: ActorContext,
   projectId: string = IDS.projectA1,
   tenantId: string = IDS.tenantA,
-): PartyScope => ({
+): RequestScope => ({
   tenantId,
   projectId,
   partyOrgId: who.organisationId,

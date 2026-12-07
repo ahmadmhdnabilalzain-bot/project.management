@@ -158,4 +158,29 @@ describe('role grants against party ceilings (data consistency)', () => {
     });
     expect(violations).toEqual([]);
   });
+
+  it('keeps ceiling-governed permissions off roles whose party is any', () => {
+    // The check above skips party `any`, because only `any` is unrestricted by a ceiling. That
+    // makes a ceiling-governed grant on such a role invisible. This test pins every one of them.
+    // An organisation admin is delegated to guests of every party class, so it must hold none.
+    // The Legal officer (spec 05, R4) holds two document permissions by design. A new entry
+    // here needs a written reason, so adding a grant to an `any` role later fails the test.
+    const baseline = new Set<string>(BASELINE_PERMISSIONS);
+    const ceilingGoverned = Object.fromEntries(
+      ROLE_IDS.filter((id) => (ROLE_GRANTS[id].parties as readonly string[]).includes('any')).map(
+        (id) => [
+          id,
+          ROLE_GRANTS[id].permissions
+            .filter(
+              (p) => PARTY_CEILING_RESOURCES.includes(p.split(':')[0] ?? '') && !baseline.has(p),
+            )
+            .sort(),
+        ],
+      ),
+    );
+    expect(ceilingGoverned).toEqual({
+      legal_officer: ['document:download', 'document:view'],
+      organisation_admin: [],
+    });
+  });
 });

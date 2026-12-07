@@ -18,49 +18,49 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'ADR-0013 D2: the relay role pm_relay leases and marks rows; its UPDATE grant covers the five lease and publication columns only.',
   },
-  'public.grt_workflow_instance.class_grt': {
+  'public.grt_workflow_instance.grt_record_grant': {
     roles: ['pm_app'],
     command: 'ALL',
     reason:
       'ADR-0005 Amendment 2, class GRT: a RESTRICTIVE policy that ANDs with tenant_project_scope; the row is visible only to an organisation holding a record_party_grant on its record. No OR. Mutation-tested in workflow-rls.integration.test.ts.',
   },
-  'public.grt_workflow_step.class_grt': {
+  'public.grt_workflow_step.grt_record_grant': {
     roles: ['pm_app'],
     command: 'ALL',
     reason:
       'ADR-0005 Amendment 2, class GRT: a RESTRICTIVE policy that ANDs with tenant_project_scope; the row is visible only to an organisation holding a record_party_grant on its record. No OR. Mutation-tested in workflow-rls.integration.test.ts.',
   },
-  'public.grt_workflow_decision.class_grt': {
+  'public.grt_workflow_decision.grt_record_grant': {
     roles: ['pm_app'],
     command: 'ALL',
     reason:
       'ADR-0005 Amendment 2, class GRT: a RESTRICTIVE policy that ANDs with tenant_project_scope; the row is visible only to an organisation holding a record_party_grant on its record. No OR. Mutation-tested in workflow-rls.integration.test.ts.',
   },
-  'public.con_workflow_instance.class_con': {
+  'public.con_workflow_instance.con_contract_party': {
     roles: ['pm_app'],
     command: 'ALL',
     reason:
       'ADR-0005 Amendment 4, class CON: a RESTRICTIVE policy that ANDs with tenant_project_scope; the row is visible only to participants on the contract. No OR. Mutation-tested in workflow-rls.integration.test.ts.',
   },
-  'public.con_workflow_step.class_con': {
+  'public.con_workflow_step.con_contract_party': {
     roles: ['pm_app'],
     command: 'ALL',
     reason:
       'ADR-0005 Amendment 4, class CON: a RESTRICTIVE policy that ANDs with tenant_project_scope; the row is visible only to participants on the contract. No OR. Mutation-tested in workflow-rls.integration.test.ts.',
   },
-  'public.con_workflow_decision.class_con': {
+  'public.con_workflow_decision.con_contract_party': {
     roles: ['pm_app'],
     command: 'ALL',
     reason:
       'ADR-0005 Amendment 4, class CON: a RESTRICTIVE policy that ANDs with tenant_project_scope; the row is visible only to participants on the contract. No OR. Mutation-tested in workflow-rls.integration.test.ts.',
   },
-  'public.work_item.class_prv_select': {
+  'public.work_item.prv_owner_org': {
     roles: ['pm_app'],
     command: 'SELECT',
     reason:
       'Class PRV: a work item is private to its owner organisation (ADR-0014 D4). RESTRICTIVE, ANDs with tenant_project_scope. Mutation-tested in workflow-rls.integration.test.ts.',
   },
-  'public.con_work_item.class_con_select': {
+  'public.con_work_item.con_contract_party': {
     roles: ['pm_app'],
     command: 'SELECT',
     reason:

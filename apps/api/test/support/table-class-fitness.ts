@@ -1,0 +1,289 @@
+import type pg from 'pg';
+import type { TableClass } from '../../src/platform/database/table-classes.js';
+import {
+  CLASS_RESTRICTIVE_POLICY,
+  PROJECT_SCOPED_CLASSES,
+  REVIEWED_TABLE_CLASSES,
+  UNCLASSIFIED_PENDING,
+} from './reviewed-table-classes.js';
+import { RLS_ALLOWLIST } from './rls-fitness.js';
+import { NON_APPLICATION_SCHEMAS, unclassifiedViolations } from './table-class-unclassified.js';
+import { RLS_POLICY_ALLOWLIST } from './rls-policy-allowlist.js';
+import type { RlsPolicyAllowlist } from './rls-fitness.js';
+
+/**
+ * Fitness rules for the table classes of ADR-0005 Amendments 2 and 4 and leader rulings R9 and
+ * section 2. They complement `findRlsViolations` (which owns "RLS on, forced, tenant-scoped"):
+ *
+ * - **No OR** in any policy expression, on any table: an OR is how a "just this once" exemption
+ *   sneaks in, and a second PERMISSIVE policy is an OR too.
+ * - **Restrictive policies are `TO pm_app` explicitly.** A RESTRICTIVE policy with no role list
+ *   applies to PUBLIC, which reads as protection for every role but is easy to widen by accident.
+ * - **Registered tables** (`TABLE_CLASSES`) of class WSH, GRT, PRV and CON carry exactly one
+ *   PERMISSIVE policy, `tenant_project_scope TO pm_app`, whose USING and WITH CHECK are exactly
+ *   `tenant_id = app.tenant_id AND project_id = app.project_id`. Anything else permissive is refused
+ *   unless it is on the reviewed policy allowlist (a dedicated job role, with its own mutation tests).
+ * - **Registered tables exist**, with the columns their class needs: WSH, GRT, PRV and CON have
+ *   `tenant_id` and `project_id`; PRV adds `owner_org_id`; CON adds `contract_id NOT NULL` (R9).
+ *
+ * Each table has one class by construction: the registry is a map keyed by table name.
+ */
+export type TableClassRule =
+  | 'policy-uses-or'
+  | 'restrictive-policy-role'
+  | 'class-registry-table-missing'
+  | 'class-column-missing'
+  | 'class-scope-policy-missing'
+  | 'class-scope-policy-invalid'
+  | 'class-extra-permissive-policy'
+  | 'class-restrictive-policy-missing'
+  | 'table-unclassified'
+  | 'pending-entry-stale';
+
+export interface TableClassViolation {
+  readonly table: string;
+  readonly rule: TableClassRule;
+  readonly detail: string;
+}
+
+const RUNTIME_ROLE = 'pm_app';
+const SCOPE_POLICY = 'tenant_project_scope';
+
+const CANONICAL_PROJECT_PREDICATE =
+  "((tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid) AND " +
+  "(project_id = (NULLIF(current_setting('app.project_id'::text, true), ''::text))::uuid))";
+
+interface PolicyRow {
+  qualified_name: string;
+  policyname: string;
+  roles: string[];
+  permissive: string;
+  cmd: string;
+  qual: string | null;
+  with_check: string | null;
+}
+
+interface ColumnRow {
+  qualified_name: string;
+  column_name: string;
+  is_nullable: string;
+}
+
+/** True when `expression` contains the keyword OR outside a string literal. */
+export function containsOr(expression: string): boolean {
+  const withoutLiterals = expression.replace(/'(?:[^']|'')*'/g, "''");
+  return /\bOR\b/i.test(withoutLiterals);
+}
+
+function onlyRuntimeRole(policy: PolicyRow): boolean {
+  return policy.roles.length === 1 && policy.roles[0] === RUNTIME_ROLE;
+}
+
+function matchesAllowance(policy: PolicyRow, allowlist: RlsPolicyAllowlist): boolean {
+  const allowance = allowlist[`${policy.qualified_name}.${policy.policyname}`];
+  if (allowance === undefined) {
+    return false;
+  }
+  const live = [...policy.roles].sort();
+  const reviewed = [...allowance.roles].sort();
+  return (
+    policy.cmd === allowance.command &&
+    live.length === reviewed.length &&
+    live.every((role, index) => role === reviewed[index])
+  );
+}
+
+function scopePolicyViolations(policy: PolicyRow): TableClassViolation[] {
+  const found: TableClassViolation[] = [];
+  if (policy.permissive !== 'PERMISSIVE' || !onlyRuntimeRole(policy) || policy.cmd !== 'ALL') {
+    found.push({
+      table: policy.qualified_name,
+      rule: 'class-scope-policy-invalid',
+      detail: `"${SCOPE_POLICY}" must be PERMISSIVE, FOR ALL and TO ${RUNTIME_ROLE} only`,
+    });
+  }
+  for (const [clause, expression] of [
+    ['USING', policy.qual],
+    ['WITH CHECK', policy.with_check],
+  ] as const) {
+    if (expression?.trim() !== CANONICAL_PROJECT_PREDICATE) {
+      found.push({
+        table: policy.qualified_name,
+        rule: 'class-scope-policy-invalid',
+        detail: `"${SCOPE_POLICY}" ${clause} is not exactly tenant_id = app.tenant_id AND project_id = app.project_id`,
+      });
+    }
+  }
+  return found;
+}
+
+function columnViolations(
+  table: string,
+  tableClass: TableClass,
+  columns: readonly ColumnRow[],
+): TableClassViolation[] {
+  if (!PROJECT_SCOPED_CLASSES.has(tableClass)) {
+    return [];
+  }
+  const needed = ['tenant_id', 'project_id'];
+  if (tableClass === 'PRV') {
+    needed.push('owner_org_id');
+  }
+  if (tableClass === 'CON') {
+    needed.push('contract_id');
+  }
+  const found: TableClassViolation[] = [];
+  for (const name of needed) {
+    const column = columns.find((candidate) => candidate.column_name === name);
+    if (column === undefined) {
+      found.push({
+        table,
+        rule: 'class-column-missing',
+        detail: `class ${tableClass} needs column ${name}`,
+      });
+    } else if (name === 'contract_id' && column.is_nullable !== 'NO') {
+      found.push({
+        table,
+        rule: 'class-column-missing',
+        detail: 'class CON needs contract_id NOT NULL (a nullable contract id is a CON leak, R9)',
+      });
+    }
+  }
+  return found;
+}
+
+/**
+ * @param options.tableClasses "schema.table" -> class; defaults to the reviewed registry.
+ * @param options.schemas Restrict the policy scan (used by the self-tests).
+ * @param options.policyAllowlist Reviewed policies that are not the scope policy (job roles).
+ * @param options.checkUnclassified Every application table must be registered, global, or pending.
+ * @param options.unclassifiedPending Tables awaiting classification; entries need a reason.
+ */
+export async function findTableClassViolations(
+  pool: pg.Pool,
+  options: {
+    tableClasses?: Readonly<Record<string, TableClass>>;
+    schemas?: readonly string[];
+    policyAllowlist?: RlsPolicyAllowlist;
+    /** Require every application table to be classified or on the pending list. Default true. */
+    checkUnclassified?: boolean;
+    /** "schema.table" -> reason for tables not yet classified; defaults to the reviewed list. */
+    unclassifiedPending?: Readonly<Record<string, string>>;
+    /** Global tables, exempt from classification; defaults to the reviewed RLS allowlist. */
+    globalTables?: Readonly<Record<string, string>>;
+  } = {},
+): Promise<TableClassViolation[]> {
+  const tableClasses = options.tableClasses ?? REVIEWED_TABLE_CLASSES;
+  const policyAllowlist = options.policyAllowlist ?? RLS_POLICY_ALLOWLIST;
+  const schemaFilter = options.schemas ?? null;
+
+  const policies = await pool.query<PolicyRow>(
+    `select schemaname || '.' || tablename as qualified_name, policyname, roles::text[] as roles,
+            permissive, cmd, qual, with_check
+       from pg_policies
+      where schemaname <> all ($1::text[])
+        and ($2::text[] is null or schemaname = any ($2::text[]))
+      order by 1, 2`,
+    [NON_APPLICATION_SCHEMAS, schemaFilter],
+  );
+  const registered = Object.keys(tableClasses);
+  const columns = await pool.query<ColumnRow>(
+    `select table_schema || '.' || table_name as qualified_name, column_name, is_nullable
+       from information_schema.columns
+      where table_schema || '.' || table_name = any ($1::text[])`,
+    [registered],
+  );
+  const existing = await pool.query<{ qualified_name: string }>(
+    `select n.nspname || '.' || c.relname as qualified_name
+       from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where c.relkind in ('r', 'p') and n.nspname || '.' || c.relname = any ($1::text[])`,
+    [registered],
+  );
+  const existingTables = new Set(existing.rows.map((row) => row.qualified_name));
+
+  const violations: TableClassViolation[] = [];
+  for (const policy of policies.rows) {
+    for (const expression of [policy.qual, policy.with_check]) {
+      if (expression !== null && containsOr(expression)) {
+        violations.push({
+          table: policy.qualified_name,
+          rule: 'policy-uses-or',
+          detail: `policy "${policy.policyname}" contains OR; policies never use OR (R9)`,
+        });
+        break;
+      }
+    }
+    if (policy.permissive === 'RESTRICTIVE' && !onlyRuntimeRole(policy)) {
+      violations.push({
+        table: policy.qualified_name,
+        rule: 'restrictive-policy-role',
+        detail: `RESTRICTIVE policy "${policy.policyname}" must be explicitly TO ${RUNTIME_ROLE} (roles: ${policy.roles.join(', ')})`,
+      });
+    }
+  }
+
+  for (const [table, tableClass] of Object.entries(tableClasses)) {
+    if (!existingTables.has(table)) {
+      violations.push({
+        table,
+        rule: 'class-registry-table-missing',
+        detail: `registered as ${tableClass} but not in the database`,
+      });
+      continue;
+    }
+    if (!PROJECT_SCOPED_CLASSES.has(tableClass)) {
+      continue;
+    }
+    violations.push(
+      ...columnViolations(
+        table,
+        tableClass,
+        columns.rows.filter((column) => column.qualified_name === table),
+      ),
+    );
+    const onTable = policies.rows.filter((policy) => policy.qualified_name === table);
+    const scope = onTable.filter((policy) => policy.policyname === SCOPE_POLICY);
+    if (scope.length === 0) {
+      violations.push({
+        table,
+        rule: 'class-scope-policy-missing',
+        detail: `class ${tableClass} needs a PERMISSIVE ${SCOPE_POLICY} policy TO ${RUNTIME_ROLE}`,
+      });
+    }
+    const restrictiveName = CLASS_RESTRICTIVE_POLICY[tableClass];
+    if (
+      restrictiveName !== undefined &&
+      !onTable.some(
+        (policy) => policy.policyname === restrictiveName && policy.permissive === 'RESTRICTIVE',
+      )
+    ) {
+      violations.push({
+        table,
+        rule: 'class-restrictive-policy-missing',
+        detail: `class ${tableClass} needs a RESTRICTIVE policy named ${restrictiveName} TO ${RUNTIME_ROLE}`,
+      });
+    }
+    for (const policy of onTable) {
+      if (policy.policyname === SCOPE_POLICY) {
+        violations.push(...scopePolicyViolations(policy));
+      } else if (policy.permissive === 'PERMISSIVE' && !matchesAllowance(policy, policyAllowlist)) {
+        violations.push({
+          table,
+          rule: 'class-extra-permissive-policy',
+          detail: `"${policy.policyname}" is PERMISSIVE next to ${SCOPE_POLICY}: it would OR with it. Make it RESTRICTIVE or review it onto the policy allowlist`,
+        });
+      }
+    }
+  }
+  if (options.checkUnclassified ?? true) {
+    violations.push(
+      ...(await unclassifiedViolations(pool, {
+        schemaFilter,
+        registered: new Set(registered),
+        pending: options.unclassifiedPending ?? UNCLASSIFIED_PENDING,
+        globalTables: options.globalTables ?? RLS_ALLOWLIST,
+      })),
+    );
+  }
+  return violations;
+}

@@ -1,17 +1,16 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { type AnyPgColumn, pgPolicy, pgRole } from 'drizzle-orm/pg-core';
 import { currentTenantId } from '../../../../../platform/database/schema/current-tenant.js';
+import {
+  currentParticipantId,
+  currentPartyOrgId,
+  currentProjectId,
+} from '../../../../../platform/database/schema/current-scope.js';
 
-/**
- * Per-transaction party scope of the workflow tables (ADR-0005 Amendments 2 and 4).
- * `withScope` binds these four settings with `set_config(..., true)`, so a pooled
- * connection never carries one caller's scope into the next request. `NULLIF(..., '')`
- * turns the empty string a finished transaction leaves behind into NULL, so a missing
- * setting compares to NULL and matches no row (fail closed).
- */
-export const currentProjectId = sql`nullif(current_setting('app.project_id', true), '')::uuid`;
-export const currentPartyOrgId = sql`nullif(current_setting('app.party_org_id', true), '')::uuid`;
-export const currentParticipantId = sql`nullif(current_setting('app.participant_id', true), '')::uuid`;
+export { currentPartyOrgId, currentProjectId };
+
+// The settings are bound by `withScope` (src/platform/database/scope-transaction.ts); the helper
+// expressions come from the shared scope platform so there is one definition of each.
 
 /** The runtime role. Policies are bound to it explicitly (`TO pm_app`), never to PUBLIC. */
 export const pmApp = pgRole('pm_app').existing();
@@ -58,7 +57,7 @@ export const memberOfContract = (table: {
   sql`exists (select 1 from contract_party cp where cp.tenant_id = ${table.tenantId} and cp.contract_id = ${table.contractId} and cp.participant_id = ${currentParticipantId})`;
 
 export const grtClassPolicy = (table: Parameters<typeof grantedToCallerOrganisation>[0]) =>
-  pgPolicy('class_grt', {
+  pgPolicy('grt_record_grant', {
     as: 'restrictive',
     for: 'all',
     to: pmApp,
@@ -67,7 +66,7 @@ export const grtClassPolicy = (table: Parameters<typeof grantedToCallerOrganisat
   });
 
 export const conClassPolicy = (table: Parameters<typeof memberOfContract>[0]) =>
-  pgPolicy('class_con', {
+  pgPolicy('con_contract_party', {
     as: 'restrictive',
     for: 'all',
     to: pmApp,

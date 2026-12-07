@@ -17,7 +17,7 @@ import { currentProjectId, pmWorkflowDefiner, tenantProjectScope } from './scope
 /**
  * The two membership tables the GRT and CON class policies read (ADR-0005 Amendments 2 and 4).
  *
- * PROVISIONAL. The party catalogue slice owns these tables and the SECURITY DEFINER functions
+ * PROVISIONAL (registered as such in the table-class registry). The party catalogue slice owns these tables and the SECURITY DEFINER functions
  * that write them. They are added here, read-only for the runtime role, because the class
  * policies of the workflow tables cannot be created or tested without them. When the catalogue
  * slice lands it replaces this definition (same names, same columns for the policy to read)

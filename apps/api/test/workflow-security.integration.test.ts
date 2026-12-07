@@ -14,6 +14,7 @@ import {
   seedWorld,
 } from './support/workflow-harness.js';
 import { findRlsViolations, REVIEWED_RLS_OPTIONS } from './support/rls-fitness.js';
+import { findTableClassViolations } from './support/table-class-fitness.js';
 import { startWorkflowPostgres, type WorkflowPostgres } from './support/workflow-postgres.js';
 
 /**
@@ -222,6 +223,10 @@ describe('integrity constraints', () => {
 describe('the RLS fitness function over the engine tables', () => {
   it('passes for the whole migrated schema, including the new class and role policies', async () => {
     expect(await findRlsViolations(postgres.adminPool, REVIEWED_RLS_OPTIONS)).toEqual([]);
+  });
+
+  it('passes the table-class rules of the scope platform: classified, one scope policy, named restrictive policy, no OR', async () => {
+    expect(await findTableClassViolations(postgres.adminPool)).toEqual([]);
   });
 
   it('finds every engine policy to be role-bound, free of OR, and the class policies to be RESTRICTIVE', async () => {

@@ -1,13 +1,11 @@
 import type pg from 'pg';
-import type {
-  PartyScope,
-  TenantTransaction,
-} from '../../../platform/database/tenant-transaction.js';
+import type { RequestScope } from '../../../platform/database/scope-transaction.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { TimerOutcome, WorkflowEngineService } from './workflow-engine.service.js';
 
 export interface DueTimer {
   readonly timerId: string;
-  readonly scope: PartyScope;
+  readonly scope: RequestScope;
 }
 
 /**
@@ -51,7 +49,7 @@ export class DueTimerFinder {
 }
 
 export interface ScopedRunner {
-  withScope<T>(scope: PartyScope, fn: (transaction: TenantTransaction) => Promise<T>): Promise<T>;
+  withScope<T>(scope: RequestScope, fn: (transaction: TenantTransaction) => Promise<T>): Promise<T>;
 }
 
 export interface SweepResult {

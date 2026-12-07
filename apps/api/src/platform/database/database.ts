@@ -2,13 +2,8 @@ import type { OnApplicationShutdown } from '@nestjs/common';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type pg from 'pg';
 import * as schema from './schema/index.js';
-import {
-  type AppDatabase,
-  type PartyScope,
-  type TenantTransaction,
-  withScope,
-  withTenant,
-} from './tenant-transaction.js';
+import { type RequestScope, withScope } from './scope-transaction.js';
+import { type AppDatabase, type TenantTransaction, withTenant } from './tenant-transaction.js';
 
 /**
  * The application's database handle: a Drizzle client over one connection
@@ -29,8 +24,15 @@ export class Database implements OnApplicationShutdown {
     return withTenant(this.client, tenantId, fn, { statementTimeoutMs: this.statementTimeoutMs });
   }
 
-  /** `withTenant` plus the project, acting organisation and participant (project-scoped tables). */
-  withScope<T>(scope: PartyScope, fn: (transaction: TenantTransaction) => Promise<T>): Promise<T> {
+  /**
+   * Runs `fn` with the whole request scope bound (tenant, project, party organisation,
+   * participant, principal keys). Tables of class WSH, GRT, PRV and CON need the project, so
+   * their repositories use this; the request context builds the scope, modules never invent one.
+   */
+  withScope<T>(
+    scope: RequestScope,
+    fn: (transaction: TenantTransaction) => Promise<T>,
+  ): Promise<T> {
     return withScope(this.client, scope, fn, { statementTimeoutMs: this.statementTimeoutMs });
   }
 

@@ -140,7 +140,7 @@ const workItemChecks = (prefix: string, table: WorkItemColumns) => [
 export const workItem = pgTable('work_item', workItemColumns(), (table) => [
   ...workItemChecks('work_item', table),
   tenantProjectScope(table),
-  pgPolicy('class_prv_select', {
+  pgPolicy('prv_owner_org', {
     as: 'restrictive',
     for: 'select',
     to: pmApp,
@@ -162,7 +162,7 @@ export const conWorkItem = pgTable(
     ...workItemChecks('con_work_item', table),
     tenantProjectScope(table),
     // CON: the caller must be on the contract and the item must be its own.
-    pgPolicy('class_con_select', {
+    pgPolicy('con_contract_party', {
       as: 'restrictive',
       for: 'select',
       to: pmApp,
