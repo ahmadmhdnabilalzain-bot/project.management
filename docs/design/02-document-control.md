@@ -668,7 +668,7 @@ SLA arithmetic comes only from the calendar service (ADR-0014 D4): `addBusinessT
 | --- | --- | --- | --- |
 | ER-1 | `when` reads earlier outcomes. A final `for_information` closes as `noted` | **Accepted.** `when` reads `steps.<key>.outcome` and `.decided`. `workflow.closed` also carries `decisive_outcome` | Section 4.2 `acknowledge_comments`, section 4.4 `onClosed` |
 | ER-2 | Resume within the same cycle | **Accepted.** Outcome `request_clarification` (not a decision) plus a module call `reply`, `max_clarifications` (default 1, `422 CLARIFICATION_LIMIT_REACHED`) | RFI clarification (section 3.6) |
-| ER-3 | One key per acknowledgement kind, or a permission from `facts.step_permission` | **Accepted in part.** One key per kind. The `facts.step_permission` option was **rejected** (it cannot be validated against the catalogue at publish time) | Two keys: `02.acknowledgement`, `02.transmittal_acknowledgement` |
+| ER-3 | One key per acknowledgement kind, or a permission from `facts.step_permission` | **Accepted in part.** One key per kind. The `facts.step_permission` option was **rejected** (it cannot be validated against the catalogue at publish time) | Two templates, one for correspondence acknowledgement and one for transmittal acknowledgement (names in section 4.1) |
 | ER-4 | Outcome-scoped permissions | **Accepted** | Section 4.2 |
 | ER-5 | Publish a project-scope template | **Accepted:** `publishProjectTemplate(tx, ...)` | Chain settings |
 | ER-6 | Handler hooks | **Accepted and extended** to six hooks | Section 4.4 |

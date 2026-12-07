@@ -1,0 +1,2 @@
+# False positive: template names in a design table row matched generic-api-key (PR 69). Not a credential.
+f7f89c3778cace23d2e0849892b0d52bc67017e3:docs/design/02-document-control.md:generic-api-key:671
