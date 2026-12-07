@@ -37,8 +37,9 @@ RUN case "$VITE_DEPLOYMENT_PROFILE" in \
       *) echo "build arg VITE_DEPLOYMENT_PROFILE must be local, demo or production" >&2; exit 1 ;; \
     esac
 
-# Compiles @pm/contracts, type-checks, bundles, and enforces the gzip budget.
-RUN pnpm --filter @pm/contracts build && pnpm --filter @pm/web build
+# Compiles @pm/contracts and @pm/charts (the web app reads their dist), type-checks, bundles,
+# and enforces the gzip budget.
+RUN pnpm --filter @pm/contracts --filter @pm/charts build && pnpm --filter @pm/web build
 
 # Source maps are for error tooling, not for the public: do not serve them.
 RUN find apps/web/dist -name '*.map' -delete
