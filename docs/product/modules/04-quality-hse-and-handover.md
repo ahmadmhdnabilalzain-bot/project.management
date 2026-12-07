@@ -1,4 +1,4 @@
-# 04. Quality, HSE and handover
+# 04. Quality, HSE and taking over
 
 - **Spec owner:** worker session (Sonnet)
 - **Blueprint coverage:** sections §6 (QA/QC), §7 (HSE), §13 (Sustainability and green building), §15 (Testing, commissioning, handover and DLP) of `docs/product/source/uae-construction-pm-module-blueprint.md`
@@ -8,14 +8,14 @@
 
 ## 1. Purpose and outcomes
 
-This module group turns the paper trail of quality, safety and handover into
+This module group turns the paper trail of quality, safety and taking over into
 enforced workflows shared by all four parties (L-023). The consultant inspects
 and approves inside the product; the developer watches the same live data; the
 contractor and subcontractors execute and close their own items.
 
 | Party | Measurable outcome |
 | --- | --- |
-| Developer / client | Sees open hold points, open NCRs by age, HSE KPIs and snag counts per building without asking for a report. Accepts handover with one traceable close-out pack. |
+| Developer / client | Sees open hold points, open NCRs by age, HSE KPIs and snag counts per building without asking for a report. Accepts taking over with one traceable close-out pack. |
 | Consultant / PMC | Receives every inspection request with checklist, drawing revision and location. Inspection turnaround is measured against SLA. No work passes a hold point without the consultant's recorded sign-off. |
 | Main contractor | Inspection cycle (request to result) falls because requests are complete and routed correctly. Zero work proceeds past a hold point unrecorded. Permits are checked against competency data before issue. Statutory notifications are never missed. |
 | Subcontractor | Raises WIRs for its own packages, closes its own NCRs and snags, signs toolbox talks, and sees back-charges that arise from its NCRs with their evidence. |
@@ -46,7 +46,7 @@ about DM, OSHAD SF and MoHRE; it is covered by section 7 of this spec.
 | Inspection and Test Plans with Hold, Witness and Surveillance points, enforced as cross-module rules | BP-6.1.1 | R1 | ITP templates, per-activity ITP instances, enforcement against WIR, schedule activity and pour card (R-1 to R-6) |
 | Work Inspection Requests: digital checklists for excavation, rebar/formwork, concrete pour cards, blockwork, waterproofing, MEP first/second/third fix, finishes | BP-6.2.1 | R1 | Built on the forms builder (U-07 basic). Multi-party flow: contractor requests, consultant inspects, result |
 | Material Inspection Requests: delivered goods checked against approved MAS (brand, model, batch, damage) | BP-6.2.2 | R1 | Links to the approved material submittal in spec 02. GRN gating is in spec 06 |
-| Non-Conformance Reports: issue log, root cause, CAPA, re-inspection sign-off, back-charge linkage | BP-6.2.3 | R1 | Back-charge record itself is owned by spec 05; NCR carries the link and cost estimate |
+| Non-Conformance Reports: issue log, root cause, CAPA, re-inspection sign-off, back-charge linkage | BP-6.2.3 | R1 | Back-charge record itself is owned by spec 05. R1: the NCR carries the `No back-charge` decision or an estimated cost; the link to a real back-charge record starts in R2 (G-24) |
 | Concrete slump and cube crushing register (7-day and 28-day) | BP-6.3.1 | R1 (**proposed**, see section 13) | Cube sets, test ages configurable per specification, result vs characteristic strength. Ready-mix batching detail stays in spec 06 |
 | Steel tensile/bend certificates and mill test certificates (MTC) | BP-6.3.2 | R1 (**proposed**) | MTC register linked to MIR and heat/batch number |
 | Soil compaction (FDT) and pile integrity / static load test logs | BP-6.3.3 | R1 (**proposed**) | FDT per layer and location; pile tests per pile ID |
@@ -54,8 +54,8 @@ about DM, OSHAD SF and MoHRE; it is covered by section 7 of this spec.
 | Digital PTW issuance and daily renewal: hot works, confined space, work at height, deep excavation, lifting (crane rigging plan), live electrical energisation | BP-7.1.1 | R1 | Competency and crane-certificate checks are U-21 (R2) |
 | Mandatory midday-break tracking: scheduling and compliance alerts during the summer ban | BP-7.2.1 | R1 | Dates, hours and penalties come from rule pack (section 7, UAE-1) |
 | Thermal Work Limit and heat-index logs; shaded rest areas, hydration stations, electrolyte distribution | BP-7.2.2 | R1 | Manual and weather-fed logs; sensor feed is U-22 (R4) |
-| Toolbox Talks and inductions: digital attendance sign-off | BP-7.3.1 | R1 | Labourers sign via kiosk, QR or biometric touchpoint, not login. Multilingual content (U-11) is R2 |
-| Safety walks and observations: unsafe act / unsafe condition with instant corrective-action assignment | BP-7.3.2 | R1 | Drawing pins (U-05) for location |
+| Toolbox Talks and inductions: digital attendance sign-off | BP-7.3.1 | R1 | R1: the presenter records attendance by worker-record reference (named-person fields until the R2 worker slice, G-26). Kiosk and scanner sign-on by labourers ships in R2 with the worker slice (ADR-0010 D6). Labourers never log in. Multilingual content (U-11) is R2 |
+| Safety walks and observations: unsafe act / unsafe condition with instant corrective-action assignment | BP-7.3.2 | R1 | Drawing pins (U-05) for location. Labourers do not report hazards from a device: the foreman raises the observation for the crew |
 | Incident and accident reporting: near-miss, first aid, medical treatment, LTI, fatality, with statutory authority notification workflows (DM / OSHAD / Police) | BP-7.3.3 | R1 | Deadlines are rule-pack data; several are UNVERIFIED (section 7) |
 | HSE KPI dashboard: man-hours without LTI, LTIFR, TRIR | BP-7.3.4 | R1 | Normaliser is configurable and always displayed (section 6, R-38) |
 | Al Sa'fat (Dubai Green Building System) credit tracking | BP-13.1.1 | R4 | Credit catalogue is rule-pack data. Construction-stage evidence capture can start earlier through generic attachments |
@@ -70,7 +70,7 @@ about DM, OSHAD SF and MoHRE; it is covered by section 7 of this spec.
 | Mobile snagging with floor-plan pinpointing, photo/video annotation, trade assignment, contractor and consultant verification | BP-15.2.1 | R1 | Offline sync arrives with native apps in R2 |
 | Taking-Over Certificate triggering DLP start and first half of retention release | BP-15.2.2 | R4 | Retention release is computed in spec 05/07. **Proposed:** TOC and DLP clock earlier than R4 if a pilot needs it (section 13) |
 | O&M manuals, as-built drawings, spare-parts receipts, training logs for FM | BP-15.3.1 | R4 | |
-| Warranty and Decennial Liability register: 10-year statutory, 10 to 25 year waterproofing/roofing/curtain wall, 1 to 5 year MEP | BP-15.3.2 | R4 | Article references verified from secondary source only (section 7, UAE-8) |
+| Warranty and Decennial Liability register: 10-year statutory, 10 to 25 year waterproofing/roofing/curtain wall, 1 to 5 year MEP | BP-15.3.2 | R4 | Article references verified from secondary source only (section 7, UAE-8). Expiry reminders are notifications only (R-47, G-21) |
 | DLP helpdesk: defect notifications, SLA tracking, defect vs wear-and-tear | BP-15.4.1 | R4 | |
 | Defects Liability Certificate and final account: final variation settlement, release of remaining 5% retention, return of performance bond | BP-15.4.2 | R4 | Money movements are specs 05 and 07. This module owns the certificate and the readiness checklist |
 
@@ -81,7 +81,7 @@ about DM, OSHAD SF and MoHRE; it is covered by section 7 of this spec.
 | Multilingual TBT, induction and safety notice content: Urdu, Hindi, Bengali, Malayalam, Tagalog, Nepali, plus English and Arabic | U-11 | R2 | R1 stores language per content item and supports English and Arabic only |
 | Competency-aware permits (valid certificates) and crane-inspection-aware lifting permits | U-21 | R2 | Needs worker certificate data (spec 06 workforce, R3). Until then R2 uses manually entered permit-holder competency |
 | IoT and telematics: concrete maturity sensors, noise and dust monitors, equipment telematics, time-lapse cameras | U-22 | R4 | Ingest API and time-series store designed to accept the feeds. Not built before R4 |
-| COBie / FM handover export of assets, warranties, O&M data | U-28 | R4 | Section 10 |
+| COBie / FM handover export of assets, warranties, O&M data | U-28 | R4 | Section 10. Entity `facility_asset` (`FAS-`) |
 | Embodied-carbon dashboard for concrete and steel from delivery data with EPD references | U-29 | R4 | Needs delivery data from spec 06 |
 
 Consumed platform upgrades (not redefined here): U-01 attachments, U-03
@@ -93,17 +93,23 @@ U-14 signatures, U-17 weather auto-capture (feeds heat-stress logs).
 Authorisation follows ADR-0005 and L-026: **the role grants actions;
 attribute conditions narrow scope.** Permissions are `resource:action` entries
 in the platform catalogue (spec 01). This spec contributes the entries named
-below. Labourers are personnel records, not users; they sign TBT and induction
-attendance through kiosk, QR or biometric touchpoints against the worker record
-(ADR-0005).
+below. Labourers are personnel records, not users (ADR-0005). They never log in,
+and they do not report hazards or incidents from any device: the foreman raises
+an HSE observation for the crew, with an optional `reported_on_behalf_of` worker
+or crew field (owner ruling, 2026-12-07). In R1 the presenter records toolbox-talk
+and induction attendance against the worker-record reference. From R2 labourers
+can also sign at a registered kiosk or scanner device. ADR-0010 owns the device
+and QR design, spec 06 the device registry, and spec 01 the credentials and
+ingest. A printed or fixed QR code always needs sign-in: an anonymous scan shows
+nothing (ADR-0010 D2, as amended).
 
 ### 3.1 Roles by party
 
 | Party | Roles used in this module |
 | --- | --- |
-| Developer | Project director, development manager (approve, monitor, accept handover) |
+| Developer | Project director, development manager (approve, monitor, accept taking over) |
 | Consultant / PMC | Resident engineer (RE), discipline inspector, QA/QC reviewer, HSE adviser, commissioning engineer |
-| Main contractor | Project manager, QA/QC manager, QA/QC engineer, site engineer, lab technician, HSE manager, HSE officer, permit issuer, permit authoriser, timekeeper, close-out coordinator |
+| Main contractor | Project manager, QA/QC manager, QA/QC engineer, site engineer, lab technician, HSE manager, HSE officer, PTW issuer, PTW authoriser, timekeeper, close-out coordinator |
 | Subcontractor | Package manager, foreman, site engineer, HSE representative |
 | Third-party organisation | Testing laboratory, NDT contractor, authority-approved inspector (added as participants with limited scope) |
 | Authority (indirect) | Not a user. Notification and permit records are tracked by the product |
@@ -114,25 +120,25 @@ Legend: **C** create, **V** view, **E** edit, **S** submit, **R** review or insp
 
 | Resource | Developer | Consultant | Main contractor | Subcontractor | Scope conditions |
 | --- | --- | --- | --- | --- | --- |
-| ITP template / ITP instance | V, A (hold point selection) | V, R, A | C, E, S, V | V (own packages) | Project; discipline; package |
+| ITP template / ITP instance | V, A (hold point selection) | V, R, A | C, E, S, V | V (own packages) | Project; discipline; `wbs_node` (package) |
 | WIR / MIR | V | V, R, A (inspect result) | C, E, S, V, X (after result) | C, E, S, V (own) | Project; discipline; location; state `Submitted` and assignee for inspect |
 | NCR | V, A (cost/back-charge visibility) | C, V, R, A (accept CAPA, close) | C, E, S (response), V | V, E, S (response, own) | Project; party of responsibility; sensitivity of cost fields |
 | Lab test record | V | V, R | C, E, S, V | V (own) | Project; lab org may create only for tests assigned to it |
 | PTW | V | V (HSE adviser may suspend) | C, S, R, A (issue, renew, close) | C, S (request, own) | Project; permit type; location; issuer must be authorised for the permit type |
 | TBT / induction | V | V | C, E, S, V | C, S, V (own) | Project; language |
-| Safety observation | C, V | C, V | C, E, S, V, X | V, E, S (assigned actions, own) | Project; location |
+| Safety observation | C, V | C, V | C, E, S, V, X | C (foreman, for the crew), V, E, S (assigned actions, own) | Project; location |
 | Incident | V | V, R | C, E, S, V, X | C, S (report), V (own) | Project; severity; sensitivity (injured person identity is masked from parties without need) |
 | HSE KPI dashboard | V | V | V, O | V (own) | Project; organisation |
 | Sustainability credit / waste / env. log | V, A | V, R, A | C, E, S, V | V, E, S (own) | Project; scheme |
 | T&C record | V | R, A (witness) | C, E, S, V | C, E, S (own system) | Project; system; discipline |
 | Snag | C, V, X (accept) | C, V, R, A (verify) | C, E, V, X | V, E (rectify, own trade) | Project; location; trade |
 | TOC / DLC | A (accept) | C, R, A (certify) | C, S (request) | V | Project; state |
-| Warranty / O&M / close-out item | V, A | V, R | C, E, S, V | C, E, S (own) | Project; package |
-| DLP ticket | C, V, A | V, R, A (classify) | V, E, X | V, E (assigned, own) | Project; unit/asset; assignee |
+| Warranty / O&M / close-out item | V, A | V, R | C, E, S, V | C, E, S (own) | Project; `wbs_node` (package) |
+| DLP ticket | C, V, A | V, R, A (classify) | V, E, X | V, E (assigned, own) | Project; unit (`lbs_node`) or `facility_asset`; assignee |
 
 ### 3.3 Permission catalogue
 
-Adopted into spec 01 §3.3 on 2026-12-07.
+Adopted into spec 01 §3.3 on 2026-12-07. This spec uses only names in that catalogue, plus `attendance_review:decide` (new in ADR-0010, used by the supervisor co-sign in R-32). Other needs are listed as catalogue requests in section 13.2.
 
 ### 3.4 Scope
 
@@ -160,53 +166,60 @@ statutory duty to inform authorities.
 | NCR cost estimate and back-charge amount | `ncr`, `backcharge_link` | C | Field hidden; NCR shows "Back-charge: Yes or No" only | Contractor PM, QS and QA/QC manager; developer and consultant with `ncr:view_cost`; a subcontractor sees only its own amounts |
 | NCR responsible-party performance scoring (feeds U-27) | `ncr`, scorecards | C | Hidden | Contractor PM and procurement roles (spec 06) |
 | Lab-test commercial fields (test fees, supplier price on MIR) | `lab_test`, `mir` | C | Hidden | Contractor QS or procurement; not shown to the testing laboratory or other subcontractors |
-| Statutory notification content and authority reference numbers | `incident_notification` | I | Status and deadline only | HSE manager, PM, consultant HSE adviser |
+| Statutory notification content and authority reference numbers | `incident_authority_notice` | I | Status and deadline only | HSE manager, PM, consultant HSE adviser |
 | Warranty prices and insurance terms | `warranty` | C | Hidden | Developer, contractor PM, close-out coordinator |
 
 ## 4. Domain model
 
 All entities are tenant-owned (`tenant_id` of the project host, ADR-0005) with
-RLS. Every entity carries `project_id`, `created_by`, `created_at`, version,
-and a numbering code. Participants from other organisations appear through
-their `organisation_id`.
+RLS. Every entity carries `project_id`, `created_by`, `created_at`, `row_version`, a `ref` in the platform numbering format and the
+rest of the common envelope (spec 01 §4.1). Participants from other
+organisations appear through their `organisation_id`. Names and IDs follow
+`docs/product/GLOSSARY.md`. A place is always a `location_ref` to an `lbs_node`
+(glossary C-30). Trade and discipline are foreign keys (`trade_id`,
+`discipline_id`) to the reference lists owned by spec 01 (C-15). Money is stored
+as `<name>_minor` plus `currency` (C-33). Alone, the word `permit` means an
+authority permit (spec 02); a permit to work is always `ptw` (C-4), and
+"permit holder", "permit types" and "renewal" in sections 5.5 and 6.3 refer to
+the PTW.
 
 ### 4.1 Entities and numbering
 
 | Entity | Key fields | Numbering |
 | --- | --- | --- |
-| `itp_template` | trade/activity, checklist items, point list, standard references, owner org, version | `ITPT-<org>-<seq>` |
-| `itp` (instance) | template version, project, package, activity, spec clause, points[] | `ITP-<project>-<seq>` |
+| `itp_template` | `trade_id`, `discipline_id`, checklist items, point list, standard references, owner org, `template_version` | `ITPT-<org>-<seq>` |
+| `itp` (instance) | `template_version`, project, `wbs_node_id` (package or activity), optional `schedule_activity_id` (R2), spec clause, points[] | `ITP-<project>-<seq>` |
 | `itp_point` | step, type (Hold, Witness, Surveillance), responsible party, criteria, release rule, notice hours | child of `itp` |
-| `wir` | itp point link (optional with `no_itp_reason`, R-52), discipline, location, drawing revision, checklist result, inspection date/time, result (Approved, Approved with comments, Rejected), signatures | `WIR-<project>-<seq>`; resubmission suffix `-R1` |
+| `wir` | itp point link (optional with `no_itp_reason`, R-52), `wbs_node_id`, `discipline_id`, `location_ref`, drawing revision, checklist result, inspection date/time, result (Approved, Approved with comments, Rejected), signatures | `WIR-<project>-<seq>`; resubmission suffix `-R1` |
 | `mir` | PO/delivery ref, material submittal (MAS) link, brand, model, batch/heat number, quantity, damage notes, result | `MIR-<project>-<seq>` |
-| `ncr` | source (WIR, MIR, audit, lab test, observation), category, severity, responsible party, description, root cause category and narrative, disposition (Rework, Use as is, Repair, Reject), due date | `NCR-<project>-<seq>` |
+| `ncr` | source (WIR, MIR, audit, lab test, observation, DLP ticket), category, severity, responsible party, description, root cause category and narrative, disposition (Rework, Use as is, Repair, Reject), due date | `NCR-<project>-<seq>` |
 | `capa` | ncr link, corrective action, preventive action, owner, due date, effectiveness check date | `CAPA-<project>-<seq>` |
-| `backcharge_link` | ncr link, backcharge record id (spec 05), estimated cost, status | link row |
+| `backcharge_link` | ncr link, `back_charge_id` (spec 05, from R2), `no_backcharge_reason`, `estimated_cost_minor`, `currency`, status | link row |
 | `lab_test` | test type, sample/set id, location, material and batch, lab org, tested date, age (days), results[], specified value, pass/fail, certificate | `LAB-<project>-<seq>` |
 | `cube_set` | pour card link, mix id, sample date, cube count, ages to test, results by age | `CUBE-<project>-<seq>` |
 | `mtc` | supplier, heat/lot number, grade, standard, certificate, link to MIR | `MTC-<project>-<seq>` |
-| `ptw` | type, location, description, valid from/to, renewal schedule, hazards and controls, permit holder (org, person record), issuer, authoriser, conditions, linked RAMS/rigging plan, isolation/gas-test readings | `PTW-<project>-<type>-<seq>` |
+| `ptw` | type, location, description, valid from/to, renewal schedule, hazards and controls, permit holder (org, named person), team[] (R1: name, employer, `trade_id`; R2: `worker_id`), issuer, authoriser, conditions, linked RAMS/rigging plan, isolation/gas-test readings | `PTW-<project>-<type>-<seq>` |
 | `ptw_renewal` | ptw link, renewal date, conditions re-checked, signatures | child of `ptw` |
 | `heat_log` | date, time, location, source (manual, weather feed, sensor), dry-bulb, humidity, heat index and/or TWL, controls active, rest/hydration counts | `HEAT-<project>-<date>-<seq>` |
 | `midday_schedule` | project, effective period, ban window, planned exemption work, exemption basis, approvals | `MDB-<project>-<year>` |
 | `midday_check` | date, location, workers present in window, exemption in force (ref), outcome | child of schedule |
-| `tbt` | topic, language(s), content version, date, location, presenter, attendees[] | `TBT-<project>-<seq>` |
-| `induction` | content version, language, date, worker, result, validity | `IND-<project>-<seq>` |
-| `observation` | type (Unsafe Act, Unsafe Condition, Good Practice), category, risk rating, location, assignee, action, due date | `OBS-<project>-<seq>` |
+| `tbt` | topic, language(s), content version, date, `location_ref`, presenter, attendees[] (R1: named-person fields with `assurance` = `presenter_asserted`; R2: `worker_id`, `assurance`, device id) | `TBT-<project>-<seq>` |
+| `induction` | content version, language, date, worker (R1 named person; R2 `worker_id`), result, validity | `IND-<project>-<seq>` |
+| `observation` | type (Unsafe Act, Unsafe Condition, Good Practice), category, risk rating, `location_ref`, raised_by (a user), `reported_on_behalf_of` (optional worker or crew), assignee, action, due date | `OBS-<project>-<seq>` |
 | `incident` | class, date/time, location, persons (masked), description, immediate actions, severity, lost days, notifications[], investigation, root cause, status | `INC-<project>-<seq>` |
-| `incident_notification` | incident link, authority, deadline (computed), sent_at, method, reference no., acknowledgement | child of `incident` |
+| `incident_authority_notice` | incident link, authority, deadline (computed), sent_at, method, reference no., acknowledgement | child of `incident` |
 | `man_hours` | project, organisation, period, hours worked, headcount | `MH-<project>-<period>` |
 | `green_scheme`, `green_credit`, `green_evidence` | scheme (Al Sa'fat, Estidama, LEED, WELL, Mostadam), category, credit, mandatory flag, points target/achieved, owner, evidence links, sign-off | `GCR-<project>-<seq>` |
 | `waste_log`, `waste_manifest` | waste stream, quantity, segregation bay, hauler, disposal facility, manifest number, authority reference | `WST-<project>-<seq>` |
 | `env_reading` | parameter (noise, dust, dewatering discharge), location, value, unit, limit, permit link, source (manual, sensor) | `ENV-<project>-<seq>` |
 | `embodied_carbon_line` | material, delivery link, quantity, EPD reference, factor, kgCO2e | `EC-<project>-<seq>` |
 | `tc_system`, `tc_checklist`, `tc_test` | system (HVAC, fire, BMS...), checklist items, results, witnesses, certificate | `TC-<project>-<system>-<seq>` |
-| `snag_list`, `snag` | location, drawing pin, trade, assignee, priority, photos/video, due date, rectified/verified by | `SNAG-<project>-<seq>` |
+| `snag_list`, `snag` | `location_ref` (with drawing pin), `trade_id`, assignee, priority, photos/video, due date, rectified/verified by | `SNAG-<project>-<seq>` |
 | `toc` | scope (whole or sectional), date, conditions, outstanding-items schedule, signatures | `TOC-<project>-<seq>` |
-| `closeout_item` | category (O&M, as-built, spares, training), system/asset, required flag, status, document links | `CLO-<project>-<seq>` |
-| `asset` | tag, type, location, manufacturer, model, serial, QR, COBie fields | `AST-<project>-<seq>` |
-| `warranty` | asset or element, type (statutory, waterproofing, roofing, curtain wall, MEP), start trigger, duration, provider, conditions, expiry, `civil_code_regime` (old or new, R-53), article reference resolved from rule pack | `WAR-<project>-<seq>` |
-| `dlp_ticket` | unit/asset, reporter, description, classification (Defect, Wear and tear, Out of scope), SLA, assignee, rectification | `DLP-<project>-<seq>` |
+| `closeout_item` | category (O&M, as-built, spares, training), system or `facility_asset`, required flag, status, document links | `CLO-<project>-<seq>` |
+| `facility_asset` | tag, type, `location_ref`, manufacturer, model, serial, QR, COBie fields (not `plant_asset`, spec 06) | `FAS-<project>-<seq>` |
+| `warranty` | `facility_asset` or element, type (statutory, waterproofing, roofing, curtain wall, MEP), start trigger, duration, provider, conditions, expiry, `civil_code_regime` (old or new, R-53), article reference resolved from rule pack | `WAR-<project>-<seq>` |
+| `dlp_ticket` | unit (`lbs_node`) or `facility_asset`, reporter, description, classification (Defect, Wear and tear, Out of scope), SLA, assignee, rectification | `DLP-<project>-<seq>` |
 | `dlc` | project, DLP end date, outstanding defects, final account link, performance bond link | `DLC-<project>-<seq>` |
 
 ### 4.2 Relationships
@@ -221,13 +234,13 @@ erDiagram
     NCR ||--o{ CAPA : has
     NCR ||--o| BACKCHARGE_LINK : "may link"
     PTW ||--o{ PTW_RENEWAL : "renewed daily"
-    INCIDENT ||--o{ INCIDENT_NOTIFICATION : notifies
-    TBT }o--o{ WORKER_RECORD : "signed by"
+    INCIDENT ||--o{ INCIDENT_AUTHORITY_NOTICE : notifies
+    TBT }o--o{ WORKER : "signed by (R2; R1 named persons)"
     SNAG }o--|| SNAG_LIST : in
     TOC ||--o{ SNAG : "outstanding at"
-    ASSET ||--o{ WARRANTY : has
-    ASSET ||--o{ CLOSEOUT_ITEM : documented_by
-    DLP_TICKET }o--o| ASSET : concerns
+    FACILITY_ASSET ||--o{ WARRANTY : has
+    FACILITY_ASSET ||--o{ CLOSEOUT_ITEM : documented_by
+    DLP_TICKET }o--o| FACILITY_ASSET : concerns
     DLC ||--o{ DLP_TICKET : "requires closed"
 ```
 
@@ -243,7 +256,7 @@ universal ability to attach.
 | WIR / MIR | Photos, signed checklist, drawing extract, delivery note | ITP point, drawing revision, MAS submittal, PO/GRN, NCR | Required, with drawing pin |
 | NCR / CAPA | Evidence photos, CAPA proof, re-inspection photos | WIR/MIR/lab test, drawing, subcontract, back-charge, meeting action (spec 03) | Required, with pin |
 | Lab test / cube set / MTC | Lab certificate PDF, photos of sample | Pour card, MIR, batch, NCR | Pour location or sample point |
-| PTW / renewal | RAMS, rigging plan, gas-test reading, isolation certificate | Worker records (spec 06), crane inspection (spec 06), location | Required |
+| PTW / renewal | RAMS, rigging plan, gas-test reading, isolation certificate | Named persons (R1) or worker records (R2, spec 06 `workforce`), plant certificate (spec 06), location | Required |
 | TBT / induction | Signed sheet scan, presentation, voice note | Worker records, project | Site area |
 | Observation | Photos, video, voice note | Location pin, assignee, incident if escalated | Required, with pin |
 | Incident | Photos, statements, medical certificates, authority forms | PTW, observation, worker, investigation, NCR | Required |
@@ -251,8 +264,8 @@ universal ability to attach.
 | T&C | Test sheets, certificates, instrument calibration | Assets, systems, snags | Room/zone |
 | Snag | Photos and videos with annotations | Drawing pin, trade, TOC | Required, with pin |
 | TOC / DLC | Signed certificate, schedule of outstanding items | Snags, retention, bond, final account | Project or section |
-| Warranty / O&M / close-out | Warranty documents, manuals, as-builts, spares receipts | Asset, supplier, subcontract | Asset location |
-| DLP ticket | Photos, video | Unit/asset, warranty, subcontractor | Unit |
+| Warranty / O&M / close-out | Warranty documents, manuals, as-builts, spares receipts | Facility asset, supplier, subcontract | Facility asset location |
+| DLP ticket | Photos, video | Unit (`lbs_node`) or facility asset, warranty, subcontractor | Unit |
 
 Audit: every create, edit, transition, signature, release of a hold point,
 permit issue or renewal, notification sent and export writes an immutable
@@ -266,6 +279,40 @@ audited, and notifies through the notifications hub (U-09). "Ball in court"
 shows the current responsible party. Escalation raises to the next role in the
 approval engine (U-03). SLA numbers below are defaults that a project can
 change in its settings. They are product defaults, not statutory values.
+
+### 5.0 Engine registrations, work items and published events
+
+Names follow `docs/product/INTEGRATION_MAP.md`. Event transport is decided in a
+future ADR-0013 and is referenced here only.
+
+| Record | Template key | Work items published to My Work (E-03) |
+| --- | --- | --- |
+| ITP approval | `04.itp_approval` | Review ITP (consultant), revise ITP (contractor) |
+| WIR | `04.wir_inspection` | Inspect WIR (inspector), resubmit rejected WIR (requester), close comment actions |
+| MIR | `04.mir_inspection` | Inspect delivery (inspector) |
+| NCR | `04.ncr_capa` | Acknowledge NCR, submit RCA and CAPA, accept CAPA, re-inspect |
+| PTW | `04.ptw` | Issue, authorise, renew daily, close |
+| Incident | `04.incident` | Classify, notify authority before deadline, investigate, verify actions |
+| Snag | `04.snag` | Rectify, verify, accept |
+| TOC | `04.toc` | Inspect for taking over, certify, accept |
+| DLC | `04.dlc` | Certify DLC |
+
+| Event | Name | Release |
+| --- | --- | --- |
+| E-27 | `wir.result_recorded` | R1 |
+| E-28 | `hold_point.released` | R1 |
+| E-29 | `mir.result_recorded` | R3 (spec 05 in R2 uses manual evidence) |
+| E-30 | `ncr.issued` | R1 |
+| E-31 | `ncr.closed` | R1 |
+| E-32 | `ncr.backcharge_requested` | R2 |
+| E-33 | `incident.reported` (no personal data) | R1 |
+| E-34 | `ptw.status_changed` | R1 |
+| E-35 | `induction.status_changed` | R1 |
+| E-36 | `snag_list.closed` | R4 |
+| E-37 | `toc.certified` | R4 |
+| E-38 | `toc.accepted` | R4 |
+| E-39 | `dlc.certified` | R4 |
+| E-40 | `closeout.readiness_changed` | R4 |
 
 ### 5.1 ITP lifecycle
 
@@ -417,7 +464,7 @@ renewal interval and prerequisite checks (section 6, R-24 to R-28).
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Reported: any site user reports (incl. via QR)
+    [*] --> Reported: any signed-in user reports (a site QR opens sign-in)
     Reported --> Classified: HSE officer classifies severity
     Classified --> NotificationPending: notifiable class and authority set
     Classified --> Investigating: not notifiable
@@ -432,7 +479,7 @@ stateDiagram-v2
 
 | Transition | Who | SLA | Writes / side effects |
 | --- | --- | --- | --- |
-| Report | Any user including subcontractor | Immediately (mobile, QR on site) | Auto-creates draft with location, time, weather snapshot |
+| Report | Any signed-in user including subcontractor. A foreman reports for a labourer or crew (labourers have no login and no kiosk reporting) | Immediately (mobile; a QR on site opens sign-in) | Auto-creates draft with location, time, weather snapshot |
 | Classify | HSE officer (`incident:investigate`) | 2 hours | Class (near miss, first aid, medical treatment, LTI, fatality). Fatality and serious classes push to HSE manager, PM, developer and consultant immediately |
 | Notification pending | System | Deadline from rule pack per authority (R-37) | Countdown shown on record and in My Work |
 | Notified | HSE manager (`incident:notify_authority`) | Before deadline | Authority, method, time, reference number, submitted form attached |
@@ -475,7 +522,7 @@ stateDiagram-v2
     UnderInspection --> Certified: consultant certifies
     UnderInspection --> Refused: outstanding items block
     Refused --> Requested: contractor re-requests
-    Certified --> Accepted: developer accepts handover
+    Certified --> Accepted: developer accepts taking over
     Accepted --> DLPRunning: DLP runs from the certified TOC date (R-46)
     DLPRunning --> DLPEnded: DLP end date reached
     DLPEnded --> DLCRequested: contractor requests DLC
@@ -497,10 +544,12 @@ stateDiagram-v2
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Logged: developer, FM or occupant logs (portal or QR on unit)
+    [*] --> Logged: developer or FM logs (portal; the unit QR opens sign-in)
     Logged --> Triaged: consultant classifies (Defect, Wear and tear, Out of scope)
     Triaged --> Declined: classed Wear and tear or Out of scope with reason
     Triaged --> Assigned: classed Defect, assigned to contractor/subcontractor
+    Triaged --> NCRRaised: confirmed Defect needs an NCR (R-54)
+    NCRRaised --> Assigned
     Assigned --> Responded: assignee responds (SLA clock stops)
     Responded --> Rectified
     Rectified --> Confirmed: reporter confirms or auto-confirm after 7 days
@@ -513,6 +562,10 @@ SLA defaults: response within 24 hours for emergency (water leak, no power,
 fire system impairment), 3 working days for urgent, 7 working days for routine.
 Breach escalates to the contractor PM and the developer representative.
 
+The unit QR shows a sign-in prompt only. Occupant defect reporting through the
+unit QR is **pending owner decision (occupant defect reporting)**: until the
+owner decides, the product accepts no anonymous or occupant submission.
+
 ## 6. Business rules and validations
 
 Each rule is testable. Cross-module integrity rules (VISION principle 9) are
@@ -520,23 +573,23 @@ marked **[X]**.
 
 ### 6.1 ITP, inspections and NCR
 
-- **R-1 [X]** A Hold Point requires a recorded release (result `Approved` or `Approved with comments`) by a user with `wir:release_hold` from the party named on the point (consultant or third party) before any dependent activity can be set to `Started` in the schedule (spec 03), before a pour card can be set to `Pour approved`, and before any WIR for a later ITP step can be submitted.
+- **R-1 [X]** A Hold Point requires a recorded release (result `Approved` or `Approved with comments`) by a user with `wir:release_hold` from the party named on the point (consultant or third party) before the dependent `wbs_node` can take a progress entry above 0 or a DSR work line can claim it (R1, through port P-01 `ProgressGate`; spec 03 sets `actual_start` on the first entry above 0, G-25), before a dependent schedule activity can start (R2), before a pour card can be set to `Pour approved`, and before any WIR for a later ITP step can be submitted. The release is published as E-28 `hold_point.released`.
 - **R-2** A Witness Point notifies the named witness at the notice period set on the point. If the notice period has elapsed and the witness did not attend, the contractor may mark the point `Proceeded after notice`. The system records the notice time and no-show, and the consultant is notified. A Witness Point never blocks work after notice has been given and the notice period has run.
 - **R-3** A Surveillance Point never blocks. It records an optional inspection and counts toward the surveillance coverage KPI.
 - **R-4** An ITP can be activated only if it is `Approved` and every point has a responsible party and acceptance criteria.
-- **R-5 [X]** A WIR can only be submitted against an ITP point whose predecessor Hold Points are released, and which references the current published drawing revision (spec 02). A WIR that references a superseded revision is blocked with the current revision shown.
+- **R-5 [X]** A WIR can only be submitted against an ITP point whose predecessor Hold Points are released, and which references the current published drawing revision (spec 02). A WIR that references a superseded revision is blocked with the current revision shown (port P-03 `DrawingCurrency.status`, event E-09).
 - **R-6** A WIR `Rejected` result blocks the next ITP step. Resubmission creates revision `-R<n>` linked to the previous one and keeps all history.
 - **R-7** The WIR checklist is instantiated from the ITP template and cannot be submitted with an unanswered mandatory item. Each answer is Yes, No or N/A, and `N/A` needs a reason.
 - **R-8** Inspector assignment follows discipline and location scope (ADR-0005). A WIR can be inspected only by a user with a matching attribute scope who is not the requester.
 - **R-9** A WIR must carry a location and, for concrete pour cards and waterproofing, at least one geotagged photo (U-18).
 - **R-10** A pour card WIR includes concrete mix, slump, temperature, truck tickets and cube set creation. The cube set is created automatically and test due dates are computed (R-18).
-- **R-11** MIR checks: brand, model and batch must match the approved MAS (spec 02). A mismatch cannot be approved; it can only be rejected or sent for MAS revision.
-- **R-12 [X]** A MIR that is not `Approved` blocks the matching goods receipt (spec 06) from entering usable stock. Rejected material is quarantined and linked to an NCR.
+- **R-11** MIR checks: brand, model and batch must match the approved MAS (spec 02, event E-11 `submittal.approved`). A mismatch cannot be approved; it can only be rejected or sent for MAS revision.
+- **R-12 [X]** A MIR that is not `Approved` blocks the matching goods receipt (spec 06 `supply-chain`, event E-29) from entering usable stock. Rejected material is quarantined and linked to an NCR.
 - **R-13** A rejected MIR with damage or non-compliance creates a quarantine flag on the batch. Issuing quarantined stock to a WIR is blocked.
 - **R-14** Every NCR has a severity (Minor, Major, Critical), a responsible party and a disposition before `Accepted`.
 - **R-15** The NCR due date for RCA/CAPA follows severity (section 5.3) unless the issuer sets a shorter date with a reason.
 - **R-16** An NCR cannot leave `RCAProposed` without a root cause category (Material, Method, Workmanship, Design, Supervision, Equipment, Environment, Documentation) and a narrative of at least one sentence in the language of the responsible party.
-- **R-17 [X]** If the NCR responsible party is a subcontractor, the NCR must carry either a link to a back-charge (spec 05) or the explicit decision `No back-charge` with a reason by the QA/QC manager before it can close.
+- **R-17 [X]** If the NCR responsible party is a subcontractor, the NCR must carry either a link to a back-charge (spec 05) or the explicit decision `No back-charge` with a reason by the QA/QC manager before it can close. **R1 behaviour (G-24):** the decision `No back-charge`, or a recorded `estimated_cost_minor` with `currency`, satisfies this rule. From R2 the link points at the spec 05 back-charge record, and E-32 `ncr.backcharge_requested` starts that workflow.
 
 ### 6.2 Lab tests
 
@@ -560,15 +613,15 @@ marked **[X]**.
 - **R-29** During the active midday-break period (rule pack, section 7 UAE-1) the system schedules a daily check for every project with outdoor work. Any person-hour log, PTW or TBT scheduled in the ban window for outdoor work without a valid exemption record is flagged and the HSE officer and PM are alerted before the window starts.
 - **R-30** A midday exemption requires a basis from the allowed list in the rule pack (statutory, UAE-1), the work description, the location and the controls applied (shade, water, shorter shifts). **Product policy, not a MoHRE rule:** the exemption must be approved by the HSE manager and lasts at most one day, after which it must be renewed. MoHRE sets neither the approver nor the duration.
 - **R-31** A heat-stress log entry requires location, time and at least one reading (dry-bulb, humidity or heat index, or TWL). Threshold bands and the required controls per band are rule-pack data per jurisdiction. The product must never display a threshold that has no cited source (section 7, UAE-3).
-- **R-32** A TBT can be closed only with at least one attendee and a presenter. Labourer attendance is accepted only from a registered kiosk, QR or biometric touchpoint, or by the presenter for a worker with a worker-record reference. The signing device is audited.
-- **R-33 [X]** A worker without a valid site induction cannot be shown as `Authorised` on a PTW team list.
+- **R-32** A TBT can be closed only with at least one attendee and a presenter. Labourers do not log in. **R1:** the presenter records attendance by worker-record reference (named-person fields until the R2 worker slice, G-26), and the entry carries `assurance` = `presenter_asserted`. **R2 and later:** attendance can also be signed at a registered scanner device or enrolled kiosk. A "QR touchpoint" is a registered scanner device reading the worker's card (ADR-0010 D3); scanning a session QR with an unregistered personal phone is not accepted. A kiosk signature is accepted only while the session is open, at the session's location, for a worker deployed on the project. Each entry records `assurance` (`device_verified`, `attended_qr`, `unattended_qr`, `vendor_asserted` or `presenter_asserted`), the device id (when there is one) and the content version hash in its audit entry. Attendance entered by a user on a worker's behalf (`source` = `manual`, which includes the presenter-recorded R1 path) needs a co-sign by a supervisor other than the presenter (`attendance_review:decide`) before it counts.
+- **R-33 [X]** A worker without a valid site induction cannot be shown as `Authorised` on a PTW team list. Once devices ship (R2), safety-critical rosters (PTW team lists, muster) accept only `device_verified` or `attended_qr` evidence; `unattended_qr` and `presenter_asserted` are not enough on their own (ADR-0010 D3). In R1 the team list uses named-person fields and the induction check reads the induction record by name and employer (G-26).
 - **R-34** A TBT or induction content item has a language. The product warns when a session has more than the configured share of attendees whose preferred language has no available version (from R2, U-11).
-- **R-35** An observation raised as `Unsafe Condition` with risk rating High creates an action with a due date of at most 24 hours (default) and notifies the responsible foreman and the HSE officer. A closed observation needs a photo of the corrected condition.
+- **R-35** An observation raised as `Unsafe Condition` with risk rating High creates an action with a due date of at most 24 hours (default) and notifies the responsible foreman and the HSE officer. A closed observation needs a photo of the corrected condition. Labourers do not raise observations from any device: the foreman raises the observation for the crew, may set `reported_on_behalf_of` (a worker or crew), and is recorded as its author in the audit entry.
 
 ### 6.5 Incidents and KPIs
 
 - **R-36** Incident class definitions are explicit and versioned in project configuration: near miss; first aid; medical treatment; restricted work; lost time injury (LTI: one or more full days away after the day of injury, default definition, configurable; the UAE authority definition is **UNVERIFIED**); fatality. The product records the definition used on each KPI report.
-- **R-37** A notifiable incident class must have, for each authority required by the rule pack, an `incident_notification` row with a computed deadline. Closing the incident is blocked while a required notification has no `sent_at`.
+- **R-37** A notifiable incident class must have, for each authority required by the rule pack, an `incident_authority_notice` row with a computed deadline. Closing the incident is blocked while a required notification has no `sent_at`.
 - **R-38** KPI formulas (all inputs from `incident` and `man_hours`, never edited directly):
   - LTIFR = (number of LTIs in period ÷ man-hours worked in period) × N
   - TRIR = (number of recordable cases in period ÷ man-hours worked in period) × N
@@ -584,21 +637,23 @@ marked **[X]**.
 - **R-42** An environmental reading above its limit creates an observation and notifies the HSE and environment officers. Dewatering discharge entries require an active permit link and flag a reading above the permit's volume.
 - **R-43** Embodied carbon is computed from delivered quantity × factor (EPD-specific if provided, otherwise the configured default factor, flagged as such). Totals cite the factor source and version.
 
-### 6.7 Handover and DLP (R4, snagging R1)
+### 6.7 Taking over and DLP (R4, snagging R1)
 
 - **R-44** A snag cannot be set `Rectified` without at least one photo taken after the snag was logged (EXIF or server time later than the log time).
 - **R-45 [X]** TOC request is blocked while: any hold point on active ITPs is unreleased; any Critical-category snag is open; or any required T&C certificate for a system in scope is missing. Non-critical open snags go onto the schedule of outstanding items attached to the TOC.
-- **R-46** The DLP clock starts on the **certified TOC date** (the completion date the consultant records at `Certified`), not on the later date the developer accepts handover. The DLP end date is that date + defects notification period (project contract data, spec 05), extended per recorded extension. Sectional TOCs start their own DLP for the section. The warranty start date for each warranty can be the TOC date, the asset commissioning date or a manual date, per warranty type.
-- **R-47** A warranty expiring within 90, 60 and 30 days (configurable) alerts the facility-management contact and the developer.
+- **R-46** The DLP clock starts on the **certified TOC date** (the completion date the consultant records at `Certified`), not on the later date the developer accepts taking over. The DLP end date is that date + defects notification period (contract term from event E-41 `contract.terms_published`, spec 05 `contracts`), extended per recorded extension. Sectional TOCs start their own DLP for the section. The warranty start date for each warranty can be the TOC date, the asset commissioning date or a manual date, per warranty type.
+- **R-47** A warranty expiring within 90, 60 and 30 days (configurable) alerts the facility-management contact and the developer. This is notifications only: no other module consumes warranty data (G-21).
 - **R-48** A DLC cannot be certified while a DLP ticket classed `Defect` is open. A ticket classed `Wear and tear` must have a reason and the classifier's identity (audit).
 - **R-49 [X]** O&M, as-built and training evidence required by the close-out checklist must be complete before the DLC. Missing items are listed and block the final-account readiness flag (spec 05/07 consume it).
-- **R-50** COBie export rejects assets with missing required fields and lists them (section 10).
+- **R-50** COBie export rejects `facility_asset` rows with missing required fields and lists them (section 10).
 
 ### 6.8 Rules added after leader review
 
 - **R-51** When a WIR is `Approved with comments`, each comment becomes a `wir_comment_action` with owner and due date. While any comment action on an element is open, a new WIR or hold-point inspection for that element cannot be scheduled, and the WIR cannot be `Closed`. The hold point itself stays released.
 - **R-52** A WIR may be created without an ITP link (work not covered by an ITP) only with a mandatory `no_itp_reason`. Such a WIR gets a generic checklist for its discipline, cannot release a hold point, and is flagged on the QA/QC dashboard in a "WIRs without ITP" tile with count by discipline and subcontractor. The consultant can respond by requesting an ITP for that activity, which links the WIR retroactively.
-- **R-53 [X]** Every warranty and decennial-liability record carries `civil_code_regime` (`1985 Civil Code` or `2025 Civil Transactions Law`), chosen from the contract date and the delivery date per the transition rule in the rule pack (UAE-8). The article reference, limitation period and subcontractor-recourse behaviour shown on the record are resolved from the rule pack through that field, never hard-coded. A record whose regime cannot be resolved shows "Regime not set" and cannot be exported to the handover pack.
+- **R-53 [X]** Every warranty and decennial-liability record carries `civil_code_regime` (`1985 Civil Code` or `2025 Civil Transactions Law`), chosen from the contract date and the delivery date per the transition rule in the rule pack (UAE-8). The article reference, limitation period and subcontractor-recourse behaviour shown on the record are resolved from the rule pack through that field, never hard-coded. A record whose regime cannot be resolved shows "Regime not set" and cannot be exported to the taking-over and close-out pack.
+- **R-54** A DLP ticket classed `Defect` can raise an NCR whose source is `dlp_ticket`. The NCR follows the NCR workflow and the back-charge decision (R-17). Spec 05 may also link the ticket to a back-charge (G-20).
+- **R-55** A QR code that opens a record in this module (location, `facility_asset`, unit) always leads to sign-in. An anonymous scan shows no record data and no existence signal (ADR-0010 D2, as amended).
 
 ## 7. UAE regulatory rules
 
@@ -606,7 +661,8 @@ Verification was done on **2026-12-07** by web search and page fetch. Official
 pages were fetched where reachable. Where only secondary or search-snippet
 evidence was available, the rule is marked **UNVERIFIED** and must not be
 seeded as a rule-pack entry until a person verifies it against the official
-text. All rules below go in rule packs (ADR-0006) as effective-dated data.
+text. All rules below go in rule packs (ADR-0006) as effective-dated data, and
+calculations record the `rule_pack_version` they used (glossary C-26).
 
 | ID | Jurisdiction | Rule | Parameters | Official source URL | Date verified | Rule pack? |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -638,21 +694,22 @@ for phones; offline capture arrives in R2 with native apps.
 
 | Journey | Steps | Screens |
 | --- | --- | --- |
-| Request and pass an inspection (contractor, consultant) | 1. Site engineer opens the ITP point from the activity or scans the QR at the location. 2. System shows the current drawing revision and the checklist. 3. Engineer completes the checklist, attaches photos and submits. 4. Inspector gets the request in My Work with location and slot. 5. Inspector walks the area, fills the checklist, and sets the result with signature. 6. If hold point, release is recorded and the dependent activity unlocks. | ITP point list, WIR form with checklist, inspector queue (map view by location), result and signature sheet |
+| Request and pass an inspection (contractor, consultant) | 1. Site engineer opens the ITP point from the activity or scans the QR at the location (the scan opens sign-in and shows nothing to an anonymous visitor). 2. System shows the current drawing revision and the checklist. 3. Engineer completes the checklist, attaches photos and submits. 4. Inspector gets the request in My Work with location and slot. 5. Inspector walks the area, fills the checklist, and sets the result with signature. 6. If hold point, release is recorded and the dependent activity unlocks. | ITP point list, WIR form with checklist, inspector queue (map view by location), result and signature sheet |
 | Raise and close an NCR | 1. Inspector rejects a WIR and raises an NCR, or raises from a lab failure. 2. Subcontractor receives the NCR, adds root cause and CAPA. 3. Consultant accepts or rejects. 4. Rectification is done and a re-inspection WIR passes. 5. NCR closes and the back-charge decision is recorded. | NCR register with ageing filters, NCR detail with timeline, CAPA editor, back-charge link panel |
 | Cube register | 1. Pour card WIR creates the cube set. 2. Lab technician sees the due-date calendar. 3. Result is entered or uploaded by the lab. 4. Pass or fail shows against the specification. | Lab calendar, cube set detail, result entry, certificate attach |
-| Daily permit | 1. Foreman requests a PTW for the day. 2. System checks prerequisites and shows blockers. 3. Issuer signs, authoriser signs. 4. Next morning the permit asks for renewal with a re-check. 5. At end of work the holder hands back. | PTW request wizard by type, issuer queue, renewal sheet, live permit board by location |
+| Daily permit to work | 1. Foreman requests a PTW for the day. 2. System checks prerequisites and shows blockers. 3. Issuer signs, authoriser signs. 4. Next morning the permit asks for renewal with a re-check. 5. At end of work the holder hands back. | PTW request wizard by type, issuer queue, renewal sheet, live permit board by location |
 | Midday-break compliance | 1. At the start of the season the HSE manager confirms the project schedule from the rule pack. 2. Each day the board shows ban start and any scheduled outdoor work in the window. 3. Exemptions are approved with their basis. 4. Evidence photos are attached and the day is closed. | Midday board, exemption form, daily compliance log |
-| Toolbox talk | 1. Presenter picks the topic and language. 2. Workers sign at a kiosk, QR or biometric touchpoint, or the presenter records attendance by worker record. 3. Attendance posts to the worker record. | TBT scheduler, attendance sheet, kiosk mode screen |
-| Report an incident | 1. Anyone scans the site QR or uses the app and reports. 2. HSE officer classifies. 3. Notification countdown starts. 4. HSE manager sends and records the notification. 5. Investigation and actions follow. | Quick report screen, incident detail, notification panel with countdown, investigation form |
+| Toolbox talk | 1. Presenter picks the topic and language. 2. R1: the presenter records attendance by worker-record reference (named-person fields). R2: workers can also sign at a registered kiosk or scanner device. 3. Attendance posts to the worker record (R2) with its `assurance` level. 4. Manual entries wait for a supervisor co-sign (R-32). | TBT scheduler, presenter attendance sheet, kiosk mode screen (R2) |
+| Raise a safety observation (foreman, for the crew) | 1. A labourer tells the foreman about a hazard or a good practice. 2. The foreman opens the observation form, picks the type, risk rating and location (drawing pin), adds a photo, and optionally sets "reported on behalf of" (a worker or crew). 3. The system creates the action with its due date (R-35) and notifies the HSE officer. 4. The assignee corrects the condition and attaches a photo. 5. The HSE officer closes it. No labourer touchpoint reports observations. | Observation form (mobile), my-actions list |
+| Report an incident | 1. Any signed-in user reports from the app, or after a site QR scan that prompts sign-in. A foreman reports for labourers; labourers do not report from a kiosk. 2. HSE officer classifies. 3. Notification countdown starts. 4. HSE manager sends and records the notification. 5. Investigation and actions follow. | Quick report screen, incident detail, notification panel with countdown, investigation form |
 | Snag a unit | 1. Inspector opens the floor plan, taps the location, takes a photo, picks the trade. 2. Contractor assigns trade. 3. Trade rectifies with photo. 4. Contractor verifies, consultant accepts. | Floor-plan snag view, snag form, trade worklist, verification list |
-| Hand over and run the DLP | 1. Contractor assembles close-out items and T&C certificates. 2. TOC is requested, certified and accepted. 3. FM or the developer logs defects through the portal or the unit QR. 4. Consultant classifies. 5. Assigned trade rectifies. 6. DLC and final-account readiness. | Close-out checklist, TOC request, DLP portal, classification queue, DLC readiness board |
+| Take over and run the DLP | 1. Contractor assembles close-out items and T&C certificates. 2. TOC is requested, certified and accepted. 3. FM or the developer logs defects through the portal (the unit QR opens sign-in; occupant reporting is pending owner decision (occupant defect reporting)). 4. Consultant classifies. 5. Assigned trade rectifies. 6. DLC and final-account readiness. | Close-out checklist, TOC request, DLP portal, classification queue, DLC readiness board |
 
 ### 8.2 Screen list
 
 ITP template library; ITP detail; WIR/MIR form and list; inspector map queue;
 NCR register and detail; lab calendar and test register; PTW board and forms;
-heat-stress log; midday board; TBT scheduler and kiosk mode; induction register;
+heat-stress log; midday board; TBT scheduler and attendance sheet (kiosk mode screen from R2); induction register;
 observation form and list; incident intake, detail and notification panel;
 HSE KPI dashboard; credit tracker; waste and environment logs; T&C
 checklists; snag floor-plan view; close-out checklist; warranty register; TOC
@@ -666,7 +723,7 @@ and DLC screens; DLP ticket portal and queue.
 | Hold-point register | Consultant, developer | All hold points, release status and who released | Project, package | PDF and Excel; bilingual |
 | NCR register and ageing | All parties | Open and closed, severity, root-cause breakdown, CAPA status, back-charge status | Responsible party, severity, age | PDF and Excel; bilingual |
 | Lab test register | Consultant, contractor | Cube results by age, pass/fail, trend, certificate list | Mix, pour, period | PDF and Excel |
-| Permit register | HSE officer, consultant | Permits by type and state, renewals, suspensions | Type, location, date | PDF and Excel; bilingual |
+| PTW register | HSE officer, consultant | Permits to work by type and state, renewals, suspensions | Type, location, date | PDF and Excel; bilingual |
 | Midday-break compliance report | HSE manager, developer, authority on request | Daily compliance, exemptions with bases, evidence | Date range | PDF; bilingual. Official form: none found (UNVERIFIED) |
 | Heat-stress log | HSE manager | Readings and controls per day and location | Location, date | PDF and Excel |
 | Monthly HSE report | All parties | Incidents, KPIs with N shown, TBT counts, observations, permits | Month | PDF; bilingual |
@@ -674,22 +731,24 @@ and DLC screens; DLP ticket portal and queue.
 | Statutory notification log | HSE manager | Each notifiable incident, authority, deadline, sent time, margin | Period | PDF and Excel; official authority form (format UNVERIFIED) |
 | Sustainability report | Developer, consultant | Credit status per scheme, waste diversion, env readings, embodied carbon | Scheme, period | PDF and Excel; bilingual |
 | Snag report | All parties | Counts by trade, location, age, burn-down to TOC | Building, floor, trade | PDF and Excel |
-| Handover pack | Developer, FM | TOC, outstanding items, O&M, warranties, as-builts, COBie file | Project | PDF bundle plus COBie (U-28) |
-| Warranty and DLP report | Developer, FM | Warranties by expiry, DLP tickets by state and SLA | Asset, expiry window | PDF and Excel |
+| Taking-over and close-out pack | Developer, FM | TOC, outstanding items, O&M, warranties, as-builts, COBie file | Project | PDF bundle plus COBie (U-28) |
+| Warranty and DLP report | Developer, FM | Warranties by expiry, DLP tickets by state and SLA | Facility asset, expiry window | PDF and Excel |
+| Weekly meeting extract (agenda sections) | Meeting chair, all parties | Open NCRs, hold points due, inspections planned, open observations, expiring PTWs, incident count and HSE KPIs since the last meeting, filtered to what the viewer may see (port P-06 `AgendaSourceProvider`, spec 03 §8.4) | Project, period, viewer | Agenda section in the meeting, PDF in the MoM; bilingual |
 
 ## 10. Integrations
 
 | System | Direction | Data | Format | Release |
 | --- | --- | --- | --- | --- |
-| Weather source (U-17) | In | Temperature, humidity, wind, rain | API / JSON | R1 |
-| Kiosk, QR, biometric touchpoints | In | TBT and induction attendance against worker record | Device API, QR deep link | R1 (QR and kiosk), R3 (biometric via spec 06) |
-| Workforce and competency data (spec 06) | In | Valid certificates, worker status | Internal API | R2 (U-21 uses declared data), R3 |
-| Schedule (spec 03) | Both | Hold-point block on activity start, WIR dates | Internal events | R1 |
-| Document control (spec 02) | In | Current drawing revision, MAS status | Internal API | R1 |
-| Commercial (spec 05) | Out | NCR back-charge request, retention release events, DLC and final-account readiness | Internal events | R2 for back-charge, R4 for retention and final account |
-| Procurement and inventory (spec 06) | Both | MIR result to goods receipt, batch quarantine | Internal events | R3 |
+| Weather (spec 03 owns the adapter, E-19 `weather.observed`, U-17) | In | Temperature, humidity, heat index, wind, rain. `heat_log` source `weather feed` consumes E-19; this spec has no weather adapter of its own (G-42) | Internal event | R1 |
+| Site devices and QR (ADR-0010 owns the design; spec 06 `workforce` owns the device registry; spec 01 owns credentials and ingest) | In | R1: none, the presenter records TBT and induction attendance. R2: kiosk and scanner attendance against the worker record with `assurance`. No device offers incident or observation reporting | Device ingest API, signed events | R2 (with the worker slice, ADR-0010 D6), R3 (biometric, face and turnstile adapters in spec 06) |
+| Workforce and competency (spec 06 `workforce`) | In | Port P-02 `Competency.check` for R-24, R-25 and R-33; events E-50 `worker_certificate.status_changed` and E-51 `attendance_day.locked` (man-hours, R-39). This spec publishes E-35 `induction.status_changed` | Port and events | R2 (U-21 on declared data, G-26), R3 |
+| Site (spec 03) | Both | Port P-01 `ProgressGate` blocks progress on a node while a hold point is unreleased (R-1). This spec registers as a provider for port P-04 `ConstraintProvider` (hold points, PTW). Publishes E-27, E-28, E-34. Consumes E-25 `meeting_action.changed`. Implements P-06 (section 9) | Ports and events | R1 |
+| Document control (spec 02 `documents`) | In | Port P-03 `DrawingCurrency.status`; events E-09 `drawing.revision_published`, E-10 `submittal.reviewed`, E-11 `submittal.approved` | Port and events | R1 |
+| Commercial (spec 05 `contracts`) | Both | Out: E-32 `ncr.backcharge_requested`, E-33 `incident.reported` (no personal data), E-36 `snag_list.closed`, E-37 `toc.certified`, E-38 `toc.accepted`, E-39 `dlc.certified`, E-40 `closeout.readiness_changed`. In: E-41 `contract.terms_published` (defects notification period) | Events | R2 for back-charge, R4 for TOC, DLC and final account |
+| Supply chain (spec 06 `supply-chain`) | Both | Out: E-29 `mir.result_recorded` (goods receipt, quarantine). In: E-62 `pour.completed` (creates the cube set, R-18), E-54 `grn.accepted` (embodied-carbon delivery lines, U-29), E-59 `plant_certificate.status_changed` (lifting permit prerequisites) | Events | R3 |
+| Rules module (spec 01 `platform`) | In | E-06 `rule_pack.published`: midday break, incident notice deadlines, `warranty.decennial` entries (R-29, R-37, R-53) | Event | R1 |
 | IoT / telematics (U-22) | In | Concrete maturity, noise, dust, equipment telematics, camera stills | MQTT/HTTP ingest, JSON; time-series store | R4 |
-| COBie / FM export (U-28) | Out | Facilities, floors, spaces, systems, components, types, attributes, documents, warranties | COBie spreadsheet (XLSX) and COBie IFC where a model is linked; FM system import as agreed | R4 |
+| COBie / FM export (U-28) | Out | `facility_asset` rows as components, with facilities, floors, spaces, systems, types, attributes, documents, warranties | COBie spreadsheet (XLSX) and COBie IFC where a model is linked; FM system import as agreed | R4 |
 | EPD data (U-29) | In | EPD references and GWP factors for concrete and steel | CSV / EPD registry lookup (source chosen in R4) | R4 |
 | Authority submissions | Out | Incident notifications, waste manifests, permit applications as the authority allows | PDF forms; portal integration only where an authority offers one | R1 (forms), later portals |
 | Email / WhatsApp (U-09) | Out | Inspection requests, permit renewals, deadlines | Notification templates | R1 (email, in-app), R2 (WhatsApp) |
@@ -717,7 +776,7 @@ roles in section 3 and the numbered rules in section 6.
 
 ### 12.1 ITP, WIR and MIR
 
-- **AC-1** Given an active ITP with a Hold Point on "rebar inspection" and a schedule activity "pour slab" that depends on it, when the contractor tries to set "pour slab" to Started before the hold point is released, then the system blocks the change and names the unreleased hold point (R-1).
+- **AC-1** Given an active ITP with a Hold Point on "rebar inspection" and a schedule activity "pour slab" that depends on it, when the contractor tries to record progress above 0 on the "pour slab" WBS node (R1) or to start the activity (R2) before the hold point is released, then the system blocks the change and names the unreleased hold point (R-1).
 - **AC-2** Given the same ITP, when the consultant inspector with `wir:release_hold` approves the rebar WIR, then the hold point is released, the audit log records user, time, device and signature, and "pour slab" can start.
 - **AC-3** Given a WIR that references a superseded drawing revision, when the contractor tries to submit it, then submission is blocked and the current revision is shown (R-5).
 - **AC-4** Given a submitted WIR, when the requester tries to inspect their own WIR, then the system denies the action (R-8) and the denial is audited.
@@ -748,8 +807,9 @@ roles in section 3 and the numbered rules in section 6.
 - **AC-17** Given hot works and confined space PTWs requested for the same zone and time, when the second is issued, then the issuer must acknowledge a conflict reason, and the HSE officer is notified (R-27).
 - **AC-18** Given a project with outdoor work and today's date inside the active midday-break period from the rule pack, when a TBT or person-hour log is planned for 13:00 outdoors with no exemption, then the HSE officer and PM are alerted before 12:30 (R-29). Given the date is outside the period, no alert is raised.
 - **AC-19** Given a midday exemption request with a basis not in the rule pack's allowed list (statutory list, UAE-1), when the HSE manager approves, then the approval is blocked (R-30). Given a valid basis, then the exemption is valid for one day only and needs the HSE manager's approval. These last two conditions are **product policy**, not MoHRE rules (R-30).
-- **AC-20** Given a TBT with no presenter, when the user closes it, then closing is blocked. Given a labourer signs from a registered kiosk, then the attendance appears on the worker record with the device id (R-32).
+- **AC-20** Given a TBT with no presenter, when the user closes it, then closing is blocked. Given R1 and the presenter records a labourer by worker-record reference, then the attendance carries `assurance` = `presenter_asserted` and counts only after a supervisor other than the presenter co-signs (R-32). Given R2 and a labourer signs at a registered kiosk, then the attendance appears on the worker record with the device id and `assurance` (R-32).
 - **AC-21** Given a High-risk Unsafe Condition observation, when it is saved, then an action with a due date no later than 24 hours is created and the foreman and HSE officer are notified (R-35).
+- **AC-21a** Given a foreman raises an observation for a crew with `reported_on_behalf_of` set, when it is saved, then the observation shows the crew and the audit entry names the foreman as author (R-35). Given a kiosk (R2), then it offers no observation or incident reporting.
 - **AC-22** Given a fatality incident is classified, when the classification is saved, then the HSE manager, PM, developer and consultant are notified immediately, and for each authority in the project's notification configuration a notification row with a computed deadline and countdown appears (R-37).
 - **AC-23** Given a notifiable incident with a notification row not yet sent, when the HSE manager tries to close the incident, then closing is blocked (R-37).
 - **AC-24** Given a project in Dubai or Abu Dhabi with no DM or OSHAD deadline configured (UNVERIFIED rules UAE-4 and UAE-6), when a notifiable incident is classified, then the system still shows the verified federal MoHRE 48-hour deadline (UAE-5), shows "Deadline not configured" prominently for the DM or OSHAD notification and tells the HSE manager to set it, and does not display a made-up deadline.
@@ -766,6 +826,7 @@ roles in section 3 and the numbered rules in section 6.
 ### 12.6 Cross-cutting
 
 - **AC-31** Given any record in this module, when a user attaches a photo or video, then it is stored through the platform attachment pipeline, shown on the record and on every linked record, and previews and searchable text appear after processing (ADR-0007).
+- **AC-31a** Given an anonymous visitor scans a QR on a location or a unit, when the page loads, then only a sign-in prompt is shown, with no record data and no signal whether the code is valid (R-55).
 - **AC-32** Given a user with no `incident:view_person` permission, when they open an incident, then the injured person's name and ID are masked.
 
 ## 13. Open questions
@@ -778,13 +839,15 @@ roles in section 3 and the numbered rules in section 6.
 4. **Heat-stress thresholds.** Which thresholds (TWL, WBGT or heat index) do customers use? Absent an official source, R1 stores readings and the project's own limits only (R-31).
 5. **KPI definitions.** Do customers' contracts mandate specific LTIFR or TRIR normalisers or lost-time definitions? Defaults are marked UNVERIFIED.
 6. **Which emirates at pilot.** Dubai first per `VISION.md`. Abu Dhabi OSHAD behaviours are UNVERIFIED and will need their own review before an Abu Dhabi pilot.
+7. **Occupant defect reporting (unit QR)** is **pending owner decision (occupant defect reporting)**. Who counts as an occupant, and should they use an invited guest account or an anonymous submission with email verification? Until decided, the unit QR shows a sign-in prompt only.
 
 ### 13.2 Technical questions for the leader
 
 1. **Forms builder dependency.** WIR/MIR checklists and test forms depend on U-07 (basic, R1). Confirm that version supports conditional logic, mandatory items, per-item results, signatures and photos, otherwise R1 needs bespoke QA/QC forms.
-2. **Event contracts with spec 03 and spec 06.** Hold-point enforcement needs a synchronous check from the schedule (spec 03) and MIR-to-GRN events from spec 06. Define the event names in the reconciliation pass.
-3. **Kiosk and QR touchpoint design.** Which spec owns the device registry used for TBT attendance (this spec, spec 01 or spec 06)? This spec assumes the platform provides it and records only the device id.
+2. **Event contracts with spec 03 and spec 06.** Answered: hold-point enforcement uses port P-01 and events E-28, E-29 (`docs/product/INTEGRATION_MAP.md`, G-05). Event transport is a future ADR-0013 (reference only).
+3. **Kiosk and QR touchpoint design.** Answered by ADR-0010: the device registry is in spec 06, credentials and ingest are in spec 01, and kiosk sign-on ships in R2 (D6). R1 attendance is presenter-recorded.
 4. **Offline.** R1 is online-only. Inspectors in basements need offline WIR, NCR, snag and observation capture, which `VISION.md` places at R2 (native apps). Confirm acceptable for the R1 pilot or add a minimal offline queue.
 5. **Time-series store for U-22.** Confirm Postgres with a time-series extension is acceptable (ADR-0004) or a separate store is needed in R4.
 6. **Notification-deadline engine.** Rule-pack schema (ADR-0006) must support "deadline = event time + N hours, per authority and per class". Confirm the rules module can express this and a tenant-supplied, unverified entry.
-7. **Other-file changes (not made here):** `docs/product/TRACEABILITY.md` should map BP-6.1.1 to BP-15.4.2 to this spec; `docs/product/UPGRADES.md` could record that U-21 depends on spec 06 workforce data (R3) for full effect; and an ADR is worth considering for the kiosk and device registry.
+7. **Other-file change (not made here):** `docs/product/UPGRADES.md` could record that U-21 depends on spec 06 workforce data (R3) for full effect.
+8. **Catalogue requests** (resources and actions this spec needs that spec 01 §3.3 does not define; each is written as resource and action so the catalogue check does not treat it as a used name): resource `heat_log`, action `create`; resource `midday_schedule`, actions `manage` and `approve` (exemption approval); resource `man_hours`, action `create`; resource `facility_asset`, actions `create` and `edit`; resource `cube_set`, action `create`; resource `wir_comment_action`, action `close`. Until added, the policy for these uses the closest existing action (`hse_observation`, `tbt`, `closeout`, `labtest`, `wir`).
