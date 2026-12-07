@@ -56,9 +56,9 @@ Source: Resolution No. (2) of 2017 Approving the Policies Document on Classifica
 | Level | Definition in the policy | Article |
 | --- | --- | --- |
 | Open Data | Dubai Data that may be disseminated without restrictions or with minimum restrictions. It may not be published if that discloses Personal Data, Private Entities Data or Private Entities Sensitive Data, or infringes intellectual property | Art. 15 and definitions. Data that is not Open is Shared (Art. 15(b)) |
-| Shared Data, Confidential | Disclosure to the public or third parties may cause **limited damage** to the public interest or to persons. Includes disclosing Personal Data (not Sensitive Personal Data) for a purpose other than the one it was collected for, and limited financial loss or competitive harm to a private entity | Art. 16, 17 |
-| Shared Data, Sensitive | Disclosure may cause **significant damage**. Includes disclosing Sensitive Personal Data (for example health) or Private Entities Sensitive Data (revenues, profits, customer lists, know-how) for another purpose, and significant financial loss to a person | Art. 16, 18 |
-| Shared Data, Secret | Disclosure is illegal and may cause **very serious damage** to the public interest, national security or persons. A Government Entity is **prohibited from exchanging Secret Data through the Dubai electronic platform** | Art. 16, 19. Platform ban: Art. 8(c) |
+| Shared Data, Confidential | Disclosure to the public or third parties may cause **limited damage** to the public interest or to persons. Includes disclosing Personal Data (not Sensitive Personal Data) for a purpose other than the one it was collected for, and limited financial loss or competitive harm to a private entity | Art. 1 definitions. Sub-categories Art. 16. Criteria Art. 17 |
+| Shared Data, Sensitive | Disclosure to the public, or exchange by Government Entities on other than a need-to-know basis, may cause **significant damage**. Includes disclosing Sensitive Personal Data (for example health) or Private Entities Sensitive Data (revenues, profits, customer lists, know-how) for another purpose, and significant financial loss to a person | Art. 1 definitions. Sub-categories Art. 16. Criteria Art. 18 |
+| Shared Data, Secret | Disclosure is illegal and may cause **very serious damage** to the public interest, national security or persons. A Government Entity is **prohibited from exchanging Secret Data through the Dubai electronic platform** | Art. 1 definitions. Sub-categories Art. 16. Criteria Art. 19. Platform ban: Art. 8(c) |
 
 Related: Law No. (26) of 2015 (Regulating Data Dissemination and Exchange in the Emirate of Dubai) and Law No. (24) of 2023 (Dubai Data and Statistics Establishment), both read 2026-12-07 on the same portal (`GOV-03`, `GOV-05`). The policy says each Government Entity classifies the data it holds, so **the client, not us, decides the level** of its data.
 
@@ -80,7 +80,7 @@ The mapping states the **Dubai level we expect a client to assign** if it classi
 | S1 Party-internal | Confidential (Shared) | Internal comments and drafts of one party. Disclosure to other parties may cause limited competitive harm (Art. 17(5)) | Not mapped | Not mapped |
 | S2 Commercial | Sensitive (Shared) | Rates, BOQ prices and contract values are Private Entities Sensitive Data (revenues, know-how, Art. 18(1), 18(6)). Disclosure for another purpose may cause significant financial loss | Not mapped | Not mapped |
 | S3 Personal data | Confidential (Shared) for identity documents, **Sensitive** for injury and health details | Personal Data other than Sensitive Personal Data is Confidential (Art. 17(1)). Injury details are health information, which is Sensitive Personal Data and therefore Sensitive (Art. 18(1)) | Not mapped | Not mapped |
-| S4 Wage and financial personal | Sensitive (Shared) | Wages and bank details cause significant financial loss to a person if disclosed (Art. 18(4)). The policy does not name them, so this is our reading. Counsel to confirm | Not mapped | Not mapped |
+| S4 Wage and financial personal | Sensitive (Shared) | Art. 18(4) covers "significant damage to the assets of a Government Entity or a Person" and names neither wages nor bank details. Disclosure of wages and bank details is **arguably within 18(4); not named**. This is our reading. Counsel to confirm | Not mapped | Not mapped |
 | (none: out of scope) | Secret (Shared) | Our multi-tenant product must **refuse** data a client classifies Secret (section 3.4) | Not mapped | Not mapped |
 
 Rule for any government client: **the client's own classification of a data set always wins over this table.** The table only tells us what to expect and which questions to ask.
@@ -136,12 +136,12 @@ The first table restates what is decided per S-class and marks what is proposed.
 | **Storage and encryption** | Tenant row under RLS (ADR-0005). TLS 1.2 or higher in transit. Encryption at rest (S01 NFR table). Decided | Same | Same | Same, plus **application-level field encryption** with per-tenant data keys wrapped by a KMS key (ADR-0005, `TM D-07`). Blind index is an HMAC with a per-tenant key (`TM T-15`). Decided | Same as S3. Decided |
 | **Access** | Anyone with `view` (S01 §3.5) | Owning organisation only (A2) | Commercial clearance. Masked otherwise | `worker:view_identity` or `incident:view`. Masked by default (S06 §3) | `worker:view_wage`. No role holds it in R1 (S06 §3) |
 | **Logging** | No personal data in logs (Std §5). Decided | Same | Every view of an S2 export is logged (S01 §3.5). Decided | Every view logged. Log redaction extended to these field names (`TM T-29`). Decided | Same as S3 |
-| **Audit content** | Identifiers and hashes only, never personal values (S01 R-37). Decided | Same | Same | Same | Same |
+| **Audit content** | Identifiers and hashes only, never personal values and never the client IP (S01 R-37, TM D-14). Decided | Same | Same | Same | Same |
 | **Export** | `report:export` or `dashboard:export`, through `ExportWriter` (formula-injection safe, `TM T-41`). Decided | Owner organisation only. Decided | Masked unless cleared. Logged. Decided | Needs `export` and is audited. Decided | **Never exported without `export` plus justification** (S01 §3.5). Decided |
 | **Mobile and offline** | Allowed | Allowed | Only where the role needs it and the device is attested (`TM D-10`). Decided | **Never stored offline** (S01 OFF-15) | **Never stored offline** (S01 OFF-15) |
 | **Kiosk and device display** | Allowed | Not shown | Not shown | Never ID numbers or dates of birth. Document type only on failure (ADR-0010 D3) | Never shown |
 | **AI use (ADR-0008)** | Allowed within the caller's permissions, tenant opt-in | Only for users of the owning organisation | Masking applies in AI context (S07 §3.3). Decided | **Proposed:** excluded from AI context by default | **Proposed:** never sent to a model |
-| **Retention** | Tenant policy. Default 10 years after project closure (product default, legal basis UNVERIFIED, S01 §7 rules 7 and 8). Legal hold blocks purge (S01 R-16) | Same | Same. Tax and accounting retention is set by spec 07 and UNVERIFIED | PDPL erasure pseudonymises the business record and never edits the audit log (S01 R-37). Retention period UNVERIFIED | Same as S3 |
+| **Retention** | Tenant policy. Default 10 years after project closure (product default, legal basis UNVERIFIED, S01 §7 rules 7 and 8). Legal hold blocks purge (S01 R-16). Operational log retention: section 4.4 | Same | Same. Tax and accounting retention is set by spec 07 and UNVERIFIED | PDPL erasure pseudonymises the business record and never edits the audit log (S01 R-37). Retention period UNVERIFIED | Same as S3 |
 | **Backups** | Encrypted, UAE only (ADR-0005, S01 NFR table) | Same | Same | Same. Backup keys held outside DBA control (`TM T-15`) | Same |
 
 ### 4.2 Added by the tenant ceiling (all rows Proposed)
@@ -169,6 +169,17 @@ The first table restates what is decided per S-class and marks what is proposed.
 | A `CONFIDENTIAL` tenant, an S0 drawing title | S0 rules apply. The audit and justification rules for S2 and above do not reach S0. Residency is UAE only, as for every tenant |
 | A `SENSITIVE` tenant, a worker's injury detail (S3) | S3 field encryption, `incident:view`, never offline, export blocked, no AI, no support access without approval |
 
+### 4.4 Cross-cutting rules
+
+These rules apply to every tenant and every ceiling. They come from leader rulings of 2026-12-07 and are **Decided** unless marked.
+
+| Item | Rule | Source |
+| --- | --- | --- |
+| **Event payloads** | Events published through the outbox carry **S0 and S1 data only**: identifiers and non-sensitive state. S2 to S4 values are never put in an event payload, and consumers fetch them from the API under the caller's permissions | Leader ruling 2026-12-07. ADR-0013 (event outbox) is pending |
+| **Client IP address** | A client IP address in a request log is **personal data**. It is handled at S2 strength: restricted to security and operations roles, never shown to another party, and used **only for security and abuse handling**. It is **never written to the audit log**. The access log keeps a truncated IP only (S01 §4.2 `access_log`). *Labelling note:* S2 means "Commercial" in section 1, so this is a deliberate exception that borrows S2 handling. Field encryption of every log line (the S3 rule) is not practical. The leader may prefer a dedicated class | Leader ruling 2026-12-07. S01 §4.2 |
+| **Operational log retention** | Demo logs are kept **30 days or less**. Production retention follows the client deployment profile (ADR-0012 pending). Audit events follow section 4.1 | Leader ruling 2026-12-07. ADR-0012 (pending) |
+| **Audit log content** | Identifiers and hashes only, so PDPL erasure never edits it | S01 R-37, TM D-14 |
+
 ## 5. Gaps and work items
 
 | Gap | Why it matters | Work item that closes it | GOV |
@@ -177,6 +188,7 @@ The first table restates what is decided per S-class and marks what is proposed.
 | No rule that refuses Secret data | A client could load Secret data by mistake | Add the onboarding rule and a contract clause | GOV-04 |
 | Abu Dhabi and UAE IA level names are unknown | The mapping columns are empty | Owner's local session fetches the texts (section 6) | GOV-11, GOV-14 |
 | No written "no secondary use of tenant data" statement | Dubai policy limits use to the intended purpose | State it in ADR-0005 and ADR-0008, covering analytics and training | GOV-03 |
+| S01 R-12, S01 AC-24 and the `audit_event` row in S01 §4.2 still list the client IP in audit events, which contradicts section 4.4 | The audit log would hold personal data | The spec-edit pass removes the IP from audit events and keeps it in `access_log` (truncated) and request logs only | none |
 | Handling for fields with no S-class | A new field could ship unlabelled | A contract test that every column in a table of S1 to S4 data carries an S-class tag, using the permission-catalogue pattern | none |
 | Ceiling enforcement is not designed per module | Section 4.2 is not implementable until each module states its S-classes | Spec-edit pass: each spec lists its fields by S-class (spec 06 and spec 07 already do for most) | GOV-04 |
 | Retention periods for S2 to S4 are UNVERIFIED | A client may ask for a statutory period | Counsel confirms tax, labour and PDPL periods (`S01 §7` rules 7 and 8) | none |
@@ -188,7 +200,7 @@ The first table restates what is decided per S-class and marks what is proposed.
 
 | Source | Result |
 | --- | --- |
-| <https://dlp.dubai.gov.ae/Legislation%20Reference/2017/Resolution%20No.%20(2)%20of%202017.html> | Read. Definitions and Articles 8, 15 to 19 used above |
+| <https://dlp.dubai.gov.ae/Legislation%20Reference/2017/Resolution%20No.%20(2)%20of%202017.html> | Read. Definitions and Articles 1, 8 and 15 to 19 used above |
 | <https://dlp.dubai.gov.ae/Legislation%20Reference/2015/Law%20No.%20(26)%20of%202015.html> | Read through `GOV-03`. Not re-read for this page |
 | <https://dlp.dubai.gov.ae/Legislation%20Reference/2023/Law%20No.%20(24)%20of%202023%20Dubai%20Data.html> | Read through `GOV-05`. Not re-read for this page |
 | `S01 §3.5`, `S01 OFF-15`, `S01 R-37`, `S06 §3`, `S07 §3.3`, ADR-0005, ADR-0008, ADR-0009 L5, ADR-0010 D3 | Read in this repository |
