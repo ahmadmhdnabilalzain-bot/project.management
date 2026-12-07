@@ -24,9 +24,9 @@ Owners delay projects by deciding late. Finish selections, design choices and an
 | --- | --- | --- |
 | Decision request raised by the consultant, PMC or main contractor, addressed to the owner side, with a programme-derived due date, options, effect of a late decision, links and attachments | **R1** | Sections 2 and 3 |
 | Selection of an option (or a text answer) by the owner side through the engine, with an optional signature | **R1** | Section 3 |
-| Finish options linked to material sample submittals, with an approved-sample gate | **R1** | Section 2.8, depends on PR #94 |
+| Finish options linked to rows of the WSH approved-samples register, selectable only while the register row is current | **R1** | Section 2.8, depends on PR #94 |
 | Overdue decision raises a blocker with cause `owner`, and resolves it when decided | **R1** | Section 4 |
-| Decisions widget (W42, proposed), My Work items, notifications, assistant reads | **R1** | Section 5 |
+| Decisions widget (id requested from PR #76, written `Wdec` below), My Work items, notifications, assistant reads | **R1** | Section 5 |
 | Monday brief as a report kind of the schedule engine, money-free, PDF, in-app first, S0 email | **R1** | Section 7 |
 | Commercial appendix of the brief (main-contract variation amounts, contract parties only) | R1 if ADR-0005 Amendment 4 and the ADR-0017 contract templates are on `main` when slice B5 starts, otherwise R2 | Section 7.8, question Q-CD10 |
 | Subcontractor raising a decision directly | Out. The main contractor raises it on the subcontractor's behalf | Section 2.3, rule R-CD-2 |
@@ -46,15 +46,16 @@ Owners delay projects by deciding late. Finish selections, design choices and an
 | The blocker raised by an overdue decision | WSH or GRT row of the blocker design (section 4) | Per the blocker visibility contract: the blocked and the blocking organisations, and project oversight |
 | The brief | A `commercialScope: none` document job in R1 | The recipient only |
 
-Three consequences shape the design:
+Four consequences shape the design:
 
 1. **No table here has a `*_minor` column or a `currency` column.** The fitness test of ADR-0005 Amendment 4 would fail the build, and so does a test of this design (AC-CD-3).
-2. **Money is refused in free text and in files.** Every free-text field calls the shared guard `containsMonetaryAmount(text)` and answers `422 MONEY_IN_TEXT` (the guard belongs to the blocker design, PR #84 section 2.4). A file declared as containing prices is refused (section 2.8). Both are guard rails, and the structural rule above is the control.
-3. **A decision is not a contract notice, an instruction or a variation.** It records a choice and who made it. If the choice changes scope, price or time under the contract, it becomes a variation (section 1.4), which is where the money rules apply.
+2. **A decision's cost effect is a `hasCost`-style flag only (R7).** The record holds the boolean `has_cost_if_late` and nothing else about cost.
+3. **Money is refused in free text and in files.** Every free-text field calls the one platform guard `MoneyGuard.check(field, text)` (`docs/api/conventions.md` section 7.8), which answers `422 MONEY_IN_TEXT` with `params.field` before any state change. This module writes no guard of its own. A file declared as containing prices is refused (section 2.8). Both are guard rails, and the structural rule above is the control.
+4. **A decision is not a contract notice, an instruction or a variation.** It records a choice and who made it. If the choice changes scope, price or time under the contract, it becomes a variation (section 1.4), which is where the money rules apply.
 
 ### 1.4 The boundary with PR #83 (variations, deviations, owner approvals)
 
-PR #83 owns variations, specification deviations, EOT claims and **the owner's approval of those records**, including the queue "waiting for the owner" (`GET /owner-approvals`) and the widget W41. This log **does not approve variations or deviations and does not duplicate that queue**. It covers choices the owner makes **inside the contract**, where nobody is asking to change the contract.
+PR #83 owns variations, specification deviations, EOT claims and **the owner's approval of those records**, including the queue "waiting for the owner" (`GET /owner-approvals`) and the approval queue widget W32. This log **does not approve variations or deviations and does not duplicate that queue**. It covers choices the owner makes **inside the contract**, where nobody is asking to change the contract.
 
 | This log (U-73) | PR #83 |
 | --- | --- |
@@ -68,19 +69,19 @@ PR #83 owns variations, specification deviations, EOT claims and **the owner's a
 The rules that keep the line sharp:
 
 - **R-CD-1.** This module never creates a variation, a deviation or an EOT claim and never writes an owner approval. It stores a **link** (section 2.6) from the decision to the record. The link points one way, from this GRT row to the WSH variation or deviation row, and never to a CON row (R7).
-- **When a decision becomes a variation.** If the owner selects an option that costs more or takes longer than the contract covers, the requester raises a variation through the variations module's own routes, and links it to the decision with relation `resulted_in`. The log shows "variation VAR-CTR1-004 raised from this decision" and nothing about its price. The variation's own approval, including the owner's approval above the Engineer's authority, stays in PR #83 and appears in W41, not here.
+- **When a decision becomes a variation.** If the owner selects an option that costs more or takes longer than the contract covers, the requester raises a variation through the variations module's own routes, and links it to the decision with relation `resulted_in`. The log shows "variation VAR-CTR1-004 raised from this decision" and nothing about its price. The variation's own approval, including the owner's approval above the Engineer's authority, stays in PR #83 and appears in the approval queue (W32), not here.
 - **A change of mind after a decision.** A decided decision is final. The owner side may raise a new decision that supersedes it (section 3.5). The UI prompts "Work already ordered? Raise a variation" when the affected organisation has marked work as started. The prompt creates nothing.
 - **No double counting.** A record that the owner must approve (variation, deviation, EOT acceptance) is never also a decision. The decision categories (section 2.3) exclude them, and the module refuses a source of those kinds (`DECISION_SOURCE_KIND_INVALID`).
-- **Queue.** The owner's single list "everything waiting for me" is My Work (W01), which shows engine work items from both modules. The dashboards show decisions in W42 and approvals in W41, and the brief shows both under "Needs your attention" (section 7.4). Merging W41 and W42 into one widget is question Q-CD7.
+- **Queue.** The owner's single list "everything waiting for me" is My Work (W01), which shows engine work items from both modules. The dashboards show decisions in `Wdec` and the owner's approvals in the approval queue W32, and the brief shows both under "Needs your attention" (section 7.4). Merging them into one widget is question Q-CD7.
 
 ### 1.5 Boundaries with other designs
 
 | Design | What it owns | What this design does |
 | --- | --- | --- |
 | Document control (PR #69) | RFIs, submittals, instructions, baseline sets | A decision may start from an RFI or a submittal (`source_kind`). It never answers the RFI and never closes a submittal. `ClientDecisions.forRecord` (section 5.1) lets document control show "decision DEC-... pending" next to the RFI |
-| Material samples (PR #94) | The sample submittal, its approval, the gallery, custody, the installed-material check | A finish option links a sample submittal. The module reads approved facts through `ApprovedSamples.approvedFacts` and creates no sample record |
+| Material samples (PR #94) | The sample submittal, its approval, the gallery, custody, the installed-material check | A finish option links a row of the WSH `approved_samples` register, read through `ApprovedSamples.get`. It creates no sample record and widens no grant |
 | Blocker register (PR #84) | The blocker entity, its visibility contract, the `Blockers` port | The module calls `raise` and `resolve`. It asks for a new source kind (section 4.2) and keeps no local blocker register |
-| Dashboards (PR #76) | Widgets, schedules, per-recipient runs, the Reports list | Adds the widget W42 and one report kind. It adds no schedule table and no delivery path (section 7) |
+| Dashboards (PR #76) | Widgets, schedules, per-recipient runs, the Reports list | Adds the widget `Wdec` and one report kind. It adds no schedule table and no delivery path (section 7) |
 | Progress (`live-progress-report.md`) | Baseline, planned dates, milestones, delay and progress alerts | Reads planned start dates to derive due dates. Owns no programme data |
 | Meetings (`03-meetings-and-daily-logs.md`) | Minutes and actions | A minutes item may start a decision (`source_kind = meeting_item`). The brief reads `LatestMinutes.get` |
 
@@ -90,7 +91,7 @@ The rules that keep the line sharp:
 
 - **Code layout.** A sub-module `decisions` of `document-control` in `apps/api/src/modules/document-control/decisions/`, following Standards section 2: transport, application, domain, infrastructure. Domain code is pure: the state guards, the due-date derivation, the effect computation, the option and sample gate. Other modules reach it only through its ports and events (section 5).
 - **Tables** are plural `snake_case`. Ids are `uuid`. Every table carries the common envelope (`tenant_id`, `project_id`, `created_at`, `created_by`, `updated_at`, `updated_by`, `row_version`) and `ENABLE` plus `FORCE ROW LEVEL SECURITY`. Foreign keys are composite and start with `tenant_id`. Enums are `text` with `CHECK`.
-- **Free text** is `title_en` and `title_ar` (at least one non-blank) or one `body` plus `lang`. Every free-text field on these rows calls `containsMonetaryAmount` and answers `422 MONEY_IN_TEXT`.
+- **Free text** is `title_en` and `title_ar` (at least one non-blank) or one `body` plus `lang`. Every free-text field on these rows calls `MoneyGuard.check(field, text)` and answers `422 MONEY_IN_TEXT` with `params.field`.
 - **Numbers.** `NumberingService.allocateNumber(tx, { recordType: 'client_decision', projectId })` with the pattern `DEC-{PROJ}-{SEQ:4}`, registered at boot. The prefix `DEC-` is free in the integration map prefix table (section 3.4 of `INTEGRATION_MAP.md`, checked in this branch). The number is allocated at **submission**, so a draft shows `draft_ref` (as in the document-control design). A withdrawn decision keeps its number, and numbers are never reused.
 - **Dates and time.** Dates are `date` in the project calendar (`Asia/Dubai`). Instants are `timestamptz`. All date logic uses an injected clock and the calendar service (spec 01 section 6.6), never a weekend or holiday rule of its own.
 - **Concurrency.** Every update is `UPDATE ... SET row_version = row_version + 1 WHERE id = $1 AND row_version = $2`, a zero-row result is `409 STALE_VERSION`. On the wire the client sends `If-Match` and reads `rowVersion` and the ETag.
@@ -100,7 +101,7 @@ The rules that keep the line sharp:
 
 | Table | Class | Policy shape | Holds |
 | --- | --- | --- | --- |
-| `client_decisions` | **GRT** (`record_type = 'client_decision'`) | `project_isolation` (permissive: tenant and project equal the session variables) AND `grant_scope` (restrictive: a `record_party_grant` row for this record and `app.party_org_id`, or `owner_org_id = app.party_org_id`). No `OR` across classes | The decision |
+| `client_decisions` | **GRT** (`record_type = 'client_decision'`) | `project_isolation` (permissive: tenant and project equal the session variables) AND `grant_scope` (restrictive: a `record_party_grant` row for this record and `app.party_org_id`). **Grant-only, no `OR` and no `owner_org_id` branch**: the originator's grant is written in the create transaction (section 3.2) | The decision |
 | `client_decision_options` | GRT child | Same, keyed on the parent decision | The options |
 | `client_decision_links` | GRT child | Same | Links to related records (plain ids, no foreign key across modules) |
 | `client_decision_updates` | GRT child, append-only | Same, plus a trigger that refuses `UPDATE`, `DELETE` and `TRUNCATE` for every role | The history: submissions, re-dates, returns, decisions, overdue marks |
@@ -125,7 +126,7 @@ There is **no WSH table and no CON table in this design**, so no policy has an `
 | `source_ref_id` | uuid NULL | The originating record. NOT NULL unless `source_kind = 'manual'` (CHECK). Validated through the owning port. No foreign key |
 | `raised_by_participant_id`, `raised_by_org_id` | uuid | The requester. `owner_org_id = raised_by_org_id`. Taken from the session, never from the body |
 | `affected_org_id` | uuid | The organisation whose work waits. It defaults to the requester when the requester is the main contractor. A consultant or PMC names the organisation affected. **A main contractor may name its own subcontractor** (rule R-CD-2) |
-| `addressed_org_id` | uuid | The organisation asked to decide. It must be a participant whose party type maps to the cause class `owner` in the blocker design (section 2.2a there): the developer, the PMC or the cost consultant. Otherwise `422 DECISION_ADDRESSEE_NOT_OWNER_SIDE`. CHECK `addressed_org_id <> affected_org_id` |
+| `addressed_org_id` | uuid | The organisation asked to decide. The addressee set and the holders of `client_decision:approve` are **the same set**: a participant of party type `developer` or `pmc` (the ceilings of section 8) that has at least one user holding the string. Both map to the cause class `owner` in the blocker design (section 2.2a there). Otherwise `422 DECISION_ADDRESSEE_NOT_OWNER_SIDE`, or `422 DECISION_ADDRESSEE_NO_APPROVER` when the organisation has no user who can decide. The cost consultant holds no `approve` and is never an addressee. CHECK `addressed_org_id <> affected_org_id` |
 | `addressed_role` | text NULL | An optional role hint, as for an RFI. The assignee rule resolves from the organisation |
 | `wbs_node_id` | uuid NULL | The activity that waits for the decision. Drives the due date (section 2.4) |
 | `location_node_id`, `discipline_id` | uuid NULL | Where and which trade. Used by A3 and A4 and by the dashboards |
@@ -140,7 +141,6 @@ There is **no WSH table and no CON table in this design**, so no policy has an `
 | `slip_days_per_day_late` | numeric(3,1) NOT NULL DEFAULT 0 | CHECK 0 to 5. The declared days of programme slip per working day of lateness. 0 when the decision is not critical |
 | `has_cost_if_late` | boolean NOT NULL DEFAULT false | A flag only. A person who sets it is told that a claim goes through a variation (PR #83). Nothing money-related is stored |
 | `late_effect_text`, `late_effect_lang` | text NULL | "If this is decided after the due date the ceiling subcontractor cannot start". Guard `MONEY_IN_TEXT`. Required at submission (`VALIDATION_FAILED`), so the owner always reads why the date matters |
-| `selection_requires_approved_sample` | boolean NOT NULL | Section 2.8. Default true for `finish_selection` when any option links a sample submittal, false otherwise |
 | `status` | text | `draft`, `open`, `returned`, `decided`, `withdrawn`. Section 3.1 |
 | `selected_option_id` | uuid NULL | For `choice`. Composite FK to `client_decision_options` |
 | `decision_note`, `decision_note_lang` | text NULL | The owner's note, or the text answer for `answer`. Guard `MONEY_IN_TEXT` |
@@ -167,8 +167,8 @@ due_on     = need_date − lead_time_working_days           # calendar service, 
 2. The module reads `planned_start` through the port `BaselineDates.forActivities(viewer, wbsNodeIds)` (a request to the progress design, section 12) and subtracts the lead time with the calendar service. The calendar service of spec 01 section 6.6 documents `addBusinessTime` and `businessTimeBetween`. Subtracting working days is **not documented there**, so the design asks for `subtractBusinessTime(date, n)` (section 12). If the baseline has no planned start for the activity, the date is **manual**.
 3. `due_basis = 'programme_derived'` stores `baseline_id` and `activity_planned_start`, so "due 12 Jan because the activity starts 2 Mar and the lead time is 35 working days" can be shown to the owner.
 4. A **manual** date needs a `due_reason_code`, so a due date typed from nowhere is visible as such (`422 DECISION_DUE_REASON_REQUIRED`).
-5. **Re-derivation.** When a new baseline is locked (event `baseline.locked.v1`, requested from the progress design), the consumer recomputes every `programme_derived` decision in `draft`, `open` or `returned`. A date that moves **earlier** is applied and the addressee is notified. A date that moves **later** is applied and recorded as a `client_decision_updates` row with reason `baseline_revised`, visible to the addressee. The consumer then re-plans the engine step (D10 re-planning, `workflow.replanned.v1`) so the clock follows the date.
-6. **Re-dating by a person** is `POST .../{id}:redate` with a reason code. Moving the date **later** needs a reason (`422 DECISION_REDATE_REASON_REQUIRED`) and is shown to the addressee in the history, so the requester cannot quietly hide lateness. Moving it earlier is free. A decided decision cannot be re-dated.
+5. **Re-derivation.** When a new baseline is locked (the existing event `baseline_programme.locked.v1` of the progress design), the consumer recomputes every `programme_derived` decision in `draft`, `open` or `returned`. A date that moves **earlier** is applied and the addressee is notified. A date that moves **later** is applied and recorded as a `client_decision_updates` row with reason `baseline_revised`, visible to the addressee. The consumer then re-plans the engine step (D10 re-planning, `workflow.replanned.v1`) so the clock follows the date.
+6. **Re-dating by a person** is `POST .../{decisionId}/redate` with a reason code. Moving the date **later** needs a reason (`422 DECISION_REDATE_REASON_REQUIRED`) and is shown to the addressee in the history, so the requester cannot quietly hide lateness. Moving it earlier is free. A decided decision cannot be re-dated.
 7. **Rule R-CD-3.** The due date is the **programme need date**. It is never extended because the owner side has not looked at the decision. A resubmission after a return keeps the same `due_on` (section 3.3 explains how the engine step avoids being born overdue).
 
 ### 2.5 `client_decision_settings` (class TEN, project scoped)
@@ -190,7 +190,7 @@ due_on     = need_date − lead_time_working_days           # calendar service, 
 | `label_en`, `label_ar` | text | At least one non-blank, at most 120 characters. S0. Guard `MONEY_IN_TEXT` |
 | `description`, `lang` | text NULL | Guard `MONEY_IN_TEXT` |
 | `recommended` | boolean NOT NULL DEFAULT false | At most one per decision (partial unique index). The consultant's recommendation, shown to the owner. It decides nothing |
-| `sample_submittal_id` | uuid NULL | A `material_sample` submittal this option corresponds to (PR #94). Plain id, validated through `ApprovedSamples` (section 2.8) |
+| `approved_sample_id` | uuid NULL | A row of the **WSH `approved_samples` register** of PR #94 that this option corresponds to. Plain id, validated through `ApprovedSamples.get` in the caller's scope (section 2.8). **Never a GRT submittal id**: the owner holds no grant on a submittal (L-050) |
 
 A decision needs at least two options to be submitted when `response_kind = 'choice'` (`422 DECISION_OPTIONS_REQUIRED`), none when it is `answer`. Options are editable only in `draft` and `returned`. After a decision they are frozen.
 
@@ -243,10 +243,10 @@ Rules:
 
 **Finish selections link to approved material samples** (L-050, PR #94):
 
-- An option may carry `sample_submittal_id`, a `material_sample` submittal. The module reads it through `ApprovedSamples.approvedFacts(tx, submittalId)` under the caller's scope. A hidden sample answers like a missing one (`422 REFERENCE_INVALID`).
-- `selection_requires_approved_sample` is true by default for a `finish_selection` that has at least one sample-linked option. When true, **only options whose sample is approved** can be selected. Selecting another is `422 DECISION_SAMPLE_NOT_APPROVED`. The UI shows which options are not selectable yet and why.
-- When the owner selects an approved-sample option, the module copies the **sample reference** (`sampleRef`) into `selected_sample_ref` for the record. It copies no manufacturer, model or colour, because those stay in the sample record.
-- When `selection_requires_approved_sample` is false, the owner may select an option whose sample is still in review. The selection does **not** approve the sample. The consultant's approval of the sample runs unchanged in document control. The decision shows the sample's current status (read at view time) beside the option.
+- An option may carry `approved_sample_id`, a row of the WSH register `approved_samples` (PR #94 MS-2: the client side sees approved samples through that deliberate publication, and nothing before approval). The module reads it through `ApprovedSamples.get(sampleId)` under the caller's scope. A missing or hidden id is `422 REFERENCE_INVALID`. **No grant is widened** to let the owner see a submittal under review.
+- **Only a `current` register row can be selected.** At the time of the decision the module re-reads the register status. An option whose sample is `superseded` or `withdrawn` cannot be selected (`422 DECISION_SAMPLE_NOT_CURRENT`), and the UI shows why.
+- When the owner selects a sample-linked option, the module copies the register **reference** (`ref`, and the current version number) into `selected_sample_ref` for the record. It copies no manufacturer, model or colour, because those stay in the register.
+- **There is no "sample in review" case.** A sample that is not yet approved is not in the register, so it cannot be linked. Where the owner must choose among finishes before a sample is approved, the options are plain options without a link. The selection does not approve anything: the consultant's approval of the sample runs unchanged in document control, and the later approved sample appears in the register by itself.
 - A mismatch found later on site between the approved sample and the installed material is a **deviation** (PR #94, PR #83), not a decision.
 
 ### 2.9 Who sees a decision (grants)
@@ -289,16 +289,18 @@ stateDiagram-v2
 
 | Transition | Permission and ABAC | Guards | Effects |
 | --- | --- | --- | --- |
-| Create | `client_decision:create` (A1, A2) | The caller's organisation is the consultant, PMC or main contractor class (rule R-CD-2). Body ids resolve in the caller's view (`REFERENCE_INVALID`) | Draft with `draft_ref`. No grant yet. Audit |
+| Create | `client_decision:create` (A1, A2) | The caller's organisation is the consultant, PMC or main contractor class (rule R-CD-2). Body ids resolve in the caller's view (`REFERENCE_INVALID`) | Draft with `draft_ref`. **The originator grant is written in this transaction** through `grantRecordParty`, so the grant-only policy shows the creator their own draft. Audit |
 | Edit | `client_decision:edit` (originator rule) | Status `draft` or `returned`. `If-Match` | Updates. Money guard on text |
 | Submit | `client_decision:submit` (A1, A2) | Section 3.3 submit guards | `ref` allocated. Grants written. Engine instance `02.client_decision` started. Work item for the addressee. Audit. Outbox `client_decision.submitted.v1` |
 | Reply to clarification | `client_decision:edit` (originator rule) | Engine step holds a `request_clarification` | The module calls the engine `reply` (ER-2). Clock resumes |
-| Decide | Engine decision `approved` on step `decide`: `client_decision:approve` (addressee rule, A6) | A selected option for `choice`, a text answer for `answer`. Sample gate. Money guard on the note | Handler sets `decided`, option, note, `decided_late_working_days`, closes the blocker (section 4). Audit. Outbox |
+| Decide | Engine decision `approved` on step `decide`: `client_decision:approve` (addressee rule, A6) | A selected option for `choice`, a text answer for `answer`. Register sample `current`. Money guard on the note | Handler sets `decided`, option, note, `decided_late_working_days`, closes the blocker (section 4). Audit. Outbox |
 | Ask for different options | Engine decision `revise_and_resubmit` with a required comment (`COMMENT_REQUIRED`) | Comment present | Handler sets `returned`. The ball goes to the requester. Blocker resolved with reason `returned` |
 | Ask a question | Engine outcome `request_clarification` (not a decision) | Once per cycle (ER-2) | The step stays open, the ball moves to the requester, the clock pauses |
 | Resubmit | `client_decision:submit` (originator rule) | Status `returned`. Options valid again | New engine cycle. `due_on` unchanged (R-CD-3) |
 | Withdraw | `client_decision:close` (originator rule) | Status `draft`, `open` or `returned`. A reason is required | `withdrawn`. Engine instance withdrawn. Blocker resolved with reason `withdrawn`. Audit |
 | Supersede | `client_decision:create` (originator rule or addressee rule) | Status `decided`. Section 3.5 | New draft linked both ways |
+
+**Originators (rule R-CD-2).** A decision is raised only by the lead consultant, the supervision consultant, the owner-appointed `mep_consultant` (L-045), the PMC, the `main_contractor` and the `enabling_contractor` (its works also wait on the owner). A design sub-consultant is left out because the lead consultant raises on its behalf, and a subcontractor because the main contractor raises for it with `affected_org_id`. The owner-appointed MEP contractor is not listed because the party catalogue sources of this design define no separate type for it. If the catalogue adds one, it joins the contractor side of this list.
 
 A **deemed outcome is never used**. A decision that the owner side does not make by the due date is overdue, escalated and visible, and it is **never** accepted by default (ADR-0014 D5: escalation never approves, and `allow_deemed` is never set on this template).
 
@@ -312,10 +314,10 @@ Registered at boot (ADR-0014 D1). Facts are ids, enums and flags only: `category
 
 - **Why the engine is used.** The engine already gives assignees, delegation and out-of-office, reminders, escalation, the work-item projection, the notification decisions and an optional signature. A second clock would duplicate a legal-evidence mechanism.
 - **Signature.** When `signature_required` is true, the `decide` step declares `signatureRequired` (PR #72) and the engine route takes a `signatureEventId`. The default is off.
-- **State handler.** The module registers a `RecordStateHandler`, called inside the engine transaction. `onStepOpened` clears `overdue_since`. `onStepDecided` writes the selection, the note and `decided_late_working_days`. `onReturned` sets `returned`. `onClosed` sets `decided`. It never calls the engine write API and never calls another module's write API. It publishes events through the outbox.
+- **State handler.** The module registers a `RecordStateHandler`, called inside the engine transaction. `onUnassignable` (ADR-0014 ER-6) appends an `unassignable` update and notifies the requester (type `02.decision.unassignable`, class `deadline`) and the engine routes the ball to the addressed organisation's tenant admin, so the step never stalls unseen. It raises no blocker by itself, because the breach path of section 4 still applies at the due time. `onStepOpened` clears `overdue_since`. `onStepDecided` writes the selection, the note and `decided_late_working_days`. `onReturned` sets `returned`. `onClosed` sets `decided`. It never calls the engine write API and never calls another module's write API. It publishes events through the outbox.
 - **Resubmission and the clock.** A resubmission starts a new cycle, and the engine step is due at `max(due_on, step open time + min_response_working_days)`. The decision **record** keeps `due_on`, so a decision resubmitted after the need date shows as late (its blocker `needed_by` is in the past) while the owner side still gets a fair minimum to answer before the engine marks the step overdue.
-- **The decision itself** goes through the engine route `POST /v1/projects/{projectId}/workflow/steps/{stepId}/decisions` (body `outcome`, `comment`, `formData`, `signatureEventId`, headers `Idempotency-Key` and `If-Match`). This module adds no duplicate endpoint. `formData` carries `selectedOptionNo` for a `choice` (the template's Zod `formSchema` requires it for `approved`). A selected option that fails the sample gate is `422 DECISION_SAMPLE_NOT_APPROVED`, raised by the template's guard hook.
-- **Money guard on the owner's text.** The `comment` and `formData` text of an engine decision on a non-commercial instance must pass the same guard (ER-CD2, section 12). Until that request is accepted, the handler re-checks the text in the transaction and rolls back with `422 MONEY_IN_TEXT`.
+- **The decision itself** goes through the engine route `POST /v1/projects/{projectId}/workflow/steps/{stepId}/decisions` (body `outcome`, `comment`, `formData`, `signatureEventId`, headers `Idempotency-Key` and `If-Match`). This module adds no duplicate endpoint. `formData` carries `selectedOptionNo` for a `choice` (the template's Zod `formSchema` requires it for `approved`). A selected option whose register row is not `current` is `422 DECISION_SAMPLE_NOT_CURRENT`, raised by the template's guard hook.
+- **Money guard on the owner's text.** The engine route runs `MoneyGuard.check` on the `comment` and on text `formData` of an instance with no `commercial` block, naming the field in `params.field` (request ER-CD2, section 12). The module has no handler re-check.
 
 ### 3.4 Submit guards
 
@@ -326,8 +328,7 @@ A decision can be submitted only when all hold, each with its own code:
 3. `choice`: two to ten options, each with a label (`DECISION_OPTIONS_REQUIRED`). `answer`: no options.
 4. `due_on` is set and its basis is valid (`DECISION_DUE_REASON_REQUIRED`).
 5. Every attachment is `ready` and none is declared priced.
-6. If `selection_requires_approved_sample` is true, at least one option links a sample (`DECISION_SAMPLE_NOT_APPROVED` is reserved for the selection, so this check is `VALIDATION_FAILED`).
-7. The source record, if any, is visible to the caller.
+6. The source record, if any, is visible to the caller.
 
 A due date in the past is **allowed** at submission. The decision is then overdue as soon as the engine clock ticks, and the UI warns the requester before they submit.
 
@@ -335,7 +336,7 @@ A due date in the past is **allowed** at submission. The decision is then overdu
 
 A decided decision is immutable. A change of mind is a new decision:
 
-1. `POST .../{id}:supersede` creates a draft with the same category, addressee and options, `supersedes_decision_id` set, and the effect text prefilled "Supersedes DEC-...". Either the originator or the addressee organisation may start it.
+1. `POST .../{decisionId}/supersede` creates a draft with the same category, addressee and options, `supersedes_decision_id` set, and the effect text prefilled "Supersedes DEC-...". Either the originator or the addressee organisation may start it.
 2. On submission of the new decision, the old one gets `superseded_by_decision_id`. Both stay visible, with the chain.
 3. The UI asks "Has work already been ordered under the earlier decision?" and, if yes, offers "Raise a variation" (a link to the variations module's create route). The log creates nothing and links the variation `resulted_in` when the requester raises one.
 
@@ -368,7 +369,7 @@ On a breach of a `02.client_decision` instance the consumer, in one transaction:
 
 3. stores the returned `blocker_id` on the decision and publishes `client_decision.overdue.v1`.
 
-**The cause class is `owner`.** The blocker design takes the cause class from the **blocking participant's party type** (PR #84 section 2.2a), and the blocking organisation of a decision is always owner-side (section 2.3), which that table maps to `owner`. This design sets no cause class itself, and a test proves the result (section 9.2, T-CD-BL1). A blocker against a PMC or a cost consultant is also `owner`, which is the owner's own record of who held the work.
+**The cause class is `owner`.** The blocker design takes the cause class from the **blocking participant's party type** (PR #84 section 2.2a), and the blocking organisation of a decision is always owner-side (section 2.3), which that table maps to `owner`. This design sets no cause class itself, and a test proves the result (section 9.2, T-CD-BL1). A blocker against a PMC is also `owner`, which is the owner's own record of who held the work.
 
 **Two requests to the blocker design** (section 12) are needed before slice D4:
 
@@ -402,7 +403,7 @@ The raise is **convergent**: the blocker design's unique index on the source and
 | `Blockers.raise`, `Blockers.resolve` | Required | Section 4, requests BL-CD1 and BL-CD2 |
 | `WorkflowEngine` (`start`, `resubmit`, `withdraw`, `replan`), `WorkItemSource`, `registerNotificationType` | Required | ADR-0014, ADR-0015. Requests ER-CD1 and ER-CD2 |
 | `NumberingService.allocateNumber` | Required | Section 2.1 |
-| `ApprovedSamples.approvedFacts(tx, submittalId)` | Required (PR #94) | Section 2.8 |
+| `ApprovedSamples.get(sampleId)` | Required (PR #94) | Section 2.8. Reference, current version, status and responsible organisation of a register row |
 | `BaselineDates.forActivities(viewer, wbsNodeIds)` | Required (request to the progress design) | Planned start, finish and the baseline id, scoped to the viewer |
 | Calendar service (`addBusinessTime`, `businessTimeBetween`, `subtractBusinessTime`) | Required | Spec 01 section 6.6. Request for `subtractBusinessTime` |
 | `ParticipantDirectory` | Required | Party types, to validate the addressee and map the cause class |
@@ -422,7 +423,7 @@ All events are versioned, carry ids, codes, dates and counts only, and every fie
 | `client_decision.overdue.v1` | `decisionId`, `dueOn`, `daysLate`, `blockerId` | Planner, progress alerts (reads time only) |
 | `client_decision.redated.v1` | `decisionId`, `fromDate`, `toDate`, `reasonCode` | Planner |
 
-**Consumed:** `workflow.step_opened`, `workflow.sla_breached` (E-02), `workflow.closed`, `workflow.returned`, `workflow.replanned` (ADR-0014), `baseline.locked.v1` (requested from the progress design, section 12), `document.ready.v1` (E-04). Handlers are idempotent through the ADR-0013 inbox.
+**Consumed:** `workflow.step_opened`, `workflow.sla_breached` (E-02), `workflow.closed`, `workflow.returned`, `workflow.replanned` (ADR-0014), `baseline_programme.locked.v1` (progress design, on `main`), `document.ready.v1` (E-04). Handlers are idempotent through the ADR-0013 inbox.
 
 The events are not shared with a project-wide consumer that groups by an attribute the viewer cannot read. The dashboards never read a cross-organisation rollup of decisions (GRT), only the live port calls above.
 
@@ -441,6 +442,7 @@ Producers register types and never send. None is commercial.
 | `02.decision.returned` | Returned | The requester's creator | `assignment` |
 | `02.decision.decided` | Decided | Requester, affected organisation, copy grantees | `outcome` |
 | `02.decision.redated` | Date moved | The addressee candidates | `activity` |
+| `02.decision.unassignable` | The step has no candidate (`onUnassignable`) | The requester's creator and the addressed organisation's tenant admin | `deadline` |
 | `02.decision.superseded` | A newer decision supersedes | Previous grantees | `outcome` |
 
 Params are S0: `ref`, `categoryCode`, `dueOn`, `daysLate`. Email follows the user's preferences and quiet hours. The body has the S0 fields and a deep link. Every notification is addressed to one recipient and re-checks `canView` at plan, send and read time (ADR-0015 D5).
@@ -462,22 +464,22 @@ Base path `/v1/projects/{projectId}` (R5). JSON is camelCase (R1). Errors are `a
 | --- | --- | --- |
 | `GET /client-decisions` | `client_decision:view` | Filters: `status`, `addressedOrgId`, `affectedOrgId`, `raisedByOrgId`, `category`, `overdue`, `dueBefore`, `dueAfter`, `sourceKind`, `mine`, `criticalToHandover`. Sort `dueOn`, `id`. Filtered by the grant policy |
 | `POST /client-decisions` | `client_decision:create` | Creates a draft. `422 MONEY_IN_TEXT`, `422 REFERENCE_INVALID`, `422 DECISION_SOURCE_KIND_INVALID` |
+| `GET /client-decisions/summary` | `client_decision:view` | As `ClientDecisions.summary`. **Declared before `/{decisionId}`** so the router never reads `summary` as an id |
 | `GET /client-decisions/{decisionId}` | `client_decision:view` | Includes options, links, computed effect (`daysLate`, `declaredSlipDays`, `effectBasis`), `blockerId` if the viewer may see the blocker. `404` if hidden |
 | `PATCH /client-decisions/{decisionId}` | `client_decision:edit` | `If-Match`. `422 DECISION_NOT_OPEN` outside `draft` and `returned` |
 | `POST /client-decisions/{decisionId}/options`, `PATCH`/`DELETE .../options/{optionId}` | `client_decision:edit` | Draft and returned only. At most 10 options |
 | `POST /client-decisions/{decisionId}/links`, `DELETE .../links/{linkId}` | `client_decision:edit` | `422 DECISION_LINK_KIND_INVALID`, `422 REFERENCE_INVALID` |
-| `POST /client-decisions/{decisionId}:submit` | `client_decision:submit` | Section 3.4. Allocates the number, writes grants, starts the engine |
-| `POST /client-decisions/{decisionId}:resubmit` | `client_decision:submit` | Status `returned` |
-| `POST /client-decisions/{decisionId}:reply` | `client_decision:edit` | Body `body`, guarded. Resumes a clarification |
-| `POST /client-decisions/{decisionId}:redate` | `client_decision:edit` | Body `dueOn`, `reasonCode`. `422 DECISION_REDATE_REASON_REQUIRED` for a later date. Not on a decided decision |
-| `POST /client-decisions/{decisionId}:withdraw` | `client_decision:close` | Body `reason` |
-| `POST /client-decisions/{decisionId}:supersede` | `client_decision:create` | Section 3.5 |
+| `POST /client-decisions/{decisionId}/submit` | `client_decision:submit` | Section 3.4. Allocates the number, writes grants, starts the engine |
+| `POST /client-decisions/{decisionId}/resubmit` | `client_decision:submit` | Status `returned` |
+| `POST /client-decisions/{decisionId}/reply` | `client_decision:edit` | Body `body`, guarded. Resumes a clarification |
+| `POST /client-decisions/{decisionId}/redate` | `client_decision:edit` | Body `dueOn`, `reasonCode`. `422 DECISION_REDATE_REASON_REQUIRED` for a later date. Not on a decided decision |
+| `POST /client-decisions/{decisionId}/withdraw` | `client_decision:close` | Body `reason` |
+| `POST /client-decisions/{decisionId}/supersede` | `client_decision:create` | Section 3.5 |
 | `GET /client-decisions/{decisionId}/updates` | `client_decision:view` | The history |
-| `GET /client-decisions/summary` | `client_decision:view` | As `ClientDecisions.summary` |
 | `POST /workflow/steps/{stepId}/decisions` | `client_decision:approve` | The engine route. The work item carries the `stepId` |
 | Attachments | ADR-0007 routes with `recordType = client_decision` | Roles of section 2.8 only |
 
-**New problem codes**, for the code catalogue in `packages/contracts`: `DECISION_NOT_OPEN`, `DECISION_OPTIONS_REQUIRED`, `DECISION_OPTION_REQUIRED` (an approval without a selection), `DECISION_SAMPLE_NOT_APPROVED`, `DECISION_ADDRESSEE_NOT_OWNER_SIDE`, `DECISION_SOURCE_KIND_INVALID`, `DECISION_ATTACHMENT_ROLE_NOT_ALLOWED`, `DECISION_DUE_REASON_REQUIRED`, `DECISION_REDATE_REASON_REQUIRED`, `DECISION_LINK_KIND_INVALID`. **Reused:** `MONEY_IN_TEXT`, `REFERENCE_INVALID`, `NOT_FOUND`, `FORBIDDEN`, `VALIDATION_FAILED`, `STALE_VERSION`, `IDEMPOTENCY_IN_PROGRESS`, `IDEMPOTENCY_KEY_REUSED`, `COMMENT_REQUIRED`. There is no `DECISION_NOT_FOUND` variant: a hidden path id is `NOT_FOUND`.
+**New problem codes**, for the code catalogue in `packages/contracts`: `DECISION_NOT_OPEN`, `DECISION_OPTIONS_REQUIRED`, `DECISION_OPTION_REQUIRED` (an approval without a selection), `DECISION_SAMPLE_NOT_CURRENT`, `DECISION_ADDRESSEE_NOT_OWNER_SIDE`, `DECISION_ADDRESSEE_NO_APPROVER`, `DECISION_SOURCE_KIND_INVALID`, `DECISION_ATTACHMENT_ROLE_NOT_ALLOWED`, `DECISION_DUE_REASON_REQUIRED`, `DECISION_REDATE_REASON_REQUIRED`, `DECISION_LINK_KIND_INVALID`. **Reused:** `MONEY_IN_TEXT`, `REFERENCE_INVALID`, `NOT_FOUND`, `FORBIDDEN`, `VALIDATION_FAILED`, `STALE_VERSION`, `IDEMPOTENCY_IN_PROGRESS`, `IDEMPOTENCY_KEY_REUSED`, `COMMENT_REQUIRED`, `PROJECT_CODE_MISSING` (the numbering service, when the project has no code, raised at submit). There is no `DECISION_NOT_FOUND` variant: a hidden path id is `NOT_FOUND`.
 
 ## 7. The owner Monday brief
 
@@ -511,15 +513,15 @@ The assembler composes the brief by calling **the same read services as the scre
 
 | # | Section | Widget | Read port or route | Owning design | Release |
 | --- | --- | --- | --- | --- | --- |
-| 1 | **Needs your attention: decisions** (open decisions, overdue first, declared effect) | W42 (proposed here) | `ClientDecisions.waiting`, `ClientDecisions.summary` | This design | R1 |
-| 2 | **Needs your attention: approvals** (variations, deviations, EOT acceptances waiting for the owner: count, oldest age, by record type, top N with reference, cause, `hasCost`, days) | W41 | `OwnerApprovals.summary` and the WSH list (see the finding in section 7.6) | PR #83 section 7 | R1 |
+| 1 | **Needs your attention: decisions** (open decisions, overdue first, declared effect) | `Wdec` (id requested from PR #76) | `ClientDecisions.waiting`, `ClientDecisions.summary` | This design | R1 |
+| 2 | **Needs your attention: approvals** (variations, variation prior approvals, deviations, EOT acceptances waiting for the owner: count, oldest age, by record type, top N with reference, cause, `hasCost`, days) | W32 (approval queue) | `OwnerApprovals.summary` and the WSH list (see the finding in section 7.6) | PR #83 section 7 | R1 |
 | 3 | **Progress against handover** (certified progress as the headline, claimed secondary, handover countdown, timeline adherence, S-curve) | W03, W36 | Progress reads: `GET /progress/overview`, `GET /progress/s-curve`, milestones | `live-progress-report.md` | R1 |
 | 4 | **Progress and delay alerts** | W37 | Progress reads: `GET /progress/alerts` | `live-progress-report.md` | R1 |
 | 5 | **Delays by cause** (one row per cause class of the canonical set: open blockers, blockers late against `needed_by`, hours lost from daily logs. `neutral` rows split by `neutral_cause`) | W35, W33 | `Blockers.summary` (`byCauseClass`, `neutralCause` filter) and `SiteReportInputs.hindrances` (`byCauseClass`) | PR #84 section 2.2a and 8.1, `03-meetings-and-daily-logs.md` | R1 |
 | 6 | **Current issues** (top N blockers by impact and age with who blocks whom, open NCR and snag counts) | W35, W08, W11 | `Blockers` list (`role=all`) and the quality read port (`QualityReadPort`, EV-2) | PR #84, `04-quality.md` | R1 |
 | 7 | **Latest weekly minutes** (meeting reference and date, version status, decision count, open actions by responsible party, top N overdue actions owned by owner-side organisations) | W22 | `LatestMinutes.get` | `03-meetings-and-daily-logs.md` section 2.7a | R1 |
-| 8 | **Specification deviations** (open by severity, decided by the consultant alone, decided by the owner, oldest age) | W40 | The deviations status rollup (`DashboardQueryService`) | PR #83 section 12.1 | R1 |
-| 9 | **Variations** (status, cause, days, `hasCost` flag, by responsible party. **No amount**) | W15a | The variations status rollup (WSH rows only) | PR #83 section 12.1 | R1 |
+| 8 | **Specification deviations** (open by severity, decided by the consultant alone, decided by the owner, oldest age) | W42 | The deviations status rollup (`DashboardQueryService`) | PR #83 section 12.1 | R1 |
+| 9 | **Variations** (status, cause, days, `hasCost` flag, by responsible party. **No amount**) | W15 (the WSH part, W15a in PR #83) | The variations status rollup (WSH rows only) | PR #83 section 12.1 | R1 |
 | 10 | **Inspection results** (WIR and MIR results this period, authority inspections with date, result and open authority comments, upcoming inspections within `lookAheadDays`) | W07, W23 | `QualityReadPort` (EV-2) | `04-quality.md` section 2.5.1 | R1 |
 
 Notes:
@@ -605,8 +607,8 @@ The permission strings follow spec 01 and use **standard actions only**. New res
 | Permission | Held by (proposed default) | Notes |
 | --- | --- | --- |
 | `client_decision:view` | Every R1 login party, scoped by grant (A1, A2) | A subcontractor sees only decisions it is affected by or granted |
-| `client_decision:create`, `:edit`, `:submit`, `:close` | Lead consultant, supervision consultant, PMC, main contractor (originator side). Not a subcontractor and not a design sub-consultant | Rule R-CD-2. A subcontractor asks the main contractor, who raises it with `affected_org_id` set to the subcontractor |
-| `client_decision:approve` | Developer and PMC, within the PMC's delegation | The step assignee rule resolves from the addressed organisation (A1, A2, A6). Delegation and out-of-office follow ADR-0014 D3 and are evaluated at act time |
+| `client_decision:create`, `:edit`, `:submit`, `:close` | Lead consultant, supervision consultant, `mep_consultant`, PMC, `main_contractor`, `enabling_contractor` (the originators of R-CD-2). Not a subcontractor and not a design sub-consultant | Rule R-CD-2. A subcontractor asks the main contractor, who raises it with `affected_org_id` set to the subcontractor |
+| `client_decision:approve` | `developer` and `pmc` only. The addressee set of section 2.3 is exactly these holders | The step assignee rule resolves from the addressed organisation (A1, A2, A6). Delegation and out-of-office follow ADR-0014 D3 and are evaluated at act time |
 | `report_schedule:create`, `report:view` | Developer and PMC | For the brief. The dashboards design owns the ceilings |
 | The section permissions of 7.4 | Developer and PMC | Including the new `client_decision:view` |
 
@@ -630,7 +632,7 @@ The permission strings follow spec 01 and use **standard actions only**. New res
 
 - *Fixture:* a project with a developer, a PMC, a lead consultant, a main contractor and a CCTV subcontractor. The lead consultant raises a decision (`design_choice`, ceiling layout) addressed to the developer, `affected_org_id` the CCTV subcontractor's organisation (named through the main contractor), `due_on` yesterday, `critical_to_handover = true`, `slip_days_per_day_late = 1.0`. The injected clock moves past the step's `due_at`.
 - *Act:* the engine emits `workflow.sla_breached` for the instance. The consumer runs twice (duplicate delivery).
-- *Assert:* exactly one blocker exists in `grt_blockers`. `blockedOrgId` is the subcontractor, `blockingOrgId` the developer, **`causeClass = 'owner'`**, `reasonCategory = 'approval_pending'`, `source.kind = 'client_decision'`, `neededBy = due_on`, `impactLevel = 'stopped'`, `hasCost = false`. The second delivery returns the same blocker with `created = false`. The decision holds `blocker_id` and `overdue_since`. `Blockers.summary` for the developer shows `byCauseClass.owner = 1`. The subcontractor sees the blocker under "I am stopped", the developer under "I am holding someone", and an unrelated subcontractor sees neither. A decision addressed to a PMC and one addressed to a cost consultant also give `owner`. A decision addressed to a main contractor is refused at submit with `DECISION_ADDRESSEE_NOT_OWNER_SIDE`.
+- *Assert:* exactly one blocker exists in `grt_blockers`. `blockedOrgId` is the subcontractor, `blockingOrgId` the developer, **`causeClass = 'owner'`**, `reasonCategory = 'approval_pending'`, `source.kind = 'client_decision'`, `neededBy = due_on`, `impactLevel = 'stopped'`, `hasCost = false`. The second delivery returns the same blocker with `created = false`. The decision holds `blocker_id` and `overdue_since`. `Blockers.summary` for the developer shows `byCauseClass.owner = 1`. The subcontractor sees the blocker under "I am stopped", the developer under "I am holding someone", and an unrelated subcontractor sees neither. A decision addressed to a PMC also gives `owner`. A decision addressed to a cost consultant or a main contractor is refused at submit with `DECISION_ADDRESSEE_NOT_OWNER_SIDE`, and one addressed to an organisation with no user holding `client_decision:approve` with `DECISION_ADDRESSEE_NO_APPROVER`.
 - *Clear:* the developer approves option 2 on the engine route. The blocker becomes `resolved` with basis `source_cleared`, `overdue_since` is null, and `decided_late_working_days` equals the working days between `due_on` and the decision. A return resolves the blocker with note `returned`, and a second breach after resubmission raises a new blocker.
 
 Other behaviour tests:
@@ -641,12 +643,12 @@ Other behaviour tests:
 | T-CD-DUE1 | Derivation: planned start 2027-03-01, lead time 15 working days, UAE calendar, a holiday inside the window. The derived `due_on` equals the calendar service's result. A new baseline moves the start later: the date moves later with an update row `baseline_revised` and the engine step is re-planned. A manual date without a reason is `422 DECISION_DUE_REASON_REQUIRED`. Moving the date later without a reason is `422 DECISION_REDATE_REASON_REQUIRED` |
 | T-CD-DUE2 | Pin the `Asia/Dubai` boundary: a `due_on` at the end of the working day, a Friday and a weekend date resolve to the right step `due_at`. Resubmission after the need date keeps `due_on` and gives the engine step `min_response_working_days` |
 | T-CD-EFF1 | `daysLate` and `declaredSlipDays` for on-time, 1 day, 3 days, non-critical. Two decisions on parallel paths: the summary shows the **maximum**, and no response or brief row holds a total (AC-CD-12). `effectBasis` is `declared` everywhere |
-| T-CD-SMP1 | Sample gate: an option linked to an unapproved sample is not selectable (`DECISION_SAMPLE_NOT_APPROVED`) when the gate is on, and selectable when it is off. The selection copies only `sampleRef`. A hidden sample is `REFERENCE_INVALID` |
+| T-CD-SMP1 | Sample link: an option links a `current` register row and can be selected. After the sample is superseded or withdrawn the option is refused (`DECISION_SAMPLE_NOT_CURRENT`). A link to a submittal id or a hidden id is `REFERENCE_INVALID`. The selection copies only `ref` and the version number. No grant on any submittal is widened |
 | T-CD-SUP1 | Supersede: the chain is visible both ways, the old decision stays decided, and the variation prompt creates no record |
 | T-CD-BND1 | Boundary with PR #83: a decision cannot be created with source kind `variation`, `deviation` or `eot_claim`. A `resulted_in` link to a variation shows the variation reference and status and nothing of its price. A variation does not carry an id of a decision in any WSH row |
 | T-CD-BRF1 | Brief schedule: a run at 07:00 Monday `Asia/Dubai` fires at 03:00 UTC. A Monday public holiday moves it to Tuesday. A missed run within 24 hours runs once, and one older is skipped. Two owner-side recipients get two jobs even with identical scope |
 | T-CD-BRF2 | Brief sections: each section of 7.4 is populated from its port in the recipient's scope. A failing port prints that section as failed and the rest renders. An empty project prints "Nothing recorded" in every section. Section 5 has no total row and splits `neutral` by `neutral_cause`. Arabic renders right-to-left with the digits setting |
-| T-CD-BRF3 | Email: the body has the generic line, the dates, the generated time and a deep link, and **no digit other than the dates and the time**, no project name, no title. Quiet hours defer the email and not the Reports entry. A muted recipient is `skipped_muted` |
+| T-CD-BRF3 | Email: the body has the generic line, the dates, the generated time and a deep link, and **no digit other than the dates and the time (the deep link is excluded from the check)**, no project name, no title. Quiet hours defer the email and not the Reports entry. A muted recipient is `skipped_muted` |
 | T-CD-BRF4 | Retention: with the manifest retention (request AD17-CD1) the entry exists after 8 days and is purged after the retention period |
 
 ### 9.3 Mutation checks (for the independent reviewer)
@@ -699,11 +701,11 @@ Logs are structured with `requestId` and `tenant_id`, and never contain titles, 
 | AC-CD-1 | A party without a grant on a decision gets `404 NOT_FOUND` on it and sees it in no list, count, summary, search hit, work item, notification or export. A subcontractor that is the affected organisation sees the decision and no price |
 | AC-CD-2 | Every table of section 2.2 is registered with exactly one class and its policy shape, with `FORCE ROW LEVEL SECURITY` and no policy containing `OR`. The fitness tests of section 2.2 pass |
 | AC-CD-3 | No table of this design has a money column, no free-text field accepts an amount (`MONEY_IN_TEXT`), and a file declared as priced is refused by role |
-| AC-CD-4 | A decision is raised only by a consultant, PMC or main contractor. A subcontractor's request is raised by the main contractor with `affected_org_id` set. The addressee is always an owner-side participant |
+| AC-CD-4 | A decision is raised only by the originators of R-CD-2 (lead and supervision consultants, `mep_consultant`, PMC, main and enabling contractors). A subcontractor's request is raised by the main contractor with `affected_org_id` set. The addressee is always a `developer` or `pmc` participant with at least one holder of `client_decision:approve`. An organisation with none is refused at submit, and a step that loses its last candidate triggers the `onUnassignable` hook (section 3.3) |
 | AC-CD-5 | The due date of a decision tied to an activity is derived from the locked baseline and the lead time with the calendar service. A manual date needs a reason code. A baseline change re-derives it and records why. A later re-date needs a reason and is visible to the addressee |
-| AC-CD-6 | An overdue decision raises a blocker through the `Blockers` port with source `client_decision` and cause class `owner`, exactly once. Deciding, returning or withdrawing resolves it. Test T-CD-BL1 passes |
+| AC-CD-6 | An overdue decision raises a blocker through the `Blockers` port with source `client_decision` and its cause class is `owner` at raise (the blocker design derives it from the blocking participant's party type), exactly once. Deciding, returning or withdrawing resolves it. Test T-CD-BL1 passes |
 | AC-CD-7 | The boundary with PR #83 holds: a decision never has the category or source of a variation, deviation or EOT claim. A link to a variation points from the decision to the WSH row only. No WSH row carries a decision id |
-| AC-CD-8 | A finish option linked to a sample is selectable only when the sample is approved (gate on). Selecting an option never approves a sample, and the record copies only `sampleRef` |
+| AC-CD-8 | A finish option links only a row of the WSH approved-samples register and is selectable only while that row is `current`. No grant on a submittal is widened. Selecting an option never approves a sample, and the record copies only the register `ref` and version |
 | AC-CD-9 | No amount and no trace of a subcontract variation appears in the brief, its notification, its email or the Reports list for any recipient. Test T-CD-ISO4 passes |
 | AC-CD-10 | The brief's approvals-waiting section includes approvals whose workflow item is commercial, counted from WSH status, with no amount. A seeded priced variation awaiting the owner is counted |
 | AC-CD-11 | The brief is delivered as one document job per owner recipient on a weekly Monday schedule in `Asia/Dubai` project local time, in the app first. A schedule owner who is no longer eligible pauses the schedule |
@@ -712,7 +714,7 @@ Logs are structured with `requestId` and `tenant_id`, and never contain titles, 
 | AC-CD-14 | The brief's delays-by-cause section uses exactly the canonical cause set (`owner`, `consultant`, `main_contractor`, `mep_contractor`, `subcontractor`, `supplier`, `authority`, `neutral`, `unknown`), has no `mixed` row, splits `neutral` by `neutral_cause` and has no total row |
 | AC-CD-15 | A section whose read fails is printed as failed, and the rest of the brief renders. An empty section prints "Nothing recorded for this period" |
 | AC-CD-16 | Each section of the brief maps to a named read port and an owning design (the table in section 7.4), and the assembler calls no other data source |
-| AC-CD-17 | The brief email contains the generic line, the dates, the generated time and a deep link, and no figure, name, project name, title, attachment or presigned URL |
+| AC-CD-17 | The brief email contains the generic line, the dates, the generated time and a deep link, and no figure, name, project name, title, attachment or presigned URL. The "no digit" assertion covers the body outside the dates, the time and the deep link, whose URL may contain digits |
 | AC-CD-18 | The assistant reads decisions only through the read API as the asking user, within the row caps, and cannot tell that a hidden decision exists |
 | AC-CD-19 | The decision route is the engine route, the template never uses a deemed outcome, and escalation never approves or reassigns |
 | AC-CD-20 | Every state change, re-date, grant change and decision is audited in the same transaction with identifiers only, and the audit never holds the owner's note |
@@ -726,10 +728,10 @@ Slices are small and each ships with its tests. Dependencies are stated, and a s
 | Slice | Content | Needs | Tests |
 | --- | --- | --- | --- |
 | **D1 Schema** | The five tables, policies, registry entries, fitness tests, `NumberingService` registration, settings | ADR-0005 GRT policy and the `record_party_grant` functions | T-CD-ISO1, T-CD-ISO2 (schema part), fitness tests, append-only trigger test |
-| **D2 Drafts and API** | Create, edit, options, links, attachments by role, money guard, summary read, port reads | D1, ADR-0007, `ApprovedSamples` (PR #94) | T-CD-ISO2, T-CD-ISO3, T-CD-SMP1 (read part), T-CD-BND1 |
+| **D2 Drafts and API** | Create, edit, options, links, attachments by role, money guard, summary read, port reads | D1, ADR-0007 **and the attachments `grt_` sibling (attachments slice 2), a hard dependency: no GRT module attaches files before it exists**, `ApprovedSamples` (PR #94) | T-CD-ISO2, T-CD-ISO3, T-CD-SMP1 (read part), T-CD-BND1 |
 | **D3 Engine lifecycle** | Template `02.client_decision`, state handler, submit guards, grants at submit, work items, notifications, clarification, return, resubmit, withdraw, supersede | D2, ADR-0014, ADR-0015, ER-CD1, ER-CD2 | T-CD-LC1, T-CD-SMP1, T-CD-SUP1, T-CD-ISO1 (work items and notifications) |
-| **D4 Due dates and overdue blocker** | `BaselineDates` read, `subtractBusinessTime`, derivation, re-derivation on `baseline.locked.v1`, re-date route, breach consumer, blocker raise and resolve | D3, BL-CD1, BL-CD2, the progress requests | T-CD-DUE1, T-CD-DUE2, T-CD-EFF1, **T-CD-BL1** |
-| **D5 Widgets and reads** | `ClientDecisions.waiting`, `summary`, `forRecord`, the W42 widget, search registration, assistant reads, observability | D4, PR #76 widget framework | T-CD-ISO1 (search, assistant), AC-CD-18, performance check |
+| **D4 Due dates and overdue blocker** | `BaselineDates` read, `subtractBusinessTime`, derivation, re-derivation on `baseline_programme.locked.v1`, re-date route, breach consumer, blocker raise and resolve | D3, BL-CD1, BL-CD2, the progress requests | T-CD-DUE1, T-CD-DUE2, T-CD-EFF1, **T-CD-BL1** |
+| **D5 Widgets and reads** | `ClientDecisions.waiting`, `summary`, `forRecord`, the `Wdec` widget, search registration, assistant reads, observability | D4, PR #76 widget framework | T-CD-ISO1 (search, assistant), AC-CD-18, performance check |
 | **D6 Demo seed** | Two decisions in the demo dataset v2 (PR #95), one overdue with its blocker, one decided with a sample | D4, PR #95 | Demo seed checker |
 
 ### 11.2 Owner Monday brief (U-70)
@@ -752,19 +754,19 @@ For the leader's pass. This design edits none of them.
 | Where | Change or request | Id |
 | --- | --- | --- |
 | ADR-0014 (PR #43) | Let a step's due time come from a **fact** that holds a calendar date (`sla.dueFromFact: 'dueOn'`), resolved to the end of the last working day on or before the date and recomputed on re-plan, with a template minimum (`minResponseBusinessTime`). Today the engine takes only a fixed template duration | ER-CD1 |
-| ADR-0014 (PR #43) | On an instance with no `commercial` block, apply the shared money guard to a decision's `comment` and text `formData` when the template declares `moneyGuard: true` | ER-CD2 |
+| ADR-0014 (PR #43) | On an instance with no `commercial` block, call the platform `MoneyGuard.check(field, text)` (`docs/api/conventions.md` section 7.8) on a decision's `comment` and text `formData`, with `params.field`, when the template declares `moneyGuard: true` | ER-CD2 |
 | Blocker design (PR #84) | Add `client_decision` as a `source_kind` and `source_ref_type` (class GRT, `grt_blockers`) | BL-CD1 |
 | Blocker design (PR #84) | Add a `system` actor to `raise` that evaluates party rules as a stored participant, with a registered fitness entry and mutation tests | BL-CD2 |
 | Variations design (PR #83) | A WSH-only read `OwnerApprovals.summaryPublic` and list (status `awaiting_owner`, no amount, no work-item CON half), usable by a `commercialScope: none` job. Add the status-change timestamp to the WSH read | VR-CD1 |
 | Variations design (PR #83) | Allow a variation to be created with a link back to a decision without storing a decision id in a WSH row: the read is `ClientDecisions.forRecord` | VR-CD2 |
-| Dashboards design (PR #76) | Add the widget **W42 Client decisions** (list, tile, live read, GRT scope, `client_decision:view`, R1) to the catalogue and to the developer and PMC templates. Add `report_kind = 'owner_brief'`, its `params` allow-list and the owner-side party restriction. Say that the schedule `scopeKey` may include the `userId` | DB-CD1 |
+| Dashboards design (PR #76) | Add **a new widget id for client decisions** (written `Wdec` here, because #76 owns the W-ids: it uses W32 for the approval queue, W40 org chart, W41 current issues, W42 specification deviations, W43 latest minutes and W44 authority inspections), list and tile, live read, GRT scope, `client_decision:view`, R1, to the catalogue and to the developer and PMC templates. Add `report_kind = 'owner_brief'`, its `params` allow-list and the owner-side party restriction. Say that the schedule `scopeKey` may include the `userId` | DB-CD1 |
 | ADR-0017 (PR #60) | A manifest `partyTypes` list and a `retentionDays` field (the brief needs 180 days, a product default). A personal export keeps its 7-day default | AD17-CD1 |
 | ADR-0015 (PR #59) | Register the types of section 5.3 and the brief email text of section 7.7. Add that a type may pin `reportEmailIncludesCounts` off | NT-CD1 |
-| Progress design (`live-progress-report.md`) | A read port `BaselineDates.forActivities(viewer, wbsNodeIds)` (planned start and finish and the baseline id) and the event `baseline.locked.v1` | PG-CD1 |
+| Progress design (`live-progress-report.md`) | A read port `BaselineDates.forActivities(viewer, wbsNodeIds)` (planned start and finish and the baseline id) (the event `baseline_programme.locked.v1` already exists) | PG-CD1 |
 | Spec 01 section 6.6 | Add `subtractBusinessTime(date, n)` to the calendar service | CAL-CD1 |
 | Spec 01 permission catalogue | New resource `client_decision` with `view`, `create`, `edit`, `submit`, `approve`, `close`, release R1. No new verb | CAT-CD1 |
 | Spec 02 and the document control design (PR #69) | State the `decisions` sub-module, `source_kind` values, the `ClientDecisions.forRecord` chip and the `DEC-` identifier | DC-CD1 |
-| Material samples design (PR #94) | Confirm `ApprovedSamples.approvedFacts` may be called by this module and returns `sampleRef` | MS-CD1 |
+| Material samples design (PR #94) | Confirm `ApprovedSamples.get` may be called by this module and returns the register `ref`, current version and status | MS-CD1 |
 | Quality design | Confirm the read port `QualityReadPort` (EV-2) returns the inspection result, authority inspection and open authority comment counts used in sections 6 and 10 of the brief | QL-CD1 |
 | Integration map | Add the events of section 5.2, the ports `ClientDecisions` and `BaselineDates`, and the identifier `DEC-` | IM-CD1 |
 | Glossary | Client decision, selection, declared effect | GL-CD1 |
@@ -782,7 +784,7 @@ For the leader's pass. This design edits none of them.
 | Q-CD4 | The approvals-waiting count must not depend on the CON half of the work items (finding 1, VR-CD1). Is a WSH-only summary acceptable, or should the brief be a `contract` template? | A WSH-only summary. A `contract` brief would be a CON document for no gain |
 | Q-CD5 | The brief needs a retention longer than 7 days (AD17-CD1). May a template declare it? Should the Reports entry also have a native in-app view, which needs a snapshot the recipient may read? | Yes to the retention. The native view is later |
 | Q-CD6 | Who receives the brief: only developer and PMC (U-70), or also the cost consultant (owner tier)? | Developer and PMC in R1. The cost consultant is a one-line manifest change |
-| Q-CD7 | Should decisions appear in the same widget and queue as owner approvals (W41, PR #83 section 7), or separately (W42) with one shared My Work list? | Separate, because the records differ in kind and the approvals queue carries CON joins |
+| Q-CD7 | Should decisions appear in the same widget and queue as owner approvals (the approval queue W32 and PR #83 section 7), or separately (`Wdec`) with one shared My Work list? | Separate, because the records differ in kind and the approvals queue carries CON joins |
 | Q-CD8 | Should `decided_late_working_days` feed an EOT claim as evidence in R2? | Record only in R1. The R2 evidence chain (U-23) may link it. It is never a finding (R-CD-8) |
 | Q-CD9 | Is the fixed `Asia/Dubai` time zone of PR #76 enough for "project local time"? | Yes for the UAE-only R1. A per-project zone is a later change to that design |
 | Q-CD10 | Is the commercial appendix R1 or R2? | R2 unless ADR-0005 Amendment 4 and the ADR-0017 contract templates are on `main` when B5 starts |
@@ -798,9 +800,9 @@ For the leader's pass. This design edits none of them.
 - **VP-CD-2.** The legal standing of a client decision is **not verified**. This design treats it as a coordination record and not as an instruction, notice or approval under the contract. Counsel should confirm that recording a choice here does not itself vary the contract or waive a notice. A scope change goes through the variations design.
 - **VP-CD-3.** "Declared as containing prices" depends on the uploader's honesty. No scan detects a price in a PDF.
 - **VP-CD-4.** The progress read names (`overview`, `s-curve`, `alerts`, milestones) are the routes of the progress design. PR #76 says the names are confirmed in its slice S4, so section 7.4 may need renaming.
-- **VP-CD-5.** `BaselineDates`, `baseline.locked.v1`, `subtractBusinessTime`, `OwnerApprovals.summaryPublic` and `QualityReadPort` are **requests**, not existing interfaces. Slices that need them do not start until they are accepted.
+- **VP-CD-5.** `BaselineDates`, `subtractBusinessTime`, `OwnerApprovals.summaryPublic` and `QualityReadPort` are **requests**, not existing interfaces. Slices that need them do not start until they are accepted.
 - **VP-CD-6.** The PR numbers and sections cited are from branches in review, read on 2026-12-07. A cited section may move.
-- **Deviation from the brief:** the brief asks for a boundary with owner approvals "stay in PR #83". This design adds a decisions widget W42 and not a merge into W41, and lists the merge as question Q-CD7. It also pins the brief email to **no figures at all**, which is stricter than PR #76's opt-in counts, because the brief said S0 only.
+- **Deviation from the brief:** the brief asks for a boundary with owner approvals "stay in PR #83". This design adds a decisions widget `Wdec` and not a merge into the approval queue W32, and lists the merge as question Q-CD7. It also pins the brief email to **no figures at all**, which is stricter than PR #76's opt-in counts, because the brief said S0 only.
 
 ### 13.3 Sources
 
