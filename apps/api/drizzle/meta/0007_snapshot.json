@@ -1,6 +1,6 @@
 {
-  "id": "1c8e7759-5cb1-43cc-b2c1-26cab83cfc69",
-  "prevId": "70d47c6e-165c-4288-b2f6-7a6546f43afd",
+  "id": "4933cf0a-d950-458d-9971-2f8c37e729d3",
+  "prevId": "be032a0a-3a5b-4573-aa98-952557def131",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2838,6 +2838,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2858,6 +2864,28 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "projects_tenant_code_uq": {
+          "name": "projects_tenant_code_uq",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"projects\".\"code\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -2905,6 +2933,126 @@
         "projects_name_not_blank": {
           "name": "projects_name_not_blank",
           "value": "length(btrim(\"projects\".\"name\")) > 0"
+        },
+        "projects_code_valid": {
+          "name": "projects_code_valid",
+          "value": "\"projects\".\"code\" is null or \"projects\".\"code\" ~ '^[A-Z0-9]{2,16}$'"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.record_number_counter": {
+      "name": "record_number_counter",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "series": {
+          "name": "series",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "next_value": {
+          "name": "next_value",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "row_version": {
+          "name": "row_version",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "record_number_counter_tenant_id_tenants_id_fk": {
+          "name": "record_number_counter_tenant_id_tenants_id_fk",
+          "tableFrom": "record_number_counter",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "record_number_counter_project_fk": {
+          "name": "record_number_counter_project_fk",
+          "tableFrom": "record_number_counter",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "tenant_id",
+            "project_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "record_number_counter_pk": {
+          "name": "record_number_counter_pk",
+          "columns": [
+            "tenant_id",
+            "project_id",
+            "series"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "tenant_isolation": {
+          "name": "tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"record_number_counter\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid",
+          "withCheck": "\"record_number_counter\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "record_number_counter_series_valid": {
+          "name": "record_number_counter_series_valid",
+          "value": "\"record_number_counter\".\"series\" ~ '^[A-Z][A-Z0-9]{1,9}$'"
+        },
+        "record_number_counter_next_value_positive": {
+          "name": "record_number_counter_next_value_positive",
+          "value": "\"record_number_counter\".\"next_value\" >= 2"
         }
       },
       "isRLSEnabled": true

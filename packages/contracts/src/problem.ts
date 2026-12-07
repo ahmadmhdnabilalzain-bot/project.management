@@ -13,6 +13,8 @@ export const PROBLEM_CODES = {
   idempotencyKeyInvalid: 'IDEMPOTENCY_KEY_INVALID',
   /** 422: an id in the request body names something that is missing or hidden for this tenant. */
   referenceInvalid: 'REFERENCE_INVALID',
+  /** 422: the project has no code yet, so its records cannot be numbered (`NumberingService`). */
+  projectCodeMissing: 'PROJECT_CODE_MISSING',
   /** 401: no or invalid credentials. */
   unauthorized: 'UNAUTHORIZED',
   /**

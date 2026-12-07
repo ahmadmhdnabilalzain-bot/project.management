@@ -151,13 +151,13 @@ This file maps every item of the owner's blueprint (ledger L-014) to the module 
 | BP-11.1.2a | Measured work completed (BOQ quantities $\times$ unit rates) or milestone % completion. | [05](modules/05-commercial-and-contracts.md) | R2 | specified |
 | BP-11.1.2b | Materials on Site (MOS) valuation (typically 70%–80% of invoice value upon verified | [05](modules/05-commercial-and-contracts.md) | R2 | specified |
 | BP-11.1.2c | Approved Variation Orders (VOs). | [05](modules/05-commercial-and-contracts.md) | R2 | specified |
-| BP-11.1.2d | Deductions | [05](modules/05-commercial-and-contracts.md) | R2, R4 | specified |
+| BP-11.1.2d | Deductions | [05](modules/05-commercial-and-contracts.md) | R2 | specified |
 | BP-11.1.2e | Certification Cycle | [05](modules/05-commercial-and-contracts.md) | R2 | specified |
 | BP-11.2.1 | Subcontract Agreements | [05](modules/05-commercial-and-contracts.md) | R2 | specified |
 | BP-11.2.2 | Subcontractor Payment Certificates | [05](modules/05-commercial-and-contracts.md) | R2 | specified |
 | BP-11.2.3 | Contra-Charges (Back-Charges) | [05](modules/05-commercial-and-contracts.md) | R2 | specified |
-| BP-11.3.1 | Change Register | [05](modules/05-commercial-and-contracts.md) | R2 | specified |
-| BP-11.3.2 | Extension of Time (EOT) & Prolongation Claims | [05](modules/05-commercial-and-contracts.md) | R2 | specified |
+| BP-11.3.1 | Change Register | [05](modules/05-commercial-and-contracts.md) | R1, R2 | specified |
+| BP-11.3.2 | Extension of Time (EOT) & Prolongation Claims | [05](modules/05-commercial-and-contracts.md) | R1, R2 | specified |
 
 ## §12 Finance, UAE VAT, Corporate Tax & Escrow
 
@@ -219,8 +219,8 @@ This file maps every item of the owner's blueprint (ledger L-014) to the module 
 | --- | --- | --- | --- | --- |
 | BP-16.0.1 | RERA (Dubai) / DMT (Abu Dhabi) Escrow Management | [05](modules/05-commercial-and-contracts.md) | R4 | specified |
 | BP-16.0.1a | Linking construction milestone completion (certified by independent project engineer/consultant) directly to escrow | [05](modules/05-commercial-and-contracts.md) | R4 | specified |
-| BP-16.0.1b | Tracking off-plan unit sales collections against construction progress milestones. | [05](modules/05-commercial-and-contracts.md) | R4 | specified |
-| BP-16.0.2 | Unit Customization & Buyer Handover | [05](modules/05-commercial-and-contracts.md) | R4 | specified |
+| BP-16.0.1b | Tracking off-plan unit sales collections against construction progress milestones. | [05](modules/05-commercial-and-contracts.md) | TBD | pending |
+| BP-16.0.2 | Unit Customization & Buyer Handover | [05](modules/05-commercial-and-contracts.md) | TBD | pending |
 
 ## §17 Cross-Cutting Technical & ERP Requirements
 

@@ -21,6 +21,7 @@ describe('PROBLEM_CODES', () => {
     ['idempotencyInProgress', 'IDEMPOTENCY_IN_PROGRESS'],
     ['idempotencyKeyReused', 'IDEMPOTENCY_KEY_REUSED'],
     ['preconditionRequired', 'PRECONDITION_REQUIRED'],
+    ['projectCodeMissing', 'PROJECT_CODE_MISSING'],
     ['payloadTooLarge', 'PAYLOAD_TOO_LARGE'],
     ['uriTooLong', 'URI_TOO_LONG'],
     ['unsupportedMediaType', 'UNSUPPORTED_MEDIA_TYPE'],

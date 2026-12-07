@@ -33,7 +33,9 @@ export function loadConfig(environment: Environment): AppConfig {
   }
   const issues = result.error.issues.map((issue): ConfigIssue => {
     const variable = issue.path.map(String).join('.') || '(environment)';
-    const isMissing = environment[variable] === undefined;
+    // A custom rule keeps its own message even when the variable is unset: it says why the
+    // variable is required (for example "must be set explicitly when NODE_ENV=production").
+    const isMissing = environment[variable] === undefined && issue.code !== 'custom';
     return { variable, problem: isMissing ? 'is required but not set' : issue.message };
   });
   throw new ConfigValidationError(issues);
