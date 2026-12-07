@@ -70,25 +70,53 @@ export const SENSITIVE_FIELD_SERIALIZERS: Readonly<Record<string, () => string>>
 /** Application-level encrypted columns (`passport_enc`, `wageEnc`, `ibanEncrypted`). */
 const ENCRYPTED_FIELD = /(?:_enc|[a-z]Enc|Encrypted)$/;
 
+/** Percent-decodes up to twice (a key can be double-encoded); a malformed sequence leaves the text as is. */
+function decodeKey(key: string): string {
+  let decoded = key;
+  for (let round = 0; round < 2; round += 1) {
+    try {
+      decoded = decodeURIComponent(decoded);
+    } catch {
+      return decoded;
+    }
+  }
+  return decoded;
+}
+
+/**
+ * An AWS request-signing field used as a key, for example a parsed query
+ * (`{ 'X-Amz-Signature': '...' }`) or a header map. Matches any case, with dashes,
+ * underscores, camelCase or percent-encoded dashes.
+ */
+function isAmzSigningKey(key: string): boolean {
+  return normalise(decodeKey(key)).startsWith('xamz');
+}
+
 export function isSensitiveKey(key: string): boolean {
-  return SENSITIVE_KEYS.has(normalise(key)) || ENCRYPTED_FIELD.test(key);
+  return SENSITIVE_KEYS.has(normalise(key)) || ENCRYPTED_FIELD.test(key) || isAmzSigningKey(key);
 }
 
 /**
  * A presigned URL is a bearer credential: blank the value of every `X-Amz-*`
- * query parameter. Also matches the percent-encoded forms a URL takes when it is
- * nested inside another URL or logged after encoding (`X%2DAmz%2DSignature%3D...`,
- * lowercase `%2d`, double-encoded `%252D`, encoded dashes inside the name such as
- * `X-Amz-Security%2DToken`), and a parameter at the start of a string or of a line.
+ * parameter, in URLs, bare query strings and header form (`X-Amz-Signature: v`).
+ * A parameter is recognised after the start of a string or line, a URL separator
+ * (`? & ;`), whitespace, a comma, a quote, `/`, `#` or `:`, and in the percent-encoded
+ * forms a URL takes when nested inside another URL or logged after encoding
+ * (`X%2DAmz%2DSignature%3D...`, lowercase `%2d`, double-encoded `%252D`, encoded
+ * dashes inside the name such as `X-Amz-Security%2DToken`, `%2526` as an encoded `&`).
  * Deeper (triple) encoding is not decoded; a presigned URL should never be logged at all.
  *
  * Group 1 keeps the separator and name; the value runs to the next `&` / `%26`,
- * fragment, whitespace or quote.
+ * fragment (`#` / `%23`), whitespace or quote.
+ *
+ * No nested quantifiers and no overlapping alternatives (dash forms start with `-`
+ * or `%`, name characters are alphanumeric), so matching stays linear: see the
+ * 200 KB timing guard in the tests.
  */
 const DASH = '(?:-|%2D|%252D)';
-const EQUALS = '(?:=|%3D|%253D)';
+const ASSIGN = '(?:=|%3D|%253D|[ \\t]*:[ \\t]*)';
 const PRESIGNED_PARAMETER = new RegExp(
-  `((?:^|[?&;]|%3F|%26|%3B|%253F|%2526|%253B)X${DASH}Amz(?:${DASH}|[A-Za-z0-9])+${EQUALS})(?:(?!%26|%2526|%23)[^&#\\s"'<>])*`,
+  `((?:^|[?&;,\\s'"/#:]|%3F|%26|%3B|%253F|%2526|%253B)X${DASH}Amz(?:${DASH}|[A-Za-z0-9])+${ASSIGN})(?:(?!%26|%2526|%23)[^&#\\s"'<>])*`,
   'gim',
 );
 
@@ -146,7 +174,8 @@ function scrubRecord(
 ): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(record)) {
-    result[key] = isSensitiveKey(key) ? REDACTED : scrub(item, depth + 1, seen);
+    // The key text can carry a presigned parameter itself (a URL used as a key).
+    result[scrubString(key)] = isSensitiveKey(key) ? REDACTED : scrub(item, depth + 1, seen);
   }
   return result;
 }
