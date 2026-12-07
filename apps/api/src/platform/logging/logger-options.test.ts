@@ -347,4 +347,20 @@ describe('redaction cannot be bypassed through other logging paths', () => {
     }).not.toThrow();
     expect(lastLine()['message']).toBe('x');
   });
+
+  it('sanitizes each error inside an AggregateError', () => {
+    const { logger, lastLine } = createCapturingLogger();
+    const first = Object.assign(new Error('Failed query: a\nparams: PARAM-VALUE'), {
+      detail: 'DETAIL-VALUE',
+      params: ['PARAM-VALUE'],
+    });
+    const second = Object.assign(new Error('other'), { wage: 'VALUE-123', hint: 'HINT-VALUE' });
+
+    logger.error({ err: new AggregateError([first, second], 'many') }, 'x');
+
+    const line = JSON.stringify(lastLine());
+    for (const leaked of ['PARAM-VALUE', 'DETAIL-VALUE', 'VALUE-123', 'HINT-VALUE']) {
+      expect(line).not.toContain(leaked);
+    }
+  });
 });

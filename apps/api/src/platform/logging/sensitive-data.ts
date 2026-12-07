@@ -181,6 +181,10 @@ export function sanitizeSerializedError(
     }
     if (key === 'cause') {
       result[key] = sanitizeSerializedError(value, depth + 1, seen);
+    } else if (key === 'aggregateErrors' && Array.isArray(value)) {
+      // Each item is itself a serialized error (with pino's own prototype, so the generic
+      // walk would skip it): sanitise it as an error, not as a plain object.
+      result[key] = value.map((item: unknown) => sanitizeSerializedError(item, depth + 1, seen));
     } else if (isSensitiveKey(key)) {
       // Checked before the value's type: a sensitive field is blanked whether it holds a string or an object.
       result[key] = REDACTED;
