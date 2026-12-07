@@ -22,6 +22,15 @@ updates:
       day: monday
     cooldown:
       default-days: 7
+    # Major bumps are made by hand, on purpose. The dev stack's Postgres major
+    # must match POSTGRES_IMAGE in apps/api/test/tenant-isolation.integration.test.ts
+    # and the deployment targets (scripts/check_postgres_pin.py enforces the first),
+    # and a Keycloak major changes the realm import (infra/docker/keycloak/import).
+    ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "quay.io/keycloak/keycloak"
+        update-types: ["version-update:semver-major"]
     groups:
       docker-images:
         patterns:

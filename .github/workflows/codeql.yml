@@ -19,9 +19,31 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Same classifier as ci.yml: docs-only PRs skip CodeQL, and it fails closed
+  # (if this job does not succeed, `codeql` runs). Push and schedule run it always.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.decide.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the diff needs the base commit
+          persist-credentials: false
+      - name: Classify changed files
+        id: decide
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 scripts/ci_changes.py
+
   # The job ID is stable on purpose: it can become a required status check.
   codeql:
     name: codeql
+    needs: changes
+    # Fail closed: run unless `changes` succeeded AND said code is not needed.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

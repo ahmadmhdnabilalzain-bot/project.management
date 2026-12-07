@@ -129,6 +129,41 @@ The replacement is a config file (`config-file:`) with an `allow-licenses` list
 of the licences we accept. Switch when the option is removed or when the
 approved-licence list is decided.
 
+### Which CI jobs run on a pull request
+
+Most pull requests change only documents, and CI capacity is limited, so a
+`changes` job (`scripts/ci_changes.py`, in both `ci.yml` and `codeql.yml`) diffs
+the PR against its base and gates the heavy jobs. No third-party action is used.
+
+| Flag | True when | Jobs it gates |
+| --- | --- | --- |
+| `code` | any changed file is not under `docs/` and does not end in `.md` | `lint`, `typecheck`, `test`, `build`, `codeql` |
+| `deps` | a `package.json`, `pnpm-lock.yaml` or `pnpm-workspace.yaml` changed anywhere | `dependency-audit` (also runs when `code` is true) |
+| `docker` | anything under `infra/docker/` or `.github/workflows/` changed | `compose-images`, `image-scan-dev-stack` |
+
+`markdown-lint`, `governance`, `secret-scan`, `workflow-lint` and
+`dependency-review` always run. Pushes to `main` and scheduled runs set every
+flag, so nothing is skipped there.
+
+The gate **fails closed**. GitHub counts a job skipped by `if` as a pass for a
+required check, so a wrong skip would let an unchecked change merge. Each gated
+job therefore runs unless `changes` succeeded *and* said the group is not
+needed: `!cancelled() && (needs.changes.result != 'success' || <flag> == 'true')`.
+An empty diff counts as code, `git diff` runs with `--no-renames` (a file moved
+into `docs/` still shows its deleted code path), and any error in the script
+makes the gated jobs run. Job ids never change, so required checks still report.
+Run `python3 -m unittest scripts/tests/test_ci_changes.py` to test the rules.
+
+### Dev-stack version pins
+
+Postgres and Keycloak major versions are upgraded by hand, together with
+everything that depends on them. `scripts/check_postgres_pin.py` (part of
+`make governance` and the CI `governance` job) fails when the Postgres tag in
+`infra/docker/docker-compose.yml` differs from `POSTGRES_IMAGE` in
+`apps/api/test/tenant-isolation.integration.test.ts`. Dependabot ignores major
+bumps of those two images for the same reason. A Keycloak major also changes the
+realm import in `infra/docker/keycloak/import/`.
+
 ### Image scanning policy
 
 - `image-scan-dev-stack` covers third-party, dev-only images that we never ship. Their findings clear only when upstream rebuilds and change daily, so the job reports and never blocks. It must not be added to the required checks.
