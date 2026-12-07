@@ -24,7 +24,8 @@ export type ReasonCode = (typeof ReasonCode)[keyof typeof ReasonCode];
 export type Sensitivity = 'S0' | 'S1' | 'S2' | 'S3' | 'S4';
 
 /** Party type of the principal's organisation. There is no labourer type: labourers are records (R-20). */
-export type PartyType = 'developer' | 'consultant' | 'contractor' | 'subcontractor' | 'other';
+export type PartyType =
+  'developer' | 'consultant' | 'contractor' | 'subcontractor' | 'third_party' | 'other';
 
 export type AssignmentScope =
   { readonly level: 'tenant' } | { readonly level: 'project'; readonly projectId: string };
@@ -35,9 +36,17 @@ export interface RoleAssignment {
   readonly scope: AssignmentScope;
   /** A3: only resources whose `discipline` is listed. Absent = no restriction. */
   readonly disciplines?: readonly string[];
-  /** A4: only resources whose `locationPath` is at or under one of these paths, e.g. `/site/b1/l3`. */
+  /**
+   * A4: only resources whose `locationPath` is at or under one of these paths,
+   * e.g. `/site/b1/l3`. Each must be a valid non-root path (see `validateAssignment`);
+   * an invalid prefix matches nothing.
+   */
   readonly locationPrefixes?: readonly string[];
-  /** A5: non-read actions only on records the principal created. */
+  /**
+   * A5: non-read actions only on records the principal created. Left unset, the
+   * role template decides (on when its ABAC column lists A5). Set `false` to
+   * override the template, `true` to force it.
+   */
   readonly ownRecordsOnly?: boolean;
   /** Explicit denies. They beat every allow, from any assignment whose scope applies. */
   readonly deny?: readonly Permission[];
@@ -48,6 +57,10 @@ export interface Principal {
   readonly tenantId: string;
   readonly orgId: string;
   readonly partyType: PartyType;
+  /** The principal's organisation is the host tenant. Matches roles whose party is Host tenant. */
+  readonly hostTenant?: boolean;
+  /** The principal is platform staff. Matches roles whose party is Platform staff. */
+  readonly platformStaff?: boolean;
   readonly assignments: readonly RoleAssignment[];
   /** Commercial clearance for S2 fields. S3 and S4 are decided by grants (spec 01 section 3.5). */
   readonly clearances?: readonly 'S2'[];

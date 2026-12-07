@@ -19,4 +19,5 @@ export {
   type Sensitivity,
   type WorkflowContext,
 } from './model.js';
+export { validateAssignment } from './validate.js';
 export type { AbacCode, RoleDefinition, RoleParty } from './types.js';

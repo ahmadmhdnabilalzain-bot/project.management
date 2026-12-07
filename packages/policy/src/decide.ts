@@ -3,13 +3,13 @@ import { ROLE_GRANTS } from './generated/role-grants.js';
 import {
   type DecideInput,
   type Decision,
-  type PartyType,
   type Principal,
   ReasonCode,
   type Sensitivity,
   type ResourceContext,
   type RoleAssignment,
 } from './model.js';
+import { isWithinPrefix } from './location.js';
 import type { RoleDefinition } from './types.js';
 
 const KNOWN = new Set<string>(PERMISSIONS);
@@ -27,7 +27,6 @@ const DECISION_ACTIONS = new Set([
   'acknowledge',
 ]);
 const EDIT_ACTIONS = new Set(['edit', 'delete']);
-const UNRESTRICTED_PARTIES = new Set(['any', 'host_tenant', 'third_party', 'platform_staff']);
 
 /** Order matters: a later failure means the assignment got further, so it is the better explanation. */
 const STAGES = [
@@ -75,9 +74,15 @@ function scopeApplies(assignment: RoleAssignment, resource: ResourceContext): bo
   return resource.projectId !== undefined && resource.projectId === assignment.scope.projectId;
 }
 
-function partyOk(role: RoleDefinition, partyType: PartyType): boolean {
-  if (role.parties.some((p) => UNRESTRICTED_PARTIES.has(p))) return true;
-  return role.parties.some((p) => p === partyType);
+/** Only the party `any` is unrestricted. Every other party must match the principal. */
+function partyOk(role: RoleDefinition, principal: Principal): boolean {
+  return role.parties.some(
+    (party) =>
+      party === 'any' ||
+      party === principal.partyType ||
+      (party === 'host_tenant' && principal.hostTenant === true) ||
+      (party === 'platform_staff' && principal.platformStaff === true),
+  );
 }
 
 function orgOk(
@@ -91,30 +96,28 @@ function orgOk(
 }
 
 function locationOk(prefixes: readonly string[], path: string | undefined): boolean {
-  if (path === undefined) return false;
-  return prefixes.some((prefix) => {
-    const base = prefix.endsWith('/') ? prefix.slice(0, -1) : prefix;
-    return path === base || path.startsWith(`${base}/`);
-  });
+  return prefixes.some((prefix) => isWithinPrefix(prefix, path));
 }
 
+/** Read-like actions never need record ownership: view, read, query and view_* . */
+const isReadLike = (action: string): boolean =>
+  READ_ACTIONS.has(action) || action.startsWith('view_');
+
 /**
- * Checks one assignment against one permission. Returns null when it allows,
- * otherwise the first failing stage. `visibilityOnly` skips the conditions that
- * only restrict acting on a record you can already see (A5, A6, workflow lock).
+ * The conditions that decide whether an assignment applies to this record at
+ * all: scope, party role, organisation (A2), discipline (A3), location (A4) and
+ * confidentiality (A8). Shared by every caller, so clearances and workflow
+ * assignees are judged exactly like any other action.
  */
-function evaluate(
+function applicabilityFailure(
   principal: Principal,
   assignment: RoleAssignment,
-  permission: Permission,
+  role: RoleDefinition,
   resource: ResourceContext,
   provisionalParty: boolean,
-  visibilityOnly: boolean,
 ): Failure | null {
-  const role = roleOf(assignment);
-  if (role === undefined || !grants(assignment, permission)) return ReasonCode.NoGrant;
   if (!scopeApplies(assignment, resource)) return ReasonCode.OutOfScope;
-  if (!partyOk(role, principal.partyType)) return ReasonCode.PartyRoleMismatch;
+  if (!partyOk(role, principal)) return ReasonCode.PartyRoleMismatch;
   if (role.abac.includes('A2') && !orgOk(principal, resource, provisionalParty)) {
     return ReasonCode.OrgMismatch;
   }
@@ -137,20 +140,60 @@ function evaluate(
   ) {
     return ReasonCode.ConfidentialNotListed;
   }
+  return null;
+}
+
+/** True when the principal holds the role in an assignment that applies to this record. */
+function holdsRoleHere(
+  principal: Principal,
+  roleId: string,
+  resource: ResourceContext,
+  provisionalParty: boolean,
+): boolean {
+  return principal.assignments.some((a) => {
+    const role = roleOf(a);
+    return (
+      role !== undefined &&
+      a.roleId === roleId &&
+      applicabilityFailure(principal, a, role, resource, provisionalParty) === null
+    );
+  });
+}
+
+/**
+ * Checks one assignment against one permission. Returns null when it allows,
+ * otherwise the first failing stage. `visibilityOnly` skips the conditions that
+ * only restrict acting on a record you can already see (A5, A6, workflow lock).
+ */
+function evaluate(
+  principal: Principal,
+  assignment: RoleAssignment,
+  permission: Permission,
+  resource: ResourceContext,
+  provisionalParty: boolean,
+  visibilityOnly: boolean,
+): Failure | null {
+  const role = roleOf(assignment);
+  if (role === undefined || !grants(assignment, permission)) return ReasonCode.NoGrant;
+  const inapplicable = applicabilityFailure(
+    principal,
+    assignment,
+    role,
+    resource,
+    provisionalParty,
+  );
+  if (inapplicable !== null) return inapplicable;
   if (visibilityOnly) return null;
   const { action } = split(permission);
-  if (
-    assignment.ownRecordsOnly === true &&
-    !READ_ACTIONS.has(action) &&
-    resource.createdBy !== principal.userId
-  ) {
+  const ownRecordsOnly = assignment.ownRecordsOnly ?? role.abac.includes('A5');
+  if (ownRecordsOnly && !isReadLike(action) && resource.createdBy !== principal.userId) {
     return ReasonCode.NotOwner;
   }
   const step = resource.workflow?.openStep;
   if (DECISION_ACTIONS.has(action) && step !== undefined) {
     const assigned =
       step.assigneeUserIds.includes(principal.userId) ||
-      step.assigneeRoleIds.some((id) => principal.assignments.some((a) => a.roleId === id));
+      step.assigneeRoleIds.some((id) => holdsRoleHere(principal, id, resource, provisionalParty));
     if (!assigned) return ReasonCode.WorkflowNotAssigned;
   }
   if (EDIT_ACTIONS.has(action) && resource.workflow?.lockedForEdit === true) {
@@ -171,14 +214,21 @@ function explicitlyDenied(
   );
 }
 
-function holdsGrant(
+/**
+ * Whether the principal passes the full decision path for a clearance
+ * permission on this record: grant, scope, party, ABAC and explicit denies.
+ */
+function holdsClearance(
   principal: Principal,
   permission: Permission,
   resource: ResourceContext,
+  provisionalParty: boolean,
 ): boolean {
   return (
     !explicitlyDenied(principal, permission, resource) &&
-    principal.assignments.some((a) => scopeApplies(a, resource) && grants(a, permission))
+    principal.assignments.some(
+      (a) => evaluate(principal, a, permission, resource, provisionalParty, false) === null,
+    )
   );
 }
 
@@ -200,6 +250,7 @@ function maskFields(
   principal: Principal,
   resource: ResourceContext,
   allowed: boolean,
+  provisionalParty: boolean,
 ): readonly string[] {
   const fields = resource.fields;
   if (fields === undefined) return [];
@@ -208,9 +259,9 @@ function maskFields(
   const hasS2 = principal.clearances?.includes('S2') ?? false;
   const ownOrg = resource.ownerOrgId !== undefined && resource.ownerOrgId === principal.orgId;
   const hasS3 =
-    holdsGrant(principal, 'worker:view_identity', resource) ||
-    holdsGrant(principal, 'incident:view', resource);
-  const hasS4 = holdsGrant(principal, 'worker:view_wage', resource);
+    holdsClearance(principal, 'worker:view_identity', resource, provisionalParty) ||
+    holdsClearance(principal, 'incident:view', resource, provisionalParty);
+  const hasS4 = holdsClearance(principal, 'worker:view_wage', resource, provisionalParty);
   const stillMasked: Readonly<Record<Sensitivity, boolean>> = {
     S0: false,
     S1: !ownOrg,
@@ -237,7 +288,7 @@ function maskFields(
 export function decide(input: DecideInput): Decision {
   const { principal, permission, resource } = input;
   const provisionalParty = input.options?.provisionalPartyScope === true;
-  const allFields = maskFields(principal, resource, false);
+  const allFields = maskFields(principal, resource, false, provisionalParty);
   const deny = (reason: Decision['reason'], visibility: Decision['visibility']): Decision => ({
     effect: 'deny',
     visibility,
@@ -265,7 +316,7 @@ export function decide(input: DecideInput): Decision {
       effect: 'allow',
       visibility: 'visible',
       reason: ReasonCode.Allowed,
-      maskedFields: maskFields(principal, resource, true),
+      maskedFields: maskFields(principal, resource, true, provisionalParty),
     };
   }
   const best = failures.reduce<Failure>(
