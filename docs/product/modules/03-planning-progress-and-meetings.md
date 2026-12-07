@@ -32,15 +32,15 @@ Requirement IDs follow `docs/product/README.md`. In §5.3 the single top-level b
 | Capability | Blueprint ref (BP-x.y.z) / Upgrade | Release (R1–R5) | Notes |
 | --- | --- | --- | --- |
 | Bi-directional schedule sync: import and export Primavera P6 `.xer` and Microsoft Project `.mpp` | BP-5.1.1 | R2 | Import first (XER, then MPP via XML bridge), export second. Round-trip rules in §10. |
-| Baselines: original, revised (after EOT approval) and current recovery schedule | BP-5.1.2 | R2 | Multiple immutable baselines per project. Revised baseline can only be created from an approved EOT (R2 contracts spec 05). |
-| Resource and cost loading: link BOQ items, labour man-hours and equipment hours to WBS activities | BP-5.1.3 | R2 | BOQ items come from spec 05; labour and plant actuals from spec 06 (R3). R2 loads planned quantities and hours. |
+| Baselines: original, revised (after EOT approval) and current recovery schedule | BP-5.1.2 | R2 | Multiple immutable baselines per project. Revised baseline can only be created from an approved EOT (R2 contracts spec 05); this spec subscribes to the event `eot.applied` (INTEGRATION_MAP E-45). |
+| Resource and cost loading: link BOQ items, labour man-hours and equipment hours to WBS activities | BP-5.1.3 | R2 | BOQ items come from the spec 05 `boq` module (port P-09); labour and plant actuals from spec 06 (R3). R2 loads planned quantities and hours. |
 | Physical vs financial S-curves: planned vs actual vs forecast | BP-5.2.1 | R1 (physical, planned vs actual) and R2 (financial, forecast) | The physical S-curve is a core part of the live progress report (L-025). The financial S-curve needs IPC and cost data (R2/R4). Proposed split in §13. |
-| EVM metrics: PV, EV, AC, SPI, CPI, EAC, VAC | BP-5.2.2 | R2 | Exact formulas in §6. AC comes from project accounting (R4); until then AC is entered or imported at cost-account level. |
-| Look-ahead schedules: 2-, 4- and 6-week rolling plans with constraint analysis | BP-5.2.3 | R2 (full) and R1 (manual list inside the progress report) | Constraint analysis reads open RFIs, submittals, NOCs and material status from specs 02, 06. R1-lite is a manually maintained list. |
+| EVM metrics: PV, EV, AC, SPI, CPI, EAC, VAC | BP-5.2.2 | R2 | Exact formulas in §6. AC is the sum of spec 07 `actual_cost` per `wbs_node` (glossary C-8), received by events (INTEGRATION_MAP E-70, E-71): imported ERP actuals and certified accruals in R2, goods received and payroll in R3. |
+| Look-ahead schedules: 2-, 4- and 6-week rolling plans with constraint analysis | BP-5.2.3 | R2 (full) and R1 (manual list inside the progress report) | Constraint analysis reads open RFIs, submittals, NOCs and permits through the `ConstraintProvider` port (INTEGRATION_MAP P-04): specs 02 and 04 register providers. Material, manpower and equipment status come from spec 06 events in R3, so R2 uses manual flags for them. R1-lite is a manually maintained list. |
 | Mandatory mobile-friendly daily logs (daily site report, DSR) | BP-5.3.1 | R1 | One DSR per project per day per reporting organisation, compiled by the main contractor. |
 | DSR: weather conditions (temperature, humidity, sandstorms, rain) | BP-5.3.1a | R1 | Auto-captured (U-17); manual override is flagged. EOT-grade evidence. |
 | DSR: active manpower by trade, own labour plus subcontractors | BP-5.3.1b | R1 | Counts by trade and organisation. Worker-level attendance arrives with spec 06 (R3). |
-| DSR: active machinery and equipment on site | BP-5.3.1c | R1 | Equipment by type, status (working, idle, breakdown) and hours. Asset register link arrives with spec 06 (R3). |
+| DSR: active machinery and equipment on site | BP-5.3.1c | R1 | Equipment by type, status (working, idle, breakdown) and hours. The `plant_asset_id` link arrives with spec 06 (R3). |
 | DSR: work accomplished per zone and WBS activity, with timestamped, geotagged photos | BP-5.3.1d | R1 | Feeds physical progress. Photos carry U-18 evidence metadata. |
 | DSR: site hindrances, access restrictions, and visitor and consultant logs | BP-5.3.1e | R1 | Hindrances feed the delay-event register (§4). |
 | Weekly site meetings: series, agendas, attendance, minutes, decisions and actions, MoM approval, distribution and acknowledgement, carry-forward | U-15, L-024 | R1 | Full detail in §5.2 and §8. |
@@ -90,7 +90,7 @@ Organisation-scoped actions: tenant-level report cover layout, meeting-series te
 
 ## 4. Domain model
 
-All entities are tenant-owned (`tenant_id`, host organisation per ADR-0005), project-scoped, soft-deleted only under retention policy, and audited. Money is integer fils with currency AED (never floats). Timestamps are UTC `timestamptz`; the UI converts to Asia/Dubai.
+All entities are tenant-owned (`tenant_id`, host organisation per ADR-0005), project-scoped, soft-deleted only under retention policy, and audited. Money fields are `<name>_minor` integers plus a `currency` code (glossary C-33), never floats. Entity, table and field names follow `docs/product/GLOSSARY.md` (singular `snake_case`, C-32). Timestamps are UTC `timestamptz`; the UI converts to Asia/Dubai.
 
 ### 4.1 Attachments, links, location and audit
 
@@ -98,80 +98,80 @@ Every entity below takes **attachments** (ADR-0007), **links** (both directions)
 
 | Entity | Attachments | Links | Location |
 | --- | --- | --- | --- |
-| DailySiteReport, DsrWorkLine, DsrHindrance, DsrVisitor | Yes (photos, video, voice notes) | Yes (RFI, NCR, delay event, meeting action) | Yes (per line) |
-| ProgressReport (issued snapshot) | Yes (generated PDF and Excel are attachments) | Yes (DSRs, milestones, certification) | Project level, plus per-zone sections |
-| Meeting, MinutesVersion, ActionItem, Decision | Yes (agenda pack, sign-in sheet scan, presentations, voice recording) | Yes (RFI, NCR, submittal, DSR, delay event) | Optional on action and decision |
-| DelayEvent | Yes | Yes (evidence chain, §5.5) | Yes |
-| PhotoCapture (progress photo, 360°, drone) | The file itself | Yes | Yes (required for key photos) |
-| Schedule, Baseline (R2) | Yes (source XER or MPP file) | Yes (BOQ items, EOT) | Activity level via LBS |
+| `daily_site_report`, `dsr_work_line`, `dsr_hindrance`, `dsr_visitor` | Yes (photos, video, voice notes) | Yes (RFI, NCR, delay event, meeting action) | Yes (per line) |
+| `progress_report` (issued snapshot) | Yes (generated PDF and Excel are attachments) | Yes (DSRs, milestones, certification) | Project level, plus per-zone sections |
+| `meeting`, `minutes_version`, `action_item`, `decision` | Yes (agenda pack, sign-in sheet scan, presentations, voice recording) | Yes (RFI, NCR, submittal, DSR, delay event) | Optional on action and decision |
+| `delay_event` | Yes | Yes (evidence chain, §5.5) | Yes |
+| `photo_capture` (progress photo, 360°, drone) | The file itself | Yes | Yes (required for key photos) |
+| `schedule`, `schedule_version` of kind baseline (R2) | Yes (source XER or MPP file) | Yes (BOQ items, EOT) | `wbs_node` level via LBS |
 
 ### 4.2 Daily site reports (R1)
 
 | Entity | Key fields | Numbering and notes |
 | --- | --- | --- |
-| `DailySiteReport` | `project_id`, `report_date`, `reporting_org_id`, `status`, `author_id`, `submitted_at`, `shift_pattern`, `working_hours_start`, `working_hours_end`, `weather_observation_id`, `site_status` (working, partial, stopped), `stop_reason`, `summary_text` | `DSR-<project>-<yyyymmdd>-<org-code>`. Unique on (`project_id`, `report_date`, `reporting_org_id`). A subcontractor DSR section rolls into the main contractor DSR. |
-| `WeatherObservation` | `site_point`, `observed_at`, `source` (provider key), `station_id`, `distance_to_site_m`, `temperature_c`, `humidity_pct`, `heat_index_c`, `heat_index_formula_version`, `wind_speed_kmh`, `visibility_m`, `rain_mm`, `events[]` (rain, sandstorm, fog, thunderstorm), `raw_payload_hash`, `fetched_at`, `is_manual_override`, `override_reason` | Several observations per day (hourly series). The DSR stores the daily summary (min, max, hours of event) and links to the series. |
-| `DsrManpowerLine` | `dsr_id`, `org_id`, `trade_code`, `headcount`, `hours_each`, `location_id`, `activity_id?` | Headcount, not worker identity, in R1. In R3 the line is derived from attendance (spec 06). |
-| `DsrEquipmentLine` | `dsr_id`, `org_id`, `equipment_type`, `asset_id?`, `quantity`, `status` (working, idle, breakdown, standby), `hours_working`, `hours_idle`, `hours_breakdown`, `operator_certified_flag?` | Idle and breakdown hours support prolongation claims later. |
-| `DsrWorkLine` | `dsr_id`, `activity_id`, `location_id`, `description`, `quantity_done`, `unit`, `progress_delta_pct?`, `milestone_step_id?` | The input to physical progress (§6). Photos attach here. |
-| `DsrHindrance` | `dsr_id`, `category` (access, information, material, authority, weather, third party, employer instruction), `description`, `start_at`, `end_at`, `trades_affected[]`, `crew_idle_count`, `delay_event_id?` | Raises or joins a `DelayEvent`. |
-| `DsrVisitor` | `dsr_id`, `name`, `organisation`, `purpose`, `time_in`, `time_out`, `party` | Consultant and developer site visits are recorded here for EOT and inspection evidence. |
-| `PhotoCapture` | `document_version_id`, `kind` (photo in R1; panorama_360, drone_ortho, drone_video in R2), `captured_at_device`, `received_at_server`, `gps_lat`, `gps_lon`, `gps_accuracy_m`, `heading_deg`, `geofence_result`, `sha256`, `watermark_applied`, `location_id`, `drawing_pin?` | R1 (U-18 evidence metadata for every photo). Only the 360° and drone kinds are R2 (U-20). |
-| `DsrAmendment` | `dsr_id`, `field_changes`, `reason`, `amended_by`, `amended_at` | Created only after lock. Append-only and versioned (`amendment_no`), never an edit of the locked record. |
+| `daily_site_report` | `project_id`, `report_date`, `reporting_org_id`, `status`, `author_id`, `submitted_at`, `shift_pattern`, `working_hours_start`, `working_hours_end`, `weather_observation_id`, `site_status` (working, partial, stopped), `stop_reason`, `summary_text`, `workflow_instance_id?` | `DSR-<project>-<yyyymmdd>-<org-code>`. Unique on (`project_id`, `report_date`, `reporting_org_id`). A subcontractor DSR section rolls into the main contractor DSR. |
+| `weather_observation` | `geo_point`, `observed_at`, `source` (provider key), `station_id`, `distance_to_site_m`, `temperature_c`, `humidity_pct`, `heat_index_c`, `heat_index_formula_version`, `wind_speed_kmh`, `visibility_m`, `rain_mm`, `events[]` (rain, sandstorm, fog, thunderstorm), `raw_payload_hash`, `fetched_at`, `is_manual_override`, `override_reason` | Several observations per day (hourly series). The DSR stores the daily summary (min, max, hours of event) and links to the series. This module owns the provider adapter and publishes `weather.observed` (E-19), which spec 04 consumes for heat logs. The port `WeatherDays.query(project, period, thresholds)` (P-11) gives spec 05 the adverse-weather days for EOT claims; the thresholds are contract terms owned by spec 05. |
+| `dsr_manpower_line` | `dsr_id`, `org_id`, `trade_id`, `headcount`, `hours_each`, `location_id`, `wbs_node_id?`, `schedule_activity_id?` (R2) | Headcount, not worker identity, in R1. In R3 the line is derived from attendance (spec 06). |
+| `dsr_equipment_line` | `dsr_id`, `org_id`, `plant_category`, `plant_asset_id?`, `quantity`, `status` (working, idle, breakdown, standby), `hours_working`, `hours_idle`, `hours_breakdown`, `operator_certified_flag?` | `plant_category` is the enum owned by spec 06 (glossary C-18). Idle and breakdown hours support prolongation claims later. |
+| `dsr_work_line` | `dsr_id`, `wbs_node_id`, `schedule_activity_id?` (R2), `boq_item_id?` (R2), `location_id`, `description`, `quantity_done`, `uom`, `progress_delta_pct?`, `milestone_step_id?` | The input to physical progress (§6). Photos attach here. `uom` is the unit of measure (glossary C-29). |
+| `dsr_hindrance` | `dsr_id`, `category` (access, information, material, authority, weather, third party, employer instruction), `description`, `start_at`, `end_at`, `trade_ids[]`, `crew_idle_count`, `delay_event_id?` | Raises or joins a `delay_event`. |
+| `dsr_visitor` | `dsr_id`, `name`, `organisation`, `purpose`, `time_in`, `time_out`, `party` | Consultant and developer site visits are recorded here for EOT and inspection evidence. |
+| `photo_capture` | `document_version_id`, `kind` (photo in R1; panorama_360, drone_ortho, drone_video in R2), `captured_at_device`, `received_at_server`, `gps_lat`, `gps_lon`, `gps_accuracy_m`, `heading_deg`, `geofence_result`, `sha256`, `watermark_applied`, `location_id`, `drawing_pin_id?` | R1 (U-18 evidence metadata for every photo). Only the 360° and drone kinds are R2 (U-20). |
+| `dsr_amendment` | `dsr_id`, `field_changes`, `reason`, `amended_by`, `amended_at` | Created only after lock. Append-only and versioned (`amendment_no`), never an edit of the locked record. |
 
 ### 4.3 Progress and the live report (R1)
 
 | Entity | Key fields | Notes |
 | --- | --- | --- |
-| `WbsNode` | `project_id`, `parent_id`, `code`, `name_en`, `name_ar`, `node_type` (project, package, activity), `progress_method`, `weight_basis`, `weight_value`, `budget_at_completion_fils?`, `planned_start`, `planned_finish`, `lbs_location_id`, `trade_code`, `responsible_org_id` | R1 holds a lightweight WBS (nodes plus planned dates). R2 links nodes to imported schedule activities (`activity_id`). |
-| `ProgressMethodConfig` | `node_id`, `method` (weighted_children, milestone_steps, units_complete, manual_percent), `steps[] (name, weight)`, `unit`, `total_units` | Method is chosen per leaf node; parents always use weighted roll-up. |
-| `ProgressEntry` | `node_id`, `as_of_date`, `claimed_pct`, `claimed_by`, `source_dsr_line_id?`, `units_done?`, `steps_done[]`, `evidence_ids[]` | Append-only history, one effective value per node per date. |
-| `ProgressVerification` | `entry_id`, `verified_pct`, `verified_by`, `verified_at`, `comment`, `status` (accepted, adjusted, rejected) | Produces **certified** progress at node level. |
-| `PlannedProgressCurve` | `node_id`, `period_start`, `planned_pct_cum` | R1: entered by the planner as a monthly or weekly curve, or generated by linear distribution between planned dates. R2: derived from the schedule. |
-| `Milestone` | `project_id`, `code`, `name`, `planned_date`, `forecast_date`, `actual_date`, `status`, `certified_by`, `contract_ref?`, `escrow_stage_flag` | Includes contractual, payment and escrow milestones. |
-| `LookAheadItem` | `project_id`, `window_weeks` (2, 4, 6), `activity_ref`, `planned_start`, `planned_finish`, `responsible_org_id`, `constraints[]`, `status` | R1: manual list. R2: generated from the schedule. |
-| `DelayEvent` | `project_id`, `code`, `category`, `cause_party`, `start_at`, `end_at`, `critical_path_impact_days?`, `status`, `notice_ref?` | Linked evidence chain in §5.5. `DEL-<project>-<seq>`. |
-| `ReportProfile` | See §7.5. | Platform-curated rule-pack data. |
-| `ProgressReport` | `project_id`, `profile_id`, `profile_version`, `period_start`, `period_end`, `status`, `data_cutoff_at`, `snapshot_hash`, `certified_by`, `certified_at`, `submission_ref?`, `submitted_to_authority_at?` | `PRG-<project>-<profile-key>-<yyyymm>-<seq>`. The live view is computed; an **issued** report is an immutable snapshot with a hash. |
+| `wbs_progress_config` | `wbs_node_id` (one-to-one with 01 `wbs_node`), `progress_method`, `weight_basis`, `weight_value`, `planned_start`, `planned_finish`, `lbs_node_id`, `trade_id`, `responsible_org_id`, `actual_start?` | Extends 01 `wbs_node` (identity, code, names, discipline and `cost_code_id`, a foreign key to the spec 07 `cost_code`) with the progress fields only (glossary C-2). `actual_start` is set on the first progress entry above 0 and is what the `ProgressGate` port (P-01) checks. Budget at completion is not stored here: it comes from spec 07 by event (`budget.revised`, E-71) into the projection in `evm_snapshot`. R1 holds a lightweight WBS (nodes plus planned dates). R2 adds `schedule_activity.wbs_node_id`. |
+| `progress_method_config` | `wbs_node_id`, `method` (weighted_children, milestone_steps, units_complete, manual_percent), `steps[] (name, weight)`, `uom`, `total_units` | Method is chosen per leaf node; parents always use weighted roll-up. |
+| `progress_entry` | `wbs_node_id`, `as_of_date`, `claimed_pct`, `claimed_by`, `source_dsr_line_id?`, `units_done?`, `boq_item_id?` (R2), `quantity_done?` (R2), `uom?`, `steps_done[]`, `evidence_ids[]` | Append-only history, one effective value per node per date. The R2 fields give spec 05 accepted quantities per BOQ item (port P-05). |
+| `progress_verification` | `entry_id`, `verified_pct`, `verified_quantity?` (R2), `verified_by`, `verified_at`, `comment`, `status` (accepted, adjusted, rejected) | Produces **certified** progress at node level and publishes `progress.node_certified` (E-20). |
+| `planned_progress_curve` | `wbs_node_id`, `period_start`, `planned_pct_cum` | R1: entered by the planner as a monthly or weekly curve, or generated by linear distribution between planned dates. R2: derived from the schedule. |
+| `milestone` | `project_id`, `code`, `name`, `planned_date`, `forecast_date`, `actual_date`, `status`, `certified_by`, `contract_ref?`, `escrow_stage_flag` | Includes contractual, payment and escrow milestones. Specs 05 and 07 reference `milestone_id` for escrow stages, buyer instalments and the milestone revenue method. Publishes `milestone.certified` (E-22). |
+| `look_ahead_item` | `project_id`, `window_weeks` (2, 4, 6), `wbs_node_id`, `schedule_activity_id?` (R2), `planned_start`, `planned_finish`, `responsible_org_id`, `constraints[]`, `status` | R1: manual list. R2: generated from the schedule. |
+| `delay_event` | `project_id`, `code`, `category`, `cause_party`, `start_at`, `end_at`, `critical_path_impact_days?`, `status`, `notice_id?` | Linked evidence chain in §5.5. `DEL-<project>-<seq>`. This module owns the entity (glossary C-1); spec 05 `eot_claim` references it. `notice_id` is a foreign key to the spec 05 `contract_notice` (glossary C-19). Publishes `delay_event.logged` (E-23). |
+| `report_profile` | See §7.5. | Platform-curated rule-pack data. |
+| `progress_report` | `project_id`, `profile_id`, `profile_version`, `period_start`, `period_end`, `status`, `data_cutoff_at`, `snapshot_hash`, `certified_by`, `certified_at`, `submission_ref?`, `submitted_to_authority_at?`, `workflow_instance_id` | `PRG-<project>-<profile-key>-<yyyymm>-<seq>`. The live view is computed; an **issued** report is an immutable snapshot with a hash. The certified report is the document that spec 05 uses for an escrow drawdown (it has no separate certificate entity, glossary C-16). Publishes `progress_report.certified` (E-21). |
 
 ### 4.4 Meetings (R1)
 
 | Entity | Key fields | Notes |
 | --- | --- | --- |
-| `MeetingSeries` | `project_id`, `type` (weekly_progress, technical_coordination, hse, client_developer, custom), `title_en`, `title_ar`, `recurrence_rule`, `default_time`, `duration_min`, `venue`, `online_link`, `chair_org_id`, `chair_user_id`, `minutes_issuer_org_id`, `minutes_issuer_user_id`, `agenda_template_id`, `numbering_prefix`, `default_invitees[]` | Recurrence is an iCalendar RRULE, calendar-aware (UAE working week and public holidays from the rule pack). `minutes_issuer_*` is configurable (usually the consultant). |
-| `Meeting` | `series_id`, `sequence_no`, `scheduled_at`, `held_at`, `status`, `location`, `agenda_snapshot`, `previous_meeting_id` | `MOM-<project>-<series-code>-<seq>` (for example `MOM-P12-WPM-014`). Cancelled or rescheduled meetings keep their sequence gap with a reason. |
-| `AgendaTemplate` | `type`, `sections[] (title, source_query, order, mandatory)` | `source_query` is a named, permission-aware query (overdue RFIs, open NCRs and so on). See §5.2. |
-| `AgendaItem` | `meeting_id`, `section`, `title`, `presenter_id`, `linked_records[]`, `time_min`, `source` (auto, manual, carried_forward) | Auto items show their live source record. |
-| `Attendee` | `meeting_id`, `user_id?`, `external_name?`, `external_org`, `party`, `role_label`, `invited`, `attendance` (present, absent_apologies, absent, partial, remote, delegated), `delegate_of?`, `signed_at?` | Internal users and external guests. A guest is a name and organisation with no login (secure transmittal link per U-08). |
-| `MinutesVersion` | `meeting_id`, `version_no`, `status`, `issued_by`, `issued_at`, `body_en`, `body_ar?`, `diff_from_previous`, `locked_hash` | Each issue is a new immutable version. |
-| `Decision` | `meeting_id`, `item_ref`, `text_en`, `text_ar?`, `decided_by_party`, `linked_records[]`, `contractual_flag` | A decision with a contractual effect is flagged so it is not buried in the narrative. |
-| `ActionItem` | `project_id`, `code`, `origin_meeting_id`, `title`, `description`, `owner_user_id`, `owner_org_id`, `raised_by`, `due_date`, `priority`, `status`, `linked_records[]`, `closed_by`, `closed_at`, `closure_note` | `ACT-<project>-<seq>`; one number for life across meetings. |
-| `ActionUpdate` | `action_id`, `meeting_id?`, `note`, `status_change`, `new_due_date?`, `reason` | Each re-discussion adds an update; the history shows every deferral. |
-| `MomDistribution` | `minutes_version_id`, `recipient_ref`, `sent_at`, `channel`, `acknowledged_at?`, `ack_method`, `comment_id?` | Tracks who got which version and who acknowledged it. |
-| `MinutesComment` | `minutes_version_id`, `by`, `item_ref`, `text`, `status` (open, accepted, rejected), `resolution_note` | Comment cycle objects. |
+| `meeting_series` | `project_id`, `type` (weekly_progress, technical_coordination, hse, client_developer, custom), `title_en`, `title_ar`, `recurrence_rule`, `default_time`, `duration_min`, `venue`, `online_link`, `chair_org_id`, `chair_user_id`, `minutes_issuer_org_id`, `minutes_issuer_user_id`, `agenda_template_id`, `numbering_prefix`, `default_invitees[]` | Recurrence is an iCalendar RRULE, calendar-aware (UAE working week and public holidays from the rule pack). `minutes_issuer_*` is configurable (usually the consultant). |
+| `meeting` | `series_id`, `sequence_no`, `scheduled_at`, `held_at`, `status`, `venue`, `agenda_snapshot`, `previous_meeting_id` | `MOM-<project>-<series-code>-<seq>` (for example `MOM-P12-WPM-014`). Cancelled or rescheduled meetings keep their sequence gap with a reason. |
+| `agenda_template` | `type`, `sections[] (title, source_query, order, mandatory)` | `source_query` is a named, permission-aware query (overdue RFIs, open NCRs and so on). See §5.2. |
+| `agenda_item` | `meeting_id`, `section`, `title`, `presenter_id`, `linked_records[]`, `time_min`, `source` (auto, manual, carried_forward) | Auto items show their live source record. |
+| `attendee` | `meeting_id`, `user_id?`, `external_name?`, `external_org`, `party`, `role_label`, `invited`, `attendance` (present, absent_apologies, absent, partial, remote, delegated), `delegate_of?`, `signed_at?` | Internal users and external guests. A guest is a name and organisation with no login (secure transmittal link per U-08). |
+| `minutes_version` | `meeting_id`, `version_no`, `status`, `issued_by`, `issued_at`, `body_en`, `body_ar?`, `diff_from_previous`, `locked_hash`, `workflow_instance_id` | Each issue is a new immutable version. |
+| `decision` | `meeting_id`, `item_ref`, `text_en`, `text_ar?`, `decided_by_party`, `linked_records[]`, `contractual_flag` | A decision with a contractual effect is flagged so it is not buried in the narrative. Approved minutes publish `minutes.approved` (E-26); spec 05 consumes it from R2 to prompt a notice or variation for a flagged decision, and it is informational in R1. |
+| `action_item` | `project_id`, `code`, `origin_meeting_id`, `title`, `description`, `owner_user_id`, `owner_org_id`, `raised_by`, `due_date`, `priority`, `status`, `linked_records[]`, `closed_by`, `closed_at`, `closure_note` | `ACT-<project>-<seq>`; one number for life across meetings. |
+| `action_update` | `action_id`, `meeting_id?`, `note`, `status_change`, `new_due_date?`, `reason` | Each re-discussion adds an update; the history shows every deferral. |
+| `mom_distribution` | `minutes_version_id`, `transmittal_id`, `ack_required`, `ack_due_at` | Implemented as a spec 02 `transmittal` of purpose "for information" (glossary C-22). Delivery, viewing and acknowledgement timestamps per recipient live on the spec 02 `transmittal_receipt`; this entity keeps only the minutes semantics (which version, who must acknowledge, by when). |
+| `minutes_comment` | `minutes_version_id`, `by`, `item_ref`, `text`, `status` (open, accepted, rejected), `resolution_note` | Comment cycle objects. |
 
 ### 4.5 Scheduling and EVM (R2)
 
 | Entity | Key fields | Notes |
 | --- | --- | --- |
-| `Schedule` | `project_id`, `name`, `source_tool` (p6, msp, native), `data_date`, `calendar_set_id`, `current_version_id` | One live schedule per project, many versions. |
-| `ScheduleVersion` | `schedule_id`, `kind` (original_baseline, revised_baseline, recovery, update), `version_no`, `locked`, `created_from_eot_id?`, `source_file_document_id`, `import_report` | Baselines are immutable once locked. |
-| `Activity` | `schedule_version_id`, `external_id`, `wbs_node_id`, `name`, `duration_days`, `early_start`, `early_finish`, `late_start`, `late_finish`, `total_float_days`, `actual_start`, `actual_finish`, `percent_complete`, `percent_type`, `constraint_type`, `constraint_date`, `calendar_id`, `is_critical` | Mirrors P6 and MSP fields. Unknown source fields are kept in `extra` JSON so export can round-trip. |
-| `Relationship` | `pred_id`, `succ_id`, `type` (FS, SS, FF, SF), `lag_days` | |
-| `ResourceAssignment` | `activity_id`, `resource_type` (labour, equipment, material, subcontract), `resource_ref`, `budget_units`, `budget_cost_fils`, `boq_item_id?` | BOQ link per BP-5.1.3. |
-| `EvmSnapshot` | `project_id`, `wbs_node_id`, `as_of`, `bac_fils`, `pv_fils`, `ev_fils`, `ac_fils`, `rule_version` | One row per node per period; project level is the sum. |
-| `LookAheadPlan` | `project_id`, `window_weeks`, `generated_at`, `data_date` | Rows are `LookAheadItem`. |
-| `Constraint` | `look_ahead_item_id`, `category`, `source_record`, `status` (clear, at_risk, blocked), `needed_by` | See §5.4. |
+| `schedule` | `project_id`, `name`, `source_tool` (p6, msp, native), `data_date`, `calendar_id`, `current_version_id` | One live schedule per project, many versions. `calendar_id` references a spec 01 `calendar` of kind `schedule`; imported P6 and MSP calendars are stored as such calendars (INTEGRATION_MAP G-43). |
+| `schedule_version` | `schedule_id`, `kind` (original_baseline, revised_baseline, recovery, update), `version_no`, `locked`, `created_from_eot_id?`, `source_file_document_id`, `import_report` | Baselines are immutable once locked. |
+| `schedule_activity` | `schedule_version_id`, `external_id`, `wbs_node_id`, `name`, `duration_days`, `early_start`, `early_finish`, `late_start`, `late_finish`, `total_float_days`, `actual_start`, `actual_finish`, `percent_complete`, `percent_type`, `constraint_type`, `constraint_date`, `calendar_id`, `is_critical` | Mirrors P6 and MSP fields; records reference it as `schedule_activity_id` (glossary C-12). Unknown source fields are kept in `extra` JSON so export can round-trip. |
+| `relationship` | `pred_id`, `succ_id`, `type` (FS, SS, FF, SF), `lag_days` | |
+| `resource_assignment` | `schedule_activity_id`, `resource_type` (labour, equipment, material, subcontract), `resource_ref`, `budget_units`, `budget_cost_minor`, `currency`, `boq_item_id?` | BOQ link per BP-5.1.3. |
+| `evm_snapshot` | `project_id`, `wbs_node_id`, `as_of`, `bac_minor`, `pv_minor`, `ev_minor`, `ac_minor`, `currency`, `rule_pack_version` | One row per node per period; project level is the sum. `ac_minor` is the sum of spec 07 `actual_cost` per `wbs_node` (glossary C-8). |
+| `look_ahead_plan` | `project_id`, `window_weeks`, `generated_at`, `data_date` | Rows are `look_ahead_item`. |
+| `constraint` | `look_ahead_item_id`, `category`, `source_record`, `status` (clear, at_risk, blocked), `needed_by` | See §5.4. |
 
 ### 4.6 Field sensitivity (ADR-0005)
 
-Field-level controls hide or mask sensitive fields by permission. Personal data is subject to the UAE PDPL; access to it is logged. "Unmasked" means the full value is shown; other roles see a mask (for example initials only, a coarse location, or no value).
+Field-level controls hide or mask sensitive fields by permission. Personal data is subject to the UAE PDPL; access to it is logged. EXIF location is kept on original site photos as the documented exception to location stripping (ADR-0007, threat model T-19). "Unmasked" means the full value is shown; other roles see a mask (for example initials only, a coarse location, or no value).
 
 | Field or data | Class | Unmasked for | Masked or hidden for |
 | --- | --- | --- | --- |
-| `DsrVisitor.name`, external guest names (`Attendee.external_name`) | Personal | Project staff of the host organisation and consultant RE; the visitor's own organisation | Other parties see organisation and purpose only |
+| `dsr_visitor.name`, external guest names (`attendee.external_name`) | Personal | Project staff of the host organisation and consultant RE; the visitor's own organisation | Other parties see organisation and purpose only |
 | Photos and video showing identifiable people | Personal | Roles with `evidence:view_original` in scope (consultant RE, contractor PM, HSE officer); the uploader | Report exports use a derived copy; faces are not blurred automatically in R1, so exports to authorities need a manual check |
-| GPS coordinates and heading (`PhotoCapture`) | Personal when it reveals a person's movements; otherwise operational | Consultant RE, contractor PM, uploader, developer rep (site-level) | Others see the zone or location node, not coordinates |
+| GPS coordinates and heading (`photo_capture`) | Personal when it reveals a person's movements; otherwise operational | Consultant RE, contractor PM, uploader, developer rep (site-level) | Others see the zone or location node, not coordinates |
 | Voice recordings (meeting audio, voice notes) | Personal | Meeting chair, minutes issuer, uploader | Attendees see the transcript or minutes; audio is hidden unless granted |
 | Unit rates, BAC and budgets per node | Commercial | Contractor PM and QS; developer rep and consultant only with `evm:view_cost` | Subcontractors and site engineers see progress percentages only |
 | EVM cost values (PV, EV, AC, CPI, EAC, VAC) | Commercial | Holders of `evm:view_cost` | Holders of `evm:view_progress` see SPI-type values only |
@@ -180,6 +180,8 @@ Field-level controls hide or mask sensitive fields by permission. Personal data 
 ## 5. Workflows and states
 
 Durations and SLAs below are configurable defaults, not statutory rules. All state changes are written to the audit log with user, organisation, device, timestamp and the record version seen. Notifications use the platform hub (U-09: in-app and email in R1).
+
+**Approval engine and work items.** These workflows run on the spec 01 approval engine (U-03). This module registers the templates `03.dsr_countersign`, `03.mom_approval`, `03.progress_certification`, `03.action_close` and, in R2, `03.baseline_acceptance` (INTEGRATION_MAP §2.2). The engine owns steps, clocks, delegation and escalation, and this module owns what each state means. It publishes work items (`work_item.upserted`, E-03) for DSR counter-signature, minutes comment and acknowledgement, report certification and acknowledgement, and action items, so they appear in My Work (U-04).
 
 ### 5.1 Daily site report
 
@@ -313,11 +315,11 @@ stateDiagram-v2
     Withdrawn --> [*]
 ```
 
-The chain is built automatically by joining records on **time window**, **location** and **trade** (U-23): DSRs and hindrance lines, geotagged photos, official weather observations, RFIs and submittals open at the time, letters and instructions, meeting minutes that mention the event, and NOC records. The product computes a **completeness score** (which evidence classes are present) and flags gaps, but it does not decide entitlement.
+The contractual notice is a spec 05 `contract_notice` created from a letter flagged as a notice (event `letter.issued`, E-15); the delay event points to it with `notice_id`. The chain is built automatically by joining records on **time window**, **location** and **trade** (U-23): DSRs and hindrance lines, geotagged photos, official weather observations, RFIs and submittals open at the time, letters and instructions, meeting minutes that mention the event, and NOC records. The product computes a **completeness score** (which evidence classes are present) and flags gaps, but it does not decide entitlement.
 
 ### 5.6 Schedule baseline workflow (R2)
 
-States for a schedule version: Draft (imported) to Validated (checks pass) to Accepted by consultant to Locked as baseline. A **revised baseline** can be created only when linked to an approved EOT record; a **recovery schedule** is an update version flagged as recovery. Import validation covers negative float, open ends, missing logic, constraints on critical paths, calendar mismatches and duplicate activity IDs.
+States for a schedule version: Draft (imported) to Validated (checks pass) to Accepted by consultant to Locked as baseline. A **revised baseline** can be created only when linked to an approved EOT record: this module subscribes to `eot.applied` (E-45) and creates the revised-baseline task from it; a **recovery schedule** is an update version flagged as recovery. Import validation covers negative float, open ends, missing logic, constraints on critical paths, calendar mismatches and duplicate activity IDs.
 
 ## 6. Business rules and validations
 
@@ -326,9 +328,9 @@ States for a schedule version: Draft (imported) to Validated (checks pass) to Ac
 | R-1 | One DSR per project, day and reporting organisation. | A second create for the same key is rejected with `DSR_DUPLICATE`. |
 | R-2 | A DSR cannot be submitted without a weather observation or an explicit manual override with a reason. | Submit without either returns `DSR_WEATHER_MISSING`. |
 | R-3 | Weather auto-capture stores source, station, distance, fetch time and payload hash. A manual override is flagged on the DSR and in reports. | Override sets `is_manual_override`; the weather evidence class shows "manual". |
-| R-4 | Locked is immutable (`DSR_LOCKED`). A Submitted DSR changes only by Return to Draft (§5.1). Amendments exist only after lock and are versioned. | Update on a locked DSR returns `DSR_LOCKED`; update on a Submitted DSR returns `DSR_NOT_EDITABLE`; amendment on a locked DSR creates a versioned `DsrAmendment` row. |
+| R-4 | Locked is immutable (`DSR_LOCKED`). A Submitted DSR changes only by Return to Draft (§5.1). Amendments exist only after lock and are versioned. | Update on a locked DSR returns `DSR_LOCKED`; update on a Submitted DSR returns `DSR_NOT_EDITABLE`; amendment on a locked DSR creates a versioned `dsr_amendment` row. |
 | R-5 | Subcontractor lines are visible only to their own organisation, the main contractor, and the consultant and developer. | A different subcontractor reading the DSR sees no foreign lines (ABAC test). |
-| R-6 | Every `DsrWorkLine` references a WBS activity or a free-text work type, and a location. Photos on a work line need EXIF time and an accepted geofence result, or are flagged. | Photo outside geofence shows `OUTSIDE_GEOFENCE`; flagged evidence still saves. |
+| R-6 | Every `dsr_work_line` references a `wbs_node` of type activity (and from R2 optionally a `schedule_activity`) or a free-text work type, and a location. Photos on a work line need EXIF time and an accepted geofence result, or are flagged. | Photo outside geofence shows `OUTSIDE_GEOFENCE`; flagged evidence still saves. |
 | R-7 | A photo keeps three times: EXIF capture time, device clock time at upload start, and server receipt time. A skew over 10 minutes (configurable) between EXIF and server time for an online upload is flagged. Offline captures are flagged `device_time` until synced. | Test with a 15-minute skew sets `TIME_SKEW`. |
 | R-8 | The original file is never modified. A watermark is applied to a derived copy only. | `sha256(original)` is unchanged after watermarking. |
 | R-9 | **Weighted WBS roll-up.** For a parent with children `i` having weights `w_i` and progress `p_i` (0 to 100): `P_parent = (Σ w_i × p_i) / (Σ w_i)`. **R1 default:** manual weights set by the planner; if none are given, siblings get equal weights. **From R2:** the default becomes each child's budget at completion (BAC from BOQ and cost loading); a project may also choose man-hours. When BAC arrives, the system proposes BAC-based weights, shows the effect on overall % complete, and applies them only on planner confirmation; the change is audited and historical snapshots keep the weights they used. A parent's weights must be positive and are normalised on use. | Property test: result is between min and max of `p_i`; changing all weights by a common factor does not change the result. |
@@ -339,19 +341,19 @@ States for a schedule version: Draft (imported) to Validated (checks pass) to Ac
 | R-14 | **Planned %.** `Planned%(t) = Σ_i W_i × planned_i(t)` over leaf nodes, where `W_i` is the leaf's effective global weight, the product of the **normalised** weights (each `w / Σ w` among its siblings) along the path from the root to the leaf and `planned_i(t)` the leaf's planned cumulative % at date `t`. | Planned and actual S-curves use the same weights, so variance is meaningful. |
 | R-15 | **Schedule variance in percentage points** for the R1 physical S-curve: `SV_pct = Actual% − Planned%` at the data date. | Positive means ahead. |
 | R-16 | **Forecast completion (R1 simple).** `forecast_weeks_to_complete = remaining% / recent_rate_per_week`, where `recent_rate_per_week` is the average progress in percentage points per week over the last 4 weeks (configurable). Days for display are `forecast_weeks_to_complete × 7`. Shown as an indicative forecast with the method named; it is never presented as a contractual date. | Remaining 12 points at 3 points per week gives 4.0 weeks, displayed as 28 days. Zero rate returns "no forecast" rather than infinity. |
-| R-17 | **EVM (R2).** `BAC` = total budget. `PV` = planned cumulative % (R-14) × BAC at the data date (or time-phased budget). `EV` = physical % complete × BAC, summed per node. `AC` = actual cost to date from accounting. `SV = EV − PV`. `CV = EV − AC`. `SPI = EV / PV`. `CPI = EV / AC`. | Money in fils; indices as decimals rounded to 2 places for display. |
+| R-17 | **EVM (R2).** `BAC` = total budget. `PV` = planned cumulative % (R-14) × BAC at the data date (or time-phased budget). `EV` = physical % complete × BAC, summed per node. `AC` = actual cost to date: the sum of spec 07 `actual_cost` per `wbs_node`, received through the events `cost_actuals.updated` and `budget.revised` (INTEGRATION_MAP E-70, E-71) into a projection owned by this module. `SV = EV − PV`. `CV = EV − AC`. `SPI = EV / PV`. `CPI = EV / AC`. | Money in `_minor` units with `currency`; indices as decimals rounded to 2 places for display. R2 sources are imported ERP actuals and certified accruals. |
 | R-18 | **EAC.** Default `EAC = BAC / CPI` (cost performance continues). Also provide `EAC = AC + (BAC − EV)` (original budget holds for remaining work) and `EAC = AC + (BAC − EV) / (CPI × SPI)` (cost and schedule both drive). The project chooses the default; the other two are shown for comparison. `ETC = EAC − AC`. `VAC = BAC − EAC`. `TCPI(BAC) = (BAC − EV) / (BAC − AC)`. | Golden vectors for each formula. |
 | R-19 | **Zero and edge cases.** If `PV = 0` then SPI is undefined (shown as "n/a"). If `AC = 0` then CPI and EAC are undefined. If `BAC − AC ≤ 0` then TCPI is "n/a". No division by zero ever reaches the UI as infinity or NaN. | Unit tests for each case. |
 | R-20 | **Earned schedule (optional, R2).** `ES` = time at which planned value equals current EV (linear interpolation on the PV curve). `SV(t) = ES − AT` and `SPI(t) = ES / AT`, where `AT` is actual time elapsed. Shown next to SPI because SPI converges to 1 at completion even for late projects. | Interpolation test on a known curve. |
 | R-21 | **Baselines.** A locked baseline is immutable. Only one baseline of each kind is "current". A revised baseline requires a linked approved EOT. A recovery schedule never overwrites a baseline. | Edit of a locked baseline returns `BASELINE_LOCKED`. |
 | R-22 | **XER and MPP round trip.** Importing then exporting without edits preserves activity IDs, relationships, lags, calendars and constraints. Fields the product does not model are kept in `extra` and written back. Import produces a report of mapped, ignored and invalid rows. | Fixture round-trip test on sample XER and MPP files. |
-| R-23 | **Look-ahead constraints.** Each look-ahead activity is checked against: approved drawing (spec 02), approved submittal and delivered material, open RFI affecting scope, NOC or permit, available manpower and equipment, predecessor complete, and permit to work (spec 04). An activity with any blocked constraint is red. | Activity with open critical RFI is "blocked". |
+| R-23 | **Look-ahead constraints.** Each look-ahead activity is checked against: approved drawing (spec 02), approved submittal and delivered material, open RFI affecting scope, NOC or permit, available manpower and equipment, predecessor complete, and permit to work (spec 04). Providers register through the `ConstraintProvider` port (INTEGRATION_MAP P-04): specs 02 and 04 in R2, and spec 06 data arrives by events (`grn.accepted`, `shipment.status_changed`, `plant_certificate.status_changed`, `attendance_day.locked`) in R3. In R2 material delivery, manpower and equipment status are manual flags. An activity with any blocked constraint is red. | Activity with open critical RFI is "blocked". |
 | R-24 | **Meeting numbering.** Series numbering is gap-free and monotonic; a cancelled meeting keeps its number with a reason. | No two meetings in a series share a number. |
 | R-25 | **Open actions carry forward.** Every action not Closed or Cancelled appears on the next meeting in the same series. | Create three open actions, hold the next meeting: all three appear in Matters arising. |
 | R-26 | **Action ownership.** Every action has exactly one owner, a due date and an origin meeting. An action assigned to a party without project membership is rejected. | `ACTION_OWNER_INVALID`. |
 | R-27 | **Issued MoM versions are immutable.** A change creates a new version with a diff. | Update of an issued version returns `MINUTES_LOCKED`. |
 | R-28 | **Auto-filled agenda is permission-aware.** An attendee sees only auto items they have permission to see. The agenda stored for the meeting is a snapshot, so the record shows what was known at the time. | Subcontractor sees only its own NCRs in the NCR section. |
-| R-29 | **Cross-module integrity.** A DSR work line against an activity requires the activity's predecessors to be at least started, or raises a warning. A "work started" claim on an activity with an open hold point is flagged (spec 04). A progress claim above 0 on an activity whose drawing is superseded is flagged. | Flags, not hard blocks, except hold points. |
+| R-29 | **Cross-module integrity.** A DSR work line against an activity requires the activity's predecessors to be at least started, or raises a warning. A DSR work line or progress entry that would take a node above 0% (setting `actual_start`) while a hold point on its ITP is unreleased is **blocked** through the `ProgressGate` port (INTEGRATION_MAP P-01, spec 04 R-1). A progress claim above 0 on a node whose drawing is superseded is flagged. | Warnings for the other checks. Hold points block; the blocking message names the hold point and the party that must release it. |
 | R-30 | **Report profile data integrity.** An issued report records the profile key and version used. Export from a profile marked UNVERIFIED carries a visible "format not officially verified" banner. | Banner present in PDF and Excel. |
 | R-31 | **Heat index** (for the DSR and HSE) is computed by a named formula version stored on the observation. Statutory midday-break flags come from the rule pack (§7), not code. | Observation has `heat_index_formula_version`. |
 | R-32 | **Time zone.** Dates in reports use Asia/Dubai. "Report date" is the site calendar date, not the UTC date of upload. | A DSR submitted at 00:30 Dubai time for the previous day keeps its `report_date`. |
@@ -367,7 +369,7 @@ All checks were made on **2026-12-07** by web search and direct page fetch. Web 
 - **UNVERIFIED (excerpt)**: the statement appeared in a search excerpt from an official-domain page, but the page body could not be retrieved (it returned a navigation shell).
 - **UNVERIFIED**: no source found.
 
-Anything not VERIFIED must be confirmed by the rule-pack owner before it is relied on, and report profiles built on it ship marked "format not officially verified" (R-30).
+Anything not VERIFIED must be confirmed by the rule-pack owner before it is relied on, and report profiles built on it ship marked "format not officially verified" (R-30). The owner has no government progress-report template (L-027). The research that verifies these rows from official sources is in PR #33 (the owner's local session). **Until that research is verified and merged, every authority profile stays `template_pending` and keeps the banner.**
 
 ### 7.2 Summary of findings: government and authority progress reporting
 
@@ -408,7 +410,7 @@ The product can render any of these once a real form exists. Without the real fo
 
 A **report profile** describes one authority or client format as data: which sections, fields, units, signatures, attachments and output files. A profile never contains computed project data, only the mapping from the product's data to the form. This lets the live report be exported in every format without code changes.
 
-Each `ReportProfile` entry:
+Each `report_profile` entry:
 
 | Field | Meaning |
 | --- | --- |
@@ -470,16 +472,16 @@ Design rules:
 | --- | --- | --- | --- |
 | 1. Cover and identification | Project, plot or permit numbers, parties, report period, data cut-off, revision, certification status | Project record | R1 |
 | 2. Executive summary | Overall certified and claimed % complete, planned %, variance (R-15), forecast (R-16), key issues (top delays, top open actions) | Progress engine | R1 |
-| 3. Physical progress by package and zone | Table of WBS packages: weight, planned %, claimed %, certified %, variance, method used | `WbsNode`, `ProgressEntry` | R1 |
+| 3. Physical progress by package and zone | Table of WBS packages: weight, planned %, claimed %, certified %, variance, method used | `wbs_progress_config`, `progress_entry` | R1 |
 | 4. S-curve | Planned vs actual cumulative physical %, with forecast line; financial curve in R2 | Progress engine | R1 / R2 |
-| 5. Milestones | Contractual, payment and escrow milestones with planned, forecast and actual dates and certification | `Milestone` | R1 |
+| 5. Milestones | Contractual, payment and escrow milestones with planned, forecast and actual dates and certification | `milestone` | R1 |
 | 6. Manpower | Headcount by trade and organisation: average and peak for the period, daily histogram, man-days cumulative | DSR manpower lines | R1 |
 | 7. Equipment | Equipment by type: working, idle, breakdown days and hours | DSR equipment lines | R1 |
-| 8. Key photos | Dated, located photos per zone with captions; minimum count per profile | `PhotoCapture` with geofence pass | R1 |
-| 9. Weather and non-working days | Days affected by rain, sandstorm and extreme heat, with source stations | `WeatherObservation` | R1 |
-| 10. Delays and hindrances | Delay events with cause, dates, trades affected, status and evidence completeness | `DelayEvent`, `DsrHindrance` | R1 |
+| 8. Key photos | Dated, located photos per zone with captions; minimum count per profile | `photo_capture` with geofence pass | R1 |
+| 9. Weather and non-working days | Days affected by rain, sandstorm and extreme heat, with source stations | `weather_observation` | R1 |
+| 10. Delays and hindrances | Delay events with cause, dates, trades affected, status and evidence completeness | `delay_event`, `dsr_hindrance` | R1 |
 | 11. Quality and HSE summary | Open NCR counts and ageing, WIR pass rate, HSE statistics (LTIFR and TRIR when available) | Spec 04 | R1 |
-| 12. Look-ahead | Next 2 to 6 weeks of planned activities with constraints (manual list in R1) | `LookAheadItem` | R1-lite / R2 |
+| 12. Look-ahead | Next 2 to 6 weeks of planned activities with constraints (manual list in R1) | `look_ahead_item` | R1-lite / R2 |
 | 13. Open items | Overdue RFIs, submittals, NOCs, actions from meetings | Specs 02, 03 | R1 |
 | 14. Certification | Contractor submission, consultant certification with signature, developer acknowledgement | Workflow §5.4 | R1 |
 | 15. Appendices | DSR index, minutes of last meetings, certificates and test summaries | Attachments | R1 |
@@ -494,7 +496,7 @@ Field needs apply to every journey: phone-first layout, large touch targets usab
 2. **Weather** is already filled from the official source with station name and distance. The engineer can add a note or override with a reason.
 3. **Manpower**: copy yesterday's headcount, adjust by trade; subcontractors enter their own section from their own login.
 4. **Equipment**: tap each item, set working, idle or breakdown hours.
-5. **Work done**: pick the location (QR scan of the room or area, or choose from the tree) and activity; enter quantity or tick milestone steps; take photos. The camera screen shows the geofence check and the capture time.
+5. **Work done**: pick the location (scan the room or area QR while signed in, or choose from the tree; the QR opens sign-in and then the location for a user with role and project access, and there is no anonymous QR page, per the owner ruling of 2026-12-07 and ADR-0010) and activity; enter quantity or tick milestone steps; take photos. The camera screen shows the geofence check and the capture time.
 6. **Hindrances**: add an entry, choose a category, set start time and affected trades. The app offers to link to an existing delay event or create one.
 7. **Visitors**: log consultant or developer visits.
 8. Submit. Validation shows missing mandatory items. A confirmation shows the DSR number.
@@ -540,6 +542,8 @@ Screens: developer dashboard (portfolio when several projects), live report, pho
 | Resources | DSR, spec 06 (R3) | Manpower and equipment trend |
 | AOB | Manual | Free-form items |
 
+Each section is served by an `AgendaSourceProvider` (INTEGRATION_MAP P-06): this module owns the interface and specs 02, 04, 05 and 06 register providers, so an attendee sees only what the provider returns for that attendee (R-28).
+
 Agenda templates ship for the four meeting types, each a different mix of sections:
 
 | Meeting type | Typical attendees | Default recurrence | Template sections |
@@ -581,13 +585,16 @@ Scheduled delivery (U-10): any report can be emailed on a schedule to a distribu
 | --- | --- | --- | --- | --- |
 | Oracle Primavera P6 | Import and export | Activities, WBS, relationships, calendars, resources, assignments, baselines, constraints, percent complete | `.xer` text export. Import maps tables TASK, TASKPRED, PROJWBS, CALENDAR, RSRC, TASKRSRC. Round trip per R-22 | R2 |
 | Microsoft Project | Import and export | Tasks, resources, links, calendars, baselines | `.mpp` is a closed binary. Preferred path: Project XML (`.xml`) as the interchange; `.mpp` through a licensed or vetted parser or a conversion step. The choice of component is a technical decision (§13). | R2 |
-| Weather provider | Inbound | Observations at site coordinates, station metadata, events (rain, sandstorm) | Provider API or WIS2 feed (BUFR) through an adapter. The adapter interface returns a normalised `WeatherObservation`, so providers can change. | R1 |
+| Weather provider | Inbound | Observations at site coordinates, station metadata, events (rain, sandstorm) | Provider API or WIS2 feed (BUFR) through an adapter. The adapter interface returns a normalised `weather_observation`, so providers can change. | R1 |
 | Calendar clients | Outbound | Meeting invitations | iCalendar `.ics` | R1 |
 | Email and in-app notifications | Outbound | Agenda, MoM, reminders, acknowledgement links | Platform notifications hub | R1 |
 | Authority portals (Dubai BPS, DLD developer portal, ADREC, Unified Permitting System, SRERD) | None in R1 | Filing is recorded in the product (§5.4). No official public API was found for any of them in this research. | Manual upload of generated PDF, Excel or evidence pack | R1 (record only); revisit when an API exists |
 | Photo and drone sources (R2) | Inbound | 360° images, drone orthomosaics and video, geotagged | JPEG with EXIF and XMP panorama metadata, GeoTIFF, MP4, uploaded through the documents pipeline | R2 |
 | BI and spreadsheets | Outbound | Progress, DSR and action data | Excel export R1, OData connector R2 (U-10) | R1 / R2 |
-| Accounting and ERP | Inbound | Actual cost for EVM | Via spec 07 integrations | R4 (manual or CSV in R2) |
+| Spec 07 (finance), internal events | Inbound | Actual cost and budget for EVM (`cost_actuals.updated`, `budget.revised`) | Internal events (INTEGRATION_MAP E-70, E-71) | R2 |
+| Spec 05 (contracts), internal events | Inbound | `eot.applied`, `vo.approved`, `contract.terms_published` | Internal events (E-45, E-44, E-41) | R2 |
+| Specs 02, 04, 06, internal events | Inbound | Documents, quality and resource facts for the report, agenda and look-ahead (for example `rfi.overdue`, `permit.status_changed`, `wir.result_recorded`, `hold_point.released`, `grn.accepted`) | Internal events and registered providers (E-09 to E-16, E-27 to E-34, E-50 to E-59; P-01, P-04, P-06) | R1 to R3 |
+| Published by this module | Outbound | `dsr.locked`, `weather.observed`, `progress.node_certified`, `progress_report.certified`, `milestone.certified`, `delay_event.logged`, `schedule.version_locked`, `meeting_action.changed`, `minutes.approved` | Internal events (E-18 to E-26). Transport is a future ADR-0013 (reference only) | R1 to R2 |
 
 ## 11. AI assistance opportunities
 
@@ -654,7 +661,7 @@ R1 scope: daily site report, weather and evidence capture, physical progress, li
 
 ### 13.1 For the owner (business)
 
-1. **Which government report do you need first?** Please provide the documents listed in §7.3, especially the consultant's escrow progress report for Dubai and the Dubai Municipality inspection report form. Without them, the first release ships the generic developer monthly report plus placeholders (`template_pending`).
+1. **Which government report do you need first?** The owner has no template (L-027), and the research PR #33 is verifying the official sources. Until it is verified and merged, the first release ships the generic developer monthly report plus placeholders (`template_pending`). If a real form turns up, §7.3 lists what to supply.
 2. **Which authorities matter for the pilot project?** Dubai only (DLD, DM, DDA, Trakhees), or Abu Dhabi and Sharjah too?
 3. **Who issues minutes in your projects?** The default is the consultant. Do any of your clients require the contractor to issue?
 4. **Should minutes auto-approve** when the comment window closes with no objection, or always need a named approver? (Recommended: auto-approval off for client and developer meetings.)
@@ -669,5 +676,5 @@ R1 scope: daily site report, weather and evidence capture, physical progress, li
 4. **Heat index formula.** Choose and version the formula (§6, R-31) with HSE spec 04, and confirm whether UAE authorities mandate a different index (thermal work limit). Not researched here.
 5. **Hash anchoring.** Consider anchoring DSR and snapshot hashes to a trusted timestamp service later; confirm whether a server-side timestamp is enough for dispute use.
 6. **Counter-signing semantics.** Counter-signing a DSR means "fair record", not agreement to claims. Confirm the wording with the contracts spec 05 and legal review before pilot.
-7. **Cross-spec dependencies.** Spec 02 must expose overdue RFIs and submittals as queries; spec 04 NCR, WIR and HSE statistics; spec 05 EOT approval event for revised baselines; spec 06 attendance and equipment for DSR lines in R3; spec 01 working week, holidays, notifications, signatures. The leader should reconcile permission names (§3.1) in the platform catalogue.
+7. **Cross-spec dependencies.** Spec 02 must expose overdue RFIs and submittals as queries; spec 04 NCR, WIR and HSE statistics; spec 05 EOT approval event for revised baselines; spec 06 attendance and equipment for DSR lines in R3; spec 01 working week, holidays, notifications, signatures. The permission names (§3.1) were adopted into the spec 01 §3.3 catalogue on 2026-12-07. The seam names used here (events, ports) are defined in `docs/product/INTEGRATION_MAP.md`.
 8. **Official-source verification backlog.** The rule-pack owner should close every row marked UNVERIFIED in §7 before any profile is marked `verified`. Arabic decision texts (ADREC Decision 24 of 2025, DMT Circular 9 of 2026) are needed.

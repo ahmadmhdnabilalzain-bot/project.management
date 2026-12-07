@@ -31,6 +31,9 @@ export function createStub<T extends object>(implemented: Stubbed<T>): T {
       throw new Error(`Test stub: "${property}" was used but not stubbed.`);
     },
   });
-  // A stub is deliberately a partial implementation; the Proxy above enforces the rest at runtime.
+  // The one allowed cast in the test suite. A stub implements only part of `T`, so
+  // TypeScript cannot prove the result is a `T`; the Proxy above makes up for it at
+  // runtime by throwing on any member the test did not stub. Keeping the cast here,
+  // in one reviewed place, is what lets every test stay free of `as unknown as`.
   return guarded as unknown as T;
 }
