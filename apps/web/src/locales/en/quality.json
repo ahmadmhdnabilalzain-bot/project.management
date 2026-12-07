@@ -1,0 +1,8 @@
+{
+  "inspections": {
+    "title": "Quality",
+    "description": "Inspection requests, non-conformance reports and snags for this project.",
+    "emptyTitle": "No inspections yet",
+    "emptyBody": "Inspection requests will be listed here once the module is built."
+  }
+}
