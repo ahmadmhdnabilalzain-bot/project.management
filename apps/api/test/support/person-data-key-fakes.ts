@@ -1,6 +1,7 @@
 import type { TenantTransaction } from '../../src/platform/database/tenant-transaction.js';
 import { createStub } from './create-stub.js';
 import type {
+  DestroyResult,
   NewDataKey,
   PersonDataKeyStore,
   StoredDataKey,
@@ -37,13 +38,19 @@ export class InMemoryPersonDataKeyStore implements PersonDataKeyStore {
     return Promise.resolve(true);
   }
 
-  destroy(_tx: TenantTransaction, subjectId: string): Promise<boolean> {
+  destroy(_tx: TenantTransaction, subjectId: string): Promise<DestroyResult> {
     const row = this.rows.get(subjectId);
-    if (row?.destroyedAt === null) {
-      this.rows.set(subjectId, { ...row, wrapped: null, destroyedAt: new Date(0) });
-      return Promise.resolve(true);
+    if (row === undefined) {
+      this.counter += 1;
+      const keyId = `00000000-0000-4000-8000-${String(this.counter).padStart(12, '0')}`;
+      this.rows.set(subjectId, { subjectId, keyId, wrapped: null, destroyedAt: new Date(0) });
+      return Promise.resolve({ outcome: 'tombstoned_without_key', keyId });
     }
-    return Promise.resolve(false);
+    if (row.destroyedAt !== null) {
+      return Promise.resolve({ outcome: 'already_destroyed', keyId: null });
+    }
+    this.rows.set(subjectId, { ...row, wrapped: null, destroyedAt: new Date(0) });
+    return Promise.resolve({ outcome: 'destroyed', keyId: row.keyId });
   }
 }
 

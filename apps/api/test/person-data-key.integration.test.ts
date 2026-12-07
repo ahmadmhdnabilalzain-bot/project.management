@@ -181,6 +181,35 @@ describe('person data keys on Postgres', () => {
       );
     });
 
+    it('erasing a person with no key yet tombstones them, so a later first use cannot mint a key', async () => {
+      expect(await database.withTenant(TENANT_A, (tx) => keys.destroy(tx, PERSON_1))).toBe(
+        'tombstoned_without_key',
+      );
+
+      await expect(
+        database.withTenant(TENANT_A, (tx) => keys.forSubject(tx, PERSON_1)),
+      ).rejects.toMatchObject({ reason: CRYPTO_ERROR_REASONS.dataKeyDestroyed });
+      expect(await rowCount('destroyed_at is not null and wrapped_key is null')).toBe(1);
+      expect(await rowCount()).toBe(1);
+    });
+
+    it('erasure racing a first use never leaves a live key behind', async () => {
+      for (let round = 0; round < 10; round += 1) {
+        const person = `eeeeeeee-eeee-4eee-8eee-${String(round).padStart(12, '0')}`;
+        const settled = await Promise.allSettled([
+          database.withTenant(TENANT_A, (tx) => keys.forSubject(tx, person)),
+          database.withTenant(TENANT_A, (tx) => keys.destroy(tx, person)),
+        ]);
+
+        expect(settled[1].status).toBe('fulfilled');
+        // Whichever order they ran in, the person ends tombstoned.
+        expect(await rowCount(`subject_id = '${person}' and destroyed_at is not null`)).toBe(1);
+        await expect(
+          database.withTenant(TENANT_A, (tx) => keys.forSubject(tx, person)),
+        ).rejects.toMatchObject({ reason: CRYPTO_ERROR_REASONS.dataKeyDestroyed });
+      }
+    });
+
     it('leaves another person untouched', async () => {
       const stored = await database.withTenant(TENANT_A, (tx) =>
         encryption.encryptText(tx, { subjectId: PERSON_2, text: SECRET, binding: BINDING }),

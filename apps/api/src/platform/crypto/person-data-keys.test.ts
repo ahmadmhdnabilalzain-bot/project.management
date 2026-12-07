@@ -154,13 +154,24 @@ describe('PersonDataKeys', () => {
       expect(row?.destroyedAt).not.toBeNull();
     });
 
-    it('is idempotent and tells an unknown person from an erased one', async () => {
+    it('is idempotent', async () => {
       const { keys, tx } = setup();
       await keys.forSubject(tx, PERSON_A);
-      await keys.destroy(tx, PERSON_A);
 
+      expect(await keys.destroy(tx, PERSON_A)).toBe('destroyed');
       expect(await keys.destroy(tx, PERSON_A)).toBe('already_destroyed');
-      expect(await keys.destroy(tx, PERSON_B)).toBe('absent');
+    });
+
+    it('fails closed for a person who has no key yet: erasure writes a tombstone, and no key can be created for them afterwards', async () => {
+      const { keys, store, tx } = setup();
+
+      expect(await keys.destroy(tx, PERSON_B)).toBe('tombstoned_without_key');
+
+      expect(store.rows.get(PERSON_B)?.destroyedAt).not.toBeNull();
+      expect(await reasonOf(keys.forSubject(tx, PERSON_B))).toBe(
+        CRYPTO_ERROR_REASONS.dataKeyDestroyed,
+      );
+      expect(await keys.destroy(tx, PERSON_B)).toBe('already_destroyed');
     });
 
     it('makes the key unreadable by id and by subject, and never mints a new key for an erased person', async () => {
@@ -192,6 +203,7 @@ describe('PersonDataKeys', () => {
     const { keys, info, tx } = setup();
 
     const key = await keys.forSubject(tx, PERSON_A);
+    await keys.destroy(tx, PERSON_A);
     await keys.destroy(tx, PERSON_A);
 
     const logged = JSON.stringify(info.mock.calls);

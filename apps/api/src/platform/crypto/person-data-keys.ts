@@ -6,7 +6,7 @@ import type { TenantTransaction } from '../database/tenant-transaction.js';
 import { AES_KEY_BYTES } from './aes-gcm.js';
 import { CRYPTO_ERROR_REASONS, CryptoError } from './crypto.errors.js';
 import type { KeyPort } from './key-port.js';
-import type { PersonDataKeyStore, StoredDataKey } from './person-data-key-store.js';
+import type { DestroyOutcome, PersonDataKeyStore, StoredDataKey } from './person-data-key-store.js';
 
 /** A plain data key in memory. Hold it only as long as one operation needs it, then call `wipe()`. */
 export interface DataKey {
@@ -14,7 +14,7 @@ export interface DataKey {
   readonly material: Uint8Array;
 }
 
-export type DestroyOutcome = 'destroyed' | 'already_destroyed' | 'absent';
+export type { DestroyOutcome };
 
 const subjectIdSchema = z.uuid();
 
@@ -69,21 +69,19 @@ export class PersonDataKeys {
   }
 
   /**
-   * Crypto-shredding for PDPL erasure: destroys the person's wrapped key. Idempotent. The caller
-   * writes the erasure-ledger record and the audit event in the same transaction (ADR-0019 D10).
+   * Crypto-shredding for PDPL erasure: destroys the person's wrapped key. Idempotent, and
+   * fail-closed: a person who has no key yet gets a tombstone, so a later or concurrent first use
+   * cannot give an erased person a fresh key. The caller writes the erasure-ledger record and the
+   * audit event in the same transaction (ADR-0019 D10).
    */
   async destroy(tx: TenantTransaction, subjectId: string): Promise<DestroyOutcome> {
     const subject = parseSubjectId(subjectId);
     await boundTenant(tx);
-    const existing = await this.store.findBySubject(tx, subject);
-    if (existing === null) {
-      return 'absent';
+    const { outcome, keyId } = await this.store.destroy(tx, subject);
+    if (outcome !== 'already_destroyed') {
+      this.logger.info({ keyId, subjectId: subject, outcome }, 'Person data key destroyed');
     }
-    if (!(await this.store.destroy(tx, subject))) {
-      return 'already_destroyed';
-    }
-    this.logger.info({ keyId: existing.keyId, subjectId: subject }, 'Person data key destroyed');
-    return 'destroyed';
+    return outcome;
   }
 
   private async create(
