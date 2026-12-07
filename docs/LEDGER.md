@@ -588,3 +588,17 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
   - **No biometric data reaches the platform.** Matching happens on the device. The platform stores the device id, the worker reference, the time and the verification method only. Biometric lawful basis under PDPL stays UNVERIFIED (spec 06 Q-L7), and this choice keeps the platform out of biometric processing either way.
 - **Enforced in:** `docs/design/RULINGS.md` §6 (device attendance), the ADR-0010 amendment and the spec 06 and 04 edits (in progress), the attendance code slices (in progress) and the R1 coverage matrix.
 - **Status:** active
+
+### L-054 — 2026-12-07 — Keep worker capacity full
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np`, sent while the leader was finishing reviews and the R1 build plan
+- **Verbatim:** the owner's message, quoted in full:
+
+  > why are we slowing down, use more sub sessions
+
+- **Interpretation:**
+  - **No idle capacity.** The leader keeps worker capacity full at all times. Finishing reviews or writing plans is never a reason to pause dispatch.
+  - **How.** Wave 0 and wave 1 slices of `docs/product/r1-build-plan.md` go to cloud sub-sessions at once, up to the platform's session cap. In-process worktree agents fill the rest, up to the 20-worker limit in L-029.
+  - **Order of work.** Slices that touch no shared hot spot start first. Slices that need P-HOT wait for it, and the leader dispatches the next independent slice the moment a worker finishes.
+- **Enforced in:** `docs/product/r1-build-plan.md` §0 (leader rulings and status) and the Active work table in `docs/HANDOVER.md`.
+- **Status:** active

@@ -925,5 +925,475 @@ class AssistantTests(unittest.TestCase):
         self.assertFalse(cds._matches({"n": True}, {"field": "n", "op": "gte", "value": 0}))
 
 
+PROG, APPSET, HAND, DEC, SMP, HINT, CHAT, QUAL, ATT = (
+    "provisional_programme", "provisional_approved_sets", "provisional_handover", "provisional_decisions",
+    "provisional_material_samples", "provisional_ai_hints", "provisional_chat", "provisional_quality", "provisional_attendance",
+)
+
+
+class ProgrammeTests(unittest.TestCase):
+    def test_exactly_three_activities_are_late_today(self) -> None:
+        late = {a["activity"] for a in DOC[PROG]["alerts"]}
+        self.assertEqual({"bla-008", "bla-018", "bla-019"}, late)
+
+    def test_a_late_activity_that_catches_up_breaks_the_flags(self) -> None:
+        def catch_up(d: dict) -> None:
+            prov_item(d, PROG, "activities", "bla-008").update(progress_pct=100, actual_finish_day=-1)
+        found = run(catch_up)
+        self.assertTrue(has(found, "PROV-PROGRAMME", "late-activity flags"))
+
+    def test_a_flag_is_not_invented(self) -> None:
+        found = run(lambda d: prov_item(d, PROG, "alerts", "pal-003").update(days_late=9))
+        self.assertTrue(has(found, "PROV-PROGRAMME", "late-activity flags"))
+
+    def test_too_many_late_activities_are_refused(self) -> None:
+        def slip(d: dict) -> None:
+            prov_item(d, PROG, "activities", "bla-020").update(planned_start_day=-3)
+        self.assertTrue(has(run(slip), "PROV-PROGRAMME", "two or three"))
+
+    def test_weights_of_a_package_sum_to_100(self) -> None:
+        found = run(lambda d: prov_item(d, PROG, "activities", "bla-010").update(weight_pct=45))
+        self.assertTrue(has(found, "PROV-PROGRAMME", "sum to"))
+
+    def test_weighted_progress_equals_the_packages_actual_percentage(self) -> None:
+        found = run(lambda d: prov_item(d, PROG, "activities", "bla-011").update(progress_pct=60))
+        self.assertTrue(has(found, "PROV-PROGRAMME", "weighted activities"))
+
+    def test_every_package_has_an_activity(self) -> None:
+        def drop(d: dict) -> None:
+            d[PROG]["activities"] = [a for a in d[PROG]["activities"] if a["work_package"] != "wp-external"]
+        self.assertTrue(has(run(drop), "PROV-PROGRAMME", "has no activity"))
+
+    def test_a_milestone_activity_finishes_on_the_milestone_day(self) -> None:
+        found = run(lambda d: prov_item(d, PROG, "activities", "bla-009").update(planned_finish_day=15))
+        self.assertTrue(has(found, "PROV-PROGRAMME", "milestone"))
+
+    def test_actual_dates_follow_progress(self) -> None:
+        found = run(lambda d: prov_item(d, PROG, "activities", "bla-012").update(actual_start_day=-1))
+        self.assertTrue(has(found, "PROV-PROGRAMME", "actual start"))
+
+    def test_the_baseline_is_loaded_by_the_planner_and_approved_before_the_lock(self) -> None:
+        found = run(lambda d: d[PROG]["baseline"].update(loaded_by="u-faris"))
+        self.assertTrue(has(found, "PROV-PROGRAMME", "planner"))
+        found = run(lambda d: d[PROG]["baseline"].update(approved_day=-400))
+        self.assertTrue(has(found, "PROV-PROGRAMME", "days run in order"))
+
+    def test_a_package_planned_at_zero_has_no_started_activity(self) -> None:
+        found = run(lambda d: prov_item(d, PROG, "activities", "bla-023").update(planned_start_day=-5, planned_finish_day=0))
+        self.assertTrue(has(found, "PROV-PROGRAMME", "planned at 0%"))
+
+    def test_references_must_resolve(self) -> None:
+        found = run(lambda d: prov_item(d, PROG, "activities", "bla-001").update(milestone="ms-nope"))
+        self.assertTrue(has(found, "REF", "milestone"))
+
+
+class ApprovedSetTests(unittest.TestCase):
+    def test_a_set_repeats_its_approvals_reference_and_day(self) -> None:
+        found = run(lambda d: prov_item(d, APPSET, "sets", "bset-001").update(authority_reference="999-PRM-0999"))
+        self.assertTrue(has(found, "PROV-APPROVED-SET", "reference"))
+        found = run(lambda d: prov_item(d, APPSET, "sets", "bset-001").update(stamp_day=-500))
+        self.assertTrue(has(found, "PROV-APPROVED-SET", "stamp day"))
+
+    def test_the_reference_is_a_fake_999_number(self) -> None:
+        found = run(lambda d: prov_item(d, APPSET, "sets", "bset-001").update(authority_reference="PRM-0005"))
+        self.assertIn("SCHEMA", rules(found))
+
+    def test_an_item_matches_the_register_drawing(self) -> None:
+        found = run(lambda d: prov_item(d, APPSET, "items", "bsi-002").update(register_document="doc-str-301"))
+        self.assertTrue(has(found, "PROV-APPROVED-SET", "register drawing") or has(found, "PROV-APPROVED-SET", "discipline"))
+        found = run(lambda d: prov_item(d, APPSET, "items", "bsi-001").update(register_document="doc-spec-095100"))
+        self.assertTrue(has(found, "PROV-APPROVED-SET", "register_document"))
+
+    def test_a_shop_drawing_cites_an_item(self) -> None:
+        found = run(lambda d: d[APPSET].update(baseline_links=[]))
+        self.assertIn("SCHEMA", rules(found))  # the schema already requires one link
+        found = run(lambda d: prov_item(d, APPSET, "baseline_links", "sbl-001").update(submittal="sub-006"))
+        self.assertTrue(has(found, "PROV-APPROVED-SET", "shop drawing"))
+
+    def test_only_a_current_item_can_be_cited(self) -> None:
+        found = run(lambda d: prov_item(d, APPSET, "items", "bsi-002").update(status="superseded"))
+        self.assertTrue(has(found, "PROV-APPROVED-SET", "current item"))
+
+    def test_the_consultant_freezes_the_set(self) -> None:
+        found = run(lambda d: prov_item(d, APPSET, "sets", "bset-001").update(frozen_by="u-faris"))
+        self.assertTrue(has(found, "PROV-APPROVED-SET", "consultant freezes"))
+
+    def test_an_unknown_approval_is_refused(self) -> None:
+        found = run(lambda d: prov_item(d, APPSET, "sets", "bset-001").update(approval="apr-999"))
+        self.assertTrue(has(found, "REF", "approval"))
+
+
+class HandoverTests(unittest.TestCase):
+    def test_the_meter_reads_79_50_percent_with_19_blockers(self) -> None:
+        self.assertEqual(7950, DOC[HAND]["expected_meter"]["readiness_bp"])
+        self.assertEqual(19, DOC[HAND]["expected_meter"]["blocking_count"])
+        self.assertEqual(40, len(DOC[HAND]["items"]))
+
+    def test_the_meter_is_recomputed_with_exact_fractions(self) -> None:
+        meter = cds._meter(DOC[HAND], 290)
+        self.assertEqual({"readiness_bp": 7950, "blocking_count": 19, "waived_units": 1, "days_to_handover": 290}, meter)
+
+    def test_an_item_that_changes_state_moves_the_meter(self) -> None:
+        found = run(lambda d: prov_item(d, HAND, "items", "clo-001").update(status="returned"))
+        self.assertTrue(has(found, "PROV-HANDOVER", "readiness_bp"))
+
+    def test_a_meter_of_100_needs_nothing_unmet(self) -> None:
+        handover = copy.deepcopy(DOC[HAND])
+        for item in handover["items"]:
+            item["status"], item["note"] = "accepted", None
+        handover["meter_inputs"]["authority"].update(met=12)
+        handover["meter_inputs"]["quality"].update(hold_points_released=50, critical_snags_accepted=10)
+        meter = cds._meter(handover, 290)
+        self.assertEqual((10000, 0), (meter["readiness_bp"], meter["blocking_count"]))
+        handover["items"][0]["status"] = "in_review"
+        self.assertLess(cds._meter(handover, 290)["readiness_bp"], 10000)  # one unmet unit among many gives at most 9999
+
+    def test_an_unverified_authority_list_adds_a_blocking_unit(self) -> None:
+        handover = copy.deepcopy(DOC[HAND])
+        handover["meter_inputs"]["authority"].update(coverage="partial")
+        self.assertEqual(20, cds._meter(handover, 290)["blocking_count"])
+
+    def test_a_scope_with_no_quality_units_renormalises(self) -> None:
+        handover = copy.deepcopy(DOC[HAND])
+        handover["meter_inputs"]["quality"].update(hold_points_total=0, hold_points_released=0, critical_snags_total=0, critical_snags_accepted=0)
+        # authority 9/12 and package 30/40, weights 3000 and 4000: floor(10000 * (2250 + 3000) / 7000) = 7500
+        self.assertEqual(7500, cds._meter(handover, 290)["readiness_bp"])
+
+    def test_the_weights_sum_to_10000(self) -> None:
+        found = run(lambda d: d[HAND]["settings"]["weights_bp"].update(package=3000))
+        self.assertTrue(has(found, "PROV-HANDOVER", "weights"))
+
+    def test_every_category_and_three_provider_groups_appear(self) -> None:
+        def drop_keys(d: dict) -> None:
+            d[HAND]["items"] = [i for i in d[HAND]["items"] if i["category"] != "keys"]
+        self.assertTrue(has(run(drop_keys), "PROV-HANDOVER", "every category"))
+        found = run(lambda d: [i.update(provider_company="gc-ironbark", via_company=None) for i in d[HAND]["items"] if i["provider_company"] == "dom-quillon-hvac"])
+        self.assertTrue(has(found, "PROV-HANDOVER", "providers"))
+
+    def test_a_subcontractors_item_goes_through_a_main_contractor(self) -> None:
+        found = run(lambda d: prov_item(d, HAND, "items", "clo-027").update(via_company=None))
+        self.assertTrue(has(found, "PROV-HANDOVER", "main contractor"))
+        found = run(lambda d: prov_item(d, HAND, "items", "clo-001").update(via_company="gc-ironbark"))
+        self.assertTrue(has(found, "PROV-HANDOVER", "forwarding"))
+
+    def test_a_waiver_carries_its_reason(self) -> None:
+        found = run(lambda d: prov_item(d, HAND, "items", "clo-014").update(note=None))
+        self.assertTrue(has(found, "PROV-HANDOVER", "waived item"))
+
+    def test_the_certificate_is_issued_by_the_engineer(self) -> None:
+        found = run(lambda d: d[HAND]["toc"].update(issuer_company="pmc-northgate"))
+        self.assertTrue(has(found, "PROV-HANDOVER", "engineer"))
+
+    def test_sectional_handover_is_off(self) -> None:
+        found = run(lambda d: d[HAND]["settings"].update(sectional_handover=True))
+        self.assertTrue(has(found, "PROV-HANDOVER", "sectional"))
+
+    def test_the_countdown_follows_the_project(self) -> None:
+        def move(d: dict) -> None:
+            d["project"]["handover_day"] = 300
+            by_id(d, "milestones", "ms-handover").update(baseline_day=300, forecast_day=300)
+        found = run(move)
+        self.assertTrue(has(found, "PROV-HANDOVER", "days_to_handover"))
+
+
+class DecisionTests(unittest.TestCase):
+    def test_there_is_one_overdue_decision_with_its_blocker_and_one_decided_with_a_sample(self) -> None:
+        overdue = [d for d in DOC[DEC]["decisions"] if d["overdue_since_day"] is not None]
+        self.assertEqual(["dec-001"], [d["id"] for d in overdue])
+        self.assertEqual("blk-006", overdue[0]["blocker"])
+        decided = prov_item(DOC, DEC, "decisions", "dec-002")
+        self.assertEqual("smp-002", decided["options"][0]["approved_sample"])
+
+    def test_a_decision_is_addressed_to_the_owner_side(self) -> None:
+        found = run(lambda d: prov_item(d, DEC, "decisions", "dec-001").update(addressed_company="lead-alder-finch"))
+        self.assertTrue(has(found, "PROV-DECISIONS", "owner side"))
+
+    def test_an_overdue_decision_has_its_blocker(self) -> None:
+        found = run(lambda d: prov_item(d, DEC, "decisions", "dec-001").update(blocker=None))
+        self.assertTrue(has(found, "PROV-DECISIONS", "blocker"))
+        found = run(lambda d: by_id(d, "blockers", "blk-006").update(blocking_company="lead-alder-finch"))
+        self.assertTrue(has(found, "PROV-DECISIONS", "blocker"))
+
+    def test_a_decision_that_is_not_late_has_no_blocker(self) -> None:
+        found = run(lambda d: prov_item(d, DEC, "decisions", "dec-001").update(due_day=10))
+        self.assertTrue(has(found, "PROV-DECISIONS", "overdue"))
+
+    def test_a_decided_decision_selects_an_option_and_records_its_lateness(self) -> None:
+        found = run(lambda d: prov_item(d, DEC, "decisions", "dec-002").update(selected_option=7))
+        self.assertTrue(has(found, "PROV-DECISIONS", "selects one of its options"))
+        found = run(lambda d: prov_item(d, DEC, "decisions", "dec-002").update(decided_late_working_days=3))
+        self.assertTrue(has(found, "PROV-DECISIONS", "lateness"))
+        found = run(lambda d: prov_item(d, DEC, "decisions", "dec-001").update(selected_option=1))
+        self.assertTrue(has(found, "PROV-DECISIONS", "only a decided"))
+
+    def test_the_owner_side_decides(self) -> None:
+        found = run(lambda d: prov_item(d, DEC, "decisions", "dec-002").update(decided_by="u-faris"))
+        self.assertTrue(has(found, "PROV-DECISIONS", "addressed owner-side"))
+
+    def test_an_option_names_an_approved_published_sample(self) -> None:
+        found = run(lambda d: prov_item(d, DEC, "decisions", "dec-002")["options"][0].update(approved_sample="smp-004"))
+        self.assertTrue(has(found, "PROV-DECISIONS", "approved, published sample"))
+        found = run(lambda d: prov_item(d, DEC, "decisions", "dec-002")["options"][0].update(approved_sample="smp-999"))
+        self.assertTrue(has(found, "REF", "approved_sample"))
+
+    def test_a_manual_due_date_needs_a_reason(self) -> None:
+        found = run(lambda d: prov_item(d, DEC, "decisions", "dec-001").update(due_reason_code=None))
+        self.assertTrue(has(found, "PROV-DECISIONS", "reason code"))
+
+    def test_a_decision_carries_no_money(self) -> None:
+        found = run(lambda d: prov_item(d, DEC, "decisions", "dec-001").update(late_effect_text="A delay costs AED 90000."))
+        self.assertTrue(has(found, "PROV-DECISIONS", "no money"))
+
+    def test_a_blocker_waits_on_a_decision_that_exists(self) -> None:
+        found = run(lambda d: by_id(d, "blockers", "blk-006").update(blocking_ref="decisions:dec-999"))
+        self.assertTrue(has(found, "REF", "blocking_ref"))
+
+    def test_the_brief_goes_to_the_owner_side_only(self) -> None:
+        found = run(lambda d: d[DEC]["owner_brief"]["recipients"].append("u-lucia"))
+        self.assertTrue(has(found, "PROV-DECISIONS", "owner side only"))
+
+    def test_the_brief_counts_are_recomputed_from_the_dataset(self) -> None:
+        found = run(lambda d: by_id(d, "blockers", "blk-004").update(status="resolved"))
+        self.assertTrue(has(found, "PROV-DECISIONS", "open_blockers"))
+        found = run(lambda d: by_id(d, "inspections", "wir-205").update(scheduled_day=30))
+        self.assertTrue(has(found, "PROV-DECISIONS", "upcoming_inspections"))
+        found = run(lambda d: prov_item(d, "provisional_variations", "variations", "var-002").update(status="under_assessment", awaiting_owner_since_day=None))
+        self.assertTrue(has(found, "PROV-DECISIONS", "approvals_waiting"))
+        found = run(lambda d: d[DEC]["owner_brief"]["expected_brief"].update(latest_minutes="mtg-013"))
+        self.assertTrue(has(found, "PROV-DECISIONS", "latest_minutes"))
+
+
+class MaterialSampleTests(unittest.TestCase):
+    def test_three_approved_samples_and_one_in_review(self) -> None:
+        statuses = sorted(s["status"] for s in DOC[SMP]["samples"])
+        self.assertEqual(["approved", "approved", "approved", "in_review"], statuses)
+
+    def test_an_approved_sample_shows_both_photo_sets(self) -> None:
+        def drop(d: dict) -> None:
+            s = prov_item(d, SMP, "samples", "smp-001")
+            s["photos"] = [p for p in s["photos"] if p["kind"] != "as_approved"]
+        self.assertTrue(has(run(drop), "PROV-SAMPLES", "photos as submitted and photos as approved"))
+
+    def test_photos_are_placeholders_of_their_own_sample(self) -> None:
+        found = run(lambda d: prov_item(d, SMP, "samples", "smp-001")["photos"][0].update(file_ref="placeholder:smp-002:submitted:1"))
+        self.assertTrue(has(found, "PROV-SAMPLES", "placeholder"))
+        found = run(lambda d: prov_item(d, SMP, "samples", "smp-001")["photos"][0].update(file_ref="https://photos.example.com/tile.jpg"))
+        self.assertIn("SCHEMA", rules(found))
+
+    def test_the_sample_in_review_is_hidden(self) -> None:
+        found = run(lambda d: prov_item(d, SMP, "samples", "smp-004").update(published=True))
+        self.assertTrue(has(found, "PROV-SAMPLES", "in review is not published"))
+
+    def test_an_mep_sample_is_reviewed_by_the_mep_consultant(self) -> None:
+        found = run(lambda d: prov_item(d, SMP, "samples", "smp-002").update(reviewer_company="lead-alder-finch"))
+        self.assertTrue(has(found, "PROV-SAMPLES", "MEP consultant"))
+        found = run(lambda d: prov_item(d, SMP, "samples", "smp-001").update(reviewer_company="mepc-cobalt-grove"))
+        self.assertTrue(has(found, "PROV-SAMPLES", "lead consultant"))
+
+    def test_a_published_condition_exists_for_approval_with_comments(self) -> None:
+        found = run(lambda d: prov_item(d, SMP, "samples", "smp-002").update(conditions_text=None))
+        self.assertTrue(has(found, "PROV-SAMPLES", "published condition"))
+
+    def test_a_sample_is_submitted_by_the_responsible_company(self) -> None:
+        found = run(lambda d: prov_item(d, SMP, "samples", "smp-001").update(submitted_by="u-tomas"))
+        self.assertTrue(has(found, "PROV-SAMPLES", "responsible company"))
+
+    def test_the_client_check_names_what_differs(self) -> None:
+        found = run(lambda d: prov_item(d, SMP, "checks", "mck-001").update(differs_aspects=[]))
+        self.assertTrue(has(found, "PROV-SAMPLES", "mismatch"))
+        found = run(lambda d: prov_item(d, SMP, "checks", "mck-001").update(result="matches"))
+        self.assertTrue(has(found, "PROV-SAMPLES", "mismatch"))
+
+    def test_the_client_walks_the_site(self) -> None:
+        found = run(lambda d: prov_item(d, SMP, "checks", "mck-001").update(checked_by="u-dina"))
+        self.assertTrue(has(found, "PROV-SAMPLES", "client"))
+
+    def test_a_sample_carries_no_price(self) -> None:
+        found = run(lambda d: prov_item(d, SMP, "samples", "smp-002").update(conditions_text="Supply at AED 450 each."))
+        self.assertTrue(has(found, "PROV-SAMPLES", "no money"))
+
+
+class HintSheetTests(unittest.TestCase):
+    def test_three_planted_defects_and_one_clean_sheet(self) -> None:
+        self.assertEqual(3, len(DOC[HINT]["expected_hints"]))
+        self.assertEqual(1, sum(s["planted_defect"] is None for s in DOC[HINT]["sheets"]))
+
+    def test_the_hints_are_recomputed_from_the_sheet(self) -> None:
+        hints = cds._sheet_hints(prov_item(DOC, HINT, "sheets", "ahs-001"))
+        self.assertEqual({("R1-02", "revision_mismatch", "title_block")}, hints)
+        self.assertEqual(set(), cds._sheet_hints(prov_item(DOC, HINT, "sheets", "ahs-004")))
+
+    def test_fixing_a_planted_defect_breaks_the_expected_hint(self) -> None:
+        found = run(lambda d: prov_item(d, HINT, "sheets", "ahs-001").update(title_block_revision="D"))
+        self.assertTrue(has(found, "PROV-HINTS", "planted defect") or has(found, "PROV-HINTS", "expected_hints"))
+
+    def test_a_defect_on_the_clean_sheet_is_refused(self) -> None:
+        found = run(lambda d: prov_item(d, HINT, "sheets", "ahs-004").update(symbols_used=["rebar_t20", "rebar_t12", "stud"]))
+        self.assertTrue(has(found, "PROV-HINTS", "planted"))
+
+    def test_a_missing_hint_is_refused(self) -> None:
+        def drop(d: dict) -> None:
+            d[HINT]["expected_hints"] = d[HINT]["expected_hints"][:2]
+        self.assertTrue(has(run(drop), "PROV-HINTS", "expected_hints"))
+
+    def test_the_demo_runs_class_a_only_and_cites_no_code(self) -> None:
+        found = run(lambda d: d[HINT]["demo"].update(class_b_enabled=True))
+        self.assertTrue(has(found, "PROV-HINTS", "class (a)"))
+        found = run(lambda d: prov_item(d, HINT, "expected_hints", "ah-001").update(message="NFPA 72 requires the revision to match."))
+        self.assertTrue(has(found, "PROV-HINTS", "cites no code"))
+
+    def test_an_expected_hint_comes_from_an_enabled_check(self) -> None:
+        def narrow(d: dict) -> None:
+            d[HINT]["demo"]["checks_enabled"] = [c for c in d[HINT]["demo"]["checks_enabled"] if c != "R1-05"]
+        found = run(narrow)
+        self.assertTrue(has(found, "PROV-HINTS", "class (a) checks 1 to 6 and 8"))
+
+    def test_a_sheet_lists_itself_in_its_index(self) -> None:
+        found = run(lambda d: prov_item(d, HINT, "sheets", "ahs-004").update(sheet_index=["PLT-STR-104"]))
+        self.assertTrue(has(found, "PROV-HINTS", "lists the sheet itself"))
+
+
+class ChatTests(unittest.TestCase):
+    def test_the_demo_has_a_thread_and_a_channel_and_a_demo_only_rule(self) -> None:
+        self.assertEqual("linked", DOC[CHAT]["reach_rule"]["profile"])
+        self.assertTrue(DOC[CHAT]["reach_rule"]["demo_only"])
+        self.assertEqual((1, 1), (len(DOC[CHAT]["threads"]), len(DOC[CHAT]["channels"])))
+
+    def test_a_reach_profile_must_be_marked_demo_only(self) -> None:
+        found = run(lambda d: d[CHAT]["reach_rule"].update(demo_only=False))
+        self.assertTrue(has(found, "PROV-CHAT", "demo_only"))
+        self.assertEqual([], [f for f in run(lambda d: d[CHAT]["reach_rule"].update(demo_only=False, profile="off")) if f.rule == "PROV-CHAT" and "demo_only" in f.message])
+
+    def test_the_links_are_those_of_the_adr(self) -> None:
+        found = run(lambda d: d[CHAT]["reach_rule"].update(links=["same_org", "contract"]))
+        self.assertTrue(has(found, "PROV-CHAT", "ADR-0020 D4"))
+
+    def test_a_subcontractor_reaches_the_client_only_by_the_contractors_flag(self) -> None:
+        found = run(lambda d: d[CHAT]["reach_rule"].update(sub_may_message_client=True))
+        self.assertTrue(has(found, "PROV-CHAT", "main contractor allows"))
+        def add_sub(d: dict) -> None:
+            channel = prov_item(d, CHAT, "channels", "chn-001")
+            channel["members"].append("u-lucia")
+            channel["membership_rule"]["party_types"].append("nominated_subcontractor")
+        self.assertTrue(has(run(add_sub), "PROV-CHAT", "subcontractor shares no channel"))
+
+    def test_an_author_can_see_the_record(self) -> None:
+        found = run(lambda d: prov_item(d, CHAT, "threads", "thr-001")["messages"][0].update(author="u-dario"))
+        self.assertTrue(has(found, "PROV-CHAT", "can see the record"))
+
+    def test_an_author_is_a_member_of_the_channel(self) -> None:
+        found = run(lambda d: prov_item(d, CHAT, "channels", "chn-001")["messages"][0].update(author="u-sami"))
+        self.assertTrue(has(found, "PROV-CHAT", "member of the channel"))
+
+    def test_a_member_satisfies_the_membership_rule(self) -> None:
+        found = run(lambda d: prov_item(d, CHAT, "channels", "chn-001")["members"].append("u-anouk"))
+        self.assertTrue(has(found, "PROV-CHAT", "membership rule"))
+
+    def test_a_record_party_type_is_never_a_member_rule(self) -> None:
+        found = run(lambda d: prov_item(d, CHAT, "channels", "chn-001")["membership_rule"]["party_types"].append("authority"))
+        self.assertTrue(has(found, "PROV-CHAT", "platform-user"))
+
+    def test_a_message_carries_no_money(self) -> None:
+        found = run(lambda d: prov_item(d, CHAT, "threads", "thr-001")["messages"][0].update(body="The change is AED 12000."))
+        self.assertTrue(has(found, "PROV-CHAT", "no money"))
+
+    def test_messages_run_oldest_first(self) -> None:
+        found = run(lambda d: prov_item(d, CHAT, "threads", "thr-001")["messages"][0].update(sent_day=-1))
+        self.assertTrue(has(found, "PROV-CHAT", "oldest first"))
+
+    def test_a_thread_is_on_a_supported_record(self) -> None:
+        found = run(lambda d: prov_item(d, CHAT, "threads", "thr-001").update(record="documents:doc-arc-ga-101"))
+        self.assertTrue(has(found, "PROV-CHAT", "submittal or an RFI"))
+
+
+class QualityTests(unittest.TestCase):
+    def test_one_open_ncr_against_the_cctv_subcontractor_raised_by_the_qa_engineer(self) -> None:
+        ncr = DOC[QUAL]["ncrs"][0]
+        self.assertEqual(("nsc-sentinel-vision", "u-dina", "not_assessed"), (ncr["responsible_company"], ncr["raised_by"], ncr["cost_state"]))
+
+    def test_the_ncr_stays_open_and_owned_by_dina(self) -> None:
+        found = run(lambda d: prov_item(d, QUAL, "ncrs", "ncr-001").update(raised_by="u-faris"))
+        self.assertTrue(has(found, "PROV-QUALITY", "u-dina"))
+        found = run(lambda d: prov_item(d, QUAL, "ncrs", "ncr-001").update(status="closed", closed_day=-1))
+        self.assertTrue(has(found, "PROV-QUALITY", "open NCR"))
+
+    def test_the_ncr_is_on_a_subcontractors_work(self) -> None:
+        found = run(lambda d: prov_item(d, QUAL, "ncrs", "ncr-001").update(responsible_company="mep-palmcool"))
+        self.assertTrue(has(found, "PROV-QUALITY", "subcontractor"))
+
+    def test_the_contract_is_the_responsible_subcontractors(self) -> None:
+        found = run(lambda d: prov_item(d, QUAL, "ncrs", "ncr-001").update(contract="con-meadowlark"))
+        self.assertTrue(has(found, "PROV-QUALITY", "subcontract"))
+
+    def test_the_cost_state_waits_for_the_cost_slice(self) -> None:
+        found = run(lambda d: prov_item(d, QUAL, "ncrs", "ncr-001").update(cost_state="pending_decision"))
+        self.assertTrue(has(found, "PROV-QUALITY", "not_assessed"))
+
+    def test_the_ncr_carries_no_cost_text(self) -> None:
+        found = run(lambda d: prov_item(d, QUAL, "ncrs", "ncr-001").update(description="Rework will be a back-charge of AED 8000."))
+        self.assertTrue(has(found, "PROV-QUALITY", "price"))
+
+    def test_a_delaying_ncr_names_the_package_it_delays(self) -> None:
+        found = run(lambda d: prov_item(d, QUAL, "ncrs", "ncr-001").update(affected_work_package=None))
+        self.assertTrue(has(found, "PROV-QUALITY", "delay estimate"))
+
+
+class AttendanceTests(unittest.TestCase):
+    def test_three_devices_and_eight_steps(self) -> None:
+        self.assertEqual(3, len(DOC[ATT]["devices"]))
+        self.assertEqual(8, len(DOC[ATT]["scenario"]["steps"]))
+        self.assertEqual(20260801, DOC[ATT]["random_seed"])
+
+    def test_headcounts_come_from_the_40_workers(self) -> None:
+        self.assertEqual([("gc-ironbark", 10), ("mep-palmcool", 6), (None, 24)], [(r["company"], r["deployed"]) for r in DOC[ATT]["expected_headcounts"]])
+        found = run(lambda d: d[ATT]["expected_headcounts"][0].update(deployed=11))
+        self.assertTrue(has(found, "PROV-ATTENDANCE", "expected_headcounts"))
+        found = run(lambda d: d["provisional_organisation"]["workers"][-1].update(company="gc-ironbark"))
+        self.assertTrue(has(found, "PROV-ATTENDANCE", "expected_headcounts"))
+
+    def test_the_steps_run_in_the_order_of_the_design(self) -> None:
+        def swap(d: dict) -> None:
+            steps = d[ATT]["scenario"]["steps"]
+            steps[0]["kind"], steps[1]["kind"] = steps[1]["kind"], steps[0]["kind"]
+        self.assertTrue(has(run(swap), "PROV-ATTENDANCE", "order of design"))
+
+    def test_the_flags_are_those_of_the_design(self) -> None:
+        found = run(lambda d: d[ATT]["scenario"]["steps"][3].update(flag="OTHER_FLAG"))
+        self.assertTrue(has(found, "PROV-ATTENDANCE", "CLOCK_SKEW"))
+
+    def test_the_skewed_kiosk_queues_one_event_per_review_worker(self) -> None:
+        found = run(lambda d: d[ATT]["scenario"]["steps"][3].update(count=5))
+        self.assertTrue(has(found, "PROV-ATTENDANCE", "one event per review-queue worker"))
+
+    def test_the_device_behaviours_match_the_steps(self) -> None:
+        found = run(lambda d: d[ATT]["devices"][0].update(behaviour="clock_skew"))
+        self.assertTrue(has(found, "PROV-ATTENDANCE", "behaves"))
+
+    def test_only_the_csv_terminal_is_not_simulated(self) -> None:
+        found = run(lambda d: d[ATT]["devices"][2].update(simulated=True))
+        self.assertTrue(has(found, "PROV-ATTENDANCE", "simulated"))
+
+    def test_the_headcount_step_is_watched_by_the_client_and_the_foreman_sees_own_workers(self) -> None:
+        found = run(lambda d: d[ATT]["scenario"]["steps"][4].update(observer="u-faris"))
+        self.assertTrue(has(found, "PROV-ATTENDANCE", "developer persona"))
+        found = run(lambda d: d[ATT]["scenario"]["steps"][5].update(observer="u-zaid"))
+        self.assertTrue(has(found, "PROV-ATTENDANCE", "has workers to see"))
+
+    def test_no_biometric_field_exists(self) -> None:
+        doc = copy.deepcopy(DOC)
+        doc[ATT]["devices"][0]["face_template"] = "x"
+        self.assertTrue(has(cds.check_prov_attendance(doc), "PROV-ATTENDANCE", "biometric"))
+
+    def test_the_demo_banner_stays(self) -> None:
+        found = run(lambda d: d[ATT].update(banner_stays=False))
+        self.assertTrue(has(found, "PROV-ATTENDANCE", "banner"))
+
+    def test_the_scenario_references_resolve(self) -> None:
+        found = run(lambda d: d[ATT]["scenario"].update(velocity_worker="wrk-999"))
+        self.assertTrue(has(found, "REF", "velocity_worker"))
+        found = run(lambda d: d[ATT]["scenario"]["steps"][2].update(device="att-dvc-009"))
+        self.assertTrue(has(found, "REF", "device"))
+
+
 if __name__ == "__main__":
     unittest.main()
