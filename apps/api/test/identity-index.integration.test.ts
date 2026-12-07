@@ -5,7 +5,6 @@ import type { Database } from '../src/platform/database/database.js';
 import {
   findRlsViolations,
   RLS_ALLOWLIST,
-  RLS_TENANT_COLUMNS,
   REVIEWED_RLS_OPTIONS,
 } from './support/rls-fitness.js';
 import {
@@ -240,7 +239,10 @@ describe('invitation acceptance and user removal keep the index in step', () => 
 
 describe('RLS fitness allow-list', () => {
   it('flags the global table without the allow-list entry', async () => {
-    const violations = await findRlsViolations(adminPool, { tenantColumns: RLS_TENANT_COLUMNS });
+    const violations = await findRlsViolations(adminPool, {
+      ...REVIEWED_RLS_OPTIONS,
+      allowlist: {},
+    });
 
     expect(violations.map((violation) => violation.table)).toEqual(['public.identity_tenant']);
   });

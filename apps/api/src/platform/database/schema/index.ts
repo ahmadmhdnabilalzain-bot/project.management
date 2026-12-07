@@ -9,3 +9,5 @@ export { participants } from './participants.js';
 export { projectMembers, projectMemberRoles } from './project-members.js';
 export { users } from './users.js';
 export { userInvitations } from './user-invitations.js';
+export { inboxEvent } from '../../events/inbox.schema.js';
+export { outboxEvent } from '../../events/outbox.schema.js';
