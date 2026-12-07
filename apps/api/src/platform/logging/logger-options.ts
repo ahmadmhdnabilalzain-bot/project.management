@@ -26,7 +26,7 @@ export const LOG_REDACTED_PATHS = [
 /** The `stream` value that marks a security-event line (see `security-event.ts`). */
 export const SECURITY_STREAM = 'security';
 
-const PROBE_PATHS = new Set(['/health', '/ready']);
+const PROBE_PATHS = new Set(['/api/health', '/api/ready']);
 
 /**
  * Structured JSON logging (Standards §5): one object per line with an ISO-8601
