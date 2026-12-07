@@ -3,10 +3,12 @@ import { APP_FILTER } from '@nestjs/core';
 import { type AppConfig, ConfigModule } from './config/index.js';
 import { MODULES } from './modules/registry.js';
 import { AuthzModule } from './platform/authz/authz.module.js';
+import { CalendarModule } from './platform/calendar/calendar.module.js';
 import { AuditModule } from './platform/audit/audit.module.js';
 import { DatabaseModule } from './platform/database/database.module.js';
 import { ProblemDetailsFilter } from './platform/http/problem-details.filter.js';
 import { LoggingModule } from './platform/logging/logging.module.js';
+import { MoneyGuardModule } from './platform/money-guard/money-guard.module.js';
 import { NumberingModule } from './platform/numbering/numbering.module.js';
 
 /**
@@ -24,6 +26,8 @@ export class AppModule {
         DatabaseModule,
         AuditModule,
         NumberingModule,
+        MoneyGuardModule,
+        CalendarModule,
         AuthzModule,
         ...MODULES,
       ],

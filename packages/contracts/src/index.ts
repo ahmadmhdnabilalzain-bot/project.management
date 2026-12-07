@@ -1,5 +1,6 @@
 // Shared building blocks, in alphabetical order.
 export * from './health.js';
+export * from './money-guard/index.js';
 export * from './openapi-document.js';
 export * from './openapi.js';
 export * from './problem.js';
