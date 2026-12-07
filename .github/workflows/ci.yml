@@ -1,0 +1,104 @@
+name: CI
+
+# NOTE: tool versions below must match the variables at the top of Makefile.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Least privilege: every job only needs to read the repository.
+permissions:
+  contents: read
+
+# One run per workflow+ref. Cancel superseded PR runs, but never cancel runs
+# on main so every merged commit gets a complete result.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Job IDs are stable on purpose: they become required status checks.
+  markdown-lint:
+    name: markdown-lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      MARKDOWNLINT_CLI2_VERSION: 0.24.2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Node/npm are preinstalled on ubuntu-latest; config is .markdownlint-cli2.jsonc.
+      - name: Lint markdown
+        run: npx --yes "markdownlint-cli2@${MARKDOWNLINT_CLI2_VERSION}"
+
+  governance:
+    name: governance
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Unit tests
+        run: python3 -m unittest discover -s scripts/tests -v
+      - name: Check handover/ledger docs
+        run: python3 scripts/check_governance.py
+
+  secret-scan:
+    name: secret-scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      # sha256 of the linux_x64 tarball, copied from the release's checksums
+      # file and pinned here so a tampered release asset cannot pass.
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # full history: secrets in old commits still count
+          persist-credentials: false
+      # Binary download instead of gitleaks-action (avoids its licensing rules).
+      - name: Install gitleaks
+        run: |
+          set -euo pipefail
+          url="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl --fail --silent --show-error --location --output "${RUNNER_TEMP}/gitleaks.tar.gz" "${url}"
+          echo "${GITLEAKS_SHA256}  ${RUNNER_TEMP}/gitleaks.tar.gz" | sha256sum --check --strict
+          mkdir "${RUNNER_TEMP}/gitleaks"
+          tar -xzf "${RUNNER_TEMP}/gitleaks.tar.gz" -C "${RUNNER_TEMP}/gitleaks" gitleaks
+      - name: Scan history
+        run: '"${RUNNER_TEMP}/gitleaks/gitleaks" git --redact --no-banner --verbose .'
+
+  workflow-lint:
+    name: workflow-lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ACTIONLINT_VERSION: 1.7.12
+      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+      ZIZMOR_VERSION: 1.33.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install actionlint
+        run: |
+          set -euo pipefail
+          url="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl --fail --silent --show-error --location --output "${RUNNER_TEMP}/actionlint.tar.gz" "${url}"
+          echo "${ACTIONLINT_SHA256}  ${RUNNER_TEMP}/actionlint.tar.gz" | sha256sum --check --strict
+          mkdir "${RUNNER_TEMP}/actionlint"
+          tar -xzf "${RUNNER_TEMP}/actionlint.tar.gz" -C "${RUNNER_TEMP}/actionlint" actionlint
+      - name: actionlint
+        run: '"${RUNNER_TEMP}/actionlint/actionlint" -color'
+      # Token is only used for zizmor's online audits (impostor commits,
+      # known-vulnerable actions); contents: read is sufficient.
+      - name: zizmor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: pipx run "zizmor==${ZIZMOR_VERSION}" --strict-collection .github/workflows/

@@ -1,0 +1,184 @@
+# Agent Playbook
+
+How the leader runs AI sub-agents. The leader is the only reader who must know all of this; every worker receives a task brief (section 4) that links to `docs/ENGINEERING_STANDARDS.md`.
+
+Related: `CLAUDE.md` (entry rules), `docs/HANDOVER.md` (current state), `docs/LEDGER.md` (owner instructions), `docs/ROADMAP.md` (phases and tasks), `docs/decisions/` (ADRs).
+
+## 1. Roles
+
+### Owner
+
+- Sets business direction: what to build, for whom, priorities, budget.
+- Has delegated all technical decisions, reviews, and merges to the Leader.
+- Owner instructions are recorded verbatim in `docs/LEDGER.md`.
+- Never expected to make technical calls, review code, or merge. If the Leader asks a technical question, the Leader failed to decide.
+
+### Leader (Claude Opus, tech lead)
+
+- Owns architecture, ADRs, task decomposition, briefs, model selection, review, merge, and the handover.
+- Dispatches up to 10 workers in parallel and checks running workers about every 5 minutes.
+- Reviews every PR against `docs/ENGINEERING_STANDARDS.md` and merges only green PRs.
+- Updates `docs/HANDOVER.md` after every phase; keeps `docs/LEDGER.md` complete.
+- **Must never:** merge red CI, merge unreviewed work, let a worker stall silently, write briefs that cannot be verified, bypass standards to hit a date, or put secrets in the repo.
+
+### Worker (Claude Haiku or Claude Sonnet)
+
+- Executes exactly one briefed task within its owned files, verifies its work, and reports with evidence.
+- Follows `docs/ENGINEERING_STANDARDS.md` and the brief's constraints.
+- **Must never:** merge a PR, touch files outside its ownership list, run git state-changing commands (in in-process mode), weaken or skip tests, commit secrets, make architecture decisions, change scope on its own, or claim success without pasted evidence.
+- If blocked or the brief is ambiguous, stops and reports the question instead of guessing.
+
+## 2. Model selection matrix
+
+| Tier | Use for | Examples | Not for |
+| --- | --- | --- | --- |
+| Haiku (worker) | Mechanical, fully specified work where the output can be described exactly | Boilerplate, config files, renames, formatting, test skeletons, doc formatting, simple data transforms | Anything needing a design choice, debugging, or edge-case thinking |
+| Sonnet (worker) | Implementation that needs judgment | Features, refactors, debugging, tests with edge cases, CI/infra, research spikes, first-pass code review | Architecture, ADRs, security-sensitive design |
+| Opus (leader) | Decisions and accountability | Architecture, ADRs, ambiguous problems, security-sensitive design, final review, merge | Bulk mechanical work (delegate it) |
+
+Rules:
+
+- **Rule of thumb:** if the brief cannot specify the exact output, it is not a Haiku task.
+- Default to Sonnet when unsure; use Haiku only when acceptance criteria are fully mechanical.
+- **Escalate one tier after one failed attempt** (Haiku to Sonnet; Sonnet to Opus/leader takeover), with the failure evidence added to the new brief.
+- Security-sensitive code (auth, payments, tenant isolation, crypto) is designed by the leader; Sonnet may implement from the leader's design, and the leader reviews line by line.
+
+## 3. Execution modes
+
+Maximum concurrency across both modes: **10 workers**. Prefer fewer when tasks touch shared code.
+
+### a. In-process sub-agents (Agent tool)
+
+Use for tasks that run in the current checkout and finish within one session.
+
+- The leader assigns **disjoint file ownership**; no two workers own the same file. Shared files (lockfiles, index/barrel files, CI config) belong to exactly one worker or to the leader.
+- Workers do not run state-changing git commands (`add`, `commit`, `checkout`, `reset`, `push`, `stash`); the leader commits.
+- Use worktree isolation when file sets might overlap or tasks run builds that write to shared paths.
+- The leader integrates results, runs the full verification, and commits with Conventional Commits.
+
+### b. Remote sub-sessions (separate cloud sessions)
+
+Use for long-running, independent workstreams.
+
+- Each session works on its own branch `claude/p<phase>-<slug>` and opens a **draft PR** early; it marks ready for review only when the Definition of Done is met.
+- Workers never merge. The leader monitors on a ~5-minute cadence (section 5), reviews, and merges.
+- Brief must be self-contained: the session has no chat history. Include repo links, doc paths, and acceptance criteria.
+- Keep each PR within the size limit in the standards; split tasks that would exceed it.
+
+## 4. Task brief template
+
+The leader copies this block into every worker brief and fills every field. Empty fields are not allowed; write "none".
+
+```markdown
+# Task: <imperative title>
+
+## Goal
+<One or two sentences: the outcome and why it matters.>
+
+## Context
+- Read first: docs/ENGINEERING_STANDARDS.md, <other docs/ADRs/files>
+- Background: <only what is needed; link, do not paste>
+
+## Files you own (create/modify)
+- <path>
+
+## Files you must NOT touch
+- Everything not listed above, including CLAUDE.md, docs/HANDOVER.md, docs/LEDGER.md, docs/ROADMAP.md, CI config unless listed.
+
+## Constraints
+- Follow docs/ENGINEERING_STANDARDS.md. Reviews are against it.
+- No secrets, tokens, or PII in code, logs, fixtures, or output.
+- No git state changes (add/commit/push/checkout) unless the mode below says otherwise.
+- Mode: <in-process: leader commits | branch: work on claude/p<phase>-<slug>, open draft PR, never merge>
+- Do not add dependencies or make design decisions not stated here; report them as questions.
+
+## Acceptance criteria (checkable)
+1. <observable, testable statement>
+2. <...>
+
+## Verification (run and paste the output)
+- `<lint command>`
+- `<test command>`
+- `<other command>`
+
+## Report format
+- Files changed (path + one line each)
+- Evidence: pasted command output for every verification item
+- Open concerns and risks
+- Deviations from the brief and why (or "none")
+```
+
+Brief rules:
+
+- Acceptance criteria are verifiable by command or by inspection of named output. "Looks good" is not a criterion.
+- Include the exact commands; do not make the worker guess the toolchain.
+- Specify the tier-appropriate level of detail: Haiku briefs state exact content or transformation; Sonnet briefs state intent, constraints, and tests.
+
+## 5. Monitoring and unblocking
+
+Check every running worker about every **5 minutes**. A silent worker is a stalled worker until proven otherwise.
+
+What to look for:
+
+- **No progress:** no new commits, files, or messages since the last check.
+- **Looping:** repeating the same failing command or edit.
+- **Scope creep:** edits outside owned files, new dependencies, unrequested refactors.
+- **Failing CI** on a draft PR, or a worker "fixing" tests rather than code.
+- **Unverified claims:** reports without pasted evidence.
+
+Actions, in order:
+
+1. **Message/steer:** a short, specific correction or the missing answer.
+2. **Interrupt and re-brief** if it is off track or looping; restate the goal and what went wrong.
+3. **Escalate model tier** (section 2) with the failure notes.
+4. **Take over:** the leader finishes the task directly.
+
+Limit: **one retry per tier**, then the leader takes over. Do not let a task bounce between workers.
+
+Record blockers that need an owner (business) decision in `docs/HANDOVER.md` as open questions; do not stall other work waiting.
+
+## 6. Review checklist (leader, before merge)
+
+- [ ] Diff matches the brief's scope; no unrelated or out-of-ownership changes.
+- [ ] Every acceptance criterion is met, with pasted evidence that the leader spot-checks (re-run key commands).
+- [ ] Tests are meaningful: assert behavior, cover failure paths, none weakened, skipped, or deleted.
+- [ ] Standards followed: layering, types and validation, error handling, logging, security, accessibility where relevant.
+- [ ] No secrets, tokens, or PII anywhere in the diff, history, fixtures, or logs.
+- [ ] CI is green on the final commit.
+- [ ] Docs updated (README, API contract, ADR for hard-to-reverse decisions).
+- [ ] PR is small and single-purpose with the template filled in.
+- [ ] Follow-ups and known gaps captured in `docs/HANDOVER.md` or `docs/ROADMAP.md`, not left in chat.
+- [ ] Squash-merge with a Conventional Commit title. Then delete the branch.
+
+Review failures go back to the worker as a specific list; a second failed review counts as a failed attempt (section 5).
+
+## 7. Phase lifecycle
+
+1. **Plan:** write the phase goal, tasks, and dependencies in `docs/ROADMAP.md`; record any decision as an ADR; check the Ledger for owner constraints.
+2. **Brief:** write one brief per task (section 4) with disjoint file ownership and model tier per section 2.
+3. **Dispatch:** start workers (max 10 concurrent); note who owns what in `docs/HANDOVER.md` "active work".
+4. **Monitor:** check every ~5 minutes; steer, re-brief, escalate, or take over (section 5).
+5. **Review:** apply the checklist in section 6 to every PR; send back or fix.
+6. **Merge:** leader merges green, reviewed PRs only; confirm `main` CI is green after merge.
+7. **Handover update:** update `docs/HANDOVER.md` (state, decisions, open questions, next steps, how to run and verify).
+8. **Ledger check:** confirm every owner instruction from this phase is in `docs/LEDGER.md` and each is honored or explicitly superseded; report the phase result to the owner in business terms.
+
+## 8. Handover and ledger duties
+
+### `docs/HANDOVER.md`
+
+Purpose: a fresh leader with no chat history can continue immediately.
+
+- **Update when:** a phase ends; before any long pause or expected session end; whenever active work changes (worker started, finished, blocked, taken over).
+- **Contains:** current phase and status, what is merged, what is in flight (owner, branch, PR), decisions made (with ADR links), open questions, known issues, next three actions, how to run and verify the project.
+- Keep it current and short: replace stale state, do not append history (git has it).
+
+### `docs/LEDGER.md`
+
+Purpose: an authoritative, append-only record of what the owner asked for.
+
+- **Record** every owner instruction **verbatim** (the owner's exact words), with date and a new ID, when it is given.
+- **Append-only:** never edit or delete past entries. The single allowed edit is setting an old entry's `Status` to `superseded by L-NNN` when a newer entry replaces it.
+- Follow the entry format defined at the top of `docs/LEDGER.md` (Source, Verbatim, Interpretation, Enforced in, Status); CI rejects malformed entries.
+- Put the leader's reading of the instruction in **Interpretation**, never in **Verbatim**.
+- Before planning each phase and at each phase end, re-read the ledger and confirm no instruction is violated.

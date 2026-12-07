@@ -1,0 +1,43 @@
+# Tool versions: single source for local use. .github/workflows/ci.yml MUST
+# use the same versions (and checksums for the downloaded binaries).
+MARKDOWNLINT_CLI2_VERSION := 0.24.2
+ACTIONLINT_VERSION        := 1.7.12
+ZIZMOR_VERSION            := 1.33.1
+GITLEAKS_VERSION          := 8.30.1
+
+.DEFAULT_GOAL := help
+.PHONY: help lint-md governance lint-workflows secret-scan check
+
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
+
+lint-md: ## Lint markdown with markdownlint-cli2
+	npx --yes markdownlint-cli2@$(MARKDOWNLINT_CLI2_VERSION)
+
+governance: ## Run governance unit tests and the docs checker
+	python3 -m unittest discover -s scripts/tests -v
+	python3 scripts/check_governance.py
+
+lint-workflows: ## Lint workflows with actionlint and zizmor (skipped if not installed)
+	@if command -v actionlint >/dev/null 2>&1; then \
+		echo "actionlint (CI pins $(ACTIONLINT_VERSION); local: $$(actionlint -version | head -1))"; \
+		actionlint || exit 1; \
+	else \
+		echo "SKIP actionlint: not installed (need $(ACTIONLINT_VERSION); https://github.com/rhysd/actionlint)"; \
+	fi
+	@if command -v zizmor >/dev/null 2>&1; then \
+		echo "zizmor (CI pins $(ZIZMOR_VERSION); local: $$(zizmor --version))"; \
+		zizmor --strict-collection .github/workflows/ || exit 1; \
+	else \
+		echo "SKIP zizmor: not installed (need $(ZIZMOR_VERSION); e.g. 'pipx install zizmor==$(ZIZMOR_VERSION)')"; \
+	fi
+
+secret-scan: ## Scan git history for secrets with gitleaks (skipped if not installed)
+	@if command -v gitleaks >/dev/null 2>&1; then \
+		echo "gitleaks (CI pins $(GITLEAKS_VERSION); local: $$(gitleaks version))"; \
+		gitleaks git --redact --no-banner . || exit 1; \
+	else \
+		echo "SKIP gitleaks: not installed (need $(GITLEAKS_VERSION); https://github.com/gitleaks/gitleaks/releases)"; \
+	fi
+
+check: lint-md governance lint-workflows secret-scan ## Run every check
