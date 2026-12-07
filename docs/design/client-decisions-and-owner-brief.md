@@ -107,13 +107,13 @@ The rules that keep the line sharp:
 | `client_decision_updates` | GRT child, append-only | Same, plus a trigger that refuses `UPDATE`, `DELETE` and `TRUNCATE` for every role | The history: submissions, re-dates, returns, decisions, overdue marks |
 | `client_decision_settings` | **TEN** (project scoped) | Tenant and project equal the session variables. Written by a tenant or project administrator, read by the policy service and the module | Per-project defaults (section 2.5) |
 
-**Role binding.** The permissive project policy and the restrictive class policies are explicitly `TO pm_app`, and the participant comes from `app.participant_id`. The only other role with a policy is `pm_decisions_job` (section 4.1a), with its own tenant-and-project-only policy.
+**Role binding.** The permissive project policy and the restrictive class policies are explicitly `TO pm_app`, and the participant comes from `app.participant_id`. The only other role with a policy is `pm_decisions_job` (section 4.1a), with named tenant-and-project-only policies on `client_decisions` (SELECT and UPDATE) and on `client_decision_updates` (INSERT).
 
 There is **no WSH table and no CON table in this design**, so no policy has an `OR` and no WSH row refers to a GRT row. The only foreign keys are GRT to GRT inside this family and composite keys to platform tables (organisations, participants, WBS and LBS nodes). Every id that points to another module's record (RFI, submittal, minutes item, variation, deviation, blocker, sample) is a plain `uuid`, validated through the owner's port at write time (the pattern of the variations design for `instruction_id`).
 
 **Readers that need two classes.** The assistant, search hydration and the dashboards read through the owning module's port, never through a join across classes. A `security_invoker` `UNION ALL` view is needed only where two tables of one family exist, and none does here.
 
-**Fitness tests** (registered in the Amendment 4 fitness registry): (1) every table above is registered with its class; (2) no table in the family has a column that matches `*_minor`, `currency` or `*_amount`; (3) no column of this family stores the id of a CON record, and the `linked_kind` allow-list (section 2.6) contains no type that the registry classes as CON; (4) every policy has `FORCE ROW LEVEL SECURITY` and no `OR`; (5) the role `pm_decisions_job`, its policy and its column grant are registered, and the registry test fails if the grant is widened beyond the derived columns; (6) `client_decision_updates` refuses `UPDATE`, `DELETE` and `TRUNCATE` for `pm_app`, `pm_migrator` and a superuser in replica mode.
+**Fitness tests** (registered in the Amendment 4 fitness registry): (1) every table above is registered with its class; (2) no table in the family has a column that matches `*_minor`, `currency` or `*_amount`; (3) no column of this family stores the id of a CON record, and the `linked_kind` allow-list (section 2.6) contains no type that the registry classes as CON; (4) every policy has `FORCE ROW LEVEL SECURITY` and no `OR`; (5) the role `pm_decisions_job`, its three named policies (by name and command), its column grant and its `INSERT` grant are registered, the registry test fails if the grant is widened beyond the derived columns, and a test asserts the role has **no `INSERT` and no `DELETE` on `client_decisions`**; (6) `client_decision_updates` refuses `UPDATE`, `DELETE` and `TRUNCATE` for `pm_app`, `pm_migrator` and a superuser in replica mode.
 
 ### 2.3 `client_decisions`
 
@@ -352,17 +352,24 @@ The engine step breach is the **single source of overdue**. When the `decide` st
 
 The breach consumer and the re-derivation consumer (section 2.4) run in `withTenant` with **no party binding**. Under the grant-only policy they would see zero rows, update nothing and fail silently. Both therefore `SET LOCAL ROLE pm_decisions_job` inside their transaction:
 
-- `pm_decisions_job` is `NOLOGIN` and `NOBYPASSRLS`. It has a policy `FOR SELECT, UPDATE TO pm_decisions_job` on `client_decisions` with **only the tenant and project predicates** from the `app.tenant_id` and `app.project_id` settings, and no grant or participant predicate.
-- Its privileges are `SELECT` on `client_decisions` and `UPDATE` limited by a **column grant** to the derived columns: `overdue_since`, `due_on`, `due_basis`, `baseline_id`, `activity_planned_start`, `blocker_id` and `row_version`. It can write no title, option, status, selection or grant, and it has no privilege on any other table of the family except `INSERT` on `client_decision_updates` (the append-only history).
-- `Blockers.raise` is called with the decision's stored `raised_by_org_id` and `raised_by_participant_id` as the **attributed actor** (request BL-CD2, section 12). The role itself never reaches the blocker tables.
-- The role, the policy and the column grant are **registered in the fitness registry** (section 2.2).
+- `pm_decisions_job` is `NOLOGIN` and `NOBYPASSRLS`. PostgreSQL takes one command per policy, so there is **one named policy per command**, each `TO pm_decisions_job` and each with **only the tenant and project predicates** from the `app.tenant_id` and `app.project_id` settings (P), and no grant or participant predicate:
+  - `decisions_job_select` on `client_decisions`: `FOR SELECT USING (P)`;
+  - `decisions_job_update` on `client_decisions`: `FOR UPDATE USING (P) WITH CHECK (P)`;
+  - `decision_updates_job_insert` on `client_decision_updates`: `FOR INSERT WITH CHECK (P)`. The history table needs its own INSERT policy, because it has `FORCE ROW LEVEL SECURITY` and the append would otherwise fail.
+- Its privileges are `SELECT` on `client_decisions`, `UPDATE` limited by a **column grant** to the derived columns (`overdue_since`, `due_on`, `due_basis`, `baseline_id`, `activity_planned_start`, `blocker_id`, `row_version`) and `INSERT` on `client_decision_updates`. It has **no `INSERT` and no `DELETE` on `client_decisions`**, and no privilege on any other table of the family. It can write no title, option, status, selection or grant.
+- **`pm_app` never writes `blocker_id`.** Only this role writes it, in step (c) below.
+- `Blockers.raise` cannot run under this role (it has no privilege on the blocker tables). The consumer therefore leaves the role for that one call, in a fixed order inside **one transaction**:
+  1. under `SET LOCAL ROLE pm_decisions_job`, update the decision (`overdue_since`) and append the history row;
+  2. `RESET ROLE`, then call `Blockers.raise` as the request context's `pm_app` with the decision's stored `raised_by_org_id` and `raised_by_participant_id` as the **attributed actor** (request BL-CD2, section 12);
+  3. `SET LOCAL ROLE pm_decisions_job` again and write `blocker_id` and the `blocker_raised` history row.
+- The role, its three policies (registered **by name and command**), its column grant and its `INSERT` grant are **registered in the fitness registry** (section 2.2).
 
 ### 4.2 Raising the blocker
 
 On a breach of a `02.client_decision` instance the consumer, in one transaction:
 
-1. sets `overdue_since = now()` on the decision and appends an `overdue` update;
-2. calls `Blockers.raise(tx, input)` with:
+1. under `pm_decisions_job`, sets `overdue_since = now()` on the decision and appends an `overdue` update;
+2. after `RESET ROLE` (section 4.1a), calls `Blockers.raise(tx, input)` as `pm_app` with the stored requester as attributed actor and:
 
    | Blocker input | Value |
    | --- | --- |
@@ -378,7 +385,7 @@ On a breach of a `02.client_decision` instance the consumer, in one transaction:
    | `hasCost` | `has_cost_if_late` |
    | `source` | `{ kind: 'client_decision', refType: 'client_decision', refId: decisionId }` |
 
-3. stores the returned `blocker_id` on the decision and publishes `client_decision.overdue.v1`.
+3. back under `pm_decisions_job`, stores the returned `blocker_id` on the decision and publishes `client_decision.overdue.v1`.
 
 **The cause class is `owner`.** The blocker design takes the cause class from the **blocking participant's party type** (PR #84 section 2.2a), and the blocking organisation of a decision is always owner-side (section 2.3), which that table maps to `owner`. This design sets no cause class itself, and a test proves the result (section 9.2, T-CD-BL1). A blocker against a PMC is also `owner`, which is the owner's own record of who held the work.
 
@@ -635,7 +642,7 @@ The permission strings follow spec 01 and use **standard actions only**. New res
 | T-CD-ISO4 | Seed a main-contract variation (WSH row, CON row with a sentinel amount) and a **subcontract variation** with a different sentinel. Render the brief for the developer, the PMC and (as a hostile fixture) the lead consultant. Assert both sentinels, any figure derived from them and the subcontract's existence are absent from the PDF text, the notification, the email and the Reports list |
 | T-CD-ISO5 | Hostile fixture for the brief: a recipient who lacks access (not owner-side, or who left the project between create and run) gets **no Reports entry, no notification, no count increment, no digest line and no email** on every path, and a `skipped_no_access` row exists. Adding a contractor as recipient is `422 REPORT_RECIPIENT_NOT_ELIGIBLE` |
 | T-CD-ISO6 | The brief for developer A in organisation 1 and developer B in organisation 2 on different projects of different tenants shares no row, cache entry or file |
-| T-CD-JOB1 | The breach consumer and the re-derivation consumer run with no grant row for the decision's organisation and still mark the row overdue or re-derive the date. A write to any other column through `pm_decisions_job` is refused. `Blockers.raise` receives the stored `raised_by_org_id` and `raised_by_participant_id` as the attributed actor |
+| T-CD-JOB1 | The breach consumer and the re-derivation consumer run with no grant row for the decision's organisation and still mark the row overdue or re-derive the date. A write to any other column through `pm_decisions_job` is refused, the role has no `INSERT` and no `DELETE` on `client_decisions`, and `pm_app` cannot update `blocker_id`. **The whole breach path** runs end to end in one transaction: update and history under the job role, `RESET ROLE`, `Blockers.raise` as `pm_app`, then `blocker_id` and the `blocker_raised` row under the job role again, and a failure in the middle rolls everything back. `Blockers.raise` receives the stored `raised_by_org_id` and `raised_by_participant_id` as the attributed actor |
 | T-CD-ISO7 | Run the assembler as an organisation that holds no grant on a decision, a minutes item and a GRT blocker. Each is absent, not "hidden" |
 
 ### 9.2 Behaviour tests
@@ -682,7 +689,7 @@ The reviewer mutates the implementation and the suite must fail for each mutant.
 13. allow a `linked_kind` that the registry classes as CON;
 14. let a re-date move the date later without a reason;
 15. let `decided_late_working_days` be updated after it is set;
-16. drop the `pm_decisions_job` policy: the breach test then sees the row unchanged and fails;
+16. drop `decisions_job_select`, `decisions_job_update` or `decision_updates_job_insert`: the breach test then sees the row unchanged, or the history append fails, and the suite fails;
 17. widen the column grant of `pm_decisions_job` to `status` or `selected_option_id`: the registry test fails.
 
 ### 9.4 Observability and troubleshooting
