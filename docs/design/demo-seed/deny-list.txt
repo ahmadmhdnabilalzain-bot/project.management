@@ -1,0 +1,151 @@
+# Names of real UAE and international developers, contractors, consultants,
+# suppliers, utilities and authorities that must never appear in the demo
+# dataset (the owner gave Emaar, Aldar and Turner as examples).
+#
+# Matching (see fold() in scripts/check_demo_seed.py): every string is folded
+# first (NFKD, zero-width and combining characters dropped, case-folded,
+# Cyrillic and Greek look-alikes mapped to Latin), so "Em<ZWSP>aar", Cyrillic
+# or fullwidth letters do not get past it. A plain line then matches inside a
+# word ("EmaarProperties") and across spaces and punctuation ("E.m.a.a.r").
+# A line starting with "word:" matches a whole word only, for short names that
+# are also ordinary words or surnames (Mace, Turner, Foster).
+# Add names freely, never remove.
+
+# UAE developers
+Emaar
+Aldar
+Damac
+Nakheel
+Meraas
+Sobha
+Azizi
+Danube
+Binghatti
+Omniyat
+Ellington
+Select Group
+Dubai Properties
+Dubai Holding
+Al Habtoor
+Brookfield
+word: Wasl
+Deyaar
+Union Properties
+word: Imkan
+word: Reportage
+word: Tilal
+word: Arada
+Bloom Holding
+Eagle Hills
+H&H Development
+London Gate
+Meteora
+Skyland
+Tiger Properties
+Dar Global
+word: Marquis
+# Contractors and builders
+word: Turner
+Arabtec
+Drake and Scull
+Drake & Scull
+Khansaheb
+Al Futtaim
+Ghantoot
+Besix
+Samsung C&T
+word: Larsen
+Laing O'Rourke
+Imdaad
+Tristar
+Alec Engineering
+word: Trojan
+Dutco
+Al Shafar
+Gulf Contracting
+Arabian Construction Company
+Hamriyah
+Habtoor Leighton
+Consolidated Contractors
+Al Naboodah
+Ssangyong
+Hyundai Engineering
+China State Construction
+Chinese Engineering
+# Consultants
+Hill International
+word: Atkins
+AECOM
+word: Parsons
+word: Mace
+Dar Al-Handasah
+Khatib and Alami
+Khatib & Alami
+word: NORR
+Buro Happold
+word: Arup
+word: WSP
+Gensler
+word: Foster
+word: Jacobs
+Arcadis
+Mott MacDonald
+Turner and Townsend
+Turner & Townsend
+Currie and Brown
+Currie & Brown
+Gleeds
+Rider Levett
+Faithful and Gould
+Faithful & Gould
+Ramboll
+Halcrow
+Jones Lang
+Cushman
+word: Colliers
+Savills
+Knight Frank
+Hyder
+Atkins Global
+word: SOM
+Kohn Pedersen
+Zaha Hadid
+Woods Bagot
+Perkins and Will
+Perkins & Will
+# Authorities, utilities and public bodies
+word: DEWA
+word: RTA
+word: RERA
+word: ADDC
+word: ADNOC
+word: SEWA
+word: FEWA
+word: EWEC
+word: DLD
+word: DDA
+Etisalat
+Dubai Municipality
+Dubai Civil Defence
+Abu Dhabi Civil Defence
+Trakhees
+Dubai Land Department
+Abu Dhabi Department of Municipalities
+Sharjah Electricity
+Federal Electricity and Water Authority
+Emirates Water and Electricity
+Dubai Electricity and Water Authority
+Dubai Roads and Transport
+# Arabic-script forms of the biggest names
+إعمار
+word: الدار
+داماك
+نخيل
+مراس
+صوبا
+دبي القابضة
+بلدية دبي
+هيئة كهرباء ومياه دبي
+هيئة الطرق والمواصلات
+اتصالات
+أدنوك
