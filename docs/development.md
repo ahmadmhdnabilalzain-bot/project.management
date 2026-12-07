@@ -77,11 +77,11 @@ data, run `docker compose -f infra/docker/docker-compose.yml down -v`.
 
 ### Request scope and table classes
 
-Tables are classified in `apps/api/src/platform/database/table-classes.ts` (one class each: TEN, WSH, GRT, PRV, CON, TND; ADR-0005 Amendments 2 and 4, `docs/design/RULINGS.md` section 2). A table of class WSH, GRT, PRV or CON carries `tenant_id` and `project_id` and these policies: one PERMISSIVE `tenant_project_scope` policy `TO pm_app` (tenant AND project, no OR), plus RESTRICTIVE class policies that are explicitly `TO pm_app`.
+Tables are classified by the area that owns them, in `<area>.table-classes.ts`, and composed in `apps/api/src/platform/database/table-classes.ts` (one class each: TEN, WSH, GRT, PRV, CON, TND; ADR-0005 Amendments 2 and 4, `docs/design/RULINGS.md` section 2). A table of class WSH, GRT, PRV or CON carries `tenant_id` and `project_id` and these policies: one PERMISSIVE `tenant_project_scope` policy `TO pm_app` (tenant AND project, no OR), plus RESTRICTIVE class policies that are explicitly `TO pm_app`.
 
 - **Binding the scope.** `Database.withScope({ tenantId, projectId, partyOrgId, participantId, principalKeys }, fn)` (`scope-transaction.ts`) sets `app.tenant_id`, `app.project_id`, `app.party_org_id`, `app.participant_id` and `app.principal_keys` once per transaction with `set_config(..., true)`. Only the tenant is required; a setting that is not provided stays unset and every policy helper (`schema/current-scope.ts`) reads it as NULL, so a policy that needs it matches no row. Modules never call `set_config` themselves: the request context builds the scope from the session and memberships, never from a header or body. `withTenant` is `withScope` with a tenant-only scope (one code path) for tenant-level work that needs no project; against a WSH table it sees no rows. `NumberingService.allocateNumber` checks `app.project_id` first and fails with `SCOPE_MISMATCH` (500, a caller bug) when the transaction is not scoped to the project being numbered.
 - **Principal keys** are opaque strings (`[A-Za-z0-9_.:-]`, 1 to 128 characters, at most 64) bound sorted and de-duplicated as one comma-separated value; `currentPrincipalKeys` reads them as a text array.
-- **Registering a table.** Add it to `TABLE_CLASSES` in the same PR as its migration. The fitness rules in `test/support/table-class-fitness.ts` then check it against the live catalogue: no OR in any policy; restrictive policies `TO pm_app`; the table exists with the columns its class needs (PRV `owner_org_id`, CON `contract_id NOT NULL`); exactly the canonical `tenant_project_scope` policy, and no second PERMISSIVE policy unless it is on the reviewed policy allowlist (a job role with its own mutation tests). Every public table must be registered, global (the reviewed RLS allowlist) or on `UNCLASSIFIED_PENDING` in `test/support/reviewed-table-classes.ts` (`table-unclassified`); that list only shrinks, and `pending-entry-stale` fires for a line whose table is now classified or gone. GRT, PRV and CON tables must also carry the RESTRICTIVE policy named in `CLASS_RESTRICTIVE_POLICY` (`grt_record_grant`, `prv_owner_org`, `con_contract_party`; `class-restrictive-policy-missing`). `test/table-class-fitness.integration.test.ts` proves each rule fires on a bad table and mutates the real `record_number_counter` policy to show the live check notices.
+- **Registering a table.** Add it to your area's `<area>.table-classes.ts` in the same PR as its migration (see [How a module plugs in](#how-a-module-plugs-in)). The fitness rules in `test/support/table-class-fitness.ts` then check it against the live catalogue: no OR in any policy; restrictive policies `TO pm_app`; the table exists with the columns its class needs (PRV `owner_org_id`, CON `contract_id NOT NULL`); exactly the canonical `tenant_project_scope` policy, and no second PERMISSIVE policy unless it is on the reviewed policy allowlist (a job role with its own mutation tests). Every public table must be registered, global (the reviewed RLS allowlist) or on `UNCLASSIFIED_PENDING` in `test/support/reviewed-table-classes.ts` (`table-unclassified`); that list only shrinks, and `pending-entry-stale` fires for a line whose table is now classified or gone. GRT, PRV and CON tables must also carry the RESTRICTIVE policy named in `CLASS_RESTRICTIVE_POLICY` (`grt_record_grant`, `prv_owner_org`, `con_contract_party`; `class-restrictive-policy-missing`). `test/table-class-fitness.integration.test.ts` proves each rule fires on a bad table and mutates the real `record_number_counter` policy to show the live check notices.
 - **Troubleshooting.** A WSH table that returns no rows is almost always a transaction opened with `withTenant` (or a `withScope` without `projectId`). A failing fitness rule names the table, the rule and the policy.
 
 ### Project structure
@@ -95,6 +95,21 @@ Every project has two trees (spec 01 §4.3): the work breakdown (`wbs_nodes`, no
 - **Archive, not delete.** `archiveNode` sets `deleted_at` on a leaf. A node with live children is refused (`HAS_CHILDREN`). An archived node leaves every read and frees its code.
 - **`wbs_nodes.cost_code_id`** is a plain `uuid` with no foreign key: `cost_code` belongs to spec 07 and does not exist yet. The migration that creates it adds the foreign key.
 - **Troubleshooting.** A failed operation throws `ProjectStructureError` with a stable `reason` (`NESTING_NOT_ALLOWED`, `CYCLE`, `DUPLICATE_SIBLING_CODE`, `PARENT_NOT_FOUND`, `HAS_CHILDREN`, ...). A node of another tenant reads as `NODE_NOT_FOUND`. Structure changes log `Structure node created`, `moved`, `renamed` or `archived` with `fromPath`, `toPath` and `actorUserId`. There is no HTTP layer yet.
+
+## How a module plugs in
+
+R1 is built by many workers at once, so every module adds its own files and edits at most one sorted line in each shared registry. A parallel PR that adds another module then conflicts on a line that is easy to resolve, and a test catches a mistake. Do not set `merge=union` on any registry file: a union merge can silently produce a duplicate or broken line.
+
+| Part | Your files (new) | The one shared line you add (sorted) | Guard test |
+| --- | --- | --- | --- |
+| API module | `apps/api/src/modules/<module>/<module>.module.ts`, its controllers, services and repositories | An import line and an array entry in `apps/api/src/modules/registry.ts`. Only the `MODULES` array is kept sorted (by class name), not the import lines. A dynamic module built from config (wired conditionally in `app.module.ts`) is listed instead in `DYNAMIC_MODULES` with a reason | `registry.test.ts`: array sorted, no duplicate, and every `*.module.ts` in the tree, nested directories included, is in `MODULES` or `DYNAMIC_MODULES`. The failure names the file's path |
+| Table classes | `apps/api/src/modules/<module>/<module>.table-classes.ts` exporting `tableClasses` (`Record<table, class>`, one class per table) | An import line and an entry in `TABLE_CLASS_AREAS` in `apps/api/src/platform/database/table-classes.ts` (alphabetical by area) | `table-classes.test.ts`: sorted, every file composed, and composition throws at load when two areas claim one table |
+| Contracts | `packages/contracts/src/<module>/` with an `index.ts`: routes, schemas, problem codes (`<NAME>_PROBLEM_CODES`) and events | One `export * from './<module>/index.js';` line in `packages/contracts/src/index.ts` (alphabetical) | `barrel.test.ts`: sorted, no duplicate, no folder left out, no problem code defined twice |
+| Web route | `apps/web/src/features/<module>/route-entry.ts` exporting `routeEntry` (`scope: 'project'` mounts under `/projects/$projectId/`, `scope: 'app'` at the root) and a lazy route file `route.lazy.tsx` | None: `features/*/route-entry.ts` is discovered by glob | `route-entries.test.ts`: a route entry has only `import type` statements (a bare `import './page'` fails too), so the page stays in its lazy chunk |
+| Web navigation | `apps/web/src/features/<module>/nav-entry.ts` exporting `navEntry` with `scope: 'app'` or `scope: 'project'` (a project entry writes `to: '/projects/$projectId/<path>'`, and the side navigation fills in the current project and hides the entry outside a project) | None: discovered by glob | `frame.test.tsx` (duplicate id throws), `side-nav-project-scope.test.tsx` (a project link is `/projects/<id>/...`, never a literal `$projectId`), `navigation-links.test.ts` (every nav `to` and every `to="/..."` literal in the source is a route of the router) |
+| Web strings | `apps/web/src/locales/en/<module>.json` and `apps/web/src/locales/ar/<module>.json`, and a `locale-types.ts` that merges the namespace type into `LazyNamespaces` | None: discovered by glob. Only the shell owns `common.json` | `locale-parity.test.ts` covers every discovered namespace. `locale-files.test.ts` fails when a file other than the shell reads `common.json` |
+
+Tests sit beside the code (`*.test.ts` next to the file). Integration tests that need the database go in `apps/api/test/<module>/`. A new table also needs its migration and its fitness entry (see [Request scope and table classes](#request-scope-and-table-classes)).
 
 ## Run, test and check
 
@@ -244,8 +259,69 @@ working unchanged.
 
 ## Migrations
 
-Migrations are forward-only SQL files in `apps/api/drizzle/`, generated by
-drizzle-kit and reviewed like code (Standards §8).
+Migrations are forward-only SQL files in `apps/api/drizzle/`, reviewed like code (Standards §8).
+Many slices add migrations in parallel, so a slice never claims a number. It writes a **draft**,
+and the leader numbers it at merge.
+
+### Add a migration (a slice author)
+
+1. Write the SQL as `apps/api/drizzle/drafts/<slice-id>.sql`. The slice id is the id in the
+   build plan and must match `^(P-[A-Z0-9]+|M\d{2}-\d+[ab]?)$` (`M02-4a`, `P-CAT`). Statements are
+   separated by `--> statement-breakpoint`, as in a numbered migration.
+2. If you changed the Drizzle schema in `apps/api/src/platform/database/schema/`, let drizzle-kit
+   write the `CREATE TABLE` for you, then move it into the draft. Take **only the SQL**; discard
+   the number, journal entry and snapshot it made:
+
+   ```bash
+   pnpm --filter @pm/api db:generate --name draft_tmp
+   mv apps/api/drizzle/00*_draft_tmp.sql apps/api/drizzle/drafts/<slice-id>.sql
+   git checkout -- apps/api/drizzle/meta && git clean -fq apps/api/drizzle/meta   # drop its journal entry and snapshot
+   git status --short apps/api/drizzle   # only drafts/<slice-id>.sql (and your schema) may differ
+   ```
+
+3. Review the SQL. Add `GRANT`s for `pm_app` on any new table and a rollback or restore note. A
+   draft must not depend on another draft: a slice that needs another slice's tables waits for
+   it to merge.
+4. Run the tests. The test harness (`applyAllMigrations` in `apps/api/test/support/`) applies every
+   numbered migration and then every draft in slice-id order (digits compare as numbers, so
+   `M02-4a` runs before `M02-10`). Your branch is green on its own, with no number.
+
+A branch adds a draft **or** a numbered migration, never both. `drafts/` holds only its
+`README.md` on `main`. `make governance` and CI enforce both, and a draft file whose name is not a
+slice id.
+
+### Renumber at merge (the leader)
+
+Migration PRs merge one at a time. On the PR branch, with a clean working tree:
+
+```bash
+git merge origin/main
+scripts/renumber_migrations M02-4a                  # or: --name document_register
+pnpm --filter @pm/api exec vitest run src/platform/database/migrations-journal.test.ts
+git add -A && git commit -m "chore: renumber migration M02-4a"
+```
+
+`scripts/renumber_migrations` moves the draft to the next `NNNN_<name>.sql` (`<name>` is the slice
+id in snake case unless `--name` is given), appends the journal entry with `when` equal to the
+previous entry plus one (drizzle's migrator skips an entry whose `when` is older than the last
+applied one), and writes the snapshot. It prints each file it changed. It refuses on a dirty
+tree and changes nothing, and running it again after success prints "nothing to do".
+
+Snapshots are not read by the migrator. They are read by `drizzle-kit generate`, which diffs the
+Drizzle schema against the latest one, so each new migration still gets a snapshot: the state of
+the Drizzle TS schema chained to the previous snapshot. The script computes it by running
+`drizzle-kit generate` in a throw-away copy of the folder (it needs no database). If drizzle-kit
+cannot decide without a prompt (for example a renamed table), the script stops with nothing
+changed; run `pnpm --filter @pm/api db:generate` by hand to answer it.
+
+If a draft fails in the harness, the error names the slice (`draft migration M02-4a failed`) and
+the Postgres error is its cause. Production never applies drafts: `infra/render/migrate.mjs` and
+the image read the journal only, and `drafts/` is empty on `main`.
+
+### Generated migrations (platform work)
+
+A change that is not a slice (a platform fix the leader numbers directly) can still use the
+generated flow, on a branch that adds no draft:
 
 ```bash
 # 1. Edit the schema in apps/api/src/platform/database/schema/
@@ -412,6 +488,50 @@ including signature checks) use Testcontainers like the rest of `test:integratio
 - The client's `PUT` gets `403 SignatureDoesNotMatch`: it must send exactly the returned `content-type` and `content-length`, and not after the URL expired.
 - `complete` answers `422 UPLOAD_CONTENT_MISMATCH` and the attachment is `rejected`: the stored size or type differs from the declaration. Request a new slot. `422 UPLOAD_INCOMPLETE` means nothing reached storage yet (upload, then retry); `422 ATTACHMENT_STATE_CHANGED` means a concurrent request won (re-read and retry).
 - Logs never contain presigned URLs: the logger strips `X-Amz-*` values (`platform/logging/sensitive-data.ts`). Do not log a URL anyway.
+
+## Device attendance (slice 1)
+
+The device registry and the signed ingest endpoints (ADR-0010, ledger L-053, `docs/design/RULINGS.md` section 6, design 06). Code: `apps/api/src/modules/attendance-devices/`. Out of scope until later slices: the events projection with grants, the worker deployment record, muster and headcount APIs, the enrolment-code flow and kiosk keys (`managed_web`), pull adapters (`vendor_pull`), CSV import, the demo simulator and the web kiosk.
+
+**Registry routes** (`/api/v1/projects/{projectId}/attendance-devices`): `POST` enrol, `GET` list (keyset `cursor`, `limit`, `status`), `GET /{deviceId}`, and `POST /{deviceId}/approve|suspend|revoke`. Writes after enrolment need `If-Match: "<rowVersion>"` (`428 PRECONDITION_REQUIRED` without it, `409 STALE_VERSION` when old); responses carry `rowVersion` and an `ETag`. Enrolment takes a client-generated `clientId`: the same request repeated returns the same device with `credential: null`, never a second secret. A device has a `kind` (`kiosk`, `biometric`, `face`, `card_reader`, `turnstile`, `gateway`), a `mode` (`unattended` or `attended`), a `credentialClass` (`managed_web`, `managed`, `vendor_hmac`, `vendor_pull`), an owner organisation (the enroller's own; another organisation is `422 REFERENCE_INVALID` until the party catalogue lets a host enrol for others), `lastSeq` and `isSimulated`. Only `managed` and `vendor_hmac` get a secret in slice 1; the other two are registered and cannot ingest yet. Permissions: `attendance_device:view`, `:manage` (enrol, suspend, revoke) and `:approve`.
+
+**Two-person activation.** A new device is `pending`. A different user approves it (`422 SEGREGATION_OF_DUTIES` for the enroller, `422 DEVICE_STATE_INVALID` for a device that is not pending). The database repeats the rule in a CHECK (`approved_by <> enrolled_by`). Kiosk, biometric, face and turnstile devices cannot skip it. Suspend ends only by revoking in slice 1. Revoking for `lost`, `stolen` or `compromised` also retires the credential, so that device cannot post at all. Any other reason (`decommissioned`, `faulty`, `investigation`, `other`) keeps it, because a revoked device may still post its buffered events to the quarantine route.
+
+**Credential.** Enrolment returns `{ keyId, secret }` once. `keyId` is `pmd1.<tenantId>.<projectId>.<deviceId>` (lower-case UUIDs, each validated before use); `secret` is 32 random bytes in base64url. Only a sealed copy is stored (AES-256-GCM, bound to its row). Set `ATTENDANCE_DEVICE_SECRET_SEALING_KEY` or enrolment answers `503`. Enrolment is idempotent by `clientId`, a named exception to R6 (the platform store would persist the one-time secret). The credential row also has `enrolment_code_hash` and `enrolment_code_expires_at` (both or neither) for the enrolment-code flow of a later slice.
+
+**Ingest** (`POST /api/v1/attendance-ingest`, and `POST /api/v1/attendance-quarantine-ingest` for a revoked device; no user session). Headers: `X-Device-Key-Id`, `X-Device-Timestamp` (Unix seconds), `X-Device-Nonce` (16 to 64 characters of `A-Za-z0-9_-`) and `X-Device-Signature` (base64url HMAC-SHA256, 43 characters). The MAC covers this string, lines joined by a line feed, where the last line is the lower-case hex SHA-256 of the RFC 8785 canonical JSON of the body:
+
+```text
+pm-attendance-ingest-v1
+<keyId>
+<timestamp>
+<nonce>
+<hex SHA-256 of the canonical JSON body>
+```
+
+The body is `{ "batchId", "sentAtDeviceTime", "events": [ { "deviceSeq", "workerRef", "deviceTime", "direction", "verificationMethod", "listState"? } ] }`. Times are UTC with a trailing `Z`; `direction` is `in` or `out`; `verificationMethod` is `device_verified`, `card`, `qr` or `manual`; `listState` is `fresh` or `stale`; `workerRef` matches `^[A-Za-z0-9._:-]{1,64}$`. The schema is strict: any other property (a template, an image, a name) is a `400` and nothing is stored. The response is `200` with `{ receivedAt, results: [ { deviceSeq, status: accepted|duplicate|rejected, code?, flags: [] | ["CLOCK_SKEW"] } ] }`, one result per event in request order.
+
+- **One strict parse.** The route receives the raw bytes and parses them exactly once with `parseStrictJson`; that one value is canonicalised, verified, validated and applied. Invalid UTF-8, a byte order mark, malformed JSON, a repeated member name (at any depth), a lone surrogate escape and an integer beyond 2^53-1 are all the same generic `401`, because bytes that do not parse this way never authenticated as a message. (A `400` from the framework's parser never happens on these two routes.) Canonicalisation test vector: the body `{ "z": [1, 2.50, 1e2], "a": "x\u00e9", "m": { "b": true, "a": null } }` canonicalises to `{"a":"xé","m":{"a":null,"b":true},"z":[1,2.5,100]}`, whose SHA-256 is `5b3a7414b8784cffd4d5ea45e2b66292eb30fd721838318a8d7e2b26a8585963` (checked in `ingest-signature.test.ts`).
+- **No time-based rejection.** A signature-valid batch is accepted whatever its timestamp (an offline device uploads old batches). An event whose device time, or whose batch `sentAtDeviceTime`, is more than `ATTENDANCE_INGEST_SKEW_LIMIT_SECONDS` from the server's receive time is stored flagged `CLOCK_SKEW` and never corrected. The server receive time is stored beside the device time.
+- **Replay and idempotency** are the unique inbox key (device, `deviceSeq`) plus a stored payload hash (HMAC of the event, keyed with the device secret). The same event again is `duplicate`. A reused `deviceSeq` with different content is a per-event `rejected` with code `SEQUENCE_REUSED`; the rest of the batch applies. The apply takes `SELECT ... FOR UPDATE` on the device row before it reads and moves `last_seq`, so batches of one device apply one after the other.
+- **Who may post.** A device in good standing on the normal route (`active`). `pending` and `suspended` get `403`; `revoked` gets `403 DEVICE_REVOKED` and may use only the quarantine route, which stores its events marked `quarantined`. A device that is not revoked is refused on the quarantine route. Revoking for `lost`, `stolen` or `compromised` also retires the secret, so that device cannot post at all.
+- **Failures and no oracle.** Every failed authentication is the same `401` with the same work done (missing or malformed headers, a key id that is not `pmd1.<uuid>.<uuid>.<uuid>`, an unknown tenant, an unknown device, a credential class that cannot ingest, a bad signature): an unknown device costs the same MAC computation as a known one. More than `ATTENDANCE_INGEST_RATE_PER_MINUTE` requests a minute from one proven device gets `429` with `Retry-After`. Before any database work, requests are limited per source address (IPv6 expanded and grouped by /64) and per (address, device id), so a stranger cannot spend a real device's budget.
+- **Scope.** The tenant and project in the key id only choose which scope `Database.withScope` opens (the three tables are class WSH, with the one `tenant_project_scope` policy on tenant and project); the device and credential lookups then run under row-level security as normal, so a wrong claim finds nothing, and the signature is what authenticates.
+- **Audit.** Enrolment, approval, suspension, revocation and every rejected ingest from a known device (`attendance_ingest.rejected`, with a reason code and no payload) and sequence reuse (`attendance_ingest.sequence_reused`), at most 10 a minute per device; the rest are only logged. Accepted events are not audited, for volume. Rate-limit state is per API process.
+
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `ATTENDANCE_DEVICE_SECRET_SEALING_KEY` | for enrolment | unset | 32 random bytes, base64. Unset: enrolment answers `503`. |
+| `ATTENDANCE_DEVICE_SECRET_SEALING_KEY_ID` | no | `v1` | Name stored with each sealed secret. |
+| `ATTENDANCE_INGEST_SKEW_LIMIT_SECONDS` | no | `300` | Device clock difference that sets `CLOCK_SKEW`, 30 to 86400. |
+| `ATTENDANCE_INGEST_RATE_PER_MINUTE` | no | `60` | Ingest requests per device per minute, 1 to 6000. |
+| `ATTENDANCE_INGEST_MAX_EVENTS_PER_BATCH` | no | `100` | Events in one request, 1 to 500. |
+
+**Storage.** `attendance_devices` and `attendance_device_credentials` (class WSH), and the `attendance_ingest` inbox. `pm_app` can insert into the inbox and select only its key columns and the keyed payload hash, never the event content; the platform reads events back only through the slice 2 projection. The two ingest routes take their JSON body as raw bytes (`registerRawJsonRoutes`); every other route is unchanged.
+
+**When it breaks.** A device gets `401`: check that it signs the canonical (RFC 8785) JSON of the exact message with the six-line string above, that the key id is the one shown at enrolment, and that its JSON has no repeated member names and no integer beyond 2^53-1. The server log line `attendance ingest rejected` carries the device id and the reason for a known device. `403`: the device is `pending` or `suspended`, or `DEVICE_REVOKED` (use the quarantine route). `503` on enrolment: the sealing key is missing. `device secret cannot be opened` in the log: the sealing key changed.
+
+**Mutation checks** (done by hand, each must make tests fail, and did): signature comparison always true, separation-of-duties comparison removed, reused-sequence check removed, a time-based rejection added, the duplicate-member check removed from the strict parser, the quarantine route opened to non-revoked devices. See the PR for the counts.
 
 ## Observability
 

@@ -373,3 +373,14 @@ blockers:
     status: 'resolved'
     severity: 'low'
     impact: 'Resolved by the answer to the RFI.'
+  - id: 'blk-006'
+    title: 'The apartment door hardware finish is not decided, so the order cannot be released'
+    blocked_company: 'gc-ironbark'
+    blocked_ref: 'submittals:sub-006'
+    blocking_company: 'dev-cedar-plateau'
+    blocking_ref: 'decisions:dec-001'
+    raised_day: -3
+    needed_by_day: 4
+    status: 'open'
+    severity: 'medium'
+    impact: 'The hardware order has a 35 working day lead time and cannot be placed until the owner side chooses a finish.'

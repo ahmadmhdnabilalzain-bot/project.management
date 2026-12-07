@@ -1,0 +1,8 @@
+{
+  "register": {
+    "title": "Document control",
+    "description": "Drawings, submittals, RFIs and transmittals for this project.",
+    "emptyTitle": "No documents yet",
+    "emptyBody": "The document register will list drawings and submittals here once the module is built."
+  }
+}

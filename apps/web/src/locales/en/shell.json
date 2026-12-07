@@ -14,7 +14,9 @@
     "status": "System status",
     "modulesSoon": "Project modules will appear here.",
     "home": "Home",
-    "toggle": "Collapsible navigation"
+    "toggle": "Collapsible navigation",
+    "documentControl": "Document control",
+    "quality": "Quality"
   },
   "projects": {
     "none": "No project selected",

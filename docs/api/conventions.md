@@ -307,7 +307,11 @@ Field errors: `path` is the dot-separated path in the request (`items.3.quantity
 | `MONEY_IN_TEXT` | 422 | A free-text field of a record visible outside its contract carries an amount or a price (section 7.8). `params.field` names the field | The platform money guard, defined in this document |
 | `INVITATION_INVALID` | 422 | The invitation is expired, used or not valid for this person | Tenant onboarding |
 | `FILES_UNCLASSIFIED` | 422 | Files on the record have no classification, so the action cannot proceed | Document control |
-| `REVIEW_STAMP_REQUIRED` | 422 | A review action needs a company stamp that is not present | Document control (PR #69) |
+| `REVIEW_STAMP_REQUIRED` | 422 | A review decision needs a stamp (forwarding or review) that is missing, stale or bound to another step or decider | Document control (PR #69) |
+| `REVIEW_STAMP_CODE_MISMATCH` | 422 | The review stamp shows another code than the decided outcome | Document control |
+| `PRE_SUBMISSION_CHECK_FAILED` | 422 | A blocking pre-submission rule check failed. Carries `errors[]` with the item codes `TITLE_BLOCK_FIELD_MISSING`, `REVISION_NOT_IN_SCHEME`, `REVISION_UNEXPECTED`, `FILE_NAME_PATTERN_MISMATCH` and `STAMP_NOT_AVAILABLE`, path `checks.<checkKey>.files.<n>.<field>` | Document control |
+| `SPEC_SECTION_UNKNOWN` | 422 | The specification section number is not in the project's section index | Document control |
+| `TRANSMITTAL_AUTOMATIC_IMMUTABLE` | 422 | An automatic transmittal cannot be edited or voided | Document control |
 | `CLASSIFICATION_LOCKED` | 422 | The classification can no longer be changed in the record's current stage | Document control (PR #69) |
 | `ATTACHMENT_STATE_CHANGED` | 422 | The attachment changed state between the request and the action | Attachments (PR #58) |
 
@@ -579,6 +583,17 @@ And, per this document, `Cache-Control` (section 10.2). `Content-Type` is always
 - Every error is logged once at the boundary with `code`, `status`, `requestId`, the tenant id and the cause chain. 4xx are `warn`, 5xx are `error` (the existing filter behaviour).
 - RED metrics (rate, errors, duration) are labelled by `operationId`, status class and `code` for 4xx and 5xx, never by path with ids.
 - Log lines contain identifiers, never payloads, tokens or personal data (Standards §5).
+
+### 11.0 The `secretPath` route flag
+
+A route whose URL path carries a secret (today the calendar feed, `GET /calendar-feeds/{token}.ics`, `docs/design/dashboards-and-reports.md` §11.5) is declared with the flag **`secretPath: true`** in its route options. For such a route the platform logs the **route template** (`/calendar-feeds/:token.ics`) and never the concrete path, in all of these places:
+
+- the request serializer (the access and request log lines);
+- the 404 handler and every other error filter, including the 404 for an unknown token;
+- `securityEvent` (`apps/api/src/platform/logging/security-event.ts`);
+- telemetry span names and attributes, and the `http.route` and `url.path` attributes.
+
+The flag is read in one place, the request-log serializer, and every other sink takes the already-redacted value from it, so a module cannot forget it. **Test:** `secret-path.canary.test.ts` registers a route with the flag, fetches it with a canary token, and greps every sink (request log, error log, `securityEvent`, spans, the problem body) for the canary. A route without the flag that logs a path with a `:token` parameter fails a lint rule. **Residual risk:** edge proxies and platform logs keep raw URLs unless their own configuration redacts them (the observability ADR-0018 follow-up lists this).
 
 ### 11.1 One shared piece per job (leader ruling R8)
 
