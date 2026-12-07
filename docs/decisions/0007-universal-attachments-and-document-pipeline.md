@@ -15,7 +15,7 @@ consistent, secure and processable design rather than per-module uploads.
 ## Decision
 
 - **One `documents` platform module** owns every file. Domain modules never store files themselves. They reference documents through a polymorphic **attachment link** (`record_type`, `record_id`, `document_version_id`, role such as `photo`, `evidence` or `drawing`).
-- **Immutable, content-addressed storage.** Each uploaded binary is stored once under its SHA-256 hash. A *document* has append-only *versions*, and a new revision never overwrites an old one. Controlled documents add revision codes and status containers (WIP → Shared → Published → Archived).
+- **Immutable, content-addressed storage.** Each uploaded binary is stored once under its SHA-256 hash. *(Superseded in part, see Amendment 1: stored once per tenant, never shared across tenants.)* A *document* has append-only *versions*, and a new revision never overwrites an old one. Controlled documents add revision codes and status containers (WIP → Shared → Published → Archived).
 - **Upload path:** the client gets a presigned URL, uploads to object storage, and the API confirms. Size and type are validated server-side by content sniffing, not by file extension.
 - **Processing pipeline** (async jobs, each idempotent and retryable):
   1. malware scan; files are unusable until clean;
@@ -46,7 +46,7 @@ consistent, secure and processable design rather than per-module uploads.
 
 ### Amendment 1: no deduplication across tenants (D-16), 2026-12-07
 
-This amendment settles threat-model decision D-16 (`docs/security/threat-model.md` section 6, threat T-18). It replaces one sentence of the Decision above: "Each uploaded binary is stored once under its SHA-256 hash." Storage is no longer shared across tenants.
+This amendment settles threat-model decision D-16 (`docs/security/threat-model.md` section 6, threat T-18). It supersedes in part one sentence of the Decision above: "Each uploaded binary is stored once under its SHA-256 hash." Storage is no longer shared across tenants.
 
 #### Context
 
@@ -63,7 +63,8 @@ Storage is S3-compatible with object lock. Encryption keys come through the key-
 **2. Deduplication inside one tenant is allowed, as a server-side optimisation only.**
 
 - The client always uploads the bytes. There is no "does this hash exist" call, no instant-upload shortcut and no different response when the file is already stored.
-- After the malware scan, the server copies the upload to its final key. If `tenant/<tenant_id>/<sha256>` already exists, the server keeps the existing object, adds a version row that points at it, and discards the upload.
+- After the malware scan, the server **recomputes the SHA-256 of the uploaded bytes** and only then decides on deduplication. It does not trust the checksum header, because some S3-compatible stores do not verify `x-amz-checksum-sha256`. If the recomputed hash differs from the declared one, the upload is rejected.
+- The server then copies the upload to its final key. If `tenant/<tenant_id>/<sha256>` already exists, the server keeps the existing object, adds a version row that points at it, and discards the upload.
 - Quota and billing count the logical size of each version, not the physical size. A tenant cannot learn from its meter whether a file was already stored.
 - Permissions follow the version and its parent record (ADR-0005 and ADR-0007 above), not the object. Two parties that upload the same file get two versions with their own links and permissions.
 - A stored object is purged only when no version row in the tenant references it, and only if it is not under legal hold.
@@ -72,12 +73,17 @@ Storage is S3-compatible with object lock. Encryption keys come through the key-
 
 **4. The database keeps the plain SHA-256** of every version. The hash in the database and in the audit event is what integrity checks and signatures use (threat T-21, T-38), not the object name.
 
-**5. Upload path.** Unchanged from the Decision above and threat T-18 control 2. The presigned upload writes to a unique upload key, with a size range, a content type and a required checksum. The post-scan server-side copy produces the final key. A client can never overwrite a live object.
+**5. Key derivation, upload and download rules.**
+
+- **The server derives every object key from the version row.** It never accepts a key, a path or a prefix from the client, in a request body, a header or a query string.
+- **Upload keys live inside the tenant prefix:** `tenant/<tenant_id>/uploads/<uuid>`, with a server-generated random id. The presigned upload writes there, with a size range and a content type, and with a required checksum where the store supports it. The post-scan server-side copy produces the final key. A client can never overwrite a live object.
+- **Downloads** go through the API, or use a presigned URL with a time to live of **60 seconds or less** (threat T-18 control 3). Every issuance is audited.
+- **The signing identity is scoped to the tenant prefix** through the bucket policy or the identity and access policy, where the provider supports it. Where it does not, the server alone derives and checks the key before signing, and an integration test proves a URL for one tenant's key cannot be built from another tenant's request.
 
 #### Consequences
 
-- **Positive:** the cross-tenant existence oracle is closed by construction. A tenant can be exported or crypto-shredded cleanly. A hold on one record cannot block another.
-- **Negative:** storage grows by the amount of content that two or more tenants both upload. Dedup inside one tenant, plus the lock rule, keeps most of the saving that matters.
+- **Positive:** the cross-tenant existence oracle is closed by construction. A tenant can be exported or crypto-shredded cleanly. A hold on one record cannot block another. A client can neither choose nor guess another tenant's key.
+- **Negative:** storage grows by the amount of content that two or more tenants both upload. Dedup inside one tenant, plus the lock rule, keeps most of the saving that matters. Recomputing the hash adds one read of each upload after the scan.
 - **Storage cost.** The extra bytes are not measured. Planning formula: extra cost per month equals duplicated gigabytes across tenants times the price per gigabyte-month. Spec 01 plans for 200 TB at the R1 design point. If 1% of that is duplicated across tenants, that is 2 TB. At an indicative 0.025 USD per gigabyte-month (the AWS UAE list price in the ADR-0009 research, which client providers will differ from), 1% costs about 50 USD a month and 10% costs about 500 USD a month. The pilot measures the real duplication rate, and storage lifecycle tiers (ADR-0007 above) cut the cost further.
-- **Follow-ups:** the Phase 3 documents worker builds this layout, the version table (`sha256`, `key_id`, `locked`), the reference check before purge, and tests: tenant A cannot detect tenant B's file by timing, response or meter; the same file twice in one tenant gives one object and two versions; a purge keeps an object that another version still uses.
+- **Follow-ups:** the Phase 3 documents worker builds this layout, the version table (`sha256`, `key_id`, `locked`), the reference check before purge, and tests: tenant A cannot detect tenant B's file by timing, response or meter; the same file twice in one tenant gives one object and two versions; a purge keeps an object that another version still uses; a client-supplied key is ignored or rejected; a store that does not verify the checksum header still ends with the right hash.
 - **Revisit when:** measured cross-tenant duplication makes the cost material. The only safe way to reclaim it would be a convergent scheme with a proof of ownership. That needs its own threat model and ADR first.
