@@ -161,7 +161,6 @@ No business question is open.
    - M11-4a roster, then M10-2a;
    - observability slice 4: the route-class hook, pg pool and runtime metrics, and pino correlation;
    - seed wave 2: U-39 (slot 12), U-86 (slot 13), U-43, U-47, U-48a, U-49a, U-51, plus the records in `docs/design/deliveries-and-site-stock.md` §9.1 and `docs/design/dashboards-and-reports.md` §11.8;
-   - the demo-seed NCR checker rules of RULINGS §9. These were queued with the old seed worker after #144. Re-dispatch them if no branch `claude/p1-seed-ncr-checker` appears.
 
    Every module slice ships its demo seed and an end-to-end test of its demo story.
 4. **Owner's local session.** When its PR (`claude/local-gov-verification`) arrives, review it, fold the findings into `docs/security/government-compliance.md`, `docs/research/hosting-provider-matrix.md` and the attendance design, and pick the UAE production host.
@@ -213,7 +212,7 @@ Status words:
 | #158 `claude/p3-record-grants` | P-GRT record grants | DRAFT | The worker is building. Review when ready. |
 | #161 `claude/p3-party-catalogue` | P-PTY party catalogue v2 | DRAFT | The worker is building. Apply L-055: no `escrow_bank` type. Review when ready. P-CON-1 waits for it. |
 | #163 `claude/p4-forms-dsl-followup` | M18-1 follow-up | REVIEW | Ready and green. Check the three items: `hasOwn` tests, `maxDepth` capped at 64 (and `maxExpressionLength` at 10,000) at configuration time, and the README on the flat-chain limit. |
-| `claude/p1-seed-ncr-checker` | Seed checker NCR rules | queued with the old worker | RULINGS §9 seed rules, with failing-seed tests. Re-dispatch if no PR appears. |
+| #165 `claude/p1-seed-ncr-checker` | Seed checker NCR rules | REVIEW after #139 | Ready and green. Adds RULINGS §9 rules (a) to (e) with failing-seed tests. Deviation to check: ncr-001 is replaced by ncr-301 to ncr-304. Merge #139 first; the worker then merges main and re-checks against the final 04-quality.md. |
 | Merged this round | leader | #132, #136, #137, #138, #140, #141, #142, #143, #144, #145, #146, #151, #152, #153, #155, #156, #159 | Done. The old sessions are left for the old account to archive. |
 
 ## How to resume
