@@ -40,6 +40,10 @@ describe('reasonCodeOf', () => {
     },
   );
 
+  it("reads BullMQ's own stall failure as JOB_STALLED, not as a handler error", () => {
+    expect(reasonCodeOf(new Error('job stalled more than allowable limit'))).toBe('JOB_STALLED');
+  });
+
   it('treats an unknown message, a missing error and a non-error as retryable', () => {
     expect(reasonCodeOf(new Error('boom'))).toBe('HANDLER_RETRYABLE');
     expect(reasonCodeOf(undefined)).toBe('HANDLER_RETRYABLE');

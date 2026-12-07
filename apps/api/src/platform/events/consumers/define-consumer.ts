@@ -30,8 +30,9 @@ export interface ConsumerSpec {
   readonly ordering: 'none';
   readonly runAs: ConsumerRunAs;
   /**
-   * Who the consumer acts for. Defaults to `'project'`, which cannot receive events
-   * about contract-scoped (CON) records: only `'contract_party'` can (ADR-0005 R9).
+   * Defaults to `'project'`, which cannot subscribe to events about contract-scoped
+   * (CON) records: only `'contract_party'` can (ADR-0005 R9). Only a start-up
+   * subscription guard today: no party binding or `runAs` party exists yet (see `ConsumerScope`).
    */
   readonly scope?: ConsumerScope;
   readonly concurrency?: number;

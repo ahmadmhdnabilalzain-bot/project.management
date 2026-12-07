@@ -483,13 +483,18 @@ If the handler throws, the transaction rolls back, including the inbox row.
 
 1. Declare it with `defineConsumer` (above). `scope` defaults to `'project'`. A consumer
    that subscribes to an event about contract-scoped (CON) records must say
-   `scope: 'contract_party'` and read only through `contract_party` membership
-   (ADR-0005 R9). `defineConsumer` throws at start-up otherwise, and also when the
-   name is malformed, a subscription is unregistered or repeated, or `maxAttempts`
-   is above 8 (the ceiling the relay stamps on every job).
+   `scope: 'contract_party'`. **That is only a start-up subscription guard today**:
+   no party binding and no `runAs` party exist yet, so the declaration does not make a
+   handler read through `contract_party` membership. Follow-up, in the slice that adds
+   the first CON consumer: consumers of CON-class events bind a party and run as it
+   before reading (ADR-0005 R9). `defineConsumer` throws at start-up for a CON
+   subscription without the scope, and also when the name is malformed, a subscription
+   is unregistered or repeated, or `maxAttempts` is above 8 (the ceiling the relay
+   stamps on every job).
 2. Give every new event type a class in `EVENT_SCOPE_CLASSES`
    (`consumers/event-scope.ts`). `event-scope.test.ts` fails for a contract without
-   one, and a consumer cannot subscribe to an unclassified type.
+   one, and a consumer cannot subscribe to an unclassified type. `Outbox.emit` also
+   refuses a CON-class event whose contract carries a money field (R9: ids and status only).
 3. Add the consumer to the list passed to `createConsumerRegistry`. The relay and the
    worker build their subscriptions from that one registry, so they cannot disagree.
 4. The worker process calls `new ConsumerWorkers(registry, deps).start()` and
@@ -506,9 +511,13 @@ Retries and failures (`consumers/retry-policy.ts`, ADR-0013 D5):
 | Attempts used up | The job goes to the failed set with the last reason code |
 
 To fail an event for good from a handler, throw `new EventError(EVENT_ERROR_CODES.handlerNonRetryable)`.
-The failed set of `events.<consumer>` is the dead-letter queue. Every job that enters
-it writes one `error` line, `event dead-lettered`, with `consumer`, `eventId`, `code`
-and `attempt`.
+The failed set of `events.<consumer>` is the dead-letter queue. The worker writes one
+`error` line, `event dead-lettered` (with `consumer`, `eventId`, `code` and `attempt`),
+from BullMQ's `failed` hook, and only when no further attempt will follow: the
+reason is not retryable, or the consumer's attempts are used up. A retried failure
+writes no such line. A job that BullMQ itself fails because its worker stopped
+renewing the lock (a stall) is logged with the reason `JOB_STALLED`, never as a
+handler error.
 
 #### Inspect and requeue failed events
 
@@ -573,6 +582,7 @@ D5 is a follow-up (the events CLI is not built yet).
 | `events_outbox_quarantined_total` above 0 | A row failed to sign or publish `EVENTS_RELAY_MAX_CLAIMS` times. Fix the cause, then release the row (`PgRelayStore.releaseQuarantine`). |
 | `defineConsumer` throws "no declared scope class" or "ADR-0005 R9" | The event type is missing from `EVENT_SCOPE_CLASSES`, or a non-`contract_party` consumer subscribed to a CON event. |
 | A worker will not start with `VALKEY_POLICY_INVALID` | Same as for the relay: Valkey must be `noeviction` with a `maxmemory` limit. |
+| `JOB_STALLED` in a dead-letter line | A worker died or blocked the event loop past the lock time. Look at the worker's CPU and memory, and at handlers that run long without yielding. |
 | An event sits in the failed set | `dlq.list` shows its reason code. Fix the code or data, then `dlq.requeue`. `INVALID_ENVELOPE_SIGNATURE` is a security signal: do not requeue it before finding out why. |
 | A job failed with `INVALID_ENVELOPE_SIGNATURE` | The envelope was altered, or the key that signed it is retired. Never retried. Treat as a security signal. |
 

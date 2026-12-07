@@ -26,6 +26,8 @@ export interface QueueJob {
 /** The part of a BullMQ worker this runner uses. */
 export interface QueueWorker {
   on(event: 'error', listener: (error: Error) => void): unknown;
+  /** Fires after every failed attempt, including one that will be retried. `job` can be missing. */
+  on(event: 'failed', listener: (job: QueueJob | undefined, error: Error) => void): unknown;
   close(): Promise<void>;
 }
 
@@ -115,26 +117,9 @@ export class ConsumerWorkers {
     const worker = workerFactory(
       queueNameFor(consumer.name),
       async (job) => {
-        const attempt = job.attemptsMade + 1;
-        try {
-          await runConsumerDelivery(runtime, consumer, job.data, { attempt });
-        } catch (error) {
-          const code = reasonCodeOf(error);
-          if (isFinalFailure(code, attempt, consumer.maxAttempts)) {
-            // The alert signal of ADR-0013 D9: an `error` line when a job enters the failed set.
-            logger.error(
-              {
-                service: 'worker',
-                consumer: consumer.name,
-                ...(job.id === undefined ? {} : { eventId: job.id }),
-                code,
-                attempt,
-              },
-              'event dead-lettered',
-            );
-          }
-          throw error;
-        }
+        // The wrapper logs the failure and throws only the reason code. Whether the job
+        // is dead-lettered is known only after BullMQ decides, in the `failed` hook below.
+        await runConsumerDelivery(runtime, consumer, job.data, { attempt: job.attemptsMade + 1 });
       },
       {
         concurrency: consumer.concurrency,
@@ -145,6 +130,28 @@ export class ConsumerWorkers {
         ),
       },
     );
+    worker.on('failed', (job, error) => {
+      const code = reasonCodeOf(error);
+      const attempts = job?.attemptsMade ?? 0;
+      // BullMQ fails a stalled job itself, whatever attempts are left. Otherwise the job
+      // is dead-lettered only when this was its last attempt or the reason is not retryable.
+      if (
+        code === EVENT_ERROR_CODES.jobStalled ||
+        isFinalFailure(code, attempts, consumer.maxAttempts)
+      ) {
+        // The alert signal of ADR-0013 D9: an `error` line when a job enters the failed set.
+        logger.error(
+          {
+            service: 'worker',
+            consumer: consumer.name,
+            ...(job?.id === undefined ? {} : { eventId: job.id }),
+            code,
+            attempt: attempts,
+          },
+          'event dead-lettered',
+        );
+      }
+    });
     worker.on('error', (error) => {
       logger.error(
         {

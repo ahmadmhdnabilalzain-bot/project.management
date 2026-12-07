@@ -28,6 +28,7 @@ interface CreatedWorker {
   readonly options: QueueWorkerOptions;
   closed: boolean;
   errorListener?: (error: Error) => void;
+  failedListener?: (job: QueueJob | undefined, error: Error) => void;
 }
 
 function harness(memory = GOOD_POLICY) {
@@ -42,8 +43,12 @@ function harness(memory = GOOD_POLICY) {
     const record: CreatedWorker = { queueName, process, options, closed: false };
     created.push(record);
     const worker: QueueWorker = {
-      on: (_event, listener) => {
-        record.errorListener = listener;
+      on: (event: 'error' | 'failed', listener: never) => {
+        if (event === 'error') {
+          record.errorListener = listener;
+        } else {
+          record.failedListener = listener;
+        }
       },
       close: () => {
         record.closed = true;
@@ -134,22 +139,79 @@ describe('ConsumerWorkers', () => {
     expect((failure as Error).cause).toBeUndefined();
   });
 
-  it('logs "event dead-lettered" with the attempt on a final failure, and not on a retryable one', async () => {
+  describe('the dead-letter log, written when BullMQ reports a failed job', () => {
+    const deadLetters = (logs: { message: string; fields: Record<string, unknown> }[]) =>
+      logs.filter((line) => line.message === 'event dead-lettered');
+
+    it('does not log when a retryable failure still has attempts left', async () => {
+      const { workers, created, logs } = harness();
+      await workers.start();
+      first(created).failedListener?.(
+        { id: 'e1', data: {}, attemptsMade: 1 },
+        new Error('HANDLER_RETRYABLE'),
+      );
+      expect(deadLetters(logs)).toHaveLength(0);
+    });
+
+    it("logs once, with the attempt, when the consumer's attempts are used up", async () => {
+      const { workers, created, logs } = harness();
+      await workers.start();
+      first(created).failedListener?.(
+        { id: 'e1', data: {}, attemptsMade: 4 },
+        new Error('HANDLER_RETRYABLE'),
+      );
+      expect(deadLetters(logs)).toHaveLength(1);
+      expect(deadLetters(logs)[0]).toMatchObject({
+        level: 'error',
+        fields: {
+          service: 'worker',
+          consumer: 'alpha.first',
+          eventId: 'e1',
+          code: 'HANDLER_RETRYABLE',
+          attempt: 4,
+        },
+      });
+    });
+
+    it('logs at once for a non-retryable reason on the first attempt', async () => {
+      const { workers, created, logs } = harness();
+      await workers.start();
+      first(created).failedListener?.(
+        { id: 'e1', data: {}, attemptsMade: 1 },
+        new Error('INVALID_ENVELOPE_SIGNATURE'),
+      );
+      expect(deadLetters(logs)[0]?.fields).toMatchObject({ code: 'INVALID_ENVELOPE_SIGNATURE' });
+    });
+
+    it('reports a stalled job as JOB_STALLED, whatever attempts are left, not as a handler error', async () => {
+      const { workers, created, logs } = harness();
+      await workers.start();
+      first(created).failedListener?.(
+        { id: 'e1', data: {}, attemptsMade: 1 },
+        new Error('job stalled more than allowable limit'),
+      );
+      expect(deadLetters(logs)).toHaveLength(1);
+      expect(deadLetters(logs)[0]?.fields).toMatchObject({ code: 'JOB_STALLED' });
+    });
+
+    it('survives a failed event with no job', async () => {
+      const { workers, created, logs } = harness();
+      await workers.start();
+      first(created).failedListener?.(
+        undefined,
+        new Error('job stalled more than allowable limit'),
+      );
+      expect(deadLetters(logs)[0]?.fields).toMatchObject({ code: 'JOB_STALLED', attempt: 0 });
+    });
+  });
+
+  it('does not log the dead letter itself from the processor', async () => {
     const { workers, created, logs } = harness();
     await workers.start();
     await first(created)
       .process({ id: 'e1', data: {}, attemptsMade: 0 })
       .catch(() => undefined);
-    const deadLetters = logs.filter((line) => line.message === 'event dead-lettered');
-    expect(deadLetters).toHaveLength(1);
-    expect(deadLetters[0]?.fields).toMatchObject({
-      service: 'worker',
-      consumer: 'alpha.first',
-      eventId: 'e1',
-      code: 'INVALID_ENVELOPE_SIGNATURE',
-      attempt: 1,
-    });
-    expect(deadLetters[0]?.level).toBe('error');
+    expect(logs.filter((line) => line.message === 'event dead-lettered')).toHaveLength(0);
   });
 
   it('logs a queue worker error as VALKEY_UNAVAILABLE with the error class only', async () => {

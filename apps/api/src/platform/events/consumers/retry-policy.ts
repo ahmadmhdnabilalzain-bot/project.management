@@ -40,17 +40,24 @@ export function retryDelayMs(
   return Math.round(nominal * (1 - timing.jitter + random() * timing.jitter));
 }
 
+/** BullMQ's own failure text for a job whose worker stopped renewing its lock ("job stalled more than allowable limit"). */
+const STALLED_MESSAGE = /\bstalled\b/i;
+
 /**
  * The stable reason code a failed attempt carries. The wrapper rethrows an error
  * whose message is only the code (ADR-0013 D5), so the message is the code; any
  * other message is an error that bypassed the wrapper and counts as retryable, which
- * `attempts` keeps bounded.
+ * `attempts` keeps bounded. A job BullMQ itself failed for stalling is `JOB_STALLED`, so
+ * a stall is never reported as a handler error.
  */
 export function reasonCodeOf(error: unknown): EventErrorCode {
   if (error instanceof EventError) {
     return error.code;
   }
   const message = error instanceof Error ? error.message : undefined;
+  if (message !== undefined && STALLED_MESSAGE.test(message)) {
+    return EVENT_ERROR_CODES.jobStalled;
+  }
   const known = Object.values(EVENT_ERROR_CODES).find((code) => code === message);
   return known ?? EVENT_ERROR_CODES.handlerRetryable;
 }

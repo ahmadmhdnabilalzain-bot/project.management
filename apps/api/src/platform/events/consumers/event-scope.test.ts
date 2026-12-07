@@ -1,7 +1,14 @@
-import { EVENT_CONTRACTS, workflowClosedV1 } from '@pm/contracts';
+import { defineEventContract, EVENT_CONTRACTS, workflowClosedV1 } from '@pm/contracts';
+import { z } from 'zod';
+import { EVENT_ERROR_CODES, EventError } from '../errors.js';
+import { Outbox } from '../outbox.js';
 import { describe, expect, it } from 'vitest';
 import { defineConsumer, type ConsumerSpec } from './define-consumer.js';
-import { assertScopeAllowsSubscriptions, EVENT_SCOPE_CLASSES } from './event-scope.js';
+import {
+  assertConEventCarriesNoMoney,
+  assertScopeAllowsSubscriptions,
+  EVENT_SCOPE_CLASSES,
+} from './event-scope.js';
 import { MAX_DELIVERY_ATTEMPTS } from './retry-policy.js';
 
 const spec = (overrides: Partial<ConsumerSpec> = {}): ConsumerSpec => ({
@@ -89,5 +96,56 @@ describe('defineConsumer scope and attempts', () => {
     expect(defineConsumer(spec({ maxAttempts: MAX_DELIVERY_ATTEMPTS })).maxAttempts).toBe(
       MAX_DELIVERY_ATTEMPTS,
     );
+  });
+});
+
+describe('the class-versus-payload guard (R9: a CON event carries ids and status only)', () => {
+  const idsOnly = defineEventContract({
+    type: 'ipc.certified.v1',
+    aggregateType: 'ipc',
+    payload: z.strictObject({
+      ipc_id: z.uuid().meta({ sensitivity: 'S0' }),
+      version: z.number().int().min(1).meta({ sensitivity: 'S0' }),
+    }),
+  });
+  const withMoney = defineEventContract({
+    type: 'ipc.certified.v1',
+    aggregateType: 'ipc',
+    payload: z.strictObject({
+      ipc_id: z.uuid().meta({ sensitivity: 'S0' }),
+      net_amount: z.number().int().meta({ sensitivity: 'S1' }),
+    }),
+  });
+  const conScopes = { 'ipc.certified.v1': 'CON' } as const;
+
+  it('passes a CON contract of ids and numbers', () => {
+    expect(() => {
+      assertConEventCarriesNoMoney(idsOnly, conScopes);
+    }).not.toThrow();
+  });
+
+  it('refuses a CON contract with a money field, with the contract-invalid code', () => {
+    const attempt = () => {
+      assertConEventCarriesNoMoney(withMoney, conScopes);
+    };
+    expect(attempt).toThrow(EventError);
+    expect(attempt).toThrow(EVENT_ERROR_CODES.eventContractInvalid);
+  });
+
+  it('refuses it at publish, before any database work', async () => {
+    const outbox = new Outbox({ contracts: [withMoney], eventScopes: conScopes });
+    const neverReached = {
+      execute: (): never => {
+        throw new Error('the database must not be reached');
+      },
+    };
+    await expect(
+      outbox.emit(neverReached as never, withMoney, {
+        aggregateId: crypto.randomUUID(),
+        aggregateVersion: 1,
+        payload: { ipc_id: crypto.randomUUID(), net_amount: 1 },
+        actor: { type: 'system' },
+      }),
+    ).rejects.toThrow(EVENT_ERROR_CODES.eventContractInvalid);
   });
 });
