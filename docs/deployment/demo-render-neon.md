@@ -642,7 +642,7 @@ resources were created):
 | Check | Result |
 | --- | --- |
 | `render.yaml` against Render's published JSON Schema, plus cross-reference checks (`infra/render/validate-blueprint.py`, now offline with a vendored schema) and its unit tests | passed |
-| API production dependency tree (`pnpm deploy --prod`) built from the lockfile in a clean copy; no dev dependencies present; compiled app started against a Postgres with the Neon role model and answered `/health` and `/ready` | passed |
+| API production dependency tree (`pnpm deploy --prod`) built from the lockfile in a clean copy; no dev dependencies present; compiled app started against a Postgres with the Neon role model and answered its liveness and readiness probes (at the time, served as `/health` and `/ready`; they are now `/api/health` and `/api/ready`) | passed |
 | `infra/render/migrate.mjs` against PostgreSQL 16: missing URL, pooled URL, wrong password and success are all handled; second run is a no-op; runtime role cannot create tables | passed |
 | `infra/neon/*.sql` against PostgreSQL 16 simulating a non-superuser project owner with `BYPASSRLS`; re-run rotates; missing variables stop the script | passed |
 | `apps/api/test/tenant-isolation-pooler.integration.test.ts` assertions against PostgreSQL 16 and PgBouncer 1.22 in transaction mode on the host | 8 of 8 passed |

@@ -6,6 +6,7 @@ import pg from 'pg';
 import { createPool } from '../../src/platform/database/create-pool.js';
 import { Database } from '../../src/platform/database/database.js';
 import { POSTGRES_IMAGE } from './postgres-image.js';
+import { createPoolShutdownGuard } from './pool-shutdown.js';
 
 /** Keep in sync with infra/docker/docker-compose.yml. */
 const ROLES_SCRIPT = fileURLToPath(
@@ -36,17 +37,23 @@ export async function startMigratedPostgres(): Promise<MigratedPostgres> {
   const urlFor = (role: string, password: string): string =>
     `postgres://${role}:${password}@${container.getHost()}:${String(container.getPort())}/${container.getDatabase()}`;
 
-  const ownerPool = new pg.Pool({
-    connectionString: urlFor('pm_migrator', 'pm_migrator_dev'),
-    max: MIGRATION_POOL_MAX,
-  });
+  const shutdown = createPoolShutdownGuard();
+
+  const ownerPool = shutdown.watch(
+    new pg.Pool({
+      connectionString: urlFor('pm_migrator', 'pm_migrator_dev'),
+      max: MIGRATION_POOL_MAX,
+    }),
+  );
   await migrate(drizzle(ownerPool), { migrationsFolder: MIGRATIONS_FOLDER });
   await ownerPool.end();
 
-  const adminPool = new pg.Pool({
-    connectionString: container.getConnectionUri(),
-    max: MIGRATION_POOL_MAX,
-  });
+  const adminPool = shutdown.watch(
+    new pg.Pool({
+      connectionString: container.getConnectionUri(),
+      max: MIGRATION_POOL_MAX,
+    }),
+  );
   const databases: Database[] = [];
   return {
     adminPool,
@@ -59,9 +66,7 @@ export async function startMigratedPostgres(): Promise<MigratedPostgres> {
             connectTimeoutMs: CONNECT_TIMEOUT_MS,
             statementTimeoutMs: POOL_TIMEOUT_MS,
           },
-          (error) => {
-            throw error;
-          },
+          shutdown.onIdleClientError,
         ),
         POOL_TIMEOUT_MS,
       );
@@ -69,6 +74,7 @@ export async function startMigratedPostgres(): Promise<MigratedPostgres> {
       return database;
     },
     async stop() {
+      shutdown.beginShutdown();
       await Promise.all(databases.map((database) => database.onApplicationShutdown()));
       await adminPool.end();
       await container.stop();

@@ -87,3 +87,37 @@ describe('DEPLOYMENT_PROFILE in production', () => {
     ]);
   });
 });
+
+describe('SECURITY_LOG_CLIENT_IP', () => {
+  const base = { DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm', NODE_ENV: 'test' };
+  const production = {
+    ...base,
+    NODE_ENV: 'production',
+    S3_ENDPOINT: 'http://localhost:9000',
+    S3_REGION: 'us-east-1',
+    S3_BUCKET: 'pm',
+    S3_ACCESS_KEY_ID: 'k',
+    S3_SECRET_ACCESS_KEY: 's',
+  };
+
+  it('defaults to true in production and false in local and demo', () => {
+    expect(
+      loadConfig({ ...production, DEPLOYMENT_PROFILE: 'production' }).securityLogClientIp,
+    ).toBe(true);
+    expect(loadConfig({ ...production, DEPLOYMENT_PROFILE: 'demo' }).securityLogClientIp).toBe(
+      false,
+    );
+    expect(loadConfig({ ...base, DEPLOYMENT_PROFILE: 'local' }).securityLogClientIp).toBe(false);
+  });
+
+  it('honours an explicit value and treats blank as unset', () => {
+    expect(loadConfig({ ...base, SECURITY_LOG_CLIENT_IP: 'true' }).securityLogClientIp).toBe(true);
+    expect(loadConfig({ ...base, SECURITY_LOG_CLIENT_IP: ' ' }).securityLogClientIp).toBe(false);
+  });
+
+  it('rejects any other value, naming the variable', () => {
+    expect(() => loadConfig({ ...base, SECURITY_LOG_CLIENT_IP: 'yes' })).toThrow(
+      /SECURITY_LOG_CLIENT_IP/,
+    );
+  });
+});
