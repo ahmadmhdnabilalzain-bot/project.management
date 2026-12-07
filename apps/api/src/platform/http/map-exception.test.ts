@@ -2,6 +2,7 @@ import { BadRequestException, HttpException, NotFoundException } from '@nestjs/c
 import { PROBLEM_CODES, problemDetailsSchema } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import { DomainError } from '../errors/domain-error.js';
+import { NUMBERING_ERROR_REASONS, NumberingError } from '../numbering/numbering.errors.js';
 import { RequestValidationError } from '../errors/request-validation.error.js';
 import { mapExceptionToProblem } from './map-exception.js';
 
@@ -26,22 +27,18 @@ describe('mapExceptionToProblem', () => {
   });
 
   it.each([
-    [
-      'SCOPE_MISMATCH',
-      'The transaction is not scoped to the project being numbered. Open it with withScope.',
-    ],
-    ['STORAGE_INVARIANT', 'The record number could not be formed: allocation row out of range.'],
+    [NUMBERING_ERROR_REASONS.scopeMismatch, 'Open it with withScope for that project.'],
+    [NUMBERING_ERROR_REASONS.storageInvariant, 'The record number could not be formed.'],
   ])(
-    'hides the internal wording of a %s DomainError behind the generic 5xx detail and keeps the code',
-    (_reason, internalMessage) => {
-      const error = new DomainError(PROBLEM_CODES.internalError, 500, internalMessage);
+    'hides the internal wording of a numbering %s error behind the generic 5xx detail',
+    (reason, internalMessage) => {
+      const error = new NumberingError(reason, internalMessage);
 
       const { problem, logLevel } = mapExceptionToProblem(error, context);
 
       expect(problem.status).toBe(500);
       expect(problem.code).toBe('INTERNAL_ERROR');
-      expect(problem.detail).not.toContain('withScope');
-      expect(problem.detail).not.toContain('allocation');
+      expect(problem.detail).not.toContain(internalMessage);
       expect(problem.detail).toBe(mapExceptionToProblem(new Error('x'), context).problem.detail);
       expect(logLevel).toBe('error');
     },
