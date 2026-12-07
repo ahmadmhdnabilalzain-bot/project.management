@@ -80,7 +80,9 @@ export class AuditWriter {
       action: event.action,
       recordType: event.recordType,
       recordId: event.recordId,
-      ip: event.ip,
+      // Always null: the client IP never goes in the audit log (ADR-0018 O6, T11). The column and
+      // the key in the hash body stay so rows written before this change still verify.
+      ip: null,
       deviceId: event.deviceId,
       appVersion: event.appVersion,
       beforeHash: event.before === undefined ? null : hashState(event.before),

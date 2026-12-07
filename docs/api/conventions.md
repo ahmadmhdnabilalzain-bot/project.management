@@ -214,11 +214,11 @@ Every non-success response from a domain route is `application/problem+json` (RF
 | `instance` | string | The request path without the query string. Use `requestId` (next row), not `instance`, to find the exact occurrence in the logs |
 | `code` | string | The stable `SCREAMING_SNAKE_CASE` code of section 6.3. **The only member clients branch on** |
 | `requestId` | string | Equals the `X-Request-Id` response header (Standards §5) |
-| `errors` | array | Present only for `VALIDATION_FAILED`: `{ path, code, message }` per failing field |
+| `errors` | array | Present for `VALIDATION_FAILED`, and for the 422 codes that section 6.3 marks as carrying it (for example `TEMPLATE_INVALID` and `PRE_SUBMISSION_CHECK_FAILED`): `{ path, code, message }` per failing item |
 | `params` | object | Optional. Machine-readable, rule-specific values, for example `{ "currentRowVersion": 8 }` or `{ "openCount": 3 }`. Values are strings, numbers or booleans; keys are camelCase; **no free text, no hidden ids, no personal data**. Never localised |
 | Registered extensions | | `acr` and `maxAge` on `STEP_UP_REQUIRED` (ADR-0011). A new extension member is added to `problemDetailsSchema` first |
 
-Field errors: `path` is the dot-separated path in the request (`items.3.quantity`, `""` for the whole body, `cursor` or `filter[status]` for query parts). `code` is a stable field-level code (`REQUIRED`, `TOO_SMALL`, `TOO_BIG`, `INVALID_FORMAT`, `INVALID_ENUM_VALUE`, `UNKNOWN_KEY`, `INVALID_TYPE`, `CURSOR_INVALID`), mapped from the Zod issue code so clients can localise and highlight without parsing `message`. `message` is localised and safe.
+Field errors: `path` is the dot-separated path in the request (`items.3.quantity`, `""` for the whole body, `cursor` or `filter[status]` for query parts). `code` is a stable field-level code (`REQUIRED`, `TOO_SMALL`, `TOO_BIG`, `INVALID_FORMAT`, `INVALID_ENUM_VALUE`, `UNKNOWN_KEY`, `INVALID_TYPE`, `CURSOR_INVALID`), mapped from the Zod issue code so clients can localise and highlight without parsing `message`. `message` is localised and safe. A 422 code that carries `errors[]` lists its own item codes in section 6.3 (for example `TITLE_BLOCK_FIELD_MISSING` under `PRE_SUBMISSION_CHECK_FAILED`). They follow the same rules: stable, `SCREAMING_SNAKE_CASE`, and never free text.
 
 ### 6.2 Business-rule failures: one specific code per rule
 
@@ -307,7 +307,11 @@ Field errors: `path` is the dot-separated path in the request (`items.3.quantity
 | `MONEY_IN_TEXT` | 422 | A free-text field of a record visible outside its contract carries an amount or a price (section 7.8). `params.field` names the field | The platform money guard, defined in this document |
 | `INVITATION_INVALID` | 422 | The invitation is expired, used or not valid for this person | Tenant onboarding |
 | `FILES_UNCLASSIFIED` | 422 | Files on the record have no classification, so the action cannot proceed | Document control |
-| `REVIEW_STAMP_REQUIRED` | 422 | A review action needs a company stamp that is not present | Document control (PR #69) |
+| `REVIEW_STAMP_REQUIRED` | 422 | A review decision needs a stamp (forwarding or review) that is missing, stale or bound to another step or decider | Document control (PR #69) |
+| `REVIEW_STAMP_CODE_MISMATCH` | 422 | The review stamp shows another code than the decided outcome | Document control |
+| `PRE_SUBMISSION_CHECK_FAILED` | 422 | A blocking pre-submission rule check failed. Carries `errors[]` with the item codes `TITLE_BLOCK_FIELD_MISSING`, `REVISION_NOT_IN_SCHEME`, `REVISION_UNEXPECTED`, `FILE_NAME_PATTERN_MISMATCH` and `STAMP_NOT_AVAILABLE`, path `checks.<checkKey>.files.<n>.<field>` | Document control |
+| `SPEC_SECTION_UNKNOWN` | 422 | The specification section number is not in the project's section index | Document control |
+| `TRANSMITTAL_AUTOMATIC_IMMUTABLE` | 422 | An automatic transmittal cannot be edited or voided | Document control |
 | `CLASSIFICATION_LOCKED` | 422 | The classification can no longer be changed in the record's current stage | Document control (PR #69) |
 | `ATTACHMENT_STATE_CHANGED` | 422 | The attachment changed state between the request and the action | Attachments (PR #58) |
 
