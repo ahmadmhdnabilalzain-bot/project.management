@@ -380,8 +380,8 @@ Applied after the leader's review of this PR: hint visibility and CON scope (D1)
 - **Status:** Proposed (the original decision and Amendment 1 stay as they are, except where this amendment names a rule it supersedes)
 - **Date:** 2026-12-07
 - **Deciders:** leader session, implementing L-048 (the ledger entry is added by the leader). This brings forward part of L-017, which had the helper agent arriving later.
-- **Relates to:** Amendment 1 above, ADR-0005 (RBAC and ABAC, residency), ADR-0007 (attachments pipeline), ADR-0015 (notifications and My Work), ADR-0016 (search), ADR-0018 (observability), `docs/security/threat-model.md` (T-47 to T-51, ST-28 to ST-32), `docs/security/government-compliance.md` (GOV-03, GOV-04). ADR-0015, ADR-0016 and ADR-0018 are in review and not yet on `main`. The ledger entries L-045 and L-046, and the blocker register and handover countdown designs, are also not yet on `main`. Wherever this amendment depends on them it says so, and it must be re-checked when they land.
-- **Pending evidence:** the corpus inventory (which UAE codes exist, their licences for machine use, the governing clauses for the owner's two examples, and the state of the art in reading drawings) is being researched and will reach this ADR through the leader. Every statement below that depends on it is marked **PENDING**.
+- **Relates to:** Amendment 1 above, ADR-0005 (RBAC and ABAC, residency), ADR-0007 (attachments pipeline), ADR-0015 (notifications and My Work), ADR-0016 (search), ADR-0018 (observability), `docs/security/threat-model.md` (T-47 to T-51, ST-28 to ST-32), `docs/security/government-compliance.md` (GOV-03, GOV-04). ADR-0015, ADR-0016, ADR-0018 and the progress design (PR #75) are in review and not yet on `main`. On `main`: the ledger entries L-045 to L-049, the quality design `docs/design/04-quality.md`, the meetings design `docs/design/03-meetings-and-daily-logs.md`, the blocker register `docs/design/blocker-register.md`, and the research `docs/product/research/ai-code-corpus-and-drawing-checks.md` (called "the research" below). Wherever this amendment depends on something not yet on `main` it says so, and it must be re-checked when that lands.
+- **Evidence:** the research supplies the code inventory and licensing (its sections 2 and 3), the two owner examples (section 4), the typical checks (section 5), the state of the art in reading drawings (section 6) and the phasing (section 7). Where the research leaves a fact unverified, this amendment keeps it marked **UNVERIFIED**, and A2.13 lists the action that closes it. The research is a reading of public terms and is not legal advice.
 
 ### A2.1 Context
 
@@ -405,7 +405,9 @@ Checked on 2026-12-07 against Anthropic's current documentation. Facts already v
 | Citations and structured output | **Citations cannot be combined with structured outputs.** A request that enables citations on a document or search result and also sets `output_config.format` returns a 400 error | citations page, section "Citations and structured outputs are incompatible" |
 | Structured output | `output_config.format` with a JSON schema constrains the final response. Changing the format invalidates the prompt cache for that conversation thread | <https://platform.claude.com/docs/en/build-with-claude/structured-outputs> |
 | Streaming | Responses can be streamed | <https://platform.claude.com/docs/en/build-with-claude/streaming> |
-| Per-model support for citations and strict tools on Fable 5.2 | **UNVERIFIED.** The pages read do not restrict by model, but they do not list Fable 5.2 either. The adapter's contract tests (A2.7) check it before use | the pages above |
+| Citations on Fable 5.2 | The citations page lists "All models" for the feature and states "All active models support citations". Fable 5.2 is an active model (models overview). This replaces the earlier UNVERIFIED mark. The independent reviewer reports that the page also names `claude-fable-5-2`. My own read of the page found only the statement above | citations page |
+| Forced tool use | `tool_choice` of `any` or `tool` returns a 400 error on Fable 5.2, Opus 5.5 and Sonnet 5.5. `auto` and `none` still work. The adapter therefore uses `auto` or `none` only, and the limits of E4 are enforced by our own executor | <https://platform.claude.com/docs/en/agents-and-tools/tool-use/implement-tool-use>, section on forced tool use |
+| Strict tool schemas on Fable 5.2 | **Unconfirmed.** The same page recommends `auto` with strict tool use for schema-valid inputs on these models, but no page states Fable 5.2 support for `strict` in so many words. The adapter's contract test (test 31) closes it | the pages above |
 
 Two design consequences follow from these facts. First, a hint run that needs a strict output schema cannot use the API's citation feature in the same request, so code citations are built by our own mechanism (A2.4, H2). Second, the assistant answers in free text, so the API's citation feature is available for it, but record links are still validated by our own code (E5), because a link is an application record id and not a text span.
 
@@ -460,14 +462,14 @@ Each tool maps to an existing API read, with pagination and a hard cap of **25 r
 
 | Tool | Reads | Backing design | Notes |
 | --- | --- | --- | --- |
-| `list_inspections` | Upcoming and past inspections, including authority inspections, by status and date range | Quality design (inspections), L-045 (not yet on `main`) | The owner's example. Returns the scope searched |
+| `list_inspections` | Upcoming and past inspections, including authority inspections, by status and date range | Quality design `docs/design/04-quality.md` (inspections), L-045 | The owner's example. Returns the scope searched |
 | `my_work` | The asker's My Work inbox | ADR-0015 (in review) | Items addressed to the asker only |
-| `list_blockers` | Open cross-party blockers on the project, and those the asker's organisation causes or suffers | Blocker register (PR #79, not yet on `main`) | Site status is project-visible, not CON |
+| `list_blockers` | Open cross-party blockers on the project, and those the asker's organisation causes or suffers | Blocker register `docs/design/blocker-register.md` (PR #79) | Site status is project-visible, not CON |
 | `submittal_status` | Submittals and their review status, review code and open actions, filtered by status, party or date | Spec 02, document control design | Review codes are read, never set |
 | `list_rfis`, `list_ncrs` | RFIs and NCRs with status and due dates | Spec 02 and spec 04 | NCR cost fields are CON and follow the policy service |
 | `milestones_and_countdown` | Milestones, the handover countdown and baseline adherence | Progress design (PR #75, not yet on `main`) | Dates and status only |
 | `latest_meeting_minutes` | The latest minutes and open actions of a named meeting series | Spec 03 meetings | Returns the text as data (E6) |
-| `expiring_documents_own_company` | The asker's own company's documents that expire soon (licences, insurance, certificates) | L-046 (not yet on `main`) | Own organisation only, never another company's |
+| `expiring_documents_own_company` | The asker's own company's documents that expire soon (licences, insurance, certificates) | L-046 | Own organisation only, never another company's |
 | `search` | Records matching a text query | ADR-0016 search API (in review) | Ids and rank only, rendered under row-level security. CON records stay out of the index until the CON policy lands |
 
 Rules for every tool:
@@ -497,7 +499,7 @@ Rules for every tool:
 - A conversation belongs to the user who held it. It is not part of the project record, and it is not a formal notice, instruction or approval (the same rule as the L-041 chat ruling). A user who wants an answer to become a record copies it into one by hand.
 - Stored in a tenant-scoped table under row-level security, readable only by its owner. A tenant admin cannot read it. The user can delete it at any time.
 - **Retention is a per-tenant setting.** Proposed range: 0 days (nothing stored after the turn) to 365 days, default 30. The leader rules on the default.
-- **Logs** keep tool names, record counts, token counts, latency, outcome and model id, under the `pm.*` attribute keys of ADR-0018 (which is in review). Proposed keys, to be registered there: `pm.ai.tool`, `pm.ai.tool_calls`, `pm.ai.records`, `pm.ai.tokens_in`, `pm.ai.tokens_out`, `pm.ai.latency_ms`, `pm.ai.outcome`. **Full prompts, questions, answers and tool results are not logged.** There is no production switch to log them. The audit event for a turn carries ids, counts and hashes only (Amendment 1, D10).
+- **Logs and telemetry.** Prompts, completions, retrieved clause text, tool results and record content are **never telemetry**. Spans and logs carry only the `pm.ai.*` attribute set, registered in ADR-0018 (in review) as its S0 set: `pm.ai.feature` (`hint` or `assistant`), `pm.ai.model.id`, `pm.ai.outcome`, `pm.ai.input.tokens`, `pm.ai.output.tokens` and `pm.ai.check.class` (hints only). Latency is the span duration. Tool names and record counts per turn go into the audit event as ids and counts, not into telemetry, unless ADR-0018 adds keys for them. There is no production switch to log prompts or answers. The audit event for a turn carries ids, counts and hashes only (Amendment 1, D10).
 
 #### E8. Cost and abuse controls
 
@@ -565,22 +567,55 @@ export interface ClauseRecord {
   readonly edition: string;           // edition or amendment identifier
   readonly clauseNumber: string;      // as printed in the code
   readonly excerpt: string;           // the text shown to the user, from the corpus, never from the model
+  readonly excerptHash: string;       // SHA-256 of the stored excerpt, so a shown excerpt can be checked against the corpus
+  readonly publisher: string;         // the authority or standards body
+  readonly page: string;              // page in the source document
   readonly license: LicenseClass;
   readonly corpusVersion: string;     // content hash of the corpus snapshot
 }
 
-export type LicenseClass = 'open' | 'licensed_machine_use' | 'display_excerpt_only' | 'not_licensed';
+export type LicenseClass =
+  | 'open'
+  | 'government_conditional'   // free official text, loadable only with a recorded written permission
+  | 'licensed_machine_use'
+  | 'display_excerpt_only'
+  | 'not_licensed';
 ```
 
 - **Per emirate and per edition.** The corpus holds each code as a set of clauses per edition. A code can differ by emirate or authority, so the corpus is keyed by emirate, authority, code id and edition.
 - **Each project records its applicable codes** in a `project_code_basis` setting kept by the host admin: for each code, its emirate and authority, its edition in force **at the permit date**, and a source note. Permit and edition dates are data, because the edition that governs a project is the one in force when the permit was issued, not today's. A project with no code basis gets no code citations at all, only "general engineering practice" hints (H2).
-- **Licensing gate.** Every code entering the corpus carries a `license` class, and the corpus loader **refuses `not_licensed` text**. `display_excerpt_only` limits what the UI may show to the excerpt the licence allows. Which UAE codes exist, which licences allow machine use, and what they cost are **PENDING** the corpus inventory. Candidate sources the inventory must confirm (all **UNVERIFIED** here) include the emirate-level building codes and the national fire and life safety code of practice, and the standards they reference.
-- **The corpus text never enters this public repository** (L-008). The repository holds only the port, the registry schema and test fixtures with invented text. The licensed corpus is loaded into platform storage at deployment. For a client-hosted deployment (ADR-0012), whether the corpus can be installed there is a licensing question for the inventory.
+- **Licensing gate.** Every code entering the corpus carries a `license` class, and the corpus loader **refuses `not_licensed` text**. `government_conditional` text (free official documents with no machine-use terms found, research section 2) loads **only when a written permission from the publisher is recorded** on the corpus entry, with its reference and date. The UAE has no text-and-data-mining exception for AI, so the permission is what removes the legal argument (research sections 2 and 7.3). `licensed_machine_use` needs the licence reference. `display_excerpt_only` limits what the UI may show to the excerpt the licence allows.
+- **What goes in, and when (research sections 3 and 7).** The **R1 corpus is the free government texts only**: the Dubai Building Code 2021 edition, the UAE Fire and Life Safety Code of Practice, the Al Sa'fat Dubai Green Building System 2nd edition, OSHAD-SF, the DEWA regulations for electrical installations, and the TDRA building telecommunications manual. Each clause is stored with publisher, edition, clause number, page and a content hash. Superseded texts are stored but flagged, so a hint can say that a note cites a superseded code (check 7). Several facts about these texts stay **UNVERIFIED** (the clause text of the Dubai Building Code, the Fire and Life Safety Code edition, the DEWA edition), and A2.13 lists who verifies them. The **paid standards** that the owner's two examples depend on, NFPA 72 for detector spacing and ACI 318-19 for slab thickness (research section 4), enter only under a written AI licence. That is why classes (c) and (d) are R2 or later.
+- **The corpus text never enters this public repository** (L-008). The repository holds only the port, the registry schema and test fixtures with invented text. The licensed corpus is loaded into platform storage at deployment. For a client-hosted deployment (ADR-0012), whether the corpus can be installed there is a licensing question for the permissions and licences in A2.13.
 - A corpus snapshot is immutable and identified by `corpusVersion`. A hint records the version it used, so a citation can be reproduced after the code is amended.
 
 #### H2. A citation is a retrieved clause, never a remembered one
 
 - **A code-requirement hint must carry one or more `clauseRefs`**, each naming a `clauseId` that was **given to the model in this run** from the corpus. The model supplies only the `clauseId`. The code id, edition, clause number and **excerpt shown to the user are filled in from the corpus record by our code**, so a model cannot invent an excerpt or a clause number.
+
+- **The hint item schema of Amendment 1, D1 is extended** with a `clauseRefs` field and two categories, `code_requirement` and `practice` (added to the closed category list of D1). Amendment 1's own text is not edited. The extended item is:
+
+```ts
+export interface ClauseRef {
+  readonly clauseId: ClauseId;      // the only field the model supplies
+  readonly codeId: string;          // filled in from the corpus
+  readonly edition: string;         // filled in from the corpus
+  readonly clauseNumber: string;    // filled in from the corpus
+  readonly excerptHash: string;     // filled in from the corpus, for audit and reproduction
+  readonly corpusVersion: string;   // filled in from the corpus
+}
+
+export interface Hint {
+  readonly category: HintCategory;  // the D1 list plus 'code_requirement' and 'practice'
+  readonly message: string;         // at most 280 characters, plain text
+  readonly location: HintLocation;
+  readonly confidence: 'low' | 'medium' | 'high';
+  readonly clauseRefs?: readonly ClauseRef[];  // required for 'code_requirement', forbidden for 'practice'
+}
+```
+
+`clauseRefs` is **required** for category `code_requirement`, **forbidden** for category `practice`, and **validated against the corpus**. The excerpt shown to the user is looked up from the corpus by `clauseId`, and `excerptHash` lets an audit confirm that what the user saw equals what the corpus held.
+
 - **Validation.** After parsing, the validator drops or relabels a hint when: a `clauseId` was not among the clauses supplied in this run; the hint's text names a code or clause (a code id from the registry, or a pattern such as "clause 4.2.1") that is not among its `clauseRefs`; or the clause's edition is not the project's edition in force.
 - **A hint without a retrieved clause is labelled "General engineering practice, not a code citation".** It has category `practice`. It may not quote a code, a clause number or a numeric limit presented as mandatory. A model's memory of a clause is never presented as a citation.
 - **How clauses reach the model: a check catalogue, not free recall.** Each code-based check is a catalogued item `{checkId, class, topic, clauseIds, input schema, tolerance, severity}`. For each check that applies to a sheet, the prompt contains the clause excerpts for the project's code basis, as data from our corpus. The model is asked to evaluate the catalogued checks, not to recall requirements. This keeps citations exact and keeps the run free of tools, so Amendment 1, D5 ("no tools") still holds for hint runs. The trade-off is lower recall for requirements nobody catalogued, which the owner's precision-first rule accepts. An open-ended "look up any clause" tool would need its own ruling and an amendment to D5.
@@ -591,11 +626,19 @@ export type LicenseClass = 'open' | 'licensed_machine_use' | 'display_excerpt_on
 | Class | What it checks | How | Examples |
 | --- | --- | --- | --- |
 | (a) Text only | Title block, legend, revision and stamp consistency, notes, specification cross-references | The model reads the text layer and the page image | A revision letter that does not match the revision cloud. A legend symbol with no meaning. A cross-reference to a sheet that does not exist |
-| (b) Symbols and counts | Reading symbols and counting them | The model reads the page image, with a deterministic count where the PDF is vector | A door tag with no entry in the door schedule. A count of fire dampers against a schedule |
-| (c) Geometry measured to scale | Distances and areas measured on the drawing | **Extract then compute**: positions and the drawn scale are extracted with source regions, our own code measures, and the model only words the result | The owner's smoke-detector spacing example, checked against the clause for the project's code basis |
-| (d) Engineering calculation | A value derived from stated inputs | **Extract then compute**: inputs (span, load, thickness, grade) are extracted with source regions, and a deterministic evaluator with versioned, cited parameters computes the result | The owner's slab-thickness example |
+| (b) Symbols and counts | Reading symbols and counting them | The model reads the page image, with a deterministic count where the PDF is vector. Anthropic's vision documentation says counts of many small objects may be imprecise (research section 6), so class (b) ships only if its gate passes | A door tag with no entry in the door schedule. A count of fire dampers against a schedule |
+| (c) Geometry measured to scale | Distances and areas measured on the drawing | **Extract then compute**: positions and the drawn scale are extracted with source regions, **a person confirms each input**, our own code measures, and the model only words the result. The vision documentation says coordinate outputs are approximate, and each PDF page is processed as an image (2,576 px long edge and 4,784 visual tokens at most on the high-resolution tier), so a large sheet is tiled or read from native vector data (research section 6) | The owner's smoke-detector spacing example, checked against the clause for the project's code basis |
+| (d) Engineering calculation | A value derived from stated inputs | **Extract then compute**: inputs (span, load, thickness, grade) are extracted with source regions, **a person confirms each input**, and a deterministic evaluator with versioned, cited parameters computes the result | The owner's slab-thickness example |
 
-For classes (c) and (d) the pass or fail decision is **made by deterministic code, not by the model**. The model finds and reads the inputs. This is the main defence against a plausible but wrong calculation. A hint is produced only when the extraction confidence is high and the result differs from the limit by more than the tolerance in the catalogue entry, so a borderline measurement is not reported as a violation. How reliably inputs can be extracted from vector and raster drawings is **PENDING** the state-of-the-art findings. If those findings show that (c) or (d) cannot reach the thresholds below, the class does not ship, and the amendment is revised.
+For classes (c) and (d) the pass or fail decision is **made by deterministic code, never by model arithmetic**, and only on **human-confirmed inputs**. Each extracted input (a spacing, a scale, a span, a slab thickness) is shown with its source region on the sheet, and the submitter or the reviewer must **confirm or correct it before any (c) or (d) result is produced**. Extraction confidence never replaces the confirmation. The failure case this prevents: a slab thickness misread at "high confidence" would otherwise produce a false code-violation hint that a reviewer might trust. A result is shown only when it differs from the limit by more than the tolerance in the catalogue entry, so a borderline measurement is not reported as a violation. The wording follows the research (section 4): a tabulated minimum is a deemed-to-satisfy value, so a hint says that a value is below the tabulated minimum and that the designer must show the check, not that the code is violated. The research found no published result that supports checks 16 to 25 on raster PDFs at a precision a reviewer would accept (section 6), so these classes start from native or vector data and are R2 or later (phasing below). If the evaluation shows they cannot reach the thresholds, the class does not ship.
+
+**Phasing (research section 7.1).** Check numbers refer to the 25 typical checks in research section 5.
+
+| Stage | Offer |
+| --- | --- |
+| Demo | Class (a) document-hygiene hints only: checks 1 to 6 and 8 (title block, revision table, sheet index, callouts, legend, material notes and specification cross-references, approval stamps). Each hint is labelled "General engineering practice, not a code citation" unless a clause was retrieved. Classes (b) to (d) and every code-compliance claim are off |
+| R1 | Class (a) with citations from the free government corpus (checks 7, 9 and 10), then class (b) (checks 11 to 15) only where its gate passes. Native data (DWG or IFC) is preferred when the submitter also uploads it |
+| R2 or later | Class (c) from native or vector data first (checks 16 to 21), citing licensed standards, and class (d) only as deterministic calculators on human-confirmed inputs (checks 22 to 25) |
 
 **A class ships only after it passes its accuracy threshold on an evaluation set of drawings with planted defects.** Precision comes first, because false alarms erode trust, and recall is also recorded. Proposed thresholds, to be calibrated on the first baseline and raised only after that (a ratchet). They are stricter than the starting thresholds of Amendment 1, D9, which still apply to the general gate:
 
@@ -629,10 +672,10 @@ Amendment 1, D1 rule 4 said a pre-submission hint is visible to the uploader onl
 
 ### A2.5 Decisions: rollout and gates for both sides
 
-- **Demo profile:** both sides are on, with synthetic data only, under the demo rules of Amendment 1 (fake adapter by default, flag, daily cap, no anonymous real calls).
-- **Production:** both sides are **opt-in per tenant and per project and off by default**, as separate switches (hints, assistant). A government tenant stays off unless it approves in writing (Amendment 1, D2).
+- **Demo profile:** the assistant is on. Hints are class (a) document hygiene only (checks 1 to 6 and 8 of the research, section 7.1), each labelled "General engineering practice, not a code citation" unless a clause is retrieved. Classes (b) to (d) and every code-compliance claim are **off** in the demo. Synthetic data only, under the demo rules of Amendment 1 (fake adapter by default, flag, daily cap, no real calls for anonymous visitors).
+- **Production:** both sides are **opt-in per tenant and per project and off by default**, as separate switches (hints, assistant). A government tenant stays off unless it approves in writing (Amendment 1, D2). Hint classes follow the phasing in H3: class (a) in R1, class (b) in R1 only if its gate passes, classes (c) and (d) in R2 or later.
 - **Owner question k widens.** It now covers **project records sent to the assistant**, not only drawings. The opt-in screen for the assistant states: "When you ask the assistant a question, the records it fetches for your answer (titles, statuses, dates and text) are sent for processing outside the UAE, and the provider retains them for up to 30 days. Conversations stay private to you." The same region profile, acceptance record and re-acceptance rule as Amendment 1, D2 and D3 apply.
-- **Roles.** Who may use the assistant is a permission (`ai_assistant:use`) in the permission catalogue, granted by default to site staff other than labourers (L-026) and never to anonymous visitors. The catalogue entry is added in the spec pass, not here.
+- **Roles and placement (L-049).** The assistant is a chat widget at the bottom of every screen, for every logged-in party: client, consultant, contractor, subcontractor and the other R1 login parties. Use is a permission, `ai_assistant:use`, granted **by default to every R1 login party**. The policy service still limits what each tool returns to each user (E3). **Kiosk users and record-only parties get no assistant**, and anonymous visitors never do. Where the model runs is a separate question (owner question k) and is not decided here. The catalogue entry is added in the spec pass, not here.
 - **Residency.** Amendment 1, D3 applies unchanged. No verified in-UAE route exists today, so for a `uae_only` profile the assistant is unavailable.
 
 ### A2.6 Alternatives considered
@@ -683,10 +726,13 @@ Numbering continues from Amendment 1 (tests 1 to 20).
 | 31 | Provider contract suite for `AiAssistantPort`: tool-call loop, refusal, timeout, 429, truncated output, and, for the Claude adapter, strict tool schemas and citations on the models in use (closing the Fable 5.2 UNVERIFIED row) | Contract |
 | 32 | `CodeCorpusPort`: the loader refuses `not_licensed` text. A project with no code basis gets no clauses. The edition in force at the permit date is the one returned | Unit |
 | 33 | Citation validation: an unknown `clauseId`, a code named in text but absent from `clauseRefs`, and a wrong-edition clause are each dropped or relabelled. The excerpt always comes from the corpus | Unit |
-| 34 | Check classes (a) to (d) against the thresholds in H3, including zero hallucinated citations and zero injection successes | Evaluation |
-| 35 | Extract then compute: the evaluator gives the same result for the same extracted inputs. A borderline value inside the tolerance produces no hint | Unit |
+| 34 | Check classes (a) to (d) against the thresholds in H3, including zero hallucinated citations and zero injection successes. A class that the phasing of H3 does not allow at the current stage stays off | Evaluation |
+| 35 | Extract then compute: no (c) or (d) result is produced until the submitter or reviewer has confirmed each extracted input, shown with its source region. A planted misread input (a slab thickness read wrongly at high confidence) produces no hint until a person confirms it, and a corrected input changes the result. The evaluator gives the same result for the same confirmed inputs, model arithmetic is never used, and a borderline value inside the tolerance produces no hint | Unit and evaluation |
 | 36 | Visibility (H4): a contractor's pre-submission hints are invisible to the consultant and to other organisations. A reviewer's hint is invisible to the contractor until adopted. A dismissed hint never reaches the other party. The cache never reuses a result across organisations or modes | Integration |
 | 37 | Feedback stores no document or hint text, and its counts reach metrics only | Integration |
+| 38 | Demo profile: only class (a) checks 1 to 6 and 8 run, every code-requirement claim is labelled "General engineering practice, not a code citation" unless a clause was retrieved, and classes (b) to (d) are refused | Integration |
+| 39 | Assistant placement and grant: every R1 login party sees the widget on every screen and holds `ai_assistant:use` by default, a kiosk user and a record-only party get none, and an anonymous visitor never does | Integration and end to end |
+| 40 | Hint schema: `clauseRefs` is required for `code_requirement` and rejected for `practice`, every `clauseId` resolves in the corpus, and the filled-in `excerptHash` equals the stored hash | Unit |
 
 ### A2.9 Implementation plan in slices
 
@@ -694,15 +740,15 @@ These slices follow slices S0 to S8 of Amendment 1 and use the same phase (Phase
 
 | Slice | Content | Depends on | Exit |
 | --- | --- | --- | --- |
-| B0 | Evidence: the corpus inventory and licences, the state of the art in reading drawings, and the Fable 5.2 checks for tool use, citations and strict schemas. Update this amendment where the findings change it | none | Every **PENDING** marker resolved or confirmed |
+| B0 | Evidence and permissions: the actions of A2.13 (written permissions, AI-use licences, counsel review, and the browser verification tasks of research sections 8 and 9), and the Fable 5.2 strict-tool check | none | Each A2.13 item is closed, or recorded as open with an owner |
 | B1 | `AiAssistantPort`, fake adapter, tool executor and envelope, reference validator and renderer, budget reservation shared with Amendment 1, conversation store with retention, `ai_assistant:use` | S1 of Amendment 1, the policy service | Tests 21, 23, 24, 25, 26, 28 to 30 pass |
 | B2 | Read tools over existing APIs, registered as their modules land: inspections, My Work, blockers, submittals, RFIs and NCRs, milestones, minutes, expiring documents, search | B1, ADR-0015, ADR-0016, the document control, quality and progress designs, L-045, L-046 | Test 22 passes for every registered tool |
 | B3 | Claude adapter for the assistant: tool loop, streaming, caching, region check, cost baseline | B1, S2 of Amendment 1 | Test 31 passes, measured tokens replace the estimate |
-| B4 | Chat button and UI: panel, progress line, citations as links, "nothing recorded" display, Arabic and right-to-left, accessibility | B1 | Test 27 and the answer-correctness evaluation pass on the demo seed |
+| B4 | Assistant widget on every screen for every R1 login party (L-049), and chat UI: panel, progress line, citations as links, "nothing recorded" display, Arabic and right-to-left, accessibility | B1 | Tests 27 and 39 and the answer-correctness evaluation pass on the demo seed |
 | B5 | `CodeCorpusPort`, licensing gate, `project_code_basis`, ingest tooling that keeps text out of the repository | B0 | Tests 32 and 33 pass |
-| B6 | Check catalogue, citation validator and class (a) | B5, S1 of Amendment 1 | Class (a) meets its thresholds (test 34) |
-| B7 | Class (b) | B6 | Class (b) meets its thresholds |
-| B8 | Classes (c) and (d): extraction, deterministic evaluators, tolerances | B6, B0 findings | Tests 34 and 35 pass, or the class is declared unsupported |
+| B6 | Check catalogue, citation validator, the extended hint schema (H2) and class (a) (demo: checks 1 to 6 and 8. R1: with citations for checks 7, 9 and 10) | B5, S1 of Amendment 1 | Class (a) meets its thresholds (test 34), tests 38 and 40 pass |
+| B7 | Class (b) (R1, only if its gate passes) | B6 | Class (b) meets its thresholds |
+| B8 | Classes (c) and (d) (R2 or later): extraction with source regions, the confirmation step, deterministic evaluators, tolerances | B6, the licences for the paid standards (A2.13) | Tests 34 and 35 pass, or the class is declared unsupported |
 | B9 | Feedback, visibility by organisation, authoring queue, dashboards and alerts | B6 | Tests 36 and 37 pass |
 
 ### A2.10 Decisions needing the leader's ruling
@@ -713,24 +759,39 @@ These slices follow slices S0 to S8 of Amendment 1 and use the same phase (Phase
 4. **Starting limits:** USD 150 per tenant per month, 60 turns per user per hour, 8 tool calls and 1,500 output tokens per turn.
 5. **Conversation retention default** of 30 days, range 0 to 365, and no tenant-admin read.
 6. **Thresholds in H3**, including the Wilson-bound rule and the minimum sample of 40.
-7. **Permission name** `ai_assistant:use` and its default grant, for the permission catalogue.
-8. **Threat model and spec changes in this PR:** five T rows (T-47 to T-51) and five ST rows (ST-28 to ST-32) in the threat model, and spec 02 section 11. The "AI hints" upgrade row U-49b in `docs/product/UPGRADES.md` and its copy in `gap-analysis-L041.md` still describe the first version and were not changed, because they are outside the files this task owns. They need the leader's edit.
-9. **Log keys** `pm.ai.*` to be registered in ADR-0018 (PR #61).
+7. **Permission name** `ai_assistant:use`, granted by default to every R1 login party (L-049), for the permission catalogue.
+8. **Threat model and spec changes in this PR:** five T rows (T-47 to T-51) and five ST rows (ST-28 to ST-32) in the threat model, and spec 02 section 11. The U-49b row and its acceptance text in `docs/product/UPGRADES.md` and in its copy in `gap-analysis-L041.md` are updated in this PR, and only those lines.
+9. **Log keys:** the `pm.ai.*` S0 set (E7) is to be registered in ADR-0018 (PR #61).
+10. **Hint schema:** Amendment 1, D1 is extended, not edited (H2).
 
 ### A2.11 Open owner questions (business only)
 
 - **k, widened.** May a client's project records, not only its drawings, be sent to the AI model for answers if that client switches the assistant on, given that no UAE processing option was found? Proposal as before: off by default, per-project opt-in, government clients off unless they approve in writing.
-- **Code licences.** Standards bodies and authorities may charge for machine-readable use of the codes. Who pays, the platform or the client who needs that code? This depends on the corpus inventory.
-- **Who may use the assistant?** Proposal: all site staff except labourers, and not anonymous visitors.
+- **Code licences.** Standards bodies and authorities may charge for machine-readable use of the codes. A single copy of a standard carries no AI or SaaS right, and no AI licence price was found (research section 7.3). Who pays for the licences in A2.13, the platform or the client who needs that code? The research's budget guess, not a quote, is tens to hundreds of thousands of US dollars a year across the set.
 - **Chat retention.** Is 30 days acceptable as the default, or should conversations not be stored at all?
 
 ### A2.12 UNVERIFIED facts, pending items and deviations
 
-- **PENDING (corpus inventory):** which UAE codes exist, their licences for machine use, whether a corpus can be installed in a client-hosted deployment, and the governing clauses for the smoke-detector and slab-thickness examples. Nothing in this amendment names a clause or a limit.
-- **PENDING (state of the art):** whether classes (c) and (d) can reach the thresholds on real vector and raster drawings, and what tolerance the catalogue should use.
-- **UNVERIFIED:** whether citations and strict tool schemas are supported on Claude Fable 5.2 specifically. The pages read do not restrict by model, but do not list it. Test 31 closes this.
+- **Corpus inventory (research sections 3 and 4).** The inventory now exists. Still **UNVERIFIED** in it: the clause text of the Dubai Building Code (the official PDF returns a web page to cloud fetches), the edition of the UAE Fire and Life Safety Code, the DEWA electrical edition, the terms of the paid standards on AI use, and the governing clause numbers for the two owner examples, which the research quotes from industry and secondary sources only. This amendment names no clause number and no limit. The actions that close these are in A2.13.
+- **State of the art (research section 6).** Published 2026 benchmarks show that text reading is good and that counting symbols and cross-sheet reasoning are weak, and no published result supports checks 16 to 25 on raster PDFs at a precision a reviewer would accept. Classes (c) and (d) are therefore R2 or later, start from native or vector data, and use human-confirmed inputs (H3). The research read the benchmark papers at abstract level only (its section 9).
+- **Unconfirmed:** strict tool schemas on Claude Fable 5.2 (A2.2). Citations are supported (the page states that all active models support them). Test 31 closes the strict-tool question.
 - **UNVERIFIED:** token counts in the cost estimate (4,000-token prefix, three tool rounds of 2,000 tokens, 1,500 output tokens) and the usage assumptions (10 questions a day). Slice B3 replaces them with measurements.
 - **UNVERIFIED:** the thresholds in H3 and the limits in E8. They are proposals.
-- **Dependencies not yet on `main`:** ADR-0015, ADR-0016, ADR-0018, the blocker register (PR #79), the progress design (PR #75), and the ledger entries L-045, L-046 and L-048. This amendment cites them as in review and must be re-checked when they merge.
+- **Dependencies not yet on `main`:** ADR-0015, ADR-0016, ADR-0018 and the progress design (PR #75). The ledger entries L-045 to L-049, the quality design, the meetings design and the blocker register are on `main` and are cited as such. The amendment must be re-checked when the others merge.
 - **Carried over from Amendment 1:** no verified in-UAE inference route exists for any Claude model, and the PDPL position on this transfer needs counsel (GOV-16).
-- **Sources read on 2026-12-07:** the Anthropic pages listed in A2.2, all under `platform.claude.com/docs/en/`.
+- **Sources read on 2026-12-07:** the Anthropic pages listed in A2.2, all under `platform.claude.com/docs/en/`, and the research file `docs/product/research/ai-code-corpus-and-drawing-checks.md`. I did not re-verify the research's own sources.
+
+### A2.13 Permissions, licences, counsel and verification actions
+
+These actions sit outside the code. They come from the research (sections 7.3, 8 and 9). The leader drafts the letters and requests, the owner holds the business relationships and the budget, and the owner's local session (L-027) does the browser work. The status is as of 2026-12-07. Each action unlocks something in this amendment.
+
+| # | Action | Owner | Status | Unlocks |
+| --- | --- | --- | --- | --- |
+| 1 | Written permission (a one-page letter each) to store the free texts in a retrieval index and quote clauses: Dubai Municipality (Dubai Building Code, Al Sa'fat), Civil Defence at the Ministry of Interior (Fire and Life Safety Code), the Department of Municipalities and Transport in Abu Dhabi, the Abu Dhabi Public Health Centre (OSHAD-SF), DEWA and TDRA (research section 7.3) | Owner (relationships), leader drafts | Not started | The R1 corpus. `government_conditional` entries load only with a recorded permission |
+| 2 | AI-use licences, requested in writing: NFPA, ACI, ASCE, BSI and IET, ICC and ASHRAE (research section 7.3). A single copy carries no AI or SaaS right, and no AI licence price was found | Owner (budget), leader requests quotes | Not started | Citations from the paid standards for classes (c) and (d), and Abu Dhabi base-code text (R2 or later) |
+| 3 | Counsel review of retrieving and quoting government texts under UAE law, since the UAE has no text-and-data-mining exception for AI (research section 2, citing Chambers 2026), and of the PDPL position on the model transfer (GOV-16) | Owner appoints counsel | Not started | Confidence in action 1, and the residency basis for the assistant and hints |
+| 4 | Verify in a real browser the pages that cloud fetches could not read (research section 9): the Dubai Building Code PDF (Parts A, F, H and the copyright page), the Fire and Life Safety Code and its edition, the DEWA circulars and electrical regulations, the Estidama page, the ADPHC legislation page, the NFPA and ACI terms on AI use and scraping, the Abu Dhabi DMT code page, SEWA, TDRA, and the Ajman, Umm Al Quwain and Fujairah sites | Owner's local session (L-027) | Not started | Closes the corpus-related UNVERIFIED items of A2.12 |
+| 5 | Read the result tables of LED-BENCH and AEC-Bench before quoting per-model numbers (research section 9) | Leader | Not started | The evaluation set (AEC-Bench is a candidate) |
+| 6 | Confirm the governing clause numbers for the smoke-detector and slab-thickness examples from the official text (research sections 4 and 8) | Owner's local session, with the licence holder's text | Not started | The first (c) and (d) catalogue entries |
+
+The hint-schema decision of research section 8 (a citation field, validated against the corpus and not produced by the model) is made in H2, so it is not an open action.

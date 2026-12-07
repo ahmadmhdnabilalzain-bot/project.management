@@ -618,6 +618,8 @@ AI never changes a review code, a revision status or sends a letter without a na
 
 An AI hint is never a review code or a comment. It is private to the organisation that asked for it (the submitter before submission, the reviewer during review) until a person adopts it as a comment, and the adopted comment then follows the review-chain visibility. A hint that claims a code requirement cites a clause from the project's code basis, or it is labelled "General engineering practice, not a code citation" (ADR-0008 Amendment 2, H2 and H4).
 
+The project assistant is a chat widget at the bottom of every screen for every R1 login party (L-049). It answers from the records the asker may see, through the same read services as the screens, and kiosk users and record-only parties get none (ADR-0008 Amendment 2, E3 and A2.5). Hints follow the phasing in ADR-0008 Amendment 2, H3: class (a) document hygiene in the demo and R1, with code citations from the free government corpus only when a clause was retrieved, class (b) in R1 only if its accuracy gate passes, and classes (c) and (d) in R2 or later.
+
 ## 12. Acceptance criteria (R1 / next release)
 
 Each criterion is a testable Given, When, Then.
