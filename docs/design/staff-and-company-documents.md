@@ -223,7 +223,7 @@ For a type with `expiry_source = organisation_licence` (the trade licence) the e
 
 #### `person_induction_state` (GRT)
 
-Class **GRT**, with the same grants as `person_site_status` (section 2.5): the employer, the host and the contracting chain. It holds a named person's induction expiry, so it is not readable by every project member. `project_id`, `subject_kind`, `user_id`, `worker_id`, `valid_until date NULL`, `ok boolean`, `updated_at`. Written by the consumer of E-35 `induction.status_changed` (spec 04 owns induction). The refresh function reads it and writes its grants. This module never reads spec 04's tables.
+Class **GRT**, with the same grants as `person_site_status` (section 2.5): the employer, the host and the contracting chain. It holds a named person's induction expiry, so it is not readable by every project member. `id`, `tenant_id`, `project_id`, `employer_org_id`, `subject_kind`, `user_id`, `worker_id`, `valid_until date NULL`, `ok boolean`, `computed_at`, `row_version` (the same shape as the other GRT projections, so the allow-list of section 2.5 names exactly these columns). Written from E-35 `induction.status_changed` (spec 04 owns induction) by the four-argument overload of `refresh_person_site_status` (section 4.1), never by `pm_app`. The refresh function reads it and writes its grants. This module never reads spec 04's tables.
 
 #### `person_site_status`
 
@@ -463,12 +463,28 @@ BEGIN
   -- 2. evaluate the requirement rows for the person's role, profile and regime
   -- 3. count only state = 'verified' and validity in ('valid','expiring')
   -- 4. upsert person_site_status and person_competency_flag, project-scoped, plus the
-  --    record_party_grant rows of section 2.5 and org_status_count
+  --    record_party_grant rows of section 2.5 (org_status_count is written by refresh_status_counts)
   -- 5. write an audit event with ids and the new status only
   -- 6. emit compliance.person_site_status_changed.v1 through emitEvent when the status changed
 END $$;
 REVOKE ALL ON FUNCTION compliance.refresh_person_site_status(uuid, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION compliance.refresh_person_site_status(uuid, uuid) TO pm_app;
+
+-- The four-argument overload used by the E-35 consumer. It writes person_induction_state,
+-- then performs the same refresh. It is its own registered signature.
+CREATE FUNCTION compliance.refresh_person_site_status(
+    p_person_id uuid, p_project_id uuid, p_induction_ok boolean, p_induction_valid_until date)
+  RETURNS void
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  -- the same context assertions as the two-argument form (tenant, party org, project equality,
+  -- person belongs to the calling organisation and is on the project), then:
+  -- upsert person_induction_state for (project, person) with computed_at = now(), write its
+  -- record_party_grant rows, then PERFORM compliance.refresh_person_site_status(p_person_id, p_project_id)
+END $$;
+REVOKE ALL ON FUNCTION compliance.refresh_person_site_status(uuid, uuid, boolean, date) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION compliance.refresh_person_site_status(uuid, uuid, boolean, date) TO pm_app;
 ```
 
 `compliance.refresh_org_compliance_flags(p_org_id uuid, p_project_id uuid)` has the same shape for company documents, and `compliance.refresh_status_counts(p_project_id uuid)` (section 2.5) maintains the counts. Neither function takes a tenant argument, and neither reads a value from a request. The function body is written out in the implementation PR and reviewed line by line, as for the other registered functions.
@@ -524,7 +540,7 @@ An immigration or insurance document nearing expiry does **not** make the status
 
 | Field | Value |
 | --- | --- |
-| Function | `compliance.refresh_person_site_status(uuid, uuid)`, `compliance.refresh_org_compliance_flags(uuid, uuid)` and `compliance.refresh_status_counts(uuid)` |
+| Function | `compliance.refresh_person_site_status(uuid, uuid)` and its overload `compliance.refresh_person_site_status(uuid, uuid, boolean, date)` (each registered by its full signature, each with its own `REVOKE` from `PUBLIC` and `GRANT` to `pm_app`), `compliance.refresh_org_compliance_flags(uuid, uuid)` and `compliance.refresh_status_counts(uuid)` |
 | Reason | The only writers of the status projections (GRT, WSH) and of their `record_party_grant` rows. They read PRV documents as the employing organisation and write project-scoped rows, which no single session context allows |
 | Conditions | `SECURITY DEFINER`, owner the dedicated `NOLOGIN` role `compliance_definer` (no `BYPASSRLS`, no `LOGIN`), `search_path = pg_catalog, pg_temp`, `EXECUTE` revoked from `PUBLIC` and granted to `pm_app`, no tenant argument, raises when `app.party_org_id` or `app.project_id` does not match, returns `void`, audits and emits in the same transaction |
 | Table checks | Registry classes: `person_site_status`, `person_competency_flag` and `person_induction_state` GRT, `org_status_count` and `org_compliance_flag` WSH. `pm_app` holds `SELECT` only on all five and no write grant on `record_party_grant` rows of these record types. The grant policy references `app.party_org_id`. The column allow-list of section 2.5 holds. No policy contains `OR`. The function maps `record_type` through a fixed allow-list of these three types |
@@ -547,11 +563,13 @@ An immigration or insurance document nearing expiry does **not** make the status
 | M11 | Skip the audit write | The test "a status change leaves one audit event with ids only" fails |
 | M12 | Write a grant for an organisation other than the employer, the host and the contracting chain | The test "an unrelated subcontractor, a non-host consultant and the PMC read zero named rows, by id and by list" fails |
 | M13 | Drop the revocation of grants when a participant is removed or re-contracted | The test "a removed main contractor reads no named row" fails |
-| M18 | Grant `compliance_definer` `BYPASSRLS`, drop the tenant predicate from any of its policies, add an owner-organisation `OR`-free widening, or let it read a table outside the section 4.1 list | The fitness test (registry of the role's policies and grants, ADR-0016 condition h pattern) fails |
-| M17 | Make `person_induction_state` WSH, or write its grants for an organisation outside the chain | The test "an unrelated subcontractor reads zero `person_induction_state` rows, by id and by list" fails |
 | M14 | Make `org_status_count` carry a name or an id of a person | The column allow-list test fails |
 | M15 | Write a row for an employer with fewer than 5 people, or relax the `CHECK` | The test "a raw `SELECT` on `org_status_count` as a non-grantee never shows a row with `total_count` below 5" fails |
 | M16 | Show a small employer on its own row, or write a pooled row below 5, or leave a small employer out of the pool | The test "for employers of 1, 2, 3, 4, 5 and 6 people, a non-grantee's raw read never reveals a count for an employer under 5, and the pooled row exists only at 5 or more" fails |
+| M17 | Make `person_induction_state` WSH, or write its grants for an organisation outside the chain | The test "an unrelated subcontractor reads zero `person_induction_state` rows, by id and by list" fails |
+| M18 | Grant `compliance_definer` `BYPASSRLS`, drop the tenant predicate from any of its policies, add an owner-organisation `OR`-free widening, or let it read a table outside the section 4.1 list | The fitness test (registry of the role's policies and grants, ADR-0016 condition h pattern) fails |
+| M19 | Remove the parent-readable check from the attachment route for staff and company document scans | AC-SD-31: a user of another organisation, the HSE manager (for a visa scan) and a status grantee must each get `404` for the scan, and the test fails when the check is removed |
+| M20 | Remove the context assertions, the person-belongs-to-caller check or the `REVOKE` and `GRANT` from the four-argument overload of `refresh_person_site_status` | The tests of M1 and M2 repeated against the overload, and the definer fitness test that checks `EXECUTE` per signature, fail |
 
 **Other tests for this section.** Two-tenant isolation. A grantee reads the status of a subcontractor's person and gets no PRV row, by id or by list. A tenant administrator reads zero `person_document` rows. A direct `SELECT` on `person_document` by a user of another organisation returns zero rows. The member of a different subcontractor reads no flag of the first one's staff when the project predicate and the `compliance_status:view` rule say so.
 
@@ -934,11 +952,11 @@ Each criterion is testable. AC-SD numbers are local to this design.
 - AC-SD-8: A visa with 20 days left leaves the status `cleared` and changes nothing the host can see. The employer's watchtower shows it as expiring.
 - AC-SD-9: A crane operator whose certificate is within its alert window is `conditional` with `competencyOk` true and a `validUntil` shown. The same certificate after expiry is `blocked`.
 - AC-SD-10: The projection tables contain no number and no immigration date: a schema test reads their column list against the allow-list and fails on any addition.
-- AC-SD-11c: An unrelated subcontractor, a non-host consultant and the PMC read zero `person_induction_state` rows, by id and by list. The host and the contracting chain read them through their grants.
-- AC-SD-11b: A raw read of `org_status_count` by a non-grantee shows a per-employer row only for employers with at least 5 people, one pooled "other employers" row only when the pool holds at least 5, and nothing otherwise, enumerating employers of 1 to 6 people. Cells in a shown row are exact.
-- AC-SD-11a: An unrelated subcontractor, a non-host consultant, the PMC and a supplier each read zero named status rows, by id (`404`) and by list, and read counts only. The host reads the named rows of every employer. The main contractor reads its own staff and its subcontractors' staff, not another main contractor's.
 - AC-SD-11: A person with no `project_person` row on a project has no status there, and a consumer that reads a missing row treats it as not cleared.
-- AC-SD-12: The mutation tests M1 to M18 of section 4.4 each fail the suite when applied.
+- AC-SD-11a: An unrelated subcontractor, a non-host consultant, the PMC and a supplier each read zero named status rows, by id (`404`) and by list, and read counts only. The host reads the named rows of every employer. The main contractor reads its own staff and its subcontractors' staff, not another main contractor's.
+- AC-SD-11b: A raw read of `org_status_count` by a non-grantee shows a per-employer row only for employers with at least 5 people, one pooled "other employers" row only when the pool holds at least 5, and nothing otherwise, enumerating employers of 1 to 6 people. Cells in a shown row are exact.
+- AC-SD-11c: An unrelated subcontractor, a non-host consultant and the PMC read zero `person_induction_state` rows, by id and by list. The host and the contracting chain read them through their grants.
+- AC-SD-12: The mutation tests M1 to M20 of section 4.4 each fail the suite when applied.
 
 ### 12.3 Expiry watchtower
 
@@ -968,8 +986,8 @@ Each criterion is testable. AC-SD numbers are local to this design.
 
 - AC-SD-28: Every list route is paginated with a maximum of 100 and rejects an unknown filter. Every write route rejects a missing `If-Match` with `428` and a stale one with `409 STALE_VERSION`. Every `POST` replays the same result for the same `Idempotency-Key`.
 - AC-SD-29: Arabic and English labels exist for every type, role and status, the screens work in RTL, and numbers and dates render with the tenant's digit setting.
-- AC-SD-31: A user of organisation B who knows the id of a scan of organisation A requests it through the attachment route and gets `404`. The HSE manager of A gets `404` for A's visa scan. A grantee of the status gets `404` for any scan. Removing the parent-readable check from the attachment route makes this test fail (mutation).
 - AC-SD-30: Purging a document writes a `scope = subject` erasure-ledger record with an opaque id and no personal values before any deletion, runs as the registered retention job role, and refuses while a legal hold applies or a project's `retention_floor_until` has not passed. After a restore the ledger is re-applied and the purged number and scan do not reappear. The retention clock is measured from `end_of_service_at`. The design states that a single person leaves backups only by backup expiry.
+- AC-SD-31: A user of organisation B who knows the id of a scan of organisation A requests it through the attachment route and gets `404`. The HSE manager of A gets `404` for A's visa scan. A grantee of the status gets `404` for any scan. Removing the parent-readable check from the attachment route makes this test fail (mutation M19).
 
 ## 13. Demo seed
 
@@ -1083,7 +1101,7 @@ The demo persona entry design lists personas as `user`. The seeder creates a use
 | SD-1 | `document_type`, `staff_role`, `document_requirement`, settings, seed catalogue, registry entries | API core (tenancy), policy service | Catalogue seed matches the research counts (49), locked fields, RLS two-tenant |
 | SD-2 | `person_record`, `person_document`, scan link, encryption, masked read, reveal, verification, renewal | SD-1, attachments slice 2 (`prv_` sibling, ADR-0007), the key port | AC-SD-1 to AC-SD-6, a hostile fixture that searches logs for a number, composite-FK checks |
 | SD-3 | `company_document`, the organisation-backed trade licence | SD-2, spec 01 organisation | The licence expiry is read from `organisation`, never copied |
-| SD-4 | `project_person`, `person_induction_state`, the refresh functions, projections, grants, counts, consumer | SD-2, E-35, outbox, `record_party_grant` | AC-SD-7 to AC-SD-12, M1 to M18, the allow-lists |
+| SD-4 | `project_person`, `person_induction_state`, the refresh functions, projections, grants, counts, consumer | SD-2, E-35, outbox, `record_party_grant` | AC-SD-7 to AC-SD-12, M1 to M20, the allow-lists |
 | SD-5 | `expiry_item` tables, `ExpirySource`, clock, sweep, planner types, calendar | SD-2, ADR-0015 | AC-SD-13 to AC-SD-17, property tests, sweep crash and redelivery |
 | SD-6 | PRO role, A10, cases, inbox, share action, renewal | SD-2, SD-5, spec 01 role changes | AC-SD-18 to AC-SD-23, A10 mutation: remove the case-status predicate and the closed-case test fails |
 | SD-7 | `project_position`, `position_holder`, chart, gaps, export | SD-1, participant | AC-SD-24 to AC-SD-27, the no-join static check |
@@ -1146,7 +1164,7 @@ Every handler logs a `requestId`, the module and ids. No log holds a number, a n
 | C-2 | Does naming a person with a `blocked` status to the granted organisations (the host and the contracting chain) need a legal basis or a data-sharing clause? Does the status flip let a grantee infer an immigration expiry day, and is that acceptable for site access control? Is the category `insurance` (health insurance) personal health data? |
 | C-3 | Do the executive regulations of the PDPL exist yet? The research found only a single secondary source (3 December 2026) saying not |
 | C-4 | Does an employer's storage of scans of identity documents conflict with the rule against withholding a worker's documents (Article 13, Federal Decree-Law No. 33 of 2021, per commentary)? |
-| C-5 | Which reasons may justify retaining a document after an erasure request (the 5-year safety-record floor, legal hold, an employer's statutory record duty), and are the product-default retention periods of section 3.7 acceptable? The retention periods and every PDPL article-level claim in this design are UNVERIFIED until counsel confirms The research did not cover two further points that counsel must confirm: the reported two-year minimum for keeping an employee file after employment ends, and the rule for who may hold an employee's medical results. Both are UNVERIFIED and neither is built. |
+| C-5 | Which reasons may justify retaining a document after an erasure request (the 5-year safety-record floor, legal hold, an employer's statutory record duty), and are the product-default retention periods of section 3.7 acceptable? The retention periods and every PDPL article-level claim in this design are UNVERIFIED until counsel confirms. The research did not cover two further points that counsel must confirm: the reported two-year minimum for keeping an employee file after employment ends, and the rule for who may hold an employee's medical results. Both are UNVERIFIED and neither is built. |
 | C-6 | Is the homogeneity residual of the status counts (a pooled or per-employer row of 5 or more people all with the same status) acceptable under the PDPL? The counts are exact once a row is shown |
 
 ### 16.4 Leader questions on the chart
