@@ -22,3 +22,4 @@ context, together with the reasoning and trade-offs behind it (see ADR-0001).
 | [0009](0009-hosting-and-deployment.md) | Host on AWS Middle East (UAE) and deploy with OpenTofu and GitHub OIDC | Accepted |
 | [0010](0010-site-devices-kiosks-and-qr-access.md) | Site devices, kiosks and anonymous QR access | Accepted |
 | [0011](0011-browser-session-model-bff.md) | Browser session model: backend-for-frontend with server-side sessions | Proposed |
+| [0019](0019-backup-dr-and-data-lifecycle.md) | Back up, recover and retire data: backup, disaster recovery and the tenant data lifecycle | Proposed |
