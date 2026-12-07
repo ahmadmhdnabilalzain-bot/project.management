@@ -6,17 +6,28 @@ const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'
  * Every environment variable the API reads. This schema is the single source
  * of truth: docs/development.md documents the same table.
  */
+/**
+ * Integer environment variable. An empty value is invalid rather than silently
+ * becoming 0, so a blank template entry fails at startup instead of changing behaviour.
+ */
+const integerVariable = (min: number, max: number) =>
+  z.preprocess(
+    (value) => (value === '' ? Number.NaN : value),
+    z.coerce.number().int().min(min).max(max),
+  );
+
 const baseEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   HOST: z.string().min(1).default('0.0.0.0'),
-  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  PORT: integerVariable(1, 65535).default(3000),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
   APP_VERSION: z.string().min(1).default('0.0.0-dev'),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
-  DATABASE_CONNECT_TIMEOUT_MS: z.coerce.number().int().min(100).max(60_000).default(5_000),
-  DATABASE_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(100).max(300_000).default(10_000),
-  READINESS_TIMEOUT_MS: z.coerce.number().int().min(100).max(30_000).default(2_000),
+  DATABASE_POOL_MAX: integerVariable(1, 100).default(10),
+  DATABASE_CONNECT_TIMEOUT_MS: integerVariable(100, 60_000).default(5_000),
+  DATABASE_STATEMENT_TIMEOUT_MS: integerVariable(100, 300_000).default(10_000),
+  TRUST_PROXY_HOPS: integerVariable(0, 2).default(0),
+  READINESS_TIMEOUT_MS: integerVariable(100, 30_000).default(2_000),
 });
 
 /** Credentials shipped in infra/docker for local development; they must never reach production. */
@@ -61,6 +72,12 @@ export interface AppConfig {
   readonly server: { readonly host: string; readonly port: number };
   /** Swagger UI is served outside production only. */
   readonly swaggerUiEnabled: boolean;
+  /**
+   * Reverse proxies between the internet and this process whose `X-Forwarded-For`
+   * entries are trusted: 0 (none, the default) or 1 behind the ALB. Trusting more
+   * hops than exist lets a client spoof its address.
+   */
+  readonly trustProxyHops: number;
   /** Upper bound for the readiness probe's dependency checks. */
   readonly readinessTimeoutMs: number;
   readonly database: {
@@ -81,6 +98,7 @@ export function toAppConfig(env: Env): AppConfig {
     logLevel: env.LOG_LEVEL,
     server: { host: env.HOST, port: env.PORT },
     swaggerUiEnabled: !isProduction,
+    trustProxyHops: env.TRUST_PROXY_HOPS,
     readinessTimeoutMs: env.READINESS_TIMEOUT_MS,
     database: {
       url: env.DATABASE_URL,
