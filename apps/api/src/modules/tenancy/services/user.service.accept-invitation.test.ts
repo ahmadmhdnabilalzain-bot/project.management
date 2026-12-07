@@ -1,0 +1,133 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  context,
+  ID_2,
+  uniqueViolation,
+  userFixture,
+} from '../../../../test/support/tenancy-fakes.js';
+import { createVerifiedPrincipal } from '../../../platform/auth/verified-principal.js';
+import { HTTP_CONFLICT } from '../domain/tenancy.errors.js';
+import { InvitationTokens } from './invitation-tokens.js';
+import {
+  setup,
+  IDENTITY,
+  HTTP_UNPROCESSABLE,
+} from '../../../../test/support/user-service-setup.js';
+
+describe('UserService.acceptInvitation', () => {
+  const principal = createVerifiedPrincipal(IDENTITY);
+  const issued = new InvitationTokens().issue(context.tenantId);
+
+  it('consumes the token, links the verified subject and registers it, in that order, in one transaction', async () => {
+    const calls: string[] = [];
+    const { service, tenants } = setup(
+      {
+        linkIdentity: (_tx: unknown, userId: string, identity: string) => {
+          calls.push(`link:${userId}:${identity}`);
+          return Promise.resolve(userFixture({ identityId: identity }));
+        },
+        registerIdentity: (_tx: unknown, identity: string) => {
+          calls.push(`register:${identity}`);
+          return Promise.resolve();
+        },
+      },
+      {},
+      {
+        consume: (_tx: unknown, hash: string) => {
+          calls.push(`consume:${hash === issued.tokenHash ? 'ok' : 'wrong-hash'}`);
+          return Promise.resolve(ID_2);
+        },
+      },
+    );
+
+    await service.acceptInvitation(principal, issued.token);
+
+    expect(calls).toEqual(['consume:ok', `link:${ID_2}:${IDENTITY}`, `register:${IDENTITY}`]);
+    expect(tenants).toEqual([context.tenantId]);
+  });
+
+  it('takes the identity from the verified principal, never from the token or the user row', async () => {
+    const registerIdentity = vi.fn().mockResolvedValue(undefined);
+    const linkIdentity = vi.fn().mockResolvedValue(userFixture({ identityId: IDENTITY }));
+    const { service } = setup(
+      { linkIdentity, registerIdentity },
+      {},
+      { consume: () => Promise.resolve(ID_2) },
+    );
+
+    await service.acceptInvitation(createVerifiedPrincipal(IDENTITY.toUpperCase()), issued.token);
+
+    expect(linkIdentity).toHaveBeenCalledExactlyOnceWith(expect.anything(), ID_2, IDENTITY);
+    expect(registerIdentity).toHaveBeenCalledExactlyOnceWith(expect.anything(), IDENTITY);
+  });
+
+  it('refuses a used, expired or unknown token (nothing to consume) with one uniform 422 and links nothing', async () => {
+    const registerIdentity = vi.fn();
+    const linkIdentity = vi.fn();
+    const { service } = setup(
+      { registerIdentity, linkIdentity },
+      {},
+      { consume: () => Promise.resolve(undefined) },
+    );
+
+    await expect(service.acceptInvitation(principal, issued.token)).rejects.toMatchObject({
+      rule: 'INVITATION_INVALID',
+      status: HTTP_UNPROCESSABLE,
+    });
+    expect(linkIdentity).not.toHaveBeenCalled();
+    expect(registerIdentity).not.toHaveBeenCalled();
+  });
+
+  it.each(['', 'nope', `${context.tenantId}.short`])(
+    'refuses a malformed token %j the same way, without touching the database',
+    async (token) => {
+      const consume = vi.fn();
+      const { service, tenants } = setup({}, {}, { consume });
+
+      await expect(service.acceptInvitation(principal, token)).rejects.toMatchObject({
+        rule: 'INVITATION_INVALID',
+      });
+      expect(consume).not.toHaveBeenCalled();
+      expect(tenants).toEqual([]);
+    },
+  );
+
+  it("opens the transaction for the tenant named in the token, so another tenant's row stays invisible", async () => {
+    const other = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    const foreign = new InvitationTokens().issue(other);
+    const { service, tenants } = setup({}, {}, { consume: () => Promise.resolve(undefined) });
+
+    await service.acceptInvitation(principal, foreign.token).catch(() => undefined);
+
+    expect(tenants).toEqual([other]);
+  });
+
+  it('refuses an invited user that is already linked (409) and registers nothing', async () => {
+    const registerIdentity = vi.fn();
+    const { service } = setup(
+      { linkIdentity: () => Promise.resolve(undefined), registerIdentity },
+      {},
+      { consume: () => Promise.resolve(ID_2) },
+    );
+
+    await expect(service.acceptInvitation(principal, issued.token)).rejects.toMatchObject({
+      rule: 'DUPLICATE',
+      status: HTTP_CONFLICT,
+    });
+    expect(registerIdentity).not.toHaveBeenCalled();
+  });
+
+  it('turns an identity already used by another user of the tenant into DUPLICATE (409)', async () => {
+    const { service } = setup(
+      {
+        linkIdentity: () => Promise.reject(uniqueViolation('users_tenant_id_identity_id_unique')),
+      },
+      {},
+      { consume: () => Promise.resolve(ID_2) },
+    );
+
+    await expect(service.acceptInvitation(principal, issued.token)).rejects.toMatchObject({
+      rule: 'DUPLICATE',
+    });
+  });
+});
