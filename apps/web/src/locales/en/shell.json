@@ -14,11 +14,11 @@
     "status": "System status",
     "modulesSoon": "Project modules will appear here.",
     "home": "Home",
-    "collapse": "Collapse navigation",
-    "expand": "Expand navigation"
+    "toggle": "Collapsible navigation"
   },
   "projects": {
     "none": "No project selected",
-    "select": "Switch project"
+    "select": "Switch project",
+    "loading": "Loading projects…"
   }
 }

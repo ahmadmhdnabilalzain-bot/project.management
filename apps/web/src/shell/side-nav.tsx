@@ -39,7 +39,7 @@ export function SideNav() {
     >
       <div className="mb-2 hidden md:flex md:justify-end">
         <IconButton
-          label={isCollapsed ? t('nav.expand') : t('nav.collapse')}
+          label={t('nav.toggle')}
           icon={
             isCollapsed ? (
               <ChevronIcon className="size-5 shrink-0 rtl:-scale-x-100" />
@@ -54,15 +54,22 @@ export function SideNav() {
           }}
         />
       </div>
-      <ul id={listId} className="flex gap-1 md:flex-col">
+      <ul
+        id={listId}
+        className="flex gap-1 overflow-x-auto max-md:-m-1 max-md:p-1 md:flex-col md:overflow-visible"
+      >
         {entries.map((entry) => {
           const label = t(entry.labelKey);
           const Icon = entry.icon;
           return (
-            <li key={entry.id}>
+            <li key={entry.id} className="shrink-0">
               <Link
                 to={entry.to}
                 className={linkClass}
+                onFocus={(event) => {
+                  // A keyboard user tabbing along the scrolling row must never land on a hidden entry.
+                  event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                }}
                 activeOptions={{ exact: entry.isExact ?? false }}
                 title={isCollapsed ? label : undefined}
               >

@@ -68,7 +68,7 @@ describe('keyboard and focus', () => {
       'Switch project',
       'Switch language to العربية',
       'Account menu for Dev User',
-      'Collapse navigation',
+      'Collapsible navigation',
       'Home',
       'System status',
     ]);
@@ -86,9 +86,7 @@ describe('language switch', () => {
       expect(document.documentElement.dir).toBe('rtl');
     });
     expect(document.documentElement.lang).toBe('ar');
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'أعمالي' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'أعمالي' })).toBeInTheDocument();
     expect(window.localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('ar');
   });
 

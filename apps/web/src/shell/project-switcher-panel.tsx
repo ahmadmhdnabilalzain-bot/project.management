@@ -14,13 +14,7 @@ export interface ProjectSwitcherPanelProps {
 }
 
 /** The open panel of the project switcher: loading, error, empty and list states. Loaded when first opened. */
-function Panel({
-  projects,
-  selectedId,
-  onSelect,
-  isLoading,
-  error,
-}: ProjectSwitcherPanelProps) {
+function Panel({ projects, selectedId, onSelect, isLoading, error }: ProjectSwitcherPanelProps) {
   const { t } = useTranslation('projects');
   return (
     <>

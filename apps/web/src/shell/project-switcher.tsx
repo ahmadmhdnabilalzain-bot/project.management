@@ -1,6 +1,6 @@
 import { lazy, Suspense, useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronDownIcon, useDismissible } from '../components/ui';
+import { ChevronDownIcon, Skeleton, useDismissible } from '../components/ui';
 import type { Project } from './projects';
 
 // The panel is only needed once the switcher is opened, so it stays out of the initial bundle.
@@ -47,9 +47,17 @@ export function ProjectSwitcher({
       {isOpen && (
         <div
           id={panelId}
-          className="on-light absolute start-0 top-full z-10 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-control border border-line bg-surface p-1 text-ink shadow-popover"
+          className="on-light absolute start-0 top-full z-10 mt-1 w-72 rounded-control border border-line bg-surface p-1 text-ink shadow-popover max-md:fixed max-md:inset-x-4 max-md:top-auto max-md:w-auto"
         >
-          <Suspense fallback={null}>
+          <Suspense
+            fallback={
+              <div role="status" className="flex flex-col gap-2 p-3">
+                <span className="sr-only">{t('projects.loading')}</span>
+                <Skeleton className="h-9 w-full" />
+                <Skeleton className="h-9 w-full" />
+              </div>
+            }
+          >
             <ProjectSwitcherPanel
               projects={projects}
               selectedId={selectedId}

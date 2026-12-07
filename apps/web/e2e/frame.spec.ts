@@ -10,8 +10,7 @@ const cases = [
     language: 'en',
     direction: 'ltr',
     switchProject: 'Switch project',
-    collapse: 'Collapse navigation',
-    expand: 'Expand navigation',
+    toggle: 'Collapsible navigation',
     nav: 'Main navigation',
     inbox: 'Nothing needs your action',
     noProjects: 'No projects yet',
@@ -21,8 +20,7 @@ const cases = [
     language: 'ar',
     direction: 'rtl',
     switchProject: 'تبديل المشروع',
-    collapse: 'طيّ قائمة التنقل',
-    expand: 'توسيع قائمة التنقل',
+    toggle: 'قائمة التنقل القابلة للطي',
     nav: 'التنقل الرئيسي',
     inbox: 'لا شيء يتطلب إجراءً منك',
     noProjects: 'لا توجد مشاريع بعد',
@@ -89,18 +87,50 @@ for (const c of cases) {
       await expect(trigger).toBeFocused();
     });
 
-    test('collapses and expands the side navigation', async ({ page }) => {
+    test('collapses and expands the side navigation, and mirrors its chevron in RTL', async ({
+      page,
+    }) => {
       await openFrame(page, c.language, c.direction);
 
-      await page.getByRole('button', { name: c.collapse }).click();
-      await expect(page.getByRole('button', { name: c.expand })).toHaveAttribute(
-        'aria-expanded',
-        'false',
-      );
+      const toggle = page.getByRole('button', { name: c.toggle });
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
       await expect(page.getByRole('link', { name: c.status })).toBeVisible();
-      await page.getByRole('button', { name: c.expand }).click();
-      await expect(page.getByRole('button', { name: c.collapse })).toBeVisible();
+      // The collapsed toggle shows a chevron that points along the reading direction.
+      const transform = await toggle.locator('svg').evaluate((svg) => getComputedStyle(svg).scale);
+      if (c.direction === 'rtl') expect(transform).toMatch(/^-1/);
+      else expect(transform).not.toMatch(/^-1/);
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     });
+
+    for (const width of [390, 1280]) {
+      test(`the open project switcher stays inside the viewport at ${String(width)}px`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 800 });
+        await openFrame(page, c.language, c.direction);
+
+        const trigger = page.getByRole('button', { name: c.switchProject });
+        await trigger.click();
+        await expect(page.getByRole('heading', { name: c.noProjects })).toBeVisible();
+
+        // No horizontal page scroll, and the panel itself is inside the viewport on both sides.
+        const overflow = await page.evaluate(() => ({
+          scrollWidth: document.documentElement.scrollWidth,
+          clientWidth: document.documentElement.clientWidth,
+        }));
+        expect(overflow.scrollWidth).toBe(overflow.clientWidth);
+        const panelId = await trigger.getAttribute('aria-controls');
+        const panel = await page.locator(`[id="${panelId ?? ''}"]`).boundingBox();
+        expect(panel).not.toBeNull();
+        if (panel) {
+          expect(panel.x).toBeGreaterThanOrEqual(0);
+          expect(panel.x + panel.width).toBeLessThanOrEqual(width);
+        }
+      });
+    }
 
     test('loads a page on demand and shows no serious axe violations, including contrast', async ({
       page,
@@ -114,7 +144,7 @@ for (const c of cases) {
       expect(await seriousViolations(page)).toEqual([]);
       await page.keyboard.press('Escape');
 
-      await page.getByRole('button', { name: c.collapse }).click();
+      await page.getByRole('button', { name: c.toggle }).click();
       expect(await seriousViolations(page)).toEqual([]);
 
       await page.getByRole('link', { name: c.status }).click();

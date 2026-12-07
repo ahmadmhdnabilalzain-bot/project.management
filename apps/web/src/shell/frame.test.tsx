@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { HomeIcon, PulseIcon } from '../components/ui';
+import { HomeIcon, PageHeader, PulseIcon } from '../components/ui';
 import { physicalDirectionClasses, seriousViolations } from '../test/axe';
 import { renderApp } from '../test/render-app';
 import { renderUi } from '../test/render-ui';
@@ -92,22 +92,84 @@ describe('SideNav', () => {
 
   it('collapses_to_an_icon_rail_that_keeps_every_link_named', async () => {
     await renderNav(() => true);
-    const toggle = screen.getByRole('button', { name: 'Collapse navigation' });
+    const toggle = screen.getByRole('button', { name: 'Collapsible navigation' });
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
 
     await userEvent.click(toggle);
 
-    const expand = screen.getByRole('button', { name: 'Expand navigation' });
-    expect(expand).toHaveAttribute('aria-expanded', 'false');
+    // The name stays fixed; only the state changes.
+    expect(screen.getByRole('button', { name: 'Collapsible navigation' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
     expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('title', 'Home');
     expect(screen.getByRole('link', { name: 'System status' })).toBeInTheDocument();
   });
 
   it('toggles_with_the_keyboard', async () => {
     await renderNav(() => true);
-    screen.getByRole('button', { name: 'Collapse navigation' }).focus();
+    const toggle = screen.getByRole('button', { name: 'Collapsible navigation' });
+    toggle.focus();
     await userEvent.keyboard('{Enter}');
-    expect(screen.getByRole('button', { name: 'Expand navigation' })).toHaveFocus();
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveFocus();
+  });
+
+  it('mirrors_the_expand_chevron_in_right_to_left', async () => {
+    await renderNav(() => true);
+    await userEvent.click(screen.getByRole('button', { name: 'Collapsible navigation' }));
+    const icon = screen
+      .getByRole('button', { name: 'Collapsible navigation' })
+      .querySelector('svg');
+    expect(icon).toHaveClass('rtl:-scale-x-100');
+  });
+
+  describe('with many entries on a narrow screen', () => {
+    const many: NavEntry[] = Array.from({ length: 8 }, (_, index) => ({
+      ...status,
+      id: `module-${String(index)}`,
+      order: NAV_ORDER.module + index,
+    }));
+
+    it('scrolls_the_row_sideways_instead_of_overflowing_the_page', async () => {
+      await renderUi(
+        <NavRegistryProvider registry={createNavRegistry([home, ...many])}>
+          <SideNav />
+        </NavRegistryProvider>,
+      );
+      const links = within(
+        screen.getByRole('navigation', { name: 'Main navigation' }),
+      ).getAllByRole('link');
+      expect(links).toHaveLength(9);
+      const list = links[0]?.closest('ul');
+      expect(list).toHaveClass('overflow-x-auto');
+      // Entries keep their width instead of shrinking and wrapping their labels.
+      expect(links.every((link) => link.closest('li')?.classList.contains('shrink-0'))).toBe(true);
+    });
+
+    it('scrolls_a_focused_entry_into_view_for_keyboard_users', async () => {
+      await renderUi(
+        <NavRegistryProvider registry={createNavRegistry([home, ...many])}>
+          <SideNav />
+        </NavRegistryProvider>,
+      );
+      const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
+      scrollIntoView.mockClear();
+      const last = screen.getAllByRole('link').at(-1);
+      expect(last).toBeDefined();
+      last?.focus();
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+    });
+  });
+});
+
+describe('PageHeader breadcrumbs', () => {
+  it('mirrors_the_separator_chevron_in_right_to_left', async () => {
+    await renderUi(
+      <PageHeader title="RFI-12" breadcrumbs={[{ label: 'RFIs', to: '/' }, { label: 'RFI-12' }]} />,
+    );
+    const separator = screen.getByRole('navigation', { name: 'Breadcrumb' }).querySelector('svg');
+    expect(separator).toHaveClass('rtl:-scale-x-100');
   });
 });
 
@@ -188,6 +250,18 @@ describe('ProjectSwitcher', () => {
     await userEvent.keyboard('{Escape}');
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(trigger).toHaveFocus();
+  });
+
+  it('anchors_the_panel_to_the_viewport_on_narrow_screens_so_it_cannot_overflow', async () => {
+    await renderUi(
+      <ProjectSwitcher projects={projects} selectedId={undefined} onSelect={() => undefined} />,
+    );
+    const trigger = screen.getByRole('button', { name: 'Switch project' });
+    await userEvent.click(trigger);
+    await screen.findByRole('button', { name: /Marina Tower/ });
+    const panel = document.getElementById(trigger.getAttribute('aria-controls') ?? '');
+    // jsdom has no layout: the real overflow check is e2e/frame.spec.ts. This pins the classes.
+    expect(panel).toHaveClass('max-md:fixed', 'max-md:inset-x-4', 'max-md:w-auto');
   });
 
   it('renders_arabic_labels', async () => {
