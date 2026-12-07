@@ -25,7 +25,13 @@ if (!result.ok) throw new FormDefinitionError(result.issues); // code FORM_DEFIN
 
 // Expressions on their own (also what the resolve pass will call).
 const expr = parse("cover_ok == 'yes' && sum(lap_tests.lap_mm) > 100");
-evaluate(expr, new Map([['cover_ok', 'yes'], ['lap_tests.lap_mm', [100, 250]]]));
+evaluate(
+  expr,
+  new Map([
+    ['cover_ok', 'yes'],
+    ['lap_tests.lap_mm', [100, 250]],
+  ]),
+);
 ```
 
 `@pm/forms` exports the whole surface. `@pm/forms/expr` exports the expression engine alone.
@@ -33,13 +39,13 @@ evaluate(expr, new Map([['cover_ok', 'yes'], ['lap_tests.lap_mm', [100, 250]]]))
 
 ## Layout
 
-| Path | Owns |
-| --- | --- |
-| `src/dsl/` | The Zod definition schema (`formDefinitionSchema`, inferred `FormDefinition`), limits, key patterns, bilingual text rules. |
-| `src/lint/` | `lintDefinition`, `assertDefinition`, the stable `LINT_CODES`, one file per rule family. |
-| `src/expr/` | Tokenizer, Pratt parser, static type checker, interpreter, budgets, dependency order, civil dates. |
-| `vectors/expressions.json` | Conformance vectors: expression, inputs and the expected value or error code. |
-| `test/` | Lint cases (one per code), golden definitions, source scan. Expression tests sit beside `src/expr`. |
+| Path                       | Owns                                                                                                                       |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `src/dsl/`                 | The Zod definition schema (`formDefinitionSchema`, inferred `FormDefinition`), limits, key patterns, bilingual text rules. |
+| `src/lint/`                | `lintDefinition`, `assertDefinition`, the stable `LINT_CODES`, one file per rule family.                                   |
+| `src/expr/`                | Tokenizer, Pratt parser, static type checker, interpreter, budgets, dependency order, civil dates.                         |
+| `vectors/expressions.json` | Conformance vectors: expression, inputs and the expected value or error code.                                              |
+| `test/`                    | Lint cases (one per code), golden definitions, source scan. Expression tests sit beside `src/expr`.                        |
 
 ## Definition DSL
 
@@ -64,15 +70,15 @@ fails when a code has no case). The API reports them under `FORM_DEFINITION_INVA
 Issues carry `code`, `path` (into the document), an English `message` for logs, and `params` for the
 builder's bilingual text.
 
-| Group | Codes |
-| --- | --- |
-| Schema and limits | `FORM_SCHEMA_INVALID`, `FORM_SCHEMA_VERSION_UNSUPPORTED`, `FORM_LIMIT_EXCEEDED`, `FORM_UNKNOWN_PROPERTY` |
-| Text | `FORM_TEXT_BLANK`, `FORM_BIDI_CONTROL`, `FORM_TEXT_NOT_NFC`, `FORM_TEXT_CONTROL_CHARACTER`, `FORM_TEXT_MALFORMED` |
-| Keys and lineage | `FORM_KEY_DUPLICATE`, `FORM_KEY_RESERVED`, `FORM_OPTION_KEY_DUPLICATE`, `FORM_LINEAGE_TYPE_CHANGED`, `FORM_LINEAGE_OPTION_REMOVED`, `FORM_LINEAGE_KEY_MISMATCH` |
-| Expressions | `FORM_EXPRESSION_INVALID` (with `params.exprCode`), `FORM_EXPRESSION_NOT_BOOLEAN`, `FORM_COMPUTED_TYPE_MISMATCH`, `FORM_COMPUTED_CYCLE` |
-| Wiring | `FORM_BIND_HOST_UNKNOWN`, `FORM_AUDIENCE_PARTY_UNKNOWN`, `FORM_FACT_UNKNOWN`, `FORM_FACT_TYPE`, `FORM_FACT_MISMATCH`, `FORM_FACT_DUPLICATE`, `FORM_SIGNER_PERMISSION_UNKNOWN`, `FORM_WORKFLOW_TEMPLATE_UNKNOWN` |
-| Fields | `FORM_SIGNATURE_TYPED_REQUIRED`, `FORM_SENSITIVITY_NOT_ALLOWED`, `FORM_COMPUTED_DISABLED`, `FORM_PRIMARY_LOCATION_MULTIPLE`, `FORM_GEOTAG_REQUIRES_IMAGE`, `FORM_REQUIRED_CONFLICT`, `FORM_UNIT_UNKNOWN`, `FORM_BOUNDS_INVALID`, `FORM_REPEAT_ROW_LABEL_UNKNOWN` |
-| Commercial scope | `FORM_MONEY_UNIT`, `FORM_MONEY_NAMED_FIELD` |
+| Group             | Codes                                                                                                                                                                                                                                                            |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Schema and limits | `FORM_SCHEMA_INVALID`, `FORM_SCHEMA_VERSION_UNSUPPORTED`, `FORM_LIMIT_EXCEEDED`, `FORM_UNKNOWN_PROPERTY`                                                                                                                                                         |
+| Text              | `FORM_TEXT_BLANK`, `FORM_BIDI_CONTROL`, `FORM_TEXT_NOT_NFC`, `FORM_TEXT_CONTROL_CHARACTER`, `FORM_TEXT_MALFORMED`                                                                                                                                                |
+| Keys and lineage  | `FORM_KEY_DUPLICATE`, `FORM_KEY_RESERVED`, `FORM_OPTION_KEY_DUPLICATE`, `FORM_LINEAGE_TYPE_CHANGED`, `FORM_LINEAGE_OPTION_REMOVED`, `FORM_LINEAGE_KEY_MISMATCH`                                                                                                  |
+| Expressions       | `FORM_EXPRESSION_INVALID` (with `params.exprCode`), `FORM_EXPRESSION_NOT_BOOLEAN`, `FORM_COMPUTED_TYPE_MISMATCH`, `FORM_COMPUTED_CYCLE`                                                                                                                          |
+| Wiring            | `FORM_BIND_HOST_UNKNOWN`, `FORM_AUDIENCE_PARTY_UNKNOWN`, `FORM_FACT_UNKNOWN`, `FORM_FACT_TYPE`, `FORM_FACT_MISMATCH`, `FORM_FACT_DUPLICATE`, `FORM_SIGNER_PERMISSION_UNKNOWN`, `FORM_WORKFLOW_TEMPLATE_UNKNOWN`                                                  |
+| Fields            | `FORM_SIGNATURE_TYPED_REQUIRED`, `FORM_SENSITIVITY_NOT_ALLOWED`, `FORM_COMPUTED_DISABLED`, `FORM_PRIMARY_LOCATION_MULTIPLE`, `FORM_GEOTAG_REQUIRES_IMAGE`, `FORM_REQUIRED_CONFLICT`, `FORM_UNIT_UNKNOWN`, `FORM_BOUNDS_INVALID`, `FORM_REPEAT_ROW_LABEL_UNKNOWN` |
+| Commercial scope  | `FORM_MONEY_UNIT`, `FORM_MONEY_NAMED_FIELD`                                                                                                                                                                                                                      |
 
 ## Expression language
 
@@ -117,31 +123,40 @@ All binary operators are left-associative. Tokens: numbers `[0-9]+(\.[0-9]+)?` (
 
 ### Functions (a closed whitelist)
 
-| Function | Result |
-| --- | --- |
-| `abs(x)`, `min(a, b, ...)`, `max(a, b, ...)` | Arithmetic. `null` in, `null` out. `min()` is `EXPR_ARITY`. |
-| `round(x, digits)` | `digits` is a whole number 0 to 6, else `EXPR_RANGE`. |
-| `sum(list)`, `avg(list)`, `count(list)` | Over answered elements. `sum([])` is 0, `avg([])` is `null`. |
-| `count_where(field_or_list, value)` | Elements equal to `value`. A single value counts 1 or 0. |
-| `is_answered(x)` | Not `null`, and for a list at least one answered element. |
-| `coalesce(a, b, ...)`, `if(cond, a, b)` | First answered value. `if` evaluates only the chosen branch. |
-| `len(x)`, `contains(text, part)` | Code points of text or length of a list. Plain substring, not a pattern. |
-| `date_diff_days(a, b)`, `add_days(date, n)` | Days from `b` to `a`. `add_days` stays within years 0001 to 9999. No clock. |
+| Function                                     | Result                                                                      |
+| -------------------------------------------- | --------------------------------------------------------------------------- |
+| `abs(x)`, `min(a, b, ...)`, `max(a, b, ...)` | Arithmetic. `null` in, `null` out. `min()` is `EXPR_ARITY`.                 |
+| `round(x, digits)`                           | `digits` is a whole number 0 to 6, else `EXPR_RANGE`.                       |
+| `sum(list)`, `avg(list)`, `count(list)`      | Over answered elements. `sum([])` is 0, `avg([])` is `null`.                |
+| `count_where(field_or_list, value)`          | Elements equal to `value`. A single value counts 1 or 0.                    |
+| `is_answered(x)`                             | Not `null`, and for a list at least one answered element.                   |
+| `coalesce(a, b, ...)`, `if(cond, a, b)`      | First answered value. `if` evaluates only the chosen branch.                |
+| `len(x)`, `contains(text, part)`             | Code points of text or length of a list. Plain substring, not a pattern.    |
+| `date_diff_days(a, b)`, `add_days(date, n)`  | Days from `b` to `a`. `add_days` stays within years 0001 to 9999. No clock. |
 
 ### Budgets
 
 Product defaults, overridable through `parseExprLimits` (which validates at start-up). Each has its own code and is an
 error, never a truncation.
 
-| Budget | Default | Code |
-| --- | --- | --- |
-| Expression length | 500 characters | `EXPR_TOO_LONG` |
-| AST nodes | 200 | `EXPR_TOO_COMPLEX` |
-| Nesting depth (parser recursion and finished tree) | 16 | `EXPR_TOO_DEEP` |
-| Interpreter steps per evaluation | 10,000 | `EXPR_BUDGET` |
-| List literal or projection length | 1,000 | `EXPR_BUDGET` |
-| String produced | 1,000 characters | `EXPR_BUDGET` |
-| Steps per resolve pass (`createStepMeter`) | 1,000,000 | `EXPR_BUDGET` |
+| Budget                                             | Default                                    | Code               |
+| -------------------------------------------------- | ------------------------------------------ | ------------------ |
+| Expression length                                  | 500 characters (configurable up to 10,000) | `EXPR_TOO_LONG`    |
+| AST nodes                                          | 200                                        | `EXPR_TOO_COMPLEX` |
+| Nesting depth (parser recursion and finished tree) | 16 (configurable up to 64)                 | `EXPR_TOO_DEEP`    |
+| Interpreter steps per evaluation                   | 10,000                                     | `EXPR_BUDGET`      |
+| List literal or projection length                  | 1,000                                      | `EXPR_BUDGET`      |
+| String produced                                    | 1,000 characters                           | `EXPR_BUDGET`      |
+| Steps per resolve pass (`createStepMeter`)         | 1,000,000                                  | `EXPR_BUDGET`      |
+
+Overrides above the caps (64 deep, 10,000 characters) throw at configuration time, so a mistake cannot turn
+tenant input into a stack overflow.
+
+**Long chains count as nesting.** Operators are left-associative, so `a + b + c + ...` builds a tree as deep as it
+has operands, and 17 operands exceed the default depth of 16 (`EXPR_TOO_DEEP`). The same goes for
+`x == 'a' or x == 'b' or ...`. Write the membership as `x in ['a', 'b', ...]` (a list is one level deep), or split the
+expression across computed fields. The error message says so, and carries `params.hint = 'flat_chain_use_in_list'`
+for the builder.
 
 ### Error codes
 
@@ -152,14 +167,14 @@ languages.
 
 ### API
 
-| Export | Purpose |
-| --- | --- |
-| `parse(source, limits?)` | Source to a frozen `ParsedExpr`. Checks length, syntax, node count and depth. |
-| `checkExpr(expr, scope)` | Static type check against an `ExprScope` (field types, repeating sections). Returns the type. |
-| `evaluate(expr, env, { limits?, meter? })` | Value of the expression. `env` is a `Map` of field key (or `section.field`) to value. |
-| `evaluateCondition(...)` | For `visibleWhen` and `requiredWhen`: `null` is false, a non-boolean is an error. |
-| `collectRefs(expr)`, `orderByDependencies(graph)` | The fields an expression reads, and a deterministic order or cycle for computed fields. |
-| `createStepMeter(limit?)` | Shared ceiling across the evaluations of one resolve pass. |
+| Export                                            | Purpose                                                                                       |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `parse(source, limits?)`                          | Source to a frozen `ParsedExpr`. Checks length, syntax, node count and depth.                 |
+| `checkExpr(expr, scope)`                          | Static type check against an `ExprScope` (field types, repeating sections). Returns the type. |
+| `evaluate(expr, env, { limits?, meter? })`        | Value of the expression. `env` is a `Map` of field key (or `section.field`) to value.         |
+| `evaluateCondition(...)`                          | For `visibleWhen` and `requiredWhen`: `null` is false, a non-boolean is an error.             |
+| `collectRefs(expr)`, `orderByDependencies(graph)` | The fields an expression reads, and a deterministic order or cycle for computed fields.       |
+| `createStepMeter(limit?)`                         | Shared ceiling across the evaluations of one resolve pass.                                    |
 
 ## Security model
 

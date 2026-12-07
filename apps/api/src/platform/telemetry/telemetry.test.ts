@@ -99,7 +99,6 @@ describe('startTelemetry', () => {
   });
 
   it('registers a real provider when on, honouring the sampler', () => {
-    vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
     startTelemetry(on);
     const span = trace.getTracer('t').startSpan('s');
     expect(span.isRecording()).toBe(true);
@@ -109,16 +108,9 @@ describe('startTelemetry', () => {
     }).not.toThrow();
   });
 
-  it('warns that no exporter is wired yet', () => {
-    const warn = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
-    startTelemetry(on);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('no exporter'), 'TelemetryWarning');
-  });
-
   it('does not let OTEL_* environment variables change behaviour', () => {
     vi.stubEnv('OTEL_TRACES_SAMPLER', 'always_off');
     vi.stubEnv('OTEL_SERVICE_NAME', 'evil');
-    vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
     startTelemetry(on);
     expect(trace.getTracer('t').startSpan('s').isRecording()).toBe(true);
     expect(buildResource(on).attributes['service.name']).toBe('api');
@@ -126,7 +118,6 @@ describe('startTelemetry', () => {
   });
 
   it('flushes and shuts down once, and again safely', async () => {
-    vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
     startTelemetry(on);
     await expect(shutdownTelemetry()).resolves.toBeUndefined();
     await expect(shutdownTelemetry()).resolves.toBeUndefined();

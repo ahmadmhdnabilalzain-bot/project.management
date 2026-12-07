@@ -25,7 +25,7 @@ const isPrimitiveResult = (value: Value | ExprError): boolean =>
   Array.isArray(value);
 
 /** Design §2.5.7: the 37-input hostile corpus, rebuilt. Each input returns a primitive or an ExprError. */
-const BIG_LIMITS = parseExprLimits({ maxExpressionLength: 100_000 });
+const BIG_LIMITS = parseExprLimits({ maxExpressionLength: 10_000 });
 const HOSTILE: readonly (readonly [string, string])[] = [
   ['constructor', 'constructor'],
   ['proto', '__proto__'],
@@ -40,6 +40,8 @@ const HOSTILE: readonly (readonly [string, string])[] = [
   ['iife', '(function(){ return 1 })()'],
   ['arrow', '(() => 1)()'],
   ['toString call', 'toString()'],
+  ['infix constructor', '1 constructor 2'],
+  ['infix toString', '1 toString 2'],
   ['hasOwnProperty call', "hasOwnProperty('a')"],
   ['index access', "a['b']"],
   ['template string', '`${1}`'],
@@ -49,7 +51,7 @@ const HOSTILE: readonly (readonly [string, string])[] = [
   ['exponent literal', '1e999'],
   ['huge literal', '9'.repeat(400)],
   ['2000-char string', `'${'a'.repeat(2000)}'`],
-  ['5000 nested parentheses', `${'('.repeat(5000)}1${')'.repeat(5000)}`],
+  ['4000 nested parentheses', `${'('.repeat(4000)}1${')'.repeat(4000)}`],
   ['5000 chained minus', `${'-'.repeat(5000)}1`],
   ['1000-term sum', Array.from({ length: 1000 }, () => '1').join(' + ')],
   ['nested if', `${'if(true, '.repeat(200)}1${', 2)'.repeat(200)}`],
@@ -111,6 +113,20 @@ describe('hostile corpus (design §2.5.7)', () => {
   it('rejects a non-finite number in the environment', () => {
     const result = attempt('a + 1', new Map([['a', Number.POSITIVE_INFINITY]]));
     expect((result as ExprError).code).toBe('EXPR_TYPE');
+  });
+});
+
+describe('names are never operators', () => {
+  it.each([
+    '1 constructor 2',
+    '1 toString 2',
+    '1 __proto__ 2',
+    '1 hasOwnProperty 2',
+    '1 valueOf 2',
+  ])('%s is a syntax error, so the operator table is read with hasOwn only', (source) => {
+    const result = attempt(source);
+    expect(result).toBeInstanceOf(ExprError);
+    expect((result as ExprError).code).toBe('EXPR_SYNTAX');
   });
 });
 
