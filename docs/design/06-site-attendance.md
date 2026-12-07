@@ -607,7 +607,7 @@ Canonical form (one line):
 | Secret (32 bytes) | `00 01 02 ... 1f` (the bytes 0 to 31) |
 | `X-Device-Signature` | `b0Dnbsh9A5LzaSnPM1jeDij5NEyQ9cJXIT1dtLdjPbA` |
 
-Negative vectors, each a generic 401 or a `VALIDATION_FAILED` as stated: a body with a duplicate member name (401), a lone surrogate (401), invalid UTF-8 (401), `"deviceSeq": 9007199254740993` or `1.5` (`VALIDATION_FAILED`), and an unknown property (`VALIDATION_FAILED`).
+Negative vectors, each a generic 401 or a `VALIDATION_FAILED` as stated: a body with a duplicate member name (401), a lone surrogate (401), invalid UTF-8 (401) and `"deviceSeq": 9007199254740993` (401, because the strict parser refuses an unsafe integer before the MAC is checked); then `"deviceSeq": 1.5` (`VALIDATION_FAILED`) and an unknown property (`VALIDATION_FAILED`), both checked after the MAC.
 
 ## 13. The demo story
 
