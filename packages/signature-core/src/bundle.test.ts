@@ -81,7 +81,7 @@ describe('verifyBundle', () => {
     expect(result.findings.map((f) => f.code)).toEqual(['KEY_UNKNOWN']);
   });
 
-  it('takes_key_status_from_the_trusted_set_not_from_the_bundle', async () => {
+  it('takes_key_status_from_the_trusted_set_and_fails_closed_without_an_anchor', async () => {
     const built = await source();
     const compromised = {
       ...firstKey(built),

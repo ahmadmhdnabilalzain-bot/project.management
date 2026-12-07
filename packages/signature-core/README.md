@@ -81,7 +81,8 @@ It proves integrity and the seal against a **pinned trusted key set** that the v
 band (`--trusted-keys`, a JSON array of `{ kid, publicKey, status, compromisedAt }`). Keys, key status
 and the anchor verdict inside the bundle are claims by whoever made it, so they are ignored: a bundle
 forged with its own key fails as `KEY_UNKNOWN` or `SEAL_INVALID`, and the anchor step is reported as
-skipped. It does not prove live revocation (`LIVE_STATUS_NOT_CHECKED`). The bundle holds the statement
+skipped. A signature under a compromised key is therefore never `valid` offline: its sealed
+time could be backdated, and only the audit anchor can confirm it. It does not prove live revocation (`LIVE_STATUS_NOT_CHECKED`). The bundle holds the statement
 verbatim, including `subject.ref`, so the export endpoint must gate it by the subject record's
 visibility.
 

@@ -35,7 +35,12 @@ export function checkKeyStatus(
   if (anchor === 'match') {
     report.note('KEY_COMPROMISED_ANCHORED');
   } else if (anchorSkipped) {
-    report.note('KEY_COMPROMISED_ANCHOR_UNCHECKED');
+    // signedAt is sealed by the compromised key, so a forger can backdate it. Without
+    // the audit anchor nothing independent confirms the time: fail closed.
+    report.integrity(
+      'KEY_COMPROMISED',
+      'sealed under a key later compromised, and the audit anchor cannot be checked here',
+    );
   } else if (anchor !== undefined) {
     report.integrity(
       'KEY_COMPROMISED',

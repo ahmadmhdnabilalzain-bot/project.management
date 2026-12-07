@@ -113,8 +113,7 @@ export interface Finding {
   readonly detail: string;
 }
 
-export type NoteCode =
-  'KEY_COMPROMISED_ANCHORED' | 'KEY_COMPROMISED_ANCHOR_UNCHECKED' | 'LIVE_STATUS_NOT_CHECKED';
+export type NoteCode = 'KEY_COMPROMISED_ANCHORED' | 'LIVE_STATUS_NOT_CHECKED';
 
 export type StepId =
   | 'statement'

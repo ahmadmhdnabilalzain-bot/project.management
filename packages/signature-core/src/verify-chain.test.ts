@@ -63,7 +63,7 @@ describe('verifySignature: key status and chain', () => {
       }
     });
 
-    it('notes_that_the_anchor_was_not_checked_offline', async () => {
+    it('fails_closed_when_the_key_is_compromised_and_the_anchor_cannot_be_checked', async () => {
       const { input } = await makeFixture();
       if (input.key.status !== 'ok' || input.key.value === null) throw new Error('fixture');
       const result = verifySignature({
@@ -74,7 +74,8 @@ describe('verifySignature: key status and chain', () => {
           value: { ...input.key.value, ...compromised('2026-12-09T00:00:00.000Z') },
         },
       });
-      expect(result.notes).toEqual(['KEY_COMPROMISED_ANCHOR_UNCHECKED']);
+      expect(result.verdict).toBe('invalid');
+      expect(result.findings.map((f) => f.code)).toEqual(['KEY_COMPROMISED']);
     });
 
     it('a_retired_key_still_verifies', async () => {
