@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest';
+import { buildOpenApiDocument } from './openapi.js';
+import { ALL_ROUTES } from './routes.js';
+
+const info = { title: 'Test API', version: '1.2.3' } as const;
+
+describe('buildOpenApiDocument', () => {
+  const document = buildOpenApiDocument(ALL_ROUTES, info);
+
+  it('declares OpenAPI 3.1 and carries the supplied info', () => {
+    expect(document.openapi).toBe('3.1.0');
+    expect(document.info).toEqual(info);
+  });
+
+  it('emits one path per route contract', () => {
+    expect(Object.keys(document.paths).sort()).toEqual(['/health', '/openapi.json', '/ready']);
+  });
+
+  it('describes the liveness response from its Zod schema', () => {
+    const health = document.paths['/health'] as {
+      get: { responses: Record<string, { content: Record<string, { schema: unknown }> }> };
+    };
+    expect(health.get.responses['200']?.content['application/json']?.schema).toMatchObject({
+      type: 'object',
+      properties: { status: { const: 'ok' } },
+    });
+  });
+
+  it('adds a Problem Details default response to every operation', () => {
+    const health = document.paths['/health'] as {
+      get: { responses: Record<string, { content: Record<string, unknown> }> };
+    };
+    expect(health.get.responses['default']?.content).toHaveProperty('application/problem+json');
+    expect(document['components']).toHaveProperty('schemas.ProblemDetails');
+  });
+
+  it('is deterministic', () => {
+    expect(buildOpenApiDocument(ALL_ROUTES, info)).toEqual(document);
+  });
+});

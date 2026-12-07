@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "@pm/config/tsconfig/node.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist",
+    "noEmit": true,
+    // NestJS uses legacy decorators. Dependencies are injected with explicit
+    // @Inject(Token) so no emitDecoratorMetadata is needed (and so it works
+    // unchanged under esbuild/oxc, which do not emit metadata).
+    "experimentalDecorators": true
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts", "drizzle.config.ts", "vitest.config.ts"]
+}

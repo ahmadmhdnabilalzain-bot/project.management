@@ -173,6 +173,17 @@ Common fields on every event: `event`, `request_id`, `tenant_id` (if resolved), 
 | `kiosk.lookup_denied` | T6 to T9 | audit | Attempt to use any action outside the allowed list |
 | `gatepass.checked_in`, `.checked_out` | T10 | the `GatePass` record | Scanning user, device |
 
+### D6. Release alignment (leader ruling)
+
+**Decision.** Accepted by the leader on 2026-12-07.
+
+- **R1:** the presenter records toolbox-talk (TBT) attendance by worker-record reference (spec 04 R-32, second path). No labourer touchpoint device is enrolled in R1.
+- **R2, with the worker slice (spec 06 Q-T1):** kiosk clock-in and clock-out, kiosk TBT sign-on, the device registry, enrolment and the ingest API.
+- **R3:** biometric, face and turnstile adapters, and the other hardware (weighbridge, GPS).
+- **Unchanged in R1:** the anonymous QR resolver (T1) and signed-in QR use (T2 to T4), which need no device.
+
+D1, D3 and D4 describe the target design and apply from the release in which each device class ships.
+
 ## Alternatives considered
 
 | Option | Pros | Cons | Why not chosen |
@@ -203,8 +214,7 @@ Common fields on every event: `event`, `request_id`, `tenant_id` (if resolved), 
 
 ## Open questions
 
-- **For the owner (business):** may a labourer raise a hazard or safety concern from a kiosk, as an attributed draft that a supervisor must triage? Who counts as an "occupant" for unit-QR defect logging, and should that be an invited guest account or anonymous submission with email verification? Is showing the drawing number on the anonymous QR page acceptable to all customers, or should the default be status only?
-- **For the leader (technical):** release alignment. Spec 04 puts kiosk and QR attendance in R1 (§10), but the worker record (spec 06) is R3, with an R2 slice proposed in spec 06 Q-T1, and spec 01 puts hardware ingest in R3. Recommendation: in R1, TBT attendance is presenter-recorded against a minimal worker list; the device registry, enrolment, ingest API and kiosk mode land with the worker slice in R2.
+- **For the owner (business), to be asked of the owner:** may a labourer raise a hazard or safety concern from a kiosk, as an attributed draft that a supervisor must triage? Who counts as an "occupant" for unit-QR defect logging, and should that be an invited guest account or anonymous submission with email verification? Is showing the drawing number on the anonymous QR page acceptable to all customers, or should the default be status only?
 - **Legal (UNVERIFIED):** biometric lawful basis and consent, retention of IP data in access logs, and display of worker photos at kiosks all depend on the PDPL reading in spec 06 Q-L7.
 
 ## Required spec changes
@@ -213,10 +223,10 @@ For the leader's reconciliation pass. Nothing in the specs was edited by this AD
 
 | Spec | Section | Change |
 | --- | --- | --- |
-| 01 | §3.3, §6 R-24 | Reconcile permission names: spec 01 has `qr_code:scan` and spec 02 §3.2 has `qr:scan`. Keep one. The anonymous view needs no permission. `qr_code:scan` governs the signed-in redirect only |
-| 01 | §3.3, §3.6, §4.2 | Add `device_credential` (public key or secret hash, state, rotation times, tenant, project, location, device id) to §4.2. Add permissions for enrolment approval (a second approver) and `qr_code:revoke`. Spec 01 §3.6 `portal_link:create` and spec 02 `transmittal:external_link` name the same capability and must be one |
+| 01 | §3.3, §6 R-24 | Permission names. PR #22 (`claude/p1-permission-catalogue`) already settles `qr_code:scan` and `portal_link:*` as the catalogue entries. Resolve spec 02's `qr:scan` to `qr_code:scan`. The anonymous view needs no permission. `qr_code:scan` governs the signed-in redirect only |
+| 01 | §3.3, §3.6, §4.2 | Add `device_credential` (public key or secret hash, state, rotation times, tenant, project, location, device id) to §4.2. Add to the catalogue `qr_code:revoke` (not in PR #22's catalogue; `qr_code` has `view`, `generate`, `scan` there) and the second-approver permission for device activation (see the spec 06 §3.1 row). Resolve spec 02's `transmittal:external_link` to `portal_link:create`, `:revoke` and `:view`, which PR #22 states spec 02 uses |
 | 01 | §6 R-24 | Replace "opaque token" with the D2 token spec: 128 bits, CSPRNG, HMAC tag and key id, resolver with its own narrow DB role, uniform failure response, rate limits, `no-store`, and "an authenticated response is a superset of the anonymous one" |
-| 01 | §10 hardware row, §2 (BP-17.3.3) | Replace "Device ingest API with device keys" with the D1 credential model: per-device keys and request and event signing, a restricted HMAC tier for vendor terminals, two-person activation, revocation in 60 seconds. Resolve the release gap (hardware is R3 here, kiosk is R1 in spec 04) per the open question above |
+| 01 | §10 hardware row, §2 (BP-17.3.3) | Replace "Device ingest API with device keys" with the D1 credential model: per-device keys and request and event signing, a restricted HMAC tier for vendor terminals, two-person activation, revocation in 60 seconds. Apply the D6 release ruling: the ingest API, device credentials and kiosk mode ship with the R2 worker slice, and hardware adapters in R3. PR #22 lists `attendance_device` as R3, which must move to R2 for the kiosk |
 | 01 | §8.9 | Add the `qr_public_status` read model, single resolver host, and the `access_log` sink. State that hardware scanners are peripherals on an authenticated console |
 | 01 | §12 | Add acceptance criteria for D1, D2 and D4: replayed event rejected, revoked device rejected within 60 seconds, late event from a revoked device quarantined, uniform response for invalid and revoked tokens, resolver tenant-isolation test |
 | 02 | §6.4 R-34, §12.2 AC-17 and AC-18 | Align with D2: the anonymous page shows drawing number (tenant option to hide), revision, status, and for Superseded the successor and date. Scans go to `access_log`. Remove "Anyone with the link" for `qr:scan` in §3.2. Say that `qr_token` is a public locator, not a secret (§4.1 note) |
@@ -225,7 +235,7 @@ For the leader's reconciliation pass. Nothing in the specs was edited by this AD
 | 04 | §6.4 R-32, §8.1 TBT journey | Define a "QR touchpoint" as a registered scanner device reading the worker card (D3). Add the `assurance` field to the recorded attendance. Reference device id and assurance in the audit entry |
 | 04 | §5.6, §8.1 incident journey | Resolve "anyone scans the site QR" versus "any user": the site QR opens sign-in. No anonymous incident write in R1 |
 | 04 | §5.9, §8.1 handover journey | Define the occupant identity: an invited guest account in R1, or the owner's answer to the open question |
-| 04 | §10 integrations row, §13.2 item 3 | Cite ADR-0010 as the owner of the device and QR design. Replace "R1 (QR and kiosk)" with the agreed release. Answer item 3: registry in spec 06, credentials and ingest in spec 01 |
+| 04 | §10 integrations row, §13.2 item 3 | Cite ADR-0010 as the owner of the device and QR design. Replace "R1 (QR and kiosk)" with the D6 ruling: R1 TBT attendance is presenter-recorded, and kiosk sign-on ships in R2 with the worker slice. Update §2.1 (BP-7.3.1) and R-32 the same way. Answer item 3: registry in spec 06, credentials and ingest in spec 01 |
 | 04 | §6.4 R-33, §5.5 PTW team lists (U-21) | State that safety-critical rosters accept `device_verified` or `attended_qr` only (D3) |
 | 06 | §4.1 `AttendanceDevice` | Add kinds `qr_scanner` and `handheld` (spec 04 and D3 need them), plus `status` values `pending`, `active`, `revoked`, `lost`, `activated_by`, `approved_by`, `revoked_at`, `credential_class` (`managed` or `vendor_hmac`). Keep `device_credential` out of this entity (spec 01 owns it) |
 | 06 | §4.1 `AttendanceEvent` | Add `assurance` (D3), `verification` (`verified` or `unverified`) with `unverified_reason` and `verification_hint`, and `device_ts` beside `event_ts`. `source` should add `qr` |
@@ -235,3 +245,4 @@ For the leader's reconciliation pass. Nothing in the specs was edited by this AD
 | 06 | §8.1 gate and visitor journeys, §10 | Peripherals (Emirates ID reader, scanners) attach to an authenticated console or enrolled kiosk and have no credential of their own (D1) |
 | 06 | §7.1 | Add a row for kiosk display minimisation (D3) and cache contents on devices (D4), and for IP in access logs. Mark UNVERIFIED pending Q-L7 |
 | 06 | §12 | Add acceptance criteria: two-person activation, revoked-device late event quarantined, buffer-full refusal, velocity flag |
+| 06 | §2 (BP-8.2.1), §4.1 release, Q-T1, §13.2 | Apply D6: the device registry, enrolment and kiosk or QR attendance ship in R2 with the worker slice (Q-T1). Biometric, face and turnstile adapters stay R3. Close Q-T1 accordingly |

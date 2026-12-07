@@ -1,0 +1,46 @@
+import { z } from 'zod';
+
+/**
+ * Stable, machine-readable error catalogue (docs/ENGINEERING_STANDARDS.md §5).
+ * The same condition always yields the same code. Add codes here, never inline.
+ */
+export const PROBLEM_CODES = {
+  badRequest: 'BAD_REQUEST',
+  validationFailed: 'VALIDATION_FAILED',
+  notFound: 'NOT_FOUND',
+  methodNotAllowed: 'METHOD_NOT_ALLOWED',
+  internalError: 'INTERNAL_ERROR',
+  serviceUnavailable: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type ProblemCode = (typeof PROBLEM_CODES)[keyof typeof PROBLEM_CODES];
+
+/** Problem `type` URI for a code, e.g. `VALIDATION_FAILED` -> `urn:problem:validation-failed`. */
+export function problemTypeUri(code: string): string {
+  return `urn:problem:${code.toLowerCase().replaceAll('_', '-')}`;
+}
+
+export const problemFieldErrorSchema = z.object({
+  /** Dot-separated path to the offending field; empty for the whole input. */
+  path: z.string(),
+  message: z.string(),
+});
+export type ProblemFieldError = z.infer<typeof problemFieldErrorSchema>;
+
+/**
+ * RFC 9457 Problem Details, served as `application/problem+json`, with the
+ * repo's extension members `code`, `requestId` and (for validation) `errors`.
+ */
+export const problemDetailsSchema = z.object({
+  type: z.string(),
+  title: z.string(),
+  status: z.number().int().min(400).max(599),
+  detail: z.string().optional(),
+  instance: z.string().optional(),
+  code: z.string(),
+  requestId: z.string(),
+  errors: z.array(problemFieldErrorSchema).optional(),
+});
+export type ProblemDetails = z.infer<typeof problemDetailsSchema>;
+
+export const PROBLEM_CONTENT_TYPE = 'application/problem+json';
