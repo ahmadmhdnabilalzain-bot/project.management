@@ -2,7 +2,7 @@
 
 The single reference every API module follows. If a module needs to break a rule here, it records why in its PR and, when the exception is lasting, in an ADR. The quality bar is [ENGINEERING_STANDARDS.md](../ENGINEERING_STANDARDS.md) §4, §5 and §9. The stack is in [ADR-0004](../decisions/0004-technology-stack-modular-monolith.md) and tenancy in [ADR-0005](../decisions/0005-multi-tenancy-access-control-and-data-residency.md).
 
-**Status of this document.** It describes the target contract. Section 15 ("Gaps") lists, with `file:line` against commit `448f37f`, where the code on `main` differs and what change closes each gap. Nothing here changed code.
+**Status of this document.** It describes the target contract. Section 15 ("Gaps") lists, with `file:line` against commit `448f37f`, where the code on `main` differs and what change closes each gap. Rows marked closed (gaps 15 and 16) were fixed by the `/api` prefix change; every other row is still open.
 
 ## 0. How to read this
 
@@ -31,9 +31,10 @@ The single reference every API module follows. If a module needs to break a rule
 
 ### 1.1 Public URL shape
 
-- **Single origin.** The web app and the API share one origin in every environment (ADR-0011). The API lives under `/api`.
+- **Single origin.** The web app and the API share one origin in every environment (ADR-0011).
+- **One path everywhere (leader ruling).** The API serves **every** route under `/api` itself, through the Nest global prefix `api`, with no exclusions. Every hop forwards the path unchanged (the Vite dev proxy, the Caddy edge with `handle /api/*`, the AWS load balancer), so there is nothing to keep in sync. A request without the prefix (`/health`) is `404 NOT_FOUND`. Route contracts in `@pm/contracts` keep paths relative to the OpenAPI `servers` entry `/api`.
 - **Version in the path.** Domain routes are `/api/v1/...` (Standards §9). Examples below drop the `/api` prefix and write `/v1/...`.
-- **Unversioned surfaces.** Operations probes (`/health`, `/ready`, `/openapi.json`) and the browser-only session endpoints (`/api/auth/*`, ADR-0011) are outside `/v1`. They are not part of the public data contract and may change with their own release notes. Probes keep their own bodies (section 6.7).
+- **Unversioned surfaces.** Operations probes (`/api/health`, `/api/ready`, `/api/openapi.json`) and the browser-only session endpoints (`/api/auth/*`, ADR-0011) are outside `/v1`, but they are under `/api` like everything else. They are not part of the public data contract and may change with their own release notes. Probes keep their own bodies (section 6.7).
 - **The tenant is never in the URL.** The tenant comes from the authenticated principal's active tenant (ADR-0011 D7). The project host, the consultant or the project owner, owns the tenant, and guest organisations act inside it (L-043, per the leader's addendum), so the request context's tenant is the host's tenant for every actor. A request header that names a tenant may only assert it and must match, else `400 TENANT_CONTEXT_MISMATCH` (ADR-0011 D10).
 
 ### 1.2 Naming
@@ -359,7 +360,7 @@ A **body** reference that is hidden is `422 REFERENCE_INVALID`, never `404` and 
 
 ### 6.7 Exceptions
 
-Operational probes return their own small bodies: `/health` and `/ready` return `{ "status": ... }`, and a not-ready `/ready` is `503` with the readiness body, not a problem. Everything else is Problem Details.
+Operational probes return their own small bodies: `/api/health` and `/api/ready` return `{ "status": ... }`, and a not-ready `/api/ready` is `503` with the readiness body, not a problem. Everything else is Problem Details.
 
 ## 7. Data conventions
 
@@ -517,7 +518,7 @@ The API never proxies file bytes. ADR-0007 owns the pipeline; this is its HTTP s
 
 ### 9.1 Single source
 
-**The Zod contracts in `@pm/contracts` are the source of truth.** A route is one `RouteContract` (`defineRoute`), registered on the server from the descriptor and rendered into OpenAPI 3.1 from the same descriptor, so the live route, the validation and the document cannot drift. `GET /openapi.json` serves it, and `/docs` serves Swagger UI outside production.
+**The Zod contracts in `@pm/contracts` are the source of truth.** A route is one `RouteContract` (`defineRoute`), registered on the server from the descriptor and rendered into OpenAPI 3.1 from the same descriptor, so the live route, the validation and the document cannot drift. `GET /api/openapi.json` serves it, and `/api/docs` serves Swagger UI outside production.
 
 A route contract is extended to carry everything this document defines:
 
@@ -586,7 +587,7 @@ An endpoint uses the platform's shared piece and never a local copy:
 | Job | Shared piece |
 | --- | --- |
 | Open blockers on a record | The `Blockers` port and register (PR #79) |
-| Record numbers | `NumberingService.allocateNumber` |
+| Record numbers | `NumberingService.allocateNumber`, inside a transaction opened with `withScope` for that project (otherwise `SCOPE_MISMATCH`, 500, a caller bug) |
 | Approval and review workflow | The ADR-0014 engine (PR #43) |
 | Notifications | The ADR-0015 planner, never a direct send (PR #59) |
 | Generated documents and exports | ADR-0017 document jobs with `commercialScope` (PR #60) |
@@ -773,7 +774,7 @@ A reviewer rejects a module PR that cannot tick every line:
 
 1. **Casing is settled** (ruling R1: camelCase on the wire, snake_case in the database). ADR-0015's `expected_version` is superseded by `If-Match` (R2).
 2. **`STALE_VERSION` is 409** by ruling R2 and R3, which deviates from RFC 9110 §13.1.1 (section 5.3). Revisit only if a gateway or client library needs 412.
-3. **Prefix handling (still open; the leader rules on it with the auth-session module).** ADR-0011 says an ALB routes `/api/*` to the API (no rewrite), while the Vite dev proxy strips `/api` (`apps/web/vite.config.ts:16-20`). Section 1.1 assumes the API serves paths as the public sees them (`/api/v1/...`, with `/health` and `/ready` at the root for probes). That needs ADR-0011 or ADR-0012 to confirm and the dev proxy to stop rewriting.
+3. **Prefix handling: closed (leader ruling).** The API serves every route under `/api` itself through the Nest global prefix `api`, with no exclusions. The probes are `/api/health` and `/api/ready`, the OpenAPI document is `/api/openapi.json`, domain routes are `/api/v1/...` and auth is `/api/auth/*`. Every hop forwards the path unchanged, and a request without the prefix is a 404 (section 1.1).
 4. **Fractional quantities** (section 7.4) as decimal strings with a unit code.
 5. **Product defaults** in sections 2, 4, 8 (page size, key retention, rate limits, job retention) are starting values, all configurable.
 6. **Cursor and rate-limit IETF drafts** are not RFCs; revisit when they are published.
@@ -800,8 +801,8 @@ Each row is a difference on `main` at commit `448f37f` (which includes PR #78: t
 | 12 | `packages/contracts/src/routes.ts:76` | `ALL_ROUTES` is a hand-kept array | Keep, and add a boot test that every registered Nest route has a contract and the reverse |
 | 13 | `packages/contracts/src/openapi.ts:34-50` | An operation has `responses` only: no `parameters`, `requestBody`, `security` or response headers | Render the extended descriptor. Use `io: "input"` for requests |
 | 14 | `packages/contracts/src/openapi.ts:53-67` | `components` has only `ProblemDetails`, and there are no `securitySchemes` or `servers` | Add a cookie scheme (`__Host-pm_sid`), a bearer scheme, the `/api` server and named reusable schemas |
-| 15 | `packages/contracts/src/routes.ts:40-73` | The three routes (`/health`, `/ready`, `/openapi.json`) are unversioned, and no domain route exists yet | Probes stay unversioned. Domain routes use `/v1/...`. The prefix mechanism is open question 3 |
-| 16 | `apps/web/vite.config.ts:16-20` | The dev proxy strips `/api` | Stop rewriting once the API serves the `/api` prefix (question 3) |
+| 15 | `packages/contracts/src/routes.ts:40-73` | The three routes (`/health`, `/ready`, `/openapi.json`) are declared relative to the `/api` server and no domain route under `/v1` exists yet in the contracts package | Closed for the prefix: the API serves everything under `/api` and the OpenAPI document declares `servers: [{ url: '/api' }]`. New domain routes use `/v1/...` in their contract |
+| 16 | `apps/web/vite.config.ts:16-20` | Closed: the dev proxy no longer rewrites `/api` | None |
 | 17 | `apps/web/src/api/client.ts:62` | Rejects any route with a path parameter. No query, body, `If-Match` or `Idempotency-Key` support | Add path, query and body support driven by `request`, an `ifMatch` option, one `Idempotency-Key` per logical operation reused on retry, and `X-PM-CSRF: 1` on non-safe methods |
 | 18 | `apps/web/src/api/client.ts:93` | Sends `Accept` and `X-Request-Id` and a bearer token only. No `Accept-Language` | Send the active UI language. Under the BFF (ADR-0011) the browser sends no bearer token |
 | 19 | `apps/web/src/api/client.ts:117-161` | Reads `ProblemDetails` without `params` or field codes | Follows from gaps 3 and 4. Expose `params` and field codes on `ApiError` |

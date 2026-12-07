@@ -3,7 +3,11 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { ALL_ROUTES, problemDetailsSchema, readinessResponseSchema } from '@pm/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
-import { configureHttpApp, createFastifyAdapter } from '../src/bootstrap/configure-http-app.js';
+import {
+  API_PREFIX,
+  configureHttpApp,
+  createFastifyAdapter,
+} from '../src/bootstrap/configure-http-app.js';
 import { loadConfig } from '../src/config/index.js';
 import { getRequestContext } from '../src/platform/context/request-context.js';
 import { Database } from '../src/platform/database/database.js';
@@ -62,10 +66,10 @@ afterEach(async () => {
 });
 
 describe('HTTP surface', () => {
-  it('GET /health returns the liveness body', async () => {
+  it('GET /api/health returns the liveness body', async () => {
     app = await startApp({ databaseUp: true });
 
-    const response = await app.inject({ method: 'GET', url: '/health' });
+    const response = await app.inject({ method: 'GET', url: '/api/health' });
 
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({ status: 'ok' });
@@ -76,7 +80,7 @@ describe('HTTP surface', () => {
 
     const response = await app.inject({
       method: 'GET',
-      url: '/health',
+      url: '/api/health',
       headers: { 'x-request-id': 'trace-abc-123' },
     });
 
@@ -86,10 +90,10 @@ describe('HTTP surface', () => {
   it('generates a request id when none is sent, and replaces a malformed one', async () => {
     app = await startApp({ databaseUp: true });
 
-    const generated = await app.inject({ method: 'GET', url: '/health' });
+    const generated = await app.inject({ method: 'GET', url: '/api/health' });
     const replaced = await app.inject({
       method: 'GET',
-      url: '/health',
+      url: '/api/health',
       headers: { 'x-request-id': 'bad id!' },
     });
 
@@ -97,10 +101,21 @@ describe('HTTP surface', () => {
     expect(replaced.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
   });
 
-  it('GET /ready returns 200 when the database is reachable', async () => {
+  it('answers 404 Problem Details for the old, unprefixed probe paths', async () => {
     app = await startApp({ databaseUp: true });
 
-    const response = await app.inject({ method: 'GET', url: '/ready' });
+    for (const url of ['/health', '/ready', '/openapi.json']) {
+      const response = await app.inject({ method: 'GET', url });
+      expect(response.statusCode, url).toBe(404);
+      expect(response.headers['content-type'], url).toContain('application/problem+json');
+      expect(problemDetailsSchema.parse(response.json()).code, url).toBe('NOT_FOUND');
+    }
+  });
+
+  it('GET /api/ready returns 200 when the database is reachable', async () => {
+    app = await startApp({ databaseUp: true });
+
+    const response = await app.inject({ method: 'GET', url: '/api/ready' });
 
     expect(response.statusCode).toBe(200);
     expect(readinessResponseSchema.parse(response.json())).toEqual({
@@ -109,10 +124,10 @@ describe('HTTP surface', () => {
     });
   });
 
-  it('GET /ready returns 503 and reports the database as down when it is unreachable', async () => {
+  it('GET /api/ready returns 503 and reports the database as down when it is unreachable', async () => {
     app = await startApp({ databaseUp: false });
 
-    const response = await app.inject({ method: 'GET', url: '/ready' });
+    const response = await app.inject({ method: 'GET', url: '/api/ready' });
 
     expect(response.statusCode).toBe(503);
     expect(readinessResponseSchema.parse(response.json())).toEqual({
@@ -145,7 +160,7 @@ describe('HTTP surface', () => {
 
     const response = await app.inject({
       method: 'POST',
-      url: '/health',
+      url: '/api/health',
       headers: { 'content-type': 'application/json' },
       payload: '{not json',
     });
@@ -163,7 +178,7 @@ describe('HTTP surface', () => {
 
     const response = await app.inject({
       method: 'POST',
-      url: '/health',
+      url: '/api/health',
       headers: { 'content-type': 'application/json' },
       payload: JSON.stringify({ filler: 'x'.repeat(1_048_577) }),
     });
@@ -177,14 +192,15 @@ describe('HTTP surface', () => {
 });
 
 describe('OpenAPI', () => {
-  it('serves an OpenAPI 3.1 document at /openapi.json', async () => {
+  it('serves an OpenAPI 3.1 document at /api/openapi.json', async () => {
     app = await startApp({ databaseUp: true });
 
-    const response = await app.inject({ method: 'GET', url: '/openapi.json' });
+    const response = await app.inject({ method: 'GET', url: '/api/openapi.json' });
     const document = response.json<{ openapi: string; paths: Record<string, unknown> }>();
 
     expect(response.statusCode).toBe(200);
     expect(document.openapi).toBe('3.1.0');
+    expect((document as { servers?: unknown }).servers).toEqual([{ url: '/api' }]);
     expect(Object.keys(document.paths)).toEqual(
       expect.arrayContaining(['/health', '/ready', '/openapi.json']),
     );
@@ -196,14 +212,15 @@ describe('OpenAPI', () => {
 
     for (const route of ALL_ROUTES) {
       const method = route.method.toUpperCase() as 'GET';
-      expect(fastify.hasRoute({ method, url: route.path }), `${method} ${route.path}`).toBe(true);
+      const url = `/${API_PREFIX}${route.path}`;
+      expect(fastify.hasRoute({ method, url }), `${method} ${url}`).toBe(true);
     }
   });
 
-  it('serves Swagger UI at /docs outside production', async () => {
+  it('serves Swagger UI at /api/docs outside production', async () => {
     app = await startApp({ databaseUp: true });
 
-    const response = await app.inject({ method: 'GET', url: '/docs/' });
+    const response = await app.inject({ method: 'GET', url: '/api/docs/' });
 
     expect(response.statusCode).toBe(200);
     expect(response.headers['content-type']).toContain('text/html');
@@ -212,8 +229,8 @@ describe('OpenAPI', () => {
   it('does not serve Swagger UI in production, but still serves the JSON document', async () => {
     app = await startApp({ databaseUp: true, nodeEnv: 'production' });
 
-    const docs = await app.inject({ method: 'GET', url: '/docs/' });
-    const json = await app.inject({ method: 'GET', url: '/openapi.json' });
+    const docs = await app.inject({ method: 'GET', url: '/api/docs/' });
+    const json = await app.inject({ method: 'GET', url: '/api/openapi.json' });
 
     expect(docs.statusCode).toBe(404);
     expect(json.statusCode).toBe(200);
@@ -221,10 +238,10 @@ describe('OpenAPI', () => {
 });
 
 describe('security headers', () => {
-  it('sets the key headers on /health in production', async () => {
+  it('sets the key headers on /api/health in production', async () => {
     app = await startApp({ databaseUp: true, nodeEnv: 'production' });
 
-    const { headers } = await app.inject({ method: 'GET', url: '/health' });
+    const { headers } = await app.inject({ method: 'GET', url: '/api/health' });
 
     expect(headers['x-content-type-options']).toBe('nosniff');
     expect(headers['strict-transport-security']).toMatch(/max-age=\d+/);
@@ -235,11 +252,11 @@ describe('security headers', () => {
     expect(headers['x-powered-by']).toBeUndefined();
   });
 
-  it('keeps the strict policy on API routes outside production, relaxing only /docs', async () => {
+  it('keeps the strict policy on API routes outside production, relaxing only /api/docs', async () => {
     app = await startApp({ databaseUp: true });
 
-    const health = await app.inject({ method: 'GET', url: '/health' });
-    const docs = await app.inject({ method: 'GET', url: '/docs/' });
+    const health = await app.inject({ method: 'GET', url: '/api/health' });
+    const docs = await app.inject({ method: 'GET', url: '/api/docs/' });
 
     expect(health.headers['content-security-policy']).toContain("default-src 'none'");
     expect(docs.statusCode).toBe(200);
@@ -258,7 +275,7 @@ describe('no CORS (threat model D-03: the web app and the API share one origin)'
 
     const { headers } = await app.inject({
       method: 'GET',
-      url: '/health',
+      url: '/api/health',
       headers: { origin: 'https://evil.example' },
     });
 
@@ -270,7 +287,7 @@ describe('no CORS (threat model D-03: the web app and the API share one origin)'
 
     const { headers } = await app.inject({
       method: 'OPTIONS',
-      url: '/health',
+      url: '/api/health',
       headers: {
         origin: 'https://evil.example',
         'access-control-request-method': 'GET',

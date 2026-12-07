@@ -43,12 +43,12 @@ pnpm --filter @pm/api dev
 Check it is up:
 
 ```bash
-curl -s localhost:3000/health        # {"status":"ok"}
-curl -s localhost:3000/ready         # {"status":"ready","checks":{"database":"up"}}
-curl -s localhost:3000/openapi.json  # OpenAPI 3.1 document
+curl -s localhost:3000/api/health     # {"status":"ok"}
+curl -s localhost:3000/api/ready     # {"status":"ready","checks":{"database":"up"}}
+curl -s localhost:3000/api/openapi.json  # OpenAPI 3.1 document
 ```
 
-Swagger UI is at <http://localhost:3000/docs> outside production.
+Swagger UI is at <http://localhost:3000/api/docs> outside production.
 
 ## Local services
 
@@ -74,6 +74,15 @@ data, run `docker compose -f infra/docker/docker-compose.yml down -v`.
 - **`pm_app`** is the runtime role. It has no `BYPASSRLS`, owns nothing and cannot run DDL, so row-level security always applies to it.
 - Both roles are created by `infra/docker/postgres/init/01-roles.sql`, the same script the integration tests run. A real environment provisions them through infrastructure; the first migration grants privileges to `pm_app` and fails loudly if the role does not exist.
 - Tenant-owned queries go through `Database.withTenant(tenantId, fn)`, which opens a transaction and binds `app.tenant_id` and `statement_timeout` (from `DATABASE_STATEMENT_TIMEOUT_MS`) for that transaction only. A query with no tenant context returns no rows.
+
+### Request scope and table classes
+
+Tables are classified in `apps/api/src/platform/database/table-classes.ts` (one class each: TEN, WSH, GRT, PRV, CON, TND; ADR-0005 Amendments 2 and 4, `docs/design/RULINGS.md` section 2). A table of class WSH, GRT, PRV or CON carries `tenant_id` and `project_id` and these policies: one PERMISSIVE `tenant_project_scope` policy `TO pm_app` (tenant AND project, no OR), plus RESTRICTIVE class policies that are explicitly `TO pm_app`.
+
+- **Binding the scope.** `Database.withScope({ tenantId, projectId, partyOrgId, participantId, principalKeys }, fn)` (`scope-transaction.ts`) sets `app.tenant_id`, `app.project_id`, `app.party_org_id`, `app.participant_id` and `app.principal_keys` once per transaction with `set_config(..., true)`. Only the tenant is required; a setting that is not provided stays unset and every policy helper (`schema/current-scope.ts`) reads it as NULL, so a policy that needs it matches no row. Modules never call `set_config` themselves: the request context builds the scope from the session and memberships, never from a header or body. `withTenant` is `withScope` with a tenant-only scope (one code path) for tenant-level work that needs no project; against a WSH table it sees no rows. `NumberingService.allocateNumber` checks `app.project_id` first and fails with `SCOPE_MISMATCH` (500, a caller bug) when the transaction is not scoped to the project being numbered.
+- **Principal keys** are opaque strings (`[A-Za-z0-9_.:-]`, 1 to 128 characters, at most 64) bound sorted and de-duplicated as one comma-separated value; `currentPrincipalKeys` reads them as a text array.
+- **Registering a table.** Add it to `TABLE_CLASSES` in the same PR as its migration. The fitness rules in `test/support/table-class-fitness.ts` then check it against the live catalogue: no OR in any policy; restrictive policies `TO pm_app`; the table exists with the columns its class needs (PRV `owner_org_id`, CON `contract_id NOT NULL`); exactly the canonical `tenant_project_scope` policy, and no second PERMISSIVE policy unless it is on the reviewed policy allowlist (a job role with its own mutation tests). Every public table must be registered, global (the reviewed RLS allowlist) or on `UNCLASSIFIED_PENDING` in `test/support/reviewed-table-classes.ts` (`table-unclassified`); that list only shrinks, and `pending-entry-stale` fires for a line whose table is now classified or gone. GRT, PRV and CON tables must also carry the RESTRICTIVE policy named in `CLASS_RESTRICTIVE_POLICY` (`grt_record_grant`, `prv_owner_org`, `con_contract_party`; `class-restrictive-policy-missing`). `test/table-class-fitness.integration.test.ts` proves each rule fires on a bad table and mutates the real `record_number_counter` policy to show the live check notices.
+- **Troubleshooting.** A WSH table that returns no rows is almost always a transaction opened with `withTenant` (or a `withScope` without `projectId`). A failing fitness rule names the table, the rule and the policy.
 
 ### Project structure
 
@@ -306,7 +315,7 @@ message listing **every** problem. Nothing else in the code reads `process.env`.
 | `DATABASE_CONNECT_TIMEOUT_MS` | no | `5000` | Time allowed to obtain a connection, 100 to 60000. |
 | `DATABASE_STATEMENT_TIMEOUT_MS` | no | `10000` | Server-side limit for one statement, 100 to 300000. |
 | `TRUST_PROXY_HOPS` | no | `0` | Reverse proxies whose `X-Forwarded-For` entries are trusted: `0` to `5`. Use `1` behind the ALB and as the start on the Render demo (`2` only if the first-deploy check shows Render's edge address). Anything else is rejected at startup. With `0` the header is ignored for the client address. With `1` or more the network must let only the load balancer reach the API, or a direct client could forge the header. |
-| `READINESS_TIMEOUT_MS` | no | `2000` | Upper bound for the `/ready` database check, 100 to 30000. A hung database returns 503 within this time. |
+| `READINESS_TIMEOUT_MS` | no | `2000` | Upper bound for the `/api/ready` database check, 100 to 30000. A hung database returns 503 within this time. |
 | `DEPLOYMENT_PROFILE` | no | `local` if `NODE_ENV=test`, else `production` (fail closed) | `local`, `demo` or `production`. Logged at startup; `demo` marks a synthetic-data-only deployment. `local` enables dev-only shortcuts (no malware scan), logs a startup warning and is refused with `NODE_ENV=production`, so **set `DEPLOYMENT_PROFILE=local` explicitly for local development**. **With `NODE_ENV=production` the variable must be set explicitly to `demo` or `production`**: unset, `local`, blank or any other value stops startup with an error naming it (the API image bakes in `NODE_ENV=production`, so there is no default to fall back on). |
 | `S3_ENDPOINT` | no | none | `http(s)` endpoint of an S3-compatible store (Cloudflare R2, MinIO). Omit for AWS S3. |
 | `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | together | none | Generic S3 settings, read by the attachments storage adapter. If any `S3_*` variable is set, all four are required; blank means unset. They are also required in every profile except `local` and under `NODE_ENV=production` (startup fails, naming each missing variable). In `local` with none set, attachment uploads and downloads answer `503`. The local MinIO password is refused in production. `S3_REGION=auto` suits R2; AWS and MinIO need the real region (MinIO: `us-east-1`). |
@@ -405,9 +414,15 @@ including signature checks) use Testcontainers like the rest of `test:integratio
 - Errors are `application/problem+json` (RFC 9457) with a stable `code` and the same `requestId`. Take the `requestId` from the response and search the logs for it to find the full error, including the stack trace, which is never sent to clients.
 - **No CORS.** The web app and the API share one origin (Vite proxy in development, ALB path routing in AWS; threat model D-03), so the API sends no `Access-Control-Allow-*` headers and does not register `@fastify/cors`. A test covers a cross-origin request and a preflight. Do not add CORS to make a cross-origin call work; route it through the same origin instead.
 - Logs are scrubbed before they are written: field names in data classes S3 and S4 (identity documents, contact details, injury data, wages, bank details, and `*_enc` columns) are blanked at any depth, and the value of every `X-Amz-*` query parameter in a presigned URL is stripped. Database errors are logged without `detail`, `where`, `hint` or bound parameter values, and neither the logs nor any response ever carry them. Log errors under the `err` key so the error serializer applies.
-- Responses carry security headers from `@fastify/helmet` (strict `default-src 'none'` CSP, `nosniff`, HSTS, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`). Only `/docs` (Swagger UI, never present in production) gets a relaxed CSP.
+- Responses carry security headers from `@fastify/helmet` (strict `default-src 'none'` CSP, `nosniff`, HSTS, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`). Only `/api/docs` (Swagger UI, never present in production) gets a relaxed CSP.
 - Client errors caused by malformed requests (bad JSON, body too large, wrong media type, ...) get fixed, generic wording in `detail`. Framework messages are never echoed; the original error is in the logs under the same `requestId`.
-- `/health` is liveness (no dependency checks). `/ready` is readiness: it returns 503 with `{"status":"not_ready"}` when the database is unreachable or does not answer within `READINESS_TIMEOUT_MS`, and logs the cause.
+- Every route is served under `/api` by the API itself (the Nest global prefix `api`, conventions §1.1), and every hop forwards the path unchanged: the Vite proxy, the Caddy edge and the AWS load balancer. A request without the prefix is a 404. `/api/health` is liveness (no dependency checks). `/api/ready` is readiness: it returns 503 with `{"status":"not_ready"}` when the database is unreachable or does not answer within `READINESS_TIMEOUT_MS`, and logs the cause.
+
+### Redaction and telemetry attributes
+
+- All redaction lives in `apps/api/src/platform/redaction/`: `sensitive-data.ts` (the S3 and S4 field classifier, `isSensitiveKey`, presigned-URL `scrubString` and the error sanitiser) and `telemetry-attributes.ts` (the attribute allow-list). `platform/logging/sensitive-data.ts` only re-exports it, so logs and telemetry cannot diverge. Import from `platform/redaction` in new code.
+- Telemetry is deny by default. `scrubAttributes(attrs)` drops every key not in `DECLARED_ATTRIBUTES` and scrubs the values of the rest.
+- To declare a new attribute key: add a row (key, class `S0`, what it holds and why it is safe) to the allow-list table in `docs/decisions/0018-observability.md`, add the same key to `DECLARED_ATTRIBUTES`, and run `pnpm --filter @pm/api run test:unit`. A test compares the code list with the ADR table and fails if they differ. Only `S0` keys are accepted, and project keys carry the `pm.` prefix.
 
 ### Audit log
 
@@ -419,6 +434,74 @@ including signature checks) use Testcontainers like the rest of `test:integratio
 - **Privileges:** the migration gives `pm_app` SELECT and INSERT only and revokes UPDATE, DELETE and TRUNCATE. `actor_id` and `record_id` have no foreign key (the log outlives the rows it describes).
 - **Verify a tenant's chain:** `pnpm --filter @pm/api audit:verify <tenant-uuid> [fromSeq]` (needs `DATABASE_URL` for `pm_app`). It prints one JSON line and exits 0 (intact), 1 (broken, with `brokenAtSeq` and `reason`) or 2 (could not run). Compare `headSeq` and `headHash` with the latest anchor: deleting the newest rows cannot be seen from the table alone.
 - **Anchor:** `AuditAnchorStore.put({ tenantId, seq, headHash, anchoredAt })` is a port with no adapter. ADR-0012 picks the write-once store per deployment target. The daily job is a later slice.
+
+## Idempotency and optimistic concurrency
+
+Every state-changing route uses the same two platform helpers, so a module never
+keeps its own idempotency table or version check. The rules are
+[docs/api/conventions.md](api/conventions.md) sections 4 and 5. The code is in
+`apps/api/src/platform/idempotency` and `apps/api/src/platform/concurrency`.
+
+### A `POST` that creates or runs a command (`Idempotency-Key`)
+
+```ts
+const key = parseIdempotencyKey(headers[IDEMPOTENCY_KEY_HEADER], 'required'); // 400 if missing or malformed
+const input = parseInput(schema, body); // body shape (400) comes before the claim
+const result = await idempotency.execute(
+  {
+    tenantId,
+    userId, // the tenant-scoped users.id, never the global identity id
+    key,
+    fingerprint: fingerprintRequest({ method: 'POST', routeTemplate, pathParams, body }),
+  },
+  async (tx) => {
+    const record = await service.createIn(tx, input); // same transaction as the key row
+    return { status: 201, headers: { location, etag }, body: record };
+  },
+);
+// result.replayed is true when the stored answer was returned and `work` did not run.
+// Send result.response, and add `Idempotent-Replayed: true` when it was replayed.
+```
+
+- Call it after the guards (authenticate, authorise, step-up) and before any state check.
+  A replay never re-runs preconditions, references or rules.
+- `work` returns a **2xx** response with a small JSON body (at most 64 KiB). Throw a `DomainError`
+  for any failure: the business change and the key roll back together, so the retry is a first use.
+  Returning a non-2xx value or a larger body throws `IdempotentResponseNotStorableError`.
+- Your service needs a variant that runs inside a given tenant transaction (`createNodeIn` in
+  project-structure is the example). Do not open a second transaction inside `work`.
+- The key is scoped to tenant and user. Tenant isolation is the RLS policy; the per-user scope rests on the
+  query predicate and the primary key (the policy is tenant-only), and `test/idempotency.integration.test.ts`
+  covers it. The same key with another method, route template, path value
+  or body is `422 IDEMPOTENCY_KEY_REUSED`. A duplicate that waits longer than the lock timeout
+  (2 seconds) is `409 IDEMPOTENCY_IN_PROGRESS`: set `Retry-After` from `error.retryAfterSeconds`.
+- Keys and fingerprints are replay credentials: log them with `redactKey` or not at all.
+- Expired rows (7 days) are treated as new, so purging only trims storage. A scheduled job calls
+  `IdempotencyPurgeService.purgeTenant(tenantId)` for each tenant. The job itself is not built yet.
+
+### A `PATCH` of a versioned record (`If-Match`)
+
+1. Give the table `row_version integer NOT NULL DEFAULT 1` and a trigger
+   `BEFORE UPDATE ... EXECUTE FUNCTION bump_row_version()` (see migration 0007). The database then
+   increments the version on every update, whatever statement does it.
+2. Return `rowVersion` in the body and `ETag: formatRowVersionEtag(rowVersion)`.
+3. On the write: `const expected = parseIfMatch(headers['if-match'])` (`428` if missing, `400` if
+   malformed or `*`), load the record under the lock your module already takes, then
+   `assertRowVersionMatches(expected, record.rowVersion)` (`409 STALE_VERSION`). Repeat the check in the
+   `UPDATE ... WHERE row_version = $expected` and treat zero rows as a lost race.
+4. Never accept a version in a request body.
+5. A rename that changes a node's code rewrites the path of every descendant, so the trigger bumps `row_version`, and
+   therefore the ETag, of each of them. Clients should expect a stale ETag on descendants after an ancestor rename.
+
+### Troubleshooting
+
+| Symptom | Likely cause |
+| --- | --- |
+| Every retry is `409 IDEMPOTENCY_IN_PROGRESS` | The first request is stuck holding its transaction. Look for a long-running statement or an open transaction in `pg_stat_activity` for the same tenant. |
+| `500` with `IdempotentResponseNotStorableError` in the log | `work` returned a non-2xx value or a body over 64 KiB. Throw errors, and return a reference plus a few fields. |
+| A retry runs the work again | The first attempt failed (nothing is stored on failure), the key expired, or the client sent a new key. |
+| `check_violation` on `idempotency_key_response_recorded` | Something claimed a key without recording a response. Use `IdempotencyService.execute`, never the store directly. |
+| `STALE_VERSION` on a request that looks current | The client sent the `ETag` of another response. Send the one from the last read of that record. |
 
 ## Events (outbox)
 
@@ -533,6 +616,11 @@ await dlq.requeue('document-control.submittal-outcome', { all: true }, { limit: 
 await dlq.discard('document-control.submittal-outcome', eventId, 'duplicate of a manual fix');
 ```
 
+- **Paging.** The failed set is read 100 jobs at a time, oldest failure first, and reading stops as soon as `limit` jobs are found. No call loads the whole set.
+- **Signature failures are refused.** `INVALID_ENVELOPE_SIGNATURE` is a security signal (an altered envelope, or a key that has retired). `requeue({ all: true })` leaves those jobs in place and lists their ids in `skipped`. Requeueing one by `eventId` throws. Pass `{ force: true }` only after finding out why it failed.
+- **A bulk requeue returns the ids it moved.** If a retry fails partway, the thrown `PartialRequeueError` carries `requeued`, the ids already moved back to waiting, and the original error as `cause`. Nothing is rolled back: the moved events are simply waiting again, and a repeat is safe because the inbox drops duplicates.
+- **A discard reason is logged**, so it must hold no business data: no names, amounts or document contents. Write "duplicate of a manual fix", not what the document said.
+
 A requeue resets the attempts and moves the job back to waiting. The worker
 verifies the envelope again, so a key retired since the event was signed makes it
 fail again with `INVALID_ENVELOPE_SIGNATURE`, and the inbox drops a repeat, so a
@@ -584,7 +672,7 @@ D5 is a follow-up (the events CLI is not built yet).
 | `defineConsumer` throws "no declared scope class" or "ADR-0005 R9" | The event type is missing from `EVENT_SCOPE_CLASSES`, or a non-`contract_party` consumer subscribed to a CON event. |
 | A worker will not start with `VALKEY_POLICY_INVALID` | Same as for the relay: Valkey must be `noeviction` with a `maxmemory` limit. |
 | `JOB_STALLED` in a dead-letter line | A worker died or blocked the event loop past the lock time. Look at the worker's CPU and memory, and at handlers that run long without yielding. |
-| An event sits in the failed set | `dlq.list` shows its reason code. Fix the code or data, then `dlq.requeue`. `INVALID_ENVELOPE_SIGNATURE` is a security signal: do not requeue it before finding out why. |
+| An event sits in the failed set | `dlq.list` shows its reason code. Fix the code or data, then `dlq.requeue`. `INVALID_ENVELOPE_SIGNATURE` is a security signal: a requeue skips or refuses it unless `force: true`. |
 | A job failed with `INVALID_ENVELOPE_SIGNATURE` | The envelope was altered, or the key that signed it is retired. Never retried. Treat as a security signal. |
 
 ### Test the events code
@@ -675,7 +763,19 @@ In development, Vite proxies `/api/*` to the API on `127.0.0.1:3000` (stripping
 - **Logical CSS only.** Use `ms-*`, `me-*`, `ps-*`, `pe-*`, `start-*`, `end-*`, `text-start`, `text-end`, `rounded-s|e`, never `ml-`, `pr-`, `left-`, `text-left` and friends. `pnpm lint` fails otherwise, so the same markup mirrors for Arabic. A deliberate exception needs `physical-direction-ok: <reason>` on the line.
 - **Strings live in locale files.** Add a key to both `src/locales/en/<namespace>.json` and `src/locales/ar/<namespace>.json`; a test fails if the key sets differ.
 - **Numbers and dates** go through `src/i18n/format.ts` (`en-AE` / `ar-AE`, Latin digits by default, UAE time zone).
-- **Fonts are self-hosted** (Inter and Noto Sans Arabic, OFL-licensed). No runtime font CDN.
+- **Fonts are self-hosted** (IBM Plex Sans and IBM Plex Sans Arabic, OFL-licensed, exact-pinned `@fontsource` packages). No runtime font CDN.
+- **Colours come from tokens only.** See **Theme and brand** below.
+- **The product name is written once**, in `src/brand.ts`.
+
+### Theme and brand
+
+The look follows MubinFlow. Full reference: `docs/design/brand-and-theme.md`.
+
+- **Where tokens live:** `apps/web/src/styles/tokens.css` is the only place a colour is written (light in `@theme static`, dark in `:root[data-theme='dark']`). Components use names such as `bg-surface`, `text-text-muted` or `border-divider`. Tailwind's default palette is removed.
+- **Add a colour:** add it to both theme blocks in `tokens.css`, name it by role, add its pairs to `src/theme/tokens.test.ts`, then use it by name. A hex, `rgb()`, `hsl()` or palette class outside `tokens.css` fails `src/theme/no-raw-colour.test.ts`.
+- **Contrast test:** `src/theme/tokens.test.ts` checks every text and UI pair in both themes against WCAG 2.2 AA (4.5:1 text, 3:1 UI parts and the focus ring), plus the accent, status and chart rules. It runs in `pnpm --filter @pm/web test`.
+- **Light and dark:** the person chooses System, Light or Dark in the top bar. The choice is kept under `pm.theme` (guarded storage) and applied as `data-theme` by `public/theme-boot.js` before first paint. It is a separate file because the CSP allows `script-src 'self'` only.
+- **Name and logo:** `src/brand.ts` holds the product name and `documentTitle()`. `src/brand.test.ts` fails on a stray copy of the name. Logo files are in `public/brand/`.
 
 ### Web app troubleshooting
 
@@ -691,7 +791,7 @@ In development, Vite proxies `/api/*` to the API on `127.0.0.1:3000` (stripping
 | --- | --- |
 | The API exits at start with `Invalid configuration: ...` | An environment variable is missing or invalid. The message names each one; see the table above. |
 | `role "pm_app" does not exist` while migrating | The database was created without the bootstrap script. Run `docker compose -f infra/docker/docker-compose.yml down -v`, then `make dev-up`, or run `01-roles.sql` as the superuser. |
-| `/ready` returns 503 | The API cannot reach Postgres. Run `docker compose -f infra/docker/docker-compose.yml ps`, check `DATABASE_URL`, and look for `Readiness check failed` in the logs: it carries the cause. |
+| `/api/ready` returns 503 | The API cannot reach Postgres. Run `docker compose -f infra/docker/docker-compose.yml ps`, check `DATABASE_URL`, and look for `Readiness check failed` in the logs: it carries the cause. |
 | Integration tests fail to start (`Could not find a working container runtime`) | Docker is not running or not reachable. Start Docker, or set `DOCKER_HOST`. Unit tests do not need Docker. |
 | Image pull fails with `429 Too Many Requests` | Docker Hub anonymous pull rate limit. Run `docker login`, or retry later. |
 | `Unsupported engine` or version warnings from pnpm | Wrong Node.js. Run `nvm use` (reads `.nvmrc`) and `corepack enable`. |

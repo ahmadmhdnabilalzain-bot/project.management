@@ -71,18 +71,18 @@ async function start(options: { wired: boolean; env?: Record<string, string> }) 
 
 describe('attachments HTTP API: deny by default', () => {
   it.each([
-    ['POST', '/v1/attachments'],
-    ['POST', `/v1/attachments/${MISSING_ID}/complete`],
-    ['GET', `/v1/attachments/${MISSING_ID}`],
-    ['GET', `/v1/attachments/${MISSING_ID}/download`],
-    ['POST', `/v1/attachments/${MISSING_ID}/mark-clean`],
+    ['POST', '/api/v1/attachments'],
+    ['POST', `/api/v1/attachments/${MISSING_ID}/complete`],
+    ['GET', `/api/v1/attachments/${MISSING_ID}`],
+    ['GET', `/api/v1/attachments/${MISSING_ID}/download`],
+    ['POST', `/api/v1/attachments/${MISSING_ID}/mark-clean`],
   ])('%s %s answers 401 until real authentication is wired', async (method, url) => {
     const { app: running } = await start({ wired: false });
 
     const response = await running.inject({
       method: method as 'GET' | 'POST',
       url,
-      ...(method === 'POST' && url === '/v1/attachments' ? { payload: BODY } : {}),
+      ...(method === 'POST' && url === '/api/v1/attachments' ? { payload: BODY } : {}),
     });
 
     expect(response.statusCode).toBe(401);
@@ -97,7 +97,11 @@ describe('attachments HTTP API: upload, confirm, scan, download', () => {
       env: { DEPLOYMENT_PROFILE: 'local' },
     });
 
-    const created = await running.inject({ method: 'POST', url: '/v1/attachments', payload: BODY });
+    const created = await running.inject({
+      method: 'POST',
+      url: '/api/v1/attachments',
+      payload: BODY,
+    });
     expect(created.statusCode).toBe(201);
     const { attachment, upload } = created.json<{
       attachment: { id: string; status: string };
@@ -118,7 +122,7 @@ describe('attachments HTTP API: upload, confirm, scan, download', () => {
 
     const beforeUpload = await running.inject({
       method: 'POST',
-      url: `/v1/attachments/${attachment.id}/complete`,
+      url: `/api/v1/attachments/${attachment.id}/complete`,
     });
     expect(beforeUpload.statusCode).toBe(422);
     expect(beforeUpload.json<{ code: string }>().code).toBe('UPLOAD_INCOMPLETE');
@@ -130,26 +134,26 @@ describe('attachments HTTP API: upload, confirm, scan, download', () => {
     );
     const completed = await running.inject({
       method: 'POST',
-      url: `/v1/attachments/${attachment.id}/complete`,
+      url: `/api/v1/attachments/${attachment.id}/complete`,
     });
     expect(completed.statusCode).toBe(200);
     expect(completed.json<{ status: string }>().status).toBe('quarantined');
 
     const early = await running.inject({
       method: 'GET',
-      url: `/v1/attachments/${attachment.id}/download`,
+      url: `/api/v1/attachments/${attachment.id}/download`,
     });
     expect(early.statusCode).toBe(404);
 
     const clean = await running.inject({
       method: 'POST',
-      url: `/v1/attachments/${attachment.id}/mark-clean`,
+      url: `/api/v1/attachments/${attachment.id}/mark-clean`,
     });
     expect(clean.json<{ status: string }>().status).toBe('clean');
 
     const download = await running.inject({
       method: 'GET',
-      url: `/v1/attachments/${attachment.id}/download`,
+      url: `/api/v1/attachments/${attachment.id}/download`,
     });
     expect(download.statusCode).toBe(200);
     expect(download.json()).toMatchObject({
@@ -158,14 +162,18 @@ describe('attachments HTTP API: upload, confirm, scan, download', () => {
     });
     const metadata = await running.inject({
       method: 'GET',
-      url: `/v1/attachments/${attachment.id}`,
+      url: `/api/v1/attachments/${attachment.id}`,
     });
     expect(metadata.json<{ status: string }>().status).toBe('clean');
   });
 
   it('rejects an upload that differs from its declaration with 422 UPLOAD_CONTENT_MISMATCH', async () => {
     const { app: running, storage } = await start({ wired: true });
-    const created = await running.inject({ method: 'POST', url: '/v1/attachments', payload: BODY });
+    const created = await running.inject({
+      method: 'POST',
+      url: '/api/v1/attachments',
+      payload: BODY,
+    });
     const { attachment } = created.json<{ attachment: { id: string } }>();
     storage.simulateUpload(
       `t/${callerA1.tenantId}/pending/${attachment.id}`,
@@ -175,12 +183,15 @@ describe('attachments HTTP API: upload, confirm, scan, download', () => {
 
     const response = await running.inject({
       method: 'POST',
-      url: `/v1/attachments/${attachment.id}/complete`,
+      url: `/api/v1/attachments/${attachment.id}/complete`,
     });
 
     expect(response.statusCode).toBe(422);
     expect(response.json<{ code: string }>().code).toBe('UPLOAD_CONTENT_MISMATCH');
-    const after = await running.inject({ method: 'GET', url: `/v1/attachments/${attachment.id}` });
+    const after = await running.inject({
+      method: 'GET',
+      url: `/api/v1/attachments/${attachment.id}`,
+    });
     expect(after.json<{ status: string }>().status).toBe('rejected');
   });
 
@@ -189,7 +200,7 @@ describe('attachments HTTP API: upload, confirm, scan, download', () => {
 
     const response = await running.inject({
       method: 'POST',
-      url: `/v1/attachments/${MISSING_ID}/mark-clean`,
+      url: `/api/v1/attachments/${MISSING_ID}/mark-clean`,
     });
 
     expect(response.statusCode).toBe(403);
@@ -198,12 +209,22 @@ describe('attachments HTTP API: upload, confirm, scan, download', () => {
 
   it('answers 404 for a missing or hidden id, with the same body', async () => {
     const { app: running, policy } = await start({ wired: true });
-    const created = await running.inject({ method: 'POST', url: '/v1/attachments', payload: BODY });
+    const created = await running.inject({
+      method: 'POST',
+      url: '/api/v1/attachments',
+      payload: BODY,
+    });
     const { attachment } = created.json<{ attachment: { id: string } }>();
     policy.canViewResult = false;
 
-    const hidden = await running.inject({ method: 'GET', url: `/v1/attachments/${attachment.id}` });
-    const missing = await running.inject({ method: 'GET', url: `/v1/attachments/${MISSING_ID}` });
+    const hidden = await running.inject({
+      method: 'GET',
+      url: `/api/v1/attachments/${attachment.id}`,
+    });
+    const missing = await running.inject({
+      method: 'GET',
+      url: `/api/v1/attachments/${MISSING_ID}`,
+    });
 
     expect(hidden.statusCode).toBe(404);
     expect(missing.statusCode).toBe(404);
@@ -221,7 +242,7 @@ describe('attachments HTTP API: upload, confirm, scan, download', () => {
 
     const response = await running.inject({
       method: 'POST',
-      url: '/v1/attachments',
+      url: '/api/v1/attachments',
       payload: BODY,
     });
 
@@ -245,7 +266,7 @@ describe('attachments HTTP API: upload, confirm, scan, download', () => {
 
     const response = await running.inject({
       method: 'POST',
-      url: '/v1/attachments',
+      url: '/api/v1/attachments',
       payload: { ...BODY, ...patch },
     });
 
@@ -256,7 +277,7 @@ describe('attachments HTTP API: upload, confirm, scan, download', () => {
   it('rejects a malformed attachment id with 400', async () => {
     const { app: running } = await start({ wired: true });
 
-    const response = await running.inject({ method: 'GET', url: '/v1/attachments/not-a-uuid' });
+    const response = await running.inject({ method: 'GET', url: '/api/v1/attachments/not-a-uuid' });
 
     expect(response.statusCode).toBe(400);
   });

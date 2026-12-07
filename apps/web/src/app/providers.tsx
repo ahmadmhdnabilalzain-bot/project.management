@@ -7,6 +7,7 @@ import type { ApiClient } from '../api/client';
 import { DeploymentProfileProvider } from '../config/deployment-profile';
 import type { DeploymentProfile } from '../config/env';
 import { DemoBanner } from '../shell/demo-banner';
+import { ThemeProvider } from '../theme/theme-provider';
 
 export interface AppServicesProps {
   readonly i18n: I18n;
@@ -17,7 +18,7 @@ export interface AppServicesProps {
   readonly children: ReactNode;
 }
 
-/** Language, server-state cache and API client. Everything is injected; nothing is a singleton. */
+/** Language, theme, server-state cache and API client. Everything is injected; nothing is a singleton. */
 export function AppServices({
   i18n,
   queryClient,
@@ -30,8 +31,10 @@ export function AppServices({
       <QueryClientProvider client={queryClient}>
         <ApiClientProvider client={apiClient}>
           <DeploymentProfileProvider profile={deploymentProfile}>
-            <DemoBanner />
-            {children}
+            <ThemeProvider>
+              <DemoBanner />
+              {children}
+            </ThemeProvider>
           </DeploymentProfileProvider>
         </ApiClientProvider>
       </QueryClientProvider>

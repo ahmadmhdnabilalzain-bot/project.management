@@ -1,0 +1,93 @@
+# Leader rulings
+
+These are the technical rulings the leader made while reviewing designs, ADRs
+and code on 2026-12-07. They bind every design, ADR and code change. A reviewer
+checks that a change applies them and does not reopen them. To change one, the
+leader records a superseding ruling here in a PR. Do not edit an old ruling.
+
+Owner instructions are in `docs/LEDGER.md`, and the ledger wins over this page.
+Architecture decisions are in `docs/decisions/`. This page holds the smaller
+rulings that sit between the two.
+
+## 1. Scope and parties
+
+- Scope ends at handover. There are no residents, occupants, rentals or FM features (L-042). Warranties and the asset register are handover documents only: no post-handover alerts and no asset QR (L-042, L-049).
+- The host is the investor (owner and developer are one party type) or a consultant, including a PMC (L-043, L-045). Every other party is a guest organisation inside the host tenant.
+- R1 login parties: developer, PMC, PQS, lead and supervision consultants, invited design sub-consultants, enabling and main contractors, and nominated and domestic subcontractors. Labs, TPI, authorities, the master developer, the insurer, the bonding bank and the escrow bank are record-only.
+- Party type `mep_consultant`: class consultant, consultancy tier, appointed by the owner under a parentless consultancy contract. An `mep` specialism on `lead_consultant` is only for an MEP designer that the lead consultant or a contractor appoints.
+- PMC and PQS (`cost_consultant`) map to the `owner` side wherever a design groups parties.
+
+## 2. Table classes and row-level security
+
+- Table classes: TEN (tenant), WSH (project-wide), GRT (per-record grant), PRV (private to one organisation), CON (contract-scoped money) and TND (tender).
+- **R7.** Anything derived from a CON record is CON: child rows, snapshots, renditions, comments, index rows, events and notifications. WSH and GRT rows carry no amounts, no CON ids and no price-bearing free text. At most they carry a `has_cost` flag.
+- **R9.** Each table has one class. A row derived from a CON record never lives in a WSH, GRT, PRV or TEN table with a nullable `contract_id` and a conditional policy. It goes in a sibling table with `contract_id NOT NULL`, the CON restrictive policy and the parent's other policies. Readers that need both use a `security_invoker` UNION ALL view. The same holds for GRT: a module whose subjects span classes uses a base WSH table with `grt_` and `con_` siblings.
+- Policy shape: one PERMISSIVE `tenant_project_scope TO pm_app` policy, plus RESTRICTIVE class policies that are explicitly `TO pm_app`. Policies never use OR, and there is one policy per command where commands differ. The participant comes from `app.participant_id`, never from a read of the participant table.
+- The `app.*` request settings (`app.tenant_id`, `app.party_org_id`, `app.participant_id`, `app.principal_keys` and the others) are set once per transaction by the API core request context. Modules never set them.
+- Global tables are exactly five: the tenant registry, `identity`, `identity_tenant`, the project host index and `break_glass_approval` (ADR-0019).
+- Subcontract money (CON) never reaches the consultant or the client, but subcontractor delays do (L-039). Only the employer side of a contract adds or removes contract parties. The `contract` header is WSH and holds no amounts. A nominated subcontractor's money stays hidden until the owner answers question m.
+- CON writes happen only inside a transaction of a contract-party actor, or through a registered job role with a fitness entry and mutation tests.
+- Project hierarchy subtree queries use `starts_with`, never `LIKE`.
+
+## 3. Definer functions (R10)
+
+- FORCE RLS stays on every tenant table. The only two exceptions are the search candidate function (ADR-0016) and `chat_is_member` (ADR-0020). No new ones are added.
+- Every SECURITY DEFINER function pins `search_path`, revokes EXECUTE from PUBLIC, takes no tenant argument (it reads the transaction's tenant), is listed in the fitness registry and has mutation tests.
+- A definer is owned by a dedicated NOLOGIN role. Each table it reads or writes carries a policy `TO <that role>` with only the tenant predicate, plus the project predicate where the table has one, read from transaction settings. The role holds only the grants it needs. `pm_app` gets EXECUTE only. The pattern is ADR-0016 condition h.
+- Routine retention purges use a registered retention job role, never break-glass.
+
+## 4. API contract
+
+- **R1.** JSON field names are camelCase, matching `@pm/contracts`. Database columns are snake_case.
+- **R2.** Concurrency uses the `row_version` column. Clients send it in `If-Match`. Responses carry `rowVersion` and an ETag. Request bodies carry no version field. A mismatch is 409 `STALE_VERSION`.
+- **R3.** A 409 is used only for `STALE_VERSION`, `STEP_NOT_OPEN` and `IDEMPOTENCY_IN_PROGRESS`. Every other business rule, including duplicates and closed states, is a 422 with its own stable top-level code. There is no generic `CONFLICT` and no `BUSINESS_RULE_VIOLATION` wrapper.
+- Ids: a missing or hidden id in the URL path, or a query-string id that scopes a read, is 404 `NOT_FOUND`. An id in the body is 422 `REFERENCE_INVALID`. Authorisation failures are 403 `FORBIDDEN`. There is no `POLICY_DENIED`. Step-up is 401 `STEP_UP_REQUIRED`.
+- **R5.** Project-owned routes sit under `/v1/projects/{projectId}`. That includes workflow decisions, jobs, uploads, signatures and form submissions.
+- **R6.** Idempotency is one platform store. Its scope is (tenant, tenant user, key), with a fingerprint of the method, route template and body hash. Only 2xx responses are stored. The order is authenticate, authorise, replay, then state checks. A bounded `lock_timeout` gives 409 `IDEMPOTENCY_IN_PROGRESS`.
+- `/api` prefix: the API serves every route under `/api` through the Nest global prefix, with no exclusions. The probes are `/api/health` and `/api/ready`, and the other routes include `/api/openapi.json` and `/api/auth/*`. Caddy uses `handle /api/*`, not `handle_path`. The Vite proxy does not rewrite. `render.yaml` and the Helm probes use the prefixed paths. A test asserts that `/health` returns 404.
+- Each shared problem code has one owner, listed in `docs/api/conventions.md` §6.3.
+- The money guard (`MONEY_IN_TEXT`, `MoneyGuard.check`) runs on every free-text write to a WSH, GRT or TND field. A currency marker next to a number is rejected with 422 and `params.field`. CON fields are exempt. Modules never write their own check.
+- Batch invitations: a batch over 200 rows is a 400 shape error. Idempotency replay runs before the per-row checks. Single invitations allow 30 per inviter per hour. Batch allowances are separate and configurable: 3 batches per inviter per hour and 1,000 invitations per tenant per day.
+
+## 5. Shared pieces (R8)
+
+Each of these exists once and every module uses it:
+
+- the `Blockers` port and register;
+- `NumberingService.allocateNumber`, keyed on the project code (`projects.code`, uppercase-normalised and unique per tenant; 422 `PROJECT_CODE_MISSING` until the code is required);
+- the ADR-0014 approval and workflow engine. Its `lockRecord(tx, recordRef)` hook is lock (1) on every path;
+- the ADR-0015 notification planner (no direct sends);
+- ADR-0017 document jobs with `commercialScope`;
+- `ContractDates.get` over the WSH insert-only `contract_date_entries` table, owned by the variations and EOT design with spec 05;
+- `ApprovedSamples.get` and `MaterialSamples.publishApproved`, owned by the material-samples design.
+
+## 6. Domain rulings
+
+- **Delay causes:** owner, consultant, main_contractor, mep_contractor, subcontractor, supplier, authority, neutral and unknown. A neutral cause carries `neutral_cause` (weather, force_majeure or other). There is no "mixed": concurrent causes are separate rows.
+- **Authority inspections:** the contractor-side party whose scope is inspected records them. Consultant-class and developer-class roles and the host's project roles view and comment. The baseline does not include comment rights.
+- **Baseline:** R1 has a baseline lock with mode approve or acknowledge.
+- **Deadlines:** one clock. The deadline is checked against server time after the row lock is taken, in the same transaction as the insert, with `clock_timestamp()`. Expensive work runs before the lock. There are no in-flight counters.
+- **Tender:** TND class with the `pm_bidder` and `pm_seal` roles. `pm_seal` holds `UPDATE (row_version)` on `tenders` with a `TO pm_seal` policy and takes `SELECT ... FOR UPDATE` on the tender row. The tick, the opening and the award take the same lock. Bidders read only their own organisation and user rows. Onboarding has a `tender_guest` invitation kind.
+- **Material samples (L-050):** submittal kind `material_sample`, with the photo roles `sample_submitted` and `sample_approved` on the GRT revision. Every as-approved photo needs its own price-free confirmation, and the consultant confirms it before it is published. Publication links are the one sanctioned exception to R9 for GRT: fitness-registered, insert-only and audited. A takedown is an insert-only retraction row written by a definer.
+- **Staff documents (L-046):** class PRV, visible only to the employer. For viewers without a grant, per-employer counts show only for employers with at least 5 people. Smaller employers fold into one "other employers" row, shown only if it has at least 5. `person_induction_state` is GRT, and `project_person` is WSH.
+- **Handover:** a per-project advisory lock, exclusive in certification and shared in the population writers. An empty close-out checklist is 422 `CLOSEOUT_CHECKLIST_EMPTY` unless there is an audited `packageNotRequired` declaration. The taking-over certificate is R1. `handover_settings` is WSH.
+- **Attachments:** slice 1 is TEN-class. Before any GRT, CON or PRV module attaches files, attachments gain `grt_`, `con_` and `prv_` siblings that carry the parent's policies. A file or its metadata is returned only through a parent record the caller can read, and 404 otherwise.
+- **AI release:** the assistant widget is R1. Hint check class (a) is R1, class (b) is R1 if its accuracy gate passes, and classes (c) and (d) come later. Production use needs owner question k answered yes. The demo runs on synthetic data.
+- **Attendance:** toolbox-talk attendance recorded by the presenter is `presenter_asserted`. Only `source = manual` site attendance needs a supervisor co-sign.
+- **Device attendance (L-053), superseding the ADR-0010 D6 release split:**
+  - The device registry, enrolment with two-person activation, signed ingest, kiosk attendance, vendor terminal adapters (biometric, face, card, turnstile) and the minimal worker deployment record are all R1.
+  - Vendor terminals connect through one `AttendanceDeviceAdapter` port, in push mode (signed webhook on the ADR-0010 HMAC tier) or pull mode (an edge gateway or vendor API polled by a registered job). R1 ships the generic push protocol, a CSV import for export-only terminals, and the demo simulator. A brand-specific adapter is added per client behind the same port.
+  - No biometric template, image or raw sample reaches the platform. The device matches locally. An event carries the device id, the device sequence number, the worker reference, the device time, the server receive time, the direction and the verification method (`device_verified`, `card`, `qr`, `manual`).
+  - Ingest is idempotent on (device id, device sequence). An offline device buffers signed events and uploads them in order. A device-time skew beyond the configured limit is kept and flagged, never silently corrected.
+  - Visibility: the organisation that owns the device (usually the main contractor running the gate) and the worker's employer read the events. Other parties see per-employer headcounts only, with the staff-documents threshold of at least 5.
+  - Attendance holds no pay rates or amounts. Payroll reads it through its own CON or PRV records.
+  - The demo simulator exists only under `DEPLOYMENT_PROFILE=demo`. It posts signed events for the seeded devices so the demo shows a live muster list, late arrivals and manpower in the daily log.
+
+## 7. Operations and CI
+
+- Migrations are numbered in merge order. A migration's drizzle journal `when` is greater than every earlier entry, because the migrator skips one that is older than the last applied migration. A unit test enforces this. When two migration PRs are open, the second merges main and renumbers before it lands.
+- With `NODE_ENV=production`, `DEPLOYMENT_PROFILE` must be set to `demo` or `production`. An unset profile or `local` stops startup. The demo persona entry exists only under `demo`.
+- Neon roles are created with SQL, never in the console, and a check asserts `rolbypassrls = false`.
+- Gitleaks: the only accepted way to clear a fixed false positive is a `.gitleaksignore` fingerprint pinned to commit, file, rule and line, with a comment saying the commit never reaches main. Path-wide and rule-wide ignores are not allowed.
+- The third-party dev-stack image scan is informational and never a required check. The blocking image scan covers our own images only.
+- Security log lines: sign-in and sign-out, rate-limit refusals, policy refusals, step-up, QR resolution and device ingest refusals all log through `securityEvent` (`apps/api/src/platform/logging/security-event.ts`). It is the only logger call that may carry the client IP, and only when `SECURITY_LOG_CLIENT_IP` is on. The audit log never holds an IP. No module writes its own security log line.

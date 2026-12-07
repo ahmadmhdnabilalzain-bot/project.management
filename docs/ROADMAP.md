@@ -40,14 +40,16 @@ this file's structure.
   - [x] `GLOSSARY.md` with a conflict register, C-1 to C-33 (PR #20)
   - [x] `INTEGRATION_MAP.md` with 52 seam gaps (PR #24); glossary leader rulings, C-34 (PR #30)
   - [x] ADR-0010 for devices, kiosks and QR, amended with the owner's rulings L-032 and L-033 (PR #14)
-  - [ ] Spec-edit pass: one worker per spec applies C-1 to C-34, G-01 to G-52, ADR-0010's required changes, threat model D-04, D-10 and D-14, the catalogue follow-ups and L-030 to L-033. Specs 01, 03 and 07 merged (PRs #40, #35, #36); 02, 04, 05 and 06 in review; a spec 01 catalogue follow-up collects the other specs' permission requests
+  - [x] Spec-edit pass: one worker per spec applies C-1 to C-34, G-01 to G-52, ADR-0010's required changes, threat model D-04, D-10 and D-14, the catalogue follow-ups and L-030 to L-033. Specs 01, 03 and 07 merged (PRs #40, #35, #36); 02, 04, 05 and 06 in review; a spec 01 catalogue follow-up collects the other specs' permission requests
   - [x] Spec rulings: escrow retention owned by spec 05 (PR #25), payroll maker-checker in spec 06 (PR #16)
-- [ ] Party catalogue v2 (L-038 to L-040): `docs/product/PARTIES.md` with every project party, its tier, class, appointment, default dashboard and visibility; spec 01 party classes, party types and appointments; ADR-0005 Amendment 2 (contract-scoped commercial visibility, project-visible site status); then the spec 02–07 edits from its impact list
+- [x] Party catalogue v2 (L-038 to L-040): `docs/product/PARTIES.md` with every project party, its tier, class, appointment, default dashboard and visibility; spec 01 party classes, party types and appointments; ADR-0005 Amendment 2 (contract-scoped commercial visibility, project-visible site status); then the spec 02–07 edits from its impact list
 - [x] UAE project lifecycle research (L-044): stages, approvals per emirate and the parties at each stage, start to handover, for residential, industrial and commercial projects. It settles the party catalogue and the R1 party scope.
 - [x] Scope ends at handover (L-042): remove the unit QR and occupant-defect items from specs 01, 02 and 04 and ADR-0010.
-- [ ] L-041 gap analysis: walk every party's day through specs 01–07 and record each gap as an upgrade (U-38 onwards) with its release; R1 changes go to the owner for sign-off
+- [x] L-041 gap analysis: walk every party's day through specs 01–07 and record each gap as an upgrade (U-38 onwards) with its release; R1 changes go to the owner for sign-off
 - [x] Leader review of every spec (independent reviewer per spec, findings fixed before merge)
-- [ ] Owner sign-off on the R1 scope, recorded in the ledger
+- [x] Owner sign-off on the R1 scope, recorded in the ledger (L-052: every item, and the demo must be perfect)
+- [ ] R1 coverage matrix: every signed-off item mapped to its spec or design section, its acceptance criteria and its demo story, with each gap closed
+- [ ] Device attendance in R1 (L-053): ADR-0010 amendment, spec 06 and 04 edits, then the code slices and the demo device simulator
 
 **Exit criteria:** every BP item is traced to a spec and release, every R1 capability has acceptance criteria, and the owner has confirmed the R1 scope.
 

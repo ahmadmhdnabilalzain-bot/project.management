@@ -24,6 +24,8 @@ export interface NewNode {
 
 export interface NodeUpdate {
   readonly id: string;
+  /** When set the write also requires this `row_version`, so a stale writer changes nothing (defence in depth behind the service's check). */
+  readonly expectedRowVersion?: number;
   readonly parentId: string | null;
   readonly code: string;
   readonly nameEn: string;
@@ -58,7 +60,8 @@ export interface TreeStore {
   insert(tx: TenantTransaction, node: NewNode): Promise<NodeRecord>;
   /** Rewrites path and depth of every live node strictly below `fromPath`. */
   shiftDescendants(tx: TenantTransaction, shift: SubtreeShift): Promise<number>;
-  update(tx: TenantTransaction, update: NodeUpdate): Promise<NodeRecord>;
+  /** `null` when `expectedRowVersion` was given and the stored row has moved on (or is gone). */
+  update(tx: TenantTransaction, update: NodeUpdate): Promise<NodeRecord | null>;
   archive(tx: TenantTransaction, id: string, actorUserId: string): Promise<void>;
 }
 
@@ -76,6 +79,7 @@ interface NodeRow extends Record<string, unknown> {
   cost_code_id: string | null;
   created_at: string;
   updated_at: string;
+  row_version: number;
 }
 
 /**
@@ -127,6 +131,7 @@ export class TreeRepository implements TreeStore {
         kind === 'wbs' ? 'cost_code_id' : 'null::uuid as cost_code_id',
         isoUtc('created_at'),
         isoUtc('updated_at'),
+        'row_version',
       ].join(', '),
     );
   }
@@ -234,16 +239,25 @@ export class TreeRepository implements TreeStore {
     return result.rowCount ?? 0;
   }
 
-  async update(tx: TenantTransaction, update: NodeUpdate): Promise<NodeRecord> {
+  async update(tx: TenantTransaction, update: NodeUpdate): Promise<NodeRecord | null> {
+    // `row_version` is bumped by the `bump_row_version` trigger, never here.
+    const versionGuard =
+      update.expectedRowVersion === undefined
+        ? sql``
+        : sql`and row_version = ${update.expectedRowVersion}`;
     const result = await tx.execute<NodeRow>(
       sql`update ${this.table}
           set parent_id = ${update.parentId}, code = ${update.code}, name_en = ${update.nameEn},
               name_ar = ${update.nameAr}, sort_order = ${update.sortOrder}, path = ${update.path},
               depth = ${update.depth}, updated_at = now(), updated_by = ${update.actorUserId}
-          where id = ${update.id} and deleted_at is null
+          where id = ${update.id} and deleted_at is null ${versionGuard}
           returning ${this.columns}`,
     );
-    return this.mapOne(result.rows);
+    const row = result.rows[0];
+    if (row === undefined && update.expectedRowVersion === undefined) {
+      throw new Error(`Expected a ${this.kind} node row from the statement, got none.`);
+    }
+    return row === undefined ? null : this.map(row);
   }
 
   async archive(tx: TenantTransaction, id: string, actorUserId: string): Promise<void> {
@@ -287,6 +301,7 @@ export class TreeRepository implements TreeStore {
       costCodeId: row.cost_code_id,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
+      rowVersion: row.row_version,
     };
   }
 }
