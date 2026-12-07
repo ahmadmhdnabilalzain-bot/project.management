@@ -6,8 +6,9 @@
 #
 # Images are pinned to an exact tag AND a sha256 digest (the multi-arch index
 # digest, verified against the registry). The tag is for humans; the digest is
-# what is pulled. Dependabot (docker ecosystem) proposes bumps, and the
-# image-scan CI job (Trivy) gates them. Never use `latest`.
+# what is pulled. Dependabot (docker-compose ecosystem) proposes bumps, and the
+# image-scan-dev-stack CI job (Trivy) reports on them for information only: it
+# gates nothing. Never use `latest`.
 
 name: pm
 
