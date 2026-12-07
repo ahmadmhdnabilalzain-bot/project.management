@@ -3,11 +3,12 @@ import { pino } from 'pino';
 import { loadConfig } from '../../src/config/index.js';
 import { createLoggerOptions } from '../../src/platform/logging/logger-options.js';
 
-export const config = loadConfig({
+const config = loadConfig({
   DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
   APP_VERSION: '1.2.3',
 });
 
+/** A pino logger built from the production options that writes to memory, for asserting on log lines. */
 export function createCapturingLogger() {
   const lines: string[] = [];
   const stream = new Writable({

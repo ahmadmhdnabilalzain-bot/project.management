@@ -42,6 +42,9 @@ export async function failureMessage(attempt: Promise<unknown>): Promise<string>
   throw new Error('expected the statement to fail');
 }
 
+export const projectNames = (rows: { name: string }[]): string[] =>
+  rows.map((row) => row.name).sort();
+
 export async function startTenantIsolationHarness(): Promise<TenantIsolationHarness> {
   const container = await new PostgreSqlContainer(POSTGRES_IMAGE)
     .withDatabase('pm')

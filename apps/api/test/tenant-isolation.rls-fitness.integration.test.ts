@@ -77,6 +77,31 @@ describe('row-level security fitness function: the checker itself', () => {
     ]);
   });
 
+  it('flags a table with forced RLS and no policy at all (deny-all by mistake)', async () => {
+    const violations = await probe(
+      `create table ${SCRATCH}.notes (tenant_id uuid);
+       alter table ${SCRATCH}.notes enable row level security;
+       alter table ${SCRATCH}.notes force row level security;`,
+    );
+
+    expect(violations).toEqual([
+      expect.objectContaining({ table: `${SCRATCH}.notes`, rule: 'rls-no-policy' }),
+    ]);
+  });
+
+  it('exempts a policy-less table only through an allowlist entry with a reason', async () => {
+    const setup = `create table ${SCRATCH}.sealed (id int);
+       alter table ${SCRATCH}.sealed enable row level security;
+       alter table ${SCRATCH}.sealed force row level security;`;
+
+    await expect(
+      probe(setup, {
+        [`${SCRATCH}.sealed`]: 'Deliberately deny-all: only the owner role reads it.',
+      }),
+    ).resolves.toEqual([]);
+    await expect(probe(setup, { [`${SCRATCH}.sealed`]: '' })).rejects.toThrow(/needs a reason/);
+  });
+
   it('flags a table that enables RLS but does not force it', async () => {
     const violations = await probe(
       `create table ${SCRATCH}.notes (id int); alter table ${SCRATCH}.notes enable row level security;`,

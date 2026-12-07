@@ -1,22 +1,18 @@
-import { Writable } from 'node:stream';
 import { eq } from 'drizzle-orm';
-import type pg from 'pg';
-import { pino } from 'pino';
-import { loadConfig } from '../src/config/index.js';
-import { createLoggerOptions } from '../src/platform/logging/logger-options.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  startTenantIsolationHarness,
-  type TenantIsolationHarness,
-  TENANT_A,
-  TENANT_B,
-  failureMessage,
-} from './support/tenant-isolation-harness.js';
 import type { Database } from '../src/platform/database/database.js';
 import { projects, tenants } from '../src/platform/database/schema/index.js';
+import {
+  failureMessage,
+  projectNames,
+  startTenantIsolationHarness,
+  TENANT_A,
+  TENANT_B,
+  type TenantIsolationHarness,
+} from './support/tenant-isolation-harness.js';
 
 let harness: TenantIsolationHarness;
-let adminPool: pg.Pool;
+let adminPool: TenantIsolationHarness['adminPool'];
 let database: Database;
 
 beforeAll(async () => {
@@ -27,8 +23,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await harness.stop();
 });
-
-const projectNames = (rows: { name: string }[]): string[] => rows.map((row) => row.name).sort();
 
 describe('tenant isolation (row-level security)', () => {
   it('tenant A reads only tenant A projects', async () => {
@@ -139,40 +133,5 @@ describe('database role model', () => {
 
     await expect(orphan).rejects.toThrow(/foreign key/i);
     await expect(nameless).rejects.toThrow(/not-null/i);
-  });
-});
-
-describe('logging a real database error (threat model T-29)', () => {
-  it('never writes the conflicting key, the bound values or the server detail to the log', async () => {
-    const [existing] = await database.withTenant(TENANT_A, (tx) =>
-      tx.select().from(projects).limit(1),
-    );
-    expect(existing).toBeDefined();
-    const attempt = database.withTenant(TENANT_A, (tx) =>
-      tx
-        .insert(projects)
-        .values({ id: existing?.id ?? '', tenantId: TENANT_A, name: 'BOUND-NAME-VALUE' }),
-    );
-    const error = await attempt.then(
-      () => undefined,
-      (failure: unknown) => failure,
-    );
-    expect(error).toBeInstanceOf(Error);
-
-    const lines: string[] = [];
-    const sink = new Writable({
-      write(chunk: Buffer, _encoding, callback) {
-        lines.push(chunk.toString());
-        callback();
-      },
-    });
-    const config = loadConfig({ DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm' });
-    pino(createLoggerOptions(config), sink).error({ err: error }, 'insert failed');
-
-    const logged = lines.join('');
-    expect(logged).toContain('23505');
-    expect(logged).not.toContain('BOUND-NAME-VALUE');
-    expect(logged).not.toContain(existing?.id ?? 'unreachable');
-    expect(logged).not.toContain('already exists');
   });
 });
