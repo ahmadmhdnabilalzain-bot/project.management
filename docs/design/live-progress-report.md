@@ -70,7 +70,7 @@ Weight bases:
 | `equal` | System-generated. Siblings share 10,000 bp by largest remainder: `base = floor(10000 / n)`, the remainder goes one bp each to the first `r` siblings in ascending `(sort_order, code)`. | Default when no set was ever activated (spec 03 R-9). |
 | `manual` | The planner types bp (or percent with two decimals, converted to bp). A helper "normalise" button rescales a draft to 10,000 by largest remainder. | Yes |
 | `effort` | The planner imports planned effort per leaf (man-hours, from the baseline CSV column `effort_hours`). The set is `effort_i / Σ effort` among siblings, converted to bp by largest remainder. Man-hours are programme data, not cost. | Yes |
-| `declared_value` | The planner types weights that follow the contractor's own view of relative value, or loads the CSV `weight_pct` column. **The system stores only the resulting bp.** It never stores or looks up a price. | Yes |
+| `manual_declared` | The planner types weights, or loads the CSV `weight_pct` column. **A weight expresses programme importance, not price.** It may come only from main-contract or programme data (never from a subcontract). The system stores only the resulting bp and never stores or looks up a price. The entry screen shows the notice "These weights are visible to the consultant and the client." | Yes |
 | `bac_proposed` | R2 proposal from budget at completion. | R2, and subject to open question Q-1. |
 
 Validation (all run at activation, on the whole tree, in one transaction):
@@ -191,15 +191,15 @@ Codes are added to the single error catalogue (standards §5). They are returned
 | `PROGRESS_WEIGHT_INCOMPLETE` | 422 | A parent lacks weights for some children. |
 | `PROGRESS_WEIGHT_NOT_POSITIVE` | 422 | A weight is outside 1 to 10,000. |
 | `PROGRESS_WEIGHT_SUM_INVALID` | 422 | A sibling group does not sum to 10,000. |
-| `PROGRESS_WEIGHT_SET_NOT_DRAFT` | 409 | An edit targets an active or superseded set. |
+| `PROGRESS_WEIGHT_SET_NOT_DRAFT` | 422 | An edit targets an active or superseded set. |
 | `PROGRESS_NODE_NOT_LEAF` | 422 | An entry targets a node with children. |
-| `PROGRESS_NODE_HAS_ENTRIES` | 409 | A child is added under a node that has entries. |
+| `PROGRESS_NODE_HAS_ENTRIES` | 422 | A child is added under a node that has entries. |
 | `PROGRESS_STEP_ORDER_INVALID` | 422 | Sequential step order broken. |
 | `PROGRESS_CLAIM_BELOW_CERTIFIED` | 422 | A claim is below the last certified value and has no reason. |
 | `PROGRESS_VERIFICATION_COMMENT_REQUIRED` | 422 | An adjustment or rejection has no comment. |
-| `PROGRESS_HOLD_POINT_BLOCKED` | 409 | `ProgressGate` refused. Names the hold point and the releasing party. |
-| `PROGRESS_PERIOD_CLOSED` | 409 | An entry is dated on or before the last certified data date and carries no correction reason. |
-| `PROGRESS_ENTRY_STALE` | 409 | The caller's `If-Match` row version is old. |
+| `PROGRESS_HOLD_POINT_BLOCKED` | 422 | `ProgressGate` refused. Names the hold point and the releasing party. |
+| `PROGRESS_PERIOD_CLOSED` | 422 | An entry is dated on or before the last certified data date and carries no correction reason. |
+| `STALE_VERSION` (platform code) | 409 | The caller's `If-Match` row version is old. 409 is reserved for the concurrent-change family (`STALE_VERSION`, `STEP_NOT_OPEN`, `IDEMPOTENCY_IN_PROGRESS`). Every other rule here is 422 with its own code (leader ruling R3). |
 
 ## 3. Baseline programme and S-curves
 
@@ -223,7 +223,7 @@ L-041 says the baseline programme and milestones are loaded when the project sta
 | `name_en`, `name_ar` | `name_en` yes | Bilingual names. |
 | `node_type` | yes | `package` or `activity` (R-48). |
 | `planned_start`, `planned_finish` | for leaves | ISO 8601 date, Asia/Dubai calendar date. |
-| `weight_pct` | optional | Percent with up to two decimals, converted to bp. |
+| `weight_pct` | optional | Programme-importance weight as a percent with up to two decimals, converted to bp. Visible to the consultant and the client. |
 | `effort_hours` | optional | Planned man-hours, decimal with up to three places, stored in thousandths. |
 | `total_float_days` | optional | The contractor's own float number from its P6 export. Informational. |
 | `responsible_org` | for leaves | The name of a participant organisation. Unknown names are reported as invalid. |
@@ -306,6 +306,8 @@ For a leaf `L` with a baseline and a data date `t`:
 
 **WE-11.** `N = 20` working days, `k = 12`. `planned_ppm = 600,000`. `actual_ppm = 450,000`. `lag_milli = (600,000 − 450,000) × 20 × 1000 / 10^6 = 3,000`, which is 3.0 working days. If `total_float_days = 2`, float is consumed (`3,000 ≥ 2 × 1000`). If float is 5, it is not.
 
+**WE-12: `activity.start_late`.** A leaf has `planned_start` Monday 2026-03-02, no progress above 0, and `start_grace_working_days = 1`, on a Monday to Friday example calendar. On Tuesday 2026-03-03 the start is one working day past, which is not **more than** the grace, so there is no alert. On Wednesday 2026-03-04 it is two working days past, so the alert opens at `watch`. After a further 3 working days (Monday 2026-03-09) with still no progress it becomes `at_risk`. An entry of 1 ppm or more on any day closes the condition, and the alert clears after two clean evaluations (§4.2).
+
 ### 4.2 Alert rules
 
 The evaluator runs daily at 06:00 Asia/Dubai for every active project and again when a certification, a milestone change or a baseline lock happens. It is a pure function of stored data and an injected clock.
@@ -331,7 +333,7 @@ Recipients are resolved with the party model: the party class of the participant
 | `milestone.at_risk`, `milestone.missed` | The main contractor's project manager, the lead and supervision consultant, the PMC, the developer representative | No change |
 | `project.behind` | The developer representative, the PMC, the consultant, the main contractor's project manager | No change |
 
-Delivery uses ADR-0015. This module emits `progress_alert.raised.v1` and `progress_alert.cleared.v1` (§10) and registers the notification types with `commercial: false`. Classes: `watch` maps to `activity`, `at_risk` and `missed` map to `deadline` (in-app locked on, email default on). A startup check fails the build if a notification parameter schema of these types contains an amount, a rate or a contract reference. Alerts also feed the dashboard widgets: "Delays by package or subcontractor" (W33) and the progress widget (W03). Those ids are named in the party-model PR (#62), and `PARTIES.md` is not on `main` yet, so they are **UNVERIFIED** until it lands.
+Delivery uses ADR-0015. This module emits `progress_alert.raised.v1` and `progress_alert.cleared.v1` (§10) and registers the notification types with `commercial: false`. Classes: `watch` maps to `activity`, `at_risk` and `missed` map to `deadline` (in-app locked on, email default on). A startup check fails the build if a notification parameter schema of these types contains an amount, a rate or a contract reference. Alerts also feed the dashboard widgets: "Delays by package or subcontractor" (W33) and the progress widget (W03). Those ids exist in `PARTIES.md` of the party-model PR (#62). Drop the unverified mark here once #62 is on `main`. The dashboards design (PR #76) consumes this module's public reads (§9) and keeps no alert or progress-curve logic of its own.
 
 A subcontractor sees its own alerts and the project overall percentage, and never another subcontractor's rows (A2).
 
@@ -460,7 +462,8 @@ Rules for the loader:
 - Charts are drawn as SVG by the template, because the renderer runs with scripts disabled (ADR-0017 D1).
 - The Excel output goes through the `SpreadsheetWriter` port with formula-injection protection (ADR-0017 D4). The data contract above is the only input.
 - The job stores a render snapshot: the canonical data, template id and version, locale, digits and font hashes (ADR-0017 D3). The loader's output hash is stored on the document job.
-- ADR-0017 is still a proposal. The names of its job API are **UNVERIFIED** here. The data contract above is stable regardless, and only the thin adapter that submits the job depends on ADR-0017's final names.
+- **ADR-0017 alignment (PR #60).** Every report template declares `commercialScope: none`, and the loader is registered in the documents loader registry, so the platform can refuse a template that declares a scope it cannot hold. A controlled report renders from the **WSH snapshot only**: the loader never reads a CON row, a contract, or any table outside this module's WSH tables. Documents are requested through the unified `POST /v1/projects/{projectId}/document-jobs`, and this module adds no bespoke document route. ADR-0017 is still a proposal, so the exact request field names are **UNVERIFIED** here. The data contract above is stable regardless, and only the thin adapter that submits the job depends on ADR-0017's final names.
+- **Canary test (S8).** The fixture project holds a sentinel subcontract amount in a CON row. A test renders the controlled PDF, the XLSX and the evidence pack and fails if the sentinel, or any rendering of it, appears in any of them or in their metadata.
 
 ### 6.3 Evidence pack
 
@@ -545,16 +548,36 @@ Migrations are forward-only, with a rollback note per migration (standards §8).
 
 ## 9. API
 
-Base path `/v1/projects/{projectId}`. JSON with `snake_case` fields, matching the glossary naming rule (C-32). The API-wide casing decision is not in an ADR yet (**UNVERIFIED**), so this follows the glossary until one exists. Lists use cursor pagination with a hard maximum of 200. Unsafe operations accept `Idempotency-Key`. Writes to a versioned resource use `If-Match` with the row version. Errors are RFC 9457 with `code` and `requestId`. The OpenAPI 3.1 contract is the source of truth and the Zod schemas live in `@pm/contracts`.
+Every route sits under `/v1/projects/{projectId}` (ruling R5). JSON field names and query parameters are **camelCase**, matching `@pm/contracts` (ruling R1). Database columns stay `snake_case`. Lists use cursor pagination with a hard maximum of 200. Unsafe operations accept `Idempotency-Key` under the one platform store (ruling R6, `docs/api/conventions.md`, PR #71). Concurrency uses the `row_version` column: clients send it in `If-Match`, responses carry `rowVersion` and an ETag, there are no version fields in bodies, and a mismatch is `409 STALE_VERSION` (ruling R2). Errors are RFC 9457 with `code` and `requestId`. The OpenAPI 3.1 contract is the source of truth and the Zod schemas live in `@pm/contracts`.
+
+**Id rules** (rulings R3 and R4). Each case has one test:
+
+| Case | Result | Test name |
+| --- | --- | --- |
+| `wbsNodeId`, `entryId`, `weightSetId` or any other id **in a request body** is missing or hidden | `422 REFERENCE_INVALID` | `body_wbs_node_id_unknown_returns_reference_invalid`, `body_wbs_node_id_hidden_by_a2_returns_reference_invalid` |
+| An id **in the path** (`{id}`) is missing or hidden | `404 NOT_FOUND` | `path_report_id_hidden_returns_not_found` |
+| `parentId` or `scope` **in a query string** scopes a read and is missing or hidden | `404 NOT_FOUND` | `query_parent_id_hidden_returns_not_found`, `query_scope_unknown_returns_not_found` |
+| The caller lacks the permission | `403 FORBIDDEN` | `entry_without_progress_edit_returns_forbidden` |
+| A stale `If-Match` | `409 STALE_VERSION` | `stale_row_version_returns_stale_version` |
+| A closed period, a locked baseline, a non-draft weight set | `422` with its own code | `entry_in_closed_period_returns_period_closed` |
+
+**Public read interfaces consumed by the dashboards design (PR #76).** This module owns the baseline, the progress alerts, the milestones (including the handover countdown) and the progress series (leader ownership ruling). The dashboards design drops its own read-time alerts and progress curve and consumes the four named reads below. Their names and response shapes are stable within `v1`, and a change needs a new version. Every progress figure in them carries both values, labelled `claimed` and `certified`, never a single unlabelled percentage.
+
+| Read | Route | Returns |
+| --- | --- | --- |
+| Overview | `GET /progress/overview` | `plannedBp`, `claimedBp`, `certifiedBp`, `svPoints`, `adherenceBp`, `band`, forecast, handover countdown, `weightSetVersion`, `baselineVersion` |
+| Alerts | `GET /progress/alerts` | Open alerts with `ruleKey`, `severity`, `subject`, `responsibleOrgId`, `facts` (no money) |
+| Milestones | `GET /milestones` | Milestones with planned, forecast and actual dates, status, certification, and the handover countdown target |
+| Series | `GET /progress/s-curve` | Points per scope with `plannedBp`, `claimedBp`, `certifiedBp` and `computedAt` |
 
 | Method and path | Purpose | Permission (scope) |
 | --- | --- | --- |
-| `GET /progress/overview?as_of=` | Live overall and package values: planned, claimed, certified, SV, band, forecast, countdown | `progress:view` (A1, A2) |
-| `GET /progress/nodes?parent_id=&cursor=` | Tree page with weights and values | `progress:view` (A1, A2, A3, A4) |
+| `GET /progress/overview?asOf=` | Live overall and package values: planned, claimed, certified, SV, band, forecast, countdown | `progress:view` (A1, A2) |
+| `GET /progress/nodes?parentId=&cursor=` | Tree page with weights and values | `progress:view` (A1, A2, A3, A4) |
 | `POST /progress/entries` | Record a claim for a leaf | `progress:edit` (A1, A2, A3, A4) |
 | `POST /progress/entries/{id}/verifications` | Accept, adjust or reject | `progress:verify` (A1, A4) |
 | `GET /progress/s-curve?scope=&from=&to=` | Series from the read model | `progress:view` |
-| `POST /progress/weight-sets` | Create a draft (basis `equal`, `manual`, `effort`, `declared_value`) | `wbs:edit` |
+| `POST /progress/weight-sets` | Create a draft (basis `equal`, `manual`, `effort`, `manual_declared`) | `wbs:edit` |
 | `PUT /progress/weight-sets/{id}/weights` | Replace weights in a draft | `wbs:edit` |
 | `POST /progress/weight-sets/{id}/normalise` | Rescale a draft by largest remainder | `wbs:edit` |
 | `POST /progress/weight-sets/{id}/activate` | Validate and activate | `wbs:edit` |
@@ -577,7 +600,7 @@ Base path `/v1/projects/{projectId}`. JSON with `snake_case` fields, matching th
 | `POST /progress-reports/{id}/certify` | Certify and sign | `progress_report:certify` |
 | `POST /progress-reports/{id}/acknowledge` | Developer acknowledgement | `progress_report:view` plus a new `progress_report:acknowledge` (§11.2) |
 | `POST /progress-reports/{id}/revisions` | Start a revision with a reason | `progress_report:submit` |
-| `POST /progress-reports/{id}/documents` | Request a document (`202`, job id) | `progress_report:export` |
+| `POST /document-jobs` (the unified ADR-0017 route, with `templateId` `progress_report.<profileKey>` and `recordRef` of the report) | Request a document (`202`, job id). No bespoke route. | `progress_report:export` |
 | `POST /progress-reports/{id}/filings` | Record filing with an authority | `progress_report:record_submission` |
 
 Work items for the certification steps are produced by the approval engine (E-03), so they appear in My Work.
@@ -586,13 +609,15 @@ Work items for the certification steps are produced by the approval engine (E-03
 
 Events are thin: ids, versions, status codes, S0 or S1 facts. **No money, no personal data** (ADR-0013 D6). Delivery is the transactional outbox, at least once, ordered per aggregate, idempotent on `event_id`. Names follow `<aggregate>.<past_tense_verb>.v<major>`.
 
+Payload keys are camelCase when serialised (ruling R1). The tables below list the integration-map field names. Rows and events in this module are WSH and carry **no amount and no id of a CON row** (ruling R7). `contract_ref` and `contractRef` are always null in R1, because spec 05 contracts arrive in R2.
+
 ### 10.1 Produced events already on the integration map
 
 | E-id | Event | When | Payload here |
 | --- | --- | --- | --- |
 | E-20 | `progress.node_certified.v1` | A verification is accepted or adjusted | `wbs_node_id`, `location_id`, `certified_pct` (as ppm), `quantity_done`, `unit`, `as_of`, `certifier` |
 | E-21 | `progress_report.certified.v1` | The consultant certifies | `report_id`, `profile_key`, `profile_version`, `period`, `overall_certified_pct`, `certifier`, `snapshot_hash` |
-| E-22 | `milestone.certified.v1` | A milestone is certified | `milestone_id`, `kind`, `actual_date`, `certified_by`, `contract_ref` |
+| E-22 | `milestone.certified.v1` | A milestone is certified | `milestone_id`, `kind`, `actual_date`, `certified_by`, `contract_ref` (**always null in R1**) |
 | E-03 | `work_item.upserted.v1` and `work_item.closed.v1` | Through the approval engine for review, certification and acknowledgement steps | As on the map |
 
 ### 10.2 New events requested (the leader allocates E-ids and adds them to the map)
@@ -644,7 +669,7 @@ These strings are missing from the catalogue or released later than R1 needs the
 
 | # | Request | Why |
 | --- | --- | --- |
-| 1 | Move `schedule:view`, `schedule:import` and `schedule:baseline` to R1 **for the baseline-lite subset**, with the release note "R1 CSV baseline only". Alternative: new `baseline:view`, `baseline:import`, `baseline:lock`. Recommended: the first, because R2 needs the same strings and a rename later breaks role templates. | L-041 baseline at project start (U-52). |
+| 1 | **Release change for the owner's R1 sign-off.** Move `schedule:view`, `schedule:import` and `schedule:baseline` to R1 **for the baseline-lite subset**, with the release note "R1 CSV baseline only". Alternative: new `baseline:view`, `baseline:import`, `baseline:lock`. Recommended: the first, because R2 needs the same strings and a rename later breaks role templates. | L-041: delay alerts against the baseline programme loaded at project start (U-52). |
 | 2 | New `baseline:acknowledge` (R1), held by the consultant and the developer classes. | Receipt of the baseline lock, which is not approval. |
 | 3 | New `progress_report:acknowledge` (R1), held by the developer class. | Spec 03 §3.2 and §5.4 give the developer "A (acknowledge)", and the catalogue has no such string for reports. |
 | 4 | New `milestone:view`, `milestone:edit`, `milestone:certify` (R1). Consultant holds `certify`. | `milestone` has no permission in the catalogue, yet E-22 exists in R1. |
@@ -711,7 +736,7 @@ Each slice is one PR of under 400 changed lines of non-generated code where poss
 | S5 | Series read model, builder consumer, nightly reconcile, `GET /progress/s-curve` | S3, S4 | AC-15, WE-10. `series_after_backdated_entry_matches_full_rebuild`. `batch_replay_is_idempotent_on_event_id`. `weight_set_change_rebuilds_series`. Drift detection test with a deliberately corrupted point. **Benchmark** for the series. |
 | S6 | Milestones with stage templates, handover countdown, look-ahead list, alert evaluator, ADR-0015 type registration, alert endpoints | S4, S5, ADR-0015 | WE-11. `subcontractor_delay_alert_reaches_consultant_and_developer` (L-039). `alert_params_contain_no_money`. `countdown_stops_at_handover_certification`. `alert_does_not_flap_inside_two_evaluations`. |
 | S7 | Freeze, snapshot tables, hashing, review layer, certification, revisions, signoff, filing, E-21 and E-22 | S3, S5, S6, ADR-0014 | AC-16 (amendment after freeze leaves the snapshot unchanged), AC-20. Canonicaliser test vector from §5.3. `snapshot_tables_refuse_update_for_every_role`. `late_entry_appears_in_next_report`. `revision_keeps_the_superseded_report_readable`. `review_lines_are_locked_after_certification`. |
-| S8 | `ProgressReportDocumentData` schema and loader, `generic.developer_monthly` and `dxb.dm.periodic_inspection` profile data, templates, XLSX and evidence pack through ADR-0017 | S7, ADR-0017 | AC-17, AC-18, AC-19. `template_pending_profile_carries_the_banner_in_pdf_and_xlsx`. `missing_required_field_blocks_issue`. Golden Arabic and English output (the documents team's golden tests). Export masking: a subcontractor export holds only its own packages. |
+| S8 | `ProgressReportDocumentData` schema and loader (registered with `commercialScope: none`), `generic.developer_monthly` and `dxb.dm.periodic_inspection` profile data, templates, XLSX and evidence pack through the unified ADR-0017 document job | S7, ADR-0017 | AC-17, AC-18, AC-19. `sentinel_subcontract_amount_absent_from_pdf_xlsx_and_evidence_pack` (the canary).  `template_pending_profile_carries_the_banner_in_pdf_and_xlsx`. `missing_required_field_blocks_issue`. Golden Arabic and English output (the documents team's golden tests). Export masking: a subcontractor export holds only its own packages. |
 | S9 | Web: progress table, S-curve chart (with a data table alternative for accessibility), review screen, report list, client oversight template | S3 to S8 | axe and keyboard checks, loading, empty and error states (standards §10), a bundle budget per route, RTL snapshot tests. |
 
 Slices S4, S5 and S6 can run in parallel after S3 if they own different files. S7 is the long pole.
@@ -733,7 +758,7 @@ Slices S4, S5 and S6 can run in parallel after S3 if they own different files. S
 
 ### 14.2 Unverified
 
-- All figures in §12 (estimates). ADR-0017's job API names and ADR-0014's template mechanics (both are drafts). The widget ids W03 and W33 (`PARTIES.md` is not on `main`). The project-structure code (not on `main` when this was written, so table and column names for `wbs_nodes` follow spec 01 §4.2 and §10).
+- All figures in §12 (estimates). ADR-0017's job API names and ADR-0014's template mechanics (both are drafts). The widget ids W03 and W33 (they exist in `PARTIES.md` of PR #62, so drop this mark when #62 lands). The project-structure code (not on `main` when this was written, so table and column names for `wbs_nodes` follow spec 01 §4.2 and §10).
 - Authority format facts are those of spec 03 §7.2 and §7.7 and the research file `docs/product/research/government-progress-reporting.md`. This design adds none. The following stay open from that research: the RERA percentage-of-completion guide (Administrative Resolution No. 12 of 2022) was not located, the DM periodic form and the DLD technical report template are not published, the text of Abu Dhabi Circular 9 of 2026 was not found, and no federal standard was found.
 - The lifecycle research (`docs/product/research/uae-project-lifecycle.md`) is on `main`. Its stage names are used as written there. Its facts carry their own status marks and this design adds none.
 
@@ -741,13 +766,13 @@ Slices S4, S5 and S6 can run in parallel after S3 if they own different files. S
 
 | # | Question | Owner | Default if unanswered |
 | --- | --- | --- | --- |
-| Q-1 | R2 `bac_proposed` weights: may the main contractor's planner compute a proposal from the **main contract's** budget (never a subcontract), with only bp stored? Or must R2 weights stay manual and effort-based? | Leader (with the L-039 ruling) | Manual and effort only. No proposal reads CON data. |
+| Q-1 | R2 `bac_proposed` weights: a proposal from budget at completion would be derived from CON records, so it would be CON itself (leader ruling R7) and could not feed a WSH weight set that the consultant and the client read. May the main contractor's planner compute one from the **main contract's** budget only, with only bp stored? Or must R2 weights stay `manual_declared` and `effort`? | Leader (with the L-039 ruling) | Manual and effort only. No proposal reads CON data. |
 | Q-2 | A subcontractor's claim reaches the consultant directly in this design. Does the main contractor need an intermediate review step before the consultant verifies? | Owner | No intermediate step in R1. The claim shows the submitting organisation. |
 | Q-3 | Is direct `.xlsx` upload for the baseline required in R1, or is "save as CSV" acceptable? | Owner | CSV only. A hardened `.xlsx` reader is a spike in S4. |
 | Q-4 | May a milestone's `contract_ref` ever point to a subcontract? It would reveal the existence of a subcontract to the consultant. | Leader | No. Main contract only. |
 | Q-5 | Adherence bands: are minus 2 and minus 5 points the right defaults, and should a tenant be able to override per project? | Owner | These defaults, overridable per project. |
 | Q-6 | Alert evaluation time (06:00 Asia/Dubai) and the grace of one working day. | Owner | As written. |
 | Q-7 | The weekly series step anchors on the project start. Should it anchor on a fixed weekday instead so that every project's points line up in a portfolio view? | Leader | Project start. Revisit with the portfolio dashboard. |
-| Q-8 | The DSR rolls subcontractor sections into the main contractor's DSR (spec 03 §4.2). Manpower totals count the compiled DSR only. Confirm no second copy of a subcontractor line exists, or the totals double count. | Leader (spec 03 owner) | Count the compiled DSR only. |
-| Q-9 | Should `weight_pct` in the CSV win over `effort_hours` when both are present? | Leader | `weight_pct` wins, and the report names the basis `declared_value`. |
+| Q-8 | Resolved by the leader: subcontractor DSR lines are copied into the compiled DSR with no rate or price. Manpower totals count the compiled DSR only, so there is no second copy to double count. | Leader | Closed. |
+| Q-9 | Should `weight_pct` in the CSV win over `effort_hours` when both are present? | Leader | `weight_pct` wins, and the report names the basis `manual_declared`. |
 | Q-10 | Who may start a revision of a certified report: the contractor's project manager only, or the consultant too? | Owner | The contractor's project manager. The consultant can only return before certification. |
