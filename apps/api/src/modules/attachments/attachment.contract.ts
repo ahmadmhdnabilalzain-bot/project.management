@@ -21,9 +21,11 @@ export const createAttachmentRequestSchema = z.strictObject({
 export type CreateAttachmentRequest = z.infer<typeof createAttachmentRequestSchema>;
 
 export const attachmentIdParamSchema = z.uuid();
+export const projectIdParamSchema = z.uuid();
 
 export const attachmentSchema = z.object({
   id: z.uuid(),
+  projectId: z.uuid(),
   recordType: z.string(),
   recordId: z.uuid(),
   filename: z.string(),
@@ -63,7 +65,7 @@ const problem = (description: string) => ({
 export const createAttachmentRoute = defineRoute({
   operationId: 'createAttachment',
   method: 'post',
-  path: '/v1/attachments',
+  path: '/v1/projects/{projectId}/attachments',
   summary: 'Request an upload slot (presigned PUT) for a file on a record',
   tags: ['attachments'],
   responses: {
@@ -79,8 +81,9 @@ export const createAttachmentRoute = defineRoute({
 export const completeAttachmentRoute = defineRoute({
   operationId: 'completeAttachmentUpload',
   method: 'post',
-  path: '/v1/attachments/{attachmentId}/complete',
-  summary: 'Confirm the upload; the file moves to quarantine until it is scanned',
+  path: '/v1/projects/{projectId}/attachments/{attachmentId}/complete',
+  summary:
+    'Confirm the upload; the file is scanned and is served only once it is clean. Calling it again retries a failed scan',
   tags: ['attachments'],
   responses: {
     200: { description: 'Upload confirmed (or already confirmed).', schema: attachmentSchema },
@@ -94,7 +97,7 @@ export const completeAttachmentRoute = defineRoute({
 export const getAttachmentRoute = defineRoute({
   operationId: 'getAttachment',
   method: 'get',
-  path: '/v1/attachments/{attachmentId}',
+  path: '/v1/projects/{projectId}/attachments/{attachmentId}',
   summary: 'Attachment metadata and status',
   tags: ['attachments'],
   responses: {
@@ -106,25 +109,11 @@ export const getAttachmentRoute = defineRoute({
 export const downloadAttachmentRoute = defineRoute({
   operationId: 'downloadAttachment',
   method: 'get',
-  path: '/v1/attachments/{attachmentId}/download',
+  path: '/v1/projects/{projectId}/attachments/{attachmentId}/download',
   summary: 'Short-lived presigned download link (clean files only)',
   tags: ['attachments'],
   responses: {
     200: { description: 'Download link.', schema: downloadLinkSchema },
-    404: problem('No such attachment, or it is not clean yet.'),
-  },
-});
-
-export const markAttachmentCleanRoute = defineRoute({
-  operationId: 'markAttachmentCleanForLocalDevelopment',
-  method: 'post',
-  path: '/v1/attachments/{attachmentId}/mark-clean',
-  summary:
-    'Development only: stands in for the malware scan; refused unless DEPLOYMENT_PROFILE=local',
-  tags: ['attachments'],
-  responses: {
-    200: { description: 'Marked clean.', schema: attachmentSchema },
-    403: problem('Not available outside the local profile.'),
-    404: problem('No such attachment.'),
+    404: problem('No such attachment, or it is not clean (pending, scanning, infected, failed).'),
   },
 });

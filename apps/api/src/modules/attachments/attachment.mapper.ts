@@ -5,6 +5,7 @@ import type { AttachmentRecord } from './attachment.model.js';
 export function toAttachmentResponse(attachment: AttachmentRecord): AttachmentResponse {
   return {
     id: attachment.id,
+    projectId: attachment.projectId,
     recordType: attachment.recordType,
     recordId: attachment.recordId,
     filename: attachment.originalFilename,

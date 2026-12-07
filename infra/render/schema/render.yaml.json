@@ -927,17 +927,7 @@
     "runtime": {
       "type": "string",
       "description": "The runtime environment for the service.",
-      "enum": [
-        "docker",
-        "elixir",
-        "go",
-        "image",
-        "node",
-        "python",
-        "ruby",
-        "rust",
-        "static"
-      ]
+      "enum": ["docker", "elixir", "go", "image", "node", "python", "ruby", "rust", "static"]
     },
     "serverService": {
       "type": "object",

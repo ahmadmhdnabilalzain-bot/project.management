@@ -23,6 +23,21 @@ export class Database implements OnApplicationShutdown {
     return withTenant(this.client, tenantId, fn, { statementTimeoutMs: this.statementTimeoutMs });
   }
 
+  /**
+   * Like `withTenant`, and also binds the project for tables of class WSH. The caller has
+   * already resolved `projectId` on the server (path id checked against the principal).
+   */
+  withProject<T>(
+    tenantId: string,
+    projectId: string,
+    fn: (transaction: TenantTransaction) => Promise<T>,
+  ): Promise<T> {
+    return withTenant(this.client, tenantId, fn, {
+      statementTimeoutMs: this.statementTimeoutMs,
+      projectId,
+    });
+  }
+
   /** Rejects when the database cannot be reached within the pool's timeouts. */
   async ping(): Promise<void> {
     await this.pool.query('select 1');

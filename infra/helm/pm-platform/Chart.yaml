@@ -7,8 +7,8 @@ description: >-
   restricted-v2 security context.
 type: application
 version: 0.1.0
-appVersion: "0.0.0"
-kubeVersion: ">=1.27.0-0"
+appVersion: '0.0.0'
+kubeVersion: '>=1.27.0-0'
 keywords:
   - construction
   - openshift

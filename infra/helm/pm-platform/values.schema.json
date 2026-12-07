@@ -279,7 +279,10 @@
         }
       },
       "if": { "properties": { "enabled": { "const": true } }, "required": ["enabled"] },
-      "then": { "required": ["host"], "properties": { "host": { "type": "string", "minLength": 1 } } }
+      "then": {
+        "required": ["host"],
+        "properties": { "host": { "type": "string", "minLength": 1 } }
+      }
     },
     "route": {
       "type": "object",

@@ -9,6 +9,14 @@ export type TenantTransaction = Parameters<Parameters<AppDatabase['transaction']
 
 const tenantIdSchema = z.uuid();
 
+/** A project id that is not a UUID is a programming error: it is resolved by the server from the path. */
+export class InvalidProjectIdError extends Error {
+  constructor(options?: { readonly cause?: unknown }) {
+    super('withTenant requires a UUID project id.', options);
+    this.name = 'InvalidProjectIdError';
+  }
+}
+
 /** A tenant id that is not a UUID is a programming error: tenant ids come from the server, not the client. */
 export class InvalidTenantIdError extends Error {
   constructor(options?: { readonly cause?: unknown }) {
@@ -20,6 +28,12 @@ export class InvalidTenantIdError extends Error {
 export interface WithTenantOptions {
   /** Server-side bound for every statement in the transaction, in whole milliseconds. */
   readonly statementTimeoutMs: number;
+  /**
+   * The project the request acts on, for tables of class WSH (and later GRT, CON and PRV).
+   * Bound as `app.project_id` for this transaction only. It comes from the server's own
+   * resolution of the path id, never from a header or body (ADR-0005 Amendment 2).
+   */
+  readonly projectId?: string;
 }
 
 /**
@@ -46,12 +60,23 @@ export async function withTenant<T>(
     throw new InvalidTenantIdError({ cause: parsed.error });
   }
   const validTenantId = parsed.data;
+  let validProjectId: string | undefined;
+  if (options.projectId !== undefined) {
+    const parsedProject = tenantIdSchema.safeParse(options.projectId);
+    if (!parsedProject.success) {
+      throw new InvalidProjectIdError({ cause: parsedProject.error });
+    }
+    validProjectId = parsedProject.data;
+  }
   const timeoutMs = options.statementTimeoutMs;
   if (!Number.isInteger(timeoutMs) || timeoutMs <= 0) {
     throw new RangeError('withTenant requires a positive whole-millisecond statement timeout.');
   }
   return database.transaction(async (transaction) => {
     await transaction.execute(sql`select set_config('app.tenant_id', ${validTenantId}, true)`);
+    if (validProjectId !== undefined) {
+      await transaction.execute(sql`select set_config('app.project_id', ${validProjectId}, true)`);
+    }
     await transaction.execute(
       sql`select set_config('statement_timeout', ${String(timeoutMs)}, true)`,
     );

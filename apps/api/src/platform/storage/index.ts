@@ -5,6 +5,7 @@ export {
   type ObjectHead,
   ObjectStorage,
   ObjectStorageError,
+  ObjectTooLargeError,
   type PresignedRequest,
   type PresignGetInput,
   type PresignPutInput,

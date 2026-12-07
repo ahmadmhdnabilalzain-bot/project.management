@@ -1,9 +1,11 @@
+import type { Principal } from '@pm/policy';
 import type { AttachmentStatus } from './attachment-status.js';
 
 /** One attachment as the service sees it, independent of how it is stored. */
 export interface AttachmentRecord {
   readonly id: string;
   readonly tenantId: string;
+  readonly projectId: string;
   readonly recordType: string;
   readonly recordId: string;
   readonly uploadedBy: string;
@@ -15,12 +17,19 @@ export interface AttachmentRecord {
   readonly createdAt: Date;
   readonly updatedAt: Date;
   readonly rowVersion: number;
+  readonly scanAttempts: number;
+  readonly scannedAt: Date | null;
 }
 
-/** The authenticated user a request acts as. Tenant and user come from the session, never the body. */
+/**
+ * Who is calling and on which project. Tenant, user and principal come from the verified
+ * session, the project from the route path; none of them from a body or a header.
+ */
 export interface AttachmentCaller {
   readonly tenantId: string;
+  readonly projectId: string;
   readonly userId: string;
+  readonly principal: Principal;
 }
 
 /** The record an attachment hangs off, as the owning module names it. */
