@@ -1,0 +1,19 @@
+{
+  "id": "WE-8",
+  "title": "Sequential steps: step 4 without step 3 is rejected",
+  "source": "docs/design/live-progress-report.md §2.7 WE-8",
+  "kind": "leaf-error",
+  "input": {
+    "method": "milestone_steps",
+    "steps": [
+      { "ordinal": 1, "weightBp": 3000 },
+      { "ordinal": 2, "weightBp": 2000 },
+      { "ordinal": 3, "weightBp": 4000 },
+      { "ordinal": 4, "weightBp": 1000 }
+    ],
+    "doneOrdinals": [1, 2, 4],
+    "sequential": true
+  },
+  "expectedCode": "PROGRESS_STEP_ORDER_INVALID",
+  "expectedContext": { "firstOpenOrdinal": 3, "tickedOrdinal": 4 }
+}

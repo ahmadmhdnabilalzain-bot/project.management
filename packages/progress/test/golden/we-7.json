@@ -1,0 +1,14 @@
+{
+  "id": "WE-7",
+  "title": "Invalid input: sibling weights and step weights",
+  "source": "docs/design/live-progress-report.md §2.7 WE-7",
+  "kind": "invalid-weights",
+  "siblingGroups": [
+    { "weights": [6000, 3999], "expectedCode": "PROGRESS_WEIGHT_SUM_INVALID", "expectedSum": 9999 },
+    { "weights": [10000, 0], "expectedCode": "PROGRESS_WEIGHT_NOT_POSITIVE", "expectedSum": 10000 }
+  ],
+  "stepGroups": [
+    { "weightsBp": [3000, 2000, 4000, 1000], "expectedCode": null },
+    { "weightsBp": [3000, 2000, 4000], "expectedCode": "PROGRESS_WEIGHT_SUM_INVALID" }
+  ]
+}

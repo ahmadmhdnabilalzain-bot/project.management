@@ -1,0 +1,33 @@
+{
+  "id": "WE-10",
+  "title": "S-curve over four weeks: planned, actual, variance, adherence and forecast",
+  "source": "docs/design/live-progress-report.md §3.5 WE-10",
+  "kind": "series",
+  "weekEndings": ["2026-03-06", "2026-03-13", "2026-03-20", "2026-03-27"],
+  "weightsBp": { "L1": 6000, "L2": 4000 },
+  "plans": {
+    "L1": [
+      { "date": "2026-03-06", "ppm": 250000 },
+      { "date": "2026-03-13", "ppm": 500000 },
+      { "date": "2026-03-20", "ppm": 750000 },
+      { "date": "2026-03-27", "ppm": 1000000 }
+    ],
+    "L2": [
+      { "date": "2026-03-06", "ppm": 0 },
+      { "date": "2026-03-13", "ppm": 0 },
+      { "date": "2026-03-20", "ppm": 500000 },
+      { "date": "2026-03-27", "ppm": 1000000 }
+    ]
+  },
+  "claimedPpm": {
+    "L1": [200000, 450000, 600000, 800000],
+    "L2": [0, 0, 300000, 550000]
+  },
+  "expected": {
+    "plannedBp": [1500, 3000, 6500, 10000],
+    "actualBp": [1200, 2700, 4800, 7000],
+    "varianceBp": [-300, -300, -1700, -3000],
+    "adherenceBp": { "week3": 7385, "week4": 7000 },
+    "forecast": { "weekIndex": 3, "weeksBetween": 4, "earlierBp": 0, "days": 12 }
+  }
+}
