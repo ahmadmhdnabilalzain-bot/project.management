@@ -40,6 +40,26 @@ export const PROBLEM_CODES = {
   idempotencyKeyReused: 'IDEMPOTENCY_KEY_REUSED',
   /** 428: a write to a versioned record carried no `If-Match` header (conventions section 5.2). */
   preconditionRequired: 'PRECONDITION_REQUIRED',
+  /** 409: a workflow decision targets a step that is not open (ADR-0014 D8). */
+  stepNotOpen: 'STEP_NOT_OPEN',
+  /** 422: a maker-checker rule forbids this actor from this workflow step (ADR-0014 D2). */
+  segregationOfDuties: 'SEGREGATION_OF_DUTIES',
+  /** 422: the chosen outcome is not allowed on this workflow step. */
+  outcomeNotAllowed: 'OUTCOME_NOT_ALLOWED',
+  /** 422: the step requires a signature event and none was supplied. */
+  signatureRequired: 'SIGNATURE_REQUIRED',
+  /** 422: a decision exists, so the record can no longer be recalled. */
+  recallNotAllowed: 'RECALL_NOT_ALLOWED',
+  /** 422: a workflow template failed publish validation. */
+  templateInvalid: 'TEMPLATE_INVALID',
+  /** 422: no step of the template applies to this record's facts. */
+  noApplicableStep: 'NO_APPLICABLE_STEP',
+  /** 422: the instance is not waiting for a resubmission. */
+  instanceNotAwaitingResubmission: 'INSTANCE_NOT_AWAITING_RESUBMISSION',
+  /** 422: the record already has an open workflow instance. */
+  instanceAlreadyOpen: 'INSTANCE_ALREADY_OPEN',
+  /** 422: a workflow condition names a fact the module did not supply. */
+  factMissing: 'FACT_MISSING',
   methodNotAllowed: 'METHOD_NOT_ALLOWED',
   payloadTooLarge: 'PAYLOAD_TOO_LARGE',
   uriTooLong: 'URI_TOO_LONG',

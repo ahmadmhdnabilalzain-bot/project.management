@@ -1,0 +1,69 @@
+import type { WorkflowRecordClass } from '@pm/contracts';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type { AssigneeContext, Candidate, StepDefinition, WorkflowState } from './domain/index.js';
+
+/** A record the engine runs on: its module's type code and its id. */
+export interface RecordRef {
+  readonly type: string;
+  readonly id: string;
+}
+
+/** Who is acting. The engine takes this from the verified session, never from request input. */
+export interface ActorContext {
+  readonly userId: string;
+  readonly organisationId: string;
+  /** The caller's participant on the project, which is the CON read right and the timer scope. */
+  readonly participantId: string;
+}
+
+/** The class of a record decides which table family holds its instance (ADR-0014 D9, R9). */
+export interface RecordClassification {
+  readonly recordClass: WorkflowRecordClass;
+  /** Required for CON and forbidden otherwise. */
+  readonly contractId: string | null;
+}
+
+export interface ClosedEvent {
+  readonly record: RecordRef;
+  readonly instanceId: string;
+  readonly outcome: NonNullable<WorkflowState['closeOutcome']>;
+  readonly decisiveOutcome: WorkflowState['decisiveOutcome'];
+  readonly cycle: number;
+  readonly closedBy: 'user' | 'system';
+}
+
+/**
+ * What a record module (the first is document control, spec 02) gives the engine. One port per
+ * record type, registered with the `ModuleRegistry`. The engine never reads a module's tables.
+ */
+export interface WorkflowModulePort {
+  /**
+   * Takes the record's own row lock. The FIRST lock of every path (ADR-0014 D8), so a decision,
+   * a recall and a resubmission on one record queue here before any workflow row is touched.
+   * Must throw NOT_FOUND for a record the caller cannot see.
+   */
+  lockRecord(tx: TenantTransaction, record: RecordRef): Promise<void>;
+  /** The record's class and, for a commercial record, its contract. Read through the caller's RLS. */
+  classify(tx: TenantTransaction, record: RecordRef): Promise<RecordClassification>;
+  /** Fails with NOT_FOUND (not FORBIDDEN) when the caller may not read the record. */
+  assertCanRead(tx: TenantTransaction, record: RecordRef, actor: ActorContext): Promise<void>;
+  /**
+   * Runs in the SAME transaction when the instance closes, so the record's own status and the
+   * workflow close together or not at all. A throw rolls back the whole decision.
+   */
+  onClosed(tx: TenantTransaction, event: ClosedEvent): Promise<void>;
+}
+
+export interface ModuleRegistry {
+  /** Throws when no module is registered for the record type: an unknown record type cannot be submitted. */
+  forRecordType(recordType: string): WorkflowModulePort;
+}
+
+/** Who may act on a step. Resolved when the step opens (ADR-0014 D2). */
+export interface AssigneeResolver {
+  resolve(
+    tx: TenantTransaction,
+    step: StepDefinition,
+    context: AssigneeContext,
+  ): Promise<readonly Candidate[]>;
+}

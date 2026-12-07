@@ -1,0 +1,114 @@
+import type { WorkflowDecisionOutcome } from '@pm/contracts';
+import { stepOutcomePermissions, type WorkflowDefinition } from './definition.js';
+import { WORKFLOW_RULES, WorkflowRuleError } from './errors.js';
+import { advanceAfterDecision } from './lifecycle.js';
+import { violatedRule } from './rules.js';
+import { entryFor, newRun } from './stage.js';
+import { type EngineDeps, type Transition, type WorkflowState, draft } from './state.js';
+import { cancelTimers } from './timers.js';
+
+export interface DecideInput {
+  readonly stepId: string;
+  readonly actorId: string;
+  readonly outcome: WorkflowDecisionOutcome;
+  readonly signatureEventId?: string | null | undefined;
+  /** The step's `row_version` the caller last saw. A mismatch is `STALE_VERSION`. */
+  readonly expectedStepRowVersion?: number | undefined;
+  /** True when a comment or form data was stored with the decision. */
+  readonly hasText?: boolean | undefined;
+}
+
+/**
+ * Records a decision and advances the workflow (ADR-0014 D2, D3, D8). The checks run in the order
+ * of docs/api/conventions.md section 6.5: the step must be visible and the actor a candidate (403),
+ * then the precondition (409 STALE_VERSION), then the step state (409 STEP_NOT_OPEN), then the
+ * business rules (422), each with its own code.
+ */
+export async function decideStep(
+  current: WorkflowState,
+  definition: WorkflowDefinition,
+  input: DecideInput,
+  deps: EngineDeps,
+): Promise<Transition> {
+  const existing = current.steps.find((step) => step.id === input.stepId);
+  if (existing === undefined) {
+    throw new WorkflowRuleError(WORKFLOW_RULES.notFound, 'The workflow step was not found.');
+  }
+  const entry = entryFor(newRun(draft(current), definition, deps), existing.key);
+  if (existing.openedAt === null) {
+    // A step that never opened has no assignees to authorise against; the caller was already authorised for the record.
+    throw new WorkflowRuleError(WORKFLOW_RULES.stepNotOpen, 'The step is not open.', {
+      status: existing.status,
+    });
+  }
+  if (!existing.candidates.some((candidate) => candidate.userId === input.actorId)) {
+    throw new WorkflowRuleError(
+      WORKFLOW_RULES.notAssignee,
+      'You are not an assignee of this step.',
+    );
+  }
+  if (
+    input.expectedStepRowVersion !== undefined &&
+    input.expectedStepRowVersion !== existing.rowVersion
+  ) {
+    throw new WorkflowRuleError(
+      WORKFLOW_RULES.staleVersion,
+      'The step changed since you read it.',
+      {
+        currentRowVersion: existing.rowVersion,
+      },
+    );
+  }
+  if (current.status !== 'open' || existing.status !== 'open') {
+    throw new WorkflowRuleError(WORKFLOW_RULES.stepNotOpen, 'The step is not open.', {
+      status: existing.status,
+    });
+  }
+  if (!stepOutcomePermissions(entry.step).has(input.outcome)) {
+    throw new WorkflowRuleError(
+      WORKFLOW_RULES.outcomeNotAllowed,
+      'This outcome is not allowed on this step.',
+      {
+        outcome: input.outcome,
+      },
+    );
+  }
+  if (entry.step.signatureRequired && !input.signatureEventId) {
+    throw new WorkflowRuleError(WORKFLOW_RULES.signatureRequired, 'This step needs a signature.');
+  }
+  const rule = violatedRule(current, entry, input.actorId);
+  if (rule !== null) {
+    throw new WorkflowRuleError(
+      WORKFLOW_RULES.segregationOfDuties,
+      'A maker-checker rule forbids you from acting on this step.',
+      { ruleKey: rule },
+    );
+  }
+  const state = draft(current);
+  const run = newRun(state, definition, deps);
+  const step = state.steps.find((candidate) => candidate.id === input.stepId);
+  if (step === undefined) {
+    throw new Error('Unreachable: the step was found above.');
+  }
+  step.status = 'decided';
+  step.outcome = input.outcome;
+  step.decidedBy = input.actorId;
+  step.decidedAt = deps.now;
+  step.rowVersion += 1;
+  cancelTimers(state, step.id);
+  const decisionId = deps.newId();
+  state.decisions.push({
+    id: decisionId,
+    stepId: step.id,
+    stepKey: step.key,
+    cycle: state.cycle,
+    actorId: input.actorId,
+    outcome: input.outcome,
+    signatureEventId: input.signatureEventId ?? null,
+    hasText: input.hasText ?? false,
+    decidedAt: deps.now,
+  });
+  run.effects.push({ type: 'step_decided', stepId: step.id, decisionId });
+  await advanceAfterDecision(run, step.stageIndex, 'user');
+  return { state, effects: run.effects };
+}

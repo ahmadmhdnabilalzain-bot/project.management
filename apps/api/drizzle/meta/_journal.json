@@ -57,6 +57,13 @@
       "when": 1796677285519,
       "tag": "0007_idempotency_key",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796679589505,
+      "tag": "0008_workflow_engine",
+      "breakpoints": true
     }
   ]
 }

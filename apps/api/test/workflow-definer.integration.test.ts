@@ -1,0 +1,284 @@
+import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { definition, serial, step } from '../src/modules/platform/workflow/domain/fixtures.js';
+import {
+  actor,
+  createHarness,
+  type Harness,
+  IDS,
+  joinContract,
+  publishTemplate,
+  scopeFor,
+  seedWorld,
+} from './support/workflow-harness.js';
+import { startWorkflowPostgres, type WorkflowPostgres } from './support/workflow-postgres.js';
+
+/**
+ * The two work-item SECURITY DEFINER functions (leader ruling R10) and what the runtime role
+ * cannot do directly: each property has a test that fails if the function or the grant changes.
+ */
+let postgres: WorkflowPostgres;
+let harness: Harness;
+
+const TEMPLATE = 'wf.security';
+const OPEN = 'workflow_work_item_open';
+const CLOSE = 'workflow_work_item_close';
+const DENIED = /permission denied/;
+
+beforeAll(async () => {
+  postgres = await startWorkflowPostgres();
+  await seedWorld(postgres);
+  harness = createHarness(postgres);
+  await publishTemplate(harness, TEMPLATE, definition(serial(step('review'))));
+  harness.candidates.set('review', [actor.reviewer]);
+});
+
+afterAll(async () => {
+  await postgres.stop();
+});
+
+const admin = async <T extends object = Record<string, unknown>>(
+  query: string,
+  params: unknown[] = [],
+): Promise<T[]> => (await postgres.adminPool.query<T>(query, params)).rows;
+
+const openItem = (
+  recordClass: string,
+  contractId: string | null,
+  stepId: string = randomUUID(),
+  owner: { org: string; user: string } = { org: IDS.orgConsultant, user: IDS.userReviewer },
+) =>
+  sql`select ${sql.identifier(OPEN)}(${recordClass}, ${randomUUID()}::uuid, ${stepId}::uuid, 'review', 'submittal', ${randomUUID()}::uuid, ${contractId}::uuid, ${owner.org}::uuid, ${owner.user}::uuid, null)`;
+
+describe('the work-item functions', () => {
+  it('are owned by the dedicated NOLOGIN role, pin their search_path, and run as the definer', async () => {
+    const rows = await admin<{
+      proname: string;
+      owner: string;
+      secdef: boolean;
+      config: string[] | null;
+      args: string[] | null;
+    }>(
+      `select p.proname, pg_get_userbyid(p.proowner) as owner, p.prosecdef as secdef, p.proconfig as config, p.proargnames as args
+         from pg_proc p where p.proname in ($1, $2) order by p.proname`,
+      [OPEN, CLOSE],
+    );
+    expect(rows.map((row) => row.proname)).toEqual([CLOSE, OPEN]);
+    for (const row of rows) {
+      expect(row.owner).toBe('pm_workflow_definer');
+      expect(row.secdef).toBe(true);
+      expect(row.config).toEqual(['search_path=pg_catalog, pg_temp']);
+      // No tenant or project argument: both come from the transaction (R10).
+      expect((row.args ?? []).some((name) => /tenant|project/i.test(name))).toBe(false);
+    }
+    const role = await admin<{ rolcanlogin: boolean; rolsuper: boolean; rolbypassrls: boolean }>(
+      `select rolcanlogin, rolsuper, rolbypassrls from pg_roles where rolname = 'pm_workflow_definer'`,
+    );
+    expect(role).toEqual([{ rolcanlogin: false, rolsuper: false, rolbypassrls: false }]);
+  });
+
+  it('are executable by pm_app only', async () => {
+    const rows = await admin<{
+      proname: string;
+      app: boolean;
+      pub: boolean;
+      timer: boolean;
+      relay: boolean;
+    }>(
+      `select proname,
+              has_function_privilege('pm_app', oid, 'execute') as app,
+              has_function_privilege('public', oid, 'execute') as pub,
+              has_function_privilege('pm_timer', oid, 'execute') as timer,
+              has_function_privilege('pm_relay', oid, 'execute') as relay
+         from pg_proc where proname in ($1, $2)`,
+      [OPEN, CLOSE],
+    );
+    for (const row of rows) {
+      expect(row).toMatchObject({ app: true, pub: false, timer: false, relay: false });
+    }
+  });
+
+  it('refuse to run when the transaction has no project bound', async () => {
+    await expect(
+      harness.database.withTenant(IDS.tenantA, (tx) => tx.execute(openItem('wsh', null))),
+    ).rejects.toHaveProperty(
+      'cause.message',
+      expect.stringMatching(/needs a bound tenant and project/),
+    );
+    await expect(
+      harness.database.withTenant(IDS.tenantA, (tx) =>
+        tx.execute(sql`select ${sql.identifier(CLOSE)}(${randomUUID()}::uuid, 'closed')`),
+      ),
+    ).rejects.toHaveProperty(
+      'cause.message',
+      expect.stringMatching(/needs a bound tenant and project/),
+    );
+  });
+
+  it('refuse a contract id on a non-CON item, and a CON item without one', async () => {
+    const who = scopeFor(actor.author);
+    await expect(
+      harness.database.withScope(who, (tx) => tx.execute(openItem('wsh', IDS.contract))),
+    ).rejects.toHaveProperty('cause.message', expect.stringMatching(/belongs to CON items/));
+    await expect(
+      harness.database.withScope(who, (tx) => tx.execute(openItem('con', null))),
+    ).rejects.toHaveProperty('cause.message', expect.stringMatching(/belongs to CON items/));
+    await expect(
+      harness.database.withScope(who, (tx) => tx.execute(openItem('xyz', null))),
+    ).rejects.toHaveProperty('cause.message', expect.stringMatching(/unknown instance class/));
+  });
+
+  it('refuse a CON item for a caller who is not a party to the contract, and accept a party', async () => {
+    await expect(
+      harness.database.withScope(scopeFor(actor.client), (tx) =>
+        tx.execute(openItem('con', IDS.contract)),
+      ),
+    ).rejects.toHaveProperty('cause.message', expect.stringMatching(/not a party to the contract/));
+    await joinContract(postgres, IDS.participantContractor);
+    try {
+      await harness.database.withScope(scopeFor(actor.author), (tx) =>
+        tx.execute(openItem('con', IDS.contract)),
+      );
+    } finally {
+      await admin(`delete from con_work_item where contract_id = $1`, [IDS.contract]);
+      await admin(`delete from contract_party where participant_id = $1`, [
+        IDS.participantContractor,
+      ]);
+    }
+  });
+
+  it('only ever write into the transaction tenant and project, whatever the caller passes', async () => {
+    const stepId = randomUUID();
+    await harness.database.withScope(scopeFor(actor.author, IDS.projectA2), (tx) =>
+      tx.execute(openItem('wsh', null, stepId)),
+    );
+    const rows = await admin<{ tenant_id: string; project_id: string }>(
+      `select tenant_id, project_id from work_item where step_id = $1`,
+      [stepId],
+    );
+    expect(rows).toEqual([{ tenant_id: IDS.tenantA, project_id: IDS.projectA2 }]);
+
+    // A caller bound to project A1 cannot close an item of project A2, even knowing its step id.
+    const closedFromElsewhere = await harness.database.withScope(
+      scopeFor(actor.author, IDS.projectA1),
+      (tx) =>
+        tx.execute<{ closed: number }>(
+          sql`select ${sql.identifier(CLOSE)}(${stepId}::uuid, 'closed') as closed`,
+        ),
+    );
+    expect(Number(closedFromElsewhere.rows[0]?.closed)).toBe(0);
+    const closedFromHere = await harness.database.withScope(
+      scopeFor(actor.author, IDS.projectA2),
+      (tx) =>
+        tx.execute<{ closed: number }>(
+          sql`select ${sql.identifier(CLOSE)}(${stepId}::uuid, 'closed') as closed`,
+        ),
+    );
+    expect(Number(closedFromHere.rows[0]?.closed)).toBe(1);
+  });
+
+  it('close only to closed or cancelled, and a CON item only for a contract party', async () => {
+    await expect(
+      harness.database.withScope(scopeFor(actor.author), (tx) =>
+        tx.execute(sql`select ${sql.identifier(CLOSE)}(${randomUUID()}::uuid, 'open')`),
+      ),
+    ).rejects.toHaveProperty(
+      'cause.message',
+      expect.stringMatching(/closes as closed or cancelled/),
+    );
+
+    const stepId = randomUUID();
+    await joinContract(postgres, IDS.participantContractor);
+    await harness.database.withScope(scopeFor(actor.author), (tx) =>
+      tx.execute(openItem('con', IDS.contract, stepId)),
+    );
+    await admin(`delete from contract_party where participant_id = $1`, [
+      IDS.participantContractor,
+    ]);
+    try {
+      const closed = await harness.database.withScope(scopeFor(actor.client), (tx) =>
+        tx.execute<{ closed: number }>(
+          sql`select ${sql.identifier(CLOSE)}(${stepId}::uuid, 'closed') as closed`,
+        ),
+      );
+      expect(Number(closed.rows[0]?.closed)).toBe(0);
+    } finally {
+      await admin(`delete from con_work_item where step_id = $1`, [stepId]);
+    }
+  });
+});
+
+describe('what the runtime role cannot do directly', () => {
+  const asApp =
+    (who = actor.author) =>
+    (query: ReturnType<typeof sql>) =>
+      harness.database.withScope(scopeFor(who), (tx) => tx.execute(query));
+
+  it('cannot insert, update or delete a work item, so a private item is writable only through the functions', async () => {
+    const run = asApp();
+    await expect(
+      run(
+        sql`insert into work_item (tenant_id, project_id, owner_org_id, owner_user_id, instance_class, instance_id, step_id, step_key, record_type, record_id) values (${IDS.tenantA}, ${IDS.projectA1}, ${IDS.orgConsultant}, ${IDS.userReviewer}, 'wsh', ${randomUUID()}, ${randomUUID()}, 'review', 'submittal', ${randomUUID()})`,
+      ),
+    ).rejects.toHaveProperty('cause.message', expect.stringMatching(DENIED));
+    await expect(run(sql`update work_item set status = 'closed'`)).rejects.toHaveProperty(
+      'cause.message',
+      expect.stringMatching(DENIED),
+    );
+    await expect(run(sql`delete from work_item`)).rejects.toHaveProperty(
+      'cause.message',
+      expect.stringMatching(DENIED),
+    );
+    await expect(
+      run(sql`insert into con_work_item (tenant_id) values (${IDS.tenantA})`),
+    ).rejects.toHaveProperty('cause.message', expect.stringMatching(DENIED));
+  });
+
+  it('cannot write the membership tables the class policies read', async () => {
+    const run = asApp();
+    await expect(
+      run(
+        sql`insert into record_party_grant (tenant_id, project_id, record_type, record_id, party_org_id) values (${IDS.tenantA}, ${IDS.projectA1}, 'submittal', ${randomUUID()}, ${IDS.orgClient})`,
+      ),
+    ).rejects.toHaveProperty('cause.message', expect.stringMatching(DENIED));
+    await expect(
+      run(
+        sql`insert into contract_party (tenant_id, project_id, contract_id, participant_id) values (${IDS.tenantA}, ${IDS.projectA1}, ${IDS.contract}, ${IDS.participantClient})`,
+      ),
+    ).rejects.toHaveProperty('cause.message', expect.stringMatching(DENIED));
+  });
+
+  it('cannot delete an instance, step, timer or template, nor rewrite an identity or scope column', async () => {
+    const run = asApp();
+    for (const table of [
+      'workflow_instance',
+      'grt_workflow_instance',
+      'con_workflow_instance',
+      'workflow_step',
+      'grt_workflow_step',
+      'con_workflow_step',
+      'workflow_decision',
+      'workflow_timer',
+      'workflow_template_version',
+    ]) {
+      await expect(run(sql`delete from ${sql.identifier(table)}`), table).rejects.toHaveProperty(
+        'cause.message',
+        expect.stringMatching(DENIED),
+      );
+    }
+    await expect(
+      run(sql`update workflow_instance set tenant_id = tenant_id`),
+    ).rejects.toHaveProperty('cause.message', expect.stringMatching(DENIED));
+    await expect(
+      run(sql`update workflow_instance set record_id = record_id`),
+    ).rejects.toHaveProperty('cause.message', expect.stringMatching(DENIED));
+    await expect(
+      run(sql`update workflow_step set instance_id = instance_id`),
+    ).rejects.toHaveProperty('cause.message', expect.stringMatching(DENIED));
+    await expect(run(sql`update workflow_timer set fire_at = fire_at`)).rejects.toHaveProperty(
+      'cause.message',
+      expect.stringMatching(DENIED),
+    );
+  });
+});

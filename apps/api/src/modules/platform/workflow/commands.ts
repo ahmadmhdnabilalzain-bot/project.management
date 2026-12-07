@@ -1,0 +1,80 @@
+import type { WorkflowDecisionOutcome } from '@pm/contracts';
+import type { Clock } from '../../../platform/events/clock.js';
+import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
+import type { Outbox } from '../../../platform/events/outbox.js';
+import type {
+  BusinessCalendar,
+  CommercialInput,
+  ExtraConstraint,
+  Scalar,
+  WorkflowState,
+} from './domain/index.js';
+import type { InstanceRepository, LoadedInstance } from './persistence/instance-repository.js';
+import type { TemplateRepository } from './persistence/template-repository.js';
+import type { WorkItemGateway } from './persistence/work-item-gateway.js';
+import type { ActorContext, AssigneeResolver, ModuleRegistry, RecordRef } from './ports.js';
+
+/** The commands the engine service accepts and the snapshot it returns (slice 1: no HTTP routes yet). */
+
+export interface SubmitCommand {
+  readonly actor: ActorContext;
+  readonly record: RecordRef;
+  readonly templateKey: string;
+  /** Defaults to the latest published version of the template. */
+  readonly templateVersion?: number | undefined;
+  readonly factsPublic: Readonly<Record<string, Scalar>>;
+  /** Amounts and thresholds. Accepted only for a record of class CON (R7). */
+  readonly commercial?: CommercialInput | undefined;
+  readonly extraConstraints?: readonly ExtraConstraint[] | undefined;
+  readonly deemedProvision?: boolean | undefined;
+}
+
+export interface ResubmitCommand {
+  readonly actor: ActorContext;
+  readonly instanceId: string;
+  /** The instance `row_version` the caller last saw (If-Match). */
+  readonly expectedRowVersion?: number | undefined;
+  /** Defaults to the version the instance already runs on. */
+  readonly templateVersion?: number | undefined;
+  readonly factsPublic: Readonly<Record<string, Scalar>>;
+  readonly commercial?: CommercialInput | undefined;
+  readonly extraConstraints?: readonly ExtraConstraint[] | undefined;
+  readonly deemedProvision?: boolean | undefined;
+}
+
+export interface DecideCommand {
+  readonly actor: ActorContext;
+  readonly instanceId: string;
+  readonly stepId: string;
+  readonly outcome: WorkflowDecisionOutcome;
+  readonly signatureEventId?: string | null | undefined;
+  /** The step `row_version` the caller last saw (If-Match). */
+  readonly expectedStepRowVersion?: number | undefined;
+  readonly hasText?: boolean | undefined;
+}
+
+export interface InstanceCommand {
+  readonly actor: ActorContext;
+  readonly instanceId: string;
+  readonly expectedRowVersion?: number | undefined;
+}
+
+export interface WorkflowSnapshot {
+  readonly recordClass: LoadedInstance['key']['recordClass'];
+  readonly state: WorkflowState;
+}
+
+export type TimerOutcome = 'fired' | 'not_due' | 'not_pending' | 'no_access' | 'busy';
+
+export interface WorkflowEngineOptions {
+  readonly instances: InstanceRepository;
+  readonly templates: TemplateRepository;
+  readonly workItems: WorkItemGateway;
+  readonly modules: ModuleRegistry;
+  readonly resolver: AssigneeResolver;
+  readonly calendar: BusinessCalendar;
+  readonly outbox: Outbox;
+  readonly audit: AuditWriter;
+  readonly clock?: Clock;
+  readonly newId?: () => string;
+}

@@ -58,3 +58,67 @@ export async function withTenant<T>(
     return runWithTenantContext(validTenantId, () => fn(transaction));
   });
 }
+
+/**
+ * The party scope a project-scoped transaction runs under (ADR-0005 Amendments 2 and 4): the
+ * tenant, the project, the organisation the caller acts for (GRT, PRV) and the caller's
+ * participant on the project (CON). All four come from the verified session on the server,
+ * never from request input.
+ */
+export interface PartyScope {
+  readonly tenantId: string;
+  readonly projectId: string;
+  readonly partyOrgId: string;
+  readonly participantId: string;
+}
+
+const partyScopeSchema = z.strictObject({
+  tenantId: z.uuid(),
+  projectId: z.uuid(),
+  partyOrgId: z.uuid(),
+  participantId: z.uuid(),
+});
+
+/** A scope with a missing or malformed id is a programming error: ids come from the server session. */
+export class InvalidPartyScopeError extends Error {
+  constructor(options?: { readonly cause?: unknown }) {
+    super(
+      'withScope requires UUIDs for the tenant, project, organisation and participant.',
+      options,
+    );
+    this.name = 'InvalidPartyScopeError';
+  }
+}
+
+/**
+ * Runs `fn` in a transaction bound to a tenant (as `withTenant`) and also to a project, an
+ * acting organisation and a participant, so the WSH, GRT, PRV and CON policies of the
+ * project-scoped tables can decide. Each setting is transaction-local (`set_config(..., true)`),
+ * so a pooled connection never carries one caller's scope into the next request. An unbound
+ * setting reads as NULL and matches no row.
+ */
+export function withScope<T>(
+  database: AppDatabase,
+  scope: PartyScope,
+  fn: (transaction: TenantTransaction) => Promise<T>,
+  options: WithTenantOptions,
+): Promise<T> {
+  const parsed = partyScopeSchema.safeParse(scope);
+  if (!parsed.success) {
+    throw new InvalidPartyScopeError({ cause: parsed.error });
+  }
+  const { tenantId, projectId, partyOrgId, participantId } = parsed.data;
+  return withTenant(
+    database,
+    tenantId,
+    async (transaction) => {
+      await transaction.execute(sql`select set_config('app.project_id', ${projectId}, true)`);
+      await transaction.execute(sql`select set_config('app.party_org_id', ${partyOrgId}, true)`);
+      await transaction.execute(
+        sql`select set_config('app.participant_id', ${participantId}, true)`,
+      );
+      return fn(transaction);
+    },
+    options,
+  );
+}

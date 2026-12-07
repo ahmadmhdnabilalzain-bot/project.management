@@ -84,6 +84,17 @@ function isCanonicalTenantPredicate(expression: string, column: string): boolean
   return expression.trim() === canonical;
 }
 
+/**
+ * The project-scoped predicate of the WSH class (ADR-0005 Amendment 2): the canonical tenant
+ * predicate AND the same shape on `app.project_id`, exactly as PostgreSQL renders it. Like the
+ * tenant predicate it is matched as a whole, so an OR or any extra term is rejected.
+ */
+function isCanonicalTenantProjectPredicate(expression: string, column: string): boolean {
+  const tenant = `(${column} = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)`;
+  const project = `(project_id = (NULLIF(current_setting('app.project_id'::text, true), ''::text))::uuid)`;
+  return expression.trim() === `(${tenant} AND ${project})`;
+}
+
 /** True only when the live policy's roles (as a set) and command equal the reviewed entry exactly. */
 function matchesAllowance(policy: PolicyRow, allowance: RlsPolicyAllowance): boolean {
   const live = [...policy.roles].sort();
@@ -207,11 +218,15 @@ export async function findRlsViolations(
       ['WITH CHECK', policy.with_check],
     ] as const) {
       const column = tenantColumns[policy.qualified_name] ?? DEFAULT_TENANT_COLUMN;
-      if (expression !== null && !isCanonicalTenantPredicate(expression, column)) {
+      if (
+        expression !== null &&
+        !isCanonicalTenantPredicate(expression, column) &&
+        !isCanonicalTenantProjectPredicate(expression, column)
+      ) {
         violations.push({
           table: policy.qualified_name,
           rule: 'policy-not-tenant-scoped',
-          detail: `policy "${policy.policyname}" ${clause} is not exactly ${column} = nullif(current_setting('app.tenant_id', true), '')::uuid`,
+          detail: `policy "${policy.policyname}" ${clause} is not exactly ${column} = nullif(current_setting('app.tenant_id', true), '')::uuid (optionally AND project_id = nullif(current_setting('app.project_id', true), '')::uuid)`,
         });
       }
     }

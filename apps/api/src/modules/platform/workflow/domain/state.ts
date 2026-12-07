@@ -1,0 +1,152 @@
+import type {
+  WorkflowCloseOutcome,
+  WorkflowInstanceStatus,
+  WorkflowStepOutcome,
+  WorkflowStepStatus,
+  WorkflowTimerKind,
+} from '@pm/contracts';
+import type { BusinessCalendar } from './calendar.js';
+import type { Scalar } from './conditions.js';
+import type { StepDefinition } from './definition.js';
+
+/** A person who may act on a step: the user and the organisation they act for. */
+export interface Candidate {
+  readonly userId: string;
+  readonly organisationId: string;
+}
+
+export interface StepState {
+  readonly id: string;
+  readonly key: string;
+  readonly stageIndex: number;
+  readonly cycle: number;
+  readonly status: WorkflowStepStatus;
+  readonly candidates: readonly Candidate[];
+  readonly openedAt: Date | null;
+  readonly dueAt: Date | null;
+  readonly outcome: WorkflowStepOutcome | null;
+  /** The deciding user, or null when the system decided (`deemed_accepted`). */
+  readonly decidedBy: string | null;
+  readonly decidedAt: Date | null;
+  /** Reminders that have fired. */
+  readonly remindersFired: number;
+  /** 0 until the step is overdue, 1 at the breach, 2 and up for each escalation level after it. */
+  readonly breachLevel: number;
+  readonly rowVersion: number;
+}
+
+export interface DecisionState {
+  readonly id: string;
+  readonly stepId: string;
+  readonly stepKey: string;
+  readonly cycle: number;
+  readonly actorId: string | null;
+  readonly outcome: WorkflowStepOutcome;
+  readonly signatureEventId: string | null;
+  readonly hasText: boolean;
+  readonly decidedAt: Date;
+}
+
+export interface TimerState {
+  readonly id: string;
+  readonly stepId: string;
+  readonly kind: WorkflowTimerKind;
+  /** 0 for reminders and the breach, the escalation level (1 and up) otherwise. */
+  readonly level: number;
+  readonly fireAt: Date;
+  readonly status: 'pending' | 'fired' | 'cancelled';
+}
+
+/** Whether a step applies to this cycle: decided once from the facts at start, or when its stage becomes next. */
+export type PlanEntry = 'applicable' | 'skipped' | 'dynamic';
+
+/** A maker-checker rule a module adds at start. It can only tighten the template (ADR-0014 D2). */
+export interface ExtraConstraint {
+  readonly stepKey: string;
+  readonly actorNot: readonly string[];
+}
+
+export interface WorkflowState {
+  readonly id: string;
+  readonly tenantId: string;
+  readonly projectId: string;
+  readonly recordType: string;
+  readonly recordId: string;
+  readonly templateKey: string;
+  /** The template version this cycle runs on. A resubmission may move to a newer one (ADR-0014 D3). */
+  readonly templateVersion: number;
+  readonly cycle: number;
+  readonly status: WorkflowInstanceStatus;
+  readonly closeOutcome: WorkflowCloseOutcome | null;
+  readonly decisiveOutcome: Exclude<
+    WorkflowStepOutcome,
+    'for_information' | 'revise_and_resubmit' | 'rejected'
+  > | null;
+  readonly closedBy: 'user' | 'system' | null;
+  readonly submitterId: string;
+  readonly submitterOrganisationId: string;
+  readonly factsPublic: Readonly<Record<string, Scalar>>;
+  readonly plan: Readonly<Record<string, PlanEntry>>;
+  readonly extraConstraints: readonly ExtraConstraint[];
+  /** True when the module passed a contract clause that provides deemed approval. */
+  readonly deemedProvision: boolean;
+  /** Steps of the current cycle. Earlier cycles stay in the database and are never edited. */
+  readonly steps: readonly StepState[];
+  /** Every decision of every cycle, oldest first. Append-only. */
+  readonly decisions: readonly DecisionState[];
+  /** Timers of the current cycle. */
+  readonly timers: readonly TimerState[];
+  readonly rowVersion: number;
+}
+
+/** What a transition tells the outside world. The service turns these into events, audit entries, hooks and work items. */
+export type WorkflowEffect =
+  | { readonly type: 'step_opened'; readonly stepId: string }
+  | { readonly type: 'step_unassignable'; readonly stepId: string }
+  | { readonly type: 'step_skipped'; readonly stepId: string }
+  | { readonly type: 'step_cancelled'; readonly stepId: string }
+  | { readonly type: 'step_decided'; readonly stepId: string; readonly decisionId: string }
+  | { readonly type: 'reminder_due'; readonly stepId: string }
+  | { readonly type: 'sla_breached'; readonly stepId: string; readonly level: number }
+  | { readonly type: 'returned'; readonly outcome: 'revise_and_resubmit' | 'rejected' }
+  | { readonly type: 'closed' };
+
+export interface Transition {
+  readonly state: WorkflowState;
+  readonly effects: readonly WorkflowEffect[];
+}
+
+export interface AssigneeContext {
+  readonly instanceId: string;
+  readonly projectId: string;
+  readonly cycle: number;
+  readonly factsPublic: Readonly<Record<string, Scalar>>;
+}
+
+/** What the pure core needs from the outside. Everything here is injected so a test is deterministic. */
+export interface EngineDeps {
+  readonly now: Date;
+  readonly calendar: BusinessCalendar;
+  newId(): string;
+  /** Who may act on a step. Resolved when the step opens (ADR-0014 D2). */
+  resolveCandidates(step: StepDefinition, context: AssigneeContext): Promise<readonly Candidate[]>;
+}
+
+/** The module's commercial input at start or resubmit: amounts and its own limits. Used to plan, never stored by the core. */
+export interface CommercialInput {
+  readonly facts: Readonly<Record<string, Scalar>>;
+  readonly thresholds: Readonly<Record<string, Scalar>>;
+}
+
+/** Deep-mutable working copy, so a transition edits freely and returns a readonly result. */
+export type Mutable<T> = T extends Date
+  ? T
+  : T extends readonly (infer U)[]
+    ? Mutable<U>[]
+    : T extends object
+      ? { -readonly [K in keyof T]: Mutable<T[K]> }
+      : T;
+
+export function draft(state: WorkflowState): Mutable<WorkflowState> {
+  return structuredClone(state) as Mutable<WorkflowState>;
+}

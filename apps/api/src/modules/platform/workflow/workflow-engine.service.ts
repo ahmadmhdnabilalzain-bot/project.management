@@ -1,0 +1,331 @@
+import { randomUUID } from 'node:crypto';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { type Clock, systemClock } from '../../../platform/events/clock.js';
+import {
+  decideStep,
+  type EngineDeps,
+  fireTimer as fireTimerTransition,
+  recallWorkflow,
+  resubmitWorkflow,
+  startWorkflow,
+  type Transition,
+  type WorkflowDefinition,
+  withdrawReturned,
+} from './domain/index.js';
+import { WORKFLOW_RULES, WorkflowRuleError, WorkflowUsageError } from './domain/errors.js';
+import type {
+  DecideCommand,
+  InstanceCommand,
+  ResubmitCommand,
+  SubmitCommand,
+  TimerOutcome,
+  WorkflowEngineOptions,
+  WorkflowSnapshot,
+} from './commands.js';
+import { EffectApplier } from './effects.js';
+import { TransitionFinisher } from './transition-finisher.js';
+import {
+  InstanceBusyError,
+  type InstanceRef,
+  type LoadedInstance,
+} from './persistence/instance-repository.js';
+import { assertClassKey } from './persistence/tables.js';
+import { boundSetting, readTimer, timerScope, userActor } from './service-support.js';
+
+export type {
+  DecideCommand,
+  InstanceCommand,
+  ResubmitCommand,
+  SubmitCommand,
+  TimerOutcome,
+  WorkflowEngineOptions,
+  WorkflowSnapshot,
+} from './commands.js';
+
+/**
+ * The approval and workflow engine's service layer (ADR-0014). It wraps the pure core in the
+ * transactional shell: load and lock, run the core, persist, hand out work items, emit events,
+ * run the module hook, record the audit entry.
+ *
+ * The caller opens the transaction with `withScope` (the verified session's tenant, project,
+ * organisation and participant), so every statement runs under the class policies of the
+ * instance's table family. This service never opens, commits or retries a transaction.
+ *
+ * Lock order, the same on every path (ADR-0014 D8), so decide, recall, resubmit and the timer
+ * tick cannot deadlock: 1 the record (`module.lockRecord`), 2 the instance row, 3 its timers,
+ * 4 work items (inside the definer functions), 5 outbox rows, 6 the audit chain, last. The tick
+ * takes the instance with NOWAIT and skips a busy one; the next sweep retries.
+ *
+ * Authorisation (403) and the idempotency key belong to the route layer of slice 2. The service
+ * checks what the data decides: the actor is a candidate of the step, maker-checker, signature,
+ * the allowed outcomes, the row versions.
+ */
+export class WorkflowEngineService {
+  private readonly finisher: TransitionFinisher;
+  private readonly clock: Clock;
+  private readonly newId: () => string;
+
+  constructor(private readonly options: WorkflowEngineOptions) {
+    this.finisher = new TransitionFinisher(
+      new EffectApplier(options.outbox, options.workItems),
+      options.audit,
+    );
+    this.clock = options.clock ?? systemClock;
+    this.newId = options.newId ?? randomUUID;
+  }
+
+  async submit(tx: TenantTransaction, command: SubmitCommand): Promise<WorkflowSnapshot> {
+    const module = this.options.modules.forRecordType(command.record.type);
+    await module.lockRecord(tx, command.record);
+    await module.assertCanRead(tx, command.record, command.actor);
+    const key = await module.classify(tx, command.record);
+    assertClassKey(key);
+    if (command.commercial !== undefined && key.recordClass !== 'con') {
+      throw new WorkflowUsageError(
+        'A commercial block is accepted only for a record of class CON (R7): amounts never sit on a WSH or GRT instance.',
+      );
+    }
+    if (
+      (await this.options.instances.findByRecord(tx, command.record.type, command.record.id)) !==
+      null
+    ) {
+      throw new WorkflowRuleError(
+        WORKFLOW_RULES.instanceAlreadyOpen,
+        'The record already has a workflow instance; resubmit it instead.',
+      );
+    }
+    const template = await this.options.templates.load(
+      tx,
+      command.templateKey,
+      command.templateVersion,
+    );
+    const now = this.clock.now();
+    const deps = this.deps(tx, now);
+    const tenantId = await boundSetting(tx, 'app.tenant_id');
+    const projectId = await boundSetting(tx, 'app.project_id');
+    const transition = await startWorkflow(
+      {
+        id: this.newId(),
+        tenantId,
+        projectId,
+        recordType: command.record.type,
+        recordId: command.record.id,
+        templateKey: template.templateKey,
+        templateVersion: template.version,
+        submitterId: command.actor.userId,
+        submitterOrganisationId: command.actor.organisationId,
+        factsPublic: command.factsPublic,
+        commercial: command.commercial,
+        extraConstraints: command.extraConstraints,
+        deemedProvision: command.deemedProvision,
+      },
+      template.definition,
+      deps,
+    );
+    await this.options.instances.create(tx, key, transition.state, timerScope(command.actor));
+    await this.finisher.finish(tx, {
+      module,
+      key,
+      before: null,
+      transition,
+      actor: userActor(command.actor),
+      action: 'workflow.submit',
+    });
+    return { recordClass: key.recordClass, state: transition.state };
+  }
+
+  async decide(tx: TenantTransaction, command: DecideCommand): Promise<WorkflowSnapshot> {
+    return this.mutate(tx, command, 'workflow.decide', (loaded, definition, deps) =>
+      decideStep(
+        loaded.state,
+        definition,
+        {
+          stepId: command.stepId,
+          actorId: command.actor.userId,
+          outcome: command.outcome,
+          signatureEventId: command.signatureEventId,
+          expectedStepRowVersion: command.expectedStepRowVersion,
+          hasText: command.hasText,
+        },
+        deps,
+      ),
+    );
+  }
+
+  async recall(tx: TenantTransaction, command: InstanceCommand): Promise<WorkflowSnapshot> {
+    return this.mutate(tx, command, 'workflow.recall', (loaded, definition, deps) =>
+      Promise.resolve(recallWorkflow(loaded.state, definition, command.actor.userId, deps)),
+    );
+  }
+
+  async withdraw(tx: TenantTransaction, command: InstanceCommand): Promise<WorkflowSnapshot> {
+    return this.mutate(tx, command, 'workflow.withdraw', (loaded, definition, deps) =>
+      Promise.resolve(withdrawReturned(loaded.state, definition, command.actor.userId, deps)),
+    );
+  }
+
+  async resubmit(tx: TenantTransaction, command: ResubmitCommand): Promise<WorkflowSnapshot> {
+    // A newer template version is allowed on resubmission (ADR-0014 D3); the loaded one is the default.
+    return this.mutate(
+      tx,
+      command,
+      'workflow.resubmit',
+      (loaded, definition, deps) =>
+        resubmitWorkflow(
+          loaded.state,
+          definition,
+          {
+            templateVersion: command.templateVersion ?? loaded.state.templateVersion,
+            submitterId: command.actor.userId,
+            submitterOrganisationId: command.actor.organisationId,
+            factsPublic: command.factsPublic,
+            commercial: command.commercial,
+            extraConstraints: command.extraConstraints,
+            deemedProvision: command.deemedProvision,
+          },
+          deps,
+        ),
+      command.templateVersion,
+    );
+  }
+
+  /**
+   * Fires one due timer as the scope it was created under (`withScope` of the timer's own scope
+   * columns). Idempotent: a timer that already fired or was cancelled changes nothing. A timer
+   * whose scope has lost access to the instance fails closed (`no_access`) and is left alone.
+   */
+  async fireTimer(tx: TenantTransaction, timerId: string): Promise<TimerOutcome> {
+    const timer = await readTimer(tx, timerId);
+    if (timer === null) {
+      return 'no_access';
+    }
+    if (timer.status !== 'pending') {
+      return 'not_pending';
+    }
+    const now = this.clock.now();
+    if (timer.fireAt.getTime() > now.getTime()) {
+      return 'not_due';
+    }
+    const ref = await this.options.instances.findById(tx, timer.instanceId);
+    if (ref === null) {
+      return 'no_access';
+    }
+    const module = this.options.modules.forRecordType(ref.recordType);
+    await module.lockRecord(tx, { type: ref.recordType, id: ref.recordId });
+    let loaded: LoadedInstance;
+    try {
+      loaded = await this.options.instances.loadForUpdate(tx, ref, { wait: false });
+    } catch (error) {
+      if (error instanceof InstanceBusyError) {
+        return 'busy';
+      }
+      throw error;
+    }
+    const template = await this.options.templates.load(
+      tx,
+      loaded.state.templateKey,
+      loaded.state.templateVersion,
+    );
+    const transition = await fireTimerTransition(
+      loaded.state,
+      template.definition,
+      timerId,
+      this.deps(tx, now),
+    );
+    await this.options.instances.save(
+      tx,
+      loaded.key,
+      loaded.state,
+      transition.state,
+      timer.scope,
+      now,
+    );
+    await this.finisher.finish(tx, {
+      module,
+      key: loaded.key,
+      before: loaded.state,
+      transition,
+      actor: { type: 'system' },
+      action: 'workflow.timer_fired',
+    });
+    return 'fired';
+  }
+
+  /** The instance as the caller may see it (404 when hidden by RLS). */
+  async get(tx: TenantTransaction, instanceId: string): Promise<WorkflowSnapshot> {
+    const ref = await this.requireRef(tx, instanceId);
+    const loaded = await this.options.instances.load(tx, ref);
+    return { recordClass: loaded.key.recordClass, state: loaded.state };
+  }
+
+  private async mutate(
+    tx: TenantTransaction,
+    command: InstanceCommand,
+    action: string,
+    run: (
+      loaded: LoadedInstance,
+      definition: WorkflowDefinition,
+      deps: EngineDeps,
+    ) => Promise<Transition>,
+    templateVersion?: number,
+  ): Promise<WorkflowSnapshot> {
+    const ref = await this.requireRef(tx, command.instanceId);
+    const module = this.options.modules.forRecordType(ref.recordType);
+    await module.lockRecord(tx, { type: ref.recordType, id: ref.recordId });
+    await module.assertCanRead(tx, { type: ref.recordType, id: ref.recordId }, command.actor);
+    const loaded = await this.options.instances.loadForUpdate(tx, ref, { wait: true });
+    if (
+      command.expectedRowVersion !== undefined &&
+      command.expectedRowVersion !== loaded.state.rowVersion
+    ) {
+      throw new WorkflowRuleError(
+        WORKFLOW_RULES.staleVersion,
+        'The workflow changed since you read it.',
+        {
+          currentRowVersion: loaded.state.rowVersion,
+        },
+      );
+    }
+    const template = await this.options.templates.load(
+      tx,
+      loaded.state.templateKey,
+      templateVersion ?? loaded.state.templateVersion,
+    );
+    const now = this.clock.now();
+    const transition = await run(loaded, template.definition, this.deps(tx, now));
+    await this.options.instances.save(
+      tx,
+      loaded.key,
+      loaded.state,
+      transition.state,
+      timerScope(command.actor),
+      now,
+    );
+    await this.finisher.finish(tx, {
+      module,
+      key: loaded.key,
+      before: loaded.state,
+      transition,
+      actor: userActor(command.actor),
+      action,
+    });
+    return { recordClass: loaded.key.recordClass, state: transition.state };
+  }
+
+  private async requireRef(tx: TenantTransaction, instanceId: string): Promise<InstanceRef> {
+    const ref = await this.options.instances.findById(tx, instanceId);
+    if (ref === null) {
+      throw new WorkflowRuleError(WORKFLOW_RULES.notFound, 'The workflow instance was not found.');
+    }
+    return ref;
+  }
+
+  private deps(tx: TenantTransaction, now: Date): EngineDeps {
+    return {
+      now,
+      calendar: this.options.calendar,
+      newId: this.newId,
+      resolveCandidates: (step, context) => this.options.resolver.resolve(tx, step, context),
+    };
+  }
+}

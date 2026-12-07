@@ -1,0 +1,335 @@
+import {
+  WORKFLOW_CLOSE_OUTCOMES,
+  WORKFLOW_INSTANCE_STATUSES,
+  WORKFLOW_STEP_OUTCOMES,
+  WORKFLOW_STEP_STATUSES,
+} from '@pm/contracts';
+import { sql } from 'drizzle-orm';
+import {
+  type AnyPgColumn,
+  bigint,
+  boolean,
+  check,
+  foreignKey,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { inList, tenantIdColumn } from '../../../../../platform/database/schema/common.js';
+import { projects } from '../../../../../platform/database/schema/projects.js';
+import { conClassPolicy, grtClassPolicy, tenantProjectScope } from './scope.js';
+import { workflowTemplateVersion } from './template.js';
+
+/**
+ * Instance, step and decision tables, one family per record class (ADR-0014 D9, rule R9: one
+ * class per table). The record's class decides the family:
+ *
+ * - `workflow_*`      WSH, visible to the whole project (no policy beyond tenant and project);
+ * - `grt_workflow_*`  GRT, visible to organisations holding a grant on the record;
+ * - `con_workflow_*`  CON, visible to participants of the contract the record belongs to.
+ *
+ * Child rows repeat the class key of their instance (`record_type` and `record_id` for GRT,
+ * `contract_id` for CON) and reach the instance by a composite foreign key that includes it,
+ * so a child can never carry a different scope than its instance, and each class policy is a
+ * self-contained predicate on the row it protects.
+ *
+ * Money never sits in a WSH or GRT row (R7): the commercial facts column exists only on
+ * `con_workflow_instance`, and the engine keeps amounts nowhere else.
+ */
+
+const instanceColumns = () => ({
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: tenantIdColumn(),
+  projectId: uuid('project_id').notNull(),
+  recordType: text('record_type').notNull(),
+  recordId: uuid('record_id').notNull(),
+  templateKey: text('template_key').notNull(),
+  templateVersion: integer('template_version').notNull(),
+  cycle: integer('cycle').notNull().default(1),
+  status: text('status').notNull().default('open'),
+  closeOutcome: text('close_outcome'),
+  decisiveOutcome: text('decisive_outcome'),
+  closedBy: text('closed_by'),
+  submitterId: uuid('submitter_id').notNull(),
+  submitterOrganisationId: uuid('submitter_organisation_id').notNull(),
+  factsPublic: jsonb('facts_public')
+    .notNull()
+    .default(sql`'{}'::jsonb`),
+  plan: jsonb('plan')
+    .notNull()
+    .default(sql`'{}'::jsonb`),
+  extraConstraints: jsonb('extra_constraints')
+    .notNull()
+    .default(sql`'[]'::jsonb`),
+  deemedProvision: boolean('deemed_provision').notNull().default(false),
+  rowVersion: bigint('row_version', { mode: 'number' }).notNull().default(1),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** The column objects the table callback hands out: every key of the builder map, as a column. */
+type Columns<T> = { readonly [K in keyof T]: AnyPgColumn };
+type InstanceColumns = Columns<ReturnType<typeof instanceColumns>>;
+
+/** Constraints every instance table shares. `prefix` keeps constraint names unique and under 63 characters. */
+const instanceChecks = (prefix: string, table: InstanceColumns) => [
+  check(`${prefix}_status_valid`, inList(table.status, WORKFLOW_INSTANCE_STATUSES)),
+  check(
+    `${prefix}_close_outcome_valid`,
+    sql`${table.closeOutcome} is null or ${inList(table.closeOutcome, WORKFLOW_CLOSE_OUTCOMES)}`,
+  ),
+  check(
+    `${prefix}_closed_has_outcome`,
+    sql`(${table.status} = 'closed') = (${table.closeOutcome} is not null)`,
+  ),
+  check(
+    `${prefix}_closed_by_valid`,
+    sql`${table.closedBy} is null or ${table.closedBy} in ('user', 'system')`,
+  ),
+  check(`${prefix}_cycle_positive`, sql`${table.cycle} >= 1`),
+  check(`${prefix}_row_version_positive`, sql`${table.rowVersion} >= 1`),
+  foreignKey({
+    name: `${prefix}_project_fk`,
+    columns: [table.tenantId, table.projectId],
+    foreignColumns: [projects.tenantId, projects.id],
+  }).onDelete('restrict'),
+  foreignKey({
+    name: `${prefix}_template_fk`,
+    columns: [table.tenantId, table.templateKey, table.templateVersion],
+    foreignColumns: [
+      workflowTemplateVersion.tenantId,
+      workflowTemplateVersion.templateKey,
+      workflowTemplateVersion.version,
+    ],
+  }).onDelete('restrict'),
+  // One instance per record: a resubmission is a new cycle of the same instance, never a second instance.
+  unique(`${prefix}_record_uq`).on(table.tenantId, table.recordType, table.recordId),
+  index(`${prefix}_project_status_idx`).on(table.tenantId, table.projectId, table.status),
+];
+
+export const workflowInstance = pgTable('workflow_instance', instanceColumns(), (table) => [
+  unique('workflow_instance_scope_uq').on(table.tenantId, table.id),
+  ...instanceChecks('workflow_instance', table),
+  tenantProjectScope(table),
+]).enableRLS();
+
+export const grtWorkflowInstance = pgTable('grt_workflow_instance', instanceColumns(), (table) => [
+  unique('grt_workflow_instance_scope_uq').on(
+    table.tenantId,
+    table.id,
+    table.recordType,
+    table.recordId,
+  ),
+  ...instanceChecks('grt_workflow_instance', table),
+  tenantProjectScope(table),
+  grtClassPolicy(table),
+]).enableRLS();
+
+export const conWorkflowInstance = pgTable(
+  'con_workflow_instance',
+  {
+    ...instanceColumns(),
+    /** The contract the record belongs to; membership of it is the read right (CON). */
+    contractId: uuid('contract_id').notNull(),
+    /** Amounts and thresholds the module passed. The only place a price may sit (R7). */
+    factsCommercial: jsonb('facts_commercial')
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+  },
+  (table) => [
+    unique('con_workflow_instance_scope_uq').on(table.tenantId, table.id, table.contractId),
+    ...instanceChecks('con_workflow_instance', table),
+    tenantProjectScope(table),
+    conClassPolicy(table),
+  ],
+).enableRLS();
+
+const stepColumns = () => ({
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: tenantIdColumn(),
+  projectId: uuid('project_id').notNull(),
+  instanceId: uuid('instance_id').notNull(),
+  stepKey: text('step_key').notNull(),
+  stageIndex: integer('stage_index').notNull(),
+  cycle: integer('cycle').notNull(),
+  status: text('status').notNull().default('pending'),
+  /** Users who may act, with the organisation each acts for. Resolved when the step opens (D2). */
+  candidates: jsonb('candidates')
+    .notNull()
+    .default(sql`'[]'::jsonb`),
+  openedAt: timestamp('opened_at', { withTimezone: true }),
+  dueAt: timestamp('due_at', { withTimezone: true }),
+  outcome: text('outcome'),
+  decidedBy: uuid('decided_by'),
+  decidedAt: timestamp('decided_at', { withTimezone: true }),
+  remindersFired: integer('reminders_fired').notNull().default(0),
+  breachLevel: integer('breach_level').notNull().default(0),
+  rowVersion: bigint('row_version', { mode: 'number' }).notNull().default(1),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+type StepColumns = Columns<ReturnType<typeof stepColumns>>;
+
+const stepChecks = (prefix: string, table: StepColumns) => [
+  check(`${prefix}_status_valid`, inList(table.status, WORKFLOW_STEP_STATUSES)),
+  check(
+    `${prefix}_outcome_valid`,
+    sql`${table.outcome} is null or ${inList(table.outcome, WORKFLOW_STEP_OUTCOMES)}`,
+  ),
+  check(
+    `${prefix}_decided_has_outcome`,
+    sql`(${table.status} = 'decided') = (${table.outcome} is not null)`,
+  ),
+  check(`${prefix}_cycle_positive`, sql`${table.cycle} >= 1`),
+  check(
+    `${prefix}_counters_valid`,
+    sql`${table.remindersFired} >= 0 and ${table.breachLevel} >= 0`,
+  ),
+  check(`${prefix}_row_version_positive`, sql`${table.rowVersion} >= 1`),
+  // One row per step of a cycle: a resubmission opens new rows under a higher cycle number.
+  unique(`${prefix}_cycle_key_uq`).on(table.tenantId, table.instanceId, table.cycle, table.stepKey),
+  index(`${prefix}_instance_idx`).on(table.tenantId, table.instanceId, table.cycle),
+];
+
+export const workflowStep = pgTable('workflow_step', stepColumns(), (table) => [
+  unique('workflow_step_scope_uq').on(table.tenantId, table.id),
+  foreignKey({
+    name: 'workflow_step_instance_fk',
+    columns: [table.tenantId, table.instanceId],
+    foreignColumns: [workflowInstance.tenantId, workflowInstance.id],
+  }).onDelete('restrict'),
+  ...stepChecks('workflow_step', table),
+  tenantProjectScope(table),
+]).enableRLS();
+
+export const grtWorkflowStep = pgTable(
+  'grt_workflow_step',
+  {
+    ...stepColumns(),
+    recordType: text('record_type').notNull(),
+    recordId: uuid('record_id').notNull(),
+  },
+  (table) => [
+    unique('grt_workflow_step_scope_uq').on(table.tenantId, table.id),
+    foreignKey({
+      name: 'grt_workflow_step_instance_fk',
+      columns: [table.tenantId, table.instanceId, table.recordType, table.recordId],
+      foreignColumns: [
+        grtWorkflowInstance.tenantId,
+        grtWorkflowInstance.id,
+        grtWorkflowInstance.recordType,
+        grtWorkflowInstance.recordId,
+      ],
+    }).onDelete('restrict'),
+    ...stepChecks('grt_workflow_step', table),
+    tenantProjectScope(table),
+    grtClassPolicy(table),
+  ],
+).enableRLS();
+
+export const conWorkflowStep = pgTable(
+  'con_workflow_step',
+  { ...stepColumns(), contractId: uuid('contract_id').notNull() },
+  (table) => [
+    unique('con_workflow_step_scope_uq').on(table.tenantId, table.id),
+    foreignKey({
+      name: 'con_workflow_step_instance_fk',
+      columns: [table.tenantId, table.instanceId, table.contractId],
+      foreignColumns: [
+        conWorkflowInstance.tenantId,
+        conWorkflowInstance.id,
+        conWorkflowInstance.contractId,
+      ],
+    }).onDelete('restrict'),
+    ...stepChecks('con_workflow_step', table),
+    tenantProjectScope(table),
+    conClassPolicy(table),
+  ],
+).enableRLS();
+
+/**
+ * Decisions are append-only metadata (ADR-0014 D7): who, what outcome, when, whether text and a
+ * signature exist. The comment and form data of a decision are not stored here (slice 2). A
+ * trigger in the migration refuses UPDATE and DELETE for every role, and the application role
+ * holds INSERT and SELECT only.
+ */
+const decisionColumns = () => ({
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: tenantIdColumn(),
+  projectId: uuid('project_id').notNull(),
+  instanceId: uuid('instance_id').notNull(),
+  stepId: uuid('step_id').notNull(),
+  stepKey: text('step_key').notNull(),
+  cycle: integer('cycle').notNull(),
+  /** Null only for the system's `deemed_accepted`. */
+  actorId: uuid('actor_id'),
+  outcome: text('outcome').notNull(),
+  hasText: boolean('has_text').notNull().default(false),
+  signatureEventId: uuid('signature_event_id'),
+  decidedAt: timestamp('decided_at', { withTimezone: true }).notNull(),
+});
+
+type DecisionColumns = Columns<ReturnType<typeof decisionColumns>>;
+
+const decisionChecks = (prefix: string, table: DecisionColumns) => [
+  check(`${prefix}_outcome_valid`, inList(table.outcome, WORKFLOW_STEP_OUTCOMES)),
+  check(
+    `${prefix}_system_iff_deemed`,
+    sql`(${table.actorId} is null) = (${table.outcome} = 'deemed_accepted')`,
+  ),
+  check(`${prefix}_cycle_positive`, sql`${table.cycle} >= 1`),
+  // A step is decided once: the unique key is what makes a double decision impossible even by a race.
+  uniqueIndex(`${prefix}_step_uq`).on(table.tenantId, table.stepId),
+  index(`${prefix}_instance_idx`).on(table.tenantId, table.instanceId, table.decidedAt),
+];
+
+export const workflowDecision = pgTable('workflow_decision', decisionColumns(), (table) => [
+  foreignKey({
+    name: 'workflow_decision_step_fk',
+    columns: [table.tenantId, table.stepId],
+    foreignColumns: [workflowStep.tenantId, workflowStep.id],
+  }).onDelete('restrict'),
+  ...decisionChecks('workflow_decision', table),
+  tenantProjectScope(table),
+]).enableRLS();
+
+export const grtWorkflowDecision = pgTable(
+  'grt_workflow_decision',
+  {
+    ...decisionColumns(),
+    recordType: text('record_type').notNull(),
+    recordId: uuid('record_id').notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'grt_workflow_decision_step_fk',
+      columns: [table.tenantId, table.stepId],
+      foreignColumns: [grtWorkflowStep.tenantId, grtWorkflowStep.id],
+    }).onDelete('restrict'),
+    ...decisionChecks('grt_workflow_decision', table),
+    tenantProjectScope(table),
+    grtClassPolicy(table),
+  ],
+).enableRLS();
+
+export const conWorkflowDecision = pgTable(
+  'con_workflow_decision',
+  { ...decisionColumns(), contractId: uuid('contract_id').notNull() },
+  (table) => [
+    foreignKey({
+      name: 'con_workflow_decision_step_fk',
+      columns: [table.tenantId, table.stepId],
+      foreignColumns: [conWorkflowStep.tenantId, conWorkflowStep.id],
+    }).onDelete('restrict'),
+    ...decisionChecks('con_workflow_decision', table),
+    tenantProjectScope(table),
+    conClassPolicy(table),
+  ],
+).enableRLS();

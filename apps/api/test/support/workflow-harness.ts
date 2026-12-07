@@ -1,0 +1,256 @@
+import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
+import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
+import type { Database } from '../../src/platform/database/database.js';
+import type {
+  PartyScope,
+  TenantTransaction,
+} from '../../src/platform/database/tenant-transaction.js';
+import { Outbox } from '../../src/platform/events/outbox.js';
+import {
+  type ActorContext,
+  type BusinessCalendar,
+  type ClosedEvent,
+  InstanceRepository,
+  type ModuleRegistry,
+  type RecordClassification,
+  type RecordRef,
+  TemplateRepository,
+  type WorkflowDefinition,
+  type WorkflowState,
+  WorkflowEngineService,
+  type WorkflowModulePort,
+  WorkItemGateway,
+} from '../../src/modules/platform/workflow/index.js';
+import { everyDayCalendar } from '../../src/modules/platform/workflow/domain/testing.js';
+import type { WorkflowPostgres } from './workflow-postgres.js';
+
+/** Two tenants, two projects in tenant A, three organisations in tenant A: the minimum that shows every class boundary. */
+export const IDS = {
+  tenantA: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  tenantB: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  projectA1: 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1',
+  projectA2: 'a2a2a2a2-a2a2-4a2a-8a2a-a2a2a2a2a2a2',
+  projectB1: 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1',
+  /** The organisation that submits (a contractor). */
+  orgContractor: '11111111-1111-4111-8111-111111111111',
+  /** The reviewing organisation (the consultant). */
+  orgConsultant: '22222222-2222-4222-8222-222222222222',
+  /** A third organisation on the project with no grant and no contract membership. */
+  orgClient: '33333333-3333-4333-8333-333333333333',
+  userAuthor: '0a0a0a0a-0a0a-4a0a-8a0a-0a0a0a0a0a0a',
+  userReviewer: '0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b',
+  userReviewer2: '0c0c0c0c-0c0c-4c0c-8c0c-0c0c0c0c0c0c',
+  userClient: '0d0d0d0d-0d0d-4d0d-8d0d-0d0d0d0d0d0d',
+  participantContractor: 'c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0',
+  participantConsultant: 'c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1',
+  participantClient: 'c2c2c2c2-c2c2-4c2c-8c2c-c2c2c2c2c2c2',
+  contract: 'd0d0d0d0-d0d0-4d0d-8d0d-d0d0d0d0d0d0',
+} as const;
+
+export type { ActorContext };
+
+/** The step at `index` of an instance's current cycle; a missing step is a broken test, so it throws. */
+export function stepAt(state: WorkflowState, index: number): WorkflowState['steps'][number] {
+  const found = state.steps[index];
+  if (found === undefined) {
+    throw new Error(`The instance has no step at index ${String(index)}.`);
+  }
+  return found;
+}
+
+export function stepByKey(state: WorkflowState, key: string): WorkflowState['steps'][number] {
+  const found = state.steps.find((candidate) => candidate.key === key);
+  if (found === undefined) {
+    throw new Error(`The instance has no step ${key}.`);
+  }
+  return found;
+}
+
+/** The only row of a result a test expects to have exactly one row. */
+export function only<T>(rows: readonly T[]): T {
+  const [row] = rows;
+  if (row === undefined) {
+    throw new Error('The query returned no row.');
+  }
+  return row;
+}
+
+export const actor = {
+  author: {
+    userId: IDS.userAuthor,
+    organisationId: IDS.orgContractor,
+    participantId: IDS.participantContractor,
+  },
+  reviewer: {
+    userId: IDS.userReviewer,
+    organisationId: IDS.orgConsultant,
+    participantId: IDS.participantConsultant,
+  },
+  reviewer2: {
+    userId: IDS.userReviewer2,
+    organisationId: IDS.orgConsultant,
+    participantId: IDS.participantConsultant,
+  },
+  client: {
+    userId: IDS.userClient,
+    organisationId: IDS.orgClient,
+    participantId: IDS.participantClient,
+  },
+} as const satisfies Record<string, ActorContext>;
+
+export const scopeFor = (
+  who: ActorContext,
+  projectId: string = IDS.projectA1,
+  tenantId: string = IDS.tenantA,
+): PartyScope => ({
+  tenantId,
+  projectId,
+  partyOrgId: who.organisationId,
+  participantId: who.participantId,
+});
+
+/** A record module for tests: records live in a map, and the lock is a real transaction-scoped advisory lock keyed by the record id. */
+export class FakeRecordModule implements WorkflowModulePort {
+  readonly closed: ClosedEvent[] = [];
+  readonly classes = new Map<string, RecordClassification>();
+  failOnClose: Error | null = null;
+
+  register(recordId: string, classification: RecordClassification): void {
+    this.classes.set(recordId, classification);
+  }
+
+  async lockRecord(tx: TenantTransaction, record: RecordRef): Promise<void> {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`record:${record.id}`}, 0))`,
+    );
+  }
+
+  classify(_tx: TenantTransaction, record: RecordRef): Promise<RecordClassification> {
+    return Promise.resolve(this.classes.get(record.id) ?? { recordClass: 'wsh', contractId: null });
+  }
+
+  assertCanRead(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  onClosed(_tx: TenantTransaction, event: ClosedEvent): Promise<void> {
+    if (this.failOnClose !== null) {
+      return Promise.reject(this.failOnClose);
+    }
+    this.closed.push(event);
+    return Promise.resolve();
+  }
+}
+
+export interface Harness {
+  readonly engine: WorkflowEngineService;
+  readonly templates: TemplateRepository;
+  readonly module: FakeRecordModule;
+  readonly database: Database;
+  /** Mutable test clock. */
+  clock: { now: () => Date; at: Date };
+  /** Who may act on each step key; a step not listed gets the reviewer. */
+  candidates: Map<string, readonly ActorContext[]>;
+}
+
+export interface HarnessOptions {
+  readonly calendar?: BusinessCalendar;
+  readonly poolMax?: number;
+}
+
+export function createHarness(postgres: WorkflowPostgres, options: HarnessOptions = {}): Harness {
+  const database = postgres.createAppDatabase(options.poolMax ?? 10);
+  const module = new FakeRecordModule();
+  const registry: ModuleRegistry = { forRecordType: () => module };
+  const clock = { at: new Date('2026-12-07T08:00:00.000Z'), now: () => clock.at };
+  const candidates = new Map<string, readonly ActorContext[]>();
+  const templates = new TemplateRepository();
+  const engine = new WorkflowEngineService({
+    instances: new InstanceRepository(),
+    templates,
+    workItems: new WorkItemGateway(),
+    modules: registry,
+    resolver: {
+      resolve: (_tx, step) =>
+        Promise.resolve(
+          (candidates.get(step.key) ?? [actor.reviewer]).map((who) => ({
+            userId: who.userId,
+            organisationId: who.organisationId,
+          })),
+        ),
+    },
+    calendar: options.calendar ?? everyDayCalendar,
+    outbox: new Outbox(),
+    audit: new AuditWriter(() => clock.at),
+    clock,
+    newId: randomUUID,
+  });
+  return { engine, templates, module, database, clock, candidates };
+}
+
+/** Rows every test needs: tenants, projects, and the grant and contract membership the class policies read. */
+export async function seedWorld(postgres: WorkflowPostgres): Promise<void> {
+  const { adminPool } = postgres;
+  await adminPool.query(
+    `insert into tenants (id, name) values ($1, 'Tenant A'), ($2, 'Tenant B')`,
+    [IDS.tenantA, IDS.tenantB],
+  );
+  await adminPool.query(
+    `insert into projects (id, tenant_id, name) values ($1, $4, 'A1'), ($2, $4, 'A2'), ($3, $5, 'B1')`,
+    [IDS.projectA1, IDS.projectA2, IDS.projectB1, IDS.tenantA, IDS.tenantB],
+  );
+}
+
+/** Grants an organisation sight of a GRT record. */
+export function grant(
+  postgres: WorkflowPostgres,
+  recordType: string,
+  recordId: string,
+  orgId: string,
+  projectId: string = IDS.projectA1,
+): Promise<unknown> {
+  return postgres.adminPool.query(
+    `insert into record_party_grant (tenant_id, project_id, record_type, record_id, party_org_id) values ($1, $2, $3, $4, $5)`,
+    [IDS.tenantA, projectId, recordType, recordId, orgId],
+  );
+}
+
+/** Makes a participant a party to the contract (CON). */
+export function joinContract(
+  postgres: WorkflowPostgres,
+  participantId: string,
+  contractId: string = IDS.contract,
+  projectId: string = IDS.projectA1,
+): Promise<unknown> {
+  return postgres.adminPool.query(
+    `insert into contract_party (tenant_id, project_id, contract_id, participant_id) values ($1, $2, $3, $4)`,
+    [IDS.tenantA, projectId, contractId, participantId],
+  );
+}
+
+export async function publishTemplate(
+  harness: Harness,
+  key: string,
+  definition: WorkflowDefinition,
+): Promise<number> {
+  const stored = await harness.database.withTenant(IDS.tenantA, (tx) =>
+    harness.templates.publish(tx, {
+      tenantId: IDS.tenantA,
+      templateKey: key,
+      definition,
+      publishedBy: IDS.userAuthor,
+    }),
+  );
+  return stored.version;
+}
+
+/** Runs `fn` under a scope on the harness's database. */
+export function inScope<T>(
+  harness: Harness,
+  who: ActorContext,
+  fn: (tx: TenantTransaction) => Promise<T>,
+  projectId: string = IDS.projectA1,
+): Promise<T> {
+  return harness.database.withScope(scopeFor(who, projectId), fn);
+}
