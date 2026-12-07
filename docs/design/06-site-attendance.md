@@ -97,8 +97,7 @@ Two points follow from R9. First, a derived row never moves to a table of anothe
 | Role | Kind | Holds |
 | --- | --- | --- |
 | `pm_app` | Request role | `SELECT` on the WSH and GRT tables above. `INSERT` and `UPDATE` on `attendance_settings` and on the non-status columns of `attendance_devices`. `EXECUTE` on the definer functions. Nothing on `device_credentials`, `attendance_inbox` or the vendor secret columns |
-| `pm_ingest_owner` | `NOLOGIN`, owner of `attendance_resolve_device` | A policy `TO pm_ingest_owner` on `device_credentials` and `attendance_devices` keyed only on the device id (section 4.1). `SELECT` on the columns the function returns |
-| `pm_ingest` | `NOLOGIN`, used with `SET LOCAL ROLE` by the verifier, after the request context has set the tenant and project | `SELECT` on `device_credentials` and `attendance_devices`. `INSERT` on `attendance_inbox`. `EXECUTE` on `attendance_resolve_device`. Policies carry only the tenant and project predicate read from the transaction |
+| `pm_ingest` | `NOLOGIN`, used with `SET LOCAL ROLE` by the verifier, after the request context has set the tenant from the key id | `SELECT` on `device_credentials` and `attendance_devices`. `INSERT` on `attendance_inbox`. Policies carry only the tenant and project predicate read from the transaction. It looks up the device under RLS like any other read |
 | `pm_attendance_def` | `NOLOGIN`, owner of the definer functions | The grants each function needs, and one policy `TO pm_attendance_def` per table with the tenant and project predicate only (the ADR-0016 condition h pattern) |
 | `pm_attendance_pull` | Registered job role | Pull-mode polling (section 5.2) |
 | `pm_attendance_authlist` | Registered job role | Builds authorisation lists (section 8.4) |
@@ -166,7 +165,7 @@ Indexes: `(tenant_id, project_id, worker_id, device_time)`, `(tenant_id, project
 
 #### Grants
 
-The apply function writes two `record_party_grant` rows per event through the platform grant function (ADR-0005 Amendment 2, called `grantRecordParty` here, the exact name belongs to the tenancy slice): `record_type = 'attendance_event'`, the device owner as `originator` and the employer as `addressee`. If both are one organisation, the second insert is skipped. A decision gets the same two grants with `record_type = 'attendance_event_decision'`. The platform grant function accepts a registered source, `attendance_ingest`, for these two record types. That source writes exactly the device-owner and employer grantees of the event and nothing else: a call that names any other organisation, or any other record type, is refused. It has a fitness entry and a mutation test (AM-18). Nothing else writes these grants, and a participant removed from the project loses them in the same transaction.
+The apply function writes two `record_party_grant` rows per event through the platform grant function (ADR-0005 Amendment 2, called `grantRecordParty` here, the exact name belongs to the tenancy slice): `record_type = 'attendance_event'`, the device owner as `originator` and the employer as `addressee`. If both are one organisation, the second insert is skipped. A decision gets the same two grants with `record_type = 'attendance_event_decision'`. The platform grant function accepts a registered source, `attendance_ingest`, for these two record types. That source writes exactly the device-owner and employer grantees of the event and nothing else: a call that names any other organisation, or any other record type, is refused. It has a fitness entry and a mutation test (AM-17). Nothing else writes these grants, and a participant removed from the project loses them in the same transaction.
 
 ```sql
 -- GRT policy for attendance_events (SELECT only; pm_app holds no write grant)
@@ -240,12 +239,12 @@ stateDiagram-v2
 
 ### 4.1 Verification order
 
-1. **Find the device.** The verifier calls the registered definer `attendance_resolve_device(device_id)`. It returns only the tenant id, the project id, the credential class, the state and a reference to the credential material. It is owned by the `NOLOGIN` role `pm_ingest_owner`, takes no tenant argument (the tenant is what it discovers), pins `search_path`, has `EXECUTE` revoked from `PUBLIC`, and grants `EXECUTE` only to the verifier role. It sets a transaction-local setting to the device id and reads through a policy `TO pm_ingest_owner` whose predicate is the device id alone. This is **not a new FORCE exception**: FORCE stays on both tables, and the role reads through its own policy, the pattern of RULINGS §3. The one difference is that the predicate is the device id and not the tenant, because the tenant is unknown at this point (question AQ-10 asks the leader to confirm). The function has a fitness entry and mutation tests (AM-17). An unknown id returns nothing, and the response is the same generic `401` as a bad signature.
-2. **Set the context.** The verifier then asks the core request context to set `app.tenant_id` and `app.project_id` from that result. The verifier never sets them itself. It continues as `pm_ingest`. The `projectId` in the path must equal the device's project, otherwise `404 NOT_FOUND`. The body never names a tenant.
-3. **Check the state.** `active`, or revoked or lost for the quarantine route only. A failure is a generic `401` with a request id. The reason (`DEVICE_UNKNOWN`, `SIGNATURE_INVALID`, `REPLAY_DETECTED`, `DEVICE_REVOKED`) goes to `device.auth_failed` in the audit log (D5). `CLOCK_SKEW` is not an authentication failure.
+1. **Read the tenant from the key id.** A device presents a key id of the form `pmd1.<tenantId>.<deviceId>` (lower-case UUIDs) in the header `X-Device-Key-Id` (and as `keyid` in the RFC 9421 tier). The tenant in the key id is a **claim that only chooses the scope of the read**, never proof. Every table is under forced row-level security (R10 allows no tenantless lookup), so the verifier needs a tenant to read the device with. It asks the core request context to set `app.tenant_id`, which it never sets itself, and it looks up the device and its credential under RLS as any other read, continuing as `pm_ingest`. There is no definer function for this step and no new global table. Trust comes from the signature, which only the holder of the device secret can produce. The server then uses the tenant and project **of the device record it found**, never the request.
+2. **One answer for every failure.** An unknown tenant, an unknown device, a malformed key id and a bad signature all return the same generic `401` with the same body and the same timing: for an unknown tenant or device the verifier runs a signature comparison against a fixed dummy secret, so the work is the same. The reason (`DEVICE_UNKNOWN`, `SIGNATURE_INVALID`, `REPLAY_DETECTED`) goes to the audit log only. The `projectId` in the path must equal the device's project, otherwise `404 NOT_FOUND`. The body never names a tenant.
+3. **Check the state.** `active`, or revoked or lost for the quarantine route only. A failure is a generic `401` with a request id. The reason (`DEVICE_REVOKED` for a revoked device on any other route) goes to `device.auth_failed` in the audit log (D5). `CLOCK_SKEW` is not an authentication failure.
 4. **Verify the signature.**
    - **Managed web, signature tier:** RFC 9421 over `@method`, `@target-uri` and `content-digest`, with `created`, `keyid`, `alg=ecdsa-p256-sha256` and a fixed `tag`. WebCrypto already returns the raw `r||s` form, so the DER conversion of D1 applies only to native clients. The verifier also checks the signature of **each event** with the device public key and stores `SHA-256(signature)` and the `key_id` on the event, so the claim that an offline event stays provable is backed by a record. A bad event signature rejects that event only (result `rejected`, reason `EVENT_SIGNATURE_INVALID`).
-   - **HMAC tier:** the MAC input is the device id, the batch id, `created` and the nonce, followed by the `SHA-256` Content-Digest of the exact request body bytes (the same digest as the RFC 9421 tier). Because the body digest is inside the MAC, a gateway cannot alter an event without breaking it. The MAC is compared with a constant-time function. The secret is decrypted for at most 5 minutes.
+   - **HMAC tier, as slice 1 builds it (PR #132):** headers `X-Device-Key-Id`, `X-Device-Timestamp` (Unix seconds, the `created` value), `X-Device-Nonce` and `X-Device-Signature` (`base64url(HMAC-SHA256(secret, signingString))`). The signing string is five lines joined by a newline: the prefix `pm-attendance-ingest-v1`, the key id, the timestamp, the nonce, and the lower-case hex SHA-256 of the RFC 8785 canonical JSON of the body. The key id contains the device id, and the body (which holds the batch id and every event with its `deviceSeq`) is covered by the digest, so a gateway cannot alter an event without breaking the MAC. The MAC is compared in constant time. The secret is the 32-byte device secret, shown once and held sealed (`sealing_key_id`, bound to its row by additional authenticated data).
 5. **No time-based rejection.** A batch with a valid signature and any `created` value is accepted. Clock skew is never a reason to refuse an upload, because a kiosk that runs 12 minutes fast must still be able to upload (A4 of the amendment). Its events are flagged `CLOCK_SKEW` in the apply step instead. **Replay safety** is the unique inbox key (`device_id`, `device_seq`) together with a stored SHA-256 of each event's payload. A replay of an event with the same payload is a `duplicate`. The nonce is an optional extra dedupe, not a requirement.
 6. **Scope.** A device credential can do only these things: ingest and quarantine-ingest, send a heartbeat, rotate its key, and read its authorisation list and the open toolbox-talk sessions of its own location.
 7. **Idempotency store.** The inbox key is the idempotency store, not the request `Idempotency-Key`. A device event batch has no `Idempotency-Key` header. This is a deviation from R6 for device routes (question AQ-4).
@@ -510,8 +509,7 @@ Structured JSON with `requestId`, `tenantId`, `projectId`, `deviceId`, `batchId`
 | `attendance_device_worker_map`, `attendance_imports` | PRV tables | Restrictive policy on `app.party_org_id` |
 | `device_credentials`, `attendance_inbox` | TEN, restricted | A policy `TO pm_ingest` and `TO pm_attendance_def` only. `pm_app` holds no grant |
 | `attendance_apply_batch`, `attendance_activate_device`, `attendance_revoke_device`, `attendance_decide_events`, `attendance_cosign_import` | Definer functions | Pinned `search_path`. `EXECUTE` revoked from `PUBLIC`. No tenant argument. A dedicated `NOLOGIN` owner |
-| `attendance_resolve_device` | Definer function | Returns only tenant id, project id, credential class, state and the credential reference. Owned by `pm_ingest_owner`, `search_path` pinned, no tenant argument, `EXECUTE` revoked from `PUBLIC` and granted only to the verifier role. Reads through a policy `TO pm_ingest_owner` keyed on the device id. Mutation test AM-17 |
-| The `attendance_ingest` grant source | Grant function source | Writes exactly the device-owner and employer grantees of an attendance event or decision. Mutation test AM-18 |
+| The `attendance_ingest` grant source | Grant function source | Writes exactly the device-owner and employer grantees of an attendance event or decision. Mutation test AM-17 |
 | `pm_attendance_pull`, `pm_attendance_authlist`, `pm_attendance_retention`, `pm_attendance_demo` | Registered job roles | Each has mutation tests. `pm_attendance_demo` is created by the demo seed only, and the production validator refuses to start if it exists |
 | Ingest schemas, adapters and attendance tables | Banned-name scan | No field or column named like a template, image, embedding, fingerprint, face, iris, wage, rate or amount |
 
@@ -536,13 +534,12 @@ Each test removes or weakens one control and must make a named test fail.
 | AM-13 | Allow `UPDATE` on `attendance_events` for `pm_app` | A direct update succeeds |
 | AM-14 | Add a `template` column | The banned-name scan fails the build |
 | AM-15 | Start the simulator outside the demo profile, or leave the demo role in production | Startup fails, and the production validator fails |
-| AM-17 | Let `attendance_resolve_device` return another column, or accept a tenant argument, or grant `EXECUTE` to `PUBLIC` | The definer's fitness test fails, and an unknown id leaks no row |
-| AM-18 | Let the `attendance_ingest` grant source name a third organisation | The grant function refuses it |
-| AM-19 | Hide an unverified offline `in` from the muster list | The "possibly on site, not confirmed" test fails |
-| AM-20 | Reject a batch on a clock skew of 12 minutes | The skewed kiosk cannot upload |
-| AM-21 | Roll the whole batch back on a reused sequence number | The other events of the batch are lost |
-| AM-22 | Write a pooled headcount row with fewer people than the threshold | A pooled row with 2 people appears |
 | AM-16 | Let a CSV import co-sign by its uploader | The batch counts without a second person |
+| AM-17 | Let the `attendance_ingest` grant source name a third organisation | The grant function refuses it |
+| AM-18 | Hide an unverified offline `in` from the muster list | The "possibly on site, not confirmed" test fails |
+| AM-19 | Reject a batch on a clock skew of 12 minutes | The skewed kiosk cannot upload |
+| AM-20 | Roll the whole batch back on a reused sequence number | The other events of the batch are lost |
+| AM-21 | Write a pooled headcount row with fewer people than the threshold | A pooled row with 2 people appears |
 
 ### 11.4 Test lists
 
@@ -579,8 +576,8 @@ The code worker for slice 1 reads ADR-0010 as it stands. These are the shapes th
 | 5 | The inbox is keyed on (`device_id`, `device_seq`), not on a request `Idempotency-Key` | 4.1 |
 | 6 | A separate `quarantine-ingest` route for revoked devices | 3.3, 7.2 |
 | 7 | The enrolment code hash and expiry live on `device_credentials` | 3.1 |
-| 8 | The registered definer `attendance_resolve_device(device_id)` and the role `pm_ingest_owner` | 4.1 |
-| 9 | The HMAC MAC input is device id, batch id, `created`, nonce and the body Content-Digest (it was device id, seq, timestamp and nonce) | 4.1 |
+| 8 | The tenant is in the device key id, `pmd1.<tenantId>.<deviceId>`, and the verifier looks the device up under RLS after the request context sets the tenant. No definer and no new global table | 4.1 |
+| 9 | The HMAC signing string is the prefix, key id, timestamp, nonce and the SHA-256 of the RFC 8785 canonical body, so the body is covered. Headers are `X-Device-Key-Id`, `X-Device-Timestamp`, `X-Device-Nonce`, `X-Device-Signature` | 4.1 |
 | 10 | No time-based rejection: a signature-valid batch is accepted with any `created`, and replay safety is the inbox key plus a payload hash | 4.1 |
 | 11 | A reused sequence number is a per-event `rejected` result, not a batch error | 4.2 |
 | 12 | `signature_sha256` and `key_id` on the event, and the reasons `TIME_AFTER_SEND` and `EVENT_SIGNATURE_INVALID` | 2.5, 4.1 |
@@ -640,5 +637,4 @@ UNVERIFIED legal items stay as they are.
 | AQ-6 | `card` mapped to `vendor_asserted`, and `qr` at an attended kiosk mapped to `attended_qr` (A4). No `unattended_card` value exists | Keep the five values of D3 and accept that a card is possession only |
 | AQ-7 | Biometric lawful basis, consent, retention and IP in logs under the PDPL | UNVERIFIED (Q-L7). This design stores no biometric data. It cannot settle the client's own device processing |
 | AQ-8 | Hours on site (first in, last out) | R3 with the attendance day. R1 shows headcount |
-| AQ-10 | `attendance_resolve_device` reads through a policy `TO pm_ingest_owner` whose predicate is the device id, not the tenant, because the tenant is what it looks up (RULINGS §3 says a definer's policy carries the tenant predicate). FORCE stays on and no bypass is used | Leader to confirm this is within R10. If it is not, the alternative is a small non-tenant routing table keyed on device id, as `identity_tenant` is, which would be a new global table |
 | AQ-9 | The late and absent thresholds (`shift_start_local`, grace, cutoff) | Product defaults per project. No legal value is invented |
