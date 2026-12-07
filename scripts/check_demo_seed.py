@@ -44,6 +44,19 @@ names may change, but they are checked now so the demo cannot drift from the dat
   PROV-TENDER     the completed tender, its comparison and the award (L-049)
   PROV-VARIATION  variations, their money (kept apart), EOT claims, deviations (L-045)
   PROV-ASSISTANT  sample assistant questions, re-run against the dataset (L-048)
+
+Wave 1 of the R1 gap closing (docs/product/r1-coverage.md, owner instruction L-052) adds nine more provisional models. Each
+recomputes what its design computes, so the story cannot drift from the data:
+
+  PROV-PROGRAMME     the baseline programme: weights, progress per package, and the late-activity flags of section 4.2 (U-52)
+  PROV-APPROVED-SET  authority-approved drawing sets tied to their approvals, and a shop drawing that cites a set item (U-67)
+  PROV-HANDOVER      the closeout package and the readiness meter, recomputed with exact fractions (U-68)
+  PROV-DECISIONS     the client decisions, their blockers, and the counts in the Monday brief (U-73, U-70)
+  PROV-SAMPLES       material samples, their placeholder photos, the hidden sample in review, and a site check (U-100)
+  PROV-HINTS         planted-defect sheets: the hints are recomputed from the sheet metadata (AI review hints)
+  PROV-CHAT          the demo-only reach rule, a record thread and a channel (U-42)
+  PROV-QUALITY       one open NCR against the CCTV subcontractor, with no cost in it (G-24)
+  PROV-ATTENDANCE    the devices, the scripted workday and the headcounts from the 40 workers (Item 36)
 """
 
 from __future__ import annotations
@@ -54,6 +67,7 @@ import re
 import sys
 import unicodedata
 from dataclasses import dataclass
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -654,6 +668,7 @@ def check_unique(doc: dict) -> list[Finding]:
 def check_refs(doc: dict) -> list[Finding]:
     out = []
     ids = {c: {i["id"] for i in _items(doc, c)} for c in COLLECTIONS}
+    ids["decisions"] = {d["id"] for d in _prov(doc, "provisional_decisions").get("decisions", [])}  # a blocker can wait on a decision
 
     def need(path: str, value: str | None, collection: str) -> None:
         if value is not None and value not in ids[collection]:
@@ -984,7 +999,8 @@ def check_ident(doc: dict) -> list[Finding]:
         if LONG_DIGITS_RE.search(text):
             out.append(Finding("IDENT", path, "contains a run of 9 or more digits"))
     numbered = (("provisional_staff_documents", "staff_documents", "number"), ("provisional_staff_documents", "company_documents", "number"),
-                ("provisional_approvals", "approvals", "reference"), ("provisional_approvals", "authority_inspections", "authority_officer_ref"))
+                ("provisional_approvals", "approvals", "reference"), ("provisional_approvals", "authority_inspections", "authority_officer_ref"),
+                ("provisional_approved_sets", "sets", "authority_reference"))
     for section, collection, field in numbered:
         for i, item in enumerate(_prov(doc, section).get(collection, [])):
             if not FAKE_NUMBER_RE.match(item[field]):
@@ -1506,8 +1522,814 @@ def check_prov_assistant(doc: dict) -> list[Finding]:
     return out
 
 
+# ---------------------------------------------------------------------------
+# Wave 1 of the R1 demo-seed gap closing (docs/product/r1-coverage.md, L-052).
+# Each section below is a provisional model whose design is settled but not built:
+#   PROV-PROGRAMME   the baseline programme and its late-activity flags (U-52)
+#   PROV-APPROVED-SET the authority-approved drawing set and a shop drawing that cites it (U-67)
+#   PROV-HANDOVER    the closeout package rows and the readiness meter (U-68)
+#   PROV-DECISIONS   the client decisions log and the Monday brief inputs (U-73, U-70)
+#   PROV-SAMPLES     material samples with placeholder photos, and one site check (U-100)
+#   PROV-HINTS       planted-defect sheets and the expected AI hints (AI review hints)
+#   PROV-CHAT        a record thread, a channel and the demo-only reach rule (U-42)
+#   PROV-QUALITY     one open NCR against the CCTV subcontractor (G-24)
+#   PROV-ATTENDANCE  devices, the scripted workday and the fixed random seed (Item 36)
+# ---------------------------------------------------------------------------
+MONEY_TEXT_RE = re.compile(r"AED|\b(?:USD|EUR)\b|\d{5,}")
+OWNER_SIDE_TYPES = {"developer", "pmc"}
+MEP_SAMPLE_SYSTEMS = {"plumbing_sanitary", "electrical_lighting", "hvac", "fire_protection"}
+CHAT_LINKS = {"same_org", "contract", "appointment", "supervision", "client_channel"}  # ADR-0020 D4, rule 5
+HINT_CHECKS = {"R1-01", "R1-02", "R1-03", "R1-04", "R1-05", "R1-06", "R1-08"}  # class (a) checks 1 to 6 and 8
+HINT_LABEL = "General engineering practice, not a code citation"
+CODE_CLAIM_RE = re.compile(r"\b(?:NFPA|ISO|ASHRAE|IBC|BS EN|EN \d+|clause|code requires)\b", re.IGNORECASE)
+BIOMETRIC_KEY_RE = re.compile(r"face|finger|biometric|photo|template|iris|selfie", re.IGNORECASE)
+CLOSEOUT_CATEGORIES = {
+    "om_manual", "as_built_drawing", "test_commissioning_certificate", "warranty_guarantee",
+    "asset_register", "training_record", "spare_parts", "keys", "other",
+}  # docs/design/handover-and-taking-over.md section 2.4
+ATTENDANCE_STEP_ORDER = (
+    "morning_punch_in", "supervisor_views", "turnstile_replay", "skewed_kiosk",
+    "headcounts_only", "foreman_own_company", "daily_report_prefill", "revoke_device",
+)  # docs/design/06-site-attendance.md section 13.2
+
+
+def _walk_keys(value: Any, path: str = "$"):
+    """Yield (path, key) for every mapping key, so a forbidden field name is found whatever its value type."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            yield f"{path}.{key}", key
+            yield from _walk_keys(item, f"{path}.{key}")
+    elif isinstance(value, list):
+        for i, item in enumerate(value):
+            yield from _walk_keys(item, f"{path}[{i}]")
+
+
+def _money(text: str | None) -> bool:
+    return bool(text) and bool(MONEY_TEXT_RE.search(text))
+
+
+def _companies(doc: dict) -> dict[str, dict]:
+    return {c["id"]: c for c in _items(doc, "companies")}
+
+
+def _personas(doc: dict) -> dict[str, dict]:
+    return {p["id"]: p for p in _items(doc, "personas")}
+
+
+def _persona_type(doc: dict, persona_id: str | None) -> str | None:
+    persona = _personas(doc).get(persona_id or "")
+    company = _companies(doc).get(persona["company"]) if persona else None
+    return company["party_type"] if company else None
+
+
+def check_wave1_refs(doc: dict) -> list[Finding]:
+    """Every reference inside the wave 1 sections resolves (reported as REF)."""
+    out: list[Finding] = []
+    companies, personas = set(_companies(doc)), set(_personas(doc))
+    collections = {c: {i["id"] for i in _items(doc, c)} for c in COLLECTIONS}
+    collections["decisions"] = {d["id"] for d in _prov(doc, "provisional_decisions").get("decisions", [])}
+    organisation = _prov(doc, "provisional_organisation")
+    workers = {w["id"] for w in organisation.get("workers", [])}
+
+    def need(path: str, value: str | None, valid: set[str], what: str) -> None:
+        if value is not None and value not in valid:
+            out.append(Finding("REF", path, f"{value!r} is not an id in {what}"))
+
+    def need_ref(path: str, value: str | None) -> None:
+        if value is None:
+            return
+        collection, _, target = value.partition(":")
+        if collection not in collections:
+            out.append(Finding("REF", path, f"unknown collection {collection!r}"))
+        else:
+            need(path, target, collections[collection], collection)
+
+    programme = _prov(doc, "provisional_programme")
+    if programme:
+        base = "$.provisional_programme"
+        activity_ids = {a["id"] for a in programme["activities"]}
+        need(f"{base}.baseline.document", programme["baseline"]["document"], collections["documents"], "documents")
+        need(f"{base}.baseline.loaded_by", programme["baseline"]["loaded_by"], personas, "personas")
+        for field in ("preparer_company", "approver_company"):
+            need(f"{base}.baseline.{field}", programme["baseline"][field], companies, "companies")
+        for i, a in enumerate(programme["activities"]):
+            need(f"{base}.activities[{i}].work_package", a["work_package"], collections["work_packages"], "work_packages")
+            need(f"{base}.activities[{i}].responsible_company", a["responsible_company"], companies, "companies")
+            need(f"{base}.activities[{i}].milestone", a["milestone"], collections["milestones"], "milestones")
+        for i, a in enumerate(programme["alerts"]):
+            need(f"{base}.alerts[{i}].activity", a["activity"], activity_ids, "activities")
+            need(f"{base}.alerts[{i}].responsible_company", a["responsible_company"], companies, "companies")
+
+    approved = _prov(doc, "provisional_approved_sets")
+    if approved:
+        base = "$.provisional_approved_sets"
+        approvals = {a["id"] for a in _prov(doc, "provisional_approvals").get("approvals", [])}
+        set_ids, item_ids = {s["id"] for s in approved["sets"]}, {i["id"] for i in approved["items"]}
+        for i, s in enumerate(approved["sets"]):
+            need(f"{base}.sets[{i}].approval", s["approval"], approvals, "approvals")
+            need(f"{base}.sets[{i}].authority_company", s["authority_company"], companies, "companies")
+            need(f"{base}.sets[{i}].frozen_by", s["frozen_by"], personas, "personas")
+        for i, item in enumerate(approved["items"]):
+            need(f"{base}.items[{i}].set", item["set"], set_ids, "sets")
+            need(f"{base}.items[{i}].register_document", item["register_document"], collections["documents"], "documents")
+        for i, link in enumerate(approved["baseline_links"]):
+            need(f"{base}.baseline_links[{i}].submittal", link["submittal"], collections["submittals"], "submittals")
+            need(f"{base}.baseline_links[{i}].item", link["item"], item_ids, "set items")
+
+    handover = _prov(doc, "provisional_handover")
+    if handover:
+        base = "$.provisional_handover"
+        for i, item in enumerate(handover["items"]):
+            for field in ("provider_company", "via_company", "reviewer_company"):
+                need(f"{base}.items[{i}].{field}", item[field], companies, "companies")
+        need(f"{base}.toc.contract", handover["toc"]["contract"], collections["contracts"], "contracts")
+        need(f"{base}.toc.issuer_company", handover["toc"]["issuer_company"], companies, "companies")
+        need(f"{base}.toc.handover_milestone", handover["toc"]["handover_milestone"], collections["milestones"], "milestones")
+
+    decisions = _prov(doc, "provisional_decisions")
+    if decisions:
+        base = "$.provisional_decisions"
+        samples = {s["id"] for s in _prov(doc, "provisional_material_samples").get("samples", [])}
+        for i, d in enumerate(decisions["decisions"]):
+            path = f"{base}.decisions[{i}]"
+            need(f"{path}.raised_by", d["raised_by"], personas, "personas")
+            need(f"{path}.decided_by", d["decided_by"], personas, "personas")
+            need(f"{path}.blocker", d["blocker"], collections["blockers"], "blockers")
+            for field in ("affected_company", "addressed_company"):
+                need(f"{path}.{field}", d[field], companies, "companies")
+            need_ref(f"{path}.source_ref", d["source_ref"])
+            for j, option in enumerate(d["options"]):
+                need(f"{path}.options[{j}].approved_sample", option["approved_sample"], samples, "material samples")
+        for j, recipient in enumerate(decisions["owner_brief"]["recipients"]):
+            need(f"{base}.owner_brief.recipients[{j}]", recipient, personas, "personas")
+        need(f"{base}.owner_brief.expected_brief.latest_minutes", decisions["owner_brief"]["expected_brief"]["latest_minutes"], collections["meetings"], "meetings")
+
+    samples_section = _prov(doc, "provisional_material_samples")
+    if samples_section:
+        base = "$.provisional_material_samples"
+        sample_ids = {s["id"] for s in samples_section["samples"]}
+        for i, s in enumerate(samples_section["samples"]):
+            for field in ("supplier_company", "responsible_company", "reviewer_company"):
+                need(f"{base}.samples[{i}].{field}", s[field], companies, "companies")
+            need(f"{base}.samples[{i}].submitted_by", s["submitted_by"], personas, "personas")
+            need(f"{base}.samples[{i}].custody.holder_company", s["custody"]["holder_company"], companies, "companies")
+        for i, c in enumerate(samples_section["checks"]):
+            need(f"{base}.checks[{i}].sample", c["sample"], sample_ids, "material samples")
+            need(f"{base}.checks[{i}].checked_by", c["checked_by"], personas, "personas")
+
+    hints = _prov(doc, "provisional_ai_hints")
+    if hints:
+        base = "$.provisional_ai_hints"
+        sheet_ids = {s["id"] for s in hints["sheets"]}
+        for i, s in enumerate(hints["sheets"]):
+            need(f"{base}.sheets[{i}].submittal", s["submittal"], collections["submittals"], "submittals")
+            need(f"{base}.sheets[{i}].document", s["document"], collections["documents"], "documents")
+        for i, h in enumerate(hints["expected_hints"]):
+            need(f"{base}.expected_hints[{i}].sheet", h["sheet"], sheet_ids, "sheets")
+
+    chat = _prov(doc, "provisional_chat")
+    if chat:
+        base = "$.provisional_chat"
+        need(f"{base}.reach_rule.set_by", chat["reach_rule"]["set_by"], personas, "personas")
+        for i, t in enumerate(chat["threads"]):
+            need_ref(f"{base}.threads[{i}].record", t["record"])
+            for j, m in enumerate(t["messages"]):
+                need(f"{base}.threads[{i}].messages[{j}].author", m["author"], personas, "personas")
+        for i, c in enumerate(chat["channels"]):
+            for j, member in enumerate(c["members"]):
+                need(f"{base}.channels[{i}].members[{j}]", member, personas, "personas")
+            for j, m in enumerate(c["messages"]):
+                need(f"{base}.channels[{i}].messages[{j}].author", m["author"], personas, "personas")
+
+    quality = _prov(doc, "provisional_quality")
+    for i, n in enumerate(quality.get("ncrs", [])):
+        path = f"$.provisional_quality.ncrs[{i}]"
+        for field in ("responsible_company", "issuer_company"):
+            need(f"{path}.{field}", n[field], companies, "companies")
+        need(f"{path}.contract", n["contract"], collections["contracts"], "contracts")
+        need(f"{path}.raised_by", n["raised_by"], personas, "personas")
+        need(f"{path}.affected_work_package", n["affected_work_package"], collections["work_packages"], "work_packages")
+
+    attendance = _prov(doc, "provisional_attendance")
+    if attendance:
+        base = "$.provisional_attendance"
+        device_ids = {d["id"] for d in attendance["devices"]}
+        for i, d in enumerate(attendance["devices"]):
+            need(f"{base}.devices[{i}].owner_company", d["owner_company"], companies, "companies")
+        scenario = attendance["scenario"]
+        need(f"{base}.scenario.velocity_worker", scenario["velocity_worker"], workers, "workers")
+        for j, w in enumerate(scenario["kiosk_review_workers"]):
+            need(f"{base}.scenario.kiosk_review_workers[{j}]", w, workers, "workers")
+        for i, s in enumerate(scenario["steps"]):
+            need(f"{base}.scenario.steps[{i}].device", s["device"], device_ids, "devices")
+            need(f"{base}.scenario.steps[{i}].observer", s["observer"], personas, "personas")
+        for i, row in enumerate(attendance["expected_headcounts"]):
+            need(f"{base}.expected_headcounts[{i}].company", row["company"], companies, "companies")
+    return out
+
+
+def check_prov_programme(doc: dict) -> list[Finding]:
+    """U-52: the baseline loads as activities, and the checker recomputes the late-activity flags of section 4.2."""
+    out: list[Finding] = []
+    programme = _prov(doc, "provisional_programme")
+    if not programme:
+        return [Finding("PROV-PROGRAMME", "$.provisional_programme", "the demo needs a loaded baseline programme")]
+    base, header, activities = "$.provisional_programme", programme["baseline"], programme["activities"]
+    personas, companies = _personas(doc), _companies(doc)
+    packages = {p["id"]: p for p in _items(doc, "work_packages")}
+    milestones = {m["id"]: m for m in _items(doc, "milestones")}
+    planner = personas.get(header["loaded_by"], {})
+    if planner.get("role") != "planner" or planner.get("company") != header["preparer_company"]:
+        out.append(Finding("PROV-PROGRAMME", f"{base}.baseline.loaded_by", "the baseline is loaded by the planner of the preparing company"))
+    if companies.get(header["approver_company"], {}).get("party_type") not in CONSULTANT_TYPES:
+        out.append(Finding("PROV-PROGRAMME", f"{base}.baseline.approver_company", "the consultant approves the baseline (no-objection)"))
+    order = ([header["loaded_day"], header["approved_day"], header["locked_day"]] if header["approval_mode"] == "approve"
+             else [header["loaded_day"], header["locked_day"], header["approved_day"]])
+    if order != sorted(order) or max(order) > 0:
+        out.append(Finding("PROV-PROGRAMME", f"{base}.baseline", f"in mode {header['approval_mode']} the days run in order, in the past: {order}"))
+    document = next((d for d in _items(doc, "documents") if d["id"] == header["document"]), None)
+    if document and document["issued_day"] != header["loaded_day"]:
+        out.append(Finding("PROV-PROGRAMME", f"{base}.baseline.loaded_day", "the baseline is loaded on the day its document was issued"))
+
+    weight: dict[str, float] = {}
+    earned: dict[str, float] = {}
+    for i, a in enumerate(activities):
+        path = f"{base}.activities[{i}]"
+        weight[a["work_package"]] = weight.get(a["work_package"], 0) + a["weight_pct"]
+        earned[a["work_package"]] = earned.get(a["work_package"], 0) + a["weight_pct"] * a["progress_pct"] / 100
+        if a["planned_finish_day"] < a["planned_start_day"]:
+            out.append(Finding("PROV-PROGRAMME", path, "an activity finishes on or after its start"))
+        if (a["actual_start_day"] is not None) != (a["progress_pct"] > 0) or (a["actual_finish_day"] is not None) != (a["progress_pct"] == 100):
+            out.append(Finding("PROV-PROGRAMME", path, "an actual start exists exactly when progress is above 0, and an actual finish exactly at 100"))
+        for field in ("actual_start_day", "actual_finish_day"):
+            if a[field] is not None and a[field] > 0:
+                out.append(Finding("PROV-PROGRAMME", f"{path}.{field}", "an actual date is not in the future"))
+        milestone = milestones.get(a["milestone"]) if a["milestone"] else None
+        if milestone:
+            if a["planned_finish_day"] != milestone["baseline_day"]:
+                out.append(Finding("PROV-PROGRAMME", f"{path}.milestone", "a milestone-driving activity finishes on the milestone's baseline day"))
+            if milestone["status"] == "achieved" and a["actual_finish_day"] != milestone["actual_day"]:
+                out.append(Finding("PROV-PROGRAMME", f"{path}.milestone", "an achieved milestone has the actual finish of its activity"))
+        package = packages.get(a["work_package"])
+        if package:
+            if package["planned_pct"] == 100 and a["planned_finish_day"] > 0:
+                out.append(Finding("PROV-PROGRAMME", path, "a package planned at 100% has no activity planned to finish later"))
+            if package["planned_pct"] == 0 and a["planned_start_day"] <= 0:
+                out.append(Finding("PROV-PROGRAMME", path, "a package planned at 0% has no activity planned to start yet"))
+    for package_id, package in packages.items():
+        path = f"{base}.activities"
+        if package_id not in weight:
+            out.append(Finding("PROV-PROGRAMME", path, f"work package {package_id} has no activity"))
+        elif abs(weight[package_id] - 100) > 1e-6:
+            out.append(Finding("PROV-PROGRAMME", path, f"weights of {package_id} sum to {weight[package_id]}, not 100"))
+        elif abs(earned[package_id] - package["actual_pct"]) > PCT_TOLERANCE:
+            out.append(Finding("PROV-PROGRAMME", path, f"{package_id} is {package['actual_pct']}% but its weighted activities give {earned[package_id]:.2f}%"))
+
+    # Section 4.2, with working days read as calendar days in the seed: a late start is more than one day past the planned
+    # start with no progress, and a late finish is past the planned finish below 100%. A late start is "watch" until 5 days late.
+    expected: set[tuple[str, str, str, int]] = set()
+    for a in activities:
+        if a["planned_finish_day"] < 0 and a["progress_pct"] < 100:
+            expected.add((a["id"], "activity.finish_late", "missed", -a["planned_finish_day"]))
+        if a["planned_start_day"] < -1 and a["progress_pct"] == 0:
+            days = -a["planned_start_day"]
+            expected.add((a["id"], "activity.start_late", "at_risk" if days >= 5 else "watch", days))
+    seeded = {(a["activity"], a["rule"], a["severity"], a["days_late"]) for a in programme["alerts"]}
+    if seeded != expected:
+        out.append(Finding("PROV-PROGRAMME", f"{base}.alerts", f"the late-activity flags are {sorted(expected)}, not {sorted(seeded)}"))
+    late_activities = {e[0] for e in expected}
+    if not 2 <= len(late_activities) <= 3:
+        out.append(Finding("PROV-PROGRAMME", f"{base}.activities", f"two or three activities must be late today, found {len(late_activities)}"))
+    by_activity = {a["id"]: a for a in activities}
+    for i, alert in enumerate(programme["alerts"]):
+        activity = by_activity.get(alert["activity"])
+        if activity and alert["responsible_company"] != activity["responsible_company"]:
+            out.append(Finding("PROV-PROGRAMME", f"{base}.alerts[{i}].responsible_company", "an alert names the organisation responsible for the activity"))
+        if alert["raised_day"] > 0:
+            out.append(Finding("PROV-PROGRAMME", f"{base}.alerts[{i}].raised_day", "an alert is raised in the past"))
+    return out
+
+
+def check_prov_approved_sets(doc: dict) -> list[Finding]:
+    """U-67: stamped drawings are flagged with their approval reference, and a shop drawing cites one of them."""
+    out: list[Finding] = []
+    section = _prov(doc, "provisional_approved_sets")
+    if not section:
+        return [Finding("PROV-APPROVED-SET", "$.provisional_approved_sets", "the demo needs an authority-approved drawing set")]
+    base = "$.provisional_approved_sets"
+    approvals = {a["id"]: a for a in _prov(doc, "provisional_approvals").get("approvals", [])}
+    documents = {d["id"]: d for d in _items(doc, "documents")}
+    submittals = {s["id"]: s for s in _items(doc, "submittals")}
+    sets = {s["id"]: s for s in section["sets"]}
+    items = {i["id"]: i for i in section["items"]}
+    for i, s in enumerate(section["sets"]):
+        path = f"{base}.sets[{i}]"
+        approval = approvals.get(s["approval"])
+        if approval:
+            if approval["status"] != "approved":
+                out.append(Finding("PROV-APPROVED-SET", f"{path}.approval", "a set hangs on an approved approval"))
+            if approval["reference"] != s["authority_reference"] or approval["authority_company"] != s["authority_company"]:
+                out.append(Finding("PROV-APPROVED-SET", path, "a set repeats the approval's authority and reference"))
+            if approval["decided_day"] != s["stamp_day"]:
+                out.append(Finding("PROV-APPROVED-SET", f"{path}.stamp_day", "the stamp day is the approval's decision day"))
+        if _persona_type(doc, s["frozen_by"]) not in CONSULTANT_TYPES:
+            out.append(Finding("PROV-APPROVED-SET", f"{path}.frozen_by", "the consultant freezes the approved set"))
+        if not any(i["set"] == s["id"] and i["status"] == "current" for i in section["items"]):
+            out.append(Finding("PROV-APPROVED-SET", path, "a set has at least one current item"))
+    for i, item in enumerate(section["items"]):
+        path = f"{base}.items[{i}]"
+        document, owner = documents.get(item["register_document"]), sets.get(item["set"])
+        if document and owner:
+            if document["kind"] != "drawing" or document["number"] != item["sheet_ref"]:
+                out.append(Finding("PROV-APPROVED-SET", f"{path}.register_document", "the register drawing carries the item's sheet number"))
+            if document["discipline"] != owner["discipline"]:
+                out.append(Finding("PROV-APPROVED-SET", f"{path}.register_document", "the drawing is of the set's discipline"))
+            if document["issued_day"] < owner["stamp_day"]:
+                out.append(Finding("PROV-APPROVED-SET", f"{path}.register_document", "the register revision is issued on or after the stamp day"))
+    if not section["baseline_links"]:
+        out.append(Finding("PROV-APPROVED-SET", f"{base}.baseline_links", "a shop drawing must cite a set item"))
+    for i, link in enumerate(section["baseline_links"]):
+        path = f"{base}.baseline_links[{i}]"
+        submittal, item = submittals.get(link["submittal"]), items.get(link["item"])
+        if submittal:
+            if submittal["kind"] != "shop_drawing" or submittal["status"] == "draft":
+                out.append(Finding("PROV-APPROVED-SET", f"{path}.submittal", "a submitted shop drawing cites the approved set"))
+            if _companies(doc).get(submittal["reviewer_company"], {}).get("party_type") not in CONSULTANT_TYPES:
+                out.append(Finding("PROV-APPROVED-SET", f"{path}.submittal", "the consultant reviews against the approved set"))
+        if item and (item["status"] != "current" or sets[item["set"]]["status"] != "frozen"):
+            out.append(Finding("PROV-APPROVED-SET", f"{path}.item", "only a current item of a frozen set can be cited"))
+    return out
+
+
+def _meter(handover: dict, handover_day: int) -> dict[str, int]:
+    """The readiness formula of docs/design/handover-and-taking-over.md section 3.2, in exact integer fractions."""
+    weights, inputs = handover["settings"]["weights_bp"], handover["meter_inputs"]
+    items = [i for i in handover["items"] if i["required"]]
+    authority_total, authority_met = inputs["authority"]["counted"], inputs["authority"]["met"]
+    if inputs["authority"]["coverage"] != "verified" or authority_total == 0:
+        authority_total += 1  # the synthetic unit "authority outputs not verified" (section 3.1)
+    package_total = len(items)
+    package_met = sum(1 for i in items if i["status"] in ("accepted", "waived"))
+    if package_total == 0:
+        package_total = 1  # the synthetic unit "package not declared"
+    quality = inputs["quality"]
+    quality_total = quality["hold_points_total"] + quality["critical_snags_total"]
+    quality_met = quality["hold_points_released"] + quality["critical_snags_accepted"]
+    components = [("authority", authority_total, authority_met), ("package", package_total, package_met)]
+    if quality_total:
+        components.append(("quality", quality_total, quality_met))
+    total_weight = sum(weights[name] for name, _, _ in components)
+    score = sum(Fraction(weights[name] * met, total) for name, total, met in components)
+    return {
+        "readiness_bp": int(10000 * score / total_weight),
+        "blocking_count": sum(total - met for _, total, met in components),
+        "waived_units": sum(1 for i in items if i["status"] == "waived") + inputs["authority"]["waived"],
+        "days_to_handover": handover_day,
+    }
+
+
+def check_prov_handover(doc: dict) -> list[Finding]:
+    """U-68: the package rows give the meter a real percentage and a blocking list, recomputed exactly."""
+    out: list[Finding] = []
+    handover = _prov(doc, "provisional_handover")
+    if not handover:
+        return [Finding("PROV-HANDOVER", "$.provisional_handover", "the demo needs handover package rows")]
+    base, items, companies = "$.provisional_handover", handover["items"], _companies(doc)
+    weights = handover["settings"]["weights_bp"]
+    if sum(weights.values()) != 10000:
+        out.append(Finding("PROV-HANDOVER", f"{base}.settings.weights_bp", "the three weights sum to 10000 basis points"))
+    if handover["settings"]["sectional_handover"]:
+        out.append(Finding("PROV-HANDOVER", f"{base}.settings.sectional_handover", "the demo has sectional handover off"))
+    inputs = handover["meter_inputs"]
+    if inputs["authority"]["met"] > inputs["authority"]["counted"] or inputs["authority"]["waived"] > inputs["authority"]["met"]:
+        out.append(Finding("PROV-HANDOVER", f"{base}.meter_inputs.authority", "met units are at most counted, and waived at most met"))
+    quality = inputs["quality"]
+    if quality["hold_points_released"] > quality["hold_points_total"] or quality["critical_snags_accepted"] > quality["critical_snags_total"]:
+        out.append(Finding("PROV-HANDOVER", f"{base}.meter_inputs.quality", "released and accepted units are at most their totals"))
+    if not 38 <= len(items) <= 42:
+        out.append(Finding("PROV-HANDOVER", f"{base}.items", f"about 40 package items are expected, found {len(items)}"))
+    refs = [i["ref"] for i in items]
+    if len(refs) != len(set(refs)):
+        out.append(Finding("PROV-HANDOVER", f"{base}.items", "a package item reference is used once"))
+    if {i["category"] for i in items} != CLOSEOUT_CATEGORIES:
+        out.append(Finding("PROV-HANDOVER", f"{base}.items", "the package covers every category"))
+    providers = {i["provider_company"] for i in items}
+    subs = {p for p in providers if companies.get(p, {}).get("party_type") in SUBCONTRACTOR_TYPES}
+    if not {"gc-ironbark", "mep-palmcool"} <= providers or len(subs) != 2 or len(providers) != 4:
+        out.append(Finding("PROV-HANDOVER", f"{base}.items", "three providers' worth of items: the main contractor, the MEP contractor and two subcontractors"))
+    statuses = {s: sum(1 for i in items if i["status"] == s) for s in ("accepted", "waived", "in_review", "returned", "reopened", "draft")}
+    if not all(statuses[s] >= 1 for s in ("accepted", "waived", "in_review", "returned", "reopened")):
+        out.append(Finding("PROV-HANDOVER", f"{base}.items", f"the package shows accepted, waived, in review, returned and reopened items: {statuses}"))
+    for i, item in enumerate(items):
+        path = f"{base}.items[{i}]"
+        provider = companies.get(item["provider_company"], {})
+        if provider.get("party_type") in SUBCONTRACTOR_TYPES:
+            if companies.get(item["via_company"], {}).get("party_type") != "main_contractor":
+                out.append(Finding("PROV-HANDOVER", f"{path}.via_company", "a subcontractor's item reaches the consultant through a main contractor"))
+        elif item["via_company"] is not None:
+            out.append(Finding("PROV-HANDOVER", f"{path}.via_company", "only a subcontractor's item has a forwarding company"))
+        if companies.get(item["reviewer_company"], {}).get("party_type") not in CONSULTANT_TYPES:
+            out.append(Finding("PROV-HANDOVER", f"{path}.reviewer_company", "a consultant reviews the item"))
+        if (item["note"] is not None) != (item["status"] == "waived"):
+            out.append(Finding("PROV-HANDOVER", f"{path}.note", "a waived item carries its reason, and no other item has a note"))
+        if _money(item["title"]) or _money(item["note"]):
+            out.append(Finding("PROV-HANDOVER", path, "no money in text (L-039)"))
+        if item["last_change_day"] > 0:
+            out.append(Finding("PROV-HANDOVER", f"{path}.last_change_day", "an item last changed in the past"))
+    toc = handover["toc"]
+    contract = next((c for c in _items(doc, "contracts") if c["id"] == toc["contract"]), None)
+    if contract and not any(r["company"] == toc["issuer_company"] and r["role"] == "engineer" for r in contract["contract_roles"]):
+        out.append(Finding("PROV-HANDOVER", f"{base}.toc.issuer_company", "the taking-over certificate is issued by the engineer of the contract"))
+    milestone = next((m for m in _items(doc, "milestones") if m["id"] == toc["handover_milestone"]), None)
+    if milestone and milestone["baseline_day"] != doc["project"]["handover_day"]:
+        out.append(Finding("PROV-HANDOVER", f"{base}.toc.handover_milestone", "the certificate belongs to the handover milestone"))
+    if not out:
+        meter = _meter(handover, doc["project"]["handover_day"])
+        for key, value in meter.items():
+            if handover["expected_meter"][key] != value:
+                out.append(Finding("PROV-HANDOVER", f"{base}.expected_meter.{key}", f"the meter gives {key} = {value}, not {handover['expected_meter'][key]}"))
+    return out
+
+
+def check_prov_decisions(doc: dict) -> list[Finding]:
+    """U-73 and U-70: the decisions are owner-side, money-free and consistent, and the Monday brief inputs are recomputed."""
+    out: list[Finding] = []
+    section = _prov(doc, "provisional_decisions")
+    if not section:
+        return [Finding("PROV-DECISIONS", "$.provisional_decisions", "the demo needs client decisions")]
+    base, decisions = "$.provisional_decisions", section["decisions"]
+    companies, personas = _companies(doc), _personas(doc)
+    blockers = {b["id"]: b for b in _items(doc, "blockers")}
+    samples = {s["id"]: s for s in _prov(doc, "provisional_material_samples").get("samples", [])}
+    for i, d in enumerate(decisions):
+        path = f"{base}.decisions[{i}]"
+        if companies.get(d["addressed_company"], {}).get("party_type") not in OWNER_SIDE_TYPES:
+            out.append(Finding("PROV-DECISIONS", f"{path}.addressed_company", "a decision is addressed to the owner side (developer or PMC)"))
+        if d["addressed_company"] == d["affected_company"]:
+            out.append(Finding("PROV-DECISIONS", f"{path}.affected_company", "the affected organisation is not the one asked to decide"))
+        raiser = personas.get(d["raised_by"], {})
+        if raiser.get("company") != d["affected_company"] and _persona_type(doc, d["raised_by"]) not in (
+                {"main_contractor", "pmc", *CONSULTANT_TYPES}):
+            out.append(Finding("PROV-DECISIONS", f"{path}.raised_by", "the requester is the affected organisation, or a main contractor, consultant or PMC naming it"))
+        if d["due_basis"] == "manual" and d["due_reason_code"] is None:
+            out.append(Finding("PROV-DECISIONS", f"{path}.due_reason_code", "a manual due date needs a reason code"))
+        if d["due_basis"] == "programme_derived" and d["due_reason_code"] is not None:
+            out.append(Finding("PROV-DECISIONS", f"{path}.due_reason_code", "a programme-derived due date has no reason code"))
+        if d["raised_day"] > 0 or d["due_day"] < d["raised_day"]:
+            out.append(Finding("PROV-DECISIONS", path, "a decision is raised in the past and is due after it is raised"))
+        if d["source_kind"] == "manual" and d["source_ref"] is not None or d["source_kind"] != "manual" and d["source_ref"] is None:
+            out.append(Finding("PROV-DECISIONS", f"{path}.source_ref", "a source reference exists exactly when the source is not manual"))
+        for field in ("title", "late_effect_text"):
+            if _money(d[field]):
+                out.append(Finding("PROV-DECISIONS", f"{path}.{field}", "no money in text (L-039)"))
+        numbers = [o["option_no"] for o in d["options"]]
+        if d["response_kind"] != "choice" or numbers != list(range(1, len(numbers) + 1)):
+            out.append(Finding("PROV-DECISIONS", f"{path}.options", "a choice has numbered options 1 to n"))
+        if sum(1 for o in d["options"] if o["recommended"]) > 1:
+            out.append(Finding("PROV-DECISIONS", f"{path}.options", "at most one option is recommended"))
+        for j, option in enumerate(d["options"]):
+            if _money(option["label"]):
+                out.append(Finding("PROV-DECISIONS", f"{path}.options[{j}].label", "no money in text (L-039)"))
+            sample = samples.get(option["approved_sample"]) if option["approved_sample"] else None
+            if option["approved_sample"] and (not sample or sample["status"] != "approved" or not sample["published"]):
+                out.append(Finding("PROV-DECISIONS", f"{path}.options[{j}].approved_sample", "an option names an approved, published sample"))
+        decided = d["status"] == "decided"
+        if decided:
+            if d["selected_option"] not in numbers or d["decided_day"] is None or d["decided_day"] > 0 or d["decided_day"] < d["raised_day"]:
+                out.append(Finding("PROV-DECISIONS", path, "a decided decision selects one of its options, on a past day after it was raised"))
+            if _persona_type(doc, d["decided_by"]) not in OWNER_SIDE_TYPES or personas.get(d["decided_by"], {}).get("company") != d["addressed_company"]:
+                out.append(Finding("PROV-DECISIONS", f"{path}.decided_by", "the addressed owner-side organisation decides"))
+            elif d["decided_late_working_days"] != max(0, d["decided_day"] - d["due_day"]):
+                out.append(Finding("PROV-DECISIONS", f"{path}.decided_late_working_days", "lateness is the days between the due day and the decision, never negative"))
+        elif any(d[f] is not None for f in ("selected_option", "decided_by", "decided_day", "decided_late_working_days")):
+            out.append(Finding("PROV-DECISIONS", path, "only a decided decision has a selection, a decider and a decision day"))
+        overdue = d["status"] == "open" and d["due_day"] < 0
+        if overdue != (d["overdue_since_day"] is not None) or (overdue and d["overdue_since_day"] != d["due_day"]):
+            out.append(Finding("PROV-DECISIONS", f"{path}.overdue_since_day", "an open decision past its due day is overdue since that day, and no other is overdue"))
+        if overdue != (d["blocker"] is not None):
+            out.append(Finding("PROV-DECISIONS", f"{path}.blocker", "an overdue decision has its blocker, and no other decision has one"))
+        blocker = blockers.get(d["blocker"]) if d["blocker"] else None
+        if blocker and not (blocker["status"] == "open" and blocker["blocked_company"] == d["affected_company"]
+                            and blocker["blocking_company"] == d["addressed_company"] and blocker["blocking_ref"] == f"decisions:{d['id']}"):
+            out.append(Finding("PROV-DECISIONS", f"{path}.blocker", "the blocker is open, blocks the affected company, and is held by the addressee through this decision"))
+    overdue_rows = [d for d in decisions if d["status"] == "open" and d["due_day"] < 0]
+    if len(overdue_rows) != 1 or not any(d["status"] == "decided" and any(o["approved_sample"] for o in d["options"]) for d in decisions):
+        out.append(Finding("PROV-DECISIONS", f"{base}.decisions", "needs one overdue decision with its blocker and one decided decision with an approved sample"))
+
+    brief = section["owner_brief"]
+    for j, recipient in enumerate(brief["recipients"]):
+        if _persona_type(doc, recipient) not in OWNER_SIDE_TYPES:
+            out.append(Finding("PROV-DECISIONS", f"{base}.owner_brief.recipients[{j}]", "the brief goes to the owner side only (developer or PMC)"))
+    variation = _prov(doc, "provisional_variations")
+    inspections = _items(doc, "inspections")
+    held = [m for m in _items(doc, "meetings") if m["status"] == "held" and m["minutes_status"] == "issued"]
+    look_ahead = brief["params"]["look_ahead_days"]
+    expected = {
+        "decisions_open": sum(1 for d in decisions if d["status"] == "open"),
+        "decisions_overdue": len(overdue_rows),
+        "approvals_waiting": sum(1 for v in variation.get("variations", []) if v["status"] == "awaiting_owner")
+        + sum(1 for v in variation.get("deviations", []) if v["status"] == "awaiting_owner"),
+        "progress_alerts_open": len(_prov(doc, "provisional_programme").get("alerts", [])),
+        "open_blockers": sum(1 for b in blockers.values() if b["status"] == "open"),
+        "latest_minutes": max(held, key=lambda m: m["held_day"])["id"] if held else None,
+        "open_deviations": sum(1 for v in variation.get("deviations", []) if v["status"] != "decided"),
+        "upcoming_inspections": sum(1 for w in inspections if w["status"] == "scheduled" and 1 <= (w["scheduled_day"] or 0) <= look_ahead),
+        "open_authority_comments": sum(1 for a in _prov(doc, "provisional_approvals").get("authority_inspections", [])
+                                       for c in a["comments"] if c["status"] == "open"),
+    }
+    for key, value in expected.items():
+        if brief["expected_brief"][key] != value:
+            out.append(Finding("PROV-DECISIONS", f"{base}.owner_brief.expected_brief.{key}", f"the dataset gives {key} = {value}, not {brief['expected_brief'][key]}"))
+    return out
+
+
+def check_prov_samples(doc: dict) -> list[Finding]:
+    """U-100: approved samples are published with both photo sets, a sample in review is hidden, and a site check joins one."""
+    out: list[Finding] = []
+    section = _prov(doc, "provisional_material_samples")
+    if not section:
+        return [Finding("PROV-SAMPLES", "$.provisional_material_samples", "the demo needs material samples")]
+    base, samples, companies, personas = "$.provisional_material_samples", section["samples"], _companies(doc), _personas(doc)
+    approved = [s for s in samples if s["status"] == "approved"]
+    reviewing = [s for s in samples if s["status"] == "in_review"]
+    if len(approved) != 3 or len(reviewing) != 1 or len(samples) != 4:
+        out.append(Finding("PROV-SAMPLES", f"{base}.samples", "needs three approved samples and one in review"))
+    refs = [s["ref"] for s in samples if s["ref"] is not None]
+    if len(refs) != len(set(refs)):
+        out.append(Finding("PROV-SAMPLES", f"{base}.samples", "a sample reference is used once"))
+    for i, s in enumerate(samples):
+        path = f"{base}.samples[{i}]"
+        kinds = [p["kind"] for p in s["photos"]]
+        reviewer_type = companies.get(s["reviewer_company"], {}).get("party_type")
+        if reviewer_type != ("mep_consultant" if s["system"] in MEP_SAMPLE_SYSTEMS else "lead_consultant"):
+            out.append(Finding("PROV-SAMPLES", f"{path}.reviewer_company", "an MEP sample is reviewed by the MEP consultant, any other by the lead consultant"))
+        if personas.get(s["submitted_by"], {}).get("company") != s["responsible_company"]:
+            out.append(Finding("PROV-SAMPLES", f"{path}.submitted_by", "the sample is submitted by a person of the responsible company"))
+        if s["submitted_day"] > 0:
+            out.append(Finding("PROV-SAMPLES", f"{path}.submitted_day", "a sample is submitted in the past"))
+        for j, photo in enumerate(s["photos"]):
+            if not photo["file_ref"].startswith(f"placeholder:{s['id']}:"):
+                out.append(Finding("PROV-SAMPLES", f"{path}.photos[{j}].file_ref", "a photo is a synthetic placeholder reference of its own sample, never a real photo"))
+        for field in ("title", "conditions_text", "boq_item_ref"):
+            if _money(s[field]):
+                out.append(Finding("PROV-SAMPLES", f"{path}.{field}", "no money in text (L-039)"))
+        if s["status"] == "approved":
+            if not (s["published"] and s["ref"] and s["seal_tag_ref"] and s["review_code"] in ("A", "B")):
+                out.append(Finding("PROV-SAMPLES", path, "an approved sample is published, has a reference, a seal tag and an approving code A or B"))
+            if "as_submitted" not in kinds or "as_approved" not in kinds:
+                out.append(Finding("PROV-SAMPLES", f"{path}.photos", "an approved sample shows photos as submitted and photos as approved"))
+            if s["approved_day"] is None or not s["submitted_day"] <= s["approved_day"] <= 0:
+                out.append(Finding("PROV-SAMPLES", f"{path}.approved_day", "approval comes after submission, in the past"))
+            if (s["review_code"] == "B") != (s["conditions_text"] is not None):
+                out.append(Finding("PROV-SAMPLES", f"{path}.conditions_text", "a published condition exists exactly for approval with comments (code B)"))
+        else:
+            if s["published"] or s["ref"] or s["seal_tag_ref"] or s["review_code"] or s["approved_day"] is not None or "as_approved" in kinds:
+                out.append(Finding("PROV-SAMPLES", path, "a sample in review is not published and has no reference, approval or approved photo"))
+    by_id = {s["id"]: s for s in samples}
+    for i, c in enumerate(section["checks"]):
+        path = f"{base}.checks[{i}]"
+        sample = by_id.get(c["sample"])
+        if sample and (sample["status"] != "approved" or c["checked_day"] < sample["approved_day"] or c["checked_day"] > 0):
+            out.append(Finding("PROV-SAMPLES", path, "a site check compares an approved sample, after its approval, in the past"))
+        if _persona_type(doc, c["checked_by"]) not in OWNER_SIDE_TYPES:
+            out.append(Finding("PROV-SAMPLES", f"{path}.checked_by", "the client walks the site and checks"))
+        differs = c["result"] == "differs"
+        if differs != bool(c["differs_aspects"]) or differs != (c["deviation_status"] is not None) or differs != (c["deviation_severity"] is not None):
+            out.append(Finding("PROV-SAMPLES", path, "a mismatch names what differs and has a deviation with its severity, and a match has none"))
+        if _money(c["note"]):
+            out.append(Finding("PROV-SAMPLES", f"{path}.note", "no money in text (L-039)"))
+    return out
+
+
+def _sheet_hints(sheet: dict) -> set[tuple[str, str, str]]:
+    """The deterministic class (a) hints the fake adapter returns for one sheet's metadata."""
+    hints: set[tuple[str, str, str]] = set()
+    latest = max(sheet["revision_table"], key=lambda r: r["day"])["revision"]
+    if sheet["title_block_revision"] != latest:
+        hints.add(("R1-02", "revision_mismatch", "title_block"))
+    for callout in sheet["callouts"]:
+        if callout["target_sheet"] not in sheet["sheet_index"]:
+            hints.add(("R1-04", "missing_sheet_callout", callout["id"]))
+    for symbol in sheet["symbols_used"]:
+        if symbol not in sheet["legend"]:
+            hints.add(("R1-05", "undefined_symbol", symbol))
+    return hints
+
+
+def check_prov_hints(doc: dict) -> list[Finding]:
+    """AI review hints: the planted defects produce exactly the expected hints, and the clean sheet produces none."""
+    out: list[Finding] = []
+    section = _prov(doc, "provisional_ai_hints")
+    if not section:
+        return [Finding("PROV-HINTS", "$.provisional_ai_hints", "the demo needs planted-defect sheets")]
+    base, demo = "$.provisional_ai_hints", section["demo"]
+    if set(demo["checks_enabled"]) != HINT_CHECKS or demo["class_b_enabled"] or demo["code_citations_enabled"] or demo["label"] != HINT_LABEL:
+        out.append(Finding("PROV-HINTS", f"{base}.demo", "the demo runs class (a) checks 1 to 6 and 8 only, with no code citation, labelled as general practice"))
+    expected = {(h["sheet"], h["check_id"], h["kind"], h["subject"]) for h in section["expected_hints"]}
+    if len(expected) != len(section["expected_hints"]):
+        out.append(Finding("PROV-HINTS", f"{base}.expected_hints", "a hint is listed once"))
+    computed: set[tuple[str, str, str, str]] = set()
+    for i, sheet in enumerate(section["sheets"]):
+        path = f"{base}.sheets[{i}]"
+        days = [r["day"] for r in sheet["revision_table"]]
+        if days != sorted(days) or max(days) > 0:
+            out.append(Finding("PROV-HINTS", f"{path}.revision_table", "revisions run oldest first, in the past"))
+        if sheet["sheet_no"] not in sheet["sheet_index"]:
+            out.append(Finding("PROV-HINTS", f"{path}.sheet_index", "the sheet index lists the sheet itself"))
+        hints = {(sheet["id"], *h) for h in _sheet_hints(sheet)}
+        computed |= hints
+        defects = {h[2] for h in hints}
+        if defects != ({sheet["planted_defect"]} if sheet["planted_defect"] else set()) or len(hints) > 1:
+            out.append(Finding("PROV-HINTS", f"{path}.planted_defect", f"the sheet's planted defect is {sheet['planted_defect']!r} but its metadata produces {sorted(defects)}"))
+    if computed != expected:
+        out.append(Finding("PROV-HINTS", f"{base}.expected_hints", f"the sheets produce {sorted(computed)}, not {sorted(expected)}"))
+    kinds = {s["planted_defect"] for s in section["sheets"]}
+    if not {"revision_mismatch", "missing_sheet_callout", "undefined_symbol", None} <= kinds:
+        out.append(Finding("PROV-HINTS", f"{base}.sheets", "needs a mismatched revision, a callout to a missing sheet, an undefined symbol and one clean sheet"))
+    for i, hint in enumerate(section["expected_hints"]):
+        path = f"{base}.expected_hints[{i}]"
+        if hint["check_id"] not in demo["checks_enabled"]:
+            out.append(Finding("PROV-HINTS", f"{path}.check_id", "a demo hint comes from an enabled check"))
+        if CODE_CLAIM_RE.search(hint["message"]) or _money(hint["message"]):
+            out.append(Finding("PROV-HINTS", f"{path}.message", "a demo hint cites no code or clause and carries no money"))
+    if len(section["expected_hints"]) > 25:
+        out.append(Finding("PROV-HINTS", f"{base}.expected_hints", "a run returns at most 25 hints"))
+    return out
+
+
+def _record_viewers(doc: dict, ref: str) -> set[str] | None:
+    """Companies that may read a record thread: the parties that hold the record (None when the kind is not supported)."""
+    collection, _, ident = ref.partition(":")
+    record = next((r for r in _items(doc, collection) if r["id"] == ident), None)
+    if record is None:
+        return None
+    if collection == "submittals":
+        return {c for c in (record["contractor_company"], record["subcontractor_company"], record["reviewer_company"]) if c}
+    if collection == "rfis":
+        raiser = _personas(doc).get(record["raised_by"], {}).get("company")
+        return {c for c in (record["addressed_company"], raiser) if c}
+    return None
+
+
+def check_prov_chat(doc: dict) -> list[Finding]:
+    """U-42: the demo-only reach rule, one record thread and one channel, with no money and no side channel."""
+    out: list[Finding] = []
+    chat = _prov(doc, "provisional_chat")
+    if not chat:
+        return [Finding("PROV-CHAT", "$.provisional_chat", "the demo needs a thread and a channel")]
+    base, rule = "$.provisional_chat", chat["reach_rule"]
+    companies, personas = _companies(doc), _personas(doc)
+    if rule["profile"] != "off" and not rule["demo_only"]:
+        out.append(Finding("PROV-CHAT", f"{base}.reach_rule", "a reach profile other than off is the demo's alone, so it is marked demo_only (owner question j is open)"))
+    if set(rule["links"]) != CHAT_LINKS or len(rule["links"]) != len(CHAT_LINKS):
+        out.append(Finding("PROV-CHAT", f"{base}.reach_rule.links", f"the links are exactly those of ADR-0020 D4: {sorted(CHAT_LINKS)}"))
+    if rule["sub_may_message_client"] or rule["sub_may_message_consultant"]:
+        out.append(Finding("PROV-CHAT", f"{base}.reach_rule", "a subcontractor reaches the client or the consultant only if its main contractor allows it, off by default"))
+    if PARTY_CATALOGUE.get(_persona_type(doc, rule["set_by"]) or "", ("",))[0] not in HOST_CLASSES:
+        out.append(Finding("PROV-CHAT", f"{base}.reach_rule.set_by", "a developer or consultant (a host class, L-043) sets the reach profile"))
+
+    def messages_ok(path: str, messages: list[dict], allowed: set[str] | None, members: set[str] | None) -> None:
+        days = [m["sent_day"] for m in messages]
+        if days != sorted(days) or (days and max(days) > 0):
+            out.append(Finding("PROV-CHAT", path, "messages run oldest first, in the past"))
+        for j, m in enumerate(messages):
+            author = personas.get(m["author"], {})
+            if allowed is not None and author.get("company") not in allowed:
+                out.append(Finding("PROV-CHAT", f"{path}[{j}].author", "an author can see the record: a party that holds it"))
+            if members is not None and m["author"] not in members:
+                out.append(Finding("PROV-CHAT", f"{path}[{j}].author", "an author is a member of the channel"))
+            if _money(m["body"]):
+                out.append(Finding("PROV-CHAT", f"{path}[{j}].body", "no money in a message (L-039)"))
+
+    for i, thread in enumerate(chat["threads"]):
+        viewers = _record_viewers(doc, thread["record"])
+        if viewers is None:
+            out.append(Finding("PROV-CHAT", f"{base}.threads[{i}].record", "a demo thread is on a submittal or an RFI"))
+        messages_ok(f"{base}.threads[{i}].messages", thread["messages"], viewers, None)
+    rule_types = set()
+    for i, channel in enumerate(chat["channels"]):
+        path = f"{base}.channels[{i}]"
+        rule_types = set(channel["membership_rule"]["party_types"])
+        members = set(channel["members"])
+        for t in rule_types:
+            if PARTY_CATALOGUE.get(t, ("", "", "", ""))[2] != "user":
+                out.append(Finding("PROV-CHAT", f"{path}.membership_rule", f"{t!r} is not a platform-user party type"))
+        types = {_persona_type(doc, m) for m in members}
+        if not types <= rule_types:
+            out.append(Finding("PROV-CHAT", f"{path}.members", "every member satisfies the channel's membership rule"))
+        if types & SUBCONTRACTOR_TYPES and types & ({"developer", "pmc"} | CONSULTANT_TYPES):
+            out.append(Finding("PROV-CHAT", f"{path}.members", "a subcontractor shares no channel with the client or the consultant while the contract flags are off"))
+        messages_ok(f"{path}.messages", channel["messages"], None, members)
+    return out
+
+
+def check_prov_quality(doc: dict) -> list[Finding]:
+    """G-24: one open NCR against the CCTV subcontractor, raised by the QA/QC engineer, with no cost in it."""
+    out: list[Finding] = []
+    ncrs = _prov(doc, "provisional_quality").get("ncrs", [])
+    base, companies = "$.provisional_quality.ncrs", _companies(doc)
+    contracts = {c["id"]: c for c in _items(doc, "contracts")}
+    refs = [n["ref"] for n in ncrs]
+    if len(refs) != len(set(refs)):
+        out.append(Finding("PROV-QUALITY", base, "an NCR reference is used once"))
+    cctv = [n for n in ncrs if n["responsible_company"] == "nsc-sentinel-vision" and n["status"] not in ("closed", "void")]
+    if len(cctv) != 1 or cctv[0]["raised_by"] != "u-dina":
+        out.append(Finding("PROV-QUALITY", base, "needs one open NCR against the CCTV subcontractor, raised by the QA/QC engineer u-dina"))
+    for i, n in enumerate(ncrs):
+        path = f"{base}[{i}]"
+        contract = contracts.get(n["contract"])
+        if companies.get(n["responsible_company"], {}).get("party_type") not in SUBCONTRACTOR_TYPES:
+            out.append(Finding("PROV-QUALITY", f"{path}.responsible_company", "this NCR is on a subcontractor's work (G-24)"))
+        if contract and (not contract["kind"].endswith("subcontract") or n["responsible_company"] not in contract["parties"]):
+            out.append(Finding("PROV-QUALITY", f"{path}.contract", "the contract is the responsible subcontractor's subcontract"))
+        if _personas(doc).get(n["raised_by"], {}).get("company") != n["issuer_company"]:
+            out.append(Finding("PROV-QUALITY", f"{path}.raised_by", "the NCR is raised by a person of the issuing company"))
+        if (n["status"] == "closed") != (n["closed_day"] is not None) or n["raised_day"] > 0 or n["due_day"] < n["raised_day"]:
+            out.append(Finding("PROV-QUALITY", path, "an NCR is raised in the past, due after it is raised, and has a closing day exactly when closed"))
+        if n["causes_delay"] != (n["delay_days_estimate"] is not None) or n["causes_delay"] != (n["affected_work_package"] is not None):
+            out.append(Finding("PROV-QUALITY", f"{path}.causes_delay", "a delaying NCR has a delay estimate in days and the package it delays"))
+        if n["cost_state"] != "not_assessed":
+            out.append(Finding("PROV-QUALITY", f"{path}.cost_state", "the cost state is not_assessed until the cost slice and the G-24 fix (design 04 section 2.6)"))
+        for field in ("description", "location"):
+            if _money(n[field]) or re.search(r"back-?charge|estimate", n[field], re.IGNORECASE):
+                out.append(Finding("PROV-QUALITY", f"{path}.{field}", "an NCR carries no price, no rate and no cost text (R7)"))
+    return out
+
+
+def check_prov_attendance(doc: dict) -> list[Finding]:
+    """Item 36: the devices and the scripted workday are consistent with the 40 workers, and no biometric data exists."""
+    out: list[Finding] = []
+    section = _prov(doc, "provisional_attendance")
+    if not section:
+        return [Finding("PROV-ATTENDANCE", "$.provisional_attendance", "the demo needs the attendance devices and script")]
+    base, scenario = "$.provisional_attendance", section["scenario"]
+    companies, personas = _companies(doc), _personas(doc)
+    workers = _prov(doc, "provisional_organisation").get("workers", [])
+    for path, key in _walk_keys(section, base):
+        if BIOMETRIC_KEY_RE.search(key):
+            out.append(Finding("PROV-ATTENDANCE", path, "no biometric field (face, fingerprint, photo, template) exists in the demo"))
+    if not section["banner_stays"]:
+        out.append(Finding("PROV-ATTENDANCE", f"{base}.banner_stays", "the demo banner stays (L-041)"))
+    devices = {d["id"]: d for d in section["devices"]}
+    for i, d in enumerate(section["devices"]):
+        owner = companies.get(d["owner_company"], {}).get("party_type")
+        if owner != "main_contractor":
+            out.append(Finding("PROV-ATTENDANCE", f"{base}.devices[{i}].owner_company", "a device belongs to a main contractor (the main and the MEP contractor)"))
+        if d["simulated"] != (d["transport"] != "csv_import"):
+            out.append(Finding("PROV-ATTENDANCE", f"{base}.devices[{i}].simulated", "the push and kiosk devices are simulated, and the CSV terminal is not simulated live"))
+    if {d["owner_company"] for d in section["devices"]} != {"gc-ironbark", "mep-palmcool"}:
+        out.append(Finding("PROV-ATTENDANCE", f"{base}.devices", "the devices belong to the main contractor and the MEP contractor"))
+    worker_ids = {w["id"] for w in workers}
+    if len(set(scenario["kiosk_review_workers"])) != len(scenario["kiosk_review_workers"]) or scenario["velocity_worker"] in scenario["kiosk_review_workers"]:
+        out.append(Finding("PROV-ATTENDANCE", f"{base}.scenario", "the review-queue workers and the velocity worker are different people"))
+    if scenario["punch_in_workers"] > len(worker_ids):
+        out.append(Finding("PROV-ATTENDANCE", f"{base}.scenario.punch_in_workers", "no more punch-ins than workers"))
+    employers = {w["company"] for w in workers}
+    if scenario["employers_on_site"] != len(employers):
+        out.append(Finding("PROV-ATTENDANCE", f"{base}.scenario.employers_on_site", f"the workers belong to {len(employers)} employers"))
+    steps = scenario["steps"]
+    if [s["kind"] for s in steps] != list(ATTENDANCE_STEP_ORDER) or [s["order"] for s in steps] != list(range(1, 9)):
+        out.append(Finding("PROV-ATTENDANCE", f"{base}.scenario.steps", "the eight steps run in the order of design section 13.2"))
+    by_kind = {s["kind"]: s for s in steps}
+    expected_flags = {"morning_punch_in": "VELOCITY_FLAG", "skewed_kiosk": "CLOCK_SKEW", "daily_report_prefill": "attendance_derived", "revoke_device": "LATE_FROM_REVOKED_DEVICE"}
+    for kind, flag in expected_flags.items():
+        if kind in by_kind and by_kind[kind]["flag"] != flag:
+            out.append(Finding("PROV-ATTENDANCE", f"{base}.scenario.steps", f"step {kind} carries the flag {flag}"))
+    if "morning_punch_in" in by_kind and by_kind["morning_punch_in"]["count"] != scenario["punch_in_workers"]:
+        out.append(Finding("PROV-ATTENDANCE", f"{base}.scenario.steps", "the morning step punches in the scenario's workers"))
+    if "skewed_kiosk" in by_kind and by_kind["skewed_kiosk"]["count"] != len(scenario["kiosk_review_workers"]):
+        out.append(Finding("PROV-ATTENDANCE", f"{base}.scenario.steps", "the skewed kiosk queues one event per review-queue worker"))
+    for kind, behaviour in (("turnstile_replay", "quiet_then_replay"), ("skewed_kiosk", "clock_skew"), ("revoke_device", "clock_skew")):
+        step = by_kind.get(kind)
+        if step and devices.get(step["device"], {}).get("behaviour") != behaviour:
+            out.append(Finding("PROV-ATTENDANCE", f"{base}.scenario.steps", f"step {kind} uses a device that behaves {behaviour}"))
+    for kind, party_class in (("headcounts_only", "developer"), ("foreman_own_company", "subcontractor")):
+        step = by_kind.get(kind)
+        persona_type = _persona_type(doc, step["observer"]) if step else None
+        if step and PARTY_CATALOGUE.get(persona_type or "", ("",))[0] != party_class:
+            out.append(Finding("PROV-ATTENDANCE", f"{base}.scenario.steps", f"step {kind} is watched by a {party_class} persona"))
+    foreman = by_kind.get("foreman_own_company")
+    if foreman and personas.get(foreman["observer"], {}).get("company") not in employers:
+        out.append(Finding("PROV-ATTENDANCE", f"{base}.scenario.steps", "the foreman's company has workers to see"))
+    counts = {"gc-ironbark": 0, "mep-palmcool": 0}
+    others = 0
+    for w in workers:
+        if w["company"] in counts:
+            counts[w["company"]] += 1
+        else:
+            others += 1
+    expected = [{"company": c, "deployed": n} for c, n in counts.items()] + [{"company": None, "deployed": others}]
+    if section["expected_headcounts"] != expected:
+        out.append(Finding("PROV-ATTENDANCE", f"{base}.expected_headcounts", f"the workers give {expected}"))
+    return out
+
+
+WAVE1_RULES = (check_prov_programme, check_prov_approved_sets, check_prov_handover, check_prov_decisions, check_prov_samples,
+               check_prov_hints, check_prov_chat, check_prov_quality, check_prov_attendance)
+
+
 PROVISIONAL_RULES = (check_prov_names, check_prov_org, check_prov_docs, check_prov_approvals, check_prov_tender,
-                     check_prov_variations, check_prov_assistant)
+                     check_prov_variations, check_prov_assistant, *WAVE1_RULES)
 
 
 def check_seed(doc: dict, schema: dict, deny_names: list[str]) -> list[Finding]:
@@ -1516,7 +2338,7 @@ def check_seed(doc: dict, schema: dict, deny_names: list[str]) -> list[Finding]:
     findings += check_text(doc) + check_email(doc) + check_deny(doc, deny_names)
     if any(f.rule == "SCHEMA" for f in findings):
         return findings
-    findings += check_unique(doc) + check_refs(doc) + check_prov_refs(doc) + check_ident(doc)
+    findings += check_unique(doc) + check_refs(doc) + check_prov_refs(doc) + check_wave1_refs(doc) + check_ident(doc)
     if any(f.rule in ("UNIQUE", "REF") for f in findings):
         return findings
     findings += check_party(doc) + check_reference_set(doc) + check_story(doc) + check_money(doc)
