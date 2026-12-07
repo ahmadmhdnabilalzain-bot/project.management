@@ -17,7 +17,6 @@ import {
   users,
 } from '../../src/platform/database/schema/index.js';
 import { POSTGRES_IMAGE } from './postgres-image.js';
-import { beginContainerShutdown, onIdleClientError } from './shutdown-guard.js';
 
 /** Keep in sync with infra/docker/docker-compose.yml. */
 const ROLES_SCRIPT = fileURLToPath(
@@ -174,7 +173,9 @@ export async function startTenancyDatabase(): Promise<TenancyDatabase> {
         connectTimeoutMs: CONNECT_TIMEOUT_MS,
         statementTimeoutMs: STATEMENT_TIMEOUT_MS,
       },
-      onIdleClientError,
+      (error) => {
+        throw error;
+      },
     ),
     STATEMENT_TIMEOUT_MS,
   );
@@ -186,7 +187,9 @@ export async function startTenancyDatabase(): Promise<TenancyDatabase> {
         connectTimeoutMs: CONNECT_TIMEOUT_MS,
         statementTimeoutMs: STATEMENT_TIMEOUT_MS,
       },
-      onIdleClientError,
+      (error) => {
+        throw error;
+      },
     ),
     STATEMENT_TIMEOUT_MS,
   );
@@ -195,7 +198,6 @@ export async function startTenancyDatabase(): Promise<TenancyDatabase> {
     concurrentDatabase,
     adminPool,
     stop: async () => {
-      beginContainerShutdown();
       await concurrentDatabase.onApplicationShutdown();
       await database.onApplicationShutdown();
       await ownerPool.end();

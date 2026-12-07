@@ -27,7 +27,6 @@ import {
   startPostgres,
   startValkey,
 } from '../support/infrastructure.js';
-import { beginContainerShutdown, onIdleClientError } from '../support/shutdown-guard.js';
 
 const TENANT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const CONSUMER = 'alpha';
@@ -135,7 +134,9 @@ beforeAll(async () => {
   valkey = await startValkey();
   await drizzle(postgres.adminPool).insert(tenants).values({ id: TENANT, name: 'Tenant A' });
   const poolSettings = { poolMax: 4, connectTimeoutMs: 5_000, statementTimeoutMs: 10_000 };
-  const onError = onIdleClientError;
+  const onError = (error: Error): void => {
+    throw error;
+  };
   database = new Database(
     createPool({ url: postgres.urlFor('pm_app'), ...poolSettings }, onError),
     poolSettings.statementTimeoutMs,
@@ -147,7 +148,6 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  beginContainerShutdown();
   await queue.close();
   await transport.close();
   connection.disconnect();

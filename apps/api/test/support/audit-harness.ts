@@ -9,7 +9,6 @@ import { verifyChain } from '../../src/platform/audit/chain-verifier.js';
 import { createPool } from '../../src/platform/database/create-pool.js';
 import { Database } from '../../src/platform/database/database.js';
 import { POSTGRES_IMAGE } from './postgres-image.js';
-import { beginContainerShutdown, onIdleClientError } from './shutdown-guard.js';
 
 /** Keep in sync with infra/docker/docker-compose.yml. */
 const ROLES_SCRIPT = fileURLToPath(
@@ -89,7 +88,9 @@ export async function startAuditHarness(): Promise<AuditHarness> {
         connectTimeoutMs: 5_000,
         statementTimeoutMs: 20_000,
       },
-      onIdleClientError,
+      (error) => {
+        throw error;
+      },
     ),
     20_000,
   );
@@ -132,7 +133,6 @@ export async function startAuditHarness(): Promise<AuditHarness> {
       }
     },
     async stop() {
-      beginContainerShutdown();
       await database.onApplicationShutdown();
       await ownerPool.end();
       await adminPool.end();

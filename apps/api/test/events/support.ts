@@ -15,7 +15,6 @@ import {
   startPostgres,
   startValkey,
 } from '../support/infrastructure.js';
-import { beginContainerShutdown, onIdleClientError } from '../support/shutdown-guard.js';
 
 export const TENANT_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
@@ -111,7 +110,9 @@ export async function startEventsFixture(): Promise<EventsFixture> {
   const valkey = await startValkey();
   await drizzle(postgres.adminPool).insert(tenants).values({ id: TENANT_A, name: 'Tenant A' });
   const poolSettings = { poolMax: 4, connectTimeoutMs: 5_000, statementTimeoutMs: 10_000 };
-  const onError = onIdleClientError;
+  const onError = (error: Error): void => {
+    throw error;
+  };
   const database = new Database(
     createPool({ url: postgres.urlFor('pm_app'), ...poolSettings }, onError),
     poolSettings.statementTimeoutMs,
@@ -125,7 +126,6 @@ export async function startEventsFixture(): Promise<EventsFixture> {
     relayPool,
     connection,
     stop: async () => {
-      beginContainerShutdown();
       connection.disconnect();
       await database.onApplicationShutdown();
       await relayPool.end();
