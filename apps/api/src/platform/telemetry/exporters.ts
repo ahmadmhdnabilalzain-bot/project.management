@@ -2,9 +2,9 @@ import { OTLPTraceExporter as OtlpJsonTraceExporter } from '@opentelemetry/expor
 import { OTLPTraceExporter as OtlpProtoTraceExporter } from '@opentelemetry/exporter-trace-otlp-proto';
 import { ConsoleSpanExporter, type SpanExporter } from '@opentelemetry/sdk-trace';
 import type { AppConfig } from '../../config/index.js';
+import { type OnAttributesDropped, ScrubbingSpanExporter } from './span-scrubber.js';
 
 type TelemetryConfig = AppConfig['telemetry'];
-import { type OnAttributesDropped, ScrubbingSpanExporter } from './span-scrubber.js';
 
 /** Bounds on the OTLP exporter so a slow or unreachable collector cannot hold requests (OB-7). */
 const EXPORT_TIMEOUT_MS = 5_000;

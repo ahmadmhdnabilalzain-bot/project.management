@@ -75,9 +75,11 @@ export function isAllowedAttribute(key: string): boolean {
 /** Marks a value that must not be exported; the attribute is dropped and counted. */
 const DROP = Symbol('drop');
 
-function scrubPrimitive(value: unknown): AttributePrimitive | typeof DROP {
+function scrubPrimitive(value: unknown, key: string): AttributePrimitive | typeof DROP {
   if (typeof value === 'string') {
-    return isBlockedValue(value) ? DROP : scrubString(value).slice(0, MAX_ATTRIBUTE_VALUE_LENGTH);
+    return isBlockedValue(value, key)
+      ? DROP
+      : scrubString(value).slice(0, MAX_ATTRIBUTE_VALUE_LENGTH);
   }
   if (typeof value === 'number' || typeof value === 'boolean') {
     return value;
@@ -85,11 +87,11 @@ function scrubPrimitive(value: unknown): AttributePrimitive | typeof DROP {
   return DROP;
 }
 
-function scrubAttributeValue(value: unknown): AttributeValue | typeof DROP {
+function scrubAttributeValue(value: unknown, key: string): AttributeValue | typeof DROP {
   if (!Array.isArray(value)) {
-    return scrubPrimitive(value);
+    return scrubPrimitive(value, key);
   }
-  const items = (value as readonly unknown[]).map(scrubPrimitive);
+  const items = (value as readonly unknown[]).map((item) => scrubPrimitive(item, key));
   // One bad item drops the whole attribute: a partly blocked list is not worth the risk.
   return items.some((item) => item === DROP) ? DROP : (items as AttributePrimitive[]);
 }
@@ -125,7 +127,7 @@ export function filterAttributes(
     } else if (isSensitiveKey(key)) {
       result[key] = REDACTED;
     } else {
-      const value = scrubAttributeValue(attributes[key]);
+      const value = scrubAttributeValue(attributes[key], key);
       if (value === DROP) {
         dropped += 1;
       } else {

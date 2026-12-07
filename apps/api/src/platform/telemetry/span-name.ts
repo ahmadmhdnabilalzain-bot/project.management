@@ -32,16 +32,14 @@ function isAllowedSegment(segment: string): boolean {
 }
 
 /** Returns the name unchanged when it is a valid route-template name, else `{METHOD} unmatched`. */
-export function sanitizeSpanName(name: string): string {
+export function sanitizeSpanName(
+  name: string,
+  isBlocked: (value: string) => boolean = isBlockedValue,
+): string {
   const space = name.indexOf(' ');
   const method = space === -1 ? name : name.slice(0, space);
   const fallback = `${METHOD.test(method) ? method : '_OTHER'} ${UNMATCHED}`;
-  if (
-    space === -1 ||
-    !METHOD.test(method) ||
-    name.length > MAX_NAME_LENGTH ||
-    isBlockedValue(name)
-  ) {
+  if (space === -1 || !METHOD.test(method) || name.length > MAX_NAME_LENGTH || isBlocked(name)) {
     return fallback;
   }
   const path = name.slice(space + 1);
