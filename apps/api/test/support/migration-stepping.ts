@@ -56,7 +56,10 @@ export async function startMigrationServer(): Promise<MigrationServer> {
     .start();
   const shutdown = createPoolShutdownGuard();
   const urlFor = (database: string, role?: typeof MIGRATOR): string => {
-    const credentials = role === undefined ? 'postgres:postgres' : `${role.user}:${role.password}`;
+    const credentials =
+      role === undefined
+        ? `${container.getUsername()}:${container.getPassword()}`
+        : `${role.user}:${role.password}`;
     return `postgres://${credentials}@${container.getHost()}:${String(container.getPort())}/${database}`;
   };
   const admin = shutdown.watch(
