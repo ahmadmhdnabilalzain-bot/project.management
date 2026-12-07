@@ -43,6 +43,12 @@ History belongs in git and the ledger, not here.
   - Scope ends at handover. There are no rentals, residents or facility-management features (L-042). The unit QR and every occupant-defect item leave the specs and ADR-0010. The FM operator is at most a named recipient of handover documents. Whether the close-out after the taking-over certificate stays (defects liability period, final account, last retention, bond return) is question l.
   - The host of a project is the consultant (including a PMC) or the project owner (L-043). Contractors and the other parties are guests and never host. Who runs the servers is question g, narrowed.
   - Parties are derived from how UAE construction projects run, start to handover, for residential, industrial and commercial projects (L-044). Question h is now the leader's: research `docs/product/research/uae-project-lifecycle.md` feeds PARTIES.md and the R1 party scope.
+  - Leader decision on R1 parties, from the research (L-044):
+    - Login in R1: developer, PMC, PQS, lead consultant, supervision consultant, design sub-consultants the lead consultant invites, enabling contractor, main contractor (also EPC and design-and-build), and nominated and domestic subcontractors.
+    - Record-only in R1 (another party uploads their documents): testing laboratories and TPI agencies (login from R2), authorities, master developer, insurer and broker, bonding bank, and escrow bank (owner question i).
+    - Later releases: supplier, manpower agency and commissioning agent. The FM operator stays a record-only recipient of handover documents (L-042).
+    - Out of scope for now: process licensor, project-finance lender, dispute board and legal counsel.
+    - The catalogue gains: master developer, a contractor-appointed designer (Yellow Book and design-and-build), a contract-form attribute that decides who acts as the Engineer, landscape, interior, traffic and surveying specialisms, insurer, broker and bonding bank as record-only, a hotel operator (later), and authority kinds for roads, SIRA and the land department.
 - **Leader decisions today, beyond those already in the documents:**
   - Demo: region Frankfurt on Render and Neon, synthetic data only, a permanent demo banner, and a validated `DEPLOYMENT_PROFILE` (local, demo, production). Demo object storage is an S3-compatible bucket (Cloudflare R2), and demo email goes to a sandbox only.
   - Neon roles are created with SQL, never in the console. Console roles join `neon_superuser`, which bypasses RLS. A check asserts `rolbypassrls = false`.
@@ -214,7 +220,7 @@ History belongs in git and the ledger, not here.
 | ADR-0014 approval and workflow engine | session `session_01VEtrwnnE8D5hXz8EhfBbBK` (Sonnet) | PR #43 | draft until ADR-0013 is on main (#52) |
 | CI follow-ups (gating, docs, helm-check job) | session `session_01VEtrwjeestrMgp9txJ3J9y` (Sonnet) | next PR | to brief |
 | Party catalogue v2, appointments, dashboards, contract scope (L-038 to L-040) | session `session_01VEtrwnoHdUL2YgHqpwwyom` (Sonnet) | PR #62 | FIX: add_contract_party caller checks, CON WITH CHECK, NSC money hidden by default, no money columns on WSH, NCR cost split, generator §3.4.5 boundary |
-| UAE project lifecycle research: stages, approvals and parties for residential, industrial and commercial projects, start to handover (L-044) | in-process worker (Sonnet) | `docs/product/research/uae-project-lifecycle.md` | dispatched |
+| UAE project lifecycle research: stages, approvals and parties for residential, industrial and commercial projects, start to handover (L-044) | in-process worker (Sonnet) | `docs/product/research/uae-project-lifecycle.md` | landed in #52; catalogue follow-ups sent to #62 |
 | ADR-0015 notifications and My Work inbox | session `session_01VEtrwihVkivsJKpZ5rBg7Y` (Sonnet) | PR #59 | FIX: CON scope, rebase |
 | ADR-0016 search | session `session_01VEtrwnHunuwQJC82cBC5kv` (Sonnet) | PR #63 | FIX: definer conditions, grants, CON |
 | ADR-0017 document generation and exports | session `session_01VEtrwnQTSJpnrk2RH17LNL` (Sonnet) | PR #60 | FIX: CON scope, rebase |
