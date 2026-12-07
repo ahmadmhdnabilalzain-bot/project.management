@@ -1,6 +1,8 @@
-import type { ArgumentsHost } from '@nestjs/common';
+import type { ArgumentsHost, HttpArgumentsHost } from '@nestjs/common';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { PinoLogger } from 'nestjs-pino';
 import { describe, expect, it, vi } from 'vitest';
+import { createStub } from '../../../test/support/create-stub.js';
 import { DomainError } from '../errors/domain-error.js';
 import { ProblemDetailsFilter } from './problem-details.filter.js';
 
@@ -9,11 +11,14 @@ function setup() {
   const header = vi.fn().mockReturnValue({ send });
   const status = vi.fn().mockReturnValue({ header });
   const logger = { warn: vi.fn(), error: vi.fn() };
-  const request = { id: 'req-9', url: '/boom?secretish=1' };
-  const host = {
-    switchToHttp: () => ({ getRequest: () => request, getResponse: () => ({ status }) }),
-  } as unknown as ArgumentsHost;
-  const filter = new ProblemDetailsFilter(logger as unknown as PinoLogger);
+  const request = createStub<FastifyRequest>({ id: 'req-9', url: '/boom?secretish=1' });
+  const reply = createStub<FastifyReply>({ status });
+  const http = createStub<HttpArgumentsHost>({
+    getRequest: () => request,
+    getResponse: () => reply,
+  });
+  const host = createStub<ArgumentsHost>({ switchToHttp: () => http });
+  const filter = new ProblemDetailsFilter(createStub<PinoLogger>(logger));
   return { filter, host, status, header, send, logger };
 }
 
