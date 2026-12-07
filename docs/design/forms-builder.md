@@ -619,6 +619,8 @@ Create is also made idempotent by the client-chosen `clientId` (section 4.2).
 
 ### 6.1 Permissions
 
+> **Landed in P-CAT.** Every request below was decided in the permission catalogue PR (branch `claude/p3-permission-catalogue`, spec 01 sections 3.3 to 3.4): accepted, accepted with a corrected name, rejected, or left as an open question. The decision table is in that PR's description. Build against the catalogue, not against this list.
+
 Spec 01 §3.3 defines `form_template` (`view`, `create`, `edit`, `publish`) and `form_submission` (`view`, `create`, `submit`, `approve`), both R1. This design needs a few more actions (request FR-1, section 8.4). Authorisation is by the policy service on every request, deny by default, object-level (Standards §7):
 
 | Operation | Permission | Notes |

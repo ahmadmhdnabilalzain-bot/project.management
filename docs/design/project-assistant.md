@@ -378,6 +378,8 @@ Project routes (R5): `/v1/projects/{projectId}/assistant/...`. JSON is camelCase
 
 ### 7.2 Permissions
 
+> **Landed in P-CAT.** Every request below was decided in the permission catalogue PR (branch `claude/p3-permission-catalogue`, spec 01 sections 3.3 to 3.4): accepted, accepted with a corrected name, rejected, or left as an open question. The decision table is in that PR's description. Build against the catalogue, not against this list.
+
 One new permission, `ai_assistant:use` (resource `ai_assistant`, action `use`, as named in ADR-0008 Amendment 2), released with R1. Default grant: every R1 login party, all roles (the policy service still limits each tool's result). Two more for settings: `ai_settings:view` and `ai_settings:edit`, tenant admin only (shared with the hints design). All three are catalogue requests (section 13).
 
 ### 7.3 Audit and observability

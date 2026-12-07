@@ -1192,6 +1192,8 @@ Web slices (the register, review workspace with markup, submittal register, RFI,
 
 ### 9.2 Catalogue requests (permission strings missing from spec 01 §3.3)
 
+> **Landed in P-CAT.** Every request below was decided in the permission catalogue PR (branch `claude/p3-permission-catalogue`, spec 01 sections 3.3 to 3.4): accepted, accepted with a corrected name, rejected, or left as an open question. The decision table is in that PR's description. Build against the catalogue, not against this list.
+
 No new string is used in section 3 apart from interim mappings that are marked. These are requests to the spec 01 edit pass.
 
 | ID | Request | Why | Interim |

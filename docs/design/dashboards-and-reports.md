@@ -582,6 +582,8 @@ When a CON widget reads S2 values (R2), every view of an S2 export is logged as 
 
 ### 9.1 Catalogue requests (permission strings and widget ids)
 
+> **Landed in P-CAT.** Every request below was decided in the permission catalogue PR (branch `claude/p3-permission-catalogue`, spec 01 sections 3.3 to 3.4): accepted, accepted with a corrected name, rejected, or left as an open question. The decision table is in that PR's description. Build against the catalogue, not against this list.
+
 All permission strings the dashboards need already exist in the spec 01 catalogue, **except one**: W35 needs a view permission for the blocker register, which spec 01 U-38 creates. `blocker:view` is the working name (it is the request CR-5 in PR #79). The other strings the new widgets use are **defined by their own designs and are listed here so the spec 01 catalogue edit takes them in one pass**: `org_chart:view` (staff documents design, PR #93, granted to every login party in the baseline), `approved_sample:view` (material samples design, PR #94), `deviation:view` (variations and deviations design, PR #83), `authority_inspection:view` (authority approvals and inspections design, PR #96). `variation:view` and `minutes:view` already exist in the catalogue. Nothing else is requested as a new string. The requests are these:
 
 1. **PARTIES.md section 3:** add widgets W35 to W45 (2.3), and split W34 into its R1 and R4 variants. W16, W25 and W31 are unused ids and are left alone.

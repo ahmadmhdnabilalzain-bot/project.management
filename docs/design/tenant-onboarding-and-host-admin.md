@@ -697,6 +697,8 @@ Numbers are taken at landing time, after the slices in HANDOVER recommendation 1
 
 ## 13. Permissions
 
+> **Landed in P-CAT.** Every request below was decided in the permission catalogue PR (branch `claude/p3-permission-catalogue`, spec 01 sections 3.3 to 3.4): accepted, accepted with a corrected name, rejected, or left as an open question. The decision table is in that PR's description. Build against the catalogue, not against this list.
+
 Spec 01 section 3.3 owns the catalogue. **Existing strings used here:** `tenant:view`, `tenant:admin`, `organisation:view`, `organisation:create`, `organisation:edit`, `organisation:admin`, `user:view`, `user:invite`, `user:edit`, `user:suspend`, `user:admin`, `role:view`, `role:assign`, `project:view`, `project:create`, `project:edit`, `project:archive`, `project:admin`, `participant:view`, `participant:invite`, `participant:edit`, `participant:remove`, `audit_log:view`, `rulepack:view`, `calendar:edit`, `lbs:edit`, `signature:verify`.
 
 **Missing strings requested** (the leader adds them to the catalogue and the role templates, R-34):

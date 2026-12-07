@@ -866,6 +866,8 @@ Updates to `person_document`, `company_document`, `pro_case`, `position_holder` 
 
 ### 9.2 Catalogue requests (spec 01 §3.3)
 
+> **Landed in P-CAT.** Every request below was decided in the permission catalogue PR (branch `claude/p3-permission-catalogue`, spec 01 sections 3.3 to 3.4): accepted, accepted with a corrected name, rejected, or left as an open question. The decision table is in that PR's description. Build against the catalogue, not against this list.
+
 Nothing here is used as a permission until it is added.
 
 | Resource | Actions | Release | Scope mark | Notes |

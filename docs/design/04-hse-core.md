@@ -558,6 +558,8 @@ Rule-pack key: `hse.midday_break` (dates, hours, the allowed exemption list, and
 
 ### 10.3 Catalogue requests (resource, action)
 
+> **Landed in P-CAT.** Every request below was decided in the permission catalogue PR (branch `claude/p3-permission-catalogue`, spec 01 sections 3.3 to 3.4): accepted, accepted with a corrected name, rejected, or left as an open question. The decision table is in that PR's description. Build against the catalogue, not against this list.
+
 No new permission string is used. Requests only for gaps:
 
 | # | Request | Why |
