@@ -532,6 +532,11 @@ await dlq.requeue('document-control.submittal-outcome', { all: true }, { limit: 
 await dlq.discard('document-control.submittal-outcome', eventId, 'duplicate of a manual fix');
 ```
 
+- **Paging.** The failed set is read 100 jobs at a time, oldest failure first, and reading stops as soon as `limit` jobs are found. No call loads the whole set.
+- **Signature failures are refused.** `INVALID_ENVELOPE_SIGNATURE` is a security signal (an altered envelope, or a key that has retired). `requeue({ all: true })` leaves those jobs in place and lists their ids in `skipped`. Requeueing one by `eventId` throws. Pass `{ force: true }` only after finding out why it failed.
+- **A bulk requeue returns the ids it moved.** If a retry fails partway, the thrown `PartialRequeueError` carries `requeued`, the ids already moved back to waiting, and the original error as `cause`. Nothing is rolled back: the moved events are simply waiting again, and a repeat is safe because the inbox drops duplicates.
+- **A discard reason is logged**, so it must hold no business data: no names, amounts or document contents. Write "duplicate of a manual fix", not what the document said.
+
 A requeue resets the attempts and moves the job back to waiting. The worker
 verifies the envelope again, so a key retired since the event was signed makes it
 fail again with `INVALID_ENVELOPE_SIGNATURE`, and the inbox drops a repeat, so a
@@ -583,7 +588,7 @@ D5 is a follow-up (the events CLI is not built yet).
 | `defineConsumer` throws "no declared scope class" or "ADR-0005 R9" | The event type is missing from `EVENT_SCOPE_CLASSES`, or a non-`contract_party` consumer subscribed to a CON event. |
 | A worker will not start with `VALKEY_POLICY_INVALID` | Same as for the relay: Valkey must be `noeviction` with a `maxmemory` limit. |
 | `JOB_STALLED` in a dead-letter line | A worker died or blocked the event loop past the lock time. Look at the worker's CPU and memory, and at handlers that run long without yielding. |
-| An event sits in the failed set | `dlq.list` shows its reason code. Fix the code or data, then `dlq.requeue`. `INVALID_ENVELOPE_SIGNATURE` is a security signal: do not requeue it before finding out why. |
+| An event sits in the failed set | `dlq.list` shows its reason code. Fix the code or data, then `dlq.requeue`. `INVALID_ENVELOPE_SIGNATURE` is a security signal: a requeue skips or refuses it unless `force: true`. |
 | A job failed with `INVALID_ENVELOPE_SIGNATURE` | The envelope was altered, or the key that signed it is retired. Never retried. Treat as a security signal. |
 
 ### Test the events code
