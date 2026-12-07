@@ -4,6 +4,7 @@
 - **Spec:** `docs/product/modules/02-document-control-and-approvals.md` (R1 scope). Where this design and the spec differ, section 9.5 lists the spec edits needed. Until they land, this design is the intended behaviour and the spec edit pass records it.
 - **Decisions it builds on:** ADR-0004 (modular monolith), ADR-0005 and its Amendments 1, 2 and 4 (tenancy, table classes TEN, WSH, GRT, PRV and CON, party scope), ADR-0007 (attachments and documents), ADR-0010 D2 (QR), ADR-0013 (outbox, thin events), ADR-0014 (approval engine, PR #43, proposed).
 - **Ledger:** L-016 (attachments everywhere), L-023 (every party is first class), L-026 (RBAC plus ABAC), and the owner rulings the leader relayed: L-039 (commercial values follow the contract) and L-041 (review chain, stamps, markups, resubmission gate). L-038 to L-041 were not on `main` when this was written. The leader's task message is the source until they land.
+- **Review history:** revised after the leader review of PR #69 at `bf7e13a` (three blocking findings: the resubmission gate, L-039 leaks, error codes, plus the non-blocking list). L-043 is applied: guests are organisation rows in the host tenant.
 - **Not covered:** UI layouts (the web slices follow `docs/product/modules/02-*` section 8), the signature and stamp format (the digital-signatures design session owns it), the engine internals (ADR-0014).
 
 ## 1. Scope
@@ -84,7 +85,9 @@ Policies contain no `OR`. `WITH CHECK` on a GRT table cannot test the grant, so 
 
 **Money.** There is no `*_minor` or `currency` column in any table here. The fitness test that fails a WSH table with a money column applies (Amendment 4 section 4b). Permit fees are the exception and live in `permit_fees` (section 2.10), a PRV-owned row guarded by `noc:view_fee`.
 
-**Migrations** are forward-only, one per slice, with an index for every FK and a restore note, as the Definition of Done requires. Naming: `NNNN_dc_<slice>.sql`.
+**Migrations** are forward-only, one per slice, with an index for every FK and a restore note, as the Definition of Done requires. Migration numbers are assigned at landing time, after `0004` (the slice names below are labels, not file numbers). DC-0 depends on the `UNIQUE (tenant_id, id)` constraint on `projects` from the API core migrations.
+
+**Guests (L-043).** A guest or external organisation is an `organisation` row in the host tenant, and its people are `users` rows there. Every `org_id`, `owner_org_id` and grant in this design points at such a row, so party scope never spans tenants.
 
 ### 2.2 Numbering and concurrency-safe allocation
 
@@ -131,6 +134,7 @@ The register row exposes only S0 data. The drawing number is allocated when the 
 | `superseded_by_revision_id` | uuid NULL | Set when archived by a newer publish |
 | `supersedes_revision_id` | uuid NULL | The previous Published revision at publish time |
 | `reason_for_issue` | text NOT NULL | R-16 |
+| `source_submittal_revision_id` | uuid NULL | Set for shop-drawing and as-built revisions. Composite FK to `submittal_revisions`. Drives the gate on share and publish |
 | `document_version_id` | uuid | FK to the platform `document_versions` (assumption A-1 in 9.4). The file is never stored here (R-40) |
 | `file_sha256` | text | Copied from the document version at the time of attach, for evidence. Immutable |
 | `sheet_w_pt`, `sheet_h_pt`, `page_count` | numeric, numeric, integer | From the document metadata after E-04. Used for pin carry-forward (R-33) |
@@ -195,7 +199,7 @@ Constraints: `UNIQUE (tenant_id, project_id, ref)` (section 2.2), `UNIQUE (tenan
 
 #### 2.4.2 Markups
 
-**`markup_layers`** (GRT, `record_type = 'markup_layer'`): one layer per reviewer per file. `submittal_revision_id` (or `drawing_revision_id`, exactly one, CHECK), `document_version_id`, `author_user_id`, `author_org_id`, `workflow_step_id` NULL, `state` (`draft`, `sealed`), `sealed_at`, `colour_token` text (assigned per reviewer, stable for the project), `page_count_at_creation`. `UNIQUE (tenant_id, document_version_id, author_user_id, workflow_step_id)`.
+**`markup_layers`** (GRT, `record_type = 'markup_layer'`): one layer per reviewer per file. `submittal_revision_id` (or `drawing_revision_id`, exactly one, CHECK), `document_version_id`, `author_user_id`, `author_org_id`, `workflow_step_id` NULL, `state` (`draft`, `sealed`), `sealed_at`, `colour_token` text (assigned per reviewer, stable for the project), `page_count_at_creation`. `UNIQUE NULLS NOT DISTINCT (tenant_id, document_version_id, author_user_id, workflow_step_id)`, so a layer with no step (a drawing-revision markup) is also unique per reviewer.
 
 **`markup_annotations`** (GRT child): `layer_id`, `page_no` int, `kind` (CHECK `pen`, `highlight`, `text`, `cloud`, `arrow`, `rectangle`, `callout`), `geometry` jsonb (coordinates as fractions 0 to 1 of the page, versioned by `geometry_schema` smallint, validated by Zod at write), `text` NULL, `lang`, `sort_order`. An annotation cannot exist outside its page range.
 
@@ -203,7 +207,7 @@ Rules:
 
 - **Original files never change** (R-22). The layers are overlays. The viewer composes page raster plus layers. "Download with markups" is a derived rendition (flattened PDF) with provenance to the source version and layer ids, produced by the ADR-0007 pipeline job `render_markup`, which is idempotent on `(document_version_id, layer_ids_hash)`.
 - **One layer per reviewer.** The reviewer edits its own draft layer while its step is open (`submittal:review`, A5 and A6). When the step is decided, the handler seals the layer in the same transaction: a trigger then rejects UPDATE and DELETE on the layer and its annotations for every role (append-only after sealing).
-- **Visibility.** A draft layer is visible only to its author's organisation: the layer has one `originator` grant (author org) while draft. At sealing, the grant function adds `reviewer` grants for every organisation that holds a grant on the parent submittal revision (the submitter, earlier and current chain organisations). A reviewer at step k therefore sees the sealed layers and codes of steps before k in this revision and the sealed layers of earlier revisions. Layers of steps after k are not visible to k until sealed.
+- **Visibility.** A draft layer is visible only to its author's organisation: the layer has one `originator` grant (author org) while draft. At sealing, the grant function adds `reviewer` grants for every organisation that holds a grant on the parent submittal revision (the submitter, earlier and current chain organisations). A reviewer at step k therefore sees the sealed layers and codes of steps before k in this revision and the sealed layers of earlier revisions. Layers of steps after k are not visible to k until sealed. **Scope applies first:** a layer, annotation, comment or action with `visibility_scope = 'contract'` (section 2.5.6) is sealed to the contract parties only, never to every grant holder.
 - **Preserved per revision.** A layer is bound to the `document_version_id` it was drawn on, which belongs to exactly one revision. A resubmission has a new document version and an empty layer set. Earlier layers stay readable on the earlier revision and are listed in the comment trail of the new round (section 5.3).
 
 #### 2.4.3 Review comments and actions
@@ -222,10 +226,10 @@ Rules:
 | `justification` | text NULL. NOT NULL and at least 10 non-blank characters when `closed` (CHECK, plus the application message). Stored with `justification_lang` |
 | `change_ref` | jsonb NULL: `{revision_id?, page_no?, annotation_id?, description?}`, the change that answers the comment |
 | `closed_by`, `closed_at` | |
-| `verification` | `pending`, `verified`, `disputed`. Set in the next round by a reviewer |
+| `verification` | `pending`, `verified`, `rejected`. Set in the next round by a reviewer. `rejected` reopens the action (state back to `open`, `reopen_count` + 1) |
 | `verified_by_step_id`, `verified_at` | |
 
-Immutability: after `closed`, `justification` and `change_ref` cannot change (trigger). A reopen is not possible; a disputed verification creates a new comment in the next round with `carried_from_action_id` pointing at the old action.
+Each closure is also written to the append-only `review_action_closures` (GRT child: `action_id`, `justification`, `change_ref`, `closed_by`, `closed_at`, `verification`, `verified_by_step_id`), so a reopened action keeps every earlier justification. After `closed`, `justification` and `change_ref` on the action cannot change (trigger). The minimum length check on the justification is a floor, not the control. **The real control is the next round:** the reviewer sees each closure and can reject it, which reopens the action, and the resubmission gate then blocks until it is closed again. A rejected closure creates a carry-forward comment (`carried_from_action_id`) in the new round.
 
 #### 2.4.4 Company stamp at submission
 
@@ -276,7 +280,7 @@ The submittal register is a query over `submittals`, `submittal_revisions` and `
 
 #### 2.5.3 Resubmission
 
-`new_proposal` revisions (after code D) and `resubmission` revisions (after code C, or B when the project uses "resubmit for record") are new rows in `submittal_revisions` with the previous round linked. The gate (section 3.5) applies to all of them.
+A revision n+1 may follow any outcome: A, B, C or D. `new_proposal` (after D) and `resubmission` (after A, B or C) are new rows in `submittal_revisions` with the previous round linked. The gate (section 3.5) applies to every one of them, always. "Resubmit for record" is a project option that **requires** a revision after B. It is not the switch for the gate. After a closed instance (A or B) the new revision starts a new engine instance linked to the earlier one (`previous_instance_id` in `facts`, request ER-9).
 
 #### 2.5.4 AI hints hook
 
@@ -293,10 +297,19 @@ L-039: priced BOQs under a subcontract are contract-scoped money (class CON). Th
 
 - No document-control table has a money column. The header rows (`submittals`, `submittal_revisions`, steps, comments, actions) are class GRT with no price, so the fitness test passes.
 - A BOQ submittal has two kinds of file, by attachment role: `boq_quantities` (no prices, class WSH-visible as any submittal file) and `boq_priced` (prices). A `boq_priced` file is allowed only when `submittals.pricing = 'priced'` and `contract_id` is set. Access to it is class CON through the platform documents module: the attachment link and the document carry `contract_id`, and the read policy is the CON predicate with `contract_party` membership (dependency D-1).
-- Chain steps are not restricted by contract, but **files are**. A consultant or client step on a subcontract BOQ reviews the `boq_quantities` file. The `boq_priced` file is neither listed nor downloadable for them, and its existence is not revealed (the attachment list omits it: `404` for a direct request).
+- Chain steps are not restricted by contract, but **files, comments and markups are** (section 2.5.6). A consultant or client step on a subcontract BOQ reviews the `boq_quantities` file. A price-bearing file is neither listed nor downloadable for them, and its existence is not revealed (the attachment list omits it: `404` for a direct request).
 - Derived data obeys the same class: no price in titles, comments of CON files are CON, search indexes extract text from CON files into a CON-filtered partition only, a transmittal containing a `boq_priced` item is allowed only to recipients who may read it (`422 REFERENCE_INVALID` on a hidden item for the caller, `422 TRANSMITTAL_RECIPIENT_NOT_ENTITLED` when the caller sees it and the recipient may not), external links reject it (`SENSITIVITY_EXTERNAL_BLOCKED`, S2 is above the external level), and notifications, My Work rows and audit content carry no price.
-- **R1 status.** `contracts` and `contract_party` exist in R2 (spec 05). In R1 the API rejects `pricing = 'priced'` with `422 BUSINESS_RULE_VIOLATION` (`rule: PRICING_NOT_AVAILABLE`). The column, the CHECK and the file-role guard ship in R1. See Q-1.
-- **Test (fixture of PARTIES section 4.5, adapted):** seed one subcontract with a priced BOQ file, sign in as each of consultant, PMC, cost consultant not on the contract, and client, and assert that the price appears in no list, search result, export, notification, My Work row, audit view or transmittal. This test arrives with the R2 slice that enables pricing.
+- **Status.** R1 has CON: its policy and `contract_party` are defined in ADR-0005 Amendment 4 (PR #62) and ship with the tenancy slices. D-1 is a hard dependency: **no slice that stores priced or price-bearing content ships before the CON policy.** Until it does, the API rejects `pricing = 'priced'` and any price-bearing attachment with `422 PRICING_NOT_AVAILABLE` (a stable code of its own). The columns, CHECKs and guards ship in DC-3. See Q-1.
+- **Test (fixture of PARTIES section 4.5, adapted):** seed one subcontract with a priced BOQ file, sign in as each of consultant, PMC, cost consultant not on the contract, and client, and assert that the price appears in no list, search result, export, notification, My Work row, audit view or transmittal. This test arrives with DC-14, which enables pricing once D-1 ships.
+
+#### 2.5.6 Contract-scoped rows and price-bearing classification
+
+Comments, markups and actions on a commercial file would otherwise reach every organisation with a grant on the submittal, including the consultant and the client. Four rules close that.
+
+1. **Scope columns.** `review_comments`, `markup_layers`, `markup_annotations` and `review_actions` each gain `visibility_scope` (`project` or `contract`, default `project`) and `contract_id` (NULL unless contract scope). `CHECK (visibility_scope = 'project' OR contract_id IS NOT NULL)` and `CHECK (visibility_scope = 'contract' OR contract_id IS NULL)`. A row with `visibility_scope = 'contract'` is class CON: it is readable only by members of `contract_party` for that contract (the Amendment 4 policy), and the registry records these four tables as mixed-class with the split rule. A comment, layer or annotation on a `boq_priced` or any price-bearing file is **always** contract scoped (CHECK against the file's `price_bearing`), and sealing a layer never widens it beyond the contract parties.
+2. **`price_bearing` on every attachment link.** Every attachment link of every record kind, and every derived rendition (stamped, flattened, watermarked, printed), carries `price_bearing boolean NOT NULL DEFAULT false`. A price-bearing link is contract-scoped whatever its parent record's class, so a priced file attached to a WSH or GRT parent is still unreadable to a non-party. This needs an ADR-0007 amendment, "contract-scoped attachment links on non-CON parents", which the leader tracks. This design records the dependency and does not wait for the text.
+3. **Classification at the main contractor step.** The `contractor_review` step cannot be decided forward (A or B) until the reviewer confirms the classification of every file on the revision (`price_bearing` true or false, an explicit confirmation recorded in `submittal_file_classifications`: `submittal_revision_id`, `document_version_id`, `price_bearing`, `classified_by`, `classified_at`). Forwarding to the consultant step is refused with `422 FILES_UNCLASSIFIED` until every file is classified. Where there is no subcontractor, the same check runs at submit by the submitting organisation.
+4. **Derived data.** Derived artefacts follow the file: renditions, extracted text, search entries, thumbnails and AI hint inputs of a price-bearing file are price-bearing too.
 
 ### 2.6 RFIs
 
@@ -357,7 +370,7 @@ Only a participant of type `authority` is the issuing party, and it is record-on
 | `drawings`, `drawing_pins`, `drawing_pin_placements`, `permits`, `permit_gates`, `permit_gate_prerequisites`, `permit_submissions`, `permit_alert_rules`, `permit_alerts_sent`, `bim_links` | WSH | Originator organisation |
 | `drawing_revisions`, `submittals`, `submittal_revisions`, `submittal_review_steps`, `markup_layers`, `markup_annotations`, `review_comments`, `review_actions`, `submittal_stamp_events`, `rfis`, `rfi_responses`, `correspondence_items`, `correspondence_recipients`, `correspondence_receipts`, `transmittals`, `transmittal_items`, `transmittal_recipients`, `external_links` | GRT | Originating organisation |
 | `distribution_lists`, `distribution_list_members`, `ai_hints`, `permit_fees` | PRV | Creating or paying organisation |
-| (R2) the priced BOQ file link and its comments | CON | Contract parties |
+| Contract-scoped rows of `review_comments`, `markup_layers`, `markup_annotations`, `review_actions`, and price-bearing attachment links and renditions | CON | Contract parties |
 
 ## 3. State machines
 
@@ -379,9 +392,9 @@ States are the `container` values. Transitions:
 | --- | --- | --- | --- | --- | --- |
 | (none) | `wip` | Issuing organisation document controller: `drawing:create` | A1, A2 (own org), A3 | `reason_for_issue` present (R-16). The file's document version is `ready` (E-04). Number allocated for the drawing if new | Creates revision `seq`, code generated under the drawing lock |
 | `wip` | `wip` (edit) | Author organisation: `drawing:edit` | A1, A2, A5 | Not allowed once `container <> 'wip'` | Replace file, edit metadata |
-| `wip` | `shared` | Author-organisation document controller: `drawing:submit` | A1, A2, A3 | File `ready`. Recipients chosen | Grants widen (section 2.3). Audit: container change |
+| `wip` | `shared` | Author-organisation document controller: `drawing:submit` | A1, A2, A3 | File `ready`. Recipients chosen. If `source_submittal_revision_id` is set, the resubmission gate (section 3.5) | Grants widen (section 2.3). Audit: container change |
 | `shared` | `wip` | Author organisation: `drawing:submit` | A1, A2 | No open review item on this revision from another organisation, else `409 REVISION_IN_USE` | Withdraw for rework. Grants narrow |
-| `shared` | `published` | Authorised issuer: `drawing:publish` | A1, A2 (issuing org), A3 | Issuer is the originator organisation. Consultant for design drawings, contractor for shop drawings and as-builts after approval (spec §5.2, question Q-3). File `ready`, scanned, and has a stamp-ready preview | **Publish transaction** below |
+| `shared` | `published` | Authorised issuer: `drawing:publish` | A1, A2 (issuing org), A3 | Issuer is the originator organisation. Consultant for design drawings, contractor for shop drawings and as-builts after approval (spec §5.2, question Q-3). File `ready`, scanned, and has a stamp-ready preview. For a shop drawing or as-built, `source_submittal_revision_id` must reference an A or B submittal revision whose actions are all closed (the gate, section 3.5), else `422 RESUBMISSION_ACTIONS_OPEN` | **Publish transaction** below |
 | `published` | `archived` (superseded) | System, inside the publish transaction | n/a | | `archive_reason = superseded` |
 | `published` | `archived` (closeout) | System on E-08 project closed | n/a | | `archive_reason = project_closed` (AC-14) |
 | `published` | `archived` (withdrawn) | Issuer: `drawing:publish` with a reason | A1, A2 | Reason text required | `archive_reason = withdrawn`. QR shows Withdrawn. Not in the spec's state diagram (question Q-6) |
@@ -412,19 +425,19 @@ stateDiagram-v2
     returned --> withdrawn: author withdraws
     rejected --> withdrawn: author withdraws
     draft --> withdrawn: author withdraws
-    approved --> [*]
-    approved_with_comments --> [*]
+    approved --> draft: new revision (gated)
+    approved_with_comments --> draft: new revision (gated)
     withdrawn --> [*]
 ```
 
-`returned` and `rejected` are the engine's `awaiting_resubmission` (ADR-0014 D3). The engine's `Noted` is not used for submittals except for the acknowledgement step, which does not end the instance (section 4.2).
+`returned` and `rejected` are the engine's `awaiting_resubmission` (ADR-0014 D3). A `for_information` acknowledgement as the final step closes the instance as `noted` (ADR-0014): the handler then keeps the earlier decision's semantic (B) as the module outcome, so the module state is `approved_with_comments`. A new revision after A or B starts a new engine instance (ER-9), so the diagram adds `approved --> draft` and `approved_with_comments --> draft` on "new revision".
 
 | Transition | Who and permission | ABAC | Guards | Concurrency and effects |
 | --- | --- | --- | --- | --- |
 | create | Submitting organisation: `submittal:create` | A1, A2 (own org), A3 | Required fields of the kind are checked at submit, not at create | Draft has no `ref` (temporary id) |
 | edit draft | Author: `submittal:edit` | A1, A2, A5 (`created_by = me` or the org's document controller) | Revision `state = draft`, `deleted_at IS NULL` | `row_version` |
 | **submit** (draft to submitted) | Submitting org site engineer or document controller: `submittal:submit` | A1, A2, A3, A5 | (1) required fields (R-24) else `422 VALIDATION_FAILED` naming the field (AC-26); (2) all files `ready` and scanned; (3) the **resubmission gate** (section 3.5) else `422 RESUBMISSION_ACTIONS_OPEN`; (4) previous revision not In review (R-28) else `409 REVISION_IN_REVIEW`; (5) the stamp requirement (section 2.4.4); (6) every chain step resolves to an assignee after constraints, else the engine marks it `unassignable` and the response succeeds with a warning member | One transaction: lock submittal row; allocate `ref` if first submit; apply stamps; set revision `submitted`; call the engine `start` (revision 1) or `resubmit` (revision n+1) with `facts`; the engine opens step 1 and its state hook calls the module handler, which sets `in_review`, writes grants for step 1's organisation, writes steps to `submittal_review_steps`, publishes work items (E-03 by the engine); audit `submittal.submitted`; outbox event |
-| review (code A, B, C, D) | Assigned reviewer or delegate: the step's permission is `submittal:review` for B and C comments, `submittal:approve` for A and B, `submittal:reject` for C and D at the step level (the engine checks the step's single declared permission and the template declares the right one per outcome, section 4.2) | A1, A2, A3 (discipline match), A6 (step open, assigned or delegate), A4 | Code C or D needs at least one comment (R-25). Layers belong to the step | `POST /v1/workflow/steps/{stepId}/decisions` (engine). The handler seals the step's layers and comments, creates `review_actions` for each comment with `requires_action`, publishes E-10 `submittal.reviewed.v1` with `final` set when no later step remains |
+| review (code A, B, C, D) | Assigned reviewer or delegate: the step's permission is `submittal:review` for B and C comments, `submittal:approve` for A and B, `submittal:reject` for C and D at the step level (the engine checks the step's single declared permission and the template declares the right one per outcome, section 4.2) | A1, A2, A3 (discipline match), A6 (step open, assigned or delegate), A4 | Code C or D needs at least one comment (R-25). Layers belong to the step | `POST /v1/projects/{projectId}/workflow/steps/{stepId}/decisions` (engine, project scoped, ER-8). The handler seals the step's layers and comments, creates `review_actions` for each comment with `requires_action`, publishes E-10 `submittal.reviewed.v1` with `final` set when no later step remains |
 | acknowledge comments (B) | Submitting org site engineer or document controller | A1, A2 | Step `acknowledge_comments` is open | Engine `for_information` step (needs Engine request ER-1). SLA 3 working days, breach notifies the submitting org's PM (spec §5.3) |
 | close action | Submitting org handler: `submittal:edit` | A1, A2, A5 (assigned user or organisation) | `justification` present (section 2.4.3) else `422 VALIDATION_FAILED`. Action `open` | Single UPDATE guarded by `state = 'open'` and `row_version` |
 | resubmit | As submit | | Gate | See submit. New revision row created first as `draft` |
@@ -432,7 +445,7 @@ stateDiagram-v2
 | withdraw | Author: `submittal:close` | A1, A2, A5 | Instance not closed | Engine withdraw. Terminal |
 | approved on final step | Engine hook | | Result of last required step | Sets `approved` (A) or `approved_with_comments` (B). Publishes E-11 `submittal.approved.v1`. For kinds `drawing` and `shop_drawing` it creates or links the register entry (section 4.4) |
 
-Code semantics (spec §5.3): A, work and ordering may proceed. B, same, and comments must be incorporated, acknowledged and answered by actions (the project can switch B to "resubmit for record", which makes B behave like C for flow while keeping the A-or-B semantic in the event). C and D flag the linked activity and procurement line through E-10 consumers (R-26). Where a step is a parallel group (HSE review for MS and RAMS), the module's handler computes the **worst code** by the order D, C, B, A (spec §5.3, AC-33), and passes it to the engine as the group's result.
+Code semantics (spec §5.3): A, work and ordering may proceed. B, same, and comments must be incorporated, acknowledged and answered by actions (a project option "resubmit for record" requires a revision after B, and the gate applies to any revision). C and D flag the linked activity and procurement line through E-10 consumers (R-26). Where a step is a parallel group (HSE review for MS and RAMS), the module's handler computes the **worst code** by the order D, C, B, A (spec §5.3, AC-33), and passes it to the engine as the group's result.
 
 ### 3.4 Reviewer assignment
 
@@ -473,13 +486,37 @@ A non-empty result blocks the submit. The query runs under the caller's grants. 
 }
 ```
 
-`openActions` is capped at 50 entries (the 51st row only sets a `truncated: true` member), contains ids and dates only (no comment text, no personal data), and `code` is a stable machine value. The proposed catalogue entry is `RESUBMISSION_ACTIONS_OPEN` with HTTP 422, family "business rule", and the extension members above. The generic family code, if the API-conventions session defines one (for example `BUSINESS_RULE_VIOLATION` with a `rule` member), takes precedence and this code becomes the `rule` value. This design uses the specific code until that session answers.
+`openActions` is capped at 50 entries (the 51st row only sets a `truncated: true` member), contains ids and dates only (no comment text, no personal data), and `code` is a stable machine value. The proposed catalogue entry is `RESUBMISSION_ACTIONS_OPEN` with HTTP 422, family "business rule", and the extension members above. The family rule is one stable top-level 422 code per business rule (like `MANDATORY_CLASS_LOCKED`), never a generic `BUSINESS_RULE_VIOLATION` with a `rule` member.
 
-**Scope of the gate.** It applies to revisions created after a code B (when the project uses "resubmit for record") or C, or after a D (a new proposal). It does not stop the engine from closing a submittal approved with comments while actions are still open, but the open actions stay in My Work, escalate on their due date (section 4.6) and are listed on the submittal register.
+**Scope of the gate.** B creates its actions and approves the item. A revision n+1 may follow A, B, C or D, and its submission is **always** gated. The gate is one domain function, `assertNoOpenActions(tx, submittalId)`, called from:
+
+1. `POST /submittals/{id}:submit` (every revision);
+2. every CDE share and publish transition (section 3.2) on a drawing revision linked to a submittal (`drawing_revisions.source_submittal_revision_id`). A shop-drawing or as-built revision must reference an A or B submittal revision whose actions are all closed, otherwise `422 RESUBMISSION_ACTIONS_OPEN`. This closes the bypass through `POST /drawings/{id}/revisions` followed by a contractor publish.
+
+**Defence in depth:** a database trigger refuses `submittal_revisions.state` moving to `submitted` while any `review_action` of an earlier round of that submittal is open:
+
+```sql
+CREATE FUNCTION submittal_revision_gate() RETURNS trigger AS $$
+BEGIN
+  IF NEW.state = 'submitted' AND OLD.state IS DISTINCT FROM 'submitted' AND EXISTS (
+    SELECT 1 FROM review_actions a
+     WHERE a.tenant_id = NEW.tenant_id AND a.project_id = NEW.project_id
+       AND a.submittal_id = NEW.submittal_id
+       AND a.submittal_revision_id <> NEW.id
+       AND a.state = 'open') THEN
+    RAISE EXCEPTION 'RESUBMISSION_ACTIONS_OPEN' USING ERRCODE = 'P0001';
+  END IF;
+  RETURN NEW;
+END $$ LANGUAGE plpgsql;
+```
+
+(`review_actions` therefore also carries `submittal_id`. The application maps the exception to the 422 above. The trigger function is owned by the migration role and is not `SECURITY DEFINER`: it runs under the caller's grants, which is sufficient because the submitting organisation owns the actions. A contract-scoped action the submitter cannot see cannot exist, because actions are always assigned to the submitting organisation or a contract party, and the submitter is one of them.)
+
+An action open at the time an item is closed stays in My Work, escalates on its due date (section 4.6) and is listed on the submittal register. Named tests: (1) the B path: B creates actions, a revision after B is blocked, then allowed after closure; (2) the drawings-endpoint bypass: share and publish of a linked shop-drawing revision are refused with open actions; (3) the trigger with the domain check removed (mutation test): the trigger alone still refuses the state change.
 
 **Which codes create actions.** B always (L-041). C also, because a C comment is a change the next round must address (design decision, question Q-4). D creates none: a new proposal starts afresh, and the comments stay in the trail.
 
-**Next round.** The reviewer of round n+1 gets `GET .../revisions/{n+1}/comment-trail`: for each previous-round comment, its text and anchor, the action's justification, the change reference and the layers of earlier rounds. For each action the reviewer can set `verification = verified` or `disputed` (a dispute creates a new comment with `carried_from_action_id`).
+**Next round.** The reviewer of round n+1 gets `GET .../revisions/{n+1}/comment-trail`: for each previous-round comment, its text and anchor, the action's justification, the change reference and the layers of earlier rounds. For each action the reviewer can set `verification = verified` or `rejected`. A rejection reopens the action and creates a carry-forward comment with `carried_from_action_id`, and the gate then blocks the next submit until the action is closed again.
 
 ### 3.6 RFI
 
@@ -599,7 +636,7 @@ Registered once, idempotent, runs inside the engine's transaction, and does not 
 
 ### 4.5 Registered work items
 
-The engine publishes items for its steps (exact and in-transaction, ADR-0014 D7). This module publishes `work_item.upserted.v1` and `work_item.closed.v1` (E-03) for: open `review_actions` (assignee the handler user, due date, `record_ref` the submittal), resubmission pending after C or D, pin `needs_review`, permit expiry and renewal tasks, draft transmittals past a due date. `source` is `doc_control.<type>`, `source_id` the row id, and a monotonic `source_version` is the row's `row_version`.
+The engine publishes items for its steps (exact and in-transaction, ADR-0014 D7). This module implements the `WorkItemSource` port (ADR-0015) and publishes `work_item.upserted.v1` and `work_item.closed.v1` (E-03) through it for: open `review_actions` (assignee the handler user, due date, `record_ref` the submittal), resubmission pending after C or D, pin `needs_review`, permit expiry and renewal tasks, draft transmittals past a due date. `source` is `doc_control.<type>`, `source_id` the row id, and a monotonic `source_version` is the row's `row_version`.
 
 ### 4.6 SLA, escalation, calendars
 
@@ -609,13 +646,15 @@ SLA arithmetic comes only from the calendar service (ADR-0014 D4): `addBusinessT
 
 | ID | Request | Reason |
 | --- | --- | --- |
-| ER-1 | Let `when` reference earlier step outcomes in the same cycle (for example `step.consultant_review.outcome in [approved_with_comments]`) | The B acknowledgement step exists only after a B code (spec §5.3). ADR-0014 conditions read `facts` only, which are fixed at start |
-| ER-2 | A clarification loop: return to the submitter, pause the clock, and resume the same cycle with the remaining business time when the submitter replies | RFI clarification (spec §5.4, AC-46). ADR-0014 opens a new cycle with new clocks on resubmit |
+| ER-1 | Let `when` reference earlier step outcomes in the same cycle (for example `step.consultant_review.outcome in [approved_with_comments]`). A `for_information` acknowledgement that is the final step closes the instance as `noted`, as ADR-0014 states | The B acknowledgement step exists only after a B code (spec §5.3). ADR-0014 conditions read `facts` only, which are fixed at start |
+| ER-2 | Resume within the same cycle. ADR-0014 D2 already has `sla.pause_on`, so pausing exists. What is missing is a submitter reply that resumes the same cycle with the remaining business time, instead of `resubmit` opening cycle n+1 with new clocks | RFI clarification (spec §5.4, AC-46) |
 | ER-3 | Accept one template key per record type for acknowledgements, or allow a step to take its permission from `facts.step_permission` | A step declares a single permission, and three record types need three |
 | ER-4 | Outcome-scoped permissions in a step | Spec §3.2 splits `review` and `approve` for one reviewer |
 | ER-5 | A module-facing port to publish a project-scope template version | Chain settings (L-041). Modules never write engine tables |
 | ER-6 | Call the registered handler on `step_opened` and `step_decided`, in the transaction | Grants and sealing must be exact. ADR-0014 D1 lists approved, returned and closed only |
 | ER-7 | Expose the group's decisions to the handler so the module can compute the worst code | MS and RAMS join |
+| ER-8 | Project-scoped decision endpoint `POST /v1/projects/{projectId}/workflow/steps/{stepId}/decisions`. A step not in the path project, or not visible, returns `404 NOT_FOUND`. Drop `POLICY_DENIED` and `WORKFLOW_STEP_NOT_FOUND` for `403 FORBIDDEN` and `404 NOT_FOUND` | Leader rulings on errors. The leader relays this to the ADR-0014 session (PR #43, change to D6) |
+| ER-9 | Starting a new instance for a revision after a closed instance (A or B), linked to the earlier instance, or reopening a closed instance into a new cycle | The gate allows a revision after A and B |
 
 ## 5. API
 
@@ -634,9 +673,10 @@ SLA arithmetic comes only from the calendar service (ADR-0014 D4): `addBusinessT
 | Schema or field failure | 400 | `VALIDATION_FAILED` |
 | Version mismatch | 409 | `STALE_VERSION` with `row_version` |
 | Business rule | 422 | The codes below |
+| Query-string id that scopes a read (for example `targetId`) missing or hidden | 404 | `NOT_FOUND` (same as a path id) |
 | Engine conflicts | 409 | `STEP_NOT_OPEN`, `SEGREGATION_OF_DUTIES` (ADR-0014) |
 
-Module codes: `RESUBMISSION_ACTIONS_OPEN`, `STAMP_NOT_CONFIGURED`, `REVISION_IN_USE`, `REVISION_IN_REVIEW`, `DRAWING_NUMBER_TAKEN`, `PERMIT_CYCLE_OPEN`, `PERMIT_OWNER_SIGNOFF_PENDING`, `DRAWING_SUPERSEDED` (AC-25, returned by spec 04 through P-03), `SENSITIVITY_EXTERNAL_BLOCKED`, `TRANSMITTAL_RECIPIENT_NOT_ENTITLED`, `PRICING_NOT_AVAILABLE`, `CODE_LETTER_TAKEN`, `CHAIN_INVALID`. All are added to the contracts catalogue with the API-conventions session (Q-2). The `ABAC_STATE_OR_OWNER` code that spec AC-31 names is replaced by the leader's `FORBIDDEN` (a reviewer not on the step gets 404 if the submittal is hidden to them, and 403 when it is visible).
+Module codes: `RESUBMISSION_ACTIONS_OPEN`, `STAMP_NOT_CONFIGURED`, `REVISION_IN_USE`, `REVISION_IN_REVIEW`, `DRAWING_NUMBER_TAKEN`, `PERMIT_CYCLE_OPEN`, `PERMIT_OWNER_SIGNOFF_PENDING`, `DRAWING_SUPERSEDED` (AC-25, returned by spec 04 through P-03), `SENSITIVITY_EXTERNAL_BLOCKED`, `TRANSMITTAL_RECIPIENT_NOT_ENTITLED`, `PRICING_NOT_AVAILABLE` (its own code), `FILES_UNCLASSIFIED`, `CODE_LETTER_TAKEN`, `CHAIN_INVALID`. There is no `POLICY_DENIED` and no `WORKFLOW_STEP_NOT_FOUND`: a hidden step is `404 NOT_FOUND` and a visible step the caller may not act on is `403 FORBIDDEN`. All are added to the contracts catalogue with the API-conventions session (Q-2). The `ABAC_STATE_OR_OWNER` code that spec AC-31 names is replaced by the leader's `FORBIDDEN` (a reviewer not on the step gets 404 if the submittal is hidden to them, and 403 when it is visible).
 
 ### 5.2 Endpoints
 
@@ -680,13 +720,13 @@ These apply to a submittal revision or a drawing revision.
 | `POST /submittals` | `submittal:create` | `{kind, title*, wbsNodeId?, disciplineId, specSection?, locationNodeId?, subcontractorOrgId?, handlerUserId, pricing?, ...kind fields}` returns the draft |
 | `GET /submittals`, `GET /submittals/{id}` | `submittal:view` | The register view: one row per submittal with per-party step status (section 2.5.2) |
 | `PATCH /submittals/{id}` | `submittal:edit` | Draft only |
-| `POST /submittals/{id}/revisions` | `submittal:create` | Starts revision n+1 after C or D |
+| `POST /submittals/{id}/revisions` | `submittal:create` | Starts revision n+1 after A, B, C or D. Submitting it is gated (section 3.5) |
 | `POST /submittals/{id}:submit` | `submittal:submit` | `{row_version}`. Runs the gate, stamps and engine start or resubmit. 422 `RESUBMISSION_ACTIONS_OPEN` |
 | `POST /submittals/{id}:recall`, `:withdraw` | `submittal:submit`, `submittal:close` | |
 | `POST /review-actions/{id}:close` | `submittal:edit` | `{justification, justificationLang, changeRef?, row_version}` |
-| `POST /review-actions/{id}:verify` | `submittal:review` | `{verification: verified or disputed, row_version}` |
-| `POST /v1/workflow/steps/{stepId}/decisions` | The step's permission | Engine endpoint. Body `{outcome, comment?, formData?, signatureEventId?, expectedVersion}`, header `Idempotency-Key`. `formData` carries the module `decisionSchema` (`letter`, `commentIds`) |
-| `GET /ai-hints?targetKind&targetId&audience` | CR-8 | Hook. `404 NOT_FOUND` while `ai_hints_enabled` is false |
+| `POST /review-actions/{id}:verify` | `submittal:review` | `{verification: verified or rejected, row_version}` |
+| `POST /v1/projects/{projectId}/workflow/steps/{stepId}/decisions` | The step's permission | Engine endpoint, project scoped (ER-8): a step outside this project or not visible to the caller is `404 NOT_FOUND`. Body `{outcome, comment?, formData?, signatureEventId?, expectedVersion}`, header `Idempotency-Key`. `formData` carries the module `decisionSchema` (`letter`, `commentIds`) |
+| `GET /ai-hints?targetKind&targetId&audience` | CR-8 | Hook. `404 NOT_FOUND` while `ai_hints_enabled` is false. A query-string id that scopes the read (`targetId`) behaves like a path id: missing or hidden returns `404 NOT_FOUND` |
 
 #### RFIs
 
@@ -728,7 +768,8 @@ Permissions are `noc:*` as above.
 | `DocumentsService` | Required | Document versions, derived renditions (stamp, watermark, markup flatten, controlled print), attachment links, signed URLs |
 | `SignatureService` | Required | `signature:create` events for acknowledgements, sign-offs and stamps |
 | `OutboxPublisher` | Required | ADR-0013 |
-| `NotificationHub` | Required (through events) | |
+| `registerNotificationType` (ADR-0015) | Required | Every notification type of section 7.4 is registered at boot. Types that can carry commercial content (priced BOQ comments, actions, steps) register `commercial: true`, and startup fails if such a type can reach the consultant or the client |
+| `WorkItemSource` (ADR-0015) | Required | Section 4.5 |
 | `RulesService` | Required | Authority catalogue, alert offsets defaults |
 
 ## 6. Events
@@ -769,6 +810,7 @@ Not produced in R1: E-15 `letter.issued` (R2) and E-17 `permit_fee.paid` (R4). T
 | --- | --- | --- |
 | EV-1 | `drawing.revision_withdrawn.v1` (or add `withdrawn` to E-09's `status_code` with its own name) | A Published revision archived as withdrawn must reach spec 03 and spec 04 consumers the same way a supersede does (Q-6) |
 | EV-2 | `transmittal.issued.v1` with `transmittal_id`, `purpose`, `meeting_id`, `recipient_participant_ids[]` | Spec 03 `mom_distribution` is a transmittal (glossary C-22) and needs the issue and acknowledgement signal (the acknowledgement is an engine step, so E-01 covers it) |
+| EV-4 | Extend E-10 and E-11 `kind` with `drawing`, `specification` and `boq` | The one engine handles these kinds (L-041), and consumers filter on `kind` |
 | EV-3 | `review_action.overdue.v1` | Optional. R1 uses E-03 and a notification, so this is only needed if another spec wants it |
 
 ## 7. Attachments, audit, My Work, notifications, search
@@ -787,7 +829,7 @@ Engine-sourced items (submittal steps, RFI answer, permit sign-off, acknowledgem
 
 ### 7.4 Notifications (U-09)
 
-In-app and email in R1, event classes: assignment (mandatory), reminder at 80% elapsed, breach and escalation (mandatory), code recorded (to the submitter chain), comment actions assigned and overdue (mandatory), clarification requested and replied, answer accepted or rejected, auto-close, instruction issued, acknowledgement due and breached, transmittal issued, external link opened and downloaded (to the sender), link locked after wrong passcodes (to the sender), pin needs review, superseded revision published (to owners of open items on the old revision), permit expiry offsets and expiry. Bilingual templates, per-language by the recipient's locale. Notification bodies carry titles and references only.
+In-app and email in R1, registered with `registerNotificationType` (ADR-0015, `commercial: true` where a price-bearing record can be the subject, and then never delivered to the consultant or the client). Event classes: assignment (mandatory), reminder at 80% elapsed, breach and escalation (mandatory), code recorded (to the submitter chain), comment actions assigned and overdue (mandatory), clarification requested and replied, answer accepted or rejected, auto-close, instruction issued, acknowledgement due and breached, transmittal issued, external link opened and downloaded (to the sender), link locked after wrong passcodes (to the sender), pin needs review, superseded revision published (to owners of open items on the old revision), permit expiry offsets and expiry. Bilingual templates, per-language by the recipient's locale. Notification bodies carry titles and references only.
 
 ### 7.5 Search fields (U-02)
 
@@ -813,11 +855,11 @@ Prerequisites from other work (not built here): tenancy core and the grant funct
 
 | Slice | Content | Migrations | Tests beyond T-common |
 | --- | --- | --- | --- |
-| DC-0 Foundations | Module skeleton. Problem codes in `@pm/contracts`. Registry entries. `numbering_schemes`, `numbering_counters`, `allocateNumber`. Static check forbidding `ref` writes elsewhere | `dc_numbering` | Concurrency: 50 parallel allocations, gap-free, rollback undoes the number, two scopes do not block. Pattern validation. Frozen pattern keeps old numbers (AC-44, AC-45) |
+| DC-0 Foundations (depends on `projects` `UNIQUE (tenant_id, id)`) | Module skeleton. Problem codes in `@pm/contracts`. Registry entries. `numbering_schemes`, `numbering_counters`, `allocateNumber`. Static check forbidding `ref` writes elsewhere | `dc_numbering` | Concurrency: 50 parallel allocations, gap-free, rollback undoes the number, two scopes do not block. Pattern validation. Frozen pattern keeps old numbers (AC-44, AC-45) |
 | DC-1 Register and revisions | `drawings`, `drawing_revisions`, containers, revision code generation, share and withdraw to WIP, the publish transaction, watermark and print renditions (through the documents port), `DrawingCurrency` P-03, E-09 | `dc_register` | Pure tests for code generation (numeric, alpha, `P` then `C`). Publish concurrency: two publishes of the same drawing leave one Published revision. Partial unique index holds under direct insert. Immutability triggers (published file and code cannot change, no DELETE). AC-12 to AC-16, AC-13 watermark with an unchanged hash. WIP invisibility to another organisation (AC-15) |
 | DC-2 Markup, comments, stamp | `markup_layers`, `markup_annotations`, `review_comments`, `submittal_stamp_events` table and the stamp port. Sealing triggers. Flatten job | `dc_markup` | Layer per reviewer uniqueness. Sealed rows reject UPDATE and DELETE for every role. Draft visible to the author organisation only, sealed visible to grantees. Stamp events record who, when, revision, both hashes. Geometry bounds (0 to 1) |
-| DC-3 Submittal core | `submittals`, `submittal_revisions`, `submittal_review_steps`, kinds MAS and shop drawing, record state handler, default chain seed `02.submittal_review`, submit, recall, withdraw, review decisions, E-10, E-11, register query, work items | `dc_submittals` | Engine integration: handler failure rolls back the decision. Grants widen on step open and narrow on recall. State matches engine status after every command. AC-26 to AC-28, AC-30, AC-31, AC-32. Recall versus decide: exactly one wins. Register shows every party's step status |
-| DC-4 Actions and the gate | `review_actions`, action close and verify, the gate, `RESUBMISSION_ACTIONS_OPEN`, comment trail, `review_code_labels` | `dc_actions` | Gate: submit blocked with open actions, passes after closing, exact error body (members, cap of 50). Concurrent close and submit leave no bypass. Justification minimum length. Closed action immutable. Relabelled codes keep history. Letters unique per project (AC-34 for B) |
+| DC-3 Submittal core | `submittals`, `submittal_revisions`, `submittal_review_steps`, kinds MAS and shop drawing, record state handler, default chain seed `02.submittal_review`, submit, recall, withdraw, review decisions, E-10, E-11, register query, work items | `dc_submittals` | Engine integration: handler failure rolls back the decision. Grants widen on step open and narrow on recall. State matches engine status after every command. AC-26 to AC-28, AC-30, AC-31, AC-32. Recall versus decide: exactly one wins. Register shows every party's step status: named test `per_party_step_status_visible` (every party that sees the submittal sees every step's organisation, state, letter and due date, because delays are visible up the chain, L-039). L-039 scope: a contract-scoped comment, layer and action is invisible to a non-party, and a price-bearing file cannot be forwarded unclassified (`FILES_UNCLASSIFIED`) |
+| DC-4 Actions and the gate | `review_actions`, action close and verify, the gate, `RESUBMISSION_ACTIONS_OPEN`, comment trail, `review_code_labels` | `dc_actions` | Gate: submit blocked with open actions, passes after closing, exact error body (members, cap of 50). Concurrent close and submit leave no bypass. Justification minimum length. Closed action immutable. Relabelled codes keep history. Letters unique per project (AC-34 for B). The three named gate tests of section 3.5 (B path, drawings-endpoint bypass, trigger with the domain check removed). Rejected closure reopens the action and blocks the next submit |
 | DC-5 Chain settings and kinds | `review_chain_settings`, project chain publish through ER-5, kinds `method_statement`, `rams` (`02.submittal_review_hse`, parallel, worst code), `drawing`, `specification`, `boq` (unpriced), `acknowledge_comments` step (ER-1), approved drawing to register link | `dc_chains` | Pure worst-code table test (every combination). Optional steps on and off. Chain published and pinned per cycle (a mid-cycle publish does not change a running cycle, a resubmission uses the new one). AC-32, AC-33 |
 | DC-6 RFIs | `rfis`, `rfi_responses`, `02.rfi`, SLA, clarification pause (ER-2), deemed accept, E-12, E-13 | `dc_rfis` | AC-35 to AC-37, AC-46, AC-47. Auto-close actor is System. Paused time recorded. Critical-path field rules. Due date can shorten and not extend |
 | DC-7 Correspondence | `correspondence_items`, recipients, receipts, `02.acknowledgement`, E-14, memo conversion | `dc_correspondence` | AC-38, AC-39. Receipt timestamps write-once. Recipient grants. Memo not visible to other organisations before send |
@@ -827,7 +869,7 @@ Prerequisites from other work (not built here): tenancy core and the grant funct
 | DC-11 Authority catalogue and permits | `authorities` (private), `permit_templates`, `permits`, gates, submissions, fees, alerts, lifecycle without alerts | `dc_permits` | AC-1 to AC-5, AC-8 to AC-11. Fee masking (S2). Gate prerequisites. Cycle rules. Sign-off through the engine |
 | DC-12 Permit expiry and renewal | Daily expiry job, alert offsets, E-16, renewal, supersede, hold flags, constraint provider | `dc_permit_alerts` | AC-6, AC-7, AC-9. A job run twice sends one alert per offset. Superseded copy of links |
 | DC-13 BIM links, reports, weekly extract | `bim_links`, the nine register reports and exports, `AgendaSourceProvider`, `ConstraintProvider` registrations, AI hints hook (port, null provider, `ai_hints` table, copy-to-comment) | `dc_bim_reports` | Exports audited and permission scoped. Hint text absent from search, audit, events, transmittals. Copy creates a draft comment with `source = ai_hint_copied` |
-| DC-14 (R2) Priced BOQ | Enable `pricing = 'priced'` after spec 05 contracts: CON file link, `contract_id` FK, the L-039 test (section 2.5.5) | `dc_boq_pricing` | The full L-039 matrix across consultant, PMC, cost consultant, client |
+| DC-14 Priced BOQ (hard dependency D-1: the CON policy) | Enable `pricing = 'priced'`: CON file link, `contract_id` FK once `contract` exists, the L-039 test (section 2.5.5) | `dc_boq_pricing` | The full L-039 matrix across consultant, PMC, cost consultant, client |
 
 Web slices (the register, review workspace with markup, submittal register, RFI, transmittal builder, pin viewer, permit board) follow their API slices and are planned in the web design.
 
@@ -837,8 +879,8 @@ Web slices (the register, review workspace with markup, submittal register, RFI,
 
 | ID | Question | Proposed answer in this design | Who |
 | --- | --- | --- | --- |
-| Q-1 | Is a priced BOQ approval needed in R1? It needs `contract` and `contract_party` (spec 05, R2) | No. R1 ships the guard and the unpriced BOQ. DC-14 enables pricing | Leader |
-| Q-2 | Error code for the resubmission gate | `RESUBMISSION_ACTIONS_OPEN`, 422, with `openActions` (section 3.5). Align with the API-conventions session, which may supply a generic business-rule code with a `rule` member | Leader and the API-conventions session |
+| Q-1 | When does priced BOQ approval switch on? It needs the CON policy and `contract_party` (ADR-0005 Amendment 4) | When D-1 ships, no later. Until then `PRICING_NOT_AVAILABLE`. DC-3 ships the columns and guards | Leader |
+| Q-2 | Error code for the resubmission gate | `RESUBMISSION_ACTIONS_OPEN`, 422, with `openActions` (section 3.5). The leader ruled one stable top-level 422 code per business rule, so this is final unless renamed | Leader and the API-conventions session |
 | Q-3 | Who may publish: spec §5.2 allows the consultant and the contractor for shop drawings and as-builts. The owner question (spec §13.1 item 3) is open | Both, by drawing type, as the spec says | Owner |
 | Q-4 | Do comments on a code C create actions? L-041 names only B | Yes, and D creates none | Leader |
 | Q-5 | May the developer issue instructions? Spec §3.2 allows it "if configured" | A project setting, default off | Leader |
@@ -847,6 +889,7 @@ Web slices (the register, review workspace with markup, submittal register, RFI,
 | Q-8 | After code D, does the new proposal reuse the submittal number (revision n+1) or get a new number? Spec says "new proposal" | Same submittal, `reason = new_proposal` | Owner or leader |
 | Q-9 | Should a reviewer's stamp (a "reviewed" stamp on the returned file) exist in R1? | No. Hook only | Signatures design session |
 | Q-10 | Sheet-size tolerance for pin carry-forward and whether title-block detection is needed (spec §13.2 item 3) | 0.5% tolerance, no detection in R1 | Leader |
+| Q-12 | Should the main contractor apply its own forwarding stamp when it forwards a subcontractor's submittal to the consultant? | Not in R1. Open for the signatures design | Signatures design session |
 | Q-11 | Watermark and print stamp placement in the document pipeline and the latency target for large sets (spec §13.2 item 4) | Derived rendition keyed by hash, produced on first request and cached | Documents ADR |
 
 ### 9.2 Catalogue requests (permission strings missing from spec 01 §3.3)
@@ -870,11 +913,11 @@ No new string is used in section 3 apart from interim mappings that are marked. 
 
 | ID | Dependency |
 | --- | --- |
-| D-1 | The documents module supports a CON class file link with `contract_id` (L-039), plus derived renditions (stamp, watermark, flatten, print) with provenance and idempotent job keys, and exports `UNIQUE (tenant_id, id)` on `document_versions` |
+| D-1 | **Hard dependency.** The CON policy (ADR-0005 Amendment 4, PR #62) and an ADR-0007 amendment "contract-scoped attachment links on non-CON parents" (`price_bearing` on every link and rendition). No slice that stores priced content ships before them. The documents module supports a CON class file link with `contract_id` (L-039), plus derived renditions (stamp, watermark, flatten, print) with provenance and idempotent job keys, and exports `UNIQUE (tenant_id, id)` on `document_versions` |
 | D-2 | The table registry and fitness test support GRT child tables that name their parent's record type and id column (section 2.1), and a money-column allow-list reason for `permit_fees` |
 | D-3 | The tenancy slice names and ships the grant functions, and exposes participants (class and type) |
-| D-4 | `projects` gains `UNIQUE (tenant_id, id)` |
-| D-5 | The engine requests ER-1 to ER-7 (section 4.7), to be answered in ADR-0014 before DC-3 |
+| D-4 | `projects` gains `UNIQUE (tenant_id, id)` (API core migrations, before DC-0) |
+| D-5 | The engine requests ER-1 to ER-9 (section 4.7), to be answered in ADR-0014 before DC-3 |
 | D-6 | The signatures design defines the stamp definition and the signature binding, which this design only references |
 
 ### 9.4 Assumptions to confirm
