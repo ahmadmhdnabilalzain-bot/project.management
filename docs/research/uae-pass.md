@@ -1,12 +1,12 @@
 # UAE PASS: integration research
 
-**Status:** research only. No decision is taken here. The owner and counsel decide the open questions in section 5.
+**Status:** research only. No decision is taken here. Section 5 gives our recommendations, which are separate from the facts. The owner and counsel decide the open questions in section 5.
 **Access date:** 2026-12-07 for every fact, unless a different date is given.
-**Scope:** what UAE PASS offers relying parties, how a private SaaS vendor onboards, how it fits Keycloak, and what its signing means for construction approvals.
+**Scope:** what UAE PASS offers relying parties, how a private SaaS vendor onboards, the Keycloak and mobile fit, and what its signing means for construction approvals.
 
 ## Source rules used here
 
-- Official sources only: `docs.uaepass.ae`, the TDRA law text, and the official law portal (the portal was blocked, see below).
+- Official sources only: `docs.uaepass.ae` pages, the TDRA-hosted English text of Federal Decree-Law No. 46 of 2021, and our own `docs/security/government-compliance.md` (which cites official pages).
 - `[SUMMARY]` marks a fact that came from a model summary of a long official page, not from the page text. Re-check these in staging before relying on them.
 - `UNVERIFIED` marks a fact I could not open or confirm. Section 6 lists them for the owner's local browser session.
 
@@ -15,7 +15,7 @@
 1. **Authentication is OAuth 2.0 with a userinfo call.** Staging and production endpoints are published. The scope is `urn:uae:digitalid:profile:general`. Whether UAE PASS issues a standard OIDC ID token is `[SUMMARY]` only (section 3).
 2. **Signing needs an account at SOP2 or SOP3.** SOP2 gives an advanced signature. SOP3 gives a qualified signature. A basic SOP1 account cannot sign.
 3. **The law gives a qualified e-signature the same effect as a handwritten one.** That is Article 18(3) of Federal Decree-Law No. 46 of 2021. The law does not say which construction approvals need which signature level. That is a sector question for counsel.
-4. **Onboarding is a multi-phase process with a Service Provider Agreement.** Private entities need a UAE trade licence and sign an SPA before go-live. Cost, timeline and hosting conditions were not found in the pages I could read.
+4. **Onboarding has four phases and a Service Provider Agreement.** The four phases are verified on the official pages. The trade-licence prerequisite is reported, not confirmed on the official pages read. Fee, timeline and hosting or residency conditions were not found.
 5. **The main unknowns are staging-only.** Keycloak brokering, the signed-artifact format, key custody and mobile return flows all need a staging test before we commit to a design.
 
 ## 1. What UAE PASS offers relying parties
@@ -54,13 +54,13 @@ Source: <https://docs.uaepass.ae/resources/attributes-list> (access 2026-12-07),
 | Attribute | Level | Note |
 | --- | --- | --- |
 | `userType` | All | Level of assurance |
-| `Mobile` (PI) | All | |
-| `Email` (PI) | All | |
-| `UUID` (PI) | All | UAE PASS unique user identifier. Our account-linking key (section 3) |
+| `Mobile` (PI) | All | Proven by one-time password at SOP1 |
+| `Email` (PI) | All | Proven by one-time password at SOP1 |
+| `UUID` (PI) | All | UAE PASS unique user identifier. Not a linking key for us (section 3.2) |
 | `firstnameEN` (PI) | All | |
 | `lastnameEN` (PI) | All | The table labels this "Given name (English)", which looks like a typo |
 | `SPUUID` | SOP2 and SOP3 | Set when a SmartPass account verifies the user |
-| `Idn` (PI, Emirates ID number) | SOP2 and SOP3 | Sensitive. See section 3 |
+| `Idn` (PI, Emirates ID number) | SOP2 and SOP3 | Sensitive. See section 3.2 |
 | `fullnameEN/AR`, `firstnameAR`, `lastnameAR`, `nationalityEN/AR`, `Gender`, `idType`, `titleEN/AR` | SOP2 and SOP3 | Verified name and profile fields |
 
 - Passport number: **not found**. Date of birth: **not found**.
@@ -74,28 +74,28 @@ Source: <https://docs.uaepass.ae/resources/attributes-list> (access 2026-12-07),
 
 ## 2. Onboarding a private-sector service provider
 
-Source: the onboarding sections of <https://docs.uaepass.ae/llms-full.txt> (access 2026-12-07, `[SUMMARY]` for everything past the first 40,000 characters). Standard guidelines: <https://docs.uaepass.ae/guidelines/use-case-guidelines/standard-implementation-guidelines> (access 2026-12-07).
+Sources: the onboarding sections of <https://docs.uaepass.ae/llms-full.txt> (access 2026-12-07, `[SUMMARY]` for everything past the first 40,000 characters), the standard implementation guidelines (<https://docs.uaepass.ae/guidelines/use-case-guidelines/standard-implementation-guidelines>, access 2026-12-07), and our `docs/security/government-compliance.md` row GOV-17, which cites the official onboarding page.
 
 ### Who may apply
 
 - Any service provider may start. The request goes through the UAE PASS Developer Portal, `https://uaepass.ae/developers` (linked from the docs). The request must state the entity type, Government or Private.
-- A private entity must supply a valid UAE trade licence.
+- **Reported, not confirmed on the official pages read:** a private entity must supply a valid UAE trade licence. The docs I read mention this, but the pages I could open do not state it. GOV-17 marks it UNVERIFIED too.
 - We are a SaaS vendor. Our clients may be government entities. Whether a vendor onboards as private, or on behalf of a government client, is an open question (section 5).
 
-### Phases
+**Phases** (verified on the official pages, GOV-17)
 
 1. **Initiation:** questionnaires for authentication, digital signature, eSeal, hash signing and data sharing, a workflow diagram, UI mockups, and use-case approval. The emirate of registration decides which onboarding team handles the case.
 2. **Development:** staging credentials are shared. The SPA (private) or MOU (government) signing starts.
 3. **Assessment:** the team checks each tested scenario against its checklist. A private entity must complete the SPA before go-live.
-4. **Go live:** a go-live form, then production credentials are issued.
+4. **Go live:** a go-live form, then production credentials are issued. Credentials are issued only after the use case is approved.
 
-**Documents named:** questionnaires, the trade licence (private only), the SPA or MOU, the workflow diagram, UI mockups, and the redirect URLs (staging and production). Source: standard guidelines, guideline 15.
+**Documents named:** questionnaires, the SPA (private) or MOU (government), the workflow diagram, UI mockups, and the redirect URLs for staging and production. Source: standard guidelines, guideline 15.
 
 ### Not found in the pages read
 
 - Fee.
-- Typical timeline. The docs say non-standard use cases "may extend the overall processing time".
-- Privacy policy requirement. A third-party source says one is needed, but the official checklist does not list it. **UNVERIFIED.**
+- Typical approval time. The docs say non-standard use cases "may extend the overall processing time".
+- Privacy policy requirement. A third-party source says one is needed, but the official pages I read do not list it. **UNVERIFIED.**
 - Emirate-level authority requirement. **Not found.**
 - Hosting or data-residency conditions. **Not found.**
 
@@ -105,17 +105,27 @@ Source: the onboarding sections of <https://docs.uaepass.ae/llms-full.txt> (acce
 
 ### 3.1 Can Keycloak broker UAE PASS as an OIDC identity provider?
 
-- **Probably, but not verified.** Keycloak supports generic OIDC identity providers. UAE PASS uses OAuth 2.0 with a userinfo endpoint. Third-party guides show UAE PASS working behind other identity brokers.
-- The docs say an ID token is issued "if the scope was openid requested". This is `[SUMMARY]`. If the ID token and its claims are not standard, Keycloak's generic OIDC broker may need a custom mapper.
+- **Probably, but not verified.** UAE PASS uses OAuth 2.0 with a userinfo endpoint. Third-party guides show UAE PASS working behind other identity brokers.
+- The docs say an ID token is issued "if the scope was openid requested". This is `[SUMMARY]`. If the ID token and its claims are not standard, the broker may need a custom mapper.
 - Keycloak's own documentation was not fetched for this research.
 - **Action:** a staging spike is needed. It should check the token response, the `sub` value, the userinfo claims and the logout behaviour.
 
-### 3.2 Attributes for account linking
+### 3.2 Identity linking
 
-- **Link on `UUID`**, the UAE PASS unique user identifier. It is present at every SOP level. Source: attributes list (access 2026-12-07).
-- **Do not link on the Emirates ID number (`Idn`)** unless a use case needs it. It is present only at SOP2 and SOP3, and it is a personal identifier. Under our data classification it is S3 (identity documents are S3 in `docs/development.md`). ADR-0005 requires application-level field encryption and logged access for such fields.
-- Store `UUID` plainly. Store `Idn` only in encrypted form, and only if a use case needs it.
+### Facts
+
+- The UAE PASS attributes available for matching are `UUID` (all levels), `Idn` (SOP2 and SOP3 only), `Email` and `Mobile` (all levels). Source: attributes list (access 2026-12-07).
+- `Idn` is a personal identifier. Under our data classification it is S3 (identity documents are S3 in `docs/development.md`). ADR-0005 requires application-level field encryption and logged access for such fields.
+- The `sub` claim is the subject identifier. Source: `[SUMMARY]` from the docs and third-party guides.
+
+**Our rule** (ADR-0011, PR #29; not on `main` yet)
+
+- Keycloak links the broker identity at first login.
+- The app links a tenant user only through the Keycloak token `sub`, when the holder accepts a single-use invitation. ADR-0011 identifies a person by `iss` and `sub`, and refuses unlinked identities.
+- **Never** auto-link or match on UAE PASS `UUID`, `Idn`, email or mobile.
+- SOP1 email and mobile are one-time-password proofs only. They prove control of a channel, not identity.
 - Do not store the full userinfo response. Keep only the fields we use.
+- If `Idn` is ever needed, store it encrypted, and only for a use case that needs it.
 
 ### 3.3 Logout
 
@@ -163,50 +173,71 @@ Source for all articles: Federal Decree-Law No. 46 of 2021 on Electronic Transac
 - **UAE PASS as a qualified trust service provider:** several commercial sites say so. I found no official TDRA source for it. The TDRA page I could reach does not list it. **UNVERIFIED.** This matters because Article 20 depends on qualified providers.
 - **Construction approvals:** the law sets the general rule but says nothing about which municipal or authority approvals need a qualified signature. That is decided by sector rules, which are not read here. Open question for counsel.
 
-## 5. Risks, open questions and recommendation
+## 5. Recommendations (ours, not facts)
+
+Everything in this section is our advice. It is not a fact from the sources above.
 
 ### 5.1 Risks
 
 - **Staging-only evidence.** Most technical facts come from staging docs and summaries. Production behaviour may differ.
-- **Unknown lead time and cost.** Neither is published. The SPA step can block go-live.
+- **Unknown lead time and cost.** Neither is published. The SPA step can block go-live. GOV-17 treats approval as a gate we do not control.
 - **Signing depends on a third party.** Qualified signing needs SOP3, which needs a biometric check on the user's side.
 - **Personal data.** `Idn` and the names are personal data. Retention and encryption rules apply (section 3.2).
 - **Legal status unclear.** Whether a UAE PASS signature suffices for each construction approval is not known. A wrong assumption here would be expensive.
 
-### 5.2 Open questions for the owner or counsel
+### 5.2 Constraints from ADR-0011 (browser session model, PR #29)
+
+- **Logout.** ADR-0011 ends the local session and the Keycloak session server to server. Ending the UAE PASS SSO session is a separate decision. Decide it before go-live, since UAE PASS is a second identity provider behind Keycloak.
+- **Step-up.** Signing needs fresh UAE PASS authentication by the same `sub`. We also need an ACR or level-of-assurance mapping for SOP2 and SOP3. ADR-0011 already checks `acr` and `auth_time` for step-up.
+- **Signing tokens** stay server-side under the confidential client. They never reach the browser.
+
+### 5.3 Default signature levels (ours, for counsel to confirm)
+
+- Routine site approvals use simple or advanced signatures. Article 28(2) allows any form of e-signature unless another law says otherwise.
+- Use a qualified signature only where a statute or the contract requires it.
+- Counsel confirms the sector rules before any approval type is set to qualified.
+
+### 5.4 Open questions for the owner or counsel
 
 1. Which government clients need UAE PASS login or signing, and when? RTA and DEWA were named as likely clients.
 2. For which approvals does the sector rule require a qualified signature? Which need only an advanced one, and which accept any e-signature?
-3. Do we onboard as a private entity (trade licence and SPA, per the docs), or does a government client sponsor us?
+3. Do we onboard as a private entity (trade licence and SPA, as reported), or does a government client sponsor us?
 4. Is there a fee for onboarding or per-transaction use?
 5. Does a privacy policy need to be published for UAE PASS?
 6. Are there hosting or residency conditions for UAE PASS data flows? If so, which?
 
-### 5.3 Recommendation on timing
+### 5.5 Recommendation on timing
 
-- **Start the onboarding request early in R1.** The lead time is unknown and the process has an SPA step. Starting early costs little.
-- **Build the Keycloak broker in R2,** before the first government pilot, if a pilot client needs UAE PASS login. Test in staging first (section 3.1).
-- **Keep signing in R4,** as the current plan says. In R2, run a short staging spike to settle the artifact format, key custody and the SOP3 test flow. That is cheap and removes the biggest unknowns before R4.
-- **Do not use UAE PASS signing as the only approval evidence** until counsel confirms the sector rules (section 5.2, question 2).
+- **Start the onboarding request early in R1.** GOV-17 treats approval as a gate we do not control. Starting early costs little.
+- **Build the Keycloak broker in R2,** before the first government pilot, if a pilot client needs UAE PASS login. Test in staging first (section 3.1). Spec 01 currently puts UAE PASS in R4, so this is a change to the plan.
+- **Keep signing in R4,** as the current plan says. In R2, run a short staging spike to settle the artifact format, key custody and the SOP3 test flow.
+- **Do not use UAE PASS signing as the only approval evidence** until counsel confirms the sector rules (section 5.4, question 2).
 
 ## 6. UNVERIFIED list (for the owner's local browser session)
 
-1. OIDC versus OAuth 2.0: is an ID token issued, and what are its claims? (section 1.2, 3.1)
+1. OIDC versus OAuth 2.0: is an ID token issued, and what are its claims? (sections 1.2, 3.1)
 2. Visitor first-call scope names for `profileType` and `unifiedId`. (1.2)
 3. Full logout parameters, including `id_token_hint` and `post_logout_redirect_uri`. (3.3)
 4. Mobile deep-link details, success and failure URL behaviour, and the Expo return flow. (3.4)
 5. Signed-artifact format: PAdES, CAdES or XAdES. (4.2)
 6. Key custody: the user's key or a server certificate. (4.2)
 7. eSeal, hash-signing and multi-document signing content. (1.4)
-8. Fee, timeline, privacy policy and Emirate-level authority requirements. (2)
-9. Hosting and data residency for UAE PASS. (2)
+8. Trade-licence prerequisite, approval time, privacy policy and Emirate-level authority requirements. (2)
+9. Fee and hosting or residency for UAE PASS. (2)
 10. Whether UAE PASS is a designated qualified trust service provider, and whether it is on the UAE Trusted List. (4.3)
 11. The full official text of the staging guide, the middle and final parts of the llms-full dump, and the developer portal (`uaepass.ae/developers`, which returned no content to the fetch tool). (throughout)
 
-## 7. Gaps in this research
+## 7. Reconciliation with the repo and gaps
 
-- **`docs/security/government-compliance.md` (GOV-01 to GOV-25) was not found** on `main` or on any branch I checked. The UAE PASS items in it were not read. Please point me at the file if it lives elsewhere.
-- **ADR-0011 (BFF, PR #29)** is not on `main`. It was not read.
-- **`ADR-0010`, `INTEGRATION_MAP.md`:** these were read only for the identity context. Neither mentions UAE PASS.
-- **The `uaelegislation.gov.ae` portal returned HTTP 403** to the fetch tool. The law text used here comes from the TDRA-hosted English translation.
-- **Only about 40,000 of 275,000 characters** of the llms-full dump were read verbatim. Facts from the rest are marked `[SUMMARY]`.
+### Reconciled
+
+- **`docs/security/government-compliance.md`** is on `main` (v0.1). Its GOV-17 row says UAE PASS is R4 only, that the four onboarding phases are verified, and that the trade-licence prerequisite, approval time and SaaS eligibility are unverified. This research agrees with all of that.
+- **GOV-17 also says** there is no early sign-in option and no onboarding lead-time plan. Section 5.5 recommends both.
+- **ADR-0011** (browser session model, PR #29) was read from the PR head. It is not on `main` and not yet accepted. Its identity-linking, logout and step-up rules are in sections 3.2, 3.3 and 5.2.
+- **`docs/security/threat-model.md`** was not read for this document. Its identity threats (T-11) are relevant to section 3.2 and should be checked against it.
+
+### Gaps still open
+
+- `uaelegislation.gov.ae` returned HTTP 403, so the law text is the TDRA-hosted unofficial English translation. The Arabic text prevails.
+- Only about 40,000 of the 275,000 characters of the UAE PASS docs dump were read verbatim. Facts from the rest are marked `[SUMMARY]`.
+- The developer portal `uaepass.ae/developers` returned no content to the fetch tool.
