@@ -183,6 +183,8 @@ user below, which exists only in the local `pm-dev` realm
 | --- | --- | --- | --- |
 | `pm-dev` | `pm-web` (public, PKCE) | `dev.user` | `dev-only-password` |
 
+The standalone `pnpm --filter @pm/web ...` commands (lint, typecheck, test, e2e) read `@pm/contracts` from its `dist`, so run `pnpm --filter @pm/contracts build` first. The root commands (`pnpm lint`, `pnpm test`, ...) build it for you.
+
 To re-import the realm after editing the JSON, wipe the Keycloak volume:
 `docker compose -f infra/docker/docker-compose.yml down -v`, then start it again.
 

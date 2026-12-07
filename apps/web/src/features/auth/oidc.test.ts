@@ -104,20 +104,37 @@ describe('currentAccessToken', () => {
 });
 
 describe('sanitizeReturnTo', () => {
-  it.each(['/', '/status', '/status?x=1#top'])('accepts_the_same_origin_path_%s', (path) => {
-    expect(sanitizeReturnTo(path)).toBe(path);
-  });
+  it.each(['/', '/status', '/status?x=1#top', '/projects/1?tab=a#x'])(
+    'round_trips_the_same_origin_path_%s',
+    (path) => {
+      expect(sanitizeReturnTo(path)).toBe(path);
+    },
+  );
+
+  it.each(['/%2Fevil.example', '/%5Cevil.example'])(
+    'keeps_the_encoded_path_%s_on_our_origin',
+    (path) => {
+      expect(sanitizeReturnTo(path)).toBe(path);
+      expect(new URL(sanitizeReturnTo(path), 'http://app.test').origin).toBe('http://app.test');
+    },
+  );
 
   it.each([
-    '//evil.example',
+    '/\t/evil.example',
+    '/\n/evil.example',
+    '/\r/evil.example',
+    '/ /evil.example',
+    'javascript:alert(1)',
+    'https:evil.example',
     'https://evil.example/',
+    '//evil.example',
     '/\\evil.example',
     'status',
     '',
     42,
     null,
     undefined,
-  ])('rejects_%s', (value) => {
+  ])('rejects_%j', (value) => {
     expect(sanitizeReturnTo(value)).toBe('/');
   });
 
