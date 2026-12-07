@@ -39,6 +39,7 @@ lint-md: ## Lint markdown with markdownlint-cli2
 	npx --yes markdownlint-cli2@$(MARKDOWNLINT_CLI2_VERSION)
 
 governance: ## Run governance unit tests, the docs checker, the permission catalogue and traceability checks
+	@python3 -c "import yaml, jsonschema" 2>/dev/null || { echo "ERROR: missing Python dev dependencies. Run: python3 -m pip install --require-hashes -r requirements-dev.txt" >&2; exit 1; }
 	python3 -m unittest discover -s scripts/tests -v
 	python3 scripts/check_governance.py
 	python3 scripts/check_permission_catalogue.py

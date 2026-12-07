@@ -113,6 +113,13 @@ ignored.
   (step 6) settles it on the first deploy; if it fails, set `TRUST_PROXY_HOPS=1` in
   `render.yaml` and redeploy `pm-demo-api`.
 
+### Logs and personal data
+
+The `clientIp` field in request logs is allowed: an IP address is personal data, and we
+keep it for security and abuse handling. Demo log retention must be 30 days or less.
+Production retention follows the client deployment profile. The IP address is never
+written to the audit log.
+
 ## Prerequisites
 
 These need a person, because they create accounts or spend money. Do not create

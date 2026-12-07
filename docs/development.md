@@ -19,6 +19,7 @@ is [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md).
 - **pnpm 12.26.0**, pinned by the `packageManager` field. With Corepack: `corepack enable`. Corepack then selects the right version automatically.
 - **Docker** with the Compose plugin: needed for the local stack and for the integration tests (Testcontainers).
 - **make** (optional but convenient). Every target is a thin wrapper over a `pnpm` or `docker compose` command.
+- **Python 3.13 with the dev packages** for `make governance` (the Render Blueprint validator needs `pyyaml` and `jsonschema`). Install them from the hash-pinned lock file: `python3 -m pip install --require-hashes -r requirements-dev.txt`. `make governance` stops with that one command if they are missing. To change a dependency, edit `requirements-dev.in` and regenerate the lock with `pip-compile --generate-hashes --allow-unsafe --strip-extras -o requirements-dev.txt requirements-dev.in` (pip-tools). Use a virtual environment if your system Python is externally managed.
 
 ## One-command setup
 
