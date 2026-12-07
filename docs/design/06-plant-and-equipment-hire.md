@@ -135,6 +135,38 @@ The WSH tables are visible to everyone on the project with `plant:view`, except 
 | Lift plans and weather holds | Every project member with `ptw:view`, because a lift affects the work of others and a hold stops it |
 | A caller outside the predicate | Gets `404 NOT_FOUND`, never `403` |
 
+#### The `visible_plant` policy (V-1 in the database)
+
+The predicate `visiblePlant(caller)` is also a database policy on the three narrowing WSH tables, `plant_timesheets`, `plant_breakdowns` and `plant_condition_reports`, so a query that skips the service layer still cannot read them. Each of these tables carries `owner_org_id`, `hirer_org_id` and `user_org_id` copied from the asset at insert. The base `tenant_isolation` and project predicates stay restrictive. The access paths are **separate permissive policies**, each a single predicate with no `OR` inside (R9):
+
+```sql
+CREATE POLICY visible_plant_org ON plant_timesheets AS PERMISSIVE FOR SELECT
+  USING (EXISTS (SELECT 1 FROM participants p
+                  WHERE p.id = nullif(current_setting('app.participant_id', true), '')::uuid
+                    AND p.organisation_id = plant_timesheets.user_org_id));
+CREATE POLICY visible_plant_hirer ON plant_timesheets AS PERMISSIVE FOR SELECT
+  USING (EXISTS (SELECT 1 FROM participants p
+                  WHERE p.id = nullif(current_setting('app.participant_id', true), '')::uuid
+                    AND p.organisation_id = plant_timesheets.hirer_org_id));
+-- visible_plant_owner (the supplier guest) and visible_plant_coordinator
+-- (main contractor and HSE participants) follow the same one-predicate shape.
+```
+
+The same four policies are generated for each of the three tables from the registry. The generated test per route (V-1) runs against both the service and the database.
+
+#### 2.2.1 Who may write a CON row (binding ruling)
+
+**A CON row is written only inside a transaction of a contract-party actor** (for example the hirer's confirm or reconcile step, whose session variable `app.participant_id` has a `contract_party` row on the row's contract), **or by a registered job role** that has a fitness-registry entry and mutation tests. No CON write runs as a non-party actor, and none runs as a superuser, a policy-bypassing role or an ad-hoc "system actor".
+
+| Registered job role | Writes | Trigger | Why not the user's transaction |
+| --- | --- | --- | --- |
+| `plant_charge_writer` | `hire_timesheet_charges` | Outbox message after a timesheet is signed | The signer is the user site, often not a contract party |
+| `plant_accrual_writer` | `hire_accruals` | Monthly job | No user is present |
+| `plant_idle_cost_writer` | `plant_idle_cost_alerts` | Daily idle job, after the WSH alert exists | Same |
+| `plant_reconcile_intake` | A draft `hire_reconciliations` row | `vendor_invoice.received` (E-67) | The invoice arrives from spec 07 with no plant actor |
+
+Each role is a database role with `INSERT` on its one table only and no `SELECT` on any other CON table. Its fitness entry names the table, the trigger and the policy predicate it satisfies. Mutation tests (S9) delete the registry entry, widen the grant and run a write as a non-party session, and each must fail. Adjustments (damage, standby, fuel recharge) are **never** created by the user site's action: a condition report or breakdown is a WSH fact, and the hirer-side party proposes the adjustment from it in its own transaction (`POST /hire-orders/{id}/adjustments`).
+
 ### 2.3 Numbering
 
 All numbers come from `NumberingService.allocateNumber(scope, code)` (R8). The sequence is gapless per scope and a deleted draft keeps its number (spec 01 §4.3). There is no local sequence table.
@@ -214,6 +246,7 @@ Constraints and indexes:
 | `verified_by`, `verified_at` | uuid NULL, timestamptz NULL | Set by `plant_certificate:verify` (consultant or plant manager, spec 06 §5.9) |
 | `supersedes_id` | uuid NULL | The certificate this one replaces |
 | `watch_item_id` | uuid NULL | The expiry watchtower item (P-6) |
+| `blocker_id` | uuid NULL | The `Blockers.raise` id while the certificate is expired. Cleared by `Blockers.resolve` |
 | envelope | | The certificate file is an attachment (ADR-0007) |
 
 A new certificate never edits an old one. `supersedes_id` links them and the old one becomes `superseded` when the new one is verified. A `verified` certificate that passes `valid_to` is moved to `expired` by the watchtower callback, not by a cron in this module.
@@ -326,7 +359,7 @@ Constraints and indexes:
 - `UNIQUE (tenant_id, project_id, contract_id, id)` for CON children.
 - `UNIQUE (tenant_id, ref) WHERE deleted_at IS NULL`.
 - `CHECK (planned_to >= from_date)`.
-- A hire order cannot overlap another live order for the same `asset_id`: `EXCLUDE USING gist (tenant_id WITH =, asset_id WITH =, daterange(from_date, planned_to, '[]') WITH &&) WHERE (asset_id IS NOT NULL AND status NOT IN ('cancelled','closed') AND deleted_at IS NULL)`. This needs the `btree_gist` extension, which is a platform migration dependency (section 9.2, T-6).
+- **Overlap is enforced per contract, never across contracts.** Two live orders of the **same** contract cannot overlap on the same machine: `EXCLUDE USING gist (tenant_id WITH =, contract_id WITH =, asset_id WITH =, daterange(from_date, planned_to, '[]') WITH &&) WHERE (asset_id IS NOT NULL AND status NOT IN ('cancelled','closed') AND deleted_at IS NULL)` (needs `btree_gist`, section 9.2, T-6). A constraint that spans contracts is deliberately absent: it would let a party learn, from a refusal, that another contract holds the machine. The cross-contract rule lives on the WSH asset instead: a machine has at most one live on-hire (`plant_assets.status`, written by the one state handler), and a second on-hire returns `422 PLANT_ALREADY_ON_HIRE`, which reveals only a fact the project already sees on the board.
 - Indexes: `(tenant_id, contract_id, status)`; `(tenant_id, asset_id)`; `(tenant_id, supplier_org_id)`; one on each foreign key.
 
 #### `hire_order_amendments` (class CON, append-only)
@@ -337,7 +370,7 @@ An extension, a rate change or an early termination. Columns: `order_id`, `contr
 
 #### `hire_timesheet_charges` (class CON)
 
-One row per signed timesheet day, a sibling of `plant_timesheets` (R9). Columns: `order_id`, `contract_id`, `timesheet_id` (composite FK to the WSH row), `work_date`, `chargeable_units` (numeric: hours, days or fraction of a month), `deduction_hours`, `charge_minor`, `currency`, `calc_version` (the version of the pure function, section 3.7), `calc_input_hash`. `UNIQUE (tenant_id, order_id, timesheet_id, calc_version)`. The row is written by the handler when a timesheet reaches `signed` and the asset has a live order whose contract the **actor** is not required to be a party of: the write runs under the system actor with the order's contract in scope, and no WSH caller can read the result (section 3.7).
+One row per signed timesheet day, a sibling of `plant_timesheets` (R9). Columns: `order_id`, `contract_id`, `timesheet_id` (composite FK to the WSH row), `work_date`, `chargeable_units` (numeric: hours, days or fraction of a month), `deduction_hours`, `charge_minor`, `currency`, `calc_version` (the version of the pure function, section 3.7), `calc_input_hash`. `UNIQUE (tenant_id, order_id, timesheet_id, calc_version)`. The row is **not** written in the signer's transaction. The user-site supervisor who signs may not be a party to the contract, and a CON row is never written by a non-party actor (section 2.2.1). Signing publishes an internal outbox message, and the registered job role `plant_charge_writer` computes and inserts the row (section 3.7).
 
 ### 2.13 Adjustments, accruals, reconciliation (CON, R3)
 
@@ -347,7 +380,7 @@ One row per signed timesheet day, a sibling of `plant_timesheets` (R9). Columns:
 
 #### `hire_accruals` (spec 06 `plant_cost_accrual`)
 
-`order_id`, `contract_id`, `asset_id`, `period` (`char(6)`, `YYYYMM`), `hire_minor`, `adjustment_minor`, `fuel_minor`, `currency`, `cost_code_id` (spec 07 `cost_code`), `status` (`draft`, `posted`, `reversed`), `computed_from_hash`. Computed monthly from `hire_timesheet_charges` and agreed `hire_adjustments`, per R-43. A posted accrual is never edited: a correction posts a reversal and a new row. Published as E-60 (thin, section 6).
+`order_id`, `contract_id`, `asset_id`, `period` (`char(6)`, `YYYYMM`), `hire_minor`, `adjustment_minor`, `fuel_minor`, `currency`, `cost_code_id` (spec 07 `cost_code`), `status` (`draft`, `posted`, `reversed`), `computed_from_hash`. Computed monthly from `hire_timesheet_charges` and agreed `hire_adjustments`, per R-43. A posted accrual is never edited: a correction posts a reversal and a new row. Written only by the registered job role `plant_accrual_writer`, or by a contract-party actor's explicit post action. Published as E-60 (contract-scoped, section 6).
 
 #### `hire_reconciliations` and `hire_reconciliation_lines`
 
@@ -398,7 +431,7 @@ Constraints: `UNIQUE (tenant_id, project_id, id)`; `CHECK (utilisation_pct <= 10
 
 #### `lift_plan_persons` (class WSH)
 
-`lift_plan_id`, `role` (`appointed_person`, `crane_supervisor`, `crane_operator`, `rigger`, `signalman`, `slinger`), `person_label`, `worker_id` (NULL in R2), `user_id` (NULL), `competency_status` (`valid`, `expired`, `missing`, `declared`), `competency_valid_to` (date), `competency_checked_at`, `declared_with_attachment` (boolean, R2). A plan needs at least one `appointed_person`, one `crane_operator`, one `rigger` and one `signalman`. Inputs are snapshots from P-02 `Competency.check` in R3 and permit-holder-declared with an attached copy in R2 (spec 04 R-25). The snapshot holds a valid or expired flag and `valid_to` only, no identity number (staff-documents design).
+`lift_plan_id`, `role` (`appointed_person`, `crane_supervisor`, `crane_operator`, `rigger`, `signalman`, `slinger`), `person_label`, `worker_id` (NULL in R2), `user_id` (NULL), `competency_status` (`valid`, `expired`, `missing`, `declared`), `competency_valid_to` (date, `NOT NULL` for `valid` and `declared`, so a declared card without an expiry date is refused: `CHECK (competency_status NOT IN ('valid','declared') OR competency_valid_to IS NOT NULL)`), `competency_checked_at`, `declared_with_attachment` (boolean, R2). A plan needs at least one `appointed_person`, one `crane_operator`, one `rigger` and one `signalman`. Every person is checked through P-02 `Competency.check` (the one operator check, R-7, R-44). Where workforce data does not exist yet (R2), `Competency.check` runs in declared mode: the permit holder declares the card with its attached copy **and its `valid_to`**, and a card that is expired on the plan's `valid_from` or that lacks `valid_to` fails the check (spec 04 R-25). A declared card is never trusted without a date. The snapshot holds a valid or expired flag and `valid_to` only, no identity number (staff-documents design).
 
 #### `lift_plan_gear` (class WSH)
 
@@ -416,7 +449,7 @@ Constraints: `UNIQUE (tenant_id, project_id, id)`; `CHECK (utilisation_pct <= 10
 
 #### `weather_holds` (class WSH)
 
-`rule_id`, `observation_id`, `location_node_id`, `asset_id` NULL (one hold per affected crane, or one for the location), `status` (`active`, `cleared`), `raised_at`, `cleared_at`, `cleared_by`, `clear_reason`, `reexamination_required` boolean. A hold suspends the lifting permits at that location through the PTW module's own rule R-28 (this module raises the event, PTW suspends). A hold on a crane whose rule is marked as stability-affecting sets `reexamination_required`, and the crane's next lift plan activation needs a signed `periodic` condition report (research U-78: the Safety Guide asks for re-examination after weather that affects stability, UNVERIFIED as to the trigger value).
+`rule_id`, `observation_id`, `location_node_id`, `asset_id` NULL (one hold per affected crane, or one for the location), `status` (`active`, `cleared`), `raised_at`, `cleared_at`, `cleared_by`, `clear_reason`, `reexamination_required` boolean, `blocker_id` uuid NULL (from `Blockers.raise`, resolved by `Blockers.resolve` when the hold clears, R8). A hold suspends the lifting permits at that location through the PTW module's own rule R-28 (this module raises the event, PTW suspends). A hold on a crane whose rule is marked as stability-affecting sets `reexamination_required`, and the crane's next lift plan activation needs a signed `periodic` condition report (research U-78: the Safety Guide asks for re-examination after weather that affects stability, UNVERIFIED as to the trigger value).
 
 ### 2.17 Plant log and maintenance (R3)
 
@@ -493,7 +526,7 @@ stateDiagram-v2
 | Hire order (R3) | Hirer's commercial user, resource plant hire, action create | Contract must exist and the actor must be a party (`REFERENCE_INVALID` otherwise). `HIRE_PERIOD_OVERLAP` on an overlapping live order. Approval on `06.hire_order` against the approval matrix of the hirer |
 | On-hire | Site engineer signs the report, plant manager confirms | Needs a verified unexpired certificate for a certified category (`PLANT_CERTIFICATE_REQUIRED`, params `assetId`, `reason` of `missing`, `expired` or `unverified`) and an `on_hire` report (`ON_HIRE_REPORT_REQUIRED`). The asset moves to `OnHire`. In R3 the order moves to `on_hire` |
 | Timesheet | Operator or foreman drafts, user-site supervisor signs | 3.2.1 |
-| Breakdown | Operator, foreman or plant manager | `OPEN_BREAKDOWN_EXISTS` if one is open. If `blocks_work`, `Blockers.raise` creates a cross-party blocker so a ceiling or a lift that waits for the machine shows on the blocked party's dashboard (L-041) |
+| Breakdown | Operator, foreman or plant manager | `OPEN_BREAKDOWN_EXISTS` if one is open. If `blocks_work`, `Blockers.raise` creates a cross-party blocker so a ceiling or a lift that waits for the machine shows on the blocked party's dashboard (L-041). Resolving the breakdown calls `Blockers.resolve` |
 | Off-hire request | User site | `OFFHIRE_REQUEST_EXISTS` if one is live. Open draft timesheets are allowed but warned about |
 | Off-hire confirm | Hirer (resource plant hire, action confirm in R3, `plant:hire` in R2) | `OFFHIRE_NOTICE_NOT_MET` when `today + notice_days_for_offhire` is after `planned_collection_on` (R3 only, reads the CON order). `OFFHIRE_OPEN_TIMESHEETS` when unsigned timesheets exist |
 | Collected | Hirer with the off-hire report | `OFFHIRE_REPORT_REQUIRED` without a signed `off_hire` report. The asset moves to `Collected` then `Demobilised`. In R3 the order moves to `off_hired` |
@@ -505,7 +538,8 @@ stateDiagram-v2
 2. The machine must be on hire or in service on `work_date` (`TIMESHEET_OUTSIDE_HIRE_PERIOD`). The check uses the asset's `on_site_from` and `demobilised_on`, which are WSH, so a caller without CON read can run it.
 3. `meter_start` must be at least the previous signed day's `meter_end` (`METER_READING_REGRESSION`).
 4. A `Blocked` machine cannot be given `hours_worked > 0` (`PLANT_CERTIFICATE_REQUIRED`). It may be given `standby_hours` so the idle record stays true.
-5. Signing needs `plant_timesheet` action sign and a user-organisation match (A2). The signer cannot be the person named as `operator_label` when that person is a user (separation of duties, `403 FORBIDDEN`, R-54).
+5. Signing needs `plant_timesheet` action sign and a user-organisation match (A2). The signer cannot be the person named as `operator_label` when that person is a user (`SEGREGATION_OF_DUTIES`, owned by ADR-0014, R-54).
+5a. A timesheet with `hours_worked > 0` for a lifting, MEWP or forklift category needs an operator whose competency passes `Competency.check` for that machine class on `work_date` (declared mode in R2 needs a `valid_to`). Otherwise `OPERATOR_COMPETENCY_REQUIRED`, with `params.reason` and no identity number.
 6. Countersign by a guest supplier is optional. A supplier dispute moves the row to `disputed` with a reason and blocks the lock until resolved.
 7. After `locked_at`, only a signed correction row may change a value (2.8).
 8. Signing sets `last_used_on` when `hours_worked > 0` and writes the CON charge row in R3.
@@ -521,16 +555,16 @@ R-36 says a machine in a category that needs third-party certification cannot be
 | `plant.certification.alert_offsets_days` | Watchtower offsets for a plant certificate | `[60, 30, 7]` (R-36) |
 | `plant.operator.alert_offsets_days` | Watchtower offsets for operator competency | `[60, 30, 7]` (staff-documents research, 60 days) |
 
-Seeded values for Dubai, as reported by the research in `uae-approvals-and-inspections.md` (DXB-29, taken from the Dubai Municipality [Safety Guide for Construction Works](https://dmpmedia.dm.gov.ae/uploads/2026/07/Safety-Guide-for-Construction-Works.pdf), section 2-15). They were **not re-read from the primary source** for this design, so they carry the research's status and nothing stronger:
+Seeded values for Dubai, as reported by the research in `uae-approvals-and-inspections.md` (DXB-29, taken from the Dubai Municipality [Safety Guide for Construction Works](https://dmpmedia.dm.gov.ae/uploads/2026/07/Safety-Guide-for-Construction-Works.pdf), section 2-15). They were not re-read from the primary source for this design. The leader's review of PR #90 verified section 2-15 of the Safety Guide, so the six rows below are confirmed against it. Nothing beyond section 2-15 is claimed:
 
 | Category | Interval, months | Status |
 | --- | --- | --- |
-| Cranes and lifting equipment | 12 | As reported in the research, marked VERIFIED there |
-| Rigging and lifting gear | 6 | Same |
-| Hoists | 6, with a 3-monthly check | Same |
-| Scaffolds | 6, and after alteration | Same |
-| Pressure vessels | 12 | Same |
-| Operators | 12 | Same |
+| Cranes and lifting equipment | 12 | Verified against Safety Guide §2-15 (leader review) |
+| Rigging and lifting gear | 6 | Verified against Safety Guide §2-15 (leader review) |
+| Hoists | 6, with a 3-monthly check | Verified against Safety Guide §2-15 (leader review) |
+| Scaffolds | 6, and after alteration | Verified against Safety Guide §2-15 (leader review) |
+| Pressure vessels | 12 | Verified against Safety Guide §2-15 (leader review) |
+| Operators | 12 | Verified against Safety Guide §2-15 (leader review) |
 
 Other emirates have their own authority requirements and are **UNVERIFIED**. The Dubai Municipality guideline [DM-HSD-GU48](https://www.dm.gov.ae/wp-content/uploads/2025/02/DM-HSD-GU48-ECLA2_Technical-Guidelines-for-Examination-and-Certification-of-Cranes-Hoists-Lifts-and-Other-Lifting-Equipment_V5.pdf) requires examination and certification by a third party accredited by the Emirates International Accreditation Centre (EIAC). The research could read only an excerpt, so its V5 interval is UNVERIFIED. DDA Circular 614 of 14 March 2025 requires EIAC-accredited certification of crane operators, supervisors, riggers and signalmen and EIAC-accredited inspection bodies for lifting equipment (reported as verified in the staff-documents research). It is cited for lifting personnel and equipment, not for the Dubai intervals.
 
@@ -564,8 +598,8 @@ stateDiagram-v2
 ```
 
 - **Submit checks**, each with its own code: capacity (`LIFT_PLAN_CAPACITY_EXCEEDED` when `utilisation_pct > 100`, hard), persons (`LIFT_PLAN_PERSONS_INCOMPLETE`, `LIFT_PLAN_PERSON_NOT_COMPETENT` with `params.role` and the failing item, never the person's identity number), gear (`LIFT_PLAN_GEAR_EXPIRED`), the crane (`PLANT_CERTIFICATE_REQUIRED` through `PlantEligibility.check(... 'lift_plan')`), the chart (`LIFT_PLAN_CAPACITY_SOURCE_REQUIRED`), the zone (`LIFT_PLAN_EXCLUSION_ZONE_REQUIRED`).
-- **Class.** A lift is `critical` when `utilisation_pct` is at or above the rule `plant.lift.critical_utilisation_pct`, when it is tandem or personnel lifting, or when the author marks it. The utilisation threshold is data. **No official number was found**, so the seeded default is empty and a tenant must set it. The design does not assert 75, 85 or any other value (UNVERIFIED).
-- **Approval** runs on `06.lift_plan`: step 1 the appointed person or lifting supervisor of the user organisation, step 2 (critical only) the main contractor's HSE manager. The author may not approve any step (`403 FORBIDDEN`, R-54). Whether the consultant also reviews critical lifts is the owner question B-2.
+- **Class.** A lift is `critical` when `utilisation_pct` is at or above the rule `plant.lift.critical_utilisation_pct`, when it is tandem or personnel lifting, or when the author marks it. The utilisation threshold is data. **No official number was found**, so the seeded default is empty and a tenant must set it. The design does not assert 75, 85 or any other value (UNVERIFIED). **The check fails closed:** while the threshold is unset, every lift is treated as `critical` and needs the second approval step, so a missing configuration can never lower the approval bar.
+- **Approval** runs on `06.lift_plan`: step 1 the appointed person or lifting supervisor of the user organisation, step 2 (critical only) the main contractor's HSE manager. The author may not approve any step (`SEGREGATION_OF_DUTIES`, owned by ADR-0014, R-54). Whether the consultant also reviews critical lifts is the owner question B-2.
 - **Snapshots at approval.** `certificate_snapshot_id`, `wind_limit_ms` with `limit_verified`, and every person's competency status are copied. Later expiry does not rewrite them. It raises the `lift_plan_expiring` alert and, if the certificate expires before `valid_to`, the plan moves to `Expired` and `LIFT_PLAN_EXPIRED` is returned to any later activation.
 - **Link to the permit.** The lift plan is the "rigging plan" that spec 04 R-24 requires. Spec 04 calls `LiftPlanGate.check(plantAssetId, window)`, which returns the approved plan, its person snapshots and the certificate status, or the named missing item. The PTW module owns the permit states.
 
@@ -573,7 +607,7 @@ stateDiagram-v2
 
 | Alert | Trigger | Recipients | Mechanism |
 | --- | --- | --- | --- |
-| Certificate expiring and expired | Watchtower offsets 60, 30, 7 days, then expiry | Plant manager and HSE of the owning organisation, the main contractor's HSE, the consultant's HSE adviser | The watchtower raises it. This module registers the item on certificate verify (`ExpiryWatch.register`) and reacts to its callback by updating `status` and publishing E-59 |
+| Certificate expiring and expired | Watchtower offsets 60, 30, 7 days, then expiry | Plant manager and HSE of the owning organisation, the main contractor's HSE, the consultant's HSE adviser | The watchtower raises it. This module registers the item on certificate verify (`ExpiryWatch.register`) and reacts to its callback by updating `status` and publishing E-59. When a certificate **expires**, the handler calls `Blockers.raise` (the lifts and bookings that need the machine are blocked, with the blocker id stored in `plant_certificates.blocker_id`), and `Blockers.resolve` when a new certificate is verified (R8) |
 | Operator competency expiring | Same, for the operator or rigger certificates named on a plan or a timesheet | HR, HSE and the operator's employer | The staff-documents watchtower raises it from the person document. This module only reads the result through `Competency.check` |
 | Off-hire reminder | `expected_release_on` (WSH) minus each offset in `plant.offhire.reminder_days`, default `[7, 3, 1]` | The user organisation's plant manager and the main contractor's coordinator | A daily job over `plant_assets`, WSH only. In R3 a second job over `hire_orders.planned_to` notifies **contract parties** with `commercialScope = contract` |
 | Idle plant | A hired machine with `idle_working_days >= plant.idle.alert_days` (default 3, configurable per project and per category) | Same as off-hire | Daily job, section 3.5.1 |
@@ -633,8 +667,8 @@ The state handler for each record runs in the engine's transaction (ADR-0014 D1)
 - Base path `/v1/projects/{projectId}/...` for every route, including engine decisions (R5), resource-oriented, `camelCase` JSON, RFC 9457 Problem Details with `code` and `requestId`. Contracts are defined in `packages/contracts` (`defineRoute`). Paths below omit the prefix. Every route declares its `resource:action`.
 - Lists use keyset pagination (`cursor`, `limit` up to 100) with allow-listed filters and sorts.
 - `Idempotency-Key` is required on every state-changing `POST` (`docs/api/conventions.md` §4, R6). Scope is `(tenant_id, user_id, key)`. A different fingerprint is `422 IDEMPOTENCY_KEY_REUSED`. A concurrent duplicate is `409 IDEMPOTENCY_IN_PROGRESS`.
-- `PATCH`, `PUT` and `DELETE` of a versioned record need `If-Match`. Missing is `428 PRECONDITION_REQUIRED`, stale is `409 STALE_VERSION`. Responses carry `rowVersion` and an `ETag` (R2).
-- Errors follow R3 and R4. A path id that is missing or hidden is `404 NOT_FOUND`, the same body in both cases. A body id that is missing or hidden is `422 REFERENCE_INVALID`. Forbidden is `403 FORBIDDEN`. Schema failure is `400 VALIDATION_FAILED`. `409` is only `STALE_VERSION`, `STEP_NOT_OPEN` and `IDEMPOTENCY_IN_PROGRESS`. Every other rule is `422` with its own code (section 5.3).
+- `PATCH`, `PUT` and `DELETE` of a versioned record need `If-Match`, **and so does every state-changing action route on an existing record** (`verify`, `reject`, `sign`, `countersign`, `submit`, `confirm`, `collect`, `activate`, `close`, `approve`, `resolve`, `clear`). Creating routes (`POST` of a new record) need only `Idempotency-Key`. Missing is `428 PRECONDITION_REQUIRED`, stale is `409 STALE_VERSION`. Responses carry `rowVersion` and an `ETag` (R2).
+- Errors follow R3 and R4. A path id that is missing or hidden is `404 NOT_FOUND`, the same body in both cases. So is an id in a **query string that scopes a read** (`GET /plant-timesheets?assetId=`, `GET /hire-orders?assetId=`). A body id that is missing or hidden is `422 REFERENCE_INVALID`. Forbidden is `403 FORBIDDEN`. Schema failure is `400 VALIDATION_FAILED`. `409` is only `STALE_VERSION`, `STEP_NOT_OPEN` and `IDEMPOTENCY_IN_PROGRESS`. Every other rule is `422` with its own code (section 5.3).
 - CON routes return `404 NOT_FOUND` to a caller who is not a contract party, never `403`, so the existence of an order is not revealed (the same rule as the NCR cost route in `docs/design/04-quality.md`).
 - Logging is structured JSON with `requestId`, `tenantId`, `userId`, `projectId`, record id and rule key. Never narratives, names or amounts. Metrics: RED per route, a counter per rejected rule code, a gauge of assets by status, a gauge of timesheets in `draft` older than a day, and a histogram of idle-job duration.
 
@@ -650,14 +684,14 @@ Interim permissions are those that exist in spec 01 §3.3 today. Section 9.3 lis
 | `POST /plant-assets/{id}/moves` | `plant:assign` | 201 | `PLANT_CERTIFICATE_REQUIRED`, `REFERENCE_INVALID` |
 | `POST /plant-assets/{id}/demobilise` | `plant:assign` | 200 | `PLANT_NOT_RELEASABLE` |
 | `GET /plant-assets/{id}/certificates`, `POST /plant-assets/{id}/certificates` | `plant_certificate:view`, `plant_certificate:create` | 200, 201 | `REFERENCE_INVALID`, `VALIDATION_FAILED` |
-| `POST /plant-certificates/{id}/verify`, `/reject` | `plant_certificate:verify` | 200 | `PLANT_CERTIFICATE_BODY_NOT_ACCEPTED`, `PLANT_CERTIFICATE_SERIAL_MISMATCH`, `PLANT_CERTIFICATE_EXPIRED`, `FORBIDDEN` (verifier is the uploader) |
+| `POST /plant-certificates/{id}/verify`, `/reject` | `plant_certificate:verify` | 200 | `PLANT_CERTIFICATE_BODY_NOT_ACCEPTED`, `PLANT_CERTIFICATE_SERIAL_MISMATCH`, `PLANT_CERTIFICATE_EXPIRED`, `SEGREGATION_OF_DUTIES` (verifier is the uploader) |
 | `GET /plant-certificates/board` | `plant_certificate:view` | 200 | `VALIDATION_FAILED` |
 | `GET /plant-requisitions`, `POST /plant-requisitions`, `PATCH .../{id}`, `POST .../{id}/submit`, `/cancel` | `plant:view`, `plant:create`, `plant:edit` | 200, 201 | `REFERENCE_INVALID`, `STALE_VERSION`, `REQUISITION_NOT_SUBMITTABLE` |
-| `POST /workflow/steps/{stepId}/decisions` (engine, full path under the project prefix) | the step's permission | 200 | `FORBIDDEN` (SoD), `STALE_VERSION`, `STEP_NOT_OPEN` |
+| `POST /workflow/steps/{stepId}/decisions` (engine, full path under the project prefix) | the step's permission | 200 | `SEGREGATION_OF_DUTIES`, `STALE_VERSION`, `STEP_NOT_OPEN` |
 | `GET /plant-assets/{id}/condition-reports`, `POST /plant-assets/{id}/condition-reports`, `PUT .../{reportId}/items`, `POST .../{reportId}/sign` | `plant:view`, `plant:edit` (interim) | 200, 201 | `CONDITION_PHOTOS_REQUIRED`, `CONDITION_ITEM_NOTE_REQUIRED`, `FORBIDDEN` |
 | `POST /plant-assets/{id}/on-hire` | `plant:hire` | 200 | `PLANT_CERTIFICATE_REQUIRED`, `ON_HIRE_REPORT_REQUIRED`, `PLANT_ALREADY_ON_HIRE` |
 | `GET /plant-timesheets`, `POST /plant-timesheets`, `GET .../{id}`, `PATCH .../{id}` | `plant:view`, `plant:edit` (interim) | 200, 201 | `TIMESHEET_EXISTS`, `TIMESHEET_OUTSIDE_HIRE_PERIOD`, `METER_READING_REGRESSION`, `TIMESHEET_LOCKED`, `PLANT_CERTIFICATE_REQUIRED`, `STALE_VERSION` |
-| `POST /plant-timesheets/{id}/sign`, `/countersign`, `/dispute`, `/resolve` | resource plant timesheet, actions sign, countersign, dispute | 200 | `FORBIDDEN` (SoD), `TIMESHEET_LOCKED`, `TIMESHEET_DISPUTE_REASON_REQUIRED` |
+| `POST /plant-timesheets/{id}/sign`, `/countersign`, `/dispute`, `/resolve` | resource plant timesheet, actions sign, countersign, dispute | 200 | `SEGREGATION_OF_DUTIES`, `TIMESHEET_LOCKED`, `TIMESHEET_DISPUTE_REASON_REQUIRED` |
 | `POST /plant-timesheets/{id}/corrections` | resource plant timesheet, action correct | 201 | `TIMESHEET_NOT_LOCKED`, `VALIDATION_FAILED` |
 | `GET /plant-breakdowns`, `POST /plant-breakdowns`, `POST .../{id}/resolve` | `plant:view`, `plant:edit` (interim) | 200, 201 | `OPEN_BREAKDOWN_EXISTS`, `REFERENCE_INVALID` |
 | `POST /plant-assets/{id}/offhire-requests`, `POST /plant-offhire-requests/{id}/confirm`, `/schedule`, `/collect`, `/cancel` | resource plant off-hire, actions request, confirm; `plant:hire` (interim) | 200, 201 | `OFFHIRE_REQUEST_EXISTS`, `OFFHIRE_NOTICE_NOT_MET`, `OFFHIRE_OPEN_TIMESHEETS`, `OFFHIRE_REPORT_REQUIRED` |
@@ -671,7 +705,9 @@ Interim permissions are those that exist in spec 01 §3.3 today. Section 9.3 lis
 | `GET /hire-orders`, `POST /hire-orders`, `GET .../{id}`, `PATCH .../{id}` (R3) | resource plant hire, actions view_cost, create, edit; `plant:hire` (interim) | 200, 201 | `NOT_FOUND` (not a contract party), `REFERENCE_INVALID`, `HIRE_PERIOD_OVERLAP`, `CURRENCY_MISMATCH`, `STALE_VERSION` |
 | `POST /hire-orders/{id}/submit`, `/amendments`, `/terminate` (R3) | resource plant hire, actions create, amend | 200, 201 | `HIRE_ORDER_NOT_SUBMITTABLE`, `HIRE_PERIOD_OVERLAP`, `NOT_FOUND` |
 | `GET /hire-orders/{id}/accruals`, `GET /hire-orders/{id}/charges` (R3) | resource plant hire, action view_cost | 200 | `NOT_FOUND` |
-| `GET /hire-orders/{id}/reconciliations`, `POST /hire-orders/{id}/reconciliations`, `POST .../{recId}/lines/{lineId}/accept`, `/dispute`, `POST .../{recId}/approve` (R3) | resource plant hire, action reconcile | 200, 201 | `RECONCILIATION_PERIOD_OPEN`, `INVOICE_ALREADY_RECONCILED`, `RECONCILIATION_LINES_UNRESOLVED`, `CURRENCY_MISMATCH`, `FORBIDDEN` (SoD), `NOT_FOUND` |
+| `POST /hire-orders/{id}/reconciliations/{recId}/statement` (R3) | resource plant hire, action reconcile | 202 | `NOT_FOUND`, `RECONCILIATION_PERIOD_OPEN` |
+| `POST /hire-orders/{id}/adjustments` (R3) | resource plant hire, action amend | 201 | `NOT_FOUND`, `REFERENCE_INVALID`, `CURRENCY_MISMATCH` |
+| `GET /hire-orders/{id}/reconciliations`, `POST /hire-orders/{id}/reconciliations`, `POST .../{recId}/lines/{lineId}/accept`, `/dispute`, `POST .../{recId}/approve` (R3) | resource plant hire, action reconcile | 200, 201 | `RECONCILIATION_PERIOD_OPEN`, `INVOICE_ALREADY_RECONCILED`, `RECONCILIATION_LINES_UNRESOLVED`, `CURRENCY_MISMATCH`, `SEGREGATION_OF_DUTIES`, `NOT_FOUND` |
 
 `GET` list routes that include CON columns (`GET /hire-orders`) return an empty page, not an error, to a non-party, and never a count that reveals a hidden order (conventions §2.3).
 
@@ -687,7 +723,8 @@ All are `422` with the code as the top-level `code` (R3). Extension members are 
 | `PLANT_CERTIFICATE_EXPIRED` | Verify attempted on an expired certificate |
 | `PLANT_SERIAL_DUPLICATE` | Live row with the same owner and serial on the project |
 | `PLANT_NOT_RELEASABLE` | Demobilise with an open off-hire request, breakdown or unsigned timesheet |
-| `PLANT_ALREADY_ON_HIRE` | A live on-hire exists |
+| `PLANT_ALREADY_ON_HIRE` | The WSH asset already has a live on-hire (the cross-contract rule, section 2.11) |
+| `OPERATOR_COMPETENCY_REQUIRED` | Section 3.2.1 rule 5a |
 | `ON_HIRE_REPORT_REQUIRED`, `OFFHIRE_REPORT_REQUIRED` | The signed condition report is missing |
 | `CONDITION_PHOTOS_REQUIRED`, `CONDITION_ITEM_NOTE_REQUIRED` | Fewer than the required photos, a defect or N/A item without a note |
 | `REQUISITION_NOT_SUBMITTABLE` | Required fields missing |
@@ -701,10 +738,10 @@ All are `422` with the code as the top-level `code` (R3). Extension members are 
 | `WEATHER_HOLD_ACTIVE` | A lift cannot be activated while a hold is active at its location |
 | `WEATHER_RULE_INVALID`, `WEATHER_READING_STILL_OVER_LIMIT`, `REEXAMINATION_REPORT_REQUIRED` | Section 3.6 |
 | `PLANT_LOG_DUPLICATE` | Same machine, date and fuel reference |
-| `HIRE_PERIOD_OVERLAP`, `HIRE_ORDER_NOT_SUBMITTABLE`, `CURRENCY_MISMATCH` | Hire order rules |
+| `HIRE_PERIOD_OVERLAP` (same contract only), `HIRE_ORDER_NOT_SUBMITTABLE`, `CURRENCY_MISMATCH` | Hire order rules |
 | `RECONCILIATION_PERIOD_OPEN`, `INVOICE_ALREADY_RECONCILED`, `RECONCILIATION_LINES_UNRESOLVED` | Section 3.8 |
 
-Existing codes reused: `NOT_FOUND`, `REFERENCE_INVALID`, `FORBIDDEN`, `VALIDATION_FAILED`, `PRECONDITION_REQUIRED`, `STALE_VERSION`, `STEP_NOT_OPEN`, `IDEMPOTENCY_IN_PROGRESS`, `IDEMPOTENCY_KEY_REUSED`. There is no generic `CONFLICT`, `INVALID_STATE_TRANSITION`, `BUSINESS_RULE_VIOLATION` or `POLICY_DENIED`.
+Existing codes reused: `SEGREGATION_OF_DUTIES` (ADR-0014, never a module code), `NOT_FOUND`, `REFERENCE_INVALID`, `FORBIDDEN`, `VALIDATION_FAILED`, `PRECONDITION_REQUIRED`, `STALE_VERSION`, `STEP_NOT_OPEN`, `IDEMPOTENCY_IN_PROGRESS`, `IDEMPOTENCY_KEY_REUSED`. There is no generic `CONFLICT`, `INVALID_STATE_TRANSITION`, `BUSINESS_RULE_VIOLATION` or `POLICY_DENIED`.
 
 ## 6. Events
 
@@ -715,7 +752,7 @@ Payloads are thin: identifiers, status and small enumerations. A consumer that n
 | E-id | Event | Emitted when | Payload | Release |
 | --- | --- | --- | --- | --- |
 | E-59 | `plant_certificate.status_changed.v1` | Certificate verified, expiring or expired | `asset_id`, `category`, `cert_type`, `valid_to`, `status` (as in the integration map) | R2 (the map says R3, section 9.6) |
-| E-60 | `plant_cost.accrued.v1` | An accrual is posted | `asset_id`, `project_id`, `period`, `cost_code`. The consumer fetches the amount through the contract-scoped read interface, which returns nothing to a non-party | R3 |
+| E-60 | `plant_cost.accrued.v1` | An accrual is posted | `asset_id`, `project_id`, `period`, `cost_code`. Contract-scoped: published with `commercialScope = contract`, so only subscribers acting for a contract party receive it. The consumer fetches the amount through the contract-scoped read interface, which returns nothing to a non-party | R3 |
 | E-03 | `work_item.upserted.v1`, `work_item.closed.v1` | A task opens, moves or closes (timesheet to sign, certificate to verify, off-hire to confirm, lift plan step) | per the map | R2 |
 | New | `plant_asset.status_changed.v1` | Status changes | `asset_id`, `category`, `status`, `location`, `user_org` | R2 |
 | New | `lift_plan.status_changed.v1` | A lift plan is approved, activated, held, expired or closed | `lift_plan_id`, `crane_asset_id`, `ptw_id?`, `status`, `valid_to` | R2 |
@@ -742,7 +779,8 @@ Consumers dedupe on `event_id` and are idempotent (Std §11). Poison messages go
 | `LiftPlanGate.check(assetId, window)` (new) | Provider | Returns the approved lift plan, the person snapshots and the certificate status, or the named missing item. Consumed by the PTW module |
 | P-02 `Competency.check(workerRef, scope, date)` | Consumer | Operator, rigger and signalman competency. R2 uses declared competency with attachment |
 | `ExpiryWatch.register`, callback `onStatusChange` (staff-documents design, assumed) | Consumer | Plant certificates and plant-linked competency register here (P-6). The name and the shape are an assumption (section 9.6) |
-| `Blockers.raise`, `Blockers.canView` | Consumer (PR #79) | A breakdown that stops work |
+| `Blockers.raise`, `Blockers.resolve`, `Blockers.canView` | Consumer (PR #79) | A breakdown that stops work, an expired certificate and a weather hold raise a blocker and resolve it when the cause ends. No local blocker table (R8) |
+| ADR-0017 document job (`commercialScope = contract`) | Consumer | The CON reconciliation statement for a supplier is a document job, not module code. A non-party cannot request or fetch it |
 | `NumberingService.allocateNumber` | Consumer | Section 2.3 |
 | `Contracts.forParticipant`, contract header and `contract_party` | Consumer (spec 05, PR #62) | Resolves and checks the contract of a hire order |
 | `WeatherSource.read(location)` (U-17, later) | Consumer | Feed of readings. Not needed in R2 |
@@ -776,7 +814,7 @@ Searchable: asset ref, make and model, serial, plate, category, lift plan ref an
 
 ### 7.6 Security notes
 
-- **CON leakage** is the main risk. Controls: sibling tables, no `*_minor` in WSH (fitness test), the restrictive policy on every CON table, `404` for non-parties, `commercialScope` on planner and document jobs, CON out of search, events without amounts, and a generated test per route that logs in as consultant, client, main contractor and subcontractor against the same order.
+- **CON leakage** is the main risk. Controls: sibling tables, no `*_minor` in WSH (fitness test), the restrictive policy on every CON table, `404` for non-parties, `commercialScope` on planner and document jobs, CON out of search, events without amounts, a generated test per route that logs in as consultant, client, main contractor and subcontractor against the same order, the registered-job-role rule of section 2.2.1 with its mutation tests, and the reverse fitness check of AC-23.
 - **Operator data.** Operators are named by a display label. No identity number, visa or licence number is stored here. Competency snapshots hold a valid flag and a date.
 - **QR scan.** An anonymous scan of a plant QR shows only a sign-in prompt (spec 06 R-58, ADR-0010, L-033). A signed-in caller who may not see the machine gets the same `404` as any hidden id.
 - **Self-approval.** SoD is enforced twice, in the engine constraint and in a domain guard (R-54).
@@ -824,7 +862,7 @@ Each slice is one PR within the size limit, with its own migration (expand then 
 | T-3 | Maintenance cost of **owned** plant has no contract, so it fits neither WSH nor CON. Which class holds it (PRV, or the spec 07 cost ledger directly)? Until answered, no cost is stored on `maintenance_jobs`. |
 | T-4 | `LiftPlanGate.check` and `PlantEligibility.check` are two new ports. Confirm they belong in the integration map (§1 ports) and who owns the PTW side. |
 | T-5 | Spec 06 gives E-59 and the whole plant register to R3. This design needs them in R2 (U-19 booking, U-21 permits, U-76, U-78). Confirm the release change, including the `plant` and `plant_certificate` permission releases. |
-| T-6 | The no-overlap rule for hire orders uses an exclusion constraint and the `btree_gist` extension. Confirm the extension is allowed on every target (Neon, RDS and the OpenShift Helm profile), or say to enforce it in the use case under an advisory lock instead. |
+| T-6 | The same-contract no-overlap rule for hire orders uses an exclusion constraint and the `btree_gist` extension. Confirm the extension is allowed on every target (Neon, RDS and the OpenShift Helm profile), or say to enforce it in the use case under an advisory lock instead. |
 | T-7 | The staff-documents watchtower contract (`ExpiryWatch.register` and its callback) was not readable when this was written. This design assumes register, update and a status-change callback. Align the names. |
 | T-8 | `weather_hold.changed` is requested as a new event. PTW (spec 04 R-28) suspends on it. Confirm PTW consumes the event and does not re-read the observation. |
 
@@ -967,7 +1005,7 @@ plant_idle_cost_alerts:
 
 ### 9.6 Unverified facts and deviations from the brief
 
-- **Research status.** Section 3.3 reports the Dubai examination intervals (cranes 12, rigging 6, hoists 6 with 3-monthly checks, scaffolds 6 and after alteration, pressure vessels 12, operators 12 months) as the research (`uae-approvals-and-inspections.md`, DXB-29) reports them, citing the Dubai Municipality Safety Guide for Construction Works 2-15. This design did not re-read the PDF. The DM-HSD-GU48 V5 interval and the V4 12-month interval are UNVERIFIED as stated there. Other emirates are UNVERIFIED.
+- **Research status.** Section 3.3 reports the Dubai examination intervals (cranes 12, rigging 6, hoists 6 with 3-monthly checks, scaffolds 6 and after alteration, pressure vessels 12, operators 12 months) as the research (`uae-approvals-and-inspections.md`, DXB-29) reports them, citing the Dubai Municipality Safety Guide for Construction Works 2-15. This design did not re-read the PDF; the leader's reviewer verified §2-15 of the Safety Guide against the PDF (review of PR #90). The DM-HSD-GU48 V5 interval and the V4 12-month interval are UNVERIFIED as stated there. Other emirates are UNVERIFIED.
 - **DDA Circular 614** (14 March 2025) is cited from `uae-staff-and-company-documents.md`, where it is marked verified. It was not re-read here.
 - **Wind and other weather limits** have no official numeric source found. Every value in this design and in the seed is a placeholder marked UNVERIFIED. The design asserts none.
 - **The critical-lift utilisation threshold** is left empty by default for the same reason.
@@ -986,7 +1024,7 @@ plant_idle_cost_alerts:
 | --- | --- |
 | AC-1 | **Given** a tower crane whose verified certificate expired yesterday **when** a foreman requests a timesheet with 8 hours worked **then** the request is refused with `PLANT_CERTIFICATE_REQUIRED` and `params.reason = 'expired'`. A timesheet with only standby hours is accepted |
 | AC-2 | **Given** a certificate whose serial differs from the machine's **when** the consultant verifies it **then** `PLANT_CERTIFICATE_SERIAL_MISMATCH` and the status stays `pending_verification` |
-| AC-3 | **Given** a verifier who uploaded the certificate **when** they verify it **then** `403 FORBIDDEN` |
+| AC-3 | **Given** a verifier who uploaded the certificate **when** they verify it **then** `SEGREGATION_OF_DUTIES` (the code and status are ADR-0014's) |
 | AC-4 | **Given** a certificate with `valid_to` 25 days away **when** the watchtower runs **then** the status is `expiring`, E-59 is published once, and the plant manager's My Work shows one item, not two |
 | AC-5 | **Given** a hired machine with no signed timesheet with hours for 3 working days (Fridays excluded by the project calendar) and a threshold of 3 **when** the idle job runs **then** one WSH idle alert exists and a second run creates no duplicate |
 | AC-6 | **Given** an idle machine **when** the user-site supervisor signs a timesheet with 6 hours **then** the alert clears and `last_used_on` equals `work_date` |
@@ -998,14 +1036,21 @@ plant_idle_cost_alerts:
 | AC-12 | **Given** an off-hire request and an unsigned draft timesheet **when** the hirer confirms **then** `OFFHIRE_OPEN_TIMESHEETS`. **Given** a notice of 7 days and a collection in 3 days (R3) **then** `OFFHIRE_NOTICE_NOT_MET` |
 | AC-13 | **Given** a lift of 5 200 kg plus 300 kg rigging at a radius where the chart allows 9 800 kg **then** `utilisation_pct = 56.1`. **Given** a load plus rigging of 10 000 kg at the same radius **then** submit is refused with `LIFT_PLAN_CAPACITY_EXCEEDED` |
 | AC-14 | **Given** a lift plan with no rigger **then** `LIFT_PLAN_PERSONS_INCOMPLETE`. **Given** a rigger whose competency expired **then** `LIFT_PLAN_PERSON_NOT_COMPETENT` with `params.role = 'rigger'` and no identity number |
-| AC-15 | **Given** a lift plan author **when** they approve their own plan **then** `403 FORBIDDEN` |
+| AC-15 | **Given** a lift plan author **when** they approve their own plan **then** `SEGREGATION_OF_DUTIES` |
 | AC-16 | **Given** an approved plan and a certificate that then expires **then** the plan moves to `Expired` and `activate` returns `LIFT_PLAN_EXPIRED` |
 | AC-17 | **Given** a wind rule with a placeholder limit and a manual reading above it **then** a weather hold is raised, the lifting permit is suspended through PTW, the crane shows `WeatherHold`, and the UI labels the limit UNVERIFIED |
 | AC-18 | **Given** an active hold **when** a lift plan is activated at that location **then** `WEATHER_HOLD_ACTIVE`. **Given** `reexamination_required` **when** the hold is cleared with no signed periodic report **then** `REEXAMINATION_REPORT_REQUIRED` |
 | AC-19 | **Given** a subcontractor's own crane hire order **when** the main contractor, the consultant and the client each request it **then** all three get `404 NOT_FOUND` with the same body, and the machine remains visible to all three on the board |
 | AC-20 | **Given** a monthly order at 4 500 000 minor units with a divisor of 30 and 10 days on hire **then** the hire charge is 1 500 000 minor units. **Given** 2 supplier-liable breakdown days with 0 free hours **then** the deducted days reduce the charge accordingly. The function is pure and repeatable by `inputHash` |
 | AC-21 | **Given** an invoice day with no signed timesheet **then** its line is `unsupported` and the reconciliation cannot be approved (`RECONCILIATION_LINES_UNRESOLVED`) |
-| AC-22 | **Given** an overlapping hire period on the same machine **then** `HIRE_PERIOD_OVERLAP` |
-| AC-23 | **Given** a WSH table with a `*_minor` column **then** the fitness test fails the build |
+| AC-22 | **Given** two live orders of the same contract that overlap on one machine **then** `HIRE_PERIOD_OVERLAP`. **Given** a machine already on hire under another contract **when** a second on-hire is attempted **then** `PLANT_ALREADY_ON_HIRE` and no contract data is revealed |
+| AC-23 | **Given** a WSH table with a `*_minor` or `currency` column **then** the fitness test fails the build. **Reverse check:** a table with a `contract_id` or a money column that is not registered CON, or a registered CON table without the `contract_isolation` policy, also fails the build |
 | AC-24 | **Given** an anonymous scan of the machine's QR **then** only a sign-in prompt is shown |
 | AC-25 | **Given** the demo seed **then** TC-02 shows an expiring certificate and an idle alert to every persona, and the idle cost only to the main contractor persona |
+| AC-26 | **Given** a user-site supervisor who is not a party to the hire contract **when** they sign a timesheet **then** signing succeeds, no CON row is written in their transaction, and `plant_charge_writer` writes the charge afterwards. A test that runs any CON insert under a non-party session fails, and so does one under an unregistered role |
+| AC-27 | **Given** the registry entry of a job role is deleted, or its grant is widened to a second CON table **then** the mutation test fails |
+| AC-28 | **Given** the critical-lift threshold is unset **when** a lift plan of any size is submitted **then** it needs both approval steps |
+| AC-29 | **Given** a declared operator card with no `valid_to`, or one that is expired **then** `LIFT_PLAN_PERSON_NOT_COMPETENT` or `OPERATOR_COMPETENCY_REQUIRED` |
+| AC-30 | **Given** a certificate that expires **then** `Blockers.raise` is called once, and a verified replacement calls `Blockers.resolve`. The same holds for a weather hold and its clearing |
+| AC-31 | **Given** a state-changing action without `If-Match` **then** `428 PRECONDITION_REQUIRED`, and with a stale one `409 STALE_VERSION` |
+| AC-32 | **Given** a caller outside `visible_plant` **when** they request a timesheet, breakdown or condition report **then** `404 NOT_FOUND`, and the database returns no row to a direct query under that session |
