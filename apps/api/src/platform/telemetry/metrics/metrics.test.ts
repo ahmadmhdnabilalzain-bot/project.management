@@ -1,4 +1,5 @@
 import type { Attributes, Meter } from '@opentelemetry/api';
+import { ExportResultCode } from '@opentelemetry/core';
 import { resourceFromAttributes } from '@opentelemetry/resources';
 import {
   AggregationTemporality,
@@ -191,6 +192,27 @@ describe('metric views and scrubbing exporter (ADR-0018 O6 layer 3, O8)', () => 
     expect(JSON.stringify(batches.map((b) => b.scopeMetrics.map((s) => s.scope)))).not.toContain(
       'CANARY',
     );
+  });
+
+  it('counts a failed metric export in pm.telemetry.export_failures{metric}', async () => {
+    const batches: ResourceMetrics[] = [];
+    let calls = 0;
+    const flaky: PushMetricExporter = {
+      export: (batch, callback) => {
+        batches.push(batch);
+        calls += 1;
+        callback({ code: calls === 1 ? ExportResultCode.FAILED : ExportResultCode.SUCCESS });
+      },
+      forceFlush: () => Promise.resolve(),
+      shutdown: () => Promise.resolve(),
+    };
+    const metrics = createMetrics(config, resourceFromAttributes({}), flaky);
+    createCounter(metrics.provider.getMeter('t'), 'pm.auth.failures').add(1, {});
+    await metrics.provider.forceFlush(); // fails
+    await metrics.provider.forceFlush(); // carries the failure counter
+    const found = points(batches, 'pm.telemetry.export_failures');
+    expect(found[0]?.attributes).toEqual({ 'pm.telemetry.signal': 'metric' });
+    expect(found[0]?.value).toBe(1);
   });
 
   it('the views alone already remove undeclared attributes and cap the series (layer 1)', async () => {

@@ -53,6 +53,8 @@ export class ScrubbingMetricExporter implements PushMetricExporter {
     private readonly inner: PushMetricExporter,
     private readonly onDropped: OnMetricAttributesDropped = () => undefined,
     private readonly reportFailure: ReportScrubFailure = reportScrubFailure,
+    /** Called once per failed export or scrub failure; feeds `pm.telemetry.export_failures`. */
+    private readonly onExportFailure: () => void = () => undefined,
   ) {}
 
   selectAggregationTemporality(type: InstrumentType): AggregationTemporality {
@@ -66,15 +68,37 @@ export class ScrubbingMetricExporter implements PushMetricExporter {
     } catch (error) {
       // Deny by default: a batch that cannot be scrubbed is not exported, and the failure is surfaced.
       this.onDropped(1);
-      this.reportFailure(error);
+      this.fail(error);
       resultCallback({ code: ExportResultCode.FAILED });
       return;
     }
     try {
-      this.inner.export(scrubbed, resultCallback);
+      this.inner.export(scrubbed, (result) => {
+        if (result.code === ExportResultCode.FAILED) {
+          this.countFailure();
+        }
+        resultCallback(result);
+      });
     } catch (error) {
-      this.reportFailure(error);
+      this.fail(error);
       resultCallback({ code: ExportResultCode.FAILED });
+    }
+  }
+
+  private countFailure(): void {
+    try {
+      this.onExportFailure();
+    } catch {
+      // A counter that throws must not turn a failed export into a crash.
+    }
+  }
+
+  private fail(error: unknown): void {
+    this.countFailure();
+    try {
+      this.reportFailure(error);
+    } catch {
+      // Nothing is left to tell; the batch is already not exported.
     }
   }
 

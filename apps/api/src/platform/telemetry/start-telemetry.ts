@@ -26,12 +26,13 @@ export function shutdownTelemetry(): Promise<void> {
 }
 
 /**
- * The span exporter with the drop counter wired in: every attribute the allow-list, the value
- * blocklist or a scrub failure removes adds to `pm.telemetry.attributes_dropped{trace}`.
+ * The span exporter with the telemetry counters wired in: every attribute the allow-list, the value
+ * blocklist or a scrub failure removes adds to `pm.telemetry.attributes_dropped{trace}`, and every
+ * failed export or scrub failure adds to `pm.telemetry.export_failures{trace}`.
  */
 export function createTraceExporter(
   config: AppConfig['telemetry'],
-  meters: Pick<Metrics, 'countDropped'>,
+  meters: Pick<Metrics, 'countDropped' | 'countFailure'>,
   inner?: SpanExporter,
 ): SpanExporter {
   return createSpanExporter(
@@ -40,6 +41,9 @@ export function createTraceExporter(
       meters.countDropped('trace', count);
     },
     inner,
+    () => {
+      meters.countFailure('trace');
+    },
   );
 }
 

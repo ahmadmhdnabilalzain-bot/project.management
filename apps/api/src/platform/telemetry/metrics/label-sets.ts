@@ -1,4 +1,5 @@
 import { EVENT_CONTRACTS } from '@pm/contracts';
+import { isRouteTemplate } from '../span-name.js';
 import { isRegisteredConsumerName } from '../../events/consumers/consumer-names.js';
 
 /**
@@ -97,8 +98,6 @@ export const VALUE_PATTERNS = {
   /** Two-character SQLSTATE class. */
   'pm.db.error.class': /^[0-9A-Z]{2}$/,
   'db.collection.name': /^[a-z_][a-z0-9_]{0,62}$/,
-  /** A route template or `unmatched`: checked by `isRouteTemplate`, kept here for the table. */
-  'http.route': /^(?:unmatched|\/[A-Za-z0-9_{}:*/-]{0,200})$/,
 } as const satisfies Record<string, RegExp>;
 
 /**
@@ -106,6 +105,8 @@ export const VALUE_PATTERNS = {
  * checked, so a consumer declared later is accepted.
  */
 export const REGISTRY_CHECKS = {
+  /** A route template or `unmatched`: literal, `{param}` and `:param` segments only (no raw ids). */
+  'http.route': isRouteTemplate,
   'pm.consumer': isRegisteredConsumerName,
   'pm.event.type': (value: string) => EVENT_TYPES.has(value),
 } as const satisfies Record<string, (value: string) => boolean>;

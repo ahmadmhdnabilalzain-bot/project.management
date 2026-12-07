@@ -1,4 +1,5 @@
 import { type Attributes, SpanStatusCode } from '@opentelemetry/api';
+import { ExportResultCode } from '@opentelemetry/core';
 import { resourceFromAttributes } from '@opentelemetry/resources';
 import {
   AggregationTemporality,
@@ -8,6 +9,7 @@ import {
 import {
   InMemorySpanExporter,
   type ReadableSpan,
+  type SpanExporter,
   SimpleSpanProcessor,
   TracerProvider,
 } from '@opentelemetry/sdk-trace';
@@ -27,11 +29,11 @@ interface Point {
   readonly value: unknown;
 }
 
-function droppedPoints(batches: ResourceMetrics[], signal: string): Point[] {
+function counterPoints(batches: ResourceMetrics[], name: string, signal: string): Point[] {
   return batches
     .flatMap((b) => b.scopeMetrics)
     .flatMap((s) => s.metrics)
-    .filter((m) => m.descriptor.name === 'pm.telemetry.attributes_dropped')
+    .filter((m) => m.descriptor.name === name)
     .flatMap((m): Point[] => m.dataPoints)
     .filter((p) => p.attributes['pm.telemetry.signal'] === signal);
 }
@@ -59,7 +61,11 @@ describe('pm.telemetry.attributes_dropped is wired to the trace exporter (ADR-00
       .end();
     await meters.provider.forceFlush();
     expect(spans.getFinishedSpans()[0]?.attributes).toEqual({ 'http.route': '/healthz' });
-    const points = droppedPoints(metricsMemory.getMetrics(), 'trace');
+    const points = counterPoints(
+      metricsMemory.getMetrics(),
+      'pm.telemetry.attributes_dropped',
+      'trace',
+    );
     expect(points).toHaveLength(1);
     expect(points[0]?.value).toBe(3);
   });
@@ -78,6 +84,59 @@ describe('pm.telemetry.attributes_dropped is wired to the trace exporter (ADR-00
     exporter.export([broken], () => undefined);
     await meters.provider.forceFlush();
     expect(spans.getFinishedSpans()).toEqual([]);
-    expect(droppedPoints(metricsMemory.getMetrics(), 'trace')[0]?.value).toBe(1);
+    expect(
+      counterPoints(metricsMemory.getMetrics(), 'pm.telemetry.attributes_dropped', 'trace')[0]
+        ?.value,
+    ).toBe(1);
+  });
+
+  describe('pm.telemetry.export_failures', () => {
+    const failing = (result: ExportResultCode): SpanExporter => ({
+      export: (_spans, callback) => {
+        callback({ code: result });
+      },
+      shutdown: () => Promise.resolve(),
+    });
+    const throwing: SpanExporter = {
+      export: () => {
+        throw new Error('inner exploded');
+      },
+      shutdown: () => Promise.resolve(),
+    };
+
+    async function failuresAfter(inner: SpanExporter, spans: ReadableSpan[]) {
+      const metricsMemory = new InMemoryMetricExporter(AggregationTemporality.CUMULATIVE);
+      const meters = createMetrics(config, resourceFromAttributes({}), metricsMemory);
+      createTraceExporter(config, meters, inner).export(spans, () => undefined);
+      await meters.provider.forceFlush();
+      return counterPoints(metricsMemory.getMetrics(), 'pm.telemetry.export_failures', 'trace');
+    }
+
+    const clean = [] as ReadableSpan[];
+
+    it('counts an export that the real exporter reports as FAILED', async () => {
+      const points = await failuresAfter(failing(ExportResultCode.FAILED), clean);
+      expect(points[0]?.value).toBe(1);
+    });
+
+    it('counts an inner exporter that throws', async () => {
+      const points = await failuresAfter(throwing, clean);
+      expect(points[0]?.value).toBe(1);
+    });
+
+    it('counts a span that cannot be scrubbed', async () => {
+      const broken = {
+        get name(): string {
+          throw new Error('boom');
+        },
+      } as unknown as ReadableSpan;
+      const points = await failuresAfter(failing(ExportResultCode.SUCCESS), [broken]);
+      expect(points[0]?.value).toBe(1);
+    });
+
+    it('does not count a successful export', async () => {
+      const points = await failuresAfter(failing(ExportResultCode.SUCCESS), clean);
+      expect(points).toEqual([]);
+    });
   });
 });

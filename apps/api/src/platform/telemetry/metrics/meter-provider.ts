@@ -41,6 +41,8 @@ export interface Metrics {
   readonly provider: MeterProvider;
   /** Adds to `pm.telemetry.attributes_dropped` for the given signal. */
   readonly countDropped: (signal: Signal, count: number) => void;
+  /** Adds one to `pm.telemetry.export_failures` for the given signal. */
+  readonly countFailure: (signal: Signal) => void;
 }
 
 /**
@@ -55,15 +57,26 @@ export function createMetrics(
 ): Metrics {
   // The counter needs the provider, and the provider's views need the callback: break the cycle.
   const dropped: { counter?: TypedCounter<'pm.telemetry.attributes_dropped'> } = {};
+  const failures: { counter?: TypedCounter<'pm.telemetry.export_failures'> } = {};
   const countDropped = (signal: Signal, count: number): void => {
     if (count > 0) {
       dropped.counter?.add(count, { 'pm.telemetry.signal': signal });
     }
   };
+  const countFailure = (signal: Signal): void => {
+    failures.counter?.add(1, { 'pm.telemetry.signal': signal });
+  };
   const reader = new PeriodicExportingMetricReader({
-    exporter: new ScrubbingMetricExporter(exporter, (count) => {
-      countDropped('metric', count);
-    }),
+    exporter: new ScrubbingMetricExporter(
+      exporter,
+      (count) => {
+        countDropped('metric', count);
+      },
+      undefined,
+      () => {
+        countFailure('metric');
+      },
+    ),
     exportIntervalMillis: config.metricIntervalMs,
     exportTimeoutMillis: EXPORT_TIMEOUT_MS,
   });
@@ -78,5 +91,9 @@ export function createMetrics(
     provider.getMeter('pm.telemetry'),
     'pm.telemetry.attributes_dropped',
   );
-  return { provider, countDropped };
+  failures.counter = createCounter(
+    provider.getMeter('pm.telemetry'),
+    'pm.telemetry.export_failures',
+  );
+  return { provider, countDropped, countFailure };
 }
