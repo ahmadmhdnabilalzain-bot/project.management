@@ -152,12 +152,12 @@ function toRow(
 /**
  * Signed attendance ingest (ADR-0010 HMAC tier, L-053, design 06 section 4). Never a user session:
  * the device proves possession of its secret. The key id names the tenant (`pmd1.<tenant>.<device>`,
- * both UUIDs validated before use); that claim only chooses which tenant scope `Database.withTenant`
- * opens, and the lookups then run under RLS as normal. The signature, not the claim, authenticates.
+ * tenant, project and device UUIDs, each validated before use); that claim only chooses which scope
+ * `Database.withScope` opens, and the lookups then run under RLS as normal. The signature, not the claim, authenticates.
  */
 export class AttendanceIngestService {
   constructor(
-    private readonly database: Pick<Database, 'withTenant'>,
+    private readonly database: Pick<Database, 'withScope'>,
     private readonly repository: AttendanceDeviceRepository,
     private readonly audit: Pick<AuditWriter, 'record'>,
     private readonly sealer: SecretSealer,
@@ -186,56 +186,58 @@ export class AttendanceIngestService {
     }
     const receivedAt = this.clock.now();
 
-    const outcome = await this.database.withTenant(keyId.tenantId, async (tx): Promise<Outcome> => {
-      const record = await this.repository.findAuthRecord(tx, keyId.deviceId);
-      const signing = signingString({
-        keyId: headers.keyId,
-        timestamp: headers.timestamp,
-        nonce: headers.nonce,
-        body,
-      });
-      if (
-        record === null ||
-        record.tenantId !== keyId.tenantId ||
-        !HMAC_CREDENTIAL_CLASSES.includes(record.credentialClass)
-      ) {
-        // No oracle: an unknown tenant, an unknown device and a device that cannot ingest cost the
-        // same MAC computation and answer the same 401 as a bad signature.
-        signaturesMatch(computeSignature(UNKNOWN_DEVICE_SECRET, signing), headers.signature);
-        return { kind: 'unknown' };
-      }
-      const secret = this.openSecret(record);
-      try {
-        const expected = computeSignature(secret, signing);
-        if (!signaturesMatch(expected, headers.signature)) {
-          return await this.reject(
-            tx,
-            record,
-            INGEST_REJECTION_REASONS.badSignature,
-            new DeviceAuthenticationError(INGEST_REJECTION_REASONS.badSignature),
-          );
+    const outcome = await this.database.withScope(
+      { tenantId: keyId.tenantId, projectId: keyId.projectId },
+      async (tx): Promise<Outcome> => {
+        const record = await this.repository.findAuthRecord(tx, keyId.deviceId);
+        const signing = signingString({
+          keyId: headers.keyId,
+          timestamp: headers.timestamp,
+          nonce: headers.nonce,
+          body,
+        });
+        if (
+          record?.tenantId !== keyId.tenantId ||
+          !HMAC_CREDENTIAL_CLASSES.includes(record.credentialClass)
+        ) {
+          // No oracle: an unknown tenant, an unknown device and a device that cannot ingest cost the
+          // same MAC computation and answer the same 401 as a bad signature.
+          signaturesMatch(computeSignature(UNKNOWN_DEVICE_SECRET, signing), headers.signature);
+          return { kind: 'unknown' };
         }
-        const refusal = this.stateRefusal(request.route, record);
-        if (refusal !== null) {
-          return await this.reject(tx, record, refusal.reason, refusal.error);
+        const secret = this.openSecret(record);
+        try {
+          const expected = computeSignature(secret, signing);
+          if (!signaturesMatch(expected, headers.signature)) {
+            return await this.reject(
+              tx,
+              record,
+              INGEST_REJECTION_REASONS.badSignature,
+              new DeviceAuthenticationError(INGEST_REJECTION_REASONS.badSignature),
+            );
+          }
+          const refusal = this.stateRefusal(request.route, record);
+          if (refusal !== null) {
+            return await this.reject(tx, record, refusal.reason, refusal.error);
+          }
+          const decision = this.guards.perDevice.hit(record.deviceId);
+          if (!decision.allowed) {
+            return await this.reject(
+              tx,
+              record,
+              INGEST_REJECTION_REASONS.rateLimited,
+              new IngestRateLimitedError(decision.retryAfterSeconds),
+            );
+          }
+          return {
+            kind: 'accepted',
+            response: await this.apply(tx, record, secret, request.route, body, receivedAt),
+          };
+        } finally {
+          secret.fill(0);
         }
-        const decision = this.guards.perDevice.hit(record.deviceId);
-        if (!decision.allowed) {
-          return await this.reject(
-            tx,
-            record,
-            INGEST_REJECTION_REASONS.rateLimited,
-            new IngestRateLimitedError(decision.retryAfterSeconds),
-          );
-        }
-        return {
-          kind: 'accepted',
-          response: await this.apply(tx, record, secret, request.route, body, receivedAt),
-        };
-      } finally {
-        secret.fill(0);
-      }
-    });
+      },
+    );
 
     if (outcome.kind === 'unknown') {
       throw new DeviceAuthenticationError('unknown_device');

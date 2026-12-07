@@ -18,6 +18,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { currentTenantId } from './current-tenant.js';
+import { currentProjectId } from './current-scope.js';
 import { inList, tenantIdColumn } from './common.js';
 import { locationNodes } from './project-structure.js';
 import { organisations } from './organisations.js';
@@ -29,10 +30,9 @@ import { users } from './users.js';
  * device credential and the signed-ingest inbox. All three are table class WSH (project-wide
  * within the host tenant; no amounts, no personal data beyond an opaque worker reference).
  *
- * Policy shape (RULINGS section 2): one PERMISSIVE policy per command, explicitly `TO pm_app`,
- * with the tenant predicate. The project predicate of class WSH joins when the request
- * context sets `app.project_id`; until then the composite foreign keys tie every row to a
- * project of the same tenant.
+ * Policy shape (RULINGS section 2, ADR-0005 Amendment 2): the one PERMISSIVE `tenant_project_scope`
+ * policy, explicitly `TO pm_app`, on tenant AND project (`app.tenant_id`, `app.project_id`, bound by
+ * `Database.withScope`), so a request with no project sees no row.
  */
 const pmApp = pgRole('pm_app').existing();
 
@@ -214,8 +214,8 @@ export const attendanceDevices = pgTable(
       as: 'permissive',
       for: 'all',
       to: pmApp,
-      using: sql`${table.tenantId} = ${currentTenantId}`,
-      withCheck: sql`${table.tenantId} = ${currentTenantId}`,
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+      withCheck: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
     }),
   ],
 ).enableRLS();
@@ -280,8 +280,8 @@ export const attendanceDeviceCredentials = pgTable(
       as: 'permissive',
       for: 'all',
       to: pmApp,
-      using: sql`${table.tenantId} = ${currentTenantId}`,
-      withCheck: sql`${table.tenantId} = ${currentTenantId}`,
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+      withCheck: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
     }),
   ],
 ).enableRLS();
@@ -352,19 +352,15 @@ export const attendanceIngest = pgTable(
       'attendance_ingest_worker_ref_valid',
       sql`${table.workerRef} ~ ${sql.raw(`'${WORKER_REF_REGEX}'`)}`,
     ),
-    // Read back only to compare a reused (device, seq) with what is stored: `pm_app` holds SELECT on
-    // the four key and hash columns, never on the event content (the hash is keyed with the device secret).
-    pgPolicy('tenant_project_select', {
+    // The one scope policy, like every WSH table. `pm_app` holds INSERT and SELECT on four key and
+    // hash columns only (to detect a reused sequence number), never on event content, so the
+    // policy lets the platform write events and compare hashes, not read events back.
+    pgPolicy('tenant_project_scope', {
       as: 'permissive',
-      for: 'select',
+      for: 'all',
       to: pmApp,
-      using: sql`${table.tenantId} = ${currentTenantId}`,
-    }),
-    pgPolicy('tenant_project_insert', {
-      as: 'permissive',
-      for: 'insert',
-      to: pmApp,
-      withCheck: sql`${table.tenantId} = ${currentTenantId}`,
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+      withCheck: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
     }),
   ],
 ).enableRLS();

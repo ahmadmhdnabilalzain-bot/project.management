@@ -1,33 +1,34 @@
 import { randomBytes } from 'node:crypto';
 
 /**
- * The credential identity a device presents: `pmd1.<tenantId>.<deviceId>` (lower-case UUIDs).
+ * The credential identity a device presents: `pmd1.<tenantId>.<projectId>.<deviceId>` (lower-case
+ * UUIDs, each validated before use).
  *
- * Why the tenant is in it: every table is under forced row-level security (R10 allows no tenantless
- * lookup), so the verifier needs a tenant to read the device with. The tenant in the key id only
- * chooses the scope of that read. It is a claim, not proof: trust comes from the HMAC, which only
- * the holder of the device secret can produce, and the server then uses the tenant of the device
- * record it found (ADR-0010 D1: never the request).
+ * Why tenant and project are in it: every attendance table is a WSH table under forced row-level
+ * security (tenant AND project), so the verifier needs both to read the device with. They only
+ * choose the scope `Database.withScope` opens. They are a claim, not proof: the device and its
+ * credential are then read under RLS as normal (a wrong claim finds nothing) and trust comes from
+ * the HMAC, which only the holder of the device secret can produce.
  */
-const KEY_ID_PATTERN =
-  /^pmd1\.([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\.([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/;
+const UUID_PART = '([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})';
+const KEY_ID_PATTERN = new RegExp(`^pmd1\\.${UUID_PART}\\.${UUID_PART}\\.${UUID_PART}$`);
 
 export interface ParsedDeviceKeyId {
   readonly tenantId: string;
+  readonly projectId: string;
   readonly deviceId: string;
 }
 
-export function formatDeviceKeyId(tenantId: string, deviceId: string): string {
-  return `pmd1.${tenantId.toLowerCase()}.${deviceId.toLowerCase()}`;
+export function formatDeviceKeyId(tenantId: string, projectId: string, deviceId: string): string {
+  return `pmd1.${tenantId.toLowerCase()}.${projectId.toLowerCase()}.${deviceId.toLowerCase()}`;
 }
 
 export function parseDeviceKeyId(value: string): ParsedDeviceKeyId | null {
   const match = KEY_ID_PATTERN.exec(value);
-  if (match === null) {
-    return null;
-  }
-  const [, tenantId, deviceId] = match;
-  return tenantId === undefined || deviceId === undefined ? null : { tenantId, deviceId };
+  const [, tenantId, projectId, deviceId] = match ?? [];
+  return tenantId === undefined || projectId === undefined || deviceId === undefined
+    ? null
+    : { tenantId, projectId, deviceId };
 }
 
 export const DEVICE_SECRET_BYTES = 32;

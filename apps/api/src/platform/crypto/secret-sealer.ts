@@ -6,6 +6,10 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
  * here is AES-256-GCM under a key supplied by configuration, for the local and demo profiles and
  * for any deployment whose key comes from a secret manager.
  *
+ * Shaped to become an adapter over the provider-neutral key port that the BFF work (ADR-0011,
+ * wrapped data keys, one per key id) brings: `keyId` names the key, `seal` and `open` take the row
+ * binding as `aad`. Whichever change lands second converges the two.
+ *
  * `aad` (additional authenticated data) binds a sealed value to its row: moving the ciphertext to
  * another device or tenant makes `open` fail.
  */

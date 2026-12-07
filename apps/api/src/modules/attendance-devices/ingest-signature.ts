@@ -36,7 +36,7 @@ export const DEVICE_HEADERS = {
 } as const;
 
 const NONCE_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
-const TIMESTAMP_PATTERN = /^[0-9]{10}$/;
+const TIMESTAMP_PATTERN = /^[0-9]{1,12}$/;
 /** HMAC-SHA256 is 32 bytes: 43 base64url characters without padding. */
 const SIGNATURE_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 const SIGNATURE_BYTES = 32;

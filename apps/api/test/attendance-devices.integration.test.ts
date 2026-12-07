@@ -16,7 +16,6 @@ import {
 } from '../src/modules/attendance-devices/attendance-ingest.service.js';
 import {
   DEVICE_HEADERS,
-  bodyDigest,
   computeSignature,
   signingString,
 } from '../src/modules/attendance-devices/ingest-signature.js';
@@ -109,6 +108,7 @@ const ENROL_BASE = { mode: 'unattended', credentialClass: 'vendor_hmac' } as con
 
 interface TestDevice {
   readonly id: string;
+  readonly keyId: string;
   readonly secret: Buffer;
 }
 
@@ -123,33 +123,29 @@ async function activeDevice(kind: 'turnstile' | 'card_reader' = 'turnstile'): Pr
   await devices.approve(APPROVE_A, PROJECT_A1, enrolled.device.id, 1);
   return {
     id: enrolled.device.id,
+    keyId: enrolled.credential?.keyId ?? '',
     secret: Buffer.from(enrolled.credential?.secret ?? '', 'base64url'),
   };
 }
 
 interface Signed {
   readonly headers: Record<string, string>;
-  readonly body: unknown;
   readonly rawBody: Buffer;
 }
 
 function signed(device: TestDevice, body: { batchId: string }): Signed {
-  const rawBody = Buffer.from(JSON.stringify(body), 'utf8');
-  const digest = bodyDigest(rawBody);
-  const created = Math.floor(Date.now() / 1_000);
+  const timestamp = Math.floor(Date.now() / 1_000);
   const nonce = randomBytes(18).toString('base64url');
   const signature = computeSignature(
     device.secret,
-    signingString({ deviceId: device.id, batchId: body.batchId, created, nonce, digest }),
+    signingString({ keyId: device.keyId, timestamp, nonce, body }),
   ).toString('base64url');
   return {
-    body,
-    rawBody,
+    rawBody: Buffer.from(JSON.stringify(body), 'utf8'),
     headers: {
-      [DEVICE_HEADERS.deviceId]: device.id,
-      [DEVICE_HEADERS.created]: String(created),
+      [DEVICE_HEADERS.keyId]: device.keyId,
+      [DEVICE_HEADERS.timestamp]: String(timestamp),
       [DEVICE_HEADERS.nonce]: nonce,
-      [DEVICE_HEADERS.contentDigest]: `sha-256=:${digest}:`,
       [DEVICE_HEADERS.signature]: signature,
     },
   };
@@ -159,7 +155,6 @@ const send = (request: Signed, route: IngestRoute = 'ingest') =>
   ingest.ingest({
     route,
     headers: request.headers,
-    body: request.body,
     rawBody: request.rawBody,
     sourceAddress: '203.0.113.7',
   });
@@ -377,114 +372,31 @@ describe('tenant isolation', () => {
     ).rejects.toMatchObject({ status: 422, code: 'REFERENCE_INVALID' });
   });
 
-  it('gives the application role no read of event content, only the key and hash columns', async () => {
-    const readContent = await database.withTenant(TENANT_A, async (tx) =>
-      tx.execute(sql`select worker_ref from attendance_ingest`).catch((e: unknown) => e),
+  it("does not open tenant A's device with a key id that claims tenant B", async () => {
+    const own = await activeDevice();
+    const forged = { ...own, keyId: own.keyId.replace(TENANT_A, TENANT_B) };
+
+    expect(await outcome(send(signed(forged, batch([event(1)]))))).toBeInstanceOf(
+      DeviceAuthenticationError,
     );
-    const readHashes = await database.withTenant(TENANT_B, async (tx) =>
-      tx.execute(sql`select device_id, device_seq, payload_hash from attendance_ingest`),
+    expect(await count('attendance_ingest', `device_id = '${own.id}'`)).toBe(0);
+  });
+
+  it('gives the application role no read of event content, only the key and hash columns', async () => {
+    const readContent = await database.withScope(
+      { tenantId: TENANT_A, projectId: PROJECT_A1 },
+      async (tx) =>
+        tx.execute(sql`select worker_ref from attendance_ingest`).catch((e: unknown) => e),
+    );
+    const readHashes = await database.withScope(
+      { tenantId: TENANT_B, projectId: PROJECT_A1 },
+      async (tx) =>
+        tx.execute(sql`select device_id, device_seq, payload_hash from attendance_ingest`),
     );
 
     expect(readContent).toBeInstanceOf(Error);
     // Tenant B has no devices: the read policy shows nothing of tenant A.
     expect(readHashes.rows).toEqual([]);
-  });
-});
-
-describe('device resolution definer (attendance_resolve_device)', () => {
-  it('resolves a device from its id alone, returning only five fields', async () => {
-    const device = await activeDevice();
-
-    const { rows } = await database.client.execute(
-      sql`select * from attendance_resolve_device(${device.id}::uuid)`,
-    );
-
-    expect(rows).toHaveLength(1);
-    expect(Object.keys(rows[0] ?? {}).sort()).toEqual([
-      'credential_class',
-      'credential_id',
-      'project_id',
-      'status',
-      'tenant_id',
-    ]);
-    expect(rows[0]).toMatchObject({
-      tenant_id: TENANT_A,
-      project_id: PROJECT_A1,
-      credential_class: 'vendor_hmac',
-      status: 'active',
-    });
-  });
-
-  it('returns no row for an unknown device and never the sealed secret', async () => {
-    const { rows } = await database.client.execute(
-      sql`select * from attendance_resolve_device('dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid)`,
-    );
-
-    expect(rows).toEqual([]);
-  });
-
-  it('is registered correctly: definer, owned by the NOLOGIN role, pinned search_path, no PUBLIC execute', async () => {
-    const { rows } = await fixture.postgres.adminPool.query<{
-      owner: string;
-      secdef: boolean;
-      config: string[] | null;
-      acl: string[] | null;
-      owner_can_login: boolean;
-    }>(
-      `select pg_get_userbyid(p.proowner) as owner, p.prosecdef as secdef, p.proconfig as config,
-              p.proacl::text[] as acl, r.rolcanlogin as owner_can_login
-       from pg_proc p join pg_roles r on r.oid = p.proowner
-       where p.proname = 'attendance_resolve_device'`,
-    );
-
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({
-      owner: 'pm_attendance_def',
-      secdef: true,
-      owner_can_login: false,
-    });
-    expect(rows[0]?.config).toContain('search_path=pg_catalog, pg_temp');
-    const acl = rows[0]?.acl ?? [];
-    // Only the owner and the verifier role hold EXECUTE: nothing for PUBLIC (an empty grantee).
-    expect(acl.some((entry) => entry.startsWith('='))).toBe(false);
-    expect(acl.some((entry) => entry.startsWith('pm_attendance_verifier='))).toBe(true);
-  });
-
-  it('cannot be executed by a role outside the verifier role', async () => {
-    const admin = fixture.postgres.adminPool;
-    await admin.query(`drop role if exists probe_nobody`);
-    await admin.query(`create role probe_nobody nologin`);
-    const client = await admin.connect();
-    try {
-      await client.query(`set role probe_nobody`);
-      const message = await failureMessage(
-        client.query(
-          `select * from attendance_resolve_device('dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid)`,
-        ),
-      );
-      expect(message).toContain('permission denied');
-    } finally {
-      await client.query(`reset role`);
-      client.release();
-      await admin.query(`drop role probe_nobody`);
-    }
-  });
-
-  it('gives the definer owner read access to five columns only, never the sealed secret', async () => {
-    const admin = fixture.postgres.adminPool;
-    const client = await admin.connect();
-    try {
-      await client.query(`set role pm_attendance_def`);
-      const secret = await failureMessage(
-        client.query(`select sealed_secret from attendance_device_credentials`),
-      );
-      const write = await failureMessage(client.query(`update attendance_devices set name = name`));
-      expect(secret).toContain('permission denied');
-      expect(write).toContain('permission denied');
-    } finally {
-      await client.query(`reset role`);
-      client.release();
-    }
   });
 });
 
@@ -561,26 +473,22 @@ describe('signed ingest against the real database', () => {
     expect(await count('attendance_ingest', `device_id = '${device.id}'`)).toBe(1);
   });
 
-  it('accepts a batch whatever its created time (no time-based rejection)', async () => {
+  it('accepts a batch whatever its timestamp (no time-based rejection)', async () => {
     const device = await activeDevice();
     const body = batch([event(1)]);
-    const rawBody = Buffer.from(JSON.stringify(body));
-    const digest = bodyDigest(rawBody);
-    const created = 1_700_000_000; // years ago
+    const timestamp = 1_700_000_000; // years ago
     const nonce = 'nonce-0123456789abcdef';
     const signature = computeSignature(
       device.secret,
-      signingString({ deviceId: device.id, batchId: body.batchId, created, nonce, digest }),
+      signingString({ keyId: device.keyId, timestamp, nonce, body }),
     ).toString('base64url');
 
     const response = await send({
-      body,
-      rawBody,
+      rawBody: Buffer.from(JSON.stringify(body)),
       headers: {
-        [DEVICE_HEADERS.deviceId]: device.id,
-        [DEVICE_HEADERS.created]: String(created),
+        [DEVICE_HEADERS.keyId]: device.keyId,
+        [DEVICE_HEADERS.timestamp]: String(timestamp),
         [DEVICE_HEADERS.nonce]: nonce,
-        [DEVICE_HEADERS.contentDigest]: `sha-256=:${digest}:`,
         [DEVICE_HEADERS.signature]: signature,
       },
     });
@@ -604,15 +512,16 @@ describe('signed ingest against the real database', () => {
     ).toBe(1);
   });
 
-  it('refuses a tampered body with an unchanged header', async () => {
+  it('refuses a tampered body with unchanged headers', async () => {
     const device = await activeDevice();
     const request = signed(device, batch([event(1)]));
-    const tampered = { ...(request.body as object), events: [event(1, { workerRef: 'W-7' })] };
+    const tampered = {
+      ...(JSON.parse(request.rawBody.toString()) as object),
+      events: [event(1, { workerRef: 'W-7' })],
+    };
 
     expect(
-      await outcome(
-        send({ ...request, body: tampered, rawBody: Buffer.from(JSON.stringify(tampered)) }),
-      ),
+      await outcome(send({ ...request, rawBody: Buffer.from(JSON.stringify(tampered)) })),
     ).toBeInstanceOf(DeviceAuthenticationError);
     expect(await count('attendance_ingest', `device_id = '${device.id}'`)).toBe(0);
   });

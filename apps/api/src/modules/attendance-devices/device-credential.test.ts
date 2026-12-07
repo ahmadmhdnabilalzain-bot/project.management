@@ -8,23 +8,29 @@ import {
 } from './device-credential.js';
 
 const TENANT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const PROJECT = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
 const DEVICE = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 
 describe('device key id', () => {
   it('round-trips and is lower case', () => {
-    const keyId = formatDeviceKeyId(TENANT.toUpperCase(), DEVICE);
+    const keyId = formatDeviceKeyId(TENANT.toUpperCase(), PROJECT, DEVICE);
 
-    expect(keyId).toBe(`pmd1.${TENANT}.${DEVICE}`);
-    expect(parseDeviceKeyId(keyId)).toEqual({ tenantId: TENANT, deviceId: DEVICE });
+    expect(keyId).toBe(`pmd1.${TENANT}.${PROJECT}.${DEVICE}`);
+    expect(parseDeviceKeyId(keyId)).toEqual({
+      tenantId: TENANT,
+      projectId: PROJECT,
+      deviceId: DEVICE,
+    });
   });
 
   it.each([
-    'pmd2.' + TENANT + '.' + DEVICE,
-    `pmd1.${TENANT}`,
-    `pmd1.${TENANT}.${DEVICE}.extra`,
-    `pmd1.${TENANT.toUpperCase()}.${DEVICE}`,
-    `pmd1.${TENANT}.not-a-uuid`,
-    `pmd1.${TENANT}.${DEVICE}\n`,
+    `pmd2.${TENANT}.${PROJECT}.${DEVICE}`,
+    `pmd1.${TENANT}.${DEVICE}`,
+    `pmd1.${TENANT}.${PROJECT}`,
+    `pmd1.${TENANT}.${PROJECT}.${DEVICE}.extra`,
+    `pmd1.${TENANT.toUpperCase()}.${PROJECT}.${DEVICE}`,
+    `pmd1.${TENANT}.${PROJECT}.not-a-uuid`,
+    `pmd1.${TENANT}.${PROJECT}.${DEVICE}\n`,
     '',
   ])('rejects %j', (value) => {
     expect(parseDeviceKeyId(value)).toBeNull();

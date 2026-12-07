@@ -9,7 +9,6 @@ import { AttendanceDeviceRepository } from '../src/modules/attendance-devices/at
 import { AttendanceDeviceService } from '../src/modules/attendance-devices/attendance-device.service.js';
 import {
   DEVICE_HEADERS,
-  bodyDigest,
   computeSignature,
   signingString,
 } from '../src/modules/attendance-devices/ingest-signature.js';
@@ -57,12 +56,7 @@ async function start() {
     .overrideProvider(PolicyGuard)
     .useValue({ canActivate: () => true })
     .compile();
-  app = moduleRef.createNestApplication<NestFastifyApplication>(
-    createFastifyAdapter(config),
-    // Nest declares its options as a class but only reads fields from it.
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment
-    { rawBody: true },
-  );
+  app = moduleRef.createNestApplication<NestFastifyApplication>(createFastifyAdapter(config));
   await configureHttpApp(app, config);
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
@@ -79,42 +73,42 @@ async function start() {
   return {
     app,
     repository,
-    deviceId: enrolled.device.id,
+    keyId: enrolled.credential?.keyId ?? '',
     secret: Buffer.from(enrolled.credential?.secret ?? '', 'base64url'),
   };
 }
 
-function signedRequest(deviceId: string, secret: Buffer, payload: string) {
-  const digest = bodyDigest(Buffer.from(payload, 'utf8'));
-  const created = Math.floor(Date.now() / 1_000);
+function signedRequest(keyId: string, secret: Buffer, payload: string) {
+  const timestamp = Math.floor(Date.now() / 1_000);
   const nonce = randomBytes(18).toString('base64url');
+  // The MAC covers the canonical form of the message, so it does not depend on the formatting.
   const signature = computeSignature(
     secret,
-    signingString({ deviceId, batchId: BATCH, created, nonce, digest }),
+    signingString({ keyId, timestamp, nonce, body: JSON.parse(payload) }),
   ).toString('base64url');
   return {
     'content-type': 'application/json',
-    [DEVICE_HEADERS.deviceId]: deviceId,
-    [DEVICE_HEADERS.created]: String(created),
+    [DEVICE_HEADERS.keyId]: keyId,
+    [DEVICE_HEADERS.timestamp]: String(timestamp),
     [DEVICE_HEADERS.nonce]: nonce,
-    [DEVICE_HEADERS.contentDigest]: `sha-256=:${digest}:`,
     [DEVICE_HEADERS.signature]: signature,
   };
 }
 
 const NOW = new Date().toISOString();
+const deviceIdOf = (keyId: string): string => keyId.split('.')[3] ?? '';
 // Deliberately odd spacing and key order: the digest covers these exact bytes.
 const PAYLOAD = `{ "events":[{"verificationMethod":"card","direction":"in","workerRef":"W-1","deviceTime":"${NOW}","deviceSeq":1}],
   "sentAtDeviceTime":"${NOW}","batchId":"${BATCH}" }`;
 
 describe('POST /api/v1/attendance-ingest', () => {
-  it('accepts a batch signed over the exact bytes sent, whatever their formatting', async () => {
-    const { app: running, deviceId, secret, repository } = await start();
+  it('accepts a batch whatever its formatting, because the MAC covers the canonical form', async () => {
+    const { app: running, keyId, secret, repository } = await start();
 
     const response = await running.inject({
       method: 'POST',
       url: '/api/v1/attendance-ingest',
-      headers: signedRequest(deviceId, secret, PAYLOAD),
+      headers: signedRequest(keyId, secret, PAYLOAD),
       payload: PAYLOAD,
     });
 
@@ -126,8 +120,8 @@ describe('POST /api/v1/attendance-ingest', () => {
   });
 
   it('answers a generic 401 problem when the body was changed after signing', async () => {
-    const { app: running, deviceId, secret, repository } = await start();
-    const headers = signedRequest(deviceId, secret, PAYLOAD);
+    const { app: running, keyId, secret, repository } = await start();
+    const headers = signedRequest(keyId, secret, PAYLOAD);
 
     const response = await running.inject({
       method: 'POST',
@@ -155,11 +149,11 @@ describe('POST /api/v1/attendance-ingest', () => {
   });
 
   it('takes a revoked device only on the quarantine route', async () => {
-    const { app: running, deviceId, secret } = await start();
+    const { app: running, keyId, secret } = await start();
     await running
       .get(AttendanceDeviceService)
-      .revoke(APPROVER, PROJECT, deviceId, 2, 'decommissioned');
-    const headers = signedRequest(deviceId, secret, PAYLOAD);
+      .revoke(APPROVER, PROJECT, deviceIdOf(keyId), 2, 'decommissioned');
+    const headers = signedRequest(keyId, secret, PAYLOAD);
 
     const normal = await running.inject({
       method: 'POST',
@@ -170,12 +164,63 @@ describe('POST /api/v1/attendance-ingest', () => {
     const quarantine = await running.inject({
       method: 'POST',
       url: '/api/v1/attendance-quarantine-ingest',
-      headers: signedRequest(deviceId, secret, PAYLOAD),
+      headers: signedRequest(keyId, secret, PAYLOAD),
       payload: PAYLOAD,
     });
 
     expect(normal.statusCode).toBe(403);
     expect(problemDetailsSchema.parse(normal.json())).toMatchObject({ code: 'DEVICE_REVOKED' });
     expect(quarantine.statusCode).toBe(200);
+  });
+
+  it.each([
+    ['malformed JSON', '{"batchId":'],
+    ['a repeated member name', PAYLOAD.replace('"workerRef"', '"direction":"out","workerRef"')],
+    ['a deviceSeq beyond 2^53', PAYLOAD.replace('"deviceSeq":1', '"deviceSeq":9007199254740993')],
+  ])('answers the generic 401, never a 400, for %s, and applies nothing', async (_label, raw) => {
+    const { app: running, keyId, secret, repository } = await start();
+    // A sender that signs the message it believes it sent (here: the naively parsed one).
+    const believed = ((): unknown => {
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return {};
+      }
+    })();
+    const timestamp = Math.floor(Date.now() / 1_000);
+    const nonce = randomBytes(18).toString('base64url');
+    const headers = {
+      'content-type': 'application/json',
+      [DEVICE_HEADERS.keyId]: keyId,
+      [DEVICE_HEADERS.timestamp]: String(timestamp),
+      [DEVICE_HEADERS.nonce]: nonce,
+      [DEVICE_HEADERS.signature]: computeSignature(
+        secret,
+        signingString({ keyId, timestamp, nonce, body: believed }),
+      ).toString('base64url'),
+    };
+
+    const response = await running.inject({
+      method: 'POST',
+      url: '/api/v1/attendance-ingest',
+      headers,
+      payload: raw,
+    });
+
+    expect(response.statusCode).toBe(401);
+    expect(repository.ingest.size).toBe(0);
+  });
+
+  it('keeps raw bodies to the two device routes: another route still refuses an octet-stream body', async () => {
+    const { app: running } = await start();
+
+    const response = await running.inject({
+      method: 'POST',
+      url: '/api/v1/attachments',
+      headers: { 'content-type': 'application/octet-stream' },
+      payload: '{}',
+    });
+
+    expect(response.statusCode).toBe(415);
   });
 });

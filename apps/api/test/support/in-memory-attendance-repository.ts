@@ -232,10 +232,16 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
   private queue: Promise<unknown> = Promise.resolve();
 
   database(): {
-    withTenant: <T>(tenantId: string, fn: (tx: TenantTransaction) => Promise<T>) => Promise<T>;
+    withScope: <T>(
+      scope: { tenantId: string; projectId?: string },
+      fn: (tx: TenantTransaction) => Promise<T>,
+    ) => Promise<T>;
   } {
     return {
-      withTenant: <T>(_tenantId: string, fn: (tx: TenantTransaction) => Promise<T>): Promise<T> => {
+      withScope: <T>(
+        _scope: { tenantId: string; projectId?: string },
+        fn: (tx: TenantTransaction) => Promise<T>,
+      ): Promise<T> => {
         const run = async (): Promise<T> => {
           const before = this.snapshot();
           try {

@@ -16,7 +16,7 @@ import {
   decodeCursor,
   encodeCursor,
 } from './attendance-device.service.js';
-import { credentialAad } from './device-credential.js';
+import { credentialAad, parseDeviceKeyId } from './device-credential.js';
 
 const TENANT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const PROJECT = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
@@ -97,7 +97,11 @@ describe('enrolment', () => {
       enrolledBy: ENROLLER.userId,
       rowVersion: 1,
     });
-    expect(result.credential?.deviceId).toBe(result.device.id);
+    expect(parseDeviceKeyId(result.credential?.keyId ?? '')).toEqual({
+      tenantId: TENANT,
+      projectId: PROJECT,
+      deviceId: result.device.id,
+    });
     expect(result.device).toMatchObject({
       mode: 'unattended',
       credentialClass: 'vendor_hmac',

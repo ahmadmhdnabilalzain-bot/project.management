@@ -13,7 +13,12 @@ import { AttendanceDeviceError, DEVICE_ERROR_REASONS } from './attendance-device
 import type { AttendanceDevice, DeviceCaller } from './attendance-device.model.js';
 import type { AttendanceDeviceRepository, DeviceChanges } from './attendance-device.repository.js';
 import type { EnrolDeviceRequest, ListDevicesQuery } from './attendance-device.contract.js';
-import { credentialAad, encodeDeviceSecret, generateDeviceSecret } from './device-credential.js';
+import {
+  credentialAad,
+  encodeDeviceSecret,
+  formatDeviceKeyId,
+  generateDeviceSecret,
+} from './device-credential.js';
 import {
   assertCanApprove,
   assertCanRevoke,
@@ -39,7 +44,7 @@ const CREDENTIAL_RETIRING_REASONS: readonly DeviceReason[] = ['lost', 'stolen', 
 /** The device registry: enrolment, two-person activation, suspension and revocation. */
 export class AttendanceDeviceService {
   constructor(
-    private readonly database: Pick<Database, 'withTenant'>,
+    private readonly database: Pick<Database, 'withScope'>,
     private readonly repository: AttendanceDeviceRepository,
     private readonly audit: Pick<AuditWriter, 'record'>,
     private readonly sealer: SecretSealer,
@@ -52,68 +57,71 @@ export class AttendanceDeviceService {
     projectId: string,
     input: EnrolDeviceRequest,
   ): Promise<EnrolResult> {
-    const result = await this.database.withTenant(caller.tenantId, async (tx) => {
-      await this.assertProject(tx, projectId);
-      if (!(await this.repository.locationExists(tx, projectId, input.locationId))) {
-        throw new AttendanceDeviceError(
-          DEVICE_ERROR_REASONS.locationInvalid,
-          'The location does not exist in this project.',
-        );
-      }
-      const ownerOrgId = input.ownerOrganisationId ?? caller.orgId;
-      // The policy decided on the caller's own organisation (`projectResource`), so the device may
-      // only be owned by it until the party catalogue lets a host enrol for another organisation.
-      if (
-        ownerOrgId !== caller.orgId ||
-        !(await this.repository.organisationExists(tx, ownerOrgId))
-      ) {
-        throw new AttendanceDeviceError(
-          DEVICE_ERROR_REASONS.ownerOrganisationInvalid,
-          'The owner organisation does not exist in this tenant.',
-        );
-      }
-      const now = this.clock.now();
-      const fingerprint = enrolFingerprint({
-        projectId,
-        name: input.name,
-        kind: input.kind,
-        locationId: input.locationId,
-        mode: input.mode,
-        credentialClass: input.credentialClass,
-        ownerOrgId,
-      });
-      const { device, inserted } = await this.repository.insertDevice(tx, {
-        tenantId: caller.tenantId,
-        projectId,
-        locationId: input.locationId,
-        kind: input.kind,
-        mode: input.mode,
-        credentialClass: input.credentialClass,
-        name: input.name,
-        ownerOrgId,
-        clientId: input.clientId,
-        enrolFingerprint: fingerprint,
-        enrolledBy: caller.userId,
-        createdAt: now,
-        updatedAt: now,
-      });
-      if (!inserted) {
-        // Another user's clientId, or the same id with another body, must not reveal that it exists.
-        if (device.enrolledBy !== caller.userId || device.enrolFingerprint !== fingerprint) {
+    const result = await this.database.withScope(
+      { tenantId: caller.tenantId, projectId },
+      async (tx) => {
+        await this.assertProject(tx, projectId);
+        if (!(await this.repository.locationExists(tx, projectId, input.locationId))) {
           throw new AttendanceDeviceError(
-            DEVICE_ERROR_REASONS.clientIdReused,
-            'This clientId was already used for a different request.',
+            DEVICE_ERROR_REASONS.locationInvalid,
+            'The location does not exist in this project.',
           );
         }
-        return { device, credential: null, created: false };
-      }
-      // Only the HMAC classes carry a device secret in slice 1; the others are registered and wait.
-      const credential = HMAC_CREDENTIAL_CLASSES.includes(device.credentialClass)
-        ? await this.createCredential(tx, caller.tenantId, device)
-        : null;
-      await this.record(tx, caller, 'device.enrol_requested', device);
-      return { device, credential, created: true };
-    });
+        const ownerOrgId = input.ownerOrganisationId ?? caller.orgId;
+        // The policy decided on the caller's own organisation (`projectResource`), so the device may
+        // only be owned by it until the party catalogue lets a host enrol for another organisation.
+        if (
+          ownerOrgId !== caller.orgId ||
+          !(await this.repository.organisationExists(tx, ownerOrgId))
+        ) {
+          throw new AttendanceDeviceError(
+            DEVICE_ERROR_REASONS.ownerOrganisationInvalid,
+            'The owner organisation does not exist in this tenant.',
+          );
+        }
+        const now = this.clock.now();
+        const fingerprint = enrolFingerprint({
+          projectId,
+          name: input.name,
+          kind: input.kind,
+          locationId: input.locationId,
+          mode: input.mode,
+          credentialClass: input.credentialClass,
+          ownerOrgId,
+        });
+        const { device, inserted } = await this.repository.insertDevice(tx, {
+          tenantId: caller.tenantId,
+          projectId,
+          locationId: input.locationId,
+          kind: input.kind,
+          mode: input.mode,
+          credentialClass: input.credentialClass,
+          name: input.name,
+          ownerOrgId,
+          clientId: input.clientId,
+          enrolFingerprint: fingerprint,
+          enrolledBy: caller.userId,
+          createdAt: now,
+          updatedAt: now,
+        });
+        if (!inserted) {
+          // Another user's clientId, or the same id with another body, must not reveal that it exists.
+          if (device.enrolledBy !== caller.userId || device.enrolFingerprint !== fingerprint) {
+            throw new AttendanceDeviceError(
+              DEVICE_ERROR_REASONS.clientIdReused,
+              'This clientId was already used for a different request.',
+            );
+          }
+          return { device, credential: null, created: false };
+        }
+        // Only the HMAC classes carry a device secret in slice 1; the others are registered and wait.
+        const credential = HMAC_CREDENTIAL_CLASSES.includes(device.credentialClass)
+          ? await this.createCredential(tx, caller.tenantId, device)
+          : null;
+        await this.record(tx, caller, 'device.enrol_requested', device);
+        return { device, credential, created: true };
+      },
+    );
     if (result.created) {
       this.logger.info(
         { deviceId: result.device.id, projectId, kind: result.device.kind },
@@ -180,7 +188,7 @@ export class AttendanceDeviceService {
   }
 
   async get(caller: DeviceCaller, projectId: string, deviceId: string): Promise<AttendanceDevice> {
-    return this.database.withTenant(caller.tenantId, async (tx) => {
+    return this.database.withScope({ tenantId: caller.tenantId, projectId }, async (tx) => {
       const device = await this.repository.findDevice(tx, projectId, deviceId);
       if (device === null) {
         throw this.deviceNotFound();
@@ -195,7 +203,7 @@ export class AttendanceDeviceService {
     query: ListDevicesQuery,
   ): Promise<DevicePage> {
     const after = query.cursor === undefined ? undefined : decodeCursor(query.cursor);
-    return this.database.withTenant(caller.tenantId, async (tx) => {
+    return this.database.withScope({ tenantId: caller.tenantId, projectId }, async (tx) => {
       await this.assertProject(tx, projectId);
       // One extra row tells whether another page exists.
       const rows = await this.repository.listDevices(tx, projectId, {
@@ -224,30 +232,33 @@ export class AttendanceDeviceService {
       readonly afterUpdate?: ((tx: TenantTransaction, now: Date) => Promise<void>) | undefined;
     },
   ): Promise<AttendanceDevice> {
-    const updated = await this.database.withTenant(caller.tenantId, async (tx) => {
-      const device = await this.repository.findDevice(tx, projectId, deviceId);
-      if (device === null) {
-        throw this.deviceNotFound();
-      }
-      step.check(device);
-      const now = this.clock.now();
-      const next = await this.repository.updateDevice(
-        tx,
-        deviceId,
-        ifMatch,
-        step.changes(now),
-        now,
-      );
-      if (next === null) {
-        throw new AttendanceDeviceError(
-          DEVICE_ERROR_REASONS.staleVersion,
-          'The device changed since you read it. Read it again and retry.',
+    const updated = await this.database.withScope(
+      { tenantId: caller.tenantId, projectId },
+      async (tx) => {
+        const device = await this.repository.findDevice(tx, projectId, deviceId);
+        if (device === null) {
+          throw this.deviceNotFound();
+        }
+        step.check(device);
+        const now = this.clock.now();
+        const next = await this.repository.updateDevice(
+          tx,
+          deviceId,
+          ifMatch,
+          step.changes(now),
+          now,
         );
-      }
-      await step.afterUpdate?.(tx, now);
-      await this.record(tx, caller, action, next);
-      return next;
-    });
+        if (next === null) {
+          throw new AttendanceDeviceError(
+            DEVICE_ERROR_REASONS.staleVersion,
+            'The device changed since you read it. Read it again and retry.',
+          );
+        }
+        await step.afterUpdate?.(tx, now);
+        await this.record(tx, caller, action, next);
+        return next;
+      },
+    );
     this.logger.info(
       { deviceId, projectId, action, status: updated.status },
       'Attendance device changed',
@@ -286,7 +297,10 @@ export class AttendanceDeviceService {
       sealedSecret: sealed.bytes,
       sealingKeyId: sealed.keyId,
     });
-    return { keyId: formatDeviceKeyId(tenantId, device.id), secret: encodeDeviceSecret(secret) };
+    return {
+      keyId: formatDeviceKeyId(tenantId, device.projectId, device.id),
+      secret: encodeDeviceSecret(secret),
+    };
   }
 
   private async assertProject(tx: TenantTransaction, projectId: string): Promise<void> {

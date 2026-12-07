@@ -1,5 +1,6 @@
 import type pg from 'pg';
 import { RLS_POLICY_ALLOWLIST } from './rls-policy-allowlist.js';
+import { PROJECT_SCOPED_CLASSES, REVIEWED_TABLE_CLASSES } from './reviewed-table-classes.js';
 
 /**
  * Schemas that are never application data: PostgreSQL's own, and drizzle's
@@ -30,6 +31,7 @@ export const REVIEWED_RLS_OPTIONS = {
   allowlist: RLS_ALLOWLIST,
   tenantColumns: RLS_TENANT_COLUMNS,
   policyAllowlist: RLS_POLICY_ALLOWLIST,
+  tableClasses: REVIEWED_TABLE_CLASSES,
 } as const;
 
 /**
@@ -123,6 +125,12 @@ export async function findRlsViolations(
     allowlist?: RlsAllowlist;
     tenantColumns?: Readonly<Record<string, string>>;
     policyAllowlist?: RlsPolicyAllowlist;
+    /**
+     * "schema.table" -> class. A table of a project-scoped class (WSH, GRT, PRV, CON) is checked
+     * by `findTableClassViolations` (tenant AND project scope policy), so its policies are not
+     * held to the tenant-only predicate here. RLS enabled and forced still apply to it.
+     */
+    tableClasses?: Readonly<Record<string, string>>;
   } = {},
 ): Promise<RlsViolation[]> {
   const allowlist = options.allowlist ?? {};
@@ -169,6 +177,7 @@ export async function findRlsViolations(
 
   const tablesWithPolicy = new Set(policies.rows.map((policy) => policy.qualified_name));
   const tenantColumns = options.tenantColumns ?? {};
+  const classes = options.tableClasses ?? {};
   const violations: RlsViolation[] = [];
   for (const table of tables.rows) {
     if (table.qualified_name in allowlist) {
@@ -200,6 +209,9 @@ export async function findRlsViolations(
     }
     const allowance = policyAllowlist[`${policy.qualified_name}.${policy.policyname}`];
     if (allowance !== undefined && matchesAllowance(policy, allowance)) {
+      continue;
+    }
+    if (PROJECT_SCOPED_CLASSES.has(classes[policy.qualified_name] ?? '')) {
       continue;
     }
     for (const [clause, expression] of [

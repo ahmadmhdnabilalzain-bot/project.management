@@ -59,6 +59,12 @@ const etag = (rowVersion: number): string => `"${String(rowVersion)}"`;
 export class AttendanceDeviceController {
   constructor(@Inject(AttendanceDeviceService) private readonly service: AttendanceDeviceService) {}
 
+  /**
+   * Named exception to R6 (leader ruling on #132): enrolment is idempotent by the client-chosen
+   * `clientId`, not by the platform idempotency store. That store replays the stored response, and
+   * this response holds the one-time device secret, which must never be persisted in clear. A
+   * repeat with the same `clientId` and body returns the same device with `credential: null`.
+   */
   @Route(enrolDeviceRoute)
   @RequirePermission('attendance_device:manage', projectResource)
   async enrol(

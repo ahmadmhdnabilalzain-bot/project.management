@@ -13,6 +13,7 @@ import {
   IngestRateLimitedError,
 } from './attendance-device.errors.js';
 import type { DeviceCaller } from './attendance-device.model.js';
+import { formatDeviceKeyId } from './device-credential.js';
 import { AttendanceDeviceService } from './attendance-device.service.js';
 import {
   AttendanceIngestService,
@@ -20,7 +21,7 @@ import {
   type IngestRoute,
   addressBucket,
 } from './attendance-ingest.service.js';
-import { DEVICE_HEADERS, bodyDigest, computeSignature, signingString } from './ingest-signature.js';
+import { DEVICE_HEADERS, computeSignature, signingString } from './ingest-signature.js';
 import { FixedWindowRateLimiter } from './replay-guards.js';
 
 const TENANT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -59,7 +60,6 @@ const batch = (events: unknown[], overrides: Record<string, unknown> = {}) => ({
 
 interface Signed {
   readonly headers: Record<string, string>;
-  readonly body: unknown;
   readonly rawBody: Buffer;
 }
 
@@ -70,6 +70,7 @@ interface Rig {
   readonly audit: ReturnType<typeof vi.fn>;
   readonly clock: FakeClock;
   readonly deviceId: string;
+  readonly keyId: string;
   readonly secret: Buffer;
   readonly sign: (body: unknown, overrides?: Record<string, string>) => Signed;
   readonly send: (
@@ -131,30 +132,22 @@ async function rig(options: RigOptions = {}): Promise<Rig> {
     { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
   );
   const deviceId = enrolled.device.id;
+  const keyId = enrolled.credential?.keyId ?? '';
   const secret = Buffer.from(enrolled.credential?.secret ?? '', 'base64url');
   const sign = (body: unknown, overrides: Record<string, string> = {}): Signed => {
     const rawBody = Buffer.from(JSON.stringify(body), 'utf8');
-    const digest = bodyDigest(rawBody);
     const nonce = freshNonce();
-    const created = Math.floor(clock.ms / 1_000);
+    const timestamp = Math.floor(clock.ms / 1_000);
     const signature = computeSignature(
       secret,
-      signingString({
-        deviceId,
-        batchId: (body as { batchId: string }).batchId,
-        created,
-        nonce,
-        digest,
-      }),
+      signingString({ keyId, timestamp, nonce, body }),
     ).toString('base64url');
     return {
-      body,
       rawBody,
       headers: {
-        [DEVICE_HEADERS.deviceId]: deviceId,
-        [DEVICE_HEADERS.created]: String(created),
+        [DEVICE_HEADERS.keyId]: keyId,
+        [DEVICE_HEADERS.timestamp]: String(timestamp),
         [DEVICE_HEADERS.nonce]: nonce,
-        [DEVICE_HEADERS.contentDigest]: `sha-256=:${digest}:`,
         [DEVICE_HEADERS.signature]: signature,
         ...overrides,
       },
@@ -164,11 +157,10 @@ async function rig(options: RigOptions = {}): Promise<Rig> {
     ingest.ingest({
       route,
       headers: signed.headers,
-      body: signed.body,
       rawBody: signed.rawBody,
       sourceAddress: address,
     });
-  return { ingest, registry, repository, audit, clock, deviceId, secret, sign, send };
+  return { ingest, registry, repository, audit, clock, deviceId, keyId, secret, sign, send };
 }
 
 const reject = (promise: Promise<unknown>): Promise<unknown> =>
@@ -287,26 +279,25 @@ describe('no time-based rejection (clock skew is a flag, never an authentication
   });
 
   it.each([
-    ['a batch signed a year ago', 'x-device-created', '1765000000'],
-    ['a batch signed in the far future', 'x-device-created', '4102444800'],
-  ])('accepts %s', async (_label, header, value) => {
-    const signed = r.sign(batch([event(1)]), { [header]: value });
-    // A real device signs with its own `created`: rebuild the MAC for the overridden value.
-    const rebuilt = {
-      ...signed.headers,
-      [DEVICE_HEADERS.signature]: computeSignature(
-        r.secret,
-        signingString({
-          deviceId: r.deviceId,
-          batchId: BATCH,
-          created: Number(value),
-          nonce: signed.headers[DEVICE_HEADERS.nonce] ?? '',
-          digest: bodyDigest(signed.rawBody),
-        }),
-      ).toString('base64url'),
-    };
+    ['a batch signed years ago', 1_500_000_000],
+    ['a batch signed in the far future', 4_102_444_800],
+  ])('accepts %s', async (_label, timestamp) => {
+    const body = batch([event(1)]);
+    const nonce = 'nonce-0123456789abcdef';
+    const signature = computeSignature(
+      r.secret,
+      signingString({ keyId: r.keyId, timestamp, nonce, body }),
+    ).toString('base64url');
 
-    const response = await r.send({ ...signed, headers: rebuilt });
+    const response = await r.send({
+      rawBody: Buffer.from(JSON.stringify(body)),
+      headers: {
+        [DEVICE_HEADERS.keyId]: r.keyId,
+        [DEVICE_HEADERS.timestamp]: String(timestamp),
+        [DEVICE_HEADERS.nonce]: nonce,
+        [DEVICE_HEADERS.signature]: signature,
+      },
+    });
 
     expect(response.results[0]?.status).toBe('accepted');
   });
@@ -367,40 +358,40 @@ describe('authentication', () => {
     });
   });
 
-  it('refuses a tampered body with an unchanged header (the digest no longer matches)', async () => {
+  it('refuses a body changed after signing, with the headers unchanged', async () => {
     const signed = r.sign(body);
-    const tampered = batch([event(1, { workerRef: 'W-9999' })]);
+    const tampered = batch([event(1, { workerRef: 'W-9999' })], { batchId: BATCH });
 
     const error = await reject(
-      r.send({ ...signed, body: tampered, rawBody: Buffer.from(JSON.stringify(tampered)) }),
+      r.send({ ...signed, rawBody: Buffer.from(JSON.stringify(tampered)) }),
     );
 
     expect(error).toBeInstanceOf(DeviceAuthenticationError);
-    expect((error as DeviceAuthenticationError).internalReason).toBe('digest');
-    expect(r.repository.ingest.size).toBe(0);
-  });
-
-  it('refuses a tampered body whose digest was recomputed but whose signature was not', async () => {
-    const signed = r.sign(body);
-    const tampered = batch([event(1, { workerRef: 'W-9999' })]);
-    const rawBody = Buffer.from(JSON.stringify(tampered));
-    const headers = {
-      ...signed.headers,
-      [DEVICE_HEADERS.contentDigest]: `sha-256=:${bodyDigest(rawBody)}:`,
-    };
-
-    const error = await reject(r.send({ headers, body: tampered, rawBody }));
-
     expect((error as DeviceAuthenticationError).internalReason).toBe(
       INGEST_REJECTION_REASONS.badSignature,
     );
     expect(r.repository.ingest.size).toBe(0);
   });
 
-  it('refuses a signature that covers another batch id, device id, created or nonce', async () => {
+  it('accepts the same message however it is formatted (the MAC covers the RFC 8785 form)', async () => {
+    const signed = r.sign(body);
+    const reformatted = JSON.stringify(body, null, 4);
+    const reordered = JSON.stringify({
+      events: body.events,
+      sentAtDeviceTime: body.sentAtDeviceTime,
+      batchId: body.batchId,
+    });
+
+    for (const text of [reformatted, reordered]) {
+      const response = await r.send({ ...signed, rawBody: Buffer.from(text) });
+      expect(response.results[0]?.status).toMatch(/accepted|duplicate/);
+    }
+  });
+
+  it('refuses a signature over another timestamp or nonce', async () => {
     const signed = r.sign(body);
     const variants: Record<string, string>[] = [
-      { [DEVICE_HEADERS.created]: String(Number(signed.headers[DEVICE_HEADERS.created]) + 1) },
+      { [DEVICE_HEADERS.timestamp]: String(Number(signed.headers[DEVICE_HEADERS.timestamp]) + 1) },
       { [DEVICE_HEADERS.nonce]: 'nonce-aaaaaaaaaaaaaaaa' },
     ];
 
@@ -408,12 +399,6 @@ describe('authentication', () => {
       const error = await reject(r.send({ ...signed, headers: { ...signed.headers, ...change } }));
       expect(error).toBeInstanceOf(DeviceAuthenticationError);
     }
-    const other = batch([event(1)], { batchId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc' });
-    const swapped = r.sign(other);
-    // The same bytes and digest but the MAC of batch B presented with batch A's body.
-    expect(await reject(r.send({ ...swapped, headers: signed.headers }))).toBeInstanceOf(
-      DeviceAuthenticationError,
-    );
   });
 
   it('refuses a signature made with another device secret', async () => {
@@ -421,26 +406,36 @@ describe('authentication', () => {
     const stranger = other.sign(body);
 
     const error = await reject(
-      r.send({
-        ...stranger,
-        headers: { ...stranger.headers, [DEVICE_HEADERS.deviceId]: r.deviceId },
-      }),
+      r.send({ ...stranger, headers: { ...stranger.headers, [DEVICE_HEADERS.keyId]: r.keyId } }),
     );
 
     expect(error).toBeInstanceOf(DeviceAuthenticationError);
   });
 
-  it('answers the same 401 for missing headers, an unknown device and a body without a batch id', async () => {
+  it('gives no oracle: missing headers, an unknown tenant, an unknown device and a bad signature all answer alike', async () => {
     const signed = r.sign(body);
-    const unknown = {
-      ...signed.headers,
-      [DEVICE_HEADERS.deviceId]: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
-    };
-    const noBatch = r.sign({ events: [] });
-    const cases = [
+    const unknownTenant = formatDeviceKeyId(
+      '99999999-9999-4999-8999-999999999999',
+      PROJECT,
+      r.deviceId,
+    );
+    const unknownProject = formatDeviceKeyId(
+      TENANT,
+      'a2a2a2a2-a2a2-4a2a-8a2a-a2a2a2a2a2a2',
+      r.deviceId,
+    );
+    const unknownDevice = formatDeviceKeyId(
+      TENANT,
+      PROJECT,
+      'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+    );
+    const cases: Signed[] = [
       { ...signed, headers: {} },
-      { ...signed, headers: unknown },
-      { ...noBatch, headers: noBatch.headers },
+      { ...signed, headers: { ...signed.headers, [DEVICE_HEADERS.keyId]: unknownTenant } },
+      { ...signed, headers: { ...signed.headers, [DEVICE_HEADERS.keyId]: unknownDevice } },
+      { ...signed, headers: { ...signed.headers, [DEVICE_HEADERS.keyId]: unknownProject } },
+      { ...signed, headers: { ...signed.headers, [DEVICE_HEADERS.keyId]: 'pmd1.not-a-uuid.x' } },
+      { ...signed, headers: { ...signed.headers, [DEVICE_HEADERS.signature]: 'A'.repeat(43) } },
     ];
 
     for (const request of cases) {
@@ -449,17 +444,16 @@ describe('authentication', () => {
       expect((error as DeviceAuthenticationError).message).toBe(
         'The device could not be authenticated.',
       );
+      expect((error as DeviceAuthenticationError).status).toBe(401);
     }
-    // Nothing to attribute an audit event to, so nothing is audited.
-    expect(r.audit).not.toHaveBeenCalled();
   });
 
   it('refuses a device whose credential class cannot ingest yet', async () => {
     const webOnly = await rig({ credentialClass: 'managed_web', approve: false });
 
-    // It has no secret at all, so it cannot even sign: any signature fails the same way.
-    const signed = webOnly.sign(body);
-    expect(await reject(webOnly.send(signed))).toBeInstanceOf(DeviceAuthenticationError);
+    expect(await reject(webOnly.send(webOnly.sign(body)))).toBeInstanceOf(
+      DeviceAuthenticationError,
+    );
   });
 
   it('caps the rejected-ingest audit events per device', async () => {
@@ -474,6 +468,68 @@ describe('authentication', () => {
     }
 
     expect(r.audit).toHaveBeenCalledTimes(10);
+  });
+});
+
+describe('one strict parse of the raw bytes', () => {
+  let r: Rig;
+  beforeEach(async () => {
+    r = await rig();
+  });
+  const text = (events: string) =>
+    `{"batchId":"${BATCH}","sentAtDeviceTime":"2026-12-07T05:00:00Z","events":[${events}]}`;
+  const ev = (extra = '') =>
+    `{"deviceSeq":1,"workerRef":"W-1","deviceTime":"2026-12-07T05:00:00Z","direction":"in","verificationMethod":"card"${extra}}`;
+
+  /** A device that signed the bytes it sent: the MAC is valid for the (naively parsed) message. */
+  const signedBytes = (raw: string): Signed => {
+    const nonce = 'nonce-0123456789abcdef';
+    const timestamp = Math.floor(r.clock.ms / 1_000);
+    const signature = computeSignature(
+      r.secret,
+      signingString({ keyId: r.keyId, timestamp, nonce, body: JSON.parse(raw) }),
+    ).toString('base64url');
+    return {
+      rawBody: Buffer.from(raw, 'utf8'),
+      headers: {
+        [DEVICE_HEADERS.keyId]: r.keyId,
+        [DEVICE_HEADERS.timestamp]: String(timestamp),
+        [DEVICE_HEADERS.nonce]: nonce,
+        [DEVICE_HEADERS.signature]: signature,
+      },
+    };
+  };
+
+  it.each([
+    ['a duplicate direction inside an event', text(ev(',"direction":"out"'))],
+    [
+      'a duplicate member at the top level',
+      text(ev()).replace('"events"', '"batchId":"cccccccc-cccc-4ccc-8ccc-cccccccccccc","events"'),
+    ],
+    [
+      'a deviceSeq beyond 2^53 (it would silently round)',
+      text(ev()).replace('"deviceSeq":1', '"deviceSeq":9007199254740993'),
+    ],
+    ['a lone surrogate in a worker reference', text(ev()).replace('"W-1"', '"W-\\ud83d"')],
+  ])('answers the generic 401 for %s, and applies nothing', async (_label, raw) => {
+    const error = await reject(r.send(signedBytes(raw)));
+
+    expect(error).toBeInstanceOf(DeviceAuthenticationError);
+    expect((error as DeviceAuthenticationError).internalReason).toBe('body');
+    expect(r.repository.ingest.size).toBe(0);
+  });
+
+  it('answers the generic 401 for invalid UTF-8 and for a body that is not JSON', async () => {
+    const signed = r.sign(batch([event(1)]));
+
+    for (const rawBody of [
+      Buffer.from([0x7b, 0x22, 0xff, 0x22, 0x3a, 0x31, 0x7d]),
+      Buffer.from('nope'),
+    ]) {
+      expect(await reject(r.send({ ...signed, rawBody }))).toBeInstanceOf(
+        DeviceAuthenticationError,
+      );
+    }
   });
 });
 
@@ -572,7 +628,11 @@ describe('rate limits', () => {
     const signed = r.sign(body);
     const noise = {
       ...signed.headers,
-      [DEVICE_HEADERS.deviceId]: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+      [DEVICE_HEADERS.keyId]: formatDeviceKeyId(
+        TENANT,
+        PROJECT,
+        'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+      ),
     };
 
     const outcomes: unknown[] = [];

@@ -1,4 +1,5 @@
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
+import { canonicalizeJson } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   bodyDigest,
@@ -6,7 +7,7 @@ import {
   parseSignatureHeaders,
   signaturesMatch,
   signingString,
-  withinWindow,
+  payloadHash,
 } from './ingest-signature.js';
 
 const TENANT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -138,17 +139,37 @@ describe('parseSignatureHeaders', () => {
   });
 });
 
-describe('withinWindow', () => {
-  const now = Date.UTC(2026, 11, 7, 5, 0, 0);
-  const nowSeconds = now / 1_000;
+describe('no time-based rejection', () => {
+  it('parses any timestamp: an old or future one is not an authentication matter', () => {
+    expect(parseSignatureHeaders({ ...good(SIG43), 'x-device-timestamp': '1' })).not.toBeNull();
+    expect(
+      parseSignatureHeaders({ ...good(SIG43), 'x-device-timestamp': '4102444800' }),
+    ).not.toBeNull();
+  });
+});
 
-  it.each([
-    [0, true],
-    [300, true],
-    [-300, true],
-    [301, false],
-    [-301, false],
-  ])('offset %i seconds with a 300 second window is %s', (offset, expected) => {
-    expect(withinWindow(nowSeconds + offset, now, 300)).toBe(expected);
+describe('payloadHash', () => {
+  it('is keyed by the device secret and sensitive to the content', () => {
+    const one = payloadHash(SECRET, '{"seq":1}');
+
+    expect(one).toHaveLength(32);
+    expect(payloadHash(SECRET, '{"seq":1}').equals(one)).toBe(true);
+    expect(payloadHash(SECRET, '{"seq":2}').equals(one)).toBe(false);
+    expect(payloadHash(Buffer.alloc(32, 8), '{"seq":1}').equals(one)).toBe(false);
+  });
+});
+
+describe('canonicalisation vector (the device SDK reuses this)', () => {
+  // Written out by hand from RFC 8785: members sorted by name, no whitespace, shortest numbers.
+  const input = '{ "z": [1, 2.50, 1e2], "a": "x\u00e9", "m": { "b": true, "a": null } }';
+  const canonical = '{"a":"xé","m":{"a":null,"b":true},"z":[1,2.5,100]}';
+  const sha256Hex = '5b3a7414b8784cffd4d5ea45e2b66292eb30fd721838318a8d7e2b26a8585963';
+
+  it('canonicalises to the documented form and hashes to the documented digest', () => {
+    expect(canonicalizeJson(JSON.parse(input))).toBe(canonical);
+    expect(bodyDigest(JSON.parse(input))).toBe(
+      createHash('sha256').update(canonical, 'utf8').digest('hex'),
+    );
+    expect(bodyDigest(JSON.parse(input))).toBe(sha256Hex);
   });
 });

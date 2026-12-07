@@ -61,8 +61,15 @@
     {
       "idx": 8,
       "version": "7",
-      "when": 1796680327845,
-      "tag": "0008_attendance_devices",
+      "when": 1796677286519,
+      "tag": "0008_scope_platform",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796681266896,
+      "tag": "0009_attendance_devices",
       "breakpoints": true
     }
   ]
