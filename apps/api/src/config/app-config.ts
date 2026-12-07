@@ -160,7 +160,16 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
   if (env.NODE_ENV !== 'production') {
     return;
   }
-  if (effectiveProfile(env) === 'local') {
+  if (env.DEPLOYMENT_PROFILE === undefined) {
+    // The image bakes in NODE_ENV=production, so an unset profile must stop startup instead of
+    // quietly picking a default. Only `demo` and `production` are valid here ("local" is refused).
+    const allowed = DEPLOYMENT_PROFILES.filter((profile) => profile !== 'local').join(', ');
+    context.addIssue({
+      code: 'custom',
+      path: ['DEPLOYMENT_PROFILE'],
+      message: `must be set explicitly when NODE_ENV=production (one of: ${allowed}); there is no default in production`,
+    });
+  } else if (env.DEPLOYMENT_PROFILE === 'local') {
     context.addIssue({
       code: 'custom',
       path: ['DEPLOYMENT_PROFILE'],
