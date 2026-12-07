@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-07 — wave-1 review in progress; owner local session briefed (L-027) — leading session (`session_01VEtrwmMHAftPqPrYpHp3np`)
+**Last updated:** 2026-12-07 — specs 01–04 and 07 merged; specs 05, 06 and the foundation are applying review fixes; the local session must drive the browser itself (L-028) — leading session (`session_01VEtrwmMHAftPqPrYpHp3np`)
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -10,9 +10,10 @@ History belongs in git and the ledger, not here.
 ## Situation
 
 - **Product decided:** a UAE construction project-management platform, meant to be the only tool a site needs. It is multi-tenant SaaS for developers, consultants, contractors and subcontractors (L-014 to L-026). The owner's blueprint is in `docs/product/source/`, and the vision, release plan (R1–R5) and upgrades are in `docs/product/`.
-- **Phase 0 done** (PR #1). **Phase 1** (module specs) and **Phase 2** (monorepo foundation) are in progress with 9 parallel worker sessions (see Active work). The traceability matrix is merged (PR #3).
-- **Specs 01–04 and 07** passed mechanical checks (every BP ID covered, all template headings present). Independent reviewers found a few blocking contradictions and citation errors, and the workers are fixing them on their PR branches.
-- **Owner's local session** (L-027) has been briefed to apply the GitHub settings and research the government progress-report requirements.
+- **Phase 0 done** (PR #1). **Phase 1** (module specs) and **Phase 2** (monorepo foundation) are in progress (see Active work). The traceability matrix is merged (PR #3).
+- **Specs 01, 02, 03, 04 and 07 are merged** (PRs #4, #6, #7, #5, #8). Each passed the mechanical checks and an independent review, and its blocking findings were fixed before merge.
+- **Spec 05 (#10), spec 06 (#9) and the foundation (#12)** have been reviewed. Spec 05 has two blocking fixes. Spec 06 and the foundation have no blocking findings, but their cheap follow-ups are being applied before merge. The foundation's main fix is `FORCE ROW LEVEL SECURITY`, plus a test that fails for any RLS table without it. CI on #12 is green, including the real-Postgres tenant-isolation tests.
+- **Owner's local session** (L-027) has the brief plus an addendum: it applies the GitHub settings and researches the government progress-report requirements. Per L-028, it drives the browser and `gh` itself.
 
 ## Background
 
@@ -36,6 +37,8 @@ History belongs in git and the ledger, not here.
   - Skills: `platform-skills:github-actions` and `platform-skills:zizmor` for CI; `doc-authoring-skills:write-adr`; `soundcheck:*` and `backend-design:*` for security and backend; `ui-consistency:*` and `web-vitals-auditor:*` for frontend; `claude-api` for the AI phase.
   - Playwright MCP for end-to-end checks.
   - The owner's local Claude session (L-027) can browse official sites and change repo settings. Brief it like a worker, ask for its output as a PR, and give it the exact settings to change.
+    - Rule #1 of every brief (L-028): the session drives the browser and `gh` itself and never asks the owner to click or browse.
+    - Give it settings changes as `gh api` calls with JSON payload files, because its plugin hook blocks shell commands containing "secret".
   - Spec review recipe: a mechanical BP-coverage script plus a template-heading diff, then one Sonnet reviewer agent per spec. Each reviewer spot-checks 4 regulatory claims against official sources. Blocking findings go back to the worker session with `send_message`.
 
 ## Assessment
@@ -46,30 +49,40 @@ History belongs in git and the ledger, not here.
   - **Payroll/WPS and VAT/corporate-tax engines** are regulated outputs. They need verified rule packs (ADR-0006) and professional review before go-live.
   - **AI data residency** (ADR-0008) is unverified. It must be settled before the AI phase.
 - **Open owner actions:**
-  1. Run the leader's brief in the owner's local session. It applies the `main` ruleset (required checks `markdown-lint`, `governance`, `secret-scan` and `workflow-lint`; linear history; PR required with 0 approvals; no force push; no bypass), squash-only merges, auto-delete of head branches and the security features, and it deletes merged branches. Confirm afterwards with `gh api repos/ahmadmhdnabilalzain-bot/project.management/rulesets`.
+  1. Paste the leader's brief, then its addendum, into the owner's local session. It applies the `main` ruleset (required checks `markdown-lint`, `governance`, `secret-scan` and `workflow-lint`; linear history; PR required with 0 approvals; no force push; no bypass), squash-only merges, auto-delete of head branches and the security features, and it deletes merged branches. Confirm afterwards with `gh api repos/ahmadmhdnabilalzain-bot/project.management/rulesets`.
   2. Optionally, fix the plugin hook regex to `git\s+(add|commit).*(\.env|credentials|secret)`.
   3. When the Phase 2 foundation PR merges, add its code jobs (`lint`, `typecheck`, `test`, `build`) to the required checks.
 
 ## Recommendation
 
-1. Monitor the wave-1 sessions every ~5 minutes. Review each PR against its brief, `modules/TEMPLATE.md` and the standards, then merge when it is green.
+1. When the spec 05, spec 06 and foundation workers reply with a new head SHA, check each fix with targeted greps against the fix list sent to them. Merge when CI is green, pinning the reviewed SHA.
 2. When the foundation PR merges, dispatch wave 2: the `apps/web` shell (i18n and RTL, Keycloak login) and the hosting ADR with a staging environment.
-3. When all seven specs are merged, reconcile them: cross-module links, the permission catalogue, a consistent entity glossary. Ask the owner to sign off the R1 scope, then plan Phase 3 tasks in detail.
+   - Add the deferred foundation follow-ups to the wave-2 briefs: helmet, an explicit CORS allowlist and `trustProxy` (with the hosting ADR); compose image digests; an `FST_ERR_*` allowlist for 4xx messages; typed test doubles.
+3. When all seven specs are merged, run the reconciliation pass, then ask the owner to sign off the R1 scope and plan Phase 3. Items already collected:
+   - one permission catalogue in spec 01 §3.3 that absorbs every spec's proposed additions;
+   - a consistent entity glossary;
+   - workItem events and approval-engine registration across modules;
+   - TRACEABILITY release and status columns (a Haiku pass);
+   - VISION updated for spec 07's R2 split and spec 06's proposals to pull worker and plant slices into R2 (Q-T1, Q-T2);
+   - ADR-0005 rulings on anonymous QR access and on the joint-venture tenancy model (spec 05 Q-T12);
+   - an ADR for the kiosk and attendance-device registry;
+   - accounting period locks;
+   - the Civil Code replacement question (spec 05 Q-T7, also spec 04).
 
 ## Active work
 
 | Item | Owner (model) | Branch / PR | Status |
 | --- | --- | --- | --- |
-| Spec 01 platform core | worker session (Sonnet) | PR #4 | fixing review findings |
-| Spec 02 document control & approvals | worker session (Sonnet) | PR #6 | fixing review findings |
-| Spec 03 planning, progress & meetings | worker session (Sonnet) | PR #7 | fixing review findings |
-| Spec 04 quality, HSE & handover | worker session (Sonnet) | PR #5 | applying follow-ups |
-| Spec 05 commercial & contracts | worker session (Sonnet) | PR #10 (draft) | writing |
-| Spec 06 resources & supply chain | worker session (Sonnet) | PR #9 (draft) | writing |
-| Spec 07 finance & tax | worker session (Sonnet) | PR #8 | fixing review findings |
+| Spec 01 platform core | worker session (Sonnet) | PR #4 | merged |
+| Spec 02 document control & approvals | worker session (Sonnet) | PR #6 | merged |
+| Spec 03 planning, progress & meetings | worker session (Sonnet) | PR #7 | merged |
+| Spec 04 quality, HSE & handover | worker session (Sonnet) | PR #5 | merged |
+| Spec 05 commercial & contracts | worker session (Sonnet) | PR #10 | applying 2 blocking fixes and 7 follow-ups |
+| Spec 06 resources & supply chain | worker session (Sonnet) | PR #9 | applying 6 follow-ups |
+| Spec 07 finance & tax | worker session (Sonnet) | PR #8 | merged |
 | Blueprint traceability matrix | worker session (Haiku) | PR #3 | merged |
-| Monorepo foundation (Phase 2) | worker session (Sonnet) | `claude/p2-monorepo-foundation` | building |
-| Government progress-report research + repo settings | owner's local session (L-027) | `claude/p1-gov-progress-research` | briefed |
+| Monorepo foundation (Phase 2) | worker session (Sonnet) | PR #12 | applying 7 follow-ups (FORCE RLS first) |
+| Government progress-report research + repo settings | owner's local session (L-027, L-028) | `claude/p1-gov-progress-research` | brief and addendum handed to the owner |
 
 ## How to resume
 

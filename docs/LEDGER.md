@@ -238,3 +238,11 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Interpretation:** The owner has no government progress-report template. The leader owns finding the official UAE requirements online (L-025). The owner runs a local Claude session with a real browser and admin access to the repository. The leader briefs it with a worker prompt to (a) research official government sources that cloud sessions cannot reach and deliver the findings as a PR, and (b) apply repository settings the cloud proxy refuses (branch protection, merge settings, security features, deleting merged branches).
 - **Enforced in:** `docs/HANDOVER.md` › Assessment and Background; research PR `docs/product/research/government-progress-reporting.md`
 - **Status:** active
+
+### L-028 — 2026-12-07 — The local session drives the browser itself; the owner never browses
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np` (reply to the L-027 local-session brief)
+- **Verbatim:** "i think you should instruct the local session to drive the browser and do the tasks so its easier. mention that clearly. that is the only reason we are running that local sesion. cause i dont wanna use the browser my self"
+- **Interpretation:** Every brief to the owner's local session states, as its first rule, that the session itself operates the browser (through its browser-automation tool) and the terminal (`gh`) end to end. It never asks the owner to open a page, click, copy or paste. The only allowed owner touchpoint is a GitHub password or 2FA re-confirmation. A CAPTCHA, login wall or UAE PASS prompt is skipped and reported, never handed to the owner.
+- **Enforced in:** `docs/HANDOVER.md` › Background (tooling); the local-session brief and its addendum
+- **Status:** active
