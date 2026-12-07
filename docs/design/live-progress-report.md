@@ -609,6 +609,21 @@ The oversight view (U-41, L-041) is one endpoint and one dashboard template for 
 
 The endpoint reads from this module's tables only. It has no dependency on spec 05 or spec 07 in R1, and a dependency-direction test (`dependency-cruiser`, standards §2) forbids it from being added.
 
+### 7.1 The page, the widgets and the acceptance criteria
+
+The unit the client sees is the **oversight band**, the first section of the `developer` and `pmc` default dashboard templates (`docs/design/dashboards-and-reports.md` section 2.6). This section's endpoint is the progress half of it. The dashboards module owns the page and its criteria (AC-U41-1 to AC-U41-6, dashboards section 12.2). They adopt the U-41 lines of `docs/product/gap-analysis-L041.md` §5.5.
+
+| Block above | Widget | What this module supplies |
+| --- | --- | --- |
+| Progress | W03 | `certifiedBp`, planned and claimed basis points, SV, band |
+| Time to handover | W36 | The §4.4 countdown (calendar and working days), the forecast date, and "date not set" when the milestone has no date |
+| Timeline adherence | W36 | The band and the adherence ratio |
+| Open issues | W41 and W35 | Open alerts by severity and overdue actions. W41 and W35 add the counts of RFIs, NCRs, snags and the blocker list from their own ports |
+| Top delays | W33 and W37 | The five most impactful open `delay_event` rows with the responsible party, and the alerts. A subcontractor delay is included (L-039) |
+| Reporting health | W37 | Last DSR date, DSR compliance, last certified period |
+
+**No rate, price or amount reaches the page (AC-U41-2).** Every field of this endpoint is progress, time or a count. The response schema has no money field, and the field annotation lint of the dashboards design (S0) fails a field that is not annotated as non-money. The test seeds a contractor rate and a subcontract amount in the same project and scans the response, the rendered page and the exports for them.
+
 ## 8. Data model
 
 All tables are tenant-owned. Every table carries `tenant_id`, declares `ENABLE` and `FORCE ROW LEVEL SECURITY`, uses composite foreign keys `(tenant_id, x_id)`, and declares one table class in the registry that the fitness test reads (ADR-0005 amendments, PRs #42 and #62). Progress data is **site status**, so every table is class **WSH** (workspace-shared in a project): the policy is `tenant_id` and `project_id` equal their session variables. Which party sees which row is the policy service's job (A2 on `responsible_org_id`, A4 on location), as for other WSH tables. **There is no PRV, GRT or CON table in this module and no column references a contract value.** Money does not occur in any table here.

@@ -1,0 +1,321 @@
+# PROVISIONAL: the baseline programme model belongs to the live progress report design
+# (docs/design/live-progress-report.md section 3.1 and DD-5, CSV import), so field names may change.
+# U-52: the baseline is loaded as a programme of activities with planned dates, and the activities that are
+# behind show late-activity flags (section 4.2). Dates are whole days relative to the clone day (day 0).
+# The planner (u-omar) loaded the CSV and the lead consultant gave its no-objection (approval mode "approve",
+# section 3.2). Exactly three activities are late today, so the alert list is short and readable.
+# The checker recomputes every flag from the planned dates and the progress, and compares it with `alerts`.
+# Weights inside one work package sum to 100 and their weighted progress equals the package's actual_pct.
+provisional_programme:
+  baseline:
+    id: 'bln-001'
+    name: 'Baseline programme, revision 0'
+    document: 'doc-prog-baseline'
+    import_format: 'csv'
+    loaded_by: 'u-omar'
+    loaded_day: -480
+    locked_day: -476
+    approval_mode: 'approve'
+    preparer_company: 'gc-ironbark'
+    approver_company: 'lead-alder-finch'
+    approved_day: -477
+    data_day: 0
+  activities:
+    - id: 'bla-001'
+      wbs_code: 'SUB.10'
+      work_package: 'wp-substructure'
+      name: 'Bored piling'
+      weight_pct: 40
+      planned_start_day: -380
+      planned_finish_day: -294
+      actual_start_day: -378
+      actual_finish_day: -296
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: 'ms-excavation'
+    - id: 'bla-002'
+      wbs_code: 'SUB.20'
+      work_package: 'wp-substructure'
+      name: 'Basement raft and walls'
+      weight_pct: 60
+      planned_start_day: -330
+      planned_finish_day: -250
+      actual_start_day: -326
+      actual_finish_day: -246
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: null
+    - id: 'bla-003'
+      wbs_code: 'SUP.10'
+      work_package: 'wp-superstructure'
+      name: 'Podium slab'
+      weight_pct: 30
+      planned_start_day: -300
+      planned_finish_day: -188
+      actual_start_day: -296
+      actual_finish_day: -185
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: 'ms-podium'
+    - id: 'bla-004'
+      wbs_code: 'SUP.20'
+      work_package: 'wp-superstructure'
+      name: 'Tower frame, L1 to L10'
+      weight_pct: 50
+      planned_start_day: -200
+      planned_finish_day: -38
+      actual_start_day: -196
+      actual_finish_day: -36
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: 'ms-topping-out'
+    - id: 'bla-005'
+      wbs_code: 'SUP.30'
+      work_package: 'wp-superstructure'
+      name: 'Cores, parapet and roof plant slab'
+      weight_pct: 20
+      planned_start_day: -90
+      planned_finish_day: 0
+      actual_start_day: -88
+      actual_finish_day: null
+      progress_pct: 60
+      responsible_company: 'gc-ironbark'
+      milestone: null
+    - id: 'bla-006'
+      wbs_code: 'FAC.10'
+      work_package: 'wp-facade'
+      name: 'Facade brackets and embeds'
+      weight_pct: 10
+      planned_start_day: -150
+      planned_finish_day: -60
+      actual_start_day: -148
+      actual_finish_day: -58
+      progress_pct: 100
+      responsible_company: 'dom-glasswing-facade'
+      milestone: null
+    - id: 'bla-007'
+      wbs_code: 'FAC.20'
+      work_package: 'wp-facade'
+      name: 'Facade unit installation, L1 to L5'
+      weight_pct: 30
+      planned_start_day: -110
+      planned_finish_day: -40
+      actual_start_day: -108
+      actual_finish_day: -36
+      progress_pct: 100
+      responsible_company: 'dom-glasswing-facade'
+      milestone: null
+    - id: 'bla-008'
+      wbs_code: 'FAC.30'
+      work_package: 'wp-facade'
+      name: 'Facade unit installation, L6 to L10'
+      weight_pct: 40
+      planned_start_day: -35
+      planned_finish_day: -5
+      actual_start_day: -20
+      actual_finish_day: null
+      progress_pct: 12.5
+      responsible_company: 'dom-glasswing-facade'
+      milestone: null
+    - id: 'bla-009'
+      wbs_code: 'FAC.40'
+      work_package: 'wp-facade'
+      name: 'Glazing and sealing, closing the enclosure'
+      weight_pct: 20
+      planned_start_day: -1
+      planned_finish_day: 12
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'dom-glasswing-facade'
+      milestone: 'ms-enclosure'
+    - id: 'bla-010'
+      wbs_code: 'BLK.10'
+      work_package: 'wp-blockwork'
+      name: 'Blockwork, L1 to L6'
+      weight_pct: 50
+      planned_start_day: -250
+      planned_finish_day: -100
+      actual_start_day: -246
+      actual_finish_day: -96
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: null
+    - id: 'bla-011'
+      wbs_code: 'BLK.20'
+      work_package: 'wp-blockwork'
+      name: 'Blockwork, L7 to L10'
+      weight_pct: 40
+      planned_start_day: -120
+      planned_finish_day: 40
+      actual_start_day: -116
+      actual_finish_day: null
+      progress_pct: 25
+      responsible_company: 'gc-ironbark'
+      milestone: null
+    - id: 'bla-012'
+      wbs_code: 'BLK.30'
+      work_package: 'wp-blockwork'
+      name: 'Plaster, L1 to L4'
+      weight_pct: 10
+      planned_start_day: 5
+      planned_finish_day: 90
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+    - id: 'bla-013'
+      wbs_code: 'MEP.10'
+      work_package: 'wp-mep-first-fix'
+      name: 'MEP risers and main routes'
+      weight_pct: 20
+      planned_start_day: -220
+      planned_finish_day: -90
+      actual_start_day: -216
+      actual_finish_day: -86
+      progress_pct: 100
+      responsible_company: 'mep-palmcool'
+      milestone: null
+    - id: 'bla-014'
+      wbs_code: 'MEP.20'
+      work_package: 'wp-mep-first-fix'
+      name: 'MEP first fix, L1 to L6'
+      weight_pct: 30
+      planned_start_day: -150
+      planned_finish_day: -20
+      actual_start_day: -146
+      actual_finish_day: -18
+      progress_pct: 100
+      responsible_company: 'mep-palmcool'
+      milestone: null
+    - id: 'bla-015'
+      wbs_code: 'MEP.30'
+      work_package: 'wp-mep-first-fix'
+      name: 'MEP first fix, L7 to L10'
+      weight_pct: 50
+      planned_start_day: -20
+      planned_finish_day: 41
+      actual_start_day: -14
+      actual_finish_day: null
+      progress_pct: 4
+      responsible_company: 'mep-palmcool'
+      milestone: 'ms-mep-first-fix'
+    - id: 'bla-016'
+      wbs_code: 'CLG.10'
+      work_package: 'wp-ceilings'
+      name: 'Ceiling framing, L1 to L4'
+      weight_pct: 50
+      planned_start_day: -60
+      planned_finish_day: 30
+      actual_start_day: -55
+      actual_finish_day: null
+      progress_pct: 24
+      responsible_company: 'dom-meadowlark-ceilings'
+      milestone: null
+    - id: 'bla-017'
+      wbs_code: 'CLG.20'
+      work_package: 'wp-ceilings'
+      name: 'Ceiling grid, L5 and L6'
+      weight_pct: 25
+      planned_start_day: 30
+      planned_finish_day: 70
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'dom-meadowlark-ceilings'
+      milestone: null
+    - id: 'bla-018'
+      wbs_code: 'CLG.30'
+      work_package: 'wp-ceilings'
+      name: 'Ceiling grid, L7 to L9'
+      weight_pct: 25
+      planned_start_day: -10
+      planned_finish_day: 25
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'dom-meadowlark-ceilings'
+      milestone: null
+    - id: 'bla-019'
+      wbs_code: 'ELV.10'
+      work_package: 'wp-security-elv'
+      name: 'CCTV first fix, L7 to L9'
+      weight_pct: 60
+      planned_start_day: -4
+      planned_finish_day: 30
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'nsc-sentinel-vision'
+      milestone: null
+    - id: 'bla-020'
+      wbs_code: 'ELV.20'
+      work_package: 'wp-security-elv'
+      name: 'CCTV head-end and commissioning'
+      weight_pct: 40
+      planned_start_day: 120
+      planned_finish_day: 200
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'nsc-sentinel-vision'
+      milestone: null
+    - id: 'bla-021'
+      wbs_code: 'FIN.10'
+      work_package: 'wp-finishes'
+      name: 'Floor and wall tiling'
+      weight_pct: 50
+      planned_start_day: 60
+      planned_finish_day: 200
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+    - id: 'bla-022'
+      wbs_code: 'FIN.20'
+      work_package: 'wp-finishes'
+      name: 'Joinery and painting'
+      weight_pct: 50
+      planned_start_day: 100
+      planned_finish_day: 250
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+    - id: 'bla-023'
+      wbs_code: 'EXT.10'
+      work_package: 'wp-external'
+      name: 'Hardscape and landscaping'
+      weight_pct: 100
+      planned_start_day: 150
+      planned_finish_day: 270
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+  alerts:
+    - id: 'pal-001'
+      activity: 'bla-008'
+      rule: 'activity.finish_late'
+      severity: 'missed'
+      days_late: 5
+      responsible_company: 'dom-glasswing-facade'
+      raised_day: -4
+    - id: 'pal-002'
+      activity: 'bla-018'
+      rule: 'activity.start_late'
+      severity: 'at_risk'
+      days_late: 10
+      responsible_company: 'dom-meadowlark-ceilings'
+      raised_day: -8
+    - id: 'pal-003'
+      activity: 'bla-019'
+      rule: 'activity.start_late'
+      severity: 'watch'
+      days_late: 4
+      responsible_company: 'nsc-sentinel-vision'
+      raised_day: -2

@@ -1,0 +1,69 @@
+# PROVISIONAL: the chat model belongs to docs/decisions/0020-in-app-chat.md (status Proposed), so field names may change.
+# U-42: one record-linked thread on a submittal and one project channel conversation. Owner question j (who may message whom)
+# is still open, so ADR-0020 D4 would show nothing: the reach rule is off by default and fails closed. For the demo only, this
+# file sets the profile "linked", the leader proposal in docs/HANDOVER.md question j (people whose companies share a contract or
+# a supervision link, plus project group channels). `demo_only: true` marks it. The production profile stays "off" until the
+# owner answers. The link catalogue below must equal the five links of ADR-0020 D4 rule 5. A subcontractor reaches the client
+# or the consultant only if its main contractor allows it, and both flags default to false (D4 rule 6). Messages carry no money.
+provisional_chat:
+  reach_rule:
+    profile: 'linked'
+    demo_only: true
+    owner_question: 'j'
+    set_by: 'u-sami'
+    set_day: -30
+    links:
+      - 'same_org'
+      - 'contract'
+      - 'appointment'
+      - 'supervision'
+      - 'client_channel'
+    sub_may_message_client: false
+    sub_may_message_consultant: false
+  threads:
+    - id: 'thr-001'
+      kind: 'record_thread'
+      scope: 'shared'
+      record: 'submittals:sub-007'
+      title: 'CCTV cameras and recorder: comments on the ceiling levels'
+      messages:
+        - id: 'msg-001'
+          author: 'u-anouk'
+          sent_day: -12
+          body: 'Please confirm the camera mounting height against the ceiling level on ARC-RCP-210 revision D. The two comments are in the review.'
+        - id: 'msg-002'
+          author: 'u-lucia'
+          sent_day: -11
+          body: 'Understood. We hold the order until the corridor ceilings on L7 to L9 are confirmed, then we resubmit with the heights marked.'
+        - id: 'msg-003'
+          author: 'u-reema'
+          sent_day: -10
+          body: 'I will pass the void clearance and power supply details to you by the end of this week, so the second comment can close.'
+  channels:
+    - id: 'chn-001'
+      kind: 'channel'
+      name: 'Weekly progress coordination'
+      membership_rule:
+        party_types:
+          - 'main_contractor'
+          - 'supervision_consultant'
+          - 'pmc'
+          - 'developer'
+      members:
+        - 'u-faris'
+        - 'u-ibrahim'
+        - 'u-tariq'
+        - 'u-nadia'
+      messages:
+        - id: 'msg-004'
+          author: 'u-faris'
+          sent_day: -3
+          body: 'The enclosure forecast is still 20 days late. The L6 to L10 facade units are the cause. The recovery plan is in the minutes of meeting 14.'
+        - id: 'msg-005'
+          author: 'u-ibrahim'
+          sent_day: -3
+          body: 'Noted. Please send the lifting plan for the next three loads before Thursday so the inspection can be booked.'
+        - id: 'msg-006'
+          author: 'u-nadia'
+          sent_day: -2
+          body: 'Thank you. Please keep the door hardware choice on the list for Sunday. I will answer it then.'

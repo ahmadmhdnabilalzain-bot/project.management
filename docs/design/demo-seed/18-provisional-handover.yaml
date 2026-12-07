@@ -1,0 +1,558 @@
+# PROVISIONAL: the handover package model belongs to docs/design/handover-and-taking-over.md (sections 2, 3 and 12), so field names may change.
+# U-68: the closeout package rows that feed the readiness meter. The design (section 12) lists about 40 items: 30 accepted,
+# 6 in review, 2 returned, 1 waived and 1 reopened. That is 40 only if the accepted count is 29 and one item is still a draft,
+# and Example 1 needs 30 package units met (accepted or waived) so the meter reads 79.50% with 19 blockers. The seed follows
+# Example 1: 29 accepted, 1 waived, 6 in review, 2 returned, 1 reopened, 1 draft. Authority and quality units are counted
+# inputs from the authority and quality modules (they are not rows here). The checker recomputes the meter with exact integer
+# fractions. Synthetic names only, no price. A subcontractor's item reaches the consultant through its main contractor (via_company).
+provisional_handover:
+  settings:
+    sectional_handover: false
+    weights_bp:
+      authority: 3000
+      package: 4000
+      quality: 3000
+  meter_inputs:
+    authority:
+      coverage: 'verified'
+      counted: 12
+      met: 9
+      waived: 0
+    quality:
+      hold_points_total: 50
+      hold_points_released: 46
+      critical_snags_total: 10
+      critical_snags_accepted: 8
+  expected_meter:
+    readiness_bp: 7950
+    blocking_count: 19
+    waived_units: 1
+    days_to_handover: 290
+  toc:
+    id: 'toc-001'
+    scope: 'project'
+    status: 'draft'
+    contract: 'con-main'
+    issuer_company: 'sup-keystone'
+    handover_milestone: 'ms-handover'
+  items:
+    - id: 'clo-001'
+      ref: 'CLO-LH-0001'
+      category: 'as_built_drawing'
+      title: 'As-built set, architecture'
+      system_label: null
+      provider_company: 'gc-ironbark'
+      via_company: null
+      reviewer_company: 'lead-alder-finch'
+      status: 'accepted'
+      required: true
+      due_day: -70
+      last_change_day: -1
+      note: null
+    - id: 'clo-002'
+      ref: 'CLO-LH-0002'
+      category: 'as_built_drawing'
+      title: 'As-built set, structure'
+      system_label: null
+      provider_company: 'gc-ironbark'
+      via_company: null
+      reviewer_company: 'lead-alder-finch'
+      status: 'in_review'
+      required: true
+      due_day: -31
+      last_change_day: -4
+      note: null
+    - id: 'clo-003'
+      ref: 'CLO-LH-0003'
+      category: 'as_built_drawing'
+      title: 'As-built set, external works'
+      system_label: null
+      provider_company: 'gc-ironbark'
+      via_company: null
+      reviewer_company: 'lead-alder-finch'
+      status: 'accepted'
+      required: true
+      due_day: -56
+      last_change_day: -11
+      note: null
+    - id: 'clo-004'
+      ref: 'CLO-LH-0004'
+      category: 'om_manual'
+      title: 'O&M manual, building envelope'
+      system_label: 'facade'
+      provider_company: 'gc-ironbark'
+      via_company: null
+      reviewer_company: 'lead-alder-finch'
+      status: 'accepted'
+      required: true
+      due_day: -49
+      last_change_day: -16
+      note: null
+    - id: 'clo-005'
+      ref: 'CLO-LH-0005'
+      category: 'om_manual'
+      title: 'O&M manual, waterproofing'
+      system_label: 'waterproofing'
+      provider_company: 'gc-ironbark'
+      via_company: null
+      reviewer_company: 'lead-alder-finch'
+      status: 'accepted'
+      required: true
+      due_day: -42
+      last_change_day: -21
+      note: null
+    - id: 'clo-006'
+      ref: 'CLO-LH-0006'
+      category: 'warranty_guarantee'
+      title: 'Waterproofing warranty'
+      system_label: 'waterproofing'
+      provider_company: 'gc-ironbark'
+      via_company: null
+      reviewer_company: 'lead-alder-finch'
+      status: 'accepted'
+      required: true
+      due_day: -35
+      last_change_day: -26
+      note: null
+    - id: 'clo-007'
+      ref: 'CLO-LH-0007'
+      category: 'warranty_guarantee'
+      title: 'Facade system guarantee'
+      system_label: 'facade'
+      provider_company: 'gc-ironbark'
+      via_company: null
+      reviewer_company: 'lead-alder-finch'
+      status: 'in_review'
+      required: true
+      due_day: 14
+      last_change_day: -7
+      note: null
+    - id: 'clo-008'
+      ref: 'CLO-LH-0008'
+      category: 'warranty_guarantee'
+      title: 'Roofing guarantee'
+      system_label: null
+      provider_company: 'gc-ironbark'
+      via_company: null
+      reviewer_company: 'lead-alder-finch'
+      status: 'accepted'
+      required: true
+      due_day: -21
+      last_change_day: -36
+      note: null
+    - id: 'clo-009'
+      ref: 'CLO-LH-0009'
+      category: 'asset_register'
+      title: 'Asset register, architectural items'
+      system_label: null
+      provider_company: 'gc-ironbark'
+      via_company: null
+      reviewer_company: 'lead-alder-finch'
+      status: 'accepted'
+      required: true
+      due_day: -64
+      last_change_day: -41
+      note: null
+    - id: 'clo-010'
+      ref: 'CLO-LH-0010'
+      category: 'keys'
+      title: 'Keys and access cards receipt'
+      system_label: null
+      provider_company: 'gc-ironbark'
+      via_company: null
+      reviewer_company: 'lead-alder-finch'
+      status: 'accepted'
+      required: true
+      due_day: -57
+      last_change_day: -46
+      note: null
+    - id: 'clo-011'
+      ref: 'CLO-LH-0011'
+      category: 'training_record'
+      title: 'Training record, building management handover'
+      system_label: null
+      provider_company: 'gc-ironbark'
+      via_company: null
+      reviewer_company: 'lead-alder-finch'
+      status: 'accepted'
+      required: true
+      due_day: -50
+      last_change_day: -51
+      note: null
+    - id: 'clo-012'
+      ref: 'CLO-LH-0012'
+      category: 'spare_parts'
+      title: 'Spare parts receipt, ironmongery'
+      system_label: null
+      provider_company: 'gc-ironbark'
+      via_company: null
+      reviewer_company: 'lead-alder-finch'
+      status: 'in_review'
+      required: true
+      due_day: 59
+      last_change_day: -10
+      note: null
+    - id: 'clo-013'
+      ref: 'CLO-LH-0013'
+      category: 'other'
+      title: 'Defects liability programme'
+      system_label: null
+      provider_company: 'gc-ironbark'
+      via_company: null
+      reviewer_company: 'lead-alder-finch'
+      status: 'accepted'
+      required: true
+      due_day: -36
+      last_change_day: -6
+      note: null
+    - id: 'clo-014'
+      ref: 'CLO-LH-0014'
+      category: 'other'
+      title: 'Landscape maintenance guide'
+      system_label: null
+      provider_company: 'gc-ironbark'
+      via_company: null
+      reviewer_company: 'lead-alder-finch'
+      status: 'waived'
+      required: true
+      due_day: -29
+      last_change_day: -11
+      note: 'Waived by the consultant: the landscape contract carries its own maintenance guide, so this one adds nothing.'
+    - id: 'clo-015'
+      ref: 'CLO-LH-0015'
+      category: 'as_built_drawing'
+      title: 'As-built set, MEP services'
+      system_label: null
+      provider_company: 'mep-palmcool'
+      via_company: null
+      reviewer_company: 'mepc-cobalt-grove'
+      status: 'accepted'
+      required: true
+      due_day: -22
+      last_change_day: -16
+      note: null
+    - id: 'clo-016'
+      ref: 'CLO-LH-0016'
+      category: 'om_manual'
+      title: 'O&M manual, plumbing'
+      system_label: 'plumbing'
+      provider_company: 'mep-palmcool'
+      via_company: null
+      reviewer_company: 'mepc-cobalt-grove'
+      status: 'accepted'
+      required: true
+      due_day: -65
+      last_change_day: -21
+      note: null
+    - id: 'clo-017'
+      ref: 'CLO-LH-0017'
+      category: 'om_manual'
+      title: 'O&M manual, electrical'
+      system_label: 'electrical_boards'
+      provider_company: 'mep-palmcool'
+      via_company: null
+      reviewer_company: 'mepc-cobalt-grove'
+      status: 'in_review'
+      required: true
+      due_day: 104
+      last_change_day: -1
+      note: null
+    - id: 'clo-018'
+      ref: 'CLO-LH-0018'
+      category: 'om_manual'
+      title: 'O&M manual, fire protection'
+      system_label: 'fire'
+      provider_company: 'mep-palmcool'
+      via_company: null
+      reviewer_company: 'mepc-cobalt-grove'
+      status: 'accepted'
+      required: true
+      due_day: -51
+      last_change_day: -31
+      note: null
+    - id: 'clo-019'
+      ref: 'CLO-LH-0019'
+      category: 'test_commissioning_certificate'
+      title: 'Commissioning certificate, domestic water'
+      system_label: 'plumbing'
+      provider_company: 'mep-palmcool'
+      via_company: null
+      reviewer_company: 'mepc-cobalt-grove'
+      status: 'accepted'
+      required: true
+      due_day: -44
+      last_change_day: -36
+      note: null
+    - id: 'clo-020'
+      ref: 'CLO-LH-0020'
+      category: 'test_commissioning_certificate'
+      title: 'Commissioning certificate, electrical distribution'
+      system_label: 'electrical_boards'
+      provider_company: 'mep-palmcool'
+      via_company: null
+      reviewer_company: 'mepc-cobalt-grove'
+      status: 'in_review'
+      required: true
+      due_day: 131
+      last_change_day: -10
+      note: null
+    - id: 'clo-021'
+      ref: 'CLO-LH-0021'
+      category: 'test_commissioning_certificate'
+      title: 'Commissioning certificate, fire alarm'
+      system_label: 'fire'
+      provider_company: 'mep-palmcool'
+      via_company: null
+      reviewer_company: 'mepc-cobalt-grove'
+      status: 'accepted'
+      required: true
+      due_day: -30
+      last_change_day: -46
+      note: null
+    - id: 'clo-022'
+      ref: 'CLO-LH-0022'
+      category: 'warranty_guarantee'
+      title: 'Booster pump set warranty'
+      system_label: 'plumbing'
+      provider_company: 'mep-palmcool'
+      via_company: null
+      reviewer_company: 'mepc-cobalt-grove'
+      status: 'accepted'
+      required: true
+      due_day: -23
+      last_change_day: -51
+      note: null
+    - id: 'clo-023'
+      ref: 'CLO-LH-0023'
+      category: 'warranty_guarantee'
+      title: 'Switchgear warranty'
+      system_label: 'electrical_boards'
+      provider_company: 'mep-palmcool'
+      via_company: null
+      reviewer_company: 'mepc-cobalt-grove'
+      status: 'accepted'
+      required: true
+      due_day: -66
+      last_change_day: -1
+      note: null
+    - id: 'clo-024'
+      ref: 'CLO-LH-0024'
+      category: 'asset_register'
+      title: 'Asset register, MEP equipment'
+      system_label: null
+      provider_company: 'mep-palmcool'
+      via_company: null
+      reviewer_company: 'mepc-cobalt-grove'
+      status: 'in_review'
+      required: true
+      due_day: 167
+      last_change_day: -10
+      note: null
+    - id: 'clo-025'
+      ref: 'CLO-LH-0025'
+      category: 'training_record'
+      title: 'Training record, electrical systems'
+      system_label: 'electrical_boards'
+      provider_company: 'mep-palmcool'
+      via_company: null
+      reviewer_company: 'mepc-cobalt-grove'
+      status: 'accepted'
+      required: true
+      due_day: -52
+      last_change_day: -11
+      note: null
+    - id: 'clo-026'
+      ref: 'CLO-LH-0026'
+      category: 'spare_parts'
+      title: 'Spare parts receipt, MEP'
+      system_label: null
+      provider_company: 'mep-palmcool'
+      via_company: null
+      reviewer_company: 'mepc-cobalt-grove'
+      status: 'accepted'
+      required: true
+      due_day: -45
+      last_change_day: -16
+      note: null
+    - id: 'clo-027'
+      ref: 'CLO-LH-0027'
+      category: 'om_manual'
+      title: 'O&M manual, chilled water and HVAC'
+      system_label: 'hvac'
+      provider_company: 'dom-quillon-hvac'
+      via_company: 'mep-palmcool'
+      reviewer_company: 'mepc-cobalt-grove'
+      status: 'accepted'
+      required: true
+      due_day: -38
+      last_change_day: -21
+      note: null
+    - id: 'clo-028'
+      ref: 'CLO-LH-0028'
+      category: 'test_commissioning_certificate'
+      title: 'Commissioning certificate, chilled water'
+      system_label: 'hvac'
+      provider_company: 'dom-quillon-hvac'
+      via_company: 'mep-palmcool'
+      reviewer_company: 'mepc-cobalt-grove'
+      status: 'returned'
+      required: true
+      due_day: 203
+      last_change_day: -10
+      note: null
+    - id: 'clo-029'
+      ref: 'CLO-LH-0029'
+      category: 'test_commissioning_certificate'
+      title: 'Commissioning certificate, ventilation'
+      system_label: 'hvac'
+      provider_company: 'dom-quillon-hvac'
+      via_company: 'mep-palmcool'
+      reviewer_company: 'mepc-cobalt-grove'
+      status: 'accepted'
+      required: true
+      due_day: -24
+      last_change_day: -31
+      note: null
+    - id: 'clo-030'
+      ref: 'CLO-LH-0030'
+      category: 'warranty_guarantee'
+      title: 'Chiller warranty'
+      system_label: 'hvac'
+      provider_company: 'dom-quillon-hvac'
+      via_company: 'mep-palmcool'
+      reviewer_company: 'mepc-cobalt-grove'
+      status: 'accepted'
+      required: true
+      due_day: -67
+      last_change_day: -36
+      note: null
+    - id: 'clo-031'
+      ref: 'CLO-LH-0031'
+      category: 'training_record'
+      title: 'Training record, HVAC controls'
+      system_label: 'hvac'
+      provider_company: 'dom-quillon-hvac'
+      via_company: 'mep-palmcool'
+      reviewer_company: 'mepc-cobalt-grove'
+      status: 'accepted'
+      required: true
+      due_day: -60
+      last_change_day: -41
+      note: null
+    - id: 'clo-032'
+      ref: 'CLO-LH-0032'
+      category: 'spare_parts'
+      title: 'Spare parts receipt, HVAC filters and belts'
+      system_label: 'hvac'
+      provider_company: 'dom-quillon-hvac'
+      via_company: 'mep-palmcool'
+      reviewer_company: 'mepc-cobalt-grove'
+      status: 'returned'
+      required: true
+      due_day: 239
+      last_change_day: -10
+      note: null
+    - id: 'clo-033'
+      ref: 'CLO-LH-0033'
+      category: 'as_built_drawing'
+      title: 'As-built set, HVAC'
+      system_label: 'hvac'
+      provider_company: 'dom-quillon-hvac'
+      via_company: 'mep-palmcool'
+      reviewer_company: 'mepc-cobalt-grove'
+      status: 'accepted'
+      required: true
+      due_day: -46
+      last_change_day: -51
+      note: null
+    - id: 'clo-034'
+      ref: 'CLO-LH-0034'
+      category: 'om_manual'
+      title: 'O&M manual, passenger lifts'
+      system_label: 'lifts'
+      provider_company: 'nsc-skyhollow-lifts'
+      via_company: 'gc-ironbark'
+      reviewer_company: 'mepc-cobalt-grove'
+      status: 'accepted'
+      required: true
+      due_day: -39
+      last_change_day: -1
+      note: null
+    - id: 'clo-035'
+      ref: 'CLO-LH-0035'
+      category: 'test_commissioning_certificate'
+      title: 'Lift commissioning and test certificate'
+      system_label: 'lifts'
+      provider_company: 'nsc-skyhollow-lifts'
+      via_company: 'gc-ironbark'
+      reviewer_company: 'mepc-cobalt-grove'
+      status: 'reopened'
+      required: true
+      due_day: 266
+      last_change_day: -7
+      note: null
+    - id: 'clo-036'
+      ref: 'CLO-LH-0036'
+      category: 'warranty_guarantee'
+      title: 'Lift warranty'
+      system_label: 'lifts'
+      provider_company: 'nsc-skyhollow-lifts'
+      via_company: 'gc-ironbark'
+      reviewer_company: 'mepc-cobalt-grove'
+      status: 'accepted'
+      required: true
+      due_day: -25
+      last_change_day: -11
+      note: null
+    - id: 'clo-037'
+      ref: 'CLO-LH-0037'
+      category: 'training_record'
+      title: 'Training record, lift emergency operation'
+      system_label: 'lifts'
+      provider_company: 'nsc-skyhollow-lifts'
+      via_company: 'gc-ironbark'
+      reviewer_company: 'mepc-cobalt-grove'
+      status: 'accepted'
+      required: true
+      due_day: -68
+      last_change_day: -16
+      note: null
+    - id: 'clo-038'
+      ref: 'CLO-LH-0038'
+      category: 'spare_parts'
+      title: 'Spare parts receipt, lifts'
+      system_label: 'lifts'
+      provider_company: 'nsc-skyhollow-lifts'
+      via_company: 'gc-ironbark'
+      reviewer_company: 'mepc-cobalt-grove'
+      status: 'accepted'
+      required: true
+      due_day: -61
+      last_change_day: -21
+      note: null
+    - id: 'clo-039'
+      ref: 'CLO-LH-0039'
+      category: 'keys'
+      title: 'Lift machine room keys receipt'
+      system_label: 'lifts'
+      provider_company: 'nsc-skyhollow-lifts'
+      via_company: 'gc-ironbark'
+      reviewer_company: 'mepc-cobalt-grove'
+      status: 'draft'
+      required: true
+      due_day: -28
+      last_change_day: -7
+      note: null
+    - id: 'clo-040'
+      ref: 'CLO-LH-0040'
+      category: 'as_built_drawing'
+      title: 'As-built set, lifts'
+      system_label: 'lifts'
+      provider_company: 'nsc-skyhollow-lifts'
+      via_company: 'gc-ironbark'
+      reviewer_company: 'mepc-cobalt-grove'
+      status: 'accepted'
+      required: true
+      due_day: -47
+      last_change_day: -31
+      note: null

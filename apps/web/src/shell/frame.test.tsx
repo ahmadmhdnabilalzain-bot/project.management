@@ -17,6 +17,7 @@ const home: NavEntry = {
   to: '/',
   order: NAV_ORDER.home,
   isExact: true,
+  scope: 'app',
 };
 const status: NavEntry = {
   id: 'status',
@@ -24,6 +25,7 @@ const status: NavEntry = {
   icon: PulseIcon,
   to: '/status',
   order: NAV_ORDER.system,
+  scope: 'app',
 };
 
 describe('navigation registry', () => {
