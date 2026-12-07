@@ -12,8 +12,23 @@ import { REQUEST_ID_HEADER, resolveRequestId } from '../platform/http/request-id
 const BODY_LIMIT_BYTES = 1_048_576;
 const REQUEST_TIMEOUT_MS = 30_000;
 
-export function createFastifyAdapter(): FastifyAdapter {
+/**
+ * `false` ignores X-Forwarded-For entirely. Otherwise trust exactly `hops`
+ * proxies counted from the socket, so `request.ip` is the address the nearest
+ * untrusted party presented (the last entry the trusted proxy appended).
+ *
+ * Fastify 5 fails closed for a plain numeric `trustProxy` (it cannot vouch for the
+ * immediate peer), so the hop count is expressed as a function. That means the
+ * network must only let the load balancer reach this process: with hops >= 1 a
+ * client that connects directly could otherwise forge X-Forwarded-For.
+ */
+function trustProxyFor(hops: number): false | ((address: string, hop: number) => boolean) {
+  return hops === 0 ? false : (_address, hop) => hop < hops;
+}
+
+export function createFastifyAdapter(config: Pick<AppConfig, 'trustProxyHops'>): FastifyAdapter {
   return new FastifyAdapter({
+    trustProxy: trustProxyFor(config.trustProxyHops),
     genReqId: (request: IncomingMessage) => resolveRequestId(request),
     bodyLimit: BODY_LIMIT_BYTES,
     requestTimeout: REQUEST_TIMEOUT_MS,
