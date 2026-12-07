@@ -152,11 +152,13 @@ class NulSeparatedPathsTests(unittest.TestCase):
 
     def test_no_output_means_no_paths_and_then_fails_closed(self):
         self.assertEqual(ci_changes.changed_paths("abc123", run=fake_git([])), [])
-        self.assertEqual(ci_changes.decide(PR_ENV, run=fake_git([])), {"code": True, "docker": True, "deps": True})
+        self.assertEqual(
+            ci_changes.decide(PR_ENV, run=fake_git([])), {"code": True, "docker": True, "deps": True, "helm": True}
+        )
 
     def test_docs_only_with_spaces_skips_code(self):
         flags = ci_changes.decide(PR_ENV, run=fake_git(["docs/product/Release Plan.md", "docs/decisions/0012 hosting.md"]))
-        self.assertEqual(flags, {"code": False, "docker": False, "deps": False})
+        self.assertEqual(flags, {"code": False, "docker": False, "deps": False, "helm": False})
 
     def test_docs_and_code_mix_with_spaces_runs_code(self):
         flags = ci_changes.decide(PR_ENV, run=fake_git(["docs/Release Plan.md", "apps/web/src/My Component.tsx"]))
@@ -164,9 +166,14 @@ class NulSeparatedPathsTests(unittest.TestCase):
         self.assertFalse(flags["deps"])
 
     def test_mixed_docs_code_deps_and_docker_set_every_flag(self):
-        paths = ["docs/a b.md", "apps/my app/package.json", "infra/docker/keycloak/import/realm file.json"]
+        paths = [
+            "docs/a b.md",
+            "apps/my app/package.json",
+            "infra/docker/keycloak/import/realm file.json",
+            "infra/helm/pm-platform/values for demo.yaml",
+        ]
         flags = ci_changes.decide(PR_ENV, run=fake_git(paths))
-        self.assertEqual(flags, {"code": True, "docker": True, "deps": True})
+        self.assertEqual(flags, {"code": True, "docker": True, "deps": True, "helm": True})
 
     def test_a_manifest_in_a_directory_with_spaces_is_a_deps_change(self):
         self.assertTrue(ci_changes.classify(["apps/my app/pnpm-lock.yaml"])["deps"])

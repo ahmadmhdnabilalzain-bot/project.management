@@ -198,7 +198,7 @@ jobs:
     name: helm-check
     needs: changes
     # Fail closed: run unless `changes` succeeded AND said no chart input changed.
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.helm == 'true') }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.helm != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
