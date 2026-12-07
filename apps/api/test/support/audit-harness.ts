@@ -10,11 +10,8 @@ import { createPool } from '../../src/platform/database/create-pool.js';
 import { Database } from '../../src/platform/database/database.js';
 import { POSTGRES_IMAGE } from './postgres-image.js';
 import { createPoolShutdownGuard } from './pool-shutdown.js';
+import { POSTGRES_INIT_FILES } from './postgres-init-scripts.js';
 
-/** Keep in sync with infra/docker/docker-compose.yml. */
-const ROLES_SCRIPT = fileURLToPath(
-  new URL('../../../../infra/docker/postgres/init/01-roles.sql', import.meta.url),
-);
 const MIGRATIONS_FOLDER = fileURLToPath(new URL('../../drizzle', import.meta.url));
 
 const POOL_SIZE = 10;
@@ -69,9 +66,7 @@ export async function failureMessage(attempt: Promise<unknown>): Promise<string>
 export async function startAuditHarness(): Promise<AuditHarness> {
   const container: StartedPostgreSqlContainer = await new PostgreSqlContainer(POSTGRES_IMAGE)
     .withDatabase('pm')
-    .withCopyFilesToContainer([
-      { source: ROLES_SCRIPT, target: '/docker-entrypoint-initdb.d/01-roles.sql' },
-    ])
+    .withCopyFilesToContainer([...POSTGRES_INIT_FILES])
     .start();
   const urlFor = (role: string, password: string): string =>
     `postgres://${role}:${password}@${container.getHost()}:${String(container.getPort())}/${container.getDatabase()}`;

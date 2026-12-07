@@ -1,0 +1,180 @@
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { IDS, newId, startGrantsFixture, type GrantsFixture } from './grants-fixture.js';
+import { SAMPLE_RECORD_TYPE } from './sample-grt-table.js';
+
+// Mutation tests for the two definer functions (ADR-0005 Amendment 1 "Test obligations", ruling
+// section 3). Each test removes one safeguard from the live function, shows that the behaviour the
+// safeguard protects then breaks (so the isolation tests in record-grants.integration.test.ts
+// would fail), and restores the original definition. A safeguard whose removal changes nothing
+// would be dead code, or a test that proves nothing.
+
+let fixture: GrantsFixture;
+
+beforeAll(async () => {
+  fixture = await startGrantsFixture();
+});
+
+afterAll(async () => {
+  await fixture.stop();
+});
+
+const GRANT_FN = 'pm_grants.grant_record_access(text, uuid, uuid, text)';
+const REVOKE_FN = 'pm_grants.revoke_record_access(text, uuid, uuid)';
+
+/**
+ * Replaces `from` with `to` in the live definition of `signature`, runs `fn`, and restores the
+ * original. The replacement must change the text, so a refactor that renames the guarded line fails
+ * here instead of silently turning the mutation into a no-op.
+ */
+async function withMutation<T>(
+  signature: string,
+  from: string,
+  to: string,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const admin = fixture.postgres.adminPool;
+  const { rows } = await admin.query<{ definition: string }>(
+    `select pg_get_functiondef($1::regprocedure) as definition`,
+    [signature],
+  );
+  const original = rows[0]?.definition;
+  if (original === undefined) {
+    throw new Error(`${signature} does not exist`);
+  }
+  expect(original, `the mutation target "${from}" is no longer in ${signature}`).toContain(from);
+  await admin.query(original.replace(from, to));
+  try {
+    return await fn();
+  } finally {
+    await admin.query(original);
+  }
+}
+
+const sqlState = (code: string) => ({ cause: { code } });
+const grantSql = (record: string, org: string, role: string) =>
+  sql`select pm_grants.grant_record_access(${SAMPLE_RECORD_TYPE}::text, ${record}::uuid, ${org}::uuid, ${role}::text)`;
+const revokeSql = (record: string, org: string) =>
+  sql`select pm_grants.revoke_record_access(${SAMPLE_RECORD_TYPE}::text, ${record}::uuid, ${org}::uuid)`;
+
+describe('mutating grant_record_access', () => {
+  it('without the authority check, a party with no grant could grant itself access', async () => {
+    const record = newId();
+    await fixture.createNote(IDS.contractor, record);
+    const stranger = () =>
+      fixture.asParty(IDS.client, (tx) => tx.execute(grantSql(record, IDS.client, 'reviewer')));
+
+    await expect(stranger()).rejects.toMatchObject(sqlState('GR005'));
+    await withMutation(
+      GRANT_FN,
+      "IF NOT v_controls AND (v_any OR p_grant_role <> 'originator' OR p_org_id <> v_caller) THEN",
+      'IF false THEN',
+      async () => {
+        await expect(stranger()).resolves.toBeDefined();
+        expect(await fixture.visibleNotes(IDS.client)).toContain(record);
+      },
+    );
+    await fixture.postgres.adminPool.query(
+      `delete from record_party_grant where record_id = $1 and org_id = $2`,
+      [record, IDS.client],
+    );
+    await expect(stranger()).rejects.toMatchObject(sqlState('GR005'));
+  });
+
+  it('without the participant check, a grant could name an organisation outside the project', async () => {
+    const record = newId();
+    await fixture.createNote(IDS.contractor, record);
+    const outsider = () =>
+      fixture.asParty(IDS.contractor, (tx) => tx.execute(grantSql(record, IDS.outsider, 'copy')));
+
+    await expect(outsider()).rejects.toMatchObject(sqlState('GR006'));
+    await withMutation(
+      GRANT_FN,
+      'IF NOT EXISTS (\n\t\tSELECT 1 FROM public.participants p',
+      'IF false AND NOT EXISTS (\n\t\tSELECT 1 FROM public.participants p',
+      async () => {
+        await expect(outsider()).resolves.toBeDefined();
+      },
+    );
+    await fixture.postgres.adminPool.query(
+      `delete from record_party_grant where record_id = $1 and org_id = $2`,
+      [record, IDS.outsider],
+    );
+  });
+
+  it('without the record check, a grant could be written for a record that does not exist', async () => {
+    const missing = newId();
+    const attempt = () =>
+      fixture.asParty(IDS.contractor, (tx) =>
+        tx.execute(grantSql(missing, IDS.contractor, 'originator')),
+      );
+
+    await expect(attempt()).rejects.toMatchObject(sqlState('GR004'));
+    await withMutation(GRANT_FN, 'IF NOT v_found THEN', 'IF false THEN', async () => {
+      await expect(attempt()).resolves.toBeDefined();
+    });
+    await fixture.postgres.adminPool.query(`delete from record_party_grant where record_id = $1`, [
+      missing,
+    ]);
+  });
+
+  it('without the scope check, a transaction with no party reaches the table instead of being refused', async () => {
+    const record = newId();
+    await fixture.createNote(IDS.contractor, record);
+    const noParty = () =>
+      fixture.database.withScope({ tenantId: IDS.tenantA, projectId: IDS.projectA1 }, (tx) =>
+        tx.execute(grantSql(record, IDS.consultant, 'copy')),
+      );
+
+    await expect(noParty()).rejects.toMatchObject(sqlState('GR001'));
+    await withMutation(
+      GRANT_FN,
+      'IF v_tenant IS NULL OR v_project IS NULL OR v_caller IS NULL THEN',
+      'IF false THEN',
+      async () => {
+        // Refused now only by an incidental NOT NULL, not by the scope check with its own error.
+        await expect(noParty()).rejects.not.toMatchObject(sqlState('GR001'));
+      },
+    );
+  });
+});
+
+describe('mutating revoke_record_access', () => {
+  it('without the last-originator guard, a record could be left with no originator', async () => {
+    const record = newId();
+    await fixture.createNote(IDS.contractor, record);
+    const revokeLast = () =>
+      fixture.asParty(IDS.contractor, (tx) => tx.execute(revokeSql(record, IDS.contractor)));
+
+    await expect(revokeLast()).rejects.toMatchObject(sqlState('GR008'));
+    await withMutation(
+      REVOKE_FN,
+      "IF v_target_role = 'originator' AND v_originators = 1 THEN",
+      'IF false THEN',
+      async () => {
+        await expect(revokeLast()).resolves.toBeDefined();
+        const { rows } = await fixture.postgres.adminPool.query(
+          `select 1 from record_party_grant where record_id = $1`,
+          [record],
+        );
+        expect(rows).toEqual([]);
+      },
+    );
+  });
+
+  it('without the authority check, any party could remove another party from a record', async () => {
+    const record = newId();
+    await fixture.createNote(IDS.contractor, record);
+    await fixture.asParty(IDS.contractor, (tx) =>
+      tx.execute(grantSql(record, IDS.consultant, 'reviewer')),
+    );
+    const stranger = () =>
+      fixture.asParty(IDS.client, (tx) => tx.execute(revokeSql(record, IDS.consultant)));
+
+    await expect(stranger()).rejects.toMatchObject(sqlState('GR005'));
+    await withMutation(REVOKE_FN, 'IF NOT v_controls THEN', 'IF false THEN', async () => {
+      await stranger();
+      expect(await fixture.visibleNotes(IDS.consultant)).not.toContain(record);
+    });
+  });
+});

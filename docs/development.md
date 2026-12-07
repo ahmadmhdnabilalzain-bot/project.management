@@ -72,7 +72,8 @@ data, run `docker compose -f infra/docker/docker-compose.yml down -v`.
 
 - **`pm_migrator`** owns the schema and runs migrations. It is never used by the running API.
 - **`pm_app`** is the runtime role. It has no `BYPASSRLS`, owns nothing and cannot run DDL, so row-level security always applies to it.
-- Both roles are created by `infra/docker/postgres/init/01-roles.sql`, the same script the integration tests run. A real environment provisions them through infrastructure; the first migration grants privileges to `pm_app` and fails loudly if the role does not exist.
+- **`pm_grant_definer`** is a `NOLOGIN`, `NOBYPASSRLS` role that owns the record-grant functions in the schema `pm_grants` and no table (see Declaring a GRT table). `02-grants.sql` creates it and the schema.
+- The roles are created by the files in `infra/docker/postgres/init/` (`01-roles.sql`, then one file per area such as `02-grants.sql`), the same scripts the integration tests run. A real environment provisions them through infrastructure; the first migration grants privileges to `pm_app` and fails loudly if the role does not exist.
 - Tenant-owned queries go through `Database.withTenant(tenantId, fn)`, which opens a transaction and binds `app.tenant_id` and `statement_timeout` (from `DATABASE_STATEMENT_TIMEOUT_MS`) for that transaction only. A query with no tenant context returns no rows.
 
 ### Request scope and table classes
@@ -83,6 +84,29 @@ Tables are classified in `apps/api/src/platform/database/table-classes.ts` (one 
 - **Principal keys** are opaque strings (`[A-Za-z0-9_.:-]`, 1 to 128 characters, at most 64) bound sorted and de-duplicated as one comma-separated value; `currentPrincipalKeys` reads them as a text array.
 - **Registering a table.** Add it to `TABLE_CLASSES` in the same PR as its migration. The fitness rules in `test/support/table-class-fitness.ts` then check it against the live catalogue: no OR in any policy; restrictive policies `TO pm_app`; the table exists with the columns its class needs (PRV `owner_org_id`, CON `contract_id NOT NULL`); exactly the canonical `tenant_project_scope` policy, and no second PERMISSIVE policy unless it is on the reviewed policy allowlist (a job role with its own mutation tests). Every public table must be registered, global (the reviewed RLS allowlist) or on `UNCLASSIFIED_PENDING` in `test/support/reviewed-table-classes.ts` (`table-unclassified`); that list only shrinks, and `pending-entry-stale` fires for a line whose table is now classified or gone. GRT, PRV and CON tables must also carry the RESTRICTIVE policy named in `CLASS_RESTRICTIVE_POLICY` (`grt_record_grant`, `prv_owner_org`, `con_contract_party`; `class-restrictive-policy-missing`). `test/table-class-fitness.integration.test.ts` proves each rule fires on a bad table and mutates the real `record_number_counter` policy to show the live check notices.
 - **Troubleshooting.** A WSH table that returns no rows is almost always a transaction opened with `withTenant` (or a `withScope` without `projectId`). A failing fitness rule names the table, the rule and the policy.
+
+### Declaring a GRT table
+
+A GRT table holds records that only the organisations granted on them may see (ADR-0005 Amendment 2 section 4): a submittal, a meeting, a document revision. Who is granted is stored in `record_party_grant` (class WSH, readable by every party of the project, writable only by two `SECURITY DEFINER` functions). A module declares a GRT table in three steps and writes no policy SQL by hand.
+
+1. **Schema.** The table needs `id`, `tenant_id` and `project_id` (all `uuid NOT NULL`). Spread `grtPolicies(table, 'record_type')` from `platform/grants` into its extra config and enable row-level security. The record type is lowercase snake_case, at most 63 characters, and is unique across modules. The helper generates the three policies: the PERMISSIVE `tenant_project_scope`, the RESTRICTIVE `grt_record_grant` (the calling organisation must hold a grant on this record), and `grt_definer_scope` (lets the grant functions see the record).
+
+   ```ts
+   export const submittals = pgTable(
+     'submittals',
+     { id: uuid('id').primaryKey(), tenantId: uuid('tenant_id').notNull(), projectId: uuid('project_id').notNull() /* ... */ },
+     (table) => [...grtPolicies(table, 'submittal')],
+   ).enableRLS();
+   ```
+
+2. **Migration.** Generate it with `pnpm --filter @pm/api db:generate`, then add `grtDeclarationSql('submittals', 'submittal')` at the end (it prints `FORCE ROW LEVEL SECURITY` and `SELECT public.grt_declare_table('submittals'::regclass, 'submittal');`) and `GRANT` the table rights to `pm_app` as usual. `grt_declare_table` verifies the table is empty (declare it in the migration that creates it), has the columns, the forced RLS and the three policies, and fails the migration if not. It gives `pm_grant_definer` a column-level `SELECT (id, tenant_id, project_id)` and installs the deferred trigger `grt_originator_required`, which registers the record type and fails a commit when a record has no `originator` grant.
+3. **Registry.** Add the table to `TABLE_CLASSES` as `'GRT'`. The fitness rules then check the declaration, the three policies, and that `grt_record_grant` is not a trivial predicate (`class-restrictive-policy-trivial`).
+
+**Creating a record.** Inside `withScope` for the project and the acting organisation, generate the id in application code, `INSERT` the row **without `RETURNING`**, then call `RecordGrantService.grant(tx, actor, { recordType, recordId, orgId, grantRole: 'originator' })` for the creating organisation. The restrictive policy hides a row from its own inserter until the grant exists, and `RETURNING` reads it back through that policy, so it fails with a row-level-security error. Grant the other parties (`addressee`, `reviewer`, `copy`) in the same transaction. A seed loader does the same.
+
+**What the functions check.** `grant_record_access` takes the tenant, project and calling organisation from the transaction (never from an argument) and checks that the record exists in this project, that the caller holds the `originator` grant on it (or the record has no grant yet and the caller makes itself the originator), and that the grantee is a participant of the project (`invited` or `active`). `revoke_record_access` needs the `originator` grant too and never removes the last originator. Both take a per-record advisory lock, return whether anything changed, and are called through `RecordGrantService`, which writes the audit event in the same transaction. A grant gives read access only: what the party may do with the record is the policy service's decision.
+
+**Troubleshooting.** A refusal carries a custom SQLSTATE of class `GR` and the service maps it to a stable problem code: `GR004` record not found (404), `GR005` caller does not control the record (403), `GR006` grantee is not a participant (422 `REFERENCE_INVALID`), `GR007` grantee holds another role (422 `GRANT_ROLE_CONFLICT`), `GR008` last originator (422 `LAST_ORIGINATOR`). `GR001`, `GR002`, `GR003` and `GR009` are caller bugs (500): the transaction was not scoped with `withScope` (project and party), an argument was malformed, the record type was never declared, or the record was inserted without an originator grant. A table that returns no rows to its own originator usually has no `grant` call in the inserting transaction, or runs under a scope with no `partyOrgId`. `role "pm_grant_definer" does not exist` or `schema "pm_grants" does not exist` while migrating means the database was created without `02-grants.sql`.
 
 ### Project structure
 
@@ -803,6 +827,7 @@ The look follows MubinFlow. Full reference: `docs/design/brand-and-theme.md`.
 | Symptom | Likely cause and fix |
 | --- | --- |
 | The API exits at start with `Invalid configuration: ...` | An environment variable is missing or invalid. The message names each one; see the table above. |
+| `role "pm_grant_definer" does not exist` while migrating | The database was created without `02-grants.sql`. Run it as the superuser (or recreate the dev volume as above). |
 | `role "pm_app" does not exist` while migrating | The database was created without the bootstrap script. Run `docker compose -f infra/docker/docker-compose.yml down -v`, then `make dev-up`, or run `01-roles.sql` as the superuser. |
 | `/api/ready` returns 503 | The API cannot reach Postgres. Run `docker compose -f infra/docker/docker-compose.yml ps`, check `DATABASE_URL`, and look for `Readiness check failed` in the logs: it carries the cause. |
 | Integration tests fail to start (`Could not find a working container runtime`) | Docker is not running or not reachable. Start Docker, or set `DOCKER_HOST`. Unit tests do not need Docker. |

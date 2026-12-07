@@ -30,6 +30,10 @@ export const PROBLEM_CODES = {
   uploadContentMismatch: 'UPLOAD_CONTENT_MISMATCH',
   /** 422: a concurrent request changed the attachment first; re-read it and retry. */
   attachmentStateChanged: 'ATTACHMENT_STATE_CHANGED',
+  /** 422: the grantee already holds another role on the record; revoke it before granting a different one (`record_party_grant`). */
+  grantRoleConflict: 'GRANT_ROLE_CONFLICT',
+  /** 422: a record always keeps at least one originator, so the last one cannot be revoked (`record_party_grant`). */
+  lastOriginator: 'LAST_ORIGINATOR',
   /** 409: the request clashes with the current state of the resource (duplicate, illegal transition). */
   conflict: 'CONFLICT',
   /** 409: optimistic concurrency, the caller's `If-Match` row version is no longer current (spec 01 R-5, conventions section 5). */

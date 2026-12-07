@@ -1,0 +1,124 @@
+import type { TableClassViolation } from './table-class-fitness.js';
+
+/**
+ * The GRT part of the table-class fitness rules (see `table-class-fitness.ts`): the declaration
+ * that `grt_declare_table` makes, and a restrictive policy that is the real class policy.
+ */
+export interface GrtPolicyRow {
+  readonly policyname: string;
+  readonly roles: string[];
+  readonly permissive: string;
+  readonly cmd: string;
+  readonly qual: string | null;
+  readonly with_check: string | null;
+}
+
+const GRT_DEFINER_ROLE = 'pm_grant_definer';
+const GRT_DEFINER_POLICY = 'grt_definer_scope';
+const GRT_TRIGGER = 'grt_originator_required';
+
+/** Every table carrying the declaration trigger, with its record type; `$1` filters the schemas (null for all). */
+export const GRT_DECLARATIONS_SQL = `select n.nspname || '.' || c.relname as qualified_name,
+        split_part(encode(t.tgargs, 'escape'), chr(92) || '000', 1) as record_type,
+        t.tgdeferrable as deferrable, t.tginitdeferred as initially_deferred
+   from pg_trigger t
+   join pg_class c on c.oid = t.tgrelid
+   join pg_namespace n on n.oid = c.relnamespace
+  where t.tgname = '${GRT_TRIGGER}' and not t.tgisinternal
+    and ($1::text[] is null or n.nspname = any ($1::text[]))`;
+
+export interface GrtDeclarationRow {
+  qualified_name: string;
+  record_type: string;
+  deferrable: boolean;
+  initially_deferred: boolean;
+}
+
+/**
+ * The fragments a real GRT predicate renders with. Each one is a condition a trivial predicate
+ * (`true`, a tenant-only test, a grant check for the wrong party) lacks. The behaviour tests prove
+ * the semantics; this rule stops a policy that only looks like the class policy from passing.
+ */
+function trivialGrtPredicateProblems(
+  clause: 'USING' | 'WITH CHECK',
+  expression: string | null,
+  recordType: string | undefined,
+): string[] {
+  const expected: [string, RegExp][] = [
+    ['the tenant (app.tenant_id)', /app\.tenant_id/],
+    ['the project (app.project_id)', /app\.project_id/],
+  ];
+  if (clause === 'USING') {
+    expected.push(
+      ['a read of record_party_grant', /record_party_grant/],
+      ['the caller organisation (app.party_org_id)', /app\.party_org_id/],
+      ['the grantee column (org_id)', /\borg_id\b/],
+      ['the record id (record_id)', /\brecord_id\b/],
+    );
+    if (recordType !== undefined) {
+      expected.push([
+        `the record type '${recordType}'`,
+        new RegExp(`record_type\\s*=\\s*'${recordType}'::text`),
+      ]);
+    }
+  }
+  const text = expression ?? '';
+  return expected
+    .filter(([, pattern]) => !pattern.test(text))
+    .map(([label]) => `${clause} lacks ${label}`);
+}
+
+export function isGrtDefinerPolicy(policy: GrtPolicyRow): boolean {
+  return (
+    policy.policyname === GRT_DEFINER_POLICY &&
+    policy.permissive === 'PERMISSIVE' &&
+    policy.cmd === 'SELECT' &&
+    policy.roles.length === 1 &&
+    policy.roles[0] === GRT_DEFINER_ROLE
+  );
+}
+
+export function grtViolations(
+  table: string,
+  onTable: readonly GrtPolicyRow[],
+  declaration: GrtDeclarationRow | undefined,
+): TableClassViolation[] {
+  const found: TableClassViolation[] = [];
+  if (declaration === undefined) {
+    found.push({
+      table,
+      rule: 'grt-table-not-declared',
+      detail: `class GRT needs the ${GRT_TRIGGER} trigger from grt_declare_table (it registers the record type for the grant functions)`,
+    });
+  } else if (!declaration.deferrable || !declaration.initially_deferred) {
+    found.push({
+      table,
+      rule: 'grt-table-not-declared',
+      detail: `the ${GRT_TRIGGER} trigger must be DEFERRABLE INITIALLY DEFERRED: the originator grant is written after the insert`,
+    });
+  }
+  if (!onTable.some(isGrtDefinerPolicy)) {
+    found.push({
+      table,
+      rule: 'grt-table-not-declared',
+      detail: `class GRT needs the PERMISSIVE ${GRT_DEFINER_POLICY} policy FOR SELECT TO ${GRT_DEFINER_ROLE}, so the grant functions can see the record`,
+    });
+  }
+  const restrictive = onTable.find(
+    (policy) => policy.policyname === 'grt_record_grant' && policy.permissive === 'RESTRICTIVE',
+  );
+  if (restrictive !== undefined) {
+    const problems = [
+      ...trivialGrtPredicateProblems('USING', restrictive.qual, declaration?.record_type),
+      ...trivialGrtPredicateProblems('WITH CHECK', restrictive.with_check, undefined),
+    ];
+    for (const problem of problems) {
+      found.push({
+        table,
+        rule: 'class-restrictive-policy-trivial',
+        detail: `"grt_record_grant" is not the class policy: ${problem}`,
+      });
+    }
+  }
+  return found;
+}

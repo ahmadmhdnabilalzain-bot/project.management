@@ -22,6 +22,8 @@ describe('PROBLEM_CODES', () => {
     ['idempotencyKeyReused', 'IDEMPOTENCY_KEY_REUSED'],
     ['preconditionRequired', 'PRECONDITION_REQUIRED'],
     ['projectCodeMissing', 'PROJECT_CODE_MISSING'],
+    ['grantRoleConflict', 'GRANT_ROLE_CONFLICT'],
+    ['lastOriginator', 'LAST_ORIGINATOR'],
     ['payloadTooLarge', 'PAYLOAD_TOO_LARGE'],
     ['uriTooLong', 'URI_TOO_LONG'],
     ['unsupportedMediaType', 'UNSUPPORTED_MEDIA_TYPE'],

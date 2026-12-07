@@ -1,0 +1,126 @@
+import { PROBLEM_CODES, type ProblemCode } from '@pm/contracts';
+import { DomainError } from '../errors/domain-error.js';
+
+/**
+ * Why a grant or a revoke was refused. Each reason is raised by the database function under its own
+ * SQLSTATE (class `GR`, see migration 0010), so the mapping never parses a message.
+ */
+export const RECORD_GRANT_REASONS = {
+  /** The transaction was not opened with `withScope` for a project and a party. A caller bug. */
+  scopeMissing: 'SCOPE_MISSING',
+  /** An argument the service already validated reached the database invalid. A caller bug. */
+  invalidArgument: 'INVALID_ARGUMENT',
+  /** The record type names no GRT table. A caller bug: the type is a constant of the module. */
+  recordTypeNotDeclared: 'RECORD_TYPE_NOT_DECLARED',
+  recordNotFound: 'RECORD_NOT_FOUND',
+  notController: 'NOT_CONTROLLER',
+  granteeNotParticipant: 'GRANTEE_NOT_PARTICIPANT',
+  roleConflict: 'ROLE_CONFLICT',
+  lastOriginator: 'LAST_ORIGINATOR',
+  /** The deferred trigger of a GRT table: the record was inserted without an originator grant. A module bug. */
+  recordWithoutOriginator: 'RECORD_WITHOUT_ORIGINATOR',
+} as const;
+
+export type RecordGrantReason = (typeof RECORD_GRANT_REASONS)[keyof typeof RECORD_GRANT_REASONS];
+
+/** SQLSTATE raised by the grant functions -> reason. */
+export const SQLSTATE_REASONS: Readonly<Record<string, RecordGrantReason>> = {
+  GR001: RECORD_GRANT_REASONS.scopeMissing,
+  GR002: RECORD_GRANT_REASONS.invalidArgument,
+  GR003: RECORD_GRANT_REASONS.recordTypeNotDeclared,
+  GR004: RECORD_GRANT_REASONS.recordNotFound,
+  GR005: RECORD_GRANT_REASONS.notController,
+  GR006: RECORD_GRANT_REASONS.granteeNotParticipant,
+  GR007: RECORD_GRANT_REASONS.roleConflict,
+  GR008: RECORD_GRANT_REASONS.lastOriginator,
+  GR009: RECORD_GRANT_REASONS.recordWithoutOriginator,
+};
+
+const HTTP_FORBIDDEN = 403;
+const HTTP_NOT_FOUND = 404;
+const HTTP_UNPROCESSABLE = 422;
+const HTTP_INTERNAL = 500;
+
+/**
+ * Problem code and status per reason. A grantee that is not a participant is a body reference
+ * (422 `REFERENCE_INVALID`, ruling R3). A record the caller cannot find is 404. A record the caller
+ * can see but does not control is 403. The caller-bug reasons are 500: the message is generic and the
+ * cause goes to the log.
+ */
+const REASON_PROBLEMS: Readonly<
+  Record<RecordGrantReason, { readonly code: ProblemCode; readonly status: number }>
+> = {
+  [RECORD_GRANT_REASONS.scopeMissing]: {
+    code: PROBLEM_CODES.internalError,
+    status: HTTP_INTERNAL,
+  },
+  [RECORD_GRANT_REASONS.invalidArgument]: {
+    code: PROBLEM_CODES.internalError,
+    status: HTTP_INTERNAL,
+  },
+  [RECORD_GRANT_REASONS.recordTypeNotDeclared]: {
+    code: PROBLEM_CODES.internalError,
+    status: HTTP_INTERNAL,
+  },
+  [RECORD_GRANT_REASONS.recordWithoutOriginator]: {
+    code: PROBLEM_CODES.internalError,
+    status: HTTP_INTERNAL,
+  },
+  [RECORD_GRANT_REASONS.recordNotFound]: { code: PROBLEM_CODES.notFound, status: HTTP_NOT_FOUND },
+  [RECORD_GRANT_REASONS.notController]: { code: PROBLEM_CODES.forbidden, status: HTTP_FORBIDDEN },
+  [RECORD_GRANT_REASONS.granteeNotParticipant]: {
+    code: PROBLEM_CODES.referenceInvalid,
+    status: HTTP_UNPROCESSABLE,
+  },
+  [RECORD_GRANT_REASONS.roleConflict]: {
+    code: PROBLEM_CODES.grantRoleConflict,
+    status: HTTP_UNPROCESSABLE,
+  },
+  [RECORD_GRANT_REASONS.lastOriginator]: {
+    code: PROBLEM_CODES.lastOriginator,
+    status: HTTP_UNPROCESSABLE,
+  },
+};
+
+const REASON_MESSAGES: Readonly<Record<RecordGrantReason, string>> = {
+  [RECORD_GRANT_REASONS.scopeMissing]: 'The record grant could not be processed.',
+  [RECORD_GRANT_REASONS.invalidArgument]: 'The record grant could not be processed.',
+  [RECORD_GRANT_REASONS.recordTypeNotDeclared]: 'The record grant could not be processed.',
+  [RECORD_GRANT_REASONS.recordWithoutOriginator]: 'The record grant could not be processed.',
+  [RECORD_GRANT_REASONS.recordNotFound]: 'The record was not found.',
+  [RECORD_GRANT_REASONS.notController]:
+    'Your organisation does not control who can see this record.',
+  [RECORD_GRANT_REASONS.granteeNotParticipant]:
+    'The organisation is not a participant of this project.',
+  [RECORD_GRANT_REASONS.roleConflict]:
+    'The organisation already holds another role on this record. Revoke it first.',
+  [RECORD_GRANT_REASONS.lastOriginator]: 'A record must keep at least one originator.',
+};
+
+/** A grant or revoke the database refused, with a stable reason, problem code and status. */
+export class RecordGrantError extends DomainError {
+  constructor(
+    readonly reason: RecordGrantReason,
+    options?: { readonly cause?: unknown },
+  ) {
+    const { code, status } = REASON_PROBLEMS[reason];
+    super(code, status, REASON_MESSAGES[reason], options);
+  }
+}
+
+/** The SQLSTATE of the Postgres error behind `error` (Drizzle wraps the driver error as `cause`). */
+function sqlState(error: unknown): string | undefined {
+  const cause = error instanceof Error && error.cause !== undefined ? error.cause : error;
+  if (typeof cause === 'object' && cause !== null && 'code' in cause) {
+    const { code } = cause;
+    return typeof code === 'string' ? code : undefined;
+  }
+  return undefined;
+}
+
+/** The domain error for a database failure of a grant function, or `undefined` when it is not one. */
+export function toRecordGrantError(error: unknown): RecordGrantError | undefined {
+  const state = sqlState(error);
+  const reason = state === undefined ? undefined : SQLSTATE_REASONS[state];
+  return reason === undefined ? undefined : new RecordGrantError(reason, { cause: error });
+}

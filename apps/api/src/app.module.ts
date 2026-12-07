@@ -9,6 +9,7 @@ import { TenancyModule } from './modules/tenancy/tenancy.module.js';
 import { AuthzModule } from './platform/authz/authz.module.js';
 import { AuditModule } from './platform/audit/audit.module.js';
 import { DatabaseModule } from './platform/database/database.module.js';
+import { GrantsModule } from './platform/grants/grants.module.js';
 import { ProblemDetailsFilter } from './platform/http/problem-details.filter.js';
 import { LoggingModule } from './platform/logging/logging.module.js';
 import { NumberingModule } from './platform/numbering/numbering.module.js';
@@ -25,6 +26,7 @@ export class AppModule {
         DatabaseModule,
         AuditModule,
         NumberingModule,
+        GrantsModule,
         AuthzModule,
         HealthModule,
         AttachmentsModule,

@@ -8,11 +8,8 @@ import { Database } from '../../src/platform/database/database.js';
 import { projects, tenants } from '../../src/platform/database/schema/index.js';
 import { POSTGRES_IMAGE } from './postgres-image.js';
 import { createPoolShutdownGuard } from './pool-shutdown.js';
+import { POSTGRES_INIT_FILES } from './postgres-init-scripts.js';
 
-/** Keep in sync with infra/docker/docker-compose.yml. */
-const ROLES_SCRIPT = fileURLToPath(
-  new URL('../../../../infra/docker/postgres/init/01-roles.sql', import.meta.url),
-);
 const MIGRATIONS_FOLDER = fileURLToPath(new URL('../../drizzle', import.meta.url));
 
 export const TENANT_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -50,9 +47,7 @@ export async function startTenantIsolationHarness(): Promise<TenantIsolationHarn
   const container = await new PostgreSqlContainer(POSTGRES_IMAGE)
     .withDatabase('pm')
     // Same bootstrap script as local dev: creates pm_migrator and pm_app.
-    .withCopyFilesToContainer([
-      { source: ROLES_SCRIPT, target: '/docker-entrypoint-initdb.d/01-roles.sql' },
-    ])
+    .withCopyFilesToContainer([...POSTGRES_INIT_FILES])
     .start();
   const urlFor = (role: string, password: string): string =>
     `postgres://${role}:${password}@${container.getHost()}:${String(container.getPort())}/${container.getDatabase()}`;

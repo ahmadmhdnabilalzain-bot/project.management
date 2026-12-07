@@ -14,3 +14,4 @@ export { userInvitations } from './user-invitations.js';
 export { inboxEvent } from '../../events/inbox.schema.js';
 export { outboxEvent } from '../../events/outbox.schema.js';
 export { idempotencyKey } from '../../idempotency/idempotency-key.schema.js';
+export { recordPartyGrant } from '../../grants/record-party-grant.schema.js';

@@ -314,6 +314,8 @@ Field errors: `path` is the dot-separated path in the request (`items.3.quantity
 | `TRANSMITTAL_AUTOMATIC_IMMUTABLE` | 422 | An automatic transmittal cannot be edited or voided | Document control |
 | `CLASSIFICATION_LOCKED` | 422 | The classification can no longer be changed in the record's current stage | Document control (PR #69) |
 | `ATTACHMENT_STATE_CHANGED` | 422 | The attachment changed state between the request and the action | Attachments (PR #58) |
+| `GRANT_ROLE_CONFLICT` | 422 | The grantee already holds a different role on the record; revoke it before granting another | Record grants (`pm_grants.grant_record_access`) |
+| `LAST_ORIGINATOR` | 422 | A record keeps at least one originator, so the last originator grant cannot be revoked | Record grants (`pm_grants.revoke_record_access`) |
 
 **Every shared code is Proposed until its owner's PR merges.** Until then the owner's design is the definition, and this table only reserves the name and the owner.
 

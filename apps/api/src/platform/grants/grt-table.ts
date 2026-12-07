@@ -1,0 +1,108 @@
+import { type SQL, sql } from 'drizzle-orm';
+import { type AnyPgColumn, type PgPolicy, pgPolicy } from 'drizzle-orm/pg-core';
+import { currentPartyOrgId, currentProjectId } from '../database/schema/current-scope.js';
+import { currentTenantId } from '../database/schema/current-tenant.js';
+import {
+  APP_ROLE,
+  GRANT_DEFINER_ROLE,
+  GRT_POLICY_NAMES,
+  GRT_RECORD_TYPE_PATTERN,
+} from './grant-roles.js';
+import { recordPartyGrant } from './record-party-grant.schema.js';
+
+/** The columns every GRT table has and the policies read. */
+export interface GrtTableColumns {
+  readonly id: AnyPgColumn;
+  readonly tenantId: AnyPgColumn;
+  readonly projectId: AnyPgColumn;
+}
+
+/** A record type is a constant of the module; a malformed one is a programming error. */
+function assertRecordType(recordType: string): void {
+  if (!GRT_RECORD_TYPE_PATTERN.test(recordType)) {
+    throw new RangeError(
+      `"${recordType}" is not a valid GRT record type: lowercase snake_case, at most 63 characters.`,
+    );
+  }
+}
+
+/**
+ * The restrictive USING predicate of a GRT table (ADR-0005 Amendment 2 section 4): the row is in
+ * the transaction's tenant and project, and the calling organisation holds a grant on this record.
+ * It uses only plain equality on columns, which is leakproof, and the semi-join is served by the
+ * index `record_party_grant_org_idx`. With no party bound `app.party_org_id` is NULL and no grant
+ * matches, so it fails closed.
+ */
+export function grtRestrictiveUsing(table: GrtTableColumns, recordType: string): SQL {
+  assertRecordType(recordType);
+  return sql`${table.tenantId} = ${currentTenantId}
+    and ${table.projectId} = ${currentProjectId}
+    and exists (
+      select 1 from ${recordPartyGrant}
+      where ${recordPartyGrant.tenantId} = ${table.tenantId}
+        and ${recordPartyGrant.projectId} = ${table.projectId}
+        and ${recordPartyGrant.recordType} = ${sql.raw(`'${recordType}'`)}
+        and ${recordPartyGrant.recordId} = ${table.id}
+        and ${recordPartyGrant.orgId} = ${currentPartyOrgId}
+    )`;
+}
+
+/**
+ * The three policies every GRT table carries, so no module writes GRT policy SQL by hand:
+ *
+ * 1. `tenant_project_scope`, PERMISSIVE TO pm_app: the tenant and the project (the one permissive
+ *    policy of every project-scoped class);
+ * 2. `grt_record_grant`, RESTRICTIVE FOR ALL TO pm_app: the grant check above. `WITH CHECK` tests
+ *    tenant and project only, because the originator grant does not exist when the row is
+ *    inserted. The deferred trigger that `grt_declare_table` installs closes that gap at commit;
+ * 3. `grt_definer_scope`, PERMISSIVE FOR SELECT TO pm_grant_definer: lets the grant functions
+ *    check that a record exists, by tenant and project only and with no grant check.
+ *
+ * Spread the result into the table's extra config and enable row-level security:
+ *
+ *     pgTable('submittals', {...}, (t) => [...grtPolicies(t, 'submittal')]).enableRLS()
+ *
+ * The migration then forces row-level security and declares the table (`grtDeclarationSql`).
+ */
+export function grtPolicies(table: GrtTableColumns, recordType: string): PgPolicy[] {
+  const scope = sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`;
+  return [
+    pgPolicy(GRT_POLICY_NAMES.scope, {
+      as: 'permissive',
+      for: 'all',
+      to: APP_ROLE,
+      using: scope,
+      withCheck: scope,
+    }),
+    pgPolicy(GRT_POLICY_NAMES.restrictive, {
+      as: 'restrictive',
+      for: 'all',
+      to: APP_ROLE,
+      using: grtRestrictiveUsing(table, recordType),
+      withCheck: scope,
+    }),
+    pgPolicy(GRT_POLICY_NAMES.definer, {
+      as: 'permissive',
+      for: 'select',
+      to: GRANT_DEFINER_ROLE,
+      using: scope,
+    }),
+  ];
+}
+
+/**
+ * The migration statements that finish a GRT table, to paste after the generated `CREATE TABLE`
+ * and `CREATE POLICY` statements. `grt_declare_table` verifies the table has the shape the grant
+ * functions rely on (and fails the migration if not), gives the definer role its column-level
+ * read, and installs the deferred originator trigger that registers the record type.
+ */
+export function grtDeclarationSql(tableName: string, recordType: string): string {
+  assertRecordType(recordType);
+  if (!/^[a-z][a-z0-9_]*$/.test(tableName)) {
+    throw new RangeError(`"${tableName}" is not a valid table name.`);
+  }
+  return [
+    `ALTER TABLE "${tableName}" FORCE ROW LEVEL SECURITY;`,
+    `SELECT public.grt_declare_table('${tableName}'::regclass, '${recordType}');`,
+  ].join('\n--> statement-breakpoint\n');
+}

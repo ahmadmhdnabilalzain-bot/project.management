@@ -6,13 +6,11 @@ import pg from 'pg';
 import { GenericContainer, type StartedTestContainer, Wait } from 'testcontainers';
 import { POSTGRES_IMAGE } from './postgres-image.js';
 import { createPoolShutdownGuard } from './pool-shutdown.js';
+import { POSTGRES_INIT_FILES } from './postgres-init-scripts.js';
 
 /** Keep both images in sync with infra/docker/docker-compose.yml. */
 const VALKEY_IMAGE = 'valkey/valkey:9.2.1-alpine';
 const VALKEY_PORT = 6379;
-const ROLES_SCRIPT = fileURLToPath(
-  new URL('../../../../infra/docker/postgres/init/01-roles.sql', import.meta.url),
-);
 const MIGRATIONS_FOLDER = fileURLToPath(new URL('../../drizzle', import.meta.url));
 
 /** The dev passwords 01-roles.sql sets; the integration tests run that same script. */
@@ -35,9 +33,7 @@ export interface PostgresFixture {
 export async function startPostgres(): Promise<PostgresFixture> {
   const container: StartedPostgreSqlContainer = await new PostgreSqlContainer(POSTGRES_IMAGE)
     .withDatabase('pm')
-    .withCopyFilesToContainer([
-      { source: ROLES_SCRIPT, target: '/docker-entrypoint-initdb.d/01-roles.sql' },
-    ])
+    .withCopyFilesToContainer([...POSTGRES_INIT_FILES])
     .start();
   const urlFor = (role: DevRole): string =>
     `postgres://${role}:${DEV_PASSWORDS[role]}@${container.getHost()}:${String(container.getPort())}/${container.getDatabase()}`;
