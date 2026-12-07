@@ -9,6 +9,7 @@ import {
   sanitizeSerializedError,
   scrubLogObject,
   scrubString,
+  scrubValue,
 } from './sensitive-data.js';
 
 /** Paths never written to logs, whatever a caller passes (Standards §5: redact at the logger). */
@@ -39,17 +40,25 @@ export function createLoggerOptions(config: AppConfig): Options {
       level: (label: string) => ({ level: label }),
       // Runs on every log object before serialization: S3/S4 field names and presigned URLs.
       log: scrubLogObject,
-      // Child-logger bindings (`logger.child({...})`) are written on every line they produce.
+      // pino applies this to the root logger's bindings only; `logger.child({...})` bindings
+      // bypass it. Canonical S3/S4 names are blanked there by the serializers below, and the
+      // rule is: never bind personal data to a child logger (Standards, logging).
       bindings: scrubLogObject,
     },
     hooks: {
-      // The message and its interpolation arguments are plain strings, not fields: strip presigned URLs.
+      // The message and interpolation arguments (`logger.info('v %j', value)`) are not fields, so
+      // `formatters.log` never sees them: scrub strings and object arguments here. The first
+      // argument stays as is when it is an object (the merging object, scrubbed by `formatters.log`)
+      // or an Error (pino serializes it with the `err` serializer).
       logMethod(args, method) {
         method.apply(
           this,
-          args.map((arg) => (typeof arg === 'string' ? scrubString(arg) : arg)) as Parameters<
-            typeof method
-          >,
+          args.map((arg, index) => {
+            if (typeof arg === 'string') {
+              return scrubString(arg);
+            }
+            return index > 0 && typeof arg === 'object' && arg !== null ? scrubValue(arg) : arg;
+          }) as Parameters<typeof method>,
         );
       },
     },
