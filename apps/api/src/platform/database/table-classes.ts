@@ -10,8 +10,9 @@ export type TableClass = 'TEN' | 'WSH' | 'GRT' | 'PRV' | 'CON' | 'TND';
  * The single table-class registry: the fitness checks read this map and nothing else.
  * Each table is listed once with exactly one class (leader ruling R9: CON-derived rows go in
  * their own `con_*` tables, never mixed into a table of another class). Tables join as their
- * slices land; a table missing here is not yet classified and is covered only by the
- * tenant-isolation fitness test.
+ * slices land: the `table-unclassified` fitness rule fails for any application table that is
+ * neither registered here, nor global (the reviewed RLS allowlist), nor on the shrinking
+ * `UNCLASSIFIED_PENDING` list in `test/support/reviewed-table-classes.ts`.
  */
 export const TABLE_CLASSES: Readonly<Record<string, TableClass>> = {
   record_number_counter: 'WSH',
