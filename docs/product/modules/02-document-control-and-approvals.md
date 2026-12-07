@@ -30,7 +30,7 @@ Requirement IDs follow `docs/product/modules/TEMPLATE.md`. Releases follow the t
 | Abu Dhabi authority catalogue: DMT, ADM, Al Ain Municipality, Al Dhafra, Aldar and Modon master-developer NOCs | BP-3.1.2 | R1 | Data entry in the rule-pack model from day one. Seeded and verified before the first Abu Dhabi customer |
 | Sharjah and Northern Emirates catalogue: SM, Sharjah Town Planning, Ajman, RAK, Fujairah, UAQ municipalities | BP-3.1.3 | R1 | Same model. Seeding order follows customer demand |
 | Utility authorities: DEWA, ADDC and AADC (now TAQA Distribution), SEWA, EtihadWE | BP-3.2.1 | R1 | See §7 for the ADDC and AADC naming change |
-| Roads, transport and aviation: RTA, ITC, DCAA and GCAA (crane and building-height clearances) | BP-3.2.2 | R1 | Crane-height and obstacle NOCs have their own template |
+| Roads, transport and aviation: RTA, ITC (Abu Dhabi Mobility), DCAA and GCAA (crane and building-height clearances) | BP-3.2.2 | R1 | Crane-height and obstacle NOCs have their own template. ITC is catalogued separately with an optional parent authority (DMT), see UR-24 |
 | Telecom NOCs: e& and du | BP-3.2.3 | R1 | Includes infrastructure-diversion and building-connection NOCs |
 | Fire and life safety: DCD, ADCD, Sharjah Civil Defence, covering drawing approvals, material listings, periodic inspections and the final fire safety certificate | BP-3.2.4 | R1 | Material-listing evidence links to submittals |
 | District cooling and gas: Empower, Tabreed, Emicool, Lootah BCGas, ADNOC Distribution | BP-3.2.5 | R1 | Tenant-extensible provider list |
@@ -77,7 +77,7 @@ Legend: **C** create, **V** view, **E** edit own draft, **S** submit or issue, *
 
 | Resource | Developer | Consultant / PMC | Contractor | Subcontractor | Scope level |
 | --- | --- | --- | --- | --- | --- |
-| `permit` (authority permit and NOC record) | V, A (developer-owned plot permits, sign-off) | V, R | C, E, S, X, P | V (own packages only) | Project |
+| `permit` (authority permit and NOC record) | V, A (owner sign-off step before submission, only where the gate template requires it; recording the authority outcome is done by the contractor PRO) | V, R | C, E, S, X, P | V (own packages only) | Project |
 | `permit_fee` | V | V | C, E | — | Project, sensitivity: commercial |
 | `authority` catalogue (rule pack) | V | V | V | V | Platform-wide, read-only for tenants |
 | `authority` custom (master developer, private) | C, E (own org) | C, E (own org) | C, E (own org) | — | Organisation |
@@ -119,7 +119,7 @@ All tables are tenant-owned (`tenant_id`, RLS, ADR-0005). The **host organisatio
 
 | Entity | Key fields | Identifier / numbering | Notes |
 | --- | --- | --- | --- |
-| `authority` | key, names (en, ar), emirate, type (municipality, utility, civil defence, aviation, telecom, roads, cooling, master developer), portal name, portal URL, active period, source URL, date verified | Rule-pack key, for example `dxb.dm` | Statutory ones come from the rule pack. Tenants add private ones (master developers) |
+| `authority` | key, names (en, ar), aliases, parent authority (optional), emirate, type (municipality, utility, civil defence, aviation, telecom, roads, cooling, master developer), portal name, portal URL, active period, source URL, date verified | Rule-pack key, for example `dxb.dm` | Statutory ones come from the rule pack. Tenants add private ones (master developers) |
 | `authority_service` | authority, service key, name, stage-gate kind, typical inputs, expected duration (if sourced), validity period (if sourced) | `dxb.dm.building_permit` | Rule-pack data with source. Missing values stay empty, never guessed |
 | `permit_template` | name, emirate, project type, ordered gate definitions, prerequisites, required document checklist | Tenant or system template | Versioned. A project copies a template |
 | `permit` | project, authority, service, gate, host org, responsible org, status, plot or building location, owner user, current cycle, issue date, expiry date, authority reference | `PRM-<project>-<seq>` | One record per application to one authority. Takes attachments, links, location |
@@ -196,7 +196,11 @@ All workflows run on the platform approval engine (U-03, spec 01). Roles below a
 stateDiagram-v2
     [*] --> Draft
     Draft --> Preparing: Contractor PRO creates from template
-    Preparing --> Submitted: Contractor PRO submits to authority (cycle 1)
+    Preparing --> Awaiting_owner_signoff: PRO sends for sign-off (gate needs developer authorisation)
+    Awaiting_owner_signoff --> Preparing: Developer representative returns with comments
+    Awaiting_owner_signoff --> Ready_to_submit: Developer representative approves via approval engine
+    Preparing --> Ready_to_submit: PRO confirms (no owner sign-off required)
+    Ready_to_submit --> Submitted: Contractor PRO submits to authority (cycle 1)
     Submitted --> Under_review: PRO records authority acknowledgement
     Under_review --> Comments_received: PRO records authority comments
     Comments_received --> Preparing: PRO starts resubmission (cycle n+1)
@@ -205,27 +209,35 @@ stateDiagram-v2
     Rejected --> Preparing: PRO starts new application cycle
     Approved --> Active: Fee receipt attached, certificate attached
     Active --> Expiring: System at alert offset
-    Expiring --> Renewal_in_progress: PRO opens renewal
-    Renewal_in_progress --> Active: Renewal approved, new expiry recorded
     Expiring --> Expired: System at expiry date
+    Active --> Superseded: System when linked renewal permit becomes Active
+    Expiring --> Superseded: System when linked renewal permit becomes Active
+    Expired --> Superseded: System when linked renewal permit becomes Active
     Active --> Closed: PRO closes, work complete, BCC issued
-    Expired --> Renewal_in_progress: PRO reopens
     Preparing --> Cancelled: Contractor PM cancels with reason
     Closed --> [*]
     Cancelled --> [*]
+    Superseded --> [*]
 ```
+
+Renewal is **not** a state of the original permit. From an Active, Expiring or Expired permit the PRO runs the action "Open renewal", which creates a new linked `permit` record (R-12) in Draft, with `renews_permit_id` pointing at the original. The new permit runs this same lifecycle from the start. When it becomes Active, the system moves the original to Superseded (original expiry date, history and attachments unchanged) and copies the open links to the new permit. If the renewal is rejected or cancelled, the original keeps its state (Expiring or Expired).
 
 | Transition | Allowed role | SLA clock and escalation | Notifications | Audit writes |
 | --- | --- | --- | --- | --- |
-| Preparing to Submitted | Contractor PRO, Contractor PM | Internal prepare-by date per gate. Overdue goes to the contractor PM | Consultant and developer reps (information) | Authority, portal, submission reference, cycle, document versions submitted |
+| Preparing to Awaiting owner sign-off | Contractor PRO | Sign-off due date default 3 working days. Breach notifies the developer's project director | Developer representative | Package version sent for sign-off |
+| Awaiting owner sign-off to Ready to submit | Developer representative (`permit:approve`, scoped to the gate and project) | Same | PRO, consultant | Approval record from the platform approval engine, signature (U-14) |
+| Awaiting owner sign-off to Preparing | Developer representative | None | PRO | Return comments |
+| Preparing to Ready to submit | Contractor PRO | Only when the gate template does not require owner sign-off | None | Confirmation |
+| Ready to submit to Submitted | Contractor PRO, Contractor PM | Internal prepare-by date per gate. Overdue goes to the contractor PM | Consultant and developer reps (information) | Authority, portal, submission reference, cycle, document versions submitted |
 | Submitted to Under review | PRO | None | None | Authority acknowledgement reference |
 | Under review to Comments received | PRO | Resubmission due date set by PRO (default 5 working days). Overdue goes to PM then developer rep | Consultant (to address design comments), developer rep | Comments text and attachment, cycle |
 | Comments received to Preparing | PRO | Same as above | Assigned design owner | New cycle number |
-| Under review to Approved | PRO, with the issue date taken from the authority document | None | All project parties with `permit:view` | Issue date, expiry date, authority reference, certificate version |
+| Under review to Approved | PRO, with the issue date taken from the authority document. The authority is the approver. This is a recording step, not a developer approval | None | All project parties with `permit:view` | Issue date, expiry date, authority reference, certificate version |
 | Approved to Active | PRO | Fee receipt and certificate required (R-6) | None | Receipt id |
 | Active to Expiring | System | Alert offsets per R-9 | Owner, PRO, PM. Escalates to developer rep at the final offset | Alert sent record |
 | Expiring to Expired | System | At the expiry date. Linked active work flagged (R-10) | PM, developer rep, consultant resident engineer | Expiry event |
-| Renewal approved to Active | PRO | New expiry date required | Same as Approved | Renewal reference |
+| Open renewal (action) | PRO | Renewal target date default 30 days before expiry (R-9 offsets apply) | Owner, PM | New permit id, `renews_permit_id` |
+| Active, Expiring or Expired to Superseded | System, when the renewal permit becomes Active | None | Owner, PRO, PM, developer rep | Successor permit id, original expiry kept, links copied |
 
 A permit's **ball in court** is the party that must act: contractor PRO (preparing or resubmitting), authority (submitted, under review), design owner (comments). Authority time is shown separately from our time, so delay reports are factual.
 
@@ -237,7 +249,8 @@ stateDiagram-v2
     WIP --> Shared: Author org document controller shares for coordination
     Shared --> WIP: Author org withdraws for rework
     Shared --> Published: Authorised issuer publishes (consultant, or contractor for shop drawings)
-    Published --> Archived: Superseded by new published revision, or project closeout
+    Published --> Archived: Superseded by a new published revision
+    Published --> Archived: Project closeout, no superseding revision
     Archived --> [*]
 ```
 
@@ -246,7 +259,7 @@ stateDiagram-v2
 | WIP | Visible only to the owning organisation. Editable. Never to be used on site |
 | Shared | Visible to project parties in scope for coordination and comment. Not for construction |
 | Published | Issued for the stated purpose (for example IFC). Immutable. Shown as current in the register |
-| Archived | Superseded or closed. Kept, retrievable, watermarked SUPERSEDED when downloaded or printed |
+| Archived | Superseded or closed. Kept and retrievable. Watermarked SUPERSEDED (naming the superseding revision) when archived by a new revision, or ARCHIVED, PROJECT CLOSED with the closeout date when archived at project closeout |
 | Publish authority | Consultant document controller (design drawings). Contractor document controller (shop drawings and as-builts, after approval). Role `drawing:publish` |
 | Publish effect | Previous Published revision of the same drawing moves to Archived in the same transaction (R-17). Users with open items on the old revision are notified |
 | Audit | Container change, revision code, who, when, reason for issue, and the transmittal that carried it |
@@ -257,22 +270,35 @@ Review codes (blueprint): **A** Approved. **B** Approved with comments. **C** Re
 
 ```mermaid
 stateDiagram-v2
+    state fork_review <<fork>>
+    state join_review <<join>>
     [*] --> Draft
     Draft --> Submitted: Contractor or subcontractor submits
     Submitted --> Contractor_check: Contractor document controller checks completeness
     Contractor_check --> Returned_incomplete: Contractor rejects subcontractor package
     Returned_incomplete --> Draft: Subcontractor revises
-    Contractor_check --> In_review: Contractor forwards to consultant
+    Contractor_check --> In_review: Forward to consultant (MAS and shop drawings)
+    Contractor_check --> fork_review: Forward to consultant and HSE reviewer (MS and RAMS)
+    fork_review --> Consultant_review
+    fork_review --> HSE_review
+    Consultant_review --> join_review: Consultant reviewer records code
+    HSE_review --> join_review: HSE reviewer records code
+    join_review --> Review_A: Worst code is A
+    join_review --> Review_B: Worst code is B
+    join_review --> Review_C: Worst code is C
+    join_review --> Review_D: Worst code is D
     In_review --> Review_A: Consultant reviewer codes A
     In_review --> Review_B: Consultant reviewer codes B
     In_review --> Review_C: Consultant reviewer codes C
     In_review --> Review_D: Consultant reviewer codes D
+    Review_B --> B_acknowledged: Contractor acknowledges comments
+    Review_B --> Draft: Contractor resubmits for record (project setting)
+    B_acknowledged --> Developer_approval: Chain requires developer
+    B_acknowledged --> Closed_approved: No developer step
     Review_A --> Developer_approval: Chain requires developer
-    Review_B --> Developer_approval: Chain requires developer
+    Review_A --> Closed_approved: No developer step
     Developer_approval --> Closed_approved: Developer approves
     Developer_approval --> Review_C: Developer rejects with comments
-    Review_A --> Closed_approved: No developer step
-    Review_B --> Closed_approved: Contractor acknowledges comments
     Review_C --> Draft: Contractor resubmits new revision
     Review_D --> Draft: Contractor resubmits as new proposal
     Closed_approved --> [*]
@@ -283,6 +309,7 @@ stateDiagram-v2
 | Draft to Submitted | Contractor or subcontractor site engineer or document controller | None | Consultant document controller, contractor document controller |
 | Contractor check | Contractor document controller | 2 working days. Overdue goes to the contractor PM | Subcontractor on return |
 | In review | Assigned consultant reviewer (discipline match) | 14 calendar days for MAS and shop drawings, 7 for MS and RAMS (project setting, contract-driven). 80% elapsed warns the reviewer. Breach notifies resident engineer, then consultant PM | Reviewer assigned and reminded. Contractor sees the countdown |
+| B acknowledged | Contractor site engineer or document controller | 3 working days default. Breach notifies the contractor PM | Consultant reviewer |
 | Developer approval | Developer representative | 7 calendar days default. Breach notifies the project director | Developer rep, consultant |
 | Resubmission (C or D) | Contractor | Resubmission target default 7 calendar days. Linked required-on-site date shown at risk | Consultant reviewer |
 
@@ -291,7 +318,7 @@ Rules specific to review codes:
 - **A**: work and ordering may proceed. **B**: work and ordering may proceed, comments must be incorporated, and the contractor acknowledges them. Projects can switch B to "resubmit for record" if the contract requires it.
 - **C** and **D**: the linked procurement order and the linked site activity must not start (R-26). A **D** begins a new proposal. A **C** is a new revision of the same submittal.
 - A submittal returning to Draft creates revision n+1 and keeps the whole review history visible.
-- A multi-party chain is configured per submittal kind. Example: MAS for finishes: contractor to consultant (architect) to developer (for sample finishes), then closed. MS and RAMS: contractor to consultant and to the HSE reviewer in parallel, both must code A or B.
+- A multi-party chain is configured per submittal kind. Example: MAS for finishes: contractor to consultant (architect) to developer (for sample finishes), then closed. MS and RAMS: contractor to consultant and to the HSE reviewer in parallel (fork and join in the diagram). The worst code applies, in the order D, then C, then B, then A, so one reviewer's C makes the result C.
 
 ### 5.4 RFIs with SLA timers
 
@@ -300,11 +327,16 @@ stateDiagram-v2
     [*] --> Draft
     Draft --> Open: Contractor or subcontractor issues
     Open --> Answered: Consultant answers
+    Open --> Clarification_requested: Consultant returns for clarification (clock paused)
+    Clarification_requested --> Open: Raiser replies (clock resumes)
     Answered --> Closed: Raiser accepts answer
+    Answered --> Closed: System auto-closes after 5 working days
     Answered --> Open: Raiser rejects answer with reason
     Open --> Overdue: System at SLA expiry
     Overdue --> Answered: Consultant answers late
     Open --> Voided: Raiser withdraws with reason
+    Clarification_requested --> Voided: Raiser withdraws with reason
+    Overdue --> Voided: Raiser withdraws with reason
     Closed --> [*]
     Voided --> [*]
 ```
@@ -312,6 +344,8 @@ stateDiagram-v2
 | Item | Detail |
 | --- | --- |
 | SLA basis | Per project, 7 or 14 days (or any number) and calendar or working days, taken from the contract. The working calendar comes from the project calendar (rule pack). Clock starts at issue and pauses only if the consultant returns the RFI for clarification and the raiser has not yet replied |
+| Clarification pause | The consultant can return an RFI for clarification once per cycle with a reason. The SLA clock pauses in Clarification requested and resumes when the raiser replies. Paused time is recorded and shown, so delay reports separate it from consultant time |
+| Auto-close | An Answered RFI with no accept or reject action after 5 working days is closed by the system (R-31), with a notification to the raiser and the answerer. The audit entry records the actor as System |
 | Timer states | Green: under 50% used. Amber: 50% to 100%. Red: breached. Shown to every party |
 | Critical-path flag | Set by the raiser when the RFI blocks work. R1: a manual flag plus the date work is blocked. R2: computed from the schedule, flagging when the blocked activity has float below a threshold. Flagged RFIs appear on the developer dashboard and in the weekly meeting agenda |
 | Escalation | 80% elapsed: reminder to the answerer. Breach: notify consultant PM and developer rep. Critical-path RFI breach: also notify the contractor PM |
@@ -386,6 +420,7 @@ Cross-module integrity (VISION principle 9) is marked **XM**.
 11. **R-11.** **XM.** A work-start hold flag on a gate means the linked activities show "permit not issued". The system warns on the daily site report when work is recorded against a held activity (spec 03).
 12. **R-12.** Renewal creates a new linked permit record. The original keeps its expiry and history.
 13. **R-13.** Master-developer and other private NOCs use the same lifecycle but carry no statutory validity unless the tenant enters one.
+14. **R-13a.** Developer sign-off on a permit package is a separate approval step run through the platform approval engine (spec 01), never a comment. It is required only where the gate template sets "developer authorisation required". The authority's approval is recorded by the PRO from the authority document and is not a developer approval.
 
 ### 6.2 CDE, drawings and revisions
 
@@ -394,7 +429,7 @@ Cross-module integrity (VISION principle 9) is marked **XM**.
 3. **R-16.** Only the issuing organisation can create a new revision of its drawing. A new revision must cite a reason for issue.
 4. **R-17.** **XM.** Publishing revision N of a drawing archives revision N-1 in the same transaction. There is never more than one Published revision per drawing.
 5. **R-18.** A Published revision is immutable. Corrections need a new revision.
-6. **R-19.** Archived and Superseded revisions download and print with a diagonal SUPERSEDED watermark that shows the superseding revision and date. The stored original is not altered (ADR-0007).
+6. **R-19.** Archived revisions download and print with a diagonal watermark. A revision archived because a newer revision was published reads SUPERSEDED and shows the superseding revision and date. A revision archived at project closeout (no superseding revision) reads ARCHIVED, PROJECT CLOSED and shows the closeout date. The stored original is not altered (ADR-0007).
 7. **R-20.** Controlled print: every print of a Published drawing carries the drawing number, revision, print date and time, printing user and a QR code, with an "uncontrolled when printed" notice.
 8. **R-21.** **XM.** Linked site activities, inspection requests (spec 04) and procurement lines that reference a drawing show a warning on the register and an alert to the owner when the referenced revision is superseded. A new inspection request cannot be raised against a superseded revision.
 9. **R-22.** Markup layers are stored as separate versions of annotations. Original files are never modified.
@@ -415,7 +450,7 @@ Cross-module integrity (VISION principle 9) is marked **XM**.
 
 1. **R-32.** A pin is stored as x and y fractions (0 to 1) of the sheet, so it holds across rendering sizes. It records the revision on which it was placed.
 2. **R-33.** When a revision is published, pins are carried to the new revision. If sheet size or aspect ratio differs, the pin status becomes Needs review and the owner is notified.
-3. **R-34.** A QR token resolves to the status of its drawing revision: Current, Superseded by revision X, or Withdrawn. The anonymous page shows only drawing number, revision and status. File content is never shown without login and permission. Scans are logged.
+3. **R-34.** A QR token resolves to the status of its drawing revision: Current, Superseded by revision X, Withdrawn, or Archived at project closeout. The anonymous page shows only drawing number, revision and status. File content is never shown without login and permission. Scans are logged.
 4. **R-35.** **XM.** Scanning a superseded revision shows a red banner. If the user is logged in and has an open task on that drawing, the system suggests opening the current revision.
 5. **R-36.** A document whose sensitivity is above the external level cannot be placed on an external link. An external transmittal needs an expiry date and at least one recipient email.
 6. **R-37.** An issued transmittal is immutable. A correction is a new transmittal that references the old one.
@@ -444,7 +479,7 @@ Verification basis, checked on **2026-12-07** (the date this spec was written):
 | UR-7 | DXB | RTA eNOC covers works in the right of way. For building projects under DM, shoring, external paving and temporary fence NOCs go through DBPS only. Governing resolution: Executive Council Resolution No. (54) of 2021 | Routing and legal basis | <https://noc.rta.ae/RTAeNOC/WebPages/Common/InformationalLinks/Announcements.aspx> and <https://dlp.dubai.gov.ae/Legislation%20Reference/2021/Executive%20Council%20Resolution%20No.%20(54)%20of%202021.html> | 2026-12-07 | PARTIAL | Yes |
 | UR-8 | DXB | Trakhees (PCFC): a concept design NOC precedes the building permit. Consultant registers the project online to get a building permit application ID | Stage order | <https://pcfc.ae/en/Service%20Documents/PCFC-TRK-CED-PS-CP-01,%20Client%20procedure%20for%20Obtaining%20Building%20Permits.pdf> | 2026-12-07 | PARTIAL (PDF fetched but is image-only, text not extracted) | Yes |
 | UR-9 | DXB | Trakhees building permit revalidation: up to three revalidations of six months each, otherwise the permit is treated as cancelled | 3 × 6 months | Search excerpt only, no official page read | 2026-12-07 | UNVERIFIED | Do not seed |
-| UR-10 | DXB | DDA fit-out permit is valid for 6 months. If the building has no completion certificate, NOCs from the main contractor, main consultant and plot owner are required | 6 months | <https://dda.gov.ae/planning-development/construction/permits-nocs/fit-out-permit> | 2026-12-07 | PARTIAL (search excerpt) | Yes |
+| UR-10 | DXB | DDA fit-out permit is valid for 6 months. If the building has no completion certificate, an NOC from the main contractor, main consultant and plot owner is required | 6 months | <https://dda.gov.ae/planning-development/construction/permits-nocs/fit-out-permit> | 2026-12-07 | VERIFIED (page fetched and read) | Yes |
 | UR-11 | DXB | DM building permit validity (reported as 2 years from issue) | 2 years | Search excerpt only. The fetched DM services page does not state it | 2026-12-07 | UNVERIFIED | Do not seed. Permit expiry is entered from the issued permit |
 | UR-12 | DXB | DCAA NOC for new structures above 90 m, under a memorandum between DM and DCAA | 90 m | Khaleej Times report, undated and secondary | 2026-12-07 | UNVERIFIED | Do not seed |
 | UR-13 | AUH | DMT is the municipalities and transport authority. Building permits go through TAMM, and the Binaa platform was launched for permit processes. ADM appears as an entity under the DMT portal | Names, portals | <https://www.dmt.gov.ae/en/Media-Centre/News/Binaa-Construction-Permits-Platform-Launched> | 2026-12-07 | PARTIAL | Yes |
@@ -454,10 +489,11 @@ Verification basis, checked on **2026-12-07** (the date this spec was written):
 | UR-17 | SHJ | SEWA issues NOCs for road works, excavation and construction through a smart system. Permanent connection needs approved drawings and building permission | Process | <https://www.wam.ae/en/article/byr4n55-sewa-issues-8385-nocs-updates-gis-for-24000> (the document list itself is from secondary blogs) | 2026-12-07 | UNVERIFIED for document list | No |
 | UR-18 | SHJ | Sharjah Civil Aviation Department publishes a crane NOC form (blueprints of crane and company letter) | Form exists | <https://dca.shj.ae/images/ContentItem/N.O.C%20Construction%20mobile%20crane.pdf> | 2026-12-07 | PARTIAL | Yes (form template) |
 | UR-19 | Federal | GCAA is the aviation authority for emirates without their own authority. Construction affecting airspace falls under CAR-AAA (Activities Affecting Airspace, Issue 03) | Authority and regulation | <https://www.gcaa.gov.ae/en/epublication/EPublications/Civil%20Aviation%20Regulations%20(CARs)/CAR%20VIII%20-%20AIR%20NAVIGATION%20SERVICES%20REGULATIONS/CAR-AAA%20-%20ACTIVITIES%20AFFECTING%20AIRSPACE%20-%20ISSUE%2003.pdf> | 2026-12-07 | PARTIAL | Yes (authority and form) |
-| UR-20 | Federal | Electronic signatures are regulated by Federal Decree-Law No. 46 of 2021 on Electronic Transactions and Trust Services, with executive regulations in Cabinet Decision No. 28 of 2023 | Law reference | <https://u.ae/en/about-the-uae/digital-uae/regulatory-framework/electronic-transactions-and-trust-services-law> | 2026-12-07 | PARTIAL | Yes (signature level policy, with spec 01) |
+| UR-20 | Federal | Electronic signatures are regulated by Federal Decree-Law No. 46 of 2021 on Electronic Transactions and Trust Services. Its executive regulation is Cabinet Resolution No. (28) of 2023, whose title page names that Decree-Law | Law and regulation references | <https://tdra.gov.ae/-/media/About/Trust-Services/Laws-and-regulations/Cabinet-Resolution-No-28-of-2023-Regarding-the-Executive-Regulation-of-the-Federal-Decree-Law-EN.ashx> (TDRA copy, 22 pages, title page and preamble read). The Decree-Law page: <https://u.ae/en/about-the-uae/digital-uae/regulatory-framework/electronic-transactions-and-trust-services-law> | 2026-12-07 | VERIFIED for the resolution title and the law it implements. PARTIAL for the Decree-Law's own text (the uaelegislation.gov.ae page returned HTTP 403, so the official gazette text was not read). Signature-level provisions not extracted | Yes (signature level policy, with spec 01) |
 | UR-21 | Federal | Contractor and supervising engineer decennial liability for 10 years from delivery under the Civil Transactions Law. A new Civil Code (Federal Decree-Law No. 25 of 2025) is reported to be in force from 1 June 2026, and its article numbers were not confirmed | 10 years, article numbers unknown | <https://www.tamimi.com/law-update-articles/decennial-liability-in-the-uae-a-commentary> (secondary) | 2026-12-07 | UNVERIFIED (article numbers). Use a retention default of at least 10 years from handover, configurable | Yes (retention floor, after legal review) |
 | UR-22 | Federal | Civil Defence fire and life safety drawing approval and certificate of conformity for fire products. Process details differ by emirate | Process | No current official step list found | 2026-12-07 | UNVERIFIED | Authority and service entries only, no timings |
-| UR-23 | DXB, AUH, others | Names and portals for ITC (Abu Dhabi), EtihadWE (Northern Emirates), e&, du, Empower, Tabreed, Emicool, Lootah BCGas, ADNOC Distribution, Ajman, RAK, Fujairah and UAQ municipalities, Al Ain Municipality, Al Dhafra, Dubai South, Meydan, Nakheel, Emaar, Aldar and Modon | Names and portals | Not confirmed from official sources in this pass. Empower's chilled-water NOC is applied for by the main contractor per a document hosted on a third-party site | 2026-12-07 | UNVERIFIED | Names only after verification. No timings |
+| UR-23 | DXB, AUH, others | Names and portals for EtihadWE (Northern Emirates), e&, du, Empower, Tabreed, Emicool, Lootah BCGas, ADNOC Distribution, Ajman, RAK, Fujairah and UAQ municipalities, Al Ain Municipality, Al Dhafra, Dubai South, Meydan, Nakheel, Emaar, Aldar and Modon | Names and portals | Not confirmed from official sources in this pass. Empower's chilled-water NOC is applied for by the main contractor per a document hosted on a third-party site | 2026-12-07 | UNVERIFIED | Names only after verification. No timings |
+| UR-24 | AUH | ITC (Integrated Transport Centre) and DMT. The DMT site describes ITC inside DMT's transformation programme: in 2024 ITC introduced "Abu Dhabi Mobility" as a new brand with an expanded mandate covering land transport, aviation, maritime and driver and vehicle licensing. The page does not say whether ITC is a division of DMT or a separate legal entity | Names, brand | <https://www.dmt.gov.ae/en/Media-Centre/News/DMT-Two-Year-Transformation> | 2026-12-07 | VERIFIED for the statement quoted. The legal relationship is not confirmed (open question 13.2) | Yes, as a separate catalogue entry with an optional parent authority DMT, pending confirmation |
 
 Rule-pack seeding rule: only VERIFIED or fully fetched PARTIAL entries enter a production rule pack. UNVERIFIED rows stay as tenant-editable notes until a reviewer confirms them from an official source.
 
@@ -555,43 +591,50 @@ Each criterion is a testable Given, When, Then.
 6. **AC-6.** Given an Active permit with expiry date D and default alert offsets, when the system date reaches D minus 30, then an alert is sent to the owner, PRO and PM, and exactly one alert exists for that offset even if the job runs twice.
 7. **AC-7.** Given an Active permit, when the system date passes the expiry date, then the permit becomes Expired, linked activities are flagged and the developer rep is notified.
 8. **AC-8.** Given a user whose role is Subcontractor, when the user opens the permit register, then only permits linked to their packages appear and fee amounts are hidden.
+9. **AC-9.** Given an Active permit P1 with expiry D, when the PRO runs "Open renewal", then a new permit P2 in Draft is created with `renews_permit_id` = P1, and P1 keeps its state and expiry. When P2 becomes Active, then P1 becomes Superseded with its expiry date, history and attachments unchanged, open links are copied to P2, and both records show the link.
+10. **AC-10.** Given a Preparing permit whose gate template requires developer authorisation, when the PRO sends it for sign-off, then the permit moves to Awaiting owner sign-off and only the assigned developer representative can approve or return it through the approval engine. A PRO attempting to submit to the authority from this state is rejected with code `PERMIT_OWNER_SIGNOFF_PENDING`.
+11. **AC-11.** Given an Under review permit, when the PRO records the authority's approval, then no developer approval step is created and the record shows the PRO as the recorder and the authority document as the source.
 
 ### 12.2 CDE, drawings, QR and pins
 
-1. **AC-9.** Given a drawing at Published revision C01, when the consultant publishes C02, then C01 becomes Archived and C02 is the only Published revision, within one transaction and with an audit entry for each.
-2. **AC-10.** Given an Archived revision, when any user downloads or prints it, then the output carries a SUPERSEDED watermark naming C02, while the stored file hash is unchanged.
-3. **AC-11.** Given a WIP document owned by the consultant, when a contractor user searches or opens it by id, then access is denied and the denial is audited.
-4. **AC-12.** Given a project with scheme `P01..` then `C01..`, when a user creates a new revision, then the next code is generated by the system and cannot be edited.
-5. **AC-13.** Given a printed Published drawing with a QR code, when a user scans it after a newer revision was published, then the page shows "Superseded by C02" with the date and no drawing content.
-6. **AC-14.** Given a current revision, when a user scans its QR code, then the page shows "Current" with drawing number and revision, and the scan is logged.
-7. **AC-15.** Given an RFI pinned at (0.42, 0.31) on revision C01, when C02 with the same sheet size is published, then the pin appears at the same coordinates on C02 with status Carried.
-8. **AC-16.** Given a pin on C01 and a C02 with a different sheet size, when C02 is published, then the pin is flagged Needs review and the owner is notified.
-9. **AC-17.** Given a new inspection request against drawing C01 after C02 was published, then the request is rejected with code `DRAWING_SUPERSEDED`.
+1. **AC-12.** Given a drawing at Published revision C01, when the consultant publishes C02, then C01 becomes Archived and C02 is the only Published revision, within one transaction and with an audit entry for each.
+2. **AC-13.** Given an Archived revision, when any user downloads or prints it, then the output carries a SUPERSEDED watermark naming C02, while the stored file hash is unchanged.
+3. **AC-14.** Given a Published drawing revision at project closeout with no superseding revision, when the project is closed, then the revision becomes Archived, and any download or print carries an ARCHIVED, PROJECT CLOSED watermark with the closeout date, and its QR page reads "Archived at project closeout".
+4. **AC-15.** Given a WIP document owned by the consultant, when a contractor user searches or opens it by id, then access is denied and the denial is audited.
+5. **AC-16.** Given a project with scheme `P01..` then `C01..`, when a user creates a new revision, then the next code is generated by the system and cannot be edited.
+6. **AC-17.** Given a printed Published drawing with a QR code, when a user scans it after a newer revision was published, then the page shows "Superseded by C02" with the date and no drawing content.
+7. **AC-18.** Given a current revision, when a user scans its QR code, then the page shows "Current" with drawing number and revision, and the scan is logged.
+8. **AC-19.** Given an RFI pinned at (0.42, 0.31) on revision C01, when C02 with the same sheet size is published, then the pin appears at the same coordinates on C02 with status Carried.
+9. **AC-20.** Given a pin on C01 and a C02 with a different sheet size, when C02 is published, then the pin is flagged Needs review and the owner is notified.
+10. **AC-21.** Given a new inspection request against drawing C01 after C02 was published, then the request is rejected with code `DRAWING_SUPERSEDED`.
 
 ### 12.3 Submittals
 
-1. **AC-18.** Given a MAS missing country of origin, when the contractor submits, then the system rejects it and names the missing field.
-2. **AC-19.** Given a MAS In review with consultant reviewer R, when R codes B with comments, then the submittal moves to the next step (developer approval or acknowledgement) according to the chain and the comments are visible to the contractor.
-3. **AC-20.** Given a MAS coded C, when the contractor creates the resubmission, then revision 2 is created, revision 1's review history is read-only and the review SLA restarts.
-4. **AC-21.** Given a MAS coded C or D, when a user tries to release the linked procurement line, then the line shows a blocking flag naming the submittal.
-5. **AC-22.** Given a submittal In review for 11 of 14 days, when the clock passes 80%, then the reviewer is warned, and when it passes 14 days the resident engineer and consultant PM are notified and the item turns red for all parties.
-6. **AC-23.** Given a reviewer who is not assigned to the step, when they try to apply a code, then the request is denied (`ABAC_STATE_OR_OWNER`) and audited.
-7. **AC-24.** Given a MAS with a chain of contractor, consultant and developer, when the consultant codes A, then developer approval is requested before the submittal can close as approved.
-8. **AC-25.** Given an MS and RAMS chain with parallel consultant and HSE reviewers, when one codes A and the other codes C, then the result is C and the contractor is told which review needs changes.
+1. **AC-22.** Given a MAS missing country of origin, when the contractor submits, then the system rejects it and names the missing field.
+2. **AC-23.** Given a MAS In review with consultant reviewer R, when R codes B with comments, then the submittal moves to the next step (developer approval or acknowledgement) according to the chain and the comments are visible to the contractor.
+3. **AC-24.** Given a MAS coded C, when the contractor creates the resubmission, then revision 2 is created, revision 1's review history is read-only and the review SLA restarts.
+4. **AC-25.** Given a MAS coded C or D, when a user tries to release the linked procurement line, then the line shows a blocking flag naming the submittal.
+5. **AC-26.** Given a submittal In review for 11 of 14 days, when the clock passes 80%, then the reviewer is warned, and when it passes 14 days the resident engineer and consultant PM are notified and the item turns red for all parties.
+6. **AC-27.** Given a reviewer who is not assigned to the step, when they try to apply a code, then the request is denied (`ABAC_STATE_OR_OWNER`) and audited.
+7. **AC-28.** Given a MAS with a chain of contractor, consultant and developer, when the consultant codes A, then developer approval is requested before the submittal can close as approved.
+8. **AC-29.** Given an MS and RAMS chain with parallel consultant and HSE reviewers, when one codes A and the other codes C, then the result is C and the contractor is told which review needs changes.
+9. **AC-30.** Given a MAS coded B with a chain of contractor, consultant and developer, when the contractor acknowledges the comments, then the submittal moves to Developer approval and the acknowledgement timestamp and user are recorded. Given the project setting "resubmit for record", then B instead returns the submittal to Draft as revision n+1.
 
 ### 12.4 RFIs, instructions and transmittals
 
-1. **AC-26.** Given a project SLA of 7 calendar days, when an RFI is issued at time T, then the due date is T plus 7 days and the timer shows green until 50% elapsed.
-2. **AC-27.** Given an RFI flagged critical-path with a blocked date, when its SLA is breached, then the contractor PM, consultant PM and developer rep are notified and the RFI appears in the developer dashboard "critical delays" list.
-3. **AC-28.** Given an answered RFI, when the raiser rejects the answer, then the RFI returns to Open with the rejection reason and a new SLA cycle starts.
-4. **AC-29.** Given an Engineer's Instruction issued to the contractor, when the contractor opens it, then `first_viewed_at` is stamped by the server, and when they acknowledge it, `acknowledged_at` is stamped and cannot be edited.
-5. **AC-30.** Given an instruction with the cost-effect flag, when it is saved, then the flag is visible in the instruction log and the log can filter on it.
-6. **AC-31.** Given a transmittal with three document versions, when it is issued, then it lists exactly those versions, becomes immutable and a correction requires a new transmittal referencing it.
-7. **AC-32.** Given an external transmittal link with a 14-day expiry and passcode, when the recipient opens it with the wrong passcode five times, then access is locked and the sender is notified, and when the correct passcode is used within limits the files download and each download is audited.
-8. **AC-33.** Given an expired or revoked link, when anyone opens it, then a neutral "link no longer valid" page shows and no file is served.
-9. **AC-34.** Given a document marked internal-only, when the sender adds it to an external transmittal, then the system blocks it with code `SENSITIVITY_EXTERNAL_BLOCKED`.
-10. **AC-35.** Given the default RFI numbering, when two users issue RFIs simultaneously, then the numbers are consecutive, unique and gap-free, and a voided RFI keeps its number.
-11. **AC-36.** Given a project that changes the RFI pattern after RFI-AZR-0010 was issued, when a new RFI is issued, then it uses the new pattern and the old RFI keeps its number.
+1. **AC-31.** Given a project SLA of 7 calendar days, when an RFI is issued at time T, then the due date is T plus 7 days and the timer shows green until 50% elapsed.
+2. **AC-32.** Given an RFI flagged critical-path with a blocked date, when its SLA is breached, then the contractor PM, consultant PM and developer rep are notified and the RFI appears in the developer dashboard "critical delays" list.
+3. **AC-33.** Given an answered RFI, when the raiser rejects the answer, then the RFI returns to Open with the rejection reason and a new SLA cycle starts.
+4. **AC-34.** Given an Engineer's Instruction issued to the contractor, when the contractor opens it, then `first_viewed_at` is stamped by the server, and when they acknowledge it, `acknowledged_at` is stamped and cannot be edited.
+5. **AC-35.** Given an instruction with the cost-effect flag, when it is saved, then the flag is visible in the instruction log and the log can filter on it.
+6. **AC-36.** Given a transmittal with three document versions, when it is issued, then it lists exactly those versions, becomes immutable and a correction requires a new transmittal referencing it.
+7. **AC-37.** Given an external transmittal link with a 14-day expiry and passcode, when the recipient opens it with the wrong passcode five times, then access is locked and the sender is notified, and when the correct passcode is used within limits the files download and each download is audited.
+8. **AC-38.** Given an expired or revoked link, when anyone opens it, then a neutral "link no longer valid" page shows and no file is served.
+9. **AC-39.** Given a document marked internal-only, when the sender adds it to an external transmittal, then the system blocks it with code `SENSITIVITY_EXTERNAL_BLOCKED`.
+10. **AC-40.** Given the default RFI numbering, when two users issue RFIs simultaneously, then the numbers are consecutive, unique and gap-free, and a voided RFI keeps its number.
+11. **AC-41.** Given a project that changes the RFI pattern after RFI-AZR-0010 was issued, when a new RFI is issued, then it uses the new pattern and the old RFI keeps its number.
+12. **AC-42.** Given an Open RFI with 4 days used of 7, when the consultant returns it for clarification, then the SLA clock pauses at 4 days, and when the raiser replies, then the RFI returns to Open and the clock resumes at 4 days used with the paused time recorded.
+13. **AC-43.** Given an Answered RFI with no raiser action, when 5 working days pass, then the system closes it, notifies the raiser and the answerer, and the audit entry names System as the actor.
 
 ## 13. Open questions
 
@@ -615,4 +658,5 @@ Each criterion is a testable Given, When, Then.
 5. **Retention floor.** Confirm the default of at least 10 years from handover (see UR-21) after legal review of the new Civil Code articles.
 6. **Authority catalogue ownership.** Who verifies and maintains the rule-pack catalogue (authority names, portals, aliases such as ADDC, AADC and TAQA Distribution)?
 7. **Cross-spec links.** Spec 01 must expose approval chains for cross-organisation steps, spec 03 must expose a "constraints" query (permits, drawings, submittals), spec 04 must reject inspection requests on superseded drawings (R-21), and spec 06 must expose the procurement hold flag (R-26).
-8. **UNVERIFIED rules.** UR-9, UR-11, UR-12, UR-14, UR-15, UR-17, UR-21, UR-22 and UR-23 need an official-source check, ideally by a UAE construction-law professional, before they enter a rule pack.
+8. **ITC and DMT.** Is ITC (Abu Dhabi Mobility) a division of DMT or a separate legal entity, and which one issues road and transport NOCs for building projects? The DMT site shows ITC inside DMT's transformation programme but does not state the legal relationship (UR-24). The catalogue keeps both until confirmed.
+9. **UNVERIFIED rules.** UR-9, UR-11, UR-12, UR-14, UR-15, UR-17, UR-21, UR-22 and UR-23 need an official-source check, ideally by a UAE construction-law professional, before they enter a rule pack.
