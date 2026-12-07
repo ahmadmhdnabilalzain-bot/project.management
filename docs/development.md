@@ -286,6 +286,12 @@ and the leader numbers it at merge.
    numbered migration and then every draft in slice-id order (digits compare as numbers, so
    `M02-4a` runs before `M02-10`). Your branch is green on its own, with no number.
 
+While a draft waits, the check that the TS schema equals the latest snapshot
+(`schema-snapshot.test.ts`) leaves out the tables the draft creates or alters (`CREATE TABLE` and
+`ALTER TABLE`, RULINGS §11). Every other table must still match, and a draft that names a table the
+TS schema does not define fails the test, naming it. So a slice that changes a table must say so
+with an `ALTER TABLE` or `CREATE TABLE` in its draft.
+
 A branch adds a draft **or** a numbered migration, never both. `drafts/` holds only its
 `README.md` on `main`. `make governance` and CI enforce both, and a draft file whose name is not a
 slice id.
@@ -401,7 +407,10 @@ message listing **every** problem. Nothing else in the code reads `process.env`.
 | `DEPLOYMENT_PROFILE` | no | `local` if `NODE_ENV=test`, else `production` (fail closed) | `local`, `demo` or `production`. Logged at startup; `demo` marks a synthetic-data-only deployment. `local` enables dev-only shortcuts (no malware scan), logs a startup warning and is refused with `NODE_ENV=production`, so **set `DEPLOYMENT_PROFILE=local` explicitly for local development**. **With `NODE_ENV=production` the variable must be set explicitly to `demo` or `production`**: unset, `local`, blank or any other value stops startup with an error naming it (the API image bakes in `NODE_ENV=production`, so there is no default to fall back on). |
 | `S3_ENDPOINT` | no | none | `http(s)` endpoint of an S3-compatible store (Cloudflare R2, MinIO). Omit for AWS S3. |
 | `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | together | none | Generic S3 settings, read by the attachments storage adapter. If any `S3_*` variable is set, all four are required; blank means unset. They are also required in every profile except `local` and under `NODE_ENV=production` (startup fails, naming each missing variable). In `local` with none set, attachment uploads and downloads answer `503`. The local MinIO password is refused in production. `S3_REGION=auto` suits R2; AWS and MinIO need the real region (MinIO: `us-east-1`). |
+| `CRYPTO_DEV_RETIRED_ROOT_KEYS` | no | none | Comma-separated base64 earlier root keys (same encoding, newest first), for rotating `CRYPTO_DEV_ROOT_KEY`. Data keys wrapped under a listed root still unwrap, and new ones use the current root. Run `PersonDataKeys.rewrap` for every person, then drop the entry. Refused without the `development` provider. |
 | `S3_FORCE_PATH_STYLE` | no | `false` | `true` or `false`; `true` for MinIO-style path addressing. |
+| `CRYPTO_KEY_PROVIDER` | no | none | Key-management adapter (ADR-0012). The only value today is `development`, which derives every key from `CRYPTO_DEV_ROOT_KEY` and is **refused in the production profile** (startup stops, naming the variable). Unset means no provider: encryption and signing answer `503` `SERVICE_UNAVAILABLE` (reason `PROVIDER_NOT_CONFIGURED` in the logs), never a default key. A managed adapter (AWS KMS first) adds its own value later. |
+| `CRYPTO_DEV_ROOT_KEY` | with `development` | none | Standard base64 of exactly 32 random bytes (`openssl rand -base64 32`). Required with the `development` provider, refused without it. Never committed, never logged, never echoed in a validation message. Losing or changing it makes everything sealed under it unreadable, so keep it stable for the life of a demo or local database. |
 | `VALKEY_URL` | no | none | Valkey (Redis protocol) URL for the event relay and workers: `redis://` or `rediss://`. |
 | `EVENTS_RELAY_DATABASE_URL` | no | none | Postgres URL for the relay role `pm_relay`. Never `pm_app`: the relay reads and updates outbox rows of every tenant through its own role-targeted policies. |
 | `EVENTS_RELAY_BATCH_SIZE` | no | `200` | Outbox rows claimed per cycle, 1 to 1000. |

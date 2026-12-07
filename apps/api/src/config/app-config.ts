@@ -4,6 +4,7 @@ import {
   attendanceEnvShape,
   toAttendanceConfig,
 } from './attendance-config.js';
+import { checkCryptoEnv, cryptoEnvShape, toCryptoConfig } from './crypto-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
@@ -71,6 +72,7 @@ const baseEnvSchema = z.object({
    */
   SECURITY_LOG_CLIENT_IP: z.preprocess(blankToUndefined, z.enum(['true', 'false']).optional()),
   ...telemetryEnvShape,
+  ...cryptoEnvShape,
   APP_VERSION: z.string().min(1).default('0.0.0-dev'),
   /**
    * Defaults to `local` under NODE_ENV=test and to `production` otherwise (see `effectiveProfile`):
@@ -163,6 +165,7 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
     }
   }
   checkTelemetryEnv(env, effectiveProfile(env), context);
+  checkCryptoEnv(env, effectiveProfile(env), context);
   const leaseMs = env.EVENTS_RELAY_LEASE_SECONDS * 1_000;
   if (leaseMs < env.EVENTS_RELAY_PUBLISH_TIMEOUT_MS + RELAY_LEASE_MARGIN_MS) {
     context.addIssue({
@@ -273,6 +276,8 @@ export interface AppConfig {
   readonly securityLogClientIp: boolean;
   /** OpenTelemetry settings (ADR-0018). */
   readonly telemetry: ReturnType<typeof toTelemetryConfig>;
+  /** Key settings (ADR-0012). Holds the development root key: never log it. */
+  readonly crypto: ReturnType<typeof toCryptoConfig>;
   readonly server: { readonly host: string; readonly port: number };
   /** Swagger UI is served outside production only. */
   readonly swaggerUiEnabled: boolean;
@@ -356,6 +361,7 @@ export function toAppConfig(env: Env): AppConfig {
         ? effectiveProfile(env) === 'production'
         : env.SECURITY_LOG_CLIENT_IP === 'true',
     telemetry: toTelemetryConfig(env, effectiveProfile(env)),
+    crypto: toCryptoConfig(env),
     server: { host: env.HOST, port: env.PORT },
     swaggerUiEnabled: !isProduction,
     trustProxyHops: env.TRUST_PROXY_HOPS,
