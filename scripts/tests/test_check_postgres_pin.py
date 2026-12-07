@@ -1,0 +1,89 @@
+"""Unit tests for scripts/check_postgres_pin.py (fixture trees in temp dirs)."""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import check_postgres_pin as cpp  # noqa: E402
+
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+
+COMPOSE = """services:
+  postgres:
+    image: postgres:{tag}{digest}
+  valkey:
+    image: valkey/valkey:9.2.1-alpine
+"""
+TEST = "const POSTGRES_IMAGE = '{image}';\n"
+
+
+def build_tree(root: Path, compose_tag="18.7-alpine", digest="", test_image="postgres:18.7-alpine") -> None:
+    (root / "infra/docker").mkdir(parents=True)
+    (root / "apps/api/test").mkdir(parents=True)
+    (root / cpp.COMPOSE_FILE).write_text(COMPOSE.format(tag=compose_tag, digest=digest), encoding="utf-8")
+    (root / cpp.TEST_FILE).write_text(TEST.format(image=test_image), encoding="utf-8")
+
+
+def run_main(root: Path) -> tuple[int, str, str]:
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = cpp.main([str(root)])
+    return code, out.getvalue(), err.getvalue()
+
+
+class PostgresPinTests(unittest.TestCase):
+    def tree(self, **kwargs) -> Path:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        root = Path(directory.name)
+        build_tree(root, **kwargs)
+        return root
+
+    def test_equal_tags_pass(self):
+        code, out, _ = run_main(self.tree())
+        self.assertEqual(code, 0)
+        self.assertIn("postgres:18.7-alpine", out)
+
+    def test_digest_suffix_is_ignored(self):
+        root = self.tree(digest="@sha256:" + "a" * 64)
+        self.assertEqual(run_main(root)[0], 0)
+
+    def test_different_major_fails_and_names_both_files(self):
+        code, _, err = run_main(self.tree(compose_tag="19.0-alpine"))
+        self.assertEqual(code, 1)
+        self.assertIn("postgres:19.0-alpine", err)
+        self.assertIn("postgres:18.7-alpine", err)
+
+    def test_different_minor_fails(self):
+        self.assertEqual(run_main(self.tree(test_image="postgres:18.6-alpine"))[0], 1)
+
+    def test_missing_file_is_exit_2(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertEqual(run_main(Path(directory))[0], 2)
+
+    def test_no_pin_in_compose_is_exit_2(self):
+        root = self.tree()
+        (root / cpp.COMPOSE_FILE).write_text("services: {}\n", encoding="utf-8")
+        self.assertEqual(run_main(root)[0], 2)
+
+    def test_two_distinct_pins_in_one_file_is_exit_2(self):
+        root = self.tree()
+        text = (root / cpp.COMPOSE_FILE).read_text(encoding="utf-8")
+        (root / cpp.COMPOSE_FILE).write_text(text + "  other:\n    image: postgres:17-alpine\n", encoding="utf-8")
+        self.assertEqual(run_main(root)[0], 2)
+
+
+class RealRepoTests(unittest.TestCase):
+    def test_the_repository_pins_agree(self):
+        self.assertEqual(cpp.main([str(REPO_ROOT)]), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
