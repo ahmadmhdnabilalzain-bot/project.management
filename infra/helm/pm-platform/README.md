@@ -34,7 +34,7 @@ Create these in the release namespace before installing. The chart only referenc
 | `objectStorage.credentialsSecretRef` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | API |
 | `oidc.clientSecretRef` | `OIDC_CLIENT_SECRET` | API |
 | `valkey.urlSecretRef` | `VALKEY_URL` | API |
-| `session.valkeyUrlSecretRef` | `SESSION_VALKEY_URL` (a separate Valkey with `noeviction` and AOF) | API |
+| `session.valkeyUrlSecretRef` | `SESSION_VALKEY_URL` (a separate Valkey; `session.valkeyMaxmemoryPolicy` must stay `noeviction`, the schema refuses any other value, and the API checks it at startup) | API |
 | `session.keyEncryptionKeySecretRef` | `SESSION_LOCAL_KEK` (base64 of 32 random bytes) | API |
 | `session.ipPepperSecretRef` | `AUTH_IP_PEPPER` (16 or more characters) | API |
 | `smtp.authSecretRef` | `SMTP_USERNAME`, `SMTP_PASSWORD` | API |

@@ -101,6 +101,11 @@ session:
     # from `valkey` (maxmemory-policy noeviction, AOF on); it listens on `valkey.port`. REQUIRED.
     name: ""
     key: SESSION_VALKEY_URL
+  # -- The `maxmemory-policy` the session Valkey is configured with. The chart ships no Valkey, so this
+  # is the operator's statement that the instance is pinned to `noeviction` (a full store then rejects
+  # writes instead of silently dropping sessions). The schema refuses any other value, and the API
+  # re-checks the live policy at startup (ADR-0011 provider requirement 2).
+  valkeyMaxmemoryPolicy: noeviction
   keyEncryptionKeySecretRef:
     # -- Secret holding the session key-encryption key: base64 of 32 random bytes. The only key
     # provider today is `local`, which keeps it in process memory; a managed provider replaces it.

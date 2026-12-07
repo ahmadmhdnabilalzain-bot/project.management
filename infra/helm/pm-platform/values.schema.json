@@ -194,8 +194,9 @@
     "session": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["publicOrigin", "valkeyUrlSecretRef", "keyEncryptionKeySecretRef", "ipPepperSecretRef"],
+      "required": ["publicOrigin", "valkeyUrlSecretRef", "valkeyMaxmemoryPolicy", "keyEncryptionKeySecretRef", "ipPepperSecretRef"],
       "properties": {
+        "valkeyMaxmemoryPolicy": { "const": "noeviction" },
         "publicOrigin": { "type": "string", "pattern": "^https://[^\\s/]+$" },
         "valkeyUrlSecretRef": {
           "type": "object",
