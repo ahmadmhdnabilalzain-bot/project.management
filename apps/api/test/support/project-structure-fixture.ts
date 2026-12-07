@@ -1,3 +1,4 @@
+import type { StructureNode } from '@pm/contracts';
 import { TreeRepository } from '../../src/modules/project-structure/tree.repository.js';
 import { TreeService } from '../../src/modules/project-structure/tree.service.js';
 import type { ActorContext } from '../../src/modules/project-structure/project-structure.types.js';
@@ -89,3 +90,9 @@ export async function failureOf(attempt: Promise<unknown>): Promise<unknown> {
   }
   throw new Error('expected the call to fail');
 }
+
+/** The version precondition a client would send after reading `node` (project from the URL, `rowVersion` from the ETag). */
+export const versionOf = (node: StructureNode) => ({
+  projectId: node.projectId,
+  expectedRowVersion: node.rowVersion,
+});

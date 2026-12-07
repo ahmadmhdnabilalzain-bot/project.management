@@ -172,7 +172,12 @@ describe('tenant isolation (row-level security) on both trees', () => {
       reason: 'NODE_NOT_FOUND',
     });
     await expect(
-      locations.renameNode(ctxB, aNode?.id ?? '', { nameEn: 'Hijacked' }),
+      locations.renameNode(
+        ctxB,
+        aNode?.id ?? '',
+        { nameEn: 'Hijacked' },
+        { projectId: PROJECT_A1, expectedRowVersion: 1 },
+      ),
     ).rejects.toMatchObject({
       reason: 'NODE_NOT_FOUND',
     });
