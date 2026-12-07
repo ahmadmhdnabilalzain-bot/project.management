@@ -389,7 +389,7 @@ class RuleTests(unittest.TestCase):
 
     def test_catalogue_table_is_internally_consistent(self) -> None:
         self.assertEqual(
-            {"developer", "pmc", "cost_consultant", "escrow_bank", "lead_consultant", "design_subconsultant",
+            {"developer", "pmc", "cost_consultant", "escrow_bank", "lead_consultant", "mep_consultant", "design_subconsultant",
              "supervision_consultant", "main_contractor", "nominated_subcontractor", "domestic_subcontractor",
              "testing_lab", "authority"},
             cds.R1_TYPES,
