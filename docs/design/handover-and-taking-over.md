@@ -452,7 +452,8 @@ stateDiagram-v2
     with_contractor --> returned: main contractor returns
     in_review --> accepted: consultant approves
     in_review --> returned: consultant returns
-    returned --> in_review: provider resubmits a new round
+    returned --> in_review: provider (a contractor) resubmits a new round
+    returned --> with_contractor: provider (a subcontractor) resubmits
     accepted --> reopened: consultant reopens with a reason
     reopened --> in_review: provider resubmits a new round
     draft --> waived: waiver approved
