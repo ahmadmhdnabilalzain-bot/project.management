@@ -1,0 +1,53 @@
+import type { Language } from './resources';
+
+/**
+ * Digit system used for numbers and dates (Unicode `nu` extension).
+ *
+ * PRODUCT DEFAULT: Latin digits (0-9) in BOTH languages. UAE business documents,
+ * drawings and contracts mix Arabic text with Latin digits, so Arabic-Indic
+ * digits are opt-in. Revisit with the owner before changing the default.
+ */
+export type DigitSystem = 'latn' | 'arab';
+export const DEFAULT_DIGIT_SYSTEM: DigitSystem = 'latn';
+
+/** Site time. All user-facing dates are shown in UAE time, never the viewer's machine zone. */
+export const DEFAULT_TIME_ZONE = 'Asia/Dubai';
+
+/** BCP 47 tag with an explicit numbering system, e.g. `ar-AE-u-nu-latn`. */
+export function localeTag(language: Language, digits: DigitSystem): string {
+  return `${language}-AE-u-nu-${digits}`;
+}
+
+export interface Formatters {
+  readonly locale: string;
+  number(value: number, options?: Intl.NumberFormatOptions): string;
+  date(value: Date | number): string;
+  dateTime(value: Date | number): string;
+}
+
+export interface FormatterOptions {
+  readonly language: Language;
+  readonly digits?: DigitSystem;
+  readonly timeZone?: string;
+}
+
+/** Locale-aware formatting. All formatting goes through here, never `toLocaleString` ad hoc. */
+export function createFormatters({
+  language,
+  digits = DEFAULT_DIGIT_SYSTEM,
+  timeZone = DEFAULT_TIME_ZONE,
+}: FormatterOptions): Formatters {
+  const locale = localeTag(language, digits);
+  return {
+    locale,
+    number: (value, options) => new Intl.NumberFormat(locale, options).format(value),
+    date: (value) =>
+      new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone }).format(value),
+    dateTime: (value) =>
+      new Intl.DateTimeFormat(locale, {
+        dateStyle: 'medium',
+        timeStyle: 'medium',
+        timeZone,
+      }).format(value),
+  };
+}

@@ -1,0 +1,44 @@
+import { QueryClient } from '@tanstack/react-query';
+import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
+import { render } from '@testing-library/react';
+import { AuthContext } from 'react-oidc-context';
+import type { ApiClient } from '../api/client';
+import { AppServices } from '../app/providers';
+import { createAppRouter } from '../app/router';
+import { createI18n } from '../i18n';
+import { fakeAuth, type FakeAuth } from '../features/auth/fake-auth';
+import type { Language } from '../i18n/resources';
+
+export { fakeAuth };
+
+export interface RenderAppOptions {
+  readonly path?: string;
+  readonly language?: Language;
+  readonly auth?: FakeAuth;
+  readonly apiClient?: ApiClient;
+}
+
+const unusedApiClient: ApiClient = {
+  call: () => Promise.reject(new Error('This test did not provide an API client.')),
+};
+
+/** Renders the real router, shell and providers with a fake sign-in and an injectable API client. */
+export async function renderApp(options: RenderAppOptions = {}) {
+  const { path = '/', language = 'en', auth = fakeAuth(), apiClient = unusedApiClient } = options;
+  const i18n = await createI18n({
+    storage: window.localStorage,
+    browserLanguages: [language],
+    root: document.documentElement,
+  });
+  const router = createAppRouter({ history: createMemoryHistory({ initialEntries: [path] }) });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+  const view = render(
+    <AuthContext.Provider value={auth.value}>
+      <AppServices i18n={i18n} queryClient={queryClient} apiClient={apiClient}>
+        <RouterProvider router={router} />
+      </AppServices>
+    </AuthContext.Provider>,
+  );
+  return { ...view, i18n, auth, router };
+}

@@ -1,0 +1,5 @@
+{
+  "title": "Dashboard",
+  "welcome": "Welcome, {{name}}",
+  "placeholder": "Your projects, tasks and approvals will appear here."
+}
