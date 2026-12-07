@@ -192,9 +192,10 @@ host). A Keycloak major also changes the realm import in
 **Postgres minor and patch bump policy.** `scripts/check_postgres_pin.py` (part
 of `make governance` and the CI `governance` job) compares the tag of the
 `postgres` image in `infra/docker/docker-compose.yml` with `POSTGRES_IMAGE` in
-`apps/api/test/tenant-isolation.integration.test.ts`, ignoring the `@sha256:`
-digest. It fails (exit 1) when the tags differ and exits 2 when a pin cannot be
-read. It does not check the digest or the deployment targets.
+`apps/api/test/support/postgres-image.ts`, ignoring the `@sha256:` digest. Every
+integration-test harness imports that constant. The check fails (exit 1) when
+the tags differ, and exits 2 when a pin cannot be read or when another file
+under `apps/api/test` pins its own `postgres:<tag>`. It does not check the digest or the deployment targets.
 
 So a Dependabot minor or patch bump of the compose tag (for example
 `18.7-alpine` to `18.8-alpine`) fails `governance` until the test constant is

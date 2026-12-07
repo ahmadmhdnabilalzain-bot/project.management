@@ -8,13 +8,17 @@ all of them together, on purpose (a Dependabot bump of only one is wrong).
 
 What it compares (digest suffixes are ignored, only the tag counts):
   * infra/docker/docker-compose.yml: the `image: postgres:<tag>[@sha256:...]` line.
-  * apps/api/test/tenant-isolation.integration.test.ts: the
-    `const POSTGRES_IMAGE = 'postgres:<tag>'` constant.
+  * apps/api/test/support/postgres-image.ts: the
+    `export const POSTGRES_IMAGE = 'postgres:<tag>'` constant that every
+    integration-test harness imports.
+It also refuses any other `postgres:<tag>` literal under apps/api/test, so a
+harness cannot start a container on a second, unchecked pin.
 
 Exit status:
   0  both tags are equal
   1  the tags differ
-  2  a file or a pin could not be read (missing file, no pin, more than one pin)
+  2  a file or a pin could not be read (missing file, no pin, more than one pin),
+     or a second pin exists under apps/api/test
 
 Standard library only.
 """
@@ -26,10 +30,12 @@ import sys
 from pathlib import Path
 
 COMPOSE_FILE = "infra/docker/docker-compose.yml"
-TEST_FILE = "apps/api/test/tenant-isolation.integration.test.ts"
+TEST_FILE = "apps/api/test/support/postgres-image.ts"
+TEST_DIR = "apps/api/test"
 
 COMPOSE_PIN = re.compile(r"^\s*image:\s*['\"]?postgres:([^@\s'\"]+)(?:@\S+)?['\"]?\s*$", re.MULTILINE)
 TEST_PIN = re.compile(r"""POSTGRES_IMAGE\s*=\s*['"]postgres:([^@\s'"]+)(?:@[^'"]*)?['"]""")
+STRAY_PIN = re.compile(r"""['"`]postgres:\d""")
 
 
 class PinError(Exception):
@@ -50,8 +56,27 @@ def read_single_pin(root: Path, relative: str, pattern: re.Pattern[str]) -> str:
     return tags[0]
 
 
+def stray_pins(root: Path) -> list[str]:
+    """Files under TEST_DIR, other than TEST_FILE, that pin a postgres image themselves."""
+    allowed = (root / TEST_FILE).resolve()
+    found = []
+    for path in sorted((root / TEST_DIR).rglob("*.ts")):
+        if "node_modules" in path.parts or path.resolve() == allowed:
+            continue
+        if STRAY_PIN.search(path.read_text(encoding="utf-8")):
+            found.append(path.relative_to(root).as_posix())
+    return found
+
+
 def check(root: Path) -> tuple[str, str]:
-    return read_single_pin(root, COMPOSE_FILE, COMPOSE_PIN), read_single_pin(root, TEST_FILE, TEST_PIN)
+    compose_tag = read_single_pin(root, COMPOSE_FILE, COMPOSE_PIN)
+    test_tag = read_single_pin(root, TEST_FILE, TEST_PIN)
+    strays = stray_pins(root)
+    if strays:
+        raise PinError(
+            f"postgres image pinned outside {TEST_FILE}: {', '.join(strays)}; import POSTGRES_IMAGE instead"
+        )
+    return compose_tag, test_tag
 
 
 def main(argv: list[str] | None = None) -> int:

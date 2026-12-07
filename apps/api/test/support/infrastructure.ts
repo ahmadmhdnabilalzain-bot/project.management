@@ -4,9 +4,9 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import { GenericContainer, type StartedTestContainer, Wait } from 'testcontainers';
+import { POSTGRES_IMAGE } from './postgres-image.js';
 
 /** Keep both images in sync with infra/docker/docker-compose.yml. */
-const POSTGRES_IMAGE = 'postgres:18.7-alpine';
 const VALKEY_IMAGE = 'valkey/valkey:9.2.1-alpine';
 const VALKEY_PORT = 6379;
 const ROLES_SCRIPT = fileURLToPath(

@@ -16,9 +16,9 @@ import {
   userInvitations,
   users,
 } from '../../src/platform/database/schema/index.js';
+import { POSTGRES_IMAGE } from './postgres-image.js';
 
 /** Keep in sync with infra/docker/docker-compose.yml. */
-const POSTGRES_IMAGE = 'postgres:18.7-alpine';
 const ROLES_SCRIPT = fileURLToPath(
   new URL('../../../../infra/docker/postgres/init/01-roles.sql', import.meta.url),
 );
