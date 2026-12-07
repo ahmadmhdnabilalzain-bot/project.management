@@ -105,7 +105,7 @@ once they are stable. Tool versions and checksums are pinned in
 | `dependency-audit` (ci.yml) | PR, push to `main` | HIGH or CRITICAL advisories in `pnpm-lock.yaml`. Lower severities are printed, not blocking. | `pnpm audit --audit-level=high` |
 | `dependency-review` (ci.yml) | PR only | New dependencies with a HIGH+ advisory, or an AGPL, GPL or SSPL licence (the code is proprietary, L-021). | Not possible: needs GitHub's dependency graph. Check licences with `pnpm licenses list`. |
 | `codeql` (codeql.yml) | PR, push to `main`, weekly | Alerts from the `security-extended` JavaScript/TypeScript queries. Results also appear under Security, Code scanning. | Not practical: use the CodeQL CLI only to reproduce one alert. |
-| `sbom` (ci.yml) | push to `main` | Nothing. Uploads a CycloneDX SBOM (`sbom-cyclonedx`) as a workflow artifact kept 30 days. | `trivy fs --scanners none --format cyclonedx --output sbom.cdx.json .` |
+| `sbom` (ci.yml) | push to `main` | Nothing. Uploads a CycloneDX SBOM (`sbom-cyclonedx`) as a workflow artifact kept 30 days. | `trivy fs --format cyclonedx --output sbom.cdx.json .` |
 | `image-scan` (ci.yml) | PR, push to `main` | HIGH or CRITICAL vulnerabilities **with a fix available** in any image listed in `infra/docker/docker-compose.yml`. | `docker compose -f infra/docker/docker-compose.yml config --images` lists the images; scan each with `trivy image --severity HIGH,CRITICAL --ignore-unfixed <image>`. |
 
 When a job fails:

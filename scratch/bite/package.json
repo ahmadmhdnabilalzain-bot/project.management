@@ -4,7 +4,6 @@
   "private": true,
   "description": "TEMPORARY: proves the CI gates fail. Reverted in the next commit.",
   "dependencies": {
-    "ffmpeg-static": "5.2.0",
-    "lodash": "4.17.20"
+    "ffmpeg-static": "5.2.0"
   }
 }

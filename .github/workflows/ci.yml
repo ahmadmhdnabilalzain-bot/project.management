@@ -276,11 +276,11 @@ jobs:
           echo "${TRIVY_SHA256}  ${RUNNER_TEMP}/trivy.tar.gz" | sha256sum --check --strict
           mkdir "${RUNNER_TEMP}/trivy"
           tar -xzf "${RUNNER_TEMP}/trivy.tar.gz" -C "${RUNNER_TEMP}/trivy" trivy
-      # Trivy reads pnpm-lock.yaml and writes CycloneDX JSON. No vulnerability
-      # scan here (that is dependency-audit); the SBOM only lists components.
+      # Trivy reads pnpm-lock.yaml and writes CycloneDX JSON. The vulnerability
+      # gate is dependency-audit; the SBOM only lists components.
       - name: Generate CycloneDX SBOM
         run: >-
-          "${RUNNER_TEMP}/trivy/trivy" fs --scanners none --format cyclonedx
+          "${RUNNER_TEMP}/trivy/trivy" fs --format cyclonedx
           --output "${RUNNER_TEMP}/sbom.cdx.json" .
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
