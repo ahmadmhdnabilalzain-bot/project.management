@@ -181,15 +181,28 @@ describe('enrolment', () => {
       ...INPUT,
       mode: 'attended',
       credentialClass: 'managed',
-      ownerOrganisationId: '0e0e0e0e-0e0e-40e0-80e0-0e0e0e0e0e0e',
+      ownerOrganisationId: ENROLLER.orgId,
     });
 
     expect(result.device).toMatchObject({
       mode: 'attended',
       credentialClass: 'managed',
-      ownerOrgId: '0e0e0e0e-0e0e-40e0-80e0-0e0e0e0e0e0e',
+      ownerOrgId: ENROLLER.orgId,
     });
     expect(result.credential).not.toBeNull();
+  });
+
+  it("refuses an owner organisation other than the caller's own: the policy decided on that one", async () => {
+    r.repository.organisations.add('0e0e0e0e-0e0e-40e0-80e0-0e0e0e0e0e0e');
+
+    expect(
+      await reasonOf(
+        r.service.enrol(ENROLLER, PROJECT, {
+          ...INPUT,
+          ownerOrganisationId: '0e0e0e0e-0e0e-40e0-80e0-0e0e0e0e0e0e',
+        }),
+      ),
+    ).toBe(DEVICE_ERROR_REASONS.ownerOrganisationInvalid);
   });
 
   it('refuses an owner organisation outside the tenant as REFERENCE_INVALID', async () => {
@@ -303,13 +316,25 @@ describe('suspend and revoke', () => {
     expect([...r.repository.credentials.values()][0]?.state).toBe('active');
   });
 
-  it('revokes for good but keeps the credential, so the device can still use the quarantine route', async () => {
+  it.each(['lost', 'stolen', 'compromised'] as const)(
+    'revoking for %s also retires the credential: it cannot even use the quarantine route',
+    async (reason) => {
+      const r = rig();
+      const id = await activeDevice(r);
+
+      await r.service.revoke(APPROVER, PROJECT, id, 2, reason);
+
+      expect([...r.repository.credentials.values()][0]?.state).toBe('revoked');
+    },
+  );
+
+  it('revokes for good but keeps the credential for a decommissioned device, so it can still use the quarantine route', async () => {
     const r = rig();
     const id = await activeDevice(r);
 
-    const revoked = await r.service.revoke(APPROVER, PROJECT, id, 2, 'lost');
+    const revoked = await r.service.revoke(APPROVER, PROJECT, id, 2, 'decommissioned');
 
-    expect(revoked).toMatchObject({ status: 'revoked', revokeReason: 'lost' });
+    expect(revoked).toMatchObject({ status: 'revoked', revokeReason: 'decommissioned' });
     expect([...r.repository.credentials.values()][0]?.state).toBe('active');
     expect(r.audit.mock.calls.at(-1)?.[1]).toMatchObject({ action: 'device.revoked' });
   });

@@ -499,7 +499,7 @@ describe('device state and routes', () => {
 
   it('refuses a revoked device on the normal route with DEVICE_REVOKED', async () => {
     const r = await rig();
-    await r.registry.revoke(APPROVER, PROJECT, r.deviceId, 2, 'lost');
+    await r.registry.revoke(APPROVER, PROJECT, r.deviceId, 2, 'decommissioned');
 
     const error = await reject(r.send(r.sign(body)));
 
@@ -508,9 +508,19 @@ describe('device state and routes', () => {
     expect(r.repository.ingest.size).toBe(0);
   });
 
-  it('takes a revoked device on the quarantine route: stored, marked quarantined', async () => {
+  it('takes a device revoked as lost or stolen on no route at all: its secret is retired', async () => {
     const r = await rig();
-    await r.registry.revoke(APPROVER, PROJECT, r.deviceId, 2, 'lost');
+    await r.registry.revoke(APPROVER, PROJECT, r.deviceId, 2, 'stolen');
+
+    expect(await reject(r.send(r.sign(body), 'quarantine'))).toBeInstanceOf(
+      DeviceAuthenticationError,
+    );
+    expect(r.repository.ingest.size).toBe(0);
+  });
+
+  it('takes a decommissioned device on the quarantine route: stored, marked quarantined', async () => {
+    const r = await rig();
+    await r.registry.revoke(APPROVER, PROJECT, r.deviceId, 2, 'decommissioned');
 
     const response = await r.send(r.sign(body), 'quarantine');
 
@@ -576,6 +586,13 @@ describe('rate limits', () => {
 
     expect(outcomes.filter((error) => error instanceof IngestRateLimitedError)).toHaveLength(2);
     expect(addressBucket('2001:db8:1:2:aaaa:bbbb:cccc:dddd')).toBe('2001:db8:1:2');
+    // One spelling per address: compressed, zero-padded and upper-case forms share a bucket.
+    expect(addressBucket('2001:db8::1')).toBe('2001:db8:0:0');
+    expect(addressBucket('2001:0db8:0000:0000:0000:0000:0000:0001')).toBe('2001:db8:0:0');
+    expect(addressBucket('2001:DB8:0:0:ffff::1')).toBe('2001:db8:0:0');
+    expect(addressBucket('fe80::1%eth0')).toBe('fe80:0:0:0');
+    expect(addressBucket('::1')).toBe('0:0:0:0');
+    expect(addressBucket('not-an-address')).toBe('not-an-address');
     expect(addressBucket('203.0.113.7')).toBe('203.0.113.7');
     expect(addressBucket('::ffff:203.0.113.7')).toBe('::ffff:203.0.113.7');
   });

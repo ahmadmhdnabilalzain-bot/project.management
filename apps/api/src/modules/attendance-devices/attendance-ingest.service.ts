@@ -1,5 +1,6 @@
 import { canonicalizeJson } from '@pm/contracts';
 import { timingSafeEqual } from 'node:crypto';
+import { isIPv6 } from 'node:net';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AttendanceConfig } from '../../config/attendance-config.js';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
@@ -84,12 +85,35 @@ export interface IngestGuards {
   readonly auditThrottle: FixedWindowRateLimiter;
 }
 
+/** Expands `::` to the full eight groups, so one address has one spelling. Null when malformed. */
+function expandIpv6(address: string): string[] | null {
+  const parts = address.split('::');
+  if (parts.length > 2) {
+    return null;
+  }
+  const first = parts[0] ? parts[0].split(':') : [];
+  if (parts.length === 1) {
+    return first.length === 8 ? first : null;
+  }
+  const last = parts[1] ? parts[1].split(':') : [];
+  const missing = 8 - first.length - last.length;
+  return missing < 1 ? null : [...first, ...Array.from({ length: missing }, () => '0'), ...last];
+}
+
 /** Groups an IPv6 address by its /64 so a client cannot dodge a limit by rotating the host part. */
-export function addressBucket(address: string): string {
-  if (!address.includes(':') || address.includes('.')) {
+export function addressBucket(rawAddress: string): string {
+  const address = rawAddress.split('%')[0]?.toLowerCase() ?? rawAddress;
+  if (!isIPv6(address) || address.includes('.')) {
     return address;
   }
-  return address.split(':').slice(0, 4).join(':');
+  const groups = expandIpv6(address);
+  if (groups === null) {
+    return address;
+  }
+  return groups
+    .slice(0, 4)
+    .map((group) => group.replace(/^0+(?=.)/, ''))
+    .join(':');
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;

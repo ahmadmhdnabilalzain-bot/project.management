@@ -163,6 +163,15 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
     return Promise.resolve(next);
   }
 
+  revokeActiveCredential(_tx: TenantTransaction, deviceId: string): Promise<void> {
+    for (const [id, credential] of this.credentials) {
+      if (credential.deviceId === deviceId && credential.state === 'active') {
+        this.credentials.set(id, { ...credential, state: 'revoked' });
+      }
+    }
+    return Promise.resolve();
+  }
+
   findAuthRecord(_tx: TenantTransaction, deviceId: string): Promise<AuthRecord | null> {
     const device = this.devices.get(deviceId);
     const credential = [...this.credentials.values()].find(

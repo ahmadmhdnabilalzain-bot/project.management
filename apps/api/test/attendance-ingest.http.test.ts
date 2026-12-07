@@ -156,7 +156,9 @@ describe('POST /api/v1/attendance-ingest', () => {
 
   it('takes a revoked device only on the quarantine route', async () => {
     const { app: running, deviceId, secret } = await start();
-    await running.get(AttendanceDeviceService).revoke(APPROVER, PROJECT, deviceId, 2, 'lost');
+    await running
+      .get(AttendanceDeviceService)
+      .revoke(APPROVER, PROJECT, deviceId, 2, 'decommissioned');
     const headers = signedRequest(deviceId, secret, PAYLOAD);
 
     const normal = await running.inject({

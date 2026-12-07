@@ -116,6 +116,12 @@ export abstract class AttendanceDeviceRepository {
     tx: TenantTransaction,
     device: NewDevice,
   ): Promise<{ readonly device: AttendanceDevice; readonly inserted: boolean }>;
+  /** Retires the device's active credential (a lost, stolen or compromised device). */
+  abstract revokeActiveCredential(
+    tx: TenantTransaction,
+    deviceId: string,
+    now: Date,
+  ): Promise<void>;
   abstract organisationExists(tx: TenantTransaction, organisationId: string): Promise<boolean>;
   abstract insertCredential(tx: TenantTransaction, credential: NewCredential): Promise<void>;
   abstract findDevice(
@@ -317,6 +323,18 @@ export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepositor
       )
       .returning();
     return row === undefined ? null : toDevice(row);
+  }
+
+  async revokeActiveCredential(tx: TenantTransaction, deviceId: string, now: Date): Promise<void> {
+    await tx
+      .update(attendanceDeviceCredentials)
+      .set({ state: 'revoked', revokedAt: now })
+      .where(
+        and(
+          eq(attendanceDeviceCredentials.deviceId, deviceId),
+          eq(attendanceDeviceCredentials.state, 'active'),
+        ),
+      );
   }
 
   async findAuthRecord(tx: TenantTransaction, deviceId: string): Promise<AuthRecord | null> {

@@ -33,6 +33,9 @@ export interface DevicePage {
   readonly nextCursor: string | null;
 }
 
+/** Revoking for these reasons also retires the device secret (the device is not in friendly hands). */
+const CREDENTIAL_RETIRING_REASONS: readonly DeviceReason[] = ['lost', 'stolen', 'compromised'];
+
 /** The device registry: enrolment, two-person activation, suspension and revocation. */
 export class AttendanceDeviceService {
   constructor(
@@ -58,7 +61,12 @@ export class AttendanceDeviceService {
         );
       }
       const ownerOrgId = input.ownerOrganisationId ?? caller.orgId;
-      if (!(await this.repository.organisationExists(tx, ownerOrgId))) {
+      // The policy decided on the caller's own organisation (`projectResource`), so the device may
+      // only be owned by it until the party catalogue lets a host enrol for another organisation.
+      if (
+        ownerOrgId !== caller.orgId ||
+        !(await this.repository.organisationExists(tx, ownerOrgId))
+      ) {
         throw new AttendanceDeviceError(
           DEVICE_ERROR_REASONS.ownerOrganisationInvalid,
           'The owner organisation does not exist in this tenant.',
@@ -162,6 +170,12 @@ export class AttendanceDeviceService {
         revokedAt: now,
         revokeReason: reason,
       }),
+      // A device that is lost, stolen or compromised is not in friendly hands: retire its secret
+      // too, so it cannot even post to the quarantine route. Any other reason keeps the credential
+      // so a decommissioned or faulty device can still upload what it buffered.
+      afterUpdate: CREDENTIAL_RETIRING_REASONS.includes(reason)
+        ? (tx, now) => this.repository.revokeActiveCredential(tx, deviceId, now)
+        : undefined,
     });
   }
 
@@ -207,6 +221,7 @@ export class AttendanceDeviceService {
     step: {
       readonly check: (device: AttendanceDevice) => void;
       readonly changes: (now: Date) => DeviceChanges;
+      readonly afterUpdate?: ((tx: TenantTransaction, now: Date) => Promise<void>) | undefined;
     },
   ): Promise<AttendanceDevice> {
     const updated = await this.database.withTenant(caller.tenantId, async (tx) => {
@@ -229,6 +244,7 @@ export class AttendanceDeviceService {
           'The device changed since you read it. Read it again and retry.',
         );
       }
+      await step.afterUpdate?.(tx, now);
       await this.record(tx, caller, action, next);
       return next;
     });

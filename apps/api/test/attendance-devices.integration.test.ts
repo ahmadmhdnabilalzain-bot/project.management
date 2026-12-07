@@ -364,7 +364,7 @@ describe('tenant isolation', () => {
     ).rejects.toMatchObject({ status: 422, code: 'REFERENCE_INVALID' });
   });
 
-  it('refuses an owner organisation of another tenant as REFERENCE_INVALID', async () => {
+  it("refuses an owner organisation other than the caller's as REFERENCE_INVALID", async () => {
     await expect(
       devices.enrol(ENROL_A, PROJECT_A1, {
         clientId: clientId(),
@@ -634,7 +634,7 @@ describe('signed ingest against the real database', () => {
     const body = batch([event(1)]);
 
     expect(await outcome(send(signed(device, body)))).toBeInstanceOf(DeviceInactiveError);
-    await devices.revoke(APPROVE_A, PROJECT_A1, device.id, 3, 'lost');
+    await devices.revoke(APPROVE_A, PROJECT_A1, device.id, 3, 'decommissioned');
     expect(await outcome(send(signed(device, body)))).toBeInstanceOf(DeviceRevokedError);
     expect(await count('attendance_ingest', `device_id = '${device.id}'`)).toBe(0);
 
