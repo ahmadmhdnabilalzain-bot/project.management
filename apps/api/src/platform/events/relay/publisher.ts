@@ -1,0 +1,66 @@
+import type { EventEnvelope } from '@pm/contracts';
+import { Queue } from 'bullmq';
+import type { Redis } from 'ioredis';
+import { queueNameFor } from '../subscriptions.js';
+import type { ValkeyInspector, ValkeyMemoryReport } from './valkey.js';
+import { parseInfo, toMemoryReport } from './valkey.js';
+
+/** Where the relay puts a signed envelope: one job per subscribed consumer. */
+export interface EventPublisher {
+  /** Adds the job. A repeated `jobId` while the job is still known is ignored by BullMQ. */
+  publish(consumer: string, envelope: EventEnvelope): Promise<void>;
+}
+
+/**
+ * Job options of every consumer queue (ADR-0013 D5). `custom` backoff needs the
+ * worker's `settings.backoffStrategy` (the consumer runtime slice). The completed
+ * window is what lets BullMQ drop a duplicate publish after a relay crash.
+ */
+export const EVENT_JOB_OPTIONS = {
+  attempts: 8,
+  backoff: { type: 'custom' },
+  removeOnComplete: { age: 3_600, count: 10_000 },
+  removeOnFail: { age: 2_592_000, count: 10_000 },
+} as const;
+
+/** BullMQ publisher and Valkey inspector over one ioredis connection. */
+export class BullmqEventTransport implements EventPublisher, ValkeyInspector {
+  private readonly queues = new Map<string, Queue>();
+
+  constructor(private readonly connection: Redis) {}
+
+  private queue(consumer: string): Queue {
+    const name = queueNameFor(consumer);
+    let queue = this.queues.get(name);
+    if (queue === undefined) {
+      queue = new Queue(name, { connection: this.connection });
+      this.queues.set(name, queue);
+    }
+    return queue;
+  }
+
+  async publish(consumer: string, envelope: EventEnvelope): Promise<void> {
+    await this.queue(consumer).add(envelope.eventType, envelope, {
+      ...EVENT_JOB_OPTIONS,
+      jobId: envelope.eventId,
+    });
+  }
+
+  async memoryReport(): Promise<ValkeyMemoryReport> {
+    const info = await this.connection.info('memory');
+    return toMemoryReport(parseInfo(info));
+  }
+
+  async waitingJobs(consumers: readonly string[]): Promise<Readonly<Record<string, number>>> {
+    const counts = await Promise.all(
+      consumers.map(
+        async (consumer) => [consumer, await this.queue(consumer).getWaitingCount()] as const,
+      ),
+    );
+    return Object.fromEntries(counts);
+  }
+
+  async close(): Promise<void> {
+    await Promise.all([...this.queues.values()].map((queue) => queue.close()));
+  }
+}

@@ -19,7 +19,7 @@ covered by the UAE PDPL (Federal Decree-Law No. 45 of 2021).
 **Tenancy model.**
 
 - A **tenant** is a subscribing company account. Every tenant-owned row carries `tenant_id`.
-- A **project is hosted by one tenant**. In R1 that is usually the main contractor or the developer. Other organisations join the project as **participants** with a party type (developer, consultant, contractor, subcontractor, supplier).
+- A **project is hosted by one tenant**. The host is the consultant or the owner of the project (owner answer L-043, which replaces the earlier "usually the main contractor or the developer"). Other organisations join the project as **participants** with a party type (developer, consultant, contractor, subcontractor, supplier).
 - **Users are global identities** (one login) with memberships in organisations and project memberships with roles. One person can work across several companies' projects without separate accounts. *(Superseded in part, see Amendment 1: the login is global, but user and organisation rows are scoped to a tenant.)*
 - **Isolation:** Postgres row-level security filters every tenant-owned table by `tenant_id = current_setting('app.tenant_id')`. The API sets this per request, inside the transaction, only after resolving the target project and checking the caller's membership. A guest participant acts inside the host tenant's context for that project only. Integration tests prove one tenant can't read another's rows.
 
@@ -76,38 +76,108 @@ Spec 01 sections 4.2 and 4.5 say that organisation and user data are global and 
 1. **The login is global.** There is one identity-provider account (one `identity_id`) per person across all host tenants.
 2. **Directory rows are tenant-scoped.** `user`, `organisation` and `membership` rows are class TEN (Amendment 2): each has `tenant_id` and forced row-level security. A person who works for several host tenants has one identity and **one user row per tenant**. `users.identity_id` is **nullable until the person's first sign-in** (an invited user has no identity yet), and `(tenant_id, identity_id)` is unique when present.
 3. **An organisation's identity is `(emirate, trade_licence_no)`**, unique per tenant when present. It is a lookup key only and shares no data. **It is never compared across tenants.** It replaces the `registry_key` idea. An external organisation invited into a host tenant's project gets an organisation row in that tenant, and the participant row points at it.
-4. **`pm_app` never reads across tenants.** There are exactly **three global tables**: the **tenant registry**, `identity_tenant`, and the **project-to-host-tenant index** (ADR-0011 D7). None is ever read with a direct `SELECT` by `pm_app`. `identity_tenant` and the project index are narrow indexes with the same access pattern: owned by `pm_migrator`, written by a `SECURITY DEFINER` function that uses the transaction's tenant, and read through a `SECURITY DEFINER` function that returns ids only. The tenant registry is reached only through narrow `SECURITY DEFINER` functions that follow the same rules: `search_path = pg_catalog, pg_temp`, `EXECUTE` revoked from `PUBLIC`, and no tenant argument on any write function (the tenant comes from `app.tenant_id`). All three tables and all the functions go on the reviewed allow-list of the RLS fitness test, with their reasons (threat T-13 allows no unlisted `SECURITY DEFINER` function).
+4. **`pm_app` never reads across tenants.** There are exactly **four global tables**: the **tenant registry**, `identity`, `identity_tenant` and the **project-to-host-tenant index** (ADR-0011 D7). None is ever read with a direct `SELECT` by `pm_app`. All four are owned by `pm_migrator` and reached only through narrow `SECURITY DEFINER` functions. `identity` holds only `(identity_id, issuer, subject, created_at)` and no personal data. `identity_tenant` and the project index are narrow indexes with the same access pattern: written by a `SECURITY DEFINER` function that uses the transaction's tenant, and read through a `SECURITY DEFINER` function that returns ids only. Each global table has row-level security enabled with no policy and no grants, and is not `FORCE`d (see Identity discovery). The tenant-registry functions are **deferred to the tenancy slice**: they must follow the same rules (`search_path = pg_catalog, pg_temp`, `EXECUTE` revoked from `PUBLIC`, no tenant argument on any write function, ids only on reads) and pass the same tests before any code path uses the registry. All four tables and all the functions go on the reviewed allow-list of the RLS fitness test, with their reasons (threat T-13 allows no unlisted `SECURITY DEFINER` function).
 5. **Identity discovery** uses the mechanism in the next section. The login path (ADR-0011) finds the tenants of an identity without a cross-tenant read.
 6. **Cross-tenant views** (one person's My Work across host tenants) are built later at the identity layer. A request fans out to each tenant under that tenant's own scope and the results merge outside the database. A database read across tenants is never allowed.
 
 #### Identity discovery
 
-- **The index** is `identity_tenant(identity_id, tenant_id)`. It is owned by `pm_migrator` and has **no grants to `pm_app`**. It is maintained only by the tenancy module, through `SECURITY DEFINER` functions. An entry is written **at link time**, not when the user row is created, because an invited user has a null `identity_id`. It is deleted when the link is removed or the user is deleted, in the same transaction as the `identity_id` change. A user's `identity_id` and its index entry therefore change together or not at all.
-- **The write function takes no tenant argument.** It reads the tenant from `app.tenant_id` and raises if that is not set, so a caller cannot write an entry for any tenant but the one its transaction is scoped to. An unlink function mirrors it:
+The global tables follow one DDL rule. Each is **owned by `pm_migrator`, has row-level security enabled with no policy, and has no grants to `pm_app`**. They are **not** `FORCE`d, because the `SECURITY DEFINER` functions run as the owner and rely on the owner's bypass. With no policy, no other role can read a row even if a grant is added by mistake.
+
+- **The `identity` table** maps a verified token to one global `identity_id`. It holds no personal data: only the issuer, the subject and a creation time.
+- **Two functions** look up and create an identity. They take no tenant, because no tenant exists yet at sign-in. Callers pass only the issuer and subject taken from a verified token (ADR-0011). `EXECUTE` goes to `pm_app`, the runtime role that ADR-0011 uses, and never to `PUBLIC`. `ensure_identity` is the one writer with no tenant context: it runs at first sign-in and writes a row that holds no tenant data. The **issuer must equal the configured issuer** (ADR-0011), checked by the caller before the call, and the calls are **rate-limited**, so the table cannot be filled with arbitrary subjects.
 
 ```sql
-CREATE FUNCTION link_identity_to_user(p_identity_id uuid)
+CREATE TABLE identity (
+  identity_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  issuer      text NOT NULL,
+  subject     text NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (issuer, subject)
+);
+ALTER TABLE identity ENABLE ROW LEVEL SECURITY;  -- no policy, no grants, not FORCEd
+
+CREATE FUNCTION identity_for_subject(p_issuer text, p_subject text)
+  RETURNS uuid
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = pg_catalog, pg_temp
+AS $$
+  SELECT identity_id FROM public.identity WHERE issuer = p_issuer AND subject = p_subject
+$$;
+
+CREATE FUNCTION ensure_identity(p_issuer text, p_subject text)
+  RETURNS uuid
+  LANGUAGE sql SECURITY DEFINER
+  SET search_path = pg_catalog, pg_temp
+AS $$
+  INSERT INTO public.identity (issuer, subject) VALUES (p_issuer, p_subject)
+  ON CONFLICT (issuer, subject) DO UPDATE SET issuer = EXCLUDED.issuer
+  RETURNING identity_id
+$$;
+
+REVOKE ALL ON FUNCTION identity_for_subject(text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION ensure_identity(text, text)      FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION identity_for_subject(text, text) TO pm_app;
+GRANT EXECUTE ON FUNCTION ensure_identity(text, text)      TO pm_app;
+```
+
+- `identity_for_subject` returns the `identity_id` only, or `NULL` for an unknown subject. On first sign-in the auth-session module calls `ensure_identity`. ADR-0011 defines the session that follows: it holds `identityId`, `activeTenantId` and the `userId` of that identity in the active tenant.
+- **The index** is `identity_tenant(identity_id, tenant_id)`, with the DDL rule above. It is maintained only by the tenancy module, through two `SECURITY DEFINER` functions. An entry is written **at link time**, not when the user row is created, because an invited user has a null `identity_id`. It is removed when the link is removed or the user is deleted, in the same transaction as the `identity_id` change.
+- **The writers take no tenant argument.** They read the tenant from `app.tenant_id` and raise if it is not set, so a caller cannot write an entry for any tenant but the one its transaction is scoped to. `register_identity_tenant` also checks that a live user of that tenant holds the identity before it inserts, so a tenant can only index logins it really has. `unregister_identity_tenant` deletes only the transaction tenant's row, and only when no other live user of that tenant still holds the identity. The names match the migration `apps/api/drizzle/0001_tenancy_core.sql`.
+
+```sql
+CREATE FUNCTION register_identity_tenant(p_identity_id uuid)
   RETURNS void
-  LANGUAGE plpgsql SECURITY DEFINER
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE
-  v_tenant_id uuid := nullif(current_setting('app.tenant_id', true), '')::uuid;
+  v_tenant uuid := nullif(current_setting('app.tenant_id', true), '')::uuid;
 BEGIN
-  IF v_tenant_id IS NULL THEN
-    RAISE EXCEPTION 'tenant context is required';
+  IF v_tenant IS NULL THEN
+    RAISE EXCEPTION 'register_identity_tenant needs a tenant-scoped transaction' USING ERRCODE = '42501';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.users
+     WHERE tenant_id = v_tenant AND identity_id = p_identity_id AND deleted_at IS NULL
+  ) THEN
+    RAISE EXCEPTION 'no live user of this tenant holds that identity' USING ERRCODE = '23503';
   END IF;
   INSERT INTO public.identity_tenant (identity_id, tenant_id)
-  VALUES (p_identity_id, v_tenant_id)
+  VALUES (p_identity_id, v_tenant)
   ON CONFLICT DO NOTHING;
 END
 $$;
-REVOKE ALL ON FUNCTION link_identity_to_user(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION link_identity_to_user(uuid) TO pm_app;
+
+CREATE FUNCTION unregister_identity_tenant(p_identity_id uuid)
+  RETURNS void
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+  v_tenant uuid := nullif(current_setting('app.tenant_id', true), '')::uuid;
+BEGIN
+  IF v_tenant IS NULL THEN
+    RAISE EXCEPTION 'unregister_identity_tenant needs a tenant-scoped transaction' USING ERRCODE = '42501';
+  END IF;
+  DELETE FROM public.identity_tenant it
+   WHERE it.identity_id = p_identity_id
+     AND it.tenant_id = v_tenant
+     AND NOT EXISTS (
+       SELECT 1 FROM public.users u
+        WHERE u.tenant_id = v_tenant AND u.identity_id = p_identity_id AND u.deleted_at IS NULL
+     );
+END
+$$;
+
+REVOKE ALL ON FUNCTION register_identity_tenant(uuid)   FROM PUBLIC;
+REVOKE ALL ON FUNCTION unregister_identity_tenant(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION register_identity_tenant(uuid)   TO pm_app;
+GRANT EXECUTE ON FUNCTION unregister_identity_tenant(uuid) TO pm_app;
 ```
 
-- **Linking.** An identity is linked to a tenant user only by its holder. **`createUser` takes no identity id** (a strict schema rejects one with `400`), and `users.identity_id` stays null until the holder accepts. The verified token's `sub` is bound when the holder accepts a single-use invitation. The invitation is **bound to one tenant and one user**: accepting it can link only that user row, in that tenant. The invitation token is stored as a SHA-256 hash, expires, and is consumed on use. Admins never supply identity ids, and there is no email auto-linking. The link sets `users.identity_id` and inserts the `identity_tenant` row in one transaction. This closes a tenant poisoning another person's sign-in tenant list: no admin can add a tenant to someone else's list or attach someone else's login to a user row.
-- **The read path** is one function that returns tenant ids and nothing else:
+- **Linking.** An identity is linked to a tenant user only by its holder. **`createUser` takes no identity id** (a strict schema rejects one with `400`), and `users.identity_id` stays null until the holder accepts. The verified token's `sub` is bound when the holder accepts a single-use invitation. The invitation is **bound to one tenant and one user**: accepting it can link only that user row, in that tenant. The invitation token is stored as a SHA-256 hash, expires, and is consumed on use. Admins never supply identity ids, and there is no email auto-linking. The link is one transaction: the tenancy module sets `users.identity_id`, then calls `register_identity_tenant`. This closes a tenant poisoning another person's sign-in tenant list: no admin can add a tenant to someone else's list or attach someone else's login to a user row.
+- **The read path** is one function that returns tenant ids and nothing else. Its identity argument comes **only from the verified session**. Identity ids never appear in an API response, a URL or a log line.
 
 ```sql
 CREATE FUNCTION tenants_for_identity(p_identity_id uuid)
@@ -115,7 +185,7 @@ CREATE FUNCTION tenants_for_identity(p_identity_id uuid)
   LANGUAGE sql STABLE SECURITY DEFINER
   SET search_path = pg_catalog, pg_temp
 AS $$
-  SELECT tenant_id FROM public.identity_tenant WHERE identity_id = p_identity_id
+  SELECT tenant_id FROM public.identity_tenant WHERE identity_id = p_identity_id ORDER BY tenant_id
 $$;
 REVOKE ALL ON FUNCTION tenants_for_identity(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION tenants_for_identity(uuid) TO pm_app;
@@ -123,14 +193,21 @@ GRANT EXECUTE ON FUNCTION tenants_for_identity(uuid) TO pm_app;
 
 - Every `SECURITY DEFINER` function pins `search_path` with `pg_temp` last, as the PostgreSQL documentation requires ([CREATE FUNCTION, "Writing SECURITY DEFINER Functions Safely"](https://www.postgresql.org/docs/current/sql-createfunction.html), accessed 2026-12-07). `EXECUTE` is revoked from `PUBLIC` and granted to the named role only.
 - **Everything else** (tenant name, the user row, memberships) is read per tenant, under row-level security, after the caller picks a tenant from that list.
-- **Project to host tenant.** ADR-0011 (D7) needs the host tenant of a project before a tenant context exists. The project-to-host-tenant index follows the same rules as `identity_tenant`:
-  - it is owned by `pm_migrator`, with no grants to `pm_app`;
+- **Project to host tenant.** ADR-0011 (D7) needs the host tenant of a project before a tenant context exists. The project-to-host-tenant index follows the DDL rule above and these function rules:
   - the write function takes **no tenant argument**, reads `nullif(current_setting('app.tenant_id', true), '')::uuid`, and **raises if that is null**;
+  - it checks that the project row exists in the transaction tenant, and maps every failure (a missing project, a project of another tenant, an existing entry) to **one generic error**, so the function is not an existence oracle;
   - it runs in the same transaction as the project row;
-  - the read function returns ids only, with `search_path = pg_catalog, pg_temp`;
-  - `EXECUTE` is revoked from `PUBLIC` and granted to `pm_app`.
+  - the read function **binds the caller**: it takes the identity id and the project id, and returns the tenant only if that identity is indexed for that tenant in `identity_tenant`. An unknown project and a foreign project both return `NULL`, and the two cases look the same. Project ids are random UUIDs, and calls are rate-limited because they run before a tenant is set;
+  - the read function returns ids only, with `search_path = pg_catalog, pg_temp`, and `EXECUTE` is revoked from `PUBLIC` and granted to `pm_app`.
 
 ```sql
+CREATE TABLE project_host_tenant (
+  project_id uuid PRIMARY KEY,
+  tenant_id  uuid NOT NULL,
+  FOREIGN KEY (tenant_id, project_id) REFERENCES projects (tenant_id, id) ON DELETE CASCADE
+);
+ALTER TABLE project_host_tenant ENABLE ROW LEVEL SECURITY;  -- no policy, no grants, not FORCEd
+
 CREATE FUNCTION register_project_host(p_project_id uuid)
   RETURNS void
   LANGUAGE plpgsql SECURITY DEFINER
@@ -140,32 +217,67 @@ DECLARE
   v_tenant_id uuid := nullif(current_setting('app.tenant_id', true), '')::uuid;
 BEGIN
   IF v_tenant_id IS NULL THEN
-    RAISE EXCEPTION 'tenant context is required';
+    RAISE EXCEPTION 'register_project_host needs a tenant-scoped transaction' USING ERRCODE = '42501';
   END IF;
-  INSERT INTO public.project_host_tenant (project_id, tenant_id)
-  VALUES (p_project_id, v_tenant_id);
+  IF NOT EXISTS (
+    SELECT 1 FROM public.projects WHERE id = p_project_id AND tenant_id = v_tenant_id
+  ) THEN
+    RAISE EXCEPTION 'project cannot be registered' USING ERRCODE = '23503';
+  END IF;
+  BEGIN
+    INSERT INTO public.project_host_tenant (project_id, tenant_id)
+    VALUES (p_project_id, v_tenant_id);
+  EXCEPTION WHEN unique_violation THEN
+    RAISE EXCEPTION 'project cannot be registered' USING ERRCODE = '23503';
+  END;
 END
 $$;
 
-CREATE FUNCTION host_tenant_for_project(p_project_id uuid)
+CREATE FUNCTION host_tenant_for_project(p_identity_id uuid, p_project_id uuid)
   RETURNS uuid
   LANGUAGE sql STABLE SECURITY DEFINER
   SET search_path = pg_catalog, pg_temp
 AS $$
-  SELECT tenant_id FROM public.project_host_tenant WHERE project_id = p_project_id
+  SELECT h.tenant_id
+    FROM public.project_host_tenant h
+   WHERE h.project_id = p_project_id
+     AND EXISTS (
+       SELECT 1 FROM public.identity_tenant it
+        WHERE it.identity_id = p_identity_id AND it.tenant_id = h.tenant_id
+     )
 $$;
 
-REVOKE ALL ON FUNCTION register_project_host(uuid)    FROM PUBLIC;
-REVOKE ALL ON FUNCTION host_tenant_for_project(uuid)  FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION register_project_host(uuid)   TO pm_app;
-GRANT EXECUTE ON FUNCTION host_tenant_for_project(uuid) TO pm_app;
+REVOKE ALL ON FUNCTION register_project_host(uuid)            FROM PUBLIC;
+REVOKE ALL ON FUNCTION host_tenant_for_project(uuid, uuid)    FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION register_project_host(uuid)         TO pm_app;
+GRANT EXECUTE ON FUNCTION host_tenant_for_project(uuid, uuid) TO pm_app;
 ```
+
+#### Test obligations for the global tables and functions
+
+Every `SECURITY DEFINER` function is on the fitness-test registry. The registry names: `ensure_identity`, `identity_for_subject`, `register_identity_tenant`, `unregister_identity_tenant`, `tenants_for_identity`, `register_project_host`, `host_tenant_for_project`, `grant_record_access`, `revoke_record_access`, and the tenant-registry functions (deferred to the tenancy slice, decision 4 above).
+
+- **Mutation tests.** Each of these mutants must make at least one test fail:
+  - the function without its `SET search_path`;
+  - `EXECUTE` granted to `PUBLIC`;
+  - a version that accepts a tenant argument;
+  - the null-tenant `RAISE` removed;
+  - a version that returns more than ids.
+- **Negative tests.**
+  - `tenants_for_identity` returns only the tenants of the identity passed in, never another person's;
+  - `host_tenant_for_project` returns `NULL` for an unknown project, and `NULL` for a project whose host tenant the identity is not indexed for, and the two cases look the same;
+  - `register_identity_tenant` and `register_project_host` raise when `app.tenant_id` is not set;
+  - `register_identity_tenant` raises when no live user of the transaction tenant holds the identity;
+  - `register_project_host` gives the same error for a missing project, a project of another tenant and an existing entry;
+  - `unregister_identity_tenant` removes only the transaction tenant's row;
+  - `pm_app` cannot `SELECT` from any of the four global tables;
+  - `identity_for_subject` returns `NULL` for an unknown subject.
 
 #### Trade-offs against a true global directory
 
 | Concern | Tenant-scoped rows (ruling) | Global directory |
 | --- | --- | --- |
-| Isolation | Every directory table is covered by the same row-level security. The only global data is the tenant registry and two narrow indexes, all with no direct access. No organisation or user enumeration across tenants | A global table needs special link-based policies, and enumeration becomes a design risk (threat T-12). The allow-list of global tables grows |
+| Isolation | Every directory table is covered by the same row-level security. The only global data is the tenant registry, `identity` and two narrow indexes, all with no direct access. No organisation or user enumeration across tenants | A global table needs special link-based policies, and enumeration becomes a design risk (threat T-12). The allow-list of global tables grows |
 | Simplicity | One rule for every table. Joins and foreign keys never cross tenants | Two kinds of table, and cross-tenant joins in the data layer |
 | Deletion and tenant exit | Erasure, export and crypto-shredding with the tenant's data key (D-07) cover the whole directory | A person's global profile has no single owner, so erasure needs a rule for who may delete it |
 | Duplicate profiles | The same person and the same company exist once per tenant. Name, locale, mobile and MFA state can drift between rows. The identity provider stays the source of name, locale and mobile and updates each row at sign-in. The tenant row owns job title and status | One profile, one source of truth |
@@ -196,10 +308,21 @@ The leader dispatches the spec edit. Wording to apply:
 
 #### Consequences
 
-- **Positive:** the isolation rule stays "every table is tenant-scoped" with three narrow, reviewed exceptions. Login can find its tenants without a cross-tenant read. D-05 gets a clean foreign-key story.
+- **Positive:** the isolation rule stays "every table is tenant-scoped" with four narrow, reviewed exceptions. Login can find its tenants without a cross-tenant read. D-05 gets a clean foreign-key story.
 - **Negative:** duplicate company and user rows across tenants, sign-in sync for profile fields, repeated onboarding for an invited company, no database-level cross-tenant views, and two global indexes to keep consistent in the same transaction as their source rows.
-- **Follow-ups:** the spec edit above, the identity-layer design for My Work across tenants (its own ADR), and a fitness-test entry for the three global tables and the `SECURITY DEFINER` functions. ADR-0011 applies the same ruling.
+- **Follow-ups:** the spec edit above, the identity-layer design for My Work across tenants (its own ADR), and a fitness-test entry for the four global tables and the `SECURITY DEFINER` functions, and the test obligations above. ADR-0011 applies the same ruling.
 - **Revisit when:** duplicate onboarding becomes a measured adoption problem, or a customer needs a shared company profile.
+
+#### Code follow-ups
+
+The migration `apps/api/drizzle/0001_tenancy_core.sql` already creates `identity_tenant`, `register_identity_tenant`, `unregister_identity_tenant` and `tenants_for_identity`, with the names and rules above. The requirements in this amendment that the code does not yet meet are:
+
+1. `identity_tenant` is created **without row-level security**. Enable it with no policy, as the DDL rule says. The lack of grants already blocks `pm_app`.
+2. The `identity` table, `identity_for_subject` and `ensure_identity` do not exist yet.
+3. The project-to-host-tenant index, `register_project_host` and `host_tenant_for_project(p_identity_id, p_project_id)` do not exist yet, and the lookup needs rate limiting. Its composite foreign key `(tenant_id, project_id)` needs `UNIQUE (tenant_id, id)` on `projects`, which migration 0003 on PR #78 already adds.
+4. The mutation and negative tests above, for every function in the registry, and the fitness-test allow-list entries for the four global tables and the functions.
+5. The grant functions with the null-variable raises and the participant check (Amendment 2), and the tenant-registry functions.
+6. `tenants_for_identity` callers must take the identity id only from the verified session, with a log redaction test for identity ids.
 
 ### Amendment 2: party-scope isolation in the database and policy-scope rulings (2026-12-07)
 
@@ -235,10 +358,10 @@ A missing variable reads as `NULL` (the `nullif(..., '')` form in `current-tenan
 | --- | --- | --- | --- |
 | TEN, tenant-wide | Users, organisations, memberships, roles, settings | `tenant_id` equals `app.tenant_id` (as today) | none |
 | WSH, workspace-shared within a project | RFIs, submittals, snags, daily reports and other records many parties work on that carry no commercial or personal data, and the grant table | `tenant_id` and `project_id` equal their variables. Which party may see a row stays in the policy service and the query predicate (threat T-02), with a generated test per route (`ST-05`) | none |
-| GRT, grant-shared | Shared records with commercial content: IPCs, variations, payment certificates, JV statements | WSH predicate plus a grant check (SQL below) | none. Access comes from `record_party_grant` |
+| GRT, grant-shared | Records shared by explicit grant that carry **no amounts, no contract ids and no price-bearing text**, at most a `has_cost` flag: for example a submittal or an NCR without cost | WSH predicate plus a grant check (SQL below) | none. Access comes from `record_party_grant` |
 | PRV, party-private | Data that belongs to one organisation: sensitivity class S1 data such as tender margin, internal rate build-up, bank details, wages, worker identity, a party's internal notes | `tenant_id`, `project_id` and `owner_org_id` all equal their variables | `owner_org_id uuid NOT NULL` |
 
-Rule of thumb: personal or party-internal data is PRV, commercial data shared by named parties is GRT, everything else on a project is WSH. A table with no `project_id` (organisation-wide data such as a party's consolidated cost summary) uses the PRV predicate without the project line. If a record needs both shared and private fields, split it: a shared header row (GRT or WSH) and a private satellite row per party (PRV).
+Rule of thumb: personal or party-internal data is PRV, records shared by named parties that carry no amounts are GRT, everything else on a project that carries no amounts is WSH. **WSH and GRT never carry amounts, contract ids or price-bearing text.** Commercial and contract money is class CON (Amendment 4, added by the party-catalogue change in PR #62). A table with no `project_id` (organisation-wide data such as a party's consolidated cost summary) uses the PRV predicate without the project line. If a record needs both shared and private fields, split it: a shared header row (GRT or WSH) and a private satellite row per party (PRV).
 
 **3. The predicate, written out.** PRV table, for example `ipc_cost_build_up`. The permissive policy is the current tenant policy, one equality with no `OR` and no role check. The party policy is **restrictive**, so it is `AND`-ed with every permissive policy and a later permissive policy cannot widen access. It repeats `tenant_id` so the existing fitness check ("every policy references `app.tenant_id`", `apps/api/test/support/rls-fitness.ts`) still passes.
 
@@ -287,18 +410,18 @@ CREATE INDEX record_party_grant_org_idx
 -- RLS: FORCE; one permissive WSH policy: tenant_id and project_id equal their variables.
 -- pm_app holds SELECT only. INSERT, UPDATE and DELETE are not granted.
 
--- GRT table, for example an IPC that contractor and consultant both see:
-CREATE POLICY party_isolation ON ipc
+-- GRT table, for example a submittal that contractor and consultant both see (no amounts):
+CREATE POLICY party_isolation ON submittal
   AS RESTRICTIVE FOR ALL
   USING (
         tenant_id  = nullif(current_setting('app.tenant_id',  true), '')::uuid
     AND project_id = nullif(current_setting('app.project_id', true), '')::uuid
     AND EXISTS (
           SELECT 1 FROM record_party_grant g
-           WHERE g.tenant_id   = ipc.tenant_id
-             AND g.project_id  = ipc.project_id
-             AND g.record_type = 'ipc'
-             AND g.record_id   = ipc.id
+           WHERE g.tenant_id   = submittal.tenant_id
+             AND g.project_id  = submittal.project_id
+             AND g.record_type = 'submittal'
+             AND g.record_id   = submittal.id
              AND g.org_id      = nullif(current_setting('app.party_org_id', true), '')::uuid)
   )
   WITH CHECK (
@@ -307,11 +430,11 @@ CREATE POLICY party_isolation ON ipc
   );
 ```
 
-- **Write path.** Grants are created and revoked only by `SECURITY DEFINER` functions with a pinned `search_path` (`pg_catalog, pg_temp`), `EXECUTE` revoked from `PUBLIC` and granted to `pm_app`, and every object it names schema-qualified. Each function reads the caller's context from the `app.*` variables and checks that the **calling organisation owns the record or holds its `originator` grant**. It maps `record_type` to a table through a fixed allow-list, never from input. It writes an audit event in the same transaction. Removing an organisation from a project revokes its grants in the same transaction.
+- **Write path.** Grants are created and revoked only by `SECURITY DEFINER` functions with a pinned `search_path` (`pg_catalog, pg_temp`), `EXECUTE` revoked from `PUBLIC` and granted to `pm_app`, and every object it names schema-qualified. The functions are `grant_record_access` and `revoke_record_access`. Each reads the caller's context from the `app.*` variables, **raises if `app.tenant_id`, `app.project_id` or `app.party_org_id` is null**, and checks that the **calling organisation owns the record or holds its `originator` grant** and that the **grantee is a participant in the project**. It maps `record_type` to a table through a fixed allow-list, never from input. It writes an audit event in the same transaction. Removing an organisation from a project revokes its grants in the same transaction.
 - A submittal that contractor and consultant both see has two grant rows (originator, reviewer). The contractor's internal notes on it are a PRV satellite row owned by the contractor. The consultant cannot read them, even by id.
 - The grant check is a semi-join, supported by the index `record_party_grant_org_idx` on `(tenant_id, org_id, record_type, record_id)` (in the SQL above).
 - **Write rights on a GRT row rest on the policy service.** A grantee with the `copy` role passes the `USING` clause and can read the row. That does not imply it may write. The restrictive policy limits which rows are visible, and the policy service decides which actions are allowed.
-- **Policy expressions use only leakproof operators.** They compare `uuid` values with plain equality, which PostgreSQL marks leakproof. The planner may then apply them early and use the scope indexes. A migration test checks `pg_proc.proleakproof` for every function a policy calls, and a new function in a policy needs a written reason.
+- **Policy expressions use only leakproof operators.** They compare `uuid` values with plain equality, which PostgreSQL marks leakproof. The planner may then apply them early and use the scope indexes. A migration test checks `pg_proc.proleakproof` for **every function or operator applied to a column** in a policy. `current_setting` is not leakproof, but it is applied to a setting and not to a column, so it is evaluated once. A new function or operator on a column in a policy needs a written reason.
 - `WITH CHECK` on a GRT table cannot test the grant, because the grant row is written in the same transaction and does not exist when the record is first inserted. A deferred constraint trigger on every GRT table fails the commit if the record has no `originator` grant.
 
 **5. Policy-scope rulings.** These bind the policy service and the role-template generator (spec 01 sections 3.3 and 3.4). They use the (T) and (G) marks of the permission catalogue.
@@ -322,10 +445,10 @@ CREATE POLICY party_isolation ON ipc
 - A **default grant must lie within its party's ceiling**. This is a hard generator rule: the template generator fails the build otherwise.
 - **Only the party `any` is unrestricted.** No other party is.
 - **`hostTenant` and `platformStaff` are principal flags, not parties.**
-- There is **no `POLICY_DENIED` problem code**. An object the caller may not see returns `404` (D-04). Specifically: a **path id** that is missing or hidden returns `404 NOT_FOUND`. A **body id** that is missing or hidden returns `422 REFERENCE_INVALID`, with the same response and the same timing for both cases. A **forbidden action on a visible object** returns `403 FORBIDDEN`.
+- There is **no `POLICY_DENIED` problem code**. An object the caller may not see returns `404` (D-04). Specifically: a **path id** that is missing or hidden returns `404 NOT_FOUND`. A **query-string id** that scopes a read is also `404 NOT_FOUND`. A **body id** that is missing or hidden returns `422 REFERENCE_INVALID`, with the same response and the same timing for both cases. A **forbidden action on a visible object** returns `403 FORBIDDEN`.
 - **Platform staff get no bypass** (section 6).
 
-**6. Platform staff and operators.** Nobody gets a bypass. `pm_app`, the support role and any reporting role are `NOBYPASSRLS` and subject to these policies. The schema owner `pm_migrator` is subject to them too, because every table is `FORCE`d. Support "view as" sets the three variables to the target tenant, project and organisation after the tenant has consented, writes an audit event naming both identities, and is read-only (threat T-27). Data backfills run as a named job role that sets the variables for one tenant and organisation at a time. The three global tables from Amendment 1 (tenant registry, `identity_tenant`, project-to-host-tenant index) are the only tables outside these classes, on the reviewed allow-list.
+**6. Platform staff and operators.** Nobody gets a bypass. `pm_app`, the support role and any reporting role are `NOBYPASSRLS` and subject to these policies. The schema owner `pm_migrator` is subject to them too, because every table is `FORCE`d. Support "view as" sets the three variables to the target tenant, project and organisation after the tenant has consented, writes an audit event naming both identities, and is read-only (threat T-27). Data backfills run as a named job role that sets the variables for one tenant and organisation at a time. The four global tables from Amendment 1 (the tenant registry, `identity` and two narrow indexes) are outside the tenant classes and are **not** `FORCE`d (Amendment 1). They sit on the reviewed allow-list. The only other registered exceptions to `FORCE` on application tables are the search candidate function (ADR-0016) and `chat_is_member` (ADR-0020). The grant functions are owned by `pm_migrator`. A definer writer owned by any other role follows the `pm_search_writer` pattern.
 
 **7. Limits we accept.** The variables are ordinary settings, so an attacker who achieves SQL injection can set them (threat T-06). This layer limits mistakes and missed predicates. It does not replace injection prevention. Referential-integrity checks bypass row security, so every child table uses composite foreign keys that include `tenant_id` and `project_id`, and every unique index on a PRV table includes `tenant_id` and `owner_org_id`. That stops a unique-violation message from revealing another party's value.
 
@@ -337,17 +460,18 @@ CREATE POLICY party_isolation ON ipc
 
 **9. Test obligations.**
 
-- Extend the fitness test: every table is in the registry with one class; PRV and GRT tables have the restrictive policy; PRV policies reference `app.party_org_id`; no policy expression contains `OR`; every composite foreign key includes the tenant column; the global tables and `SECURITY DEFINER` functions are on the allow-list with reasons; `pm_app` has no write grant on `record_party_grant`.
+- **Each table has exactly one class.** A row derived from a CON record never sits in a WSH, GRT, PRV or TEN table with a nullable `contract_id` and a conditional policy, because the rule below forbids `OR` in policies. Such a row lives in a **sibling table** with `contract_id NOT NULL`, the CON restrictive policy and the parent's other policies. A reader that needs both uses a `security_invoker` view that is a `UNION ALL` of the two tables.
+- Extend the fitness test: every table is in the registry with one class; PRV and GRT tables have the restrictive policy; PRV policies reference `app.party_org_id`; no policy expression contains `OR`; every composite foreign key includes the tenant column; the global tables and `SECURITY DEFINER` functions are on the allow-list with reasons; `pm_app` has no write grant on `record_party_grant`. **CON tables (Amendment 4) have `contract_id NOT NULL` and the restrictive policy that references `app.participant_id` and `contract_party` in both `USING` and `WITH CHECK`; `pm_app` has no write grant on `contract_party` or `contract_party_authority`.**
 - Extend the generated cross-tenant matrix (`ST-02`) to a **cross-party** matrix: two organisations on one project, each owning rows. Try select, insert, update, delete and `set_config` abuse as the other organisation and expect zero rows or a denial.
 - A grant-function test proves that a party that neither owns a record nor holds its originator grant cannot grant or revoke access to it.
 - A pooling test runs the interleaved two-party suite through PgBouncer in transaction pooling mode with a pool of one server connection, and proves no party sees another's rows.
 - A route test proves that an organisation outside a record's grants gets `404` (D-04) and that the response and its timing do not differ from "no such record".
-- **Performance gate (not yet measured).** On the seeded dataset in spec 01 (2 million rows per project), the read and write budgets in spec 01 must still hold with the party policy on, with `EXPLAIN (ANALYZE)` evidence in the PR. If a GRT list query misses its budget, the table moves to WSH with its reason recorded in the registry, and the policy service remains the control.
+- **Performance gate (not yet measured).** On the seeded dataset in spec 01 (2 million rows per project), the read and write budgets in spec 01 must still hold with the party policy on, with `EXPLAIN (ANALYZE)` evidence in the PR. If a list query on a GRT table misses its budget, the table moves to WSH with its reason recorded in the registry, and the policy service remains the control.
 
 #### Consequences
 
 - **Positive:** a missing predicate in application code no longer leaks commercial or personal data between parties. The rule is mechanical, so AI workers can follow it and the fitness test can enforce it.
-- **Negative:** every project-scoped request sets three variables. GRT lists pay a semi-join. Every party table has a longer index. WSH tables keep the policy service as the only barrier between parties, which we accept for low-sensitivity workflow data. Grant writes need a function per operation.
+- **Negative:** every project-scoped request sets three variables. Lists on GRT tables pay a semi-join. Every party table has a longer index. WSH tables keep the policy service as the only barrier between parties, which we accept for low-sensitivity workflow data that carries no amounts. Grant writes need a function per operation.
 - **Follow-ups:** the code worker for Phase 3 extends `withTenant`, `current-tenant.ts` and `rls-fitness.ts`, and adds the registry. The spec-edit pass tags each entity in specs 05 to 07 with its class.
 - **Revisit when:** the performance gate fails, a query planner change defeats the grant semi-join, or a customer needs a stronger wall between parties than one database can give (a dedicated deployment, Phase 11).
 
@@ -355,36 +479,36 @@ CREATE POLICY party_isolation ON ipc
 
 #### Context
 
-Spec 05 says a joint venture (JV) is hosted by the lead partner's tenant and the other partners join as participants (section 2 and Q-T12). The model has to say who a JV is, who acts for it, and who sees its records.
+Spec 05 says a joint venture (JV) is hosted by the lead partner's tenant and the other partners join as participants (section 2 and Q-T12). The owner has since ruled (L-043) that the host of a project is the consultant or the owner of the project. A JV therefore never needs its own host. The model has to say who a JV is, who acts for it, and who sees its records.
 
 #### Decision
 
 - **A JV is an organisation row of type `jv` in the host tenant**, linked to its member organisations through effective-dated shares (`jv_venture` and `JvShare`, spec 05 R-34: shares sum to 100%). It may carry its own trade licence and tax registration.
-- **The host tenant is the lead partner's tenant**, as spec 05 says and the tenancy model above requires. Partner companies are organisation rows in that tenant (Amendment 1), and each is a participant on the project.
+- **A JV project is hosted by the project's host tenant like any other project** (L-043). The JV is an organisation of type `jv` inside that tenant, with partners as participants. Partner companies are organisation rows in the host tenant (Amendment 1), and each is a participant on the project.
 - **JV staff are members of the JV organisation** and act with `party_org_id` set to the JV organisation. A person who is also a partner's employee holds both memberships and names one for each request, and the server checks it (Amendment 2, section 1).
-- **JV-owned records that partners may see are class GRT**, through explicit grants, one per partner. **Class PRV records stay private to the owning organisation**: the JV's private records are visible to the JV organisation only, and a partner's internal data (spec 05 sensitivity S1, "JV partner internal costs") is visible to that partner only.
+- **JV-owned shared records are class GRT only when they hold no amounts**, through explicit grants, one per partner. **Amounts live in CON rows scoped to the JV contract** (Amendment 4, PR #62), never in a GRT, WSH or PRV table. **Class PRV records stay private to the owning organisation**: the JV's private records are visible to the JV organisation only, and a partner's internal data (spec 05 sensitivity S1, "JV partner internal costs") is visible to that partner only.
 
 | Concept | Mapping |
 | --- | --- |
 | JV | Organisation row of type `jv` plus `JvShare` rows linking member organisations |
 | Partners | Organisation rows in the host tenant, each a participant with party type contractor and a `jv_partner` role. Partner staff have user rows in the host tenant, tied to their own login |
 | JV staff | Members of the JV organisation. Act with `party_org_id` equal to the JV organisation |
-| JV-owned shared records | Class GRT. A grant row for each partner, written through the grant functions |
+| JV-owned shared records | Class GRT when they hold no amounts. A grant row for each partner, written through the grant functions. Amounts live in CON rows scoped to the JV contract |
 | JV-private and partner-private records | Class PRV, owner is the JV organisation or the partner |
-| Partner statement | A GRT or WSH projection that each partner reads through its grant. Exported for the partner's own books, never joined to the partner's own tenant |
-| Lead partner exit | An administrative migration copies the project, with its organisation and user rows, to a new host tenant (spec 01 section 4.5) |
+| Partner statement | The non-amount parts are a GRT or WSH projection that each partner reads through its grant. The amounts are read from CON rows of the JV contract. Exported for the partner's own books, never joined to the partner's own tenant |
+| Partner exit | Removing a partner removes its participation and revokes its grants. The host tenant does not change |
 
-Follow-ups for the spec-edit pass: spec 05 Q-T12 records this decision.
+Follow-ups for the spec-edit pass: spec 05 Q-T12 and section 2 record this decision and drop "hosted by the lead partner's tenant".
 
 #### Consequences
 
 - **Positive:** no new tenancy concept. A JV uses the same organisation, participant and grant mechanics as any other party.
-- **Negative:** partners' data sits in the lead partner's tenant, under the lead's tenant key and administrators. A partner that cannot accept that needs a different host tenant, which is an administrative choice and not a code path.
+- **Negative:** partners' data sits in the host tenant, under the host's tenant key and administrators, as for every party on a project.
 - **Revisit when:** a customer needs a venture-owned tenant with its own keys and its own administrators.
 
 ### Amendment 4: party classes and types, appointments and contract-scoped visibility (class `CON`) (2026-12-07)
 
-This amendment records the v2 party model (ledger L-038, spec 01 sections 3.7, 4.2, 4.6 and 5.5, `docs/product/PARTIES.md`). It changes no earlier text. It extends Amendment 2: the table classes TEN, WSH, GRT and PRV gain a fifth class, `CON`. (The brief asked for "Amendment 2", but Amendments 2 and 3 already exist, so this one is numbered 4.)
+This amendment records the v2 party model (ledger L-038, spec 01 sections 3.7, 4.2, 4.6 and 5.5, `docs/product/PARTIES.md`). It changes no earlier text of Amendments 1 to 3 except one line in the Amendment 2 test list (section 9), which gains the `CON` checks. It extends Amendment 2: the table classes TEN, WSH, GRT and PRV gain a fifth class, `CON`. **Amendment 2 section 4 (the grant table written only through definer functions that check the caller) is the precedent for `contract_party`.**
 
 #### Context
 
@@ -396,13 +520,15 @@ The decision above names five party types. A UAE project has many more: a projec
 
 **1b. Designer appointment and contract form (L-044).** A design consultant may be appointed by the lead consultant (traditional contract, FIDIC Red) or by the main contractor (FIDIC Yellow, design-and-build, EPC), so the appointer is an attribute of the appointment (`appointed_by_participant_id`) and not fixed to `lead_consultant`. The ceiling is unchanged, because commercial visibility comes from `contract_party` on the designer's own agreement and never from the appointer or the class: a designer appointed by the contractor does not inherit contractor commercial visibility. The main contract carries a contract-form attribute (`fidic_red`, `fidic_yellow`, `fidic_silver_epc`, `bespoke`), owned by spec 05, that decides who acts as the Engineer. It is an attribute only here. Four types join the catalogue, all record-only except the last: `master_developer` (class `authority`), `insurer_broker` and `bonding_bank` (class `financier`), and `hotel_operator` (class `verifier`, a later release). Process licensors, project-finance lenders, dispute boards and legal counsel are considered and not modelled.
 
-**1a. Who can host (L-043).** Only a participant of class `developer` or `consultant` can host a project: the project owner, or a consultant including a PMC. Every other party is a guest. This narrows the sentence in the Decision above that a host is usually the main contractor or the developer: a contractor-class organisation no longer hosts. The type is stored on `participant.party_type`, and `participant.party_class` is derived from it. Specialisms and authority kinds are attributes. The old ids `consultant`, `contractor` and `subcontractor` migrate to the default types `lead_consultant`, `main_contractor` and `domestic_subcontractor`. This changes the sentence "participants with a party type (developer, consultant, contractor, subcontractor, supplier)" in the Decision above to "with a party type that belongs to a party class".
+**1a. Who can host (L-043).** Only a participant of class `developer` or `consultant` can host a project: the project owner, or a consultant including a PMC. The Tenancy model bullet at the top of this ADR (line 22) already says so. Every other party is a guest. The type is stored on `participant.party_type`, and `participant.party_class` is derived from it. Specialisms and authority kinds are attributes. The old ids `consultant`, `contractor` and `subcontractor` migrate to the default types `lead_consultant`, `main_contractor` and `domestic_subcontractor`.
 
 **2. Appointment.** The type lives on `participant` (per project), never on the organisation alone. An organisation may hold several participants on one project. `participant` gains `appointed_by_participant_id`, `nominated_by_participant_id` and `contracted_by_participant_id`, an `access_mode` (`user` or `record_only`) and an appointment end. A nominated subcontractor is nominated by the client and contracted by the main contractor. Spec 01 section 5.5 defines the lifecycle. This reconciles spec 01 R-22 (unique per project on organisation and type, not on organisation alone).
 
-**3. A new session variable.** A user acts as one participant per request. The resolver sets **`app.participant_id`** next to the three variables of Amendment 2, with `set_config(name, value, true)` inside the transaction and under the same rules: the value comes from the caller's memberships and a header or body value is never trusted. `app.party_org_id` stays and is set from the participant's organisation, so Amendment 2 policies are unchanged.
+**3. A new session variable.** A user acts as one participant per request. The resolver sets **`app.participant_id`** next to the three variables of Amendment 2 section 1, which makes **four**, with `set_config(name, value, true)` inside the transaction and under the same rules: the value comes from the caller's memberships and a header or body value is never trusted. `app.party_org_id` stays and is set from the participant's organisation, so Amendment 2 policies are unchanged.
 
 **4. Class `CON`, contract-scoped.**
+
+**The GRT-versus-CON rule, stated once.** GRT (Amendment 2) holds records shared by explicit grant that carry **no amounts, no contract ids and no price-bearing text**. CON holds every record that carries an amount, a contract id or price-bearing text. **R9, one class per table:** a row derived from a CON record lives in a sibling table with `contract_id NOT NULL` and the CON policy, and a row derived from a GRT record lives in a GRT table that carries the parent's grant policy. Neither lives in a mixed table with a nullable `contract_id` or a nullable grant and a conditional policy, because policies contain no `OR` (Amendment 2 section 9). A reader that needs both uses a `security_invoker` view over the sibling tables.
 
 | Class | Holds | Database predicate |
 | --- | --- | --- |
@@ -494,27 +620,38 @@ CREATE TABLE contract (
 CREATE FUNCTION contract_stamp_creator() RETURNS trigger
   LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp
 AS $$
-DECLARE v_caller uuid := nullif(current_setting('app.participant_id', true), '')::uuid;
+DECLARE
+  v_caller      uuid := nullif(current_setting('app.participant_id', true), '')::uuid;
+  v_parent_kind text;
 BEGIN
-  IF v_caller IS NULL THEN
-    RAISE EXCEPTION 'participant context is required to create a contract';
+  IF v_caller IS NULL OR nullif(current_setting('app.tenant_id', true), '') IS NULL
+     OR nullif(current_setting('app.project_id', true), '') IS NULL THEN
+    RAISE EXCEPTION 'tenant, project and participant context is required to create a contract';
   END IF;
   NEW.created_by_participant_id := v_caller;   -- never from the request body
   NEW.created_xid := pg_current_xact_id();     -- overwrites any supplied value
   -- contract:create is scoped by kind (table in this amendment). The creator must be on the
-  -- employer side of the kind it creates.
-  IF NEW.kind IN ('main', 'consultancy', 'other') THEN
-    IF NEW.parent_contract_id IS NOT NULL THEN
-      RAISE EXCEPTION 'a % contract has no parent', NEW.kind;
+  -- employer side of the kind it creates, and a parent must be in the SAME tenant AND project
+  -- and of a compatible kind.
+  IF NEW.parent_contract_id IS NULL THEN
+    IF NEW.kind NOT IN ('main', 'consultancy', 'other') THEN
+      RAISE EXCEPTION 'a % contract needs a parent contract', NEW.kind;
     END IF;
     PERFORM 1 FROM public.participant pt
-     WHERE pt.id = v_caller AND pt.tenant_id = NEW.tenant_id AND pt.party_class = 'developer';
+     WHERE pt.id = v_caller AND pt.tenant_id = NEW.tenant_id AND pt.project_id = NEW.project_id
+       AND pt.party_class = 'developer';
     IF NOT FOUND THEN
-      RAISE EXCEPTION 'only the owner tier (developer, PMC) may create a % contract', NEW.kind;
+      RAISE EXCEPTION 'only the owner tier (developer, PMC) may create a parentless % contract', NEW.kind;
     END IF;
-  ELSE  -- subcontract, supply: the creator is the contractor party of the parent contract
-    IF NEW.parent_contract_id IS NULL THEN
-      RAISE EXCEPTION 'a % contract needs a parent contract', NEW.kind;
+  ELSE
+    SELECT p.kind INTO v_parent_kind FROM public.contract p
+     WHERE p.id = NEW.parent_contract_id AND p.tenant_id = NEW.tenant_id AND p.project_id = NEW.project_id;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'parent contract not found in this project';
+    END IF;
+    IF NOT ((NEW.kind IN ('subcontract', 'supply') AND v_parent_kind IN ('main', 'subcontract'))
+         OR (NEW.kind = 'consultancy'              AND v_parent_kind IN ('main', 'consultancy'))) THEN
+      RAISE EXCEPTION 'a % contract cannot sit under a % contract', NEW.kind, v_parent_kind;
     END IF;
     PERFORM 1 FROM public.contract_party cp
      WHERE cp.tenant_id = NEW.tenant_id AND cp.contract_id = NEW.parent_contract_id
@@ -598,7 +735,9 @@ DECLARE
   v_creator     uuid;
   v_created_xid xid8;
   v_kind        text;
+  v_parent      uuid;
   v_class       text;
+  v_ok          boolean;
   v_is_employer_side boolean;
   v_is_creator  boolean;
 BEGIN
@@ -610,7 +749,8 @@ BEGIN
     RAISE EXCEPTION 'invalid contract role';
   END IF;
   -- 1. The contract exists in this tenant and project.
-  SELECT c.created_by_participant_id, c.created_xid, c.kind INTO v_creator, v_created_xid, v_kind
+  SELECT c.created_by_participant_id, c.created_xid, c.kind, c.parent_contract_id
+    INTO v_creator, v_created_xid, v_kind, v_parent
     FROM public.contract c
    WHERE c.id = p_contract_id AND c.tenant_id = v_tenant_id AND c.project_id = v_project_id;
   IF NOT FOUND THEN
@@ -622,11 +762,36 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'participant not in project';
   END IF;
-  -- 2a. A developer-class or consultant-class participant is never a party on a subcontract.
-  --     Until the owner answers question m (nominated subcontract prices), subcontract money
-  --     stays hidden from them by construction.
-  IF v_kind = 'subcontract' AND v_class IN ('developer', 'consultant') THEN
-    RAISE EXCEPTION 'a developer-class or consultant-class participant cannot be a party on a subcontract';
+  -- 2a. On every contract with a parent (subcontract, supply, sub-consultancy) a developer-class
+  --     participant is never a party, and a consultant-class participant is a party only on a
+  --     consultancy (a designer under its appointer). Until the owner answers question m,
+  --     subcontract and supply money stays hidden from the client and consultants by construction.
+  IF v_parent IS NOT NULL THEN
+    IF v_class = 'developer' OR (v_class = 'consultant' AND v_kind <> 'consultancy') THEN
+      RAISE EXCEPTION 'this party class cannot be a party on a % contract with a parent', v_kind;
+    END IF;
+  END IF;
+  -- 2b. The party class matches the contract kind for the two contracting roles.
+  IF p_role = 'employer' THEN
+    v_ok := CASE v_kind
+      WHEN 'main'        THEN v_class = 'developer'
+      WHEN 'consultancy' THEN CASE WHEN v_parent IS NULL THEN v_class = 'developer'
+                                   ELSE v_class IN ('consultant', 'contractor') END
+      WHEN 'subcontract' THEN v_class IN ('contractor', 'subcontractor')
+      WHEN 'supply'      THEN v_class IN ('contractor', 'subcontractor')
+      ELSE true END;
+  ELSIF p_role = 'contractor' THEN
+    v_ok := CASE v_kind
+      WHEN 'main'        THEN v_class = 'contractor'
+      WHEN 'consultancy' THEN v_class = 'consultant'
+      WHEN 'subcontract' THEN v_class = 'subcontractor'
+      WHEN 'supply'      THEN v_class = 'supplier'
+      ELSE true END;
+  ELSE
+    v_ok := true;
+  END IF;
+  IF NOT v_ok THEN
+    RAISE EXCEPTION 'party class does not match the % contract kind', v_kind;
   END IF;
   -- 3. The caller holds employer on THIS contract, or created it in THIS transaction.
   v_is_employer_side := EXISTS (SELECT 1 FROM public.contract_party cp
@@ -702,20 +867,21 @@ GRANT EXECUTE ON FUNCTION remove_contract_party(uuid, uuid, text) TO pm_app;
 
 - The membership table is class WSH in effect (it is access metadata), so a participant can read the contract rows it needs for its own policy. It lists participants and roles, never amounts or limits (those are in the CON table `contract_party_authority`). A participant can therefore see which contracts exist and who is on them. We accept that: the existence of a subcontract is site information and its amounts stay hidden.
 - Writes go only through `add_contract_party` and `remove_contract_party`. Each has `search_path = pg_catalog, pg_temp`, `EXECUTE` revoked from `PUBLIC` and granted to `pm_app` only, no tenant argument, and the checks in the bodies above. **The caller rule applies to every contract kind: only the employer side (a participant holding `employer` on that same contract) or the creating transaction may add or remove any party. The contractor side may add or remove nothing.** On a subcontract the main contractor is the employer side and the subcontractor is the contractor side, so a subcontractor cannot add a consultant as `pqs` to its own subcontract and read the price (the margin L-039 hides), and a contractor cannot add its domestic subcontractor as `pqs` on the main contract. The other checks: the contract exists in this tenant and project, the target participant belongs to the project, a fixed role set, contracting roles only at creation, and the audit row is written inside the function. **The creator path** works only inside the creating transaction, because `created_xid` is stamped by a trigger from `pg_current_xact_id()` and compared with it. A creator needs no party row of its own. Creating a contract is policy-gated (`contract:create`) and a deferred constraint requires at least one `employer` and one `contractor` row at commit. Ending an appointment removes its roles in the same transaction.
-- **`contract:create` is scoped by kind (ruling).** The creator must be on the employer side of the kind it creates. The `BEFORE INSERT` trigger above enforces it.
+- **`contract:create` is scoped by kind (ruling).** The creator must be on the employer side of the kind it creates. The `BEFORE INSERT` trigger above enforces it, and it checks the parent's tenant **and project and kind**, so a consultant cannot create a subcontract under its own consultancy contract.
 
-  | Kind | Who may create it |
-  | --- | --- |
-  | `main`, `consultancy`, `other` | A participant of the owner tier: class `developer` (developer, PMC). No parent contract |
-  | `subcontract` | The contractor party of its parent contract (the main contractor, for a subcontract of the main contract). A parent is required |
-  | sub-subcontract (`subcontract` or `supply` whose parent is a subcontract) | The subcontractor party of its parent, who holds `contractor` on that parent |
-  | `supply` | The contractor party of its parent contract |
+  | Kind | Parent | Who may create it |
+  | --- | --- | --- |
+  | `main`, `other` | none | A participant of the owner tier: class `developer` (developer, PMC) |
+  | `consultancy`, parentless | none | The owner tier, for a consultant it appoints directly |
+  | `consultancy` with a parent | a `main` or `consultancy` contract (required) | The contractor party of the parent: the lead consultant for a sub-consultant (traditional contract, FIDIC Red), or the main contractor for a designer (FIDIC Yellow, design-and-build, EPC). The sub-consultant (class `consultant`) is the `contractor` party |
+  | `subcontract`, `supply` | a `main` or `subcontract` contract (required) | The contractor party of the parent (the main contractor for a subcontract of the main contract, the subcontractor for a sub-subcontract) |
 
-- **Class rule on subcontracts (ruling).** A developer-class or consultant-class participant is rejected as a party on `kind = 'subcontract'` (check 2a in `add_contract_party`). Until the owner answers question m, subcontract money stays hidden from them by construction, not only by policy.
+  This is what makes R-69 and AC-77 possible: a designer agreement is a `consultancy` contract with a parent, created by whoever appoints the designer.
+- **Class rules (ruling).** On every contract with a parent, a developer-class participant is rejected as a party, and a consultant-class participant is rejected unless the kind is `consultancy` (check 2a), so supply and manpower contracts under a main contract are hidden too. `add_contract_party` also checks that the party class matches the contract kind for the two contracting roles (check 2b): the contractor of a `main` contract must be class `contractor`, of a `subcontract` class `subcontractor`, of a `supply` contract class `supplier`, of a `consultancy` class `consultant`. Until the owner answers question m, subcontract money stays hidden from them by construction, not only by policy.
 - **Orphan contracts.** The deferred constraint triggers fire from `contract` on `INSERT` as well as from `contract_party`, so a contract inserted with zero party rows cannot commit. `contract_requires_parties` is on the `SECURITY DEFINER` allow-list.
 - The policy compares `uuid` values with plain equality, which is leakproof (Amendment 2). The semi-join uses `contract_party_participant_idx`.
 - Foreign keys from CON tables to `contract_party` and to the contract are composite and include `tenant_id`, as Amendment 2 requires.
-- If a CON list query misses its performance budget, the table moves to GRT with its reason recorded in the registry. The performance gate of Amendment 2 applies to CON tables too.
+- If a CON list query misses its performance budget, it is tuned with indexes or a narrower projection. A CON table never moves to GRT, which carries no amounts (R9). The performance gate of Amendment 2 applies to CON tables too.
 
 **4a. Commercial values follow the contract, site status follows the project (L-039).** CON rows hold prices, rates, contract sums, certified amounts, priced variations and anything from which a margin can be derived, so the consultants, the PMC, the cost consultant and the client never see subcontract, supplier or manpower-agency values. **Derived data obeys the same class:** a dashboard total, cost report, earned-value or S-curve widget, export, search snippet, notification or audit view computed over CON rows includes only contracts the viewer is a party to. Aggregates are built from rows already filtered by the CON policy, or are computed per contract and then filtered, never from a pre-aggregated cross-contract table. Site status (delays, progress, manpower on site, NCRs, WIRs, HSE events, snags) stays WSH and is visible up the chain under normal permissions, and a delay attributed to a subcontractor notifies the consultants and the client.
 
@@ -745,7 +911,18 @@ GRANT EXECUTE ON FUNCTION remove_contract_party(uuid, uuid, text) TO pm_app;
   - the main contractor adds its own quantity surveyor to its subcontract: succeeds;
   - an employer on contract A adds itself to contract B: raises;
   - a caller pre-claims `employer` on a random uuid: raises.
-- **Kind-scope tests:** a subcontractor creating `kind = 'main'` is refused; a main contractor creating a subcontract of the main contract succeeds; a subcontractor creating a sub-subcontract of its own subcontract succeeds; a consultant creating a subcontract is refused; a consultant or developer-class participant added as a party on a `subcontract` raises; a contract inserted with zero party rows fails at commit.
+- **Registry and mutants.** `add_contract_party`, `remove_contract_party`, `contract_requires_parties`, `contract_stamp_creator`, `contract_creator_immutable` and every other definer or trigger function of this amendment are added to the **fitness-test registry** of Amendment 1 (the list under "Test obligations for the global tables and functions"). Each takes the five mutants of that list: the function without its pinned `search_path`; `EXECUTE` granted to `PUBLIC`; a version that accepts a tenant argument; the null-variable `RAISE` removed; a version that returns more than it should. The null-variable raise style is the one of `grant_record_access` (Amendment 2): the function raises if `app.tenant_id`, `app.project_id` or `app.participant_id` is null. `CON` joins the Amendment 2 section 9 fitness list: every CON table has `contract_id NOT NULL` and the restrictive policy that references `app.participant_id` and `contract_party` in `USING` and `WITH CHECK`.
+- **Kind-scope tests**, one per rule, each failing on code without the rule:
+  - a subcontractor creating `kind = 'main'` is refused;
+  - a consultant creating a subcontract is refused;
+  - a consultant creating a subcontract **under its own consultancy contract** is refused (parent kind);
+  - a parent in another project of the same tenant is refused (parent project);
+  - a lead consultant creating a `consultancy` contract under its own consultancy contract, with a sub-consultant as `contractor`, succeeds;
+  - a main contractor creating a `consultancy` contract under the main contract (FIDIC Yellow designer) succeeds;
+  - a developer-class participant added as a party on a contract with a parent raises, and a consultant-class participant on a `subcontract` or `supply` contract raises but not on a `consultancy`;
+  - a `main` contract whose `contractor` is a `subcontractor`-class participant raises;
+  - a main contractor creating a subcontract of the main contract succeeds, and a subcontractor creating a sub-subcontract of its own subcontract succeeds;
+  - a contract inserted with zero party rows fails at commit.
 - **Creator-column tests:** an `UPDATE` of `id`, `tenant_id`, `project_id`, `kind`, `parent_contract_id`, `created_xid` or `created_by_participant_id` raises; an `INSERT` with a forged `created_xid` is overwritten by the trigger; an insert without `app.participant_id` raises; the creator path fails in a later transaction.
 - **Column grants:** `pm_app` has `UPDATE` only on `reference`, `title`, `contract_form` and `row_version`, and none on `id`, `tenant_id`, `project_id`, `kind`, `parent_contract_id`, `created_by_participant_id` or `created_xid` (checked from `information_schema.column_privileges`).
 - **Aggregate and split tests:** seed a priced domestic subcontract and prove that no dashboard, cost report, earned-value widget, export, search result, notification or audit view for a consultant, PMC, cost consultant or client user contains the price, a sum including it or a count of its priced lines (AC-73). Prove that a WSH table has no money column (the fitness test above) and that a delay attributed to a subcontractor notifies the consultants and the client without any amount (AC-74, AC-75).
@@ -755,6 +932,6 @@ GRANT EXECUTE ON FUNCTION remove_contract_party(uuid, uuid, text) TO pm_app;
 #### Consequences
 
 - **Positive:** the client cannot read downstream subcontract prices even by id. One organisation can hold several appointments. A mechanical, testable rule covers every commercial table.
-- **Negative:** a fourth session variable, one semi-join on commercial lists, and a membership table to keep in step with appointments.
+- **Negative:** four session variables per project-scoped request (Amendment 2 section 1 and its consequences count three, plus `app.participant_id`), one semi-join on commercial lists, and a membership table to keep in step with appointments.
 - **Follow-ups:** the spec-edit pass for specs 02 to 07 (list in `docs/product/PARTIES.md` section 6). The policy generator reads the nine class columns. The registry gains the class `CON`.
 - **Revisit when:** the performance gate fails, the owner rules differently on the NSC or escrow exceptions, or per-contract encryption is required.

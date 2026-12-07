@@ -161,6 +161,7 @@ A widget declares the permissions it needs (all of them) and the data scope it r
 | W30 | Delay events and EoT claims | `eot_claim:view` | `CON` |
 | W32 | Approval queue with SLA clock | `approval_step:review` | steps assigned to the user or role (A6) |
 | W33 | Delays by package or subcontractor | `delay_event:view` | WSH, project-wide (L-039). Shows the time and impact only. No amount, rate or margin-derivable field |
+| W35 | Cross-party blockers (what another party's pending work blocks for me, for example a ceiling not ready blocks a CCTV installation) | `delay_event:view` | WSH, project-wide. Shows the blocking item, its owner, the date and the affected work, never an amount. R1 |
 | W34 | Handover dossier checklist (authority certificates and NOCs) | `closeout:view` | project (spec 04 handover prerequisites) |
 
 **Aggregate rule (R-65).** A widget computed over contract-scoped rows includes only the contracts the viewer's participant is a party to. W14, W15, W17, W18, W20, W26, W29 and W30 are CON. A consultant, PMC, cost consultant or client aggregate (totals, S-curve, earned value, cost reports, exports, search snippets, notifications, audit views) never includes subcontract, supplier or manpower-agency values. Test idea: seed one domestic subcontract with a price, sign in as each of consultant, PMC, PQS and client, request every dashboard, export, search and audit view, and assert that the price, any sum containing it and any count of its priced lines is absent.
@@ -279,7 +280,8 @@ The leader dispatches follow-ups from this list. This PR edits only spec 01. Sec
 | 06 | Manpower logs (attendance, daily manpower) | Execution tier uploads them. Counts are WSH, money is CON or PRV |
 | 05 | `contract` entity | **Define the `contract` header as class WSH** (project-visible, no amounts), as in ADR-0005 Amendment 4: `id`, `tenant_id`, `project_id`, `kind`, `contract_form`, `reference`, `title`, `created_by_participant_id`, `created_xid`, `row_version`. The contract value and every money column move to CON tables. `created_xid` and `created_by_participant_id` are stamped by triggers and immutable. Creating a contract needs `contract:create`, and a deferred constraint requires one `employer` and one `contractor` party at commit. Add the contract-form attribute (`fidic_red`, `fidic_yellow`, `fidic_silver_epc`, `bespoke`). Attribute only: who acts as the Engineer and who the designer answers to are rules for a later edit. Bonds and CAR policies (`bond`, `insurance_policy`) are uploaded by the project team for the record-only `bonding_bank` and `insurer_broker` |
 | 05 | `contract:create` scope by kind (ADR-0005 Amendment 4) | The creator must be on the employer side of the kind it creates. The table below is the rule the contract entity and its creation flow follow |
-| 05 | `contract.parent_contract_id` | Add the column (required for `subcontract` and `supply`, null for `main` and `consultancy`). A developer-class or consultant-class participant is rejected as a party on a `subcontract` until owner question m is answered |
+| 05 | `contract.parent_contract_id` | Add the column (required for `subcontract`, `supply` and a `consultancy` that appoints a sub-consultant, null for `main` and a direct `consultancy`). A developer-class participant is rejected as a party on any contract with a parent, and a consultant-class participant on any such contract except a `consultancy`, until owner question m is answered |
+| 05 | Section 3.1 (developer sees summary totals for subcontracts) | Conflicts with L-039: those totals are hidden from the developer, consultants, PMC and PQS. PR #88 is correcting spec 05. The follow-up must remove any developer or consultant view of subcontract, supply or manpower totals, including summary tiles |
 | 02 | `permit_fee.amount_minor` | The fitness rule bans money columns on WSH tables. Spec 02 holds the authority fee as `permit_fee.amount_minor`. Classify it: an authority fee is not a subcontract price, so either exempt it by name with the reason, or move it to a CON row if the contractor re-charges it. Decide in the spec 02 edit |
 | 03 | `evm_snapshot` (BAC, EV, AC) and `resource_assignment` | Money columns on tables that spec 03 treats as project-wide. Move the cost figures to CON, or derive them from main-contract BOQ rates only, and keep percent-complete and schedule values in WSH. `project.currency` stays, exempt by name (a setting, not an amount) |
 | 03 | `evm:view_cost` for the consultant (around line 176, R2) | Cost figures the consultant or client sees come only from main-contract BOQ rates, never from subcontract or contractor-internal costs (L-039, R-65) |
@@ -292,11 +294,13 @@ The leader dispatches follow-ups from this list. This PR edits only spec 01. Sec
 | Kind | Creator | Parent contract |
 | --- | --- | --- |
 | `main`, `consultancy`, `other` | Owner tier: class `developer` (developer, PMC) | none |
-| `subcontract` | The contractor party of its parent contract (the main contractor for a subcontract of the main contract) | required |
+| `subcontract` | The contractor party of its parent contract (the main contractor for a subcontract of the main contract). The parent is a `main` or `subcontract` contract | required |
 | sub-subcontract | The subcontractor party of its parent, who holds `contractor` on that parent | required (a subcontract) |
+| `consultancy`, parentless | Owner tier (class `developer`), for a consultant it appoints directly | none |
+| `consultancy` with a parent | The contractor party of the parent: the lead consultant (traditional, FIDIC Red) or the main contractor (FIDIC Yellow, design-and-build, EPC). The sub-consultant (class `consultant`) is the `contractor` party | required (a `main` or `consultancy` contract) |
 | `supply` | The contractor party of its parent contract | required |
 
-A subcontractor creating `kind = 'main'` is refused. A consultant-class or developer-class participant is never a party on a `subcontract`.
+A subcontractor creating `kind = 'main'` is refused. On every contract with a parent a developer-class participant is never a party, and a consultant-class participant is a party only on a `consultancy`, so supply and manpower contracts under a main contract are hidden from the client and the consultants too. The trigger checks the parent's tenant, project and kind, and `add_contract_party` checks that the party class matches the contract kind (a `main` contract's contractor must be class `contractor`).
 
 ## 7. Self-check: every party of the owner's list appears
 

@@ -1,4 +1,5 @@
 import type pg from 'pg';
+import { RLS_POLICY_ALLOWLIST } from './rls-policy-allowlist.js';
 
 /**
  * Schemas that are never application data: PostgreSQL's own, and drizzle's
@@ -9,9 +10,47 @@ const NON_APPLICATION_SCHEMAS = ['pg_catalog', 'information_schema', 'pg_toast',
 /** A table that is deliberately exempt from tenant RLS, with the reason a reviewer accepted. */
 export type RlsAllowlist = Readonly<Record<string, string>>;
 
+/**
+ * Tables that are deliberately exempt from tenant RLS: "schema.table" -> why a
+ * reviewer accepted it. Adding an entry is a security decision.
+ */
+export const RLS_ALLOWLIST: RlsAllowlist = {
+  'public.identity_tenant':
+    "Global login index (ADR-0005 Amendment 1): sign-in must find an identity's tenants before any tenant is known. Owned by the migrator with no grants to the runtime role; only the SECURITY DEFINER functions register_identity_tenant, unregister_identity_tenant and tenants_for_identity reach it.",
+};
+
+/**
+ * Tables whose owning-tenant column is not `tenant_id`: "schema.table" -> column.
+ * The tenants table is keyed by its own `id`.
+ */
+export const RLS_TENANT_COLUMNS: Readonly<Record<string, string>> = { 'public.tenants': 'id' };
+
+/** The reviewed exemptions, tenant columns and role-bound policy exemptions of the real schema: pass to `findRlsViolations` for every check of the migrated database. */
+export const REVIEWED_RLS_OPTIONS = {
+  allowlist: RLS_ALLOWLIST,
+  tenantColumns: RLS_TENANT_COLUMNS,
+  policyAllowlist: RLS_POLICY_ALLOWLIST,
+} as const;
+
+/**
+ * A policy that is deliberately not tenant-scoped, bound to the exact roles and command
+ * it was reviewed for. If the live policy's roles or command differ in any way (for
+ * example `TO pm_app` instead of `TO pm_relay`), the exemption does not apply and the
+ * policy is checked like any other.
+ */
+export interface RlsPolicyAllowance {
+  readonly roles: readonly string[];
+  /** `pg_policies.cmd`: SELECT, INSERT, UPDATE, DELETE or ALL. */
+  readonly command: string;
+  readonly reason: string;
+}
+/** "schema.table.policy" -> allowance. */
+export type RlsPolicyAllowlist = Readonly<Record<string, RlsPolicyAllowance>>;
+
 export interface RlsViolation {
   readonly table: string;
-  readonly rule: 'rls-not-enabled' | 'rls-not-forced' | 'policy-not-tenant-scoped';
+  readonly rule:
+    'rls-not-enabled' | 'rls-not-forced' | 'rls-no-policy' | 'policy-not-tenant-scoped';
   readonly detail: string;
 }
 
@@ -24,6 +63,8 @@ interface TableRow {
 interface PolicyRow {
   qualified_name: string;
   policyname: string;
+  roles: string[];
+  cmd: string;
   qual: string | null;
   with_check: string | null;
 }
@@ -43,6 +84,17 @@ function isCanonicalTenantPredicate(expression: string, column: string): boolean
   return expression.trim() === canonical;
 }
 
+/** True only when the live policy's roles (as a set) and command equal the reviewed entry exactly. */
+function matchesAllowance(policy: PolicyRow, allowance: RlsPolicyAllowance): boolean {
+  const live = [...policy.roles].sort();
+  const reviewed = [...allowance.roles].sort();
+  return (
+    policy.cmd === allowance.command &&
+    live.length === reviewed.length &&
+    live.every((role, index) => role === reviewed[index])
+  );
+}
+
 /**
  * Fitness function for tenant isolation (threat model T-13, ST-01). Inspects the
  * live catalogue, so a table or policy added by a future migration is checked
@@ -50,6 +102,9 @@ function isCanonicalTenantPredicate(expression: string, column: string): boolean
  *
  * - every application table has row-level security enabled AND forced, whether or
  *   not it has a `tenant_id` column, unless it is on the reviewed allowlist;
+ * - every table with forced RLS has at least one policy: with none it is deny-all, which is
+ *   safe but almost always a mistake that surfaces later as a storm of 404s (a table that really
+ *   is deny-all needs an allowlist entry with a reason);
  * - every policy's USING and WITH CHECK expression is exactly the canonical tenant
  *   predicate on the table's tenant column (`tenant_id`, or the column named in `tenantColumns`).
  *
@@ -58,6 +113,8 @@ function isCanonicalTenantPredicate(expression: string, column: string): boolean
  * @param schemas Restrict the scan (used by the self-tests); defaults to every application schema.
  * @param allowlist `"schema.table"` -> reason. An entry without a reason is rejected.
  * @param tenantColumns `"schema.table"` -> column, for a table keyed differently (the tenants table uses `id`).
+ * @param policyAllowlist `"schema.table.policy"` -> exact roles, command and reason, for a policy
+ *   that is not tenant-scoped because it serves a dedicated cross-tenant role (ADR-0013 D2).
  */
 export async function findRlsViolations(
   pool: pg.Pool,
@@ -65,12 +122,19 @@ export async function findRlsViolations(
     schemas?: readonly string[];
     allowlist?: RlsAllowlist;
     tenantColumns?: Readonly<Record<string, string>>;
+    policyAllowlist?: RlsPolicyAllowlist;
   } = {},
 ): Promise<RlsViolation[]> {
   const allowlist = options.allowlist ?? {};
   for (const [table, reason] of Object.entries(allowlist)) {
     if (reason.trim() === '') {
       throw new Error(`RLS allowlist entry "${table}" needs a reason.`);
+    }
+  }
+  const policyAllowlist = options.policyAllowlist ?? {};
+  for (const [policy, { reason }] of Object.entries(policyAllowlist)) {
+    if (reason.trim() === '') {
+      throw new Error(`RLS policy allowlist entry "${policy}" needs a reason.`);
     }
   }
   const schemaFilter = options.schemas ?? null;
@@ -89,7 +153,7 @@ export async function findRlsViolations(
     [NON_APPLICATION_SCHEMAS, schemaFilter],
   );
   const policies = await pool.query<PolicyRow>(
-    `select schemaname || '.' || tablename as qualified_name, policyname, qual, with_check
+    `select schemaname || '.' || tablename as qualified_name, policyname, roles::text[] as roles, cmd, qual, with_check
        from pg_policies
       where schemaname <> all ($1::text[])
         and ($2::text[] is null or schemaname = any ($2::text[]))
@@ -103,6 +167,7 @@ export async function findRlsViolations(
     );
   }
 
+  const tablesWithPolicy = new Set(policies.rows.map((policy) => policy.qualified_name));
   const tenantColumns = options.tenantColumns ?? {};
   const violations: RlsViolation[] = [];
   for (const table of tables.rows) {
@@ -121,10 +186,20 @@ export async function findRlsViolations(
         rule: 'rls-not-forced',
         detail: 'FORCE ROW LEVEL SECURITY is missing',
       });
+    } else if (!tablesWithPolicy.has(table.qualified_name)) {
+      violations.push({
+        table: table.qualified_name,
+        rule: 'rls-no-policy',
+        detail: 'RLS is forced but the table has no policy, so it denies every row',
+      });
     }
   }
   for (const policy of policies.rows) {
     if (policy.qualified_name in allowlist) {
+      continue;
+    }
+    const allowance = policyAllowlist[`${policy.qualified_name}.${policy.policyname}`];
+    if (allowance !== undefined && matchesAllowance(policy, allowance)) {
       continue;
     }
     for (const [clause, expression] of [

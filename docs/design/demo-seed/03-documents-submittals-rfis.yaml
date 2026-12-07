@@ -1,0 +1,386 @@
+# Drawings, specifications, submittals (every review state) and RFIs.
+documents:
+  - id: 'doc-arc-ga-101'
+    kind: 'drawing'
+    number: 'ARC-GA-101'
+    title: 'General arrangement, typical floor L12 to L20'
+    discipline: 'architecture'
+    revision: 'C'
+    status: 'published'
+    owner_company: 'lead-alder-finch'
+    issued_day: -60
+  - id: 'doc-arc-rcp-210'
+    kind: 'drawing'
+    number: 'ARC-RCP-210'
+    title: 'Reflected ceiling plan L12 to L14'
+    discipline: 'architecture'
+    revision: 'D'
+    status: 'published'
+    owner_company: 'lead-alder-finch'
+    issued_day: -21
+  - id: 'doc-arc-rcp-210-c'
+    kind: 'drawing'
+    number: 'ARC-RCP-210'
+    title: 'Reflected ceiling plan L12 to L14'
+    discipline: 'architecture'
+    revision: 'C'
+    status: 'archived'
+    owner_company: 'lead-alder-finch'
+    issued_day: -75
+    superseded_by: 'doc-arc-rcp-210'
+  - id: 'doc-str-301'
+    kind: 'drawing'
+    number: 'STR-SL-301'
+    title: 'Podium slab reinforcement'
+    discipline: 'structure'
+    revision: 'B'
+    status: 'published'
+    owner_company: 'struct-ridgeline'
+    issued_day: -300
+  - id: 'doc-str-501'
+    kind: 'drawing'
+    number: 'STR-RF-501'
+    title: 'Roof level framing'
+    discipline: 'structure'
+    revision: 'A'
+    status: 'published'
+    owner_company: 'struct-ridgeline'
+    issued_day: -200
+  - id: 'doc-fac-401'
+    kind: 'drawing'
+    number: 'ARC-FC-401'
+    title: 'Facade unit types and fixings'
+    discipline: 'architecture'
+    revision: 'B'
+    status: 'published'
+    owner_company: 'lead-alder-finch'
+    issued_day: -50
+  - id: 'doc-mep-hvac-220'
+    kind: 'drawing'
+    number: 'MEP-HV-220'
+    title: 'HVAC ceiling void coordination, L12'
+    discipline: 'mep'
+    revision: 'A'
+    status: 'shared'
+    owner_company: 'dom-palmcool-mep'
+    issued_day: -14
+  - id: 'doc-elv-cctv-301'
+    kind: 'drawing'
+    number: 'ELV-CC-301'
+    title: 'CCTV layout, L12 to L14 (shop drawing)'
+    discipline: 'elv'
+    revision: 'B'
+    status: 'shared'
+    owner_company: 'nsc-sentinel-vision'
+    issued_day: -9
+  - id: 'doc-spec-095100'
+    kind: 'specification'
+    number: '09 51 00'
+    title: 'Section 09 51 00, Acoustic ceilings'
+    discipline: 'architecture'
+    revision: '2'
+    status: 'published'
+    owner_company: 'lead-alder-finch'
+    issued_day: -300
+  - id: 'doc-spec-084400'
+    kind: 'specification'
+    number: '08 44 00'
+    title: 'Section 08 44 00, Curtain walling'
+    discipline: 'architecture'
+    revision: '1'
+    status: 'published'
+    owner_company: 'lead-alder-finch'
+    issued_day: -310
+  - id: 'doc-spec-282300'
+    kind: 'specification'
+    number: '28 23 00'
+    title: 'Section 28 23 00, Video surveillance'
+    discipline: 'elv'
+    revision: '1'
+    status: 'published'
+    owner_company: 'lead-alder-finch'
+    issued_day: -290
+  - id: 'doc-prog-baseline'
+    kind: 'document'
+    number: 'PRG-000'
+    title: 'Baseline programme, revision 0'
+    discipline: 'planning'
+    revision: '0'
+    status: 'published'
+    owner_company: 'gc-ironbark'
+    issued_day: -480
+  - id: 'doc-mom-014'
+    kind: 'document'
+    number: 'MOM-WPM-014'
+    title: 'Weekly progress meeting minutes, no. 14'
+    discipline: 'management'
+    revision: '1'
+    status: 'published'
+    owner_company: 'gc-ironbark'
+    issued_day: -2
+  - id: 'doc-ms-cctv'
+    kind: 'document'
+    number: 'MS-ELV-007'
+    title: 'Method statement, CCTV first fix'
+    discipline: 'elv'
+    revision: 'A'
+    status: 'shared'
+    owner_company: 'nsc-sentinel-vision'
+    issued_day: -12
+submittals:
+  - id: 'sub-001'
+    number: 'SUB-FC-MS-001'
+    kind: 'MS'
+    title: 'Facade unit hoisting method statement'
+    status: 'draft'
+    review_code: null
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: null
+    reviewer_company: 'sup-keystone'
+    submitted_day: null
+    required_on_site_day: 40
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+  - id: 'sub-002'
+    number: 'SUB-FC-MAS-014'
+    kind: 'MAS'
+    title: 'Fire-rated cable trays'
+    status: 'submitted'
+    review_code: null
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: 'dom-palmcool-mep'
+    reviewer_company: 'lead-alder-finch'
+    submitted_day: -1
+    required_on_site_day: 35
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+  - id: 'sub-003'
+    number: 'SUB-FC-SD-009'
+    kind: 'shop_drawing'
+    title: 'Ceiling grid layout, L15 to L18'
+    status: 'contractor_check'
+    review_code: null
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: 'dom-meadowlark-ceilings'
+    reviewer_company: 'lead-alder-finch'
+    submitted_day: -2
+    required_on_site_day: 60
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+  - id: 'sub-004'
+    number: 'SUB-FC-MAS-011'
+    kind: 'MAS'
+    title: 'Acoustic plasterboard'
+    status: 'returned_incomplete'
+    review_code: null
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: 'dom-meadowlark-ceilings'
+    reviewer_company: 'lead-alder-finch'
+    submitted_day: -6
+    required_on_site_day: 55
+    revision: 0
+    comment_actions:
+      - id: 'sca-401'
+        text: 'Datasheet and fire test certificate missing from the package'
+        status: 'open'
+    resubmission_blocked: false
+  - id: 'sub-005'
+    number: 'SUB-FC-MAS-013'
+    kind: 'MAS'
+    title: 'Chilled water pipe insulation'
+    status: 'in_review'
+    review_code: null
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: 'dom-palmcool-mep'
+    reviewer_company: 'sup-keystone'
+    submitted_day: -8
+    required_on_site_day: 30
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+  - id: 'sub-006'
+    number: 'SUB-FC-MAS-008'
+    kind: 'MAS'
+    title: 'Apartment door hardware'
+    status: 'review_a'
+    review_code: 'A'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: null
+    reviewer_company: 'lead-alder-finch'
+    submitted_day: -16
+    required_on_site_day: 90
+    revision: 1
+    comment_actions: []
+    resubmission_blocked: false
+  - id: 'sub-007'
+    number: 'SUB-FC-MAS-016'
+    kind: 'MAS'
+    title: 'CCTV cameras and network video recorder'
+    status: 'review_b'
+    review_code: 'B'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: 'nsc-sentinel-vision'
+    reviewer_company: 'lead-alder-finch'
+    submitted_day: -13
+    required_on_site_day: 25
+    revision: 1
+    comment_actions:
+      - id: 'sca-701'
+        text: 'Confirm camera mounting height against ceiling level on ARC-RCP-210 revision D'
+        status: 'open'
+      - id: 'sca-702'
+        text: 'Provide ceiling void clearance and power supply details for the L12 to L14 corridors'
+        status: 'open'
+    resubmission_blocked: true
+  - id: 'sub-008'
+    number: 'SUB-FC-SD-006'
+    kind: 'shop_drawing'
+    title: 'Curtain wall brackets'
+    status: 'b_acknowledged'
+    review_code: 'B'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: null
+    reviewer_company: 'lead-alder-finch'
+    submitted_day: -22
+    required_on_site_day: 20
+    revision: 1
+    comment_actions:
+      - id: 'sca-801'
+        text: 'Add fire stop detail at slab edge'
+        status: 'closed'
+    resubmission_blocked: false
+  - id: 'sub-009'
+    number: 'SUB-FC-MAS-005'
+    kind: 'MAS'
+    title: 'Lobby stone cladding sample'
+    status: 'developer_approval'
+    review_code: 'A'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: null
+    reviewer_company: 'lead-alder-finch'
+    submitted_day: -19
+    required_on_site_day: 75
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+  - id: 'sub-010'
+    number: 'SUB-FC-SD-004'
+    kind: 'shop_drawing'
+    title: 'Transfer beam reinforcement, podium'
+    status: 'review_c'
+    review_code: 'C'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: null
+    reviewer_company: 'struct-ridgeline'
+    submitted_day: -30
+    required_on_site_day: -10
+    revision: 2
+    comment_actions:
+      - id: 'sca-1001'
+        text: 'Lap lengths do not match the structural notes'
+        status: 'open'
+    resubmission_blocked: false
+  - id: 'sub-011'
+    number: 'SUB-FC-MAS-003'
+    kind: 'MAS'
+    title: 'Alternative waterproofing membrane'
+    status: 'review_d'
+    review_code: 'D'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: null
+    reviewer_company: 'lead-alder-finch'
+    submitted_day: -45
+    required_on_site_day: -20
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+  - id: 'sub-012'
+    number: 'SUB-FC-MAS-001'
+    kind: 'MAS'
+    title: 'Reinforcement steel, grade and origin'
+    status: 'closed_approved'
+    review_code: 'A'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: null
+    reviewer_company: 'sup-keystone'
+    submitted_day: -500
+    required_on_site_day: -480
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+rfis:
+  - id: 'rfi-001'
+    number: 'RFI-FC-031'
+    subject: 'Ceiling height conflict with HVAC duct, corridor L12'
+    status: 'open'
+    raised_by: 'u-karim'
+    addressed_company: 'lead-alder-finch'
+    raised_day: -18
+    response_due_day: -4
+    answered_day: null
+    critical_path: true
+    cost_impact: false
+    time_impact: true
+  - id: 'rfi-002'
+    number: 'RFI-FC-036'
+    subject: 'CCTV camera positions in lift lobbies'
+    status: 'open'
+    raised_by: 'u-lucia'
+    addressed_company: 'lead-alder-finch'
+    raised_day: -5
+    response_due_day: 2
+    answered_day: null
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+  - id: 'rfi-003'
+    number: 'RFI-FC-029'
+    subject: 'Fire damper access panel locations'
+    status: 'answered'
+    raised_by: 'u-tomas'
+    addressed_company: 'lead-alder-finch'
+    raised_day: -15
+    response_due_day: -8
+    answered_day: -9
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+  - id: 'rfi-004'
+    number: 'RFI-FC-017'
+    subject: 'Podium slab penetration sizes'
+    status: 'closed'
+    raised_by: 'u-faris'
+    addressed_company: 'struct-ridgeline'
+    raised_day: -210
+    response_due_day: -203
+    answered_day: -205
+    critical_path: false
+    cost_impact: true
+    time_impact: false
+  - id: 'rfi-005'
+    number: 'RFI-FC-037'
+    subject: 'Facade bracket embed tolerance'
+    status: 'open'
+    raised_by: 'u-dina'
+    addressed_company: 'struct-ridgeline'
+    raised_day: -3
+    response_due_day: 5
+    answered_day: null
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+  - id: 'rfi-006'
+    number: 'RFI-FC-033'
+    subject: 'Civil defence panel location on L1'
+    status: 'answered'
+    raised_by: 'u-faris'
+    addressed_company: 'lead-alder-finch'
+    raised_day: -12
+    response_due_day: -5
+    answered_day: -6
+    critical_path: false
+    cost_impact: false
+    time_impact: false
