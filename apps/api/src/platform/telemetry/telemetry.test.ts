@@ -58,6 +58,20 @@ describe('head sampler (ADR-0018 O4)', () => {
     );
   });
 
+  it('ignores a caller-chosen trace id: an all-zero id does not force sampling', () => {
+    const forged = '00000000000000000000000000000001';
+    const sampler = buildSampler(0.1);
+    const parent = remoteParent(TraceFlags.SAMPLED);
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    expect(sampler.shouldSample(parent, forged, 's', SpanKind.SERVER, {}, []).decision).toBe(
+      SamplingDecision.NOT_RECORD,
+    );
+    vi.spyOn(Math, 'random').mockReturnValue(0.05);
+    expect(sampler.shouldSample(parent, forged, 's', SpanKind.SERVER, {}, []).decision).toBe(
+      SamplingDecision.RECORD_AND_SAMPLED,
+    );
+  });
+
   it('drops a remote parent that is not sampled, even at ratio 1', () => {
     expect(decide(1, remoteParent(TraceFlags.NONE)).decision).toBe(SamplingDecision.NOT_RECORD);
   });
@@ -78,7 +92,9 @@ describe('resource', () => {
 describe('startTelemetry', () => {
   it('is a no-op when off: the global provider stays the no-op one', () => {
     startTelemetry(off);
-    expect(() => { assertTelemetryRegistered(off); }).not.toThrow();
+    expect(() => {
+      assertTelemetryRegistered(off);
+    }).not.toThrow();
     expect(trace.getTracer('t').startSpan('s').isRecording()).toBe(false);
   });
 
@@ -88,7 +104,9 @@ describe('startTelemetry', () => {
     const span = trace.getTracer('t').startSpan('s');
     expect(span.isRecording()).toBe(true);
     span.end();
-    expect(() => { assertTelemetryRegistered(on); }).not.toThrow();
+    expect(() => {
+      assertTelemetryRegistered(on);
+    }).not.toThrow();
   });
 
   it('warns that no exporter is wired yet', () => {
@@ -117,10 +135,14 @@ describe('startTelemetry', () => {
 
 describe('startup self-check (ADR-0018 O2)', () => {
   it('refuses to start when telemetry is on but no SDK was registered', () => {
-    expect(() => { assertTelemetryRegistered(on); }).toThrow(SDK_NOT_REGISTERED_MESSAGE);
+    expect(() => {
+      assertTelemetryRegistered(on);
+    }).toThrow(SDK_NOT_REGISTERED_MESSAGE);
   });
 
   it('passes when telemetry is off', () => {
-    expect(() => { assertTelemetryRegistered(off); }).not.toThrow();
+    expect(() => {
+      assertTelemetryRegistered(off);
+    }).not.toThrow();
   });
 });

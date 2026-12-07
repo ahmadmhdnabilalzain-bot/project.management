@@ -13,8 +13,8 @@ export const SENSITIVE_FIELDS = {
   /**
    * S2 commercial data (spec 01 section 3.5, spec 05 section 3.3): rates, prices, contract and
    * variation values, certified and payment amounts, back-charges, supplier quotes, bond and
-   * escrow account numbers. The same keys are listed in the ADR-0018 "S2 key list" table and a
-   * unit test fails if the two differ.
+   * escrow account numbers. A unit test pins this list so a change is deliberate. The leader will
+   * add the ruled list to ADR-0018, and the test will then compare against the ADR.
    */
   S2: [
     'amount',
