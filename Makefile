@@ -4,6 +4,7 @@ MARKDOWNLINT_CLI2_VERSION := 0.24.2
 ACTIONLINT_VERSION        := 1.7.12
 ZIZMOR_VERSION            := 1.33.1
 GITLEAKS_VERSION          := 8.30.1
+TRIVY_VERSION             := 0.77.0
 
 .DEFAULT_GOAL := help
 .PHONY: help install dev-up dev-down lint typecheck test build lint-md governance lint-workflows secret-scan check
@@ -37,11 +38,12 @@ build: ## Build every package and app
 lint-md: ## Lint markdown with markdownlint-cli2
 	npx --yes markdownlint-cli2@$(MARKDOWNLINT_CLI2_VERSION)
 
-governance: ## Run governance unit tests, the docs checker, the permission catalogue and traceability checks
+governance: ## Run governance unit tests, the docs checker, the permission catalogue, traceability and Postgres pin checks
 	python3 -m unittest discover -s scripts/tests -v
 	python3 scripts/check_governance.py
 	python3 scripts/check_permission_catalogue.py
 	python3 scripts/sync_traceability.py --check
+	python3 scripts/check_postgres_pin.py
 
 lint-workflows: ## Lint workflows with actionlint and zizmor (skipped if not installed)
 	@if command -v actionlint >/dev/null 2>&1; then \
