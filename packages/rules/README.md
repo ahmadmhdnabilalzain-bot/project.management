@@ -1,0 +1,78 @@
+# @pm/rules
+
+Pure TypeScript library that validates, loads and resolves **regulatory rule
+packs** ([ADR-0006](../../docs/decisions/0006-uae-regulatory-rule-packs.md)).
+Payroll, VAT, HSE (the midday break) and the SLA calendar all ask it for
+jurisdiction rules, so no business module embeds a statutory constant. It has no
+database, no HTTP and no NestJS. The `rules` module in the API (spec 01 §6.9)
+will wrap it.
+
+## Use
+
+```ts
+import { createRuleRegistry, emirate } from '@pm/rules';
+
+// Packs are parsed JSON. Loading validates everything and throws a typed RuleError.
+const rules = createRuleRegistry({ packs: loadedJson, context: 'production' });
+
+const rule = rules.resolveAs('labour.overtime.night_multiplier', 'number', {
+  jurisdiction: emirate('dubai'),
+  at: '2026-07-01', // a UAE calendar day, YYYY-MM-DD
+});
+rule.value.value; // the number
+rule.pack; // { pack_id, version, content_hash }: store this with the computation
+```
+
+To reproduce a historical result later, pass the stored `rule.pack` back as `pin`.
+Resolution then comes from that exact pack, or it throws. It never searches or falls back.
+
+## Model
+
+| Concept | Rule |
+| --- | --- |
+| Pack | One jurisdiction, a semver `version`, an effective interval, `sources` and typed `rules`. Identified by `pack_id` + `version` + `content_hash` and immutable once released. |
+| Jurisdiction | `federal`, an `emirate`, or a `free_zone` inside an emirate. Chain, most specific first: free zone, emirate, federal. |
+| Dates | Half-open `[effective_from, effective_to)`: `effective_to` is the first day it no longer applies, so a successor pack starts on that same day with no gap and no overlap. Omit `effective_to` for open-ended. A rule entry may narrow the pack's dates. |
+| Precedence | The most specific jurisdiction with a rule in force on the date wins. A rule marked `precedence: "binding"` cannot be overridden: a pack set where a more specific pack defines the same key on overlapping dates is rejected at load. |
+| Kind | `statutory` or `contractual_default`. This library only carries the flag; tenant overrides of contractual defaults belong to the `rules` module. |
+| Values | `number`, `boolean`, `string`, `money` (integer minor units plus currency), `percentage_bp` (basis points) and `parameters` (JSON object). |
+| Verification | A source is verified only with `verified_by` and `verified_on`. A pack is verified only when every source is. |
+| Hash | `sha256:` over the canonical JSON (sorted keys) of the pack without its `content_hash`. `sealPack(draft)` computes it. |
+
+## Errors
+
+Every failure is a `RuleError` with a stable `code` (`RULE_ERROR_CODES`) and `details` that reproduce it.
+
+| Code | When |
+| --- | --- |
+| `RULE_NOT_FOUND` | No rule in force for the key, jurisdiction and date. There is never a default value. |
+| `RULE_PACKS_OVERLAP` | Two packs define the same key for the same jurisdiction on overlapping dates (at load). |
+| `RULE_PACK_UNVERIFIED` | A pack with an unverified source was used with `context: "production"`. |
+| `RULE_PACK_HASH_MISMATCH` | A pack was edited after release, or a pin's hash differs from the loaded pack. |
+| `RULE_PACK_INVALID` | A pack does not match the manifest schema. |
+| `RULE_PACK_DUPLICATE` | The same `pack_id` and `version` was loaded twice. |
+| `RULE_PRECEDENCE_CONFLICT` | A more specific pack overrides a `binding` rule. |
+| `RULE_PINNED_PACK_NOT_FOUND` | A pin names a pack version that is not loaded. |
+| `RULE_VALUE_TYPE_MISMATCH` | `resolveAs` found a value of another type. |
+| `RULE_INVALID_QUERY` | The jurisdiction, date or pin in a query is malformed. |
+
+`context` is required and has no default: `"production"` refuses unverified packs,
+`"non_production"` serves them (development, tests, reviewing a draft).
+
+## Fixtures are synthetic
+
+Everything under `test/fixtures` is invented: keys start with `example.`, values are
+obviously fake and no source is real. **No real UAE legal value lives in this
+package.** Real values arrive as reviewed data, with a verified source, from the
+`rules` module's seed migrations, and need professional review first (threat model D-13).
+
+## Develop
+
+```bash
+pnpm --filter @pm/rules test    # unit + property tests, with coverage thresholds
+pnpm --filter @pm/rules build
+```
+
+- Coverage is enforced in `vitest.config.ts`: at least 90% branches on the resolver (`registry.ts`) and the load-time checks (`pack-set.ts`).
+- `fast-check` (a devDependency of this package only) is used because the resolver is interval logic where boundary mistakes are easy: properties check that the date that falls in exactly one pack's interval always resolves to that pack, and that pinning always reproduces a result.
+- A frozen golden hash vector in `src/content-hash.test.ts` fails if canonicalisation ever changes, which would invalidate every released pack.
