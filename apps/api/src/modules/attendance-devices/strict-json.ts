@@ -77,12 +77,12 @@ class Reader {
 
   private object(depth: number): unknown {
     this.expect('{');
-    const result: Record<string, unknown> = {};
+    const members: [string, unknown][] = [];
     const seen = new Set<string>();
     this.whitespace();
     if (this.text[this.position] === '}') {
       this.position += 1;
-      return result;
+      return {};
     }
     for (;;) {
       this.whitespace();
@@ -93,20 +93,15 @@ class Reader {
       seen.add(name);
       this.whitespace();
       this.expect(':');
-      // defineProperty: a member named `__proto__` stays an own property, never the prototype.
-      Object.defineProperty(result, name, {
-        value: this.value(depth + 1),
-        enumerable: true,
-        writable: true,
-        configurable: true,
-      });
+      members.push([name, this.value(depth + 1)]);
       this.whitespace();
       if (this.text[this.position] === ',') {
         this.position += 1;
         continue;
       }
       this.expect('}');
-      return result;
+      // fromEntries defines own data properties: a member named `__proto__` never sets the prototype.
+      return Object.fromEntries(members);
     }
   }
 
