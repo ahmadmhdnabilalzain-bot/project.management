@@ -8,7 +8,7 @@
 
 The owner has set how work is organised. A leading Claude session is tech lead
 (L-001) with full technical authority (L-005). It delegates to Haiku and Sonnet
-workers (L-002, L-013), at most 10 at once (L-003), checks on them every 5
+workers (L-002, L-013), at most 20 at once (L-029, which raised the cap of 10 set by L-003), checks on them every 5
 minutes (L-004), and reviews and merges their work itself (L-007). The owner
 only gives business direction (L-006). This ADR turns those rules into
 mechanics.
@@ -33,7 +33,7 @@ mechanics.
      about every 5 minutes through scheduled check-ins and the session event
      log. In-process agents notify the leader when they finish, and the leader
      also checks their task status on the same cadence.
-3. **Concurrency cap.** No more than 10 workers at once, across both modes.
+3. **Concurrency cap.** No more than 20 workers at once, across both modes (L-029).
 4. **Briefs.** Every task uses the template in `docs/AGENT_PLAYBOOK.md`: goal,
    owned files, forbidden files, acceptance criteria, verification commands and
    report format.

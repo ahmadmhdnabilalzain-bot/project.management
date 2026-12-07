@@ -1,0 +1,221 @@
+import { Test } from '@nestjs/testing';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { ALL_ROUTES, problemDetailsSchema, readinessResponseSchema } from '@pm/contracts';
+import { afterEach, describe, expect, it } from 'vitest';
+import { AppModule } from '../src/app.module.js';
+import { configureHttpApp, createFastifyAdapter } from '../src/bootstrap/configure-http-app.js';
+import { loadConfig } from '../src/config/index.js';
+import { Database } from '../src/platform/database/database.js';
+
+const baseEnvironment = {
+  DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
+  LOG_LEVEL: 'silent',
+};
+
+async function startApp(options: { databaseUp: boolean; nodeEnv?: 'production' | 'test' }) {
+  const config = loadConfig({ ...baseEnvironment, NODE_ENV: options.nodeEnv ?? 'test' });
+  const databaseStub = {
+    ping: () =>
+      options.databaseUp ? Promise.resolve() : Promise.reject(new Error('connection refused')),
+  };
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(config)] })
+    .overrideProvider(Database)
+    .useValue(databaseStub)
+    .compile();
+  const app = moduleRef.createNestApplication<NestFastifyApplication>(createFastifyAdapter());
+  await configureHttpApp(app, config);
+  await app.init();
+  await app.getHttpAdapter().getInstance().ready();
+  return app;
+}
+
+let app: NestFastifyApplication | undefined;
+afterEach(async () => {
+  await app?.close();
+  app = undefined;
+});
+
+describe('HTTP surface', () => {
+  it('GET /health returns the liveness body', async () => {
+    app = await startApp({ databaseUp: true });
+
+    const response = await app.inject({ method: 'GET', url: '/health' });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ status: 'ok' });
+  });
+
+  it('echoes a well-formed inbound x-request-id', async () => {
+    app = await startApp({ databaseUp: true });
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/health',
+      headers: { 'x-request-id': 'trace-abc-123' },
+    });
+
+    expect(response.headers['x-request-id']).toBe('trace-abc-123');
+  });
+
+  it('generates a request id when none is sent, and replaces a malformed one', async () => {
+    app = await startApp({ databaseUp: true });
+
+    const generated = await app.inject({ method: 'GET', url: '/health' });
+    const replaced = await app.inject({
+      method: 'GET',
+      url: '/health',
+      headers: { 'x-request-id': 'bad id!' },
+    });
+
+    expect(generated.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
+    expect(replaced.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('GET /ready returns 200 when the database is reachable', async () => {
+    app = await startApp({ databaseUp: true });
+
+    const response = await app.inject({ method: 'GET', url: '/ready' });
+
+    expect(response.statusCode).toBe(200);
+    expect(readinessResponseSchema.parse(response.json())).toEqual({
+      status: 'ready',
+      checks: { database: 'up' },
+    });
+  });
+
+  it('GET /ready returns 503 and reports the database as down when it is unreachable', async () => {
+    app = await startApp({ databaseUp: false });
+
+    const response = await app.inject({ method: 'GET', url: '/ready' });
+
+    expect(response.statusCode).toBe(503);
+    expect(readinessResponseSchema.parse(response.json())).toEqual({
+      status: 'not_ready',
+      checks: { database: 'down' },
+    });
+  });
+
+  it('returns problem+json with the request id for an unknown route', async () => {
+    app = await startApp({ databaseUp: true });
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/nope?x=1',
+      headers: { 'x-request-id': 'req-404' },
+    });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.headers['content-type']).toContain('application/problem+json');
+    expect(problemDetailsSchema.parse(response.json())).toMatchObject({
+      status: 404,
+      code: 'NOT_FOUND',
+      requestId: 'req-404',
+      instance: '/nope',
+    });
+  });
+
+  it('returns fixed wording, not the parser message, for malformed JSON', async () => {
+    app = await startApp({ databaseUp: true });
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/health',
+      headers: { 'content-type': 'application/json' },
+      payload: '{not json',
+    });
+
+    expect(response.headers['content-type']).toContain('application/problem+json');
+    expect(problemDetailsSchema.parse(response.json())).toMatchObject({
+      status: 400,
+      code: 'BAD_REQUEST',
+      detail: 'The request body is not valid JSON.',
+    });
+  });
+
+  it('returns fixed wording for a body over the size limit', async () => {
+    app = await startApp({ databaseUp: true });
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/health',
+      headers: { 'content-type': 'application/json' },
+      payload: JSON.stringify({ filler: 'x'.repeat(1_048_577) }),
+    });
+
+    expect(response.statusCode).toBe(413);
+    expect(response.json<{ detail: string }>().detail).toBe('The request body is too large.');
+  });
+});
+
+describe('OpenAPI', () => {
+  it('serves an OpenAPI 3.1 document at /openapi.json', async () => {
+    app = await startApp({ databaseUp: true });
+
+    const response = await app.inject({ method: 'GET', url: '/openapi.json' });
+    const document = response.json<{ openapi: string; paths: Record<string, unknown> }>();
+
+    expect(response.statusCode).toBe(200);
+    expect(document.openapi).toBe('3.1.0');
+    expect(Object.keys(document.paths)).toEqual(
+      expect.arrayContaining(['/health', '/ready', '/openapi.json']),
+    );
+  });
+
+  it('has a live route for every contract (the document cannot advertise a missing route)', async () => {
+    app = await startApp({ databaseUp: true });
+    const fastify = app.getHttpAdapter().getInstance();
+
+    for (const route of ALL_ROUTES) {
+      const method = route.method.toUpperCase() as 'GET';
+      expect(fastify.hasRoute({ method, url: route.path }), `${method} ${route.path}`).toBe(true);
+    }
+  });
+
+  it('serves Swagger UI at /docs outside production', async () => {
+    app = await startApp({ databaseUp: true });
+
+    const response = await app.inject({ method: 'GET', url: '/docs/' });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['content-type']).toContain('text/html');
+  });
+
+  it('does not serve Swagger UI in production, but still serves the JSON document', async () => {
+    app = await startApp({ databaseUp: true, nodeEnv: 'production' });
+
+    const docs = await app.inject({ method: 'GET', url: '/docs/' });
+    const json = await app.inject({ method: 'GET', url: '/openapi.json' });
+
+    expect(docs.statusCode).toBe(404);
+    expect(json.statusCode).toBe(200);
+  });
+});
+
+describe('security headers', () => {
+  it('sets the key headers on /health in production', async () => {
+    app = await startApp({ databaseUp: true, nodeEnv: 'production' });
+
+    const { headers } = await app.inject({ method: 'GET', url: '/health' });
+
+    expect(headers['x-content-type-options']).toBe('nosniff');
+    expect(headers['strict-transport-security']).toMatch(/max-age=\d+/);
+    expect(headers['content-security-policy']).toContain("default-src 'none'");
+    expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
+    expect(headers['x-frame-options']).toBe('DENY');
+    expect(headers['referrer-policy']).toBe('no-referrer');
+    expect(headers['x-powered-by']).toBeUndefined();
+  });
+
+  it('keeps the strict policy on API routes outside production, relaxing only /docs', async () => {
+    app = await startApp({ databaseUp: true });
+
+    const health = await app.inject({ method: 'GET', url: '/health' });
+    const docs = await app.inject({ method: 'GET', url: '/docs/' });
+
+    expect(health.headers['content-security-policy']).toContain("default-src 'none'");
+    expect(docs.statusCode).toBe(200);
+    expect(docs.headers['content-type']).toContain('text/html');
+    expect(docs.headers['content-security-policy']).toContain("script-src 'self'");
+    expect(docs.headers['content-security-policy']).not.toContain("default-src 'none'");
+  });
+});

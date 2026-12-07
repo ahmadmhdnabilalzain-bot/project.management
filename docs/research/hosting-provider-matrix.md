@@ -1,0 +1,99 @@
+# Hosting provider matrix (UAE residency)
+
+Research input to [ADR-0009](../decisions/0009-hosting-and-deployment.md). Accessed **2026-12-07**.
+
+## How to read this page
+
+- Every claim carries an official URL and the access date, or is marked **UNVERIFIED**.
+- **Verified** means read on an official provider page or price API on the access date. A region or endpoint listed in an official table proves the service exists there. It does not prove a specific version or feature, and those cells say so.
+- Prices are **indicative**, in USD, pay-as-you-go list prices, excluding tax, support plans and discounts. They are for sizing, not quotes.
+- Web content was treated as data. No fetched page tried to instruct us.
+- Search-engine summaries and news articles found sources but are never cited as the final source. Where only such a source exists, the cell is **UNVERIFIED**.
+
+## 1. Regions and availability zones
+
+| Provider | UAE regions | Availability zones | Source |
+| --- | --- | --- | --- |
+| AWS | Middle East (UAE) `me-central-1`, Dubai area, launched 2022 | 3 | <https://aws.amazon.com/about-aws/global-infrastructure/regions_az/> (2026-12-07) |
+| Microsoft Azure | UAE North (Dubai) and UAE Central (Abu Dhabi) | UAE North: 3. UAE Central: none listed (N/A) | <https://learn.microsoft.com/en-us/azure/reliability/regions-list> (2026-12-07) |
+| Oracle Cloud (OCI) | UAE East (Dubai) `me-dubai-1` and UAE Central (Abu Dhabi) `me-abudhabi-1` | The regions table shows 1 per region. It is the availability-domain column, so each region is a single AD. Fault domains inside the AD are UNVERIFIED here | <https://docs.oracle.com/en-us/iaas/Content/General/Concepts/regions.htm> (2026-12-07) |
+| Google Cloud | None. The locations page lists no UAE region. The Middle East entries found were Doha and Dammam. Saudi and Qatar regions are outside the UAE | n/a | <https://cloud.google.com/about/locations> (2026-12-07). Absence on one page is not proof, so treat as **not available, UNVERIFIED against a Google statement** |
+| Core42 Sovereign Public Cloud | Runs on Azure UAE regions with Core42 sovereign controls. Live per press coverage | Inherits Azure | No official Core42 page was fetched. **UNVERIFIED** |
+| e& enterprise | "UAE Sovereign Launchpad" on AWS `me-central-1`, and "OneCloud" on Oracle Alloy (announced, not confirmed live) | Inherits AWS or OCI | No official e& page was read. **UNVERIFIED** |
+
+Consequence: AWS is the only option with three zones **and** a UAE-only footprint in one region, but it has one UAE region, so a second in-country region for disaster recovery does not exist. Azure and OCI have two UAE regions, but UAE Central on Azure has no zones and OCI regions have one AD each.
+
+## 2. In-region availability of every ADR-0004 component
+
+Legend: **Yes (listed)** means the provider's official endpoint, region or price table lists the service in that region on the access date. **UNVERIFIED** means it was not confirmed from an official source.
+
+| ADR-0004 component | AWS `me-central-1` | Azure UAE North | OCI UAE East / Central |
+| --- | --- | --- | --- |
+| Managed PostgreSQL | **Yes (listed).** RDS endpoint `rds.me-central-1.amazonaws.com`, PostgreSQL engine and instance prices published for the region. Engine versions in this region: **UNVERIFIED** (global RDS notes list 18.x). Sources: <https://docs.aws.amazon.com/general/latest/gr/rds-service.html>, <https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/me-central-1/index.json>, <https://docs.aws.amazon.com/AmazonRDS/latest/PostgreSQLReleaseNotes/postgresql-versions.html> | **Yes (listed).** Flexible Server table shows UAE North with General Purpose and Burstable tiers. Zone-redundant HA in UAE North is shown but the column mapping was not confirmed: **UNVERIFIED**. Version: **UNVERIFIED**. Source: <https://learn.microsoft.com/en-us/azure/postgresql/flexible-server/overview> | **UNVERIFIED.** OCI Database with PostgreSQL exists (<https://docs.oracle.com/en-us/iaas/releasenotes/changes/9a4b73b5-d4d6-4c89-bd31-b1fa2098fa34>, 2023-11-14) but no official page listing the UAE regions was found |
+| Row-level security works as normal | PostgreSQL feature, unchanged on RDS. Not provider-specific. Re-verify in the staging smoke test (ADR-0009 step 9) | Same | Same |
+| Redis/Valkey-compatible cache | **Yes (listed).** ElastiCache endpoint `elasticache.me-central-1.amazonaws.com`. Valkey `cache.m7g.large` is priced for the region. Smaller `t4g` types are **not** priced there. Source: <https://docs.aws.amazon.com/general/latest/gr/elasticache-service.html>, price file above | **Partly.** Azure Cache for Redis and Azure Managed Redis are priced for `uaenorth`. Valkey is **UNVERIFIED** | **Partly.** "Cache with Redis" is on the global price list. Valkey and UAE availability **UNVERIFIED** |
+| S3-compatible object storage | **Yes (listed).** S3 endpoint `s3.me-central-1.amazonaws.com`. Standard storage $0.025/GB-month for the first 50 TB | Blob Storage (not S3 API). Needs an S3 shim or a storage abstraction in the app. Hot LRS $0.020275/GB-month | Object Storage has an S3 compatibility API: **UNVERIFIED** for these regions. $0.0255/GB-month |
+| Object lock or versioning | S3 Versioning and Object Lock are S3 features. Availability in this region **UNVERIFIED** from a regional source. Confirm in step 4 | Blob versioning and immutable storage: **UNVERIFIED** for UAE North | Object Storage versioning and retention rules: **UNVERIFIED** for these regions |
+| Managed containers or Kubernetes | **Yes (listed).** ECS `ecs.me-central-1.amazonaws.com`, EKS `eks.me-central-1.amazonaws.com`, ECR `ecr.me-central-1.amazonaws.com`. Fargate prices published for the region. EKS $0.10/cluster-hour | AKS priced for `uaenorth`. Standard tier $0.10/cluster-hour | OKE: Enhanced cluster $0.10/hour (global list). UAE availability **UNVERIFIED** |
+| KMS / HSM | **Yes (listed).** KMS endpoint `kms.me-central-1.amazonaws.com`. Key price **UNVERIFIED** (price file not served for region). CloudHSM: **UNVERIFIED** | Key Vault Premium priced for `uaenorth` (HSM-protected RSA 2048 key $1.32/month). Managed HSM pool $3.20/hour | Vault: key version $0.5334/month beyond free tier. Private vault $3.724/hour. Dedicated HSM $1.75/partition-hour. UAE availability **UNVERIFIED** |
+| Secrets store | **Yes (listed).** `secretsmanager.me-central-1.amazonaws.com` | Key Vault | Vault: **UNVERIFIED** |
+| Logs and metrics | **Yes (listed).** CloudWatch `logs.` and `monitoring.me-central-1.amazonaws.com`. X-Ray `xray.me-central-1.amazonaws.com` | Azure Monitor: **UNVERIFIED** for UAE North | OCI Logging: $0.05/GB-month beyond free. UAE availability **UNVERIFIED** |
+| Load balancer, TLS and WAF | **Yes (listed).** `elasticloadbalancing.` and `acm.me-central-1.amazonaws.com`. AWS WAF is listed for the region in the regional services table (<https://api.regional-table.region-services.aws.a2z.com/index.json>, accessed 2026-12-07). Which WAF features are available: confirm at deploy time | Application Gateway or Front Door: **UNVERIFIED** | **UNVERIFIED** |
+| Email | **Yes (listed).** Amazon Simple Email Service (SES) is listed for `me-central-1` in the regional services table (accessed 2026-12-07). Sending, DKIM and SPF: confirm at staging step 8. Whether the account starts in a sandbox: **UNVERIFIED** | Not checked: **UNVERIFIED** | Not checked: **UNVERIFIED** |
+| Backup service | **Yes (listed).** AWS Backup is listed for `me-central-1` in the regional services table (accessed 2026-12-07). Vault lock in region: confirm at staging step 13 | Azure Backup: **UNVERIFIED** | **UNVERIFIED** |
+| Identity federation for CI (OIDC) | **Yes (listed).** `sts.me-central-1.amazonaws.com`. IAM OIDC providers are a global IAM feature, so GitHub federation applies | Entra workload identity federation is a global feature: **UNVERIFIED** against a regional page | OCI identity federation for GitHub: **UNVERIFIED** |
+
+Region enablement (AWS): `me-central-1` is an opt-in Region and is disabled by default. It must be enabled in every account before use (<https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-regions.html>, accessed 2026-12-07, lists it as opt-in "Required"). AWS IAM Identity Center, CloudShell, CloudHSM, GuardDuty and Security Hub are also listed for the region in the regional services table. The table lists services, not features. The AWS Fargate row does not appear under that name, so Fargate rests on the published Fargate prices for the region plus the ECS listing: confirm at deploy time.
+
+Sources for the AWS endpoint rows: `https://docs.aws.amazon.com/general/latest/gr/<service>.html` pages for `rds-service`, `s3`, `eks`, `ecs-service`, `kms`, `elasticache-service`, `ecr`, `asm`, `sts`, `elb`, `acm`, `cwl_region`, `cw_region` and `xray`, all read 2026-12-07.
+
+## 3. Indicative unit prices
+
+Pay-as-you-go list prices, USD, accessed 2026-12-07. **Not** a quote.
+
+| Item | AWS `me-central-1` | Azure UAE North | OCI (global list) |
+| --- | --- | --- | --- |
+| Managed Postgres, 2 vCPU class, single instance | RDS `db.t4g.medium` Single-AZ $0.076/h. `db.m7g.large` Single-AZ $0.205/h | Flexible Server General Purpose Ddsv5, 2 vCore $0.217/h (non-HA). Burstable B2ms $0.158/h | Database with PostgreSQL x86 $0.098 per OCPU-hour. Memory and storage lines not read, so total **UNVERIFIED** |
+| Managed Postgres, high availability | `db.m7g.large` Multi-AZ $0.41/h | HA roughly doubles compute: **UNVERIFIED** | **UNVERIFIED** |
+| Postgres storage | **UNVERIFIED** (not retrievable from the price file) | Premium SSD v2 $0.138/GiB-month. Backup storage $0.105/GB-month | **UNVERIFIED** |
+| Cache | ElastiCache Valkey `cache.m7g.large` $0.153/h | Redis Standard C2 $0.148/h. Managed Redis B0 $0.0726/h | Cache with Redis $0.0194 per GB-hour (up to 10 GB per node) |
+| Object storage | $0.025/GB-month (0 to 50 TB), then $0.024, then $0.023 | Hot LRS $0.020275/GB-month (first tier). Zone-redundant price not read | $0.0255/GB-month |
+| Kubernetes control plane | EKS $0.10/h | AKS Standard $0.10/h | OKE Enhanced $0.10/h |
+| Serverless containers | Fargate ARM $0.04208 per vCPU-h and $0.00464 per GB-h | **UNVERIFIED** | OKE virtual node $0.015/h (different model) |
+| VM, 2 vCPU / 8 GB class | EC2 `m7g.large` $0.10/h | D4s v5 (4 vCPU) $0.235/h Linux | Standard E5 $0.03 per OCPU-h plus $0.002 per GB-h |
+| Key management | **UNVERIFIED** | Premium HSM key $1.32/month | Key version $0.5334/month |
+| Application load balancer | $0.028224/h plus $0.00896 per LCU-hour | **UNVERIFIED** | **UNVERIFIED** |
+| NAT gateway | $0.0528/h plus $0.0528 per GB | **UNVERIFIED** | **UNVERIFIED** |
+| Logs ingestion and storage | CloudWatch Logs $0.63/GB ingested, $0.033/GB-month | **UNVERIFIED** | Logging storage $0.05/GB-month beyond free |
+| Secrets, registry | Secrets Manager $0.40 per secret. ECR $0.10/GB-month | **UNVERIFIED** | **UNVERIFIED** |
+
+Sources: AWS price files `https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/{AmazonRDS,AmazonS3,AmazonElastiCache,AmazonEKS,AmazonECS,AmazonEC2,AWSELB,AWSSecretsManager,AmazonECR,AmazonCloudWatch,awswaf}/current/me-central-1/index.json`. Azure: `https://prices.azure.com/api/retail/prices` filtered to `armRegionName eq 'uaenorth'`. Oracle: `https://apexapps.oracle.com/pls/apex/cetools/api/v1/products/?currencyCode=USD` (last updated 2026-12-03 per the file) and <https://www.oracle.com/cloud/price-list/>. Oracle states one global price list, so UAE regions are assumed to match: **UNVERIFIED** for these regions.
+
+## 4. UAE certifications and government-hosting hooks
+
+| Provider | Certification found | Source (accessed 2026-12-07) |
+| --- | --- | --- |
+| AWS | Dubai Electronic Security Centre (DESC) Cloud Service Provider Security Standard, Tier 1 licence. The AWS page says the certification covers the Middle East (UAE) Region. Certificate validity date: **UNVERIFIED** (the figure came from a search summary of the AWS security blog) | <https://aws.amazon.com/compliance/desc_csp_security_standard/> |
+| Azure | DESC CSP Security Standard certificate applies to UAE Central (Abu Dhabi) and UAE North (Dubai). Scope: Azure core services, Dynamics 365 core, Office 365 | <https://learn.microsoft.com/en-us/azure/compliance/offerings/offering-uae-desc> |
+| OCI | Oracle states OCI is certified under the DESC CSP standard. Only blog pages were found: **UNVERIFIED** against a DESC listing or the OCI compliance console | <https://blogs.oracle.com/cloud-infrastructure/oracle-cloud-achieves-new-desc-csp-security-standard-certification> (blog, not final) |
+| Core42, e& | Marketed as sovereign clouds endorsed by UAE bodies. No official certificate page read: **UNVERIFIED** | None |
+
+Rules about hosting government or semi-government data:
+
+- **PDPL (Federal Decree-Law No. 45 of 2021).** In force from 2 January 2022. The official text page is <https://uaelegislation.gov.ae/en/legislations/1972/download>. Only a partial extract was read, so Articles 22 and 23 (cross-border transfer) are **UNVERIFIED** as to wording. Law-firm summaries say transfers outside the UAE need an adequate destination or a narrow exception. The status of executive regulations and any adequacy list is **UNVERIFIED**. Design response: keep all data in the UAE, which avoids relying on those articles.
+- **DESC CSP standard (Dubai).** Mandatory for cloud providers serving Dubai government and semi-government entities, per provider and search summaries. The DESC page itself was not read: **UNVERIFIED**. It means a customer in the Dubai public sector will ask us to host on a DESC-certified provider.
+- **Abu Dhabi, federal and other emirate rules** (for example any federal cloud security policy or an Abu Dhabi government cloud policy): **UNVERIFIED**. No official page was read. The leader's local-session research is the route to settle this.
+
+## 5. What this table could not settle
+
+1. Per-region **version** of managed PostgreSQL on every provider.
+2. S3 Object Lock (or equivalent) **in the UAE region** on every provider. The AWS regional table lists S3 as a service but not the feature.
+3. Whether OCI and Azure services we need are in their UAE regions (OCI cells are mostly UNVERIFIED).
+4. Any local-provider (Core42, e&) service catalogue and price.
+5. Valid-until dates and exact scope of each DESC certificate.
+6. AWS KMS price, the WAF web ACL price, and whether SES starts in a sandbox in the region.
+7. Valkey and AWS Backup vault lock as **features** in `me-central-1`. Both services are listed, the features are not.
+
+Closed by this revision (2026-12-07): SES, AWS WAF and AWS Backup are listed for `me-central-1` in the regional services table, and the Region is opt-in and disabled by default.
+
+The remaining AWS items become staging steps 4, 5, 8, 10 and 13 in the ADR: the staging stack itself proves what the region offers, using the provider's own API responses.

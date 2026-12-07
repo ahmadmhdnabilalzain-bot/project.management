@@ -1,0 +1,173 @@
+import { HttpException } from '@nestjs/common';
+import {
+  PROBLEM_CODES,
+  type ProblemCode,
+  type ProblemDetails,
+  problemTypeUri,
+} from '@pm/contracts';
+import { DomainError } from '../errors/domain-error.js';
+import { RequestValidationError } from '../errors/request-validation.error.js';
+
+export interface ProblemContext {
+  readonly requestId: string;
+  /** Request path without the query string. */
+  readonly instance: string;
+}
+
+export interface MappedProblem {
+  readonly problem: ProblemDetails;
+  /** `error` = needs action (5xx); `warn` = the caller's fault (4xx). */
+  readonly logLevel: 'error' | 'warn';
+}
+
+const TITLES: Readonly<Record<ProblemCode, string>> = {
+  [PROBLEM_CODES.badRequest]: 'Bad Request',
+  [PROBLEM_CODES.validationFailed]: 'Validation Failed',
+  [PROBLEM_CODES.notFound]: 'Not Found',
+  [PROBLEM_CODES.methodNotAllowed]: 'Method Not Allowed',
+  [PROBLEM_CODES.internalError]: 'Internal Server Error',
+  [PROBLEM_CODES.serviceUnavailable]: 'Service Unavailable',
+};
+
+const GENERIC_SERVER_DETAIL =
+  'An unexpected error occurred. Quote the requestId when contacting support.';
+
+function codeForStatus(status: number): ProblemCode {
+  switch (status) {
+    case 404:
+      return PROBLEM_CODES.notFound;
+    case 405:
+      return PROBLEM_CODES.methodNotAllowed;
+    case 503:
+      return PROBLEM_CODES.serviceUnavailable;
+    default:
+      return status >= 500 ? PROBLEM_CODES.internalError : PROBLEM_CODES.badRequest;
+  }
+}
+
+function build(
+  code: ProblemCode,
+  status: number,
+  detail: string,
+  context: ProblemContext,
+  extra: Partial<Pick<ProblemDetails, 'errors'>> = {},
+): MappedProblem {
+  return {
+    problem: {
+      type: problemTypeUri(code),
+      title: TITLES[code],
+      status,
+      detail,
+      instance: context.instance,
+      code,
+      requestId: context.requestId,
+      ...extra,
+    },
+    logLevel: status >= 500 ? 'error' : 'warn',
+  };
+}
+
+interface ClientFailure {
+  readonly status: number;
+  readonly detail: string;
+}
+
+/**
+ * Fixed client-facing wording for the Fastify errors a caller can trigger.
+ * Framework messages are never echoed: they can name internals (limits, parser
+ * details), so the text is ours and the original error goes to the logs only.
+ */
+const FASTIFY_CLIENT_FAILURES: Readonly<Record<string, ClientFailure>> = {
+  FST_ERR_CTP_INVALID_JSON_BODY: { status: 400, detail: 'The request body is not valid JSON.' },
+  FST_ERR_CTP_EMPTY_JSON_BODY: { status: 400, detail: 'The request body must not be empty.' },
+  FST_ERR_CTP_INVALID_CONTENT_LENGTH: {
+    status: 400,
+    detail: 'The Content-Length header does not match the request body.',
+  },
+  FST_ERR_CTP_BODY_TOO_LARGE: { status: 413, detail: 'The request body is too large.' },
+  FST_ERR_CTP_INVALID_MEDIA_TYPE: {
+    status: 415,
+    detail: 'The request media type is not supported.',
+  },
+  FST_ERR_BAD_URL: { status: 400, detail: 'The request URL is malformed.' },
+  FST_ERR_INVALID_URL: { status: 400, detail: 'The request URL is malformed.' },
+  FST_ERR_MAX_PARAM_LENGTH: { status: 414, detail: 'A URL parameter is too long.' },
+};
+
+const GENERIC_CLIENT_DETAILS: Readonly<Record<number, string>> = {
+  400: 'The request could not be understood.',
+  401: 'Authentication is required.',
+  403: 'You are not permitted to perform this action.',
+  404: 'The requested resource was not found.',
+  405: 'The method is not allowed for this resource.',
+  408: 'The request timed out.',
+  413: 'The request body is too large.',
+  414: 'The request URL is too long.',
+  415: 'The request media type is not supported.',
+  429: 'Too many requests. Try again later.',
+};
+const FALLBACK_CLIENT_DETAIL = 'The request could not be processed.';
+
+const genericClientDetail = (status: number): string =>
+  GENERIC_CLIENT_DETAILS[status] ?? FALLBACK_CLIENT_DETAIL;
+
+/** Reads a string property off an unknown thrown value without trusting its shape. */
+function stringProperty(exception: unknown, key: string): string | undefined {
+  if (typeof exception !== 'object' || exception === null || !(key in exception)) {
+    return undefined;
+  }
+  const value: unknown = Reflect.get(exception, key);
+  return typeof value === 'string' ? value : undefined;
+}
+
+/** Fastify raises plain errors carrying `statusCode` (and a `FST_ERR_*` code) for bad requests. */
+function clientStatusOf(exception: unknown): number | undefined {
+  if (typeof exception !== 'object' || exception === null || !('statusCode' in exception)) {
+    return undefined;
+  }
+  const { statusCode } = exception;
+  return typeof statusCode === 'number' && statusCode >= 400 && statusCode < 500
+    ? statusCode
+    : undefined;
+}
+
+/**
+ * Pure mapping from anything thrown to an RFC 9457 problem. Only text we wrote
+ * (or a `DomainError`'s deliberately safe message) reaches the client; every
+ * framework error gets fixed wording and every unrecognised error becomes a
+ * generic 500. Internals stay in the logs.
+ */
+export function mapExceptionToProblem(exception: unknown, context: ProblemContext): MappedProblem {
+  if (exception instanceof RequestValidationError) {
+    return build(exception.code, exception.status, exception.message, context, {
+      errors: [...exception.fieldErrors],
+    });
+  }
+  if (exception instanceof DomainError) {
+    return build(exception.code, exception.status, exception.message, context);
+  }
+  if (exception instanceof HttpException) {
+    const status = exception.getStatus();
+    if (status >= 500) {
+      return build(codeForStatus(status), status, GENERIC_SERVER_DETAIL, context);
+    }
+    // Nest wraps Fastify's 4xx errors (bad JSON, body too large, ...) and keeps the original as `cause`.
+    return clientProblem(status, stringProperty(exception.cause, 'code'), context);
+  }
+  const clientStatus = clientStatusOf(exception);
+  if (clientStatus !== undefined) {
+    return clientProblem(clientStatus, stringProperty(exception, 'code'), context);
+  }
+  return build(PROBLEM_CODES.internalError, 500, GENERIC_SERVER_DETAIL, context);
+}
+
+/** A 4xx the caller caused: known Fastify codes get fixed wording, anything else a generic line for its status. */
+function clientProblem(
+  status: number,
+  fastifyCode: string | undefined,
+  context: ProblemContext,
+): MappedProblem {
+  const known = fastifyCode === undefined ? undefined : FASTIFY_CLIENT_FAILURES[fastifyCode];
+  const resolved = known ?? { status, detail: genericClientDetail(status) };
+  return build(codeForStatus(resolved.status), resolved.status, resolved.detail, context);
+}

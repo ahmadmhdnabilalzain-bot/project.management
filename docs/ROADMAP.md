@@ -33,9 +33,16 @@ this file's structure.
 - [x] `docs/product/VISION.md`: parties, principles, release strategy (R1–R5)
 - [x] `docs/product/UPGRADES.md`: U-01 to U-37
 - [x] Blueprint stored verbatim at `docs/product/source/`
-- [ ] Seven module specs in `docs/product/modules/` (01–07), each following `TEMPLATE.md`, written in parallel by Sonnet sessions
-- [ ] `docs/product/TRACEABILITY.md`: every blueprint item (BP ID) mapped to a module spec and release (Haiku session)
-- [ ] Leader review of every spec, and owner sign-off on the R1 scope, recorded in the ledger
+- [x] Seven module specs in `docs/product/modules/` (01–07), each following `TEMPLATE.md`, written in parallel by Sonnet sessions (PRs #4–#10)
+- [x] `docs/product/TRACEABILITY.md`: all 148 blueprint items (BP IDs) mapped to a module spec and release (PR #3). `scripts/sync_traceability.py --check` keeps it in sync (PR #17)
+- [ ] Reconciliation, then spec edits for every conflict found:
+  - [x] One permission catalogue in spec 01 §3.3, checked by `scripts/check_permission_catalogue.py` (PR #22)
+  - [x] `GLOSSARY.md` with a conflict register, C-1 to C-33 (PR #20)
+  - [ ] `INTEGRATION_MAP.md` (PR #24 in review)
+  - [ ] ADR-0010 for devices, kiosks and QR (PR #14 in review)
+  - [x] Spec rulings: escrow retention owned by spec 05 (PR #25), payroll maker-checker in spec 06 (PR #16)
+- [x] Leader review of every spec (independent reviewer per spec, findings fixed before merge)
+- [ ] Owner sign-off on the R1 scope, recorded in the ledger
 
 **Exit criteria:** every BP item is traced to a spec and release, every R1 capability has acceptance criteria, and the owner has confirmed the R1 scope.
 
@@ -48,9 +55,15 @@ this file's structure.
 **Deliverables:**
 
 - [x] ADR-0004 (stack), ADR-0005 (tenancy and access), ADR-0006 (rule packs), ADR-0007 (attachments pipeline), ADR-0008 (AI boundary)
-- [ ] Monorepo foundation: pnpm and Turborepo, `apps/api` (NestJS/Fastify, health endpoint, config validation, structured logging, OpenAPI), `packages/contracts`, `packages/config`, Drizzle with a first migration and an RLS isolation test, Docker Compose dev stack, CI jobs for lint, typecheck, test and build (Sonnet session)
-- [ ] `apps/web` shell: Vite, React, router, Tailwind, English and Arabic with RTL switch, auth via Keycloak (next wave, after the foundation merges)
-- [ ] Hosting ADR (UAE region), and a staging environment with a deploy pipeline
+- [x] Monorepo foundation: pnpm and Turborepo, `apps/api` (NestJS/Fastify, health endpoint, config validation, structured logging, OpenAPI), `packages/contracts`, `packages/config`, Drizzle with a first migration and an RLS isolation test, Docker Compose dev stack, CI jobs for lint, typecheck, test and build (PR #12)
+- [ ] `apps/web` shell: Vite, React, router, Tailwind, English and Arabic with RTL switch, auth via Keycloak (PR #23 in review)
+- [x] Hosting ADR-0009 accepted: AWS me-central-1, ECS Fargate, OpenTofu, GitHub OIDC, residency rules (PRs #15, #26)
+- [ ] Staging environment and deploy pipeline, per ADR-0009's staging plan (needs the owner's AWS account)
+- [x] API hardening, round 1: helmet, a fixed allowlist of 4xx messages, typed test doubles (PR #18)
+- [ ] API hardening, round 2: problem codes per status, no CORS (same origin), `trustProxy` hops, Dependabot fixes, RLS fitness and log-redaction gaps from the threat model
+- [ ] Browser session model: ADR-0011, a backend-for-frontend with an HttpOnly session cookie (threat model D-03)
+- [ ] CI security jobs: dependency audit, dependency review, CodeQL, SBOM and image scan (threat model D-15)
+- [x] Threat model and OWASP ASVS 5.0.0 control map, started early (PR #19). The leader's rulings on D-01 to D-16 are being written in
 
 **Exit criteria:** `make check` and CI are green on code jobs, the dev stack starts with one command, and an empty app deploys to staging.
 

@@ -1,0 +1,17 @@
+{
+  "skipToContent": "تخطَّ إلى المحتوى الرئيسي",
+  "language": {
+    "switchTo": "تغيير اللغة إلى {{language}}",
+    "targetName": "English"
+  },
+  "userMenu": {
+    "label": "قائمة الحساب لـ {{name}}",
+    "signOut": "تسجيل الخروج"
+  },
+  "nav": {
+    "label": "التنقل الرئيسي",
+    "dashboard": "لوحة المعلومات",
+    "status": "حالة النظام",
+    "modulesSoon": "ستظهر وحدات المشروع هنا."
+  }
+}
