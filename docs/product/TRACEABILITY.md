@@ -66,7 +66,7 @@ This file maps every item of the owner's blueprint (ledger L-014) to the module 
 | BP ID | Item | Module spec | Release | Status |
 | --- | --- | --- | --- | --- |
 | BP-5.1.1 | Bi-Directional Sync | [03](modules/03-planning-progress-and-meetings.md) | R2 | specified |
-| BP-5.1.2 | Baselines | [03](modules/03-planning-progress-and-meetings.md) | R2 | specified |
+| BP-5.1.2 | Baselines | [03](modules/03-planning-progress-and-meetings.md) | R1, R2 | specified |
 | BP-5.1.3 | Resource & Cost Loading | [03](modules/03-planning-progress-and-meetings.md) | R2 | specified |
 | BP-5.2.1 | Physical vs. Financial S-Curves | [03](modules/03-planning-progress-and-meetings.md) | R1, R2 | specified |
 | BP-5.2.2 | EVM Metrics | [03](modules/03-planning-progress-and-meetings.md) | R2 | specified |
