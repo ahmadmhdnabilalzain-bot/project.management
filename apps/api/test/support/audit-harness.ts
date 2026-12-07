@@ -92,6 +92,7 @@ export async function startAuditHarness(): Promise<AuditHarness> {
         throw error;
       },
     ),
+    20_000,
   );
   const writer = new AuditWriter();
 
