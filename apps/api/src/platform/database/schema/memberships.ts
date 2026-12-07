@@ -1,5 +1,14 @@
 import { sql } from 'drizzle-orm';
-import { check, foreignKey, index, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
+import {
+  check,
+  foreignKey,
+  index,
+  pgTable,
+  text,
+  unique,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { actorForeignKeys } from './actor-keys.js';
 import { actorColumns, envelopeColumns, inList, tenantIdColumn, tenantPolicy } from './common.js';
 import { organisations } from './organisations.js';
@@ -21,11 +30,10 @@ export const memberships = pgTable(
   },
   (table) => [
     unique('memberships_tenant_id_id_unique').on(table.tenantId, table.id),
-    unique('memberships_user_organisation_unique').on(
-      table.tenantId,
-      table.userId,
-      table.organisationId,
-    ),
+    // Partial: a soft-deleted membership must not block linking the pair again.
+    uniqueIndex('memberships_user_organisation_unique')
+      .on(table.tenantId, table.userId, table.organisationId)
+      .where(sql`${table.deletedAt} is null`),
     index('memberships_tenant_id_idx').on(table.tenantId),
     index('memberships_organisation_idx').on(table.tenantId, table.organisationId),
     foreignKey({

@@ -11,6 +11,7 @@ import type { Database } from '../src/platform/database/database.js';
 import {
   A,
   B,
+  IDENTITIES,
   startTenancyDatabase,
   type TenancyDatabase,
   TENANT_A,
@@ -123,11 +124,11 @@ describe('table constraints', () => {
 
   it('a login identity is unique within a tenant but may repeat across tenants', async () => {
     const sameTenant = adminPool.query(
-      `insert into users (tenant_id, display_name, identity_id) values ($1, 'Dup', 'kc-A-1')`,
+      `insert into users (tenant_id, display_name, identity_id) values ($1, 'Dup', '${IDENTITIES['A']}')`,
       [TENANT_A],
     );
     const otherTenant = adminPool.query(
-      `insert into users (tenant_id, display_name, identity_id) values ($1, 'Same person', 'kc-A-1') returning id`,
+      `insert into users (tenant_id, display_name, identity_id) values ($1, 'Same person', '${IDENTITIES['A']}') returning id`,
       [TENANT_B],
     );
 
@@ -209,7 +210,10 @@ describe('tenancy services against the real database', () => {
       legalNameEn: 'Sub Works LLC',
       partyTypes: ['subcontractor'],
     });
-    const person = await users.createUser(contextA, { displayName: 'Omar', identityId: 'kc-omar' });
+    const person = await users.createUser(contextA, {
+      displayName: 'Omar',
+      identityId: 'c1c1c1c1-0000-4000-8000-0000000000aa',
+    });
     await users.addMembership(contextA, {
       userId: person.id,
       organisationId: organisation.id,
@@ -277,21 +281,21 @@ describe('tenancy services against the real database', () => {
     });
   });
 
-  it('tenant B cannot invite tenant A organisations or projects', async () => {
+  it('tenant B cannot invite tenant A organisations or projects (ids in the body: 422, never 404)', async () => {
     await expect(
       participantsService().invite(contextB, {
         projectId: A.project,
         organisationId: B.organisation,
         partyType: 'consultant',
       }),
-    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    ).rejects.toMatchObject({ rule: 'REFERENCE_INVALID', status: 422 });
     await expect(
       participantsService().invite(contextB, {
         projectId: B.project,
         organisationId: A.organisation,
         partyType: 'consultant',
       }),
-    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    ).rejects.toMatchObject({ rule: 'REFERENCE_INVALID', status: 422 });
   });
 
   it('refuses an organisation parent cycle', async () => {

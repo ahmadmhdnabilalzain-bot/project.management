@@ -57,8 +57,24 @@ export const roleKeySchema = z
   .string()
   .regex(/^[a-z][a-z0-9_]*$/, 'Use lower-case letters, digits and underscores.');
 
-/** ABAC conditions (spec 01 §3.2): a JSON object whose codes (A1 to A8) the policy service interprets. */
-export const abacConditionsSchema = z.record(z.string(), z.json());
+/** Bounds on `abacConditions`: they are evaluated on every request, so they stay small. */
+export const ABAC_CONDITIONS_MAX_KEYS = 32;
+export const ABAC_CONDITIONS_MAX_BYTES = 4096;
+
+/**
+ * ABAC conditions (spec 01 §3.2): a JSON object whose codes (A1 to A8) the
+ * policy service interprets. At most 32 keys and 4 KiB serialised (UTF-8).
+ */
+export const abacConditionsSchema = z
+  .record(z.string(), z.json())
+  .refine((conditions) => Object.keys(conditions).length <= ABAC_CONDITIONS_MAX_KEYS, {
+    error: `Use at most ${String(ABAC_CONDITIONS_MAX_KEYS)} conditions.`,
+  })
+  .refine(
+    (conditions) =>
+      new TextEncoder().encode(JSON.stringify(conditions)).length <= ABAC_CONDITIONS_MAX_BYTES,
+    { error: `Conditions must serialise to at most ${String(ABAC_CONDITIONS_MAX_BYTES)} bytes.` },
+  );
 export type AbacConditions = z.infer<typeof abacConditionsSchema>;
 
 const envelopeShape = {
@@ -71,23 +87,49 @@ const envelopeShape = {
 
 // --- Organisation -----------------------------------------------------------
 
-export const organisationInputShape = {
+/** The editable fields without defaults, shared by create (defaults added) and update (all optional). */
+const organisationFieldShape = {
   legalNameEn: nonBlank,
-  legalNameAr: nonBlank.nullable().default(null),
-  tradeLicenceNo: nonBlank.nullable().default(null),
-  licenceExpiry: isoDate.nullable().default(null),
-  emirate: emirateSchema.nullable().default(null),
-  trn: nonBlank.nullable().default(null),
+  legalNameAr: nonBlank.nullable(),
+  tradeLicenceNo: nonBlank.nullable(),
+  licenceExpiry: isoDate.nullable(),
+  emirate: emirateSchema.nullable(),
+  trn: nonBlank.nullable(),
   partyTypes: z.array(partyTypeSchema).min(1),
-  parentOrgId: idSchema.nullable().default(null),
+  parentOrgId: idSchema.nullable(),
+};
+
+/** Create: an omitted nullable field starts as null. */
+export const organisationInputShape = {
+  legalNameEn: organisationFieldShape.legalNameEn,
+  legalNameAr: organisationFieldShape.legalNameAr.default(null),
+  tradeLicenceNo: organisationFieldShape.tradeLicenceNo.default(null),
+  licenceExpiry: organisationFieldShape.licenceExpiry.default(null),
+  emirate: organisationFieldShape.emirate.default(null),
+  trn: organisationFieldShape.trn.default(null),
+  partyTypes: organisationFieldShape.partyTypes,
+  parentOrgId: organisationFieldShape.parentOrgId.default(null),
 };
 
 export const createOrganisationSchema = z.object(organisationInputShape).strict();
 export type CreateOrganisationInput = z.input<typeof createOrganisationSchema>;
 
-/** Replaces the editable fields; `expectedVersion` is the version the caller read (R-5). */
+/**
+ * PATCH semantics: an omitted field stays unchanged and an explicit `null`
+ * clears a nullable field. `expectedVersion` is the version the caller read (R-5).
+ */
 export const updateOrganisationSchema = z
-  .object({ ...organisationInputShape, expectedVersion: z.number().int().min(1) })
+  .object({
+    legalNameEn: organisationFieldShape.legalNameEn.optional(),
+    legalNameAr: organisationFieldShape.legalNameAr.optional(),
+    tradeLicenceNo: organisationFieldShape.tradeLicenceNo.optional(),
+    licenceExpiry: organisationFieldShape.licenceExpiry.optional(),
+    emirate: organisationFieldShape.emirate.optional(),
+    trn: organisationFieldShape.trn.optional(),
+    partyTypes: organisationFieldShape.partyTypes.optional(),
+    parentOrgId: organisationFieldShape.parentOrgId.optional(),
+    expectedVersion: z.number().int().min(1),
+  })
   .strict();
 export type UpdateOrganisationInput = z.input<typeof updateOrganisationSchema>;
 
@@ -103,13 +145,22 @@ export type Organisation = z.infer<typeof organisationSchema>;
 
 export const createUserSchema = z
   .object({
-    identityId: nonBlank.nullable().default(null),
+    /** The login subject (Keycloak `sub`, a UUID). Stored lower-case so the global login index matches it. */
+    identityId: idSchema
+      .transform((value) => value.toLowerCase())
+      .nullable()
+      .default(null),
     displayName: nonBlank,
     locale: localeSchema.default('en'),
     mobile: nonBlank.nullable().default(null),
   })
   .strict();
 export type CreateUserInput = z.input<typeof createUserSchema>;
+
+/** A login identity on its own (first sign-in linking, tenant lookup). */
+export const linkIdentitySchema = z
+  .object({ identityId: idSchema.transform((value) => value.toLowerCase()) })
+  .strict();
 
 export const userSchema = z.object({
   id: idSchema,

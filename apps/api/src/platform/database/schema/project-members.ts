@@ -8,6 +8,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { actorForeignKeys } from './actor-keys.js';
@@ -33,7 +34,10 @@ export const projectMembers = pgTable(
   },
   (table) => [
     unique('project_members_tenant_id_id_unique').on(table.tenantId, table.id),
-    unique('project_members_project_user_unique').on(table.tenantId, table.projectId, table.userId),
+    // Partial: a soft-deleted seat must not block seating the user on the project again.
+    uniqueIndex('project_members_project_user_unique')
+      .on(table.tenantId, table.projectId, table.userId)
+      .where(sql`${table.deletedAt} is null`),
     index('project_members_tenant_id_idx').on(table.tenantId),
     index('project_members_user_idx').on(table.tenantId, table.userId),
     index('project_members_participant_idx').on(table.tenantId, table.participantId),
@@ -74,6 +78,12 @@ export const projectMemberRoles = pgTable(
   },
   (table) => [
     unique('project_member_roles_tenant_id_id_unique').on(table.tenantId, table.id),
+    // One grant of a role per seat. The table has no soft delete (revocation arrives with the policy slice), so this is a plain unique index.
+    uniqueIndex('project_member_roles_member_role_unique').on(
+      table.tenantId,
+      table.projectMemberId,
+      table.roleKey,
+    ),
     index('project_member_roles_tenant_id_idx').on(table.tenantId),
     index('project_member_roles_member_idx').on(table.tenantId, table.projectMemberId),
     foreignKey({

@@ -4,6 +4,7 @@ import {
   context,
   createFakeDatabase,
   createFakeLogger,
+  foreignKeyViolation,
   ID_1,
   ID_2,
   ID_3,
@@ -35,6 +36,7 @@ function setup(
   );
 }
 
+const HTTP_UNPROCESSABLE = 422;
 const input = { participantId: ID_3, userId: ID_2 };
 const activeParticipant = () => Promise.resolve(participantFixture({ status: 'active' }));
 const existingUser = () => Promise.resolve(userFixture());
@@ -43,16 +45,16 @@ const membership = () => Promise.resolve({ id: ID_1 });
 describe('ProjectMemberService.addMember', () => {
   it('takes the project from the participant and requires an active membership of its organisation', async () => {
     const insertMember = vi.fn().mockResolvedValue(projectMemberFixture());
-    const findActiveMembership = vi.fn().mockImplementation(membership);
+    const findActiveMembershipForShare = vi.fn().mockImplementation(membership);
     const service = setup(
       { insertMember },
-      { findById: activeParticipant },
-      { findUserById: existingUser, findActiveMembership },
+      { findByIdForShare: activeParticipant },
+      { findUserById: existingUser, findActiveMembershipForShare },
     );
 
     await service.addMember(context, input);
 
-    expect(findActiveMembership).toHaveBeenCalledWith(expect.anything(), ID_2, ID_1);
+    expect(findActiveMembershipForShare).toHaveBeenCalledWith(expect.anything(), ID_2, ID_1);
     expect(insertMember).toHaveBeenCalledWith(
       expect.anything(),
       context.tenantId,
@@ -73,10 +75,21 @@ describe('ProjectMemberService.addMember', () => {
     });
   });
 
-  it('reports an unknown participant as not found', async () => {
-    const service = setup({}, { findById: () => Promise.resolve(undefined) });
+  it('reports an unknown participant as REFERENCE_INVALID (422): the id is in the body', async () => {
+    const service = setup({}, { findByIdForShare: () => Promise.resolve(undefined) });
 
-    await expect(service.addMember(context, input)).rejects.toThrow('Participant not found.');
+    await expect(service.addMember(context, input)).rejects.toMatchObject({
+      rule: 'REFERENCE_INVALID',
+      status: HTTP_UNPROCESSABLE,
+    });
+  });
+
+  it('reads the participant FOR SHARE, never with the unlocked lookup', async () => {
+    const findById = vi.fn();
+    const service = setup({}, { findById, findByIdForShare: () => Promise.resolve(undefined) });
+
+    await expect(service.addMember(context, input)).rejects.toBeDefined();
+    expect(findById).not.toHaveBeenCalled();
   });
 
   it.each(['invited', 'suspended', 'removed'] as const)(
@@ -84,7 +97,7 @@ describe('ProjectMemberService.addMember', () => {
     async (status) => {
       const service = setup(
         {},
-        { findById: () => Promise.resolve(participantFixture({ status })) },
+        { findByIdForShare: () => Promise.resolve(participantFixture({ status })) },
       );
 
       await expect(service.addMember(context, input)).rejects.toMatchObject({
@@ -95,21 +108,27 @@ describe('ProjectMemberService.addMember', () => {
     },
   );
 
-  it('reports an unknown user as not found', async () => {
+  it('reports an unknown user as REFERENCE_INVALID (422)', async () => {
     const service = setup(
       {},
-      { findById: activeParticipant },
+      { findByIdForShare: activeParticipant },
       { findUserById: () => Promise.resolve(undefined) },
     );
 
-    await expect(service.addMember(context, input)).rejects.toThrow('User not found.');
+    await expect(service.addMember(context, input)).rejects.toMatchObject({
+      rule: 'REFERENCE_INVALID',
+      status: HTTP_UNPROCESSABLE,
+    });
   });
 
   it('refuses a user who does not belong to the participant organisation', async () => {
     const service = setup(
       {},
-      { findById: activeParticipant },
-      { findUserById: existingUser, findActiveMembership: () => Promise.resolve(undefined) },
+      { findByIdForShare: activeParticipant },
+      {
+        findUserById: existingUser,
+        findActiveMembershipForShare: () => Promise.resolve(undefined),
+      },
     );
 
     await expect(service.addMember(context, input)).rejects.toMatchObject({
@@ -122,8 +141,8 @@ describe('ProjectMemberService.addMember', () => {
       {
         insertMember: () => Promise.reject(uniqueViolation('project_members_project_user_unique')),
       },
-      { findById: activeParticipant },
-      { findUserById: existingUser, findActiveMembership: membership },
+      { findByIdForShare: activeParticipant },
+      { findUserById: existingUser, findActiveMembershipForShare: membership },
     );
 
     await expect(service.addMember(context, input)).rejects.toMatchObject({
@@ -131,6 +150,33 @@ describe('ProjectMemberService.addMember', () => {
       code: 'CONFLICT',
       status: HTTP_CONFLICT,
     });
+  });
+
+  it.each(['project_members_participant_fk', 'project_members_user_fk'])(
+    'maps a concurrent delete (FK %s) to REFERENCE_INVALID',
+    async (constraint) => {
+      const service = setup(
+        { insertMember: () => Promise.reject(foreignKeyViolation(constraint)) },
+        { findByIdForShare: activeParticipant },
+        { findUserById: existingUser, findActiveMembershipForShare: membership },
+      );
+
+      await expect(service.addMember(context, input)).rejects.toMatchObject({
+        rule: 'REFERENCE_INVALID',
+        status: HTTP_UNPROCESSABLE,
+      });
+    },
+  );
+
+  it('does not translate a foreign-key violation of another constraint', async () => {
+    const other = foreignKeyViolation('project_members_created_by_fk');
+    const service = setup(
+      { insertMember: () => Promise.reject(other) },
+      { findByIdForShare: activeParticipant },
+      { findUserById: existingUser, findActiveMembershipForShare: membership },
+    );
+
+    await expect(service.addMember(context, input)).rejects.toBe(other);
   });
 });
 
@@ -141,10 +187,10 @@ describe('ProjectMemberService.assignRole', () => {
     const insertRole = vi
       .fn()
       .mockResolvedValue({ id: ID_1, ...role, abacConditions: { A3: 'MEP' } });
-    const service = setup({
-      findMemberById: () => Promise.resolve(projectMemberFixture()),
-      insertRole,
-    });
+    const service = setup(
+      { findMemberById: () => Promise.resolve(projectMemberFixture()), insertRole },
+      { findByIdForShare: activeParticipant },
+    );
 
     await service.assignRole(context, { ...role, abacConditions: { A3: 'MEP' } });
 
@@ -161,10 +207,10 @@ describe('ProjectMemberService.assignRole', () => {
 
   it('defaults to no conditions', async () => {
     const insertRole = vi.fn().mockResolvedValue({ id: ID_1 });
-    const service = setup({
-      findMemberById: () => Promise.resolve(projectMemberFixture()),
-      insertRole,
-    });
+    const service = setup(
+      { findMemberById: () => Promise.resolve(projectMemberFixture()), insertRole },
+      { findByIdForShare: activeParticipant },
+    );
 
     await service.assignRole(context, role);
 
@@ -189,9 +235,84 @@ describe('ProjectMemberService.assignRole', () => {
     });
   });
 
-  it('requires an existing project member', async () => {
+  it('reports an unknown project member as REFERENCE_INVALID (422): the id is in the body', async () => {
     const service = setup({ findMemberById: () => Promise.resolve(undefined) });
 
-    await expect(service.assignRole(context, role)).rejects.toThrow('Project member not found.');
+    await expect(service.assignRole(context, role)).rejects.toMatchObject({
+      rule: 'REFERENCE_INVALID',
+      status: HTTP_UNPROCESSABLE,
+    });
+  });
+
+  it.each(['invited', 'suspended', 'removed'] as const)(
+    'refuses a role for a member whose participant is %s (409)',
+    async (status) => {
+      const insertRole = vi.fn();
+      const service = setup(
+        { findMemberById: () => Promise.resolve(projectMemberFixture()), insertRole },
+        { findByIdForShare: () => Promise.resolve(participantFixture({ status })) },
+      );
+
+      await expect(service.assignRole(context, role)).rejects.toMatchObject({
+        rule: 'PARTICIPANT_NOT_ACTIVE',
+        code: 'CONFLICT',
+        status: HTTP_CONFLICT,
+      });
+      expect(insertRole).not.toHaveBeenCalled();
+    },
+  );
+
+  it('refuses a role when the participant row is gone (409)', async () => {
+    const service = setup(
+      { findMemberById: () => Promise.resolve(projectMemberFixture()) },
+      { findByIdForShare: () => Promise.resolve(undefined) },
+    );
+
+    await expect(service.assignRole(context, role)).rejects.toMatchObject({
+      rule: 'PARTICIPANT_NOT_ACTIVE',
+    });
+  });
+
+  it('turns a second grant of the same role key into DUPLICATE (409)', async () => {
+    const service = setup(
+      {
+        findMemberById: () => Promise.resolve(projectMemberFixture()),
+        insertRole: () =>
+          Promise.reject(uniqueViolation('project_member_roles_member_role_unique')),
+      },
+      { findByIdForShare: activeParticipant },
+    );
+
+    await expect(service.assignRole(context, role)).rejects.toMatchObject({
+      rule: 'DUPLICATE',
+      code: 'CONFLICT',
+      status: HTTP_CONFLICT,
+    });
+  });
+
+  it('maps a concurrent delete of the member to REFERENCE_INVALID', async () => {
+    const service = setup(
+      {
+        findMemberById: () => Promise.resolve(projectMemberFixture()),
+        insertRole: () => Promise.reject(foreignKeyViolation('project_member_roles_member_fk')),
+      },
+      { findByIdForShare: activeParticipant },
+    );
+
+    await expect(service.assignRole(context, role)).rejects.toMatchObject({
+      rule: 'REFERENCE_INVALID',
+      status: HTTP_UNPROCESSABLE,
+    });
+  });
+
+  it('rejects oversized ABAC conditions before touching the database', async () => {
+    const service = setup({});
+    const tooMany = Object.fromEntries(
+      Array.from({ length: 33 }, (_value, index) => [`k${String(index)}`, 1]),
+    );
+
+    await expect(
+      service.assignRole(context, { ...role, abacConditions: tooMany }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
   });
 });

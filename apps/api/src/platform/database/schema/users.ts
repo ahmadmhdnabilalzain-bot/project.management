@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, index, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
+import { check, index, pgTable, text, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { envelopeColumns, inList, tenantIdColumn, tenantPolicy } from './common.js';
 import { LOCALES, MFA_STATUSES } from './tenancy-enums.js';
 
@@ -24,7 +24,10 @@ export const users = pgTable(
   },
   (table) => [
     unique('users_tenant_id_id_unique').on(table.tenantId, table.id),
-    unique('users_tenant_id_identity_id_unique').on(table.tenantId, table.identityId),
+    // Partial: a soft-deleted user must not block the same login identity from being used again.
+    uniqueIndex('users_tenant_id_identity_id_unique')
+      .on(table.tenantId, table.identityId)
+      .where(sql`${table.deletedAt} is null`),
     index('users_tenant_id_idx').on(table.tenantId),
     check('users_display_name_not_blank', sql`length(btrim(${table.displayName})) > 0`),
     check(

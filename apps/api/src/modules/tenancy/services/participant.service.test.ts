@@ -9,6 +9,7 @@ import {
   context,
   createFakeDatabase,
   createFakeLogger,
+  foreignKeyViolation,
   ID_1,
   ID_3,
   ID_4,
@@ -35,6 +36,7 @@ function setup(
   );
 }
 
+const HTTP_UNPROCESSABLE = 422;
 const invite = { projectId: ID_4, organisationId: ID_1, partyType: 'contractor' };
 
 describe('ParticipantService.invite', () => {
@@ -56,7 +58,11 @@ describe('ParticipantService.invite', () => {
   it('requires an existing project', async () => {
     const service = setup({ projectExists: () => Promise.resolve(false) });
 
-    await expect(service.invite(context, invite)).rejects.toThrow('Project not found.');
+    await expect(service.invite(context, invite)).rejects.toMatchObject({
+      rule: 'REFERENCE_INVALID',
+      status: HTTP_UNPROCESSABLE,
+      message: 'The referenced project does not exist.',
+    });
   });
 
   it('requires an existing organisation', async () => {
@@ -65,7 +71,56 @@ describe('ParticipantService.invite', () => {
       { findById: () => Promise.resolve(undefined) },
     );
 
-    await expect(service.invite(context, invite)).rejects.toThrow('Organisation not found.');
+    await expect(service.invite(context, invite)).rejects.toMatchObject({
+      rule: 'REFERENCE_INVALID',
+      status: HTTP_UNPROCESSABLE,
+      message: 'The referenced organisation does not exist.',
+    });
+  });
+
+  it('refuses a party type the organisation does not declare (422, validation code)', async () => {
+    const insert = vi.fn();
+    const service = setup(
+      { projectExists: () => Promise.resolve(true), insert },
+      { findById: () => Promise.resolve(organisationFixture({ partyTypes: ['contractor'] })) },
+    );
+
+    await expect(
+      service.invite(context, { ...invite, partyType: 'consultant' }),
+    ).rejects.toMatchObject({
+      rule: 'PARTY_TYPE_NOT_ALLOWED',
+      code: 'VALIDATION_FAILED',
+      status: HTTP_UNPROCESSABLE,
+    });
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it.each(['participants_project_fk', 'participants_organisation_fk'])(
+    'maps a concurrent delete (FK %s) to REFERENCE_INVALID, not a 500',
+    async (constraint) => {
+      const service = setup(
+        {
+          projectExists: () => Promise.resolve(true),
+          insert: () => Promise.reject(foreignKeyViolation(constraint)),
+        },
+        { findById: () => Promise.resolve(organisationFixture()) },
+      );
+
+      await expect(service.invite(context, invite)).rejects.toMatchObject({
+        rule: 'REFERENCE_INVALID',
+        status: HTTP_UNPROCESSABLE,
+      });
+    },
+  );
+
+  it('does not translate a foreign-key violation of another constraint', async () => {
+    const other = foreignKeyViolation('participants_invited_by_fk');
+    const service = setup(
+      { projectExists: () => Promise.resolve(true), insert: () => Promise.reject(other) },
+      { findById: () => Promise.resolve(organisationFixture()) },
+    );
+
+    await expect(service.invite(context, invite)).rejects.toBe(other);
   });
 
   it('rejects a party type outside the catalogue', async () => {

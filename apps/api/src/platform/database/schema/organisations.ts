@@ -1,5 +1,15 @@
 import { sql } from 'drizzle-orm';
-import { check, date, foreignKey, index, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
+import {
+  check,
+  date,
+  foreignKey,
+  index,
+  pgTable,
+  text,
+  unique,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { actorForeignKeys } from './actor-keys.js';
 import { actorColumns, envelopeColumns, inList, tenantIdColumn, tenantPolicy } from './common.js';
 import { EMIRATES, PARTY_TYPES } from './tenancy-enums.js';
@@ -27,6 +37,11 @@ export const organisations = pgTable(
   },
   (table) => [
     unique('organisations_tenant_id_id_unique').on(table.tenantId, table.id),
+    // One live organisation per licence number within an emirate. Rows without a licence number, or
+    // without an emirate (NULLs are distinct), are not constrained.
+    uniqueIndex('organisations_emirate_licence_unique')
+      .on(table.tenantId, table.emirate, table.tradeLicenceNo)
+      .where(sql`${table.tradeLicenceNo} is not null and ${table.deletedAt} is null`),
     index('organisations_tenant_id_idx').on(table.tenantId),
     index('organisations_parent_idx').on(table.tenantId, table.parentOrgId),
     foreignKey({

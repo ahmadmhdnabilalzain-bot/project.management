@@ -4,6 +4,76 @@
   "version": "7",
   "dialect": "postgresql",
   "tables": {
+    "public.identity_tenant": {
+      "name": "identity_tenant",
+      "schema": "",
+      "columns": {
+        "identity_id": {
+          "name": "identity_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "identity_tenant_tenant_idx": {
+          "name": "identity_tenant_tenant_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "identity_tenant_tenant_id_tenants_id_fk": {
+          "name": "identity_tenant_tenant_id_tenants_id_fk",
+          "tableFrom": "identity_tenant",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "identity_tenant_pk": {
+          "name": "identity_tenant_pk",
+          "columns": [
+            "identity_id",
+            "tenant_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.memberships": {
       "name": "memberships",
       "schema": "",
@@ -87,6 +157,34 @@
         }
       },
       "indexes": {
+        "memberships_user_organisation_unique": {
+          "name": "memberships_user_organisation_unique",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"memberships\".\"deleted_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "memberships_tenant_id_idx": {
           "name": "memberships_tenant_id_idx",
           "columns": [
@@ -207,15 +305,6 @@
           "columns": [
             "tenant_id",
             "id"
-          ]
-        },
-        "memberships_user_organisation_unique": {
-          "name": "memberships_user_organisation_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "user_id",
-            "organisation_id"
           ]
         }
       },
@@ -353,6 +442,34 @@
         }
       },
       "indexes": {
+        "organisations_emirate_licence_unique": {
+          "name": "organisations_emirate_licence_unique",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "emirate",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "trade_licence_no",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"organisations\".\"trade_licence_no\" is not null and \"organisations\".\"deleted_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "organisations_tenant_id_idx": {
           "name": "organisations_tenant_id_idx",
           "columns": [
@@ -860,6 +977,33 @@
         }
       },
       "indexes": {
+        "project_member_roles_member_role_unique": {
+          "name": "project_member_roles_member_role_unique",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "project_member_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "role_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "project_member_roles_tenant_id_idx": {
           "name": "project_member_roles_tenant_id_idx",
           "columns": [
@@ -1053,6 +1197,34 @@
         }
       },
       "indexes": {
+        "project_members_project_user_unique": {
+          "name": "project_members_project_user_unique",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"project_members\".\"deleted_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "project_members_tenant_id_idx": {
           "name": "project_members_tenant_id_idx",
           "columns": [
@@ -1196,15 +1368,6 @@
           "columns": [
             "tenant_id",
             "id"
-          ]
-        },
-        "project_members_project_user_unique": {
-          "name": "project_members_project_user_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "project_id",
-            "user_id"
           ]
         }
       },
@@ -1448,6 +1611,28 @@
         }
       },
       "indexes": {
+        "users_tenant_id_identity_id_unique": {
+          "name": "users_tenant_id_identity_id_unique",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "identity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"users\".\"deleted_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "users_tenant_id_idx": {
           "name": "users_tenant_id_idx",
           "columns": [
@@ -1487,14 +1672,6 @@
           "columns": [
             "tenant_id",
             "id"
-          ]
-        },
-        "users_tenant_id_identity_id_unique": {
-          "name": "users_tenant_id_identity_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "identity_id"
           ]
         }
       },

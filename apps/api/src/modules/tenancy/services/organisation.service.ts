@@ -8,12 +8,22 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { RequestContext } from '../domain/request-context.js';
-import { TENANCY_RULES, TenancyNotFoundError, TenancyRuleError } from '../domain/tenancy.errors.js';
+import {
+  referenceInvalid,
+  TENANCY_RULES,
+  TenancyNotFoundError,
+  TenancyRuleError,
+} from '../domain/tenancy.errors.js';
 import { OrganisationRepository } from '../repositories/organisation.repository.js';
+import { isForeignKeyViolation, isUniqueViolation } from '../repositories/pg-errors.js';
 import { parseInput } from './parse-input.js';
 
 /** Upper bound on the parent chain walk; a deeper chain than this is a data error, not a hierarchy. */
 const MAX_PARENT_DEPTH = 50;
+
+/** A parent deleted between the existence check and the write. */
+const PARENT_FK = 'organisations_parent_fk';
+const LICENCE_UNIQUE = 'organisations_emirate_licence_unique';
 
 @Injectable()
 export class OrganisationService {
@@ -25,10 +35,12 @@ export class OrganisationService {
 
   async create(context: RequestContext, input: unknown): Promise<Organisation> {
     const fields = parseInput(createOrganisationSchema, input);
-    const created = await this.database.withTenant(context.tenantId, async (tx) => {
-      await this.requireParentExists(tx, fields.parentOrgId);
-      return this.organisations.insert(tx, context.tenantId, context.actorUserId, fields);
-    });
+    const created = await this.database
+      .withTenant(context.tenantId, async (tx) => {
+        await this.requireParentExists(tx, fields.parentOrgId);
+        return this.organisations.insert(tx, context.tenantId, context.actorUserId, fields);
+      })
+      .catch(translateOrganisationError);
     this.logger.info(
       { tenantId: context.tenantId, organisationId: created.id, actorUserId: context.actorUserId },
       'Organisation created',
@@ -50,30 +62,40 @@ export class OrganisationService {
     return this.database.withTenant(context.tenantId, (tx) => this.organisations.list(tx));
   }
 
-  /** Replaces the editable fields. Fails with STALE_VERSION when `expectedVersion` is no longer current (R-5). */
+  /**
+   * PATCH: an omitted field stays unchanged and an explicit `null` clears a
+   * nullable one. Fails with STALE_VERSION when `expectedVersion` is no longer
+   * current (R-5). `id` comes from the URL path: unknown means 404.
+   */
   async update(context: RequestContext, id: string, input: unknown): Promise<Organisation> {
     const { expectedVersion, ...fields } = parseInput(updateOrganisationSchema, input);
-    const updated = await this.database.withTenant(context.tenantId, async (tx) => {
-      const current = await this.organisations.findById(tx, id);
-      if (current === undefined) {
-        throw new TenancyNotFoundError('Organisation');
-      }
-      await this.requireParentValid(tx, id, fields.parentOrgId);
-      const row = await this.organisations.update(
-        tx,
-        id,
-        expectedVersion,
-        context.actorUserId,
-        fields,
-      );
-      if (row === undefined) {
-        throw new TenancyRuleError(
-          TENANCY_RULES.staleVersion,
-          'The organisation was changed by someone else. Reload and try again.',
+    const updated = await this.database
+      .withTenant(context.tenantId, async (tx) => {
+        if (typeof fields.parentOrgId === 'string') {
+          // Before any read of the tree: two re-parentings must not both pass the cycle check.
+          await this.organisations.lockHierarchy(tx, context.tenantId);
+        }
+        const current = await this.organisations.findById(tx, id);
+        if (current === undefined) {
+          throw new TenancyNotFoundError('Organisation');
+        }
+        await this.requireParentValid(tx, id, fields.parentOrgId);
+        const row = await this.organisations.update(
+          tx,
+          id,
+          expectedVersion,
+          context.actorUserId,
+          fields,
         );
-      }
-      return row;
-    });
+        if (row === undefined) {
+          throw new TenancyRuleError(
+            TENANCY_RULES.staleVersion,
+            'The organisation was changed by someone else. Reload and try again.',
+          );
+        }
+        return row;
+      })
+      .catch(translateOrganisationError);
     this.logger.info(
       { tenantId: context.tenantId, organisationId: id, version: updated.version },
       'Organisation updated',
@@ -83,21 +105,21 @@ export class OrganisationService {
 
   private async requireParentExists(tx: TenantTransaction, parentId: string | null): Promise<void> {
     if (parentId !== null && (await this.organisations.findById(tx, parentId)) === undefined) {
-      throw new TenancyRuleError(
-        TENANCY_RULES.referenceInvalid,
-        'The parent organisation does not exist.',
-      );
+      throw referenceInvalid('parent organisation');
     }
   }
 
-  /** The parent must exist and must not be the organisation itself or one of its descendants. */
+  /**
+   * The parent must exist and must not be the organisation itself or one of its
+   * descendants. `undefined` (field omitted in a PATCH) and `null` need no check.
+   */
   private async requireParentValid(
     tx: TenantTransaction,
     id: string,
-    parentId: string | null,
+    parentId: string | null | undefined,
     depth = 0,
   ): Promise<void> {
-    if (parentId === null) {
+    if (parentId === null || parentId === undefined) {
       return;
     }
     if (parentId === id || depth >= MAX_PARENT_DEPTH) {
@@ -108,11 +130,27 @@ export class OrganisationService {
     }
     const ancestor = await this.organisations.findById(tx, parentId);
     if (ancestor === undefined) {
-      throw new TenancyRuleError(
-        TENANCY_RULES.referenceInvalid,
-        'The parent organisation does not exist.',
-      );
+      throw referenceInvalid('parent organisation');
     }
     await this.requireParentValid(tx, id, ancestor.parentOrgId, depth + 1);
   }
+}
+
+/**
+ * Translates the two database refusals that are ours, matched by constraint
+ * name: a concurrent delete of the parent (422) and a repeated licence number
+ * within an emirate (409). Anything else keeps propagating.
+ */
+function translateOrganisationError(error: unknown): never {
+  if (isForeignKeyViolation(error, [PARENT_FK])) {
+    throw referenceInvalid('parent organisation', { cause: error });
+  }
+  if (isUniqueViolation(error, LICENCE_UNIQUE)) {
+    throw new TenancyRuleError(
+      TENANCY_RULES.duplicate,
+      'An organisation with this trade licence number already exists in this emirate.',
+      { cause: error },
+    );
+  }
+  throw error;
 }

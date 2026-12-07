@@ -7,7 +7,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import { pino } from 'pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { findRlsViolations } from './support/rls-fitness.js';
+import { findRlsViolations, RLS_ALLOWLIST } from './support/rls-fitness.js';
 import { loadConfig } from '../src/config/index.js';
 import { createLoggerOptions } from '../src/platform/logging/logger-options.js';
 import { createPool } from '../src/platform/database/create-pool.js';
@@ -207,12 +207,6 @@ describe('database role model', () => {
     await expect(nameless).rejects.toThrow(/not-null/i);
   });
 });
-
-/**
- * Tables that are deliberately exempt from tenant RLS: "schema.table" -> why a
- * reviewer accepted it. Empty today. Adding an entry is a security decision.
- */
-const RLS_ALLOWLIST: Readonly<Record<string, string>> = {};
 
 describe('row-level security fitness function', () => {
   // Future modules cannot forget RLS: the live catalogue is checked on every run.

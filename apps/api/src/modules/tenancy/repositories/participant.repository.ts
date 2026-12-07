@@ -68,6 +68,21 @@ export class ParticipantRepository {
     return row === undefined ? undefined : toParticipant(row);
   }
 
+  /**
+   * Like `findById`, but takes `FOR SHARE` on the row so a concurrent suspend
+   * or remove waits for this transaction (or, if it came first, is visible
+   * here). Use it when a later write in the same transaction depends on the
+   * participant staying as read.
+   */
+  async findByIdForShare(tx: TenantTransaction, id: string): Promise<Participant | undefined> {
+    const [row] = await tx
+      .select()
+      .from(participants)
+      .where(and(eq(participants.id, id), isNull(participants.deletedAt)))
+      .for('share');
+    return row === undefined ? undefined : toParticipant(row);
+  }
+
   async listByProject(tx: TenantTransaction, projectId: string): Promise<Participant[]> {
     const rows = await tx
       .select()

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   HTTP_CONFLICT,
+  referenceInvalid,
   TENANCY_RULES,
   TenancyNotFoundError,
   TenancyRuleError,
@@ -18,6 +19,7 @@ describe('TenancyRuleError', () => {
     [TENANCY_RULES.referenceInvalid, 'VALIDATION_FAILED', HTTP_UNPROCESSABLE],
     [TENANCY_RULES.parentCycle, 'VALIDATION_FAILED', HTTP_UNPROCESSABLE],
     [TENANCY_RULES.notInOrganisation, 'VALIDATION_FAILED', HTTP_UNPROCESSABLE],
+    [TENANCY_RULES.partyTypeNotAllowed, 'VALIDATION_FAILED', HTTP_UNPROCESSABLE],
   ])('%s maps to %s with status %i and keeps its rule', (rule, code, status) => {
     const error = new TenancyRuleError(rule, 'refused');
 
@@ -28,6 +30,23 @@ describe('TenancyRuleError', () => {
     const cause = new Error('23505');
 
     expect(new TenancyRuleError(TENANCY_RULES.duplicate, 'dup', { cause }).cause).toBe(cause);
+  });
+});
+
+describe('referenceInvalid', () => {
+  it('is a 422 REFERENCE_INVALID naming the entity, never a 404', () => {
+    expect(referenceInvalid('project')).toMatchObject({
+      rule: TENANCY_RULES.referenceInvalid,
+      code: 'VALIDATION_FAILED',
+      status: HTTP_UNPROCESSABLE,
+      message: 'The referenced project does not exist.',
+    });
+  });
+
+  it('keeps the cause for the logs', () => {
+    const cause = new Error('23503');
+
+    expect(referenceInvalid('user', { cause }).cause).toBe(cause);
   });
 });
 

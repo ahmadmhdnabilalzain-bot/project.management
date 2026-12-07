@@ -48,7 +48,13 @@ function ids(prefix: string): Record<(typeof FIXTURE_KEYS)[number], string> {
 export const A = ids('a');
 export const B = ids('b');
 
+/** Seeded login identities (UUIDs, as Keycloak issues them). Tenant A's user is also indexed. */
+export const IDENTITIES: Record<string, string> = {
+  A: 'a1a1a1a1-0000-4000-8000-000000000001',
+  B: 'b1b1b1b1-0000-4000-8000-000000000001',
+};
 const POOL_MAX = 2;
+const CONCURRENT_POOL_MAX = 6;
 const CONNECT_TIMEOUT_MS = 5_000;
 const STATEMENT_TIMEOUT_MS = 10_000;
 
@@ -63,6 +69,8 @@ export const TABLES = [
 
 export interface TenancyDatabase {
   readonly database: Database;
+  /** Same role, but several pooled connections, so two requests can really overlap (race tests). */
+  readonly concurrentDatabase: Database;
   /** Container superuser: fixtures and catalogue inspection. Superusers bypass RLS even when forced. */
   readonly adminPool: pg.Pool;
   stop(): Promise<void>;
@@ -81,8 +89,13 @@ async function seedTenant(
   const admin = drizzle(adminPool);
   await admin.insert(tenants).values({ id: tenantId, name: `Tenant ${label}` });
   await admin.insert(users).values([
-    { id: f.user, tenantId, displayName: `${label} user`, identityId: `kc-${label}-1` },
+    { id: f.user, tenantId, displayName: `${label} user`, identityId: IDENTITIES[label] },
     { id: f.otherUser, tenantId, displayName: `${label} other` },
+  ]);
+  // The index is not reachable by the runtime role, so the fixture (superuser) fills it directly.
+  await adminPool.query('insert into identity_tenant (identity_id, tenant_id) values ($1, $2)', [
+    IDENTITIES[label],
+    tenantId,
   ]);
   await admin.insert(organisations).values({
     id: f.organisation,
@@ -148,10 +161,25 @@ export async function startTenancyDatabase(): Promise<TenancyDatabase> {
       },
     ),
   );
+  const concurrentDatabase = new Database(
+    createPool(
+      {
+        url: urlFor(container, 'pm_app', 'pm_app_dev'),
+        poolMax: CONCURRENT_POOL_MAX,
+        connectTimeoutMs: CONNECT_TIMEOUT_MS,
+        statementTimeoutMs: STATEMENT_TIMEOUT_MS,
+      },
+      (error) => {
+        throw error;
+      },
+    ),
+  );
   return {
     database,
+    concurrentDatabase,
     adminPool,
     stop: async () => {
+      await concurrentDatabase.onApplicationShutdown();
       await database.onApplicationShutdown();
       await ownerPool.end();
       await adminPool.end();

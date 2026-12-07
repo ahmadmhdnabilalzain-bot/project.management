@@ -9,7 +9,7 @@ import {
   users,
 } from '../src/platform/database/schema/index.js';
 import type { Database } from '../src/platform/database/database.js';
-import { findRlsViolations } from './support/rls-fitness.js';
+import { findRlsViolations, RLS_ALLOWLIST } from './support/rls-fitness.js';
 import {
   A,
   B,
@@ -58,7 +58,7 @@ describe('migration 0001_tenancy_core', () => {
   });
 
   it('keeps the RLS fitness function green for the new tables', async () => {
-    expect(await findRlsViolations(adminPool)).toEqual([]);
+    expect(await findRlsViolations(adminPool, { allowlist: RLS_ALLOWLIST })).toEqual([]);
   });
 
   it.each(TABLES)('%s: the runtime role holds only data privileges', async (table) => {

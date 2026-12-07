@@ -1,4 +1,11 @@
 const UNIQUE_VIOLATION = '23505';
+const FOREIGN_KEY_VIOLATION = '23503';
+
+/** Postgres error fields behind a driver error; Drizzle wraps the driver error as `cause`. */
+function pgFields(error: unknown): { code?: unknown; constraint?: unknown } | undefined {
+  const cause = error instanceof Error && error.cause !== undefined ? error.cause : error;
+  return typeof cause === 'object' && cause !== null ? cause : undefined;
+}
 
 /**
  * True when `error` is (or wraps, as Drizzle does) a Postgres unique violation.
@@ -6,10 +13,23 @@ const UNIQUE_VIOLATION = '23505';
  * translate and must keep propagating.
  */
 export function isUniqueViolation(error: unknown, constraint?: string): boolean {
-  const cause = error instanceof Error && error.cause !== undefined ? error.cause : error;
-  if (typeof cause !== 'object' || cause === null) {
-    return false;
-  }
-  const { code, constraint: violated } = cause as { code?: unknown; constraint?: unknown };
-  return code === UNIQUE_VIOLATION && (constraint === undefined || violated === constraint);
+  const fields = pgFields(error);
+  return (
+    fields?.code === UNIQUE_VIOLATION &&
+    (constraint === undefined || fields.constraint === constraint)
+  );
+}
+
+/**
+ * True when `error` is (or wraps) a Postgres foreign-key violation raised by
+ * one of the named constraints. The constraints are required: a blanket match
+ * would hide unrelated integrity failures.
+ */
+export function isForeignKeyViolation(error: unknown, constraints: readonly string[]): boolean {
+  const fields = pgFields(error);
+  return (
+    fields?.code === FOREIGN_KEY_VIOLATION &&
+    typeof fields.constraint === 'string' &&
+    constraints.includes(fields.constraint)
+  );
 }

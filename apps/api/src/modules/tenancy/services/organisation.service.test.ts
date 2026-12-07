@@ -6,11 +6,13 @@ import {
   context,
   createFakeDatabase,
   createFakeLogger,
+  foreignKeyViolation,
   ID_1,
   ID_2,
   ID_3,
   organisationFixture,
   TENANT,
+  uniqueViolation,
 } from '../../../../test/support/tenancy-fakes.js';
 import { HTTP_CONFLICT, TenancyNotFoundError, TenancyRuleError } from '../domain/tenancy.errors.js';
 import type { OrganisationRepository } from '../repositories/organisation.repository.js';
@@ -21,7 +23,7 @@ function setup(repository: Parameters<typeof createStub<OrganisationRepository>>
   const { logger, info } = createFakeLogger();
   const service = new OrganisationService(
     database,
-    createStub<OrganisationRepository>(repository),
+    createStub<OrganisationRepository>({ lockHierarchy: () => Promise.resolve(), ...repository }),
     logger,
   );
   return { service, tenants, info };
@@ -69,6 +71,41 @@ describe('OrganisationService.create', () => {
     ).rejects.toMatchObject({
       rule: 'REFERENCE_INVALID',
     });
+  });
+});
+
+describe('OrganisationService create: database refusals', () => {
+  it('maps a parent deleted concurrently (FK) to REFERENCE_INVALID (422)', async () => {
+    const { service } = setup({
+      findById: () => Promise.resolve(organisationFixture()),
+      insert: () => Promise.reject(foreignKeyViolation('organisations_parent_fk')),
+    });
+
+    await expect(
+      service.create(context, { ...validInput, parentOrgId: ID_2 }),
+    ).rejects.toMatchObject({ rule: 'REFERENCE_INVALID', status: 422 });
+  });
+
+  it('turns a repeated licence number within an emirate into DUPLICATE (409)', async () => {
+    const { service } = setup({
+      insert: () => Promise.reject(uniqueViolation('organisations_emirate_licence_unique')),
+    });
+
+    await expect(
+      service.create(context, { ...validInput, emirate: 'dubai', tradeLicenceNo: '123' }),
+    ).rejects.toMatchObject({ rule: 'DUPLICATE', code: 'CONFLICT', status: HTTP_CONFLICT });
+  });
+
+  it('does not translate a foreign key of another constraint or an unrelated unique', async () => {
+    const otherFk = foreignKeyViolation('organisations_created_by_fk');
+    const otherUnique = uniqueViolation('organisations_pkey');
+
+    await expect(
+      setup({ insert: () => Promise.reject(otherFk) }).service.create(context, validInput),
+    ).rejects.toBe(otherFk);
+    await expect(
+      setup({ insert: () => Promise.reject(otherUnique) }).service.create(context, validInput),
+    ).rejects.toBe(otherUnique);
   });
 });
 
@@ -154,6 +191,81 @@ describe('OrganisationService.update', () => {
       service.update(context, ID_1, { ...update, parentOrgId: ID_2 }),
     ).rejects.toMatchObject({
       rule: 'REFERENCE_INVALID',
+    });
+  });
+
+  it('PATCH: passes only the fields present; an explicit null clears, an omitted field is not sent', async () => {
+    const update = vi.fn().mockResolvedValue(organisationFixture({ version: NEXT_VERSION }));
+    const { service } = setup({
+      findById: () => Promise.resolve(organisationFixture()),
+      update,
+    });
+
+    await service.update(context, ID_1, { legalNameAr: null, expectedVersion: CURRENT_VERSION });
+
+    expect(update).toHaveBeenCalledWith(expect.anything(), ID_1, CURRENT_VERSION, ACTOR, {
+      legalNameAr: null,
+    });
+    const sent = update.mock.calls[0]?.[4] as Record<string, unknown>;
+    expect(Object.keys(sent)).toEqual(['legalNameAr']);
+  });
+
+  it('takes the hierarchy lock for the tenant before reading any ancestor', async () => {
+    const events: string[] = [];
+    const { service } = setup({
+      lockHierarchy: (_tx: unknown, tenantId: string) => {
+        events.push(`lock:${tenantId}`);
+        return Promise.resolve();
+      },
+      findById: (_tx: unknown, id: string) => {
+        events.push(`read:${id}`);
+        return Promise.resolve(organisationFixture({ id }));
+      },
+      update: () => Promise.resolve(organisationFixture({ version: NEXT_VERSION })),
+    });
+
+    await service.update(context, ID_1, { parentOrgId: ID_2, expectedVersion: 1 });
+
+    expect(events[0]).toBe(`lock:${TENANT}`);
+    expect(events.slice(1).every((event) => event.startsWith('read:'))).toBe(true);
+  });
+
+  it.each([
+    ['no parent in the patch', { expectedVersion: 1 }],
+    ['a null parent (detach)', { parentOrgId: null, expectedVersion: 1 }],
+  ])('does not lock the hierarchy for %s', async (_label, patch) => {
+    const lockHierarchy = vi.fn();
+    const { service } = setup({
+      lockHierarchy,
+      findById: () => Promise.resolve(organisationFixture()),
+      update: () => Promise.resolve(organisationFixture({ version: NEXT_VERSION })),
+    });
+
+    await service.update(context, ID_1, patch);
+
+    expect(lockHierarchy).not.toHaveBeenCalled();
+  });
+
+  it('maps a parent deleted concurrently (FK) to REFERENCE_INVALID (422)', async () => {
+    const { service } = setup({
+      findById: () => Promise.resolve(organisationFixture()),
+      update: () => Promise.reject(foreignKeyViolation('organisations_parent_fk')),
+    });
+
+    await expect(
+      service.update(context, ID_1, { ...update, parentOrgId: ID_2 }),
+    ).rejects.toMatchObject({ rule: 'REFERENCE_INVALID', status: 422 });
+  });
+
+  it('turns a repeated licence number into DUPLICATE (409)', async () => {
+    const { service } = setup({
+      findById: () => Promise.resolve(organisationFixture()),
+      update: () => Promise.reject(uniqueViolation('organisations_emirate_licence_unique')),
+    });
+
+    await expect(service.update(context, ID_1, update)).rejects.toMatchObject({
+      rule: 'DUPLICATE',
+      status: HTTP_CONFLICT,
     });
   });
 

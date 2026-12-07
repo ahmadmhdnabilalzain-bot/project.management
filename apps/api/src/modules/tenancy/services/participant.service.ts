@@ -8,13 +8,20 @@ import {
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { Database } from '../../../platform/database/database.js';
 import type { RequestContext } from '../domain/request-context.js';
-import { TENANCY_RULES, TenancyNotFoundError, TenancyRuleError } from '../domain/tenancy.errors.js';
+import {
+  referenceInvalid,
+  TENANCY_RULES,
+  TenancyNotFoundError,
+  TenancyRuleError,
+} from '../domain/tenancy.errors.js';
 import { OrganisationRepository } from '../repositories/organisation.repository.js';
-import { isUniqueViolation } from '../repositories/pg-errors.js';
+import { isForeignKeyViolation, isUniqueViolation } from '../repositories/pg-errors.js';
 import { ParticipantRepository } from '../repositories/participant.repository.js';
 import { parseInput } from './parse-input.js';
 
 const PARTICIPANT_UNIQUE = 'participants_project_organisation_party_live_unique';
+/** Project or organisation deleted between the existence checks and the insert. */
+const REFERENCE_FKS = ['participants_project_fk', 'participants_organisation_fk'];
 
 /**
  * An organisation's participation in a project (spec 01 §5.5). Stores the
@@ -29,16 +36,28 @@ export class ParticipantService {
     @InjectPinoLogger(ParticipantService.name) private readonly logger: PinoLogger,
   ) {}
 
-  /** Invites an organisation to a project. R-22: once per project, organisation and party type. */
+  /**
+   * Invites an organisation to a project. R-22: once per project, organisation
+   * and party type. Both ids and the party type come from the body: an unknown
+   * id is 422 REFERENCE_INVALID, and the party type must be one the
+   * organisation declares.
+   */
   async invite(context: RequestContext, input: unknown): Promise<Participant> {
     const fields = parseInput(inviteParticipantSchema, input);
     try {
       const created = await this.database.withTenant(context.tenantId, async (tx) => {
         if (!(await this.participants.projectExists(tx, fields.projectId))) {
-          throw new TenancyNotFoundError('Project');
+          throw referenceInvalid('project');
         }
-        if ((await this.organisations.findById(tx, fields.organisationId)) === undefined) {
-          throw new TenancyNotFoundError('Organisation');
+        const organisation = await this.organisations.findById(tx, fields.organisationId);
+        if (organisation === undefined) {
+          throw referenceInvalid('organisation');
+        }
+        if (!organisation.partyTypes.includes(fields.partyType)) {
+          throw new TenancyRuleError(
+            TENANCY_RULES.partyTypeNotAllowed,
+            'The organisation does not act as this party type.',
+          );
         }
         return this.participants.insert(tx, context.tenantId, context.actorUserId, fields);
       });
@@ -54,6 +73,9 @@ export class ParticipantService {
       );
       return created;
     } catch (error) {
+      if (isForeignKeyViolation(error, REFERENCE_FKS)) {
+        throw referenceInvalid('project or organisation', { cause: error });
+      }
       if (isUniqueViolation(error, PARTICIPANT_UNIQUE)) {
         throw new TenancyRuleError(
           TENANCY_RULES.duplicate,

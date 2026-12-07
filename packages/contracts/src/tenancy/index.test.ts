@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ABAC_CONDITIONS_MAX_BYTES,
+  ABAC_CONDITIONS_MAX_KEYS,
   addProjectMemberSchema,
   assignRoleSchema,
   createOrganisationSchema,
@@ -44,6 +46,41 @@ describe('updateOrganisationSchema', () => {
     expect(updateOrganisationSchema.safeParse(input).success).toBe(false);
     expect(updateOrganisationSchema.safeParse({ ...input, expectedVersion: 1 }).success).toBe(true);
   });
+
+  it('PATCH: leaves omitted fields out of the result instead of defaulting them', () => {
+    const parsed = updateOrganisationSchema.parse({ legalNameEn: 'A', expectedVersion: 2 });
+
+    expect(parsed).toEqual({ legalNameEn: 'A', expectedVersion: 2 });
+    expect(Object.keys(parsed)).not.toContain('legalNameAr');
+    expect(Object.keys(parsed)).not.toContain('parentOrgId');
+  });
+
+  it('PATCH: keeps an explicit null so a nullable field can be cleared', () => {
+    const parsed = updateOrganisationSchema.parse({
+      legalNameAr: null,
+      parentOrgId: null,
+      emirate: null,
+      expectedVersion: 2,
+    });
+
+    expect(parsed).toEqual({
+      legalNameAr: null,
+      parentOrgId: null,
+      emirate: null,
+      expectedVersion: 2,
+    });
+  });
+
+  it.each([
+    ['a null legal name', { legalNameEn: null }],
+    ['a null party type list', { partyTypes: null }],
+    ['an empty party type list', { partyTypes: [] }],
+    ['an unknown field', { tenantId: ID }],
+  ])('rejects %s', (_label, patch) => {
+    expect(updateOrganisationSchema.safeParse({ ...patch, expectedVersion: 1 }).success).toBe(
+      false,
+    );
+  });
 });
 
 describe('createUserSchema', () => {
@@ -76,6 +113,32 @@ describe('assignRoleSchema', () => {
     expect(
       assignRoleSchema.safeParse({ projectMemberId: ID, roleKey: 'Site-Engineer' }).success,
     ).toBe(false);
+  });
+});
+
+describe('assignRoleSchema ABAC bounds', () => {
+  const withConditions = (abacConditions: Record<string, unknown>) =>
+    assignRoleSchema.safeParse({ projectMemberId: ID, roleKey: 'site_engineer', abacConditions });
+  const keys = (count: number) =>
+    Object.fromEntries(Array.from({ length: count }, (_, index) => [`k${String(index)}`, 1]));
+
+  it('accepts exactly the maximum number of keys and refuses one more', () => {
+    expect(withConditions(keys(ABAC_CONDITIONS_MAX_KEYS)).success).toBe(true);
+    expect(withConditions(keys(ABAC_CONDITIONS_MAX_KEYS + 1)).success).toBe(false);
+  });
+
+  it('refuses conditions that serialise to more than the byte limit', () => {
+    const overhead = JSON.stringify({ a: '' }).length;
+    const atLimit = { a: 'x'.repeat(ABAC_CONDITIONS_MAX_BYTES - overhead) };
+
+    expect(withConditions(atLimit).success).toBe(true);
+    expect(withConditions({ a: `${atLimit.a}x` }).success).toBe(false);
+  });
+
+  it('counts bytes, not characters', () => {
+    const multiByte = { a: 'é'.repeat(ABAC_CONDITIONS_MAX_BYTES / 2) };
+
+    expect(withConditions(multiByte).success).toBe(false);
   });
 });
 

@@ -7,6 +7,9 @@ import { requireRow } from './require-row.js';
 
 type OrganisationRow = typeof organisations.$inferSelect;
 
+/** Advisory-lock namespace for the organisation hierarchy; the second key is the tenant. */
+const ORGANISATION_HIERARCHY_LOCK = 0x4f524731;
+
 /** Fields a caller may set; ids, tenant and the envelope belong to the repository. */
 export type OrganisationFields = Pick<
   Organisation,
@@ -38,6 +41,14 @@ export function toOrganisation(row: OrganisationRow): Organisation {
     deletedAt: row.deletedAt?.toISOString() ?? null,
   };
 }
+
+/**
+ * PATCH: only the fields present are written. An omitted (undefined) field is
+ * left alone and an explicit `null` clears a nullable one.
+ */
+export type OrganisationPatch = {
+  [K in keyof OrganisationFields]?: OrganisationFields[K] | undefined;
+};
 
 /** Every method runs inside the caller's tenant transaction, so RLS scopes it. */
 @Injectable()
@@ -72,13 +83,25 @@ export class OrganisationRepository {
     return rows.map(toOrganisation);
   }
 
+  /**
+   * Serialises changes to the organisation tree of one tenant until the
+   * transaction ends. Take it before reading the ancestors of a new parent, so
+   * two concurrent re-parentings cannot each pass the cycle check and together
+   * close a loop.
+   */
+  async lockHierarchy(tx: TenantTransaction, tenantId: string): Promise<void> {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(${ORGANISATION_HIERARCHY_LOCK}::int, hashtext(${tenantId}))`,
+    );
+  }
+
   /** Compare-and-set on `version` (R-5). Returns undefined when no live row has that version. */
   async update(
     tx: TenantTransaction,
     id: string,
     expectedVersion: number,
     actorUserId: string | null,
-    fields: OrganisationFields,
+    fields: OrganisationPatch,
   ): Promise<Organisation | undefined> {
     const [row] = await tx
       .update(organisations)

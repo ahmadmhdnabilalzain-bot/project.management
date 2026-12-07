@@ -10,6 +10,7 @@ export const TENANCY_RULES = {
   parentCycle: 'PARENT_CYCLE',
   notInOrganisation: 'NOT_IN_ORGANISATION',
   participantNotActive: 'PARTICIPANT_NOT_ACTIVE',
+  partyTypeNotAllowed: 'PARTY_TYPE_NOT_ALLOWED',
 } as const;
 export type TenancyRule = (typeof TENANCY_RULES)[keyof typeof TENANCY_RULES];
 
@@ -29,6 +30,10 @@ const RULE_PROBLEMS = {
   },
   [TENANCY_RULES.parentCycle]: { code: PROBLEM_CODES.validationFailed, status: HTTP_UNPROCESSABLE },
   [TENANCY_RULES.notInOrganisation]: {
+    code: PROBLEM_CODES.validationFailed,
+    status: HTTP_UNPROCESSABLE,
+  },
+  [TENANCY_RULES.partyTypeNotAllowed]: {
     code: PROBLEM_CODES.validationFailed,
     status: HTTP_UNPROCESSABLE,
   },
@@ -53,4 +58,20 @@ export class TenancyRuleError extends DomainError {
     super(code, status, message, options);
     this.rule = rule;
   }
+}
+
+/**
+ * An id in the request body names something that does not exist for this
+ * tenant (422). Ids in the URL path use `TenancyNotFoundError` (404) instead.
+ * Rows of other tenants are invisible under RLS, so they report the same way.
+ */
+export function referenceInvalid(
+  entity: string,
+  options?: { readonly cause?: unknown },
+): TenancyRuleError {
+  return new TenancyRuleError(
+    TENANCY_RULES.referenceInvalid,
+    `The referenced ${entity} does not exist.`,
+    options,
+  );
 }

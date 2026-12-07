@@ -20,6 +20,7 @@ export function createFakeDatabase() {
   const tenants: string[] = [];
   const transaction = createStub<TenantTransaction>({});
   const database = createStub<Database>({
+    client: createStub<Database['client']>({}),
     withTenant: (tenantId: string, fn: (tx: TenantTransaction) => Promise<unknown>) => {
       tenants.push(tenantId);
       return fn(transaction);
@@ -37,6 +38,13 @@ export function createFakeLogger(): { logger: PinoLogger; info: Mock } {
 export function uniqueViolation(constraint: string): Error {
   return new Error('Failed query', {
     cause: Object.assign(new Error('duplicate'), { code: '23505', constraint }),
+  });
+}
+
+/** A Postgres foreign-key violation as Drizzle surfaces it. */
+export function foreignKeyViolation(constraint: string): Error {
+  return new Error('Failed query', {
+    cause: Object.assign(new Error('violates foreign key'), { code: '23503', constraint }),
   });
 }
 
