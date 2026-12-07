@@ -3,7 +3,8 @@
  *
  * A TRANSPORT failure says nothing about the row: Valkey could not be reached or is
  * not accepting writes right now. The relay releases the claim and refunds
- * `claim_count`, so an outage can never quarantine healthy rows, and it stops the
+ * `claim_count`, so a short outage does not quarantine healthy rows (a long one can: see
+ * the streak guard in `relay.ts`), and it stops the
  * batch so later rows cannot overtake the failed one.
  *
  * Everything else is PERMANENT: the same row fails the same way again (a

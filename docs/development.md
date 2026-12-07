@@ -256,12 +256,20 @@ tests only. There is no production adapter yet, so no production entrypoint.
 The relay sorts a failed publish into one of two classes
 (`relay/publish-errors.ts`, an ADR-0013 D5 clarification):
 
-- **Transport**: Valkey is unreachable or not accepting writes. The closed list is the socket errors `ECONNREFUSED`, `ECONNRESET`, `ECONNABORTED`, `EPIPE`, `ETIMEDOUT`, `EHOSTUNREACH`, `ENETUNREACH`, `ENOTFOUND` and `EAI_AGAIN`, ioredis `MaxRetriesPerRequestError`, "Connection is closed.", the relay's own publish timeout, and Valkey replies starting `LOADING`, `READONLY`, `OOM`, `CLUSTERDOWN`, `TRYAGAIN` or `MASTERDOWN`. The relay stops the batch, releases the claim and refunds `claim_count`, so an outage never quarantines healthy rows.
+- **Transport**: Valkey is unreachable or not accepting writes. The closed list is the socket errors `ECONNREFUSED`, `ECONNRESET`, `ECONNABORTED`, `EPIPE`, `ETIMEDOUT`, `EHOSTUNREACH`, `ENETUNREACH`, `ENOTFOUND` and `EAI_AGAIN`, ioredis `MaxRetriesPerRequestError`, "Connection is closed.", the relay's own publish timeout, and Valkey replies starting `LOADING`, `READONLY`, `OOM`, `CLUSTERDOWN`, `TRYAGAIN` or `MASTERDOWN`. The relay stops the batch, releases the claim and refunds `claim_count`, so a short outage does not quarantine healthy rows.
 - **Permanent**: everything else (a serialisation `TypeError`, an oversized payload, a rejected command). The claim is **not** refunded and the batch goes on, so the row behind it still publishes. `claim_count` reaches `EVENTS_RELAY_MAX_CLAIMS` and the row is quarantined.
 
 An unknown error is permanent on purpose. As a second guard, after
 `EVENTS_RELAY_MAX_REFUNDED_FAILURES` refunded failures in a row on the same row, the next
 failure counts as a claim, so even a misclassified error ends in quarantine.
+
+The streak counter is **in memory and per relay process**. It resets on restart, and
+with N relays the effective limit is up to N times the setting. A long `READONLY` or
+`OOM` state, where `INFO` works but publishing fails, can therefore quarantine a
+healthy row after about 20 refunded failures plus `EVENTS_RELAY_MAX_CLAIMS` (roughly
+13 minutes at the 30 second backoff cap). An operator releases a quarantined row with
+`PgRelayStore.releaseQuarantine`; the `outbox quarantine release` command of ADR-0013
+D5 is a follow-up (the events CLI is not built yet).
 
 ### Events troubleshooting
 

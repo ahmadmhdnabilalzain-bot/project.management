@@ -242,7 +242,12 @@ export class EventRelay {
    * The row to release (with its refund decision) after a transport failure, or
    * `undefined` for a permanent one, which leaves the row claimed. After
    * `maxRefundedFailures` refunded failures in a row on one row a failure counts as a
-   * claim, so even a misclassified error ends in quarantine.
+   * claim, so even a misclassified error ends in quarantine. The streak is in memory
+   * and per relay process: it resets on restart, and with N relays the effective limit
+   * is up to N times the setting. A long READONLY or OOM state (INFO works, publish
+   * fails) can therefore quarantine a healthy row after about `maxRefundedFailures` plus
+   * `maxClaims` failures (roughly 13 minutes at the 30 s backoff cap); an operator
+   * releases it with `releaseQuarantine` (no CLI yet).
    */
   private onPublishFailure(
     row: ClaimedRow,
