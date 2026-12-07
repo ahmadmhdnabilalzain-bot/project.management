@@ -107,10 +107,10 @@ This file maps every item of the owner's blueprint (ledger L-014) to the module 
 
 | BP ID | Item | Module spec | Release | Status |
 | --- | --- | --- | --- | --- |
-| BP-8.1.1 | Identity & Immigration Tracking | [06](modules/06-resources-and-supply-chain.md) | R3 | specified |
+| BP-8.1.1 | Identity & Immigration Tracking | [06](modules/06-resources-and-supply-chain.md) | R2, R3 | specified |
 | BP-8.1.2 | Automated Expiry Alerts | [06](modules/06-resources-and-supply-chain.md) | R3 | specified |
 | BP-8.1.3 | Skill & Trade Certifications | [06](modules/06-resources-and-supply-chain.md) | R3 | specified |
-| BP-8.2.1 | Biometric & Facial Recognition Integration | [06](modules/06-resources-and-supply-chain.md) | R3 | specified |
+| BP-8.2.1 | Biometric & Facial Recognition Integration | [06](modules/06-resources-and-supply-chain.md) | R2, R3 | specified |
 | BP-8.2.2 | Trade & WBS Allocation | [06](modules/06-resources-and-supply-chain.md) | R3 | specified |
 | BP-8.2.3 | Productivity Tracking | [06](modules/06-resources-and-supply-chain.md) | R3 | specified |
 | BP-8.3.1 | Overtime Rules | [06](modules/06-resources-and-supply-chain.md) | R3 | specified |
