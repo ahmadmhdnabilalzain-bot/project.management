@@ -1,0 +1,63 @@
+# Public door to the PRIVATE Keycloak service (pm-demo-auth).
+#
+# Keycloak's reverse-proxy guide (https://www.keycloak.org/server/reverseproxy, accessed
+# 2026-12-07) says to expose only /realms/, /resources/ and /.well-known/, and to keep
+# /admin/, /realms/master/, /metrics and /health internal. This edge is that allow-list:
+# everything else, including /realms/master/*, answers 404 and never reaches Keycloak.
+#
+# Runtime configuration (environment variables, read when Caddy starts):
+#   PORT               listen port; Render sets 10000
+#   KEYCLOAK_UPSTREAM  private Keycloak address, host:port (Render `hostport`)
+#
+# Keycloak runs with KC_PROXY_HEADERS=xforwarded and a full-URL KC_HOSTNAME, so the
+# forwarded headers only identify the request origin; every URL it builds comes from
+# KC_HOSTNAME (https://www.keycloak.org/server/hostname).
+
+{
+	admin off
+	auto_https off
+	servers {
+		# Only Render's load balancer can reach this port (same reasoning as Caddyfile).
+		trusted_proxies static 0.0.0.0/0 ::/0
+	}
+	log {
+		output stdout
+		format json
+		level INFO
+	}
+}
+
+:{$PORT:10000} {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	handle /healthz {
+		respond "ok" 200
+	}
+
+	# The master realm is the admin realm: never public. Matched before the allow-list.
+	@master path /realms/master /realms/master/*
+	handle @master {
+		respond "Not found" 404
+	}
+
+	@public path /realms/* /resources/* /.well-known/*
+	handle @public {
+		request_body {
+			max_size 1MB
+		}
+		reverse_proxy http://{$KEYCLOAK_UPSTREAM} {
+			header_up X-Forwarded-Proto https
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 35s
+			}
+		}
+	}
+
+	handle {
+		respond "Not found" 404
+	}
+}
