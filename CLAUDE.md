@@ -55,6 +55,7 @@ Workers:
 | `docs/ENGINEERING_STANDARDS.md` | The quality bar for all code and PRs. |
 | `docs/AGENT_PLAYBOOK.md` | How to brief, monitor and review workers. |
 | `docs/decisions/` | Architecture Decision Records (ADRs). |
+| `docs/design/RULINGS.md` | Binding technical rulings from reviews. Workers and reviewers apply them. |
 | `scripts/check_governance.py` | CI check that keeps the files above well-formed. |
 
 ## Current handover

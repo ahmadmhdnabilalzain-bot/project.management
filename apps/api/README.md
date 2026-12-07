@@ -56,4 +56,4 @@ Every record that carries a human reference (`WIR-DXB123-0042`) gets it from `Nu
 - A failing request: take its `requestId` (response header or problem body) and grep the logs.
 - Startup failure: the message lists every invalid environment variable.
 - A record cannot be numbered: the `NumberingError` `reason` (`PROJECT_NOT_FOUND`, `PROJECT_CODE_MISSING` (also the problem code), `INVALID_INPUT`) says why. The debug log line `Record number allocated` carries series, project id and value.
-- `/ready` returns 503: the log line `Readiness check failed` carries the database error.
+- `/api/ready` returns 503: the log line `Readiness check failed` carries the database error.

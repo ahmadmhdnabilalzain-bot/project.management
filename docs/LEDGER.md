@@ -545,3 +545,46 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
   - **Parallel work.** The owner repeats that 10 to 20 sub-sessions should run in parallel.
 - **Enforced in:** in progress: the material samples design, the document control design (PR #69) and the dashboards design (PR #76).
 - **Status:** active
+
+### L-051 — 2026-12-07 — The interface follows the MubinFlow look, and the product name is "MubinFlow - Project Management"
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np`
+- **Verbatim:** the owner's message, quoted in full:
+
+  > btw in terms of the visuals and theme of the interface, it has to follow my other repo <https://github.com/ahmadmhdnabilalzain-bot/MubinFlow> cause eventually this app will be called "MubinFlow - Project Management"
+
+- **Interpretation:**
+  - **One look across products.** The web and mobile interfaces use the visual language of the owner's MubinFlow app: its colour tokens, typography, light and dark themes, status colours, logo and favicon. The MubinFlow repository is a reference only. Nothing is copied from it except the design tokens and brand assets, and no code or data from it ships here.
+  - **Product name.** The product is "MubinFlow - Project Management" (Arabic: "MubinFlow - إدارة المشاريع"). Page titles read "page · MubinFlow". The name lives in one place in the web app, so it can change without a search across the code.
+  - **No business-rule change.** The theme changes how the app looks, not what it does.
+- **Enforced in:** in progress: the MubinFlow theme port for the web app (`docs/design/brand-and-theme.md`, theme tokens, brand assets and `apps/web/src/brand.ts`).
+- **Status:** active
+
+### L-052 — 2026-12-07 — R1 signed off with every proposed item, and the demo must be perfect
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np`, the owner's answer to the R1 sign-off list (`docs/product/r1-scope-signoff.md`, items 1 to 35 as the leader numbered them in chat)
+- **Verbatim:** the owner's message, quoted in full:
+
+  > no add everything. the demo need to be perfect
+
+- **Interpretation:**
+  - **R1 is signed off with every item.** All 35 rows of the sign-off list are in R1, including G-24 (the NCR back-charge decision) and the items the leader offered to defer (U-67, U-69, U-70, U-71, U-42 chat, U-47 stamps and AI hint class (b)). Section 6 of the list ("If R1 has to shrink") is not used.
+  - **The demo must be perfect.** The demo environment shows every R1 item working end to end on synthetic data, for every party the demo persona entry offers, with no placeholder screens. The leader treats demo completeness and polish as an R1 exit criterion.
+  - **Owner questions still open.** This answer settles R1 scope only. Questions g, i, j, k and m keep their proposed defaults until the owner answers them. The demo runs on synthetic data, so question k does not block it.
+- **Enforced in:** `docs/product/r1-scope-signoff.md` (status signed off), `docs/ROADMAP.md` (Phase 1 exit, the demo exit criterion), and the R1 coverage matrix that maps each item to its design, acceptance criteria and demo story (in progress).
+- **Status:** active
+
+### L-053 — 2026-12-07 — Site attendance from the devices on site, built in R1
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np`, sent while the leader was working on the R1 sign-off follow-ups
+- **Verbatim:** the owner's message, quoted in full:
+
+  > one more thing we need to add is attendance that is linked into devices they have on site. make sure its also built
+
+- **Interpretation:**
+  - **In R1, and built.** Site attendance recorded by devices on site is an R1 item with working code and a demo story, not a design only. It joins the L-052 sign-off as item 36.
+  - **Devices.** "Devices they have on site" covers our kiosk (a locked tablet reading the gate card) and the terminals a site already runs: biometric, face, card and turnstile readers, connected directly or through an edge gateway. The design is vendor-neutral because the owner named no brand.
+  - **Release change.** ADR-0010 D6 put the device registry, enrolment and kiosk attendance in R2 and the vendor adapters in R3. All of them move to R1, together with the minimal worker deployment record that attendance needs.
+  - **No biometric data reaches the platform.** Matching happens on the device. The platform stores the device id, the worker reference, the time and the verification method only. Biometric lawful basis under PDPL stays UNVERIFIED (spec 06 Q-L7), and this choice keeps the platform out of biometric processing either way.
+- **Enforced in:** `docs/design/RULINGS.md` §6 (device attendance), the ADR-0010 amendment and the spec 06 and 04 edits (in progress), the attendance code slices (in progress) and the R1 coverage matrix.
+- **Status:** active

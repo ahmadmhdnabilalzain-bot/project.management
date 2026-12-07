@@ -42,14 +42,14 @@ function Panel({ projects, selectedId, onSelect, isLoading, error }: ProjectSwit
             <li key={project.id}>
               <button
                 type="button"
-                className="flex w-full min-h-9 items-center justify-between gap-2 rounded px-3 py-2 text-start hover:bg-surface-muted aria-[current=true]:bg-brand-50 aria-[current=true]:font-semibold aria-[current=true]:text-brand-800"
+                className="flex min-h-11 w-full items-center justify-between gap-2 rounded-control px-3 py-2 text-start text-text hover:bg-surface-2 aria-[current=true]:bg-accent-soft aria-[current=true]:text-accent-text md:min-h-9"
                 aria-current={project.id === selectedId ? 'true' : undefined}
                 onClick={() => {
                   onSelect(project.id);
                 }}
               >
                 <span>{project.name}</span>
-                {project.code && <span className="text-xs text-ink-muted">{project.code}</span>}
+                {project.code && <span className="text-xs text-text-muted">{project.code}</span>}
               </button>
             </li>
           ))}

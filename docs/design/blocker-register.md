@@ -92,7 +92,7 @@ Each blocker and each delay record (the daily-log hindrance, design 03 section 2
 
 | Blocking participant type | `cause_class` |
 | --- | --- |
-| `developer`, `pmc`, `cost_consultant` (the owner side; the PMC and PQS mapping to `owner` is leader-confirmed) | `owner` |
+| `developer`, `pmc`, `cost_consultant` (the owner side; PMC and PQS (`cost_consultant`) map to `owner`, leader-confirmed) | `owner` |
 | `lead_consultant`, `mep_consultant` (consultant class, consultancy tier, appointed directly by the owner, party catalogue on `main`), `design_subconsultant`, `supervision_consultant` | `consultant` |
 | `main_contractor`, `enabling_contractor` | `main_contractor` |
 | the MEP contractor type (a contractor the owner appoints directly for the MEP package) | `mep_contractor` |
