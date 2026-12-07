@@ -1,6 +1,7 @@
 # 0009. Host on AWS Middle East (UAE) and deploy with OpenTofu and GitHub OIDC
 
 - **Status:** Accepted
+- **Note:** Accepted; production-provider choice superseded by ADR-0012 (AWS remains the reference target)
 - **Date:** 2026-12-07
 - **Deciders:** leader session. Business-impacting points go to the owner, see the end of this ADR.
 

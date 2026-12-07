@@ -73,3 +73,6 @@ logs/
 playwright-report/
 test-results/
 blob-report/
+
+# Local git worktrees used by in-process agent workers (full checkouts, never committed)
+.claude/worktrees/
