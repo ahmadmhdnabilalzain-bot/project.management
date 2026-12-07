@@ -13,10 +13,12 @@
     "./expr": {
       "types": "./dist/expr/index.d.ts",
       "default": "./dist/expr/index.js"
-    }
+    },
+    "./vectors/expressions.json": "./vectors/expressions.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "vectors"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

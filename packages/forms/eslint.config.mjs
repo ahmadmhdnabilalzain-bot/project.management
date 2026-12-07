@@ -4,6 +4,8 @@ import { createConfig } from '@pm/config/eslint';
 // runs, so no code-generation path and no host access may ever enter it.
 const noHostAccess = {
   files: ['src/**/*.ts'],
+  // Tests may read fixtures and plant canaries; the source-scan test covers the shipped source.
+  ignores: ['src/**/*.test.ts'],
   rules: {
     'no-eval': 'error',
     'no-new-func': 'error',

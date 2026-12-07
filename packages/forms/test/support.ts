@@ -38,6 +38,9 @@ export interface JsonObject {
   requireGeotag?: unknown;
   rowLabelField?: unknown;
   maxLength?: unknown;
+  multiple?: unknown;
+  minSelected?: unknown;
+  maxSelected?: unknown;
   colour?: unknown;
   self?: unknown;
 }
