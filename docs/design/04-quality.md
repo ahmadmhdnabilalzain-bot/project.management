@@ -3,7 +3,7 @@
 - **Status:** Draft, revised after the leader review of f66c078
 - **Implements:** the R1 quality scope of `docs/product/modules/04-quality-hse-and-handover.md` (spec 04): work and material inspection requests, non-conformance reports and snagging
 - **Reads with:** spec 01 §3.3 (permission catalogue), §3.2 (ABAC A1 to A9), §6 R-38, R-46, R-54; `docs/product/INTEGRATION_MAP.md` (E-ids, ports P-01 to P-06); ADR-0005 with Amendments 2 and 4 (PR #62), ADR-0007, ADR-0010, ADR-0013 (outbox), ADR-0014 (PR #43, proposed), ADR-0015 (PR #59, notifications), ADR-0017 (PR #60, document jobs), `docs/api/conventions.md` (PR #71) and the `Blockers` port in `docs/design/03-meetings-and-daily-logs.md` (PR #79)
-- **Binding inputs:** ledger L-016, L-023, L-026, L-032, L-033 and the leader addenda quoted as L-040 to L-044 (not yet on `main`; PR #52). Where this design leans on them it says so.
+- **Binding inputs:** ledger entries L-016, L-023, L-026, L-032, L-033 and L-040 to L-050 (all in `docs/LEDGER.md`), in particular L-040 and L-045 (authorities record-only, authority inspections) and L-048 (AI hints). Where this design leans on them it says so.
 
 This is a technical design, not a spec. It decides how spec 04's R1 quality scope is built. It does not change the spec, the catalogue or the integration map. Anything it needs from them is listed in section 9 as a request. No permission string or event is invented: every `resource:action` below exists in spec 01 §3.3, and every event is an E-id in the integration map.
 
@@ -126,7 +126,7 @@ CREATE POLICY contract_isolation ON ncr_costs
 CREATE INDEX ncr_costs_contract_idx ON ncr_costs (tenant_id, contract_id);
 ```
 
-Consequences, tested in S5: for an NCR against a subcontractor, the main contractor and the subcontractor see the cost row and the consultant and the client do not; for an NCR against the main contractor, the developer is the `employer` of the main contract, is a party, and therefore sees the cost; the consultant never is a party and never sees it. The permission `ncr:view_cost` stays for the developer and contractor classes, scoped by the contract; the policy is the database enforcement and the permission is the application check.
+Consequences, tested in S5b: for an NCR against a subcontractor, the main contractor and the subcontractor see the cost row and the consultant and the client do not; for an NCR against the main contractor, the developer is the `employer` of the main contract, is a party, and therefore sees the cost; the consultant never is a party and never sees it. The permission `ncr:view_cost` stays for the developer and contractor classes, scoped by the contract; the policy is the database enforcement and the permission is the application check.
 
 ### 2.3 Numbering
 
@@ -313,7 +313,7 @@ An unapproved deviation found on site becomes an NCR (`source_kind` `observation
 | Column | Type | Notes |
 | --- | --- | --- |
 | `id`, `tenant_id`, `project_id`, `ref`, `seq` | | `NCR-<project>-<seq>` |
-| `source_kind` | text NOT NULL | `wir`, `mir`, `lab_test`, `audit`, `observation`. R1 creates `wir`, `mir`, `audit`. A new kind is an expand migration |
+| `source_kind` | text NOT NULL | `wir`, `mir`, `lab_test`, `audit`, `observation`, `sample_mismatch`. R1 creates `wir`, `mir`, `audit`, `sample_mismatch`. A new kind is an expand migration |
 | `source_request_id` | uuid NULL | Composite FK for `wir` and `mir`. For other sources a `record_link` carries the reference |
 | `category`, `severity` | text | `severity` in `minor`, `major`, `critical` |
 | `description`, `description_language` | text, char(2) | A defect description. **A price, a rate or a cost justification never goes here** (R7). Those belong on the CON row, and the form puts the cost fields on a separate panel visible only to contract parties |
@@ -321,8 +321,7 @@ An unapproved deviation found on site becomes an NCR (`source_kind` `observation
 | `causes_delay` | boolean NOT NULL DEFAULT false | The time effect, a WSH fact (L-039) |
 | `delay_days_estimate` | smallint NULL | `CHECK (delay_days_estimate >= 0)`. Days, not money |
 | `affected_wbs_node_id`, `affected_location_node_id` | uuid NULL | The activity and place whose progress the defect delays. Required when `causes_delay` is true |
-| `has_cost` | boolean NOT NULL DEFAULT false | True when a CON row exists with an estimate. A bare flag, never an amount or an id |
-| `backcharge_decision_recorded` | boolean NOT NULL DEFAULT false | True when the QA/QC manager has recorded the R-17 decision. The decision itself is on the CON row |
+| `cost_state` | text NOT NULL DEFAULT 'not_assessed' | `not_assessed`, `none`, `pending_decision`, `decided` (`CHECK` on the four values). It carries no money, no id and no amount, and it is the generalised has-cost flag that R7 allows. `not_assessed`: nobody has resolved a contract for this NCR yet (every NCR in S5, and NCRs closed before S5b). `none`: assessed, and no contract chain applies (the responsible party has no contract, for example a supplier). `pending_decision`: a contract for the responsible organisation exists and the R-17 back-charge decision is outstanding. `decided`: a contract-party user recorded the decision (`none_required` or an estimate). The decision itself is on the CON row |
 | `responsible_org_id` | uuid NOT NULL | The party that must respond |
 | `issuer_org_id`, `raised_by` | uuid | `raised_by` is the person who raised it, input to the close-out rule |
 | `disposition` | text NULL | `rework`, `use_as_is`, `repair`, `reject`. Required before `accepted` (R-14) |
@@ -332,7 +331,7 @@ An unapproved deviation found on site becomes an NCR (`source_kind` `observation
 | `is_unapproved_deviation` | boolean NOT NULL DEFAULT false | The NCR records a deviation from the approved design, specification or method that nobody has approved (L-045). Drives the deviation-register link, section 3.6 |
 | `closed_at` | timestamptz NULL | After `closed_at` is set the use cases refuse any `UPDATE` except `effectiveness_checked_at` |
 
-`has_cost` and `backcharge_decision_recorded` are written by the one service transaction that also writes the `ncr_costs` row, and a test proves they cannot drift. The close check (section 3.3) reads `backcharge_decision_recorded` on the WSH row, **not** the CON row. This is a deviation from the review wording ("read the CON row through a contract-scoped read port"): the user who closes an NCR is often the consultant, who is not a party to the contract and so can never read the CON row, which would make the check always fail for them. The flag is not money-derivable and no definer function is needed. T-10 asks the leader to confirm.
+`cost_state` is written only by the NCR service. At issue it resolves the contract from the **responsible organisation**, exactly as section 2.2 does (`Contracts.forParticipant` on the responsible participant, which is the contractor party of its subcontract, or of the main contract when the main contractor is responsible), and sets `pending_decision` when one exists and `none` when none exists. That is a WSH write and needs no CON read, so it works in the consultant's transaction, which is where most NCRs are raised, even though the consultant is not a party to the subcontract. The `ncr_costs` row is **not** created at issue. It is created lazily, in the transaction of the contract-party user who records the decision (the employer-side recorder, section 2.6), and the same transaction sets `decided`. A consultant transaction never inserts a CON row. A **drift test** proves `cost_state` cannot disagree with `ncr_costs`: it creates NCRs in every state through the service and checks `cost_state` against the existence and decision of the CON row, read through a fixture participant that is a contract party; and a mutation check removes the update in each path and fails the test. The close check (section 3.3) reads `cost_state` on the WSH row, **not** the CON row. This is a deviation from the review wording ("read the CON row through a contract-scoped read port"): the user who closes an NCR is often the consultant, who is not a party to the contract and so can never read the CON row, which would make the check always fail for them. The column is not money-derivable and no definer function is needed. T-10 asks the leader to confirm.
 
 The delay notice (L-039) comes from the WSH row: `causes_delay` or a positive `delay_days_estimate` makes the ADR-0015 planner notify the consultant and the client (section 7.3). E-30 needs one extra thin field for that (EV-5).
 
@@ -346,7 +345,15 @@ The state handler enforces the state machine. Indexes: `(tenant_id, project_id, 
 
 #### `ncr_costs` (class CON)
 
-Written in the same transaction as its `ncrs` row (the split pattern). Columns: `tenant_id`, `project_id`, `ncr_id` (primary key with `tenant_id`, composite FK), **`contract_id uuid NOT NULL`** (composite FK `(tenant_id, project_id, contract_id)` to the contract header), `backcharge_decision text NULL` (`none_required`, `estimated`, `linked`; `linked` only from R2), `decision_reason text NULL` (the back-charge reason, which can name a price, so it lives here), `estimated_cost_minor bigint NULL CHECK (estimated_cost_minor >= 0)`, `currency char(3) NULL`, `aed_minor bigint NULL`, `decided_by uuid NULL` (the QA/QC manager, R-17), `decided_at`, `back_charge_id uuid NULL` (R2, spec 05), `row_version`. `CHECK ((estimated_cost_minor IS NULL) = (currency IS NULL))`. The policy and the consequences are in section 2.2. Anything derived from this row (a cost report, a search row, an export, a notification, an event) is CON or carries no amount (R7).
+**No contract means no cost row.** The contract is resolved from the responsible organisation, **not from the raiser**: the consultant usually raises the NCR and has no contract with a subcontractor, yet the subcontractor's contract with the main contractor decides who may record the cost. An NCR whose responsible organisation has no contract at all (a supplier, a consultant, anyone for whom `Contracts.forParticipant` returns nothing) never gets an `ncr_costs` row and its `cost_state` is `none`. R-17 is refused only while `cost_state` is `pending_decision`. **Until the contracts slice provides the contract header and `contract_party`, S5 cost capture is deferred:** `ncr_costs` and its migration are not created in S5, every NCR has `cost_state = 'not_assessed'`, and the cost routes return `404`. The rest of S5 ships without it. Cost capture is a follow-up slice (S5b) that needs the contracts slice (T-10). **R-17 and spec acceptance criterion AC-10 are therefore met only from S5b.** Before S5b nothing is `pending_decision`, so a close is never refused for a missing back-charge decision, and that is a known gap of S5, not a pass.
+
+**S5b backfill.** A one-off job over NCRs with `not_assessed`: it resolves the contract per NCR. No contract gives `none`. A contract on an NCR that is not closed gives `pending_decision`, so R-17 applies to it from then on. A contract on an NCR that was **closed before S5b** stays `not_assessed` for good: it was never recorded, which is different from `none` (not applicable), and a report can list those NCRs for the QA/QC manager. The job is idempotent and audited, and `not_assessed` is never written again after S5b.
+
+Created lazily, in the transaction of the **employer-side** contract-party user who records the decision (never at issue, never in a consultant's transaction, never by the back-charged party), together with the `cost_state` update on the WSH row. The recorder is the main contractor's QA/QC manager for a subcontract, and the developer's representative or the PMC acting for it for the main contract. Columns: `tenant_id`, `project_id`, `ncr_id` (primary key with `tenant_id`, composite FK), **`contract_id uuid NOT NULL`** (composite FK `(tenant_id, project_id, contract_id)` to the contract header, resolved from the responsible organisation), `backcharge_decision text NULL` (`none_required`, `estimated`, `linked`; `linked` only from R2), `decision_reason text NULL` (the back-charge reason, which can name a price, so it lives here), `estimated_cost_minor bigint NULL CHECK (estimated_cost_minor >= 0)`, `currency char(3) NULL`, `aed_minor bigint NULL`, `decided_by uuid NULL` (the employer-side recorder, R-17), `decided_at`, `back_charge_id uuid NULL` (R2, spec 05), `row_version`. `CHECK ((estimated_cost_minor IS NULL) = (currency IS NULL))`. The policy and the consequences are in section 2.2. Anything derived from this row (a cost report, a search row, an export, a notification, an event) is CON or carries no amount (R7).
+
+#### Sample mismatch (L-050)
+
+A site check against an approved sample that does not match raises an NCR with `source_kind = 'sample_mismatch'`. The `ncrs` row carries **no id of the sample record**. The link lives in `ncr_sample_links`, a table of the **same class as the approved-sample record** (R9): the material-samples design (PR #94, §2.2) makes `approved_samples` class WSH, so `ncr_sample_links` is WSH (`tenant_id`, `project_id`, `ncr_id`, `approved_sample_id`, `approved_sample_version_id`, `created_by`, `created_at`, unique on `(tenant_id, project_id, ncr_id)`, both ids validated through the samples port, no foreign key across modules). If the sample record were GRT, the link table would be GRT and carry its grant policy, and a GRT or CON id would still never sit on the WSH `ncrs` row. The mismatch may instead become a specification deviation through `DeviationRegister.raise` (PR #83) when the departure is a change somebody should approve rather than a defect to correct. **The consultant chooses** between an NCR and a deviation. A site user who finds a mismatch records it as an NCR draft, and the consultant either issues it or converts it into a deviation, never both for one finding (a link in `record_link` prevents a duplicate). The request to the samples design is in section 9.4 (EV-9).
 
 ### 2.7 Blockers
 
@@ -520,7 +527,7 @@ stateDiagram-v2
 **Close checks**, inside one transaction:
 
 1. There is a linked re-inspection WIR whose latest attempt is `approved` (or `approved_with_comments` with all actions accepted). Otherwise `NCR_REINSPECTION_REQUIRED`.
-2. R-17: if the responsible organisation is a subcontractor, `ncrs.backcharge_decision_recorded` is true (the decision is `none_required` with a reason, or `estimated` with an estimate). Otherwise `NCR_BACKCHARGE_DECISION_REQUIRED`. The decision and its amount are written by the QA/QC manager on `ncr_costs` (CON), and the same transaction sets the WSH flag. The closer reads the flag, so a consultant who is not a contract party can still close, and never sees the amount.
+2. R-17: **close is refused only while `ncrs.cost_state` is `pending_decision`**, with `NCR_BACKCHARGE_DECISION_REQUIRED`. `decided`, `none` and `not_assessed` do not block (the last only before S5b, section 2.6). The decision is `none_required` with a reason, or `estimated` with an estimate. **The back-charged party never records its own decision.** It is written on `ncr_costs` (CON) by a user of the party in the contract's `employer` role: the main contractor's QA/QC manager when a subcontractor is responsible under its subcontract, and the developer's representative (or the PMC acting for the developer) when the main contractor is responsible under the main contract. and the same transaction sets `cost_state` to `decided`. The closer reads the state, so a consultant who is not a party to the contract can still close, and never sees the amount.
 3. Separation of duties. The closing user cannot be the user who raised the NCR (the brief) **and** cannot be the user who raised the CAPA (spec 01 R-54). Both are checked, using the stricter reading, with delegation included. The refusal is `403 FORBIDDEN`.
 
 SLAs are product defaults, configurable per project: acknowledge in 2 working days, RCA in 7 days for `minor`, 3 for `major`, 24 hours for `critical`, accept within 3 working days, escalation at due plus 3 days (spec 04 §5.3, R-15). Business time comes from the calendar service.
@@ -620,25 +627,25 @@ For each outcome the handler runs in the engine's transaction: updates the attem
 | `GET /inspection-requests` | `wir:view` or `mir:view` | 200 page | `VALIDATION_FAILED` |
 | `POST /inspection-requests` | `wir:create` or `mir:create` | 201 draft | `REFERENCE_INVALID`, `ITP_LINK_OR_REASON_REQUIRED`, `VALIDATION_FAILED` |
 | `GET /inspection-requests/{id}` | `wir:view` or `mir:view` | 200, with `openStepId` | `NOT_FOUND` |
-| `PATCH /inspection-requests/{id}` | `wir:edit` or `mir:edit` | 200 | `STALE_VERSION`, `PRECONDITION_REQUIRED`, `INVALID_STATE_TRANSITION` |
+| `PATCH /inspection-requests/{id}` | `wir:edit` or `mir:edit` | 200 | `STALE_VERSION`, `PRECONDITION_REQUIRED`, `WIR_ALREADY_DECIDED`, `INSPECTION_NOT_EDITABLE` |
 | `PUT /inspection-requests/{id}/attempts/{n}/checklist` | `wir:edit` (requester) or `wir:inspect` (inspector) | 200 | `REFERENCE_INVALID`, `STALE_VERSION` |
 | `POST /inspection-requests/{id}/submit` | `wir:submit` or `mir:submit` | 200 | `DRAWING_REVISION_SUPERSEDED`, `HOLD_POINT_PREDECESSOR_UNRELEASED`, `OPEN_COMMENT_ACTIONS`, `CHECKLIST_INCOMPLETE`, `NOTICE_PERIOD_NOT_MET`, `GEOTAGGED_PHOTO_REQUIRED`, `ITP_LINK_OR_REASON_REQUIRED` |
-| `POST /inspection-requests/{id}/slots` | `wir:submit` (request) or `wir:inspect` (accept, propose) or `wir:edit` (confirm) | 201 | `SLOT_INVALID`, `INVALID_STATE_TRANSITION` |
-| `POST /inspection-requests/{id}/cancel` | `wir:edit` | 200 | `INVALID_STATE_TRANSITION` |
+| `POST /inspection-requests/{id}/slots` | `wir:submit` (request) or `wir:inspect` (accept, propose) or `wir:edit` (confirm) | 201 | `SLOT_INVALID`, `INSPECTION_NOT_BOOKABLE` |
+| `POST /inspection-requests/{id}/cancel` | `wir:edit` | 200 | `WIR_ALREADY_DECIDED` |
 | `POST /inspection-requests/{id}/resubmit` | `wir:submit` | 200 | same as submit |
 | `POST /workflow/steps/{stepId}/decisions` (engine, full path `POST /v1/projects/{projectId}/workflow/steps/{stepId}/decisions`) | the step's permission | 200 | `FORBIDDEN` (SoD), `MIR_MAS_MISMATCH`, `CHECKLIST_INCOMPLETE`, `STALE_VERSION`, `STEP_NOT_OPEN` |
 | `GET` and `POST /inspection-requests/{id}/comment-actions`, `POST .../comment-actions/{actionId}/done` and `/accept` | `wir:view`, `wir:edit`, `wir:approve` | 200, 201 | `FORBIDDEN` (accept by the same user who marked done) |
-| `POST /inspection-requests/{id}/ncrs` | `ncr:create`, `ncr:issue` | 201 | `INVALID_STATE_TRANSITION`, `REFERENCE_INVALID` |
-| `POST /inspection-requests/{id}/blockers` | the blocker creation permission of spec 01 (CR-5, PR #79) | 201 | `REFERENCE_INVALID`, `INVALID_STATE_TRANSITION`. Calls `Blockers.raise` and stores the link |
-| `GET` and `POST /authority-inspections`, `PATCH .../{id}`, `POST .../{id}/result`, `POST .../{id}/actions`, `POST .../{id}/actions/{actionId}/done` and `/close` | `wir:view`, then `external_inspection` actions (interim `wir:create`, `wir:edit`) | 200, 201 | `FORBIDDEN`, `REFERENCE_INVALID`, `INVALID_STATE_TRANSITION`, `AUTHORITY_REPORT_REQUIRED` |
+| `POST /inspection-requests/{id}/ncrs` | `ncr:create`, `ncr:issue` | 201 | `WIR_NOT_REJECTED`, `REFERENCE_INVALID` |
+| `POST /inspection-requests/{id}/blockers` | the blocker creation permission of spec 01 (CR-5, PR #79) | 201 | `REFERENCE_INVALID`, `WIR_NOT_REJECTED`. Calls `Blockers.raise` and stores the link |
+| `GET` and `POST /authority-inspections`, `PATCH .../{id}`, `POST .../{id}/result`, `POST .../{id}/actions`, `POST .../{id}/actions/{actionId}/done` and `/close` | `wir:view`, then `external_inspection` actions (interim `wir:create`, `wir:edit`) | 200, 201 | `FORBIDDEN`, `REFERENCE_INVALID`, `AUTHORITY_INSPECTION_NOT_OPEN`, `AUTHORITY_ACTION_NOT_OPEN`, `AUTHORITY_REPORT_REQUIRED` |
 | `GET` and `POST /external-inspection-records`, `PATCH .../{id}` | `wir:view`, `wir:create`, `wir:edit` (interim, section 9.3) | 200, 201 | `FORBIDDEN` (a subcontractor recording an authority record), `REFERENCE_INVALID` |
-| `GET /ncrs`, `GET /ncrs/{id}`, `POST /ncrs`, `PATCH /ncrs/{id}` | `ncr:view`, `ncr:create`, `ncr:edit` | 200, 201 | `STALE_VERSION`, `INVALID_STATE_TRANSITION` |
-| `POST /ncrs/{id}/issue`, `/void`, `/acknowledge`, `/response` (RCA and CAPA), `/rectified`, `/effectiveness` | `ncr:issue`, `ncr:respond`, `ncr:verify` | 200 | `NCR_RCA_INCOMPLETE`, `INVALID_STATE_TRANSITION`, `FORBIDDEN` |
+| `GET /ncrs`, `GET /ncrs/{id}`, `POST /ncrs`, `PATCH /ncrs/{id}` | `ncr:view`, `ncr:create`, `ncr:edit` | 200, 201 | `STALE_VERSION`, `NCR_NOT_OPEN` |
+| `POST /ncrs/{id}/issue`, `/void`, `/acknowledge`, `/response` (RCA and CAPA), `/rectified`, `/effectiveness` | `ncr:issue`, `ncr:respond`, `ncr:verify` | 200 | `NCR_RCA_INCOMPLETE`, `NCR_NOT_DRAFT`, `NCR_NOT_ISSUED`, `NCR_NOT_ACKNOWLEDGED`, `NCR_NOT_ACCEPTED`, `NCR_NOT_CLOSED`, `FORBIDDEN` |
 | `POST /ncrs/{id}/close` | `ncr:close` | 200 | `NCR_REINSPECTION_REQUIRED`, `NCR_BACKCHARGE_DECISION_REQUIRED`, `FORBIDDEN` (SoD) |
-| `PUT /ncrs/{id}/cost` and `GET /ncrs/{id}/cost` | `ncr:view_cost` and `ncr:edit` | 200 | `NOT_FOUND` for a caller outside the contracting chain (never `403`, the amount's existence is hidden) |
+| `PUT /ncrs/{id}/cost` and `GET /ncrs/{id}/cost` | `ncr:view_cost` and `ncr:edit` | 200 | `NOT_FOUND` for a caller outside the contracting chain (never `403`, the amount's existence is hidden). The body is `backchargeDecision`, `decisionReason`, `estimatedCostMinor` and `currency` only: **no `contractId`**, the contract is resolved server-side from the responsible organisation, and the body carries **no record id**, so `REFERENCE_INVALID` cannot occur. `PUT` also: `STALE_VERSION` (409), `PRECONDITION_REQUIRED` (428, `If-Match` missing), `NCR_NOT_OPEN` (422, the NCR is closed or void), `NCR_HAS_NO_CONTRACT` (422, no contract resolves), `FORBIDDEN` (403, the caller is the back-charged party), `VALIDATION_FAILED` (400, including an unknown currency code). Deferred to S5b |
 | `GET /snag-lists`, `POST /snag-lists`, `GET /snag-lists/{id}/burndown` | `snag:view`, `snag:create` | 200, 201 | `VALIDATION_FAILED` |
-| `GET /snags`, `GET /snags/{id}`, `POST /snags`, `PATCH /snags/{id}` | `snag:view`, `snag:create`, `snag:edit` | 200, 201 | `REFERENCE_INVALID`, `STALE_VERSION` |
-| `POST /snags/{id}/assign`, `/rectify`, `/verify`, `/accept`, `/waive` | `snag:assign`, `snag:fix`, `snag:verify`, `snag:close` | 200 | `SNAG_RECTIFICATION_PHOTO_REQUIRED`, `INVALID_STATE_TRANSITION`, `FORBIDDEN` |
+| `GET /snags`, `GET /snags/{id}`, `POST /snags`, `PATCH /snags/{id}` | `snag:view`, `snag:create`, `snag:edit` | 200, 201 | `SNAG_NOT_EDITABLE`, `REFERENCE_INVALID`, `STALE_VERSION` |
+| `POST /snags/{id}/assign`, `/rectify`, `/verify`, `/accept`, `/waive` | `snag:assign`, `snag:fix`, `snag:verify`, `snag:close` | 200 | `SNAG_RECTIFICATION_PHOTO_REQUIRED`, `SNAG_NOT_OPEN`, `SNAG_NOT_ASSIGNED`, `SNAG_NOT_RECTIFIED`, `SNAG_NOT_VERIFIED`, `FORBIDDEN` |
 | `GET /snags/pins?drawingId=` | `snag:view`, `drawing_pin:view` | 200 | `NOT_FOUND` |
 | `GET` and `PUT /attachments/{linkId}/annotations` | `attachment:view` and `attachment:add` | 200 | `STALE_VERSION` |
 
@@ -646,11 +653,28 @@ The snag transitions `/rectify`, `/verify` and `/accept` are thin module routes 
 
 ### 5.3 Problem codes added to `packages/contracts`
 
-All are `422` with the code as the top-level `code`, per R3. Extension members are `camelCase`.
+All are `422` with the code as the top-level `code`, per R3 and `docs/api/conventions.md` §6.2 (one specific code per rule, never a generic state code). Each is added to `PROBLEM_CODES` with an English and an Arabic title and a test. Extension members are `camelCase`.
 
 | Code | Meaning |
 | --- | --- |
-| `INVALID_STATE_TRANSITION` | The record is not in a state that allows the action. Body names the state |
+| `INSPECTION_NOT_EDITABLE` | An edit to a WIR or MIR that is not in `Draft` or `Returned` and has **no result** (for example `Submitted` or `Scheduled`). **Precedence:** once the attempt has a result, `WIR_ALREADY_DECIDED` wins |
+| `INSPECTION_NOT_BOOKABLE` | A slot action on a request that is not `Submitted` or has a confirmed slot |
+| `WIR_ALREADY_DECIDED` | A cancel or an edit once the attempt has a result recorded. Wins over `INSPECTION_NOT_EDITABLE` |
+| `WIR_NOT_REJECTED` | Raising an NCR or a blocker from a WIR attempt that is not `Rejected` |
+| `AUTHORITY_INSPECTION_NOT_OPEN` | A change to an authority inspection that is cancelled or already has its result and report |
+| `AUTHORITY_ACTION_NOT_OPEN` | Marking done or closing an authority comment action out of order |
+| `NCR_HAS_NO_CONTRACT` | A cost decision on an NCR whose responsible organisation has no contract |
+| `NCR_NOT_OPEN` | A change to an NCR that is `Closed`, `EffectivenessChecked` or `Void`, including `PUT .../cost` |
+| `NCR_NOT_DRAFT` | Issuing an NCR that is not a draft |
+| `NCR_NOT_ISSUED` | Acknowledging or voiding an NCR that is not `Issued` |
+| `NCR_NOT_ACKNOWLEDGED` | Submitting RCA and CAPA before acknowledgement |
+| `NCR_NOT_ACCEPTED` | Reporting rectification before the RCA and CAPA are accepted |
+| `NCR_NOT_CLOSED` | An effectiveness check on an NCR that is not `Closed` |
+| `SNAG_NOT_EDITABLE` | An edit to a snag past `Assigned` |
+| `SNAG_NOT_OPEN` | Assigning or waiving a snag that is not `Open` |
+| `SNAG_NOT_ASSIGNED` | Rectifying a snag that is not `Assigned` |
+| `SNAG_NOT_RECTIFIED` | Verifying a snag that is not `Rectified` |
+| `SNAG_NOT_VERIFIED` | Accepting a snag that is not `Verified` |
 | `DRAWING_REVISION_SUPERSEDED` | The WIR references a superseded revision. Extension member `currentRevisionId` (only when visible to the caller) |
 | `HOLD_POINT_PREDECESSOR_UNRELEASED` | A predecessor hold point of the linked ITP point has no release |
 | `OPEN_COMMENT_ACTIONS` | R-51. Extension member lists the open action ids |
@@ -662,7 +686,7 @@ All are `422` with the code as the top-level `code`, per R3. Extension members a
 | `MIR_MAS_MISMATCH` | R-11 |
 | `NCR_RCA_INCOMPLETE` | R-16 |
 | `NCR_REINSPECTION_REQUIRED` | Close without a passed re-inspection |
-| `NCR_BACKCHARGE_DECISION_REQUIRED` | R-17 |
+| `NCR_BACKCHARGE_DECISION_REQUIRED` | R-17: close while `cost_state` is `pending_decision` |
 | `SNAG_RECTIFICATION_PHOTO_REQUIRED` | R-44 |
 | `AUTHORITY_REPORT_REQUIRED` | A result other than `not_held` was recorded without the uploaded report |
 
@@ -680,12 +704,12 @@ All payloads are thin: identifiers, status and small enumerations. A consumer th
 | E-28 | `hold_point.released.v1` | A hold point release row is written | `itp_point_id`, `wbs_node_id`, `released_by_party`, `released_at` | Yes |
 | E-29 | `mir.result_recorded.v1` | MIR approved or rejected | per the map | No, R3 |
 | E-30 | `ncr.issued.v1` | NCR moves `Draft` to `Issued` | `ncr_id`, `severity`, `responsible_party`, `source_record`, `location`, plus `causes_delay` (EV-5). No amount and no id of any CON row | Yes |
-| E-31 | `ncr.closed.v1` | NCR closed | `ncr_id`, `responsible_party`, `has_cost`. No `backcharge_ref`, no amount, no CON id (R7, EV-6) | Yes |
+| E-31 | `ncr.closed.v1` | NCR closed | `ncr_id`, `responsible_party`, `cost_state` (a value, never an amount). No `backcharge_ref`, no amount, no CON id (R7, EV-6) | Yes |
 | E-32 | `ncr.backcharge_requested.v1` | QA/QC raises the request | per the map | No, R2 |
 | E-03 | `work_item.upserted.v1`, `work_item.closed.v1` | Any task opens, moves or closes (section 7.3) | per the map | Yes |
 | E-36 | `snag_list.closed.v1` | A snag list closes | per the map | No, R4 |
 
-`units_approved` on E-27 is set only when the WBS node is units-complete (spec 03 R-11). E-31 carries `has_cost` only. A consumer that needs the decision or the amount (spec 06 scorecard, spec 05 back-charge in R2) fetches it through a contract-scoped read interface, which returns nothing to a caller who is not a party to the contract.
+`units_approved` on E-27 is set only when the WBS node is units-complete (spec 03 R-11). E-31 carries `cost_state` only (`pending_decision` is refused at close, so `none`, `decided` or, before S5b, `not_assessed`). A consumer that needs the decision or the amount (spec 06 scorecard, spec 05 back-charge in R2) fetches it through a contract-scoped read interface, which returns nothing to a caller who is not a party to the contract.
 
 ### 6.2 Consumed
 
@@ -709,7 +733,7 @@ Consumers dedupe on `event_id` and are idempotent (Std §11). Poison messages go
 | P-04 `ConstraintProvider` | Provider (hold points) | Unreleased hold points. Blockers reach look-ahead through the register's own provider |
 | `Blockers.raise`, `Blockers.canView` | Consumer (platform, requested in PR #79) | Raising a blocker from a failed inspection and checking it may be shown |
 | `NumberingService.allocateNumber` | Consumer (platform) | Section 2.3 |
-| `Contracts.forParticipant` | Consumer (spec 05 / platform contract header) | Resolves `contract_id` for the NCR cost row |
+| `Contracts.forParticipant` | Consumer (spec 05 / platform contract header) | Port contract: input a participant id and the role `contractor`, output `contractId` or null. It **resolves from the WSH contract header only** (the header names its `employer` and `contractor` participants, no amount) and **never reads `contract_party` (CON)**, so the consultant's transaction never reads CON. Not an authorisation check |
 | P-06 `AgendaSourceProvider` | Provider | Open NCRs, hold points due, inspections planned, snag counts, filtered to the viewer (section 7.5) |
 
 ## 7. Cross-cutting
@@ -756,6 +780,18 @@ Cost is never part of these inputs. Registers, certificates and exports are ADR-
 - Rate limits on list and search endpoints, and a cap on checklist size (200 items) and comment actions (50 per attempt). Every collection is bounded (Std §11).
 - A threat-model note for the slice is required before implementation because the design touches multi-tenancy and party scope (Std §7). It covers T-02, D-05, the CON class and the SoD guards.
 
+### 7.6a AI review hints (L-048, ADR-0008 Amendment 1)
+
+A WIR or MIR may carry AI review hints **only through the hint port of the `ai` module** (the `reviewHints` capability of ADR-0008 Amendment 1). Quality never calls a model and stores no hint.
+
+- **Hints are not quality data.** The `ai` module owns the derived record. Its read scope is exactly that of the source attachment, evaluated by the policy service at read time and failing closed (ADR-0008 D1). Quality adds no table, no column and no event for hints.
+- **They never decide.** The result decision (`wir:approve`, `wir:reject`, `mir:approve`, `mir:reject`, and the engine decision schema) has **no field for a hint**, so a hint cannot set a WIR or MIR result, a checklist answer, a disposition or a hold-point release. Hints never set an NCR severity either.
+- **They never block.** None of the submit checks (section 3.1) calls the port or reads a hint. A submission succeeds with the port down, with a hint present, and with a hint that asserts a problem. A test per slice asserts this (S2, S3).
+- **Labelled and adopted by a human.** The UI shows "AI hint" on every hint. The requester sees hints on the request's attachments before submitting and the inspector sees them during the inspection (ADR-0008 D1). A person may **adopt** a hint, which copies its text into a normal comment authored by that user (a requester note, an inspector comment on a checklist item, or a comment action), with an audit entry that records AI assistance and the user, never the hint text as a decision.
+- **Private until adopted (L-048).** A hint is private to the organisation that received it, meaning the uploader's organisation before submission or the reviewing organisation during review. The other party never sees it unless a person adopts it as a review comment. Quality never copies, forwards or notifies a hint, and the planner sends none (ADR-0015).
+- **Coverage.** ADR-0008 Amendment 1 lists four document kinds: drawing sets, specifications, BOQs and material submittals. A WIR's checklist photos and a MIR's delivery documents are not one of them. So R1 hints on a request are limited to the kinds the amendment covers (for example the drawing extract or the approved material submittal attached to it), and anything wider is request EV-8.
+- **Contract scope.** A hint on a CON source (none exists on a WIR) follows the CON rules of ADR-0008 D1. Quality attaches no CON record to a hint.
+
 ### 7.7 Frontend and accessibility (R1, mobile-friendly web)
 
 Phone-first responsive screens in `apps/web/src/features/quality/`: inspector queue (list and floor-plan view), WIR form with checklist, slot booking sheet, NCR register and detail with timeline, snag floor-plan view, snag form, trade worklist, verification list. Targets of at least 44 px for gloves, a high-contrast theme for sunlight, camera capture, full RTL layout, every string in the i18n catalogue in English and Arabic (a missing Arabic key fails the locale parity test, spec 01 R-32). Loading, empty and error states with a retry on every view. A route-level code-split chunk per feature, inside the 200 KB route budget. Keyboard operable, with an automated axe check in end-to-end tests. Offline capture is not in R1.
@@ -769,10 +805,11 @@ Dependencies on other slices (from the handover recommendation): tenancy core, a
 | Slice | Content | Migration | Tests (all new behaviour first) |
 | --- | --- | --- | --- |
 | S1 Foundation | Module skeleton, the registry entries for every table (class WSH, and CON for `ncr_costs`), the shared `visibleInspections` predicate, problem codes in `packages/contracts`, calls to `NumberingService.allocateNumber` behind a port with a fake | `quality_foundation` (empty tables are added by the slices that need them) | Unit: the visibility predicate against the party matrix. Integration: two-tenant isolation. The generated route-by-route policy test. Blocked until `NumberingService` exists (T-8) |
-| S2 WIR core | `inspection_requests`, `inspection_attempts`, `inspection_checklist_items`, `inspection_slots`, draft, edit, submit checks, booking flow, cancel, queue and detail reads | `quality_inspections_core` | Unit: submit checks R-5, R-7, R-9, R-51, R-52, notice hours (pure functions). Integration: booking race (two accepts), partial unique index, list query counts and `EXPLAIN` evidence. Isolation: subcontractor of another package gets `404` |
-| S3 WIR result | Engine registration `04.wir_inspection`, state handler, `hold_point_releases`, `wir_comment_actions`, return, reject, E-27, E-28, work items, SoD | `quality_inspections_results` | Property tests: SoD for every actor pair, with delegation. Mutation check: removing the `actor_not` constraint, the domain guard or the `CHECK` each fails a test. Hold-point release by the wrong party class. R-51 block and unblock. Outbox written in the same transaction (kill after commit, replay) |
+| S2 WIR core | `inspection_requests`, `inspection_attempts`, `inspection_checklist_items`, `inspection_slots`, draft, edit, submit checks, booking flow, cancel, queue and detail reads | `quality_inspections_core` | Unit: submit checks R-5, R-7, R-9, R-51, R-52, notice hours (pure functions). Submit succeeds with the hint port down and with a hint present. Integration: booking race (two accepts), partial unique index, list query counts and `EXPLAIN` evidence. Isolation: subcontractor of another package gets `404` |
+| S3 WIR result | Engine registration `04.wir_inspection`, state handler, `hold_point_releases`, `wir_comment_actions`, return, reject, E-27, E-28, work items, SoD | `quality_inspections_results` | Property tests: SoD for every actor pair, with delegation. A hint on the request never changes the decision, and the decision schema has no hint field. Mutation check: removing the `actor_not` constraint, the domain guard or the `CHECK` each fails a test. Hold-point release by the wrong party class. R-51 block and unblock. Outbox written in the same transaction (kill after commit, replay) |
 | S4 MIR and external records | `mir_details`, MAS check, MIR registration, `external_inspection_records`, record-only certificates, `authority_inspections` and `authority_inspection_actions` (host records, report upload, comment actions, re-inspection chain), authority certificates by the contractor side only | `quality_material_external` | Unit: MAS mismatch. Policy: a consultant or developer user cannot create an authority record, every project member can read one, a user of another project gets `404`, a result without a report is refused, a re-inspection chain resolves to its root. Integration: attachment roles. E-29 not emitted |
-| S5 NCR and CAPA | `ncrs` (WSH, time effect, `has_cost`), `ncr_responses`, `ncr_capas`, `ncr_costs` (CON, `contract_id`, `contract_isolation` policy), `inspection_blocker_links`, registrations `04.ncr_capa` and `04.ncr_close`, E-30, E-31, escalation, delay notice, `is_unapproved_deviation` and `ncr_deviation_links` through the `DeviationRegister` port (fake until it exists) | `quality_ncr` | **Cost isolation by actor:** the consultant reads zero `ncr_costs` rows and gets `404` on the cost route, even with a forged permission (database-level test); a developer who is `employer` on the main contract and is responsible-party NCR against the main contractor **sees** the cost; a developer on a subcontract it is not party to does not; the subcontractor sees its own contract's cost. Fitness: no `*_minor` or `currency` column on `ncrs`, `has_cost` and `backcharge_decision_recorded` cannot drift from `ncr_costs`, no `SECURITY DEFINER` function, `contract_id` on `ncr_costs`, policy in both `USING` and `WITH CHECK`. SoD close: raiser and CAPA proposer. R-16, R-17 with a consultant closer. Re-inspection loop. `STALE_VERSION` through `If-Match` |
+| S5 NCR and CAPA | `ncrs` (WSH, time effect, `cost_state`, always `not_assessed` until S5b), `ncr_responses`, `ncr_capas`, `inspection_blocker_links`, registrations `04.ncr_capa` and `04.ncr_close`, E-30, E-31, escalation, delay notice, `is_unapproved_deviation` and `ncr_deviation_links` through the `DeviationRegister` port (fake until it exists) | `quality_ncr` | Drift test for `cost_state`. Every NCR is `not_assessed`. **R-17 and AC-10 are not met in S5**, they are met from S5b. |
+| S5b NCR cost capture (after the contracts slice) | `ncr_costs` (CON, `contract_id`, `contract_isolation` policy), the cost routes, `cost_state` resolution at issue (`pending_decision` or `none`, from the responsible organisation's contract), lazy creation of the cost row by the contract-party user, `decided`, the backfill job | `quality_ncr_costs` | **AC-10 and R-17:** a consultant-raised NCR against a subcontractor becomes `pending_decision` at issue, and close is refused with `NCR_BACKCHARGE_DECISION_REQUIRED` until the employer-side recorder records the decision (the main contractor's QA/QC manager for a subcontract, the developer's representative or PMC for the main contract), and a test proves the back-charged party's own user is refused with `403 FORBIDDEN`; the consultant's transaction never inserts a CON row; the backfill leaves a pre-S5b closed NCR `not_assessed`. **Cost isolation by actor:** the consultant reads zero `ncr_costs` rows and gets `404` on the cost route, even with a forged permission (database-level test); a developer who is `employer` on the main contract and is responsible-party NCR against the main contractor **sees** the cost; a developer on a subcontract it is not party to does not; the subcontractor sees its own contract's cost. Fitness: no `*_minor` or `currency` column on `ncrs`, `cost_state` cannot drift from `ncr_costs`, no `SECURITY DEFINER` function, `contract_id` on `ncr_costs`, policy in both `USING` and `WITH CHECK`. SoD close: raiser and CAPA proposer. R-16, R-17 with a consultant closer. Re-inspection loop. `STALE_VERSION` through `If-Match` |
 | S6 Snag core | `snag_lists`, `snags`, `snag_status_history`, pin integration through `DrawingPins`, assignment, registration `04.snag`, subcontractor trade scoping | `quality_snags` | AC-27 (pin survives a new revision, tested against the spec 02 fake and then the real interface), AC-28, AC-30. Query-count test on the floor-plan list (no N+1) |
 | S7 Snag evidence and reports | R-44 rule, annotation overlay (in `documents` if absent), verify and accept, waive, burn-down read model, report inputs, search indexing (no CON content in the WSH index), P-06 provider, register jobs with `commercialScope: none` | `quality_snag_evidence` (and documents annotation table) | AC-29, annotation survives a re-render without touching the original (hash unchanged), burn-down correctness from history, search never returns a hidden record or a cost, an NCR register export contains no CON row |
 | W1 to W3 Web | Inspector queue and WIR screens; NCR screens; snag screens (floor plan, form, worklists) | none | Component tests, axe, keyboard pass, RTL and locale parity, one end-to-end journey per slice (request, inspect, raise NCR, snag round trip) |
@@ -786,7 +823,7 @@ Test discipline for every slice: injected clock and ids, deterministic data, no 
 | # | Question |
 | --- | --- |
 | B-1 | Visibility of inspections: this design lets involved parties and their managers see bookings, and lets the client side (project director, developer representative) see status, result and the confirmed time but not proposals (section 2.2). Is that right, or should the client side not see inspections at all? |
-| B-3 | NCR cost is contract-scoped (PR #62). The NCR shows `has_cost`. Should the consultant also see that a cost estimate exists, or only that a time effect exists? The design shows `has_cost` to everyone who sees the NCR |
+| B-3 | NCR cost is contract-scoped (PR #62). The NCR shows `cost_state`. Should the consultant also see that a cost estimate exists, or only that a time effect exists? The design shows `cost_state` to everyone who sees the NCR |
 
 ### 9.2 Questions for the leader (technical)
 
@@ -798,9 +835,9 @@ Test discipline for every slice: injected clock and ids, deterministic data, no 
 | T-5 | ADR-0014 D2 says `409 SEGREGATION_OF_DUTIES` and D6 says `403 POLICY_DENIED`. Under R3 and spec 01 R-54 the right answer is `403 FORBIDDEN`, and there is no `POLICY_DENIED`. ADR-0014 needs aligning before the engine is built |
 | T-6 | The brief says an NCR close needs a different user from "its raiser" and spec 01 R-54 says "the person who raised the CAPA". This design enforces both. Confirm, and say whether a user who only acknowledged the NCR is also excluded |
 | T-7 | Forms builder (U-07 basic): this design needs it only for template definitions. Confirm it can version templates and supply `text_en` and `text_ar` (spec 04 §13.2 item 1) |
-| T-8 | `NumberingService.allocateNumber` is still a request in PR #79 (D-5). S1 is blocked until it exists. Confirm that, rather than a local sequence table |
+| T-8 | `NumberingService.allocateNumber` is still a request in PR #79 (D-5). S1 is blocked until it exists. Confirm that, rather than a local sequence table. The same applies to `Contracts.forParticipant`, which must be header-only (T-10) |
 | T-9 | A read interface from spec 02: `DrawingPins.listForRecords(recordRefs[])` returning current position, revision and `needs_review`, batched. Without it the floor-plan view cannot avoid N+1 calls |
-| T-10 | The close check reads the WSH flag `backcharge_decision_recorded`, not the CON row, because a consultant closer is not a contract party and could never read the row (section 2.6). This differs from the review wording. Confirm. Also: R1 needs the contract header and `contract_party` (Amendment 4) before S5, although spec 05 contracts are R2. Which slice provides them in R1? |
+| T-10 | `Contracts.forParticipant` resolves from the WSH contract header only and never reads `contract_party`, so the contract header must carry its two contracting participant ids (no amounts). Please confirm that header shape. The close check reads the tri-state WSH column `cost_state`, not the CON row, because a consultant closer is not a contract party and could never read the row (section 2.6). This differs from the review wording. Confirm. Also: R1 needs the contract header and `contract_party` (Amendment 4) before S5b, although spec 05 contracts are R2. Which slice provides them in R1? S5 no longer depends on it (cost capture is deferred and `cost_state` stays `none`). |
 | T-11 | Who owns `DeviationRegister.raise` and its payload? L-045 gives it to a new variations and deviations design session. Quality needs only the call, the returned id and a thin read, and sends no money. Confirm that and the port name |
 
 ### 9.3 Catalogue requests (resource, action; nothing here is used as a permission until added)
@@ -810,10 +847,11 @@ The catalogue check treats a backticked `resource:action` as a used name, so eac
 | # | Resource and action | Why | Interim use |
 | --- | --- | --- | --- |
 | A | resource `wir_comment_action`, action `close` | Closing and accepting comment actions (spec 04 §13.2 item 8 already requests it) | `wir:edit` to mark done, `wir:approve` to accept |
-| C | resource `external_inspection`, actions `view`, `create`, `edit` | Authority inspections and certificates are recorded by the hosting contractor-side party, never by consultant or developer (L-040, L-045), and every project member views them. Reusing `wir:create` would let the wrong ceilings hold it | `wir:view`, `wir:create`, `wir:edit` with an ABAC check on the main-contractor party |
+| C | resource `external_inspection`, actions `view`, `create`, `edit` | Authority inspections are recorded by the hosting contractor-side party whose scope is inspected, authority certificates only by the main contractor, never by consultant or developer (L-040, L-045), and every project member views inspections. Reusing `wir:create` would let the wrong ceilings hold it | `wir:view`, `wir:create`, `wir:edit` with an ABAC check on the main-contractor party |
 | D | resource `attachment`, action `annotate` | Annotation overlay is not an attachment add (section 2.8) | `attachment:add` |
 | E | Ceiling change: add `snag:verify` to the contractor party ceiling and the QA/QC templates | Spec 04 §5.7 has the contractor QA/QC verify, but spec 01 §3.4.1 gives the contractor `snag:fix` and `snag:close`, not `snag:verify` | None. Verification by the contractor cannot be built until this lands |
 | F | Ceiling change: contractor QA/QC manager and engineer get `ncr:accept_capa` and `ncr:close` when the contractor is the issuer | Spec 04 §5.3 says the issuer accepts and closes, and the contractor issuer holds neither today | Consultant accepts and closes all NCRs |
+| H | Ceiling change: the developer class (developer representative, and the PMC as a developer-class type) needs `ncr:edit` limited to recording the back-charge decision | Under the ruling the employer-side party records the decision when the main contractor is the responsible party. The developer ceiling holds `ncr:view` and `ncr:view_cost` but not `ncr:edit` today | None. Recording a decision against the main contractor waits for this |
 | G | Ceiling change: remove `ncr:view_cost` from the **consultant class and the Resident engineer role only** | PR #62 (Amendment 4b). The developer and contractor classes keep `ncr:view_cost`, scoped by the contract | The CON policy already hides the row from the consultant in the database |
 
 The earlier blocker permission request is dropped: they are spec 01's (CR-5 in PR #79). New identifiers: template keys `04.ncr_close` and `04.authority_action` (overdue escalation of authority comment actions) (integration map §2, request to the leader). Numbering code `XIR` for external records (a proposal, to be checked for uniqueness across specs).
@@ -828,7 +866,9 @@ The earlier blocker permission request is dropped: they are spec 01's (CR-5 in P
 | EV-4 | Integration map E-29 stays R3. If spec 06 wants MIR results earlier, say so |
 | EV-5 | Add the boolean `causes_delay` to the E-30 payload so the ADR-0015 planner can notify the consultant and the client (L-039). Thin, no amount |
 | EV-7 | The owner's dashboard (#76) consumes inspection results. Preferred route is the read interface in EV-2. If it needs a push, request one event for a recorded result (internal or authority) with ids and result only, no new event is invented here |
-| EV-6 | Replace `backcharge_ref?` and `no_backcharge` in the E-31 payload by `has_cost` (R7). Consumers fetch the decision through a contract-scoped read interface |
+| EV-8 | ADR-0008 Amendment 1 covers four document kinds. Extend `reviewHints` to the attachments of a WIR and a MIR (checklist photos, delivery notes) only if the owner wants it (L-048). Until then hints on a request cover only the kinds already listed |
+| EV-9 | To the material-samples design (PR #94): a port `ApprovedSamples.get(sampleId)` readable by quality for the link in section 2.6 (reference and version, no CON data), and a note that an NCR with `source_kind = 'sample_mismatch'` links to an approved sample through a link table of the sample record's class. The consultant chooses between an NCR and a deviation |
+| EV-6 | Replace `backcharge_ref?` and `no_backcharge` in the E-31 payload by `cost_state` (`none`, `decided` or `not_assessed`, R7). Consumers fetch the decision through a contract-scoped read interface |
 
 ### 9.5 R4 optional extension, pending owner question l
 
@@ -836,9 +876,9 @@ Only if the owner confirms defects-liability work (defects logged by the develop
 
 ### 9.6 Unverified facts and deviations from the brief
 
-- L-045 is quoted from the leader's message. Its "party that hosted the inspection" is read as any contractor-side participant, which widens L-040's "main contractor" for authority inspections only. Confirm.
+- L-045 to L-050 are in `docs/LEDGER.md` (#86). For authority inspections only, the host is any contractor-side participant whose scope is being inspected (for example the MEP contractor for a civil defence MEP inspection), as the leader confirmed. For permits, NOCs and certificates the L-040 rule still holds: the main contractor uploads them.
 - ADR-0005 Amendments 2 and 4 are read from PR #62, which is not merged. If its text changes, section 2.2 follows.
-- L-040 to L-044 are quoted from the leader's messages and are not on `main`, so none is checked against its ledger text.
+- L-040 to L-044 are now in `docs/LEDGER.md` and the citations in this design follow them. Section and line quotes were not re-checked entry by entry.
 - ADR-0014 (PR #43), ADR-0015 (PR #59), ADR-0017 (PR #60), `docs/api/conventions.md` (PR #71) and the `Blockers` port (PR #79) are unmerged. Sections 4, 5 and 7 assume them as drafted, apart from T-4 and T-5.
 - The contract header and `contract_party` tables, the `Contracts.forParticipant` port and `NumberingService` are assumed, not read (T-8, T-10).
 - Spec 01 §3.4.1 is read from `main` at the time of writing. If a spec-edit PR changed the ceilings, requests E to G need re-checking.
