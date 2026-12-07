@@ -232,10 +232,14 @@ function assertTreeDepth(root: Node, maxDepth: number): void {
   const stack: { node: Node; depth: number }[] = [{ node: root, depth: 1 }];
   for (let top = stack.pop(); top !== undefined; top = stack.pop()) {
     if (top.depth > maxDepth) {
-      throw new ExprError(EXPR_ERROR_CODES.tooDeep, 'Expression is nested too deeply', {
-        position: top.node.pos,
-        params: { limit: maxDepth },
-      });
+      throw new ExprError(
+        EXPR_ERROR_CODES.tooDeep,
+        `Expression is nested too deeply: a chain of more than ${String(maxDepth)} operands counts as nesting. Split it, or write x == a or x == b as x in [a, b]`,
+        {
+          position: top.node.pos,
+          params: { limit: maxDepth, hint: 'flat_chain_use_in_list' },
+        },
+      );
     }
     for (const child of childrenOf(top.node)) stack.push({ node: child, depth: top.depth + 1 });
   }
