@@ -6,12 +6,15 @@ code jobs (lint, typecheck, test, build, CodeQL) are skipped for those. The
 decision must FAIL CLOSED: anything uncertain runs everything.
 
 Outputs (written to $GITHUB_OUTPUT as `name=true|false`, and printed):
-  code    true unless every changed file is a document (under docs/ or *.md)
+  code    true unless every changed file is a document: any *.md, or an inert asset
+          (.txt, .svg, .png, .pdf and similar) under docs/. YAML and JSON under docs/
+          count as code, because prettier checks them
   docker  true if anything under infra/docker/ or .github/workflows/ changed
   deps    true if a package.json, pnpm-lock.yaml or pnpm-workspace.yaml changed
+  helm    true if the Helm chart, its checks, the Makefile or a workflow changed
 
 Fail-closed rules:
-  * Not a pull_request event (push to main, schedule): all three are true.
+  * Not a pull_request event (push to main, schedule): all flags are true.
   * An empty diff counts as code (a zero-file diff means something is wrong).
   * `git diff` is run with --no-renames, so a file moved out of a code path is
     seen as a deletion there, never hidden as a rename into docs/.
@@ -35,29 +38,47 @@ from collections.abc import Callable
 
 DOCKER_PREFIXES = ("infra/docker/", ".github/workflows/")
 DEPS_FILES = ("package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml")
-ALL_TRUE = {"code": True, "docker": True, "deps": True}
+# helm-check renders the chart with the tools pinned in ci.yml and runs scripts/tests/check_helm*.py
+# through the Makefile, so each of these can change its result.
+HELM_PREFIXES = ("infra/helm/", ".github/workflows/", "scripts/tests/check_helm")
+HELM_FILES = ("Makefile",)
+ALL_TRUE = {"code": True, "docker": True, "deps": True, "helm": True}
 
 
 class ChangesError(Exception):
     """The set of changed files could not be determined."""
 
 
+# Under docs/, only these file types are inert: no formatter, linter or test reads them.
+# Anything else there (for example the YAML and JSON of docs/design/demo-seed/, which
+# prettier's `format:check` reads) counts as code, so an unknown file type runs everything.
+DOC_ASSET_SUFFIXES = (".txt", ".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf", ".csv")
+
+
 def is_document(path: str) -> bool:
-    return path.startswith("docs/") or path.endswith(".md")
+    """True only for markdown anywhere, or an inert asset under docs/. Unknown types are code."""
+    if path.endswith(".md"):
+        return True
+    return path.startswith("docs/") and path.lower().endswith(DOC_ASSET_SUFFIXES)
 
 
 def is_deps_file(path: str) -> bool:
     return path.rsplit("/", 1)[-1] in DEPS_FILES
 
 
+def is_helm_input(path: str) -> bool:
+    return path.startswith(HELM_PREFIXES) or path in HELM_FILES
+
+
 def classify(paths: list[str]) -> dict[str, bool]:
-    """Map changed file paths to the three job-group flags."""
+    """Map changed file paths to the job-group flags."""
     if not paths:
         return dict(ALL_TRUE)
     return {
         "code": not all(is_document(p) for p in paths),
         "docker": any(p.startswith(DOCKER_PREFIXES) for p in paths),
         "deps": any(is_deps_file(p) for p in paths),
+        "helm": any(is_helm_input(p) for p in paths),
     }
 
 

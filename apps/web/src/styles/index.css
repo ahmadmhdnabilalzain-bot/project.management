@@ -3,19 +3,52 @@
 @import '@fontsource-variable/noto-sans-arabic/wght.css';
 
 /*
- * Design tokens. Contrast-checked pairs (WCAG 2.2 AA, 4.5:1 for text):
- *   white on brand-800 / brand-700, ink and ink-muted on white / surface-muted,
- *   brand-800 on brand-50, ink on danger-50.
+ * Design tokens (Tailwind v4 reads them from this @theme block; there is no tailwind.config).
+ *
+ * Contrast (WCAG 2.2 AA, light mode). Text pairs are 4.5:1 or better, UI component
+ * boundaries 3:1 or better:
+ *   white on brand-700 / brand-800 / danger-700 / success-700 / warning-700,
+ *   ink and ink-muted on surface, surface-muted and brand-50,
+ *   brand-800 on brand-50, danger-700 on danger-50, success-700 on success-50,
+ *   warning-700 on warning-50, line-strong (input borders) on surface.
+ * `line` is decorative only (card and table dividers); never use it to mark a control.
+ * Dark mode is not supported yet; `index.html` declares `color-scheme: light`.
+ *
+ * Spacing: one 4px step (`--spacing`), so `p-4` is 16px. Type: the scale below pairs each
+ * size with its line height. Radius and shadow have named roles.
  *
  * Direction rule (enforced by `scripts/check-physical-direction.mjs`): use logical
  * utilities only (ms/me/ps/pe/start/end/text-start/text-end/rounded-s|e), so the same
  * markup mirrors correctly under <html dir="rtl">.
  *
- * Fonts are self-hosted (OFL-licensed, bundled by Vite): no runtime font CDN. Latin
- * glyphs come from Inter, Arabic from Noto Sans Arabic, chosen per script by the browser.
+ * Fonts are self-hosted (OFL-licensed, bundled by Vite): no runtime font CDN (residency,
+ * CSP). Latin glyphs come from Inter, Arabic from Noto Sans Arabic, chosen per script by
+ * the browser; system fonts that cover Arabic are the last fallback.
  */
 @theme {
-  --font-sans: 'Inter Variable', 'Noto Sans Arabic Variable', system-ui, sans-serif;
+  --font-sans:
+    'Inter Variable', 'Noto Sans Arabic Variable', system-ui, 'Segoe UI', Tahoma, sans-serif;
+
+  --spacing: 0.25rem;
+
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.375rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: 2.25rem;
+
+  --radius-control: 0.375rem;
+  --radius-card: 0.5rem;
+  --shadow-popover: 0 8px 24px rgb(17 24 39 / 0.16);
 
   --color-brand-50: #eaf3fa;
   --color-brand-700: #0f4c75;
@@ -23,10 +56,17 @@
   --color-ink: #111827;
   --color-ink-muted: #4b5563;
   --color-line: #d1d5db;
+  --color-line-strong: #6b7280;
   --color-surface: #ffffff;
   --color-surface-muted: #f3f4f6;
   --color-danger-50: #fef2f2;
   --color-danger-700: #b91c1c;
+  --color-danger-800: #991b1b;
+  --color-success-50: #ecfdf3;
+  --color-success-700: #166534;
+  --color-warning-50: #fffbeb;
+  --color-warning-700: #92400e;
+  --color-focus: #1d4ed8;
 }
 
 @layer base {
@@ -41,13 +81,29 @@
   }
 
   /* Visible focus for every interactive element (WCAG 2.4.7 / 2.4.11). */
-  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-    outline: 3px solid #1d4ed8;
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 3px solid var(--color-focus);
     outline-offset: 2px;
   }
 
-  /* Dark top bar: use a light ring there so the focus indicator stays visible. */
-  header :where(a, button):focus-visible {
+  /*
+   * On the dark top bar use a light ring so the focus indicator stays visible. Popover
+   * panels opened from the bar are light again: mark them `on-light` (declared after, so it wins).
+   */
+  .on-dark :where(a, button):focus-visible {
     outline-color: #ffffff;
+  }
+  .on-light :where(a, button):focus-visible {
+    outline-color: var(--color-focus);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }

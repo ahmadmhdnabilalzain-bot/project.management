@@ -89,6 +89,7 @@ export async function startTenantIsolationHarness(): Promise<TenantIsolationHarn
         throw error;
       },
     ),
+    10_000,
   );
 
   return {

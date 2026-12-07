@@ -24,3 +24,4 @@ context, together with the reasoning and trade-offs behind it (see ADR-0001).
 | [0011](0011-browser-session-model-bff.md) | Browser session model: backend-for-frontend with server-side sessions | Proposed |
 | [0012](0012-deployment-targets-and-portability.md) | Deploy to any UAE-capable provider through a portability contract | Proposed |
 | [0013](0013-event-transport-transactional-outbox.md) | Event transport: transactional outbox relayed to BullMQ consumers | Proposed |
+| [0014](0014-approval-and-workflow-engine.md) | Build the approval and workflow engine in-house on PostgreSQL | Proposed |
