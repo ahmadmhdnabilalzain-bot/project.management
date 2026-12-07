@@ -248,7 +248,7 @@ Unique `(tenant_id, project_id, subject_kind, user_id, worker_id)` with nulls no
 
 #### `org_status_count` (WSH)
 
-`id`, `tenant_id`, `project_id`, `employer_org_id uuid NULL`, `is_pool boolean`, `cleared_count`, `conditional_count`, `blocked_count`, `total_count` (all `int`), `computed_at`. It names nobody. **Rule (leader ruling, replacing cell suppression).** The headcount per employer is already public through the organisation chart, so suppressing small cells cannot hold. For a viewer without a grant on named status, a per-employer row exists **only for an employer with at least 5 people on the project** (the threshold is a planning default, tenant-configurable upward only). All smaller employers fold into **one pooled row** (`employer_org_id` NULL, `is_pool` true, labelled "other employers"), which exists **only if it holds at least 5 people**. Otherwise it is not written and nothing is shown. Cells inside a written row are exact. A `CHECK` requires `total_count >= 5` on every row. The rows are maintained by a third registered definer function, `compliance.refresh_status_counts(p_project_id uuid)`, run by a job that sets the **host organisation** as `app.party_org_id` (the host holds a grant on every named row, so it reads them all legitimately), and writes this table only. **Accepted residual:** homogeneity. A row that says 5 of 5 blocked tells the reader every person in it is blocked. This is recorded as counsel question C-6. Consultants, the PMC, the PQS, the developer (when not the host) and unrelated subcontractors read this table only.
+`id`, `tenant_id`, `project_id`, `employer_org_id uuid NULL`, `is_pool boolean`, `cleared_count`, `conditional_count`, `blocked_count`, `total_count` (all `int`), `computed_at`. It names nobody. **Rule (leader ruling, replacing cell suppression).** The headcount per employer is already public through the organisation chart, so suppressing small cells cannot hold. For a viewer without a grant on named status, a per-employer row exists **only for an employer with at least 5 people on the project** (the threshold is a planning default, tenant-configurable upward only). All smaller employers fold into **one pooled row** (`employer_org_id` NULL, `is_pool` true, labelled "other employers"), which exists **only if it holds at least 5 people**. Otherwise it is not written and nothing is shown. Cells inside a written row are exact. A `CHECK` requires `total_count >= 5` on every row. The rows are maintained by a third registered definer function, `compliance.refresh_status_counts(p_project_id uuid)`, run by a job that sets the **host organisation** as `app.party_org_id` (the host holds a grant on every named row, so it reads them all legitimately), and writes this table only. **Why the host context is deliberate:** `refresh_status_counts` asserts that `app.party_org_id` is the project's host organisation, because the host holds a grant on every named row (section 2.5) and the function counts only rows the caller could legitimately read. When the host is a consultant and the developer is not the host, the consultant is the grantee and the writer, the developer holds no grant and reads the pooled counts only. **Accepted residual:** homogeneity. A row that says 5 of 5 blocked tells the reader every person in it is blocked. This is recorded as counsel question C-6. Consultants, the PMC, the PQS, the developer (when not the host) and unrelated subcontractors read this table only.
 
 #### Grants of a named status
 
@@ -444,7 +444,7 @@ A `purged` state is added to the `state` set of `person_document` and `company_d
 
 ### 4.1 Who writes the projection
 
-`person_site_status`, `person_competency_flag` and `org_compliance_flag` are written **only** by two registered `SECURITY DEFINER` functions. `pm_app` has `SELECT` on the three tables and **no `INSERT`, `UPDATE` or `DELETE` grant** on them (checked from `information_schema.table_privileges`). The functions are owned by `pm_migrator`, which is subject to `FORCE` row security, so they read PRV rows only as the employing organisation.
+The five projection tables (`person_site_status`, `person_competency_flag`, `person_induction_state`, `org_status_count` and `org_compliance_flag`) are written **only** by three registered `SECURITY DEFINER` functions: `refresh_person_site_status` (writes the first three and its `record_party_grant` rows), `refresh_org_compliance_flags` (writes `org_compliance_flag`) and `refresh_status_counts` (writes `org_status_count`). `pm_app` has `SELECT` on the five tables and **no `INSERT`, `UPDATE` or `DELETE` grant** on them (checked from `information_schema.table_privileges`). **The owner is a dedicated `NOLOGIN` role, `compliance_definer` (ruling R10), not `pm_migrator`.** Under `FORCE` row security `pm_migrator` would see no PRV rows, or would need a policy that reads across organisations. `compliance_definer` has no `LOGIN`, no `BYPASSRLS`, owns only the three functions, and holds only the grants and policies listed below. `pm_app` holds `EXECUTE` on the functions and nothing else on this role. This is the pattern of ADR-0016 condition h (PR #63): a dedicated definer role with its own tenant-only policy per table it touches. The functions read PRV rows by their own policy for this role, and **enforce the organisation themselves** from `app.party_org_id`.
 
 ```sql
 CREATE FUNCTION compliance.refresh_person_site_status(p_person_id uuid, p_project_id uuid)
@@ -473,13 +473,29 @@ GRANT EXECUTE ON FUNCTION compliance.refresh_person_site_status(uuid, uuid) TO p
 
 `compliance.refresh_org_compliance_flags(p_org_id uuid, p_project_id uuid)` has the same shape for company documents, and `compliance.refresh_status_counts(p_project_id uuid)` (section 2.5) maintains the counts. Neither function takes a tenant argument, and neither reads a value from a request. The function body is written out in the implementation PR and reviewed line by line, as for the other registered functions.
 
+#### The role, its tables and its policies
+
+| Table | Class | Read by | Written by | Policy `TO compliance_definer` |
+| --- | --- | --- | --- | --- |
+| `person_record`, `person_document`, `company_document`, `expiry_item` | PRV | The three functions | None | `FOR SELECT`, tenant predicate only. **No owner-organisation predicate**: the function asserts `app.party_org_id` |
+| `document_type`, `document_requirement`, `staff_role` | TEN | `refresh_person_site_status`, `refresh_org_compliance_flags` | None | `FOR SELECT`, tenant predicate |
+| `organisation`, `participant` | TEN, WSH | All three (licence expiry, party type, `contracted_by`, the host participant) | None | `FOR SELECT`, tenant predicate, and the project predicate on `participant` |
+| `project_person` | WSH | `refresh_person_site_status`, `refresh_status_counts` | None | `FOR SELECT`, tenant and project predicates |
+| `person_induction_state` | GRT | `refresh_person_site_status` | `refresh_person_site_status` | `FOR ALL`, tenant and project predicates |
+| `person_site_status`, `person_competency_flag` | GRT | `refresh_person_site_status`, `refresh_status_counts` | `refresh_person_site_status` | `FOR ALL`, tenant and project predicates |
+| `org_compliance_flag` | WSH | `refresh_org_compliance_flags` | `refresh_org_compliance_flags` | `FOR ALL`, tenant and project predicates |
+| `org_status_count` | WSH | `refresh_status_counts` | `refresh_status_counts` | `FOR ALL`, tenant and project predicates |
+| `record_party_grant` | WSH | `refresh_person_site_status` | `refresh_person_site_status` | `FOR ALL`, tenant and project predicates, restricted by the function to the three record types |
+
+The tenant and project values are read from the transaction settings (`app.tenant_id`, `app.project_id`), as in every other policy. The existing restrictive policies of the tables are declared `TO pm_app` so they do not apply to this role, and the new policies are permissive and apply to nothing else. `compliance_definer` holds `SELECT` on the read tables and `SELECT, INSERT, UPDATE, DELETE` on the written tables, and no other grant. The role never reads a table outside this list. The policies and grants go in the fitness registry (section 4.4).
+
 ### 4.2 Who calls it, and when
 
 The caller is a **status-refresh consumer** (ADR-0013 consumer) and the expiry sweep, never an HTTP handler. The consumer sets the three variables from the **event or row it is processing**, never from a request, then calls the function:
 
 1. A document write (create, verify, return, renew, archive, expiry transition) commits and emits E-50 `person_document.status_changed.v1` through the outbox in the same transaction.
 2. The consumer reads the person's `project_person` rows (it must set the project variable per project, so it loops: one transaction per project) and calls `refresh_person_site_status(person, project)` in each.
-3. The E-35 consumer writes `person_induction_state` and then calls the function for that person and project.
+3. The E-35 consumer calls `refresh_person_site_status(person, project, induction_ok, induction_valid_until)`, whose optional third and fourth arguments carry the induction state. The function writes `person_induction_state` and recomputes in one call. `pm_app` cannot write the table directly.
 4. A new `project_person` row calls it once for the new project.
 5. The sweep (section 5) drives time-based changes through the same consumer.
 
@@ -510,7 +526,7 @@ An immigration or insurance document nearing expiry does **not** make the status
 | --- | --- |
 | Function | `compliance.refresh_person_site_status(uuid, uuid)`, `compliance.refresh_org_compliance_flags(uuid, uuid)` and `compliance.refresh_status_counts(uuid)` |
 | Reason | The only writers of the status projections (GRT, WSH) and of their `record_party_grant` rows. They read PRV documents as the employing organisation and write project-scoped rows, which no single session context allows |
-| Conditions | `SECURITY DEFINER`, owner `pm_migrator`, `search_path = pg_catalog, pg_temp`, `EXECUTE` revoked from `PUBLIC` and granted to `pm_app`, no tenant argument, raises when `app.party_org_id` or `app.project_id` does not match, returns `void`, audits and emits in the same transaction |
+| Conditions | `SECURITY DEFINER`, owner the dedicated `NOLOGIN` role `compliance_definer` (no `BYPASSRLS`, no `LOGIN`), `search_path = pg_catalog, pg_temp`, `EXECUTE` revoked from `PUBLIC` and granted to `pm_app`, no tenant argument, raises when `app.party_org_id` or `app.project_id` does not match, returns `void`, audits and emits in the same transaction |
 | Table checks | Registry classes: `person_site_status`, `person_competency_flag` and `person_induction_state` GRT, `org_status_count` and `org_compliance_flag` WSH. `pm_app` holds `SELECT` only on all five and no write grant on `record_party_grant` rows of these record types. The grant policy references `app.party_org_id`. The column allow-list of section 2.5 holds. No policy contains `OR`. The function maps `record_type` through a fixed allow-list of these three types |
 | Scope | These three functions are the only `SECURITY DEFINER` functions of this design. The PRO case grant (A10) is enforced in the policy service and a query helper, with no definer function |
 
@@ -531,6 +547,7 @@ An immigration or insurance document nearing expiry does **not** make the status
 | M11 | Skip the audit write | The test "a status change leaves one audit event with ids only" fails |
 | M12 | Write a grant for an organisation other than the employer, the host and the contracting chain | The test "an unrelated subcontractor, a non-host consultant and the PMC read zero named rows, by id and by list" fails |
 | M13 | Drop the revocation of grants when a participant is removed or re-contracted | The test "a removed main contractor reads no named row" fails |
+| M18 | Grant `compliance_definer` `BYPASSRLS`, drop the tenant predicate from any of its policies, add an owner-organisation `OR`-free widening, or let it read a table outside the section 4.1 list | The fitness test (registry of the role's policies and grants, ADR-0016 condition h pattern) fails |
 | M17 | Make `person_induction_state` WSH, or write its grants for an organisation outside the chain | The test "an unrelated subcontractor reads zero `person_induction_state` rows, by id and by list" fails |
 | M14 | Make `org_status_count` carry a name or an id of a person | The column allow-list test fails |
 | M15 | Write a row for an employer with fewer than 5 people, or relax the `CHECK` | The test "a raw `SELECT` on `org_status_count` as a non-grantee never shows a row with `total_count` below 5" fails |
@@ -869,7 +886,7 @@ New events follow ADR-0013 D6: thin, S0 and S1 fields only, every field annotate
 | EV-S5 | `compliance.pro_case.status_changed.v1` | compliance | `caseId`, `ownerOrgId`, `status`, `requestedAction`, `assignedProUserId?` | The planner, the E-03 work-item publisher |
 | EV-S6 | `compliance.org_chart.changed.v1` | org-chart | `projectId`, `participantId` | The dashboards cache, the gap notifier |
 
-EV-S5 is PRV-scoped: its consumers are the planner and the E-03 publisher for the **owning organisation only**. No task title, work item or email renders `requestedAction` for a non-employer consumer, and the hostile-fixture test asserts it.
+EV-S5 is PRV-scoped: its consumers are the planner and the E-03 publisher for the **owning organisation only**. EV-S5 carries `requestedAction` and `status`. **The email and notification rules of section 5.4 keep both out of any non-employer consumer's task title, work item, notification and email** (a non-employer consumer does not exist for this event, and the hostile-fixture test asserts that neither field renders outside the owning organisation).
 
 **Consumed:** E-35 `induction.status_changed` (spec 04) into `person_induction_state`; E-05 `organisation.licence_status_changed` (spec 01) for organisation-backed company documents; `membership` activation and deactivation (spec 01) to create and offboard person records for users; E-59 and spec 05 bond and insurance changes as those sources register; E-03 is **published** for My Work tasks (verification waiting, case assigned, case target near).
 
@@ -921,7 +938,7 @@ Each criterion is testable. AC-SD numbers are local to this design.
 - AC-SD-11b: A raw read of `org_status_count` by a non-grantee shows a per-employer row only for employers with at least 5 people, one pooled "other employers" row only when the pool holds at least 5, and nothing otherwise, enumerating employers of 1 to 6 people. Cells in a shown row are exact.
 - AC-SD-11a: An unrelated subcontractor, a non-host consultant, the PMC and a supplier each read zero named status rows, by id (`404`) and by list, and read counts only. The host reads the named rows of every employer. The main contractor reads its own staff and its subcontractors' staff, not another main contractor's.
 - AC-SD-11: A person with no `project_person` row on a project has no status there, and a consumer that reads a missing row treats it as not cleared.
-- AC-SD-12: The mutation tests M1 to M17 of section 4.4 each fail the suite when applied.
+- AC-SD-12: The mutation tests M1 to M18 of section 4.4 each fail the suite when applied.
 
 ### 12.3 Expiry watchtower
 
@@ -1066,7 +1083,7 @@ The demo persona entry design lists personas as `user`. The seeder creates a use
 | SD-1 | `document_type`, `staff_role`, `document_requirement`, settings, seed catalogue, registry entries | API core (tenancy), policy service | Catalogue seed matches the research counts (49), locked fields, RLS two-tenant |
 | SD-2 | `person_record`, `person_document`, scan link, encryption, masked read, reveal, verification, renewal | SD-1, attachments slice 2 (`prv_` sibling, ADR-0007), the key port | AC-SD-1 to AC-SD-6, a hostile fixture that searches logs for a number, composite-FK checks |
 | SD-3 | `company_document`, the organisation-backed trade licence | SD-2, spec 01 organisation | The licence expiry is read from `organisation`, never copied |
-| SD-4 | `project_person`, `person_induction_state`, the refresh functions, projections, grants, counts, consumer | SD-2, E-35, outbox, `record_party_grant` | AC-SD-7 to AC-SD-12, M1 to M17, the allow-lists |
+| SD-4 | `project_person`, `person_induction_state`, the refresh functions, projections, grants, counts, consumer | SD-2, E-35, outbox, `record_party_grant` | AC-SD-7 to AC-SD-12, M1 to M18, the allow-lists |
 | SD-5 | `expiry_item` tables, `ExpirySource`, clock, sweep, planner types, calendar | SD-2, ADR-0015 | AC-SD-13 to AC-SD-17, property tests, sweep crash and redelivery |
 | SD-6 | PRO role, A10, cases, inbox, share action, renewal | SD-2, SD-5, spec 01 role changes | AC-SD-18 to AC-SD-23, A10 mutation: remove the case-status predicate and the closed-case test fails |
 | SD-7 | `project_position`, `position_holder`, chart, gaps, export | SD-1, participant | AC-SD-24 to AC-SD-27, the no-join static check |
