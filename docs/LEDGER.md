@@ -545,3 +545,17 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
   - **Parallel work.** The owner repeats that 10 to 20 sub-sessions should run in parallel.
 - **Enforced in:** in progress: the material samples design, the document control design (PR #69) and the dashboards design (PR #76).
 - **Status:** active
+
+### L-051 — 2026-12-07 — The interface follows the MubinFlow look, and the product name is "MubinFlow - Project Management"
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np`
+- **Verbatim:** the owner's message, quoted in full:
+
+  > btw in terms of the visuals and theme of the interface, it has to follow my other repo <https://github.com/ahmadmhdnabilalzain-bot/MubinFlow> cause eventually this app will be called "MubinFlow - Project Management"
+
+- **Interpretation:**
+  - **One look across products.** The web and mobile interfaces use the visual language of the owner's MubinFlow app: its colour tokens, typography, light and dark themes, status colours, logo and favicon. The MubinFlow repository is a reference only. Nothing is copied from it except the design tokens and brand assets, and no code or data from it ships here.
+  - **Product name.** The product is "MubinFlow - Project Management" (Arabic: "MubinFlow - إدارة المشاريع"). Page titles read "page · MubinFlow". The name lives in one place in the web app, so it can change without a search across the code.
+  - **No business-rule change.** The theme changes how the app looks, not what it does.
+- **Enforced in:** in progress: the MubinFlow theme port for the web app (`docs/design/brand-and-theme.md`, theme tokens, brand assets and `apps/web/src/brand.ts`).
+- **Status:** active
