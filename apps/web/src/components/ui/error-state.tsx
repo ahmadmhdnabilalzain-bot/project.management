@@ -43,20 +43,20 @@ export function ErrorState({
     <div
       role="alert"
       className={cx(
-        'flex flex-col items-start gap-3 rounded-card border border-danger-700 bg-danger-50 p-4',
+        'flex flex-col items-start gap-3 rounded-card border border-critical-line bg-critical-tint p-4 text-text',
         className,
       )}
     >
-      <span className="text-danger-700">
+      <span className="text-critical">
         <AlertIcon className="size-6 shrink-0" />
       </span>
-      <Heading level={headingLevel} className="text-lg font-semibold">
+      <Heading level={headingLevel} className="text-lg">
         {title ?? t('error.title')}
       </Heading>
       <p>{description ?? t('error.body')}</p>
       {problemTitle && <p className="text-sm">{problemTitle}</p>}
       {reference && (
-        <p className="text-sm text-ink-muted">{t('error.reference', { requestId: reference })}</p>
+        <p className="text-sm text-text-muted">{t('error.reference', { requestId: reference })}</p>
       )}
       {children}
       {onRetry && (

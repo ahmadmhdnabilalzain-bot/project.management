@@ -675,7 +675,19 @@ In development, Vite proxies `/api/*` to the API on `127.0.0.1:3000` (stripping
 - **Logical CSS only.** Use `ms-*`, `me-*`, `ps-*`, `pe-*`, `start-*`, `end-*`, `text-start`, `text-end`, `rounded-s|e`, never `ml-`, `pr-`, `left-`, `text-left` and friends. `pnpm lint` fails otherwise, so the same markup mirrors for Arabic. A deliberate exception needs `physical-direction-ok: <reason>` on the line.
 - **Strings live in locale files.** Add a key to both `src/locales/en/<namespace>.json` and `src/locales/ar/<namespace>.json`; a test fails if the key sets differ.
 - **Numbers and dates** go through `src/i18n/format.ts` (`en-AE` / `ar-AE`, Latin digits by default, UAE time zone).
-- **Fonts are self-hosted** (Inter and Noto Sans Arabic, OFL-licensed). No runtime font CDN.
+- **Fonts are self-hosted** (IBM Plex Sans and IBM Plex Sans Arabic, OFL-licensed, exact-pinned `@fontsource` packages). No runtime font CDN.
+- **Colours come from tokens only.** See **Theme and brand** below.
+- **The product name is written once**, in `src/brand.ts`.
+
+### Theme and brand
+
+The look follows MubinFlow. Full reference: `docs/design/brand-and-theme.md`.
+
+- **Where tokens live:** `apps/web/src/styles/tokens.css` is the only place a colour is written (light in `@theme static`, dark in `:root[data-theme='dark']`). Components use names such as `bg-surface`, `text-text-muted` or `border-divider`. Tailwind's default palette is removed.
+- **Add a colour:** add it to both theme blocks in `tokens.css`, name it by role, add its pairs to `src/theme/tokens.test.ts`, then use it by name. A hex, `rgb()`, `hsl()` or palette class outside `tokens.css` fails `src/theme/no-raw-colour.test.ts`.
+- **Contrast test:** `src/theme/tokens.test.ts` checks every text and UI pair in both themes against WCAG 2.2 AA (4.5:1 text, 3:1 UI parts and the focus ring), plus the accent, status and chart rules. It runs in `pnpm --filter @pm/web test`.
+- **Light and dark:** the person chooses System, Light or Dark in the top bar. The choice is kept under `pm.theme` (guarded storage) and applied as `data-theme` by `public/theme-boot.js` before first paint. It is a separate file because the CSP allows `script-src 'self'` only.
+- **Name and logo:** `src/brand.ts` holds the product name and `documentTitle()`. `src/brand.test.ts` fails on a stray copy of the name. Logo files are in `public/brand/`.
 
 ### Web app troubleshooting
 
