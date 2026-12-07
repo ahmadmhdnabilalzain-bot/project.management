@@ -18,10 +18,14 @@ const envSchema = z.object({
     .string()
     .regex(/^\/[A-Za-z0-9/_-]*$/, { error: 'must be a path starting with "/", e.g. /api' })
     .transform((path) => path.replace(/\/+$/, '')),
-  /** Build-time. `demo` shows the permanent "synthetic data only" banner. Unset means `local`. */
-  VITE_DEPLOYMENT_PROFILE: z
-    .enum(DEPLOYMENT_PROFILES, { error: 'must be one of: local, demo, production' })
-    .default('local'),
+  /**
+   * Build-time. `demo` shows the permanent "synthetic data only" banner. Required in a
+   * production build: a missing value must fail, never silently become `local` (which
+   * would hide the demo banner). Development builds default to `local` below.
+   */
+  VITE_DEPLOYMENT_PROFILE: z.enum(DEPLOYMENT_PROFILES, {
+    error: 'is required and must be one of: local, demo, production',
+  }),
 });
 
 export interface AppConfig {
@@ -37,6 +41,7 @@ const DEVELOPMENT_DEFAULTS = {
   VITE_OIDC_AUTHORITY: 'http://127.0.0.1:8080/realms/pm-dev',
   VITE_OIDC_CLIENT_ID: 'pm-web',
   VITE_API_BASE_PATH: '/api',
+  VITE_DEPLOYMENT_PROFILE: 'local',
 } as const;
 
 export class ConfigError extends Error {

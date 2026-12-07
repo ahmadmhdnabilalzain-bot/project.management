@@ -5,6 +5,7 @@ const valid = {
   VITE_OIDC_AUTHORITY: 'https://id.example.com/realms/pm',
   VITE_OIDC_CLIENT_ID: 'pm-web',
   VITE_API_BASE_PATH: '/api/',
+  VITE_DEPLOYMENT_PROFILE: 'local',
 };
 
 describe('loadConfig', () => {
@@ -75,8 +76,22 @@ describe('loadConfig', () => {
     },
   );
 
-  it('defaults_the_deployment_profile_to_local_when_unset', () => {
-    expect(loadConfig(valid, { isDevelopment: false }).deploymentProfile).toBe('local');
+  it('fails_closed_in_production_when_the_deployment_profile_is_missing', () => {
+    const { VITE_DEPLOYMENT_PROFILE: _omitted, ...withoutProfile } = valid;
+    const attempt = () => loadConfig(withoutProfile, { isDevelopment: false });
+    expect(attempt).toThrow(ConfigError);
+    expect(attempt).toThrow(/VITE_DEPLOYMENT_PROFILE/);
+  });
+
+  it('fails_closed_in_production_when_the_deployment_profile_is_blank', () => {
+    const attempt = () =>
+      loadConfig({ ...valid, VITE_DEPLOYMENT_PROFILE: '' }, { isDevelopment: false });
+    expect(attempt).toThrow(/VITE_DEPLOYMENT_PROFILE/);
+  });
+
+  it('defaults_the_deployment_profile_to_local_in_development_only', () => {
+    const { VITE_DEPLOYMENT_PROFILE: _omitted, ...withoutProfile } = valid;
+    expect(loadConfig(withoutProfile, { isDevelopment: true }).deploymentProfile).toBe('local');
   });
 
   it.each(['staging', 'Demo', ''])('rejects_the_deployment_profile_%j', (profile) => {

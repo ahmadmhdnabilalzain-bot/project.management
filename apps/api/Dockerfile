@@ -27,6 +27,9 @@ RUN pnpm install --frozen-lockfile --filter @pm/api...
 # @pm/contracts must be compiled before the API (and before `pnpm deploy` copies it).
 RUN pnpm --filter @pm/contracts build && pnpm --filter @pm/api build
 
+# Source maps are for error tooling, not for the runtime image: do not ship them.
+RUN find apps/api/dist -name '*.map' -delete
+
 # Production-only dependency tree for the API, workspace packages included.
 RUN pnpm --filter @pm/api deploy --prod /out
 

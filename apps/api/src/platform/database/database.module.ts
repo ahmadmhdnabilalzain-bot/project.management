@@ -15,7 +15,7 @@ import { Database } from './database.js';
         const pool = createPool(config.database, (error) => {
           logger.error({ err: error }, 'Idle database client error');
         });
-        return new Database(pool);
+        return new Database(pool, config.database.statementTimeoutMs);
       },
     },
   ],

@@ -12,13 +12,30 @@
 # Runtime configuration (environment variables, read when Caddy starts):
 #   PORT            listen port; Render sets 10000
 #   API_UPSTREAM    private API address with scheme, e.g. http://pm-demo-api:3000
-#   KEYCLOAK_ORIGIN public origin of Keycloak, e.g. https://pm-demo-keycloak.onrender.com
-#                   (allowed in the CSP so the SPA may talk to the OIDC endpoints)
+#   KEYCLOAK_ORIGIN public origin of the auth edge (pm-demo-auth), e.g.
+#                   https://pm-demo-auth.onrender.com (allowed in the CSP so the SPA may
+#                   talk to the OIDC endpoints; Keycloak itself is a private service)
+#
+# Client address: the chain is browser -> Render load balancer -> this Caddy -> API.
+# Render's docs say a web service is "not directly reachable via the public internet",
+# i.e. only the load balancer reaches this port (https://render.com/docs/web-services,
+# accessed 2026-12-07), so every peer that can connect is Render's proxy and we trust its
+# X-Forwarded-* headers (`trusted_proxies` below). Caddy keeps the incoming
+# X-Forwarded-For and appends the peer address; the API then trusts two hops
+# (TRUST_PROXY_HOPS=2) and reads the real client address. UNVERIFIED in Render's docs:
+# that the load balancer itself appends the client address to X-Forwarded-For. The runbook
+# has a check that proves it on the live deployment.
 
 {
 	# No admin API, no certificate management: Render terminates TLS in front of us.
 	admin off
 	auto_https off
+	servers {
+		# Trust the forwarded headers from every peer (see the note above). Peers on the
+		# private network of the same Render workspace could reach this port too, but only
+		# our own services live there.
+		trusted_proxies static 0.0.0.0/0 ::/0
+	}
 	log {
 		output stdout
 		format json
@@ -39,11 +56,17 @@
 	}
 
 	# `/api/health` reaches the API as `/health`: the API has no path prefix.
-	# Caddy forwards the client's cookies and every other header unchanged, adds
-	# X-Forwarded-For, and strips untrusted inbound X-Forwarded-* by default.
-	# Response headers (CSP and friends) come from the API itself.
+	# Caddy forwards the client's cookies and every other header unchanged, keeps the
+	# trusted X-Forwarded-For and appends the peer address. Render terminates TLS and
+	# redirects plain HTTP, so every request that arrives here was https at the edge:
+	# say so explicitly. Response headers (CSP and friends) come from the API itself.
 	handle_path /api/* {
+		# Cheap guard before the API's own body limits.
+		request_body {
+			max_size 1MB
+		}
 		reverse_proxy {$API_UPSTREAM} {
+			header_up X-Forwarded-Proto https
 			transport http {
 				dial_timeout 5s
 				response_header_timeout 35s

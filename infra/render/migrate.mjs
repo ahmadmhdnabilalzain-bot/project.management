@@ -22,6 +22,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 
 const MIGRATIONS_FOLDER = fileURLToPath(new URL('./drizzle', import.meta.url));
+const EXPECTED_ROLE = 'pm_migrator';
 const CONNECT_TIMEOUT_MS = 15_000;
 // Bound the wait for a lock held by another session instead of hanging the deploy.
 const LOCK_TIMEOUT_MS = 60_000;
@@ -54,6 +55,13 @@ async function main() {
   });
   try {
     const { rows } = await pool.query('select current_user as role, current_database() as db');
+    // Schema changes must run as the schema owner and nothing else. A pooled or runtime
+    // URL pasted here by mistake fails closed instead of migrating as the wrong role.
+    if (rows[0].role !== EXPECTED_ROLE) {
+      throw new Error(
+        `Connected as role ${JSON.stringify(rows[0].role)}; migrations must run as ${EXPECTED_ROLE}.`,
+      );
+    }
     log('info', 'Applying migrations', { role: rows[0].role, database: rows[0].db });
     await migrate(drizzle(pool), { migrationsFolder: MIGRATIONS_FOLDER });
     log('info', 'Migrations are up to date');

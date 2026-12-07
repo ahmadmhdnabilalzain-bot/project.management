@@ -3,10 +3,12 @@
 -- Run ONCE per Neon project, and again to rotate the password, as the project's
 -- owner role, connected to the `keycloak` database over the DIRECT URL:
 --
---   psql "$NEON_OWNER_DIRECT_URL_KEYCLOAK" \
---     -v ON_ERROR_STOP=1 \
---     -v keycloak_password="$KEYCLOAK_DB_PASSWORD" \
---     -f infra/neon/02-keycloak-role.sql
+--   export PGHOST=... PGUSER=... PGPASSWORD=... PGDATABASE=keycloak PGSSLMODE=require
+--   export KEYCLOAK_DB_PASSWORD=...
+--   psql -v ON_ERROR_STOP=1 -f infra/neon/02-keycloak-role.sql
+--
+--   (The password is read from the environment with \getenv, PostgreSQL 15+ client, so it
+--   never appears in `ps` output or in a command line.)
 --
 -- Keycloak owns its own database and nothing else. It connects over the DIRECT
 -- URL: its JDBC pool keeps long-lived sessions and uses session-level features
@@ -14,9 +16,17 @@
 -- docs, "Connection pooling" > unsupported features). The role is created with
 -- SQL so it is not a member of `neon_superuser`.
 
-\if :{?keycloak_password}
+\getenv keycloak_password KEYCLOAK_DB_PASSWORD
+SELECT (:{?keycloak_password}) AS have_password \gset
+\if :have_password
 \else
-  \echo 'Set -v keycloak_password=...'
+  \echo 'Set KEYCLOAK_DB_PASSWORD in the environment.'
+  \quit
+\endif
+SELECT (length(:'keycloak_password') > 0) AS non_empty \gset
+\if :non_empty
+\else
+  \echo 'KEYCLOAK_DB_PASSWORD must not be empty.'
   \quit
 \endif
 

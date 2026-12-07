@@ -6,8 +6,12 @@
 # Topology (one public origin for the browser):
 #
 #   browser --https--> pm-demo-web (Caddy: SPA + /api/* proxy) --private--> pm-demo-api --> Neon (pooled)
-#   browser --https--> pm-demo-keycloak (OIDC)                                  \--> pm-demo-valkey
-#                                                      pm-demo-keycloak --> Neon (direct)
+#   browser --https--> pm-demo-auth (Caddy: public OIDC paths only)            \--> pm-demo-valkey
+#                          --private--> pm-demo-keycloak (private) --> Neon (direct)
+#
+# Keycloak itself is a PRIVATE service: its admin console, the master realm, metrics and
+# health are never reachable from the internet. pm-demo-auth is the only public door and
+# allows only /realms/* (not /realms/master/*), /resources/* and /.well-known/*.
 #
 # Secrets: nothing here is a value. `sync: false` variables are typed into the Render
 # Dashboard when the Blueprint is first created; `generateValue: true` variables are
@@ -36,7 +40,7 @@ services:
     envVars:
       # Build-time values (Render passes them to `docker build` as ARGs). Public by nature.
       - key: VITE_OIDC_AUTHORITY
-        sync: false # https://<keycloak host>/realms/pm-demo
+        sync: false # https://<auth host>/realms/pm-demo
       - key: VITE_OIDC_CLIENT_ID
         value: pm-web
       - key: VITE_API_BASE_PATH
@@ -50,7 +54,7 @@ services:
           name: pm-demo-api
           property: hostport
       - key: KEYCLOAK_ORIGIN
-        sync: false # https://<keycloak host>, no path, no trailing slash
+        sync: false # https://<auth host>, no path, no trailing slash
 
   # ------------------------------------------------------------------- Private API
   - type: pserv
@@ -73,9 +77,10 @@ services:
         value: demo
       - key: PORT
         value: '3000'
-      # One hop: pm-demo-web (Caddy) is the only thing that can reach this private service.
+      # Two hops: Render's load balancer, then pm-demo-web (Caddy). Both append to
+      # X-Forwarded-For, so the API reads the real client address from the third entry.
       - key: TRUST_PROXY_HOPS
-        value: '1'
+        value: '2'
       - key: LOG_LEVEL
         value: info
       - key: DATABASE_POOL_MAX
@@ -104,23 +109,43 @@ services:
       - key: S3_SECRET_ACCESS_KEY
         sync: false
 
-  # -------------------------------------------------------------------- Keycloak
-  # Public, because the browser signs in there. Plan 1c-2g: Keycloak needs about 1.25 GB.
+  # -------------------------------------------------------------------- Auth edge
+  # The only public door to Keycloak (Keycloak reverse-proxy guide: expose /realms/,
+  # /resources/ and /.well-known/; keep /admin/, /realms/master/, /metrics and /health
+  # internal). Its own origin: Keycloak is never routed through pm-demo-web.
   - type: web
+    name: pm-demo-auth
+    runtime: docker
+    region: frankfurt
+    plan: 0.5c-512mb
+    dockerfilePath: ./infra/render/auth-edge/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeployTrigger: 'off'
+    envVars:
+      - key: KEYCLOAK_UPSTREAM
+        fromService:
+          type: pserv
+          name: pm-demo-keycloak
+          property: hostport
+
+  # -------------------------------------------------------------------- Keycloak
+  # PRIVATE: reachable only from pm-demo-auth on Render's private network. Plan 1c-2g:
+  # Keycloak needs about 1.25 GB. No health check path: private services have none; the
+  # container HEALTHCHECK (management port 9000) covers readiness.
+  - type: pserv
     name: pm-demo-keycloak
     runtime: docker
     region: frankfurt
     plan: 1c-2g
     dockerfilePath: ./infra/render/keycloak/Dockerfile
     dockerContext: .
-    # The management port (9000, where /health lives) is not routed; the discovery
-    # document answers only once the server is up and the demo realm exists.
-    healthCheckPath: /realms/pm-demo
     autoDeployTrigger: 'off'
     envVars:
       - key: KC_HTTP_PORT
         value: '10000'
-      # https://<keycloak host>, exactly as the browser reaches it.
+      # https://<pm-demo-auth host>, exactly as the browser reaches it. A full URL fixes
+      # scheme, host and path in every URL Keycloak builds (Keycloak hostname guide).
       - key: KC_HOSTNAME
         sync: false
       # JDBC URL of the DIRECT Neon host, database `keycloak`:

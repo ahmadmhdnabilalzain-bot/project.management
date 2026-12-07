@@ -4,11 +4,12 @@
 -- owner role (the one Neon created with the project, `neondb_owner` by default),
 -- connected to the `app` database over the DIRECT (non-pooled) URL:
 --
---   psql "$NEON_OWNER_DIRECT_URL_APP" \
---     -v ON_ERROR_STOP=1 \
---     -v migrator_password="$PM_MIGRATOR_PASSWORD" \
---     -v runtime_password="$PM_APP_PASSWORD" \
---     -f infra/neon/01-app-roles.sql
+--   export PGHOST=... PGUSER=... PGPASSWORD=... PGDATABASE=app PGSSLMODE=require
+--   export PM_MIGRATOR_PASSWORD=... PM_APP_PASSWORD=...
+--   psql -v ON_ERROR_STOP=1 -f infra/neon/01-app-roles.sql
+--
+--   (libpq reads the connection from the PG* variables and this script reads the two
+--   passwords from the environment, so no secret is ever a command-line argument.)
 --
 -- Two roles, the same model as local dev (infra/docker/postgres/init/01-roles.sql)
 -- and ADR-0005. The names are the ones migration 0000 and the production
@@ -24,16 +25,21 @@
 -- CREATE ROLE are not. The final block fails the script if either role ended
 -- up with a privileged attribute or membership.
 --
--- Passwords arrive as psql variables, never as literals in this file.
+-- Passwords are read from the environment with psql's \getenv (PostgreSQL 15+ client), so
+-- they never appear in `ps` output or in a command line, and are never literals in this file.
 
-\if :{?migrator_password}
+\getenv migrator_password PM_MIGRATOR_PASSWORD
+\getenv runtime_password PM_APP_PASSWORD
+SELECT (:{?migrator_password} AND :{?runtime_password}) AS have_passwords \gset
+\if :have_passwords
 \else
-  \echo 'Set -v migrator_password=... and -v runtime_password=...'
+  \echo 'Set PM_MIGRATOR_PASSWORD and PM_APP_PASSWORD in the environment.'
   \quit
 \endif
-\if :{?runtime_password}
+SELECT (length(:'migrator_password') > 0 AND length(:'runtime_password') > 0) AS non_empty \gset
+\if :non_empty
 \else
-  \echo 'Set -v migrator_password=... and -v runtime_password=...'
+  \echo 'PM_MIGRATOR_PASSWORD and PM_APP_PASSWORD must not be empty.'
   \quit
 \endif
 

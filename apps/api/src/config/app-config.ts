@@ -33,6 +33,12 @@ const baseEnvSchema = z.object({
   APP_VERSION: z.string().min(1).default('0.0.0-dev'),
   DEPLOYMENT_PROFILE: z.enum(DEPLOYMENT_PROFILES).default('local'),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  /**
+   * Schema-owner URL for the migration step only. Declared so production can REFUSE it:
+   * the start command unsets it, and a value here means the running API could read
+   * the schema owner's login.
+   */
+  DATABASE_MIGRATION_URL: optionalText,
   DATABASE_POOL_MAX: integerVariable(1, 100).default(10),
   DATABASE_CONNECT_TIMEOUT_MS: integerVariable(100, 60_000).default(5_000),
   DATABASE_STATEMENT_TIMEOUT_MS: integerVariable(100, 300_000).default(10_000),
@@ -81,6 +87,14 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
   }
   if (env.NODE_ENV !== 'production') {
     return;
+  }
+  if (env.DATABASE_MIGRATION_URL !== undefined) {
+    context.addIssue({
+      code: 'custom',
+      path: ['DATABASE_MIGRATION_URL'],
+      message:
+        'must be unset when the API runs in production (it is for the pre-deploy migration only)',
+    });
   }
   const url = new URL(env.DATABASE_URL);
   if (decodeURIComponent(url.username) === MIGRATION_OWNER_ROLE) {

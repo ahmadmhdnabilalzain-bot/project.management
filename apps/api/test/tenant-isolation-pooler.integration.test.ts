@@ -49,6 +49,9 @@ const FIXTURE_POOL_MAX = 2;
 /** Clients competing for the pooler's single server connection. */
 const CLIENT_POOL_MAX = 4;
 const TIMEOUT_MS = 10_000;
+/** Short enough to trip quickly, long below the client-side guard (this + 1 s). */
+const SHORT_STATEMENT_TIMEOUT_MS = 300;
+const SLEEP_SECONDS = 5;
 const CONCURRENT_QUERIES = 12;
 const ROUNDS = 15;
 const TRANSACTIONS_PER_ROUND = 4;
@@ -60,8 +63,10 @@ const TENANT_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
  * Mirrors the properties of Neon's pooler that matter here (Neon connection-pooling
  * docs): transaction mode, no per-client server connection. One server connection in
  * total (`default_pool_size = 1`) makes every handover between clients observable.
- * `statement_timeout` is ignored as a startup parameter because PgBouncer rejects it
- * otherwise; production bounds statements on the role instead (infra/neon/01-app-roles.sql).
+ * `statement_timeout` is deliberately NOT in `ignore_startup_parameters`: PgBouncer then
+ * rejects a client that sends it as a startup parameter, exactly as Neon's pooler does, so
+ * this test fails if `createPool` ever sends one again. The timeout is bound per
+ * transaction by `withTenant` instead.
  */
 const PGBOUNCER_INI = `[databases]
 ${DATABASE_NAME} = host=${POSTGRES_ALIAS} port=5432 dbname=${DATABASE_NAME}
@@ -76,7 +81,7 @@ default_pool_size = 1
 max_db_connections = 1
 reserve_pool_size = 0
 max_client_conn = 100
-ignore_startup_parameters = extra_float_digits,statement_timeout
+ignore_startup_parameters = extra_float_digits
 `;
 // Local development password of pm_app (infra/docker/postgres/init/01-roles.sql).
 const PGBOUNCER_USERLIST = `"pm_app" "pm_app_dev"\n`;
@@ -88,6 +93,8 @@ let ownerPool: pg.Pool;
 let adminPool: pg.Pool;
 /** The application's database handle, connected as `pm_app` THROUGH the pooler. */
 let pooled: Database;
+/** Same pooler, with a very short per-transaction statement timeout. */
+let shortTimeout: Database;
 
 beforeAll(async () => {
   network = await new Network().start();
@@ -137,10 +144,11 @@ beforeAll(async () => {
 
   // The real pool factory, with a client-side pool wider than the pooler's single
   // server connection: four clients compete for one server connection.
+  const pooledUrl = `postgres://pm_app:pm_app_dev@${pooler.getHost()}:${String(pooler.getMappedPort(POOLER_PORT))}/${DATABASE_NAME}`;
   pooled = new Database(
     createPool(
       {
-        url: `postgres://pm_app:pm_app_dev@${pooler.getHost()}:${String(pooler.getMappedPort(POOLER_PORT))}/${DATABASE_NAME}`,
+        url: pooledUrl,
         poolMax: CLIENT_POOL_MAX,
         connectTimeoutMs: TIMEOUT_MS,
         statementTimeoutMs: TIMEOUT_MS,
@@ -149,11 +157,27 @@ beforeAll(async () => {
         throw error;
       },
     ),
+    TIMEOUT_MS,
+  );
+  shortTimeout = new Database(
+    createPool(
+      {
+        url: pooledUrl,
+        poolMax: 1,
+        connectTimeoutMs: TIMEOUT_MS,
+        statementTimeoutMs: SHORT_STATEMENT_TIMEOUT_MS,
+      },
+      (error) => {
+        throw error;
+      },
+    ),
+    SHORT_STATEMENT_TIMEOUT_MS,
   );
 });
 
 afterAll(async () => {
   await pooled.onApplicationShutdown();
+  await shortTimeout.onApplicationShutdown();
   await ownerPool.end();
   await adminPool.end();
   await pooler.stop();
@@ -296,5 +320,28 @@ describe('why the tenant is bound with a transaction-local setting', () => {
       await pooled.client.execute(sql`select set_config('app.tenant_id', '', false)`);
     }
     expect(await pooled.client.select().from(projects)).toEqual([]);
+  });
+});
+
+describe('statement timeout through PgBouncer in transaction mode', () => {
+  it('cancels a statement that outlives the timeout, on the server', async () => {
+    const started = Date.now();
+
+    const attempt = shortTimeout.withTenant(TENANT_A, (tx) =>
+      tx.execute(sql`select pg_sleep(${SLEEP_SECONDS})`),
+    );
+
+    await expect(attempt).rejects.toSatisfy((error: unknown) =>
+      String((error as { cause?: unknown }).cause).includes('statement timeout'),
+    );
+    expect(Date.now() - started).toBeLessThan(SLEEP_SECONDS * 1_000 - 1_000);
+  });
+
+  it('applies to that transaction only: the next one on the shared connection is not bounded by it', async () => {
+    await shortTimeout.withTenant(TENANT_A, (tx) => tx.select().from(projects));
+
+    const bare = await shortTimeout.client.execute(sql`show statement_timeout`);
+
+    expect(bare.rows).not.toEqual([{ statement_timeout: `${String(SHORT_STATEMENT_TIMEOUT_MS)}ms` }]);
   });
 });

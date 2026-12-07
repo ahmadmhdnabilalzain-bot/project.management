@@ -42,6 +42,8 @@ governance: ## Run governance unit tests, the docs checker, the permission catal
 	python3 scripts/check_governance.py
 	python3 scripts/check_permission_catalogue.py
 	python3 scripts/sync_traceability.py --check
+	python3 -m unittest discover -s infra/render -p 'test_*.py' -v
+	python3 infra/render/validate-blueprint.py
 
 lint-workflows: ## Lint workflows with actionlint and zizmor (skipped if not installed)
 	@if command -v actionlint >/dev/null 2>&1; then \

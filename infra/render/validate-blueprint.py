@@ -1,74 +1,115 @@
 #!/usr/bin/env python3
-"""Validate render.yaml against Render's published Blueprint JSON Schema.
+"""Validate render.yaml against Render's Blueprint JSON Schema, offline.
 
     python3 infra/render/validate-blueprint.py [path/to/render.yaml] [path/to/schema.json]
 
-Fetch the schema first (it is data, not code):
+The schema is vendored in infra/render/schema/render.yaml.json (source URL and fetch
+date in infra/render/schema/SOURCE.txt), so no network is needed.
 
-    curl -sSfo /tmp/render.schema.json https://render.com/schema/render.yaml.json
+Needs `pip install pyyaml jsonschema`. Beyond the schema it checks what the schema cannot:
 
-Needs `pip install pyyaml jsonschema`. Beyond the schema it checks the cross-references
-the schema cannot: every fromService points at a service defined in the file, and no
-environment variable holds a literal that looks like a secret.
+* every fromService points at a service of the stated type defined in the file;
+* no environment variable holds a literal that looks like a credential;
+* any variable whose name matches PASSWORD, SECRET, TOKEN, KEY or _URL is never a
+  literal: it must be `sync: false`, `generateValue: true` or `fromService`;
+* every variable has a value, `sync: false`, `generateValue` or `fromService`.
+
+The checks live in `validate()` so tests can call them on in-memory blueprints.
 """
 
 import json
 import re
 import sys
+from pathlib import Path
 
 import jsonschema
 import yaml
 
-blueprint_path = sys.argv[1] if len(sys.argv) > 1 else "render.yaml"
-schema_path = sys.argv[2] if len(sys.argv) > 2 else "/tmp/render.schema.json"
+DEFAULT_SCHEMA = Path(__file__).resolve().parent / "schema" / "render.yaml.json"
 
-with open(blueprint_path, encoding="utf-8") as handle:
-    blueprint = yaml.safe_load(handle)
-with open(schema_path, encoding="utf-8") as handle:
-    schema = json.load(handle)
+# Names that must never carry a literal value in the file.
+SENSITIVE_NAME = re.compile(r"PASSWORD|SECRET|TOKEN|KEY|_URL", re.IGNORECASE)
+# Literals that look like a credential whatever the variable is called.
+SUSPICIOUS_VALUE = re.compile(r"(://[^\s/:@]+:[^\s/@]+@|AKIA[0-9A-Z]{16}|-----BEGIN)")
+# Plain, non-secret literals are fine even under a sensitive-looking name when they
+# are not a credential: these exact keys carry public identifiers, not secrets.
+# (Keep this list empty unless a reviewed exception is needed.)
+ALLOWED_LITERAL_KEYS: frozenset = frozenset()
 
-problems = []
-validator = jsonschema.Draft202012Validator(schema)
-for error in sorted(
-    validator.iter_errors(blueprint), key=lambda e: list(e.absolute_path)
-):
-    location = "/".join(str(part) for part in error.absolute_path) or "(root)"
-    problems.append(f"schema: {location}: {error.message}")
 
-everything = list(blueprint.get("services", []))
-names = {item["name"]: item["type"] for item in everything}
-if len(names) != len(everything):
-    problems.append("duplicate service names")
+def validate(blueprint: dict, schema: dict) -> list:
+    """Return a list of problem strings; empty means valid."""
+    problems = []
+    validator = jsonschema.Draft202012Validator(schema)
+    for error in sorted(
+        validator.iter_errors(blueprint),
+        key=lambda e: [str(p) for p in e.absolute_path],
+    ):
+        location = "/".join(str(part) for part in error.absolute_path) or "(root)"
+        problems.append(f"schema: {location}: {error.message}")
 
-SUSPICIOUS = re.compile(
-    r"(postgres(ql)?://[^\s:]+:[^\s@]+@|AKIA[0-9A-Z]{16}|-----BEGIN)"
-)
-for service in blueprint.get("services", []):
-    for var in service.get("envVars", []):
-        reference = var.get("fromService")
-        if reference is not None and names.get(reference["name"]) != reference["type"]:
-            problems.append(
-                f"{service['name']}.{var['key']}: fromService {reference['name']!r} "
-                f"is not a {reference['type']!r} in this file"
+    services = list(blueprint.get("services", []))
+    names = {item["name"]: item["type"] for item in services if "name" in item}
+    if len(names) != len(services):
+        problems.append("duplicate service names")
+
+    for service in services:
+        for var in service.get("envVars", []):
+            where = f"{service.get('name')}.{var.get('key')}"
+            reference = var.get("fromService")
+            has_literal = "value" in var
+            managed = (
+                var.get("sync") is False
+                or bool(var.get("generateValue"))
+                or reference is not None
             )
-        if isinstance(var.get("value"), str) and SUSPICIOUS.search(var["value"]):
-            problems.append(
-                f"{service['name']}.{var['key']}: literal looks like a secret"
-            )
-        if (
-            "value" not in var
-            and "fromService" not in var
-            and not (var.get("sync") is False or var.get("generateValue"))
-        ):
-            problems.append(
-                f"{service['name']}.{var['key']}: no value, sync:false or generateValue"
-            )
+            if (
+                reference is not None
+                and names.get(reference["name"]) != reference["type"]
+            ):
+                problems.append(
+                    f"{where}: fromService {reference['name']!r} "
+                    f"is not a {reference['type']!r} in this file"
+                )
+            if has_literal and SUSPICIOUS_VALUE.search(str(var["value"])):
+                problems.append(f"{where}: literal looks like a credential")
+            if (
+                has_literal
+                and SENSITIVE_NAME.search(str(var.get("key", "")))
+                and var.get("key") not in ALLOWED_LITERAL_KEYS
+            ):
+                problems.append(
+                    f"{where}: name looks sensitive, so it must use sync: false, "
+                    "generateValue or fromService, never a literal"
+                )
+            if not has_literal and not managed:
+                problems.append(
+                    f"{where}: no value, sync:false, generateValue or fromService"
+                )
+    return problems
 
-if problems:
-    print("INVALID")
-    for problem in problems:
-        print(f"  {problem}")
-    sys.exit(1)
-print(
-    f"OK: {blueprint_path} is valid ({len(everything)} resources: {', '.join(sorted(names))})"
-)
+
+def main(argv: list) -> int:
+    blueprint_path = argv[1] if len(argv) > 1 else "render.yaml"
+    schema_path = argv[2] if len(argv) > 2 else str(DEFAULT_SCHEMA)
+    with open(blueprint_path, encoding="utf-8") as handle:
+        blueprint = yaml.safe_load(handle)
+    with open(schema_path, encoding="utf-8") as handle:
+        schema = json.load(handle)
+
+    problems = validate(blueprint, schema)
+    if problems:
+        print("INVALID")
+        for problem in problems:
+            print(f"  {problem}")
+        return 1
+    services = blueprint.get("services", [])
+    print(
+        f"OK: {blueprint_path} is valid "
+        f"({len(services)} resources: {', '.join(sorted(s['name'] for s in services))})"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

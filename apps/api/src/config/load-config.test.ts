@@ -114,6 +114,7 @@ describe('TRUST_PROXY_HOPS', () => {
 
 describe('production configuration guard', () => {
   const production = { NODE_ENV: 'production' } as const;
+  const runtimeUrl = 'postgres://pm_app:S3cure-pw@db.internal:5432/pm';
 
   it('accepts the runtime role with a real password, including on localhost', () => {
     expect(() =>
@@ -155,6 +156,35 @@ describe('production configuration guard', () => {
 
     expect(error.message).not.toContain('pm_migrator_dev');
     expect(error.message).not.toContain('db.internal');
+  });
+
+  it('refuses to start in production while the migration URL is still set', () => {
+    const error = captureError({
+      ...production,
+      DATABASE_URL: runtimeUrl,
+      DATABASE_MIGRATION_URL: 'postgres://pm_migrator:S3cure-pw@db.internal:5432/pm',
+    });
+
+    expect(error.issues).toEqual([
+      {
+        variable: 'DATABASE_MIGRATION_URL',
+        problem: expect.stringContaining('must be unset') as unknown,
+      },
+    ]);
+    expect(error.message).not.toContain('S3cure-pw');
+  });
+
+  it('treats a blank migration URL in production as unset', () => {
+    expect(() => loadConfig({ ...production, DATABASE_URL: runtimeUrl, DATABASE_MIGRATION_URL: '' })).not.toThrow();
+  });
+
+  it('allows the migration URL outside production (local development and tests)', () => {
+    expect(() =>
+      loadConfig({
+        ...validEnvironmentFor(),
+        DATABASE_MIGRATION_URL: 'postgres://pm_migrator:pm_migrator_dev@localhost:5432/pm',
+      }),
+    ).not.toThrow();
   });
 
   it('allows the same URL outside production', () => {

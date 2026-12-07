@@ -29,7 +29,12 @@ browser --https--> pm-demo-web        Caddy: serves the SPA, proxies /api/* (pub
                        v                                                 v
                    Neon: database app                         pm-demo-valkey (Key Value)
 
-browser --https--> pm-demo-keycloak   Keycloak, realm pm-demo (public, OIDC sign-in)
+browser --https--> pm-demo-auth       Caddy: allows only /realms/* (not /realms/master/*),
+                       |                /resources/*, /.well-known/*; 404 for the rest (public)
+                       |  private network, http
+                       v
+                   pm-demo-keycloak   Keycloak, realm pm-demo (private service: no public
+                       |              address, so no admin console, metrics or health from outside)
                        |  direct URL
                        v
                    Neon: database keycloak
@@ -41,7 +46,8 @@ pm-demo-api --S3 API--> Cloudflare R2 bucket (config only; attachments are not b
 | --- | --- | --- | --- |
 | `pm-demo-web` | web service (Docker) | `0.5c-512mb` | `apps/web/Dockerfile`, `infra/edge/Caddyfile` |
 | `pm-demo-api` | private service (Docker) | `0.5c-512mb` | `apps/api/Dockerfile`, `infra/render/migrate.mjs` |
-| `pm-demo-keycloak` | web service (Docker) | `1c-2g` | `infra/render/keycloak/Dockerfile`, `infra/docker/keycloak/demo/pm-demo-realm.json` |
+| `pm-demo-auth` | web service (Docker) | `0.5c-512mb` | `infra/render/auth-edge/Dockerfile`, `infra/edge/Caddyfile.auth` |
+| `pm-demo-keycloak` | private service (Docker) | `1c-2g` | `infra/render/keycloak/Dockerfile`, `infra/docker/keycloak/demo/pm-demo-realm.json` |
 | `pm-demo-valkey` | Key Value | `256mb` | `render.yaml` |
 | Neon project | PostgreSQL | see [Cost](#monthly-cost) | `infra/neon/*.sql` |
 
@@ -75,10 +81,37 @@ accessed 2026-12-07):
 **Decision:** a small Caddy edge (`pm-demo-web`) serves the built SPA and
 reverse-proxies `/api/*` to the private API over Render's private network
 (`API_UPSTREAM` comes from `fromService ... property: hostport`). The API stays
-unreachable from the internet, which is also what `TRUST_PROXY_HOPS=1` assumes.
-Caddy forwards cookies and all other headers unchanged, strips the `/api` prefix
-(the API has no prefix), and adds `X-Forwarded-For`. Keycloak is a separate public
-host on purpose: the admin console and the realm never share an origin with the app.
+unreachable from the internet. Caddy forwards cookies and all other headers
+unchanged, strips the `/api` prefix (the API has no prefix), limits request bodies to
+1 MB, and passes the client address on (see [Client address](#client-address)).
+Keycloak is on a separate public host (`pm-demo-auth`) on purpose: the realm never
+shares an origin with the app, and Keycloak itself is not public at all.
+
+## Client address
+
+Per-IP rate limits and the audit log need the real browser address, not the address
+of a proxy. The chain is browser, Render's load balancer, Caddy (`pm-demo-web`), API.
+Each proxy appends the address it saw to `X-Forwarded-For`, so the API trusts exactly
+**two** hops (`TRUST_PROXY_HOPS=2`) and reads the client address from the third
+entry from the right. Anything a browser puts in the header sits further left and is
+ignored.
+
+- Caddy drops incoming `X-Forwarded-*` headers unless the peer is a trusted proxy.
+  The Caddyfile sets `servers { trusted_proxies static 0.0.0.0/0 ::/0 }` so it keeps
+  Render's. Trusting every peer is acceptable only if the load balancer is the only
+  way in. **Verified in Render's documentation** (<https://render.com/docs/web-services>,
+  accessed 2026-12-07): a web service "is not _directly_ reachable via the public
+  internet" and Render's load balancer forwards inbound requests to it. Services in the
+  same workspace can reach it over the private network, which is acceptable here
+  because only this project's own services live there.
+- Caddy sets `X-Forwarded-Proto: https` on every proxied request, because Render
+  terminates TLS and redirects plain HTTP (same page). The API therefore sees `https`.
+- **UNVERIFIED:** Render's public documentation pages read for this change do not
+  say that the load balancer appends the client address to `X-Forwarded-For` (they do
+  not mention the header at all). If it does not, the API would read the load
+  balancer's address as the client. The check in [Smoke test](#step-5-smoke-test)
+  (step 6) settles it on the first deploy; if it fails, set `TRUST_PROXY_HOPS=1` in
+  `render.yaml` and redeploy `pm-demo-api`.
 
 ## Prerequisites
 
@@ -98,17 +131,20 @@ them from an automated session.
 ### Pick names
 
 The public addresses are `https://<service name>.onrender.com`, and a name that is
-already taken gets a suffix. The Blueprint uses `pm-demo-web` and `pm-demo-keycloak`.
-Before creating anything, check that both are free. If either is not, rename the
-services consistently in `render.yaml` and use the same names below. After creating
-the services, confirm the real addresses in the Dashboard: if one has a suffix,
-correct the four values that contain it (`VITE_OIDC_AUTHORITY`, `KEYCLOAK_ORIGIN`,
-`KC_HOSTNAME`, `DEMO_WEB_ORIGIN`) and redeploy the services that use them.
+already taken gets a suffix. The Blueprint uses `pm-demo-web` and `pm-demo-auth`
+as the public services (`pm-demo-keycloak` is private and needs no free address).
+Before creating anything, check that both public names are free. If either is not,
+rename the services consistently in `render.yaml` and use the same names below. After
+creating the services, confirm the real addresses in the Dashboard: if one has a
+suffix, correct the four values that contain it (`VITE_OIDC_AUTHORITY`,
+`KEYCLOAK_ORIGIN`, `KC_HOSTNAME`, `DEMO_WEB_ORIGIN`) and redeploy the services that
+use them.
 
 In the rest of this document:
 
 - `WEB` is `https://pm-demo-web.onrender.com`
-- `KC` is `https://pm-demo-keycloak.onrender.com`
+- `AUTH` is `https://pm-demo-auth.onrender.com`, the public address of Keycloak
+  (through the auth edge)
 
 ## Step 1: Neon
 
@@ -172,24 +208,30 @@ membership, and fail if the result is not what the application relies on.
 Set the passwords once, in the shell that runs the scripts. Do not paste them into a
 file in the repository or into a chat.
 
+The scripts read the passwords from the environment with psql's `\getenv` (needs a
+PostgreSQL 15 or newer client), and `psql` takes the connection from the standard `PG*`
+variables. Nothing secret is ever a command-line argument, so nothing shows in `ps`
+output or in a shell history of the command line. The owner role's password in
+`PGPASSWORD` is the one from the Neon Console "Connect" dialog.
+
 ```bash
 export PM_MIGRATOR_PASSWORD="$(openssl rand -hex 24)"
 export PM_APP_PASSWORD="$(openssl rand -hex 24)"
 export KEYCLOAK_DB_PASSWORD="$(openssl rand -hex 24)"
-# Direct URLs of the PROJECT OWNER role, from the Neon Console "Connect" dialog:
-export NEON_OWNER_DIRECT_URL_APP='postgresql://neondb_owner:<owner password>@ep-<name>-<id>.eu-central-1.aws.neon.tech/app?sslmode=require'
-export NEON_OWNER_DIRECT_URL_KEYCLOAK='postgresql://neondb_owner:<owner password>@ep-<name>-<id>.eu-central-1.aws.neon.tech/keycloak?sslmode=require'
 
-psql "$NEON_OWNER_DIRECT_URL_APP" -v ON_ERROR_STOP=1 \
-  -v migrator_password="$PM_MIGRATOR_PASSWORD" \
-  -v runtime_password="$PM_APP_PASSWORD" \
-  -f infra/neon/01-app-roles.sql
+# Direct (non-pooled) host and the PROJECT OWNER role, from the Neon Console "Connect" dialog.
+export PGHOST='ep-<name>-<id>.eu-central-1.aws.neon.tech'
+export PGUSER='neondb_owner'
+export PGPASSWORD='<owner password>'
+export PGSSLMODE=require
 
-psql "$NEON_OWNER_DIRECT_URL_KEYCLOAK" -v ON_ERROR_STOP=1 \
-  -v keycloak_password="$KEYCLOAK_DB_PASSWORD" \
-  -f infra/neon/02-keycloak-role.sql
+PGDATABASE=app psql -v ON_ERROR_STOP=1 -f infra/neon/01-app-roles.sql
+PGDATABASE=keycloak psql -v ON_ERROR_STOP=1 -f infra/neon/02-keycloak-role.sql
+
+unset PGPASSWORD PM_MIGRATOR_PASSWORD PM_APP_PASSWORD KEYCLOAK_DB_PASSWORD
 ```
 
+Copy the three generated passwords into your password manager before the last line.
 Each script ends with an `OK:` line. Re-running a script rotates the password. What
 `01-app-roles.sql` sets up:
 
@@ -197,19 +239,20 @@ Each script ends with an `OK:` line. Re-running a script rotates the password. W
 - `pm_app` can connect and use the schema and gets table privileges from the
   migrations. It is not an owner, has no DDL rights and no `BYPASSRLS`.
 - `pm_app` has `statement_timeout = 10s` and `idle_in_transaction_session_timeout = 30s`
-  set on the **role**. This is deliberate: PgBouncer in transaction mode does not apply a
-  client's `statement_timeout` startup parameter (see [Pooled connections](#pooled-connections)),
-  so the server-side bound lives on the role, which applies to new pooled server
-  connections too.
+  set on the **role**, for statements outside `withTenant`. Inside `withTenant` the API
+  also sets `statement_timeout` for each transaction (see
+  [Pooled connections](#pooled-connections)).
 - A closing check fails the script if either role is a superuser, has `BYPASSRLS`,
   `CREATEROLE` or `CREATEDB`, belongs to any other role, or if `pm_migrator` does not
   own the database.
 
-Check it yourself from the pooled host as the runtime role:
+Check it yourself from the pooled host as the runtime role (the password goes in the
+environment, not on the command line):
 
 ```bash
-psql "postgresql://pm_app:${PM_APP_PASSWORD}@ep-<name>-<id>-pooler.eu-central-1.aws.neon.tech/app?sslmode=require" \
-  -c "select current_user, rolbypassrls, rolsuper from pg_roles where rolname = current_user"
+PGHOST='ep-<name>-<id>-pooler.eu-central-1.aws.neon.tech' PGUSER=pm_app \
+PGPASSWORD="$PM_APP_PASSWORD" PGDATABASE=app PGSSLMODE=require \
+  psql -c "select current_user, rolbypassrls, rolsuper from pg_roles where rolname = current_user"
 ```
 
 Expected: `pm_app | f | f`. (Before the first deploy the database has no tables; the
@@ -243,14 +286,17 @@ How the API stays safe through PgBouncer:
   `WITH HOLD` cursors, SQL-level `PREPARE`, session advisory locks and `LOAD` as
   unsupported on pooled connections. Keep new code and queue libraries away from them
   on the pooled URL.
-- **Startup parameter risk.** `createPool` sends `statement_timeout` as a connection
-  startup parameter. A default PgBouncer rejects it with `unsupported startup
-  parameter: statement_timeout` (reproduced with PgBouncer 1.22), and Neon's
-  documentation does not say how its pooler treats it. The first deploy settles this:
-  if `/api/ready` returns `not_ready` and the API log shows that message, set
-  `DATABASE_URL` to the **direct** host instead (the pool is capped at 5 connections,
-  well below the Neon compute's limit) and open a follow-up so the pool settings stop
-  sending the parameter. Row-level security is unaffected by that choice.
+- **No startup parameters.** PgBouncer in transaction mode rejects a connection
+  that sends `statement_timeout` as a startup parameter (`unsupported startup
+  parameter: statement_timeout`, reproduced with PgBouncer 1.22). `createPool`
+  therefore sends none. `withTenant` binds the statement timeout per transaction with
+  `select set_config('statement_timeout', $1, true)`, from `DATABASE_STATEMENT_TIMEOUT_MS`
+  (default 10 s), which behaves the same on a pooled host, a direct host and local
+  development. The role defaults in `01-app-roles.sql` cover queries outside
+  `withTenant`. The pooler integration test no longer lists `statement_timeout` in
+  `ignore_startup_parameters` and proves a `pg_sleep` longer than the timeout is
+  cancelled through the pooler. Neon's own pooler configuration is not documented in
+  detail: confirm with the smoke test below.
 
 ## Step 2: Cloudflare R2
 
@@ -280,23 +326,26 @@ change and a redeploy; no value is stored anywhere else.
 
 ### Validate the Blueprint first
 
-`render.yaml` is checked against Render's published JSON Schema (the same schema
-editors use), plus two repository-specific rules: every `fromService` must point at a
-service defined in the file, and no variable may hold a literal that looks like a
-secret.
+`render.yaml` is checked against Render's published JSON Schema, vendored in
+`infra/render/schema/render.yaml.json` (source URL and fetch date in `SOURCE.txt`
+next to it), so the check runs offline. Repository-specific rules on top of the schema:
+every `fromService` must point at a service of that type in the file, no variable may
+hold a literal that looks like a credential, and any variable whose name matches
+`PASSWORD`, `SECRET`, `TOKEN`, `KEY` or `_URL` must use `sync: false`,
+`generateValue` or `fromService`, never a literal. `make governance` runs it together
+with its unit tests.
 
 ```bash
 pip install pyyaml jsonschema
-curl -sSfo /tmp/render.schema.json https://render.com/schema/render.yaml.json
-python3 infra/render/validate-blueprint.py render.yaml /tmp/render.schema.json
+python3 infra/render/validate-blueprint.py
 ```
 
-Expected: `OK: render.yaml is valid (4 resources: ...)`.
+Expected: `OK: render.yaml is valid (5 resources: ...)`.
 
 ### Create the Blueprint
 
 In the Render Dashboard: **New** > **Blueprint**, pick the repository and branch
-`main`, and keep the file path `render.yaml`. Render lists the four resources and
+`main`, and keep the file path `render.yaml`. Render lists the five resources and
 prompts for every `sync: false` value (they are asked only now, at creation).
 
 Auto-deploys are **off** in the Blueprint (`autoDeployTrigger: "off"`). A push to
@@ -309,12 +358,12 @@ Nothing below is stored in the repository.
 
 | Service | Variable | Source |
 | --- | --- | --- |
-| `pm-demo-web` | `VITE_OIDC_AUTHORITY` | `KC/realms/pm-demo` |
-| `pm-demo-web` | `KEYCLOAK_ORIGIN` | `KC` (no path, no trailing slash) |
+| `pm-demo-web` | `VITE_OIDC_AUTHORITY` | `AUTH/realms/pm-demo` |
+| `pm-demo-web` | `KEYCLOAK_ORIGIN` | `AUTH` (no path, no trailing slash) |
 | `pm-demo-api` | `DATABASE_URL` | Step 1, pooled, role `pm_app` |
 | `pm-demo-api` | `DATABASE_MIGRATION_URL` | Step 1, direct, role `pm_migrator` |
 | `pm-demo-api` | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Step 2, all or none |
-| `pm-demo-keycloak` | `KC_HOSTNAME` | `KC` |
+| `pm-demo-keycloak` | `KC_HOSTNAME` | `AUTH`, the full URL the browser uses |
 | `pm-demo-keycloak` | `KC_DB_URL` | Step 1, JDBC, direct |
 | `pm-demo-keycloak` | `KC_DB_PASSWORD` | Step 1 |
 | `pm-demo-keycloak` | `DEMO_WEB_ORIGIN` | `WEB` (no trailing slash) |
@@ -324,11 +373,12 @@ service's **Environment** tab, never commit them): `KC_BOOTSTRAP_ADMIN_PASSWORD`
 `DEMO_PASSWORD_DEVELOPER`, `DEMO_PASSWORD_CONSULTANT`, `DEMO_PASSWORD_CONTRACTOR`,
 `DEMO_PASSWORD_SUBCONTRACTOR`.
 
-Wired by the Blueprint: `API_UPSTREAM` (private address of the API) and `VALKEY_URL`
-(connection string of `pm-demo-valkey`).
+Wired by the Blueprint: `API_UPSTREAM` (private address of the API), `KEYCLOAK_UPSTREAM`
+(private address of Keycloak, for `pm-demo-auth`) and `VALKEY_URL` (connection string of
+`pm-demo-valkey`).
 
 Fixed in the Blueprint: `NODE_ENV=production`, `DEPLOYMENT_PROFILE=demo`,
-`VITE_DEPLOYMENT_PROFILE=demo`, `TRUST_PROXY_HOPS=1`, `PORT`, `KC_HTTP_PORT`, pool and
+`VITE_DEPLOYMENT_PROFILE=demo`, `TRUST_PROXY_HOPS=2`, `PORT`, `KC_HTTP_PORT`, pool and
 log settings.
 
 How the pieces use these values:
@@ -339,8 +389,18 @@ How the pieces use these values:
   with a fresh build.
 - `DATABASE_MIGRATION_URL` exists for the pre-deploy command only. The API's start
   command (`sh -c 'unset DATABASE_MIGRATION_URL; exec node dist/main.js'`) removes it
-  from the running process's environment. It is still visible in the Dashboard, so
-  treat the Render workspace as holding schema-owner credentials.
+  from the running process's environment, and the API refuses to start in production if
+  the variable is still set, so a broken start command cannot go unnoticed. The migration
+  script itself refuses to run unless it is connected as `pm_migrator`. The URL is still
+  visible in the Dashboard, so treat the Render workspace as holding the schema owner's
+  login.
+- Keycloak builds every URL from `KC_HOSTNAME` (a full URL fixes scheme and host) with
+  `KC_PROXY_HEADERS=xforwarded`, as described in Keycloak's hostname and reverse-proxy
+  guides (<https://www.keycloak.org/server/hostname>,
+  <https://www.keycloak.org/server/reverseproxy>, accessed 2026-12-07). The option
+  names `hostname` and `proxy-headers` (environment `KC_HOSTNAME`, `KC_PROXY_HEADERS`)
+  were confirmed there; with a full-URL hostname and `xforwarded`, the forwarded headers
+  are only used to identify the request origin.
 
 ### Deploy order and first deploy
 
@@ -353,10 +413,13 @@ starts:
    in the new image. It logs `Applying migrations` and `Migrations are up to date`,
    and exits non-zero on any error, which aborts the deploy. Migrations are
    forward-only and idempotent.
-3. `pm-demo-keycloak` starts, creates its schema in the `keycloak` database and
-   imports the demo realm. This takes a few minutes the first time; its health check
-   (`/realms/pm-demo`) passes only after the import.
-4. `pm-demo-web` builds the SPA with the Keycloak address baked in, and starts Caddy.
+3. `pm-demo-keycloak` (private) starts, creates its schema in the `keycloak` database
+   and imports the demo realm. This takes a few minutes the first time. A private service
+   has no Render health check path; its container health check (management port 9000)
+   covers readiness.
+4. `pm-demo-auth` starts Caddy in front of it; `AUTH/realms/pm-demo` answers once the
+   import has finished.
+5. `pm-demo-web` builds the SPA with the Keycloak address baked in, and starts Caddy.
 
 ## Step 4: Keycloak first start and realm import
 
@@ -382,9 +445,14 @@ starts:
 | `demo.contractor@example.com` | contractor | `DEMO_PASSWORD_CONTRACTOR` |
 | `demo.subcontractor@example.com` | subcontractor | `DEMO_PASSWORD_SUBCONTRACTOR` |
 
-- Admin console: `KC/admin`, user `demo-admin`, password `KC_BOOTSTRAP_ADMIN_PASSWORD`.
-  It is publicly reachable; the password is generated, but disable or restrict it
-  before showing the demo to people outside the team if that matters.
+- Admin console: **not reachable from the internet.** Keycloak is a private service and
+  the auth edge answers 404 for `/admin/*` and `/realms/master/*`, as Keycloak's
+  reverse-proxy guide recommends. The bootstrap admin (`demo-admin`, password
+  `KC_BOOTSTRAP_ADMIN_PASSWORD`) exists only for emergencies. If a realm change is ever
+  needed, prefer recreating the `keycloak` database with a new realm file. Otherwise
+  open a shell on `pm-demo-keycloak` from the Render Dashboard and use
+  `/opt/keycloak/bin/kcadm.sh` against `http://localhost:10000` (UNVERIFIED: the
+  Dashboard shell was not tried here).
 - When the browser session model (ADR-0011) lands, the web app signs in through the
   API as a confidential client with the redirect URI `WEB/api/auth/callback`. The realm
   file will need a confidential client and, because import skips an existing realm, the
@@ -392,7 +460,7 @@ starts:
 
 ## Step 5: Smoke test
 
-Replace `WEB` and `KC` with the real addresses.
+Replace `WEB` and `AUTH` with the real addresses.
 
 ```bash
 # 1. Edge is up (served by Caddy, does not touch the API)
@@ -405,16 +473,41 @@ curl -fsS WEB/api/ready                       # {"status":"ready","checks":{"dat
 # 3. The API is NOT public: this host does not exist
 #    (private services have no onrender.com address)
 
-# 4. Keycloak discovery document for the demo realm
-curl -fsS KC/realms/pm-demo/.well-known/openid-configuration | head -c 200
+# 4. Keycloak discovery document for the demo realm, through the auth edge
+curl -fsS AUTH/realms/pm-demo/.well-known/openid-configuration | head -c 200
+#    Every URL in it starts with AUTH (KC_HOSTNAME): none with http:// or an internal host
+curl -fsS AUTH/realms/pm-demo/.well-known/openid-configuration | grep -o '"issuer":"[^"]*"'
 
 # 5. Response headers on the app shell: CSP, no-cache, nosniff
 curl -fsSI WEB/ | grep -iE 'content-security-policy|cache-control|x-content-type-options'
+
+# 6. Keycloak's admin surface is NOT public: each of these must print 404
+for path in /admin/ /admin/master/console/ /realms/master /realms/master/.well-known/openid-configuration /metrics /health /health/ready /; do
+  printf '%s %s\n' "$(curl -s -o /dev/null -w '%{http_code}' "AUTH$path")" "$path"
+done
+#    and the public paths must answer 200
+curl -s -o /dev/null -w '%{http_code}\n' AUTH/realms/pm-demo/.well-known/openid-configuration
 ```
+
+Client address (run it from a machine whose public address you know, for example
+`curl -s https://ifconfig.me`; the web edge's own log is one JSON line per request):
+
+1. Call an API route through the edge that the API logs. Probes (`/health`, `/ready`)
+   are not logged, so use a route that does not exist: `curl -s -o /dev/null WEB/api/ip-check`
+   (a 404).
+2. In the Render logs of `pm-demo-api`, find the `request completed` line for
+   `/ip-check`. Its `clientIp` field (the address Fastify resolved with
+   `TRUST_PROXY_HOPS=2`) must equal **your own public address**.
+3. If it shows a Render-internal address (private range such as `10.x`), the load
+   balancer did not append your address: set `TRUST_PROXY_HOPS=1`, redeploy
+   `pm-demo-api` and repeat. If it shows your address, you are done. Also confirm a
+   forged header does not help:
+   `curl -s -o /dev/null -H 'X-Forwarded-For: 203.0.113.9' WEB/api/ip-check` must still log
+   your own address in `clientIp`, not `203.0.113.9`.
 
 Then sign in with a browser:
 
-1. Open `WEB`. You are redirected to Keycloak (`KC/realms/pm-demo/...`).
+1. Open `WEB`. You are redirected to Keycloak (`AUTH/realms/pm-demo/...`).
 2. Sign in as `demo.developer@example.com` with the generated password.
 3. You land on the dashboard. The amber banner "Demo: synthetic data only" is visible
    on every page and cannot be dismissed. Switch to Arabic: the banner and layout turn
@@ -432,16 +525,21 @@ In the Render logs of `pm-demo-api`, find one line with `"context":"API started"
 | `permission denied for schema public` in pre-deploy | `pm_migrator` does not own the schema | re-run `01-app-roles.sql` |
 | `points at a pooled (PgBouncer) endpoint` | `-pooler` in `DATABASE_MIGRATION_URL` | use the direct host |
 | API exits at start with `Invalid configuration` | a variable is missing or malformed; the message lists every one | fix the named variables; a partial `S3_*` set is one cause |
-| `/api/ready` is 503 `not_ready` | database unreachable, or `unsupported startup parameter: statement_timeout` | see [Pooled connections](#pooled-connections) |
+| `/api/ready` is 503 `not_ready` | database unreachable or wrong `DATABASE_URL` | check the API log; Neon autosuspend can delay the first connection |
+| API exits at start: `DATABASE_MIGRATION_URL must be unset` | the start command no longer unsets it | restore the `dockerCommand` in `render.yaml` |
+| Pre-deploy: `migrations must run as pm_migrator` | `DATABASE_MIGRATION_URL` uses another role | use the `pm_migrator` direct URL |
+| Web build fails: `VITE_DEPLOYMENT_PROFILE` | the build argument is missing or not `local`, `demo` or `production` | set it on `pm-demo-web` |
 | `/api/*` returns 502 from the edge | API not running or `API_UPSTREAM` wrong | check `pm-demo-api` logs and its private address |
-| Keycloak health check never passes | database unreachable, wrong `KC_DB_URL`, or realm import error | read the Keycloak logs; Neon autosuspend can delay the first connection |
+| `AUTH/realms/pm-demo` returns 502 | Keycloak still starting, or not running | read the `pm-demo-keycloak` logs; the first start takes minutes |
+| Keycloak does not start | database unreachable, wrong `KC_DB_URL`, or realm import error | read the Keycloak logs; Neon autosuspend can delay the first connection |
+| Discovery document shows `http://` or an internal host | `KC_HOSTNAME` is not the full `AUTH` URL | set it and redeploy `pm-demo-keycloak` |
 | Sign-in loops or "Invalid redirect URI" | `DEMO_WEB_ORIGIN` differs from the real web address | the realm is already imported: fix it in the Keycloak console, or recreate the `keycloak` database |
-| Sign-in page cannot be reached from the app | `VITE_OIDC_AUTHORITY` wrong (baked at build time) | correct it and redeploy `pm-demo-web` |
+| Sign-in page cannot be reached from the app | `VITE_OIDC_AUTHORITY` wrong (baked at build time) or CSP `KEYCLOAK_ORIGIN` wrong | correct it and redeploy `pm-demo-web` |
 | No demo banner | `VITE_DEPLOYMENT_PROFILE` is not `demo` at build time | set it and redeploy `pm-demo-web` with a fresh build |
 
 ## Rollback
 
-- **Application (api, web, keycloak):** in the Dashboard, open the service's
+- **Application (api, web, auth, keycloak):** in the Dashboard, open the service's
   **Events** or **Deploys** list and **Rollback** to the previous successful deploy.
   Render keeps the old version running while a new one fails its health check or
   pre-deploy command, so a failed deploy needs no rollback.
@@ -456,7 +554,7 @@ In the Render logs of `pm-demo-api`, find one line with `"context":"API started"
 - **Secrets:** rotate a database password by re-running the role script and updating
   the matching Render variable, then redeploy. Rotate an R2 token in Cloudflare and
   update the five `S3_*` variables.
-- **Switch the demo off:** suspend the three services and the Key Value instance in
+- **Switch the demo off:** suspend the four services and the Key Value instance in
   the Dashboard (or delete the Blueprint's resources). Suspending stops the Render
   charges; the Neon project can be deleted separately.
 
@@ -471,21 +569,22 @@ Prices as published on the vendors' pricing pages, in US dollars, accessed
 | --- | --- | --- |
 | `pm-demo-web` | Render `0.5c-512mb` | 7 |
 | `pm-demo-api` | Render `0.5c-512mb` (private services have no free plan) | 7 |
+| `pm-demo-auth` | Render `0.5c-512mb` | 7 |
 | `pm-demo-keycloak` | Render `1c-2g` (Keycloak needs about 1.25 GB) | 25 |
 | `pm-demo-valkey` | Render Key Value `256mb` | 10 |
 | Render workspace | Hobby (1 seat, 500 build minutes, 5 GB bandwidth included) | 0 |
-| **Render total** | | **49** |
+| **Render total** | | **56** |
 | Neon | Free: 100 CU-hours, 1 GB storage per project, autosuspend after 5 minutes (cannot be turned off) | 0 |
 | Cloudflare R2 | free tier: 10 GB-month, 1 M Class A and 10 M Class B operations; egress free | 0 |
-| **Total with Neon Free** | | **about 49** |
+| **Total with Neon Free** | | **about 56** |
 
 If Keycloak's database connections suffer from Neon Free's autosuspend, the paid
 Neon Launch plan is usage-based (compute 0.106 per CU-hour, storage 0.35 per
 GB-month). An estimate, not a quote: one always-on 0.25 CU compute is
 0.25 x 730 h x 0.106, about **19** per month plus well under 1 for storage, so the
-total becomes **about 69**. Render's Pro workspace plan (25 per month) would add to
+total becomes **about 76**. Render's Pro workspace plan (25 per month) would add to
 this only if the first deploy shows that Hobby cannot run private services or
-pre-deploy commands (not stated on the pricing page); that case totals about 94.
+pre-deploy commands (not stated on the pricing page); that case totals about 101.
 Bandwidth beyond the included amounts is 0.15 per GB on Render. For comparison, the
 production estimate in ADR-0009 is a separate, much larger figure.
 
@@ -509,12 +608,16 @@ resources were created):
 
 | Check | Result |
 | --- | --- |
-| `render.yaml` against Render's published JSON Schema, plus cross-reference checks (`infra/render/validate-blueprint.py`), and a negative control with a bad plan and service type | passed; control rejected |
+| `render.yaml` against Render's published JSON Schema, plus cross-reference checks (`infra/render/validate-blueprint.py`, now offline with a vendored schema) and its unit tests | passed |
 | API production dependency tree (`pnpm deploy --prod`) built from the lockfile in a clean copy; no dev dependencies present; compiled app started against a Postgres with the Neon role model and answered `/health` and `/ready` | passed |
 | `infra/render/migrate.mjs` against PostgreSQL 16: missing URL, pooled URL, wrong password and success are all handled; second run is a no-op; runtime role cannot create tables | passed |
 | `infra/neon/*.sql` against PostgreSQL 16 simulating a non-superuser project owner with `BYPASSRLS`; re-run rotates; missing variables stop the script | passed |
 | `apps/api/test/tenant-isolation-pooler.integration.test.ts` assertions against PostgreSQL 16 and PgBouncer 1.22 in transaction mode on the host | 8 of 8 passed |
 | The same test as written (Testcontainers: PostgreSQL 18 plus the pinned PgBouncer 1.26 image) | typechecks and lints; **not run** here, there is no Docker daemon in the build session; CI runs integration tests |
 | `docker build` of the three images | **not run** (no Docker daemon). The install, build, prune and start steps were executed on the host; image digests were verified against the registries; the Dockerfiles were reviewed by hand; `hadolint` is not installed here |
-| `infra/edge/Caddyfile` | **not validated** with `caddy validate` (binary not available); reviewed by hand. Run `docker build` for `apps/web` and a smoke request before relying on it |
+| `infra/edge/Caddyfile`, `infra/edge/Caddyfile.auth` | **not validated** with `caddy validate` (binary not available, and downloading one was not permitted in the build session); reviewed by hand. Run `docker build` for `apps/web` and `infra/render/auth-edge`, then the smoke test, before relying on them |
+| `statement_timeout` through PgBouncer 1.22 (transaction mode) on PostgreSQL 16, with the compiled API code | passed: the old startup parameter was rejected (`unsupported startup parameter: statement_timeout`); `withTenant` cancelled `pg_sleep(5)` at 300 ms (`canceling statement due to statement timeout`); a following bare query saw the role default (10 s), so the setting is transaction-local |
+| `infra/neon/*.sql` with `\getenv` on PostgreSQL 16: missing, empty and valid passwords | passed (stops with a message; valid run ends with the `OK:` line) |
+| Keycloak path allow-list and option names | from Keycloak's reverse-proxy and hostname guides (accessed 2026-12-07); the live auth edge was not exercised |
+| Client address chain (Render load balancer appending to `X-Forwarded-For`) | **UNVERIFIED**; check with the smoke test, client address steps |
 | Neon-specific behaviour (role attributes created by `CREATE ROLE`, startup parameters through its pooler) | from Neon's documentation only; confirm on the first deploy using the checks above |
