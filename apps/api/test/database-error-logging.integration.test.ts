@@ -1,4 +1,5 @@
 import { Writable } from 'node:stream';
+import { sql } from 'drizzle-orm';
 import { pino } from 'pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config/index.js';
@@ -56,4 +57,34 @@ describe('logging a real database error (threat model T-29)', () => {
     expect(logged).not.toContain(existing?.id ?? 'unreachable');
     expect(logged).not.toContain('already exists');
   });
+
+  it.each([
+    ['an invalid uuid', 'uuid', 'IBAN-AE070331234567890123456', '22P02'],
+    ['an out-of-range date', 'date', '2026-13-45', '22008'],
+  ])(
+    'never writes the value of %s (SQLSTATE class 22) to the log',
+    async (_case, type, value, code) => {
+      // The value is a bound parameter, as in every application query.
+      const attempt = database.client.execute(sql`select ${value}::${sql.raw(type)}`);
+      const error = await attempt.then(
+        () => undefined,
+        (failure: unknown) => failure,
+      );
+      expect(error).toBeInstanceOf(Error);
+
+      const lines: string[] = [];
+      const sink = new Writable({
+        write(chunk: Buffer, _encoding, callback) {
+          lines.push(chunk.toString());
+          callback();
+        },
+      });
+      const config = loadConfig({ DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm' });
+      pino(createLoggerOptions(config), sink).error({ err: error }, 'query failed');
+
+      const logged = lines.join('');
+      expect(logged).toContain(code);
+      expect(logged).not.toContain(value);
+    },
+  );
 });

@@ -150,4 +150,17 @@ describe('presigned URL scrubbing stays linear (no ReDoS)', () => {
     // A backtracking-prone pattern needs seconds to minutes here; this bound is generous for slow CI.
     expect(performance.now() - started).toBeLessThan(1_000);
   });
+
+  it.each([
+    ['JSON', '{"X-Amz-Signature":"SIG-123","a":"b"}'],
+    ['JSON with spaces', '{"X-Amz-Signature" : "SIG-123", "a": "b"}'],
+    ['single-quoted', "{'X-Amz-Signature': 'SIG-123'}"],
+    ['escaped JSON inside another string', '{"body":"{\\"X-Amz-Signature\\":\\"SIG-123\\"}"}'],
+  ])('strips a quoted signature in %s', (_form, text) => {
+    const { logger, lastLine } = createCapturingLogger();
+
+    logger.info({ text }, 'x');
+
+    expect(JSON.stringify(lastLine())).not.toContain('SIG-123');
+  });
 });

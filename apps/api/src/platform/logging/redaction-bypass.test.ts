@@ -110,4 +110,22 @@ describe('redaction cannot be bypassed through other logging paths', () => {
       expect(line).not.toContain(leaked);
     }
   });
+
+  it('scrubs object arguments used for interpolation, not only the merging object', () => {
+    const { logger, lastLine } = createCapturingLogger();
+
+    logger.info('value %j', { 'X-Amz-Signature': 'SIG-123', nested: { wage: 'VALUE-123' } });
+
+    const line = JSON.stringify(lastLine());
+    expect(line).not.toContain('SIG-123');
+    expect(line).not.toContain('VALUE-123');
+  });
+
+  it('still serializes an Error passed as the first argument', () => {
+    const { logger, lastLine } = createCapturingLogger();
+
+    logger.error(new Error('boom'));
+
+    expect(lastLine()['err']).toMatchObject({ message: 'boom' });
+  });
 });

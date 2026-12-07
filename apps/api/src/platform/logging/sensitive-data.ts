@@ -98,7 +98,8 @@ export function isSensitiveKey(key: string): boolean {
 
 /**
  * A presigned URL is a bearer credential: blank the value of every `X-Amz-*`
- * parameter, in URLs, bare query strings and header form (`X-Amz-Signature: v`).
+ * parameter, in URLs, bare query strings, header form (`X-Amz-Signature: v`) and JSON
+ * (`"X-Amz-Signature":"v"`, also with escaped quotes inside another JSON string).
  * A parameter is recognised after the start of a string or line, a URL separator
  * (`? & ;`), whitespace, a comma, a quote, `/`, `#` or `:`, and in the percent-encoded
  * forms a URL takes when nested inside another URL or logged after encoding
@@ -114,7 +115,7 @@ export function isSensitiveKey(key: string): boolean {
  * 200 KB timing guard in the tests.
  */
 const DASH = '(?:-|%2D|%252D)';
-const ASSIGN = '(?:=|%3D|%253D|[ \\t]*:[ \\t]*)';
+const ASSIGN = '(?:=|%3D|%253D|\\\\?["\']?[ \\t]*:[ \\t]*(?:\\\\?["\'])?)';
 const PRESIGNED_PARAMETER = new RegExp(
   `((?:^|[?&;,\\s'"/#:]|%3F|%26|%3B|%253F|%2526|%253B)X${DASH}Amz(?:${DASH}|[A-Za-z0-9])+${ASSIGN})(?:(?!%26|%2526|%23)[^&#\\s"'<>])*`,
   'gim',
@@ -180,32 +181,98 @@ function scrubRecord(
   return result;
 }
 
+/** Scrubs one logged argument of any type (used for interpolation arguments such as `%j`). */
+export function scrubValue(value: unknown): unknown {
+  return scrub(value, 0, new WeakSet<object>());
+}
+
 /** Deep-copies a log object with S3/S4 fields blanked and presigned-URL parameters stripped. */
 export function scrubLogObject(object: Record<string, unknown>): Record<string, unknown> {
   return scrubRecord(object, 0, new WeakSet<object>([object]));
 }
 
 /**
- * PostgreSQL error fields that echo data (`detail` carries the conflicting value
- * of a unique violation, `where` a PL/pgSQL line, `hint` and `internalQuery` more
- * of the same) and driver fields that carry bound parameter values.
+ * Properties of a logged error that are kept. Everything else is dropped, because a
+ * deny-list always misses a spelling (`DETAIL`, `values`, `row`, `data.detail`, ...). A new
+ * field that is safe and useful for debugging is added here on purpose.
+ *
+ * `query` is the SQL text with placeholders (never values): parameter text is still cut.
  */
-const DATABASE_ECHO_FIELDS = ['detail', 'where', 'hint', 'internalQuery', 'parameters', 'params'];
+const ERROR_FIELD_ALLOWLIST: ReadonlySet<string> = new Set([
+  'type',
+  'name',
+  'message',
+  'stack',
+  'cause',
+  'aggregateErrors',
+  'code',
+  'status',
+  'statusCode',
+  'errno',
+  'syscall',
+  'severity',
+  'constraint',
+  'table',
+  'column',
+  'schema',
+  'routine',
+  'dataType',
+  'query',
+]);
 
-/** Drizzle appends `params: <values>` to its message, which the stack repeats. */
-function withoutParameterValues(text: string): string {
-  const start = text.indexOf('\nparams:');
-  if (start === -1) {
-    return text;
-  }
-  const nextFrame = text.indexOf('\n    at ', start);
-  return `${text.slice(0, start)}\nparams: ${REDACTED}${nextFrame === -1 ? '' : text.slice(nextFrame)}`;
+/**
+ * SQLSTATE classes 22 (data exception) and 23 (integrity constraint violation):
+ * PostgreSQL puts the offending value into `message` itself, for example
+ * `invalid input syntax for type uuid: "<value>"` or
+ * `date/time field value out of range: "<value>"`.
+ */
+const VALUE_BEARING_SQLSTATE = /^2[23][0-9A-Z]{3}$/;
+
+const FRAME_MARKER = '\n    at ';
+
+/** `Database error 22P02 (table "workers", column "passport")`: the code plus identifiers, never a value. */
+function valueFreeMessage(fields: Record<string, unknown>, code: string): string {
+  const identifiers = (['constraint', 'table', 'column'] as const).flatMap((key) => {
+    const value = fields[key];
+    return typeof value === 'string' ? [`${key} "${value}"`] : [];
+  });
+  return `Database error ${code}${identifiers.length > 0 ? ` (${identifiers.join(', ')})` : ''}`;
+}
+
+/** Replaces the first line(s) of a stack, which repeat the message, and keeps only the frames. */
+function stackWithMessage(stack: string, header: string): string {
+  const firstFrame = stack.indexOf(FRAME_MARKER);
+  return firstFrame === -1 ? header : `${header}${stack.slice(firstFrame)}`;
 }
 
 /**
- * Cleans a serialized error (and its `cause` chain): drops database echo fields,
- * removes bound parameter values from the message and stack, and strips
- * presigned-URL parameters. Safe on any error shape.
+ * Drizzle appends `params: <values>` to its message, and the stack repeats it. Every
+ * occurrence is cut up to the next stack frame. (A bound value that itself contains a
+ * newline followed by `    at ` would leave the remainder of that value visible; the
+ * values are request data the caller already holds, and the allowlist drops `params`.)
+ */
+function withoutParameterValues(text: string): string {
+  let result = '';
+  let cursor = 0;
+  for (;;) {
+    const start = text.indexOf('\nparams:', cursor);
+    if (start === -1) {
+      return result + text.slice(cursor);
+    }
+    result += `${text.slice(cursor, start)}\nparams: ${REDACTED}`;
+    const nextFrame = text.indexOf(FRAME_MARKER, start);
+    if (nextFrame === -1) {
+      return result;
+    }
+    cursor = nextFrame;
+  }
+}
+
+/**
+ * Cleans a serialized error (and its `cause` chain and `aggregateErrors`): keeps only
+ * allow-listed properties, removes bound parameter values from the message, stack and
+ * query, replaces the message of value-bearing database errors (SQLSTATE 22 and 23) with a
+ * value-free form, and strips presigned-URL parameters. Safe on any error shape.
  */
 export function sanitizeSerializedError(
   serialized: unknown,
@@ -218,9 +285,15 @@ export function sanitizeSerializedError(
   if (depth >= MAX_DEPTH) {
     return '[truncated]';
   }
+  const fields: Record<string, unknown> = Object.fromEntries(Object.entries(serialized));
+  const code = typeof fields['code'] === 'string' ? fields['code'] : undefined;
+  const valueBearing = code !== undefined && VALUE_BEARING_SQLSTATE.test(code);
+  const safeMessage = valueBearing ? valueFreeMessage(fields, code) : undefined;
+  const type = typeof fields['type'] === 'string' ? fields['type'] : 'Error';
+
   const result: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(serialized)) {
-    if (DATABASE_ECHO_FIELDS.includes(key)) {
+  for (const [key, value] of Object.entries(fields)) {
+    if (!ERROR_FIELD_ALLOWLIST.has(key)) {
       continue;
     }
     if (key === 'cause') {
@@ -229,16 +302,28 @@ export function sanitizeSerializedError(
       // Each item is itself a serialized error (with pino's own prototype, so the generic
       // walk would skip it): sanitise it as an error, not as a plain object.
       result[key] = value.map((item: unknown) => sanitizeSerializedError(item, depth + 1, seen));
-    } else if (isSensitiveKey(key)) {
-      // Checked before the value's type: a sensitive field is blanked whether it holds a string or an object.
-      result[key] = REDACTED;
     } else if (typeof value === 'string') {
-      result[key] = scrubString(
-        key === 'message' || key === 'stack' ? withoutParameterValues(value) : value,
-      );
+      result[key] = scrubString(sanitizeErrorText(key, value, safeMessage, type));
     } else {
       result[key] = scrub(value, depth + 1, seen);
     }
   }
   return result;
+}
+
+function sanitizeErrorText(
+  key: string,
+  value: string,
+  valueFree: string | undefined,
+  type: string,
+): string {
+  if (key === 'message') {
+    return valueFree ?? withoutParameterValues(value);
+  }
+  if (key === 'stack') {
+    return valueFree === undefined
+      ? withoutParameterValues(value)
+      : stackWithMessage(value, `${type}: ${valueFree}`);
+  }
+  return key === 'query' ? withoutParameterValues(value) : value;
 }
