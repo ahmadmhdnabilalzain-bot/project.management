@@ -148,7 +148,7 @@ flag, so nothing is skipped there.
 The gate **fails closed**. GitHub counts a job skipped by `if` as a pass for a
 required check, so a wrong skip would let an unchecked change merge. Each gated
 job therefore runs unless `changes` succeeded *and* said the group is not
-needed: `!cancelled() && (needs.changes.result != 'success' || <flag> == 'true')`.
+needed: `!cancelled() && (needs.changes.result != 'success' || <flag> != 'false')`. Comparing with `!= 'false'` means an empty or unknown output also runs the job.
 An empty diff counts as code, `git diff` runs with `--no-renames` (a file moved
 into `docs/` still shows its deleted code path), and any error in the script
 makes the gated jobs run. Job ids never change, so required checks still report.
@@ -169,13 +169,33 @@ the history. Never add an allowlist entry for a real secret.
 
 ### Dev-stack version pins
 
-Postgres and Keycloak major versions are upgraded by hand, together with
-everything that depends on them. `scripts/check_postgres_pin.py` (part of
-`make governance` and the CI `governance` job) fails when the Postgres tag in
-`infra/docker/docker-compose.yml` differs from `POSTGRES_IMAGE` in
-`apps/api/test/tenant-isolation.integration.test.ts`. Dependabot ignores major
-bumps of those two images for the same reason. A Keycloak major also changes the
-realm import in `infra/docker/keycloak/import/`.
+Postgres and Keycloak majors are upgraded by hand, together with everything that
+depends on them. Dependabot ignores major bumps of those two images (names in
+`.github/dependabot.yml` follow the
+[Dependabot options reference](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference):
+`postgres` and `keycloak/keycloak`, the repository name without the registry
+host). A Keycloak major also changes the realm import in
+`infra/docker/keycloak/import/`.
+
+**Postgres minor and patch bump policy.** `scripts/check_postgres_pin.py` (part
+of `make governance` and the CI `governance` job) compares the tag of the
+`postgres` image in `infra/docker/docker-compose.yml` with `POSTGRES_IMAGE` in
+`apps/api/test/tenant-isolation.integration.test.ts`, ignoring the `@sha256:`
+digest. It fails (exit 1) when the tags differ and exits 2 when a pin cannot be
+read. It does not check the digest or the deployment targets.
+
+So a Dependabot minor or patch bump of the compose tag (for example
+`18.7-alpine` to `18.8-alpine`) fails `governance` until the test constant is
+changed to the same tag. To bump, in one PR:
+
+1. Change the compose tag and its digest (`docker buildx imagetools inspect postgres:<tag>`).
+2. Change `POSTGRES_IMAGE` to the same tag.
+3. Check the deployment targets that name the Postgres version (the demo and the
+   client deployment notes) and change them in the same PR.
+4. Run `make governance` and the integration tests.
+
+A different major (for example 18 to 19) is never a bump PR: it needs an ADR,
+a migration check and the same change in every place above.
 
 ### Image scanning policy
 
