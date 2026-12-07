@@ -42,6 +42,7 @@ governance: ## Run governance unit tests, the docs checker, the permission catal
 	python3 -m unittest discover -s scripts/tests -v
 	python3 scripts/check_governance.py
 	python3 scripts/check_permission_catalogue.py
+	python3 scripts/gen_permission_catalogue.py --check
 	python3 scripts/sync_traceability.py --check
 	python3 scripts/check_postgres_pin.py
 
