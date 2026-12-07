@@ -33,6 +33,7 @@ src/
     errors/               DomainError and friends
     http/                 RFC 9457 filter, request ids, route decorator, Zod pipe
     logging/              pino JSON logging
+    numbering/            NumberingService: the shared record-number allocator
   modules/<feature>/      one folder per feature: controller -> service -> repository
 drizzle/                  forward-only SQL migrations (generated, reviewed)
 test/                     HTTP-level tests and Testcontainers integration tests
@@ -46,8 +47,13 @@ test/                     HTTP-level tests and Testcontainers integration tests
 4. Throw `DomainError` subclasses with a code from `PROBLEM_CODES`; the global filter turns them into problem+json.
 5. Validate input with `ZodValidationPipe` and a schema from `@pm/contracts`.
 
+## Record numbers
+
+Every record that carries a human reference (`WIR-DXB123-0042`) gets it from `NumberingService.allocateNumber(tx, { projectId, series })`, never from a local sequence table (leader ruling R8). Call it inside the transaction that inserts the record, so a rollback also rolls the number back and the sequence has no gap. It returns `{ value, formatted }`: store `value` as `seq` and `formatted` as `ref`. The service takes no tenant argument (the tenant comes from `withTenant`), never opens its own transaction, and refuses a project that is unknown to the tenant (`404 NOT_FOUND`) or has no `projects.code` yet (`422 PROJECT_CODE_MISSING`). The counter row stays locked until the caller commits, so allocate in a fixed series order and, where you can, once per transaction: two transactions that take two series in opposite orders can deadlock. Series codes match `^[A-Z][A-Z0-9]{1,9}$`. Counters live in `record_number_counter` (table class WSH, `src/platform/database/table-classes.ts`).
+
 ## Where to look when it breaks
 
 - A failing request: take its `requestId` (response header or problem body) and grep the logs.
 - Startup failure: the message lists every invalid environment variable.
+- A record cannot be numbered: the `NumberingError` `reason` (`PROJECT_NOT_FOUND`, `PROJECT_CODE_MISSING` (also the problem code), `INVALID_INPUT`) says why. The debug log line `Record number allocated` carries series, project id and value.
 - `/api/ready` returns 503: the log line `Readiness check failed` carries the database error.
