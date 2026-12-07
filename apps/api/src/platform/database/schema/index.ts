@@ -3,6 +3,7 @@ export { auditEvents } from './audit-events.js';
 export { locationNodes, wbsNodes } from './project-structure.js';
 export { projects } from './projects.js';
 export { identity, identityRole } from './identity.js';
+export { recordNumberCounter } from './record-number-counter.js';
 export { identityTenant } from './identity-tenant.js';
 export { sessionKey } from './session-key.js';
 export { tenants } from './tenants.js';
