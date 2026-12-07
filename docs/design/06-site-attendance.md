@@ -239,8 +239,8 @@ stateDiagram-v2
 
 ### 4.1 Verification order
 
-1. **Read the tenant from the key id.** A device presents a key id of the form `pmd1.<tenantId>.<deviceId>` (lower-case UUIDs) in the header `X-Device-Key-Id` (and as `keyid` in the RFC 9421 tier). The tenant in the key id is a **claim that only chooses the scope of the read**, never proof. Every table is under forced row-level security (R10 allows no tenantless lookup), so the verifier needs a tenant to read the device with. It asks the core request context to set `app.tenant_id`, which it never sets itself, and it looks up the device and its credential under RLS as any other read, continuing as `pm_ingest`. There is no definer function for this step and no new global table. Trust comes from the signature, which only the holder of the device secret can produce. The server then uses the tenant and project **of the device record it found**, never the request.
-2. **One answer for every failure.** An unknown tenant, an unknown device, a malformed key id and a bad signature all return the same generic `401` with the same body and the same timing: for an unknown tenant or device the verifier runs a signature comparison against a fixed dummy secret, so the signature comparison is the same. The timing of the whole request is bounded by a **per-key-id rate limit** and added jitter rather than made identical, because the database round trip differs (question AQ-10 records that a timing test is a later hardening step). The reason (`DEVICE_UNKNOWN`, `SIGNATURE_INVALID`, `REPLAY_DETECTED`) goes to the audit log only. The `projectId` in the path must equal the device's project, otherwise `404 NOT_FOUND`. The body never names a tenant.
+1. **Read the tenant from the key id.** A device presents a key id of the form `pmd1.<tenantId>.<projectId>.<deviceId>` (lower-case UUIDs; the project is needed because the device tables are WSH, scoped by tenant and project) in the header `X-Device-Key-Id` (and as `keyid` in the RFC 9421 tier). The tenant in the key id is a **claim that only chooses the scope of the read**, never proof. Every table is under forced row-level security (R10 allows no tenantless lookup), so the verifier needs a tenant to read the device with. It asks the core request context to set `app.tenant_id`, which it never sets itself, and it looks up the device and its credential under RLS as any other read, continuing as `pm_ingest`. There is no definer function for this step and no new global table. Trust comes from the signature, which only the holder of the device secret can produce. The server then uses the tenant and project **of the device record it found**, never the request.
+2. **One answer for every failure.** An unknown tenant, an unknown device, a malformed key id and a bad signature all return the same generic `401` with the same body and the same timing: for an unknown tenant or device the verifier runs a signature comparison against a fixed dummy secret, so the signature comparison is the same. The timing of the whole request is bounded by a **per-key-id rate limit** and added jitter rather than made identical, because the database round trip differs (question AQ-10 records that a timing test is a later hardening step). The reason (`DEVICE_UNKNOWN`, `SIGNATURE_INVALID`, `REPLAY_DETECTED`) goes to the audit log only. The project in the key id must equal the device record's project, otherwise the same generic `401`. The body never names a tenant or a project.
 3. **Check the state.** `active`, or revoked or lost for the quarantine route only. A failure is a generic `401` with a request id. The reason (`DEVICE_REVOKED` for a revoked device on any other route) goes to `device.auth_failed` in the audit log (D5). `CLOCK_SKEW` is not an authentication failure.
 4. **Verify the signature.**
    - **Managed web, signature tier:** RFC 9421 over `@method`, `@target-uri` and `content-digest`, with `created`, `keyid`, `alg=ecdsa-p256-sha256` and a fixed `tag`. WebCrypto already returns the raw `r||s` form, so the DER conversion of D1 applies only to native clients. The verifier also checks the signature of **each event** with the device public key and stores `SHA-256(signature)` and the `key_id` on the event, so the claim that an offline event stays provable is backed by a record. A bad event signature rejects that event only (result `rejected`, reason `EVENT_SIGNATURE_INVALID`).
@@ -319,7 +319,7 @@ The queue is `attendance_review_queue_view`: events whose effective state is `un
 
 ### 7.1 Conventions
 
-Base path `/v1/projects/{projectId}` for every route (R5). `camelCase` JSON, RFC 9457 Problem Details with `code` and `requestId`, contracts in `packages/contracts` with `defineRoute`. A path id that is missing or hidden is `404 NOT_FOUND`. A body id is `422 REFERENCE_INVALID`. Edits need `If-Match` (R2). Staff routes honour `Idempotency-Key` (R6). Device routes use the inbox key. Lists are cursor-paged. A device response never carries a worker name outside the authorisation list.
+Base path `/v1/projects/{projectId}` for every staff route (R5). The two device routes, `POST /v1/attendance-ingest` and `POST /v1/attendance-quarantine-ingest`, sit outside it: a device authenticates as itself, and its tenant and project come from the key id and are confirmed against the device record, so R5 does not apply to them. `camelCase` JSON, RFC 9457 Problem Details with `code` and `requestId`, contracts in `packages/contracts` with `defineRoute`. A path id that is missing or hidden is `404 NOT_FOUND`. A body id is `422 REFERENCE_INVALID`. Edits need `If-Match` (R2). Staff routes honour `Idempotency-Key` (R6). Device routes use the inbox key. Lists are cursor-paged. A device response never carries a worker name outside the authorisation list.
 
 ### 7.2 Device-facing routes
 
@@ -328,7 +328,7 @@ Paths omit the prefix. The caller is a device credential, not a user.
 | Method and path | Credential | Success | Problem codes |
 | --- | --- | --- | --- |
 | `POST /attendance/enrol` | One-time code | 201 with the device id and state `pending` | `ENROLMENT_CODE_INVALID`, `VALIDATION_FAILED`, `RATE_LIMITED` |
-| `POST /attendance/ingest` | Device signature or HMAC | 200 with one result per event (`accepted`, `duplicate`, `unverified` with its reason, or `rejected` with `SEQUENCE_REUSED` or `EVENT_SIGNATURE_INVALID`) | `VALIDATION_FAILED` (whole body), `DEVICE_REVOKED`, `RATE_LIMITED`, generic `UNAUTHORIZED` |
+| `POST /v1/attendance-ingest` (outside the project base path) | Device signature or HMAC | 200 with one result per event (`accepted`, `duplicate`, `unverified` with its reason, or `rejected` with `SEQUENCE_REUSED` or `EVENT_SIGNATURE_INVALID`) | `VALIDATION_FAILED` (whole body), `DEVICE_REVOKED`, `RATE_LIMITED`, generic `UNAUTHORIZED` |
 | `POST /attendance/quarantine-ingest` | A revoked or lost device | 200 with every event stored `unverified`, reason `LATE_FROM_REVOKED_DEVICE` | `VALIDATION_FAILED`, `RATE_LIMITED`, generic `UNAUTHORIZED` |
 | `POST /attendance/heartbeat` | Device | 200 with `serverTime`, device state and `settingsVersion` | `DEVICE_REVOKED`, generic `UNAUTHORIZED` |
 | `GET /attendance/devices/{deviceId}/authorisation-list` | Device | 200 with the list of section 8.4. `Cache-Control: no-store` | `NOT_FOUND`, `DEVICE_REVOKED` |
@@ -556,7 +556,7 @@ Each slice is one PR with its migration, code and tests, and leaves the build gr
 
 | Slice | Delivers | Tests |
 | --- | --- | --- |
-| 1 (running now) | `attendance_devices`, `device_credentials`, enrolment, two-person activation, the verifier, `attendance_inbox`, `POST /attendance/enrol`, `POST /attendance/ingest` for the HMAC and signature tiers, rotation and revocation | Replay, skew, revoked device, tenant derivation, AM-6, AM-7, AM-8 |
+| 1 (running now) | `attendance_devices`, `device_credentials`, enrolment, two-person activation, the verifier, `attendance_inbox`, `POST /attendance/enrol`, `POST /v1/attendance-ingest` for the HMAC and signature tiers, rotation and revocation | Replay, skew, revoked device, tenant derivation, AM-6, AM-7, AM-8 |
 | 2 | `attendance_events`, `attendance_event_decisions`, `attendance_headcount`, the apply, review and grant functions, idempotency, skew and velocity flags, the review queue and its routes, manual events and co-sign | AM-1 to AM-5, AM-9 to AM-13 |
 | 3 | The kiosk route, IndexedDB queue, WebCrypto keys, the authorisation list job, `listState`, open sessions for toolbox talks | Offline and replay end to end, staleness, buffer-full refusal, no lookup by typing |
 | 4 | Presence, muster, late, absent, headcount and manpower routes, the `AttendanceManpower.get` port, the muster export job | AM-11, AM-12, the threshold and pool tests, manpower into the daily log |
@@ -577,7 +577,7 @@ The code worker for slice 1 reads ADR-0010 as it stands. These are the shapes th
 | 5 | The inbox is keyed on (`device_id`, `device_seq`), not on a request `Idempotency-Key` | 4.1 |
 | 6 | A separate `quarantine-ingest` route for revoked devices | 3.3, 7.2 |
 | 7 | The enrolment code hash and expiry live on `device_credentials` | 3.1 |
-| 8 | The tenant is in the device key id, `pmd1.<tenantId>.<deviceId>`, and the verifier looks the device up under RLS after the request context sets the tenant. No definer and no new global table | 4.1 |
+| 8 | The tenant and project are in the device key id, `pmd1.<tenantId>.<projectId>.<deviceId>`, and the verifier looks the device up under RLS after the request context sets the tenant. No definer and no new global table | 4.1 |
 | 9 | The HMAC signing string is the prefix, key id, timestamp, nonce and the SHA-256 of the RFC 8785 canonical body (parsed once, I-JSON, integers within ±(2^53−1)), so the body is covered. Headers are `X-Device-Key-Id`, `X-Device-Timestamp`, `X-Device-Nonce`, `X-Device-Signature` | 4.1 |
 | 10 | No time-based rejection: a signature-valid batch is accepted with any `created`, and replay safety is the inbox key plus a payload hash | 4.1 |
 | 11 | A reused sequence number is a per-event `rejected` result, not a batch error | 4.2 |
@@ -602,12 +602,12 @@ Canonical form (one line):
 | Step | Value |
 | --- | --- |
 | SHA-256 of the canonical UTF-8 bytes, lower-case hex | `6837e5ce9fea4ca82769a58e9d99fd45c1ad8683a4c77a97ccaf2b07efbf7608` |
-| Key id | `pmd1.11111111-1111-4111-8111-111111111111.22222222-2222-4222-8222-222222222222` |
+| Key id | `pmd1.11111111-1111-4111-8111-111111111111.33333333-3333-4333-8333-333333333333.22222222-2222-4222-8222-222222222222` (tenant, project, device) |
 | Timestamp, nonce | `1796630400`, `AAAAAAAAAAAAAAAAAAAAAA` |
 | Secret (32 bytes) | `00 01 02 ... 1f` (the bytes 0 to 31) |
-| `X-Device-Signature` | `X80xKpcNYP8iq2ctpuQIttqSA-k30HybtimpLFX0akc` |
+| `X-Device-Signature` | `b0Dnbsh9A5LzaSnPM1jeDij5NEyQ9cJXIT1dtLdjPbA` |
 
-Negative vectors, each a generic 401 or a `VALIDATION_FAILED` as stated: a body with a duplicate member name (401), a lone surrogate (401), invalid UTF-8 (401), `"deviceSeq": 9007199254740993` or `1.5` (`VALIDATION_FAILED`), and an unknown property (`VALIDATION_FAILED`).
+Negative vectors, each a generic 401 or a `VALIDATION_FAILED` as stated: a body with a duplicate member name (401), a lone surrogate (401), invalid UTF-8 (401) and `"deviceSeq": 9007199254740993` (401, because the strict parser refuses an unsafe integer before the MAC is checked); then `"deviceSeq": 1.5` (`VALIDATION_FAILED`) and an unknown property (`VALIDATION_FAILED`), both checked after the MAC.
 
 ## 13. The demo story
 

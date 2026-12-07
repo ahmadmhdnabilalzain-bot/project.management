@@ -1,11 +1,11 @@
 # Design: cross-party blocker register (platform, R1)
 
 - **Status:** Draft, written by a worker session for the leader, in the same PR as the meetings and daily-logs design (`docs/design/03-meetings-and-daily-logs.md`). Implementers follow it slice by slice (section 10).
-- **Home:** spec 01 (platform core). The blocker is a platform entity that every module uses, so it sits below `site`, `documents` and `quality` in the build order (INTEGRATION_MAP §1). The gap analysis item is U-38 (`claude/p1-l041-gap-analysis`, not yet on `main`). U-39 (responsibility matrix) is deferred (section 1.2).
+- **Home:** spec 01 (platform core). The blocker is a platform entity that every module uses, so it sits below `site`, `documents` and `quality` in the build order (INTEGRATION_MAP §1). The gap analysis item is U-38 (`claude/p1-l041-gap-analysis`, not yet on `main`). U-39 (responsibility matrix) has its own design, `docs/design/responsibility-matrix.md`, which supplies the routing of section 1.2.
 - **Decisions it builds on:** ADR-0004, ADR-0005 and its Amendments 1, 2 and 4 (tenancy, table classes, party scope), ADR-0013 (outbox), ADR-0014 (engine, PR #43), ADR-0015 (notifications and My Work, PR #59), ADR-0016 (search, PR #63), ADR-0007 (attachments).
 - **Ledger:** L-041 (cross-party blockers, role dashboards, client oversight), L-039 (site status follows the project, commercial values follow the contract), L-042 to L-044 (scope ends at handover, login and record-only parties).
 - **Leader rulings applied (2026-12-07):** R1 camelCase JSON, R2 `If-Match` and `rowVersion`, R3 409 only for the concurrent-change family, R4 404 and `REFERENCE_INVALID`, R5 project routes, R6 the platform idempotency store (`docs/api/conventions.md`, PR #71), R7 no money outside CON records, R8 one shared piece per job.
-- **Not covered:** the dashboard widgets themselves (the dashboards design owns them, section 6.3 lists what they read), the responsibility matrix, cost claims arising from a blocker (spec 05, CON), UI layouts.
+- **Not covered:** the dashboard widgets themselves (the dashboards design owns them, section 6.3 lists what they read), the responsibility matrix itself (`docs/design/responsibility-matrix.md`), cost claims arising from a blocker (spec 05, CON), UI layouts.
 
 ## 1. Scope
 
@@ -19,11 +19,12 @@
 | An engine template for clearing, escalation along a configurable chain, notifications through the planner | ADR-0014, ADR-0015 |
 | A no-price rule on free text, and a structural rule that the entity has no money | L-039, R7 |
 
-### 1.2 Deferred
+### 1.2 Routing and deferred items
+
+**Routing is by matrix with a manual override** (U-39, `docs/design/responsibility-matrix.md`). When a blocker is raised without `blockingOrgId`, the `raise` path asks the matrix for the holding organisation of the trade or work package and zone. If the answer is unambiguous, it pre-fills that organisation. If it is ambiguous or missing, the raise is refused with `BLOCKER_HOLDER_AMBIGUOUS` or `BLOCKER_HOLDER_UNRESOLVED`. A raiser who names `blockingOrgId` is always obeyed, and the `blockingOrgId` field is the same either way. The matrix is read inside the one `raise` path, so there is no second routing path (R8). Editing a matrix row never reassigns an open blocker.
 
 | Item | Why and when |
 | --- | --- |
-| Responsibility matrix and automatic routing (U-39) | R1 lets the raiser pick the blocking organisation from the project's participants. A per-trade and per-location default is a later setup step. The `blockingOrgId` field is the same either way. Question Q-B3 |
 | Link to a `delay_event` and the evidence chain | R2, with spec 03 section 5.5. `source_ref` and the stored times already carry the facts |
 | Cost or time claims from a blocker | Spec 05 (CON). The blocker holds `hasCost`, nothing else |
 | Delivery and stock blockers fed by the delivery log | Spec 06, R3. `reasonCategory = material` exists, and a person can raise it by hand |
@@ -367,7 +368,7 @@ The reviewer applies mutation checks: drop the `BlockerVisibility` argument, let
 | --- | --- | --- | --- |
 | Q-B1 | Leader | Who may raise against whom? | **Decided:** any project participant may raise a blocker if the blocked organisation is its own or if it sits above it (main contractor, consultant, developer class). A record-only blocking party needs a proxy |
 | Q-B2 | Owner | Does the main contractor see every blocker of the project? | **Decided:** yes. It coordinates the trades, and a blocker is site status, not money |
-| Q-B3 | Leader | When does the responsibility matrix (U-39) land? | **Decided:** deferred to a separate small design. The register works without it |
+| Q-B3 | Leader | When does the responsibility matrix (U-39) land? | **Decided:** it lands in R1 as `docs/design/responsibility-matrix.md`. Routing is by matrix with a manual override (section 1.2), which replaces the earlier "deferred, the raiser picks" answer |
 | Q-B4 | Leader | Should an unconfirmed `resolved` blocker ever auto-close? | **Decided:** no. Remind and escalate |
 
 ### 11.2 Catalogue requests (spec 01 section 3.3 and 3.4)
@@ -404,5 +405,5 @@ The leader accepted `blocker:view`, `blocker:create`, `blocker:edit`, `blocker:a
 | --- | --- |
 | BSE-1 | Spec 01 section 4.2: add the `blocker` entity. Section 3.3: add the resource (BR-1). Section 5.1: list `01.blocker` |
 | BSE-2 | INTEGRATION_MAP: add the `Blockers` port, EV-B1, EV-B2, and the template key `01.blocker` |
-| BSE-3 | Gap analysis U-38: record that the entity is WSH, has no money, supports a record-only blocking party through a proxy, and that U-39 is deferred |
+| BSE-3 | Gap analysis U-38: record that the entity is WSH, has no money, supports a record-only blocking party through a proxy, and that U-39 is a separate design (`docs/design/responsibility-matrix.md`) that routes by matrix with a manual override |
 | BSE-4 | Spec 03: the daily-log link and the meeting link are in design 03 (`dsr_blocker_links`, and `record_link` for the minutes item and the action, both non-CON) |

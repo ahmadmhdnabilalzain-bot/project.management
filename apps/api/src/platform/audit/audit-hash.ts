@@ -22,6 +22,7 @@ export interface AuditChainFields {
   readonly action: string;
   readonly recordType: string | null;
   readonly recordId: string | null;
+  /** Null on every row written since ADR-0018 O6; older rows may hold an address. Kept for hash compatibility. */
   readonly ip: string | null;
   readonly deviceId: string | null;
   readonly appVersion: string | null;
