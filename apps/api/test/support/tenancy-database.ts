@@ -162,10 +162,8 @@ export async function startTenancyDatabase(): Promise<TenancyDatabase> {
     connectionString: urlFor(container, 'pm_migrator', 'pm_migrator_dev'),
     max: POOL_MAX,
   });
-  ownerPool.on('error', onIdleClientError);
   await migrate(drizzle(ownerPool), { migrationsFolder: MIGRATIONS_FOLDER });
   const adminPool = new pg.Pool({ connectionString: container.getConnectionUri(), max: POOL_MAX });
-  adminPool.on('error', onIdleClientError);
   await seedTenant(adminPool, TENANT_A, 'A', A);
   await seedTenant(adminPool, TENANT_B, 'B', B);
   const database = new Database(

@@ -3,7 +3,6 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
-import { beginContainerShutdown, onIdleClientError } from './shutdown-guard.js';
 import { GenericContainer, type StartedTestContainer, Wait } from 'testcontainers';
 import { POSTGRES_IMAGE } from './postgres-image.js';
 
@@ -42,19 +41,16 @@ export async function startPostgres(): Promise<PostgresFixture> {
   const urlFor = (role: DevRole): string =>
     `postgres://${role}:${DEV_PASSWORDS[role]}@${container.getHost()}:${String(container.getPort())}/${container.getDatabase()}`;
   const ownerPool = new pg.Pool({ connectionString: urlFor('pm_migrator'), max: 2 });
-  ownerPool.on('error', onIdleClientError);
   try {
     await migrate(drizzle(ownerPool), { migrationsFolder: MIGRATIONS_FOLDER });
   } finally {
     await ownerPool.end();
   }
   const adminPool = new pg.Pool({ connectionString: container.getConnectionUri(), max: 4 });
-  adminPool.on('error', onIdleClientError);
   return {
     urlFor,
     adminPool,
     stop: async () => {
-      beginContainerShutdown();
       await adminPool.end();
       await container.stop();
     },
