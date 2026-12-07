@@ -13,6 +13,8 @@ import {
   TENANT_B,
 } from './support/tenancy-database.js';
 import { createFakeLogger } from './support/tenancy-fakes.js';
+import { UserRepository } from '../src/modules/tenancy/repositories/user.repository.js';
+import { createGate, settlesWithin } from './support/races.js';
 import { createUserService } from './support/user-linking.js';
 
 const contextA = { tenantId: TENANT_A, actorUserId: A.user };
@@ -283,5 +285,49 @@ describe('inviteUser', () => {
 
     expect(asB.rows).toEqual([]);
     expect(asA.rows).toHaveLength(1);
+  });
+});
+
+describe('removeUser against a concurrent acceptance', () => {
+  const BLOCKED_PROBE_MS = 400;
+
+  /** Pauses `removeUser` right after it has read (and, if it locks, locked) the user. */
+  class PausedUserRepository extends UserRepository {
+    constructor(private readonly pause: () => Promise<void>) {
+      super();
+    }
+
+    override async lockUserById(
+      ...args: Parameters<UserRepository['lockUserById']>
+    ): Promise<Awaited<ReturnType<UserRepository['lockUserById']>>> {
+      const user = await super.lockUserById(...args);
+      await this.pause();
+      return user;
+    }
+  }
+
+  it('locks the user row: a concurrent acceptance waits, and no stale login index row survives', async () => {
+    const subject = newIdentity();
+    const user = await service().createUser(contextA, { displayName: 'Leaver' });
+    const { token } = await service().inviteUser(contextA, user.id);
+    const gate = createGate();
+    const remover = createUserService(fixture.concurrentDatabase, createFakeLogger().logger, {
+      users: new PausedUserRepository(gate.hold),
+    });
+    const removal = remover.removeUser(contextA, user.id);
+    await gate.reached;
+
+    const acceptance = service(fixture.concurrentDatabase).acceptInvitation(
+      createVerifiedPrincipal(subject),
+      token,
+    );
+    const state = await settlesWithin(acceptance, BLOCKED_PROBE_MS);
+    gate.release();
+    const [removed, accepted] = await Promise.allSettled([removal, acceptance]);
+
+    expect(state).toBe('blocked');
+    expect(removed.status).toBe('fulfilled');
+    expect(accepted.status).toBe('rejected');
+    expect((await indexRows()).filter((row) => row.startsWith(subject))).toEqual([]);
   });
 });

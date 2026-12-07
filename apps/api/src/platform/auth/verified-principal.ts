@@ -19,7 +19,7 @@ const subjectSchema = z.uuid().transform((value) => value.toLowerCase());
 /**
  * Builds a principal from a subject the caller has ALREADY verified. Only the
  * auth layer (the ADR-0011 session module, once it exists) and tests may call
- * it; `verified-principal.architecture.test.ts` fails if any other source file
+ * it; `identity-linking.architecture.test.ts` fails if any other source file
  * does. Throws when the subject is not a UUID.
  */
 export function createVerifiedPrincipal(verifiedSubject: string): VerifiedPrincipal {

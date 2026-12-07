@@ -92,7 +92,7 @@ export class UserRepository {
   /**
    * Index the identity under the transaction's tenant (SECURITY DEFINER; the
    * tenant is never a parameter). Only invitation acceptance may call this, and
-   * `user.service.architecture.test.ts` fails if any other code does.
+   * `identity-linking.architecture.test.ts` fails if any other code does.
    */
   async registerIdentity(tx: TenantTransaction, identityId: string): Promise<void> {
     await tx.execute(sql`select register_identity_tenant(${identityId}::uuid)`);
@@ -116,6 +116,19 @@ export class UserRepository {
       .select()
       .from(users)
       .where(and(eq(users.id, id), isNull(users.deletedAt)));
+    return row === undefined ? undefined : toUser(row);
+  }
+
+  /**
+   * Reads a live user and locks its row until the transaction ends, so an
+   * invitation accepted meanwhile waits and the identity read here stays true.
+   */
+  async lockUserById(tx: TenantTransaction, id: string): Promise<User | undefined> {
+    const [row] = await tx
+      .select()
+      .from(users)
+      .where(and(eq(users.id, id), isNull(users.deletedAt)))
+      .for('update');
     return row === undefined ? undefined : toUser(row);
   }
 
