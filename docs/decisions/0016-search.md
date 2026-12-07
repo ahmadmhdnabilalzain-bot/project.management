@@ -327,8 +327,8 @@ These rows are for the leader to add to `docs/security/threat-model.md`. They ar
   2. The `PolicyScope` to `SearchScope` contract and the per-resource "view is compilable" declaration belong to the policy-service slice. Confirm that A6 (workflow state) never applies to `view`.
   3. Confirm that personnel and tenant-level records stay out of R1 global search.
   4. Confirm the 10-project fan-out limit and the 2,000-entry window.
-  6. Confirm that `pm_search` can be created and can own tables on the demo providers (UNVERIFIED on Neon and Render).
-  5. Confirm the second role `pm_search_writer` (owner of `search_upsert` and `search_remove`, write grants, RLS applies) as the write path, since `pm_search` owns only `search_candidates` and `pm_app` is `SELECT` only. The alternative is the indexer writing as a dedicated login role with write grants.
+  5. Confirm that `pm_search` can be created and can own tables on the demo providers (UNVERIFIED on Neon and Render).
+  6. Confirm the second role `pm_search_writer` (owner of `search_upsert` and `search_remove`, write grants, RLS applies) as the write path, since `pm_search` owns only `search_candidates` and `pm_app` is `SELECT` only. The alternative is the indexer writing as a dedicated login role with write grants.
 - **Unverified in this ADR:** PostgreSQL 17 and 18 Arabic output (tested on 16.15 only); trigram behaviour under `en_US.UTF-8` and ICU-provider databases; default ctype on Neon and Render; Arabic quality and licence terms for commercial use of any external engine; the trigram lane's performance; page-level index size.
 - **Follow-ups:**
   - Threat-model rows S-1 to S-11 and an ADR-0005 fitness-registry entry for the exception.
