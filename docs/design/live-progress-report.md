@@ -3,7 +3,8 @@
 - **Owner:** worker session (Sonnet), for the leading session
 - **Status:** Draft for leader review
 - **Implements:** spec 03 (`docs/product/modules/03-planning-progress-and-meetings.md`) §4.3, §5.4, §6 (R-9 to R-16, R-29, R-30), §7.5 to §7.7, §12.2 (AC-11 to AC-20); ledger L-025, L-039, L-041, L-042, L-043, L-044; upgrades U-16, U-41, U-52, U-53
-- **Depends on (not yet on `main`):** ADR-0013 event outbox, ADR-0014 approval engine (PR #43), ADR-0015 notifications (PR #59), ADR-0017 document generation (PR #60), ADR-0005 amendments (PRs #42 and #62), the project-structure slice (`wbs_nodes`, `location_nodes`), and `docs/product/research/uae-project-lifecycle.md` (PR #52). Where this design leans on a draft, the sentence says so.
+- **Depends on (on `main`):** ADR-0013 event outbox and `docs/product/research/uae-project-lifecycle.md`.
+- **Depends on (not yet on `main`):** ADR-0014 approval engine (PR #43), ADR-0015 notifications (PR #59), ADR-0017 document generation (PR #60), ADR-0005 amendments (PRs #42 and #62), and the project-structure slice (`wbs_nodes`, `location_nodes`). Where this design leans on a draft, the sentence says so.
 - **Verification status key:** a claim marked **UNVERIFIED** has no measurement or official source behind it yet. Every performance figure in §12 is an estimate until the benchmark in slice S3 or S5 produces `EXPLAIN (ANALYZE)` evidence.
 
 ## 0. Summary
@@ -338,7 +339,7 @@ A subcontractor sees its own alerts and the project overall percentage, and neve
 
 A milestone is a dated point with a kind (`contractual`, `payment`, `escrow`, `stage`, `handover`). The payment and escrow kinds are flags only. **The amount lives in spec 05 and never in this module.** A milestone's `contract_ref` may point only to the employer-contractor contract in R2 and not to a subcontract (open question Q-4).
 
-Stage templates come from the lifecycle research (PR #52, `uae-project-lifecycle.md`). R1 templates use only the stage names that research gives: **Mobilisation and enabling works**, **Construction**, **Testing and commissioning**, **Authority completion** and **Handover and taking-over** (its stages S5 to S9). The research lists a process-plant variation with mechanical completion, pre-commissioning, commissioning and performance test inside testing and commissioning, and the template for that project type uses those four names. Milestones inside construction (substructure, topping out and so on) are defined by the tenant, because the research does not name them.
+Stage templates come from the lifecycle research (`docs/product/research/uae-project-lifecycle.md`). R1 templates use only the stage names that research gives: **Mobilisation and enabling works**, **Construction**, **Testing and commissioning**, **Authority completion** and **Handover and taking-over** (its stages S5 to S9). The research lists a process-plant variation with mechanical completion, pre-commissioning, commissioning and performance test inside testing and commissioning, and the template for that project type uses those four names. Milestones inside construction (substructure, topping out and so on) are defined by the tenant, because the research does not name them.
 
 The countdown target is the milestone of kind `handover`, the taking-over certificate (L-042: the platform ends at handover, so the count does not continue past it).
 
@@ -734,7 +735,7 @@ Slices S4, S5 and S6 can run in parallel after S3 if they own different files. S
 
 - All figures in §12 (estimates). ADR-0017's job API names and ADR-0014's template mechanics (both are drafts). The widget ids W03 and W33 (`PARTIES.md` is not on `main`). The project-structure code (not on `main` when this was written, so table and column names for `wbs_nodes` follow spec 01 §4.2 and §10).
 - Authority format facts are those of spec 03 §7.2 and §7.7 and the research file `docs/product/research/government-progress-reporting.md`. This design adds none. The following stay open from that research: the RERA percentage-of-completion guide (Administrative Resolution No. 12 of 2022) was not located, the DM periodic form and the DLD technical report template are not published, the text of Abu Dhabi Circular 9 of 2026 was not found, and no federal standard was found.
-- The lifecycle research is on PR #52 and not on `main`. Its stage names are used as written there.
+- The lifecycle research (`docs/product/research/uae-project-lifecycle.md`) is on `main`. Its stage names are used as written there. Its facts carry their own status marks and this design adds none.
 
 ### 14.3 Open questions
 
