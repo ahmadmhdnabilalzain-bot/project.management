@@ -1,0 +1,120 @@
+# Local development stack (ADR-0004). Start with `make dev-up`, stop with `make dev-down`.
+#
+# Everything binds to 127.0.0.1 only. The values below are non-sensitive
+# LOCAL DEFAULTS for a throwaway laptop environment; real environments get
+# generated values from their own infrastructure, never from this file.
+#
+# Image tags are pinned to exact versions (verified against the registries);
+# bump them deliberately in a PR, never with `latest`.
+
+name: pm
+
+services:
+  # Port 5432. Roles and database are created by postgres/init/01-roles.sql,
+  # the same script the integration tests run.
+  postgres:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres_dev
+      POSTGRES_DB: pm
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # PostgreSQL 18+ images keep data in a versioned subdirectory of this path.
+      - postgres_data:/var/lib/postgresql
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d pm"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+  # Port 6379. Queues, schedules and SLA timers (BullMQ).
+  valkey:
+    image: valkey/valkey:9.2.1-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - valkey_data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # S3 API on 9000, web console on 9001. Upstream stopped publishing official
+  # MinIO images; this is a community build of the same server (see PR notes).
+  minio:
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: minio_dev
+      MINIO_ROOT_PASSWORD: minio_dev_password
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9000/minio/health/live || mc ready local"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  # Port 8080. Dev mode with its embedded database: fine for local work, never for production.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin_dev
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - keycloak_data:/opt/keycloak/data
+    healthcheck:
+      # The image has no curl; probe the management port (9000) with bash.
+      test:
+        - "CMD-SHELL"
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"status": "UP"' <&3
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+
+  # SMTP on 1025, web UI on 8025. Catches all outgoing mail locally.
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # HTTP API on host port 3001 (container 3000), so it does not clash with the API on 3000.
+  gotenberg:
+    image: gotenberg/gotenberg:9.8.0
+    ports:
+      - "127.0.0.1:3001:3000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+volumes:
+  postgres_data:
+  valkey_data:
+  minio_data:
+  keycloak_data:
