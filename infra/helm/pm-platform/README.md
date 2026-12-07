@@ -6,13 +6,13 @@ Installs the project-management platform on Kubernetes or OpenShift: the API, th
 
 Every backing service is **external** and provided by the client. There are no PostgreSQL, Keycloak, Valkey or object-store sub-charts, on purpose: each client has its own operations rules, and a database inside a release is a data-loss risk.
 
-| Service           | Requirement                                                                                                                                                                                                                                |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| PostgreSQL        | Version 16 or newer, row-level security, three logins: `pm_app` (runtime, no `BYPASSRLS`), `pm_migrator` (schema owner, direct connection) and `pm_attachment_sweeper` (cleanup job, no `BYPASSRLS`; create it before the first migration) |
-| Object storage    | S3 API with object lock on the bucket                                                                                                                                                                                                      |
-| Identity provider | OIDC. A confidential client for the API (the backend-for-frontend). The web image's public client is baked into the image                                                                                                                  |
-| Valkey            | Redis-compatible, `noeviction`, with a password                                                                                                                                                                                            |
-| SMTP              | A relay that accepts authenticated submission                                                                                                                                                                                              |
+| Service           | Requirement                                                                                                                                                                                                                                                                                                            |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PostgreSQL        | Version 16 or newer, row-level security, four logins: `pm_app` (runtime, no `BYPASSRLS`), `pm_migrator` (schema owner, direct connection), `pm_relay` (event-outbox relay, no `BYPASSRLS`) and `pm_attachment_sweeper` (cleanup job, no `BYPASSRLS`); create all four before the first migration, which grants to them |
+| Object storage    | S3 API with object lock on the bucket                                                                                                                                                                                                                                                                                  |
+| Identity provider | OIDC. A confidential client for the API (the backend-for-frontend). The web image's public client is baked into the image                                                                                                                                                                                              |
+| Valkey            | Redis-compatible, `noeviction`, with a password                                                                                                                                                                                                                                                                        |
+| SMTP              | A relay that accepts authenticated submission                                                                                                                                                                                                                                                                          |
 
 ## Images
 
@@ -38,6 +38,8 @@ Create these in the release namespace before installing. The chart only referenc
 | `smtp.authSecretRef`                   | `SMTP_USERNAME`, `SMTP_PASSWORD`           | API                     |
 
 The `attachmentSweeper` CronJob (ADR-0007) removes uploads that were started and never confirmed, every 30 minutes by default. Its login is a role with column-level grants on the `attachments` table and no access to anything else; the `attachments_slice2` migration grants to it and fails if the role does not exist. Production has no malware engine adapter yet, so uploads stay unserved (`scan_failed`) until one is added; `ATTACHMENT_SCANNER` is deliberately not exposed here.
+
+The chart does not create database roles: the client's own provisioning does (the demo's script is `infra/neon/01-app-roles.sql`). `pm_relay` must exist because migration 0004 grants the relay its outbox access, even though the chart does not run a relay workload yet.
 
 Keep the migrator Secret separate from the runtime one so the API's service account, the namespace's other users and your secret-store policy can never see the schema owner's login. The API refuses to start if `DATABASE_MIGRATION_URL` reaches it, and the migration runner refuses any login other than `pm_migrator` or a pooled endpoint.
 

@@ -117,7 +117,7 @@ services:
 
   # ------------------------------------------------------------ Attachment sweeper
   # Removes uploads that were started and never confirmed (ADR-0007). Same image as the API, but
-  # its own database role (pm_attachment_sweeper, created by infra/neon/03-attachment-sweeper-role.sql
+  # its own database role (pm_attachment_sweeper, created by infra/neon/01-app-roles.sql
   # on the same Neon project) and none of the API's other secrets.
   - type: cron
     name: pm-demo-attachment-sweeper

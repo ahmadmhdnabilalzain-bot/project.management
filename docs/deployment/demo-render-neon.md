@@ -226,6 +226,8 @@ output or in a shell history of the command line. The owner role's password in
 ```bash
 export PM_MIGRATOR_PASSWORD="$(openssl rand -hex 24)"
 export PM_APP_PASSWORD="$(openssl rand -hex 24)"
+export PM_RELAY_PASSWORD="$(openssl rand -hex 24)"
+export PM_ATTACHMENT_SWEEPER_PASSWORD="$(openssl rand -hex 24)"
 export KEYCLOAK_DB_PASSWORD="$(openssl rand -hex 24)"
 
 # Direct (non-pooled) host and the PROJECT OWNER role, from the Neon Console "Connect" dialog.
@@ -236,13 +238,11 @@ export PGSSLMODE=require
 
 PGDATABASE=app psql -v ON_ERROR_STOP=1 -f infra/neon/01-app-roles.sql
 PGDATABASE=keycloak psql -v ON_ERROR_STOP=1 -f infra/neon/02-keycloak-role.sql
-PM_ATTACHMENT_SWEEPER_PASSWORD="$(openssl rand -hex 24)" \
-PGDATABASE=app psql -v ON_ERROR_STOP=1 -f infra/neon/03-attachment-sweeper-role.sql
 
-unset PGPASSWORD PM_MIGRATOR_PASSWORD PM_APP_PASSWORD KEYCLOAK_DB_PASSWORD
+unset PGPASSWORD PM_MIGRATOR_PASSWORD PM_APP_PASSWORD PM_RELAY_PASSWORD PM_ATTACHMENT_SWEEPER_PASSWORD KEYCLOAK_DB_PASSWORD
 ```
 
-Copy the four generated passwords into your password manager before the last line (the sweeper password is generated inline: print it with `echo` first if you did not export it).
+Copy the five generated passwords into your password manager before the last line.
 Each script ends with an `OK:` line. Re-running a script rotates the password. What
 `01-app-roles.sql` sets up:
 
@@ -253,8 +253,8 @@ Each script ends with an `OK:` line. Re-running a script rotates the password. W
   set on the **role**, for statements outside `withTenant`. Inside `withTenant` the API
   also sets `statement_timeout` for each transaction (see
   [Pooled connections](#pooled-connections)).
-- `03-attachment-sweeper-role.sql` creates `pm_attachment_sweeper`, the login of the abandoned-upload cron job, with `NOBYPASSRLS` and no table privileges of its own: the `attachments_slice2` migration grants it column-level access to `attachments` only. Run it **before** the first deploy that carries the `attachments_slice2` migration, or the pre-deploy migration fails.
-- A closing check fails the script if either role is a superuser, has `BYPASSRLS`,
+- `pm_relay` is the event-outbox relay's login (ADR-0013) and `pm_attachment_sweeper` the abandoned-upload cron job's (ADR-0007). Both are `NOBYPASSRLS` with no table privileges of their own: migration 0004 grants the relay its outbox access and the `attachments_slice2` migration grants the sweeper column-level access to `attachments` only. They must exist **before** the first deploy, or the pre-deploy migration fails. `scripts/tests/test_db_roles.py` fails when a migration grants to a role this script does not create.
+- A closing check fails the script if any of the four roles is a superuser, has `BYPASSRLS`,
   `CREATEROLE` or `CREATEDB`, belongs to any other role, or if `pm_migrator` does not
   own the database.
 
