@@ -1,10 +1,5 @@
 import { createHash } from 'node:crypto';
-import {
-  packDraftSchema,
-  packManifestSchema,
-  type PackDraft,
-  type PackManifest,
-} from './manifest.js';
+import { packDraftSchema, type PackDraft, type PackManifest } from './manifest.js';
 import { PackValidationError } from './errors.js';
 
 /**
