@@ -4,7 +4,7 @@ One list for the owner to approve, in plain words. It holds every item proposed
 into R1 since the last sign-off, so a "yes" or "no" per row settles R1.
 
 - **Status:** proposed. Nothing here is final until the owner answers.
-- **Sources:** `docs/product/gap-analysis-L041.md` §7 (U-38 to U-60), `docs/product/research/coverage-l014-l047-and-brainstorm.md` (U-61 to U-99), ledger L-041 to L-049, and `docs/HANDOVER.md` for the release changes the leader listed.
+- **Sources:** `docs/product/gap-analysis-L041.md` §7 (U-38 to U-60), `docs/product/research/coverage-l014-l047-and-brainstorm.md` (U-61 to U-99), ledger L-041 to L-050, and `docs/HANDOVER.md` for the release changes the leader listed.
 - **Size** is the effect on R1: S is up to about 2 weeks of one worker, M up to about 6 weeks, L more. U-61 and above carry the research's own size. Sizes for U-38 to U-60, the tender stage, the assistant and the EOT record are leader estimates, because no spec costed them.
 - **Demo only** marks items that exist only in the demo environment, never in a client's production.
 - Scope ends at handover (L-042). Unit sales and the year after handover are out of scope (L-049), so nothing below covers them.
@@ -17,7 +17,7 @@ release in the "If you say no" note, or to a release the owner names.
 **Size warning.** R1 is large already, and L-034 says speed first. The leader's
 cut rule is: anything the owner named gets at least a lite R1 version, and an
 item the owner did not name stays in R1 only if a named item depends on it.
-Section 5 lists the cheapest items to move if R1 has to shrink.
+Section 6 lists the cheapest items to move if R1 has to shrink.
 
 ## 1. Items the owner named in L-041
 
@@ -46,7 +46,7 @@ log), U-54 (weekly work plan), U-55 (lab booking), U-56 (O&M collection), U-57
 the owner named depends on them. U-48b (BOQ in the chain) is R2 and needs the
 BOQ module.
 
-## 2. Items from the owner's messages L-045 to L-049
+## 2. Items from the owner's messages L-045 to L-050
 
 | ID | What it is | Why it matters to the buyer | Size | Demo only |
 | --- | --- | --- | --- | --- |
@@ -60,12 +60,13 @@ BOQ module.
 | U-70 | A fixed weekly summary for the investor: progress, delays and who, issues, deviations, variations, inspections and blockers. AI wording comes in R5 | The investor reads one page on Monday | S | No |
 | U-73 | A log of open client decisions (finishes, colours, scope choices) with due dates and the effect of lateness | Client lateness is a common cause of delay, and this makes it visible | S | No |
 | U-86 | An emergency contact tree and emergency organisation chart | Everyone knows who does what in an emergency | S | No |
-| AI assistant widget (L-048, L-049, no U-id) | A chat widget at the bottom of every screen for every party. It answers only from what is recorded and says so when nothing is. Read-only in R1. Where the model runs is owner question k | The owner wants it on every screen and sees it as a selling point | L | No |
-| AI review hints (L-048) | Hints to the uploader and the reviewer on drawings and submittals. Hints only, never a blocker. Opt-in per client and project, off by default. U-49b lists R5, so the release is open | The owner's "auditor who does not act". Needs the answer to owner question k first | L | No |
+| AI assistant widget (L-048, L-049, no U-id) | A chat widget at the bottom of every screen for every party. It answers only from what is recorded and says so when nothing is. Read-only in R1 | The owner wants it on every screen and sees it as a selling point. For a client's real records it needs owner question k answered yes. The demo runs it on synthetic data | L | No |
+| AI review hints (L-048, ADR-0008 Amendment 2) | Hints to the uploader and the reviewer on drawings and submittals. Hints only, never a blocker. Class (a) document checks are R1. Class (b) symbol and count checks are R1 if their accuracy gate passes. Classes (c) and (d), which measure and calculate, are R2 or later. Off by default for each client and project | The owner's "auditor who does not act". For a client's real drawings it needs owner question k answered yes. The demo runs it on synthetic data | L | No |
+| U-100 | Every material sample (tiles, fittings, any material) is a submittal, with photos as submitted and as approved. Approved samples show on the client's side. A mismatch found on site becomes a deviation or an NCR | The client who finds a different material installed can compare it with what was approved (L-050) | M | No |
 
 ## 3. Staff and company documents (L-046)
 
-The owner wants these in the demo and in R1, with synthetic people in the demo.
+The owner wants these in the demo and in R1, with synthetic people in the demo. A staff document is private to the employing organisation, and other parties see only a status.
 They leave spec 06's R3 for staff of every party. Payroll, wage data and labour
 accommodation stay later.
 
@@ -76,29 +77,35 @@ accommodation stay later.
 | U-61 | A project organisation chart with the key named people of the owner, consultants, contractors and subcontractors | The owner asked for one chart that shows who is who | S | No |
 | U-69 | One calendar of everything that expires: staff documents, company licences, permits, plant certificates, bonds, insurance | One place to see what lapses next | M | No |
 | U-71 | A template of the documents each position must hold. UNVERIFIED per position: check the municipality and MoHRE lists | HR and HSE do not have to remember each certificate | S | No |
-| Demo data | Synthetic people and documents only. No real identity numbers, and masking stays on in the demo | The demo shows the idea without real personal data | S | Yes |
 
-## 4. Release changes
+## 4. Release change
 
 | ID | What it is | Why it matters to the buyer | Size | Demo only |
 | --- | --- | --- | --- | --- |
 | G-24 | In R1, an NCR on a subcontractor's work closes with either a "no back-charge" decision or a recorded estimated cost. The link to a real back-charge record starts in R2 | Quality problems get a cost decision from the start, without waiting for the R2 commercial module | S | No |
-| Worker deployment record | A minimal record of where a worker is deployed moves from R3 to R2, because R2 kiosk sign-on needs it. This is not an R1 item and is listed so the release change is signed off | Site sign-on at the gate in R2 works without the full workforce module | None for R1 | No |
-| `schedule:*` permissions | The schedule permissions (spec 01 §3.4) that investor and consultant roles hold from R2 move to R1, because U-41, U-52 and U-53 need them. See the deviation note in the PR. | The client dashboard cannot show the baseline and countdown without them | S | No |
 
-## 5. If R1 has to shrink
+## 5. Leader decided, for information
+
+The owner signs business scope only. These are technical or release-plumbing
+decisions the leader made. They need no answer. Say so if one worries you.
+
+- **`schedule:*` permissions.** The schedule permissions (spec 01 §3.4) that investor and consultant roles hold from R2 move to R1, because U-41, U-52 and U-53 need them. Size S. No spec records this move yet, so it is the leader's to confirm.
+- **Minimal worker deployment record.** It moves from R3 to R2, because R2 kiosk sign-on needs it. No effect on R1.
+- **Demo data masking.** The demo holds synthetic people and documents only, with no real identity numbers, and masking stays on (spec 06 R-2). Size S, demo only.
+
+## 6. If R1 has to shrink
 
 The cheapest rows to move to R2 without breaking a named item, in order:
 
 1. **U-67, U-70, U-71.** Nobody depends on them. They add polish.
 2. **U-69.** U-62 still holds the expiry dates without the single calendar.
 3. **U-42 chat.** It waits on owner question j. Record-linked discussion threads can ship first and direct chat later.
-4. **AI review hints.** They wait on owner question k, and the rule checks in U-49a cover the first need.
+4. **AI review hints class (b).** Class (a) and the rule checks in U-49a cover the first need. Class (b) is R1 only if its accuracy gate passes.
 5. **U-47 stamps.** Their legal acceptance is UNVERIFIED. A scanned paper stamp is the fallback.
 
 Moving any of these changes the demo, so say so before a prospect sees it.
 
-## 6. Items that wait on the owner
+## 7. Items that wait on the owner
 
 - **Question j** (who may message whom) decides the chat rules in U-42.
-- **Question k** (where the AI model runs, in plain words: may a client's drawings be processed outside the UAE if that client switches it on?) decides the AI hints and the assistant for real client data.
+- **Question k** (where the AI model runs, in plain words: may a client's drawings be processed outside the UAE if that client switches it on?) must be answered yes before the assistant or hints run on a client's real records. The demo runs on synthetic data.
