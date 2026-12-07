@@ -4,8 +4,8 @@
 contracts:
   - id: 'con-main'
     kind: 'main_contract'
-    title: 'Main construction contract'
-    amount_aed: 214000000
+    title: 'Main construction contract (civil, architectural and structure package)'
+    amount_aed: 84000000
     parties:
       - 'dev-cedar-plateau'
       - 'gc-ironbark'
@@ -16,44 +16,114 @@ contracts:
         role: 'pqs'
       - company: 'sup-keystone'
         role: 'engineer'
+  - id: 'con-mep'
+    kind: 'main_contract'
+    title: 'MEP package contract, appointed directly by the developer'
+    amount_aed: 36000000
+    parties:
+      - 'dev-cedar-plateau'
+      - 'mep-palmcool'
+    contract_roles:
+      - company: 'pmc-northgate'
+        role: 'pmc'
+      - company: 'qs-brasswell'
+        role: 'pqs'
+      - company: 'mepc-cobalt-grove'
+        role: 'engineer'
   - id: 'con-lead'
     kind: 'consultant_agreement'
     title: 'Lead consultant agreement'
-    amount_aed: 9600000
+    amount_aed: 4300000
     parties:
       - 'dev-cedar-plateau'
       - 'lead-alder-finch'
     contract_roles:
       - company: 'pmc-northgate'
         role: 'pmc'
+  - id: 'con-mepc'
+    kind: 'consultant_agreement'
+    title: 'MEP design and supervision consultancy agreement'
+    amount_aed: 1150000
+    parties:
+      - 'dev-cedar-plateau'
+      - 'mepc-cobalt-grove'
+    contract_roles: []
   - id: 'con-sentinel'
     kind: 'nominated_subcontract'
     title: 'CCTV and security systems subcontract'
-    amount_aed: 3850000
+    amount_aed: 2400000
+    parties:
+      - 'mep-palmcool'
+      - 'nsc-sentinel-vision'
+    contract_roles: []
+  - id: 'con-skyhollow'
+    kind: 'nominated_subcontract'
+    title: 'Passenger lifts subcontract'
+    amount_aed: 6800000
     parties:
       - 'gc-ironbark'
-      - 'nsc-sentinel-vision'
+      - 'nsc-skyhollow-lifts'
     contract_roles: []
   - id: 'con-meadowlark'
     kind: 'domestic_subcontract'
     title: 'Ceilings and partitions subcontract'
-    amount_aed: 9400000
+    amount_aed: 5200000
     parties:
       - 'gc-ironbark'
       - 'dom-meadowlark-ceilings'
     contract_roles: []
-  - id: 'con-palmcool'
+  - id: 'con-glasswing'
     kind: 'domestic_subcontract'
-    title: 'MEP works subcontract'
-    amount_aed: 41000000
+    title: 'Facade and glazing subcontract'
+    amount_aed: 14500000
     parties:
       - 'gc-ironbark'
-      - 'dom-palmcool-mep'
+      - 'dom-glasswing-facade'
+    contract_roles: []
+  - id: 'con-tidemark'
+    kind: 'domestic_subcontract'
+    title: 'Waterproofing subcontract'
+    amount_aed: 2200000
+    parties:
+      - 'gc-ironbark'
+      - 'dom-tidemark-wp'
+    contract_roles: []
+  - id: 'con-emberline'
+    kind: 'domestic_subcontract'
+    title: 'Fire protection systems subcontract'
+    amount_aed: 3100000
+    parties:
+      - 'mep-palmcool'
+      - 'dom-emberline-fire'
+    contract_roles: []
+  - id: 'con-quillon'
+    kind: 'domestic_subcontract'
+    title: 'HVAC subcontract'
+    amount_aed: 9500000
+    parties:
+      - 'mep-palmcool'
+      - 'dom-quillon-hvac'
+    contract_roles: []
+  - id: 'con-bluewren'
+    kind: 'domestic_subcontract'
+    title: 'Plumbing and drainage subcontract'
+    amount_aed: 4200000
+    parties:
+      - 'mep-palmcool'
+      - 'dom-bluewren-plumbing'
+    contract_roles: []
+  - id: 'con-amberfield'
+    kind: 'domestic_subcontract'
+    title: 'Electrical boards subcontract'
+    amount_aed: 5600000
+    parties:
+      - 'mep-palmcool'
+      - 'dom-amberfield-boards'
     contract_roles: []
   - id: 'con-tidewater'
     kind: 'supply_order'
     title: 'Electrical supplies order'
-    amount_aed: 2700000
+    amount_aed: 1400000
     parties:
       - 'gc-ironbark'
       - 'sup-tidewater-electrical'
@@ -62,12 +132,12 @@ payments:
   - id: 'pay-001'
     contract: 'con-main'
     period: 'Month 17'
-    amount_aed: 11800000
+    amount_aed: 6200000
     status: 'certified'
   - id: 'pay-002'
     contract: 'con-main'
     period: 'Month 18'
-    amount_aed: 12400000
+    amount_aed: 6600000
     status: 'submitted'
   - id: 'pay-003'
     contract: 'con-meadowlark'
@@ -80,10 +150,15 @@ payments:
     amount_aed: 0
     status: 'draft'
   - id: 'pay-005'
-    contract: 'con-palmcool'
+    contract: 'con-mep'
     period: 'Month 12'
-    amount_aed: 3100000
+    amount_aed: 1900000
     status: 'paid'
+  - id: 'pay-006'
+    contract: 'con-mep'
+    period: 'Month 13'
+    amount_aed: 2100000
+    status: 'certified'
 permits:
   - id: 'prm-001'
     authority_company: 'auth-building-control'
@@ -113,7 +188,7 @@ permits:
     authority_company: 'auth-building-control'
     kind: 'inspection_certificate'
     number: 'IC-FC-0004'
-    title: 'Structural frame inspection certificate, L1 to L19'
+    title: 'Structural frame inspection certificate, L1 to L10'
     status: 'approved'
     expiry_day: null
     uploaded_by: 'u-faris'
