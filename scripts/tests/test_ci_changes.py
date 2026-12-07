@@ -109,5 +109,46 @@ class DecideTests(unittest.TestCase):
         self.assertEqual(seen["command"][-2:], ["abc123", "HEAD"])
 
 
+class NulSeparatedPathsTests(unittest.TestCase):
+    """`git diff -z` output: paths separated by NUL, never by whitespace or newlines."""
+
+    def test_several_paths_are_split_on_nul_only(self):
+        paths = ["docs/a.md", "apps/api/src/main.ts", "README.md"]
+        self.assertEqual(ci_changes.changed_paths("abc123", run=fake_git(paths)), paths)
+
+    def test_names_with_spaces_stay_whole(self):
+        paths = ["docs/meeting notes/plan v2.md", "apps/web/src/My Component.tsx", "docs/ a leading space.md"]
+        self.assertEqual(ci_changes.changed_paths("abc123", run=fake_git(paths)), paths)
+
+    def test_a_newline_inside_a_name_does_not_split_it(self):
+        paths = ["docs/odd\nname.md"]
+        self.assertEqual(ci_changes.changed_paths("abc123", run=fake_git(paths)), paths)
+
+    def test_trailing_nul_and_empty_chunks_are_dropped(self):
+        run = lambda command, **_kwargs: subprocess.CompletedProcess(command, 0, stdout="docs/a.md\0\0docs/b.md\0", stderr="")
+        self.assertEqual(ci_changes.changed_paths("abc123", run=run), ["docs/a.md", "docs/b.md"])
+
+    def test_no_output_means_no_paths_and_then_fails_closed(self):
+        self.assertEqual(ci_changes.changed_paths("abc123", run=fake_git([])), [])
+        self.assertEqual(ci_changes.decide(PR_ENV, run=fake_git([])), {"code": True, "docker": True, "deps": True})
+
+    def test_docs_only_with_spaces_skips_code(self):
+        flags = ci_changes.decide(PR_ENV, run=fake_git(["docs/product/Release Plan.md", "docs/decisions/0012 hosting.md"]))
+        self.assertEqual(flags, {"code": False, "docker": False, "deps": False})
+
+    def test_docs_and_code_mix_with_spaces_runs_code(self):
+        flags = ci_changes.decide(PR_ENV, run=fake_git(["docs/Release Plan.md", "apps/web/src/My Component.tsx"]))
+        self.assertTrue(flags["code"])
+        self.assertFalse(flags["deps"])
+
+    def test_mixed_docs_code_deps_and_docker_set_every_flag(self):
+        paths = ["docs/a b.md", "apps/my app/package.json", "infra/docker/keycloak/import/realm file.json"]
+        flags = ci_changes.decide(PR_ENV, run=fake_git(paths))
+        self.assertEqual(flags, {"code": True, "docker": True, "deps": True})
+
+    def test_a_manifest_in_a_directory_with_spaces_is_a_deps_change(self):
+        self.assertTrue(ci_changes.classify(["apps/my app/pnpm-lock.yaml"])["deps"])
+
+
 if __name__ == "__main__":
     unittest.main()
