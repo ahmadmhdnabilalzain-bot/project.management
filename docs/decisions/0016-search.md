@@ -126,7 +126,7 @@ Hamza on waw and ya (`ؤ`, `ئ`) is **not** folded. The table above states what 
 
 ### 3. Security: results, counts, snippets and leakproof functions
 
-**3.1 Why a definer function.** Under forced RLS the GIN index is unusable for `@@` and `%` (F8, F9, F10), which costs 1.2 to 1.4 s at spec scale. Making operators leakproof needs a superuser (F8) and a change to built-in catalogue entries. Managed providers normally withhold a true superuser (UNVERIFIED for Neon and Render), so that path is not portable. The decision is:
+**3.1 Why a definer function.** Under forced RLS the GIN index is unusable for `@@` and `%` (F8, F9, F10), which costs 1.2 to 1.4 s at spec scale. Making operators leakproof needs a superuser (F8) and a change to built-in catalogue entries. Managed providers normally withhold a true superuser (UNVERIFIED for Neon and Render), so that path is not portable.
 
 The leader accepted this as **the one registered exception to "force row level security"**, on these conditions, all binding:
 
@@ -142,10 +142,11 @@ The leader accepted this as **the one registered exception to "force row level s
 - **f. Crowding.** The function applies every compiled predicate **inside** the window, so candidates hidden from the caller never occupy it. When the window fills, the response says more results may exist (`mayHaveMore`), computed from step 1's count and independent of step 2 drops. Hidden candidates can therefore never silently push visible matches out.
 - **g. Grants.** `pm_app` has `SELECT` only on the search tables. It has no `INSERT`, `UPDATE` or `DELETE`.
 - **Writes (leader ruling).** Indexing goes through `search_upsert` and `search_remove`, `SECURITY DEFINER` functions owned by a second `NOLOGIN` role `pm_search_writer`. That role does **not** own the search tables, so RLS and its `WITH CHECK` clauses apply to every write. Conditions:
-  - `pm_search_writer` has `rolbypassrls = false` and holds `INSERT`, `UPDATE` and `DELETE` only on the search tables.
-  - Both functions pin `search_path`, read the tenant from `app.tenant_id` and fail closed when it is unset (the tenant is never an argument), and accept only the registered source types.
-  - `EXECUTE` goes to the indexer's runtime role only, never to `pm_app`'s request path.
-  - Both functions are listed in the fitness registry next to `search_candidates`. Mutation tests: dropping the tenant check must fail a test, and writing to another tenant must fail a test.
+  - `pm_search_writer` has `rolbypassrls = false` and holds `SELECT`, `INSERT`, `UPDATE` and `DELETE` on exactly the search tables and nothing else, plus `USAGE` on the schema if needed. `SELECT` is required because `INSERT ... ON CONFLICT DO UPDATE` with the `source_version` guard, and `UPDATE` or `DELETE` with a `WHERE` clause, read the existing row, and row security applies the `SELECT` policies to it.
+  - Both functions pin `search_path = pg_catalog, pg_temp`, schema-qualify every object they name (including `search_normalize_v1`), read the tenant from `app.tenant_id` and fail closed when it is unset (the tenant is never an argument), and accept only the registered source types.
+  - `REVOKE EXECUTE ... FROM PUBLIC`, then `EXECUTE` goes to the indexer's runtime role only (the ADR-0013 consumer role), never to `pm_app`'s request path.
+  - The indexer sets `app.tenant_id`, `app.project_id` and `app.party_org_id` from the event's record (the owning organisation for PRV rows), never from a caller.
+  - Both functions are listed in the fitness registry next to `search_candidates`. The full set of registered exceptions is `search_candidates`, `search_upsert`, `search_remove` and `chat_is_member` (ADR-0020). Mutation tests: dropping the tenant check must fail a test, and writing to another tenant must fail a test. The first test asserts **the function's own error**, because the `WITH CHECK` clause below is a second barrier and would otherwise hide the mutation.
 - **Rationale.** This has the same trust shape as the external-engine port of decision 1: ids leave RLS, and rendering stays under RLS. A GIN index cannot serve the non-leakproof `@@` match under RLS (F8, F9, F10).
 - Writing the predicates explicitly makes them ordinary leakproof equalities on `project_id`, which lets the planner use the `project_id`-prefixed GIN index (path C).
 
@@ -177,6 +178,12 @@ A bug in step 1 therefore cannot leak a row. A grant revoked a second ago is enf
 | `search_entry_wsh` | WSH | S0 text of workspace-shared records and document pages | tenant and project equal their variables |
 | `search_entry_grt` | GRT | S0 text of records shared by grant that are not contract-scoped money (class CON records are not indexed, 3.4) | WSH predicate plus the live `record_party_grant` check |
 | `search_entry_prv` | PRV | S1 text and WIP document pages, owned by one organisation | tenant, project and `owner_org_id` equal their variables |
+
+**Policy shape.** `pm_search_writer` is not the table owner, so the policies apply to it inside its definer functions. For each search table:
+
+- A `SELECT` policy `TO pm_app, pm_search_writer` with the tenant, project and class predicates. For GRT it adds the live `record_party_grant` check. The grant check is on `SELECT` only, so writes never depend on `record_party_grant`.
+- `INSERT`, `UPDATE` and `DELETE` policies `TO pm_search_writer` only, with `WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND project_id = nullif(current_setting('app.project_id', true), '')::uuid)`. The PRV table adds `AND owner_org_id = nullif(current_setting('app.party_org_id', true), '')::uuid`.
+- No policy applies to `pm_search` (the owner skips RLS unless forced) and none lets `pm_app` write.
 
 A record with both shared and private text produces rows in two tables, and a hit in the private row is shown only to its owner. A controlled document in WIP is PRV for its originator. When it is shared or published, the indexer moves its pages to the WSH or GRT table in one transaction (AC-15 of spec 02).
 
@@ -367,7 +374,7 @@ Each slice is one PR of about 400 changed lines or fewer, non-generated.
   - **Variable abuse:** the function raises when `app.tenant_id` or `app.project_id` is unset, and `pm_app` holds `SELECT` only on the search tables (no `INSERT`, `UPDATE` or `DELETE`).
   - **Mutation checks:** remove the tenant predicate, the project predicate or the party predicate from the function and the suite must fail.
   - **Crowding:** fill the window with matches that are hidden from the caller and confirm that visible matches still appear, and that a full window sets `mayHaveMore`. A step 2 drop is never visible in the response.
-  - **Writer functions:** dropping the tenant check from `search_upsert` or `search_remove` fails a test, writing to another tenant fails a test, `pm_app` cannot execute either function, and `pm_search_writer` has `rolbypassrls = false`, owns no search table and holds write grants only on them.
+  - **Writer functions:** dropping the tenant check from `search_upsert` or `search_remove` fails a test, writing to another tenant fails a test, `pm_app` cannot execute either function, and `pm_search_writer` has `rolbypassrls = false`, owns no search table and holds `SELECT`, `INSERT`, `UPDATE` and `DELETE` on exactly the search tables. The function's own tenant error is asserted (not the `WITH CHECK` failure), the `WITH CHECK` barrier is tested separately, and `PUBLIC` has no `EXECUTE`.
   - **CON class:** a consultant searching "subcontract payment" gets nothing about a subcontract payment certificate, not even a title or reference, and registering a CON-class type for search fails the fitness test.
   - **Counts and facets:** two principals with different scope get different totals, and neither total includes a hidden record (AC-30). A hidden-only match returns zero and the same response shape as no match.
   - **Snippets:** a match that exists only in a PRV row of another party yields no hit and no snippet.
