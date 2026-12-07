@@ -176,18 +176,90 @@ describe('DeadLetterQueue', () => {
     ]);
   });
 
-  it('finds an event beyond the first page, and stops at a short page', async () => {
-    const many = Array.from(
-      { length: 130 },
+  const many = (count: number) =>
+    Array.from(
+      { length: count },
       (_, index) => new FakeJob(`j${String(index)}`, index, 'HANDLER_NON_RETRYABLE'),
     );
+
+  it('finds an event beyond the first page, and reads on until an empty page', async () => {
     const reads: [number, number][] = [];
-    const { dlq } = setup(many, reads);
+    const { dlq } = setup(many(130), reads);
     const result = await dlq.requeue('alpha.first', { eventId: 'j120' });
     expect(result.requeued).toEqual(['j120']);
+    expect(reads).toEqual([
+      [0, 99],
+      [100, 199],
+    ]);
+    reads.length = 0;
     await expect(dlq.requeue('alpha.first', { eventId: 'missing' })).rejects.toThrow(
       /No failed event/,
     );
+    // 130 jobs: the second page is short but not empty, so the walk takes one more read.
+    expect(reads).toEqual([
+      [0, 99],
+      [100, 199],
+      [200, 299],
+    ]);
+  });
+
+  it('needs one more, empty, read when the failed set is exactly one page', async () => {
+    const reads: [number, number][] = [];
+    const { dlq } = setup(many(100), reads);
+    const entries = await dlq.list('alpha.first', { limit: 1000 });
+    expect(entries).toHaveLength(100);
+    expect(reads).toEqual([
+      [0, 99],
+      [100, 199],
+    ]);
+  });
+
+  it('does not stop at a short page that is not the last (BullMQ drops jobs whose hash is gone)', async () => {
+    const reads: [number, number][] = [];
+    const lines: string[] = [];
+    const write = (fields: Readonly<Record<string, unknown>>, message: string): void => {
+      lines.push(JSON.stringify({ fields, message }));
+    };
+    // Page 0 returns 60 of 100 positions, page 1 returns 100, page 2 is empty.
+    const pages: FakeJob[][] = [
+      Array.from(
+        { length: 60 },
+        (_, i) => new FakeJob(`a${String(i)}`, i, 'HANDLER_NON_RETRYABLE'),
+      ),
+      Array.from(
+        { length: 100 },
+        (_, i) => new FakeJob(`b${String(i)}`, 1_000 + i, 'HANDLER_NON_RETRYABLE'),
+      ),
+      [],
+    ];
+    const source: FailedJobSource = {
+      failedOldestFirst: (start, end) => {
+        reads.push([start, end]);
+        return Promise.resolve(pages[start / 100] ?? []);
+      },
+      close: () => Promise.resolve(),
+    };
+    const dlq = new DeadLetterQueue(createConsumerRegistry([consumer]), () => source, {
+      info: write,
+      warn: write,
+      error: write,
+    });
+    const entries = await dlq.list('alpha.first', { limit: 1000 });
+    expect(entries).toHaveLength(160);
+    expect(reads).toEqual([
+      [0, 99],
+      [100, 199],
+      [200, 299],
+    ]);
+  });
+
+  it('logs whether a requeue was forced', async () => {
+    const plain = setup(jobs());
+    await plain.dlq.requeue('alpha.first', { eventId: 'e2' });
+    expect(plain.lines.find((line) => line.includes('dlq.requeue'))).toContain('"forced":false');
+    const forced = setup(jobs());
+    await forced.dlq.requeue('alpha.first', { eventId: 'e1' }, { force: true });
+    expect(forced.lines.find((line) => line.includes('dlq.requeue'))).toContain('"forced":true');
   });
 
   it('reports the ids already moved when a bulk requeue fails partway', async () => {
