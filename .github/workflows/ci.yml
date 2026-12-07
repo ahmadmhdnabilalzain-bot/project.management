@@ -218,14 +218,6 @@ jobs:
       # in the log without failing the job.
       - name: Audit lockfile (fail on high or critical)
         run: pnpm audit --audit-level=high
-      - name: TEMP bite proof (reverted next commit)
-        run: |
-          set -euo pipefail
-          d="$(mktemp -d)"
-          cd "${d}"
-          echo '{"name":"bite","version":"0.0.0","private":true,"dependencies":{"lodash":"4.17.20"}}' > package.json
-          pnpm install --lockfile-only --ignore-workspace
-          pnpm audit --audit-level=high
 
   dependency-review:
     name: dependency-review
@@ -254,7 +246,7 @@ jobs:
   sbom:
     name: sbom
     # One SBOM per commit that lands on main.
-    if: github.event_name == 'push' || github.event_name == 'pull_request' # TEMP
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
