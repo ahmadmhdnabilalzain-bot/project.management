@@ -4,6 +4,8 @@
  * data) or S4 (wages and bank details) may reach them, whoever calls the logger.
  */
 
+import { stdSerializers } from 'pino';
+
 export const REDACTED = '[redacted]';
 
 /** Field names per data class. Matching ignores case and separators (`emirates_id` = `emiratesId`). */
@@ -49,6 +51,22 @@ const SENSITIVE_KEYS: ReadonlySet<string> = new Set(
   [...SENSITIVE_FIELDS.S3, ...SENSITIVE_FIELDS.S4].map(normalise),
 );
 
+/**
+ * Pino applies a serializer to a property of the same name in a log object AND in
+ * `logger.child({...})` bindings, which `formatters.log` never sees. One entry per
+ * canonical spelling (camelCase, snake_case, lowercase) blanks those child bindings.
+ * Residual limit: a differently spelled key bound on a child logger is not caught
+ * (`formatters.log` still catches every spelling in ordinary log objects), so do not
+ * bind personal data to child loggers.
+ */
+export const SENSITIVE_FIELD_SERIALIZERS: Readonly<Record<string, () => string>> =
+  Object.fromEntries(
+    [...SENSITIVE_FIELDS.S3, ...SENSITIVE_FIELDS.S4].flatMap((field) => {
+      const snake = field.replaceAll(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
+      return [field, snake, field.toLowerCase()].map((spelling) => [spelling, () => REDACTED]);
+    }),
+  );
+
 /** Application-level encrypted columns (`passport_enc`, `wageEnc`, `ibanEncrypted`). */
 const ENCRYPTED_FIELD = /(?:_enc|[a-z]Enc|Encrypted)$/;
 
@@ -77,7 +95,12 @@ function scrub(value: unknown, depth: number, seen: WeakSet<object>): unknown {
   if (typeof value !== 'object' || value === null) {
     return value;
   }
-  // Errors are handled by the `err` serializer; other class instances are not walked.
+  // An Error under any key (not only `err`) would otherwise be JSON-stringified with its
+  // own enumerable properties, including bound query parameters.
+  if (value instanceof Error) {
+    return sanitizeSerializedError(stdSerializers.errWithCause(value));
+  }
+  // Other class instances (sockets, streams) are not walked.
   if (!Array.isArray(value) && !isPlainObject(value)) {
     return value;
   }
@@ -148,12 +171,15 @@ export function sanitizeSerializedError(serialized: unknown, depth = 0): unknown
     }
     if (key === 'cause') {
       result[key] = sanitizeSerializedError(value, depth + 1);
+    } else if (isSensitiveKey(key)) {
+      // Checked before the value's type: a sensitive field is blanked whether it holds a string or an object.
+      result[key] = REDACTED;
     } else if (typeof value === 'string') {
       result[key] = scrubString(
         key === 'message' || key === 'stack' ? withoutParameterValues(value) : value,
       );
     } else {
-      result[key] = isSensitiveKey(key) ? REDACTED : value;
+      result[key] = scrub(value, depth + 1, new WeakSet<object>());
     }
   }
   return result;
