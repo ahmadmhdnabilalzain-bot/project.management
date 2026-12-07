@@ -6,6 +6,8 @@ import {
   type PushMetricExporter,
   type ResourceMetrics,
 } from '@opentelemetry/sdk-metrics';
+import { type ReportScrubFailure, reportScrubFailure } from '../scrub-failure.js';
+import { sanitizeScope } from '../span-scrubber.js';
 import { filterMetricAttributes } from './filter.js';
 import { isMetricName } from './registry.js';
 import type { OnMetricAttributesDropped } from './views.js';
@@ -37,6 +39,7 @@ export function scrubResourceMetrics(
     scopeMetrics: batch.scopeMetrics
       .map((scope) => ({
         ...scope,
+        scope: sanitizeScope(scope.scope),
         metrics: scope.metrics
           .filter((metric) => isMetricName(metric.descriptor.name))
           .map((metric) => scrubMetric(metric, onDropped)),
@@ -49,6 +52,7 @@ export class ScrubbingMetricExporter implements PushMetricExporter {
   constructor(
     private readonly inner: PushMetricExporter,
     private readonly onDropped: OnMetricAttributesDropped = () => undefined,
+    private readonly reportFailure: ReportScrubFailure = reportScrubFailure,
   ) {}
 
   selectAggregationTemporality(type: InstrumentType): AggregationTemporality {
@@ -59,13 +63,19 @@ export class ScrubbingMetricExporter implements PushMetricExporter {
     let scrubbed: ResourceMetrics;
     try {
       scrubbed = scrubResourceMetrics(metrics, this.onDropped);
-    } catch {
-      // Deny by default: a batch that cannot be scrubbed is not exported.
+    } catch (error) {
+      // Deny by default: a batch that cannot be scrubbed is not exported, and the failure is surfaced.
       this.onDropped(1);
+      this.reportFailure(error);
       resultCallback({ code: ExportResultCode.FAILED });
       return;
     }
-    this.inner.export(scrubbed, resultCallback);
+    try {
+      this.inner.export(scrubbed, resultCallback);
+    } catch (error) {
+      this.reportFailure(error);
+      resultCallback({ code: ExportResultCode.FAILED });
+    }
   }
 
   forceFlush(): Promise<void> {

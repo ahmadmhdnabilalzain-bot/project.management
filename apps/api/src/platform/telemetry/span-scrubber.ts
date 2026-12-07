@@ -25,7 +25,7 @@ export function sanitizeEventName(name: string): string {
  * `buildResource` takes only config values (the role, `APP_VERSION`, a random instance id and the
  * deployment profile), never request data.
  */
-function sanitizeScope(scope: InstrumentationScope): InstrumentationScope {
+export function sanitizeScope(scope: InstrumentationScope): InstrumentationScope {
   const name =
     SCOPE_NAME.test(scope.name) && !isBlockedValue(scope.name) ? scope.name : FALLBACK_SCOPE_NAME;
   const version =

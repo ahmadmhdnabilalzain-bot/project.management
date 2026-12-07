@@ -5,6 +5,7 @@ import {
   InMemoryMetricExporter,
   MeterProvider,
   PeriodicExportingMetricReader,
+  type PushMetricExporter,
   type ResourceMetrics,
 } from '@opentelemetry/sdk-metrics';
 import { describe, expect, it } from 'vitest';
@@ -142,9 +143,10 @@ describe('metric views and scrubbing exporter (ADR-0018 O6 layer 3, O8)', () => 
     expect(typeof typeChecks).toBe('function');
   });
 
-  it('drops a batch it cannot scrub instead of exporting it', () => {
+  it('drops a batch it cannot scrub, and surfaces the failure', () => {
     const memory = new InMemoryMetricExporter(AggregationTemporality.CUMULATIVE);
-    const exporter = new ScrubbingMetricExporter(memory);
+    const reports: unknown[] = [];
+    const exporter = new ScrubbingMetricExporter(memory, undefined, (error) => reports.push(error));
     const broken = {
       get scopeMetrics(): never {
         throw new Error('boom');
@@ -156,6 +158,39 @@ describe('metric views and scrubbing exporter (ADR-0018 O6 layer 3, O8)', () => 
     });
     expect(code).toBe(1);
     expect(memory.getMetrics()).toEqual([]);
+    expect(reports).toHaveLength(1);
+  });
+
+  it('calls back FAILED and reports when the inner exporter throws synchronously', () => {
+    const inner: PushMetricExporter = {
+      export: () => {
+        throw new Error('inner exploded');
+      },
+      forceFlush: () => Promise.resolve(),
+      shutdown: () => Promise.resolve(),
+    };
+    const reports: unknown[] = [];
+    let code: number | undefined;
+    new ScrubbingMetricExporter(inner, undefined, (error) => reports.push(error)).export(
+      { resource: resourceFromAttributes({}), scopeMetrics: [] },
+      (result) => {
+        code = result.code;
+      },
+    );
+    expect(code).toBe(1);
+    expect(reports).toHaveLength(1);
+  });
+
+  it('replaces an instrumentation scope that could carry data', async () => {
+    const { memory, metrics } = harness();
+    createCounter(
+      metrics.provider.getMeter('CANARYscope@example.test', 'CANARYver 1'),
+      'pm.auth.failures',
+    ).add(1, {});
+    const batches = await collect(metrics, memory);
+    expect(JSON.stringify(batches.map((b) => b.scopeMetrics.map((s) => s.scope)))).not.toContain(
+      'CANARY',
+    );
   });
 
   it('the views alone already remove undeclared attributes and cap the series (layer 1)', async () => {
