@@ -31,7 +31,7 @@ interface CreatedWorker {
   failedListener?: (job: QueueJob | undefined, error: Error) => void;
 }
 
-function harness(memory = GOOD_POLICY, failOnQueue?: string) {
+function harness(memory = GOOD_POLICY, failOnQueue?: string, closeFails = false) {
   const created: CreatedWorker[] = [];
   const logs: { level: string; fields: Record<string, unknown>; message: string }[] = [];
   const log =
@@ -55,7 +55,7 @@ function harness(memory = GOOD_POLICY, failOnQueue?: string) {
       },
       close: () => {
         record.closed = true;
-        return Promise.resolve();
+        return closeFails ? Promise.reject(new TypeError('close failed')) : Promise.resolve();
       },
     };
     return worker;
@@ -129,6 +129,19 @@ describe('ConsumerWorkers', () => {
     await expect(workers.start()).rejects.toThrow('cannot create the worker');
     expect(created.map((worker) => worker.queueName)).toEqual(['events.alpha.first']);
     expect(first(created).closed).toBe(true);
+    await expect(workers.start()).rejects.toThrow('cannot create the worker');
+  });
+
+  it('keeps the original start error when cleaning up fails too, and logs the cleanup failure', async () => {
+    const { workers, created, logs } = harness(GOOD_POLICY, 'events.beta.second', true);
+    await expect(workers.start()).rejects.toThrow('cannot create the worker');
+    expect(first(created).closed).toBe(true);
+    const cleanup = logs.find((line) => line.message === 'cleanup after failed start');
+    expect(cleanup).toMatchObject({
+      level: 'error',
+      fields: { service: 'worker', cause: 'TypeError' },
+    });
+    // The failed cleanup does not leave the set stuck: it can try to start again.
     await expect(workers.start()).rejects.toThrow('cannot create the worker');
   });
 
