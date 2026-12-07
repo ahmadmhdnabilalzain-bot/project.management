@@ -19,9 +19,9 @@ export const PROBLEM_CODES = {
   forbidden: 'FORBIDDEN',
   notFound: 'NOT_FOUND',
   /** 422: `complete` was called before the client's upload reached storage. */
-  uploadNotFound: 'UPLOAD_NOT_FOUND',
+  uploadIncomplete: 'UPLOAD_INCOMPLETE',
   /** 422: the uploaded object's size or type differs from its declaration; the attachment is rejected. */
-  uploadMismatch: 'UPLOAD_MISMATCH',
+  uploadContentMismatch: 'UPLOAD_CONTENT_MISMATCH',
   /** 422: a concurrent request changed the attachment first; re-read it and retry. */
   attachmentStateChanged: 'ATTACHMENT_STATE_CHANGED',
   /** 409: the request clashes with the current state of the resource (duplicate, illegal transition). */

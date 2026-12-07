@@ -50,10 +50,10 @@ export class AttachmentFilenameInvalidError extends DomainError {
 }
 
 /** `complete` was called before the client's PUT arrived. The client may upload and retry. */
-export class AttachmentUploadMissingError extends DomainError {
+export class AttachmentUploadIncompleteError extends DomainError {
   constructor() {
     super(
-      PROBLEM_CODES.uploadNotFound,
+      PROBLEM_CODES.uploadIncomplete,
       422,
       'No uploaded file was found. Upload it, then confirm again.',
     );
@@ -61,10 +61,10 @@ export class AttachmentUploadMissingError extends DomainError {
 }
 
 /** The uploaded object does not match what was declared; the attachment is now rejected. */
-export class AttachmentUploadMismatchError extends DomainError {
+export class AttachmentUploadContentMismatchError extends DomainError {
   constructor() {
     super(
-      PROBLEM_CODES.uploadMismatch,
+      PROBLEM_CODES.uploadContentMismatch,
       422,
       'The uploaded file does not match the declared size or type and was rejected.',
     );

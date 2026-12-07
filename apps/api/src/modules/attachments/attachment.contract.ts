@@ -86,7 +86,7 @@ export const completeAttachmentRoute = defineRoute({
     200: { description: 'Upload confirmed (or already confirmed).', schema: attachmentSchema },
     404: problem('No such attachment.'),
     422: problem(
-      'UPLOAD_NOT_FOUND: nothing was uploaded yet. UPLOAD_MISMATCH: the file did not match its declaration and was rejected. ATTACHMENT_STATE_CHANGED: a concurrent change won; retry.',
+      'UPLOAD_INCOMPLETE: nothing was uploaded yet. UPLOAD_CONTENT_MISMATCH: the file did not match its declaration and was rejected. ATTACHMENT_STATE_CHANGED: a concurrent change won; retry.',
     ),
   },
 });

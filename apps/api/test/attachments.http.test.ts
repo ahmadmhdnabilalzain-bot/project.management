@@ -121,7 +121,7 @@ describe('attachments HTTP API: upload, confirm, scan, download', () => {
       url: `/v1/attachments/${attachment.id}/complete`,
     });
     expect(beforeUpload.statusCode).toBe(422);
-    expect(beforeUpload.json<{ code: string }>().code).toBe('UPLOAD_NOT_FOUND');
+    expect(beforeUpload.json<{ code: string }>().code).toBe('UPLOAD_INCOMPLETE');
 
     storage.simulateUpload(
       `t/${callerA1.tenantId}/pending/${attachment.id}`,
@@ -161,6 +161,27 @@ describe('attachments HTTP API: upload, confirm, scan, download', () => {
       url: `/v1/attachments/${attachment.id}`,
     });
     expect(metadata.json<{ status: string }>().status).toBe('clean');
+  });
+
+  it('rejects an upload that differs from its declaration with 422 UPLOAD_CONTENT_MISMATCH', async () => {
+    const { app: running, storage } = await start({ wired: true });
+    const created = await running.inject({ method: 'POST', url: '/v1/attachments', payload: BODY });
+    const { attachment } = created.json<{ attachment: { id: string } }>();
+    storage.simulateUpload(
+      `t/${callerA1.tenantId}/pending/${attachment.id}`,
+      4096,
+      'application/pdf',
+    );
+
+    const response = await running.inject({
+      method: 'POST',
+      url: `/v1/attachments/${attachment.id}/complete`,
+    });
+
+    expect(response.statusCode).toBe(422);
+    expect(response.json<{ code: string }>().code).toBe('UPLOAD_CONTENT_MISMATCH');
+    const after = await running.inject({ method: 'GET', url: `/v1/attachments/${attachment.id}` });
+    expect(after.json<{ status: string }>().status).toBe('rejected');
   });
 
   it('refuses mark-clean outside the local profile with 403', async () => {

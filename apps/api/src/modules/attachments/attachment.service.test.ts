@@ -15,8 +15,8 @@ import {
   AttachmentRecordInvalidError,
   AttachmentStorageUnavailableError,
   AttachmentTooLargeError,
-  AttachmentUploadMismatchError,
-  AttachmentUploadMissingError,
+  AttachmentUploadContentMismatchError,
+  AttachmentUploadIncompleteError,
 } from './attachment.errors.js';
 
 describe('requestUpload', () => {
@@ -136,7 +136,7 @@ describe('completeUpload', () => {
     const attachment = await uploaded(context);
 
     await expect(context.service.completeUpload(callerA1, attachment.id)).rejects.toBeInstanceOf(
-      AttachmentUploadMissingError,
+      AttachmentUploadIncompleteError,
     );
     expect(context.repository.rows.get(attachment.id)?.status).toBe('pending_upload');
   });
@@ -151,7 +151,7 @@ describe('completeUpload', () => {
     context.memory.simulateUpload(attachment.storageKey, size, type);
 
     await expect(context.service.completeUpload(callerA1, attachment.id)).rejects.toBeInstanceOf(
-      AttachmentUploadMismatchError,
+      AttachmentUploadContentMismatchError,
     );
 
     expect(context.repository.rows.get(attachment.id)?.status).toBe('rejected');
@@ -170,7 +170,7 @@ describe('completeUpload', () => {
     });
 
     await expect(context.service.completeUpload(callerA1, attachment.id)).rejects.toBeInstanceOf(
-      AttachmentUploadMismatchError,
+      AttachmentUploadContentMismatchError,
     );
 
     expect(context.repository.rows.get(attachment.id)?.status).toBe('rejected');

@@ -75,6 +75,12 @@ describe('storage and attachment configuration', () => {
     expect(() => loadConfig({ ...base, NODE_ENV: 'development' })).toThrow(/STORAGE_BUCKET/);
   });
 
+  it('refuses the retired staging profile at startup', () => {
+    expect(() => loadConfig({ ...base, ...storage, DEPLOYMENT_PROFILE: 'staging' })).toThrow(
+      /DEPLOYMENT_PROFILE/,
+    );
+  });
+
   it('starts in the local profile without storage', () => {
     expect(loadConfig({ ...base, DEPLOYMENT_PROFILE: 'local' }).storage).toBeUndefined();
   });

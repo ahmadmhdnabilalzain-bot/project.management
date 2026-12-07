@@ -22,8 +22,8 @@ import {
   AttachmentRecordInvalidError,
   AttachmentStorageUnavailableError,
   AttachmentTooLargeError,
-  AttachmentUploadMismatchError,
-  AttachmentUploadMissingError,
+  AttachmentUploadContentMismatchError,
+  AttachmentUploadIncompleteError,
 } from './attachment.errors.js';
 import type { AttachmentCaller, AttachmentRecord } from './attachment.model.js';
 import { AttachmentAccessPolicy, AttachmentRuntime } from './attachment.ports.js';
@@ -131,7 +131,7 @@ export class AttachmentService {
 
     const inspected = await this.callStorage(() => this.storage.head(attachment.storageKey));
     if (inspected === undefined) {
-      throw new AttachmentUploadMissingError();
+      throw new AttachmentUploadIncompleteError();
     }
     const matchesDeclaration =
       inspected.sizeBytes === attachment.sizeBytes &&
@@ -222,7 +222,7 @@ export class AttachmentService {
       { attachmentId: attachment.id, reason, declaredSizeBytes: attachment.sizeBytes },
       'Attachment upload rejected',
     );
-    throw new AttachmentUploadMismatchError();
+    throw new AttachmentUploadContentMismatchError();
   }
 
   private async moveTo(
