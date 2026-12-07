@@ -1,56 +1,411 @@
-# Meetings and actions, inspections, deliveries, inventory, tasks and the
-# cross-party blockers that tell the story.
+# Meetings, actions, inspections, deliveries, stock, tasks and cross-party blockers.
+# A blocker names the blocked work and the blocking work as collection:id refs.
 meetings:
-  - { id: mtg-013, number: "MOM-FC-WPM-013", title: "Weekly progress meeting no. 13", status: held, held_day: -9, scheduled_day: -9, minutes_status: issued, chair: u-faris, attendees: [u-faris, u-ibrahim, u-nadia, u-tariq, u-reema, u-karim, u-lucia] }
-  - { id: mtg-014, number: "MOM-FC-WPM-014", title: "Weekly progress meeting no. 14", status: held, held_day: -2, scheduled_day: -2, minutes_status: issued, chair: u-faris, attendees: [u-faris, u-ibrahim, u-nadia, u-tariq, u-anouk, u-reema, u-karim, u-lucia, u-omar] }
-  - { id: mtg-015, number: "MOM-FC-WPM-015", title: "Weekly progress meeting no. 15", status: scheduled, held_day: null, scheduled_day: 5, minutes_status: null, chair: u-faris, attendees: [u-faris, u-ibrahim, u-nadia, u-tariq, u-anouk, u-reema, u-karim, u-lucia] }
+  - id: 'mtg-013'
+    number: 'MOM-FC-WPM-013'
+    title: 'Weekly progress meeting no. 13'
+    status: 'held'
+    held_day: -9
+    scheduled_day: -9
+    minutes_status: 'issued'
+    chair: 'u-faris'
+    attendees:
+      - 'u-faris'
+      - 'u-ibrahim'
+      - 'u-nadia'
+      - 'u-tariq'
+      - 'u-reema'
+      - 'u-karim'
+      - 'u-lucia'
+  - id: 'mtg-014'
+    number: 'MOM-FC-WPM-014'
+    title: 'Weekly progress meeting no. 14'
+    status: 'held'
+    held_day: -2
+    scheduled_day: -2
+    minutes_status: 'issued'
+    chair: 'u-faris'
+    attendees:
+      - 'u-faris'
+      - 'u-ibrahim'
+      - 'u-nadia'
+      - 'u-tariq'
+      - 'u-anouk'
+      - 'u-reema'
+      - 'u-karim'
+      - 'u-lucia'
+      - 'u-omar'
+  - id: 'mtg-015'
+    number: 'MOM-FC-WPM-015'
+    title: 'Weekly progress meeting no. 15'
+    status: 'scheduled'
+    held_day: null
+    scheduled_day: 5
+    minutes_status: null
+    chair: 'u-faris'
+    attendees:
+      - 'u-faris'
+      - 'u-ibrahim'
+      - 'u-nadia'
+      - 'u-tariq'
+      - 'u-anouk'
+      - 'u-reema'
+      - 'u-karim'
+      - 'u-lucia'
 actions:
-  - { id: act-101, code: "ACT-FC-101", title: "Resolve ceiling height conflict at the L12 corridor (RFI-FC-031)", origin_meeting: mtg-014, owner: u-anouk, due_day: -1, priority: high, status: open, closed_day: null }
-  - { id: act-102, code: "ACT-FC-102", title: "Complete the MEP first fix in the L12 to L14 ceiling void and book the inspection", origin_meeting: mtg-014, owner: u-reema, due_day: 3, priority: high, status: open, closed_day: null }
-  - { id: act-103, code: "ACT-FC-103", title: "Resubmit the CCTV material submittal after the ceiling clarification", origin_meeting: mtg-014, owner: u-lucia, due_day: 8, priority: medium, status: open, closed_day: null }
-  - { id: act-104, code: "ACT-FC-104", title: "Chase the late delivery of ELV conduit and trunking", origin_meeting: mtg-014, owner: u-moussa, due_day: 2, priority: high, status: open, closed_day: null }
-  - { id: act-105, code: "ACT-FC-105", title: "Issue the revised facade programme", origin_meeting: mtg-013, owner: u-omar, due_day: -3, priority: medium, status: closed, closed_day: -3 }
-  - { id: act-106, code: "ACT-FC-106", title: "Submit the civil defence panel location query", origin_meeting: mtg-013, owner: u-faris, due_day: -8, priority: low, status: closed, closed_day: -8 }
-  - { id: act-107, code: "ACT-FC-107", title: "Update the recovery plan for building enclosure", origin_meeting: mtg-014, owner: u-omar, due_day: 4, priority: medium, status: open, closed_day: null }
+  - id: 'act-101'
+    code: 'ACT-FC-101'
+    title: 'Resolve ceiling height conflict at the L12 corridor (RFI-FC-031)'
+    origin_meeting: 'mtg-014'
+    owner: 'u-anouk'
+    due_day: -1
+    priority: 'high'
+    status: 'open'
+    closed_day: null
+  - id: 'act-102'
+    code: 'ACT-FC-102'
+    title: 'Complete the MEP first fix in the L12 to L14 ceiling void and book the inspection'
+    origin_meeting: 'mtg-014'
+    owner: 'u-reema'
+    due_day: 3
+    priority: 'high'
+    status: 'open'
+    closed_day: null
+  - id: 'act-103'
+    code: 'ACT-FC-103'
+    title: 'Resubmit the CCTV material submittal after the ceiling clarification'
+    origin_meeting: 'mtg-014'
+    owner: 'u-lucia'
+    due_day: 8
+    priority: 'medium'
+    status: 'open'
+    closed_day: null
+  - id: 'act-104'
+    code: 'ACT-FC-104'
+    title: 'Chase the late delivery of ELV conduit and trunking'
+    origin_meeting: 'mtg-014'
+    owner: 'u-moussa'
+    due_day: 2
+    priority: 'high'
+    status: 'open'
+    closed_day: null
+  - id: 'act-105'
+    code: 'ACT-FC-105'
+    title: 'Issue the revised facade programme'
+    origin_meeting: 'mtg-013'
+    owner: 'u-omar'
+    due_day: -3
+    priority: 'medium'
+    status: 'closed'
+    closed_day: -3
+  - id: 'act-106'
+    code: 'ACT-FC-106'
+    title: 'Submit the civil defence panel location query'
+    origin_meeting: 'mtg-013'
+    owner: 'u-faris'
+    due_day: -8
+    priority: 'low'
+    status: 'closed'
+    closed_day: -8
+  - id: 'act-107'
+    code: 'ACT-FC-107'
+    title: 'Update the recovery plan for building enclosure'
+    origin_meeting: 'mtg-014'
+    owner: 'u-omar'
+    due_day: 4
+    priority: 'medium'
+    status: 'open'
+    closed_day: null
 inspections:
-  - { id: wir-201, number: "WIR-FC-201", title: "L20 slab reinforcement", status: closed, requested_by: u-dina, inspector: u-salma, scheduled_day: -6, outcome: pass }
-  - { id: wir-202, number: "WIR-FC-202", title: "L13 blockwork and door frames", status: inspected, requested_by: u-dina, inspector: u-salma, scheduled_day: -2, outcome: pass_with_comments }
-  - { id: wir-203, number: "WIR-FC-203", title: "L14 waterproofing, wet areas", status: inspected, requested_by: u-dina, inspector: u-salma, scheduled_day: -1, outcome: fail }
-  - { id: wir-204, number: "WIR-FC-204", title: "MEP ceiling void, L12 to L14", status: scheduled, requested_by: u-dina, inspector: u-salma, scheduled_day: 2, outcome: null }
-  - { id: wir-205, number: "WIR-FC-205", title: "L15 electrical first fix", status: scheduled, requested_by: u-dina, inspector: u-salma, scheduled_day: 6, outcome: null }
-  - { id: wir-206, number: "WIR-FC-206", title: "L21 slab reinforcement", status: submitted, requested_by: u-dina, inspector: u-salma, scheduled_day: null, outcome: null }
+  - id: 'wir-201'
+    number: 'WIR-FC-201'
+    title: 'L20 slab reinforcement'
+    status: 'closed'
+    requested_by: 'u-dina'
+    inspector: 'u-salma'
+    scheduled_day: -6
+    outcome: 'pass'
+  - id: 'wir-202'
+    number: 'WIR-FC-202'
+    title: 'L13 blockwork and door frames'
+    status: 'inspected'
+    requested_by: 'u-dina'
+    inspector: 'u-salma'
+    scheduled_day: -2
+    outcome: 'pass_with_comments'
+  - id: 'wir-203'
+    number: 'WIR-FC-203'
+    title: 'L14 waterproofing, wet areas'
+    status: 'inspected'
+    requested_by: 'u-dina'
+    inspector: 'u-salma'
+    scheduled_day: -1
+    outcome: 'fail'
+  - id: 'wir-204'
+    number: 'WIR-FC-204'
+    title: 'MEP ceiling void, L12 to L14'
+    status: 'scheduled'
+    requested_by: 'u-dina'
+    inspector: 'u-salma'
+    scheduled_day: 2
+    outcome: null
+  - id: 'wir-205'
+    number: 'WIR-FC-205'
+    title: 'L15 electrical first fix'
+    status: 'scheduled'
+    requested_by: 'u-dina'
+    inspector: 'u-salma'
+    scheduled_day: 6
+    outcome: null
+  - id: 'wir-206'
+    number: 'WIR-FC-206'
+    title: 'L21 slab reinforcement'
+    status: 'submitted'
+    requested_by: 'u-dina'
+    inspector: 'u-salma'
+    scheduled_day: null
+    outcome: null
 deliveries:
-  - { id: dl-001, material: "Acoustic ceiling tiles, L12 to L14", supplier_company: sup-coral-boards, buyer_company: dom-skyline-ceilings, expected_day: -1, received_day: -1, status: received, quantity: 1200, unit: m2 }
-  - { id: dl-002, material: "Electrical conduit and trunking for ELV", supplier_company: sup-gulfstream-electrical, buyer_company: gc-basalt-rock, expected_day: -6, received_day: null, status: late, quantity: 3500, unit: m }
-  - { id: dl-003, material: "Curtain wall brackets, batch 2", supplier_company: sup-dune-steel, buyer_company: gc-basalt-rock, expected_day: 4, received_day: null, status: expected, quantity: 860, unit: nos }
-  - { id: dl-004, material: "Chilled water pipe DN100", supplier_company: sup-gulfstream-electrical, buyer_company: dom-palmcool-mep, expected_day: -10, received_day: -10, status: received, quantity: 420, unit: m }
-  - { id: dl-005, material: "Apartment door frames, L13", supplier_company: sup-coral-boards, buyer_company: gc-basalt-rock, expected_day: -3, received_day: -3, status: rejected, quantity: 48, unit: nos }
+  - id: 'dl-001'
+    material: 'Acoustic ceiling tiles, L12 to L14'
+    supplier_company: 'sup-coral-boards'
+    buyer_company: 'dom-skyline-ceilings'
+    expected_day: -1
+    received_day: -1
+    status: 'received'
+    quantity: 1200
+    unit: 'm2'
+  - id: 'dl-002'
+    material: 'Electrical conduit and trunking for ELV'
+    supplier_company: 'sup-gulfstream-electrical'
+    buyer_company: 'gc-basalt-rock'
+    expected_day: -6
+    received_day: null
+    status: 'late'
+    quantity: 3500
+    unit: 'm'
+  - id: 'dl-003'
+    material: 'Curtain wall brackets, batch 2'
+    supplier_company: 'sup-dune-steel'
+    buyer_company: 'gc-basalt-rock'
+    expected_day: 4
+    received_day: null
+    status: 'expected'
+    quantity: 860
+    unit: 'nos'
+  - id: 'dl-004'
+    material: 'Chilled water pipe DN100'
+    supplier_company: 'sup-gulfstream-electrical'
+    buyer_company: 'dom-palmcool-mep'
+    expected_day: -10
+    received_day: -10
+    status: 'received'
+    quantity: 420
+    unit: 'm'
+  - id: 'dl-005'
+    material: 'Apartment door frames, L13'
+    supplier_company: 'sup-coral-boards'
+    buyer_company: 'gc-basalt-rock'
+    expected_day: -3
+    received_day: -3
+    status: 'rejected'
+    quantity: 48
+    unit: 'nos'
 inventory:
-  - { id: inv-001, item: "Acoustic ceiling tiles", location: "Store B, podium level 1", quantity: 1200, unit: m2, min_level: 300, holder_company: dom-skyline-ceilings }
-  - { id: inv-002, item: "Cement, 50 kg bags", location: "Main store", quantity: 240, unit: bags, min_level: 400, holder_company: gc-basalt-rock }
-  - { id: inv-003, item: "Conduit 20 mm", location: "Main store", quantity: 0, unit: m, min_level: 500, holder_company: gc-basalt-rock }
-  - { id: inv-004, item: "Reinforcement bar 16 mm", location: "Laydown yard", quantity: 18, unit: tonnes, min_level: 10, holder_company: gc-basalt-rock }
-  - { id: inv-005, item: "Chilled water pipe DN100", location: "Store A", quantity: 310, unit: m, min_level: 100, holder_company: dom-palmcool-mep }
+  - id: 'inv-001'
+    item: 'Acoustic ceiling tiles'
+    location: 'Store B, podium level 1'
+    quantity: 1200
+    unit: 'm2'
+    min_level: 300
+    holder_company: 'dom-skyline-ceilings'
+  - id: 'inv-002'
+    item: 'Cement, 50 kg bags'
+    location: 'Main store'
+    quantity: 240
+    unit: 'bags'
+    min_level: 400
+    holder_company: 'gc-basalt-rock'
+  - id: 'inv-003'
+    item: 'Conduit 20 mm'
+    location: 'Main store'
+    quantity: 0
+    unit: 'm'
+    min_level: 500
+    holder_company: 'gc-basalt-rock'
+  - id: 'inv-004'
+    item: 'Reinforcement bar 16 mm'
+    location: 'Laydown yard'
+    quantity: 18
+    unit: 'tonnes'
+    min_level: 10
+    holder_company: 'gc-basalt-rock'
+  - id: 'inv-005'
+    item: 'Chilled water pipe DN100'
+    location: 'Store A'
+    quantity: 310
+    unit: 'm'
+    min_level: 100
+    holder_company: 'dom-palmcool-mep'
 tasks:
-  - { id: tsk-001, title: "Answer RFI-FC-031 (ceiling height conflict)", assignee: u-anouk, due_day: -4, status: open, priority: high, linked_ref: "rfis:rfi-001" }
-  - { id: tsk-002, title: "Review CCTV material submittal resubmission", assignee: u-anouk, due_day: 10, status: open, priority: medium, linked_ref: "submittals:sub-007" }
-  - { id: tsk-003, title: "Close the comment actions on the CCTV submittal", assignee: u-lucia, due_day: 8, status: open, priority: medium, linked_ref: "submittals:sub-007" }
-  - { id: tsk-004, title: "Check the ceiling grid shop drawing package for completeness", assignee: u-faris, due_day: 1, status: open, priority: medium, linked_ref: "submittals:sub-003" }
-  - { id: tsk-005, title: "Approve the lobby stone cladding sample", assignee: u-nadia, due_day: 5, status: open, priority: medium, linked_ref: "submittals:sub-009" }
-  - { id: tsk-006, title: "Inspect the MEP ceiling void, L12 to L14", assignee: u-salma, due_day: 2, status: open, priority: high, linked_ref: "inspections:wir-204" }
-  - { id: tsk-007, title: "Re-inspect L14 wet area waterproofing after repair", assignee: u-dina, due_day: 3, status: open, priority: high, linked_ref: "inspections:wir-203" }
-  - { id: tsk-008, title: "Book the MEP ceiling void inspection", assignee: u-reema, due_day: 1, status: done, priority: high, linked_ref: "inspections:wir-204" }
-  - { id: tsk-009, title: "Receive and count the ELV conduit delivery", assignee: u-moussa, due_day: 2, status: open, priority: high, linked_ref: "deliveries:dl-002" }
-  - { id: tsk-010, title: "Re-order door frames for L13", assignee: u-moussa, due_day: 4, status: open, priority: medium, linked_ref: "deliveries:dl-005" }
-  - { id: tsk-011, title: "Issue the recovery plan for building enclosure", assignee: u-omar, due_day: 4, status: open, priority: medium, linked_ref: "milestones:ms-enclosure" }
-  - { id: tsk-012, title: "Revise the transfer beam reinforcement shop drawing", assignee: u-ines, due_day: -2, status: open, priority: high, linked_ref: "submittals:sub-010" }
-  - { id: tsk-013, title: "Review the L21 slab reinforcement inspection request", assignee: u-ibrahim, due_day: 1, status: open, priority: medium, linked_ref: "inspections:wir-206" }
-  - { id: tsk-014, title: "Confirm CCTV first fix start date with the ceiling team", assignee: u-zaid, due_day: 3, status: open, priority: medium, linked_ref: "milestones:ms-mep-first-fix" }
-  - { id: tsk-015, title: "Clear the ceiling grid for L12 once the void inspection passes", assignee: u-joon, due_day: 5, status: open, priority: medium, linked_ref: "inspections:wir-204" }
+  - id: 'tsk-001'
+    title: 'Answer RFI-FC-031 (ceiling height conflict)'
+    assignee: 'u-anouk'
+    due_day: -4
+    status: 'open'
+    priority: 'high'
+    linked_ref: 'rfis:rfi-001'
+  - id: 'tsk-002'
+    title: 'Review CCTV material submittal resubmission'
+    assignee: 'u-anouk'
+    due_day: 10
+    status: 'open'
+    priority: 'medium'
+    linked_ref: 'submittals:sub-007'
+  - id: 'tsk-003'
+    title: 'Close the comment actions on the CCTV submittal'
+    assignee: 'u-lucia'
+    due_day: 8
+    status: 'open'
+    priority: 'medium'
+    linked_ref: 'submittals:sub-007'
+  - id: 'tsk-004'
+    title: 'Check the ceiling grid shop drawing package for completeness'
+    assignee: 'u-faris'
+    due_day: 1
+    status: 'open'
+    priority: 'medium'
+    linked_ref: 'submittals:sub-003'
+  - id: 'tsk-005'
+    title: 'Approve the lobby stone cladding sample'
+    assignee: 'u-nadia'
+    due_day: 5
+    status: 'open'
+    priority: 'medium'
+    linked_ref: 'submittals:sub-009'
+  - id: 'tsk-006'
+    title: 'Inspect the MEP ceiling void, L12 to L14'
+    assignee: 'u-salma'
+    due_day: 2
+    status: 'open'
+    priority: 'high'
+    linked_ref: 'inspections:wir-204'
+  - id: 'tsk-007'
+    title: 'Re-inspect L14 wet area waterproofing after repair'
+    assignee: 'u-dina'
+    due_day: 3
+    status: 'open'
+    priority: 'high'
+    linked_ref: 'inspections:wir-203'
+  - id: 'tsk-008'
+    title: 'Book the MEP ceiling void inspection'
+    assignee: 'u-reema'
+    due_day: 1
+    status: 'done'
+    priority: 'high'
+    linked_ref: 'inspections:wir-204'
+  - id: 'tsk-009'
+    title: 'Receive and count the ELV conduit delivery'
+    assignee: 'u-moussa'
+    due_day: 2
+    status: 'open'
+    priority: 'high'
+    linked_ref: 'deliveries:dl-002'
+  - id: 'tsk-010'
+    title: 'Re-order door frames for L13'
+    assignee: 'u-moussa'
+    due_day: 4
+    status: 'open'
+    priority: 'medium'
+    linked_ref: 'deliveries:dl-005'
+  - id: 'tsk-011'
+    title: 'Issue the recovery plan for building enclosure'
+    assignee: 'u-omar'
+    due_day: 4
+    status: 'open'
+    priority: 'medium'
+    linked_ref: 'milestones:ms-enclosure'
+  - id: 'tsk-012'
+    title: 'Revise the transfer beam reinforcement shop drawing'
+    assignee: 'u-ines'
+    due_day: -2
+    status: 'open'
+    priority: 'high'
+    linked_ref: 'submittals:sub-010'
+  - id: 'tsk-013'
+    title: 'Review the L21 slab reinforcement inspection request'
+    assignee: 'u-ibrahim'
+    due_day: 1
+    status: 'open'
+    priority: 'medium'
+    linked_ref: 'inspections:wir-206'
+  - id: 'tsk-014'
+    title: 'Confirm CCTV first fix start date with the ceiling team'
+    assignee: 'u-zaid'
+    due_day: 3
+    status: 'open'
+    priority: 'medium'
+    linked_ref: 'milestones:ms-mep-first-fix'
+  - id: 'tsk-015'
+    title: 'Clear the ceiling grid for L12 once the void inspection passes'
+    assignee: 'u-joon'
+    due_day: 5
+    status: 'open'
+    priority: 'medium'
+    linked_ref: 'inspections:wir-204'
 blockers:
-  # blocked_ref is the work that cannot proceed. blocking_ref is the work that must finish first.
-  - { id: blk-001, title: "L12 to L14 ceiling is not ready, so the CCTV first fix cannot start", blocked_company: nsc-sentinel-vision, blocked_ref: "work_packages:wp-security-elv", blocking_company: dom-skyline-ceilings, blocking_ref: "work_packages:wp-ceilings", raised_day: -7, needed_by_day: 12, status: open, severity: high, impact: "CCTV first fix on L12 to L14 starts at the earliest 6 days after the ceiling grid closes." }
-  - { id: blk-002, title: "The MEP ceiling void inspection must pass before the ceiling can close", blocked_company: dom-skyline-ceilings, blocked_ref: "work_packages:wp-ceilings", blocking_company: dom-palmcool-mep, blocking_ref: "inspections:wir-204", raised_day: -5, needed_by_day: 2, status: open, severity: high, impact: "Ceiling grid on L12 to L14 cannot be closed until the inspection passes." }
-  - { id: blk-003, title: "The CCTV submittal is held by open ceiling comments", blocked_company: nsc-sentinel-vision, blocked_ref: "submittals:sub-007", blocking_company: lead-alder-finch, blocking_ref: "rfis:rfi-002", raised_day: -4, needed_by_day: 8, status: open, severity: medium, impact: "The camera order cannot be released until the submittal is approved." }
-  - { id: blk-004, title: "The ELV conduit delivery is late", blocked_company: nsc-sentinel-vision, blocked_ref: "work_packages:wp-security-elv", blocking_company: sup-gulfstream-electrical, blocking_ref: "deliveries:dl-002", raised_day: -5, needed_by_day: 6, status: open, severity: medium, impact: "Conduit is needed before cable pulling on L12." }
-  - { id: blk-005, title: "Civil defence panel location was unclear on L1", blocked_company: gc-basalt-rock, blocked_ref: "work_packages:wp-mep-first-fix", blocking_company: lead-alder-finch, blocking_ref: "rfis:rfi-006", raised_day: -12, needed_by_day: -6, status: resolved, severity: low, impact: "Resolved by the answer to the RFI." }
+  - id: 'blk-001'
+    title: 'L12 to L14 ceiling is not ready, so the CCTV first fix cannot start'
+    blocked_company: 'nsc-sentinel-vision'
+    blocked_ref: 'work_packages:wp-security-elv'
+    blocking_company: 'dom-skyline-ceilings'
+    blocking_ref: 'work_packages:wp-ceilings'
+    raised_day: -7
+    needed_by_day: 12
+    status: 'open'
+    severity: 'high'
+    impact: 'CCTV first fix on L12 to L14 starts at the earliest 6 days after the ceiling grid closes.'
+  - id: 'blk-002'
+    title: 'The MEP ceiling void inspection must pass before the ceiling can close'
+    blocked_company: 'dom-skyline-ceilings'
+    blocked_ref: 'work_packages:wp-ceilings'
+    blocking_company: 'dom-palmcool-mep'
+    blocking_ref: 'inspections:wir-204'
+    raised_day: -5
+    needed_by_day: 2
+    status: 'open'
+    severity: 'high'
+    impact: 'Ceiling grid on L12 to L14 cannot be closed until the inspection passes.'
+  - id: 'blk-003'
+    title: 'The CCTV submittal is held by open ceiling comments'
+    blocked_company: 'nsc-sentinel-vision'
+    blocked_ref: 'submittals:sub-007'
+    blocking_company: 'lead-alder-finch'
+    blocking_ref: 'rfis:rfi-002'
+    raised_day: -4
+    needed_by_day: 8
+    status: 'open'
+    severity: 'medium'
+    impact: 'The camera order cannot be released until the submittal is approved.'
+  - id: 'blk-004'
+    title: 'The ELV conduit delivery is late'
+    blocked_company: 'nsc-sentinel-vision'
+    blocked_ref: 'work_packages:wp-security-elv'
+    blocking_company: 'sup-gulfstream-electrical'
+    blocking_ref: 'deliveries:dl-002'
+    raised_day: -5
+    needed_by_day: 6
+    status: 'open'
+    severity: 'medium'
+    impact: 'Conduit is needed before cable pulling on L12.'
+  - id: 'blk-005'
+    title: 'Civil defence panel location was unclear on L1'
+    blocked_company: 'gc-basalt-rock'
+    blocked_ref: 'work_packages:wp-mep-first-fix'
+    blocking_company: 'lead-alder-finch'
+    blocking_ref: 'rfis:rfi-006'
+    raised_day: -12
+    needed_by_day: -6
+    status: 'resolved'
+    severity: 'low'
+    impact: 'Resolved by the answer to the RFI.'

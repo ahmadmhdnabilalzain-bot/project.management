@@ -1,36 +1,115 @@
 # Falcon Crest Tower: the demo template project (synthetic data only).
-# Every *_day field is a whole number of days relative to the day the sandbox
-# is cloned (day 0 = clone day). The loader turns them into real dates, so the
-# story ("55% complete, one milestone slipping") is always current.
+# Every *_day field is whole days relative to the sandbox clone day (day 0).
+# Exactly one milestone is "slipping". Work package weights sum to 100.
 schema_version: 1
 project:
-  id: falcon-crest
-  name: "Falcon Crest Tower"
-  aliases: ["Falcon Crest", "Falcon Crest Residences"]
-  description: "Mid-rise residential tower, ground plus 22 floors over a two-level podium, Jumeirah Village Circle, Dubai."
-  city: "Dubai"
+  id: 'falcon-crest'
+  name: 'Falcon Crest Tower'
+  aliases:
+    - 'Falcon Crest'
+    - 'Falcon Crest Residences'
+  description: 'Mid-rise residential tower, ground plus 22 floors over a two-level podium, Jumeirah Village Circle, Dubai.'
+  city: 'Dubai'
   progress_pct: 54.5
   planned_pct: 60.9
   start_day: -520
   handover_day: 420
-  currency: "AED"
+  currency: 'AED'
 work_packages:
-  # weight sums to 100. progress_pct is the weighted sum of actual_pct.
-  - { id: wp-substructure, name: "Substructure and piling", weight: 10, planned_pct: 100, actual_pct: 100, company: gc-basalt-rock }
-  - { id: wp-superstructure, name: "Superstructure (podium and tower frame)", weight: 25, planned_pct: 100, actual_pct: 92, company: gc-basalt-rock }
-  - { id: wp-facade, name: "Facade and glazing", weight: 15, planned_pct: 55, actual_pct: 45, company: gc-basalt-rock }
-  - { id: wp-blockwork, name: "Blockwork and plaster", weight: 10, planned_pct: 65, actual_pct: 60, company: gc-basalt-rock }
-  - { id: wp-mep-first-fix, name: "MEP first fix", weight: 15, planned_pct: 58, actual_pct: 52, company: dom-palmcool-mep }
-  - { id: wp-ceilings, name: "Ceilings and partitions", weight: 8, planned_pct: 25, actual_pct: 12, company: dom-skyline-ceilings }
-  - { id: wp-security-elv, name: "Security and CCTV (ELV)", weight: 4, planned_pct: 10, actual_pct: 0, company: nsc-sentinel-vision }
-  - { id: wp-finishes, name: "Internal finishes", weight: 10, planned_pct: 0, actual_pct: 0, company: gc-basalt-rock }
-  - { id: wp-external, name: "External works and landscaping", weight: 3, planned_pct: 0, actual_pct: 0, company: gc-basalt-rock }
+  - id: 'wp-substructure'
+    name: 'Substructure and piling'
+    weight: 10
+    planned_pct: 100
+    actual_pct: 100
+    company: 'gc-basalt-rock'
+  - id: 'wp-superstructure'
+    name: 'Superstructure (podium and tower frame)'
+    weight: 25
+    planned_pct: 100
+    actual_pct: 92
+    company: 'gc-basalt-rock'
+  - id: 'wp-facade'
+    name: 'Facade and glazing'
+    weight: 15
+    planned_pct: 55
+    actual_pct: 45
+    company: 'gc-basalt-rock'
+  - id: 'wp-blockwork'
+    name: 'Blockwork and plaster'
+    weight: 10
+    planned_pct: 65
+    actual_pct: 60
+    company: 'gc-basalt-rock'
+  - id: 'wp-mep-first-fix'
+    name: 'MEP first fix'
+    weight: 15
+    planned_pct: 58
+    actual_pct: 52
+    company: 'dom-palmcool-mep'
+  - id: 'wp-ceilings'
+    name: 'Ceilings and partitions'
+    weight: 8
+    planned_pct: 25
+    actual_pct: 12
+    company: 'dom-skyline-ceilings'
+  - id: 'wp-security-elv'
+    name: 'Security and CCTV (ELV)'
+    weight: 4
+    planned_pct: 10
+    actual_pct: 0
+    company: 'nsc-sentinel-vision'
+  - id: 'wp-finishes'
+    name: 'Internal finishes'
+    weight: 10
+    planned_pct: 0
+    actual_pct: 0
+    company: 'gc-basalt-rock'
+  - id: 'wp-external'
+    name: 'External works and landscaping'
+    weight: 3
+    planned_pct: 0
+    actual_pct: 0
+    company: 'gc-basalt-rock'
 milestones:
-  # Exactly one is "slipping". Every other forecast holds the baseline.
-  - { id: ms-excavation, name: "Excavation and piling complete", baseline_day: -400, forecast_day: -400, actual_day: -402, status: achieved }
-  - { id: ms-podium, name: "Podium slab complete", baseline_day: -250, forecast_day: -250, actual_day: -247, status: achieved }
-  - { id: ms-topping-out, name: "Tower topping out", baseline_day: -40, forecast_day: -40, actual_day: -38, status: achieved }
-  - { id: ms-enclosure, name: "Building enclosure (facade closed)", baseline_day: 30, forecast_day: 58, actual_day: null, status: slipping }
-  - { id: ms-mep-first-fix, name: "MEP first fix complete", baseline_day: 70, forecast_day: 70, actual_day: null, status: on_track }
-  - { id: ms-civil-defence, name: "Civil defence pre-handover inspection", baseline_day: 330, forecast_day: 330, actual_day: null, status: on_track }
-  - { id: ms-handover, name: "Handover to developer", baseline_day: 420, forecast_day: 420, actual_day: null, status: on_track }
+  - id: 'ms-excavation'
+    name: 'Excavation and piling complete'
+    baseline_day: -400
+    forecast_day: -400
+    actual_day: -402
+    status: 'achieved'
+  - id: 'ms-podium'
+    name: 'Podium slab complete'
+    baseline_day: -250
+    forecast_day: -250
+    actual_day: -247
+    status: 'achieved'
+  - id: 'ms-topping-out'
+    name: 'Tower topping out'
+    baseline_day: -40
+    forecast_day: -40
+    actual_day: -38
+    status: 'achieved'
+  - id: 'ms-enclosure'
+    name: 'Building enclosure (facade closed)'
+    baseline_day: 30
+    forecast_day: 58
+    actual_day: null
+    status: 'slipping'
+  - id: 'ms-mep-first-fix'
+    name: 'MEP first fix complete'
+    baseline_day: 70
+    forecast_day: 70
+    actual_day: null
+    status: 'on_track'
+  - id: 'ms-civil-defence'
+    name: 'Civil defence pre-handover inspection'
+    baseline_day: 330
+    forecast_day: 330
+    actual_day: null
+    status: 'on_track'
+  - id: 'ms-handover'
+    name: 'Handover to developer'
+    baseline_day: 420
+    forecast_day: 420
+    actual_day: null
+    status: 'on_track'
