@@ -224,11 +224,12 @@ class Rendered(unittest.TestCase):
             self.assertEqual(len([k for k in kinds if k[0] == kind]), 2, kind)
         self.assertEqual(len([k for k in kinds if k[0] == "Job"]), 1)
         self.assertIn("Ingress", {k[0] for k in kinds})
-        self.assertEqual(len([k for k in kinds if k[0] == "NetworkPolicy"]), 4)
+        self.assertEqual(len([k for k in kinds if k[0] == "CronJob"]), 1)
+        self.assertEqual(len([k for k in kinds if k[0] == "NetworkPolicy"]), 5)
 
     def test_restricted_v2_pod_specs(self) -> None:
         specs = pod_specs(self.objs)
-        self.assertEqual(len(specs), 3)  # api, web, migration Job
+        self.assertEqual(len(specs), 4)  # api, web, migration Job, attachment sweeper CronJob
         for label, spec in specs:
             with self.subTest(workload=label):
                 pod_sc = spec.get("securityContext", {})
@@ -315,6 +316,34 @@ class Rendered(unittest.TestCase):
         for obj in self.objs:
             if obj["kind"] not in ("Deployment", "Job"):
                 self.assertNotIn(migrator, yaml.safe_dump(obj))
+
+    def test_only_the_sweeper_cronjob_gets_the_sweeper_secret(self) -> None:
+        sweeper = self.values["database"]["attachmentSweeper"]["secretRef"]["name"]
+        for label, spec in pod_specs(self.objs):
+            text = yaml.safe_dump(spec)
+            references = sweeper in text or "ATTACHMENT_SWEEPER_DATABASE_URL" in text
+            if label.startswith("CronJob/"):
+                self.assertTrue(references, f"{label} must receive the sweeper URL")
+                self.assertNotIn("DATABASE_MIGRATION_URL", text)
+            else:
+                self.assertFalse(
+                    references, f"{label} must not reference the sweeper secret"
+                )
+        for obj in self.objs:
+            if obj["kind"] not in ("CronJob",):
+                self.assertNotIn(sweeper, yaml.safe_dump(obj))
+
+    def test_sweeper_cronjob_runs_the_built_sweeper_on_a_schedule(self) -> None:
+        (cron,) = [o for o in self.objs if o["kind"] == "CronJob"]
+        self.assertEqual(cron["spec"]["concurrencyPolicy"], "Forbid")
+        self.assertEqual(cron["spec"]["schedule"], "*/30 * * * *")
+        (container,) = cron["spec"]["jobTemplate"]["spec"]["template"]["spec"][
+            "containers"
+        ]
+        self.assertEqual(
+            container["command"],
+            ["node", "dist/modules/attachments/sweeper/main.js"],
+        )
 
     def test_migration_job_is_a_pre_install_and_pre_upgrade_hook(self) -> None:
         (job,) = [o for o in self.objs if o["kind"] == "Job"]
@@ -474,7 +503,7 @@ class NetworkEgress(unittest.TestCase):
 
     def test_every_workload_may_resolve_dns_over_udp_and_tcp(self) -> None:
         policies = self.policies()
-        for role in ("web", "api", "migrate"):
+        for role in ("web", "api", "migrate", "sweeper"):
             with self.subTest(policy=role):
                 rules = policies[role]["spec"]["egress"]
                 self.assertTrue(
@@ -484,7 +513,7 @@ class NetworkEgress(unittest.TestCase):
 
     def test_dns_ports_follow_the_values(self) -> None:
         policies = self.policies({"networkPolicy": {"dnsPorts": [53]}})
-        for role in ("web", "api", "migrate"):
+        for role in ("web", "api", "migrate", "sweeper"):
             self.assertTrue(
                 any(is_dns_rule(r, [53]) for r in policies[role]["spec"]["egress"]),
                 role,
@@ -533,6 +562,14 @@ class NetworkEgress(unittest.TestCase):
         )
         (job_rule,) = external_rules(policies["migrate"])
         self.assertEqual(egress_ports(job_rule), {("TCP", 6432)})
+
+    def test_sweeper_egress_is_the_database_and_the_object_store_only(self) -> None:
+        policies = policies_by_role(objects(render().stdout))
+        (rule,) = external_rules(policies["sweeper"])
+        ports = sorted(p["port"] for p in rule["ports"])
+        # CI values: database.port 5432 and an https object store (443).
+        self.assertEqual(ports, [443, 5432])
+        self.assertNotIn("ingress", policies["sweeper"]["spec"])
 
     def test_plain_http_s3_endpoint_uses_port_80(self) -> None:
         (rule,) = external_rules(

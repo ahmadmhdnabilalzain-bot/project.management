@@ -6,11 +6,14 @@ import {
   FixedRuntime,
   InMemoryAttachmentRepository,
   RECORD_ID,
+  ScriptedScanner,
   StubPolicy,
   testConfig,
 } from '../../../test/support/attachments-fixtures.js';
 import { createLoggerOptions } from '../../platform/logging/logger-options.js';
 import { S3ObjectStorage } from '../../platform/storage/index.js';
+import { AttachmentScanService } from './attachment-scan.service.js';
+import { AttachmentTransitions } from './attachment-transitions.js';
 import { AttachmentService } from './attachment.service.js';
 
 /**
@@ -32,12 +35,27 @@ describe('attachment logging', () => {
     });
     const logger = pino({ ...createLoggerOptions(config), level: 'trace' }, sink);
     const repository = new InMemoryAttachmentRepository();
+    const storage = new S3ObjectStorage({
+      ...config.objectStorage,
+      endpoint: 'https://objects.example.test',
+    });
+    const runtime = new FixedRuntime();
+    const transitions = new AttachmentTransitions(repository, runtime);
     const service = new AttachmentService(
       repository,
-      new S3ObjectStorage({ ...config.objectStorage, endpoint: 'https://objects.example.test' }),
+      storage,
       new StubPolicy(),
-      new FixedRuntime(),
+      runtime,
       config,
+      transitions,
+      new AttachmentScanService(
+        storage,
+        new ScriptedScanner(),
+        transitions,
+        runtime,
+        config,
+        logger,
+      ),
       logger,
     );
 

@@ -1,0 +1,96 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  setup,
+  uploaded,
+  uploadedAndConfirmed,
+} from '../../../test/support/attachment-service-context.js';
+import { callerA1 } from '../../../test/support/attachments-fixtures.js';
+import { ObjectStorageError } from '../../platform/storage/index.js';
+import { AttachmentStorageUnavailableError } from './attachment.errors.js';
+
+describe('scanning a confirmed upload', () => {
+  it('marks a clean verdict clean, with the time it was reached', async () => {
+    const context = setup();
+
+    const result = await uploadedAndConfirmed(context);
+
+    expect(result).toMatchObject({ status: 'clean', scanAttempts: 0 });
+    expect(result.scannedAt).not.toBeNull();
+  });
+
+  it('removes an infected object before marking the file infected, and logs the signature only to the log', async () => {
+    const context = setup();
+    context.scanner.next = 'infected';
+
+    const result = await uploadedAndConfirmed(context);
+
+    expect(result.status).toBe('infected');
+    expect(context.memory.keys()).toEqual([]);
+    expect(context.logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ signature: 'Scripted-Test-Signature' }) as unknown,
+      'Attachment is infected and was removed',
+    );
+  });
+
+  it('keeps an infected file unserved and quarantined when its object cannot be deleted, so a rescan retries', async () => {
+    const context = setup();
+    context.scanner.next = 'infected';
+    vi.spyOn(context.memory, 'delete')
+      .mockResolvedValueOnce() // the pending object, removed at confirmation
+      .mockRejectedValueOnce(new ObjectStorageError('delete'));
+
+    await expect(uploadedAndConfirmed(context)).rejects.toBeInstanceOf(
+      AttachmentStorageUnavailableError,
+    );
+
+    const [row] = [...context.repository.rows.values()];
+    expect(row?.status).toBe('quarantined');
+  });
+
+  it('leaves a file the scanner could not judge as scan_failed, counting the attempt', async () => {
+    const context = setup();
+    context.scanner.next = 'fail';
+
+    const result = await uploadedAndConfirmed(context);
+
+    expect(result).toMatchObject({ status: 'scan_failed', scanAttempts: 1, scannedAt: null });
+    expect(context.memory.keys()).toEqual([result.storageKey]);
+  });
+
+  it('retries a failed scan when the client confirms again, and serves the file once clean', async () => {
+    const context = setup();
+    context.scanner.next = 'fail';
+    const failed = await uploadedAndConfirmed(context);
+    context.scanner.next = 'clean';
+
+    const retried = await context.service.completeUpload(callerA1, failed.id);
+
+    expect(retried).toMatchObject({ status: 'clean', scanAttempts: 1 });
+  });
+
+  it('stops retrying after the configured number of attempts and leaves the file failed', async () => {
+    const context = setup({ env: { ATTACHMENT_SCAN_MAX_ATTEMPTS: '2' } });
+    context.scanner.next = 'fail';
+    const first = await uploadedAndConfirmed(context);
+
+    const second = await context.service.completeUpload(callerA1, first.id);
+    const third = await context.service.completeUpload(callerA1, first.id);
+
+    expect([first.scanAttempts, second.scanAttempts, third.scanAttempts]).toEqual([1, 2, 2]);
+    expect(third.status).toBe('scan_failed');
+    expect(context.scanner.calls).toHaveLength(2);
+  });
+
+  it('does not scan a file that already has a verdict, or one that is still pending', async () => {
+    const context = setup();
+    const pending = await uploaded(context);
+    const clean = await uploadedAndConfirmed(context);
+    context.scanner.calls.length = 0;
+
+    const pendingResult = await context.scans.scan(pending);
+    const cleanResult = await context.scans.scan(clean);
+
+    expect([pendingResult.status, cleanResult.status]).toEqual(['pending_upload', 'clean']);
+    expect(context.scanner.calls).toEqual([]);
+  });
+});

@@ -17,6 +17,10 @@ database:
     secretRef:
       name: pm-db-migrator
       key: DATABASE_MIGRATION_URL
+  attachmentSweeper:
+    secretRef:
+      name: pm-db-attachment-sweeper
+      key: ATTACHMENT_SWEEPER_DATABASE_URL
 
 objectStorage:
   endpoint: https://s3.example.test

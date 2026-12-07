@@ -3,35 +3,42 @@ import {
   type ServiceContext,
   setup,
   uploaded,
+  uploadedAndConfirmed,
 } from '../../../test/support/attachment-service-context.js';
-import { callerA1, TENANT_A } from '../../../test/support/attachments-fixtures.js';
 import {
-  AttachmentNotFoundError,
-  AttachmentOperationNotAllowedError,
-} from './attachment.errors.js';
+  callerA1,
+  callerFor,
+  PROJECT_2,
+  principalFor,
+  TENANT_A,
+  TENANT_B,
+} from '../../../test/support/attachments-fixtures.js';
+import { AttachmentNotFoundError } from './attachment.errors.js';
+import type { AttachmentStatus } from './attachment-status.js';
+
+async function withStatus(context: ServiceContext, status: AttachmentStatus) {
+  const attachment = await uploaded(context);
+  const row = context.repository.rows.get(attachment.id);
+  if (row === undefined) {
+    throw new Error('the row was just inserted');
+  }
+  context.repository.rows.set(attachment.id, { ...row, status });
+  return attachment;
+}
 
 describe('requestDownload', () => {
-  async function quarantined(context: ServiceContext) {
-    const attachment = await uploaded(context);
-    context.memory.simulateUpload(attachment.storageKey, 2048, 'application/pdf');
-    return context.service.completeUpload(callerA1, attachment.id);
-  }
-
-  it.each(['pending_upload', 'quarantined', 'rejected'] as const)(
-    'refuses a %s attachment as not found',
+  it.each([
+    'pending_upload',
+    'quarantined',
+    'scan_failed',
+    'infected',
+    'rejected',
+    'deleted',
+  ] as const)(
+    'refuses a %s attachment as not found: only clean files are served',
     async (status) => {
       const context = setup();
-      const attachment = await uploaded(context);
-      if (status !== 'pending_upload') {
-        context.memory.simulateUpload(attachment.storageKey, 2048, 'application/pdf');
-        await context.service.completeUpload(callerA1, attachment.id);
-      }
-      if (status === 'rejected') {
-        const row = context.repository.rows.get(attachment.id);
-        if (row !== undefined) {
-          context.repository.rows.set(attachment.id, { ...row, status: 'rejected' });
-        }
-      }
+      const attachment = await withStatus(context, status);
 
       await expect(context.service.requestDownload(callerA1, attachment.id)).rejects.toBeInstanceOf(
         AttachmentNotFoundError,
@@ -39,17 +46,29 @@ describe('requestDownload', () => {
     },
   );
 
+  it('never serves a file the scanner called infected, and removes its object', async () => {
+    const context = setup();
+    context.scanner.next = 'infected';
+
+    const confirmed = await uploadedAndConfirmed(context);
+
+    expect(confirmed.status).toBe('infected');
+    expect(context.memory.keys()).toEqual([]);
+    await expect(context.service.requestDownload(callerA1, confirmed.id)).rejects.toBeInstanceOf(
+      AttachmentNotFoundError,
+    );
+  });
+
   it('hands out a short-lived link for a clean file', async () => {
-    const context = setup({ env: { DEPLOYMENT_PROFILE: 'local' } });
-    const attachment = await quarantined(context);
-    await context.service.markCleanForLocalDevelopment(callerA1, attachment.id);
+    const context = setup();
+    const confirmed = await uploadedAndConfirmed(context);
     const presign = vi.spyOn(context.memory, 'presignGet');
 
-    const link = await context.service.requestDownload(callerA1, attachment.id);
+    const link = await context.service.requestDownload(callerA1, confirmed.id);
 
     expect(link.filename).toBe('Site plan.pdf');
     expect(presign).toHaveBeenCalledWith({
-      key: `t/${TENANT_A}/stored/${attachment.id}`,
+      key: `t/${TENANT_A}/stored/${confirmed.id}`,
       expiresInSeconds: 300,
       contentDisposition: expect.stringMatching(
         /^attachment; filename="Site plan\.pdf"/,
@@ -58,39 +77,25 @@ describe('requestDownload', () => {
     });
   });
 
-  it('answers 404 when the policy hides a clean file', async () => {
-    const context = setup({ env: { DEPLOYMENT_PROFILE: 'local' } });
-    const attachment = await quarantined(context);
-    await context.service.markCleanForLocalDevelopment(callerA1, attachment.id);
+  it('answers 404 when the policy hides the parent record of a clean file', async () => {
+    const context = setup();
+    const confirmed = await uploadedAndConfirmed(context);
     context.policy.canViewResult = false;
 
-    await expect(context.service.requestDownload(callerA1, attachment.id)).rejects.toBeInstanceOf(
+    await expect(context.service.requestDownload(callerA1, confirmed.id)).rejects.toBeInstanceOf(
       AttachmentNotFoundError,
     );
   });
-});
 
-describe('markCleanForLocalDevelopment', () => {
-  it.each(['demo', 'production'])('is refused in the %s profile', async (profile) => {
-    const context = setup({ env: { DEPLOYMENT_PROFILE: profile } });
-    const attachment = await uploaded(context);
+  it.each([
+    ['another tenant', callerFor(principalFor('site_engineer', { tenantId: TENANT_B }))],
+    ['another project', callerFor(principalFor('site_engineer'), PROJECT_2)],
+  ])('answers 404 to a caller from %s, even for a clean file', async (_label, caller) => {
+    const context = setup();
+    const confirmed = await uploadedAndConfirmed(context);
 
-    await expect(
-      context.service.markCleanForLocalDevelopment(callerA1, attachment.id),
-    ).rejects.toBeInstanceOf(AttachmentOperationNotAllowedError);
-  });
-
-  it('only moves a quarantined attachment to clean in the local profile', async () => {
-    const context = setup({ env: { DEPLOYMENT_PROFILE: 'local' } });
-    const attachment = await uploaded(context);
-
-    await expect(
-      context.service.markCleanForLocalDevelopment(callerA1, attachment.id),
-    ).rejects.toThrow(/pending_upload.*clean/);
-
-    context.memory.simulateUpload(attachment.storageKey, 2048, 'application/pdf');
-    await context.service.completeUpload(callerA1, attachment.id);
-    const clean = await context.service.markCleanForLocalDevelopment(callerA1, attachment.id);
-    expect(clean.status).toBe('clean');
+    await expect(context.service.requestDownload(caller, confirmed.id)).rejects.toBeInstanceOf(
+      AttachmentNotFoundError,
+    );
   });
 });

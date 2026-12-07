@@ -22,13 +22,13 @@ services:
       POSTGRES_PASSWORD: postgres_dev
       POSTGRES_DB: pm
     ports:
-      - "127.0.0.1:5432:5432"
+      - '127.0.0.1:5432:5432'
     volumes:
       # PostgreSQL 18+ images keep data in a versioned subdirectory of this path.
       - postgres_data:/var/lib/postgresql
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d pm"]
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d pm']
       interval: 5s
       timeout: 3s
       retries: 20
@@ -38,11 +38,11 @@ services:
   valkey:
     image: valkey/valkey:9.2.1-alpine@sha256:89a978dab433c98ba6dfcd06cb94a8adb57ccc465306d35e4e03bd3ce5083b66
     ports:
-      - "127.0.0.1:6379:6379"
+      - '127.0.0.1:6379:6379'
     volumes:
       - valkey_data:/data
     healthcheck:
-      test: ["CMD", "valkey-cli", "ping"]
+      test: ['CMD', 'valkey-cli', 'ping']
       interval: 5s
       timeout: 3s
       retries: 20
@@ -51,17 +51,17 @@ services:
   # MinIO images; this is a community build of the same server (see PR notes).
   minio:
     image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
-    command: ["server", "/data", "--console-address", ":9001"]
+    command: ['server', '/data', '--console-address', ':9001']
     environment:
       MINIO_ROOT_USER: minio_dev
       MINIO_ROOT_PASSWORD: minio_dev_password
     ports:
-      - "127.0.0.1:9000:9000"
-      - "127.0.0.1:9001:9001"
+      - '127.0.0.1:9000:9000'
+      - '127.0.0.1:9001:9001'
     volumes:
       - minio_data:/data
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:9000/minio/health/live || mc ready local"]
+      test: ['CMD-SHELL', 'curl -fsS http://localhost:9000/minio/health/live || mc ready local']
       interval: 10s
       timeout: 5s
       retries: 12
@@ -73,20 +73,20 @@ services:
   # An existing realm is never overwritten; wipe the keycloak_data volume to re-import.
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.2@sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43
-    command: ["start-dev", "--import-realm"]
+    command: ['start-dev', '--import-realm']
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin_dev
-      KC_HEALTH_ENABLED: "true"
+      KC_HEALTH_ENABLED: 'true'
     ports:
-      - "127.0.0.1:8080:8080"
+      - '127.0.0.1:8080:8080'
     volumes:
       - keycloak_data:/opt/keycloak/data
       - ./keycloak/import:/opt/keycloak/data/import:ro
     healthcheck:
       # The image has no curl; probe the management port (9000) with bash.
       test:
-        - "CMD-SHELL"
+        - 'CMD-SHELL'
         - >-
           exec 3<>/dev/tcp/127.0.0.1/9000 &&
           printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
@@ -100,10 +100,10 @@ services:
   mailpit:
     image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
     ports:
-      - "127.0.0.1:1025:1025"
-      - "127.0.0.1:8025:8025"
+      - '127.0.0.1:1025:1025'
+      - '127.0.0.1:8025:8025'
     healthcheck:
-      test: ["CMD", "/mailpit", "readyz"]
+      test: ['CMD', '/mailpit', 'readyz']
       interval: 5s
       timeout: 3s
       retries: 20
@@ -112,9 +112,9 @@ services:
   gotenberg:
     image: gotenberg/gotenberg:9.12.0@sha256:656d0a5d892ae228756cbbcddb7d17065ced9d2de7d030c91f72bcb77bb73fcf
     ports:
-      - "127.0.0.1:3001:3000"
+      - '127.0.0.1:3001:3000'
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:3000/api/health"]
+      test: ['CMD', 'curl', '-fsS', 'http://localhost:3000/api/health']
       interval: 10s
       timeout: 5s
       retries: 12

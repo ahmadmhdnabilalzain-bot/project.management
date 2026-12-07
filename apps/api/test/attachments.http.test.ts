@@ -1,272 +1,200 @@
-import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { Test } from '@nestjs/testing';
 import { problemDetailsSchema } from '@pm/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
-import { AppModule } from '../src/app.module.js';
-import { PolicyGuard } from '../src/platform/authz/policy.guard.js';
-import { configureHttpApp, createFastifyAdapter } from '../src/bootstrap/configure-http-app.js';
 import {
-  AttachmentAccessPolicy,
-  AttachmentCallerResolver,
-  AttachmentRuntime,
-} from '../src/modules/attachments/attachment.ports.js';
-import { AttachmentRepository } from '../src/modules/attachments/attachment.repository.js';
-import { Database } from '../src/platform/database/database.js';
-import { InMemoryObjectStorage, ObjectStorage } from '../src/platform/storage/index.js';
-import {
-  callerA1,
-  FixedRuntime,
-  InMemoryAttachmentRepository,
-  RECORD_ID,
-  StubPolicy,
-  testConfig,
-} from './support/attachments-fixtures.js';
+  base,
+  BODY,
+  closeApp,
+  createSlot,
+  engineer,
+  MISSING_ID,
+  pendingKey,
+  start,
+} from './support/attachments-http-app.js';
+import { PROJECT_1, PROJECT_2, TENANT_A } from './support/attachments-fixtures.js';
 
-const MISSING_ID = '12345678-1234-4234-8234-123456789012';
-const BODY = {
-  recordType: 'rfi',
-  recordId: RECORD_ID,
-  filename: 'Site plan.pdf',
-  contentType: 'application/pdf',
-  sizeBytes: 2048,
-};
-
-let app: NestFastifyApplication | undefined;
-afterEach(async () => {
-  await app?.close();
-  app = undefined;
-});
-
-async function start(options: { wired: boolean; env?: Record<string, string> }) {
-  const config = testConfig(options.env);
-  const storage = new InMemoryObjectStorage();
-  const policy = new StubPolicy();
-  let builder = Test.createTestingModule({ imports: [AppModule.register(config)] })
-    .overrideProvider(Database)
-    .useValue({}) // never queried: the repository is replaced or the route is refused first
-    .overrideProvider(ObjectStorage)
-    .useValue(storage);
-  if (options.wired) {
-    builder = builder
-      // The global guard needs a principal and a catalogue permission, neither of which exists yet
-      // for attachments; the policy wiring slice replaces this override with real principals.
-      .overrideProvider(PolicyGuard)
-      .useValue({ canActivate: () => true })
-      .overrideProvider(AttachmentRepository)
-      .useValue(new InMemoryAttachmentRepository())
-      .overrideProvider(AttachmentAccessPolicy)
-      .useValue(policy)
-      .overrideProvider(AttachmentCallerResolver)
-      .useValue({ resolve: () => callerA1 })
-      .overrideProvider(AttachmentRuntime)
-      .useValue(new FixedRuntime());
-  }
-  const moduleRef = await builder.compile();
-  app = moduleRef.createNestApplication<NestFastifyApplication>(createFastifyAdapter(config));
-  await configureHttpApp(app, config);
-  await app.init();
-  await app.getHttpAdapter().getInstance().ready();
-  return { app, storage, policy };
-}
+afterEach(closeApp);
 
 describe('attachments HTTP API: deny by default', () => {
   it.each([
-    ['POST', '/api/v1/attachments'],
-    ['POST', `/api/v1/attachments/${MISSING_ID}/complete`],
-    ['GET', `/api/v1/attachments/${MISSING_ID}`],
-    ['GET', `/api/v1/attachments/${MISSING_ID}/download`],
-    ['POST', `/api/v1/attachments/${MISSING_ID}/mark-clean`],
-  ])('%s %s answers 401 until real authentication is wired', async (method, url) => {
-    const { app: running } = await start({ wired: false });
+    ['POST', base()],
+    ['POST', `${base()}/${MISSING_ID}/complete`],
+    ['GET', `${base()}/${MISSING_ID}`],
+    ['GET', `${base()}/${MISSING_ID}/download`],
+  ])('%s %s answers 401 without a session', async (method, url) => {
+    const { app: running } = await start();
 
     const response = await running.inject({
       method: method as 'GET' | 'POST',
       url,
-      ...(method === 'POST' && url === '/api/v1/attachments' ? { payload: BODY } : {}),
+      ...(method === 'POST' && url === base() ? { payload: BODY } : {}),
     });
 
     expect(response.statusCode).toBe(401);
     expect(problemDetailsSchema.parse(response.json())).toMatchObject({ code: 'UNAUTHORIZED' });
   });
+
+  it('refuses the removed unversioned routes', async () => {
+    const { app: running } = await start();
+
+    const response = await running.inject({
+      method: 'POST',
+      url: '/api/v1/attachments',
+      headers: engineer,
+      payload: BODY,
+    });
+
+    expect(response.statusCode).toBe(404);
+  });
 });
 
 describe('attachments HTTP API: upload, confirm, scan, download', () => {
   it('runs the whole flow and never exposes the tenant, uploader or storage key', async () => {
-    const { app: running, storage } = await start({
-      wired: true,
-      env: { DEPLOYMENT_PROFILE: 'local' },
-    });
+    const running = await start();
 
-    const created = await running.inject({
-      method: 'POST',
-      url: '/api/v1/attachments',
-      payload: BODY,
-    });
-    expect(created.statusCode).toBe(201);
-    const { attachment, upload } = created.json<{
-      attachment: { id: string; status: string };
-      upload: { url: string; method: string; headers: Record<string, string> };
+    const { response, attachment } = await createSlot(running);
+    expect(response.statusCode).toBe(201);
+    const body = response.json<{
+      attachment: Record<string, unknown>;
+      upload: { method: string; headers: Record<string, string> };
     }>();
-    expect(attachment.status).toBe('pending_upload');
-    expect(upload).toMatchObject({ method: 'PUT', headers: { 'content-length': '2048' } });
-    expect(Object.keys(attachment).sort()).toEqual([
+    expect(body.upload).toMatchObject({ method: 'PUT', headers: { 'content-length': '2048' } });
+    expect(Object.keys(body.attachment).sort()).toEqual([
       'contentType',
       'createdAt',
       'filename',
       'id',
+      'projectId',
       'recordId',
       'recordType',
       'sizeBytes',
       'status',
     ]);
+    expect(body.attachment['projectId']).toBe(PROJECT_1);
 
-    const beforeUpload = await running.inject({
+    const early = await running.app.inject({
       method: 'POST',
-      url: `/api/v1/attachments/${attachment.id}/complete`,
+      url: `${base()}/${attachment.id}/complete`,
+      headers: engineer,
     });
-    expect(beforeUpload.statusCode).toBe(422);
-    expect(beforeUpload.json<{ code: string }>().code).toBe('UPLOAD_INCOMPLETE');
+    expect(early.statusCode).toBe(422);
+    expect(early.json<{ code: string }>().code).toBe('UPLOAD_INCOMPLETE');
 
-    storage.simulateUpload(
-      `t/${callerA1.tenantId}/pending/${attachment.id}`,
-      2048,
-      'application/pdf',
-    );
-    const completed = await running.inject({
+    running.storage.simulateUpload(pendingKey(attachment.id), 2048, 'application/pdf');
+    const completed = await running.app.inject({
       method: 'POST',
-      url: `/api/v1/attachments/${attachment.id}/complete`,
+      url: `${base()}/${attachment.id}/complete`,
+      headers: engineer,
     });
     expect(completed.statusCode).toBe(200);
-    expect(completed.json<{ status: string }>().status).toBe('quarantined');
+    expect(completed.json<{ status: string }>().status).toBe('clean');
 
-    const early = await running.inject({
+    const download = await running.app.inject({
       method: 'GET',
-      url: `/api/v1/attachments/${attachment.id}/download`,
-    });
-    expect(early.statusCode).toBe(404);
-
-    const clean = await running.inject({
-      method: 'POST',
-      url: `/api/v1/attachments/${attachment.id}/mark-clean`,
-    });
-    expect(clean.json<{ status: string }>().status).toBe('clean');
-
-    const download = await running.inject({
-      method: 'GET',
-      url: `/api/v1/attachments/${attachment.id}/download`,
+      url: `${base()}/${attachment.id}/download`,
+      headers: engineer,
     });
     expect(download.statusCode).toBe(200);
     expect(download.json()).toMatchObject({
       filename: 'Site plan.pdf',
       download: { method: 'GET' },
     });
-    const metadata = await running.inject({
+    const metadata = await running.app.inject({
       method: 'GET',
-      url: `/api/v1/attachments/${attachment.id}`,
+      url: `${base()}/${attachment.id}`,
+      headers: engineer,
     });
     expect(metadata.json<{ status: string }>().status).toBe('clean');
   });
 
-  it('rejects an upload that differs from its declaration with 422 UPLOAD_CONTENT_MISMATCH', async () => {
-    const { app: running, storage } = await start({ wired: true });
-    const created = await running.inject({
-      method: 'POST',
-      url: '/api/v1/attachments',
-      payload: BODY,
-    });
-    const { attachment } = created.json<{ attachment: { id: string } }>();
-    storage.simulateUpload(
-      `t/${callerA1.tenantId}/pending/${attachment.id}`,
-      4096,
-      'application/pdf',
-    );
+  it('never serves an infected file: the scan marks it infected, removes the object, and download is 404', async () => {
+    const running = await start();
+    running.scanner.next = 'infected';
+    const { attachment } = await createSlot(running);
+    running.storage.simulateUpload(pendingKey(attachment.id), 2048, 'application/pdf');
 
-    const response = await running.inject({
+    const completed = await running.app.inject({
       method: 'POST',
-      url: `/api/v1/attachments/${attachment.id}/complete`,
+      url: `${base()}/${attachment.id}/complete`,
+      headers: engineer,
+    });
+    const download = await running.app.inject({
+      method: 'GET',
+      url: `${base()}/${attachment.id}/download`,
+      headers: engineer,
+    });
+
+    expect(completed.json<{ status: string }>().status).toBe('infected');
+    expect(running.storage.keys()).toEqual([]);
+    expect(download.statusCode).toBe(404);
+  });
+
+  it('reports a failed scan, serves nothing, and serves the file after a successful retry', async () => {
+    const running = await start();
+    running.scanner.next = 'fail';
+    const { attachment } = await createSlot(running);
+    running.storage.simulateUpload(pendingKey(attachment.id), 2048, 'application/pdf');
+    const complete = () =>
+      running.app.inject({
+        method: 'POST',
+        url: `${base()}/${attachment.id}/complete`,
+        headers: engineer,
+      });
+    const download = () =>
+      running.app.inject({
+        method: 'GET',
+        url: `${base()}/${attachment.id}/download`,
+        headers: engineer,
+      });
+
+    const failed = await complete();
+    const whileFailed = await download();
+    running.scanner.next = 'clean';
+    const retried = await complete();
+    const afterRetry = await download();
+
+    expect(failed.json<{ status: string }>().status).toBe('scan_failed');
+    expect(whileFailed.statusCode).toBe(404);
+    expect(retried.json<{ status: string }>().status).toBe('clean');
+    expect(afterRetry.statusCode).toBe(200);
+  });
+
+  it('rejects an upload that differs from its declaration with 422 UPLOAD_CONTENT_MISMATCH', async () => {
+    const running = await start();
+    const { attachment } = await createSlot(running);
+    running.storage.simulateUpload(pendingKey(attachment.id), 4096, 'application/pdf');
+
+    const response = await running.app.inject({
+      method: 'POST',
+      url: `${base()}/${attachment.id}/complete`,
+      headers: engineer,
+    });
+    const after = await running.app.inject({
+      method: 'GET',
+      url: `${base()}/${attachment.id}`,
+      headers: engineer,
     });
 
     expect(response.statusCode).toBe(422);
     expect(response.json<{ code: string }>().code).toBe('UPLOAD_CONTENT_MISMATCH');
-    const after = await running.inject({
-      method: 'GET',
-      url: `/api/v1/attachments/${attachment.id}`,
-    });
     expect(after.json<{ status: string }>().status).toBe('rejected');
   });
+});
 
-  it('refuses mark-clean outside the local profile with 403', async () => {
-    const { app: running } = await start({ wired: true, env: { DEPLOYMENT_PROFILE: 'demo' } });
-
-    const response = await running.inject({
-      method: 'POST',
-      url: `/api/v1/attachments/${MISSING_ID}/mark-clean`,
-    });
-
-    expect(response.statusCode).toBe(403);
-    expect(response.json<{ code: string }>().code).toBe('FORBIDDEN');
-  });
-
-  it('answers 404 for a missing or hidden id, with the same body', async () => {
-    const { app: running, policy } = await start({ wired: true });
-    const created = await running.inject({
-      method: 'POST',
-      url: '/api/v1/attachments',
-      payload: BODY,
-    });
-    const { attachment } = created.json<{ attachment: { id: string } }>();
-    policy.canViewResult = false;
-
-    const hidden = await running.inject({
-      method: 'GET',
-      url: `/api/v1/attachments/${attachment.id}`,
-    });
-    const missing = await running.inject({
-      method: 'GET',
-      url: `/api/v1/attachments/${MISSING_ID}`,
-    });
-
-    expect(hidden.statusCode).toBe(404);
-    expect(missing.statusCode).toBe(404);
-    const strip = (body: { instance?: string; requestId?: string }) => ({
-      ...body,
-      instance: undefined,
-      requestId: undefined,
-    });
-    expect(strip(hidden.json())).toEqual(strip(missing.json()));
-  });
-
-  it('answers 422 when the body names a record the caller cannot attach to', async () => {
-    const { app: running, policy } = await start({ wired: true });
-    policy.canAttachResult = false;
-
-    const response = await running.inject({
-      method: 'POST',
-      url: '/api/v1/attachments',
-      payload: BODY,
-    });
-
-    expect(response.statusCode).toBe(422);
-    expect(response.json<{ code: string }>().code).toBe('REFERENCE_INVALID');
-  });
-
+describe('attachments HTTP API: input', () => {
   it.each([
     ['a type outside the allow-list', { contentType: 'text/html' }, 415, 'UNSUPPORTED_MEDIA_TYPE'],
     ['a size over the limit', { sizeBytes: 999_999_999_999 }, 413, 'PAYLOAD_TOO_LARGE'],
     ['a non-uuid record id', { recordId: 'nope' }, 400, 'VALIDATION_FAILED'],
     ['a zero size', { sizeBytes: 0 }, 400, 'VALIDATION_FAILED'],
-    [
-      'an unknown field',
-      { tenantId: '11111111-1111-4111-8111-111111111111' },
-      400,
-      'VALIDATION_FAILED',
-    ],
+    ['an unknown field', { tenantId: TENANT_A }, 400, 'VALIDATION_FAILED'],
+    ['a project id in the body', { projectId: PROJECT_2 }, 400, 'VALIDATION_FAILED'],
   ])('refuses %s', async (_label, patch, status, code) => {
-    const { app: running } = await start({ wired: true });
+    const running = await start();
 
-    const response = await running.inject({
+    const response = await running.app.inject({
       method: 'POST',
-      url: '/api/v1/attachments',
+      url: base(),
+      headers: engineer,
       payload: { ...BODY, ...patch },
     });
 
@@ -275,10 +203,26 @@ describe('attachments HTTP API: upload, confirm, scan, download', () => {
   });
 
   it('rejects a malformed attachment id with 400', async () => {
-    const { app: running } = await start({ wired: true });
+    const running = await start();
 
-    const response = await running.inject({ method: 'GET', url: '/api/v1/attachments/not-a-uuid' });
+    const response = await running.app.inject({
+      method: 'GET',
+      url: `${base()}/not-a-uuid`,
+      headers: engineer,
+    });
 
     expect(response.statusCode).toBe(400);
+  });
+
+  it('answers 404 for a malformed project id: no role of the caller matches it, so the gate refuses first', async () => {
+    const running = await start();
+
+    const response = await running.app.inject({
+      method: 'GET',
+      url: `/api/v1/projects/not-a-uuid/attachments/${MISSING_ID}`,
+      headers: engineer,
+    });
+
+    expect(response.statusCode).toBe(404);
   });
 });

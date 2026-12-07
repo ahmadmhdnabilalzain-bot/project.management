@@ -1,4 +1,9 @@
-export { ATTACHMENT_STATUSES, type AttachmentStatus, attachments } from './attachments.js';
+export {
+  ATTACHMENT_STATUSES,
+  ATTACHMENT_SWEEPER_ROLE,
+  type AttachmentStatus,
+  attachments,
+} from './attachments.js';
 export { auditEvents } from './audit-events.js';
 export { locationNodes, wbsNodes } from './project-structure.js';
 export { projects } from './projects.js';

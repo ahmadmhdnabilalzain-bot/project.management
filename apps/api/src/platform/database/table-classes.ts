@@ -14,5 +14,6 @@ export type TableClass = 'TEN' | 'WSH' | 'GRT' | 'PRV' | 'CON' | 'TND';
  * tenant-isolation fitness test.
  */
 export const TABLE_CLASSES: Readonly<Record<string, TableClass>> = {
+  attachments: 'WSH',
   record_number_counter: 'WSH',
 };

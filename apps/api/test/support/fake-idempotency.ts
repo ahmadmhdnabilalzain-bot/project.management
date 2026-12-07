@@ -89,20 +89,23 @@ export class FakeIdempotencyStore implements IdempotencyStore {
   }
 }
 
-/** A `withTenant` that rolls the fake store back when the work throws, like a real transaction. */
-export function fakeDatabaseOver(store: FakeIdempotencyStore): Pick<Database, 'withTenant'> {
+/** A `withTenant` and `withScope` that roll the fake store back when the work throws, like a real transaction. */
+export function fakeDatabaseOver(
+  store: FakeIdempotencyStore,
+): Pick<Database, 'withTenant' | 'withScope'> {
+  const run = async <T>(fn: (tx: TenantTransaction) => Promise<T>): Promise<T> => {
+    const snapshot = new Map([...store.rows].map(([id, row]) => [id, { ...row }] as const));
+    try {
+      return await fn(createStub<TenantTransaction>({}));
+    } catch (error) {
+      store.rows = snapshot;
+      throw error;
+    }
+  };
   return {
-    withTenant: async <T>(
-      _tenantId: string,
-      fn: (tx: TenantTransaction) => Promise<T>,
-    ): Promise<T> => {
-      const snapshot = new Map([...store.rows].map(([id, row]) => [id, { ...row }] as const));
-      try {
-        return await fn(createStub<TenantTransaction>({}));
-      } catch (error) {
-        store.rows = snapshot;
-        throw error;
-      }
-    },
+    withTenant: <T>(_tenantId: string, fn: (tx: TenantTransaction) => Promise<T>): Promise<T> =>
+      run(fn),
+    withScope: <T>(_scope: unknown, fn: (tx: TenantTransaction) => Promise<T>): Promise<T> =>
+      run(fn),
   };
 }

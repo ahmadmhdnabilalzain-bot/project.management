@@ -71,13 +71,6 @@ export class AttachmentUploadContentMismatchError extends DomainError {
   }
 }
 
-/** A dev-only operation was called outside `DEPLOYMENT_PROFILE=local`. */
-export class AttachmentOperationNotAllowedError extends DomainError {
-  constructor() {
-    super(PROBLEM_CODES.forbidden, 403, 'This operation is not available in this environment.');
-  }
-}
-
 /** Storage failed or timed out. The cause (provider error) is logged, never returned. */
 export class AttachmentStorageUnavailableError extends DomainError {
   constructor(options?: { readonly cause?: unknown }) {
@@ -98,5 +91,13 @@ export class AttachmentConcurrentChangeError extends DomainError {
       422,
       'The attachment changed while processing. Try again.',
     );
+  }
+}
+
+/** The record type is not registered for attachments, or the registry refused it. A programming error. */
+export class AttachmentRecordTypeNotRegisteredError extends Error {
+  constructor(recordType: string) {
+    super(`Record type "${recordType}" is not registered for attachments.`);
+    this.name = 'AttachmentRecordTypeNotRegisteredError';
   }
 }

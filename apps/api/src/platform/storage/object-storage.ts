@@ -53,6 +53,12 @@ export abstract class ObjectStorage {
   abstract copy(input: CopyInput): Promise<void>;
   /** Idempotent: deleting a missing object succeeds. */
   abstract delete(key: string): Promise<void>;
+  /**
+   * The whole object, for in-process scanning. Refuses an object larger than `maxBytes` with
+   * {@link ObjectTooLargeError} before reading it, so one big file cannot exhaust memory.
+   * A missing object throws {@link ObjectStorageError}.
+   */
+  abstract readBytes(key: string, maxBytes: number): Promise<Uint8Array>;
 }
 
 /** The provider failed or could not be reached. `cause` carries the SDK error (never logged to clients). */
@@ -63,6 +69,17 @@ export class ObjectStorageError extends Error {
     super(`Object storage operation "${operation}" failed.`, options);
     this.name = 'ObjectStorageError';
     this.operation = operation;
+  }
+}
+
+/** The object is larger than the caller is willing to read into memory. */
+export class ObjectTooLargeError extends Error {
+  readonly sizeBytes: number;
+
+  constructor(sizeBytes: number, maxBytes: number) {
+    super(`The object has ${String(sizeBytes)} bytes, above the limit of ${String(maxBytes)}.`);
+    this.name = 'ObjectTooLargeError';
+    this.sizeBytes = sizeBytes;
   }
 }
 

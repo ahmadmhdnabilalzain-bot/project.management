@@ -35,6 +35,12 @@ export interface IdempotentRequest {
   readonly tenantId: string;
   /** The tenant-scoped `users.id` of the session's active tenant, never the global identity id. */
   readonly userId: string;
+  /**
+   * The project a request acts on, when the work touches tables of class WSH, GRT, PRV or CON. The
+   * key row and the business change then share one `withScope` transaction (tenant and project
+   * bound); without it the transaction is a plain `withTenant` one.
+   */
+  readonly projectId?: string;
   readonly key: string;
   /** From `fingerprintRequest`. */
   readonly fingerprint: string;
@@ -61,7 +67,7 @@ export interface IdempotencyResult {
 @Injectable()
 export class IdempotencyService {
   constructor(
-    @Inject(Database) private readonly database: Pick<Database, 'withTenant'>,
+    @Inject(Database) private readonly database: Pick<Database, 'withTenant' | 'withScope'>,
     @InjectPinoLogger(IdempotencyService.name)
     private readonly logger: Pick<PinoLogger, 'info' | 'warn'>,
     @Optional()
@@ -85,7 +91,7 @@ export class IdempotencyService {
     // A lock wait inside `work` belongs to the business change and keeps its own error.
     const progress: { phase: 'claim' | 'work' } = { phase: 'claim' };
     try {
-      return await this.database.withTenant(request.tenantId, async (tx) => {
+      const inTransaction = async (tx: TenantTransaction): Promise<IdempotencyResult> => {
         const replay = await this.claim(tx, scope, request.fingerprint);
         progress.phase = 'work';
         if (replay !== null) {
@@ -95,7 +101,13 @@ export class IdempotencyService {
         const response = this.toStorable(await work(tx));
         await this.store.record(tx, scope, response);
         return { response, replayed: false };
-      });
+      };
+      return request.projectId === undefined
+        ? await this.database.withTenant(request.tenantId, inTransaction)
+        : await this.database.withScope(
+            { tenantId: request.tenantId, projectId: request.projectId },
+            inTransaction,
+          );
     } catch (error) {
       if (progress.phase === 'claim' && isLockTimeout(error)) {
         this.logger.warn(this.logFields(request), 'Idempotency key is held by another request');

@@ -1,49 +1,22 @@
-import { randomBytes } from 'node:crypto';
-import { CreateBucketCommand, S3Client } from '@aws-sdk/client-s3';
-import { GenericContainer, type StartedTestContainer, Wait } from 'testcontainers';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ObjectChangedError } from './object-storage.js';
+import { type MinioFixture, startMinio } from '../../../test/support/minio.js';
+import { ObjectChangedError, ObjectStorageError, ObjectTooLargeError } from './object-storage.js';
 import { S3ObjectStorage } from './s3-object-storage.js';
 
 /**
  * Runs the adapter against a real S3-compatible server (MinIO), including the signature
- * checks that unit tests cannot cover. Keep the image in sync with infra/docker/docker-compose.yml.
- * Credentials are random per run; nothing here is a real secret.
+ * checks that unit tests cannot cover.
  */
-const MINIO_IMAGE = 'pgsty/minio:RELEASE.2026-08-04T00-00-00Z';
-const BUCKET = 'pm-test-files';
-
-let container: StartedTestContainer;
+let minio: MinioFixture;
 let storage: S3ObjectStorage;
 
 beforeAll(async () => {
-  const accessKeyId = `test${randomBytes(6).toString('hex')}`;
-  const secretAccessKey = randomBytes(18).toString('hex');
-  container = await new GenericContainer(MINIO_IMAGE)
-    .withEnvironment({ MINIO_ROOT_USER: accessKeyId, MINIO_ROOT_PASSWORD: secretAccessKey })
-    .withCommand(['server', '/data'])
-    .withExposedPorts(9000)
-    .withWaitStrategy(Wait.forHttp('/minio/health/live', 9000))
-    .start();
-  const config = {
-    endpoint: `http://${container.getHost()}:${String(container.getMappedPort(9000))}`,
-    region: 'us-east-1',
-    bucket: BUCKET,
-    forcePathStyle: true,
-    accessKeyId,
-    secretAccessKey,
-  };
-  await new S3Client({
-    region: config.region,
-    endpoint: config.endpoint,
-    forcePathStyle: true,
-    credentials: { accessKeyId, secretAccessKey },
-  }).send(new CreateBucketCommand({ Bucket: BUCKET }));
-  storage = new S3ObjectStorage(config);
+  minio = await startMinio('pm-test-files');
+  storage = new S3ObjectStorage(minio.config);
 });
 
 afterAll(async () => {
-  await container.stop();
+  await minio.stop();
 });
 
 async function put(
@@ -165,5 +138,25 @@ describe('S3ObjectStorage against MinIO', () => {
     await storage.delete('t/x/pending/del');
 
     expect(await storage.head('t/x/pending/del')).toBeUndefined();
+  });
+
+  it('reads an object back byte for byte, up to the size the caller allows', async () => {
+    await put('t/x/stored/read', new Uint8Array([1, 2, 3, 4]));
+
+    expect([...(await storage.readBytes('t/x/stored/read', 4))]).toEqual([1, 2, 3, 4]);
+  });
+
+  it('refuses to read an object larger than the caller allows, without downloading it', async () => {
+    await put('t/x/stored/big', new Uint8Array(32));
+
+    await expect(storage.readBytes('t/x/stored/big', 31)).rejects.toBeInstanceOf(
+      ObjectTooLargeError,
+    );
+  });
+
+  it('fails with a storage error when the object to read does not exist', async () => {
+    await expect(storage.readBytes('t/x/stored/absent', 10)).rejects.toBeInstanceOf(
+      ObjectStorageError,
+    );
   });
 });

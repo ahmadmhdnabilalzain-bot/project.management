@@ -120,4 +120,33 @@ spec:
       ports:
         - port: {{ .Values.database.port }}
           protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "pm.fullname" . }}-attachment-sweeper
+  labels:
+    {{- include "pm.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "pm.selectorLabels" (dict "root" . "component" "attachment-sweeper") | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector: {}
+      ports:
+        {{- range $np.dnsPorts }}
+        - port: {{ . }}
+          protocol: UDP
+        - port: {{ . }}
+          protocol: TCP
+        {{- end }}
+    # PostgreSQL and the object store, both outside the cluster.
+    - to:
+        {{- include "pm.externalCidrs" . | nindent 8 }}
+      ports:
+        {{- include "pm.sweeperEgressPorts" . | nindent 8 }}
 {{- end }}

@@ -341,33 +341,81 @@ drizzle-kit (`pnpm --filter @pm/api db:migrate`) and must point at the
 
 ## Attachments
 
-Every record can carry files (L-016). Slice 1 of the pipeline (ADR-0007) is the storage
-port, the `attachments` table and the presigned upload and download flows. Virus scanning and
-processing arrive in slice 2, after the event outbox.
+Every record can carry files (L-016). The pipeline (ADR-0007) is the storage port, the
+`attachments` table, the presigned upload and download flows, the malware-scan verdict, and the
+abandoned-upload sweeper. Text extraction, previews and OCR are later slices.
 
-Code: `apps/api/src/platform/storage` (the `ObjectStorage` port, the S3-compatible adapter and
-an in-memory fake) and `apps/api/src/modules/attachments` (service, controller, state machine).
+Code: `apps/api/src/platform/storage` (the `ObjectStorage` port, the S3-compatible adapter and an
+in-memory fake) and `apps/api/src/modules/attachments` (service, controller, state machine,
+`scan/` for the scanner port and adapters, `sweeper/` for the cleanup job).
 
-**Flow.** All routes are under `/v1/attachments`.
+**Class and scope.** `attachments` is a **WSH** table (ADR-0005 Amendment 2): rows are visible
+within one project of one tenant through the `tenant_project_scope` policy (`tenant_id` and
+`project_id` from the transaction, one permissive policy `TO pm_app`, no OR). The repository opens
+every transaction with `Database.withScope({ tenantId, projectId }, ...)` (see "Request scope and table classes"); the table is registered `WSH` in `TABLE_CLASSES`. Files on GRT, CON and PRV
+records will live in sibling tables (one class per table); until those tables exist a record type
+of another class cannot be registered.
 
-1. `POST /` with `recordType`, `recordId`, `filename`, `contentType`, `sizeBytes` returns an upload slot: a presigned `PUT` URL and the headers to send with it. The size and type are part of the signature.
+**Record-type allow-list.** A module attaches files to its records by registering the type at
+startup: inject `AttachableRecordRegistry` (exported by `AttachmentsModule`) and call
+`register({ recordType, recordClass: 'WSH', parentWritePermission, resolve })`. `resolve(scope,
+recordId)` returns the record's attributes (tenant, project, owner organisation, discipline,
+location; never field values) or `undefined` when it does not exist or is hidden. An unregistered
+type cannot carry attachments. `parentWritePermission` (for example `rfi:edit`) is the write action
+the caller also needs, because `attachment:add` applies only to records the role can write (spec
+01 section 3.3.1). A file or its metadata is served only through a parent record the caller can
+read: the policy service decides `attachment:view` on the attributes `resolve` returned.
+
+**Flow.** All routes are under `/v1/projects/{projectId}/attachments` behind the global policy
+guard (no session: `401`). The route gate checks the caller's grant and project scope; the
+record-level conditions (organisation, discipline, location) are decided on the parent record.
+
+1. `POST /` with `recordType`, `recordId`, `filename`, `contentType`, `sizeBytes` returns an upload slot: a presigned `PUT` URL and the headers to send with it. The size and type are part of the signature. An optional `Idempotency-Key` header makes the create replay-safe (see "Idempotency and concurrency" below).
 2. The client `PUT`s the bytes straight to storage.
-3. `POST /{id}/complete`. The server `HEAD`s the object, checks size and type against the declaration, copies exactly the inspected bytes (pinned by etag) to a server-owned key, deletes the client-writable one and sets the status to `quarantined`. A mismatch deletes the object and sets `rejected`.
-4. `GET /{id}/download` returns a presigned `GET` (at most 5 minutes, `Content-Disposition: attachment`, neutral content type) **only when the status is `clean`**. Anything else, and anything the caller may not see, is `404`.
+3. `POST /{id}/complete`. The server `HEAD`s the object, checks size and type against the declaration, copies exactly the inspected bytes (pinned by etag) to a server-owned key, deletes the client-writable one, sets `quarantined` and runs the scan. A mismatch deletes the object and sets `rejected`. Calling `complete` again retries a `scan_failed` file.
+4. `GET /{id}/download` returns a presigned `GET` (at most 5 minutes, `Content-Disposition: attachment`, neutral content type) **only when the status is `clean`**. Anything else (pending, quarantined, infected, failed), and anything the caller may not see, is `404`.
 5. `GET /{id}` returns the metadata and status, so a client can poll.
 
-Status: `pending_upload` to `quarantined` to `clean` or `rejected` to `deleted`. The legal
-transitions live in `attachment-status.ts`; the database also CHECKs the value set.
+Status: `pending_upload` to `quarantined` to `clean`, `infected` or `scan_failed`, then `deleted`
+(a pending upload can also be `rejected`). The legal transitions live in `attachment-status.ts`;
+the database also CHECKs the value set. Only `clean` is ever served.
+
+**Scanning.** The scanner is a port (`VirusScanner`). It answers clean or infected, or throws
+`ScanFailedError` when it cannot decide (error, too large): the file then stays `scan_failed`,
+unserved, and is retried up to `ATTACHMENT_SCAN_MAX_ATTEMPTS`. An infected object is deleted
+from storage before the row is marked. The scan runs inline when the upload is confirmed, because
+the event-consumer runtime that would run it as a job is not on main yet. **No real engine adapter
+exists.** `ATTACHMENT_SCANNER` selects what is bound:
+
+- `local-signature` recognises only the EICAR test string and calls everything else clean. It is **not an antivirus**. It is the default only in the `local` profile; the `demo` profile must opt in explicitly, and `production` refuses it at startup. A startup warning is logged whenever it is active.
+- `none` binds a scanner that fails every scan, so no upload is ever served. It is the default in `demo` and `production`.
+
+**Sweeper.** A presigned slot that is never confirmed leaves a `pending_upload` row and possibly an
+object. `pnpm --filter @pm/api sweep:attachments` (built: `node dist/modules/attachments/sweeper/main.js`)
+removes uploads older than `ATTACHMENT_PENDING_MAX_AGE_SECONDS`: it deletes the object, then
+marks the row `deleted`, and exits non-zero if any row failed. Run it as a scheduled job (a
+Kubernetes CronJob, a Render cron job). It connects as its own role, **`pm_attachment_sweeper`**
+(`ATTACHMENT_SWEEPER_DATABASE_URL`), never as the API: the role is not BYPASSRLS, reads pending
+uploads of every tenant through role-targeted policies (and `deleted` rows, because PostgreSQL
+checks an UPDATE's new row against the SELECT policy), may only set `status`, `updated_at` and
+`row_version`, and holds no privilege on any other table. A real environment provisions the role
+through infrastructure like `pm_relay`; the migration grants privileges to it and fails if it does
+not exist.
 
 **Keys** are `t/<tenant_id>/pending/<uuid>` and `t/<tenant_id>/stored/<uuid>`: tenant-prefixed,
 random, no filename and no content hash, so a key is never an existence oracle (threat model
-D-16). There is no deduplication in this slice.
+D-16). There is no deduplication.
 
-**Not wired yet (deny by default).** Until `@pm/policy` and the session module land, the module
-binds `DenyAllAttachmentAccessPolicy` and `UnauthenticatedCallerResolver`, so every route answers
-`401`. Replace those two providers in `attachments.module.ts` (or override them in a test).
-`POST /{id}/mark-clean` is a dev-only stand-in for the scanner and answers `403` unless
-`DEPLOYMENT_PROFILE=local`.
+**Idempotency and concurrency.** `POST /` takes an optional `Idempotency-Key` (RFC 9651 quoted string,
+8 to 64 characters) and uses the platform store (`IdempotencyService`, #107): the key row and the new
+attachment commit in one `withScope` transaction (tenant and project), a retry with the same key and
+body gets the first answer back with `Idempotent-Replayed: true`, the same key with another body is
+`422 IDEMPOTENCY_KEY_REUSED`, and a failed create rolls the key back. Without a key the request simply
+runs (the key is optional here because an unconfirmed slot is harmless and swept). The stored answer
+holds the presigned `PUT` URL, which expires after at most 5 minutes; a client whose replayed URL has
+expired requests a new slot with a new key. No attachment route is a `PATCH`, `PUT` or `DELETE` yet, so
+`If-Match` has no route to guard: state changes are guarded by the row version (a lost race is
+`422 ATTACHMENT_STATE_CHANGED`) and `complete` is idempotent by state.
 
 **Configuration.** The `S3_*` and `DEPLOYMENT_PROFILE` variables are in the table above. The attachment-specific ones:
 
@@ -376,6 +424,12 @@ binds `DenyAllAttachmentAccessPolicy` and `UnauthenticatedCallerResolver`, so ev
 | `ATTACHMENT_MAX_SIZE_BYTES` | no | `104857600` | Largest accepted file, 1 to 5368709120. |
 | `ATTACHMENT_ALLOWED_CONTENT_TYPES` | no | PDF, JPEG, PNG, WebP, HEIC, text, CSV, Word, Excel | Comma-separated allow-list. SVG and HTML are deliberately absent. |
 | `ATTACHMENT_URL_TTL_SECONDS` | no | `300` | Lifetime of presigned URLs, 10 to 300 (threat model T-18). |
+| `ATTACHMENT_SCANNER` | no | `local-signature` in `local`, else `none` | `local-signature` or `none`. Production refuses `local-signature`. |
+| `ATTACHMENT_SCAN_MAX_ATTEMPTS` | no | `3` | Scan runs per file before it stays `scan_failed`, 1 to 10. |
+| `ATTACHMENT_SCAN_MAX_BYTES` | no | `20971520` | Largest object the local scanner reads into memory; bigger files fail the scan. |
+| `ATTACHMENT_PENDING_MAX_AGE_SECONDS` | no | `86400` | Age after which an unconfirmed upload is swept, 600 to 2592000. |
+| `ATTACHMENT_SWEEPER_DATABASE_URL` | sweeper only | none | Postgres URL for the role `pm_attachment_sweeper`. Never `pm_app` or `pm_migrator`; refused in production with the dev password. |
+| `ATTACHMENT_SWEEPER_BATCH_SIZE` | no | `100` | Uploads handled per run, 1 to 1000. |
 
 **Try it against the dev MinIO** (`make dev-up`; create the bucket once with the MinIO console on
 port 9001, or `mc mb`):
@@ -386,18 +440,23 @@ export DEPLOYMENT_PROFILE=local S3_ENDPOINT=http://localhost:9000 \
   S3_ACCESS_KEY_ID=minio_dev S3_SECRET_ACCESS_KEY=minio_dev_password
 ```
 
-**Implementation notes, slice 1** (decisions and deferrals, so slice 2 starts from facts):
+**Implementation notes** (decisions and deferrals):
 
-- **Key layout.** ADR-0007 describes content-addressed storage. Slice 1 uses `t/<tenant>/<stage>/<uuid>` instead: a random key carries no content hash, so it is no existence oracle and allows no dedup, inside or across tenants (D-16). Content hashing, if wanted, is slice 2's SHA-256 recompute and lives in the database, never in the key.
+- **Key layout.** ADR-0007 describes content-addressed storage. This implementation uses `t/<tenant>/<stage>/<uuid>` instead: a random key carries no content hash, so it is no existence oracle and allows no dedup, inside or across tenants (D-16). Content hashing, if wanted, is the SHA-256 recompute below and lives in the database, never in the key.
 - **Error mapping.** An attachment id in the URL that is missing or hidden is `404 NOT_FOUND` (D-04). A `recordId` in the request body that the caller cannot attach to is `422 REFERENCE_INVALID`. Each `complete` rule has its own stable 422 code: `UPLOAD_INCOMPLETE`, `UPLOAD_CONTENT_MISMATCH`, `ATTACHMENT_STATE_CHANGED`.
-- **Deferred to slice 2:** the per-tenant data key through the key-management port (D-07); the SHA-256 recompute; the `locked/<version_id>` stage for S3 object lock; EXIF stripping (T-19); a sweeper for abandoned `pending_upload` rows and orphaned `pending` objects; project scope (a nullable `project_id` with a composite `(tenant_id, project_id)` foreign key, before the policy service lands).
-- **Also deferred.** (R5) Routes move under `/v1/projects/{projectId}` once `project_id` lands in slice 2, before the policy wiring. (R7, L-039) An attachment inherits its parent record's class: one on a CON record lives in a CON sibling table (ruling R9: one class per table, no nullable `contract_id` with a conditional policy) and the policy port checks it. (R2) There is no `rowVersion` or ETag in responses yet; mutating routes take `If-Match` when slice 2 adds client-visible state changes.
-- **Migration follow-ups.** `0001` is renumbered when the API core slice lands. Any foreign key on `uploaded_by` to a tenant-scoped `users` table must be composite `(tenant_id, id)`.
+- **Not built yet.** (1) The sibling tables for GRT, CON and PRV records and the `security_invoker` UNION ALL views (slice 2b): the scope platform now binds `app.party_org_id` and `app.participant_id`, but the grant tables, `contract_party` and the PRV staff tables do not exist in code yet (ADR-0005 Amendments 2 and 4). A filename on a CON record is CON. (2) The per-tenant data key through the key-management port (D-07). (3) The SHA-256 recompute and the `locked/<version_id>` stage for S3 object lock. (4) EXIF stripping (T-19). (5) A real malware engine adapter and running the scan as an outbox-driven job. (6) Previews, text extraction and OCR. (7) An audit event on each infected detection (today it is a warning log with the signature).
+- **Deployment.** `render.yaml` sets `ATTACHMENT_SCANNER=local-signature` for the demo (its profile is `demo`) and runs the sweeper as a cron job; `infra/neon/03-attachment-sweeper-role.sql` creates the `pm_attachment_sweeper` role (run it before the migration that grants to it). The Helm chart has the `attachmentSweeper` CronJob, its Secret and its NetworkPolicy. Production needs a real scanner adapter before attachments can be served.
 
-**Tests.** Unit tests (service rules, state machine, filename handling, HTTP surface, presigned
-URL shape) run without Docker. `attachments.integration.test.ts` (row-level security, constraints,
-optimistic transitions) and `s3-object-storage.integration.test.ts` (the adapter against MinIO,
-including signature checks) use Testcontainers like the rest of `test:integration`.
+**Tests.** Unit tests (service rules, scan service, scanners, state machine, registry, the parent-record
+policy against the real policy service, the sweeper, filename handling, the HTTP surface, presigned URL
+shape) run without Docker. The integration tests use Testcontainers like the rest of
+`test:integration`: `attachments.rls.integration.test.ts` (project and tenant isolation,
+constraints, composite foreign keys, the row-level security fitness function),
+`attachments.policy-mutation.integration.test.ts` (weakens each policy and proves the probes
+notice, then restores it), `attachments.sweeper.integration.test.ts` (the sweeper role's exact
+privileges and store), `attachments.pipeline.integration.test.ts` (the whole pipeline on PostgreSQL
+and MinIO, including an infected file and cross-tenant, cross-project and cross-organisation
+reads), and `s3-object-storage.integration.test.ts` (the adapter, including signature checks).
 
 **Troubleshooting.**
 
@@ -405,6 +464,8 @@ including signature checks) use Testcontainers like the rest of `test:integratio
 - `503` with "temporarily unavailable": the provider call failed; the log line carries the SDK error as `cause` and the operation name (`head`, `copy`, ...). Check the endpoint, the path-style flag and the credentials.
 - The client's `PUT` gets `403 SignatureDoesNotMatch`: it must send exactly the returned `content-type` and `content-length`, and not after the URL expired.
 - `complete` answers `422 UPLOAD_CONTENT_MISMATCH` and the attachment is `rejected`: the stored size or type differs from the declaration. Request a new slot. `422 UPLOAD_INCOMPLETE` means nothing reached storage yet (upload, then retry); `422 ATTACHMENT_STATE_CHANGED` means a concurrent request won (re-read and retry).
+- An upload stays `scan_failed` or `quarantined`: look for the "Attachment scan reached no verdict" warning (it names the engine and a reason such as `too_large` or `no_scanner_configured`). With `ATTACHMENT_SCANNER=none` nothing is ever served by design.
+- Download answers `404` for a file you uploaded: it is not `clean` yet (poll `GET /{id}`), or you may not see its parent record.
 - Logs never contain presigned URLs: the logger strips `X-Amz-*` values (`platform/logging/sensitive-data.ts`). Do not log a URL anyway.
 
 ## Observability
