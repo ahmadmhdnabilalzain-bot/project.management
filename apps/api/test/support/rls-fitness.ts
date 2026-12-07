@@ -11,7 +11,7 @@ export type RlsAllowlist = Readonly<Record<string, string>>;
 
 export interface RlsViolation {
   readonly table: string;
-  readonly rule: 'rls-not-enabled' | 'rls-not-forced' | 'policy-ignores-tenant';
+  readonly rule: 'rls-not-enabled' | 'rls-not-forced' | 'policy-not-tenant-scoped';
   readonly detail: string;
 }
 
@@ -28,8 +28,20 @@ interface PolicyRow {
   with_check: string | null;
 }
 
-/** Every policy expression must be scoped by the tenant GUC; `true` or an unrelated predicate is a leak. */
-const TENANT_SETTING = 'app.tenant_id';
+/** Column holding the owning tenant, unless a table is listed in `tenantColumns`. */
+const DEFAULT_TENANT_COLUMN = 'tenant_id';
+
+/**
+ * The only accepted policy predicate, exactly as PostgreSQL renders it from
+ * `<column> = nullif(current_setting('app.tenant_id', true), '')::uuid`. A
+ * substring check would accept `true or current_setting('app.tenant_id', true) is null`;
+ * matching the whole expression rejects OR, NOT, extra predicates and any other shape,
+ * so a new kind of policy has to be reviewed and added here on purpose.
+ */
+function isCanonicalTenantPredicate(expression: string, column: string): boolean {
+  const canonical = `(${column} = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)`;
+  return expression.trim() === canonical;
+}
 
 /**
  * Fitness function for tenant isolation (threat model T-13, ST-01). Inspects the
@@ -38,14 +50,22 @@ const TENANT_SETTING = 'app.tenant_id';
  *
  * - every application table has row-level security enabled AND forced, whether or
  *   not it has a `tenant_id` column, unless it is on the reviewed allowlist;
- * - every policy's USING and WITH CHECK expression references `app.tenant_id`.
+ * - every policy's USING and WITH CHECK expression is exactly the canonical tenant
+ *   predicate on the table's tenant column (`tenant_id`, or the column named in `tenantColumns`).
+ *
+ * Throws, rather than passing vacuously, when an unrestricted scan finds no application tables.
  *
  * @param schemas Restrict the scan (used by the self-tests); defaults to every application schema.
  * @param allowlist `"schema.table"` -> reason. An entry without a reason is rejected.
+ * @param tenantColumns `"schema.table"` -> column, for a table keyed differently (the tenants table uses `id`).
  */
 export async function findRlsViolations(
   pool: pg.Pool,
-  options: { schemas?: readonly string[]; allowlist?: RlsAllowlist } = {},
+  options: {
+    schemas?: readonly string[];
+    allowlist?: RlsAllowlist;
+    tenantColumns?: Readonly<Record<string, string>>;
+  } = {},
 ): Promise<RlsViolation[]> {
   const allowlist = options.allowlist ?? {};
   for (const [table, reason] of Object.entries(allowlist)) {
@@ -77,6 +97,13 @@ export async function findRlsViolations(
     [NON_APPLICATION_SCHEMAS, schemaFilter],
   );
 
+  if (options.schemas === undefined && tables.rows.length === 0) {
+    throw new Error(
+      'RLS fitness check found no application tables: the catalogue query is wrong or the migrations did not run.',
+    );
+  }
+
+  const tenantColumns = options.tenantColumns ?? {};
   const violations: RlsViolation[] = [];
   for (const table of tables.rows) {
     if (table.qualified_name in allowlist) {
@@ -104,11 +131,12 @@ export async function findRlsViolations(
       ['USING', policy.qual],
       ['WITH CHECK', policy.with_check],
     ] as const) {
-      if (expression !== null && !expression.includes(TENANT_SETTING)) {
+      const column = tenantColumns[policy.qualified_name] ?? DEFAULT_TENANT_COLUMN;
+      if (expression !== null && !isCanonicalTenantPredicate(expression, column)) {
         violations.push({
           table: policy.qualified_name,
-          rule: 'policy-ignores-tenant',
-          detail: `policy "${policy.policyname}" ${clause} does not reference app.tenant_id`,
+          rule: 'policy-not-tenant-scoped',
+          detail: `policy "${policy.policyname}" ${clause} is not exactly ${column} = nullif(current_setting('app.tenant_id', true), '')::uuid`,
         });
       }
     }

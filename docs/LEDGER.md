@@ -254,3 +254,43 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Interpretation:** At most 20 workers run at once, counting in-process agents and remote sub-sessions together. This replaces the cap of 10 in L-003. The goal is speed, so the leader fills the extra capacity with independent tasks that have disjoint file ownership, and scales review the same way with parallel reviewer agents. The 5-minute checks (L-004) still apply.
 - **Enforced in:** `CLAUDE.md` › Operating rules; ADR-0002; `docs/AGENT_PLAYBOOK.md`
 - **Status:** active
+
+### L-030 — 2026-12-07 — Government entities are likely clients
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np` (answer to handover owner question 3a)
+- **Verbatim:** "it could be a governmental client such as RTA, DEWA,,,ETC."
+- **Interpretation:** Plan for UAE government and semi-government clients (for example RTA and DEWA) from the pilot onwards. Their information-security, cloud, data-classification, residency, language and accessibility rules (Dubai, Abu Dhabi and federal) become product and hosting requirements. The leader researches them from official sources and turns verified rules into spec, ADR and threat-model changes. Legal readings go to counsel.
+- **Enforced in:** `docs/security/government-compliance.md` (in progress); ADR-0012 (in progress); `docs/HANDOVER.md` › Assessment
+- **Status:** active
+
+### L-031 — 2026-12-07 — No single cloud: demos on Render and Neon, production hosting per client
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np` (answer to handover owner questions 3b and 3c, two lines of one message)
+- **Verbatim:** "why only aws? there are many options in UAE for hosting." / "we will use render and neon for demos. once a client signs, then they will have the hosting."
+- **Interpretation:** The platform must not depend on one cloud provider. Demos run on Render (application services) and Neon (PostgreSQL) with synthetic data only, because neither hosts in the UAE. When a client signs, it gets a dedicated production deployment in the UAE on the hosting chosen for that client (a UAE cloud region, a local sovereign cloud or the client's own data centre). The code depends only on portable interfaces (containers, PostgreSQL with RLS, S3-compatible storage, OIDC, a Redis-protocol store, SMTP, a key-management port). The AWS design in ADR-0009 stays as one reference target. Who provides and pays for each client's hosting is an open business question.
+- **Enforced in:** ADR-0012 (in progress, supersedes ADR-0009's provider choice); `docs/deployment/demo-render-neon.md` (in progress); `docs/ROADMAP.md` › Phase 2
+- **Status:** active
+
+### L-032 — 2026-12-07 — Labourers report hazards through their foreman
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np` (answer to handover owner question 3d)
+- **Verbatim:** "yea usually for every group of labours there are foreman"
+- **Interpretation:** Every group of labourers has a foreman, who is a user. Labourers do not report hazards or incidents from a kiosk or QR code. They tell their foreman, who raises the observation or incident for the crew. Kiosk touchpoints stay limited to acknowledgements and attendance (ADR-0010).
+- **Enforced in:** ADR-0010 (amended 2026-12-07); `docs/security/threat-model.md`; spec 04 (spec-edit pass)
+- **Status:** active
+
+### L-033 — 2026-12-07 — Drawings opened from a QR code show only to authorised roles
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np` (answer to handover owner question 3f)
+- **Verbatim:** "yea drawings will open as they are but for the right roles who have the authority in real life scenarios."
+- **Interpretation:** There is no anonymous drawing-status page. Scanning a printed drawing's QR code requires sign-in. The drawing, with its current or superseded status, opens only for users whose role and project access give them that authority on a real site. Every other QR target also shows only a sign-in prompt to anonymous users.
+- **Enforced in:** ADR-0010 D2 (amended 2026-12-07); `docs/security/threat-model.md` A-1, T-22, D-11; specs 01 and 02 (spec-edit pass)
+- **Status:** active
+
+### L-034 — 2026-12-07 — Rush: keep the parallel capacity full
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np`
+- **Verbatim:** "why only one sub session is running. i said we are on a rush"
+- **Interpretation:** Speed is the priority. The leader keeps the worker capacity of L-029 (up to 20) full with independent tasks at all times, dispatches the next wave as soon as a worker finishes, and reviews in parallel. When the cloud platform refuses to start more remote sessions, the leader fills the remaining capacity with in-process workers in separate git worktrees.
+- **Enforced in:** `docs/HANDOVER.md` › Background and Active work; `docs/AGENT_PLAYBOOK.md`
+- **Status:** active
