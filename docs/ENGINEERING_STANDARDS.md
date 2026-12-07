@@ -81,7 +81,7 @@ The owner's standing requirement: any failure can be diagnosed from logs, IDs, a
 
 ## 7. Security
 
-Public repo: assume attackers read the code. Baseline is **OWASP ASVS 5.0** at **Level 2** for the whole app; Level 3 for auth, payments, and tenant isolation code.
+Public repo: assume attackers read the code. Baseline is **OWASP ASVS 5.0.0** at **Level 2** for the whole app. The Level 3 requirements apply to authentication, access control and tenant isolation, session management, audit logging, and approval and signature integrity. Approval and signature integrity includes financial approvals and payment release (IPC certification, WPS payroll, escrow drawdown). This matches spec 01 §7. The chapter mapping is in `docs/security/threat-model.md` §4.2 (decision D-01).
 
 - **MUST** check authentication and authorization server-side on every request. Deny by default; routes opt in to access, never opt out.
 - **MUST** perform object-level authorization on every resource access (prevent IDOR): verify the caller may access *this* record/tenant, not merely that they are logged in.
