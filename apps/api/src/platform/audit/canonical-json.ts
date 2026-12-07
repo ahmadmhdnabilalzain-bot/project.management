@@ -51,21 +51,22 @@ function serialise(value: unknown, depth: number, path: string): string {
   if (value === null) {
     return 'null';
   }
-  switch (typeof value) {
-    case 'string':
-      return JSON.stringify(value);
-    case 'boolean':
-      return value ? 'true' : 'false';
-    case 'number':
-      if (!Number.isFinite(value)) {
-        throw new CanonicalJsonError(`${path}: number is not finite`);
-      }
-      return JSON.stringify(value);
-    case 'object':
-      return serialiseObject(value, depth, path);
-    default:
-      throw new CanonicalJsonError(`${path}: ${typeof value} is not allowed`);
+  if (typeof value === 'string') {
+    return JSON.stringify(value);
   }
+  if (typeof value === 'boolean') {
+    return value ? 'true' : 'false';
+  }
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) {
+      throw new CanonicalJsonError(`${path}: number is not finite`);
+    }
+    return JSON.stringify(value);
+  }
+  if (typeof value === 'object') {
+    return serialiseObject(value, depth, path);
+  }
+  throw new CanonicalJsonError(`${path}: ${typeof value} is not allowed`);
 }
 
 function serialiseObject(value: object, depth: number, path: string): string {
@@ -86,10 +87,18 @@ function serialiseObject(value: object, depth: number, path: string): string {
     throw new CanonicalJsonError(`${path}: only plain objects, arrays and dates are allowed`);
   }
   const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) =>
-    a < b ? -1 : a > b ? 1 : 0,
+    compareCodeUnits(a, b),
   );
   const members = entries.map(
     ([key, member]) => `${JSON.stringify(key)}:${serialise(member, depth + 1, `${path}.${key}`)}`,
   );
   return `{${members.join(',')}}`;
+}
+
+/** UTF-16 code-unit order, the order RFC 8785 requires (not locale order). */
+function compareCodeUnits(a: string, b: string): number {
+  if (a === b) {
+    return 0;
+  }
+  return a < b ? -1 : 1;
 }
