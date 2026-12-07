@@ -26,7 +26,7 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.unauthorized]: 'Unauthorized',
   [PROBLEM_CODES.forbidden]: 'Forbidden',
   [PROBLEM_CODES.notFound]: 'Not Found',
-  [PROBLEM_CODES.referenceInvalid]: 'Reference Invalid',
+  [PROBLEM_CODES.referenceInvalid]: 'Reference invalid',
   [PROBLEM_CODES.methodNotAllowed]: 'Method Not Allowed',
   [PROBLEM_CODES.payloadTooLarge]: 'Payload Too Large',
   [PROBLEM_CODES.uriTooLong]: 'URI Too Long',
