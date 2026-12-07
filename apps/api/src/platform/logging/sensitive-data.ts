@@ -1,0 +1,160 @@
+/**
+ * Log scrubbing for the sensitive data classes in spec 01 §3.5 and threat model
+ * T-29. Logs are retained, copied and searched widely, so nothing in S3 (personal
+ * data) or S4 (wages and bank details) may reach them, whoever calls the logger.
+ */
+
+export const REDACTED = '[redacted]';
+
+/** Field names per data class. Matching ignores case and separators (`emirates_id` = `emiratesId`). */
+export const SENSITIVE_FIELDS = {
+  /** S3 personal data: identity documents, contact details, injury and face data. */
+  S3: [
+    'emiratesId',
+    'emiratesIdNumber',
+    'passport',
+    'passportNumber',
+    'visa',
+    'visaNumber',
+    'labourCard',
+    'labourCardNumber',
+    'laborCard',
+    'dob',
+    'dateOfBirth',
+    'phone',
+    'phoneNumber',
+    'mobile',
+    'injuryDetails',
+    'facePhoto',
+    'faceImage',
+  ],
+  /** S4 wage and financial personal data. */
+  S4: [
+    'wage',
+    'wages',
+    'salary',
+    'basicSalary',
+    'deductions',
+    'iban',
+    'bankAccount',
+    'bankAccountNumber',
+    'accountNumber',
+    'bankDetails',
+  ],
+} as const;
+
+const normalise = (key: string): string => key.toLowerCase().replaceAll(/[^a-z0-9]/g, '');
+
+const SENSITIVE_KEYS: ReadonlySet<string> = new Set(
+  [...SENSITIVE_FIELDS.S3, ...SENSITIVE_FIELDS.S4].map(normalise),
+);
+
+/** Application-level encrypted columns (`passport_enc`, `wageEnc`, `ibanEncrypted`). */
+const ENCRYPTED_FIELD = /(?:_enc|[a-z]Enc|Encrypted)$/;
+
+export function isSensitiveKey(key: string): boolean {
+  return SENSITIVE_KEYS.has(normalise(key)) || ENCRYPTED_FIELD.test(key);
+}
+
+/** A presigned URL is a bearer credential: blank the value of every `X-Amz-*` query parameter. */
+const PRESIGNED_PARAMETER = /([?&;]X-Amz-[A-Za-z0-9-]+=)[^&\s"'<>]*/gi;
+
+export function scrubString(value: string): string {
+  return value.replaceAll(PRESIGNED_PARAMETER, `$1${REDACTED}`);
+}
+
+const MAX_DEPTH = 8;
+
+function isPlainObject(value: object): value is Record<string, unknown> {
+  const prototype: unknown = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+function scrub(value: unknown, depth: number, seen: WeakSet<object>): unknown {
+  if (typeof value === 'string') {
+    return scrubString(value);
+  }
+  if (typeof value !== 'object' || value === null) {
+    return value;
+  }
+  // Errors are handled by the `err` serializer; other class instances are not walked.
+  if (!Array.isArray(value) && !isPlainObject(value)) {
+    return value;
+  }
+  if (depth >= MAX_DEPTH) {
+    return '[truncated]';
+  }
+  if (seen.has(value)) {
+    return '[circular]';
+  }
+  seen.add(value);
+  try {
+    return Array.isArray(value)
+      ? value.map((item: unknown) => scrub(item, depth + 1, seen))
+      : scrubRecord(value, depth, seen);
+  } finally {
+    // Only an ancestor counts as a cycle; the same object twice in siblings is fine.
+    seen.delete(value);
+  }
+}
+
+function scrubRecord(
+  record: Record<string, unknown>,
+  depth: number,
+  seen: WeakSet<object>,
+): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(record)) {
+    result[key] = isSensitiveKey(key) ? REDACTED : scrub(item, depth + 1, seen);
+  }
+  return result;
+}
+
+/** Deep-copies a log object with S3/S4 fields blanked and presigned-URL parameters stripped. */
+export function scrubLogObject(object: Record<string, unknown>): Record<string, unknown> {
+  return scrubRecord(object, 0, new WeakSet<object>([object]));
+}
+
+/**
+ * PostgreSQL error fields that echo data (`detail` carries the conflicting value
+ * of a unique violation, `where` a PL/pgSQL line, `hint` and `internalQuery` more
+ * of the same) and driver fields that carry bound parameter values.
+ */
+const DATABASE_ECHO_FIELDS = ['detail', 'where', 'hint', 'internalQuery', 'parameters', 'params'];
+
+/** Drizzle appends `params: <values>` to its message, which the stack repeats. */
+function withoutParameterValues(text: string): string {
+  const start = text.indexOf('\nparams:');
+  if (start === -1) {
+    return text;
+  }
+  const nextFrame = text.indexOf('\n    at ', start);
+  return `${text.slice(0, start)}\nparams: ${REDACTED}${nextFrame === -1 ? '' : text.slice(nextFrame)}`;
+}
+
+/**
+ * Cleans a serialized error (and its `cause` chain): drops database echo fields,
+ * removes bound parameter values from the message and stack, and strips
+ * presigned-URL parameters. Safe on any error shape.
+ */
+export function sanitizeSerializedError(serialized: unknown, depth = 0): unknown {
+  if (typeof serialized !== 'object' || serialized === null || depth > MAX_DEPTH) {
+    return serialized;
+  }
+  const result: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(serialized)) {
+    if (DATABASE_ECHO_FIELDS.includes(key)) {
+      continue;
+    }
+    if (key === 'cause') {
+      result[key] = sanitizeSerializedError(value, depth + 1);
+    } else if (typeof value === 'string') {
+      result[key] = scrubString(
+        key === 'message' || key === 'stack' ? withoutParameterValues(value) : value,
+      );
+    } else {
+      result[key] = isSensitiveKey(key) ? REDACTED : value;
+    }
+  }
+  return result;
+}

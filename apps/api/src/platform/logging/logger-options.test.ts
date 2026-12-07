@@ -89,3 +89,167 @@ describe('logger options', () => {
     expect(serialised).toContain('[redacted]');
   });
 });
+
+describe('S3 and S4 field redaction (threat model T-29)', () => {
+  it.each([
+    ['S3', 'emiratesId'],
+    ['S3', 'passportNumber'],
+    ['S3', 'visa'],
+    ['S3', 'labourCard'],
+    ['S3', 'dob'],
+    ['S3', 'phone'],
+    ['S3', 'injuryDetails'],
+    ['S4', 'wage'],
+    ['S4', 'salary'],
+    ['S4', 'iban'],
+    ['S4', 'bankAccountNumber'],
+    ['S4', 'deductions'],
+  ])('blanks the %s field %s wherever it is logged', (_dataClass, field) => {
+    const { logger, lastLine } = createCapturingLogger();
+
+    logger.info({ [field]: 'VALUE-123', nested: { worker: { [field]: 'VALUE-123' } } }, 'x');
+
+    expect(JSON.stringify(lastLine())).not.toContain('VALUE-123');
+    expect(lastLine()['message']).toBe('x');
+  });
+
+  it.each(['Emirates_ID', 'EMIRATESID', 'passport-number', 'Bank_Account'])(
+    'matches %s regardless of case and separators',
+    (field) => {
+      const { logger, lastLine } = createCapturingLogger();
+
+      logger.info({ [field]: 'VALUE-123' }, 'x');
+
+      expect(JSON.stringify(lastLine())).not.toContain('VALUE-123');
+    },
+  );
+
+  it.each(['passport_enc', 'wageEnc', 'ibanEncrypted', 'emirates_id_enc'])(
+    'blanks the encrypted column %s',
+    (field) => {
+      const { logger, lastLine } = createCapturingLogger();
+
+      logger.info({ row: { [field]: 'CIPHERTEXT-123' } }, 'x');
+
+      expect(JSON.stringify(lastLine())).not.toContain('CIPHERTEXT-123');
+    },
+  );
+
+  it('reaches sensitive fields inside arrays', () => {
+    const { logger, lastLine } = createCapturingLogger();
+
+    logger.info({ workers: [{ name: 'visible', wage: 'VALUE-123' }] }, 'x');
+
+    const line = JSON.stringify(lastLine());
+    expect(line).not.toContain('VALUE-123');
+    expect(line).toContain('visible');
+  });
+
+  it('keeps ordinary fields', () => {
+    const { logger, lastLine } = createCapturingLogger();
+
+    logger.info({ projectId: 'p-1', status: 'open', count: 3 }, 'x');
+
+    expect(lastLine()).toMatchObject({ projectId: 'p-1', status: 'open', count: 3 });
+  });
+
+  it('survives circular references and very deep objects', () => {
+    const { logger, lastLine } = createCapturingLogger();
+    const circular: Record<string, unknown> = { wage: 'VALUE-123' };
+    circular['self'] = circular;
+    let deep: Record<string, unknown> = { wage: 'VALUE-123' };
+    for (let level = 0; level < 20; level += 1) {
+      deep = { next: deep };
+    }
+
+    logger.info({ circular, deep }, 'x');
+
+    expect(JSON.stringify(lastLine())).not.toContain('VALUE-123');
+  });
+});
+
+describe('presigned URL redaction (threat model T-18, T-29)', () => {
+  const presigned =
+    'https://bucket.s3.me-central-1.amazonaws.com/doc.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAEXAMPLE%2F20261207&X-Amz-Signature=SIG-123&X-Amz-Expires=300';
+
+  it('strips every X-Amz-* parameter value from a logged string', () => {
+    const { logger, lastLine } = createCapturingLogger();
+
+    logger.info({ downloadUrl: presigned }, 'issued');
+
+    const line = JSON.stringify(lastLine());
+    expect(line).not.toContain('SIG-123');
+    expect(line).not.toContain('AKIAEXAMPLE');
+    expect(line).toContain('X-Amz-Signature=[redacted]');
+    expect(line).toContain('bucket.s3.me-central-1.amazonaws.com/doc.pdf');
+  });
+
+  it('strips them from nested values and arrays, and case-insensitively', () => {
+    const { logger, lastLine } = createCapturingLogger();
+
+    logger.info({ files: [{ url: presigned.replaceAll('X-Amz', 'x-amz') }] }, 'x');
+
+    expect(JSON.stringify(lastLine())).not.toContain('SIG-123');
+  });
+
+  it('strips them from an error message and stack', () => {
+    const { logger, lastLine } = createCapturingLogger();
+
+    logger.error({ err: new Error(`upload failed for ${presigned}`) }, 'x');
+
+    expect(JSON.stringify(lastLine())).not.toContain('SIG-123');
+  });
+});
+
+describe('database error redaction (threat model T-29)', () => {
+  /** Shaped like a Drizzle error wrapping a pg unique violation. */
+  function databaseError(): Error {
+    const pgError = Object.assign(new Error('duplicate key value violates unique constraint "k"'), {
+      code: '23505',
+      severity: 'ERROR',
+      constraint: 'k',
+      detail: 'Key (passport)=(DETAIL-VALUE) already exists.',
+      where: 'PL/pgSQL function f() line 3 at SQL statement WHERE-VALUE',
+      hint: 'HINT-VALUE',
+      internalQuery: 'select INTERNAL-VALUE',
+      parameters: ['PARAM-VALUE'],
+    });
+    return Object.assign(
+      new Error('Failed query: insert into workers (passport) values ($1)\nparams: PARAM-VALUE', {
+        cause: pgError,
+      }),
+      { query: 'insert into workers (passport) values ($1)', params: ['PARAM-VALUE'] },
+    );
+  }
+
+  const forbidden = ['DETAIL-VALUE', 'WHERE-VALUE', 'HINT-VALUE', 'INTERNAL-VALUE', 'PARAM-VALUE'];
+
+  it.each(forbidden)('never logs %s', (value) => {
+    const { logger, lastLine } = createCapturingLogger();
+
+    logger.error({ err: databaseError() }, 'query failed');
+
+    expect(JSON.stringify(lastLine())).not.toContain(value);
+  });
+
+  it('keeps what is needed to debug: error code, constraint, and the parameterised query text', () => {
+    const { logger, lastLine } = createCapturingLogger();
+
+    logger.error({ err: databaseError() }, 'query failed');
+
+    const line = JSON.stringify(lastLine());
+    expect(line).toContain('23505');
+    expect(line).toContain('"constraint":"k"');
+    expect(line).toContain('insert into workers (passport) values ($1)');
+  });
+
+  it('drops the echo fields from the cause chain at every depth', () => {
+    const { logger, lastLine } = createCapturingLogger();
+    const inner = Object.assign(new Error('inner'), { detail: 'DETAIL-VALUE' });
+    const outer = new Error('outer', { cause: new Error('middle', { cause: inner }) });
+
+    logger.error({ err: outer }, 'x');
+
+    expect(JSON.stringify(lastLine())).not.toContain('DETAIL-VALUE');
+  });
+});
