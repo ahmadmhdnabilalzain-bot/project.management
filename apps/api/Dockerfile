@@ -50,6 +50,10 @@ COPY --from=build /repo/apps/api/dist ./dist
 COPY --from=build /repo/apps/api/drizzle ./drizzle
 COPY infra/render/migrate.mjs ./migrate.mjs
 
+# Group 0 (and everyone) can read and traverse everything, nobody but root can write:
+# OpenShift runs the container as a random UID in group 0. Root-owned, group 0.
+RUN chown -R 0:0 /app && chmod -R u=rwX,g=rX,o=rX /app
+
 # Numeric, so Kubernetes can verify `runAsNonRoot` (it cannot resolve the name `node`).
 # 1000 is the base image's `node` user. OpenShift ignores it and assigns a random UID
 # in group 0: nothing under /app needs writing, and every file is world-readable.

@@ -88,15 +88,9 @@ spec:
         {{- end }}
     # PostgreSQL, Valkey, S3, the OIDC issuer and SMTP are outside the cluster.
     - to:
-        {{- range $np.egress.externalCidrs }}
-        - ipBlock:
-            cidr: {{ . | quote }}
-        {{- end }}
+        {{- include "pm.externalCidrs" . | nindent 8 }}
       ports:
-        {{- range $np.egress.apiPorts }}
-        - port: {{ . }}
-          protocol: TCP
-        {{- end }}
+        {{- include "pm.apiEgressPorts" . | nindent 8 }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -122,13 +116,8 @@ spec:
           protocol: TCP
         {{- end }}
     - to:
-        {{- range $np.egress.externalCidrs }}
-        - ipBlock:
-            cidr: {{ . | quote }}
-        {{- end }}
+        {{- include "pm.externalCidrs" . | nindent 8 }}
       ports:
-        {{- range $np.egress.migrationPorts }}
-        - port: {{ . }}
+        - port: {{ .Values.database.port }}
           protocol: TCP
-        {{- end }}
 {{- end }}

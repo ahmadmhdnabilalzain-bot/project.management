@@ -56,9 +56,21 @@ What happens, in order:
 
 - **OpenShift `restricted-v2`.** Every pod sets `runAsNonRoot`, `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]`, `seccompProfile: RuntimeDefault` and `readOnlyRootFilesystem: true`. No `runAsUser`, `runAsGroup` or `fsGroup` is set: OpenShift assigns a UID from the namespace range with group 0. The images carry numeric users (1000 and 10001) so plain Kubernetes can also verify `runAsNonRoot`. Writable paths are an `emptyDir` on `/tmp` only.
 - **No token.** `automountServiceAccountToken: false` on every ServiceAccount and pod.
-- **Network.** Default-deny for the namespace plus explicit allows. Ingress controller to web, web to API, API to DNS and to the external services on the listed ports. Narrow `networkPolicy.egress.externalCidrs` to the client's real subnets (the default allows any address on those ports only). On first install the policies do not exist yet when the migration hook runs, so that one Job is unrestricted once.
+- **Network.** Default-deny for the namespace plus explicit allows. Ingress controller to web, web to API, API to DNS and to the external services on the listed ports. Set `networkPolicy.egress.externalCidrs` to the client's real subnets (required). On first install the policies do not exist yet when the migration hook runs, so that one Job is unrestricted once.
 - **Forwarded headers.** `config.trustProxyHops` is 2 (ingress or router, then the Caddy edge). Do not publish the API Service by hand: a direct client could forge `X-Forwarded-For`.
-- **Ingress controller label.** `networkPolicy.ingressFrom` defaults to the OpenShift router namespace label. On other clusters set it, for example `namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}`.
+- **Ingress controller label.** `networkPolicy.ingressFrom` defaults to the OpenShift router namespace label (`network.openshift.io/policy-group: ingress`). On other clusters override it, or the web pods get no traffic:
+
+  ```yaml
+  # ingress-nginx
+  networkPolicy:
+    ingressFrom:
+      namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: ingress-nginx
+  ```
+
+  For another controller use the label of its namespace (`kubectl get ns --show-labels`), and add `podSelector` next to `namespaceSelector` to narrow it to the controller's pods.
+- **Egress to the external services.** The ports follow your values: `database.port`, `valkey.port`, the port of `objectStorage.endpoint` and `oidc.issuerUrl` (443 or 80 unless the URL names one) and `smtp.port`. List the client's subnets in `networkPolicy.egress.externalCidrs`. The chart refuses to render with it empty; `networkPolicy.egress.allowAnyExternalEgress: true` is the explicit opt-in to any address (listed ports only).
 
 ## OpenShift notes
 
@@ -77,7 +89,7 @@ helm rollback pm <revision> -n pm
 - Each upgrade runs the migration Job first (`pre-upgrade`). If it fails, nothing rolls out and the old version keeps serving.
 - Migrations are **forward-only**. A rollback returns the Deployments to the older image but does **not** undo the schema. Migrations must therefore stay backward compatible for one release (expand, then contract), and a restore from backup is the only way back across a destructive change.
 - Deployments roll one pod at a time with no capacity loss (`maxUnavailable: 0`). A PodDisruptionBudget keeps one pod of each during node drains.
-- `helm history pm -n pm` lists revisions. The finished migration Job is kept until the next release replaces it, so `kubectl logs job/<release>-pm-platform-migrate` shows the last run.
+- `helm history pm -n pm` lists revisions. The finished migration Job is deleted after `migration.ttlSecondsAfterFinished` (default 1 hour); read its log with `kubectl logs job/<release>-pm-platform-migrate` before then.
 
 ## Checking the chart
 
@@ -89,6 +101,7 @@ Needs `helm` 3 and `kubeconform` on `PATH` (or `HELM_BIN` and `KUBECONFORM_BIN`)
 
 ## Known gaps
 
+- CI has no Docker here, so no job yet runs `docker run --user 12345:0` against the built images to prove they start under an arbitrary UID with a read-only root. Add it to the CI image-build job.
 - The API does not read the OIDC, Valkey and SMTP variables yet; the chart passes them so the contract is fixed. Until the auth-session and outbox modules land they have no effect.
 - No ServiceMonitor, no Prometheus rules and no log shipper: the client's platform provides them.
 - Disaster recovery of the external services is the client's, as ADR-0012 sets out.

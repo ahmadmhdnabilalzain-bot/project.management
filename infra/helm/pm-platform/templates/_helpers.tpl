@@ -99,3 +99,45 @@ Call with a dict: root, component, constraints. */}}
 {{- fail "ingress.enabled and route.enabled are alternatives: enable only one" -}}
 {{- end -}}
 {{- end -}}
+
+{{/* TCP port of a URL: the explicit one, else 80 for http and 443 otherwise. */}}
+{{- define "pm.urlPort" -}}
+{{- $u := urlParse . -}}
+{{- $explicit := regexFind ":[0-9]+$" $u.host -}}
+{{- if $explicit -}}
+{{- trimPrefix ":" $explicit -}}
+{{- else if eq $u.scheme "http" -}}
+80
+{{- else -}}
+443
+{{- end -}}
+{{- end -}}
+
+{{/* Destination ports of the API's external egress (unique), as NetworkPolicy port entries. */}}
+{{- define "pm.apiEgressPorts" -}}
+{{- $ports := list (toString .Values.database.port) (toString .Values.valkey.port) (toString .Values.smtp.port) (include "pm.urlPort" .Values.oidc.issuerUrl) -}}
+{{- if .Values.objectStorage.endpoint -}}
+{{- $ports = append $ports (include "pm.urlPort" .Values.objectStorage.endpoint) -}}
+{{- else -}}
+{{- $ports = append $ports "443" -}}
+{{- end -}}
+{{- range ($ports | uniq | sortAlpha) }}
+- port: {{ . }}
+  protocol: TCP
+{{- end }}
+{{- end -}}
+
+{{/* External CIDR peers for egress rules; fails unless explicit. */}}
+{{- define "pm.externalCidrs" -}}
+{{- if .Values.networkPolicy.egress.allowAnyExternalEgress -}}
+- ipBlock:
+    cidr: 0.0.0.0/0
+{{- else if .Values.networkPolicy.egress.externalCidrs -}}
+{{- range .Values.networkPolicy.egress.externalCidrs }}
+- ipBlock:
+    cidr: {{ . | quote }}
+{{- end }}
+{{- else -}}
+{{- fail "networkPolicy.egress.externalCidrs is empty: list the CIDRs of PostgreSQL, Valkey, S3, the OIDC issuer and SMTP, or set networkPolicy.egress.allowAnyExternalEgress=true (any address, listed ports only), or set networkPolicy.enabled=false" -}}
+{{- end -}}
+{{- end -}}

@@ -433,6 +433,158 @@ class Rendered(unittest.TestCase):
         self.assertFalse([o for o in objs if o["kind"] == "Ingress"])
 
 
+def policies_by_role(objs: list[dict]) -> dict[str, dict]:
+    return {
+        o["metadata"]["name"].rsplit("-", 1)[-1]: o
+        for o in objs
+        if o["kind"] == "NetworkPolicy"
+    }
+
+
+def egress_ports(rule: dict) -> set[tuple[str, int]]:
+    return {(p["protocol"], int(p["port"])) for p in rule.get("ports", [])}
+
+
+def is_dns_rule(rule: dict, dns_ports: list[int]) -> bool:
+    """Egress to any namespace on UDP and TCP of every DNS port."""
+    return rule.get("to") == [{"namespaceSelector": {}}] and egress_ports(rule) == {
+        (proto, port) for port in dns_ports for proto in ("UDP", "TCP")
+    }
+
+
+def external_rules(policy: dict) -> list[dict]:
+    return [
+        r
+        for r in policy["spec"]["egress"]
+        if any("ipBlock" in peer for peer in r["to"])
+    ]
+
+
+class NetworkEgress(unittest.TestCase):
+    DNS = [53, 5353]
+
+    def policies(self, overrides: dict | None = None) -> dict[str, dict]:
+        return policies_by_role(objects(render(overrides).stdout))
+
+    def test_every_workload_may_resolve_dns_over_udp_and_tcp(self) -> None:
+        policies = self.policies()
+        for role in ("web", "api", "migrate"):
+            with self.subTest(policy=role):
+                rules = policies[role]["spec"]["egress"]
+                self.assertTrue(
+                    any(is_dns_rule(rule, self.DNS) for rule in rules),
+                    f"{role}: no egress rule for DNS on UDP and TCP of {self.DNS}",
+                )
+
+    def test_dns_ports_follow_the_values(self) -> None:
+        policies = self.policies({"networkPolicy": {"dnsPorts": [53]}})
+        for role in ("web", "api", "migrate"):
+            self.assertTrue(
+                any(is_dns_rule(r, [53]) for r in policies[role]["spec"]["egress"]),
+                role,
+            )
+
+    def test_web_egress_is_the_api_and_dns_only(self) -> None:
+        rules = self.policies()["web"]["spec"]["egress"]
+        self.assertEqual(len(rules), 2)
+        api_rules = [r for r in rules if not is_dns_rule(r, self.DNS)]
+        self.assertEqual(len(api_rules), 1)
+        (peer,) = api_rules[0]["to"]
+        self.assertEqual(
+            peer["podSelector"]["matchLabels"]["app.kubernetes.io/component"], "api"
+        )
+        self.assertNotIn("namespaceSelector", peer)
+        self.assertNotIn("ipBlock", peer)
+        self.assertEqual(egress_ports(api_rules[0]), {("TCP", 3000)})
+
+    def test_api_external_egress_ports_follow_the_endpoints(self) -> None:
+        (rule,) = external_rules(self.policies()["api"])
+        # PostgreSQL, Valkey, HTTPS (S3 and OIDC), SMTP submission.
+        self.assertEqual(
+            egress_ports(rule),
+            {("TCP", 5432), ("TCP", 6379), ("TCP", 443), ("TCP", 587)},
+        )
+        self.assertEqual(rule["to"], [{"ipBlock": {"cidr": "10.0.0.0/8"}}])
+
+    def test_smtp_port_change_changes_egress(self) -> None:
+        (rule,) = external_rules(self.policies({"smtp": {"port": 465}})["api"])
+        self.assertIn(("TCP", 465), egress_ports(rule))
+        self.assertNotIn(("TCP", 587), egress_ports(rule))
+
+    def test_database_valkey_and_url_ports_change_egress(self) -> None:
+        policies = self.policies(
+            {
+                "database": {"port": 6432},
+                "valkey": {"port": 6380},
+                "objectStorage": {"endpoint": "https://s3.example.test:9000"},
+                "oidc": {"issuerUrl": "https://id.example.test:8443/realms/pm"},
+            }
+        )
+        (rule,) = external_rules(policies["api"])
+        self.assertEqual(
+            egress_ports(rule),
+            {("TCP", 6432), ("TCP", 6380), ("TCP", 9000), ("TCP", 8443), ("TCP", 587)},
+        )
+        (job_rule,) = external_rules(policies["migrate"])
+        self.assertEqual(egress_ports(job_rule), {("TCP", 6432)})
+
+    def test_plain_http_s3_endpoint_uses_port_80(self) -> None:
+        (rule,) = external_rules(
+            self.policies({"objectStorage": {"endpoint": "http://minio.example.test"}})[
+                "api"
+            ]
+        )
+        self.assertIn(("TCP", 80), egress_ports(rule))
+
+    def test_empty_cidrs_fail_the_render(self) -> None:
+        result = render(
+            {"networkPolicy": {"egress": {"externalCidrs": []}}}, check=False
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("externalCidrs is empty", result.stderr)
+
+    def test_default_values_have_no_any_address_egress(self) -> None:
+        values = yaml.safe_load((CHART / "values.yaml").read_text(encoding="utf-8"))
+        egress = values["networkPolicy"]["egress"]
+        self.assertEqual(egress["externalCidrs"], [])
+        self.assertIs(egress["allowAnyExternalEgress"], False)
+
+    def test_explicit_any_address_opt_in_renders_and_is_port_limited(self) -> None:
+        policies = self.policies(
+            {
+                "networkPolicy": {
+                    "egress": {"externalCidrs": [], "allowAnyExternalEgress": True}
+                }
+            }
+        )
+        for role in ("api", "migrate"):
+            (rule,) = external_rules(policies[role])
+            self.assertEqual(rule["to"], [{"ipBlock": {"cidr": "0.0.0.0/0"}}])
+            self.assertTrue(rule["ports"])
+
+    def test_disabled_network_policy_needs_no_cidrs(self) -> None:
+        result = render(
+            {"networkPolicy": {"enabled": False, "egress": {"externalCidrs": []}}},
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(
+            [o for o in objects(result.stdout) if o["kind"] == "NetworkPolicy"]
+        )
+
+    def test_migration_job_is_cleaned_up_after_it_finishes(self) -> None:
+        (job,) = [o for o in objects(render().stdout) if o["kind"] == "Job"]
+        self.assertEqual(job["spec"]["ttlSecondsAfterFinished"], 3600)
+        (job,) = [
+            o
+            for o in objects(
+                render({"migration": {"ttlSecondsAfterFinished": 60}}).stdout
+            )
+            if o["kind"] == "Job"
+        ]
+        self.assertEqual(job["spec"]["ttlSecondsAfterFinished"], 60)
+
+
 class Kubeconform(unittest.TestCase):
     def test_rendered_objects_are_valid_kubernetes(self) -> None:
         kubeconform = require(KUBECONFORM, "kubeconform")

@@ -50,6 +50,9 @@ database:
     secretRef:
       name: ""
       key: DATABASE_MIGRATION_URL
+  # -- TCP port of the PostgreSQL server in the URLs above. Only the NetworkPolicy
+  # reads it (egress to this port); the URLs themselves live in the Secrets.
+  port: 5432
   # -- Connections in the API pool.
   poolMax: 10
 
@@ -80,6 +83,8 @@ oidc:
     key: OIDC_CLIENT_SECRET
 
 valkey:
+  # -- TCP port of Valkey in the URL below (NetworkPolicy egress only).
+  port: 6379
   urlSecretRef:
     # -- Secret holding the Valkey URL (redis:// or rediss://, with password). REQUIRED.
     name: ""
@@ -187,6 +192,8 @@ migration:
   # -- Seconds the migration Job may run before it is failed.
   activeDeadlineSeconds: 900
   backoffLimit: 1
+  # -- Seconds a finished Job (and its pod) is kept before Kubernetes deletes it.
+  ttlSecondsAfterFinished: 3600
   resources:
     requests:
       cpu: 100m
@@ -236,12 +243,13 @@ networkPolicy:
   # -- Ports of the cluster DNS service (53 on most clusters, 5353 on OpenShift).
   dnsPorts: [53, 5353]
   egress:
-    # -- Where the API may connect outside the cluster (PostgreSQL, Valkey, S3, OIDC,
-    # SMTP). Narrow this to the client's real subnets; the default allows any
-    # address on the listed ports only.
-    externalCidrs:
-      - 0.0.0.0/0
-    # -- Destination ports for the API: PostgreSQL, Valkey, HTTPS, SMTP submission.
-    apiPorts: [5432, 6379, 443, 587]
-    # -- Destination ports for the migration Job: PostgreSQL only.
-    migrationPorts: [5432]
+    # -- CIDRs the API and the migration Job may reach outside the cluster (PostgreSQL,
+    # Valkey, S3, the OIDC issuer, SMTP). Give the client's real subnets. The chart
+    # fails when this is empty, unless allowAnyExternalEgress is true.
+    externalCidrs: []
+    # -- Explicit opt-in to any external address (0.0.0.0/0), still limited to the ports
+    # below. Use it only when the external services have no fixed addresses.
+    allowAnyExternalEgress: false
+    # The destination ports are NOT set here: they follow database.port, valkey.port,
+    # the ports of objectStorage.endpoint and oidc.issuerUrl (443 for https, 80 for http,
+    # unless the URL names one) and smtp.port. The migration Job gets database.port only.
