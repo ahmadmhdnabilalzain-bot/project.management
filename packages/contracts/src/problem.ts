@@ -9,6 +9,8 @@ export const PROBLEM_CODES = {
   validationFailed: 'VALIDATION_FAILED',
   /** 422: an id in the request body names something that is missing or hidden for this tenant. */
   referenceInvalid: 'REFERENCE_INVALID',
+  /** 422: the project has no code yet, so its records cannot be numbered (`NumberingService`). */
+  projectCodeMissing: 'PROJECT_CODE_MISSING',
   /** 401: no or invalid credentials. */
   unauthorized: 'UNAUTHORIZED',
   /**
@@ -18,6 +20,12 @@ export const PROBLEM_CODES = {
    */
   forbidden: 'FORBIDDEN',
   notFound: 'NOT_FOUND',
+  /** 422: `complete` was called before the client's upload reached storage. */
+  uploadIncomplete: 'UPLOAD_INCOMPLETE',
+  /** 422: the uploaded object's size or type differs from its declaration; the attachment is rejected. */
+  uploadContentMismatch: 'UPLOAD_CONTENT_MISMATCH',
+  /** 422: a concurrent request changed the attachment first; re-read it and retry. */
+  attachmentStateChanged: 'ATTACHMENT_STATE_CHANGED',
   /** 409: the request clashes with the current state of the resource (duplicate, illegal transition). */
   conflict: 'CONFLICT',
   /** 409: optimistic concurrency, the caller's `version` is no longer current (spec 01 R-5). */

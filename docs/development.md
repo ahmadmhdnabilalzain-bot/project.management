@@ -306,9 +306,9 @@ message listing **every** problem. Nothing else in the code reads `process.env`.
 | `DATABASE_STATEMENT_TIMEOUT_MS` | no | `10000` | Server-side limit for one statement, 100 to 300000. |
 | `TRUST_PROXY_HOPS` | no | `0` | Reverse proxies whose `X-Forwarded-For` entries are trusted: `0` to `5`. Use `1` behind the ALB and as the start on the Render demo (`2` only if the first-deploy check shows Render's edge address). Anything else is rejected at startup. With `0` the header is ignored for the client address. With `1` or more the network must let only the load balancer reach the API, or a direct client could forge the header. |
 | `READINESS_TIMEOUT_MS` | no | `2000` | Upper bound for the `/ready` database check, 100 to 30000. A hung database returns 503 within this time. |
-| `DEPLOYMENT_PROFILE` | no | `local` | `local`, `demo` or `production`. Logged at startup; `demo` marks a synthetic-data-only deployment. Any other value stops startup. |
+| `DEPLOYMENT_PROFILE` | no | `local` if `NODE_ENV=test`, else `production` (fail closed) | `local`, `demo` or `production`. Logged at startup; `demo` marks a synthetic-data-only deployment. `local` enables dev-only shortcuts (no malware scan), logs a startup warning and is refused with `NODE_ENV=production`, so **set `DEPLOYMENT_PROFILE=local` explicitly for local development**. **With `NODE_ENV=production` the variable must be set explicitly to `demo` or `production`**: unset, `local`, blank or any other value stops startup with an error naming it (the API image bakes in `NODE_ENV=production`, so there is no default to fall back on). |
 | `S3_ENDPOINT` | no | none | `http(s)` endpoint of an S3-compatible store (Cloudflare R2, MinIO). Omit for AWS S3. |
-| `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | together | none | Generic S3 settings. If any `S3_*` variable is set, all four are required; blank means unset. Configuration only: no upload code reads them yet. |
+| `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | together | none | Generic S3 settings, read by the attachments storage adapter. If any `S3_*` variable is set, all four are required; blank means unset. They are also required in every profile except `local` and under `NODE_ENV=production` (startup fails, naming each missing variable). In `local` with none set, attachment uploads and downloads answer `503`. The local MinIO password is refused in production. `S3_REGION=auto` suits R2; AWS and MinIO need the real region (MinIO: `us-east-1`). |
 | `S3_FORCE_PATH_STYLE` | no | `false` | `true` or `false`; `true` for MinIO-style path addressing. |
 | `VALKEY_URL` | no | none | Valkey (Redis protocol) URL for the event relay and workers: `redis://` or `rediss://`. |
 | `EVENTS_RELAY_DATABASE_URL` | no | none | Postgres URL for the relay role `pm_relay`. Never `pm_app`: the relay reads and updates outbox rows of every tenant through its own role-targeted policies. |
@@ -328,6 +328,74 @@ names the rule, never the value. Hosts such as `localhost` stay allowed.
 `DATABASE_MIGRATION_URL` is **not** read by the API. It is read only by
 drizzle-kit (`pnpm --filter @pm/api db:migrate`) and must point at the
 `pm_migrator` role.
+
+## Attachments
+
+Every record can carry files (L-016). Slice 1 of the pipeline (ADR-0007) is the storage
+port, the `attachments` table and the presigned upload and download flows. Virus scanning and
+processing arrive in slice 2, after the event outbox.
+
+Code: `apps/api/src/platform/storage` (the `ObjectStorage` port, the S3-compatible adapter and
+an in-memory fake) and `apps/api/src/modules/attachments` (service, controller, state machine).
+
+**Flow.** All routes are under `/v1/attachments`.
+
+1. `POST /` with `recordType`, `recordId`, `filename`, `contentType`, `sizeBytes` returns an upload slot: a presigned `PUT` URL and the headers to send with it. The size and type are part of the signature.
+2. The client `PUT`s the bytes straight to storage.
+3. `POST /{id}/complete`. The server `HEAD`s the object, checks size and type against the declaration, copies exactly the inspected bytes (pinned by etag) to a server-owned key, deletes the client-writable one and sets the status to `quarantined`. A mismatch deletes the object and sets `rejected`.
+4. `GET /{id}/download` returns a presigned `GET` (at most 5 minutes, `Content-Disposition: attachment`, neutral content type) **only when the status is `clean`**. Anything else, and anything the caller may not see, is `404`.
+5. `GET /{id}` returns the metadata and status, so a client can poll.
+
+Status: `pending_upload` to `quarantined` to `clean` or `rejected` to `deleted`. The legal
+transitions live in `attachment-status.ts`; the database also CHECKs the value set.
+
+**Keys** are `t/<tenant_id>/pending/<uuid>` and `t/<tenant_id>/stored/<uuid>`: tenant-prefixed,
+random, no filename and no content hash, so a key is never an existence oracle (threat model
+D-16). There is no deduplication in this slice.
+
+**Not wired yet (deny by default).** Until `@pm/policy` and the session module land, the module
+binds `DenyAllAttachmentAccessPolicy` and `UnauthenticatedCallerResolver`, so every route answers
+`401`. Replace those two providers in `attachments.module.ts` (or override them in a test).
+`POST /{id}/mark-clean` is a dev-only stand-in for the scanner and answers `403` unless
+`DEPLOYMENT_PROFILE=local`.
+
+**Configuration.** The `S3_*` and `DEPLOYMENT_PROFILE` variables are in the table above. The attachment-specific ones:
+
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `ATTACHMENT_MAX_SIZE_BYTES` | no | `104857600` | Largest accepted file, 1 to 5368709120. |
+| `ATTACHMENT_ALLOWED_CONTENT_TYPES` | no | PDF, JPEG, PNG, WebP, HEIC, text, CSV, Word, Excel | Comma-separated allow-list. SVG and HTML are deliberately absent. |
+| `ATTACHMENT_URL_TTL_SECONDS` | no | `300` | Lifetime of presigned URLs, 10 to 300 (threat model T-18). |
+
+**Try it against the dev MinIO** (`make dev-up`; create the bucket once with the MinIO console on
+port 9001, or `mc mb`):
+
+```bash
+export DEPLOYMENT_PROFILE=local S3_ENDPOINT=http://localhost:9000 \
+  S3_REGION=us-east-1 S3_FORCE_PATH_STYLE=true S3_BUCKET=pm-files \
+  S3_ACCESS_KEY_ID=minio_dev S3_SECRET_ACCESS_KEY=minio_dev_password
+```
+
+**Implementation notes, slice 1** (decisions and deferrals, so slice 2 starts from facts):
+
+- **Key layout.** ADR-0007 describes content-addressed storage. Slice 1 uses `t/<tenant>/<stage>/<uuid>` instead: a random key carries no content hash, so it is no existence oracle and allows no dedup, inside or across tenants (D-16). Content hashing, if wanted, is slice 2's SHA-256 recompute and lives in the database, never in the key.
+- **Error mapping.** An attachment id in the URL that is missing or hidden is `404 NOT_FOUND` (D-04). A `recordId` in the request body that the caller cannot attach to is `422 REFERENCE_INVALID`. Each `complete` rule has its own stable 422 code: `UPLOAD_INCOMPLETE`, `UPLOAD_CONTENT_MISMATCH`, `ATTACHMENT_STATE_CHANGED`.
+- **Deferred to slice 2:** the per-tenant data key through the key-management port (D-07); the SHA-256 recompute; the `locked/<version_id>` stage for S3 object lock; EXIF stripping (T-19); a sweeper for abandoned `pending_upload` rows and orphaned `pending` objects; project scope (a nullable `project_id` with a composite `(tenant_id, project_id)` foreign key, before the policy service lands).
+- **Also deferred.** (R5) Routes move under `/v1/projects/{projectId}` once `project_id` lands in slice 2, before the policy wiring. (R7, L-039) An attachment inherits its parent record's class: one on a CON record lives in a CON sibling table (ruling R9: one class per table, no nullable `contract_id` with a conditional policy) and the policy port checks it. (R2) There is no `rowVersion` or ETag in responses yet; mutating routes take `If-Match` when slice 2 adds client-visible state changes.
+- **Migration follow-ups.** `0001` is renumbered when the API core slice lands. Any foreign key on `uploaded_by` to a tenant-scoped `users` table must be composite `(tenant_id, id)`.
+
+**Tests.** Unit tests (service rules, state machine, filename handling, HTTP surface, presigned
+URL shape) run without Docker. `attachments.integration.test.ts` (row-level security, constraints,
+optimistic transitions) and `s3-object-storage.integration.test.ts` (the adapter against MinIO,
+including signature checks) use Testcontainers like the rest of `test:integration`.
+
+**Troubleshooting.**
+
+- `503` with "File storage is not available": local profile with no `S3_*` variables set.
+- `503` with "temporarily unavailable": the provider call failed; the log line carries the SDK error as `cause` and the operation name (`head`, `copy`, ...). Check the endpoint, the path-style flag and the credentials.
+- The client's `PUT` gets `403 SignatureDoesNotMatch`: it must send exactly the returned `content-type` and `content-length`, and not after the URL expired.
+- `complete` answers `422 UPLOAD_CONTENT_MISMATCH` and the attachment is `rejected`: the stored size or type differs from the declaration. Request a new slot. `422 UPLOAD_INCOMPLETE` means nothing reached storage yet (upload, then retry); `422 ATTACHMENT_STATE_CHANGED` means a concurrent request won (re-read and retry).
+- Logs never contain presigned URLs: the logger strips `X-Amz-*` values (`platform/logging/sensitive-data.ts`). Do not log a URL anyway.
 
 ## Observability
 
@@ -401,7 +469,7 @@ export const submittalOutcome = defineConsumer({
 });
 ```
 
-`runConsumerDelivery` is the wrapper a queue worker calls. In order it verifies
+`runConsumerDelivery` is the wrapper every queue worker calls. In order it verifies
 the envelope (signature, target consumer, age), checks the event type and payload
 contract, binds the tenant **from the verified envelope**, inserts the inbox row
 and runs the handler in that same transaction. A duplicate delivery does nothing.
@@ -410,6 +478,65 @@ If the handler throws, the transaction rolls back, including the inbox row.
 - Handlers return nothing. A follow-up event goes through `emit`, which sets `causationId` to the consumed event.
 - What leaves the wrapper on failure is only the reason code (for example `HANDLER_RETRYABLE`). The original error and its cause chain go to the structured log, never to Valkey.
 - `TENANT_GONE` (the tenant was deleted) is acknowledged and counted, not retried.
+
+#### Register a consumer
+
+1. Declare it with `defineConsumer` (above). `scope` defaults to `'project'`. A consumer
+   that subscribes to an event about contract-scoped (CON) records must say
+   `scope: 'contract_party'`. **That is only a start-up subscription guard today**:
+   no party binding and no `runAs` party exist yet, so the declaration does not make a
+   handler read through `contract_party` membership. Follow-up, in the slice that adds
+   the first CON consumer: consumers of CON-class events bind a party and run as it
+   before reading (ADR-0005 R9). `defineConsumer` throws at start-up for a CON
+   subscription without the scope, and also when the name is malformed, a subscription
+   is unregistered or repeated, or `maxAttempts` is above 8 (the ceiling the relay
+   stamps on every job).
+2. Give every new event type a class in `EVENT_SCOPE_CLASSES`
+   (`consumers/event-scope.ts`). `event-scope.test.ts` fails for a contract without
+   one, and a consumer cannot subscribe to an unclassified type. `Outbox.emit` also
+   refuses a CON-class event whose contract carries a money field (R9: ids and status only).
+3. Add the consumer to the list passed to `createConsumerRegistry`. The relay and the
+   worker build their subscriptions from that one registry, so they cannot disagree.
+4. The worker process calls `new ConsumerWorkers(registry, deps).start()` and
+   `close()` on shutdown. `start()` first refuses a Valkey that is not `noeviction`
+   with a non-zero `maxmemory`, then starts one BullMQ worker per consumer on
+   `events.<consumer name>` with the consumer's own `concurrency`.
+
+Retries and failures (`consumers/retry-policy.ts`, ADR-0013 D5):
+
+| Failure | What happens |
+| --- | --- |
+| Retryable (`HANDLER_RETRYABLE`, `DB_UNAVAILABLE`, `VALKEY_UNAVAILABLE`) | Retried after 5 s, 10 s, 20 s ... (each wait random between 50 % and 100 % of that), up to the consumer's `maxAttempts` |
+| Non-retryable (`HANDLER_NON_RETRYABLE`, `EVENT_CONTRACT_INVALID`, `INVALID_ENVELOPE_SIGNATURE`, `ENVELOPE_CONSUMER_MISMATCH`, `ENVELOPE_TOO_OLD`, `UNKNOWN_EVENT_VERSION`) | No retry: the job goes straight to the failed set |
+| Attempts used up | The job goes to the failed set with the last reason code |
+
+To fail an event for good from a handler, throw `new EventError(EVENT_ERROR_CODES.handlerNonRetryable)`.
+The failed set of `events.<consumer>` is the dead-letter queue. The worker writes one
+`error` line, `event dead-lettered` (with `consumer`, `eventId`, `code` and `attempt`),
+from BullMQ's `failed` hook, and only when no further attempt will follow: the
+reason is not retryable, or the consumer's attempts are used up. A retried failure
+writes no such line. A job that BullMQ itself fails because its worker stopped
+renewing the lock (a stall) is logged with the reason `JOB_STALLED`, never as a
+handler error.
+
+#### Inspect and requeue failed events
+
+`DeadLetterQueue` (`consumers/dead-letter.ts`) is the operator's view. It returns
+ids and reason codes only, never a payload.
+
+```ts
+const dlq = new DeadLetterQueue(registry, bullmqFailedJobSource(connection), logger);
+await dlq.list('document-control.submittal-outcome', { limit: 50 }); // oldest failure first
+await dlq.requeue('document-control.submittal-outcome', { eventId });  // after the fix
+await dlq.requeue('document-control.submittal-outcome', { all: true }, { limit: 100 });
+await dlq.discard('document-control.submittal-outcome', eventId, 'duplicate of a manual fix');
+```
+
+A requeue resets the attempts and moves the job back to waiting. The worker
+verifies the envelope again, so a key retired since the event was signed makes it
+fail again with `INVALID_ENVELOPE_SIGNATURE`, and the inbox drops a repeat, so a
+requeue is safe to repeat. The `events-cli` command line of ADR-0013 D5 wraps this
+class and is a follow-up.
 
 ### Run the relay
 
@@ -453,6 +580,10 @@ D5 is a follow-up (the events CLI is not built yet).
 | `OUTBOX_OUTSIDE_TENANT_TRANSACTION` | `emit` was called outside `withTenant`, or the request context tenant differs from the transaction's. |
 | Events pile up, `events_relay_paused` is 1 | A consumer queue is over the waiting limit or Valkey memory is high. Find the slow consumer first. |
 | `events_outbox_quarantined_total` above 0 | A row failed to sign or publish `EVENTS_RELAY_MAX_CLAIMS` times. Fix the cause, then release the row (`PgRelayStore.releaseQuarantine`). |
+| `defineConsumer` throws "no declared scope class" or "ADR-0005 R9" | The event type is missing from `EVENT_SCOPE_CLASSES`, or a non-`contract_party` consumer subscribed to a CON event. |
+| A worker will not start with `VALKEY_POLICY_INVALID` | Same as for the relay: Valkey must be `noeviction` with a `maxmemory` limit. |
+| `JOB_STALLED` in a dead-letter line | A worker died or blocked the event loop past the lock time. Look at the worker's CPU and memory, and at handlers that run long without yielding. |
+| An event sits in the failed set | `dlq.list` shows its reason code. Fix the code or data, then `dlq.requeue`. `INVALID_ENVELOPE_SIGNATURE` is a security signal: do not requeue it before finding out why. |
 | A job failed with `INVALID_ENVELOPE_SIGNATURE` | The envelope was altered, or the key that signed it is retired. Never retried. Treat as a security signal. |
 
 ### Test the events code
@@ -573,9 +704,9 @@ The demo environment runs on Render (compute) and Neon (PostgreSQL). The runbook
 [deployment/demo-render-neon.md](deployment/demo-render-neon.md); the Blueprint is
 `render.yaml`. Build the container images locally with `make docker-build-api` and
 `make docker-build-web` (they need Docker). The API reads `DEPLOYMENT_PROFILE`
-(`local`, `demo` or `production`, default `local`) and the optional generic S3 settings
+(`local`, `demo` or `production`; unset means `production`, except under `NODE_ENV=test`) and the generic S3 settings
 `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` and
-`S3_FORCE_PATH_STYLE` (all-or-nothing); the web build reads `VITE_DEPLOYMENT_PROFILE`.
+`S3_FORCE_PATH_STYLE` (all-or-nothing, and required outside `local`); the web build reads `VITE_DEPLOYMENT_PROFILE`.
 Demo data is synthetic only.
 
 The client-production Helm chart (`infra/helm/pm-platform`) is checked by the

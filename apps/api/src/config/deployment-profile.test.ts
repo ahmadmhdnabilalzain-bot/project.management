@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import { ConfigValidationError, loadConfig } from './load-config.js';
+
+/** Object storage is mandatory in production (attachments); dummy values, never real credentials. */
+const storageEnvironment = {
+  S3_REGION: 'auto',
+  S3_BUCKET: 'pm-files',
+  S3_ACCESS_KEY_ID: 'test-key-id',
+  S3_SECRET_ACCESS_KEY: 'test-secret-value',
+} as const;
+
+function captureError(environment: Record<string, string | undefined>): ConfigValidationError {
+  try {
+    loadConfig(environment);
+  } catch (error) {
+    if (error instanceof ConfigValidationError) {
+      return error;
+    }
+    throw error;
+  }
+  throw new Error('expected loadConfig to throw');
+}
+
+describe('DEPLOYMENT_PROFILE in production', () => {
+  const production = {
+    DATABASE_URL: 'postgres://pm_app:S3cure-pw@db.internal:5432/pm',
+    NODE_ENV: 'production',
+    ...storageEnvironment,
+  } as const;
+
+  it('refuses to start when NODE_ENV=production and the profile is not set', () => {
+    const error = captureError(production);
+
+    expect(error.issues.map((issue) => issue.variable)).toEqual(['DEPLOYMENT_PROFILE']);
+  });
+
+  it('says why and which values are allowed, instead of a generic "required" message', () => {
+    const problem = captureError(production).issues[0]?.problem ?? '';
+
+    expect(problem).toContain('NODE_ENV=production');
+    expect(problem).toContain('demo, production');
+    expect(problem).not.toBe('is required but not set');
+  });
+
+  it('refuses an explicit "local" profile in production', () => {
+    const error = captureError({ ...production, DEPLOYMENT_PROFILE: 'local' });
+
+    expect(error.issues).toEqual([
+      {
+        variable: 'DEPLOYMENT_PROFILE',
+        problem: 'must not be "local" when NODE_ENV is production',
+      },
+    ]);
+  });
+
+  it.each(['', ' ', 'staging'])(
+    'refuses a blank or unknown profile (%j) in production',
+    (profile) => {
+      const error = captureError({ ...production, DEPLOYMENT_PROFILE: profile });
+
+      expect(error.issues.map((issue) => issue.variable)).toEqual(['DEPLOYMENT_PROFILE']);
+    },
+  );
+
+  it.each(['demo', 'production'])('starts with an explicit %s profile', (profile) => {
+    expect(loadConfig({ ...production, DEPLOYMENT_PROFILE: profile }).deploymentProfile).toBe(
+      profile,
+    );
+  });
+
+  it('does not require the profile outside production', () => {
+    expect(() => loadConfig({ ...production, NODE_ENV: 'development' })).not.toThrow();
+    expect(() =>
+      loadConfig({ DATABASE_URL: production.DATABASE_URL, NODE_ENV: 'test' }),
+    ).not.toThrow();
+  });
+
+  it('reports the missing profile together with other production problems', () => {
+    const error = captureError({
+      ...production,
+      DATABASE_URL: 'postgres://pm_migrator:S3cure-pw@db.internal:5432/pm',
+    });
+
+    expect(error.issues.map((issue) => issue.variable).sort()).toEqual([
+      'DATABASE_URL',
+      'DEPLOYMENT_PROFILE',
+    ]);
+  });
+});

@@ -3,7 +3,7 @@ documents:
   - id: 'doc-arc-ga-101'
     kind: 'drawing'
     number: 'ARC-GA-101'
-    title: 'General arrangement, typical floor L12 to L20'
+    title: 'General arrangement, typical floor L2 to L9'
     discipline: 'architecture'
     revision: 'C'
     status: 'published'
@@ -12,7 +12,7 @@ documents:
   - id: 'doc-arc-rcp-210'
     kind: 'drawing'
     number: 'ARC-RCP-210'
-    title: 'Reflected ceiling plan L12 to L14'
+    title: 'Reflected ceiling plan L7 to L9'
     discipline: 'architecture'
     revision: 'D'
     status: 'published'
@@ -21,7 +21,7 @@ documents:
   - id: 'doc-arc-rcp-210-c'
     kind: 'drawing'
     number: 'ARC-RCP-210'
-    title: 'Reflected ceiling plan L12 to L14'
+    title: 'Reflected ceiling plan L7 to L9'
     discipline: 'architecture'
     revision: 'C'
     status: 'archived'
@@ -58,16 +58,16 @@ documents:
   - id: 'doc-mep-hvac-220'
     kind: 'drawing'
     number: 'MEP-HV-220'
-    title: 'HVAC ceiling void coordination, L12'
+    title: 'HVAC ceiling void coordination, L7'
     discipline: 'mep'
     revision: 'A'
     status: 'shared'
-    owner_company: 'dom-palmcool-mep'
+    owner_company: 'mep-palmcool'
     issued_day: -14
   - id: 'doc-elv-cctv-301'
     kind: 'drawing'
     number: 'ELV-CC-301'
-    title: 'CCTV layout, L12 to L14 (shop drawing)'
+    title: 'CCTV layout, L7 to L9 (shop drawing)'
     discipline: 'elv'
     revision: 'B'
     status: 'shared'
@@ -148,9 +148,9 @@ submittals:
     title: 'Fire-rated cable trays'
     status: 'submitted'
     review_code: null
-    contractor_company: 'gc-ironbark'
-    subcontractor_company: 'dom-palmcool-mep'
-    reviewer_company: 'lead-alder-finch'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-amberfield-boards'
+    reviewer_company: 'mepc-cobalt-grove'
     submitted_day: -1
     required_on_site_day: 35
     revision: 0
@@ -159,7 +159,7 @@ submittals:
   - id: 'sub-003'
     number: 'SUB-FC-SD-009'
     kind: 'shop_drawing'
-    title: 'Ceiling grid layout, L15 to L18'
+    title: 'Ceiling grid layout, L5 and L6'
     status: 'contractor_check'
     review_code: null
     contractor_company: 'gc-ironbark'
@@ -193,8 +193,8 @@ submittals:
     title: 'Chilled water pipe insulation'
     status: 'in_review'
     review_code: null
-    contractor_company: 'gc-ironbark'
-    subcontractor_company: 'dom-palmcool-mep'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-quillon-hvac'
     reviewer_company: 'sup-keystone'
     submitted_day: -8
     required_on_site_day: 30
@@ -221,7 +221,7 @@ submittals:
     title: 'CCTV cameras and network video recorder'
     status: 'review_b'
     review_code: 'B'
-    contractor_company: 'gc-ironbark'
+    contractor_company: 'mep-palmcool'
     subcontractor_company: 'nsc-sentinel-vision'
     reviewer_company: 'lead-alder-finch'
     submitted_day: -13
@@ -232,7 +232,7 @@ submittals:
         text: 'Confirm camera mounting height against ceiling level on ARC-RCP-210 revision D'
         status: 'open'
       - id: 'sca-702'
-        text: 'Provide ceiling void clearance and power supply details for the L12 to L14 corridors'
+        text: 'Provide ceiling void clearance and power supply details for the L7 to L9 corridors'
         status: 'open'
     resubmission_blocked: true
   - id: 'sub-008'
@@ -314,7 +314,7 @@ submittals:
 rfis:
   - id: 'rfi-001'
     number: 'RFI-FC-031'
-    subject: 'Ceiling height conflict with HVAC duct, corridor L12'
+    subject: 'Ceiling height conflict with HVAC duct, corridor L7'
     status: 'open'
     raised_by: 'u-karim'
     addressed_company: 'lead-alder-finch'
