@@ -1,0 +1,12 @@
+{
+  "id": "WE-13",
+  "title": "Forecast from available history: 52.00 points left at 16.0 points per week is 23 days",
+  "source": "docs/design/live-progress-report.md §3.7 WE-13",
+  "kind": "forecast",
+  "dataDate": "2026-03-20",
+  "currentBp": 4800,
+  "earlierBp": 0,
+  "weeksBetween": 3,
+  "expectedDays": 23,
+  "expectedForecastDate": "2026-04-12"
+}

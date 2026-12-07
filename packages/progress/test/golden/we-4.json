@@ -1,0 +1,17 @@
+{
+  "id": "WE-4",
+  "title": "Half-up at the reporting precision: 1,234.5 bp reports as 1,235 bp",
+  "source": "docs/design/live-progress-report.md §2.7 WE-4",
+  "kind": "leaf",
+  "cases": [
+    {
+      "input": {
+        "method": "units_complete",
+        "quantityMilli": 2469000,
+        "totalQuantityMilli": 20000000
+      },
+      "expectedPpm": 123450,
+      "expectedReportedBp": 1235
+    }
+  ]
+}

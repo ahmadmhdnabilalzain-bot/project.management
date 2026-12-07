@@ -1,0 +1,15 @@
+{
+  "id": "WE-11",
+  "title": "Lag and float: 150,000 ppm behind over 20 working days is 3.0 working days",
+  "source": "docs/design/live-progress-report.md §4.1 WE-11",
+  "kind": "lag",
+  "workingDays": 20,
+  "plannedPpm": 600000,
+  "actualPpm": 450000,
+  "expectedLagMilli": 3000,
+  "float": [
+    { "totalFloatDays": 2, "expectedConsumed": true },
+    { "totalFloatDays": 5, "expectedConsumed": false },
+    { "totalFloatDays": null, "expectedConsumed": null }
+  ]
+}

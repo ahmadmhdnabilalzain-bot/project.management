@@ -1,0 +1,23 @@
+{
+  "id": "WE-1",
+  "title": "AC-11 with weights in bp: 60% at 50% and 40% at 25% gives 40.00%",
+  "source": "docs/design/live-progress-report.md §2.7 WE-1",
+  "kind": "rollup",
+  "nodes": [
+    { "id": "P", "parentId": null, "code": "P", "sortOrder": 0 },
+    { "id": "A", "parentId": "P", "code": "A", "sortOrder": 1 },
+    { "id": "B", "parentId": "P", "code": "B", "sortOrder": 2 }
+  ],
+  "weightsBp": { "A": 6000, "B": 4000 },
+  "leaves": {
+    "A": { "input": { "method": "manual_percent", "manualBp": 5000 } },
+    "B": { "input": { "method": "manual_percent", "manualBp": 2500 } }
+  },
+  "expected": {
+    "nano": { "A": "600000000", "B": "400000000" },
+    "leafPpm": { "A": 500000, "B": 250000 },
+    "nodes": {
+      "P": { "num": "400000000000000", "wsub": "1000000000", "ppm": 400000, "reportedBp": 4000 }
+    }
+  }
+}

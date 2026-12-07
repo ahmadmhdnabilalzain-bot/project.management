@@ -1,0 +1,23 @@
+{
+  "id": "WE-6",
+  "title": "Quantity rounding: 1 of 3, 2 of 3 and 3 of 3",
+  "source": "docs/design/live-progress-report.md §2.7 WE-6",
+  "kind": "leaf",
+  "cases": [
+    {
+      "input": { "method": "quantity_measured", "quantityMilli": 1000, "totalQuantityMilli": 3000 },
+      "expectedPpm": 333333,
+      "expectedReportedBp": 3333
+    },
+    {
+      "input": { "method": "quantity_measured", "quantityMilli": 2000, "totalQuantityMilli": 3000 },
+      "expectedPpm": 666667,
+      "expectedReportedBp": 6667
+    },
+    {
+      "input": { "method": "quantity_measured", "quantityMilli": 3000, "totalQuantityMilli": 3000 },
+      "expectedPpm": 1000000,
+      "expectedReportedBp": 10000
+    }
+  ]
+}

@@ -147,7 +147,7 @@ Properties the implementation must prove with property tests:
 | Reported percentage | `roundHalfUpDiv(ppm, 100)` bp, shown with two decimals (R-13). |
 | Variance in points | `reported_bp(actual) − reported_bp(planned)` in bp, shown as points with two decimals. Computed from the **rounded** reported values so the numbers on a page add up. |
 | Ratios (adherence) | `roundHalfUpDiv(actual_ppm × 10000, planned_ppm)` bp. Absent when planned is 0. |
-| Dates and days | Dates are Asia/Dubai calendar dates. Forecast days use `roundHalfUpDiv` on the integer milli-day value and display whole days. |
+| Dates and days | Dates are Asia/Dubai calendar dates. Forecast days are rounded once with `roundHalfUpDiv`, from the exact fraction `remaining × 7 × weeks / gained`, and displayed as whole days. Rounding a milli-day value first and then the days would double round (22.49 days would become 23). |
 
 ### 2.7 Worked examples (these become tests)
 
@@ -169,11 +169,11 @@ All figures are exact. `WE-n` ids are the test names' prefixes.
 - `num(B) = 116,713,240,000,000`, `wsub(B) = 400,000,000`, so B = 291,783 ppm = **29.18%** (2,918 bp; 291,783 / 100 = 2,917.83).
 - `num(P) = 455,713,240,000,000`, `wsub(P) = 10^9`, so P = 455,713 ppm = **45.57%** (4,557 bp).
 
-**WE-3: claimed against certified on the same tree.** The consultant adjusts A1 to 600,000 ppm (claimed 750,000, comment required), accepts A2 (500,000) and A3 (200,000), and has not yet verified B1 or B2 (0). `num = 300M × 600,000 + 180M × 500,000 + 120M × 200,000 = 3.14 × 10^14`. Certified overall `= 314,000 ppm = 31.40%` while claimed overall is 45.57%. The certified column never shows 45.57%.
+**WE-3: claimed against certified on the same tree.** The consultant adjusts A1 to 600,000 ppm (claimed 750,000, comment required), accepts A2 (500,000) and A3 (200,000), and has not yet verified B1 or B2 (0). `300M × 600,000 = 1.8 × 10^14`, `180M × 500,000 = 9.0 × 10^13` and `120M × 200,000 = 2.4 × 10^13` sum to `2.94 × 10^14`, which is 294,000 ppm. Certified overall `= 294,000 ppm = 29.40%` while claimed overall is 45.57%. The certified column never shows 45.57%.
 
 **WE-4: half-up at the reporting precision.** A `units_complete` leaf at 2,469 of 20,000 units is 123,450 ppm exactly, which is 1,234.5 bp. It is reported as **1,235 bp (12.35%)**, not 12.34%.
 
-**WE-5: remainder distribution.** `equal` weights for 3 siblings: `[3334, 3333, 3333]`. For 7 siblings: `[1429, 1429, 1429, 1429, 1428, 1428, 1428]` (sum 10,000). Three equal leaves directly under the root have exact weight 1/3, so `floor(333,333,333.33)` leaves a remainder of 1 nano, and the first leaf by `(sort_order, code)` gets it: `[333,333,334, 333,333,333, 333,333,333]`.
+**WE-5: remainder distribution.** `equal` weights for 3 siblings: `[3334, 3333, 3333]`. For 7 siblings: `[1429, 1429, 1429, 1429, 1428, 1428, 1428]` (sum 10,000). Three equal leaves directly under the root carry `[3334, 3333, 3333]` bp, so their effective weights are `[333,400,000, 333,300,000, 333,300,000]` nano. That already sums to 10^9, so no remainder is handed out. A weight of exactly 1/3 cannot be written in integer bp. The remainder rule matters from the third level down, where a path product is no longer a whole number of nano. Example: weights `[3334, 3333, 3333]` at levels 1 and 2 and four siblings of 2,500 bp at level 3 give 36 leaves. Sixteen of them have the exact weight 27,772,222.5 nano and the floors leave 8 nano short. The first eight of those in `(sort_order, code)` order get 27,772,223 and the rest 27,772,222 (test "gives the extra nano to the earlier leaf when the cut falls inside equal fractions" in `packages/progress/src/effective-weights.test.ts`).
 
 **WE-6: quantity rounding.** 1 of 3 units is 333,333 ppm. 2 of 3 is 666,667 ppm. 3 of 3 is exactly 1,000,000.
 
@@ -191,7 +191,7 @@ Codes are added to the single error catalogue (standards §5). They are returned
 | --- | --- | --- |
 | `PROGRESS_WEIGHT_INCOMPLETE` | 422 | A parent lacks weights for some children. |
 | `PROGRESS_WEIGHT_NOT_POSITIVE` | 422 | A weight is outside 1 to 10,000. |
-| `PROGRESS_WEIGHT_SUM_INVALID` | 422 | A sibling group does not sum to 10,000. |
+| `PROGRESS_WEIGHT_SUM_INVALID` | 422 | A sibling group, or the step weights of a `milestone_steps` leaf (context `kind: steps`), does not sum to 10,000. |
 | `PROGRESS_WEIGHT_SET_NOT_DRAFT` | 422 | An edit targets an active or superseded set. |
 | `PROGRESS_NODE_NOT_LEAF` | 422 | An entry targets a node with children. |
 | `PROGRESS_NODE_HAS_ENTRIES` | 422 | A child is added under a node that has entries. |
@@ -200,6 +200,8 @@ Codes are added to the single error catalogue (standards §5). They are returned
 | `PROGRESS_VERIFICATION_COMMENT_REQUIRED` | 422 | An adjustment or rejection has no comment. |
 | `PROGRESS_HOLD_POINT_BLOCKED` | 422 | `ProgressGate` refused. Names the hold point and the releasing party. |
 | `PROGRESS_PERIOD_CLOSED` | 422 | An entry is dated on or before the last certified data date and carries no correction reason. |
+| `PROGRESS_INPUT_INVALID` | 500 | A pure domain function received a malformed value (a float, a negative quantity, a bad date). A caller bug, never a user error: the API validates at the boundary first. Context carries the `field`. |
+| `PROGRESS_TREE_INVALID` | 500 | The WBS node list given to the domain package has no root, two roots, a duplicate id, a missing parent, duplicate sibling codes or a cycle. A caller bug. |
 | `STALE_VERSION` (platform code) | 409 | The caller's `If-Match` row version is old. 409 is reserved for the concurrent-change family (`STALE_VERSION`, `STEP_NOT_OPEN`, `IDEMPOTENCY_IN_PROGRESS`). Every other rule here is 422 with its own code (leader ruling R3). |
 
 ## 3. Baseline programme and S-curves
@@ -286,7 +288,7 @@ At week 4 the adherence ratio is `7000 × 10000 / 10000 = 7,000` bp (70.00%). At
 
 ### 3.6 Cut-off rules
 
-All dates are Asia/Dubai calendar dates (R-32). The zone has had no daylight saving time, and the implementation still uses the time-zone database, not a fixed offset.
+All dates are Asia/Dubai calendar dates (R-32). The zone has had no daylight saving time, and the implementation still uses the time-zone database, not a fixed offset. `@pm/progress` takes calendar dates only and never sees an instant. **The conversion from an instant (`recorded_at`, the cut-off instant) to an Asia/Dubai calendar date is owned by slice S2 for stored values and by slice S3 for the cut-off and data-date checks**, which use the time-zone database through the shared date helper.
 
 1. A **data date** `d` is the last day the report covers. It cannot be later than today.
 2. The **cut-off instant** is when the contractor freezes. A snapshot includes only records with `as_of_date ≤ d` **and** `recorded_at ≤ cut-off instant`.
