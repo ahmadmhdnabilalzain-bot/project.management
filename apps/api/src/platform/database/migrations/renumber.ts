@@ -89,7 +89,9 @@ export async function renumberDraft(
 
   const draftPath = join(deps.drizzleDir, 'drafts', `${sliceId}.sql`);
   const journal = readJournal(deps.drizzleDir);
-  const existing = journal.entries.find((entry) => new RegExp(`^\\d{4}_${name}$`).test(entry.tag));
+  const existing = journal.entries.find(
+    (entry) => /^\d{4}_/.test(entry.tag) && entry.tag.slice('0000_'.length) === name,
+  );
 
   if (!existsSync(draftPath)) {
     if (existing !== undefined && existsSync(join(deps.drizzleDir, `${existing.tag}.sql`))) {
