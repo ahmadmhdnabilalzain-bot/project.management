@@ -51,14 +51,6 @@ export const goldenVector = z.discriminatedUnion('kind', [
       leafPpm: z.record(z.string(), z.number().int()),
       nodes: z.record(z.string(), nodeExpectation),
     }),
-    designInconsistency: z
-      .strictObject({
-        statedOverallPpm: z.number().int(),
-        statedNum: z.string(),
-        computedNum: z.string(),
-        note: z.string(),
-      })
-      .optional(),
   }),
   z.strictObject({
     ...base,
@@ -80,10 +72,6 @@ export const goldenVector = z.discriminatedUnion('kind', [
     threeLeavesUnderRoot: z.strictObject({
       nodes: z.array(node),
       expectedNano: z.record(z.string(), z.string()),
-      designInconsistency: z.strictObject({
-        statedNano: z.record(z.string(), z.string()),
-        note: z.string(),
-      }),
     }),
   }),
   z.strictObject({

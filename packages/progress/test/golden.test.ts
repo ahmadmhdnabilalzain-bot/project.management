@@ -243,27 +243,4 @@ describe('golden vectors (live-progress-report.md §2.7)', () => {
       run(vector);
     });
   }
-
-  it('WE-5: the design states a nano split that the equal basis cannot produce', () => {
-    // Open question for the design owner. Pinned so that fixing the design prompts an update here.
-    const vector = load('5') as GoldenOf<'distribution'>;
-    const { expectedNano, designInconsistency } = vector.threeLeavesUnderRoot;
-    expect(expectedNano).not.toEqual(designInconsistency.statedNano);
-    const sum = (record: Record<string, string>): bigint =>
-      Object.values(record).reduce((acc, value) => acc + BigInt(value), 0n);
-    expect(sum(expectedNano)).toBe(1_000_000_000n);
-    expect(sum(designInconsistency.statedNano)).toBe(1_000_000_000n);
-  });
-
-  it('WE-3: the design states 314,000 ppm, which its own inputs do not produce', () => {
-    // Open question for the design owner: the stated figure is arithmetically wrong. This test
-    // pins the discrepancy so that fixing the design makes it fail and prompts an update here.
-    const vector = load('3') as GoldenOf<'rollup'>;
-    const inconsistency = vector.designInconsistency;
-    expect(inconsistency).toBeDefined();
-    const computed = vector.expected.nodes['P']?.num;
-    expect(computed).toBe(inconsistency?.computedNum);
-    expect(computed).not.toBe(inconsistency?.statedNum);
-    expect(vector.expected.nodes['P']?.ppm).not.toBe(inconsistency?.statedOverallPpm);
-  });
 });

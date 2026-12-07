@@ -56,6 +56,79 @@ describe('computeEffectiveWeights', () => {
     expect(nanoByLeaf.get('L121')).toBe(37_048_148n);
   });
 
+  /**
+   * 36 leaves: level weights [3334, 3333, 3333], [3334, 3333, 3333], then four of 2,500. Sixteen
+   * leaves have the exact weight 27,772,222.5 nano (fraction .5) and the floors leave 8 nano
+   * short, so the cut falls inside that group of equal fractions.
+   */
+  function tiedFractionTree(sortOrderOf: (position: number) => number): WbsNodeInput[] {
+    const nodes: WbsNodeInput[] = [{ id: 'P', parentId: null, code: 'P', sortOrder: 0 }];
+    for (const a of [1, 2, 3]) {
+      nodes.push({ id: `L${a}`, parentId: 'P', code: `L${a}`, sortOrder: sortOrderOf(a) });
+      for (const b of [1, 2, 3]) {
+        nodes.push({ id: `L${a}${b}`, parentId: `L${a}`, code: `L${a}${b}`, sortOrder: b });
+        for (const c of [1, 2, 3, 4]) {
+          nodes.push({
+            id: `L${a}${b}${c}`,
+            parentId: `L${a}${b}`,
+            code: `L${a}${b}${c}`,
+            sortOrder: c,
+          });
+        }
+      }
+    }
+    return nodes;
+  }
+
+  const tiedWeights = (): Map<string, number> => {
+    const weights = new Map<string, number>();
+    for (const [a, bp] of [
+      [1, 3334],
+      [2, 3333],
+      [3, 3333],
+    ] as const) {
+      weights.set(`L${a}`, bp);
+      for (const [b, bpB] of [
+        [1, 3334],
+        [2, 3333],
+        [3, 3333],
+      ] as const) {
+        weights.set(`L${a}${b}`, bpB);
+        for (const c of [1, 2, 3, 4]) weights.set(`L${a}${b}${c}`, 2500);
+      }
+    }
+    return weights;
+  };
+
+  it('gives the extra nano to the earlier leaf when the cut falls inside equal fractions', () => {
+    const tree = buildTree(tiedFractionTree((a) => a));
+    const { nanoByLeaf } = computeEffectiveWeights(tree, tiedWeights());
+    expect(sum(nanoByLeaf.values())).toBe(NANO_TOTAL);
+    // Independent arithmetic: 3333 x 3333 x 2500 / 1000 = 27,772,222.5, so fraction .5 for all of
+    // these leaves. The first eight of them in tree order take the shortfall, and L321 (the ninth)
+    // does not. A comparator that put later leaves first would give the nano to L321 instead.
+    expect((3333n * 3333n * 2500n) % 1000n).toBe(500n);
+    for (const id of ['L221', 'L222', 'L223', 'L224', 'L231', 'L232', 'L233', 'L234']) {
+      expect(nanoByLeaf.get(id)).toBe(27_772_223n);
+    }
+    for (const id of ['L321', 'L322', 'L323', 'L324', 'L331', 'L332', 'L333', 'L334']) {
+      expect(nanoByLeaf.get(id)).toBe(27_772_222n);
+    }
+  });
+
+  it('follows sortOrder, not input order, when it breaks a tie', () => {
+    // Same weights, but the sort order puts L3 first and L1 last. The tied leaves under L3 and
+    // L2 now come before the ones under L1, and the first eight in that order win.
+    const tree = buildTree(tiedFractionTree((a) => 4 - a));
+    const { nanoByLeaf } = computeEffectiveWeights(tree, tiedWeights());
+    expect(sum(nanoByLeaf.values())).toBe(NANO_TOTAL);
+    const tied = [...nanoByLeaf].filter(([, nano]) => nano === 27_772_222n || nano === 27_772_223n);
+    const winners = tied.filter(([, nano]) => nano === 27_772_223n).map(([id]) => id);
+    expect(winners).toEqual(tied.slice(0, 8).map(([id]) => id));
+    expect(winners).toHaveLength(8);
+    expect(winners.every((id) => id.startsWith('L3'))).toBe(true);
+  });
+
   it('flags a leaf whose weight rounds to zero nano and counts it for nothing', () => {
     // u is 1 bp of 1 bp of 1 bp of the project: 0.001 nano. v is 9.999 nano and takes the
     // single nano the floors leave over, because its fraction (.999) is the largest.

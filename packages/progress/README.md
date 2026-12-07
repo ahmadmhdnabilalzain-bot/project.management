@@ -83,9 +83,8 @@ pnpm --filter @pm/progress build
 ```
 
 - `test/golden/we-*.json` hold the worked examples WE-1 to WE-11 and WE-13 with their expected
-  outputs. `test/golden.test.ts` runs each one as one test. WE-3 and the WE-5 effective-weight split
-  disagree with their own inputs in the design. The fixtures record the design's figure next to the
-  computed one, and a test pins the difference. See the PR description.
+  outputs. `test/golden.test.ts` runs each one as one test.
+  The design's WE-3 and WE-5 figures were corrected in this package's PR to match their inputs.
 - `test/demo-story.test.ts` reads `docs/design/demo-seed/01-project.yaml` and checks the demo story
   (9 packages, 54.5% actual against 60.9% planned).
 - `test/properties.test.ts` holds the property tests for the five roll-up properties of design §2.5

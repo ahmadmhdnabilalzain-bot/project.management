@@ -1,25 +1,83 @@
 {
   "id": "WE-3",
   "title": "Certified roll-up never mixes in claimed values",
-  "source": "docs/design/live-progress-report.md §2.7 WE-3",
+  "source": "docs/design/live-progress-report.md \u00a72.7 WE-3",
   "kind": "rollup",
   "nodes": [
-    { "id": "P", "parentId": null, "code": "P", "sortOrder": 0 },
-    { "id": "A", "parentId": "P", "code": "A", "sortOrder": 1 },
-    { "id": "B", "parentId": "P", "code": "B", "sortOrder": 2 },
-    { "id": "A1", "parentId": "A", "code": "A1", "sortOrder": 1 },
-    { "id": "A2", "parentId": "A", "code": "A2", "sortOrder": 2 },
-    { "id": "A3", "parentId": "A", "code": "A3", "sortOrder": 3 },
-    { "id": "B1", "parentId": "B", "code": "B1", "sortOrder": 1 },
-    { "id": "B2", "parentId": "B", "code": "B2", "sortOrder": 2 }
+    {
+      "id": "P",
+      "parentId": null,
+      "code": "P",
+      "sortOrder": 0
+    },
+    {
+      "id": "A",
+      "parentId": "P",
+      "code": "A",
+      "sortOrder": 1
+    },
+    {
+      "id": "B",
+      "parentId": "P",
+      "code": "B",
+      "sortOrder": 2
+    },
+    {
+      "id": "A1",
+      "parentId": "A",
+      "code": "A1",
+      "sortOrder": 1
+    },
+    {
+      "id": "A2",
+      "parentId": "A",
+      "code": "A2",
+      "sortOrder": 2
+    },
+    {
+      "id": "A3",
+      "parentId": "A",
+      "code": "A3",
+      "sortOrder": 3
+    },
+    {
+      "id": "B1",
+      "parentId": "B",
+      "code": "B1",
+      "sortOrder": 1
+    },
+    {
+      "id": "B2",
+      "parentId": "B",
+      "code": "B2",
+      "sortOrder": 2
+    }
   ],
-  "weightsBp": { "A": 6000, "B": 4000, "A1": 5000, "A2": 3000, "A3": 2000, "B1": 7000, "B2": 3000 },
+  "weightsBp": {
+    "A": 6000,
+    "B": 4000,
+    "A1": 5000,
+    "A2": 3000,
+    "A3": 2000,
+    "B1": 7000,
+    "B2": 3000
+  },
   "leaves": {
-    "A1": { "ppm": 600000 },
-    "A2": { "ppm": 500000 },
-    "A3": { "ppm": 200000 },
-    "B1": { "ppm": 0 },
-    "B2": { "ppm": 0 }
+    "A1": {
+      "ppm": 600000
+    },
+    "A2": {
+      "ppm": 500000
+    },
+    "A3": {
+      "ppm": 200000
+    },
+    "B1": {
+      "ppm": 0
+    },
+    "B2": {
+      "ppm": 0
+    }
   },
   "expected": {
     "nano": {
@@ -29,15 +87,20 @@
       "B1": "280000000",
       "B2": "120000000"
     },
-    "leafPpm": { "A1": 600000, "A2": 500000, "A3": 200000, "B1": 0, "B2": 0 },
+    "leafPpm": {
+      "A1": 600000,
+      "A2": 500000,
+      "A3": 200000,
+      "B1": 0,
+      "B2": 0
+    },
     "nodes": {
-      "P": { "num": "294000000000000", "wsub": "1000000000", "ppm": 294000, "reportedBp": 2940 }
+      "P": {
+        "num": "294000000000000",
+        "wsub": "1000000000",
+        "ppm": 294000,
+        "reportedBp": 2940
+      }
     }
-  },
-  "designInconsistency": {
-    "statedOverallPpm": 314000,
-    "statedNum": "314000000000000",
-    "computedNum": "294000000000000",
-    "note": "The design writes num = 300M × 600,000 + 180M × 500,000 + 120M × 200,000 = 3.14 × 10^14. That sum is 1.8 × 10^14 + 9.0 × 10^13 + 2.4 × 10^13 = 2.94 × 10^14, so the certified overall is 294,000 ppm (29.40%), not 314,000 ppm (31.40%). The expected value above is the arithmetic of the design's own inputs and formula. The design figure is reported as an open question in the PR."
   }
 }
