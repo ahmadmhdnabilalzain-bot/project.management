@@ -55,11 +55,19 @@ describe('storage and attachment configuration', () => {
     },
   );
 
-  it('refuses NODE_ENV=production without storage, and defaults that profile to production', () => {
-    expect(() => loadConfig({ ...base, NODE_ENV: 'production' })).toThrow(/S3_BUCKET/);
-    expect(loadConfig({ ...base, ...storage, NODE_ENV: 'production' }).deploymentProfile).toBe(
-      'production',
+  it('refuses NODE_ENV=production without storage, and without an explicit profile', () => {
+    const production = { ...base, NODE_ENV: 'production' } as const;
+
+    expect(() => loadConfig({ ...production, DEPLOYMENT_PROFILE: 'production' })).toThrow(
+      /S3_BUCKET/,
     );
+    // There is no default profile in production: an unset one stops startup (it never picks one).
+    expect(() => loadConfig({ ...production, ...storage })).toThrow(
+      /DEPLOYMENT_PROFILE: must be set explicitly/,
+    );
+    expect(
+      loadConfig({ ...production, ...storage, DEPLOYMENT_PROFILE: 'production' }).deploymentProfile,
+    ).toBe('production');
   });
 
   it('fails closed: with no NODE_ENV and no profile it behaves as production', () => {
