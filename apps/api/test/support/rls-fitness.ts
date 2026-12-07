@@ -11,7 +11,8 @@ export type RlsAllowlist = Readonly<Record<string, string>>;
 
 export interface RlsViolation {
   readonly table: string;
-  readonly rule: 'rls-not-enabled' | 'rls-not-forced' | 'policy-not-tenant-scoped';
+  readonly rule:
+    'rls-not-enabled' | 'rls-not-forced' | 'rls-no-policy' | 'policy-not-tenant-scoped';
   readonly detail: string;
 }
 
@@ -50,6 +51,9 @@ function isCanonicalTenantPredicate(expression: string, column: string): boolean
  *
  * - every application table has row-level security enabled AND forced, whether or
  *   not it has a `tenant_id` column, unless it is on the reviewed allowlist;
+ * - every table with forced RLS has at least one policy: with none it is deny-all, which is
+ *   safe but almost always a mistake that surfaces later as a storm of 404s (a table that really
+ *   is deny-all needs an allowlist entry with a reason);
  * - every policy's USING and WITH CHECK expression is exactly the canonical tenant
  *   predicate on the table's tenant column (`tenant_id`, or the column named in `tenantColumns`).
  *
@@ -103,6 +107,7 @@ export async function findRlsViolations(
     );
   }
 
+  const tablesWithPolicy = new Set(policies.rows.map((policy) => policy.qualified_name));
   const tenantColumns = options.tenantColumns ?? {};
   const violations: RlsViolation[] = [];
   for (const table of tables.rows) {
@@ -120,6 +125,12 @@ export async function findRlsViolations(
         table: table.qualified_name,
         rule: 'rls-not-forced',
         detail: 'FORCE ROW LEVEL SECURITY is missing',
+      });
+    } else if (!tablesWithPolicy.has(table.qualified_name)) {
+      violations.push({
+        table: table.qualified_name,
+        rule: 'rls-no-policy',
+        detail: 'RLS is forced but the table has no policy, so it denies every row',
       });
     }
   }
