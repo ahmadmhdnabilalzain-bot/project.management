@@ -263,3 +263,90 @@ For the leader's reconciliation pass. Nothing in the specs was edited by this AD
 | 06 | §7.1 | Add a row for kiosk display minimisation (D3) and cache contents on devices (D4), and for IP in access logs. Mark UNVERIFIED pending Q-L7 |
 | 06 | §12 | Add acceptance criteria: two-person activation, revoked-device late event quarantined, buffer-full refusal, velocity flag |
 | 06 | §2 (BP-8.2.1), §4.1 release, Q-T1, §13.2 | Apply D6: the device registry, enrolment and kiosk or QR attendance ship in R2 with the worker slice (Q-T1). Biometric, face and turnstile adapters stay R3. Close Q-T1 accordingly |
+
+## Amendment 1 (2026-12-07, L-053): device attendance moves to R1
+
+- **Status:** Accepted by the leader on 2026-12-07 (`docs/design/RULINGS.md` §6, "Device attendance"). This amendment is appended. D1 to D5 and the threat table stand as written, and nothing above this heading was edited.
+- **Trigger:** the owner's message (L-053): "one more thing we need to add is attendance that is linked into devices they have on site. make sure its also built". Site attendance from the devices a site already runs is an R1 item with working code and a demo story. It is item 36 of the R1 sign-off list.
+- **Design:** `docs/design/06-site-attendance.md` holds the tables, policies, API, slices and tests. This amendment holds the decisions that design relies on.
+
+### A1. D6 is superseded: the release split
+
+D6 is replaced by this table. The "R1" row of D6 (presenter-recorded attendance only) stays true as a fallback path and is not removed.
+
+| Capability | D6 said | Now |
+| --- | --- | --- |
+| Device registry, enrolment with two-person activation (D1), credential rotation and revocation | R2 | **R1** |
+| Signed ingest API, offline buffer and replay (D1, D4), the review queue (D4) | R2 | **R1** |
+| Kiosk attendance and kiosk toolbox-talk or induction sign-on (D3), as an installable web route in kiosk mode | R2 | **R1** |
+| Vendor terminals: biometric, face, card and turnstile readers, through the adapter port of A2 | R3 | **R1** (generic push protocol, CSV import and the demo simulator ship. A brand-specific adapter is added per client behind the same port) |
+| The minimal worker deployment record that kiosk sign-on and the authorisation list need | R2 | **R1**. It is the `project_person` roster of the staff-documents design, which spec 06's `deployment` extends (design 06 section 2.7) |
+| Attendance days, timesheets, time allocation, payroll and WPS | R3 | R3, unchanged. R1 shows presence, muster, late and absent views and manpower, computed from events on read |
+| Weighbridge, GPS and the other non-attendance hardware | R3 | R3 and later, unchanged |
+
+Native device clients (Android or iOS kiosk apps with hardware key attestation) are not an R1 deliverable. The R1 kiosk is a web route (design 06 section 6), and its device key is a non-extractable WebCrypto key. Section A6 records what that weakens.
+
+### A2. The `AttendanceDeviceAdapter` port
+
+Every terminal reaches the platform through one port, `AttendanceDeviceAdapter`, and one application service behind it, `AttendanceIngest` (the name spec 06 §10 already uses). An adapter turns a vendor's records into the normalised event of A4. It never writes a table, never holds a template and never decides what counts as attendance.
+
+- **Push mode.** The terminal, or an edge gateway beside it, sends a signed webhook: `POST /v1/projects/{projectId}/attendance/ingest`. The credential is the HMAC tier of D1 (envelope-encrypted per-device secret). **The signing string is the prefix `pm-attendance-ingest-v1`, the key id, the timestamp (the `created` value), the nonce, and the SHA-256 of the RFC 8785 canonical JSON of the body**, compared in constant time. The key id contains the device id, and the body holds the batch id and every event, so the body is covered. This supersedes the MAC input of D1's HMAC tier, which did not cover the body, so a gateway could alter events.
+- **Canonical body.** The server parses the raw body **once**. If the parse fails, or the body is not valid UTF-8, it returns the generic 401. It canonicalises that parsed object per RFC 8785, hashes the result, verifies the MAC, and then applies **only that same parsed object**. It never parses the raw bytes a second time, so what was signed is what is applied. The body must be I-JSON (RFC 7493): a duplicate member name is rejected (the parser must detect duplicate keys, or a pre-scan must), a lone surrogate is rejected, a number must be an integer within ±(2^53−1) as the schema enforces (any other number is `VALIDATION_FAILED`), and an unknown property is rejected by the strict schema. Because of the number range, `deviceSeq` is limited to 2^53−1 by the wire format, although the column is `bigint`.
+- **Key id and lookup.** A device key id is `pmd1.<tenantId>.<deviceId>`. The tenant in it only chooses the scope of the read, because every table is under forced row-level security. It is a claim, not proof: trust comes from the signature, and the server uses the tenant and project of the device record it finds. The verifier sets the tenant through the core request context and reads the device under RLS. An unknown tenant, an unknown device and a bad signature return the same generic 401 with the same timing. There is no definer function for this step. A managed device (the R1 kiosk) uses the signature tier of D1 on the same route. The route is the same for both, and the credential class on the registry row decides which proof is checked. A terminal that cannot call a webhook uses pull mode.
+- **Pull mode.** An edge gateway or a vendor cloud API is read by a **registered job role** (`pm_attendance_pull`) on a schedule, with a per-device cursor. The vendor connection secret is envelope-encrypted like the HMAC secret and is held only by the job role. Pulled records go through the same `AttendanceIngest` service. Their credential class is `vendor_pull`, and their assurance is `vendor_asserted`, because the platform trusts its own pull and the vendor's data, not a device signature. The job role is listed in the fitness registry with mutation tests, as ADR-0005 Amendment 2 requires for every registered job role.
+- **CSV import.** A terminal that can only export a file is served by an upload to `POST /v1/projects/{projectId}/attendance/imports`, by a signed-in user with `attendance_event:create`. A per-device column mapping (saved once, with a sample) turns rows into events. Imported events carry `source = csv_import` and `assurance = vendor_asserted`. They count only after a **batch co-sign** by a different user holding `attendance_event:approve` (the rule for `source = manual` in D3, applied to a whole batch). A file whose hash was already imported is refused.
+- **What an adapter may not do.** It may not skip signature or credential checks, set `verification`, lower a skew flag, or add a field that is not in A4. The ingest schema is strict: an unknown key is a 400.
+
+### A3. No biometric data reaches the platform
+
+- The device matches locally. The platform stores the device id, the device sequence, the worker reference, the device time, the server receive time, the direction and the verification method. It stores no template, no image and no raw sample, and it offers no setting to switch that on. This replaces the tenant opt-in sentence in D3 and in spec 06 §7.1 for R1. It does not remove the sentence: a later ADR can reopen it after the PDPL review.
+- The ingest schema has no field that could carry one. A fitness test fails the build if a field named like a template, image, embedding, fingerprint, face or iris appears in an ingest schema, in an adapter's normalised event or in an events table. A request body above 16 KB per event, or an attachment on an attendance route, is refused.
+- A match **confidence** from the vendor is a number, not biometric data, and is kept if the vendor sends it (D3). It is never used as an identity proof by the platform.
+- Biometric lawful basis stays UNVERIFIED (spec 06 Q-L7). This design keeps the platform outside biometric processing, so the question still concerns the client's own device and its vendor, not our storage.
+
+### A4. The event, idempotency and skew
+
+| Field | Meaning |
+| --- | --- |
+| `deviceId` | The registry id of the device (D1). Never supplied by the body for tenant or project resolution: the verified credential decides tenant, project and location |
+| `deviceSeq` | A per-device monotonic 64-bit integer. The pair (`deviceId`, `deviceSeq`) is the idempotency key. It replaces the key in spec 06 R-10 for ingest |
+| `workerRef` | The opaque worker handle of the authorisation list (D4), or the terminal's own person id, mapped to a worker at enrolment through a per-device mapping table. An unmapped id is stored `unverified` with reason `WORKER_UNMAPPED` |
+| `deviceTime` | The device clock at the moment of the scan, ISO 8601 UTC |
+| `serverReceivedAt` | Set by the server on arrival. Never supplied |
+| `direction` | `in` or `out` |
+| `verificationMethod` | `device_verified` (a match on the device), `card`, `qr`, or `manual` (an entry by an attended user, which needs the co-sign of D3) |
+| `confidence` | Optional, vendor-defined, 0 to 1 |
+| `listState` | Optional, managed devices only: `fresh` or `stale`. A `stale` list (D4) makes the server store the event `unverified` with reason `LIST_STALE` |
+
+- **Idempotency.** Ingest is idempotent on (`deviceId`, `deviceSeq`). A replay of the same event returns the stored result and writes nothing. The same pair with a different payload hash is rejected **per event** with the result reason `SEQUENCE_REUSED` and audited, because it means a tampered queue. The batch is not rolled back, and the response is 200 with one result per event. The apply step locks the device row (`SELECT ... FOR UPDATE`) before it reads the last sequence number. A gap in the sequence is stored and flagged `SEQ_GAP` (D1). The 60-second same-direction debounce of spec 06 R-10 stays a **separate rule**: it may mark the later event `debounced` at write time as a best-effort hint, and it deletes nothing, because events are append-only. The views compute their own debounce on read, and presence never depends on the marker.
+- **Assurance.** The `assurance` of D3 is derived, never supplied: `device_verified` method gives `device_verified`. `qr` at a kiosk in attended mode gives `attended_qr`, otherwise `unattended_qr`. `card` and everything from a vendor credential class give `vendor_asserted`. `manual` is a user action with its own co-sign. A card or a QR proves possession, so none of them is accepted for a muster (D3, spec 06 R-56). Only `device_verified` and `attended_qr` are.
+- **Skew.** There is **no time-based rejection**. A batch with a valid signature and any `created` value is accepted. Replay safety is the unique key (`deviceId`, `deviceSeq`) plus a stored hash of each event's payload. The nonce is an optional extra dedupe. `CLOCK_SKEW` is therefore no longer an authentication-failure reason of D5. Every upload batch carries `sentAtDeviceTime`. The server computes the batch skew as `sentAtDeviceTime - serverReceivedAt`, which is valid for an offline replay because it compares the device clock with the server at the moment of upload, not at the moment of the scan. If the absolute skew exceeds `attendance.max_skew_seconds` (product default 300, spec 01 OFF-9), every event of the batch is **kept and flagged** `CLOCK_SKEW`, is stored `unverified`, and goes to the review queue. The event's `deviceTime` is never rewritten, and the platform never "corrects" it. The skew in milliseconds is stored on the event. An event whose `deviceTime` is later than the batch's `sentAtDeviceTime` is flagged `TIME_AFTER_SEND` and stored `unverified`. For a managed device the verifier checks the signature of each event and the event keeps a SHA-256 of that signature and the key id, so an offline event stays provable.
+- **Quarantine** for revoked devices, `LIST_STALE`, `WORKER_NOT_DEPLOYED` and `VELOCITY_FLAG` is unchanged from D4 and spec 06 R-51 to R-56.
+
+### A5. The demo simulator
+
+A simulator posts signed events for the seeded devices so the demo shows a live muster list, late arrivals and manpower in the daily log. It exists only under `DEPLOYMENT_PROFILE=demo`: the server refuses to start it in any other profile. The demo seed creates its job role `pm_attendance_demo`, and the production configuration validator refuses to start when its flag is set, when that role exists, or when a device row is marked simulated (the rule of the demo persona entry, ADR-0012). It signs with synthetic demo device keys and posts through the real ingest route, so the demo exercises the same verifier as a client site. It writes only synthetic workers, and it adds a visible "simulated" marker to the device record, never to an event.
+
+### A6. Consequences of this amendment
+
+- **Positive:** the demo and the first pilot show real gate data. One port serves every terminal. A vendor change touches one adapter.
+- **Negative:**
+  - The R1 kiosk is a web route. Its key is a non-extractable WebCrypto key in IndexedDB, with no hardware attestation. That is weaker than the managed tier of D1, and the registry marks such a kiosk `credential_class = managed_web`. Hardware-attested native clients stay a later release (revisit trigger below).
+  - A site with a vendor terminal on the HMAC tier accepts the weaker credential class D1 already named.
+  - CSV import is the weakest path. It always needs a co-sign.
+  - Two grant rows per event cost storage. Design 06 section 11 sets a retention rule.
+- **Revisit when:** a client needs hardware-attested kiosks, a vendor offers mutual TLS, many `CLOCK_SKEW` or `VELOCITY_FLAG` reviews appear in pilot data, or the PDPL review sets rules for biometric handling.
+
+### A7. Required spec changes
+
+| Spec | Change |
+| --- | --- |
+| 06 | Move the registry, enrolment, ingest, kiosk, adapters and the minimal deployment record to R1 (§1, §2, §4.1, §6.5, §10, §12, Q-T1). Add `credential_class` values `vendor_pull` and `managed_web`, `owner_org_id` on the registry row, `source` values `terminal`, `adapter` and `csv_import`, and the idempotency key of A4 in R-10 |
+| 04 | R-32 and the TBT journey: kiosk and scanner attendance is R1, not R2 (§2.1, §10, §13.2 item 3) |
+| 01 | §10 hardware row: the ingest API, device credentials and kiosk mode ship in R1. Add the `vendor_pull` and `managed_web` credential classes to the credential record |
+| Design 03 | `dsr_manpower_lines.source = attendance_derived` is R1, not R3 (design 06 section 8.3) |
+
+### A8. Open questions
+
+- **Legal, UNVERIFIED:** biometric lawful basis and consent under the PDPL, and retention of attendance events. Neither is decided here (spec 06 Q-L7).
+- **For the leader:** the retention period of attendance events (design 06 section 11, question AQ-1), and whether a hardware-attested native kiosk client belongs in a later release.
