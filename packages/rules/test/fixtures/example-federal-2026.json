@@ -1,0 +1,44 @@
+{
+  "pack_id": "example-federal-golden",
+  "title": "Golden example pack (synthetic, not real law)",
+  "jurisdiction": {
+    "level": "federal"
+  },
+  "version": "1.0.0",
+  "effective_from": "2026-01-01",
+  "effective_to": "2027-01-01",
+  "sources": [
+    {
+      "id": "example-source",
+      "title": "Example Regulation (synthetic, not real law)",
+      "issuer": "Example Authority",
+      "url": "https://example.invalid/regulation",
+      "retrieved_on": "2026-01-01",
+      "verified": false
+    }
+  ],
+  "rules": [
+    {
+      "key": "example.overtime.multiplier",
+      "value": {
+        "type": "number",
+        "value": 1.25,
+        "unit": "x"
+      },
+      "kind": "statutory",
+      "source": "example-source"
+    },
+    {
+      "key": "example.fee.amount",
+      "value": {
+        "type": "money",
+        "amount_minor": 12345,
+        "currency": "AED"
+      },
+      "kind": "contractual_default",
+      "precedence": "most_specific_wins",
+      "source": "example-source"
+    }
+  ],
+  "content_hash": "sha256:f107c7ccfdd6b7cde66f5d390b1776fc6d7d37a6edd55121cf89bd31fde104f3"
+}
