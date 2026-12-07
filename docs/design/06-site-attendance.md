@@ -139,7 +139,7 @@ Unique `(tenant_id, project_id, serial_no)` where `serial_no` is not null. A dev
 | Column | Notes |
 | --- | --- |
 | `id`, `tenant_id`, `project_id`, `ref` | `ATT-<project>-<seq>` |
-| `device_id`, `device_seq bigint` **(Δ)** | Unique `(tenant_id, project_id, device_id, device_seq)`: the idempotency key (A4) |
+| `device_id`, `device_seq bigint` **(Δ)** | The wire format limits `device_seq` to 2^53−1 (section 4.1). Unique `(tenant_id, project_id, device_id, device_seq)`: the idempotency key (A4) |
 | `worker_id` | Composite foreign key to spec 06 `worker`. Null when the reference could not be resolved (reason `WORKER_UNMAPPED`) |
 | `employer_org_id`, `device_owner_org_id` **(Δ)** | Copied at write time from the worker's `project_person` row and from the device. They are the two grantees |
 | `direction` | `in` or `out` |
@@ -151,7 +151,7 @@ Unique `(tenant_id, project_id, serial_no)` where `serial_no` is not null. A dev
 | `verification_hint` | `would_pass` or `would_fail:<reason code>` (D4), set on sync |
 | `device_time`, `received_at`, `skew_ms`, `clock_skew` | `device_time` as sent. `received_at` by the server. `skew_ms` is the batch skew (A4) |
 | `debounced` | Advisory and best effort: set at write for the later of two same-direction events inside the debounce window. The views compute their own debounce on read, and presence never depends on this column |
-| `signature_sha256`, `key_id` | For a managed device's event: the SHA-256 of the event signature the verifier checked, and the key that signed it. Null for other credential classes |
+| `signature_sha256`, `key_id` | For a managed device's event: the SHA-256 of the event signature the verifier checked, and the key that signed it. Null for other credential classes. **On the HMAC tier there is no per-event signature, so it is null there**: the MAC covers the whole body only, and only RFC 9421 devices give provable offline events |
 | `confidence numeric(4,3) NULL` | Vendor match confidence, 0 to 1 |
 | `batch_id`, `import_id NULL` | Link to the upload batch and the CSV import |
 | `cosigned_by NULL` | Required for `source = manual` and for an event of an imported batch |
@@ -240,12 +240,13 @@ stateDiagram-v2
 ### 4.1 Verification order
 
 1. **Read the tenant from the key id.** A device presents a key id of the form `pmd1.<tenantId>.<deviceId>` (lower-case UUIDs) in the header `X-Device-Key-Id` (and as `keyid` in the RFC 9421 tier). The tenant in the key id is a **claim that only chooses the scope of the read**, never proof. Every table is under forced row-level security (R10 allows no tenantless lookup), so the verifier needs a tenant to read the device with. It asks the core request context to set `app.tenant_id`, which it never sets itself, and it looks up the device and its credential under RLS as any other read, continuing as `pm_ingest`. There is no definer function for this step and no new global table. Trust comes from the signature, which only the holder of the device secret can produce. The server then uses the tenant and project **of the device record it found**, never the request.
-2. **One answer for every failure.** An unknown tenant, an unknown device, a malformed key id and a bad signature all return the same generic `401` with the same body and the same timing: for an unknown tenant or device the verifier runs a signature comparison against a fixed dummy secret, so the work is the same. The reason (`DEVICE_UNKNOWN`, `SIGNATURE_INVALID`, `REPLAY_DETECTED`) goes to the audit log only. The `projectId` in the path must equal the device's project, otherwise `404 NOT_FOUND`. The body never names a tenant.
+2. **One answer for every failure.** An unknown tenant, an unknown device, a malformed key id and a bad signature all return the same generic `401` with the same body and the same timing: for an unknown tenant or device the verifier runs a signature comparison against a fixed dummy secret, so the signature comparison is the same. The timing of the whole request is bounded by a **per-key-id rate limit** and added jitter rather than made identical, because the database round trip differs (question AQ-10 records that a timing test is a later hardening step). The reason (`DEVICE_UNKNOWN`, `SIGNATURE_INVALID`, `REPLAY_DETECTED`) goes to the audit log only. The `projectId` in the path must equal the device's project, otherwise `404 NOT_FOUND`. The body never names a tenant.
 3. **Check the state.** `active`, or revoked or lost for the quarantine route only. A failure is a generic `401` with a request id. The reason (`DEVICE_REVOKED` for a revoked device on any other route) goes to `device.auth_failed` in the audit log (D5). `CLOCK_SKEW` is not an authentication failure.
 4. **Verify the signature.**
    - **Managed web, signature tier:** RFC 9421 over `@method`, `@target-uri` and `content-digest`, with `created`, `keyid`, `alg=ecdsa-p256-sha256` and a fixed `tag`. WebCrypto already returns the raw `r||s` form, so the DER conversion of D1 applies only to native clients. The verifier also checks the signature of **each event** with the device public key and stores `SHA-256(signature)` and the `key_id` on the event, so the claim that an offline event stays provable is backed by a record. A bad event signature rejects that event only (result `rejected`, reason `EVENT_SIGNATURE_INVALID`).
    - **HMAC tier, as slice 1 builds it (PR #132):** headers `X-Device-Key-Id`, `X-Device-Timestamp` (Unix seconds, the `created` value), `X-Device-Nonce` and `X-Device-Signature` (`base64url(HMAC-SHA256(secret, signingString))`). The signing string is five lines joined by a newline: the prefix `pm-attendance-ingest-v1`, the key id, the timestamp, the nonce, and the lower-case hex SHA-256 of the RFC 8785 canonical JSON of the body. The key id contains the device id, and the body (which holds the batch id and every event with its `deviceSeq`) is covered by the digest, so a gateway cannot alter an event without breaking the MAC. The MAC is compared in constant time. The secret is the 32-byte device secret, shown once and held sealed (`sealing_key_id`, bound to its row by additional authenticated data).
-5. **No time-based rejection.** A batch with a valid signature and any `created` value is accepted. Clock skew is never a reason to refuse an upload, because a kiosk that runs 12 minutes fast must still be able to upload (A4 of the amendment). Its events are flagged `CLOCK_SKEW` in the apply step instead. **Replay safety** is the unique inbox key (`device_id`, `device_seq`) together with a stored SHA-256 of each event's payload. A replay of an event with the same payload is a `duplicate`. The nonce is an optional extra dedupe, not a requirement.
+   - **Canonical body.** The server parses the raw body **once**. If the parse fails, or the body is not valid UTF-8, it returns the generic 401. It canonicalises that parsed object per RFC 8785, hashes the result, verifies the MAC, and then applies **only that same parsed object**. It never parses the raw bytes a second time, so what was signed is what is applied. The body must be I-JSON (RFC 7493): a duplicate member name is rejected (the parser must detect duplicate keys, or a pre-scan must), a lone surrogate is rejected, a number must be an integer within ±(2^53−1) as the schema enforces (any other number is `VALIDATION_FAILED`), and an unknown property is rejected by the strict schema. Because of the number range, `deviceSeq` is limited to 2^53−1 by the wire format, although the column is `bigint`.
+5. **No time-based rejection.** A batch with a valid signature and any `created` value is accepted. Clock skew is never a reason to refuse an upload, because a kiosk that runs 12 minutes fast must still be able to upload (A4 of the amendment). Its events are flagged `CLOCK_SKEW` in the apply step instead. **Replay safety** is the unique inbox key (`device_id`, `device_seq`) together with a stored SHA-256 of each event's payload. A replay of an event with the same payload is a `duplicate`. The nonce is an optional extra dedupe, not a requirement. Nobody can create a replayed batch with new sequence numbers without the device's key, because the sequence numbers are inside the signed body.
 6. **Scope.** A device credential can do only these things: ingest and quarantine-ingest, send a heartbeat, rotate its key, and read its authorisation list and the open toolbox-talk sessions of its own location.
 7. **Idempotency store.** The inbox key is the idempotency store, not the request `Idempotency-Key`. A device event batch has no `Idempotency-Key` header. This is a deviation from R6 for device routes (question AQ-4).
 8. **Write the inbox rows** (one per event, each with its payload hash), then call `attendance_apply_batch(batchId)`.
@@ -254,7 +255,7 @@ stateDiagram-v2
 
 `attendance_apply_batch` runs as `pm_attendance_def` in the same transaction and, for each inbox row in `device_seq` order:
 
-0. Takes `SELECT ... FOR UPDATE` on the device row, so two concurrent batches of one device apply in turn, and only then reads `last_seq`.
+0. Takes `SELECT ... FOR UPDATE` on the device row **once per batch, before the event loop and not per event**, so two concurrent batches of one device apply in turn, and only then reads `last_seq`.
 1. Computes the batch skew (`sentAtDeviceTime - received_at`) and sets `clock_skew` if it exceeds `max_skew_seconds`. An event whose `deviceTime` is later than the batch's `sentAtDeviceTime` is flagged `TIME_AFTER_SEND`.
 2. Detects a gap or reuse of `device_seq` against `last_seq`. A gap stores the event flagged `SEQ_GAP`. A reuse of a sequence number with a **different payload hash** is handled **per event** inside a savepoint: that event gets the result `rejected` with the reason `SEQUENCE_REUSED`, its inbox row is marked `rejected`, and `attendance.event_rejected` is written in the same transaction as that inbox row, outside the savepoint that undid the event insert. The batch is not rolled back, and the response is `200` with one result per event. `SEQUENCE_REUSED` is a per-event reason and not an HTTP error. A `422` is only for a failure of the whole body's schema.
 3. Resolves the worker from the handle or from `attendance_device_worker_map`, and the employer from the worker's active `project_person` row. An unresolved reference is unverified with `WORKER_UNMAPPED`. A resolved worker with no active deployment is unverified with `WORKER_NOT_DEPLOYED`.
@@ -577,10 +578,36 @@ The code worker for slice 1 reads ADR-0010 as it stands. These are the shapes th
 | 6 | A separate `quarantine-ingest` route for revoked devices | 3.3, 7.2 |
 | 7 | The enrolment code hash and expiry live on `device_credentials` | 3.1 |
 | 8 | The tenant is in the device key id, `pmd1.<tenantId>.<deviceId>`, and the verifier looks the device up under RLS after the request context sets the tenant. No definer and no new global table | 4.1 |
-| 9 | The HMAC signing string is the prefix, key id, timestamp, nonce and the SHA-256 of the RFC 8785 canonical body, so the body is covered. Headers are `X-Device-Key-Id`, `X-Device-Timestamp`, `X-Device-Nonce`, `X-Device-Signature` | 4.1 |
+| 9 | The HMAC signing string is the prefix, key id, timestamp, nonce and the SHA-256 of the RFC 8785 canonical body (parsed once, I-JSON, integers within ±(2^53−1)), so the body is covered. Headers are `X-Device-Key-Id`, `X-Device-Timestamp`, `X-Device-Nonce`, `X-Device-Signature` | 4.1 |
 | 10 | No time-based rejection: a signature-valid batch is accepted with any `created`, and replay safety is the inbox key plus a payload hash | 4.1 |
 | 11 | A reused sequence number is a per-event `rejected` result, not a batch error | 4.2 |
 | 12 | `signature_sha256` and `key_id` on the event, and the reasons `TIME_AFTER_SEND` and `EVENT_SIGNATURE_INVALID` | 2.5, 4.1 |
+
+### 12.2 Canonicalisation test vector
+
+The device SDK and the server both run this vector in CI. The raw body is parsed once and canonicalised per RFC 8785 (members sorted, no whitespace, `\u00e9` becomes the UTF-8 character `é`, the integer `9007199254740991` is kept).
+
+Raw body as sent:
+
+```json
+{ "sentAtDeviceTime": "2026-12-07T08:00:05Z", "events": [ { "workerRef": "w-\u00e9", "direction": "in", "deviceTime": "2026-12-07T08:00:00Z", "deviceSeq": 9007199254740991, "verificationMethod": "card" } ], "batchId": "b-0001" }
+```
+
+Canonical form (one line):
+
+```text
+{"batchId":"b-0001","events":[{"deviceSeq":9007199254740991,"deviceTime":"2026-12-07T08:00:00Z","direction":"in","verificationMethod":"card","workerRef":"w-é"}],"sentAtDeviceTime":"2026-12-07T08:00:05Z"}
+```
+
+| Step | Value |
+| --- | --- |
+| SHA-256 of the canonical UTF-8 bytes, lower-case hex | `6837e5ce9fea4ca82769a58e9d99fd45c1ad8683a4c77a97ccaf2b07efbf7608` |
+| Key id | `pmd1.11111111-1111-4111-8111-111111111111.22222222-2222-4222-8222-222222222222` |
+| Timestamp, nonce | `1796630400`, `AAAAAAAAAAAAAAAAAAAAAA` |
+| Secret (32 bytes) | `00 01 02 ... 1f` (the bytes 0 to 31) |
+| `X-Device-Signature` | `X80xKpcNYP8iq2ctpuQIttqSA-k30HybtimpLFX0akc` |
+
+Negative vectors, each a generic 401 or a `VALIDATION_FAILED` as stated: a body with a duplicate member name (401), a lone surrogate (401), invalid UTF-8 (401), `"deviceSeq": 9007199254740993` or `1.5` (`VALIDATION_FAILED`), and an unknown property (`VALIDATION_FAILED`).
 
 ## 13. The demo story
 
@@ -637,4 +664,5 @@ UNVERIFIED legal items stay as they are.
 | AQ-6 | `card` mapped to `vendor_asserted`, and `qr` at an attended kiosk mapped to `attended_qr` (A4). No `unattended_card` value exists | Keep the five values of D3 and accept that a card is possession only |
 | AQ-7 | Biometric lawful basis, consent, retention and IP in logs under the PDPL | UNVERIFIED (Q-L7). This design stores no biometric data. It cannot settle the client's own device processing |
 | AQ-8 | Hours on site (first in, last out) | R3 with the attendance day. R1 shows headcount |
+| AQ-10 | Timing of the 401 for an unknown tenant or device versus a bad signature | The signature comparison is the same. The database round trip is not. Bound it with a per-key-id rate limit and jitter. A statistical timing test is a later hardening step |
 | AQ-9 | The late and absent thresholds (`shift_start_local`, grace, cutoff) | Product defaults per project. No legal value is invented |
