@@ -149,7 +149,30 @@ Legend: **C** create, **V** view, **E** edit, **S** submit, **R** review or insp
 
 - **Project-scoped:** every record in this module belongs to one project.
 - **Organisation-scoped:** ITP templates, TBT and induction content libraries, competency matrices (spec 06), credit catalogues and checklist templates can be owned by an organisation and reused across its projects. Project copies are versioned snapshots.
+- **Field sensitivity** (ADR-0005 field-level controls) is defined in section 3.5.
 - **Four-eyes rules enforced by the policy service:** the person who issues a PTW cannot be the same person who authorises it for permit types that require two roles. A WIR cannot be inspected by the person who raised it. An NCR cannot be closed by the person who raised the CAPA.
+
+### 3.5 Field sensitivity
+
+Sensitivity classes: **P** personal data (UAE PDPL, field encryption and access
+logging per ADR-0005), **H** health data (also personal, stricter), **C**
+commercial, **I** internal. Everyone else sees the masked form. Every unmasked
+view of a P or H field is written to the audit log with user, purpose and time.
+Roles below are the defaults a tenant can tighten but not loosen below the
+statutory duty to inform authorities.
+
+| Field | Entities | Class | Masked form shown to others | Roles that see it unmasked (permission) |
+| --- | --- | --- | --- | --- |
+| Injured-person identity (name, Emirates ID, passport, photo, nationality, contact) | `incident`, investigation, notification forms | P | Anonymous reference (for example `Worker A-17`), trade and employing organisation | Employer's HSE manager and HSE officer, incident investigator, consultant HSE adviser on that project (`incident:view-person`) |
+| Medical certificates, treatment details, diagnosis, lost-day medical basis | `incident` attachments, `incident` medical section | H | "Medical record on file", injury class and lost-day count only | Employer's HSE manager and the employer's designated medical or HR officer (`incident:view-person`); authority forms are produced from the unmasked data by the HSE manager |
+| Worker ID documents and numbers (passport, Emirates ID, visa, labour card) | PTW team list, TBT/induction attendance, worker record references | P | Name, trade, employer, competency and induction validity (valid or expired), no ID numbers | Employing organisation's HR or timekeeper and HSE manager (workforce permissions in spec 06). PTW issuers and inspectors never see ID numbers |
+| Heat-stress or illness case details for a named worker | `heat_log` entries naming a worker, `incident` | H | Counts per location and day only | Employer's HSE manager and medical officer |
+| Witness statements and investigation drafts | `incident` investigation | I (confidential until closed) | Hidden until investigation is `Closed` | Investigator, HSE manager, consultant HSE adviser (`incident:investigate`) |
+| NCR cost estimate and back-charge amount | `ncr`, `backcharge_link` | C | Field hidden; NCR shows "Back-charge: Yes or No" only | Contractor PM, QS and QA/QC manager; developer and consultant with `ncr:view-cost`; a subcontractor sees only its own amounts |
+| NCR responsible-party performance scoring (feeds U-27) | `ncr`, scorecards | C | Hidden | Contractor PM and procurement roles (spec 06) |
+| Lab-test commercial fields (test fees, supplier price on MIR) | `lab_test`, `mir` | C | Hidden | Contractor QS or procurement; not shown to the testing laboratory or other subcontractors |
+| Statutory notification content and authority reference numbers | `incident_notification` | I | Status and deadline only | HSE manager, PM, consultant HSE adviser |
+| Warranty prices and insurance terms | `warranty` | C | Hidden | Developer, contractor PM, close-out coordinator |
 
 ## 4. Domain model
 
@@ -165,7 +188,7 @@ their `organisation_id`.
 | `itp_template` | trade/activity, checklist items, point list, standard references, owner org, version | `ITPT-<org>-<seq>` |
 | `itp` (instance) | template version, project, package, activity, spec clause, points[] | `ITP-<project>-<seq>` |
 | `itp_point` | step, type (Hold, Witness, Surveillance), responsible party, criteria, release rule, notice hours | child of `itp` |
-| `wir` | itp point link, discipline, location, drawing revision, checklist result, inspection date/time, result (Approved, Approved with comments, Rejected), signatures | `WIR-<project>-<seq>`; resubmission suffix `-R1` |
+| `wir` | itp point link (optional with `no_itp_reason`, R-52), discipline, location, drawing revision, checklist result, inspection date/time, result (Approved, Approved with comments, Rejected), signatures | `WIR-<project>-<seq>`; resubmission suffix `-R1` |
 | `mir` | PO/delivery ref, material submittal (MAS) link, brand, model, batch/heat number, quantity, damage notes, result | `MIR-<project>-<seq>` |
 | `ncr` | source (WIR, MIR, audit, lab test, observation), category, severity, responsible party, description, root cause category and narrative, disposition (Rework, Use as is, Repair, Reject), due date | `NCR-<project>-<seq>` |
 | `capa` | ncr link, corrective action, preventive action, owner, due date, effectiveness check date | `CAPA-<project>-<seq>` |
@@ -193,7 +216,7 @@ their `organisation_id`.
 | `toc` | scope (whole or sectional), date, conditions, outstanding-items schedule, signatures | `TOC-<project>-<seq>` |
 | `closeout_item` | category (O&M, as-built, spares, training), system/asset, required flag, status, document links | `CLO-<project>-<seq>` |
 | `asset` | tag, type, location, manufacturer, model, serial, QR, COBie fields | `AST-<project>-<seq>` |
-| `warranty` | asset or element, type (statutory, waterproofing, roofing, curtain wall, MEP), start trigger, duration, provider, conditions, expiry | `WAR-<project>-<seq>` |
+| `warranty` | asset or element, type (statutory, waterproofing, roofing, curtain wall, MEP), start trigger, duration, provider, conditions, expiry, `civil_code_regime` (old or new, R-53), article reference resolved from rule pack | `WAR-<project>-<seq>` |
 | `dlp_ticket` | unit/asset, reporter, description, classification (Defect, Wear and tear, Out of scope), SLA, assignee, rectification | `DLP-<project>-<seq>` |
 | `dlc` | project, DLP end date, outstanding defects, final account link, performance bond link | `DLC-<project>-<seq>` |
 
@@ -292,7 +315,7 @@ stateDiagram-v2
     Inspected --> Approved: result Approved
     Inspected --> ApprovedWithComments: result Approved with comments
     Inspected --> Rejected: result Rejected
-    ApprovedWithComments --> Approved: comments cleared by requester
+    ApprovedWithComments --> Approved: all comment actions closed and accepted by inspector
     Rejected --> Draft: requester rectifies then resubmits (new revision R1, R2)
     Rejected --> NCRRaised: inspector raises NCR
     Approved --> Closed
@@ -307,6 +330,12 @@ stateDiagram-v2
 | Record result | Consultant inspector (`wir:inspect`; hold point also needs `wir:release-hold`) | Inspect on or before requested slot, otherwise flagged overdue | Requester, QA/QC manager, developer if hold point and delayed more than 24 hours |
 | Resubmit | Requester | none | Same inspector by default |
 | Raise NCR | Inspector | none | Responsible party, QA/QC manager |
+
+`ApprovedWithComments` **releases** an ITP hold point and lets dependent work
+proceed. Each comment becomes a tracked action (`wir_comment_action`) with an
+owner and due date. All comment actions on an element must be closed before the
+next WIR or hold-point inspection of the same element can be scheduled (R-51).
+A WIR with open comment actions cannot move to `Closed`.
 
 MIR follows the same states with `Scheduled` meaning "delivery inspection slot".
 A MIR `Approved` state is the gate for goods receipt in spec 06. A rejected MIR
@@ -458,7 +487,7 @@ stateDiagram-v2
     UnderInspection --> Refused: outstanding items block
     Refused --> Requested: contractor re-requests
     Certified --> Accepted: developer accepts handover
-    Accepted --> DLPRunning: DLP clock starts at TOC date
+    Accepted --> DLPRunning: DLP runs from the certified TOC date (R-46)
     DLPRunning --> DLPEnded: DLP end date reached
     DLPEnded --> DLCRequested: contractor requests DLC
     DLCRequested --> DLCCertified: consultant certifies, no open defects
@@ -472,7 +501,7 @@ stateDiagram-v2
 | --- | --- | --- |
 | Request TOC | Contractor PM (`toc:request`) | Blocked while any hold point on the project's ITPs is unreleased or any critical-category snag is open (R-45) |
 | Certify | Consultant RE (`toc:certify`) | Date of completion recorded; schedule of outstanding items attached |
-| Accept | Developer (`toc:accept`) | Starts DLP clock; emits event for retention first-half release (spec 05) |
+| Accept | Developer (`toc:accept`) | Records acceptance; the DLP clock is already fixed to the certified TOC date (R-46). Emits event for retention first-half release (spec 05) |
 | DLC | Consultant RE (`dlc:certify`) | Blocked while any DLP ticket classed Defect is open (R-48) |
 
 ### 5.9 DLP helpdesk ticket
@@ -502,7 +531,7 @@ marked **[X]**.
 
 ### 6.1 ITP, inspections and NCR
 
-- **R-1 [X]** A Hold Point requires a recorded release by a user with `wir:release-hold` from the party named on the point (consultant or third party) before any dependent activity can be set to `Started` in the schedule (spec 03), before a pour card can be set to `Pour approved`, and before any WIR for a later ITP step can be submitted.
+- **R-1 [X]** A Hold Point requires a recorded release (result `Approved` or `Approved with comments`) by a user with `wir:release-hold` from the party named on the point (consultant or third party) before any dependent activity can be set to `Started` in the schedule (spec 03), before a pour card can be set to `Pour approved`, and before any WIR for a later ITP step can be submitted.
 - **R-2** A Witness Point notifies the named witness at the notice period set on the point. If the notice period has elapsed and the witness did not attend, the contractor may mark the point `Proceeded after notice`. The system records the notice time and no-show, and the consultant is notified. A Witness Point never blocks work after notice has been given and the notice period has run.
 - **R-3** A Surveillance Point never blocks. It records an optional inspection and counts toward the surveillance coverage KPI.
 - **R-4** An ITP can be activated only if it is `Approved` and every point has a responsible party and acceptance criteria.
@@ -540,7 +569,7 @@ marked **[X]**.
 ### 6.4 Heat stress, midday break, training and observations
 
 - **R-29** During the active midday-break period (rule pack, section 7 UAE-1) the system schedules a daily check for every project with outdoor work. Any person-hour log, PTW or TBT scheduled in the ban window for outdoor work without a valid exemption record is flagged and the HSE officer and PM are alerted before the window starts.
-- **R-30** A midday exemption requires a basis from the allowed list in the rule pack, the work description, the location, the controls applied (shade, water, shorter shifts) and approval by the HSE manager. An exemption lasts at most one day and must be renewed.
+- **R-30** A midday exemption requires a basis from the allowed list in the rule pack (statutory, UAE-1), the work description, the location and the controls applied (shade, water, shorter shifts). **Product policy, not a MoHRE rule:** the exemption must be approved by the HSE manager and lasts at most one day, after which it must be renewed. MoHRE sets neither the approver nor the duration.
 - **R-31** A heat-stress log entry requires location, time and at least one reading (dry-bulb, humidity or heat index, or TWL). Threshold bands and the required controls per band are rule-pack data per jurisdiction. The product must never display a threshold that has no cited source (section 7, UAE-3).
 - **R-32** A TBT can be closed only with at least one attendee and a presenter. Labourer attendance is accepted only from a registered kiosk, QR or biometric touchpoint, or by the presenter for a worker with a worker-record reference. The signing device is audited.
 - **R-33 [X]** A worker without a valid site induction cannot be shown as `Authorised` on a PTW team list.
@@ -570,11 +599,17 @@ marked **[X]**.
 
 - **R-44** A snag cannot be set `Rectified` without at least one photo taken after the snag was logged (EXIF or server time later than the log time).
 - **R-45 [X]** TOC request is blocked while: any hold point on active ITPs is unreleased; any Critical-category snag is open; or any required T&C certificate for a system in scope is missing. Non-critical open snags go onto the schedule of outstanding items attached to the TOC.
-- **R-46** The DLP end date is TOC date + defects notification period (project contract data, spec 05), extended per recorded extension. The warranty start date for each warranty can be the TOC date, the asset commissioning date or a manual date, per warranty type.
+- **R-46** The DLP clock starts on the **certified TOC date** (the completion date the consultant records at `Certified`), not on the later date the developer accepts handover. The DLP end date is that date + defects notification period (project contract data, spec 05), extended per recorded extension. Sectional TOCs start their own DLP for the section. The warranty start date for each warranty can be the TOC date, the asset commissioning date or a manual date, per warranty type.
 - **R-47** A warranty expiring within 90, 60 and 30 days (configurable) alerts the facility-management contact and the developer.
 - **R-48** A DLC cannot be certified while a DLP ticket classed `Defect` is open. A ticket classed `Wear and tear` must have a reason and the classifier's identity (audit).
 - **R-49 [X]** O&M, as-built and training evidence required by the close-out checklist must be complete before the DLC. Missing items are listed and block the final-account readiness flag (spec 05/07 consume it).
 - **R-50** COBie export rejects assets with missing required fields and lists them (section 10).
+
+### 6.8 Rules added after leader review
+
+- **R-51** When a WIR is `Approved with comments`, each comment becomes a `wir_comment_action` with owner and due date. While any comment action on an element is open, a new WIR or hold-point inspection for that element cannot be scheduled, and the WIR cannot be `Closed`. The hold point itself stays released.
+- **R-52** A WIR may be created without an ITP link (work not covered by an ITP) only with a mandatory `no_itp_reason`. Such a WIR gets a generic checklist for its discipline, cannot release a hold point, and is flagged on the QA/QC dashboard in a "WIRs without ITP" tile with count by discipline and subcontractor. The consultant can respond by requesting an ITP for that activity, which links the WIR retroactively.
+- **R-53 [X]** Every warranty and decennial-liability record carries `civil_code_regime` (`1985 Civil Code` or `2025 Civil Transactions Law`), chosen from the contract date and the delivery date per the transition rule in the rule pack (UAE-8). The article reference, limitation period and subcontractor-recourse behaviour shown on the record are resolved from the rule pack through that field, never hard-coded. A record whose regime cannot be resolved shows "Regime not set" and cannot be exported to the handover pack.
 
 ## 7. UAE regulatory rules
 
@@ -586,18 +621,20 @@ text. All rules below go in rule packs (ADR-0006) as effective-dated data.
 
 | ID | Jurisdiction | Rule | Parameters | Official source URL | Date verified | Rule pack? |
 | --- | --- | --- | --- | --- | --- | --- |
-| UAE-1 | Federal (MoHRE) | Summer midday break: no work under direct sun or in open-air spaces in the ban window. Verified for the **2025** season from the official announcement. | Dates: 15 June to 15 September. Hours: 12:30 pm to 3:00 pm. Penalty: AED 5,000 per worker per breach, up to AED 50,000 where several workers are in violation. Exemptions: tasks that must continue uninterrupted for technical reasons (examples given: laying asphalt, pouring concrete when it cannot be done after the break); work to address hazards or repair issues affecting the community (water or electricity disruption, traffic congestion, malfunctions of basic services); activities that need a government-authority permit because of their impact on public life and mobility. Employer must provide shaded rest areas and cooling and drinking-water supplies at the worksite (announcement text mentions worksite supplies; exact wording **UNVERIFIED**). | <https://mohre.gov.ae/en/media-center/news/3/6/2025/mohre-to-implement-midday-break-for-the-21st-consecutive-year-from-15-june-to-15-september-2025> | 2026-12-07 | Yes: `hse.midday_break` (federal, effective per season) |
-| UAE-2 | Federal (MoHRE) | **2026 season** dates, hours and penalty. Press reports say 15 June to 15 September 2026, 12:30 pm to 3:00 pm, AED 5,000 per worker capped at AED 50,000. No official 2026 announcement was found. | Same as UAE-1 | none official found (press only) | 2026-12-07 | **UNVERIFIED**: seed the 2025 entry with an `effective_to` of 2025-09-15 only after verification, and do not assume the rule is automatically renewed |
-| UAE-3 | Federal (MoHRE) | The legal instrument behind the midday break (reported by some sources as Ministerial Resolution No. 44 of 2022) and the numeric heat-stress thresholds (TWL, WBGT, heat index) and required controls per band. | Not obtained | Not found | 2026-12-07 | **UNVERIFIED**. R-31 prohibits showing thresholds without a cited source, so R1 stores readings and the project's own limits only |
+| UAE-1 | Federal (MoHRE) | Summer midday break (Occupational Heat Stress Prevention Policy): no work under direct sun or in open-air spaces in the ban window. **Recurring annual rule** per the MoHRE guidance page ("of every year"). | Dates: 15 June to 15 September every year. Hours: 12:30 pm to 3:00 pm. Penalty (2025 official announcement): AED 5,000 per worker per breach, up to AED 50,000 where several workers are in violation. Exemptions: laying asphalt or pouring concrete when it is not feasible to postpone until after the break; work to contain hazards or repair damage affecting the community (for example water supply interruptions); work needing a government-authority permit because of its impact on traffic or similar. Employer obligations (confirmed on the MoHRE page): shaded areas for workers during the ban or while doing allowed work, adequate cooling devices, sufficient drinking water to prevent dehydration, first-aid equipment at work sites. The MoHRE page fetched does not mention hydration supplements; the product does not require them as a statutory item. | <https://www.mohre.gov.ae/en/guidance-and-awareness-portal-new/the-midday-break>; <https://u.ae/en/information-and-services/jobs/workplace-regulations/health-and-safety-at-workplace>; penalty: <https://mohre.gov.ae/en/media-center/news/3/6/2025/mohre-to-implement-midday-break-for-the-21st-consecutive-year-from-15-june-to-15-september-2025> | 2026-12-07 | Yes: `hse.midday_break`, seeded as a recurring rule (month/day window) with yearly confirmation, effective-dated so a change creates a new version |
+| UAE-2 | Federal (MoHRE) | **Penalty for the 2026 season.** Dates and hours are covered by the recurring UAE-1 rule. The AED 5,000 per worker and AED 50,000 cap are confirmed officially for 2025 only; 2026 press reports repeat them, but no official 2026 announcement was found. | Same as UAE-1 | <https://mohre.gov.ae/en/media-center/news/3/6/2025/mohre-to-implement-midday-break-for-the-21st-consecutive-year-from-15-june-to-15-september-2025> (2025). No official 2026 page found | 2026-12-07 | Seed the penalty on the 2025 source and require a yearly confirmation task. Mark the 2026 penalty **UNVERIFIED** until a person confirms it |
+| UAE-3 | Federal (MoHRE) | Legal instruments. The u.ae portal lists Ministerial Resolution No. 44 of 2022 (Occupational Health and Safety and Labour Accommodation, Article 3 covers the midday ban and Article 2 the safety officer) and Administrative Decision No. 19 of 2023 (midday-work-ban section). It also requires an Occupational Health and Safety Officer for every industrial establishment and every construction establishment with 100 or more workers. **Numeric heat-stress thresholds** (TWL, WBGT, heat index) and required controls per band were not found. | Instruments: verified by citation on the portal (article text not read). Thresholds: not obtained | <https://u.ae/en/information-and-services/jobs/workplace-regulations/health-and-safety-at-workplace> | 2026-12-07 | Instruments: yes, as references on `hse.midday_break`. Thresholds **UNVERIFIED**: R-31 forbids showing thresholds without a cited source, so R1 stores readings and the project's own limits only |
 | UAE-4 | Dubai | Construction safety is governed by Decree No. (19) of 2025 Concerning Safety in Construction Works in the Emirate of Dubai. It refers to the Code of Construction Safety Practice (Administrative Resolution No. 51 of 2008). Article 7 gives the Chairman of the Executive Council power to set violations and administrative penalties by resolution. Article 8 gives DM and competent-entity employees law-enforcement capacity. Search results also mention Administrative Resolution No. 112 of 2026 approving a Safety Guide for Construction Works (not read). | Penalty amounts: not obtained. Incident reporting time limits in the Code or Guide: not obtained | <https://dlp.dubai.gov.ae/Legislation%20Reference/2025/Decree%20No.%20(19)%20of%202025%20Concerning%20Safety%20in%20Construction%20Work.html> | 2026-12-07 (decree structure only) | Yes: `hse.dubai.safety_code` reference data. **Deadlines for DM notification of accidents: UNVERIFIED** (the official PDF at dm.gov.ae returned a web page, not the Code text, when fetched) |
-| UAE-5 | Dubai, Abu Dhabi, Federal | Incident notification deadlines and recipients (DM, OSHAD / ADPHC, Police, MoHRE). Secondary sources only: one law-firm briefing says OSHAD requires reporting of serious incidents within 24 hours; another says federal reporting to MoHRE is within 48 hours; a Sharjah authority document states 24 hours for fatalities in Sharjah. None was confirmed from an official or primary text (the u.ae page for work injuries returned 404 when fetched). | Deadlines: not confirmed | None confirmed. The OSHAD-SF text is published at oshad.ae (not reached) | 2026-12-07 | **UNVERIFIED**. The product ships the notification engine with empty deadlines and requires the tenant administrator to enter authority, deadline and source per project until a person verifies the pack |
-| UAE-6 | Abu Dhabi | OSHAD-SF (Occupational Safety and Health System Framework) applies to Abu Dhabi projects. A secondary page says the Abu Dhabi Public Health Centre supervises OSHAD-SF. Element-specific requirements (permits to work, incident classification, KPI definitions) were not read. | Not obtained | Not reached: oshad.ae | 2026-12-07 | **UNVERIFIED** |
+| UAE-5 | Federal (MoHRE) | Injury or death at work: all establishments must report work injuries and occupational diseases to MoHRE (website, MoHRE-approved business service centres, MoHRE app, other channels MoHRE specifies). The employer must inform MoHRE **within 48 hours** from the incident. The portal also refers to Ministerial Resolution No. 657 of 2022 on handling work injuries (not read). Establishments with 50 or more workers must keep a system recording injuries and occupational diseases. | Deadline: 48 hours from the incident to MoHRE | <https://u.ae/en/information-and-services/jobs/workplace-regulations/health-and-safety-at-workplace> | 2026-12-07 | Yes: `hse.incident.notify.mohre`, deadline 48 h. The DDA accident-report circular is not used for Dubai Municipality and is not cited here |
+| UAE-6 | Dubai (DM), Abu Dhabi (OSHAD / ADPHC), Police | Incident notification deadlines and recipients for DM and OSHAD, and Police notification for fatalities. Secondary sources only: one law-firm briefing says OSHAD requires reporting of serious incidents within 24 hours; a Sharjah document says 24 hours for fatalities in Sharjah (not applicable to Dubai or Abu Dhabi). Not confirmed from official text. A secondary page says the Abu Dhabi Public Health Centre supervises OSHAD-SF. OSHAD-SF element requirements (permits to work, incident classification, KPI definitions) were not read. | Not confirmed | Not reached: oshad.ae; dm.gov.ae Code PDF returned a web page when fetched | 2026-12-07 | **UNVERIFIED**. The product ships the notification engine with empty DM and OSHAD deadlines and requires the tenant administrator to enter authority, deadline and source per project until a person verifies the pack |
 | UAE-7 | Federal | LTIFR and TRIR normalisers mandated for UAE construction reporting. The OSHA convention (200,000 hours) and the common LTIFR convention (1,000,000 hours) are widely used but no UAE source was verified. | N is a configurable parameter | None | 2026-12-07 | **UNVERIFIED**. Defaults flagged "unverified default" in the UI |
-| UAE-8 | Federal | UAE Civil Code (Federal Law No. 5 of 1985) decennial liability. Art. 880: contractor and supervising architect jointly liable for ten years from delivery for total or partial collapse or defects threatening stability or safety. Art. 881: an architect who only designs is liable for design defects; one who designs and supervises is liable for design and structural defects. Art. 882: agreements to exclude or reduce this liability are void. Art. 883: no claim is heard after three years from the collapse or discovery of the defect. Liability starts on delivery (commonly read as the TOC date). A 2026 law-firm note reports a new Civil Code that carries the regime into Articles 821 to 824 and excludes the contractor-subcontractor relationship; its in-force date was **not** confirmed. | 10 years; claim window 3 years | Secondary source: <https://www.tamimi.com/law-update-articles/decennial-liability-in-the-uae-a-commentary> (also <https://www.charlesrussellspeechlys.com/en/insights/expert-insights/construction-engineering-and-projects/2026/decennial-liability-and-subcontractors-under-the-new-uae-civil-code-articles-821-to-824/>). No official text was fetched | 2026-12-07 (secondary only) | Yes: `warranty.decennial` (federal). **Article numbering and which Code is in force: UNVERIFIED**. The register stores the article reference as a configurable field with its source |
+| UAE-8 | Federal | Decennial liability. **Old regime:** UAE Civil Code (Federal Law No. 5 of 1985). Art. 880: contractor and supervising architect jointly liable for ten years from delivery for total or partial collapse or defects threatening stability or safety. Art. 881: an architect who only designs is liable for design defects; one who designs and supervises is liable for design and structural defects. Art. 882: agreements to exclude or reduce this liability are void. Art. 883: no claim is heard after three years from the collapse or discovery of the defect. **New regime (secondary sources):** Federal Decree-Law No. 25 of 2025 (Civil Transactions Law), reported in force from 1 June 2026 and not retrospective, moves the regime to Articles 821 to 824, refers to the "engineer", states joint and several liability for ten years, excludes subcontractors from the strict regime while preserving the main contractor's recourse against them, and bars shortening by contract. Reported details differ between sources (article numbers, limitation period, recourse). Liability runs from delivery (commonly read as the TOC date). The official portal (uaelegislation.gov.ae) returned HTTP 403 when fetched, so **no official text was read**. | Old: 10 years, 3-year claim window. New: 10 years; limitation period and recourse **UNVERIFIED** | Secondary: <https://www.tamimi.com/law-update-articles/decennial-liability-in-the-uae-a-commentary>; <https://www.charlesrussellspeechlys.com/en/insights/expert-insights/construction-engineering-and-projects/2026/decennial-liability-and-subcontractors-under-the-new-uae-civil-code-articles-821-to-824/>; <https://www.lexismiddleeast.com/legislativeInsight/UnitedArabEmirates/UAE_Civil_Transactions_Law_Part_2/en>; <https://chambers.com/articles/construction-contracts-under-the-uae-2025-civil-transactions-law-what-has-changed>. Official: <https://uaelegislation.gov.ae> (not reached) | 2026-12-07 (secondary only) | Yes: `warranty.decennial`, **two regime entries** (1985 Code, 2025 Law) with effective dates. Each warranty resolves its entry through `civil_code_regime` (R-53), chosen by contract date and delivery date. In-force date, transition rule, article numbers, limitation period and subcontractor recourse are **UNVERIFIED** until read from the official text |
 | UAE-9 | Dubai (Al Sa'fat), Abu Dhabi (Estidama), Federal (waste) | Credit catalogues, mandatory credit lists, submission stages and waste-manifest requirements (DM, Tadweer) were not looked up. The blueprint names the schemes and categories only. | Not obtained | None | 2026-12-07 | **UNVERIFIED**. Catalogues are loaded as tenant or platform reference data with a cited source before R4 |
 | UAE-10 | Project specification | Concrete cube test ages and acceptance criteria (for example 7 and 28 days). These come from the project specification and the testing standard it names, not from a statutory UAE rule. | Per mix, configurable | Specification and named standard | n/a | Project configuration, not a rule pack |
 
-Seeding policy: no entry marked UNVERIFIED may be seeded into the platform's
+Seeding policy: entries verified above (UAE-1 recurring window, UAE-5 MoHRE
+48-hour notification, instruments in UAE-3) may be seeded with their cited
+source. No entry or value marked UNVERIFIED may be seeded into the platform's
 Federal or Dubai rule pack as a default value. The platform ships the
 mechanism (empty, tenant-completed fields with a source and verifier name).
 
@@ -697,6 +734,9 @@ roles in section 3 and the numbered rules in section 6.
 - **AC-4** Given a submitted WIR, when the requester tries to inspect their own WIR, then the system denies the action (R-8) and the denial is audited.
 - **AC-5** Given a Witness Point whose notice period has elapsed without the witness attending, when the contractor marks "Proceeded after notice", then the notice time and absence are recorded and the consultant is notified (R-2).
 - **AC-6** Given a WIR with a mandatory checklist item unanswered, when the user submits, then submission fails and the unanswered item is highlighted (R-7).
+- **AC-7a** Given a WIR at a hold point, when the inspector records `Approved with comments` with two comments, then the hold point is released, the dependent activity can start, two comment actions with owners and due dates are created, and the WIR cannot be set to Closed while they are open (R-1, R-51).
+- **AC-7b** Given an element with an open comment action from a previous `Approved with comments` WIR, when the contractor tries to schedule the next inspection for that element, then scheduling is blocked and the open actions are listed. When all are closed, scheduling succeeds (R-51).
+- **AC-7c** Given work not covered by an ITP, when the engineer creates a WIR without an ITP link and without a `no_itp_reason`, then creation is blocked. With a reason, the WIR is created with a generic checklist, cannot release a hold point, and appears in the "WIRs without ITP" tile on the QA/QC dashboard (R-52).
 - **AC-7** Given a MIR where the delivered brand differs from the approved MAS, when the inspector tries to set Approved, then the system refuses and offers Rejected or Send for MAS revision (R-11).
 
 ### 12.2 NCR
@@ -718,12 +758,12 @@ roles in section 3 and the numbered rules in section 6.
 - **AC-16** Given an issued Working at Height PTW, when the day ends without renewal, then the PTW state becomes Expired and work on that permit is flagged (R-26).
 - **AC-17** Given hot works and confined space PTWs requested for the same zone and time, when the second is issued, then the issuer must acknowledge a conflict reason, and the HSE officer is notified (R-27).
 - **AC-18** Given a project with outdoor work and today's date inside the active midday-break period from the rule pack, when a TBT or person-hour log is planned for 13:00 outdoors with no exemption, then the HSE officer and PM are alerted before 12:30 (R-29). Given the date is outside the period, no alert is raised.
-- **AC-19** Given a midday exemption request with a basis not in the rule pack's allowed list, when the HSE manager approves, then the approval is blocked (R-30).
+- **AC-19** Given a midday exemption request with a basis not in the rule pack's allowed list (statutory list, UAE-1), when the HSE manager approves, then the approval is blocked (R-30). Given a valid basis, then the exemption is valid for one day only and needs the HSE manager's approval. These last two conditions are **product policy**, not MoHRE rules (R-30).
 - **AC-20** Given a TBT with no presenter, when the user closes it, then closing is blocked. Given a labourer signs from a registered kiosk, then the attendance appears on the worker record with the device id (R-32).
 - **AC-21** Given a High-risk Unsafe Condition observation, when it is saved, then an action with a due date no later than 24 hours is created and the foreman and HSE officer are notified (R-35).
 - **AC-22** Given a fatality incident is classified, when the classification is saved, then the HSE manager, PM, developer and consultant are notified immediately, and for each authority in the project's notification configuration a notification row with a computed deadline and countdown appears (R-37).
 - **AC-23** Given a notifiable incident with a notification row not yet sent, when the HSE manager tries to close the incident, then closing is blocked (R-37).
-- **AC-24** Given a project with no authority deadlines configured (UNVERIFIED rule UAE-5), when a notifiable incident is classified, then the system shows "Deadline not configured" prominently and tells the HSE manager to set it, and does not display a made-up deadline.
+- **AC-24** Given a project in Dubai or Abu Dhabi with no DM or OSHAD deadline configured (UNVERIFIED rules UAE-4 and UAE-6), when a notifiable incident is classified, then the system still shows the verified federal MoHRE 48-hour deadline (UAE-5), shows "Deadline not configured" prominently for the DM or OSHAD notification and tells the HSE manager to set it, and does not display a made-up deadline.
 - **AC-25** Given 2 LTIs and 1,500,000 man-hours in the period and N = 1,000,000, when the KPI dashboard is viewed, then LTIFR displays 1.33 and the tile shows N = 1,000,000 and the incident class definition used (R-38).
 - **AC-26** Given man-hours not entered for the month, when the KPI is viewed, then it is labelled Provisional (R-39).
 
