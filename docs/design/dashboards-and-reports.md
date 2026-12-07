@@ -3,7 +3,7 @@
 - **Status:** Draft, written by a worker session for the leader. Implementers follow it slice by slice (section 10).
 - **Date:** 2026-12-07
 - **Spec:** `docs/product/modules/01-platform-core.md` sections 3.3.1, 3.4.1, 8.8 and 9 (dashboards and scheduled reports, upgrade U-10). The widget list comes from the party catalogue (`docs/product/PARTIES.md`, open PR #62, branch `claude/p1-party-model`, section 3). Where this design and a spec differ, section 9.3 lists the edits needed.
-- **Decisions it builds on:** ADR-0004 (modular monolith, no cross-module table reads), ADR-0005 and its amendments (tenancy, table classes TEN, WSH, GRT, PRV and CON, party scope), ADR-0011 (project picker, `/api/auth/tenants`), ADR-0013 (transactional outbox, thin events), ADR-0015 (notifications, proposed), ADR-0017 (document generation and exports, proposed). Threats: T-02, T-16, T-17, T-30 and T-41 in `docs/security/threat-model.md`.
+- **Decisions it builds on:** ADR-0004 (modular monolith, no cross-module table reads), ADR-0005 and its amendments (tenancy, table classes TEN, WSH, GRT, PRV and CON, party scope), ADR-0011 (project picker, `/api/auth/tenants`), ADR-0013 (transactional outbox, thin events), ADR-0015 (notifications, proposed), ADR-0017 (document generation and exports, proposed), the live progress report design (PR #75), the meetings and daily logs design (PR #79, the `Blockers` port) and the API conventions (PR #71). Threats: T-02, T-16, T-17, T-30 and T-41 in `docs/security/threat-model.md`.
 - **Ledger:** L-016, L-023, L-025, L-026, and the owner rulings the leader relayed: L-038 (one dashboard per party type), L-039 (subcontract money never reaches consultant or client views, subcontractor delays do), L-041 (the role dashboard shows everything about that person on the project), L-042 to L-044 (platform ends at handover, host is consultant or project owner, R1 login parties). These entries were not on `main` when this was written. The text here follows the leader's messages.
 - **Not covered:** visual layout and pixel design (the web slices follow spec 01 section 8), the BI and OData feed (R2, section 10.4), the AI helper (ADR-0008), the document renderer internals (ADR-0017).
 
@@ -21,10 +21,10 @@ R1 ships **one dashboard engine**. Every R1 login party has a default dashboard 
 | DB-4 | Three data classes. **L (live)** for small indexed reads. **R (read model)** for aggregates that scan many rows. **S (snapshot)** for certified or exported numbers. A read model is a materialised aggregate **grouped by every attribute the policy predicate reads**, recomputed by the owning module's stats port after a debounced dirty mark from outbox events. | 3 |
 | DB-5 | A **scope-expressibility router** answers from a read model only when the viewer's scope is fully expressible in the model's dimensions. Otherwise it runs the live query. It never approximates. | 3.4 |
 | DB-6 | Aggregates never include anything outside the viewer's scope: no unscoped totals, no denominators, no "of N" figures. Contract money (class CON) is summed only over the contracts the viewer's participant may see. Subcontractor delays are time-only (class WSH) and reach consultants and client. | 3.5 |
-| DB-7 | Valkey caches widget results with a key built from tenant, project, widget, parameters, the **scope key** (a hash of the canonical scope descriptor) and a per-source version counter. Invalidation bumps the counter. Staleness is always shown in the UI. | 4 |
+| DB-7 | Valkey caches widget results with a key built from tenant, project, widget, parameters, the **scope key** (a hash of the canonical scope descriptor) and a per-source version counter. **Anything that depends on a restricted (A8) access list is cached per user or not cached, never under the shared scope key.** Invalidation bumps the counter. Staleness is always shown in the UI. | 4 |
 | DB-8 | Charts use **d3-scale and d3-shape with our own React SVG components** in a pure `packages/charts` package. The same components render on screen and, through ADR-0017, in the PDF. Every chart ships with a data table. | 5 |
 | DB-9 | Exports are document jobs (ADR-0017) with audience `requester`. This design defines the data contract the templates consume. Excel goes through the one `ExportWriter`. | 6.1 |
-| DB-10 | Schedules run in Asia/Dubai. Each recipient gets **their own render under their own scope**, re-checked at send time. The email body holds S0 and S1 headline text and a sign-in link, never an attachment by default. | 6.2 to 6.4 |
+| DB-10 | Schedules run in Asia/Dubai. Each recipient gets **their own render under their own scope**, re-checked at send time. Delivery is **in-app first**: each run creates a Reports entry and an in-app notification per recipient. Email is a channel of the ADR-0015 planner, raised from an outbox event, with an S0-only body and a link, following the user's preferences and quiet hours. No direct send. | 6.2 to 6.4 |
 | DB-11 | The aggregate-leak suite (section 10.2) is a merge gate: an oracle that computes every number by brute force through the policy service, a metamorphic "outside records change nothing" test, cache cross-contamination, and mutation checks. | 10.2 |
 
 ### 1.2 Release reality check
@@ -54,6 +54,7 @@ interface WidgetDefinition<P, R> {
   freshness: Freshness;
   provider: WidgetProviderRef;       // port implemented by the owning module
   scopeClass: 'WSH' | 'PRV' | 'CON' | 'USER';   // what the widget reads (section 3.5)
+  a8: 'none' | 'split' | 'per_user';             // how restricted (A8) records are kept out of shared cache entries (4.2)
   availableFrom: 'R1' | 'R2' | 'R3' | 'R4';
   title: { en: string; ar: string };
 }
@@ -61,8 +62,8 @@ interface WidgetDefinition<P, R> {
 
 Rules:
 
-- **Permissions are all-of.** A widget with `anyOf` (the composite blocking-issues widget, section 2.3) renders each source section only when the viewer holds that section's permission. It never shows a section with a hole where data was withheld.
-- **A widget is never shown with partial data to hide a permission gap** (PARTIES.md landing rule). If the viewer lacks the required permissions, the widget is absent from the layout and from the catalogue, and a direct request returns `404 WIDGET_UNAVAILABLE`, the same answer as for an unknown id.
+- **Permissions are all-of.** A widget with `anyOf` (W07, W14 and W38 in section 2.3) renders each source section only when the viewer holds that section's permission. It never shows a section with a hole where data was withheld.
+- **A widget is never shown with partial data to hide a permission gap** (PARTIES.md landing rule). If the viewer lacks the required permissions, the widget is absent from the layout and from the catalogue, and a direct request returns `404 NOT_FOUND`, the same answer as for an unknown id.
 - **Result schemas are strict and contain no unscoped totals** (section 3.5). A contract test rejects any field named `total*`, `projectTotal`, `all*` or `denominator` that is not annotated as scoped.
 - **Money is integer minor units with a currency code. Percentages are integer basis points (10 000 = 100 %). Calendar dates are `YYYY-MM-DD` in Asia/Dubai. Instants are UTC ISO 8601.** These follow the leader rulings and ENGINEERING_STANDARDS section 8.
 
@@ -80,7 +81,7 @@ Tiles, tables and lists need no chart code, so the landing page paints before th
 
 ### 2.3 Catalogue
 
-W01 to W34 are the ids in PARTIES.md section 3 (spec 01 owns the permission strings). **W35 to W39 are proposed here** to carry the owner's L-041 and client-oversight asks. They are listed under "Catalogue requests" (section 9.1) for the leader to place in PARTIES.md.
+W01 to W34 are the ids in PARTIES.md section 3 (spec 01 owns the permission strings). **W35 to W39 are proposed here (W35 to W37 are thin consumers of other designs, section 2.3 notes)** to carry the owner's L-041 and client-oversight asks. They are listed under "Catalogue requests" (section 9.1) for the leader to place in PARTIES.md.
 
 Legend. Data class: L live, R read model, S snapshot. Scope: WSH shared on the project (still filtered by A1 to A4), PRV party-private, CON contract-scoped money, USER the signed-in user's own items. "From" is the release in which the source data exists (section 1.2).
 
@@ -88,7 +89,7 @@ Legend. Data class: L live, R read model, S snapshot. Scope: WSH shared on the p
 | --- | --- | --- | --- | --- | --- | --- |
 | W01 | My Work | list | L | USER | `my_work:read` | R1 |
 | W02 | Ball in court | list, tile | L | WSH (A2) | `ball_in_court:read` | R1 |
-| W03 | Progress against plan | tile, chart | R | WSH (A2, A4) | `progress:view` | R1 |
+| W03 | Progress against plan (certified progress is the headline, claimed progress a labelled secondary figure) | tile, chart | L (progress module reads) | WSH (A2, A4) | `progress:view` | R1 |
 | W04 | Programme health | tile | R | WSH | `schedule:view` | R2 |
 | W05 | Open RFIs | tile, table | R | WSH (A2, A3) | `rfi:view` | R1 |
 | W06 | Submittals status | tile, table | R | WSH (A2, A3) | `submittal:view` | R1 |
@@ -116,18 +117,20 @@ Legend. Data class: L live, R read model, S snapshot. Scope: WSH shared on the p
 | W30 | Delay events and EoT claims (cost part) | table | R | CON | `eot_claim:view` | R2 |
 | W32 | Approval queue with SLA clock | list | L | USER (A6) | `approval_step:review` | R1 |
 | W33 | Delays by package or subcontractor | table | R | WSH, project-wide, time and impact only | `delay_event:view` | R1 needs spec change (9.3) |
-| W34 | Handover dossier checklist | list | L | WSH | `closeout:view` | R4 |
-| **W35** | **Blocking issues** (who blocks whom, and who is responsible) | list | L | WSH (composite, `anyOf`) | `dsr:view`, `rfi:view`, `wir:view` (each section by its own permission) | R1 |
-| **W36** | **Handover countdown and timeline adherence** | tile, chart | R | WSH, no money | `progress:view` | R1 |
-| **W37** | **Delay alerts** | list | R | WSH, no money | `delay_event:view` | R1 needs spec change (9.3) |
+| W34 | Handover prerequisites: authority certificates and NOCs (R1 variant). The full handover dossier checklist is the R4 variant | list | L | WSH | `noc:view` (R1), `closeout:view` (R4 dossier) | R1 variant, R4 full |
+| **W35** | **Blocking issues** (who blocks whom, and who is responsible) | list | L (`Blockers` port) | WSH | `blocker:view` (name proposed for spec 01 U-38, section 9.1) | R1, when the spec 01 blocker register (U-38) lands |
+| **W36** | **Handover countdown and timeline adherence** | tile, chart | L (progress module reads) | WSH, no money | `progress:view` | R1 |
+| **W37** | **Delay and progress alerts** | list | L (progress module reads) | WSH, no money | `progress:view` | R1 |
 | **W38** | **My inspections and meetings** (upcoming) | list | L | USER | `wir:view` or `mir:view` or `meeting:view` | R1 |
 | **W39** | **Materials pipeline** (MAS approved, MIR inspected, delivered to site) | table | R | WSH (A2, A3) | `mir:view` and `submittal:view` | R1 proxy, R3 delivery and stock |
 
 Notes on the new widgets:
 
-- **W35 Blocking issues** answers the owner's example, a ceiling that is not ready and stops a CCTV subcontractor, with the responsible party named. R1 has no dedicated blocker record. W35 is a **composite read** over records that already say "work is blocked": a DSR hindrance with an open `delay_event` (spec 03), a critical-path RFI with a blocked date (spec 02 R1 manual flag), and a WIR hold point not released (spec 04). Each row shows what is blocked, who is blocked, **who is responsible**, since when, and a link. It needs one data addition: the hindrance must carry `responsible_participant_id` and `blocked_participant_id` (section 9.3). Without them W35 can show who raised the hindrance but not who is responsible, which is the point of the widget.
-- **W36 Handover countdown** shows calendar days from today (Asia/Dubai) to the forecast handover date, the planned date, and the variance. **Timeline adherence** is `SV_pct = Actual% − Planned%` (spec 03 R-15). R1 has no locked schedule baseline (R2 adds `schedule` and immutable baselines, spec 03 R-21), so "against the baseline" in R1 means against the planned curve that the WBS carries. Section 9.3 asks spec 03 to lock that planned curve at a "plan approved" step so the baseline cannot drift silently. In R2 the widget id stays and the data provider switches to the locked baseline.
-- **W37 Delay alerts** lists open delay events (cause party, days of impact, status) and threshold alerts evaluated at read time from the read models: `SV_pct` below a per-project threshold, a milestone whose forecast date is later than its planned date, and missing DSR days. **A delay attributed to a subcontractor appears here for consultants and the client (L-039).** The threshold default is a proposal (open question Q-5). Notifications for new delay events are owned by spec 03 and ADR-0015, not by this widget.
+- **W35 Blocking issues** answers the owner's example, a ceiling that is not ready and stops a CCTV subcontractor, with the responsible party named. **The register is not built here.** The cross-party blocker entity, its permissions, ports and events belong to spec 01 (gap analysis U-38 onwards) and are designed against the `Blockers` port in PR #79 (section 2.9). W35 is a **thin consumer**: it reads `Blockers.summary` and the blocker list through that port under the viewer's scope, and each row shows what is blocked, who is blocked (`blocked_org`), **who is responsible** (`blocking_org`), since when, and a link. Invalidation follows the thin event `blocker.status_changed.v1` (PR #79 EV-7). W35 ships when the register ships. It needs one permission string, which does not exist yet: `blocker:view` is the working name, to be set by spec 01 (PR #79 request CR-5, section 9.1).
+- **W36 Handover countdown and timeline adherence** is a **thin consumer** of the progress module's public reads (PR #75, overview, series and milestones). PR #75 owns the locked baseline, the planned and actual series, the adherence figures and the milestones, including the `handover` milestone that is the countdown target (calendar days and working days, stopping when the taking-over certificate is certified, #75 section 4.4). This design owns no progress data, evaluates no baseline and keeps no progress read model. The widget shows what #75 returns and the age of that answer. Names of the reads are as in #75 and are aligned in the slice that builds the widget.
+- **W37 Delay and progress alerts** is a **thin consumer** of the alerts read of the progress module (PR #75 section 4). The evaluator, the rules, the thresholds and the recipients are #75's. They are free of money by construction. **A delay attributed to a subcontractor reaches consultants and the client (L-039)** through #75's alert rules, and this widget lists them. Delay events by package or subcontractor stay in W33. Notifications for new alerts are raised by #75 through ADR-0015, not by this widget.
+- **W03 Progress against plan** shows **certified** (consultant-approved) progress as the headline figure and **claimed** progress as a second, clearly labelled figure ("claimed by the contractor, not yet certified"), so a client never mistakes a claim for a certified number (PR #75 section 2.4: a certified roll-up never mixes in a claimed value).
+- **W34 Handover prerequisites** is split. Authority certificates and NOCs are prerequisites of handover from R1 (L-040, spec 04), and the NOC records exist in R1 (`noc:view`), so the R1 variant lists them. The full close-out dossier (`closeout`) is R4. Spec 04 must mark which authority records are handover prerequisites (section 9.3).
 - **W39 Materials pipeline** is the R1 stand-in for "material deliveries and site inventory for their scope" (L-041). R1 has the material approval (`submittal` of kind MAS) and the material inspection (`mir`, with delivery date and quantity). Goods received notes and stock are R3 (`grn`, `stock`), so true delivery and inventory widgets cannot exist before then. This is a release gap against L-041, raised as open question Q-3.
 
 ### 2.4 Default dashboards for the R1 login parties
@@ -138,14 +141,14 @@ The template for each type starts from PARTIES.md section 2 and keeps only the w
 
 | Party type | R1 default widgets | Commercial widgets, in the template from R2 | Notes |
 | --- | --- | --- | --- |
-| `developer` | W01, W02, W03, W36, W37, W35, W33, W12, W22, W09 | W13, W14, W15, W29 | Client oversight dashboard (section 2.6). |
-| `pmc` | W01, W02, W32, W03, W36, W37, W35, W05, W06, W22, W09, W33 | W14, W15 | Acts for the client within its delegation. |
+| `developer` | W01, W02, W03, W36, W37, W35, W33, W12, W34, W22, W09 | W13, W14, W15, W29 | Client oversight dashboard (section 2.6). |
+| `pmc` | W01, W02, W32, W03, W36, W37, W35, W05, W06, W22, W09, W33, W34 | W14, W15 | Acts for the client within its delegation. |
 | `cost_consultant` | W01, W32, W03 | W14, W15, W29, W30, W17 | W03 is **proposed**: the PQS verifies valuations against certified progress and PARTIES.md lists no R1 widget for it. Section 9.1. |
 | `lead_consultant` | W01, W02, W27, W06, W05, W07, W08, W22, W03, W33, W35 | none | |
 | `supervision_consultant` | W01, W02, W07, W08, W11, W22, W09, W10, W33, W35, W36 | none | |
 | `design_subconsultant` | W01, W02, W27, W06, W05, W07 | none | Own discipline only (A3). |
 | `enabling_contractor` | W01, W02, W03, W07, W05, W06, W10, W19, W35, W38, W39 | W14 | Own contract only. |
-| `main_contractor` | W01, W02, W03, W05, W06, W07, W08, W10, W19, W33, W12, W35, W38, W39, W22 | W14, W15, W17, W18, W20, W30 | |
+| `main_contractor` | W01, W02, W03, W05, W06, W07, W08, W10, W19, W33, W12, W34, W35, W38, W39, W22 | W14, W15, W17, W18, W20, W30 | |
 | `nominated_subcontractor` | W01, W02, W03, W07, W05, W06, W10, W19, W35, W38, W39 | W14 (own account), W18 | |
 | `domestic_subcontractor` | W01, W02, W03, W07, W05, W06, W10, W19, W35, W38, W39 | W14 (own account) | |
 
@@ -174,7 +177,7 @@ Hard limits, all enforced by the API and the database: 30 widget instances per d
 
 ### 2.6 The client oversight dashboard
 
-The developer and PMC open a project from anywhere (the picker lists projects across tenants, ADR-0011) and need five answers without asking for a report: **progress** (W03), **open issues** (W05, W08, W11 counts and W35), **time to handover** (W36 countdown), **timeline adherence** (W36 `SV_pct` and the planned against actual S-curve) and **delay alerts** (W37). These are all class WSH with no money, so L-039 holds by construction.
+The developer and PMC open a project from anywhere (the picker lists projects across tenants, ADR-0011) and need five answers without asking for a report: **progress** (W03), **open issues** (W05, W08, W11 counts and W35), **time to handover** (W36 countdown), **timeline adherence** (W36, from the progress module's baseline and series) and **delay alerts** (W37, from the progress module's alerts). These are all class WSH with no money, so L-039 holds by construction.
 
 Because it is used remotely and often on a phone, three constraints apply: the first load fetches at most the above widgets (nine requests, each answered from the cache or a read model, section 3), each widget response is at most 32 KB, and a weekly emailed PDF or Excel (section 6) gives the same view without a login.
 
@@ -186,7 +189,7 @@ ADR-0005 Amendment 4 says plainly that for class WSH tables **row-level security
 
 ### 3.2 One entry point and one scope object
 
-- The policy service resolves, per request, a **`ScopeDescriptor`** for the viewer on the project. It holds what the A1 to A4 and A8 predicates read: tenant, project, `partyOrgId`, participant id, the set of contract ids the participant may see (class CON), discipline ids (A3), the set of location subtree ids (A4), the restricted-access flag (A8), and the policy version.
+- The policy service resolves, per request, a **`ScopeDescriptor`** for the viewer on the project. It holds what the A1 to A4 predicates read: tenant, project, `partyOrgId`, participant id, the set of contract ids the participant may see (class CON), discipline ids (A3), the set of location subtree ids (A4), and the policy version. **A8 is not part of the shared descriptor.** Restricted records depend on the individual viewer's access lists, so the descriptor carries only `userId` and an `accessListVersion` (a counter bumped when any access list on the project changes) for the code that must handle restricted records (4.2), and the shared `scopeKey` is computed without them.
 - `DashboardQueryService.query(widgetId, params, scope)` is the **only** way a widget gets data. Providers receive the scope object and build their SQL from it. There is no provider signature that omits it, and a lint rule bans importing a database client in a widget provider outside the owning module's repository (ENGINEERING_STANDARDS section 2, ADR-0004).
 - Providers are owned by the module that owns the data (RFIs by spec 02, NCRs by spec 04, progress by spec 03). The dashboards module never reads another module's tables. Each owning module exposes a **stats port** (section 3.3) and the dashboards module consumes it through the public interface, as ADR-0013 D4 requires of consumers.
 - The tenant context is opened with the existing `withTenant` helper, so forced RLS still applies under every query. Party scope is added **in the query**, never by filtering rows after the fetch (T-02 control 1).
@@ -216,10 +219,10 @@ The rule has a direct consequence for the other attributes:
 | A3 discipline or trade | key column only for sources where the spec scopes by discipline (submittals, RFIs, drawings) | Included for those sources. |
 | A4 location scope | **not** in the rollup in R1 | A viewer whose scope carries an A4 restriction is routed to the live query. A location subtree is hierarchical, and grouping by every leaf defeats the point of a rollup (measured below). |
 | A6 workflow assignment | not applicable | W01, W02 and W32 are user-specific and always class L. |
-| A8 restricted records | **excluded** from the rollup | Restricted records are counted live with the access-list predicate and added to the rollup result. They are few by definition. |
-| Class CON money | separate CON read model, keyed by `contract_id` | Summed only over `scope.contractIds` (3.5). |
+| A8 restricted records | **excluded** from the rollup | The rollup holds only unrestricted records. Restricted records the viewer is on the access list of are counted by a separate live query and added to the rollup result **after** the cache (4.2). They are few by definition. |
+| Class CON money | **no read model** | Computed per contract at read time by the owning module, under the viewer's participant through the CON policy (ADR-0005 Amendment 4), and summed only over `scope.contractIds` (3.5). There is no CON rollup table and no new FORCE RLS exception. |
 
-**Router.** For each request the query service checks whether the viewer's scope descriptor is fully expressible in the read model's dimensions. If it is (no A4 restriction, no restricted records in play, only A1 to A3), it sums the visible rows. If not, it runs the live query with the full predicate. The decision and its reason are returned in the response `meta` (3.6). **The router never approximates, never falls back to a coarser model, and fails closed:** an unknown scope field routes to the live path.
+**Router.** For each request the query service checks whether the viewer's scope descriptor is fully expressible in the read model's dimensions. If it is (no A4 restriction, no restricted records in play, only A1 to A3), it sums the visible rows and adds the viewer's restricted part. If not, it runs the live query with the full predicate. The decision and its reason are returned in the response `meta` (3.6). **The router never approximates, never falls back to a coarser model, and fails closed:** an unknown scope field routes to the live path.
 
 ### 3.5 What an aggregate may and may not contain
 
@@ -229,7 +232,8 @@ The rule has a direct consequence for the other attributes:
 4. **Class CON money follows the contract (L-039).** CON widgets compute over `scope.contractIds` only: the contracts where the viewer's participant is one of the two parties or holds a contract role. A consultant, PMC, cost consultant or client **never** has a domestic-subcontract or supplier contract id in that set, so no total, S-curve, earned-value figure, export or alert can include its value. A "derived total" cannot be rebuilt by subtraction because no figure that includes it exists on the screen or in the payload. NSC amounts follow the `nsc_client_visibility` project setting, which is off until the owner rules (PARTIES.md question m).
 5. **Site status follows the project (class WSH).** Subcontractor delays, progress, manpower and NCRs are visible up the chain, as time and impact only. A mixed record is split in two rows (ADR-0005 Amendment 4), and a delay widget reads the WSH row, which has no amount or rate.
 6. **Party-private data (class PRV)**, for example a party's own budget (W29), is read under the restrictive party predicate (`owner_org_id` equals the viewer's organisation) and is never part of a cross-party aggregate.
-7. **Read-model tables carry a class.** Each read-model table declares exactly one class in the schema registry (WSH for status rollups, CON for contract money, PRV for party-private figures), enables and forces RLS, and the existing fitness test covers it (ADR-0005 Amendment 4).
+7. **Read-model tables carry a class.** Each read-model table declares exactly one class in the schema registry (WSH for status rollups, PRV for party-private figures), enables and forces RLS, and the existing fitness test covers it (ADR-0005 Amendment 4). The registry also marks every `rm_*` table **read only through the `DashboardQueryService`**, and a test fails if any other module selects from one.
+8. **Anything derived from a CON record is CON (leader ruling R7).** Child rows, snapshots, renditions (an export file), comments, index rows, events and notifications built from contract money carry the `contract_id` and follow the `contract_party` policy. WSH and GRT rows and events carry **no amounts and no ids of CON rows**, at most a `has_cost` flag. Free text on a WSH or GRT row that could hold a price is a leak, so it belongs on the CON row. A stored export or report delivery whose template has `commercialScope: contract` is therefore a CON record (7.1).
 
 ### 3.6 Response envelope and meta
 
@@ -290,6 +294,7 @@ dash:{tenantId}:{projectId}:{widgetId}:v{widgetVersion}:{paramsHash}:{scopeKey}:
 ```
 
 - **`scopeKey`** is the SHA-256 of the canonical JSON of the `ScopeDescriptor` fields that the widget's query reads, plus the policy version. Two users with identical effective scope share an entry, which is what makes the cache effective, and it is safe because the key is derived from the scope and not from the user. User-specific widgets (class USER) put the user id in the key instead.
+- **Restricted (A8) records never enter a shared entry.** Two viewers can have the same descriptor and different access lists, so a value that depends on an access list under the shared `scopeKey` would leak counts. Each widget declares how it keeps this safe (`a8` in 2.1). `split`: the cached value is the **unrestricted** aggregate under the shared key, and the viewer's restricted part is a separate live query merged in after the cache, never cached under a shared key. `per_user`: the whole value is cached under a key that adds `userId` and `accessListVersion` (used by list widgets whose rows mix restricted and unrestricted records). `none`: allowed only for a source that cannot contain restricted records, and a registry test with restricted fixture rows fails the build if a widget declares `none` over a source that can.
 - **Completeness is tested, not assumed.** A test enumerates every field of the `ScopeDescriptor` type and asserts that changing any one of them changes the key (AL-3). A new field that someone forgets to add to the key fails the build.
 - **`sourceVer`** is a per-`(tenant, project, source)` counter in Valkey. The dirty-mark consumer and the recompute job bump it. Because the version is in the key, invalidation needs no key scanning and an old entry simply stops being read and expires by TTL.
 - A role or attribute change bumps the policy version, which changes every affected `scopeKey` within the 60 s bound in spec 01 R-21.
@@ -370,7 +375,7 @@ Modules never call a renderer. A dashboard or report export is a **document job*
 | `report.ball_in_court` v1 | XLSX | requester | none | `report:export` | R1 |
 | `report.approval_turnaround` v1 | PDF, XLSX | requester | none | `report:export` | R1 |
 | `report.hse_kpi` v1 | XLSX | requester | none | `hsekpi:export` | R1 |
-| `dashboard.snapshot.commercial` v1 | PDF, XLSX | requester | contract | `dashboard:export` and `report:export` | R2, after ADR-0005 Amendment 2 (CON) is on `main` |
+| `dashboard.snapshot.commercial` v1 | PDF, XLSX | requester | contract | `dashboard:export` and `report:export` | R2, after ADR-0005 Amendment 4 (CON, PR #62) is on `main` |
 
 These are the outputs listed in spec 01 section 9 for R1 (portfolio, per-role dashboard, ball in court, approval turnaround) plus the HSE KPI export from spec 04. The PDF layout of each is ADR-0017's `packages/doc-templates`. Commercial variants wait for the CON policy, as ADR-0017 D7 states.
 
@@ -424,34 +429,37 @@ A schedule belongs to one owner (`report_schedule:create`) and produces runs. Th
 - **Cadence:** daily, weekly (a weekday) or monthly (a day of month, or the last working day), at a local time of day. **Time zone is fixed to `Asia/Dubai`** in R1 (UTC+4, no daylight saving, spec 01 section 8.11). The schedule stores the local rule and a computed `next_run_at` in UTC. Weekend and holidays use the project calendar (spec 01 section 6.6): a "weekly on Sunday" rule is fine, and a "next working day" option reads the calendar.
 - **Minimum interval is daily.** No hourly schedules, to bound load and email volume.
 - **Content:** a report from the table in 6.1 (a dashboard snapshot of the owner's template, or a standard report), a format (PDF or Excel), a language (English, Arabic, or each recipient's own locale) and filters.
-- **Recipients:** **platform users on the project only.** No free email addresses in R1, because access cannot be checked for an address that is not a user. Record-only parties (authorities, the bank) therefore cannot be recipients (Q-12).
+- **Recipients:** **platform users on the project only. This is a deliberate decision, not an omission:** there are no free email addresses in R1, because access cannot be checked for an address that is not a user. Record-only parties (authorities, the bank) therefore cannot be recipients (Q-12).
 - **Bounds:** 20 schedules per user per project, 50 recipients per schedule, 2 concurrent renders per tenant.
 
 ### 6.3 Schedules: run algorithm
 
 1. A ticker job every minute selects due schedules with `FOR UPDATE SKIP LOCKED` and, in the same transaction, inserts a `report_run` row with `(schedule_id, scheduled_for)` **unique**, advances `next_run_at`, and writes a thin outbox event `report_schedule.run_due` (job id only). The unique key makes the run idempotent across ticker restarts and duplicate events.
 2. The consumer (ADR-0013) opens the tenant context and **re-checks the owner**: still a participant, still holding `report_schedule:view` and the report's permissions. If not, the schedule is paused with `owner_no_longer_eligible` and the owner's organisation admin is notified.
-3. For each recipient it **resolves the recipient's own scope** and checks, at send time, that the recipient holds `report:view` (or `dashboard:view` for a snapshot), holds the permission of **every** widget in the report, and has a project membership. A recipient who fails is **skipped, not served a reduced file**, a `report_delivery` row records `skipped_no_access`, and the owner sees the count in the run history. An owner who wants a narrower report for a narrower audience makes a second schedule.
+3. For each recipient it **resolves the recipient's own scope** and checks, at send time, that the recipient holds `report:view` (or `dashboard:view` for a snapshot), holds the permission of **every** widget in the report, and has a project membership. A recipient who fails is **skipped, not served a reduced file**, a `report_delivery` row records `skipped_no_access`, **no Reports entry, notification or email is created for them**, and the owner sees the count in the run history. An owner who wants a narrower report for a narrower audience makes a second schedule.
 4. Recipients with an identical `scopeKey`, locale and format share one render. Each distinct scope gets its own document job (ADR-0017 D6), assembled under **that recipient's scope, never the owner's**. A schedule therefore can never widen anyone's audience (ADR-0017 D7, "a scheduled job never widens its audience").
-5. When the document job completes, a second consumer sends the email through the notification subsystem (ADR-0015 registers the notification type `report.scheduled_delivery`). No network call happens inside a database transaction.
+5. When the document job completes, the worker marks the `report_delivery` row `ready` and, in the same transaction, writes a thin outbox event `report_delivery.ready.v1` (ids only). The **ADR-0015 planner** consumes it, re-checks `canView` for the recipient, and creates the in-app notification. The email is a channel decision of the same planner (6.4). There is no direct send, no public send API, and no network call inside a transaction.
 6. A missed run (the system was down) runs **once** if it is within 24 hours of its time and is skipped and logged otherwise, so a long outage does not send a week of reports at once.
 7. Failures retry with backoff, then go to the dead-letter path with a `report_run.status = failed` and an error code. A failed run never blocks the next one.
 
-### 6.4 Schedules: the email
+### 6.4 Schedules: delivery, in-app first
 
-The email leaves the platform, lands in a forwardable mailbox, and persists (threat TB8, ADR-0015). So:
+L-041 says everything lives in the app. So the in-app delivery is the primary one, and email is a channel that follows the user's settings.
 
-- **Body:** report title, period, "generated at" in Asia/Dubai, `computedAt` of the data, and at most five headline figures (counts and basis-point figures) that are S0 or S1 and part of the recipient's own render, and a **link**. No S2, S3 or S4 value, no names of people, no free text from records, and no figure from outside the recipient's scope.
-- **No attachment by default.** The link opens the application, requires sign-in, and then offers the stored file, which is visible to that recipient only (ADR-0017 D7). The email never contains a presigned URL, because a presigned URL is a bearer credential that a forwarded mail would leak (T-18). A tenant setting to attach PDFs is a business question (Q-7) and would be refused for any template with `commercialScope: contract`.
-- **Per recipient.** Each message is addressed to one recipient and built from that recipient's render. There is no shared message with a recipient list.
-- **Locale:** the recipient's language and digit setting. Subject lines are plain, bilingual by locale, and carry no project name beyond what the recipient already sees in their picker.
-- **Unsubscribe and control:** the footer links to the recipient's notification preferences (`notification_pref:edit`). A recipient who mutes the schedule is skipped with `skipped_muted`.
+- **Reports entry.** The `report_delivery` row is the recipient's entry in a **Reports** list in the app (`GET /v1/projects/{projectId}/report-deliveries`). It shows the report, the period, the generation time (Asia/Dubai), the age of the data, and the stored file, visible to that recipient only (ADR-0017 D7). Nothing depends on the email arriving.
+- **In-app notification.** The planner creates one notification per recipient, in class `outcome` (ADR-0015 D4: in-app and email default on, email deferred in quiet hours, digest allowed, the user may disable). The row points at the delivery.
+- **Registered notification type.** This module registers `01.report_delivery_ready` once at boot (ADR-0015 D1), reacting to `report_delivery.ready.v1`, with a Zod `paramsSchema` that holds **S0 fields only**: `deliveryId`, a `reportKind` code from an enum, `periodFrom` and `periodTo` as dates, and `generatedAt`. There is no free text. The content is produced at read and send time by the module's `describe` function, from current state.
+- **Email.** It follows the user's notification preferences and the ADR-0015 quiet-hours deferral (default 20:00 to 06:00 in the user's time zone). The body is the ADR-0015 S0 body: report title (from the template, not from a record), the period, the generation time in Asia/Dubai, and a **deep link** to the Reports entry. **No figures** by default: spec 01 section 3.5 gives S0 as "titles, statuses, dates" and does not classify counts, so counts are out unless a tenant opts in (`reportEmailIncludesCounts`, default off), and then at most five counts taken from the recipient's own render. No S1 to S4 value, no names, no record text, and nothing from outside the recipient's scope. S1 never goes in an email in R1 (ADR-0015).
+- **No attachment and no presigned URL.** The link opens the app, requires sign-in, then offers the file. A presigned URL is a bearer credential that a forwarded mail would leak (T-18). Attaching a PDF would need a change to the ADR-0015 channel port and is a business question (Q-7). It would be refused for any template with `commercialScope: contract`.
+- **Per recipient.** Each notification and message is addressed to one recipient and built from that recipient's delivery. There is no shared message with a recipient list.
+- **Locale and control.** The recipient's language and digit setting. The footer links to notification preferences (`notification_pref:edit`). A recipient who has muted the type is skipped for email with `skipped_muted` and still gets the Reports entry.
+- **Hostile-fixture test.** A delivery that must not reach a user (a recipient without rights, a commercial report for a consultant) produces **no Reports entry, no notification, no count increment, no digest line and no email** on every path, as ADR-0015 requires of its own hostile fixture.
 
 ## 7. Data model, API, permissions and audit
 
 ### 7.1 Tables
 
-Every table carries `tenant_id`, `project_id` (where project-scoped), `created_at`, `updated_at` and a `version` for optimistic locking. IDs are UUIDs. Every table declares one class (ADR-0005 Amendment 4), enables and forces RLS, indexes every foreign key, and uses composite foreign keys that include `tenant_id` and `project_id`. Timestamps are `timestamptz`. Money, where a CON read model holds it, is `bigint` minor units with a currency code.
+Every table carries `tenant_id`, `project_id` (where project-scoped), `created_at`, `updated_at` and a `row_version` (spec 01 R-5) for optimistic locking. IDs are UUIDs. Every table declares one class (ADR-0005 Amendment 4), enables and forces RLS, indexes every foreign key, and uses composite foreign keys that include `tenant_id` and `project_id`. Timestamps are `timestamptz`. Money, where a CON read model holds it, is `bigint` minor units with a currency code.
 
 | Table | Class | Purpose | Key columns and constraints |
 | --- | --- | --- | --- |
@@ -460,41 +468,42 @@ Every table carries `tenant_id`, `project_id` (where project-scoped), `created_a
 | `dashboard_share` | WSH | Who a shared dashboard is shared with | `dashboard_id`, `grantee_participant_id`. Sharing shares the **layout**, never data. Each viewer's own scope applies, and widgets they cannot see are dropped. |
 | `rm_status_rollup` | WSH | R-class rollup of record counts | `(tenant_id, project_id, source, kind, status, owner_org_id, assigned_org_id, discipline_id)` plus `n int`, `computed_at`, `watermark`. |
 | `rm_kpi_daily` | WSH | Daily counts for trends | `(tenant_id, project_id, source, kind, day)` plus `n`. |
-| `rm_progress_curve` | WSH | Planned and actual physical progress series, in basis points | `(tenant_id, project_id, wbs_scope, day)` plus `planned_bp`, `actual_bp`. Fed from the progress engine (spec 03), which owns the numbers. |
-| `rm_contract_rollup` | CON (R2) | Contract-scoped money rollup | keyed by `contract_id`. Read only through `scope.contractIds`. |
 | `rm_source_state` | WSH | Freshness per source | `(tenant_id, project_id, source)`, `dirty_since`, `computed_at`, `watermark`, `consecutive_failures`. |
 | `report_schedule` | WSH | Owner's schedule | `owner_user_id`, `owner_participant_id`, `report_kind`, `params jsonb`, `format`, `locale_mode`, `cadence`, `weekday`, `day_of_month`, `local_time`, `time_zone` CHECK = `'Asia/Dubai'`, `next_run_at`, `status` (`active`, `paused`), `pause_reason`. |
 | `report_schedule_recipient` | WSH | Recipients | `schedule_id`, `user_id` (platform user only), unique pair. Max 50 per schedule. |
 | `report_run` | WSH | One run | `schedule_id`, `scheduled_for`, `status`, `started_at`, `finished_at`, `error_code`, counts of sent and skipped. **UNIQUE `(schedule_id, scheduled_for)`.** |
-| `report_delivery` | WSH | One recipient of one run | `run_id`, `recipient_user_id`, `document_job_id`, `status` (`queued`, `sent`, `skipped_no_access`, `skipped_muted`, `failed`), `reason_code`, `mail_message_ref`. |
+| `report_delivery` | WSH (CON from R2 for contract templates) | One recipient of one run, and the recipient's **Reports entry** | `run_id`, `recipient_user_id`, `document_job_id`, `status` (`queued`, `sent`, `skipped_no_access`, `skipped_muted`, `failed`), `reason_code`, `mail_message_ref`. |
 
-`rm_*` tables are written only by the recompute job's database role and are read-only for request handlers. A migration for each follows the standards: forward-only, indexed, constrained, with a rollback note (read models can be dropped and rebuilt from source at any time, which is the rollback).
+`rm_*` tables are written only by the recompute job's database role and are read-only for request handlers. The schema registry marks them `readPath: dashboard-query-service`, and a test fails if another module selects from them. The progress series is not stored here: the progress module (PR #75) owns it. A migration for each follows the standards: forward-only, indexed, constrained, with a rollback note (read models can be dropped and rebuilt from source at any time, which is the rollback).
 
 ### 7.2 API
 
-All routes are under `/v1`, resource-oriented, cursor-paginated where a list can grow, return Problem Details (`application/problem+json`) with a stable `code`, and include `X-Request-Id`. Every handler declares its permission and goes through the policy service (deny by default). Unsafe operations accept an `Idempotency-Key`.
+All routes follow the API conventions (PR #71) and the leader rulings of 2026-12-07. JSON field names are **camelCase**, matching `@pm/contracts`, and database columns are snake_case. Every project-owned route sits under `/v1/projects/{projectId}/`. The one tenant-scoped route is the portfolio. Lists are cursor-paginated with a hard maximum. Errors are Problem Details (`application/problem+json`) with a stable top-level `code`, and every response carries `X-Request-Id`. **Optimistic concurrency** uses `row_version`: clients send it in `If-Match`, responses carry `rowVersion` and an ETag, there are no version fields in request bodies, and a mismatch is `409 STALE_VERSION`. A missing or hidden id in the **path** is `404 NOT_FOUND`, a missing or hidden id in the **body** (a share grantee, a schedule recipient, a widget id in a layout) is `422 REFERENCE_INVALID`, and an authorisation failure is `403 FORBIDDEN`. `Idempotency-Key` follows the platform store (scope tenant, user and key, 2xx replayed only, `422 IDEMPOTENCY_KEY_REUSED` for a different fingerprint, `409 IDEMPOTENCY_IN_PROGRESS` for a concurrent duplicate). Every handler declares its permission and goes through the policy service (deny by default). Unsafe operations accept an `Idempotency-Key`.
 
 | Method and path | Permission | Notes |
 | --- | --- | --- |
-| `GET /projects/{id}/dashboards/default` | `dashboard:view` | The resolved layout: template, minus widgets the viewer cannot see, plus preferences. Returns widget ids and parameters, no data. |
-| `GET /projects/{id}/widgets/{widgetId}/data` | the widget's own | Returns `{ data, meta }` (3.6). Parameters from the allow-list. One request per widget so each loads, fails and retries on its own. |
-| `GET /projects/{id}/widgets` | `dashboard:view` | The catalogue of widgets the viewer may add (only those they can see). |
-| `PUT /projects/{id}/dashboard-preferences` | `dashboard:view` | `If-Match` on `version`. |
-| `GET/POST /projects/{id}/dashboards`, `GET/PUT/DELETE /projects/{id}/dashboards/{dashboardId}` | `dashboard:view`, `dashboard:create`, `dashboard:edit` | `If-Match` on `version`. |
-| `POST /projects/{id}/dashboards/{dashboardId}/shares` | `dashboard:share` | Re-checks each grantee. |
+| `GET /projects/{projectId}/dashboards/default` | `dashboard:view` | The resolved layout: template, minus widgets the viewer cannot see, plus preferences. Returns widget ids and parameters, no data. |
+| `GET /projects/{projectId}/widgets/{widgetId}/data` | the widget's own | Returns `{ data, meta }` (3.6). Parameters from the allow-list. One request per widget so each loads, fails and retries on its own. |
+| `GET /projects/{projectId}/widgets` | `dashboard:view` | The catalogue of widgets the viewer may add (only those they can see). |
+| `PUT /projects/{projectId}/dashboard-preferences` | `dashboard:view` | `If-Match` with `row_version`. |
+| `GET/POST /projects/{projectId}/dashboards`, `GET/PUT/DELETE /projects/{projectId}/dashboards/{dashboardId}` | `dashboard:view`, `dashboard:create`, `dashboard:edit` | `If-Match` with `row_version`. |
+| `POST /projects/{projectId}/dashboards/{dashboardId}/shares` | `dashboard:share` | Re-checks each grantee. A missing or hidden grantee id is `422 REFERENCE_INVALID`. |
 | `GET /portfolio/summary` | `dashboard:view` | Tenant-scoped (3.5 and 7.3). |
-| `POST /projects/{id}/document-jobs` | `dashboard:export` or `report:export` | ADR-0017. |
-| `GET/POST /projects/{id}/report-schedules`, `GET/PUT/DELETE .../{scheduleId}` | `report_schedule:view`, `:create`, `:edit` | Validates recipients' eligibility at create and edit and returns the list of recipients who would be skipped. Delete is a soft stop with a retention reason, not a silent removal. |
-| `POST /projects/{id}/report-schedules/{scheduleId}/runs` | `report_schedule:edit` | "Run now". Rate-limited, and follows the same per-recipient rules. |
-| `GET /projects/{id}/report-schedules/{scheduleId}/runs` | `report_schedule:view` | Run history with counts and skipped reasons. |
+| `POST /projects/{projectId}/document-jobs` | `dashboard:export` or `report:export` | ADR-0017. |
+| `GET/POST /projects/{projectId}/report-schedules`, `GET/PUT/DELETE .../{scheduleId}` | `report_schedule:view`, `:create`, `:edit` | Validates recipients' eligibility at create and edit and returns the list of recipients who would be skipped. Delete is a soft stop with a retention reason, not a silent removal. |
+| `POST /projects/{projectId}/report-schedules/{scheduleId}/runs` | `report_schedule:edit` | "Run now". Rate-limited, and follows the same per-recipient rules. |
+| `GET /projects/{projectId}/report-schedules/{scheduleId}/runs` | `report_schedule:view` | Run history with counts and skipped reasons. |
+| `GET /projects/{projectId}/report-deliveries` | `dashboard:view` | The caller's own Reports entries only. |
 
-**Error codes** (added to the catalogue, ENGINEERING_STANDARDS section 5): `WIDGET_UNAVAILABLE` (404, also used for an unknown id and for a widget the viewer lacks permission for, so existence does not leak), `WIDGET_PARAMS_INVALID` (422), `DASHBOARD_NOT_FOUND` (404), `DASHBOARD_VERSION_CONFLICT` (409), `DASHBOARD_LIMIT_EXCEEDED` (422), `REPORT_SCHEDULE_INVALID` (422), `REPORT_RECIPIENT_NOT_ELIGIBLE` (422, at create), `REPORT_RUN_RATE_LIMITED` (429), `DASHBOARD_CACHE_UNAVAILABLE` (log only), `DASHBOARD_READ_MODEL_STALE` (meta only).
+**Error codes.** Missing or hidden widget, dashboard, schedule or delivery ids in a path are `404 NOT_FOUND`, with no `FOO_NOT_FOUND` variants, and an unknown widget id and a widget the viewer may not see return the same answer, so existence does not leak. New stable codes (added to the catalogue, ENGINEERING_STANDARDS section 5): `DASHBOARD_LIMIT_EXCEEDED` (422), `REPORT_SCHEDULE_INVALID` (422), `REPORT_RECIPIENT_NOT_ELIGIBLE` (422, eligibility has its own code, returned at create and edit with the recipient ids in an `errors` entry), `REPORT_RUN_RATE_LIMITED` (429). Widget parameter errors are `400 VALIDATION_FAILED`. A stale layout write is `409 STALE_VERSION`. `DASHBOARD_CACHE_UNAVAILABLE` is a log code only, and `DASHBOARD_READ_MODEL_STALE` appears only in `meta`.
 
 ### 7.3 Portfolio and the project picker
 
 A **portfolio is tenant-scoped.** ADR-0005 allows no database read across tenants, and a guest acts inside one host tenant's context. So `GET /portfolio/summary` returns, for the active tenant, one row per project the viewer is a member of (status, overdue approvals, progress in basis points, safety headline), computed from read models with the viewer's per-project scope. The row set comes from the viewer's memberships, so a project they do not belong to is **absent, not zero**.
 
 The cross-tenant overview that the picker needs (ADR-0011 `/api/auth/tenants`, every project across tenants) is assembled **in the browser**: one portfolio call per tenant, bounded to 10 tenants, never merged on the server. Totals across tenants are not shown in R1. Open question Q-6.
+
+**Hand-off for the web slice (cross-tenant overview).** (1) The list of tenants comes from the existing `/api/auth/tenants` response (ADR-0011), which is built from `tenants_for_identity()`. The overview reuses that list and adds no second source. (2) Inside each tenant the user may hold **two participants on one project** (for example lead and supervision consultant of one organisation). The overview shows both rows, and the participant switcher decides which participant's dashboard, scope and permissions apply, as in PARTIES.md section 3. The portfolio call for a tenant therefore takes the active participant. (3) One tenant failing, slow or timing out **must not blank the page**: each tenant section has its own loading, error (with retry) and empty states, results render as they arrive, and a failed tenant never hides the others. (4) Switching tenant or participant clears the client cache (T-17).
 
 ### 7.4 Permissions (exact strings from spec 01)
 
@@ -527,22 +536,22 @@ When a CON widget reads S2 values (R2), every view of an S2 export is logged as 
 | Threat | Where | Control |
 | --- | --- | --- |
 | **I**nformation disclosure across parties: an aggregate, total, ratio or rank includes another party's records (T-02) | Every widget, export, email | Scope descriptor in every query, grouping rule, no unscoped totals, CON by `contractIds`, oracle and metamorphic tests (10.2). |
-| **I**nformation disclosure through a cache keyed too coarsely (T-17) | Valkey, browser | Scope-derived key, completeness test, tenant in every key, `no-store`, client cache cleared on switch. |
-| **I**nformation disclosure through exports and email (T-30, T-18) | Document jobs, email | Requester or recipient scope, no widening by schedules, S0 and S1 bodies, link not attachment, no presigned URL in mail. |
-| **I**nformation disclosure through existence: a project or widget probed by id | Routes | `404 WIDGET_UNAVAILABLE` for unknown and forbidden alike, absent not zero in portfolio. |
+| **I**nformation disclosure through a cache keyed too coarsely (T-17) | Valkey, browser | Scope-derived key, completeness test, restricted (A8) parts never under a shared key, tenant in every key, `no-store`, client cache cleared on switch. |
+| **I**nformation disclosure through exports and email (T-30, T-18) | Document jobs, email | Requester or recipient scope, no widening by schedules, S0-only email through the ADR-0015 planner, link not attachment, no presigned URL in mail, hostile-fixture test. |
+| **I**nformation disclosure through existence: a project or widget probed by id | Routes | `404 NOT_FOUND` for unknown and forbidden alike, absent not zero in portfolio. |
 | **T**ampering with exports by formula injection (T-41) | Excel and CSV | `ExportWriter` only, string cells, injection corpus test. |
 | **E**levation through a schedule: the owner's scope used to serve a wider audience (T-16) | Schedule runs | Owner and recipients re-checked at run time, each render under the recipient's scope, skip not reduce. |
 | **D**enial of service through heavy aggregates or mass schedules | API, workers | Read models for scanning aggregates, per-tenant concurrency limits, daily minimum, 50-recipient cap, bounded cache, debounce. |
 | **R**epudiation of who exported or scheduled | Audit | `dashboard.export_requested`, `report_schedule.*` events. |
-| **S**poofing of the recipient identity in an email | Email | Platform users only, link requires sign-in. |
+| **S**poofing of the recipient identity in an email | Email | Platform users only (deliberate, no free addresses), link requires sign-in. |
 
 ## 9. Catalogue requests, spec changes and open points
 
 ### 9.1 Catalogue requests (permission strings and widget ids)
 
-All permission strings the dashboards need already exist in the spec 01 catalogue. **No new `resource:action` string is requested.** The requests are these:
+All permission strings the dashboards need already exist in the spec 01 catalogue, **except one**: W35 needs a view permission for the blocker register, which spec 01 U-38 creates. `blocker:view` is the working name (it is the request CR-5 in PR #79). Nothing else is requested as a new string. The requests are these:
 
-1. **PARTIES.md section 3:** add widgets W35 to W39 (2.3). W16, W25 and W31 are unused ids and are left alone.
+1. **PARTIES.md section 3:** add widgets W35 to W39 (2.3), and split W34 into its R1 and R4 variants. W16, W25 and W31 are unused ids and are left alone.
 2. **PARTIES.md section 2.2:** add W03 to the `cost_consultant` default widgets (2.4).
 3. **Spec 01 section 3.4.1:** confirm that hide, reorder and date-range preferences sit under baseline `dashboard:view` and that `dashboard:create` and `dashboard:edit` cover named dashboards and adding widgets (2.5, Q-1). If the leader prefers a distinct string, the candidate is `dashboard_preference:edit`, which this design avoids so that no ceiling changes.
 4. **Spec 01 section 9:** add the R1 exports `report.hse_kpi` and the template ids in 6.1 to the outputs table so ADR-0017 and this design agree.
@@ -550,7 +559,9 @@ All permission strings the dashboards need already exist in the spec 01 catalogu
 ### 9.2 What this design asks of other designs
 
 - **ADR-0013:** a thin event per source that moves a status (`rfi.status_changed`, `submittal.status_changed`, `wir.status_changed`, `ncr.status_changed`, `snag.status_changed`, `dsr.locked`, `delay_event.logged` and similar). The integration map already lists most. The dirty-mark consumer subscribes to them by exact version.
-- **ADR-0015:** register the notification type `report.scheduled_delivery`, with the S0 and S1 body rule in 6.4.
+- **ADR-0015:** accept the registered type `01.report_delivery_ready` (class `outcome`, S0-only `paramsSchema`, planner-raised, in-app first) and its hostile-fixture test (6.4).
+- **Progress module (PR #75):** public reads for the overview, series, milestones and alerts, returning data already filtered by the viewer's scope, with the read names confirmed in S4. Dashboards add no progress read model.
+- **Spec 01 blocker register (U-38, PR #79):** the `Blockers` port (`summary`, `list`, `canView`), the permission `blocker:view` and the event `blocker.status_changed.v1`.
 - **ADR-0017:** register the templates in 6.1 and accept the `ReportDataset` contract in 6.1. `packages/charts` becomes a dependency of `packages/doc-templates`.
 - **Policy service:** expose a `ScopeDescriptor` with the fields in 3.2 and a `policyVersion`. The descriptor type is the single source for the cache key.
 - **Each owning module** (specs 02, 03, 04, 06): expose a stats port (grouped counts for its record kinds) and, for the live class, a read interface for its lists. This is part of each module's own slice definition of done.
@@ -559,11 +570,9 @@ All permission strings the dashboards need already exist in the spec 01 catalogu
 
 | Spec | Change | Why |
 | --- | --- | --- |
-| 03, catalogue in 01 section 3.3 | Make `delay_event:view` and the time and impact part of `delay_event` **R1** (the catalogue says R2, but spec 03 R1 `dsr_hindrance` already raises or joins a `delay_event`, and L-039 and PARTIES.md put W33 on R1 dashboards). Or give R1 a `dsr_hindrance` view with the same WSH fields. | W33 and W37. |
-| 03 | Add `responsible_participant_id` and `blocked_participant_id` to `dsr_hindrance`, and to the R1 look-ahead `constraint` list. | W35 must name who is responsible (L-041). |
-| 03 | A "plan approved" step that locks the R1 planned curve, with a change history, so `SV_pct` has a stable plan before R2 baselines. | W36 "against the baseline". |
-| 03 | Expose `forecast_handover_date` and `planned_handover_date` as the `milestone` with code `handover`, readable under `progress:view`. | W36 countdown. |
+| 03, catalogue in 01 section 3.3 | Make `delay_event:view` and the time and impact part of `delay_event` **R1** (the catalogue says R2, but spec 03 R1 `dsr_hindrance` already raises or joins a `delay_event`, and L-039 and PARTIES.md put W33 on R1 dashboards). Or give R1 a `dsr_hindrance` view with the same WSH fields. | W33. |
 | 01 section 9 | R1 output list as in 9.1 item 4. | Consistency. |
+| 04 (handover) and 02 (NOC) | Mark which authority certificates and NOCs are handover prerequisites, so the R1 variant of W34 can list them under `noc:view`. | W34. |
 
 ### 9.4 Open questions
 
@@ -572,14 +581,15 @@ All permission strings the dashboards need already exist in the spec 01 catalogu
 | Q-1 | Is the split (preferences under `dashboard:view`, named dashboards and added widgets under create and edit) the intended reading of the ceilings, given that subcontractors and consultants have no `dashboard:create` or `dashboard:edit`? | Yes. Every party gets personalisation, none gets a permission outside its ceiling. |
 | Q-2 | Owner: do cost consultants need W03 on their default dashboard? | Yes, proposed. |
 | Q-3 | Owner: L-041 asks for material deliveries and **site inventory** on the role dashboard, but goods receipt and stock are R3. Is the R1 material approval and inspection pipeline (W39) enough until then, or does R1 need a minimal delivery log? | W39 as a stand-in. |
-| Q-4 | Where does "blocking issue" live as a record? | A composite of existing records (W35), with the responsible party added to hindrances. |
-| Q-5 | Default `SV_pct` alert threshold for delay alerts (for example 5 points behind) and milestone-slip rule. Owner or leader to set. | Per-project setting, default 500 basis points, flagged as an assumption. |
+| Q-4 | Where does "blocking issue" live? | **Resolved by the leader ruling:** the spec 01 blocker register (U-38) owns it, and W35 consumes the `Blockers` port. Open only for the permission name (`blocker:view`, CR-5). |
+| Q-5 | Delay-alert thresholds and the milestone-slip rule. | **Resolved by the leader ruling:** owned by the progress module (PR #75 section 4.2). Dashboards only display the alerts. |
 | Q-6 | Cross-tenant portfolio: is a browser-side fan-out of per-tenant calls acceptable, with no server-side merge and no cross-tenant totals? | Yes. |
-| Q-7 | Do government clients expect PDF attachments in scheduled emails? | No attachment by default. Tenant opt-in only for non-commercial templates. |
+| Q-7 | Do government clients expect PDF attachments in scheduled emails? It would need a change to the ADR-0015 channel port. | No attachment. Link only. |
+| Q-13 | Are counts of visible records S0? Spec 01 section 3.5 says S0 is "titles, statuses, dates". | No counts in email unless a tenant opts in (`reportEmailIncludesCounts`, default off). |
 | Q-8 | Should an Arabic time axis run right to left? Needs an Arabic reviewer. | Follow the document direction, one prop to change. |
 | Q-9 | Is "read model within 60 s of the event" an acceptable freshness for dashboards? Spec 01 sets targets for notifications (5 s) but none for dashboards. | 60 s, with the age always shown. |
 | Q-10 | Separate Valkey instance for the dashboard cache in client production (eviction allowed), versus the `noeviction` queue instance. | Separate. Follow-up for ADR-0012 and ADR-0013. |
-| Q-11 | Handover countdown: calendar days or working days, and who owns the handover date. | Calendar days shown, working days on hover. The developer owns the date. |
+| Q-11 | Handover countdown: calendar or working days, and who owns the date. | **Resolved by the leader ruling:** PR #75 section 4.4 owns the handover milestone, shows both calendar and working days, and stops the count when the taking-over certificate is certified. |
 | Q-12 | Can record-only parties (authority, bank) receive a scheduled report as a read-only email recipient later? | No in R1. They have no login, so access cannot be checked. |
 
 ## 10. Slice plan
@@ -591,15 +601,15 @@ Slices are small, single-purpose PRs (ENGINEERING_STANDARDS section 12). Each de
 | Slice | Scope | Depends on | Tests |
 | --- | --- | --- | --- |
 | **S0 Contracts** | `packages/contracts/src/dashboards`: `WidgetDefinition`, `ReportDataset`, `ScopeDescriptor` type, widget registry with startup validation and the catalogue lint (every permission string exists, every result field annotated, no unscoped totals). | policy service types | Unit: registry rejects duplicate id, unknown permission, unannotated field, `total*` field. |
-| **S1 Query service and cache** | `DashboardQueryService`, live path, `CacheKey` builder, scope key, single-flight, `meta`, routes `GET .../dashboards/default` and `.../widgets/{id}/data`, error codes. Proof widgets W01 and W02 over a fixture provider. | S0, policy service, ADR-0015 read interface | Integration (Testcontainers): tenant isolation, `404 WIDGET_UNAVAILABLE` parity, scope-key completeness (AL-3), cache cross-contamination, Valkey-down path. |
-| **S2 Read-model engine** | `rm_*` tables, dirty-mark consumer, debounced recompute job, stats port contract, router, `rm_source_state`, staleness, drift check. First source: a fixture stats port. | S1, ADR-0013 outbox | Integration: recompute equals live (differential), router reasons, idempotent recompute, stale and failed states, **measurement repeated in CI with `EXPLAIN (ANALYZE, BUFFERS)`**, fitness test for the new tables. |
+| **S1 Query service and cache** | `DashboardQueryService`, live path, `CacheKey` builder, scope key, single-flight, `meta`, routes `GET .../dashboards/default` and `.../widgets/{id}/data`, error codes. Proof widgets W01 and W02 over a fixture provider. | S0, policy service, ADR-0015 read interface | Integration (Testcontainers): tenant isolation, `404 NOT_FOUND` parity, scope-key completeness (AL-3), cache cross-contamination, Valkey-down path. |
+| **S2 Read-model engine** | `rm_*` tables (status rollup and daily counts only: no progress series, no CON rollup), dirty-mark consumer, debounced recompute job, stats port contract, router, `rm_source_state`, staleness, drift check. First source: a fixture stats port. | S1, ADR-0013 outbox | Integration: recompute equals live (differential), router reasons, idempotent recompute, stale and failed states, **measurement repeated in CI with `EXPLAIN (ANALYZE, BUFFERS)`**, fitness test for the new tables. |
 | **S3 Charts and widget frame** | `packages/charts` (line, area, S-curve, bar, axes, legend), accessible figure with table, widget grid with tiles, tables, lists, staleness UI, loading, empty and error states, lazy chunk. | S0 | Unit: geometry. Golden SVG en and ar. Axe on the route. Bundle budget for the lazy chunk. Keyboard pass. |
 | **S4 Templates and preferences** | The ten party templates, landing rule, `dashboard_preference` and `dashboard` tables and routes, limits, project picker hand-off. | S1, S3 | Integration: landing rule per party type and permission set, limits, version conflict. Playwright: each login party sees only its widgets. |
-| **S5 Portfolio** | `GET /portfolio/summary`, browser fan-out per tenant. | S2, S4, ADR-0011 | Integration: absent-not-zero (AL-10). Load: 10 projects within budget. |
+| **S5 Portfolio** | `GET /portfolio/summary`, browser fan-out per tenant, per-tenant error states, participant switching. | S2, S4, ADR-0011 | Integration: absent-not-zero (AL-8). Playwright: one tenant failing leaves the others visible. Load: 10 projects within budget. |
 | **S6 Exports** | Template registration, `ReportDataset` assembler, `dashboard.snapshot` and report templates, ExportWriter sheets, scope statement. | S1, ADR-0017 S1 to S3 | Audience test: export equals the viewer's own screen. Injection corpus (ST-15). PDF text and cell scan for forbidden sentinels. |
-| **S7 Schedules** | Schedule tables and routes, ticker, run and delivery consumers, email through ADR-0015, run history UI. | S6, ADR-0015 | Integration: idempotent runs, skip rules, owner re-check, missed-run rule, Asia/Dubai boundaries (midnight, 20:00 UTC), body content test. |
+| **S7 Schedules** | Schedule tables and routes, ticker, run consumer, `report_delivery` and the Reports list, the registered notification type and its planner path (in-app first, email by preference), run history UI. | S6, ADR-0015 | Integration: idempotent runs, skip rules, owner re-check, missed-run rule, Asia/Dubai boundaries (midnight, 20:00 UTC), quiet-hours deferral, S0-only email body, hostile-fixture test (AL-7). |
 | **S8 Hardening** | Full aggregate-leak suite across every widget in the registry, mutation checks, load test, drift alert, runbook. Gate for the R1 exit (Phase 6). | S1 to S7 and the R1 module providers | See 10.2. |
-| **Per-module** | Each module's provider and widgets (W03, W05 to W11 and others) with its own oracle test row. | the module's slices | Each widget appears in the leak suite the day it merges. |
+| **Per-module** | Each module's provider and widgets (W05 to W11, W19, W22 and others) with its own oracle test row. W03, W36 and W37 are thin consumers of the progress module's reads (PR #75). W35 is a thin consumer of the `Blockers` port. | the module's slices | Each widget appears in the leak suite the day it merges. |
 
 ### 10.2 The aggregate-leak suite (merge gate)
 
@@ -611,12 +621,12 @@ This is the test that proves a viewer never counts what they cannot see. It runs
 | --- | --- |
 | **AL-1 Oracle** | For every viewer × every widget in the registry × every path (live, read model, cache hit, JSON export, XLSX cell scan, PDF text extraction, email body, portfolio): the result equals a **brute-force oracle** that loads every record and keeps those for which the policy service's per-record `canView` is true, then aggregates in test code. The oracle shares no SQL with production. |
 | **AL-2 Metamorphic** | Inserting, changing or deleting a record **outside** a viewer's scope leaves every one of that viewer's responses, ETags, cache entries and files **byte-identical**. This catches leaks through totals, ranks and "of N" figures that an oracle comparison could miss. |
-| **AL-3 Cache** | Warm the cache as viewer X, request as viewer Y of the same tenant and project with a different scope, and assert Y gets the oracle answer. Same-scope users share a key (hit). Mutating any field of the `ScopeDescriptor` changes the key (completeness). A tenant switch never serves another tenant's entry. |
+| **AL-3 Cache** | Warm the cache as viewer X, request as viewer Y of the same tenant and project with a different scope, and assert Y gets the oracle answer. Same-scope users share a key (hit). Mutating any field of the `ScopeDescriptor` changes the key (completeness). A tenant switch never serves another tenant's entry. **Restricted records:** two viewers with the **same descriptor and different A8 access lists** each get the oracle answer, neither sees the other's restricted records or counts, the shared cached part is byte-identical for both, and the restricted part is never stored under the shared key. A widget that declares `a8: none` over a source that has restricted fixture rows fails the registry test. |
 | **AL-4 Router property test** | Random scope descriptors and random data (property-based, as the standards ask for permission rules): the router's answer equals the oracle, an A4 or restricted-records scope never takes the read-model path, and an unknown field fails closed to live. |
 | **AL-5 Isolation** | Forced RLS on every `rm_*` table, the table-class registry and fitness test cover them, a second tenant's rows are never visible, and a request with no tenant bound fails. |
-| **AL-6 Mutation checks** | The reviewer mutates the implementation and the suite must fail for each mutant: drop the `owner_org` or `assigned_org` predicate, remove a field from the scope key, remove the A4 routing rule so an A4 viewer reads the rollup, widen `scope.contractIds` to all contracts, drop the restricted-record exclusion from the rollup, swap the recipient's scope for the owner's in a schedule render. A surviving mutant blocks the PR. |
-| **AL-7 Schedules** | An owner who has access and a recipient who does not: the recipient gets nothing, a `skipped_no_access` row exists, and the owner sees the reason. A recipient who loses access between create and run is skipped. The email body holds no S2 to S4 value and no figure outside the recipient's scope. There is no attachment and no presigned URL. |
-| **AL-8 Existence** | An unauthorised widget id, an unknown id and a project the user is not in give the same status and shape. The portfolio omits unseen projects. |
+| **AL-6 Mutation checks** | The reviewer mutates the implementation and the suite must fail for each mutant: drop the `owner_org` or `assigned_org` predicate, remove a field from the scope key, remove the A4 routing rule so an A4 viewer reads the rollup, widen `scope.contractIds` to all contracts, drop the restricted-record exclusion from the rollup, cache the restricted part under the shared key, swap the recipient's scope for the owner's in a schedule render. A surviving mutant blocks the PR. |
+| **AL-7 Schedules** | An owner who has access and a recipient who does not: the recipient gets **no Reports entry, no notification, no count increment, no digest line and no email**, a `skipped_no_access` row exists, and the owner sees the reason (hostile-fixture test, as in ADR-0015). A recipient who loses access between create and run is skipped. A commercial report for a consultant produces nothing for them. The email body has the S0 fields only (title, period, generated time, link), no figure unless the tenant opted in, no attachment and no presigned URL. Email for a recipient in quiet hours is deferred, and the Reports entry and in-app notification are immediate. |
+| **AL-8 Existence** | An unauthorised widget id, an unknown id and a project the user is not in give the **same `404 NOT_FOUND`** status, body shape and headers (this holds only because there are no per-resource not-found codes). A missing body id is `422 REFERENCE_INVALID` with the same shape for missing and hidden. The portfolio omits unseen projects. |
 | **AL-9 Export injection** | The OWASP payload corpus in a record title comes out inert in every dashboard Excel and CSV (ST-15). |
 | **AL-10 CON (from R2)** | Sign in as the client, PMC, cost consultant and lead consultant. Request every dashboard, export, schedule email and portfolio. Assert the sentinel amount, the sentinel organisation name and any figure derived from them (a total, an S-curve point, an earned-value figure) appear nowhere (PARTIES.md R-65 test idea). The subcontractor delay **does** appear, with days and impact and no amount (L-039). |
 
@@ -630,8 +640,8 @@ This is the test that proves a viewer never counts what they cannot see. It runs
 ### 10.4 Later (not in R1)
 
 - **R2 BI and OData (U-10).** The read models become the OData entity sets, served through the same `DashboardQueryService` and `ScopeDescriptor`, so the BI feed cannot see more than the dashboard. It needs its own ADR (authentication for a BI client, paging, row limits).
-- **R2 commercial widgets** (W13 to W18, W20, W30) with the CON read model, after ADR-0005 Amendment 2 is on `main`, and the `nsc_client_visibility` setting once the owner rules.
-- **R2 schedule baselines** replace the planned curve in W03, W04 and W36.
+- **R2 commercial widgets** (W13 to W18, W20, W30), computed per contract at read time under the viewer's participant (no CON read model, no new FORCE RLS exception), after ADR-0005 Amendment 4 is on `main`, and the `nsc_client_visibility` setting once the owner rules.
+- **R2 schedules.** W04 (programme health, `schedule:view`) reads the locked baseline through the progress module's reads. W03, W36 and W37 do not change.
 - **R3 delivery and stock widgets** (`grn`, `stock`) replace the W39 stand-in.
 - **R3 tenant-authored dashboards** and **native Excel charts** if customers ask.
 
@@ -677,5 +687,6 @@ Data generator: `generate_series` with `random()` for status, organisation pair 
 - W3C WAI, "Complex images" (short and long description, data table in `figcaption`): <https://www.w3.org/WAI/tutorials/images/complex/>, read 2026-12-07.
 - ECharts option reference (`aria`): <https://echarts.apache.org/en/option.html>, fetched 2026-12-07. The page body is script-rendered and I did not verify its accessibility claims, which is one reason it was not chosen.
 - Recharts: the `accessibilityLayer` option was found in the installed 3.11.3 source. The Recharts accessibility guide URL I tried returned 404, so its screen-reader behaviour is UNVERIFIED.
+- Leader review of PR #76 (2026-12-07) and its rulings R1 to R8. PR #75 (live progress report design, sections 2.4, 3, 4), PR #79 (meetings and daily logs design, the `Blockers` port, section 2.9 and 9.3), PR #59 (ADR-0015: classes, registration, S0 email content, hostile fixture), PR #71 (API conventions: `row_version`, `STALE_VERSION`, `REFERENCE_INVALID`).
 - Repository documents: spec 01 sections 3.3, 3.3.1, 3.4.1, 3.5, 8.8, 8.11 and 9 and its NFR table; spec 03 sections 5.4, 6 (R-14, R-15, R-21); PARTIES.md (PR #62); ADR-0004, ADR-0005 and Amendment 4 (PR #62); ADR-0013 D4, D6 and D12; ADR-0015 and ADR-0017 (open drafts); threat model T-02, T-16, T-17, T-18, T-30, T-41 and D-14.
 - Not verified: the Node and Valkey client behaviour of single-flight locks (to be settled in S1), and the ISC, MIT and Apache licence terms are taken from the registry metadata, not from legal review.
