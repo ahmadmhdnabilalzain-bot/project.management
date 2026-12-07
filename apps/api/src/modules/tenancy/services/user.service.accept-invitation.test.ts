@@ -15,7 +15,7 @@ import {
 } from '../../../../test/support/user-service-setup.js';
 
 describe('UserService.acceptInvitation', () => {
-  const principal = createVerifiedPrincipal(IDENTITY);
+  const principal = createVerifiedPrincipal({ identityId: IDENTITY, keycloakSubject: IDENTITY });
   const issued = new InvitationTokens().issue(context.tenantId);
 
   it('consumes the token, links the verified subject and registers it, in that order, in one transaction', async () => {
@@ -55,7 +55,13 @@ describe('UserService.acceptInvitation', () => {
       { consume: () => Promise.resolve(ID_2) },
     );
 
-    await service.acceptInvitation(createVerifiedPrincipal(IDENTITY.toUpperCase()), issued.token);
+    await service.acceptInvitation(
+      createVerifiedPrincipal({
+        identityId: IDENTITY.toUpperCase(),
+        keycloakSubject: IDENTITY.toUpperCase(),
+      }),
+      issued.token,
+    );
 
     expect(linkIdentity).toHaveBeenCalledExactlyOnceWith(expect.anything(), ID_2, IDENTITY);
     expect(registerIdentity).toHaveBeenCalledExactlyOnceWith(expect.anything(), IDENTITY);

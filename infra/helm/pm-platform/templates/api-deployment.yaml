@@ -103,6 +103,23 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.oidc.clientSecretRef.name }}
                   key: {{ .Values.oidc.clientSecretRef.key }}
+            - name: PUBLIC_ORIGIN
+              value: {{ .Values.session.publicOrigin | quote }}
+            - name: SESSION_VALKEY_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.session.valkeyUrlSecretRef.name }}
+                  key: {{ .Values.session.valkeyUrlSecretRef.key }}
+            - name: SESSION_LOCAL_KEK
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.session.keyEncryptionKeySecretRef.name }}
+                  key: {{ .Values.session.keyEncryptionKeySecretRef.key }}
+            - name: AUTH_IP_PEPPER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.session.ipPepperSecretRef.name }}
+                  key: {{ .Values.session.ipPepperSecretRef.key }}
             - name: SMTP_HOST
               value: {{ .Values.smtp.host | quote }}
             - name: SMTP_PORT

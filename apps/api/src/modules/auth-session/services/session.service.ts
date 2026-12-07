@@ -1,0 +1,206 @@
+import { sessionHash as hashOf, sessionRefOf } from '../domain/ids.js';
+import { storeKeys } from '../domain/keys.js';
+import { parseSessionRecord, type SessionRecord } from '../domain/session-record.js';
+import type { SessionStore } from '../ports/session-store.port.js';
+
+/** The idle timer is refreshed at most once a minute, so a busy page is not a write per request (ADR-0011 D5). */
+const TOUCH_INTERVAL_MS = 60_000;
+
+export interface SessionLimits {
+  readonly idleSeconds: number;
+  readonly absoluteSeconds: number;
+  readonly maxSessionsPerIdentity: number;
+}
+
+export type RevokeReason =
+  | 'cap_exceeded'
+  | 'device_list'
+  | 'credential_change'
+  | 'user_disabled'
+  | 'role_change'
+  | 'admin'
+  | 'backchannel'
+  | 'key_missing';
+
+export type ResolvedSession =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'revoked'; readonly reason: string }
+  | {
+      readonly kind: 'expired';
+      readonly limit: 'idle' | 'absolute';
+      readonly record: SessionRecord;
+    }
+  | { readonly kind: 'active'; readonly hash: string; readonly record: SessionRecord };
+
+export interface DeviceEntry {
+  readonly sessionRef: string;
+  readonly hash: string;
+  readonly record: SessionRecord;
+}
+
+/**
+ * Session lifecycle in the store (ADR-0011 D2, D5, D12). It owns the record, its two
+ * indexes (`kcsid`, `usess`), the lifetimes and the per-identity cap. Every method
+ * propagates `SessionStoreUnavailableError`; none treats a store failure as "no session".
+ */
+export class SessionService {
+  constructor(
+    private readonly store: SessionStore,
+    private readonly limits: SessionLimits,
+    private readonly now: () => number = () => Date.now(),
+  ) {}
+
+  /** The store expires a session at the earlier of its idle and absolute deadlines. */
+  expiresAtMs(record: SessionRecord): number {
+    return Math.min(record.absoluteExpiresAt, record.lastSeenAt + this.limits.idleSeconds * 1000);
+  }
+
+  /**
+   * Stores a new session, indexes it, then applies the cap. The cap never selects the
+   * session just written (D12). Returns the hashes it evicted, for auditing.
+   */
+  async create(record: SessionRecord, sessionHash: string): Promise<string[]> {
+    const expireAt = this.expiresAtMs(record);
+    await this.store.put(storeKeys.session(sessionHash), JSON.stringify(record), expireAt);
+    if (record.kcSid !== null) {
+      await this.store.put(storeKeys.kcSession(record.iss, record.kcSid), sessionHash, expireAt);
+    }
+    await this.store.setAdd(storeKeys.userSessions(record.iss, record.sub), sessionHash, expireAt);
+    return this.enforceCap(record, sessionHash);
+  }
+
+  async resolve(sessionId: string): Promise<ResolvedSession> {
+    const hash = hashOf(sessionId);
+    const raw = await this.store.get(storeKeys.session(hash));
+    if (raw === null) {
+      const tombstone = await this.store.get(storeKeys.revoked(hash));
+      return tombstone === null ? { kind: 'none' } : { kind: 'revoked', reason: tombstone };
+    }
+    const record = parseSessionRecord(raw);
+    if (record === null) {
+      // A record that fails its schema is never trusted; remove it so it cannot linger.
+      await this.store.delete([storeKeys.session(hash)]);
+      return { kind: 'none' };
+    }
+    const nowMs = this.now();
+    if (nowMs >= record.absoluteExpiresAt) {
+      await this.destroy(hash, record);
+      return { kind: 'expired', limit: 'absolute', record };
+    }
+    if (nowMs >= record.lastSeenAt + this.limits.idleSeconds * 1000) {
+      await this.destroy(hash, record);
+      return { kind: 'expired', limit: 'idle', record };
+    }
+    return { kind: 'active', hash, record: await this.touch(hash, record) };
+  }
+
+  /** Loads a session by its cookie value without touching or expiry-checking it (logout, replacement). */
+  async peek(sessionId: string): Promise<{ hash: string; record: SessionRecord } | null> {
+    const hash = hashOf(sessionId);
+    const raw = await this.store.get(storeKeys.session(hash));
+    const record = raw === null ? null : parseSessionRecord(raw);
+    return record === null ? null : { hash, record };
+  }
+
+  /** Removes the record and both index entries. Safe to call twice. */
+  async destroy(hash: string, record: SessionRecord): Promise<void> {
+    const keys = [storeKeys.session(hash)];
+    if (record.kcSid !== null) {
+      keys.push(storeKeys.kcSession(record.iss, record.kcSid));
+    }
+    await this.store.delete(keys);
+    await this.store.setRemove(storeKeys.userSessions(record.iss, record.sub), hash);
+  }
+
+  /** Ends a session for a reason other than the user's own logout, leaving a note so their browser learns why. */
+  async revoke(hash: string, record: SessionRecord, reason: RevokeReason): Promise<void> {
+    await this.destroy(hash, record);
+    await this.store.put(storeKeys.revoked(hash), reason, record.absoluteExpiresAt);
+  }
+
+  /** Every live session of the record's identity, oldest first. Index entries with no record are dropped. */
+  async listFor(record: SessionRecord): Promise<DeviceEntry[]> {
+    const indexKey = storeKeys.userSessions(record.iss, record.sub);
+    const members = await this.store.setMembers(indexKey);
+    const entries: DeviceEntry[] = [];
+    for (const hash of members) {
+      const raw = await this.store.get(storeKeys.session(hash));
+      const parsed = raw === null ? null : parseSessionRecord(raw);
+      if (parsed === null) {
+        await this.store.setRemove(indexKey, hash);
+        continue;
+      }
+      entries.push({ sessionRef: sessionRefOf(hash), hash, record: parsed });
+    }
+    return entries.sort((a, b) => a.record.createdAt - b.record.createdAt);
+  }
+
+  /** Revokes one other session of the same identity by its handle; false when there is no such session. */
+  async revokeOne(
+    current: { hash: string; record: SessionRecord },
+    sessionRef: string,
+    reason: RevokeReason,
+  ): Promise<boolean> {
+    const target = (await this.listFor(current.record)).find(
+      (entry) => entry.sessionRef === sessionRef && entry.hash !== current.hash,
+    );
+    if (target === undefined) {
+      return false;
+    }
+    await this.revoke(target.hash, target.record, reason);
+    return true;
+  }
+
+  /** Revokes every session of the identity except `current`; returns how many. */
+  async revokeOthers(
+    current: { hash: string; record: SessionRecord },
+    reason: RevokeReason,
+  ): Promise<number> {
+    const others = (await this.listFor(current.record)).filter(
+      (entry) => entry.hash !== current.hash,
+    );
+    for (const entry of others) {
+      await this.revoke(entry.hash, entry.record, reason);
+    }
+    return others.length;
+  }
+
+  private async enforceCap(record: SessionRecord, newHash: string): Promise<string[]> {
+    const live = await this.listFor(record);
+    const excess = live.length - this.limits.maxSessionsPerIdentity;
+    if (excess <= 0) {
+      return [];
+    }
+    const evicted = live.filter((entry) => entry.hash !== newHash).slice(0, excess);
+    for (const entry of evicted) {
+      await this.revoke(entry.hash, entry.record, 'cap_exceeded');
+    }
+    return evicted.map((entry) => entry.hash);
+  }
+
+  private async touch(hash: string, record: SessionRecord): Promise<SessionRecord> {
+    const nowMs = this.now();
+    if (nowMs - record.lastSeenAt < TOUCH_INTERVAL_MS) {
+      return record;
+    }
+    const touched = { ...record, lastSeenAt: nowMs };
+    const expireAt = this.expiresAtMs(touched);
+    // XX: a session destroyed meanwhile (logout, revoke) is not resurrected by a late touch.
+    const written = await this.store.replaceIfExists(
+      storeKeys.session(hash),
+      JSON.stringify(touched),
+      expireAt,
+    );
+    if (written) {
+      if (touched.kcSid !== null) {
+        await this.store.replaceIfExists(
+          storeKeys.kcSession(touched.iss, touched.kcSid),
+          hash,
+          expireAt,
+        );
+      }
+      await this.store.setAdd(storeKeys.userSessions(touched.iss, touched.sub), hash, expireAt);
+    }
+    return touched;
+  }
+}

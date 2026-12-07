@@ -1,0 +1,353 @@
+import { Controller, HttpCode, Inject, Req, Res } from '@nestjs/common';
+import {
+  callbackRoute,
+  listSessionsRoute,
+  loginRoute,
+  logoutRoute,
+  revokeOtherSessionsRoute,
+  revokeSessionRoute,
+  sessionRoute,
+  type LoginFailedCode,
+  type LogoutResponse,
+  type RevokeSessionsResponse,
+  type SessionListResponse,
+  type SessionResponse,
+} from '@pm/contracts';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import type { AuthConfig } from '../../config/index.js';
+import { AUTH_CONFIG } from './auth-session.tokens.js';
+import { Public } from '../../platform/authz/public.decorator.js';
+import { Route } from '../../platform/http/route.decorator.js';
+import {
+  clearedSessionCookie,
+  clearedTransactionCookie,
+  countTransactionCookies,
+  parseCookieHeader,
+  SESSION_COOKIE,
+  sessionCookie,
+  transactionCookie,
+} from './domain/cookies.js';
+import { checkCsrf } from './domain/csrf.js';
+import { ipHashOf, sessionHash, sidHashPrefix } from './domain/ids.js';
+import { deviceLabelFrom } from './domain/session-record.js';
+import { AuthAuditService } from './services/auth-audit.service.js';
+import { CsrfRejectedError, SessionNotFoundError } from './services/auth-errors.js';
+import {
+  AuthFlowService,
+  type CallerContext,
+  LoginBusyError,
+} from './services/auth-flow.service.js';
+import { type LimitedEndpoint, RateLimitedError, RateLimiter } from './services/rate-limiter.js';
+import { SessionAccessService } from './services/session-access.service.js';
+import { SessionService } from './services/session.service.js';
+
+const loginQuery = z.object({ return_to: z.string().max(4096).optional() });
+const callbackQuery = z.object({
+  code: z.string().max(4096).optional(),
+  state: z.string().max(512).optional(),
+  error: z.string().max(512).optional(),
+});
+const sessionRefPattern = /^[A-Za-z0-9_-]{16}$/;
+
+/**
+ * Browser session endpoints (ADR-0011 D1, D6, D12), served under the global `/api` prefix.
+ *
+ * Every handler is `@Public()` to the policy guard on purpose: these routes establish,
+ * report and end authentication, so they cannot require an already-authorised principal.
+ * Each handler does its own check (session cookie, CSRF, recent sign-in) through
+ * `SessionAccessService`, and all of them are rate limited and audited.
+ */
+@Controller()
+export class AuthController {
+  constructor(
+    @Inject(AUTH_CONFIG) private readonly config: AuthConfig,
+    @Inject(AuthFlowService) private readonly flow: AuthFlowService,
+    @Inject(SessionAccessService) private readonly access: SessionAccessService,
+    @Inject(SessionService) private readonly sessions: SessionService,
+    @Inject(RateLimiter) private readonly limiter: RateLimiter,
+    @Inject(AuthAuditService) private readonly audit: AuthAuditService,
+  ) {}
+
+  @Public()
+  @Route(loginRoute)
+  async login(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<void> {
+    const caller = this.callerOf(request);
+    const cookies = parseCookieHeader(request.headers.cookie);
+    await this.limit('login', caller, request, cookies.get(SESSION_COOKIE), reply);
+    const query = loginQuery.safeParse(request.query);
+    const start = await this.guardBusy(
+      () =>
+        this.flow.start(
+          {
+            returnTo: query.success ? query.data.return_to : undefined,
+            transactionCookieCount: countTransactionCookies(cookies),
+          },
+          caller,
+        ),
+      reply,
+    );
+    noStore(reply);
+    void reply
+      .header('set-cookie', transactionCookie(start.txCookie.name, start.txCookie.value))
+      .redirect(start.redirectUrl, 302);
+  }
+
+  @Public()
+  @Route(callbackRoute)
+  async callback(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<void> {
+    const caller = this.callerOf(request);
+    const cookies = parseCookieHeader(request.headers.cookie);
+    noStore(reply);
+    const query = callbackQuery.safeParse(request.query);
+    try {
+      await this.limiter.check('callback', {
+        ipHash: caller.ipHash,
+        ...clientIdOf(cookies.get(SESSION_COOKIE)),
+      });
+    } catch (error) {
+      if (error instanceof RateLimitedError) {
+        await this.auditRateLimit(error, caller, request);
+        this.failLogin(reply, 'RATE_LIMITED', null);
+        return;
+      }
+      throw error;
+    }
+    if (!query.success) {
+      this.failLogin(reply, 'LOGIN_TRANSACTION_INVALID', null);
+      return;
+    }
+    const result = await this.flow.callback(
+      {
+        query: query.data,
+        cookies,
+        oldSessionId: cookies.get(SESSION_COOKIE),
+        userAgentLabel: deviceLabelFrom(headerValue(request.headers['user-agent'])),
+      },
+      caller,
+    );
+    if (!result.ok) {
+      this.failLogin(reply, result.code, result.txCookieName);
+      return;
+    }
+    void reply
+      .header('set-cookie', [
+        sessionCookie(result.sessionId),
+        clearedTransactionCookie(result.txCookieName),
+      ])
+      .redirect(result.redirectTo, 302);
+  }
+
+  @Public()
+  @Route(sessionRoute)
+  async getSession(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<SessionResponse> {
+    const caller = this.callerOf(request);
+    const sid = parseCookieHeader(request.headers.cookie).get(SESSION_COOKIE);
+    await this.limit('session', caller, request, sid, reply);
+    noStore(reply);
+    return this.access.describe(sid, caller);
+  }
+
+  @Public()
+  @HttpCode(200)
+  @Route(logoutRoute)
+  async logout(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<LogoutResponse> {
+    const caller = this.callerOf(request);
+    const sid = parseCookieHeader(request.headers.cookie).get(SESSION_COOKIE);
+    await this.limit('logout', caller, request, sid, reply);
+    await this.requireCsrf(request, caller);
+    const idpLogout = await this.flow.logout(sid, caller);
+    noStore(reply);
+    void reply
+      .header('set-cookie', clearedSessionCookie())
+      .header('clear-site-data', '"cache", "storage"');
+    return { idpLogout };
+  }
+
+  @Public()
+  @Route(listSessionsRoute)
+  async listSessions(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<SessionListResponse> {
+    const caller = this.callerOf(request);
+    const sid = parseCookieHeader(request.headers.cookie).get(SESSION_COOKIE);
+    await this.limit('sessions', caller, request, sid, reply);
+    const current = await this.access.requireActive(sid, caller);
+    const entries = await this.sessions.listFor(current.record);
+    await this.audit.record({
+      name: 'auth.sessions.listed',
+      sidHash: sidHashPrefix(current.hash),
+      iss: current.record.iss,
+      sub: current.record.sub,
+      ipHash: caller.ipHash,
+      requestId: caller.requestId,
+      detail: { count: entries.length },
+    });
+    noStore(reply);
+    return {
+      sessions: entries.map((entry) => ({
+        sessionRef: entry.sessionRef,
+        createdAt: new Date(entry.record.createdAt).toISOString(),
+        lastSeenAt: new Date(entry.record.lastSeenAt).toISOString(),
+        deviceLabel: entry.record.deviceLabel,
+        current: entry.hash === current.hash,
+      })),
+    };
+  }
+
+  @Public()
+  @Route(revokeSessionRoute)
+  async revokeSession(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<RevokeSessionsResponse> {
+    const caller = this.callerOf(request);
+    const sid = parseCookieHeader(request.headers.cookie).get(SESSION_COOKIE);
+    await this.limit('revokeOne', caller, request, sid, reply);
+    await this.requireCsrf(request, caller);
+    const current = await this.access.requireActive(sid, caller);
+    this.access.requireRecentSignIn(current);
+    const { sessionRef } = request.params as { sessionRef?: string };
+    if (sessionRef === undefined || !sessionRefPattern.test(sessionRef)) {
+      throw new SessionNotFoundError();
+    }
+    if (!(await this.sessions.revokeOne(current, sessionRef, 'device_list'))) {
+      throw new SessionNotFoundError();
+    }
+    await this.auditRevoked(current, caller, 1);
+    noStore(reply);
+    return { revoked: 1 };
+  }
+
+  @Public()
+  @Route(revokeOtherSessionsRoute)
+  async revokeOtherSessions(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<RevokeSessionsResponse> {
+    const caller = this.callerOf(request);
+    const sid = parseCookieHeader(request.headers.cookie).get(SESSION_COOKIE);
+    await this.limit('revokeAll', caller, request, sid, reply);
+    await this.requireCsrf(request, caller);
+    const current = await this.access.requireActive(sid, caller);
+    this.access.requireRecentSignIn(current);
+    const revoked = await this.sessions.revokeOthers(current, 'device_list');
+    await this.auditRevoked(current, caller, revoked);
+    noStore(reply);
+    return { revoked };
+  }
+
+  private callerOf(request: FastifyRequest): CallerContext {
+    return { ipHash: ipHashOf(request.ip, this.config.ipPepper), requestId: request.id };
+  }
+
+  private async requireCsrf(request: FastifyRequest, caller: CallerContext): Promise<void> {
+    const reason = checkCsrf({
+      method: request.method,
+      headers: request.headers,
+      publicOrigin: this.config.publicOrigin,
+    });
+    if (reason !== null) {
+      await this.audit.record({
+        name: 'auth.csrf.rejected',
+        ipHash: caller.ipHash,
+        requestId: caller.requestId,
+        detail: { reason },
+      });
+      throw new CsrfRejectedError(reason);
+    }
+  }
+
+  /** Counts the request; on a 429 it audits, sets `Retry-After` and rethrows for the problem filter. */
+  private async limit(
+    endpoint: LimitedEndpoint,
+    caller: CallerContext,
+    request: FastifyRequest,
+    sessionId: string | undefined,
+    reply: FastifyReply,
+  ): Promise<void> {
+    try {
+      await this.limiter.check(endpoint, { ipHash: caller.ipHash, ...clientIdOf(sessionId) });
+    } catch (error) {
+      if (error instanceof RateLimitedError) {
+        await this.auditRateLimit(error, caller, request);
+        void reply.header('retry-after', String(error.retryAfterSeconds));
+      }
+      throw error;
+    }
+  }
+
+  private async guardBusy<T>(operation: () => Promise<T>, reply: FastifyReply): Promise<T> {
+    try {
+      return await operation();
+    } catch (error) {
+      if (error instanceof LoginBusyError || error instanceof RateLimitedError) {
+        void reply.header('retry-after', String(error.retryAfterSeconds));
+      }
+      throw error;
+    }
+  }
+
+  private auditRateLimit(
+    error: RateLimitedError,
+    caller: CallerContext,
+    request: FastifyRequest,
+  ): Promise<void> {
+    return this.audit.record({
+      name: 'auth.rate_limited',
+      ipHash: caller.ipHash,
+      requestId: request.id,
+      detail: { endpoint: error.endpoint, limit: error.scope },
+    });
+  }
+
+  private auditRevoked(
+    current: { hash: string; record: { iss: string; sub: string } },
+    caller: CallerContext,
+    count: number,
+  ): Promise<void> {
+    return this.audit.record({
+      name: 'auth.session.revoked',
+      sidHash: sidHashPrefix(current.hash),
+      iss: current.record.iss,
+      sub: current.record.sub,
+      ipHash: caller.ipHash,
+      requestId: caller.requestId,
+      detail: { reason: 'device_list', count },
+    });
+  }
+
+  /** Failed sign-in lands on a fixed page keyed by an allow-listed code, never on the provider again (D1). */
+  private failLogin(reply: FastifyReply, code: LoginFailedCode, txCookieName: string | null): void {
+    if (txCookieName !== null) {
+      void reply.header('set-cookie', clearedTransactionCookie(txCookieName));
+    }
+    void reply.redirect(`/login-failed?code=${code}`, 302);
+  }
+}
+
+function noStore(reply: FastifyReply): void {
+  void reply.header('cache-control', 'no-store');
+}
+
+function headerValue(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+/** The browser is identified by its session hash for per-client limits; without a cookie only the address counts. */
+function clientIdOf(sessionId: string | undefined): { clientId?: string } {
+  return sessionId === undefined || sessionId === '' ? {} : { clientId: sessionHash(sessionId) };
+}

@@ -46,6 +46,22 @@ export const PROBLEM_CODES = {
   unsupportedMediaType: 'UNSUPPORTED_MEDIA_TYPE',
   internalError: 'INTERNAL_ERROR',
   serviceUnavailable: 'SERVICE_UNAVAILABLE',
+  /** 401: the web session passed its idle or absolute limit (ADR-0011 D5). */
+  sessionExpired: 'SESSION_EXPIRED',
+  /** 401: the session was ended by something other than its own logout, e.g. the device-list cap (ADR-0011 D12). */
+  sessionRevoked: 'SESSION_REVOKED',
+  /** 401: the action needs a more recent or stronger authentication than the session has (ADR-0011 D5). */
+  stepUpRequired: 'STEP_UP_REQUIRED',
+  /** 403: a cookie-authenticated, state-changing request failed the CSRF checks (ADR-0011 D4). */
+  csrfRejected: 'CSRF_REJECTED',
+  /** 429: a rate limit was exceeded; `Retry-After` says when to retry (ADR-0011 D11). */
+  rateLimited: 'RATE_LIMITED',
+  /** 503: the session store is unreachable or refused a write. Never treated as anonymous (ADR-0011 D2). */
+  sessionStoreUnavailable: 'SESSION_STORE_UNAVAILABLE',
+  /** 503: the session key provider is unreachable and the data key is not cached (ADR-0011 D2). */
+  sessionKeyUnavailable: 'SESSION_KEY_UNAVAILABLE',
+  /** 503: too many login transactions are pending (ADR-0011 D11). */
+  loginBusy: 'LOGIN_BUSY',
 } as const;
 
 export type ProblemCode = (typeof PROBLEM_CODES)[keyof typeof PROBLEM_CODES];

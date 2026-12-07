@@ -1,0 +1,17 @@
+import { randomBytes } from 'node:crypto';
+
+/**
+ * The browser-session variables (ADR-0011), for tests that load a non-local configuration, where
+ * they are mandatory. Values are fictional; the key is random per run, so no key is committed.
+ */
+export const authTestEnvironment = {
+  PUBLIC_ORIGIN: 'https://app.example.test',
+  OIDC_ISSUER_URL: 'https://idp.example.test/realms/pm',
+  OIDC_CLIENT_ID: 'pm-web',
+  OIDC_CLIENT_SECRET: 'config-test-only-value',
+  SESSION_VALKEY_URL: 'redis://valkey.example.test:6379',
+  // `managed` so production-profile configs validate (the `local` provider is refused there).
+  SESSION_KEY_PROVIDER: 'managed',
+  SESSION_LOCAL_KEK: randomBytes(32).toString('base64'),
+  AUTH_IP_PEPPER: 'config-test-pepper-of-sixteen-chars',
+} as const;

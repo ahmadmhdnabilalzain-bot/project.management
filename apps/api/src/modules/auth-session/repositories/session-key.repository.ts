@@ -1,0 +1,62 @@
+import { eq, isNull } from 'drizzle-orm';
+import type { AppDatabase } from '../../../platform/database/tenant-transaction.js';
+import { sessionKey } from '../../../platform/database/schema/index.js';
+
+export interface SessionKeyRow {
+  readonly kid: string;
+  readonly wrappedDek: Buffer;
+  readonly provider: string;
+}
+
+/**
+ * Wrapped data keys (ADR-0011 D2). Not tenant-scoped: a session spans tenants.
+ * Creation is one `INSERT ... ON CONFLICT DO NOTHING` against the partial unique
+ * index, so it is safe behind a transaction pooler and when replicas race.
+ */
+export class SessionKeyRepository {
+  constructor(private readonly db: AppDatabase) {}
+
+  async findActive(): Promise<SessionKeyRow | undefined> {
+    const [row] = await this.db
+      .select({
+        kid: sessionKey.kid,
+        wrappedDek: sessionKey.wrappedDek,
+        provider: sessionKey.provider,
+      })
+      .from(sessionKey)
+      .where(isNull(sessionKey.retiredAt))
+      .limit(1);
+    return row;
+  }
+
+  async findByKid(kid: string): Promise<SessionKeyRow | undefined> {
+    const [row] = await this.db
+      .select({
+        kid: sessionKey.kid,
+        wrappedDek: sessionKey.wrappedDek,
+        provider: sessionKey.provider,
+      })
+      .from(sessionKey)
+      .where(eq(sessionKey.kid, kid))
+      .limit(1);
+    return row;
+  }
+
+  /** Inserts the first active key; returns `undefined` when another replica won the race. */
+  async insertActive(
+    kid: string,
+    wrappedDek: Buffer,
+    provider: string,
+  ): Promise<SessionKeyRow | undefined> {
+    const [row] = await this.db
+      .insert(sessionKey)
+      .values({ kid, wrappedDek, provider })
+      .onConflictDoNothing()
+      .returning({
+        kid: sessionKey.kid,
+        wrappedDek: sessionKey.wrappedDek,
+        provider: sessionKey.provider,
+      });
+    return row;
+  }
+}

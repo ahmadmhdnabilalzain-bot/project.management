@@ -17,6 +17,8 @@ export type RlsAllowlist = Readonly<Record<string, string>>;
 export const RLS_ALLOWLIST: RlsAllowlist = {
   'public.identity_tenant':
     "Global login index (ADR-0005 Amendment 1): sign-in must find an identity's tenants before any tenant is known. Owned by the migrator with no grants to the runtime role; only the SECURITY DEFINER functions register_identity_tenant, unregister_identity_tenant and tenants_for_identity reach it.",
+  'public.session_key':
+    'Wrapped data keys of the browser-session module (ADR-0011 D2): no tenant_id and no tenant data, because a session belongs to an identity and spans tenants. Each row is a data key wrapped by the session key provider, useless without its key-encryption key. Grants: INSERT, SELECT and UPDATE (retired_at) for pm_app only.',
 };
 
 /**

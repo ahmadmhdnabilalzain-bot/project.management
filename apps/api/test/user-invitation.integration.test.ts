@@ -101,7 +101,10 @@ describe('acceptInvitation', () => {
     const { token } = await service().inviteUser(contextA, user.id);
     const before = await indexRows();
 
-    const linked = await service().acceptInvitation(createVerifiedPrincipal(subject), token);
+    const linked = await service().acceptInvitation(
+      createVerifiedPrincipal({ identityId: subject, keycloakSubject: subject }),
+      token,
+    );
 
     expect(linked).toMatchObject({ id: user.id, identityId: subject, tenantId: TENANT_A });
     expect(await indexRows()).toEqual([...before, `${subject}:${TENANT_A}`].sort());
@@ -135,11 +138,17 @@ describe('acceptInvitation', () => {
     const second = newIdentity();
     const user = await service().createUser(contextA, { displayName: 'Once' });
     const { token } = await service().inviteUser(contextA, user.id);
-    await service().acceptInvitation(createVerifiedPrincipal(first), token);
+    await service().acceptInvitation(
+      createVerifiedPrincipal({ identityId: first, keycloakSubject: first }),
+      token,
+    );
     const before = await indexRows();
 
     const error = await failureOf(
-      service().acceptInvitation(createVerifiedPrincipal(second), token),
+      service().acceptInvitation(
+        createVerifiedPrincipal({ identityId: second, keycloakSubject: second }),
+        token,
+      ),
     );
 
     expect(error).toMatchObject({ rule: 'INVITATION_INVALID', status: HTTP_UNPROCESSABLE });
@@ -164,7 +173,10 @@ describe('acceptInvitation', () => {
     const before = await indexRows();
 
     const error = await failureOf(
-      service().acceptInvitation(createVerifiedPrincipal(subject), token),
+      service().acceptInvitation(
+        createVerifiedPrincipal({ identityId: subject, keycloakSubject: subject }),
+        token,
+      ),
     );
 
     expect(error).toMatchObject({ rule: 'INVITATION_INVALID', status: HTTP_UNPROCESSABLE });
@@ -185,20 +197,29 @@ describe('acceptInvitation', () => {
     const before = await indexRows();
 
     const error = await failureOf(
-      service().acceptInvitation(createVerifiedPrincipal(subject), retargeted),
+      service().acceptInvitation(
+        createVerifiedPrincipal({ identityId: subject, keycloakSubject: subject }),
+        retargeted,
+      ),
     );
 
     expect(error).toMatchObject({ rule: 'INVITATION_INVALID', status: HTTP_UNPROCESSABLE });
     expect(await indexRows()).toEqual(before);
     // The genuine holder can still redeem it under its own tenant.
     await expect(
-      service().acceptInvitation(createVerifiedPrincipal(subject), token),
+      service().acceptInvitation(
+        createVerifiedPrincipal({ identityId: subject, keycloakSubject: subject }),
+        token,
+      ),
     ).resolves.toMatchObject({ tenantId: TENANT_B, identityId: subject });
     expect(await indexRows()).toContain(`${subject}:${TENANT_B}`);
   });
 
   it('gives the same answer for a malformed, unknown, used and expired token', async () => {
-    const subject = createVerifiedPrincipal(newIdentity());
+    const subject = createVerifiedPrincipal({
+      identityId: newIdentity(),
+      keycloakSubject: newIdentity(),
+    });
     const unknown = `${TENANT_A}.${'A'.repeat(SECRET_LENGTH)}`;
 
     const errors = await Promise.all(
@@ -220,11 +241,17 @@ describe('acceptInvitation', () => {
     const user = await service().createUser(contextA, { displayName: 'Twice' });
     const first = await service().inviteUser(contextA, user.id);
     const second = await service().inviteUser(contextA, user.id);
-    await service().acceptInvitation(createVerifiedPrincipal(holder), first.token);
+    await service().acceptInvitation(
+      createVerifiedPrincipal({ identityId: holder, keycloakSubject: holder }),
+      first.token,
+    );
     const before = await indexRows();
 
     const error = await failureOf(
-      service().acceptInvitation(createVerifiedPrincipal(late), second.token),
+      service().acceptInvitation(
+        createVerifiedPrincipal({ identityId: late, keycloakSubject: late }),
+        second.token,
+      ),
     );
 
     expect(error).toMatchObject({ rule: 'DUPLICATE', status: HTTP_CONFLICT });
@@ -244,8 +271,14 @@ describe('acceptInvitation', () => {
     const concurrent = fixture.concurrentDatabase;
 
     const outcomes = await Promise.allSettled([
-      service(concurrent).acceptInvitation(createVerifiedPrincipal(one), token),
-      service(concurrent).acceptInvitation(createVerifiedPrincipal(two), token),
+      service(concurrent).acceptInvitation(
+        createVerifiedPrincipal({ identityId: one, keycloakSubject: one }),
+        token,
+      ),
+      service(concurrent).acceptInvitation(
+        createVerifiedPrincipal({ identityId: two, keycloakSubject: two }),
+        token,
+      ),
     ]);
 
     expect(outcomes.map((outcome) => outcome.status).sort()).toEqual(['fulfilled', 'rejected']);
@@ -318,7 +351,7 @@ describe('removeUser against a concurrent acceptance', () => {
     await gate.reached;
 
     const acceptance = service(fixture.concurrentDatabase).acceptInvitation(
-      createVerifiedPrincipal(subject),
+      createVerifiedPrincipal({ identityId: subject, keycloakSubject: subject }),
       token,
     );
     const state = await settlesWithin(acceptance, BLOCKED_PROBE_MS);

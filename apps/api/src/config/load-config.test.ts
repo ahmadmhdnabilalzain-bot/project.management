@@ -1,3 +1,4 @@
+import { authTestEnvironment } from './auth-test-environment.js';
 import { describe, expect, it } from 'vitest';
 import { ConfigValidationError, loadConfig } from './load-config.js';
 
@@ -53,6 +54,7 @@ describe('loadConfig', () => {
     const config = loadConfig({
       ...validEnvironment,
       ...storageEnvironment,
+      ...authTestEnvironment,
       NODE_ENV: 'production',
       DEPLOYMENT_PROFILE: 'production',
     });
@@ -131,6 +133,7 @@ describe('production configuration guard', () => {
     NODE_ENV: 'production',
     DEPLOYMENT_PROFILE: 'production',
     ...storageEnvironment,
+    ...authTestEnvironment,
   } as const;
   const runtimeUrl = 'postgres://pm_app:S3cure-pw@db.internal:5432/pm';
 
@@ -223,15 +226,20 @@ describe('DEPLOYMENT_PROFILE', () => {
     const url = validEnvironment.DATABASE_URL;
 
     expect(loadConfig({ DATABASE_URL: url, NODE_ENV: 'test' }).deploymentProfile).toBe('local');
-    expect(loadConfig({ DATABASE_URL: url, ...storageEnvironment }).deploymentProfile).toBe(
-      'production',
-    );
+    expect(
+      loadConfig({ DATABASE_URL: url, ...storageEnvironment, ...authTestEnvironment })
+        .deploymentProfile,
+    ).toBe('production');
   });
 
   it.each(['local', 'demo', 'production'])('accepts %s', (profile) => {
     expect(
-      loadConfig({ ...validEnvironmentFor(), ...storageEnvironment, DEPLOYMENT_PROFILE: profile })
-        .deploymentProfile,
+      loadConfig({
+        ...validEnvironmentFor(),
+        ...storageEnvironment,
+        ...authTestEnvironment,
+        DEPLOYMENT_PROFILE: profile,
+      }).deploymentProfile,
     ).toBe(profile);
   });
 

@@ -6,13 +6,13 @@ Installs the project-management platform on Kubernetes or OpenShift: the API, th
 
 Every backing service is **external** and provided by the client. There are no PostgreSQL, Keycloak, Valkey or object-store sub-charts, on purpose: each client has its own operations rules, and a database inside a release is a data-loss risk.
 
-| Service | Requirement |
-| --- | --- |
-| PostgreSQL | Version 16 or newer, row-level security, two logins: `pm_app` (runtime, no `BYPASSRLS`) and `pm_migrator` (schema owner, direct connection) |
-| Object storage | S3 API with object lock on the bucket |
-| Identity provider | OIDC. A confidential client for the API (the backend-for-frontend). The web image's public client is baked into the image |
-| Valkey | Redis-compatible, `noeviction`, with a password |
-| SMTP | A relay that accepts authenticated submission |
+| Service           | Requirement                                                                                                                                                                                                                                                                                                                                                                              |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PostgreSQL        | Version 16 or newer, row-level security, logins `pm_app` (runtime, no `BYPASSRLS`), `pm_relay` (event relay, no `BYPASSRLS`) and `pm_migrator` (schema owner, direct connection), plus the `NOLOGIN` role `pm_identity` (owner of the identity lookup function; `pm_migrator` must be a member, or the migration job fails). Create them as in `infra/docker/postgres/init/01-roles.sql` |
+| Object storage    | S3 API with object lock on the bucket                                                                                                                                                                                                                                                                                                                                                    |
+| Identity provider | OIDC. A confidential client for the API (the backend-for-frontend). The web image's public client is baked into the image                                                                                                                                                                                                                                                                |
+| Valkey            | Redis-compatible, `noeviction`, with a password                                                                                                                                                                                                                                                                                                                                          |
+| SMTP              | A relay that accepts authenticated submission                                                                                                                                                                                                                                                                                                                                            |
 
 ## Images
 
@@ -27,16 +27,23 @@ Set `image.api.repository` and `image.web.repository`. In production set `image.
 
 Create these in the release namespace before installing. The chart only references them: `values.yaml` holds names and keys, never values. The key names below are the defaults; each can be changed in values.
 
-| Secret (name is yours) | Keys | Goes to |
-| --- | --- | --- |
-| `database.app.secretRef` | `DATABASE_URL` | API |
-| `database.migrator.secretRef` | `DATABASE_MIGRATION_URL` | migration Job only |
-| `objectStorage.credentialsSecretRef` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | API |
-| `oidc.clientSecretRef` | `OIDC_CLIENT_SECRET` | API |
-| `valkey.urlSecretRef` | `VALKEY_URL` | API |
-| `smtp.authSecretRef` | `SMTP_USERNAME`, `SMTP_PASSWORD` | API |
+| Secret (name is yours)               | Keys                                                                                                                                                                   | Goes to            |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `database.app.secretRef`             | `DATABASE_URL`                                                                                                                                                         | API                |
+| `database.migrator.secretRef`        | `DATABASE_MIGRATION_URL`                                                                                                                                               | migration Job only |
+| `objectStorage.credentialsSecretRef` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`                                                                                                                             | API                |
+| `oidc.clientSecretRef`               | `OIDC_CLIENT_SECRET`                                                                                                                                                   | API                |
+| `valkey.urlSecretRef`                | `VALKEY_URL`                                                                                                                                                           | API                |
+| `session.valkeyUrlSecretRef`         | `SESSION_VALKEY_URL` (a separate Valkey; `session.valkeyMaxmemoryPolicy` must stay `noeviction`, the schema refuses any other value, and the API checks it at startup) | API                |
+| `session.keyEncryptionKeySecretRef`  | `SESSION_LOCAL_KEK` (base64 of 32 random bytes)                                                                                                                        | API                |
+| `session.ipPepperSecretRef`          | `AUTH_IP_PEPPER` (16 or more characters)                                                                                                                               | API                |
+| `smtp.authSecretRef`                 | `SMTP_USERNAME`, `SMTP_PASSWORD`                                                                                                                                       | API                |
 
 Keep the migrator Secret separate from the runtime one so the API's service account, the namespace's other users and your secret-store policy can never see the schema owner's login. The API refuses to start if `DATABASE_MIGRATION_URL` reaches it, and the migration runner refuses any login other than `pm_migrator` or a pooled endpoint.
+
+## Production installs cannot start yet
+
+The API refuses `SESSION_KEY_PROVIDER=local` in the production profile (ADR-0011 provider requirement 4), and the only key provider that exists is `local`. Until the managed key adapter (KMS or Vault Transit port) ships in the next slice of the auth-session module, a production install **cannot start**. This is the intended fail-closed behaviour, not a defect: the chart does not set a provider, so a production release stops at startup with an error that names ADR-0011.
 
 ## Install
 
@@ -44,7 +51,7 @@ Keep the migrator Secret separate from the runtime one so the API's service acco
 helm install pm ./infra/helm/pm-platform -n pm --create-namespace -f my-values.yaml
 ```
 
-`my-values.yaml` must set the images, the five external services and the exposure (`ingress` or `route`). The chart validates it against `values.schema.json`: an unknown key, a missing endpoint, a non-`https` issuer or an ingress without a host stops the install with a message. `helm install` without values fails by design.
+`my-values.yaml` must set the images, the five external services, `session.publicOrigin` and the exposure (`ingress` or `route`). The chart validates it against `values.schema.json`: an unknown key, a missing endpoint, a non-`https` issuer or an ingress without a host stops the install with a message. `helm install` without values fails by design.
 
 What happens, in order:
 
@@ -70,6 +77,7 @@ What happens, in order:
   ```
 
   For another controller use the label of its namespace (`kubectl get ns --show-labels`), and add `podSelector` next to `namespaceSelector` to narrow it to the controller's pods.
+
 - **Egress to the external services.** The ports follow your values: `database.port`, `valkey.port`, the port of `objectStorage.endpoint` and `oidc.issuerUrl` (443 or 80 unless the URL names one) and `smtp.port`. List the client's subnets in `networkPolicy.egress.externalCidrs`. The chart refuses to render with it empty; `networkPolicy.egress.allowAnyExternalEgress: true` is the explicit opt-in to any address (listed ports only).
 
 ## OpenShift notes
