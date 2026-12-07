@@ -80,6 +80,8 @@ Storage is S3-compatible with object lock. Encryption keys come through the key-
 - **Downloads** go through the API, or use a presigned URL with a time to live of **60 seconds or less** (threat T-18 control 3). Every issuance is audited.
 - **The signing identity is scoped to the tenant prefix** through the bucket policy or the identity and access policy, where the provider supports it. Where it does not, the server alone derives and checks the key before signing, and an integration test proves a URL for one tenant's key cannot be built from another tenant's request.
 
+**6. Storage fails closed, and the demo cannot claim locks.** Storage is unusable until it is configured and checked: with no storage configured, uploads and downloads fail with an error and do not fall back to local disk or to a shared default. This matches the `DEPLOYMENT_PROFILE` default of `production` (PR #58). A production profile must prove object lock at startup (for example by writing a locked test object) or it refuses to start. The demo profile uses an S3-compatible store without object lock (Cloudflare R2). It stores the objects of decision 3 as ordinary objects, records `locked = false` on the version row, shows no lock indicator, and must never claim the locked-object guarantee, including in exports and audit anchors.
+
 #### Consequences
 
 - **Positive:** the cross-tenant existence oracle is closed by construction. A tenant can be exported or crypto-shredded cleanly. A hold on one record cannot block another. A client can neither choose nor guess another tenant's key.
