@@ -1,19 +1,27 @@
 import { describe, expect, it, vi } from 'vitest';
 import { getRequestContext } from '../context/request-context.js';
-import { type AppDatabase, InvalidTenantIdError, withTenant } from './tenant-transaction.js';
+import { createStub } from '../../../test/support/create-stub.js';
+import {
+  type AppDatabase,
+  InvalidTenantIdError,
+  type TenantTransaction,
+  withTenant,
+} from './tenant-transaction.js';
 
 const TENANT_ID = '11111111-1111-4111-8111-111111111111';
 
 function createFakeDatabase() {
   const calls: string[] = [];
-  const transaction = { execute: vi.fn(() => Promise.resolve(calls.push('set_config'))) };
-  const beginTransaction = vi.fn(async (run: (tx: typeof transaction) => Promise<unknown>) => {
+  const transaction = createStub<TenantTransaction>({
+    execute: vi.fn(() => Promise.resolve(calls.push('set_config'))),
+  });
+  const beginTransaction = vi.fn(async (run: (tx: TenantTransaction) => Promise<unknown>) => {
     calls.push('begin');
     const result = await run(transaction);
     calls.push('commit');
     return result;
   });
-  const database = { transaction: beginTransaction } as unknown as AppDatabase;
+  const database = createStub<AppDatabase>({ transaction: beginTransaction });
   return { database, beginTransaction, calls };
 }
 

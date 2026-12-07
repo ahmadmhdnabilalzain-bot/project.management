@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, HttpException, NotFoundException } from '@nestjs/common';
 import { PROBLEM_CODES, problemDetailsSchema } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import { DomainError } from '../errors/domain-error.js';
@@ -37,30 +37,100 @@ describe('mapExceptionToProblem', () => {
     });
   });
 
-  it('maps Nest HttpExceptions by status', () => {
-    expect(
-      mapExceptionToProblem(new NotFoundException('Cannot GET /x'), context).problem,
-    ).toMatchObject({
+  it('maps Nest HttpExceptions by status with fixed wording, not the framework message', () => {
+    const notFound = mapExceptionToProblem(new NotFoundException('Cannot GET /x'), context).problem;
+    const badRequest = mapExceptionToProblem(
+      new BadRequestException('internal: field x'),
+      context,
+    ).problem;
+
+    expect(notFound).toMatchObject({
       status: 404,
       code: 'NOT_FOUND',
-      detail: 'Cannot GET /x',
+      detail: 'The requested resource was not found.',
     });
-    expect(mapExceptionToProblem(new BadRequestException('bad'), context).problem.code).toBe(
-      'BAD_REQUEST',
-    );
-  });
-
-  it('maps Fastify client errors carrying a 4xx statusCode', () => {
-    const fastifyError = Object.assign(new Error('Body is not valid JSON'), { statusCode: 400 });
-
-    const { problem, logLevel } = mapExceptionToProblem(fastifyError, context);
-
-    expect(problem).toMatchObject({
+    expect(badRequest).toMatchObject({
       status: 400,
       code: 'BAD_REQUEST',
-      detail: 'Body is not valid JSON',
+      detail: 'The request could not be understood.',
     });
-    expect(logLevel).toBe('warn');
+    expect(JSON.stringify([notFound, badRequest])).not.toContain('Cannot GET');
+    expect(JSON.stringify([notFound, badRequest])).not.toContain('internal: field x');
+  });
+
+  describe('Fastify client errors', () => {
+    const fastifyError = (code: string, statusCode: number, message: string) =>
+      Object.assign(new Error(message), { code, statusCode });
+
+    it.each([
+      ['FST_ERR_CTP_INVALID_JSON_BODY', 400, 'The request body is not valid JSON.'],
+      ['FST_ERR_CTP_EMPTY_JSON_BODY', 400, 'The request body must not be empty.'],
+      [
+        'FST_ERR_CTP_INVALID_CONTENT_LENGTH',
+        400,
+        'The Content-Length header does not match the request body.',
+      ],
+      ['FST_ERR_CTP_BODY_TOO_LARGE', 413, 'The request body is too large.'],
+      ['FST_ERR_CTP_INVALID_MEDIA_TYPE', 415, 'The request media type is not supported.'],
+      ['FST_ERR_BAD_URL', 400, 'The request URL is malformed.'],
+      ['FST_ERR_INVALID_URL', 400, 'The request URL is malformed.'],
+      ['FST_ERR_MAX_PARAM_LENGTH', 414, 'A URL parameter is too long.'],
+    ])('maps %s to fixed wording (%i)', (code, status, detail) => {
+      const leaky = fastifyError(code, status, 'Unexpected token } in JSON at position 41');
+
+      const { problem, logLevel } = mapExceptionToProblem(leaky, context);
+
+      expect(problem).toMatchObject({ status, detail, code: 'BAD_REQUEST', requestId: 'req-1' });
+      expect(JSON.stringify(problem)).not.toContain('position 41');
+      expect(logLevel).toBe('warn');
+    });
+
+    it('reads the Fastify code from the cause when Nest wraps the error in an HttpException', () => {
+      const original = fastifyError('FST_ERR_CTP_INVALID_JSON_BODY', 400, 'raw parser text');
+      const wrapped = new HttpException(original.message, 400, { cause: original });
+
+      const { problem } = mapExceptionToProblem(wrapped, context);
+
+      expect(problem.detail).toBe('The request body is not valid JSON.');
+      expect(JSON.stringify(problem)).not.toContain('raw parser text');
+    });
+
+    it('gives a wrapped unknown FST_ERR code the generic detail for its status', () => {
+      const original = fastifyError('FST_ERR_SOMETHING_NEW', 400, 'raw parser text');
+      const wrapped = new HttpException(original.message, 400, { cause: original });
+
+      expect(mapExceptionToProblem(wrapped, context).problem.detail).toBe(
+        'The request could not be understood.',
+      );
+    });
+
+    it('gives an unknown FST_ERR code a generic detail for its status, never its message', () => {
+      const unknown = fastifyError('FST_ERR_SOMETHING_NEW', 429, 'rate limit bucket abc exceeded');
+
+      const { problem } = mapExceptionToProblem(unknown, context);
+
+      expect(problem).toMatchObject({ status: 429, detail: 'Too many requests. Try again later.' });
+      expect(JSON.stringify(problem)).not.toContain('bucket abc');
+    });
+
+    it('uses a fallback detail for a 4xx status without specific wording', () => {
+      const teapot = fastifyError('FST_ERR_TEAPOT', 418, 'short and stout');
+
+      const { problem } = mapExceptionToProblem(teapot, context);
+
+      expect(problem).toMatchObject({
+        status: 418,
+        detail: 'The request could not be processed.',
+      });
+    });
+
+    it('treats a statusCode-bearing error without any code as a generic client error', () => {
+      const bare = Object.assign(new Error('raw parser message'), { statusCode: 400 });
+
+      const { problem } = mapExceptionToProblem(bare, context);
+
+      expect(problem.detail).toBe('The request could not be understood.');
+    });
   });
 
   it('hides the message and stack of unexpected errors behind a generic 500', () => {
