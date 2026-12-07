@@ -1,0 +1,23 @@
+{
+  "title": "System status",
+  "intro": "Live checks against the API.",
+  "liveness": "API liveness",
+  "readiness": "API readiness",
+  "database": "Database",
+  "state": {
+    "loading": "Checking…",
+    "ok": "Running",
+    "ready": "Ready",
+    "notReady": "Not ready",
+    "up": "Up",
+    "down": "Down"
+  },
+  "error": {
+    "title": "The API did not answer",
+    "body": "The status checks failed. This is usually temporary.",
+    "code": "Code: {{code}}",
+    "reference": "Reference: {{requestId}}"
+  },
+  "lastChecked": "Last checked: {{time}}",
+  "refresh": "Check again"
+}

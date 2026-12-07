@@ -1,0 +1,176 @@
+import { livenessRoute, openApiRoute, readinessRoute } from '@pm/contracts';
+import { describe, expect, it, vi } from 'vitest';
+import { createApiClient } from './client';
+import { API_CLIENT_ERROR, ApiError } from './errors';
+
+const silentLog = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+
+function clientWith(fetchFn: typeof fetch, token?: string) {
+  return createApiClient({
+    baseUrl: '/api',
+    getAccessToken: () => Promise.resolve(token),
+    fetchFn,
+    newRequestId: () => 'req-1',
+    log: silentLog,
+    timeoutMs: 1000,
+  });
+}
+
+const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json', ...headers },
+  });
+
+describe('createApiClient', () => {
+  it('returns_the_parsed_body_for_a_declared_success_status', async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(json(200, { status: 'ok' }));
+
+    const result = await clientWith(fetchFn).call(livenessRoute);
+
+    expect(result).toEqual({ status: 200, data: { status: 'ok' } });
+  });
+
+  it('calls_the_contract_path_under_the_base_url_with_bearer_token_and_request_id', async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(json(200, { status: 'ok' }));
+
+    await clientWith(fetchFn, 'test-token').call(livenessRoute);
+
+    const [url, init] = fetchFn.mock.calls[0] ?? [];
+    expect(url).toBe('/api/health');
+    expect(init?.method).toBe('GET');
+    const headers = new Headers(init?.headers);
+    expect(headers.get('authorization')).toBe('Bearer test-token');
+    expect(headers.get('x-request-id')).toBe('req-1');
+  });
+
+  it('omits_the_authorization_header_when_signed_out', async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(json(200, { status: 'ok' }));
+
+    await clientWith(fetchFn, undefined).call(livenessRoute);
+
+    expect(new Headers(fetchFn.mock.calls[0]?.[1]?.headers).has('authorization')).toBe(false);
+  });
+
+  it('treats_a_declared_503_readiness_body_as_data_not_an_error', async () => {
+    const body = { status: 'not_ready', checks: { database: 'down' } };
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(json(503, body));
+
+    const result = await clientWith(fetchFn).call(readinessRoute);
+
+    expect(result).toEqual({ status: 503, data: body });
+  });
+
+  it('rejects_a_body_that_does_not_match_the_contract', async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(json(200, { status: 'maybe' }));
+
+    const error = await clientWith(fetchFn)
+      .call(livenessRoute)
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({
+      code: API_CLIENT_ERROR.contractViolation,
+      status: 200,
+      operation: 'getHealth',
+    });
+  });
+
+  it('maps_a_problem_json_response_to_an_error_with_the_server_code_and_request_id', async () => {
+    const problem = {
+      type: 'urn:problem:internal-error',
+      title: 'Internal Server Error',
+      status: 500,
+      code: 'INTERNAL_ERROR',
+      requestId: 'server-req-9',
+    };
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(json(500, problem, { 'content-type': 'application/problem+json' }));
+
+    const error = await clientWith(fetchFn)
+      .call(openApiRoute)
+      .catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ code: 'INTERNAL_ERROR', status: 500, requestId: 'server-req-9' });
+  });
+
+  it('reports_an_undeclared_status_with_an_html_body_as_unexpected_status', async () => {
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response('<html>Bad gateway</html>', { status: 502 }));
+
+    const error = await clientWith(fetchFn)
+      .call(livenessRoute)
+      .catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ code: API_CLIENT_ERROR.unexpectedStatus, status: 502 });
+  });
+
+  it('reports_invalid_json_on_a_declared_status', async () => {
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response('not json', { status: 200 }));
+
+    const error = await clientWith(fetchFn)
+      .call(livenessRoute)
+      .catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ code: API_CLIENT_ERROR.invalidBody });
+  });
+
+  it('maps_a_network_failure_to_an_error_that_keeps_the_cause', async () => {
+    const cause = new TypeError('Failed to fetch');
+    const fetchFn = vi.fn<typeof fetch>().mockRejectedValue(cause);
+
+    const error = await clientWith(fetchFn)
+      .call(livenessRoute)
+      .catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ code: API_CLIENT_ERROR.network, requestId: 'req-1' });
+    expect((error as ApiError).cause).toBe(cause);
+  });
+
+  it('logs_a_failed_call_with_operation_code_and_request_id_but_no_token', async () => {
+    const log = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    const fetchFn = vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch'));
+    const client = createApiClient({
+      baseUrl: '/api',
+      getAccessToken: () => Promise.resolve('secret-token'),
+      fetchFn,
+      newRequestId: () => 'req-7',
+      log,
+    });
+
+    await client.call(livenessRoute).catch(() => undefined);
+
+    expect(log.warn).toHaveBeenCalledWith(
+      'API call failed.',
+      expect.objectContaining({
+        operation: 'getHealth',
+        requestId: 'req-7',
+        code: API_CLIENT_ERROR.network,
+      }),
+    );
+    expect(JSON.stringify(log.warn.mock.calls)).not.toContain('secret-token');
+  });
+
+  it('times_out_a_call_whose_timeout_signal_fires', async () => {
+    const abortAware: typeof fetch = (_input, init) =>
+      init?.signal?.aborted
+        ? Promise.reject(new DOMException('aborted', 'AbortError'))
+        : new Promise(() => undefined);
+    const client = createApiClient({
+      baseUrl: '/api',
+      getAccessToken: () => Promise.resolve(undefined),
+      fetchFn: abortAware,
+      timeoutSignal: () => AbortSignal.abort(),
+      newRequestId: () => 'req-2',
+      log: silentLog,
+    });
+
+    const error = await client.call(livenessRoute).catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ code: API_CLIENT_ERROR.timeout });
+  });
+});
