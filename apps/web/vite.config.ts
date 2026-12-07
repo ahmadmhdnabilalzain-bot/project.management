@@ -13,11 +13,11 @@ export default defineConfig({
     port: WEB_DEV_PORT,
     strictPort: true,
     proxy: {
-      // The browser calls `/api/health`; the API serves `/health`. Same origin, so no CORS in dev.
+      // The API serves every route under /api itself, so the path is forwarded unchanged.
+      // Same origin, so no CORS in dev.
       '/api': {
         target: API_DEV_ORIGIN,
         changeOrigin: false,
-        rewrite: (path) => path.replace(/^\/api/, ''),
       },
     },
   },
