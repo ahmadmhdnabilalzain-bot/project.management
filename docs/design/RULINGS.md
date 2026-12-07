@@ -28,6 +28,9 @@ rulings that sit between the two.
 - Subcontract money (CON) never reaches the consultant or the client, but subcontractor delays do (L-039). Only the employer side of a contract adds or removes contract parties. The `contract` header is WSH and holds no amounts. A nominated subcontractor's money stays hidden until the owner answers question m.
 - CON writes happen only inside a transaction of a contract-party actor, or through a registered job role with a fitness entry and mutation tests.
 - Project hierarchy subtree queries use `starts_with`, never `LIKE`.
+- **Restrictive class policies are named and real.** The fitness rule `class-restrictive-policy-missing` (#125) looks for `grt_record_grant` on GRT tables, `prv_owner_org` on PRV tables and `con_contract_party` on CON tables. When the first GRT, PRV and CON slices land, the rule must also reject a trivial predicate (`true`, or one that does not read `app.participant_id`, `app.party_org_id` or the contract-party membership). Each of those slices adds that check and a mutation test.
+- **CON consumers run as the contract party.** An outbox consumer that reads or writes CON rows binds the event's contract party and runs inside that party's transaction scope. The start-up guard in `event-scope.ts` is not enough on its own. The first CON consumer slice adds a per-event check and a test that a consumer of another party gets nothing.
+- **ADR-0014 engine, slice 1.** A `RecordStateHandler` that returns a `followOn` fails closed with 422 `FOLLOW_ON_NOT_SUPPORTED` until slice 2 implements follow-ons in the same transaction (ER-10). Work items are PRV: only the owning organisation reads them. The roles `pm_timer` and `pm_workflow_definer` are created with SQL on Neon and in the Helm chart, never in a console.
 
 ## 3. Definer functions (R10)
 
@@ -90,4 +93,7 @@ Each of these exists once and every module uses it:
 - Neon roles are created with SQL, never in the console, and a check asserts `rolbypassrls = false`.
 - Gitleaks: the only accepted way to clear a fixed false positive is a `.gitleaksignore` fingerprint pinned to commit, file, rule and line, with a comment saying the commit never reaches main. Path-wide and rule-wide ignores are not allowed.
 - The third-party dev-stack image scan is informational and never a required check. The blocking image scan covers our own images only.
+- **Identity and sessions (ADR-0005 Amendment 1, ADR-0011).** There is no `ensure_identity`. Identity rows are resolved and created only through `identity_for_subject`, owned by `pm_identity`. The production profile refuses the local key provider, so a managed key adapter is a prerequisite for the BFF in production. Sessions use their own Valkey instance with `maxmemory-policy noeviction`, separate from the queue instance.
+- **Telemetry mode.** The production profile needs an explicit `TELEMETRY_MODE`, and accepts only `off` or `otlp`. `console` is for local and demo use.
+- **Problem details never leak internals.** A 5xx response carries a generic `detail`. The domain error's own message goes to the log through the error serializer, never into the response.
 - Security log lines: sign-in and sign-out, rate-limit refusals, policy refusals, step-up, QR resolution and device ingest refusals all log through `securityEvent` (`apps/api/src/platform/logging/security-event.ts`). It is the only logger call that may carry the client IP, and only when `SECURITY_LOG_CLIENT_IP` is on. The audit log never holds an IP. No module writes its own security log line.

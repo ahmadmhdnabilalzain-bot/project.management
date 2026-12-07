@@ -25,6 +25,7 @@ describe('DEPLOYMENT_PROFILE in production', () => {
   const production = {
     DATABASE_URL: 'postgres://pm_app:S3cure-pw@db.internal:5432/pm',
     NODE_ENV: 'production',
+    TELEMETRY_MODE: 'off',
     ...storageEnvironment,
   } as const;
 
@@ -93,6 +94,7 @@ describe('SECURITY_LOG_CLIENT_IP', () => {
   const production = {
     ...base,
     NODE_ENV: 'production',
+    TELEMETRY_MODE: 'off',
     S3_ENDPOINT: 'http://localhost:9000',
     S3_REGION: 'us-east-1',
     S3_BUCKET: 'pm',

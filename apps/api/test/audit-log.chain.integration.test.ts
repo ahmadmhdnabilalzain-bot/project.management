@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { asc } from 'drizzle-orm';
 import { verifyChain } from '../src/platform/audit/chain-verifier.js';
-import { AUDIT_GENESIS_HASH } from '../src/platform/audit/audit-hash.js';
+import {
+  AUDIT_GENESIS_HASH,
+  computeEventHash,
+  type AuditChainFields,
+} from '../src/platform/audit/audit-hash.js';
 import { auditEvents } from '../src/platform/database/schema/index.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -143,7 +147,7 @@ describe('audit chain', () => {
     await expect(attempt).rejects.toThrow(/malformed/);
   });
 
-  it('canonicalises ids, tenant and IPv6 so the chain verifies from the stored rows', async () => {
+  it('canonicalises ids and tenant so the chain verifies from the stored rows', async () => {
     const tenantId = randomUUID();
     const upperActor = randomUUID().toUpperCase();
     const upperRecord = randomUUID().toUpperCase();
@@ -154,9 +158,8 @@ describe('audit chain', () => {
         actorId: upperActor,
         actingForId: randomUUID().toUpperCase(),
         recordId: upperRecord,
-        ip: '2001:0DB8:0000:0000:0000:0000:0000:0001',
       });
-      await writer.record(tx, { ...userEvent(), ip: '::FFFF:192.0.2.1' });
+      await writer.record(tx, userEvent());
     });
 
     const rows = await database.withTenant(tenantId, (tx) =>
@@ -167,10 +170,41 @@ describe('audit chain', () => {
       tenantId,
       actorId: upperActor.toLowerCase(),
       recordId: upperRecord.toLowerCase(),
-      ip: '2001:db8::1',
+      ip: null,
     });
-    expect(rows[1]?.ip).toBe('::ffff:c000:201');
+    expect(rows[1]?.ip).toBeNull();
     expect(await verify(tenantId)).toMatchObject({ ok: true, headSeq: 2 });
+  });
+
+  // ADR-0018 O6 and T11: the client IP is personal data and never goes in the audit log.
+  it('refuses a row with a non-null ip (check audit_event_ip_null), even built by hand', async () => {
+    const tenantId = randomUUID();
+    const fields: AuditChainFields = {
+      id: randomUUID(),
+      tenantId,
+      seq: 1,
+      prevHash: AUDIT_GENESIS_HASH,
+      occurredAt: new Date(Math.trunc(Date.now())),
+      actorType: 'user',
+      actorId: randomUUID(),
+      actingForId: null,
+      action: 'document.approve',
+      recordType: null,
+      recordId: null,
+      ip: '203.0.113.7',
+      deviceId: null,
+      appVersion: null,
+      beforeHash: null,
+      afterHash: null,
+    };
+
+    const message = await failureMessage(
+      database.withTenant(tenantId, (tx) =>
+        tx.insert(auditEvents).values({ ...fields, hash: computeEventHash(fields) }),
+      ),
+    );
+
+    expect(message).toMatch(/audit_event_ip_null/);
   });
 
   it('refuses to record without a tenant transaction', async () => {

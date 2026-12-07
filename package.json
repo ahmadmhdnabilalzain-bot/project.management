@@ -17,6 +17,7 @@
     "format:check": "prettier --check ."
   },
   "devDependencies": {
+    "@opentelemetry/api": "1.10.0",
     "@pm/config": "workspace:*",
     "prettier": "3.10.2",
     "turbo": "2.11.14"
