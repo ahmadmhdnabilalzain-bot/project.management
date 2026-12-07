@@ -16,6 +16,7 @@ describe('PROBLEM_CODES', () => {
     ['forbidden', 'FORBIDDEN'],
     ['conflict', 'CONFLICT'],
     ['staleVersion', 'STALE_VERSION'],
+    ['projectCodeMissing', 'PROJECT_CODE_MISSING'],
     ['payloadTooLarge', 'PAYLOAD_TOO_LARGE'],
     ['uriTooLong', 'URI_TOO_LONG'],
     ['unsupportedMediaType', 'UNSUPPORTED_MEDIA_TYPE'],

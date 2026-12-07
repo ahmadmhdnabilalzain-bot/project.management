@@ -1,0 +1,82 @@
+import {
+  type CopyInput,
+  type ObjectHead,
+  ObjectChangedError,
+  ObjectStorage,
+  type PresignedRequest,
+  type PresignGetInput,
+  type PresignPutInput,
+} from './object-storage.js';
+
+interface StoredObject {
+  readonly sizeBytes: number;
+  readonly contentType: string | undefined;
+  readonly etag: string;
+}
+
+/**
+ * In-memory {@link ObjectStorage} for unit tests. "Uploading" is `simulateUpload`, which
+ * stands in for the client's PUT to the presigned URL. Presigned URLs are fake and carry
+ * the key and expiry so tests can assert on them.
+ */
+export class InMemoryObjectStorage extends ObjectStorage {
+  private readonly objects = new Map<string, StoredObject>();
+  private etagCounter = 0;
+
+  constructor(private readonly now: () => Date = () => new Date()) {
+    super();
+  }
+
+  simulateUpload(key: string, sizeBytes: number, contentType: string | undefined): void {
+    this.etagCounter += 1;
+    this.objects.set(key, { sizeBytes, contentType, etag: `"etag-${String(this.etagCounter)}"` });
+  }
+
+  keys(): string[] {
+    return [...this.objects.keys()].sort();
+  }
+
+  presignPut(input: PresignPutInput): Promise<PresignedRequest> {
+    return Promise.resolve({
+      url: `https://storage.test/${input.key}?X-Amz-Signature=fake`,
+      method: 'PUT',
+      headers: {
+        'content-type': input.contentType,
+        'content-length': String(input.sizeBytes),
+      },
+      expiresAt: new Date(this.now().getTime() + input.expiresInSeconds * 1000),
+    });
+  }
+
+  presignGet(input: PresignGetInput): Promise<PresignedRequest> {
+    return Promise.resolve({
+      url: `https://storage.test/${input.key}?X-Amz-Signature=fake`,
+      method: 'GET',
+      headers: {},
+      expiresAt: new Date(this.now().getTime() + input.expiresInSeconds * 1000),
+    });
+  }
+
+  head(key: string): Promise<ObjectHead | undefined> {
+    const found = this.objects.get(key);
+    return Promise.resolve(found === undefined ? undefined : { ...found });
+  }
+
+  copy(input: CopyInput): Promise<void> {
+    const source = this.objects.get(input.sourceKey);
+    if (source?.etag !== input.expectedSourceEtag) {
+      return Promise.reject(new ObjectChangedError());
+    }
+    this.etagCounter += 1;
+    this.objects.set(input.destinationKey, {
+      ...source,
+      etag: `"etag-${String(this.etagCounter)}"`,
+    });
+    return Promise.resolve();
+  }
+
+  delete(key: string): Promise<void> {
+    this.objects.delete(key);
+    return Promise.resolve();
+  }
+}
