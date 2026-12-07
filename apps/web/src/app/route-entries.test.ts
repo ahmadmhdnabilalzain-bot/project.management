@@ -58,7 +58,12 @@ describe('route entries', () => {
   });
 
   it('are_found_for_every_feature_that_has_one', () => {
-    expect(discoverRouteEntries().map((entry) => entry.id)).toEqual(['dashboard', 'status']);
+    expect(discoverRouteEntries().map((entry) => entry.id)).toEqual([
+      'dashboard',
+      'document-control',
+      'quality',
+      'status',
+    ]);
   });
 
   it('keep_the_existing_urls_working', () => {

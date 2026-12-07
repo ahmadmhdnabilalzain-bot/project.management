@@ -18,6 +18,12 @@ export interface NavEntry {
   readonly icon: IconComponent;
   /** Where the entry links. A plain path: feature routes are registered from route entries, so the router has no static list of paths to type against. */
   readonly to: string;
+  /**
+   * `'project'` for a page that lives under `/projects/$projectId/`. Write `to` with the literal
+   * `$projectId` (for example `/projects/$projectId/rfis`): the side navigation fills in the
+   * project the URL names, and shows the entry only while the user is inside a project.
+   */
+  readonly scope?: 'project';
   /** Permission name from the catalogue in spec 01 §3.3, e.g. `rfi:read`. Omit for an entry everyone sees. */
   readonly requiredPermission?: string;
   /** Lower numbers come first; ties sort by `id`. */

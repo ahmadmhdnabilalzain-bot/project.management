@@ -1,0 +1,27 @@
+/**
+ * Problem codes that document control owns (`docs/api/conventions.md` §6.3 and design 02 §5.2).
+ * Each is `422` with the code as the top-level `code` (leader ruling R3), and has one owner: no
+ * other module redefines it. The slice that first raises a code adds its tests and its EN and AR
+ * titles; this file only reserves the names and statuses so two slices cannot claim one code.
+ */
+export const DOCUMENT_CONTROL_PROBLEM_CODES = {
+  /** Files on the record have no classification, so the action cannot proceed. `params`: `submittalId`, `revisionNo`, `unclassifiedCount`. */
+  filesUnclassified: 'FILES_UNCLASSIFIED',
+  /** The classification can no longer be changed in the record's current stage. `params`: `submittalId`, `documentVersionId`. */
+  classificationLocked: 'CLASSIFICATION_LOCKED',
+  /** A review action needs a company stamp that is not present. `params`: `submittalId`, `revisionNo`, `stepKey`. */
+  reviewStampRequired: 'REVIEW_STAMP_REQUIRED',
+  /** A revision cannot be submitted while comment actions are open. `params.openCount`. */
+  resubmissionActionsOpen: 'RESUBMISSION_ACTIONS_OPEN',
+} as const;
+
+export type DocumentControlProblemCode =
+  (typeof DOCUMENT_CONTROL_PROBLEM_CODES)[keyof typeof DOCUMENT_CONTROL_PROBLEM_CODES];
+
+/** The HTTP status of each code. All are business-rule failures, so 422 (R3). */
+export const DOCUMENT_CONTROL_PROBLEM_STATUS: Readonly<Record<DocumentControlProblemCode, 422>> = {
+  FILES_UNCLASSIFIED: 422,
+  CLASSIFICATION_LOCKED: 422,
+  REVIEW_STAMP_REQUIRED: 422,
+  RESUBMISSION_ACTIONS_OPEN: 422,
+};

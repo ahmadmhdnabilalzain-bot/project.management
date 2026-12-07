@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router';
+import { Link, useParams } from '@tanstack/react-router';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronIcon, IconButton, MenuIcon } from '../components/ui';
@@ -9,13 +9,31 @@ import { useCan } from './permissions';
 const linkClass =
   'flex min-h-11 items-center gap-3 rounded-control px-3 py-2 font-medium text-text-muted transition-colors duration-(--dur-fast) ease-out hover:bg-surface-2 hover:text-text aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent-text';
 
-/** Entries the user may see: those with no required permission, or whose permission `can` grants. */
-function useVisibleEntries(): readonly NavEntry[] {
+/** An entry with its link resolved: a project-scoped entry gets the project id of the URL. */
+interface ResolvedEntry {
+  readonly entry: NavEntry;
+  readonly to: string;
+}
+
+/**
+ * Entries the user may see: those with no required permission, or whose permission `can` grants.
+ * A project-scoped entry also needs a project in the URL, and links to that project.
+ */
+function useVisibleEntries(): readonly ResolvedEntry[] {
   const registry = useNavRegistry();
   const can = useCan();
+  const projectId: unknown = useParams({
+    strict: false,
+    select: (params) => (params as { readonly projectId?: unknown }).projectId,
+  });
   return registry
     .entries()
-    .filter((entry) => entry.requiredPermission === undefined || can(entry.requiredPermission));
+    .filter((entry) => entry.requiredPermission === undefined || can(entry.requiredPermission))
+    .flatMap((entry): ResolvedEntry[] => {
+      if (entry.scope !== 'project') return [{ entry, to: entry.to }];
+      if (typeof projectId !== 'string') return [];
+      return [{ entry, to: entry.to.replace('$projectId', encodeURIComponent(projectId)) }];
+    });
 }
 
 /**
@@ -58,13 +76,13 @@ export function SideNav() {
         id={listId}
         className="flex gap-1 overflow-x-auto max-md:-m-1 max-md:p-1 md:flex-col md:overflow-visible"
       >
-        {entries.map((entry) => {
+        {entries.map(({ entry, to }) => {
           const label = t(entry.labelKey);
           const Icon = entry.icon;
           return (
             <li key={entry.id} className="shrink-0">
               <Link
-                to={entry.to}
+                to={to}
                 className={linkClass}
                 onFocus={(event) => {
                   // A keyboard user tabbing along the scrolling row must never land on a hidden entry.
