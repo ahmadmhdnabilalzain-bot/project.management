@@ -1,0 +1,150 @@
+import { useId, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { cx } from './class-names';
+import { EmptyState } from './empty-state';
+import { SortIcon } from './icons';
+import { Skeleton } from './skeleton';
+
+export type SortDirection = 'ascending' | 'descending';
+
+export interface SortState {
+  readonly key: string;
+  readonly direction: SortDirection;
+}
+
+export interface DataTableColumn<Row> {
+  readonly key: string;
+  /** Translated header text. */
+  readonly header: string;
+  readonly cell: (row: Row) => ReactNode;
+  readonly isSortable?: boolean;
+  /** `end` is for numbers and money; it mirrors in RTL. */
+  readonly align?: 'start' | 'end';
+}
+
+export interface DataTableProps<Row> {
+  readonly columns: readonly DataTableColumn<Row>[];
+  readonly rows: readonly Row[];
+  readonly getRowId: (row: Row) => string;
+  /** Names the table for assistive technology. Shown unless `isCaptionHidden`. */
+  readonly caption: string;
+  readonly isCaptionHidden?: boolean;
+  /** Controlled sorting: the table shows the state and reports clicks; the caller sorts (usually on the server). */
+  readonly sort?: SortState | undefined;
+  readonly onSortChange?: (next: SortState) => void;
+  readonly isLoading?: boolean;
+  readonly loadingRowCount?: number;
+  /** Shown when there are no rows. Defaults to a generic message. */
+  readonly emptyState?: ReactNode;
+}
+
+const DEFAULT_LOADING_ROWS = 3;
+
+function nextSort(current: SortState | undefined, key: string): SortState {
+  return {
+    key,
+    direction:
+      current?.key === key && current.direction === 'ascending' ? 'descending' : 'ascending',
+  };
+}
+
+export function DataTable<Row>({
+  columns,
+  rows,
+  getRowId,
+  caption,
+  isCaptionHidden = false,
+  sort,
+  onSortChange,
+  isLoading = false,
+  loadingRowCount = DEFAULT_LOADING_ROWS,
+  emptyState,
+}: DataTableProps<Row>) {
+  const { t } = useTranslation(['ui', 'common']);
+  const captionId = useId();
+  const alignClass = (column: DataTableColumn<Row>): string =>
+    column.align === 'end' ? 'text-end' : 'text-start';
+
+  return (
+    // A scrollable region must be keyboard-focusable (WCAG 2.1.1), and it is named by the caption.
+    <div
+      role="region"
+      aria-labelledby={captionId}
+      tabIndex={0}
+      className="overflow-x-auto rounded-card border border-line"
+    >
+      <table className="w-full border-collapse text-sm" aria-busy={isLoading ? true : undefined}>
+        <caption
+          id={captionId}
+          className={cx('text-start text-base font-semibold', isCaptionHidden ? 'sr-only' : 'p-3')}
+        >
+          {caption}
+        </caption>
+        <thead className="bg-surface-muted">
+          <tr>
+            {columns.map((column) => {
+              const direction = sort?.key === column.key ? sort.direction : undefined;
+              return (
+                <th
+                  key={column.key}
+                  scope="col"
+                  aria-sort={column.isSortable ? (direction ?? 'none') : undefined}
+                  className={cx('px-3 py-2 font-semibold', alignClass(column))}
+                >
+                  {column.isSortable && onSortChange ? (
+                    <button
+                      type="button"
+                      className="inline-flex min-h-6 items-center gap-1 font-semibold"
+                      onClick={() => {
+                        onSortChange(nextSort(sort, column.key));
+                      }}
+                    >
+                      {column.header}
+                      <SortIcon direction={direction ?? 'none'} />
+                    </button>
+                  ) : (
+                    column.header
+                  )}
+                </th>
+              );
+            })}
+          </tr>
+        </thead>
+        <tbody>
+          {isLoading &&
+            Array.from({ length: loadingRowCount }, (_, rowIndex) => (
+              <tr key={`loading-${String(rowIndex)}`} className="border-t border-line">
+                {columns.map((column) => (
+                  <td key={column.key} className="px-3 py-3">
+                    <Skeleton />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          {!isLoading &&
+            rows.map((row) => (
+              <tr key={getRowId(row)} className="border-t border-line">
+                {columns.map((column) => (
+                  <td key={column.key} className={cx('px-3 py-2', alignClass(column))}>
+                    {column.cell(row)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          {!isLoading && rows.length === 0 && (
+            <tr className="border-t border-line">
+              <td colSpan={columns.length}>
+                {emptyState ?? <EmptyState title={t('ui:table.empty')} headingLevel={3} />}
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+      {isLoading && (
+        <p role="status" className="sr-only">
+          {t('common:loading')}
+        </p>
+      )}
+    </div>
+  );
+}
