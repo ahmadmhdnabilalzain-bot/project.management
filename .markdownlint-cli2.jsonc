@@ -1,0 +1,26 @@
+// markdownlint-cli2 config. Pinned tool version lives in Makefile/ci.yml.
+{
+  "config": {
+    "default": true,
+    // Prose is written one paragraph per line; wrapping is not enforced.
+    "MD013": false,
+    // Same heading text is fine under different parents (e.g. repeated
+    // "Status" in each ledger entry / phase).
+    "MD024": { "siblings_only": true },
+    // Allow inline HTML such as <details>.
+    "MD033": false,
+    // First line of every file must be a top-level heading.
+    "MD041": true
+  },
+  "globs": ["**/*.md"],
+  "ignores": [
+    "node_modules/**",
+    ".git/**",
+    "**/node_modules/**",
+    "dist/**",
+    "build/**",
+    "coverage/**",
+    ".venv/**",
+    "venv/**"
+  ]
+}

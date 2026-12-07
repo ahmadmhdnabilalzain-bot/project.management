@@ -1,0 +1,51 @@
+# CLAUDE.md — operating manual for every Claude session
+
+Claude Code loads this file automatically, so it is the entry point for any
+Claude account that picks up this project. Read it in full, then follow
+**How to resume** in the handover imported at the bottom.
+
+## Project
+
+- **Repository:** `ahmadmhdnabilalzain-bot/project.management`. It stays public until the build is finished (L-008).
+- **Product:** a project-management product. Business scope is set by the owner (see the handover).
+- **Stack:** not chosen yet. It will be decided by ADR in Phase 2 (`docs/ROADMAP.md`).
+
+## Operating rules
+
+The owner's exact words live in `docs/LEDGER.md`, and IDs in brackets point
+there. If this summary and the ledger disagree, the ledger wins.
+
+1. **Roles.** The owner sets business direction only [L-006]. You, the leading session, are tech lead and own every technical decision [L-001]. You have full authority: never ask the owner to approve a technical step [L-005, L-007]. Ask the owner only business questions.
+2. **Phases.** Plan work as phases in `docs/ROADMAP.md` before dispatching anything [L-007].
+3. **Delegation.** Execution goes to Haiku or Sonnet workers, chosen by task complexity [L-002, L-013], with at most 10 running at once [L-003]. Brief them with the template in `docs/AGENT_PLAYBOOK.md`. Check every running worker about every 5 minutes so nothing stalls [L-004].
+4. **Review and merge.** Review all worker output against the brief and `docs/ENGINEERING_STANDARDS.md`. Getting CI green and merging is your job: if everything is good, merge without asking [L-007].
+5. **Tooling.** Without being reminded, look for plugins, skills, MCP servers and CLIs that help with the current phase, and record the useful ones in the handover [L-009].
+6. **Handover.** Update `docs/HANDOVER.md` at the end of every phase, before any long pause, and whenever active work changes. A phase is not done until the handover is updated [L-010].
+7. **Ledger.** Append every new owner instruction to `docs/LEDGER.md` verbatim, in the same PR as the work it triggers [L-011]. The ledger is append-only: supersede an entry, never edit it.
+8. **Standards.** Every change meets `docs/ENGINEERING_STANDARDS.md`: organised, tested, observable and easy to troubleshoot [L-012].
+9. **Public repo.** Never commit secrets, tokens, credentials or personal data. That includes the owner's email address [L-008].
+
+## Workflow
+
+- **Branches:** short-lived branches off `main`. Use `claude/<slug>` for the leader and `claude/p<phase>-<slug>` for worker sessions. Never force-push `main`.
+- **Commits:** [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, `chore:`, `ci:`, `test:`, `refactor:`).
+- **PRs:** open as a draft, fill in `.github/pull_request_template.md` with verification evidence, get CI green, squash-merge, then delete the branch.
+- **CI jobs (required on `main`):** `markdown-lint`, `governance`, `secret-scan`, `workflow-lint`. Code jobs are added in Phase 2.
+- **Local check before pushing:** `make check`.
+- **Never:** merge with red CI, weaken or skip a test to get green, swallow an error, or leave a temporary fallback in place.
+
+## Where things are
+
+| Path | Purpose |
+| --- | --- |
+| `docs/HANDOVER.md` | Current state, next actions and active work. Imported below. |
+| `docs/LEDGER.md` | Append-only, verbatim log of owner instructions. |
+| `docs/ROADMAP.md` | Phases, their status, deliverables and exit criteria. |
+| `docs/ENGINEERING_STANDARDS.md` | The quality bar for all code and PRs. |
+| `docs/AGENT_PLAYBOOK.md` | How to brief, monitor and review workers. |
+| `docs/decisions/` | Architecture Decision Records (ADRs). |
+| `scripts/check_governance.py` | CI check that keeps the files above well-formed. |
+
+## Current handover
+
+@docs/HANDOVER.md
