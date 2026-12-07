@@ -11,5 +11,9 @@
     "title": "Something went wrong",
     "body": "The page could not be shown. Try again, and contact support if it keeps happening.",
     "reference": "Reference: {{requestId}}"
+  },
+  "demoBanner": {
+    "label": "Demo environment",
+    "text": "Demo: synthetic data only"
   }
 }

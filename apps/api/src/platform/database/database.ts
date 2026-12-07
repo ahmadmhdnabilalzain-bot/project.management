@@ -12,12 +12,15 @@ import { type AppDatabase, type TenantTransaction, withTenant } from './tenant-t
 export class Database implements OnApplicationShutdown {
   readonly client: AppDatabase;
 
-  constructor(private readonly pool: pg.Pool) {
+  constructor(
+    private readonly pool: pg.Pool,
+    private readonly statementTimeoutMs: number,
+  ) {
     this.client = drizzle(pool, { schema });
   }
 
   withTenant<T>(tenantId: string, fn: (transaction: TenantTransaction) => Promise<T>): Promise<T> {
-    return withTenant(this.client, tenantId, fn);
+    return withTenant(this.client, tenantId, fn, { statementTimeoutMs: this.statementTimeoutMs });
   }
 
   /** Rejects when the database cannot be reached within the pool's timeouts. */

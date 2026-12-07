@@ -38,6 +38,7 @@ async function main(): Promise<number> {
     createPool(config.database, (error) => {
       logFailure(logger, error, 'Idle database client error');
     }),
+    config.database.statementTimeoutMs,
   );
   try {
     const result = await database.withTenant(tenantId, (transaction) =>

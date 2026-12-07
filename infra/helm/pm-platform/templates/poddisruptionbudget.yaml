@@ -1,0 +1,16 @@
+{{- range $component := list "api" "web" }}
+{{- $cfg := index $.Values $component }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "pm.fullname" $ }}-{{ $component }}
+  labels:
+    {{- include "pm.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $component }}
+spec:
+  maxUnavailable: {{ $cfg.podDisruptionBudget.maxUnavailable }}
+  selector:
+    matchLabels:
+      {{- include "pm.selectorLabels" (dict "root" $ "component" $component) | nindent 6 }}
+---
+{{- end }}

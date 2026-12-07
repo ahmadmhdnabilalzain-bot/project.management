@@ -30,6 +30,7 @@ jobs:
       code: ${{ steps.decide.outputs.code }}
       docker: ${{ steps.decide.outputs.docker }}
       deps: ${{ steps.decide.outputs.deps }}
+      helm: ${{ steps.decide.outputs.helm }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -77,6 +78,37 @@ jobs:
         run: python3 scripts/sync_traceability.py --check
       - name: Check Postgres pins agree
         run: python3 scripts/check_postgres_pin.py
+      - name: Install Python dev dependencies (hash-pinned)
+        run: python3 -m pip install --require-hashes -r requirements-dev.txt
+      - name: Blueprint validator unit tests
+        run: python3 -m unittest discover -s infra/render -p 'test_*.py' -v
+      - name: Validate render.yaml against the vendored Blueprint schema
+        run: python3 infra/render/validate-blueprint.py
+
+  edge-config:
+    name: edge-config
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # Same pinned image as infra/render/auth-edge/Dockerfile (tag + manifest-list digest).
+      CADDY_IMAGE: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The Caddyfiles read these placeholders at load time; the values are dummies.
+      - name: Validate edge Caddyfile
+        run: |
+          docker run --rm \
+            -e PORT=10000 -e API_UPSTREAM=api.invalid:3000 -e KEYCLOAK_ORIGIN=https://auth.invalid \
+            -v "${PWD}/infra/edge/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            "${CADDY_IMAGE}" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - name: Validate auth-edge Caddyfile
+        run: |
+          docker run --rm \
+            -e PORT=10000 -e KEYCLOAK_UPSTREAM=keycloak.invalid:8080 \
+            -v "${PWD}/infra/edge/Caddyfile.auth:/etc/caddy/Caddyfile:ro" \
+            "${CADDY_IMAGE}" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 
   secret-scan:
     name: secret-scan
@@ -157,6 +189,62 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: pipx run "zizmor==${ZIZMOR_VERSION}" --strict-collection .github/workflows/
+
+  # Helm chart for client production (ADR-0012). Not a required check yet: the
+  # owner adds it to the ruleset once it is stable. Runs on pushes to main and
+  # on pull requests that touch the chart, its checks, the Makefile or a
+  # workflow (scripts/ci_changes.py `helm`). Fails closed like the code jobs.
+  helm-check:
+    name: helm-check
+    needs: changes
+    # Fail closed: run unless `changes` succeeded AND said no chart input changed.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.helm != 'false') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      # Keep in step with the "helm 3" requirement in infra/helm/pm-platform/README.md.
+      # helm v3.22.2: checksum copied from https://get.helm.sh/helm-v3.22.2-linux-amd64.tar.gz.sha256sum
+      HELM_VERSION: 3.22.2
+      HELM_SHA256: ceb5ab7ba9f8e973a79c23fe68b5932dbf4f943cb2de0679aaf54e68794a9ffd
+      # kubeconform v0.8.0: checksum copied from the release's CHECKSUMS file
+      # (https://github.com/yannh/kubeconform/releases/download/v0.8.0/CHECKSUMS), linux-amd64 line.
+      KUBECONFORM_VERSION: 0.8.0
+      KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install Python dev dependencies (hash-pinned)
+        run: python3 -m pip install --require-hashes -r requirements-dev.txt
+      - name: Install helm
+        run: |
+          set -euo pipefail
+          url="https://get.helm.sh/helm-v${HELM_VERSION}-linux-amd64.tar.gz"
+          curl --fail --silent --show-error --location --output "${RUNNER_TEMP}/helm.tar.gz" "${url}"
+          echo "${HELM_SHA256}  ${RUNNER_TEMP}/helm.tar.gz" | sha256sum --check --strict
+          mkdir "${RUNNER_TEMP}/helm"
+          tar -xzf "${RUNNER_TEMP}/helm.tar.gz" -C "${RUNNER_TEMP}/helm" --strip-components=1 linux-amd64/helm
+      - name: Install kubeconform
+        run: |
+          set -euo pipefail
+          url="https://github.com/yannh/kubeconform/releases/download/v${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          curl --fail --silent --show-error --location --output "${RUNNER_TEMP}/kubeconform.tar.gz" "${url}"
+          echo "${KUBECONFORM_SHA256}  ${RUNNER_TEMP}/kubeconform.tar.gz" | sha256sum --check --strict
+          mkdir "${RUNNER_TEMP}/kubeconform"
+          tar -xzf "${RUNNER_TEMP}/kubeconform.tar.gz" -C "${RUNNER_TEMP}/kubeconform" kubeconform
+      # CI=true makes a missing binary a failure instead of a skip.
+      - name: Lint, render and validate the chart
+        env:
+          CI: "true"
+        run: |
+          set -euo pipefail
+          export HELM_BIN="${RUNNER_TEMP}/helm/helm" KUBECONFORM_BIN="${RUNNER_TEMP}/kubeconform/kubeconform"
+          make helm-check
 
   # Code jobs (Phase 2). Each installs from the frozen lockfile (the build fails
   # if pnpm-lock.yaml is stale). Turborepo orders the tasks, so packages are
