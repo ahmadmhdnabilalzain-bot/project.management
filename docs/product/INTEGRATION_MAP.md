@@ -2,7 +2,7 @@
 
 - **Owner:** worker session (Sonnet), for the leader
 - **Status:** Draft
-- **Based on:** module specs 01 to 07 as merged on `main` at commit `089e150` (`docs/product/modules/`), plus `docs/product/VISION.md`, `UPGRADES.md`, ADR-0004 to ADR-0008 and `docs/ENGINEERING_STANDARDS.md`
+- **Based on:** module specs 01 to 07 as merged on `main` at commit `7f6ce81` (`docs/product/modules/`, including the glossary merge #20, the single permission catalogue #22 and the spec 05 escrow ruling #25), plus `docs/product/VISION.md`, `UPGRADES.md`, `GLOSSARY.md`, ADR-0004 to ADR-0009 and `docs/ENGINEERING_STANDARDS.md`
 - **Purpose:** one map of how modules 01 to 07 depend on each other, so that Phase 3 onward builds clean module boundaries (ADR-0004 modular monolith) and nothing falls between specs. The specs are not edited by this document. Section 5 lists the edits each spec needs.
 
 ## 0. How to read this document
@@ -16,9 +16,12 @@
 | E-nn, P-nn, G-nn | Event, port and gap identifiers used across this document. |
 | `Spec 02 §5.3` | Section 5.3 of the module spec with that number. `R-17` is rule 17 of that spec. |
 
+Naming follows the specs' prose. Canonical table, field and identifier names are in `docs/product/GLOSSARY.md` (C-32), and where this map and the glossary overlap the glossary entry is cited: G-22 (C-16), G-36 (C-2), G-37 (C-1), G-38 (C-13), G-39 (C-5, superseded by the RFQ ruling below), G-45 (C-11), G-47 (C-6), G-48 (C-7), G-52 (C-19).
+
 Event conventions (apply to every row in section 1):
 
 - **Envelope:** `event_id`, `schema_version`, `occurred_at` (UTC), `tenant_id`, `project_id`, `aggregate_type` and `aggregate_id`, `actor` (user, organisation, device), `correlation_id`, and `rule_pack_version` when a rule was used. This matches the correlation and audit rules in `ENGINEERING_STANDARDS.md` §5.
+- **Money:** amount fields are `<name>_minor` (integer minor units) plus a `currency` code, as in glossary C-33. There is no `_fils` suffix.
 - **Delivery:** transactional outbox, at-least-once, ordered per aggregate. Consumers are idempotent on `event_id`. A failed consumer retries with backoff and then goes to a dead-letter queue with an alert (standards §11). No consumer failure may roll back the producer's transaction.
 - **Payloads carry identifiers and facts, not whole records.** A consumer that needs more reads it through the owner's public read interface, with the permissions of the user or service that caused the work (ADR-0005). Events are internal. Tenant webhooks (U-13) receive only an allow-listed subset, filtered by the subscriber's permissions.
 - **Schema changes are additive.** A breaking change publishes a new `schema_version` alongside the old one for one release.
@@ -46,15 +49,15 @@ Consumer entries read "spec, section: what it does with the event".
 
 | ID | Event | Producer | Trigger | Payload summary | Consumers | Release |
 | --- | --- | --- | --- | --- | --- | --- |
-| E-09 | `drawing.revision_published` | 02 §5.2, R-17, AC-12 | A revision is published and the previous one is archived in the same transaction | `drawing_id`, `revision_id`, `superseded_revision_id`, `discipline`, `location_scope`, `status_code` | 01 §8.9, R-23: pins carry forward or flag `needs_review`. 03 R-29: flag progress claimed against a superseded drawing. 04 R-5, R-21: block a new WIR against the old revision. 06 (procurement lines, per 02 R-21): warn on lines that cite the old revision | R1 (06 in R3) |
+| E-09 | `drawing.revision_published` | 02 §5.2, R-17, AC-12 | A revision is published and the previous one is archived in the same transaction | `drawing_id`, `revision_id`, `superseded_revision_id`, `discipline`, `location_scope`, `status_code` | 01 §8.9, R-23: pins carry forward or flag `needs_review`. 03 R-29: flag progress claimed against a superseded drawing. 04 R-5 (and 02 R-21): block a new WIR against the old revision. 06 (procurement lines, per 02 R-21): warn on lines that cite the old revision | R1 (06 in R3) |
 | E-10 | `submittal.reviewed` | 02 §5.3 | A reviewer records a code (A, B, C or D) | `submittal_id`, `kind` (MAS, shop drawing, MS, RAMS), `revision`, `code`, `final` (all steps done), `required_on_site_date`, `linked_activity_ref`, `linked_procurement_ref` | 03 R-23: C or D on a shop drawing, MS or RAMS makes the activity not ready in look-ahead (02 R-26). 06 R-19, 02 R-26: C or D blocks the procurement line (flag in R1, hard gate in R3). 04 R-11: MIR is checked against the approved MAS | R1 (06 in R3) |
 | E-11 | `submittal.approved` | 02 §5.3 (`Closed_approved`) | Submittal reaches its approved end state | `submittal_id`, `kind`, `revision`, `item_key`, `brand`, `model` (MAS) | 04 R-11: the MAS a MIR must match. 06 R-19, `POLine.submittal_id`: controlled material needs an approved MAS. 04 §5.1: approved method statement for an ITP | R1 |
 | E-12 | `rfi.answered` | 02 §5.4 (cost and time flags) | Consultant answers an RFI | `rfi_id`, `critical_path_flag`, `cost_impact_flag`, `time_impact_flag`, `location`, `answered_at` | 05 §5.5 (02 §5.4): prompt to raise a potential variation or notice. 03 §5.5 (R2): evidence for a delay event. 03 §8.4: agenda | R1 (05 in R2) |
 | E-13 | `rfi.overdue` | 02 §5.4 | SLA expiry on an open RFI | `rfi_id`, `due_at`, `critical_path_flag`, `location` | 03 §8.4: Documents agenda section. 03 R-23: constraint on dependent activities. 03 §5.5: hindrance candidate | R1 |
 | E-14 | `instruction.issued` | 02 §5.5 (EI, AI) | A consultant or developer issues an instruction | `instruction_id`, `kind`, `effect_flags` (cost, time, scope), `response_due_at` | 05 §5.5 (02 §5.5): a cost or time flag becomes a variation or notice record. 03 §5.5: delay evidence | R1 (05 in R2) |
-| E-15 | `letter.issued` | 02 §5.5 | A letter flagged as a contractual notice is issued | `letter_id`, `contractual_notice`, `clause_ref`, `response_due_at`, `from_org`, `to_org` | 05 §5.6: counts as "notice served" for the notice window. 03 §5.5: evidence chain | R2 |
+| E-15 | `letter.issued` | 02 §5.5 | A letter flagged as a contractual notice is issued | `letter_id`, `contractual_notice`, `clause_ref`, `response_due_at`, `from_org`, `to_org` | 05 §5.6: creates or updates the `contract_notice` that counts as "notice served" for the notice window (G-52). 03 §5.5: evidence chain | R2 |
 | E-16 | `permit.status_changed` | 02 §5.1, R-10, R-11 | A permit becomes Active, Expiring, Expired, Cancelled or Superseded, or its work-start hold changes | `permit_id`, `authority`, `gate`, `status`, `expiry_date`, `work_start_hold`, `linked_record_refs[]` | 03 R-23 and 02 R-10, R-11: constraint on look-ahead, warning on the DSR when work is recorded against a held activity. 05 §2 (BP-2.3.2): mobilisation checklist shows permit status | R1 (05 in R2) |
-| E-17 | `permit_fee.paid` | 02 §4.1 (`permit_fee` "posts to finance in R4") | Fee paid and receipt recorded | `permit_id`, `amount_fils`, `currency`, `receipt_no`, `paid_by_org`, `reimbursable` | 07: cost transaction (**no consumer defined, G-17**) | R4 |
+| E-17 | `permit_fee.paid` | 02 §4.1 (`permit_fee` "posts to finance in R4") | Fee paid and receipt recorded | `permit_id`, `amount_minor`, `currency`, `receipt_no`, `paid_by_org`, `reimbursable` | 07: cost transaction (**no consumer defined, G-17**) | R4 |
 
 ### 1.3 Events produced by spec 03 (planning, progress and meetings)
 
@@ -78,8 +81,8 @@ Consumer entries read "spec, section: what it does with the event".
 | E-28 | `hold_point.released` | 04 R-1 | A hold point is released by the named party | `itp_point_id`, `wbs_node_id`, `released_by_party`, `released_at` | 03 R-29: activity may progress or start. 06 §5.8: pour request may be approved (R3) | R1 (06 in R3) |
 | E-29 | `mir.result_recorded` | 04 §5.2, R-11, R-12 | MIR approved or rejected | `mir_id`, `po_ref`, `delivery_ref`, `batch`, `result`, `mas_submittal_id` | 06 §5.7: GRN moves to Accepted or Rejected, rejected stock quarantined and linked to an NCR. 05 R-7: MIR is a condition for materials on site (05 names it spec 06, G-23) | R3 (05 in R2 uses manual evidence until then) |
 | E-30 | `ncr.issued` | 04 §5.3 | NCR issued | `ncr_id`, `severity`, `responsible_party`, `source_record`, `location` | 05 §5.7: if the party is a subcontractor, offer a back-charge. 06 §5.10 (U-27): scorecard data. 03 §7.6: report counts | R1 (05 in R2, 06 in R3) |
-| E-31 | `ncr.closed` | 04 §5.3 | NCR closed after passed re-inspection | `ncr_id`, `responsible_party`, `backcharge_ref?`, `no_backcharge_reason?` | 06 §5.10 (04 line 370): subcontractor and vendor score. 05 R-17 check is made by 04 itself before close | R1 (06 in R3) |
-| E-32 | `ncr.backcharge_requested` | 04 §10 ("NCR back-charge request"), R-17 | QA/QC raises a request from an NCR | `ncr_id`, `subcontract_ref`, `estimated_cost_fils`, `evidence_ids[]` | 05 §5.7: creates a `BackCharge` in state Raised | R2 |
+| E-31 | `ncr.closed` | 04 §5.3 | NCR closed after passed re-inspection | `ncr_id`, `responsible_party`, `backcharge_ref?`, `no_backcharge_reason?` | 06 §5.10 (04 §5.3, Close transition): subcontractor and vendor score. 05 R-17 check is made by 04 itself before close | R1 (06 in R3) |
+| E-32 | `ncr.backcharge_requested` | 04 §10 ("NCR back-charge request"), R-17 | QA/QC raises a request from an NCR | `ncr_id`, `subcontract_ref`, `estimated_cost_minor`, `evidence_ids[]` | 05 §5.7: creates a `BackCharge` in state Raised | R2 |
 | E-33 | `incident.reported` | 04 §5.6 | Incident logged and classified | `incident_id`, `class`, `severity`, `lost_days`, `location`, `date` (no personal data) | 03 §7.6, §8.4: HSE statistics and agenda. 05 §4 (`InsurancePolicy`, `InsuranceClaim`), BP-14.2.2: insurance claim log (**no consumer defined, G-18**) | R1 |
 | E-34 | `ptw.status_changed` | 04 §5.5 | Permit to work issued, suspended, expired or closed | `ptw_id`, `type`, `location`, `status`, `valid_to`, `plant_refs[]` | 03 R-23: permit-to-work constraint on look-ahead. 06 §5.9: lifting permit names the plant (R3) | R1 (06 in R3) |
 | E-35 | `induction.status_changed` | 04 §4.1 (`induction`) | Induction completed or expired | `worker_ref`, `site`, `valid_to`, `status` | 06 R-5: gate scan shows "induction missing", crew assignment blocked (R3) | R1 (06 in R3) |
@@ -94,14 +97,14 @@ Consumer entries read "spec, section: what it does with the event".
 | ID | Event | Producer | Trigger | Payload summary | Consumers | Release |
 | --- | --- | --- | --- | --- | --- | --- |
 | E-41 | `contract.terms_published` | 05 §4 (`Contract`, `ContractTerm`, effective-dated) | A contract or a term is created or changed and verified | `contract_id`, `terms[]` (key, value, effective_from, clause_ref), including time for completion, defects notification period, retention, advance, payment period, adverse-weather thresholds | 04 R-46: defects notification period for the DLP end date. 03 §4.3 (proposed addition): completion date for milestones and reports. 07 §4.1: `RevenueContract` price and retention treatment | R2 |
-| E-42 | `ipc.certified` | 05 §5.3 (named in the spec) | IPC reaches Certified | `ipc_id`, `contract_id`, `period_end`, `certified_at`, `certifier`, `payer_org`, `payee_org`, **amounts in fils:** `measured_work`, `mos`, `variations`, `advance_recovery`, `retention_held`, `retention_released`, `back_charges`, `previous_certified`, `net`; `lines[]` (BOQ item, quantity, rate, value), `vat_relevant_components`, `due_basis`, `due_date`, `rule_pack_version` | 07 §5.1, J-1: tax-invoice draft in My Work, 14-day clock from date of supply. 07 §7.9: output-method revenue reads certified measured work only. 05 §5.4: pay-when-paid reference. 01 §5.2: work item (through E-03) | R2 |
+| E-42 | `ipc.certified` | 05 §5.3 (named in the spec) | IPC reaches Certified | `ipc_id`, `contract_id`, `period_end`, `certified_at`, `certifier`, `payer_org`, `payee_org`, **amounts as `*_minor` integers with `currency`:** `measured_work`, `mos`, `variations`, `advance_recovery`, `retention_held`, `retention_released`, `back_charges`, `previous_certified`, `net`; `lines[]` (BOQ item, quantity, rate, value), `vat_relevant_components`, `due_basis`, `due_date`, `rule_pack_version` | 07 §5.1, J-1: tax-invoice draft in My Work, 14-day clock from date of supply. 07 §7.9: output-method revenue reads certified measured work only. 05 §5.4: pay-when-paid reference. 01 §5.2: work item (through E-03) | R2 |
 | E-43 | `spc.certified` | 05 §5.4 | Subcontract payment certificate moves Measured to Certified | `spc_id`, `subcontract_id`, `payee_org`, `net`, `retention`, `back_charges`, `vat_relevant_components` | 07 §4.1: accrual `ACCRUAL_CERTIFIED`, expected vendor invoice, TRN check (§5.2) | R2 |
-| E-44 | `vo.approved` | 05 §5.5 | Variation order approved or valued | `vo_id`, `contract_id`, `agreed_value_fils`, `agreed_days`, `boq_changes[]` | 07 R-2, §7.9: commitment change, contract modification, budget revision. 06 R-16: BOQ quantity plus approved VO quantity. 03 §5.6 (R2, proposed addition): scope and BAC change | R2 (06 in R3) |
+| E-44 | `vo.approved` | 05 §5.5 | Variation order approved or valued | `vo_id`, `contract_id`, `agreed_value_minor`, `agreed_days`, `boq_changes[]` | 07 R-2, §7.9: commitment change, contract modification, budget revision. 06 R-16: BOQ quantity plus approved VO quantity. 03 §5.6 (R2, proposed addition): scope and BAC change | R2 (06 in R3) |
 | E-45 | `eot.applied` | 05 §5.6 (`Applied`; AC-17) | Developer accepts and the completion date is revised | `eot_claim_id`, `days_awarded`, `new_completion_date`, `delay_event_ids[]`, `affected_sections[]` | 03 §5.6, BP-5.1.2: creates the task for a revised baseline. 05 R-15, R-16: bond and insurance extension tasks (internal). 07 §4.1: contract modification | R2 |
-| E-46 | `backcharge.applied` | 05 §5.7 | Back-charge deducted in a subcontract payment | `backcharge_id`, `subcontract_id`, `amount_fils`, `spc_id`, `ncr_ref?`, `min_ref?` | 07 §4.1: reduces the taxable amount only where the commercial rule says so (**TAX REVIEW**). 06 R-38: closes the back-charge candidate | R2 |
-| E-47 | `subcontract.changed` | 05 §5.4 (award, value change, scope matrix change) | Subcontract awarded or amended | `subcontract_id`, `subcontractor_org`, `value_fils`, `scope_matrix`, `pay_when_paid_mode` | 07 §4.1: `Commitment` (R2). 06 R-38: materials the subcontractor supplies default to back-charge flagged | R2 |
-| E-48 | `rfq.awarded` | 05 §5.2 (and 06 §5.4 if the shared RFQ engine is adopted, G-39) | Award recorded | `rfq_id`, `purpose` (tender, purchasing, subcontract), `awardee`, `lines[]` | 06 §5.5: creates the PO. 05 §5.4: creates the subcontract | R2 (06 in R3) |
-| E-49 | `escrow_drawdown.released` | 05 §5.10 (R4) | Trustee releases funds | `drawdown_id`, `escrow_account_ref`, `amount_fils`, `released_at` | 07: receipt record and escrow link (R4) | R4 |
+| E-46 | `backcharge.applied` | 05 §5.7 | Back-charge deducted in a subcontract payment | `backcharge_id`, `subcontract_id`, `amount_minor`, `spc_id`, `ncr_ref?`, `min_ref?` | 07 §4.1: reduces the taxable amount only where the commercial rule says so (**TAX REVIEW**). 06 R-38: closes the back-charge candidate | R2 |
+| E-47 | `subcontract.changed` | 05 §5.4 (award, value change, scope matrix change) | Subcontract awarded or amended | `subcontract_id`, `subcontractor_org`, `value_minor`, `scope_matrix`, `pay_when_paid_mode` | 07 §4.1: `Commitment` (R2). 06 R-38: materials the subcontractor supplies default to back-charge flagged | R2 |
+| E-48 | `rfq.awarded` | 05 §5.2 (and 06 §5.4 if the shared RFQ engine is adopted, G-39) | Award recorded | `rfq_id`, `purpose` (`tender`, `purchase`, `subcontract`), `awardee`, `lines[]` | 06 §5.5: creates the PO. 05 §5.4: creates the subcontract | R2 (06 in R3) |
+| E-49 | `escrow_drawdown.released` | 05 §5.10 (R4) | Trustee releases funds | `drawdown_id`, `escrow_account_ref`, `amount_minor`, `released_at` | 07: receipt record and escrow link (R4) | R4 |
 
 ### 1.6 Events produced by spec 06 (resources and supply chain)
 
@@ -109,16 +112,16 @@ Consumer entries read "spec, section: what it does with the event".
 | --- | --- | --- | --- | --- | --- | --- |
 | E-50 | `worker_certificate.status_changed` (also covers worker documents) | 06 §5.1 | Certificate or document becomes Expiring, Expired or valid again | `worker_ref`, `kind`, `skill`, `scope`, `valid_to`, `status` | 04 R-5, R-25, R-33: flags active permits and rosters that name the worker (U-21). 04 §3: check is also available as port P-02 | R3 (R2 minimal register, G-26) |
 | E-51 | `attendance_day.locked` | 06 R-11 | Day locked after the lock window | `project_id`, `date`, `org`, `trade`, `headcount`, `worked_minutes`, `allocations[]` | 03 §4.2 (R3): DSR manpower lines are derived. 04 R-39: man-hours KPI. 07: labour cost (aggregated, no names) | R3 |
-| E-52 | `payroll_run.approved` | 06 §5.2 | Finance approves a payroll run | `run_id`, `org`, `period`, `total_fils`, `by_project[]`, `by_cost_code[]` (no per-worker data) | 07 §4.1: `ActualCost` `PAYROLL`, journal. 05 §6.6 (U-24): outflow | R3 |
+| E-52 | `payroll_run.approved` | 06 §5.2 | Finance approves a payroll run | `run_id`, `org`, `period`, `total_minor`, `by_project[]`, `by_cost_code[]` (no per-worker data) | 07 §4.1: `ActualCost` `PAYROLL`, journal. 05 §6.6 (U-24): outflow | R3 |
 | E-53 | `po.status_changed` | 06 §5.5 | PO approved, issued, received, amended or closed | `po_id`, `vendor_org`, `lines[]` (qty, price, submittal_id), `status`, `delivery_date` | 07 §4.1: `Commitment` from POs (R3). 05 §6.6: outflow. 02 §10: PO line status linked to the submittal | R3 |
 | E-54 | `grn.accepted` | 06 §5.7 | Goods accepted (full or partial) after MIR | `grn_id`, `po_line`, `accepted_qty`, `batch`, `mir_id`, `location`, `store` | 07 §4.1: `ActualCost` `GRN`, accrual. 05 §4: `MosEntry` delivered quantity. 03 R-23: material-delivered constraint. 04 (U-29): embodied-carbon delivery lines (R4) | R3 |
 | E-55 | `shipment.status_changed` | 06 §5.6 | Dispatched, arrived, held, cleared, delivered | `shipment_id`, `po_ids[]`, `eta`, `status` | 03 R-23: constraint on dependent activities | R3 |
-| E-56 | `customs_entry.cleared` | 06 §5.6 | Customs declaration cleared and duty paid | `shipment_id`, `declaration_no`, `customs_registration_no`, `cif_fils`, `duty_fils`, `vat_fils` | 07 §4.1 (BP-12.2.1b): `ReverseChargeEntry` and import VAT, landed cost | R3 |
+| E-56 | `customs_entry.cleared` | 06 §5.6 | Customs declaration cleared and duty paid | `shipment_id`, `declaration_no`, `customs_registration_no`, `cif_minor`, `duty_minor`, `vat_minor` | 07 §4.1 (BP-12.2.1b): `ReverseChargeEntry` and import VAT, landed cost | R3 |
 | E-57 | `landed_cost.finalised` | 06 §6.2 R-24 | Landed cost allocated | `landed_cost_id`, `components[]`, `allocation_basis` | 07: inventory or cost valuation and journal (G-46) | R3 |
 | E-58 | `vendor.status_changed` | 06 §5.10 | Approved, conditional, suspended, rejected | `vendor_org`, `status`, `reason` | 05 §2 (BP-2.2.3): RFQ invitations and subcontract awards only to approved vendors. 07 §5.2: vendor invoice handling | R3 |
 | E-59 | `plant_certificate.status_changed` | 06 §5.9, R-36 | Certificate verified, expiring or expired | `asset_id`, `category`, `cert_type`, `valid_to`, `status` | 04 R-24, R-25: lifting permit prerequisites (R2 manual, R3 automatic). 03 R-23: equipment constraint | R3 |
-| E-60 | `plant_cost.accrued` | 06 §4.3 (`HireAgreement`, `PlantLog`) | Hire or fuel cost accrued for a period | `asset_id`, `project_id`, `period`, `amount_fils`, `cost_code` | 07 §4.1: `ActualCost` `PLANT` (07 §10 expects it; 06 does not define it, G-02) | R3 |
-| E-61 | `min.backcharge_flagged` | 06 R-38 | Material issue to a subcontractor is back-charge flagged | `min_id`, `subcontract_id`, `lines[]`, `value_fils` | 05 §5.7: back-charge candidate in state Raised | R3 |
+| E-60 | `plant_cost.accrued` | 06 §4.3 (`HireAgreement`, `PlantLog`) | Hire or fuel cost accrued for a period | `asset_id`, `project_id`, `period`, `amount_minor`, `cost_code` | 07 §4.1: `ActualCost` `PLANT` (07 §10 expects it; 06 does not define it, G-02) | R3 |
+| E-61 | `min.backcharge_flagged` | 06 R-38 | Material issue to a subcontractor is back-charge flagged | `min_id`, `subcontract_id`, `lines[]`, `value_minor` | 05 §5.7: back-charge candidate in state Raised | R3 |
 | E-62 | `pour.completed` | 06 §5.8 | Concrete pour completed | `pour_id`, `location`, `element`, `volume_m3`, `mix_design`, `wir_ref` | 04 R-18: creates the cube set and test dates | R3 |
 | E-63 | `three_way_match.evaluated` | 06 R-50 (match function owner, G-40) | In response to `vendor_invoice.received` | `invoice_id`, `lines[]` (qty and price differences), `result` (matched, mismatch) | 07 §5.2: `Matched` or `Exception` on the vendor invoice | R3 |
 
@@ -127,13 +130,13 @@ Consumer entries read "spec, section: what it does with the event".
 | ID | Event | Producer | Trigger | Payload summary | Consumers | Release |
 | --- | --- | --- | --- | --- | --- | --- |
 | E-64 | `tax_invoice.status_changed` | 07 §5.1 | Invoice Issued, Delivered, Rejected, Paid, Credited | `invoice_id`, `ipc_id?`, `number`, `issue_date`, `delivered_at`, `e_invoice_status` | 05 R-13: `due_basis` "invoice receipt". 05 §5.3: read-only invoice status link on the IPC | R2 |
-| E-65 | `payment.recorded` | 07 §5.3 (owner of payment and PDC records, G-08) | A receipt or payment is recorded, or a PDC clears | `payment_id`, `direction`, `record_ref` (IPC, SPC, invoice, instalment, escrow), `amount_fils`, `value_date`, `method`, `pdc_id?` | 05 §5.3: IPC to Paid. 05 §5.4: pay-when-paid releases the subcontract certificate. 05 §5.11: buyer instalment paid (R4). 05 §6.6: cash-flow actuals. 06 §5.5: PO close | R2 |
+| E-65 | `payment.recorded` | 07 §5.3 (owner of payment and PDC records, G-08) | A receipt or payment is recorded, or a PDC clears | `payment_id`, `direction`, `record_ref` (IPC, SPC, invoice, instalment, escrow), `amount_minor`, `value_date`, `method`, `pdc_id?` | 05 §5.3: IPC to Paid. 05 §5.4: pay-when-paid releases the subcontract certificate. 05 §5.11: buyer instalment paid (R4). 05 §6.6: cash-flow actuals. 06 §5.5: PO close | R2 |
 | E-66 | `pdc.status_changed` | 07 §5.3 | PDC deposited, cleared, bounced, replaced | `pdc_id`, `record_ref`, `status`, `maturity_date`, `expected_clearing_date` | 05 §6.6 (U-24): maturities override payment-lag assumptions | R2 |
 | E-67 | `vendor_invoice.received` | 07 §5.2 | Supplier or subcontractor invoice captured | `invoice_id`, `supplier_org`, `po_refs[]` or `spc_id`, `lines[]` | 06 R-50: evaluates the three-way match (E-63). 05 §5.4: links the invoice to the certificate | R3 (R2 for subcontract invoices) |
 | E-68 | `vendor_invoice.matched` | 07 §5.2 | Invoice reaches Matched or ApprovedForPayment | `invoice_id`, `po_refs[]`, `grn_ids[]` | 06 §5.5: PO closes after invoice match. 06 R-50: GRN match status mirror | R3 |
 | E-69 | `party_tax.status_changed` | 07 §4.1 (`PartyTaxProfile`, TRN status) | TRN verified, invalid or expired | `organisation_id`, `trn_status`, `verified_on` | 05 R-21: certification warn or block. 06 §5.10: vendor master. 07 R-17: vendor invoices blocked | R2 |
-| E-70 | `cost_actuals.updated` | 07 §4.1 (`ActualCost`) | Actuals posted or imported for a period | `project_id`, `cost_code`, `wbs_node_id`, `period`, `amount_fils`, `source_type` | 03 R-17 (R2): EVM actual cost. 05 §6.6: cash-flow actuals | R2 |
-| E-71 | `budget.revised` | 07 §4.1 (`BudgetRevision` approved) | A budget revision is approved | `project_id`, `cost_code`, `wbs_node_id`, `current_amount_fils` | 03 R-17 (R2): BAC and PV | R2 |
+| E-70 | `cost_actuals.updated` | 07 §4.1 (`ActualCost`) | Actuals posted or imported for a period | `project_id`, `cost_code`, `wbs_node_id`, `period`, `amount_minor`, `source_type` | 03 R-17 (R2): EVM actual cost. 05 §6.6: cash-flow actuals | R2 |
+| E-71 | `budget.revised` | 07 §4.1 (`BudgetRevision` approved) | A budget revision is approved | `project_id`, `cost_code`, `wbs_node_id`, `current_amount_minor` | 03 R-17 (R2): BAC and PV | R2 |
 
 ### 1.8 Synchronous ports
 
@@ -143,7 +146,7 @@ A port is used only for a gate or a consistent read. The **interface** lives wit
 | --- | --- | --- | --- | --- | --- |
 | P-01 | `ProgressGate.check(wbsNodeId, intent)` | 03 | 04 (hold points, ITP) | 03 | Blocks progress above 0 or an activity start while a hold point is unreleased (04 R-1, 03 R-29). Returns the blocking hold point and the party that must release it |
 | P-02 | `Competency.check(workerRef, scope, date)` | 06 (workforce core) | 06 | 04 | Valid, scope-matched certificates and documents for a permit or lifting task (04 R-24, R-25, R-33; 06 R-5, R-7). Returns the named failing item |
-| P-03 | `DrawingCurrency.status(drawingRef, revision)` | 02 | 02 | 04 | Is this the current Published revision (04 R-5, R-21; 02 R-21) |
+| P-03 | `DrawingCurrency.status(drawingRef, revision)` | 02 | 02 | 04 | Is this the current Published revision (04 R-5; 02 R-21) |
 | P-04 | `ConstraintProvider.forActivity(ref, window)` | 03 | 02 (permits, drawings, submittals, RFIs) and 04 (hold points, PTW) | 03 | Look-ahead constraint analysis (03 R-23, 02 R-10, R-26). Provider data from 06 and 07 arrives by events (E-54, E-55, E-59) |
 | P-05 | `AcceptedQuantity.get(boqItemId, locationId, asOf)` | 03 | 03 (progress, plus WIR results received through E-27) | 05 | Quantity limit and proposal for IPC lines (05 R-4, §8.1) |
 | P-06 | `AgendaSourceProvider.items(meetingType, projectId, asOf, viewer)` | 03 | 02, 04, 05, 06 | 03 | Auto-filled meeting agenda sections (03 §8.4). Permission-aware (03 R-28) |
@@ -241,8 +244,8 @@ The review codes of spec 02 map to engine outcomes as: A to `approved`, B to `ap
 | --- | --- | --- | --- | --- |
 | Party (`organisation`, `participant`, `membership`, `project_member`) | 01 §4.2 | All specs. 06 `Vendor`, 07 `PartyTaxProfile`, 05 `Subcontract` payee | Foreign key to `organisation_id`. Procurement and tax attributes live in the referencing spec's extension row, never in a copy of the party | G-38 |
 | Project | 01 §4.2, §5.5 | All specs | `project_id` on every row. Contract, escrow and sale records are separate entities that point to it | |
-| Location (`lbs_node`, `location_ref`, `drawing_pin`) | 01 §4.2, §4.3, §8.9 | All specs | `lbs_node_id` and `location_ref`. Specs never define their own location trees. 06 camps and stores use their own entities but also carry an `lbs_node_id` | |
-| WBS (`wbs_node`) | 01 §4.2 (code, name, cost code, discipline) | 03 (progress, planned dates, weights), 05 (BOQ link), 06 (`wbs_id` for allocation), 07 (cost code mapping, journal lines) | 01 owns the node. 03 adds a one-to-one `wbs_progress_config` table. Others store `wbs_node_id` | G-36 |
+| Location (`lbs_node`, `location_ref` with `drawing_pin_id`) | 01 §4.2, §4.3 | All specs | `lbs_node_id` and `location_ref`. `drawing_pin` itself is owned by 02 (glossary C-3); 01 keeps only the `location_ref.drawing_pin_id` foreign key. Specs never define their own location trees. 06 camps and stores use their own entities but also carry an `lbs_node_id` | |
+| WBS (`wbs_node`) | 01 §4.2 (identity, code, name, discipline; `cost_code_id` is a foreign key to 07 `cost_code`, glossary C-2) | 03 (progress, planned dates, weights), 05 (BOQ link), 06 (`wbs_id` for allocation), 07 (owns `cost_code`; journal lines) | 01 owns the node. 03 adds a one-to-one `wbs_progress_config` table. Others store `wbs_node_id` | G-36 |
 | WorkItem (My Work read model) | 01 §5.2 | Every module that assigns tasks | Modules publish `work_item.upserted` (E-03). A module that does not publish cannot appear | G-12 |
 | Attachment (`document`, `document_version`, `attachment_link`, `record_link`) | 01 §4.2 and ADR-0007 | All specs | Polymorphic `attachment_link` and bidirectional `record_link`. No spec stores files | |
 | Notification (`notification`, `notification_pref`) | 01 §5.3 | All specs | Modules raise notifications through the hub. Mandatory classes are in 01 §5.3 | |
@@ -259,7 +262,7 @@ The review codes of spec 02 map to engine outcomes as: A to `approved`, B to `ap
 | Drawing, revision, submittal, RFI, permit, transmittal | 02 | 03, 04, 05, 06 | Through events E-09 to E-16 and port P-03 |
 | DSR, weather observation, progress entry, certified progress, progress report, milestone, delay event, meeting, action item | 03 | 04, 05, 06, 07 | Through E-18 to E-26 and ports P-05, P-11. `DelayEvent` is owned here (G-37) |
 | Schedule, baseline, activity (R2) | 03 | 02, 04, 05, 06 | `activity_id` is an opaque reference. 04 `itp` stores `wbs_node_id` and an optional `activity_id` |
-| ITP, WIR, MIR, NCR, CAPA, lab test, PTW, incident, induction, snag, TOC, DLC, warranty, facility asset | 04 | 03, 05, 06 | Through E-27 to E-40, ports P-01, P-04. 04 `asset` is renamed `facility_asset` (G-45) |
+| ITP, WIR, MIR, NCR, CAPA, lab test, PTW, incident, induction, snag, TOC, DLC, warranty, facility asset | 04 | 03, 05, 06 | Through E-27 to E-40, ports P-01, P-04. 04 `asset` is renamed `facility_asset`, `FAS-` (G-45) |
 | BOQ item, rate build-up, tender | 05 (BOQ module) | 03, 06, 07 | Port P-09 |
 | Contract, contract term, IPC, subcontract, SPC, variation, EOT claim, back-charge, bond, insurance policy | 05 (contracts) | 03, 04, 06, 07 | Through E-41 to E-49 and ports P-10 |
 | Escrow account, drawdown, sale unit, buyer instalment, buyer handover | 05 | 03, 07 | Stage schedule references 03 `Milestone` (G-28) |
@@ -279,16 +282,16 @@ The `rules` module (01 §6.9) stores entries. The **content owner** is the spec 
 | `hse.midday_break`, incident notification deadlines, `warranty.decennial` | 04 | 03 (DSR flags), 06 (attendance and pour screens) | 04 §7 and UAE-1; 06 UR-13 and 03 §7.4 reference only |
 | `labour.expiry.alert_days`, `wps.sif.layout_version`, overtime and gratuity keys, `plant.certification.required_categories` | 06 | 04 (competency) | 06 §7 |
 | `vat.*`, `tax.*`, `ct.*`, `fx.*` | 07 | 05, 06 | 07 §7 |
-| `escrow.retention_pct` | 07 (proposed, G-41) | 05 | 05 Q-T13 |
+| `escrow.retention_pct` | 05 (resolved on `main`, 05 Q-T13, G-41) | 07 (retention accounting) | 05 UAE-1 |
 
 ### 3.4 Identifier prefixes (uniqueness across specs)
 
-Prefixes are unique across the product after the renames in section 5 (G-47 to G-51). The other prefixes in the specs are already unique (checked by scanning every numbering convention in specs 01 to 07).
+Among the backticked `XXX-<...>` ID formats in the spec tables, prefixes are unique across the product after the renames in section 5 (G-47 to G-51). This was checked by scanning those formats in specs 01 to 07. It does not cover the homonyms and bare IDs that the glossary rules on: PV and AC (`PV-` becomes `PVR-`, `CF-` becomes `CTC-`) in C-8, the `LC-` clash (landed cost becomes `LCOST-`) in C-10, and the 23 bare `<TYPE>-<seq>` IDs in C-23.
 
 | Prefix | Entity | Spec | Status |
 | --- | --- | --- | --- |
 | `SUB-<project>-<kind>-<seq>` | Submittal | 02 | Keep |
-| `SBC-<contract>-<seq>` | Subcontract | 05 | Renamed from `SUB-` (G-47) |
+| `SCT-<contract>-<seq>` | Subcontract | 05 | Renamed from `SUB-` (G-47, glossary C-6) |
 | `VI-<contract>-<seq>` | Variation instruction | 05 | Keep |
 | `VINV-<project>-<seq>` | Vendor invoice | 07 | Renamed from `VI-` (G-48) |
 | `RFQ-<scope>-<seq>` | RFQ (shared engine) | 05 and 06 | One numbering (G-49) |
@@ -299,7 +302,7 @@ Prefixes are unique across the product after the renames in section 5 (G-47 to G
 
 Arrow direction: **from the consumer to the provider**. Solid arrows are synchronous dependencies (ports and shared public interfaces, section 1.8). Dashed arrows are event subscriptions through the provider's published contracts.
 
-Recommended code modules (ADR-0004). Specs 05 and 06 each split in two so that the graph has no cycles (G-29 to G-35):
+Recommended code modules (ADR-0004). Specs 05 and 06 each split in two so that the solid (port) subgraph has no cycles (G-29 to G-35). The leader has accepted this split:
 
 | Code module | Spec | Contents |
 | --- | --- | --- |
@@ -376,12 +379,12 @@ flowchart LR
     P02 -.-> P03
 ```
 
-Rules for the graph (enforced by the cycle check in CI, `ENGINEERING_STANDARDS.md` §2):
+Rules for the graph. A CI check for import cycles (`ENGINEERING_STANDARDS.md` §2) is **to be added in Phase 3**; until then the rules are reviewed by hand:
 
-1. **Solid edges form a directed acyclic graph.** The build order is: `platform`; then `boq`, `workforce`, `finance`; then `site`; then `documents`; then `quality`, `contracts`; then `supply-chain`. A new solid edge that would create a cycle is rejected.
+1. **Only the solid (port) subgraph is acyclic.** The dashed event edges contain cycles by design (rules 4 and 5). The build order is: `platform`; then `boq`, `workforce`, `finance`; then `site`; then `documents`; then `quality`, `contracts`; then `supply-chain`. A new solid edge that would create a cycle in the solid subgraph is rejected.
 2. **Inversion for gates and read models.** Where a lower module must ask a higher one for data (for example `site` asking `documents` for constraints), `site` owns the interface (P-04, P-06, P-01) and the higher module registers an implementation. The dependency points at the interface owner.
 3. **A module never imports another module's internals.** It imports the provider's public entry point or its event contracts only (standards §2).
-4. **Events do not count as cycles,** because subscribers depend on schemas, not on the producer's code. A subscriber must not call back into the producer synchronously from its handler.
+4. **Event edges are not compile-time cycles,** because subscribers depend on schemas, not on the producer's code, and they may form cycles between modules. A subscriber must not call back into the producer synchronously from its handler.
 5. **Dashed edges are allowed in both directions between two modules.** For example `contracts` consumes `quality` events (WIR, MIR, snag), and `quality` consumes `contracts` events (contract terms).
 
 ## 5. Seam gaps
@@ -390,7 +393,7 @@ Each gap has a resolution and the spec edits it needs. Types: **A** consumed but
 
 | ID | Type | Gap | Resolution | Spec edits needed |
 | --- | --- | --- | --- | --- |
-| G-01 | A | `ipc.certified` is named in 05 §5.3, but 07 §13.4 item 5 asks to "confirm the payload" (measured work, MOS, advance recovery, retention, back-charges, VOs, dates) | Payload fixed in E-42 (all amounts in fils, rule-pack version, lines, VAT-relevant components) | 05 §5.3: link to this schema. 07 §5.1, §13.4: close the question |
+| G-01 | A | `ipc.certified` is named in 05 §5.3, but 07 §13.4 item 5 asks to "confirm the payload" (measured work, MOS, advance recovery, retention, back-charges, VOs, dates) | Payload fixed in E-42 (all amounts in minor units with `currency`, rule-pack version, lines, VAT-relevant components) | 05 §5.3: link to this schema. 07 §5.1, §13.4: close the question |
 | G-02 | A | 07 §10 expects GRN, payroll cost, plant cost and customs events from 06. 06 §10 lists only ERP and devices | Define E-52, E-54, E-56, E-57, E-60 as 06 outbound events | 06 §10: add an "events published" table. 06 §4.3: define the plant cost accrual |
 | G-03 | A | 03 §13.2 item 7 and BP-5.1.2 expect an "EOT approval event" for the revised baseline. 05 §5.6 has only state `Applied` | E-45 `eot.applied` | 05 §5.6: name the event on `Accepted to Applied`. 03 §5.6: subscribe |
 | G-04 | A | 03 R-23 needs constraints from 02, 04 and 06. 02 §13.2 item 7 says "spec 03 must expose a constraints query", which inverts the direction. 04 and 06 define nothing | P-04 `ConstraintProvider`: 03 owns the interface, 02 and 04 register providers, 06 data arrives by E-54, E-55, E-59 | 02 §6.1, §13.2: register providers. 03 R-23: cite P-04. 04 §10: register hold-point and PTW providers. 06 §10: publish the events |
@@ -413,9 +416,9 @@ Each gap has a resolution and the spec edits it needs. Types: **A** consumed but
 | G-21 | B | 04 warranty and decennial register (R4) has no cross-module consumer | Accept: the consumer is the 01 notification hub for expiry reminders. Record it so it is not a surprise | 04 §5.8 or §6.7: state "notifications only" |
 | G-22 | C | 05 §4 ER diagram has `PROGRESS_CERTIFICATE`. No such entity exists in 03. The certified document is a `ProgressReport` (03 §4.3) | Rename to `ProgressReport` and consume E-21. The escrow stage schedule references 03 `Milestone` (G-28) | 05 §4 ER, §5.10 |
 | G-23 | C | 05 R-7 and §10 attribute the MIR to spec 06. The MIR is owned by 04 (BP-6.2.2). 06 owns the GRN | Rename: MIR (spec 04), GRN (spec 06). Consume E-29 | 05 §2 (BP-11.1.2b), R-7, §10 |
-| G-24 | C | 04 R-17 requires a back-charge link or `No back-charge` decision before an NCR for a subcontractor can close, in R1. 05 `BackCharge` is R2 | In R1 the decision is mandatory and an estimated cost is a field of `backcharge_link`. From R2 the link points at the record. E-32 starts the 05 workflow | 04 R-17: release note. 04 §4.1 (`backcharge_link`) |
+| G-24 | C | 04 R-17 requires a back-charge link or `No back-charge` decision before an NCR for a subcontractor can close, in R1. 05 `BackCharge` is R2 | In R1 the decision is mandatory and an estimated cost is a field of `backcharge_link`. From R2 the link points at the record. E-32 starts the 05 workflow. **Recommendation for the owner's R1 scope sign-off:** accept the decision plus estimated cost as the R1 behaviour | 04 R-17: release note. 04 §4.1 (`backcharge_link`) |
 | G-25 | C | 04 R-1 and R-45 need a schedule activity that can be set to `Started`. R1 03 has no activity state (schedule import is R2). 03 R-29 only flags | In R1 `WbsNode` carries `actual_start` set on the first progress entry above 0. P-01 blocks that entry or the DSR line when a hold point is unreleased. 03 R-29 becomes a block for hold points and a flag for other checks | 03 §4.3 (`WbsNode`), R-29. 04 R-1 wording |
-| G-26 | C | 04 PTW rosters, TBT and induction attendance need a worker record in R1. 06 Worker is R3 (Q-T1 proposes a minimal R2 slice). 04 §10 assumes the platform provides the device registry. 06 §10 says 06 owns it | Pull a **minimal worker core** (identity-light: name, employer, trade, status, no wages or ID numbers) and the kiosk and QR touchpoint ingest into R1. Biometric devices, documents, payroll stay R3. 01 owns the ingest API, 06 owns the registry (06 §10) | 06 §2: R1 slice. 04 §10: reference it. 01 §10: R1 touchpoint ingest |
+| G-26 | C | 04 PTW rosters, TBT and induction attendance need a worker record in R1. 06 Worker is R3 (Q-T1 proposes a minimal R2 slice). 04 §10 assumes the platform provides the device registry. 06 §10 says 06 owns it | **Leader ruling (ADR-0010 decision D6): the minimal worker core (identity-light: name, employer, trade, status, no wages or ID numbers) and the kiosk and QR touchpoint ingest arrive in R2, not R1.** Until then R1 PTW rosters, toolbox talks and inductions use named-person fields (name, employer, trade) and convert to worker references when the R2 slice ships. Biometric devices, documents and payroll stay R3. 01 owns the ingest API, 06 owns the registry (06 §10) | 06 §2: R2 slice. 04 §4.1, §10: named-person fields in R1. 01 §10: touchpoint ingest in R2 |
 | G-27 | C | 03 R-23 (look-ahead, R2) reads delivered-material and manpower and equipment availability. 06 provides these in R3 | R2 uses manual constraint flags. R3 replaces them with E-54, E-55, E-59, E-51 | 03 R-23: release note |
 | G-28 | C | Three definitions of milestone: 03 `Milestone` (with `escrow_stage_flag`), 05 `EscrowAccount` stage schedule and buyer instalment trigger, and the IPC milestone-percentage method (BP-11.1.2a) | 03 owns `Milestone` and its certification. 05 and 07 reference `milestone_id` | 05 §4 (`EscrowAccount`, `BuyerInstalment`), R-32. 07 §4.1 (`RevenueContract`) |
 | G-29 | D | 03 and 05: IPC reads progress (05 to 03), BOQ loading reads BOQ (03 to 05), EOT feeds the baseline (05 to 03) | `boq` is a lower module than `site`. EOT reaches `site` by E-45. `DelayEvent` belongs to `site` (G-37) | None beyond G-03, G-37; follow section 4 |
@@ -425,24 +428,26 @@ Each gap has a resolution and the spec edits it needs. Types: **A** consumed but
 | G-33 | D | 05 and 06: forecast reads POs and payroll (05 to 06), requisitions read BOQ, VO quantities and scope (06 to 05) | `supply-chain` depends on `contracts` (P-10). `contracts` consumes E-52, E-53 for the forecast | 05 §6.6: events only |
 | G-34 | D | Longer cycle: 03 to 07 (EVM actuals), 07 to 06 (three-way match), 06 to 05 (VO quantity), 05 to 03 (progress) | 03 consumes E-70 and E-71 instead of calling 07. The three-way match is event-driven (E-67, E-63) so 07 has no solid dependency on 06 | 03 R-17 (G-15). 06 R-50, 07 §5.2 (G-40) |
 | G-35 | D | Apparent cycles: 02 and 06 (MAS and PO line status), 02 and 04 (drawing revision and WIR), 03 and 04 (hold point and weather) | Solved by the graph: 02 and 03 and 06 talk by events, 04 calls 02 through P-03 and 03's interfaces through registration | None |
-| G-36 | E | `WbsNode` is defined by 01 §4.2 (platform) and again by 03 §4.3 with progress fields. 05, 06, 07 reference WBS | 01 owns `wbs_node`. 03 adds a one-to-one `wbs_progress_config` (method, weights, `actual_start`) | 03 §4.3: rename and describe as an extension |
+| G-36 | E | `WbsNode` is defined by 01 §4.2 (platform) and again by 03 §4.3 with progress fields. 05, 06, 07 reference WBS | 01 owns `wbs_node`, and `wbs_node.cost_code_id` is a foreign key to 07 `cost_code` (glossary C-2). 03 adds a one-to-one `wbs_progress_config` (method, weights, `actual_start`) | 03 §4.3: rename and describe as an extension |
 | G-37 | E | `DelayEvent` is defined by 03 §4.3 (`DEL-`) and by 05 §4 (`DLY-`, evidence chain). The 05 EOT workflow starts at a state named `DelayEventLogged` | 03 owns `DelayEvent` and the evidence chain. 05 `EotClaim` references `delay_event_ids` (E-23, E-45) | 05 §4: remove the entity row, keep the ER link. 05 §5.6: start from E-23 |
 | G-38 | E | Trade licence and TRN live in three places: 01 `organisation` (licence no., expiry, TRN), 06 `Vendor` (licence no., expiry, VAT TRN), 07 `PartyTaxProfile` (TRN, status, trade-licence link) | 01 owns licence number and expiry. 07 owns TRN verification status. 06 `Vendor` holds only `organisation_id` and procurement attributes. E-05 and E-69 carry changes | 06 §4.2 (`Vendor`). 07 §4.1 (`PartyTaxProfile`). 01 §4.2 |
-| G-39 | E | Two RFQ engines: 05 `RfqPackage`, `Quote` (tender) and 06 `RFQ`, `Quotation`, `ComparativeStatement` (purchasing). 05 Q-T8 proposes one | One RFQ engine in `boq` with `purpose` (tender, purchasing, subcontract). 06 supplies the technical-compliance and landed-cost rules | 05 §5.2, Q-T8. 06 §4.2, §5.4 |
+| G-39 | E | Two RFQ engines: 05 `RfqPackage`, `Quote` (tender) and 06 `RFQ`, `Quotation`, `ComparativeStatement` (purchasing). 05 Q-T8 proposes one | **Leader ruling:** one RFQ engine owned by spec 05's `boq` module (R2), with `purpose` = `tender` or `purchase` or `subcontract`. Spec 06 consumes it and supplies vendor rules (technical compliance, vendor status). This supersedes glossary C-5 (06 as owner), which is being aligned. Reason: release order and the acyclic port graph | 05 §5.2, Q-T8. 06 §4.2, §5.4 |
 | G-40 | E | Three-way match is defined by 06 R-50 (GRN match status) and by 07 §5.2 (vendor invoice) (06 Q-T6) | 07 owns the vendor invoice and its status. 06 owns the match function and the GRN (E-67, E-63). The GRN `match_status` becomes a mirror set from E-68 | 06 §5.7, R-50. 07 §5.2 |
-| G-41 | E | Escrow retention (5% for one year, UAE-1): 05 Q-T13 says the leader asked 07 to own it. 07 lists escrow as out of scope and defines no parameter | 07 owns rule-pack key `escrow.retention_pct` and the retention accounting. 05 reads it | 07 §2, §7: add the key. 05 Q-T13: close |
+| G-41 | E | Escrow retention (5% for one year, UAE-1): when this map was first cut, 05 Q-T13 said the leader asked 07 to own it while 07 defined no parameter | **Resolved on `main` (05 Q-T13, 2026-12-07): spec 05 owns `escrow.retention_pct`.** 07 keeps the retention accounting and reads the key | 07 §2, §7: reference the key as owned by 05 |
 | G-42 | E | Weather ingestion is listed twice: 03 §4.2 (provider adapter) and 04 §10 (weather source) with `heat_log` source "weather feed" | 03 owns the adapter and E-19. 04 `heat_log` consumes E-19 | 04 §10 |
 | G-43 | E | Calendars: 01 owns `calendar`. 03 §4.5 has `calendar_set_id` for imported schedule calendars. 06 `LogisticsResource.calendar`. 07 `BankProfile` has a holiday calendar key | 01 gives `calendar.kind` (`project`, `schedule`, `banking`, `booking`). Others reference a `calendar_ref` | 01 §6.6. 03 §4.5. 06 §4.3. 07 §4.1 |
-| G-44 | E | Permission strings differ. 01 §3.3 has `dsr:review`, `dsr:approve`, `progress_report:publish`, `meeting:publish_minutes`, `meeting_action:*`. 03 uses `dsr:countersign`, `progress_report:certify`, `minutes:*`, `action:*`. 04 uses `wir:release-hold`, `ncr:accept-capa`, `toc:accept`. 05 uses `ipc:certify`. 01 R-34 requires every string to exist in its catalogue | Out of scope here: another worker is reconciling the permission tables. Rule: one catalogue file, `resource:action` with underscores, resource names equal the aggregate in section 3 | Each spec §3 (handled in the permission reconciliation) |
-| G-45 | E | `asset` is defined by 04 (`AST-`, facility asset for COBie) and `PlantAsset` is defined by 06. U-06 puts QR tags on "assets" | Rename 04 `asset` to `facility_asset` (`FAS-`). Both appear in QR resolution through the entity type | 04 §4.1 (`asset`), §10 (COBie) |
+| G-44 | E | Permission strings differed when this map was first cut. 01 §3.3 had `dsr:review`, `dsr:approve`, `progress_report:publish`, `meeting:publish_minutes`, `meeting_action:*`. 03 uses `dsr:countersign`, `progress_report:certify`, `minutes:*`, `action:*`. 04 uses `wir:release-hold`, `ncr:accept-capa`, `toc:accept`. 05 uses `ipc:certify`. 01 R-34 requires every string to exist in its catalogue | **Resolved on `main` in PR #22:** one catalogue in spec 01 §3.3, enforced by `scripts/check_permission_catalogue.py`; the specs' §3 tables are adopted into it | None |
+| G-45 | E | `asset` is defined by 04 (`AST-`, facility asset for COBie) and `PlantAsset` is defined by 06. U-06 puts QR tags on "assets" | Rename 04 `asset` to `facility_asset` with prefix `FAS-`; 06 `PlantAsset` is `plant_asset` (`EQP-`), glossary C-11. Both appear in QR resolution through the entity type | 04 §4.1 (`asset`), §10 (COBie). 03 §4.2: `plant_asset_id` |
 | G-46 | E | Landed cost journal owner is open (06 Q-T6). 06 computes components (R-24), 07 owns the journal contract | 06 owns components and E-57. 07 owns the journal, account mapping and VAT on imports | 06 Q-T6. 07 §5.5 |
-| G-47 | F | Prefix `SUB-` is used by 02 (submittal) and 05 (subcontract) | Subcontract becomes `SBC-` | 05 §4 |
+| G-47 | F | Prefix `SUB-` is used by 02 (submittal) and 05 (subcontract) | Subcontract becomes `SCT-` (glossary C-6) | 05 §4 |
 | G-48 | F | Prefix `VI-` is used by 05 (variation instruction) and 07 (vendor invoice) | Vendor invoice becomes `VINV-` | 07 §4.1 |
 | G-49 | F | Prefix `RFQ-` is used by 05 (`RFQ-<tender>`) and 06 (`RFQ-<proj>`) | One scheme `RFQ-<scope>-<seq>` (follows G-39) | 05 §4. 06 §4.2 |
 | G-50 | F | `DLY-` (05) and `DEL-` (03) both name a delay event | `DEL-` (follows G-37) | 05 §4 |
 | G-51 | F | `TRN-` (02, transmittal) clashes with TRN as the tax registration number (06, 07) in search and UI | Transmittal becomes `TMT-`. The pattern is a tenant default and can differ, but the product default changes | 02 §4.2 |
 
-Gap count: **51** in total: **A 16** (G-01 to G-16), **B 5** (G-17 to G-21), **C 7** (G-22 to G-28), **D 7** (G-29 to G-35), **E 11** (G-36 to G-46), **F 5** (G-47 to G-51). Every gap has a resolution.
+| G-52 | C | "Notice" has no owning entity. 02 `letter` carries a contractual-notice flag and clause (E-15), 03 `DelayEvent.notice_ref`, and 05 holds notice periods and an `EotClaim` notice date. E-15 says the letter "counts as notice served", but no spec defines the record that counts it (glossary C-19) | New entity `contract_notice` owned by 05 (clause, deadline clock, served date, proof, source `letter_id`). 02, 03 and 05 reference it. 05 subscribes to E-15 and creates or updates it | 05 §4: add `contract_notice`, §5.6. 02 §4.1: `letter.contract_notice_id`. 03 §4.3: `notice_ref` becomes `notice_id` |
+
+Gap count: **52** in total: **A 16** (G-01 to G-16), **B 5** (G-17 to G-21), **C 8** (G-22 to G-28 and G-52), **D 7** (G-29 to G-35), **E 11** (G-36 to G-46), **F 5** (G-47 to G-51). Every gap has a resolution.
 
 ## 6. Coverage of the specs' dependency and integration references
 
@@ -490,10 +495,23 @@ Every cross-spec reference in each spec's integrations section (§10) or open-qu
 | 07 | §13.4 item 5 (IPC event contract) | E-42, G-01 |
 | 07 | §10 Banks, ASP, FTA, CBUAE rates | No cross-spec seam in this map (external systems owned by 07) |
 
-## 7. Questions for the leader
+## 7. Leader rulings, follow-ups and open items
 
-1. **Accept the module split** in section 4 (`boq` and `contracts` from 05, `workforce` and `supply-chain` from 06)? The graph is acyclic only with it. Without it, G-29 to G-35 need ad-hoc event rules.
-2. **Event transport.** An ADR is needed for the outbox and consumer runtime (BullMQ/Valkey is in ADR-0004). This map assumes transactional outbox, at-least-once delivery and idempotent consumers.
-3. **Pull the worker core and touchpoint ingest into R1** (G-26), or restrict R1 permits and toolbox talks to named-person text fields until R2?
-4. **Back-charge in R1** (G-24): confirm that the `No back-charge` decision plus an estimated-cost field is enough before 05 ships.
-5. **Permission catalogue** (G-44): confirm the one-catalogue rule above, since another worker is reconciling the permission tables in parallel.
+Applied from the leader's review of this map:
+
+1. **Module split: accepted.** Spec 05 splits into `boq` and `contracts`, and spec 06 into `workforce` and `supply-chain`. Only the solid (port) subgraph is acyclic. The event edges contain cycles by design.
+2. **RFQ (G-39):** one engine owned by `boq` (05, R2), with `purpose` = `tender`, `purchase` or `subcontract`.
+3. **Identifiers:** subcontract `SCT-` (G-47), transmittal `TMT-` with `TRN` staying the tax registration number (G-51), facility asset `FAS-` (G-45).
+4. **Ownership:** `drawing_pin` is owned by 02 (glossary C-3), `cost_code` by 07 with `wbs_node.cost_code_id` as a foreign key (glossary C-2), and `escrow.retention_pct` by 05 (G-41, resolved).
+5. **Permission catalogue (G-44): resolved** in PR #22.
+6. **Worker core and touchpoint ingest (G-26): R2**, consistent with ADR-0010 decision D6.
+
+Follow-ups:
+
+- **ADR-0012 (not written here):** event transport as a transactional outbox in Postgres with BullMQ consumers. Section 0 assumes it.
+- **Phase 3:** add the import-cycle check to CI (section 4).
+- **Spec edits:** apply the "Spec edits needed" column of section 5 when each spec is next edited. The glossary is being aligned in parallel by another worker.
+
+For the owner's R1 scope sign-off:
+
+- **Back-charge in R1 (G-24).** Recommendation: R1 NCRs on a subcontractor's work close with either the `No back-charge` decision or a recorded estimated cost. The link to a real back-charge record starts in R2 when spec 05 ships.
