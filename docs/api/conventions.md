@@ -273,6 +273,7 @@ Field errors: `path` is the dot-separated path in the request (`items.3.quantity
 | `DELEGATION_NOT_ELIGIBLE` | 422 | The delegate is not in the step's organisation | ADR-0014 |
 | `UPLOAD_INCOMPLETE` | 422 | `complete` was called but the object is not in storage | Proposed (ADR-0007 module) |
 | `REFERENCE_INVALID` | 422 | A body reference is missing or hidden | Main |
+| `PROJECT_CODE_MISSING` | 422 | The project has no code yet, so its records cannot be numbered (`NumberingService.allocateNumber`) | Main (numbering) |
 | `IDEMPOTENCY_KEY_REUSED` | 422 | The key was used with a different request | Proposed |
 | `MANDATORY_CLASS_LOCKED` | 422 | A request tries to disable a locked notification channel | ADR-0015, accepted |
 | `RESUBMISSION_ACTIONS_OPEN` | 422 | A revision cannot be submitted while comment actions are open. `params.openCount` | Leader ruling; spec 02 gate |
