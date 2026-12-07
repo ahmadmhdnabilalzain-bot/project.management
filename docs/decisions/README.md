@@ -21,3 +21,4 @@ context, together with the reasoning and trade-offs behind it (see ADR-0001).
 | [0008](0008-ai-assistant-integration-boundary.md) | AI assistant integration boundary | Accepted |
 | [0009](0009-hosting-and-deployment.md) | Host on AWS Middle East (UAE) and deploy with OpenTofu and GitHub OIDC | Accepted |
 | [0010](0010-site-devices-kiosks-and-qr-access.md) | Site devices, kiosks and anonymous QR access | Accepted |
+| [0016](0016-search.md) | Search records and attachment text inside PostgreSQL, behind a search port | Proposed |
