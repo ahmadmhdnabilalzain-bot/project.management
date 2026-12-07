@@ -64,6 +64,14 @@ describe('telemetry configuration (ADR-0018 O3)', () => {
     expect(config.telemetry).toMatchObject({ mode: 'off', traceSampleRatio: 0.1 });
   });
 
+  it('refuses console mode in production but allows it elsewhere', () => {
+    expect(problems({ ...production, TELEMETRY_MODE: 'console' })).toEqual([
+      'TELEMETRY_MODE: must be otlp or off in the production profile (console is for debugging only)',
+    ]);
+    expect(problems({ ...local, TELEMETRY_MODE: 'console' })).toEqual([]);
+    expect(problems({ ...demo, TELEMETRY_MODE: 'console' })).toEqual([]);
+  });
+
   it('requires an endpoint when the mode is otlp', () => {
     expect(problems({ ...local, TELEMETRY_MODE: 'otlp' })).toEqual([
       'OTEL_EXPORTER_OTLP_ENDPOINT: is required when TELEMETRY_MODE is otlp',

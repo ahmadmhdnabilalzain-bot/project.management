@@ -79,6 +79,13 @@ export function checkTelemetryEnv(
         'must be set explicitly in the production profile (otlp with an endpoint, or off on purpose); there is no default',
     });
   }
+  if (profile === 'production' && env.TELEMETRY_MODE === 'console') {
+    context.addIssue({
+      code: 'custom',
+      path: ['TELEMETRY_MODE'],
+      message: 'must be otlp or off in the production profile (console is for debugging only)',
+    });
+  }
   if (env.TELEMETRY_MODE === 'otlp' && env.OTEL_EXPORTER_OTLP_ENDPOINT === undefined) {
     context.addIssue({
       code: 'custom',
