@@ -1,0 +1,19 @@
+import { z } from 'zod';
+
+/** Liveness: the process is up and able to serve requests. No dependency checks. */
+export const healthResponseSchema = z.object({
+  status: z.literal('ok'),
+});
+export type HealthResponse = z.infer<typeof healthResponseSchema>;
+
+export const dependencyStatusSchema = z.enum(['up', 'down']);
+export type DependencyStatus = z.infer<typeof dependencyStatusSchema>;
+
+/** Readiness: every dependency the service needs in order to take traffic. */
+export const readinessResponseSchema = z.object({
+  status: z.enum(['ready', 'not_ready']),
+  checks: z.object({
+    database: dependencyStatusSchema,
+  }),
+});
+export type ReadinessResponse = z.infer<typeof readinessResponseSchema>;

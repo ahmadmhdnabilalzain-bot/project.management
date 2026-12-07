@@ -1,0 +1,26 @@
+import { type DynamicModule, Module } from '@nestjs/common';
+import { APP_FILTER } from '@nestjs/core';
+import { type AppConfig, ConfigModule } from './config/index.js';
+import { HealthModule } from './modules/health/health.module.js';
+import { OpenApiModule } from './modules/openapi/openapi.module.js';
+import { DatabaseModule } from './platform/database/database.module.js';
+import { ProblemDetailsFilter } from './platform/http/problem-details.filter.js';
+import { LoggingModule } from './platform/logging/logging.module.js';
+
+/** Root module. One Nest module per bounded context is added to `imports` as modules land. */
+@Module({})
+export class AppModule {
+  static register(config: AppConfig): DynamicModule {
+    return {
+      module: AppModule,
+      imports: [
+        ConfigModule.register(config),
+        LoggingModule,
+        DatabaseModule,
+        HealthModule,
+        OpenApiModule,
+      ],
+      providers: [{ provide: APP_FILTER, useClass: ProblemDetailsFilter }],
+    };
+  }
+}
