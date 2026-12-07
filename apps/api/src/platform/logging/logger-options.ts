@@ -1,0 +1,63 @@
+import type { IncomingMessage } from 'node:http';
+import { pino } from 'pino';
+import type { Options } from 'pino-http';
+import type { AppConfig } from '../../config/index.js';
+import { getRequestContext } from '../context/request-context.js';
+import { resolveRequestId } from '../http/request-id.js';
+
+/** Paths never written to logs, whatever a caller passes (Standards §5: redact at the logger). */
+export const LOG_REDACTED_PATHS = [
+  'req.headers.authorization',
+  'req.headers.cookie',
+  'res.headers["set-cookie"]',
+  '*.password',
+  '*.token',
+  '*.accessToken',
+  '*.refreshToken',
+] as const;
+
+const PROBE_PATHS = new Set(['/health', '/ready']);
+
+/**
+ * Structured JSON logging (Standards §5): one object per line with an ISO-8601
+ * UTC `timestamp`, a `level` label, `service`, `version`, `message`, and the
+ * `requestId` / `tenantId` of the current request.
+ */
+export function createLoggerOptions(config: AppConfig): Options {
+  return {
+    level: config.logLevel,
+    messageKey: 'message',
+    base: { service: config.serviceName, version: config.version },
+    timestamp: () => `,"timestamp":"${new Date().toISOString()}"`,
+    formatters: { level: (label: string) => ({ level: label }) },
+    redact: { paths: [...LOG_REDACTED_PATHS], censor: '[redacted]' },
+    genReqId: (request: IncomingMessage) => resolveRequestId(request),
+    // Adds request/tenant ids to every line logged during a request, from any layer.
+    mixin: () => {
+      const { requestId, tenantId } = getRequestContext() ?? {};
+      return {
+        ...(requestId !== undefined && { requestId }),
+        ...(tenantId !== undefined && { tenantId }),
+      };
+    },
+    serializers: {
+      req: (request: { id?: string; method?: string; url?: string }) => ({
+        id: request.id,
+        method: request.method,
+        url: request.url?.split('?')[0],
+      }),
+      res: pino.stdSerializers.res,
+    },
+    autoLogging: { ignore: (request: IncomingMessage) => PROBE_PATHS.has(request.url ?? '') },
+    customLogLevel: (
+      _request: IncomingMessage,
+      response: { statusCode: number },
+      error?: Error,
+    ) => {
+      if (error !== undefined || response.statusCode >= 500) {
+        return 'error';
+      }
+      return response.statusCode >= 400 ? 'warn' : 'info';
+    },
+  };
+}
