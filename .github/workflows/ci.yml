@@ -372,9 +372,14 @@ jobs:
           print("| --- | --- | --- | --- |")
           print(f"| `{os.environ['IMAGE']}` | {counts['CRITICAL']} | {counts['HIGH']} | [code scanning]({os.environ['ALERTS_URL']}) |")
           PY
-      # Fork PRs get a read-only token, so they cannot upload.
+      # Fork PRs and Dependabot-triggered runs get a read-only GITHUB_TOKEN
+      # (GitHub docs: "Troubleshooting Dependabot on GitHub Actions"), so they
+      # cannot upload. The summary above still runs for them.
       - name: Upload SARIF to code scanning
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        if: >-
+          github.actor != 'dependabot[bot]' &&
+          (github.event_name != 'pull_request' ||
+          github.event.pull_request.head.repo.full_name == github.repository)
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: ${{ runner.temp }}/result.sarif

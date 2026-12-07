@@ -34,9 +34,14 @@ jobs:
           persist-credentials: false
       - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
-          languages: javascript-typescript
+          # `actions` analyses the workflow files themselves (injection,
+          # unpinned or untrusted actions). Both languages need no build.
+          languages: javascript-typescript,actions
           build-mode: none
           queries: security-extended
+      # Dependabot-triggered runs get a read-only token, so skip the upload
+      # there (analysis still runs). The default per-language categories
+      # (/language:<name>) apply because no `category` is set.
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
-          category: "/language:javascript-typescript"
+          upload: ${{ github.actor == 'dependabot[bot]' && 'never' || 'always' }}
