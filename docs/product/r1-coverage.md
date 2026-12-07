@@ -5,12 +5,11 @@ The owner signed off R1 and said "the demo need to be perfect" (L-052). This mat
 - **Source list:** `docs/product/r1-scope-signoff.md`. One row below per row of every section of that list.
 - **Checked by:** `python3 scripts/check_r1_coverage.py`, run in `make governance`. It fails when an id is missing or invented, a cited path does not exist, a gap is not written as a typed sentence, or the counts below drift from the rows.
 - **Open design PRs** are written `prN:path`. Their rows count as covered, "pending PR #N", not as gaps. The check fails once the path is on `main`, so the prefix cannot go stale.
-- **Position:** `main` at `fc66a5c` (the designs of #106, #113, #115 and #116 have merged. #124, #126, #127, #128, #129 and #131 changed no row's code status, since they touch outbox, redaction, theme and design follow-ups only) plus the open PRs in the table below.
+- **Position:** `main` at `b724000` (the designs of #106, #113, #115, #116 and #121 have merged. #124, #126, #127, #128, #129 and #131 changed no row's code status, since they touch outbox, redaction, theme and design follow-ups only) plus the open PRs in the table below.
 
 | PR | Design |
 | --- | --- |
 | #90 | `pr90:docs/design/06-plant-and-equipment-hire.md` (plant hire, not an R1 sign-off row) |
-| #121 | `pr121:docs/design/06-site-attendance.md` (device attendance, item 36) |
 
 ## How to read a row
 
@@ -84,11 +83,4 @@ One worker per group. The groups are ordered by how much each threatens the demo
 | U-69 | Expiry watchtower | `docs/design/staff-and-company-documents.md` §5 | §12, AC-SD-13 to AC-SD-17 | Faris Delacroix sees the calendar of expiring staff, company and permit items. `07-provisional-staff-documents.yaml`, `05-money-and-permits.yaml` `permits` | none | - |
 | U-71 | Required documents per position | `docs/design/staff-and-company-documents.md` §2.3 and §5 (matrix at the research §3) | none for the matrix. AC-SD-7 and AC-SD-9 only use it | Reema Fitzgerald sees a worker "conditional" for a missing certificate. `07-provisional-staff-documents.yaml` | none | `NO_AC`: no criterion covers editing the matrix or seeding it per position. |
 | G-24 | NCR on a subcontractor closes with a decision or an estimate | `docs/design/04-quality.md` §2.6 and §3.3 (R-17), spec 04 R-17 (`docs/product/modules/04-quality-hse-and-handover.md`) | none stated for the R1 close rule | Dina Karlsson (`u-dina`, QA/QC engineer) closes an NCR. The seed has no NCR | none | `CONFLICT`: the sign-off row says an NCR on a subcontractor's work "closes with either a no back-charge decision or a recorded estimated cost" in R1, while design 04 §3.3 says close is refused "only while `ncrs.cost_state` is `pending_decision`" and `not_assessed` does not block, and §8 says `cost_state` is "always `not_assessed` until S5b", which waits for the contracts slice. `NO_DEMO`: the seed has no NCR. |
-
-## Rows pending a sign-off list update
-
-An open PR adds these rows to `docs/product/r1-scope-signoff.md`. The check fails once the list has the row, and the row then moves to the matrix above.
-
-| ID | Item | Spec or design | Acceptance criteria | Demo story | Code status | Gap |
-| --- | --- | --- | --- | --- | --- | --- |
-| Item 36 | Site attendance from devices (L-053) | `pr121:docs/design/06-site-attendance.md` §1 to §10 | §11.4 test lists, spec 06 AC in the PR | A security supervisor sees the live on-site list, the muster list and late workers. The consultant and developer see headcounts only. Design §13 scripts a simulator over the 40 workers in `06-provisional-organisation.yaml` | none | `NO_DEMO`: design §13 says `11-provisional-attendance.yaml` is "added in slice 6", so the devices and the script are not in the seed or the checker yet. |
+| Item 36 | Site attendance from devices (L-053) | `docs/design/06-site-attendance.md` §1 to §10 | §11.4 test lists, spec 06 AC in the PR | A security supervisor sees the live on-site list, the muster list and late workers. The consultant and developer see headcounts only. Design §13 scripts a simulator over the 40 workers in `06-provisional-organisation.yaml` | none | `NO_DEMO`: design §13 says `11-provisional-attendance.yaml` is "added in slice 6", so the devices and the script are not in the seed or the checker yet. |
