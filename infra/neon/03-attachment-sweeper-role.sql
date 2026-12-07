@@ -1,6 +1,6 @@
 -- Neon demo: the attachment sweeper's database role (docs/deployment/demo-render-neon.md).
 --
--- Run ONCE per Neon project BEFORE the first deploy that carries migration 0009 (the migration
+-- Run ONCE per Neon project BEFORE the first deploy that carries the `attachments_slice2` migration (it
 -- grants to this role and fails if it does not exist), and again to rotate the password. Run it
 -- as the project's owner role, connected to the `app` database over the DIRECT URL, after
 -- 01-app-roles.sql:
@@ -12,7 +12,7 @@
 -- The role is created with SQL, never in the Neon Console: Console roles join `neon_superuser`,
 -- which carries BYPASSRLS. The sweeper (ADR-0007) reads abandoned uploads of every tenant through
 -- role-targeted row-level-security policies, so it must NOT bypass RLS. Its table privileges are
--- column-level and are granted by migration 0009, not here. The final block fails the script if
+-- column-level and are granted by the `attachments_slice2` migration, not here. The final block fails the script if
 -- the role ended up privileged or in any other role.
 
 \getenv sweeper_password PM_ATTACHMENT_SWEEPER_PASSWORD

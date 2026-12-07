@@ -37,7 +37,7 @@ Create these in the release namespace before installing. The chart only referenc
 | `valkey.urlSecretRef`                  | `VALKEY_URL`                               | API                     |
 | `smtp.authSecretRef`                   | `SMTP_USERNAME`, `SMTP_PASSWORD`           | API                     |
 
-The `attachmentSweeper` CronJob (ADR-0007) removes uploads that were started and never confirmed, every 30 minutes by default. Its login is a role with column-level grants on the `attachments` table and no access to anything else; migration 0009 grants to it and fails if the role does not exist. Production has no malware engine adapter yet, so uploads stay unserved (`scan_failed`) until one is added; `ATTACHMENT_SCANNER` is deliberately not exposed here.
+The `attachmentSweeper` CronJob (ADR-0007) removes uploads that were started and never confirmed, every 30 minutes by default. Its login is a role with column-level grants on the `attachments` table and no access to anything else; the `attachments_slice2` migration grants to it and fails if the role does not exist. Production has no malware engine adapter yet, so uploads stay unserved (`scan_failed`) until one is added; `ATTACHMENT_SCANNER` is deliberately not exposed here.
 
 Keep the migrator Secret separate from the runtime one so the API's service account, the namespace's other users and your secret-store policy can never see the schema owner's login. The API refuses to start if `DATABASE_MIGRATION_URL` reaches it, and the migration runner refuses any login other than `pm_migrator` or a pooled endpoint.
 

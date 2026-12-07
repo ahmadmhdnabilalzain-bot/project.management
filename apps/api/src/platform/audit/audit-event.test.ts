@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AuditEventInvalidError, canonicalIp, parseAuditEvent } from './audit-event.js';
+import { AuditEventInvalidError, parseAuditEvent } from './audit-event.js';
 
 const ACTOR = '22222222-2222-4222-8222-222222222222';
 const RECORD = '33333333-3333-4333-8333-333333333333';
@@ -12,22 +12,30 @@ describe('parseAuditEvent', () => {
       actingForId: null,
       recordType: null,
       recordId: null,
-      ip: null,
       deviceId: null,
       appVersion: null,
     });
     expect(event.before).toBeUndefined();
   });
 
-  it('accepts a system actor without an id, and IPv6', () => {
+  it('accepts a system actor without an id', () => {
     expect(() =>
-      parseAuditEvent({
-        actorType: 'system',
-        actorId: null,
-        action: 'retention.sweep',
-        ip: '2001:db8::1',
-      }),
+      parseAuditEvent({ actorType: 'system', actorId: null, action: 'retention.sweep' }),
     ).not.toThrow();
+  });
+
+  // The client IP is personal data and never goes in the audit log (ADR-0018 O6, T11).
+  it('has no ip field: the input type refuses it and a smuggled value is dropped', () => {
+    const event = parseAuditEvent({
+      actorType: 'user',
+      actorId: ACTOR,
+      action: 'a.b',
+      // @ts-expect-error `ip` is not part of the audit event input (compile-time guard)
+      ip: '203.0.113.7',
+    });
+
+    expect(event).not.toHaveProperty('ip');
+    expect(JSON.stringify(event)).not.toContain('203.0.113.7');
   });
 
   it.each([
@@ -41,10 +49,6 @@ describe('parseAuditEvent', () => {
     [
       'a record id without a type',
       { actorType: 'user', actorId: ACTOR, action: 'a.b', recordId: RECORD },
-    ],
-    [
-      'an ip that is not an address',
-      { actorType: 'user', actorId: ACTOR, action: 'a.b', ip: 'not-an-ip' },
     ],
     [
       'a user-agent as the device id',
@@ -71,18 +75,5 @@ describe('canonical forms', () => {
 
     expect(event.actorId).toBe('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
     expect(event.recordId).toBe('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
-  });
-
-  it.each([
-    ['203.0.113.7', '203.0.113.7'],
-    ['2001:0DB8:0:0:0:0:0:1', '2001:db8::1'],
-    ['2001:db8::1', '2001:db8::1'],
-    ['::1', '::1'],
-    ['::FFFF:192.0.2.1', '::ffff:c000:201'],
-  ])('writes %s as %s', (input, expected) => {
-    expect(canonicalIp(input)).toBe(expected);
-    expect(
-      parseAuditEvent({ actorType: 'system', actorId: null, action: 'a.b', ip: input }).ip,
-    ).toBe(expected);
   });
 });

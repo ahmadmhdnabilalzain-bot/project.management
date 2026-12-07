@@ -253,7 +253,7 @@ Each script ends with an `OK:` line. Re-running a script rotates the password. W
   set on the **role**, for statements outside `withTenant`. Inside `withTenant` the API
   also sets `statement_timeout` for each transaction (see
   [Pooled connections](#pooled-connections)).
-- `03-attachment-sweeper-role.sql` creates `pm_attachment_sweeper`, the login of the abandoned-upload cron job, with `NOBYPASSRLS` and no table privileges of its own: migration 0009 grants it column-level access to `attachments` only. Run it **before** the first deploy that carries migration 0009, or the pre-deploy migration fails.
+- `03-attachment-sweeper-role.sql` creates `pm_attachment_sweeper`, the login of the abandoned-upload cron job, with `NOBYPASSRLS` and no table privileges of its own: the `attachments_slice2` migration grants it column-level access to `attachments` only. Run it **before** the first deploy that carries the `attachments_slice2` migration, or the pre-deploy migration fails.
 - A closing check fails the script if either role is a superuser, has `BYPASSRLS`,
   `CREATEROLE` or `CREATEDB`, belongs to any other role, or if `pm_migrator` does not
   own the database.
