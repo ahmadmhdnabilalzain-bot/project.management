@@ -75,8 +75,15 @@
     {
       "idx": 10,
       "version": "7",
-      "when": 1796682974184,
-      "tag": "0010_person_data_key",
+      "when": 1796681402316,
+      "tag": "0010_attendance_devices",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796683758992,
+      "tag": "0011_person_data_key",
       "breakpoints": true
     }
   ]
