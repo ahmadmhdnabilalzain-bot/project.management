@@ -90,3 +90,4 @@ Each of these exists once and every module uses it:
 - Neon roles are created with SQL, never in the console, and a check asserts `rolbypassrls = false`.
 - Gitleaks: the only accepted way to clear a fixed false positive is a `.gitleaksignore` fingerprint pinned to commit, file, rule and line, with a comment saying the commit never reaches main. Path-wide and rule-wide ignores are not allowed.
 - The third-party dev-stack image scan is informational and never a required check. The blocking image scan covers our own images only.
+- Security log lines: sign-in and sign-out, rate-limit refusals, policy refusals, step-up, QR resolution and device ingest refusals all log through `securityEvent` (`apps/api/src/platform/logging/security-event.ts`). It is the only logger call that may carry the client IP, and only when `SECURITY_LOG_CLIENT_IP` is on. The audit log never holds an IP. No module writes its own security log line.
