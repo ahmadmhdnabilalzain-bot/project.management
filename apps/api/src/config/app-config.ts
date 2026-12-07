@@ -16,6 +16,37 @@ const integerVariable = (min: number, max: number) =>
     z.coerce.number().int().min(min).max(max),
   );
 
+/**
+ * Comma-separated list. Entries are trimmed and lower-cased; blanks are dropped so a
+ * trailing comma is harmless, but an empty list is rejected (it would block every upload).
+ */
+const commaSeparatedList = z
+  .string()
+  .transform((value) =>
+    value
+      .split(',')
+      .map((entry) => entry.trim().toLowerCase())
+      .filter((entry) => entry !== ''),
+  )
+  .pipe(z.array(z.string()).min(1));
+
+/** Content types accepted for attachments unless `ATTACHMENT_ALLOWED_CONTENT_TYPES` overrides them. */
+const DEFAULT_ATTACHMENT_CONTENT_TYPES = [
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/heic',
+  'text/plain',
+  'text/csv',
+  'application/msword',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+].join(',');
+
+const DEPLOYMENT_PROFILES = ['local', 'demo', 'staging', 'production'] as const;
+
 const baseEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   HOST: z.string().min(1).default('0.0.0.0'),
@@ -28,10 +59,32 @@ const baseEnvSchema = z.object({
   DATABASE_STATEMENT_TIMEOUT_MS: integerVariable(100, 300_000).default(10_000),
   TRUST_PROXY_HOPS: integerVariable(0, 2).default(0),
   READINESS_TIMEOUT_MS: integerVariable(100, 30_000).default(2_000),
+  /** Where this process runs. Dev-only shortcuts (for example marking an attachment clean) need `local`. */
+  DEPLOYMENT_PROFILE: z.enum(DEPLOYMENT_PROFILES).default('production'),
+  // Object storage: any S3-compatible endpoint (MinIO, Cloudflare R2, AWS S3). All provider
+  // differences live in these values, never in code (ADR-0007, L-031).
+  STORAGE_ENDPOINT_URL: z.url({ protocol: /^https?$/ }).optional(),
+  STORAGE_REGION: z.string().min(1).default('auto'),
+  STORAGE_BUCKET: z.string().min(1).optional(),
+  STORAGE_FORCE_PATH_STYLE: z.stringbool().default(false),
+  STORAGE_ACCESS_KEY_ID: z.string().min(1).optional(),
+  STORAGE_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+  ATTACHMENT_MAX_SIZE_BYTES: integerVariable(1, 5_368_709_120).default(104_857_600),
+  ATTACHMENT_ALLOWED_CONTENT_TYPES: commaSeparatedList.default(() => [
+    ...DEFAULT_ATTACHMENT_CONTENT_TYPES.split(','),
+  ]),
+  /** Lifetime of presigned upload and download URLs. Threat model T-18: 5 minutes at most. */
+  ATTACHMENT_URL_TTL_SECONDS: integerVariable(10, 300).default(300),
 });
 
 /** Credentials shipped in infra/docker for local development; they must never reach production. */
 const DEV_DEFAULT_PASSWORDS = new Set(['pm_app_dev', 'pm_migrator_dev', 'postgres_dev']);
+const DEV_DEFAULT_STORAGE_SECRETS = new Set(['minio_dev_password']);
+const STORAGE_CREDENTIAL_VARIABLES = [
+  'STORAGE_BUCKET',
+  'STORAGE_ACCESS_KEY_ID',
+  'STORAGE_SECRET_ACCESS_KEY',
+] as const;
 const MIGRATION_OWNER_ROLE = 'pm_migrator';
 
 /**
@@ -40,8 +93,38 @@ const MIGRATION_OWNER_ROLE = 'pm_migrator';
  * URL cannot leak into logs. Hosts such as localhost stay allowed (sidecar DB proxies).
  */
 export const envSchema = baseEnvSchema.superRefine((env, context) => {
+  // Storage is all-or-nothing: a half-configured bucket must fail at startup, not on first upload.
+  const configured = STORAGE_CREDENTIAL_VARIABLES.filter((name) => env[name] !== undefined);
+  if (configured.length > 0) {
+    for (const name of STORAGE_CREDENTIAL_VARIABLES) {
+      if (env[name] === undefined) {
+        context.addIssue({
+          code: 'custom',
+          path: [name],
+          message: 'is required when any other STORAGE_* credential variable is set',
+        });
+      }
+    }
+  }
   if (env.NODE_ENV !== 'production') {
     return;
+  }
+  if (env.DEPLOYMENT_PROFILE === 'local') {
+    context.addIssue({
+      code: 'custom',
+      path: ['DEPLOYMENT_PROFILE'],
+      message: 'must not be "local" when NODE_ENV is production',
+    });
+  }
+  if (
+    env.STORAGE_SECRET_ACCESS_KEY !== undefined &&
+    DEV_DEFAULT_STORAGE_SECRETS.has(env.STORAGE_SECRET_ACCESS_KEY)
+  ) {
+    context.addIssue({
+      code: 'custom',
+      path: ['STORAGE_SECRET_ACCESS_KEY'],
+      message: 'must not use a local-development default secret in production',
+    });
   }
   const url = new URL(env.DATABASE_URL);
   if (decodeURIComponent(url.username) === MIGRATION_OWNER_ROLE) {
@@ -62,6 +145,25 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
 
 export type Env = z.infer<typeof envSchema>;
 
+/** Connection settings for one S3-compatible bucket. */
+export interface StorageConfig {
+  /** Omit for AWS S3 itself; set for MinIO, R2 and other providers. */
+  readonly endpointUrl?: string;
+  readonly region: string;
+  readonly bucket: string;
+  /** `true` for MinIO-style `host/bucket/key` URLs; `false` for virtual-hosted style. */
+  readonly forcePathStyle: boolean;
+  readonly accessKeyId: string;
+  readonly secretAccessKey: string;
+}
+
+export interface AttachmentConfig {
+  readonly maxSizeBytes: number;
+  /** Lower-case media types, without parameters. Anything else is refused. */
+  readonly allowedContentTypes: readonly string[];
+  readonly urlTtlSeconds: number;
+}
+
 /** Typed, immutable configuration handed to the rest of the application. */
 export interface AppConfig {
   readonly serviceName: 'api';
@@ -80,11 +182,33 @@ export interface AppConfig {
   readonly trustProxyHops: number;
   /** Upper bound for the readiness probe's dependency checks. */
   readonly readinessTimeoutMs: number;
+  /** `local` enables dev-only shortcuts; never valid together with `NODE_ENV=production`. */
+  readonly deploymentProfile: Env['DEPLOYMENT_PROFILE'];
+  /** `undefined` when no bucket is configured: every attachment upload and download then answers 503. */
+  readonly storage: StorageConfig | undefined;
+  readonly attachments: AttachmentConfig;
   readonly database: {
     readonly url: string;
     readonly poolMax: number;
     readonly connectTimeoutMs: number;
     readonly statementTimeoutMs: number;
+  };
+}
+
+function toStorageConfig(env: Env): StorageConfig | undefined {
+  const { STORAGE_BUCKET: bucket, STORAGE_ACCESS_KEY_ID: accessKeyId } = env;
+  const secretAccessKey = env.STORAGE_SECRET_ACCESS_KEY;
+  // The schema guarantees the three are set together; this narrows the types without a cast.
+  if (bucket === undefined || accessKeyId === undefined || secretAccessKey === undefined) {
+    return undefined;
+  }
+  return {
+    ...(env.STORAGE_ENDPOINT_URL === undefined ? {} : { endpointUrl: env.STORAGE_ENDPOINT_URL }),
+    region: env.STORAGE_REGION,
+    bucket,
+    forcePathStyle: env.STORAGE_FORCE_PATH_STYLE,
+    accessKeyId,
+    secretAccessKey,
   };
 }
 
@@ -100,6 +224,13 @@ export function toAppConfig(env: Env): AppConfig {
     swaggerUiEnabled: !isProduction,
     trustProxyHops: env.TRUST_PROXY_HOPS,
     readinessTimeoutMs: env.READINESS_TIMEOUT_MS,
+    deploymentProfile: env.DEPLOYMENT_PROFILE,
+    storage: toStorageConfig(env),
+    attachments: {
+      maxSizeBytes: env.ATTACHMENT_MAX_SIZE_BYTES,
+      allowedContentTypes: env.ATTACHMENT_ALLOWED_CONTENT_TYPES,
+      urlTtlSeconds: env.ATTACHMENT_URL_TTL_SECONDS,
+    },
     database: {
       url: env.DATABASE_URL,
       poolMax: env.DATABASE_POOL_MAX,

@@ -1,0 +1,89 @@
+import { vi } from 'vitest';
+import { type AppConfig, loadConfig } from '../../src/config/index.js';
+import type {
+  AttachmentCaller,
+  AttachmentRecord,
+} from '../../src/modules/attachments/attachment.model.js';
+import {
+  AttachmentAccessPolicy,
+  AttachmentRuntime,
+} from '../../src/modules/attachments/attachment.ports.js';
+import {
+  AttachmentRepository,
+  type AttachmentTransition,
+  type NewAttachment,
+} from '../../src/modules/attachments/attachment.repository.js';
+
+export const TENANT_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+export const TENANT_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+export const USER_1 = '11111111-1111-4111-8111-111111111111';
+export const USER_2 = '22222222-2222-4222-8222-222222222222';
+export const RECORD_ID = '99999999-9999-4999-8999-999999999999';
+
+export const callerA1: AttachmentCaller = { tenantId: TENANT_A, userId: USER_1 };
+
+export function testConfig(overrides: Record<string, string> = {}): AppConfig {
+  return loadConfig({
+    DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
+    LOG_LEVEL: 'silent',
+    NODE_ENV: 'test',
+    ...overrides,
+  });
+}
+
+/** Repository double that mimics row-level security: a tenant never sees another tenant's rows. */
+export class InMemoryAttachmentRepository extends AttachmentRepository {
+  readonly rows = new Map<string, AttachmentRecord>();
+
+  insert(attachment: NewAttachment, now: Date): Promise<AttachmentRecord> {
+    const record: AttachmentRecord = { ...attachment, updatedAt: now, rowVersion: 1 };
+    this.rows.set(record.id, record);
+    return Promise.resolve(record);
+  }
+
+  findById(tenantId: string, id: string): Promise<AttachmentRecord | undefined> {
+    const row = this.rows.get(id);
+    return Promise.resolve(row?.tenantId === tenantId ? row : undefined);
+  }
+
+  transition(change: AttachmentTransition): Promise<AttachmentRecord | undefined> {
+    const row = this.rows.get(change.id);
+    if (
+      row?.tenantId !== change.tenantId ||
+      row.status !== change.from ||
+      row.rowVersion !== change.expectedRowVersion
+    ) {
+      return Promise.resolve(undefined);
+    }
+    const updated: AttachmentRecord = {
+      ...row,
+      status: change.to,
+      storageKey: change.storageKey ?? row.storageKey,
+      updatedAt: change.now,
+      rowVersion: row.rowVersion + 1,
+    };
+    this.rows.set(row.id, updated);
+    return Promise.resolve(updated);
+  }
+}
+
+export class FixedRuntime extends AttachmentRuntime {
+  private counter = 0;
+
+  now(): Date {
+    return new Date('2026-12-07T10:00:00.000Z');
+  }
+
+  newId(): string {
+    this.counter += 1;
+    return `00000000-0000-4000-8000-${String(this.counter).padStart(12, '0')}`;
+  }
+}
+
+/** A policy the test controls; defaults to allowing everything. */
+export class StubPolicy extends AttachmentAccessPolicy {
+  canAttachResult = true;
+  canViewResult = true;
+  readonly canView = vi.fn((): Promise<boolean> => Promise.resolve(this.canViewResult));
+  readonly canAttach = vi.fn((): Promise<boolean> => Promise.resolve(this.canAttachResult));
+}

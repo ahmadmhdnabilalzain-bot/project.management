@@ -156,6 +156,73 @@ names the rule, never the value. Hosts such as `localhost` stay allowed.
 drizzle-kit (`pnpm --filter @pm/api db:migrate`) and must point at the
 `pm_migrator` role.
 
+## Attachments
+
+Every record can carry files (L-016). Slice 1 of the pipeline (ADR-0007) is the storage
+port, the `attachments` table and the presigned upload and download flows. Virus scanning and
+processing arrive in slice 2, after the event outbox.
+
+Code: `apps/api/src/platform/storage` (the `ObjectStorage` port, the S3-compatible adapter and
+an in-memory fake) and `apps/api/src/modules/attachments` (service, controller, state machine).
+
+**Flow.** All routes are under `/v1/attachments`.
+
+1. `POST /` with `recordType`, `recordId`, `filename`, `contentType`, `sizeBytes` returns an upload slot: a presigned `PUT` URL and the headers to send with it. The size and type are part of the signature.
+2. The client `PUT`s the bytes straight to storage.
+3. `POST /{id}/complete`. The server `HEAD`s the object, checks size and type against the declaration, copies exactly the inspected bytes (pinned by etag) to a server-owned key, deletes the client-writable one and sets the status to `quarantined`. A mismatch deletes the object and sets `rejected`.
+4. `GET /{id}/download` returns a presigned `GET` (at most 5 minutes, `Content-Disposition: attachment`, neutral content type) **only when the status is `clean`**. Anything else, and anything the caller may not see, is `404`.
+5. `GET /{id}` returns the metadata and status, so a client can poll.
+
+Status: `pending_upload` to `quarantined` to `clean` or `rejected` to `deleted`. The legal
+transitions live in `attachment-status.ts`; the database also CHECKs the value set.
+
+**Keys** are `t/<tenant_id>/pending/<uuid>` and `t/<tenant_id>/stored/<uuid>`: tenant-prefixed,
+random, no filename and no content hash, so a key is never an existence oracle (threat model
+D-16). There is no deduplication in this slice.
+
+**Not wired yet (deny by default).** Until `@pm/policy` and the session module land, the module
+binds `DenyAllAttachmentAccessPolicy` and `UnauthenticatedCallerResolver`, so every route answers
+`401`. Replace those two providers in `attachments.module.ts` (or override them in a test).
+`POST /{id}/mark-clean` is a dev-only stand-in for the scanner and answers `403` unless
+`DEPLOYMENT_PROFILE=local`.
+
+**Configuration** (read in `apps/api/src/config`, like every variable):
+
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `DEPLOYMENT_PROFILE` | no | `production` | `local`, `demo`, `staging` or `production`. `local` enables dev-only shortcuts and is refused with `NODE_ENV=production`. |
+| `STORAGE_BUCKET` | with the two below | none | Bucket name. Set `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY_ID` and `STORAGE_SECRET_ACCESS_KEY` together or not at all. With none set, uploads and downloads answer `503`. |
+| `STORAGE_ACCESS_KEY_ID` | with the bucket | none | Access key id. |
+| `STORAGE_SECRET_ACCESS_KEY` | with the bucket | none | Secret key. Never logged. The local MinIO password is refused in production. |
+| `STORAGE_ENDPOINT_URL` | no | AWS S3 | Endpoint of any S3-compatible service (MinIO, Cloudflare R2). |
+| `STORAGE_REGION` | no | `auto` | Signing region. `auto` suits R2; AWS and MinIO need the real one (MinIO: `us-east-1`). |
+| `STORAGE_FORCE_PATH_STYLE` | no | `false` | `true` for MinIO (`host/bucket/key` URLs). |
+| `ATTACHMENT_MAX_SIZE_BYTES` | no | `104857600` | Largest accepted file, 1 to 5368709120. |
+| `ATTACHMENT_ALLOWED_CONTENT_TYPES` | no | PDF, JPEG, PNG, WebP, HEIC, text, CSV, Word, Excel | Comma-separated allow-list. SVG and HTML are deliberately absent. |
+| `ATTACHMENT_URL_TTL_SECONDS` | no | `300` | Lifetime of presigned URLs, 10 to 300 (threat model T-18). |
+
+**Try it against the dev MinIO** (`make dev-up`; create the bucket once with the MinIO console on
+port 9001, or `mc mb`):
+
+```bash
+export DEPLOYMENT_PROFILE=local STORAGE_ENDPOINT_URL=http://localhost:9000 \
+  STORAGE_REGION=us-east-1 STORAGE_FORCE_PATH_STYLE=true STORAGE_BUCKET=pm-files \
+  STORAGE_ACCESS_KEY_ID=minio_dev STORAGE_SECRET_ACCESS_KEY=minio_dev_password
+```
+
+**Tests.** Unit tests (service rules, state machine, filename handling, HTTP surface, presigned
+URL shape) run without Docker. `attachments.integration.test.ts` (row-level security, constraints,
+optimistic transitions) and `s3-object-storage.integration.test.ts` (the adapter against MinIO,
+including signature checks) use Testcontainers like the rest of `test:integration`.
+
+**Troubleshooting.**
+
+- `503` with "File storage is not available": no `STORAGE_*` variables are set.
+- `503` with "temporarily unavailable": the provider call failed; the log line carries the SDK error as `cause` and the operation name (`head`, `copy`, ...). Check the endpoint, the path-style flag and the credentials.
+- The client's `PUT` gets `403 SignatureDoesNotMatch`: it must send exactly the returned `content-type` and `content-length`, and not after the URL expired.
+- `complete` answers `422` and the attachment is `rejected`: the stored size or type differs from the declaration. Request a new slot.
+- Logs never contain presigned URLs: the logger strips `X-Amz-*` values (`platform/logging/sensitive-data.ts`). Do not log a URL anyway.
+
 ## Observability
 
 - Logs are JSON, one object per line: `timestamp` (UTC ISO 8601), `level`, `service`, `version`, `message`, `requestId`, plus `tenantId` once a tenant is bound. `authorization`, `cookie`, `password` and token fields are redacted by the logger.

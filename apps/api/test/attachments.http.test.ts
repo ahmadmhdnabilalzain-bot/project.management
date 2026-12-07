@@ -1,0 +1,236 @@
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { Test } from '@nestjs/testing';
+import { problemDetailsSchema } from '@pm/contracts';
+import { afterEach, describe, expect, it } from 'vitest';
+import { AppModule } from '../src/app.module.js';
+import { configureHttpApp, createFastifyAdapter } from '../src/bootstrap/configure-http-app.js';
+import {
+  AttachmentAccessPolicy,
+  AttachmentCallerResolver,
+  AttachmentRuntime,
+} from '../src/modules/attachments/attachment.ports.js';
+import { AttachmentRepository } from '../src/modules/attachments/attachment.repository.js';
+import { Database } from '../src/platform/database/database.js';
+import { InMemoryObjectStorage, ObjectStorage } from '../src/platform/storage/index.js';
+import {
+  callerA1,
+  FixedRuntime,
+  InMemoryAttachmentRepository,
+  RECORD_ID,
+  StubPolicy,
+  testConfig,
+} from './support/attachments-fixtures.js';
+
+const MISSING_ID = '12345678-1234-4234-8234-123456789012';
+const BODY = {
+  recordType: 'rfi',
+  recordId: RECORD_ID,
+  filename: 'Site plan.pdf',
+  contentType: 'application/pdf',
+  sizeBytes: 2048,
+};
+
+let app: NestFastifyApplication | undefined;
+afterEach(async () => {
+  await app?.close();
+  app = undefined;
+});
+
+async function start(options: { wired: boolean; env?: Record<string, string> }) {
+  const config = testConfig(options.env);
+  const storage = new InMemoryObjectStorage();
+  const policy = new StubPolicy();
+  let builder = Test.createTestingModule({ imports: [AppModule.register(config)] })
+    .overrideProvider(Database)
+    .useValue({}) // never queried: the repository is replaced or the route is refused first
+    .overrideProvider(ObjectStorage)
+    .useValue(storage);
+  if (options.wired) {
+    builder = builder
+      .overrideProvider(AttachmentRepository)
+      .useValue(new InMemoryAttachmentRepository())
+      .overrideProvider(AttachmentAccessPolicy)
+      .useValue(policy)
+      .overrideProvider(AttachmentCallerResolver)
+      .useValue({ resolve: () => callerA1 })
+      .overrideProvider(AttachmentRuntime)
+      .useValue(new FixedRuntime());
+  }
+  const moduleRef = await builder.compile();
+  app = moduleRef.createNestApplication<NestFastifyApplication>(createFastifyAdapter(config));
+  await configureHttpApp(app, config);
+  await app.init();
+  await app.getHttpAdapter().getInstance().ready();
+  return { app, storage, policy };
+}
+
+describe('attachments HTTP API: deny by default', () => {
+  it.each([
+    ['POST', '/v1/attachments'],
+    ['POST', `/v1/attachments/${MISSING_ID}/complete`],
+    ['GET', `/v1/attachments/${MISSING_ID}`],
+    ['GET', `/v1/attachments/${MISSING_ID}/download`],
+    ['POST', `/v1/attachments/${MISSING_ID}/mark-clean`],
+  ])('%s %s answers 401 until real authentication is wired', async (method, url) => {
+    const { app: running } = await start({ wired: false });
+
+    const response = await running.inject({
+      method: method as 'GET' | 'POST',
+      url,
+      ...(method === 'POST' && url === '/v1/attachments' ? { payload: BODY } : {}),
+    });
+
+    expect(response.statusCode).toBe(401);
+    expect(problemDetailsSchema.parse(response.json())).toMatchObject({ code: 'UNAUTHORIZED' });
+  });
+});
+
+describe('attachments HTTP API: upload, confirm, scan, download', () => {
+  it('runs the whole flow and never exposes the tenant, uploader or storage key', async () => {
+    const { app: running, storage } = await start({
+      wired: true,
+      env: { DEPLOYMENT_PROFILE: 'local' },
+    });
+
+    const created = await running.inject({ method: 'POST', url: '/v1/attachments', payload: BODY });
+    expect(created.statusCode).toBe(201);
+    const { attachment, upload } = created.json<{
+      attachment: { id: string; status: string };
+      upload: { url: string; method: string; headers: Record<string, string> };
+    }>();
+    expect(attachment.status).toBe('pending_upload');
+    expect(upload).toMatchObject({ method: 'PUT', headers: { 'content-length': '2048' } });
+    expect(Object.keys(attachment).sort()).toEqual([
+      'contentType',
+      'createdAt',
+      'filename',
+      'id',
+      'recordId',
+      'recordType',
+      'sizeBytes',
+      'status',
+    ]);
+
+    const beforeUpload = await running.inject({
+      method: 'POST',
+      url: `/v1/attachments/${attachment.id}/complete`,
+    });
+    expect(beforeUpload.statusCode).toBe(400);
+
+    storage.simulateUpload(
+      `t/${callerA1.tenantId}/pending/${attachment.id}`,
+      2048,
+      'application/pdf',
+    );
+    const completed = await running.inject({
+      method: 'POST',
+      url: `/v1/attachments/${attachment.id}/complete`,
+    });
+    expect(completed.statusCode).toBe(200);
+    expect(completed.json<{ status: string }>().status).toBe('quarantined');
+
+    const early = await running.inject({
+      method: 'GET',
+      url: `/v1/attachments/${attachment.id}/download`,
+    });
+    expect(early.statusCode).toBe(404);
+
+    const clean = await running.inject({
+      method: 'POST',
+      url: `/v1/attachments/${attachment.id}/mark-clean`,
+    });
+    expect(clean.json<{ status: string }>().status).toBe('clean');
+
+    const download = await running.inject({
+      method: 'GET',
+      url: `/v1/attachments/${attachment.id}/download`,
+    });
+    expect(download.statusCode).toBe(200);
+    expect(download.json()).toMatchObject({
+      filename: 'Site plan.pdf',
+      download: { method: 'GET' },
+    });
+    const metadata = await running.inject({
+      method: 'GET',
+      url: `/v1/attachments/${attachment.id}`,
+    });
+    expect(metadata.json<{ status: string }>().status).toBe('clean');
+  });
+
+  it('refuses mark-clean outside the local profile with 403', async () => {
+    const { app: running } = await start({ wired: true, env: { DEPLOYMENT_PROFILE: 'staging' } });
+
+    const response = await running.inject({
+      method: 'POST',
+      url: `/v1/attachments/${MISSING_ID}/mark-clean`,
+    });
+
+    expect(response.statusCode).toBe(403);
+    expect(response.json<{ code: string }>().code).toBe('FORBIDDEN');
+  });
+
+  it('answers 404 for a missing or hidden id, with the same body', async () => {
+    const { app: running, policy } = await start({ wired: true });
+    const created = await running.inject({ method: 'POST', url: '/v1/attachments', payload: BODY });
+    const { attachment } = created.json<{ attachment: { id: string } }>();
+    policy.canViewResult = false;
+
+    const hidden = await running.inject({ method: 'GET', url: `/v1/attachments/${attachment.id}` });
+    const missing = await running.inject({ method: 'GET', url: `/v1/attachments/${MISSING_ID}` });
+
+    expect(hidden.statusCode).toBe(404);
+    expect(missing.statusCode).toBe(404);
+    const strip = (body: { instance?: string; requestId?: string }) => ({
+      ...body,
+      instance: undefined,
+      requestId: undefined,
+    });
+    expect(strip(hidden.json())).toEqual(strip(missing.json()));
+  });
+
+  it('answers 422 when the body names a record the caller cannot attach to', async () => {
+    const { app: running, policy } = await start({ wired: true });
+    policy.canAttachResult = false;
+
+    const response = await running.inject({
+      method: 'POST',
+      url: '/v1/attachments',
+      payload: BODY,
+    });
+
+    expect(response.statusCode).toBe(422);
+    expect(response.json<{ code: string }>().code).toBe('VALIDATION_FAILED');
+  });
+
+  it.each([
+    ['a type outside the allow-list', { contentType: 'text/html' }, 415, 'UNSUPPORTED_MEDIA_TYPE'],
+    ['a size over the limit', { sizeBytes: 999_999_999_999 }, 413, 'PAYLOAD_TOO_LARGE'],
+    ['a non-uuid record id', { recordId: 'nope' }, 400, 'VALIDATION_FAILED'],
+    ['a zero size', { sizeBytes: 0 }, 400, 'VALIDATION_FAILED'],
+    [
+      'an unknown field',
+      { tenantId: '11111111-1111-4111-8111-111111111111' },
+      400,
+      'VALIDATION_FAILED',
+    ],
+  ])('refuses %s', async (_label, patch, status, code) => {
+    const { app: running } = await start({ wired: true });
+
+    const response = await running.inject({
+      method: 'POST',
+      url: '/v1/attachments',
+      payload: { ...BODY, ...patch },
+    });
+
+    expect(response.statusCode).toBe(status);
+    expect(response.json<{ code: string }>().code).toBe(code);
+  });
+
+  it('rejects a malformed attachment id with 400', async () => {
+    const { app: running } = await start({ wired: true });
+
+    const response = await running.inject({ method: 'GET', url: '/v1/attachments/not-a-uuid' });
+
+    expect(response.statusCode).toBe(400);
+  });
+});

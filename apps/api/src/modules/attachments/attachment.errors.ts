@@ -1,0 +1,98 @@
+import { PROBLEM_CODES } from '@pm/contracts';
+import { DomainError } from '../../platform/errors/domain-error.js';
+
+/** The attachment does not exist or the caller may not see it: indistinguishable on purpose (D-04). */
+export class AttachmentNotFoundError extends DomainError {
+  constructor() {
+    super(PROBLEM_CODES.notFound, 404, 'The attachment was not found.');
+  }
+}
+
+/** The request names a record the caller cannot attach to. Ids in a body answer 422 (leader ruling). */
+export class AttachmentRecordInvalidError extends DomainError {
+  constructor() {
+    super(
+      PROBLEM_CODES.validationFailed,
+      422,
+      'The record does not exist or you cannot attach files to it.',
+    );
+  }
+}
+
+export class AttachmentContentTypeNotAllowedError extends DomainError {
+  constructor(contentType: string) {
+    super(
+      PROBLEM_CODES.unsupportedMediaType,
+      415,
+      `Files of type "${contentType}" are not accepted.`,
+    );
+  }
+}
+
+export class AttachmentTooLargeError extends DomainError {
+  constructor(maxSizeBytes: number) {
+    super(
+      PROBLEM_CODES.payloadTooLarge,
+      413,
+      `Files larger than ${String(maxSizeBytes)} bytes are not accepted.`,
+    );
+  }
+}
+
+export class AttachmentFilenameInvalidError extends DomainError {
+  constructor() {
+    super(
+      PROBLEM_CODES.validationFailed,
+      422,
+      'The filename is empty or contains only unsupported characters.',
+    );
+  }
+}
+
+/** `complete` was called before the client's PUT arrived. The client may upload and retry. */
+export class AttachmentUploadMissingError extends DomainError {
+  constructor() {
+    super(
+      PROBLEM_CODES.badRequest,
+      400,
+      'No uploaded file was found. Upload it, then confirm again.',
+    );
+  }
+}
+
+/** The uploaded object does not match what was declared; the attachment is now rejected. */
+export class AttachmentUploadMismatchError extends DomainError {
+  constructor() {
+    super(
+      PROBLEM_CODES.validationFailed,
+      422,
+      'The uploaded file does not match the declared size or type and was rejected.',
+    );
+  }
+}
+
+/** A dev-only operation was called outside `DEPLOYMENT_PROFILE=local`. */
+export class AttachmentOperationNotAllowedError extends DomainError {
+  constructor() {
+    super(PROBLEM_CODES.forbidden, 403, 'This operation is not available in this environment.');
+  }
+}
+
+/** Storage failed or timed out. The cause (provider error) is logged, never returned. */
+export class AttachmentStorageUnavailableError extends DomainError {
+  constructor(options?: { readonly cause?: unknown }) {
+    super(
+      PROBLEM_CODES.serviceUnavailable,
+      503,
+      'File storage is temporarily unavailable. Try again shortly.',
+      options,
+    );
+  }
+}
+
+/** A concurrent change won the race and the request cannot be applied. Safe to retry. */
+export class AttachmentConcurrentChangeError extends DomainError {
+  constructor() {
+    super(PROBLEM_CODES.badRequest, 400, 'The attachment changed while processing. Try again.');
+  }
+}
