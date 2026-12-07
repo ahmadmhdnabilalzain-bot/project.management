@@ -86,7 +86,7 @@ Notes on the columns:
 - `correlation_id` is the request id (Standards section 5). `causation_id` is the id of the event or request that caused this one (an event id for events produced by a consumer, a request id otherwise).
 - `traceparent` and `tracestate` hold the W3C Trace Context of the producing span, so the consumer's span can continue the same trace (D9).
 - `rule_pack_version` is set when a rule pack was used (integration map envelope).
-- `published_at` null means "not yet confirmed in Valkey". `claimed_by`, `claim_expires_at` and `claim_count` are the relay's lease (D2). `quarantined_at` marks a poison row that the relay stopped claiming (D2). These four are the only columns the relay updates.
+- `published_at` null means "not yet confirmed in Valkey". `claimed_by`, `claim_expires_at` and `claim_count` are the relay's lease (D2). `quarantined_at` marks a poison row that the relay stopped claiming (D2). These five (`published_at`, `claimed_by`, `claim_expires_at`, `claim_count` and `quarantined_at`) are the only columns the relay updates.
 
 The implementing worker writes the migration with Drizzle (`pgTable`, `pgPolicy`, `.enableRLS()`) in the style of `apps/api/src/platform/database/schema/projects.ts`, and the SQL above is the target shape.
 
@@ -213,8 +213,9 @@ The envelope is a zod schema in `packages/contracts`, parsed at consume time (T-
 - **The target consumer is signed.** `consumer` is inside the signed bytes. The wrapper rejects an envelope whose `consumer` is not its own name (`ENVELOPE_CONSUMER_MISMATCH`), so a valid envelope copied into another consumer's queue is refused.
 - **Canonical form.** The signed bytes are the envelope without `sig`, serialised with the **JSON Canonicalization Scheme, RFC 8785** (S14). Producer and verifier use one shared function in `packages/contracts`, and a test vector fixes its output.
 - **Maximum age 33 days.** The wrapper rejects an envelope whose `occurredAt` is older than 33 days (`ENVELOPE_TOO_OLD`). The inbox remembers events for 35 days (D7), so an event old enough to be forgotten by the inbox is never applied again. The 2-day margin covers clock skew and a replay near the limit.
-- **Keys and rotation.** **One active `kid` signs.** Verifiers accept the active `kid` and every previous `kid` that has not retired. **A `kid` retires no sooner than 30 days after its last signature**, because `dlq replay` re-verifies old failed envelopes (the DLQ keeps them 30 days, D7). So two rotations within 30 days leave three `kid`s valid. The relay must refuse to start without a signing key, and a worker must refuse to start without at least one verify key.
+- **Keys and rotation.** **One active `kid` signs.** Verifiers accept the active `kid` and every previous `kid` that has not retired. **A `kid` retires no sooner than 35 days after its last signature**, because `dlq replay` re-verifies old failed envelopes (the DLQ keeps them 30 days, D7, and the envelope age cap is 33 days, so 35 days leaves a margin). So two rotations within 35 days leave three `kid`s valid. The relay must refuse to start without a signing key, and a worker must refuse to start without at least one verify key.
 - **Keys come through the key-management port** (ADR-0012, hosting and key custody), never as an environment literal in code or in the repository. The relay asks the port for the private key (or for a signing operation, where the provider's KMS can sign without releasing the key), and workers ask it for public keys by `kid`. The port is provider-neutral: a cloud KMS, a client's HSM or a key vault each implement it. Until ADR-0012 is accepted, the implementing worker defines the port interface in `platform/events` and a development adapter that reads a key file, used by tests only (T-35: production refuses development defaults).
+- **Where the signing key lives.** Only the relay process holds it. The demo-only `worker --with-relay` process (D11) also holds the signing key, because in that process it is the relay.
 - **A failed check is not retried** (D5): `INVALID_ENVELOPE_SIGNATURE`, `ENVELOPE_CONSUMER_MISMATCH` and `ENVELOPE_TOO_OLD` go straight to the DLQ.
 
 The envelope **carries the payload** so that consumers, retries and replays do not depend on the outbox row still existing (D7 purges it). It is signed, not encrypted: a payload holds only S0 and S1 data (D6).
@@ -289,11 +290,12 @@ The wrapper runs `INSERT ... ON CONFLICT (consumer, event_id) DO NOTHING RETURNI
 | --- | --- | --- |
 | Retryable | database connection error, serialization failure, lock timeout, dependency timeout | BullMQ retries with backoff, up to `attempts` |
 | Non-retryable | `EVENT_CONTRACT_INVALID` (payload fails the contract), `INVALID_ENVELOPE_SIGNATURE`, `ENVELOPE_CONSUMER_MISMATCH`, `ENVELOPE_TOO_OLD`, `UNKNOWN_EVENT_VERSION`, a handler error marked non-retryable | The backoff strategy returns `-1`: the job fails at once with no retry and goes to the DLQ |
+| Non-retryable after re-queues | `ORDER_GAP` (an ordered consumer waited for a missing earlier version, D5) | Fails with no retry after 24 re-queues (about 2 minutes) and goes to the DLQ |
 | Terminal, not a failure | `TENANT_GONE` (the tenant no longer exists) | Acknowledged, logged at `warn`, counted. Not retried, not dead-lettered. |
 
 **What a failed job may contain.** Valkey must never learn what a handler saw. The consumer wrapper therefore:
 
-1. **catches every error** a handler throws and **rethrows a new error whose message is only the stable error code** (for example `HANDLER_RETRYABLE`), built with the JavaScript stack trace limit set to 0, so BullMQ stores no stack trace (`stacktrace` stays empty). BullMQ stores the thrown message as `failedReason`, so `failedReason` is the code and nothing else (the field names are UNVERIFIED, see the list at the end);
+1. **catches every error** a handler throws and **rethrows a new error whose message is only the stable error code** (for example `HANDLER_RETRYABLE`), built with the JavaScript stack trace limit set to 0, so BullMQ stores no useful stack trace (V8's `stack` string still holds its header line, `Error: <CODE>`, which is the stable code and nothing more). BullMQ stores the thrown message as `failedReason`, so `failedReason` is the code and nothing else (the field names are UNVERIFIED, see the list at the end);
 2. **requires handlers to return nothing.** The handler type is `Promise<void>` and the wrapper returns `undefined`, so BullMQ stores no `returnvalue`;
 3. logs the original error (code, operation, ids, the `cause` chain through the logger's redaction and the database-error serialiser of T-29) to the **structured log**, where Standards section 5 redaction applies, never to Valkey.
 
@@ -464,7 +466,7 @@ expect(taxInvoices).toHaveLength(1);                                // idempoten
 
 The consumer in this example reads the certified amounts from the commercial module's read interface (a test double in the unit test), because the event does not carry them. The harness **validates every emitted payload against its registered contract** (so a unit test cannot pass with a payload that production would reject), applies the same inbox rule (so duplicates are really dropped), enforces the tenant binding, applies the cursor rules for ordered consumers, and offers `harness.advance()` for retry timing with an injected clock (no real timers, Standards section 6). `expectEmitted` fails with the list of emitted events when none match.
 
-**Integration tests with real components** (Testcontainers, as the existing `tenant-isolation.integration.test.ts` does for Postgres): the real relay, real BullMQ and a Valkey container (run through a generic container; the exact image is chosen by the worker) and the real roles from `01-roles.sql`. The required tests are the acceptance criteria in the implementation plan (ET-01 to ET-22). One of them runs the relay and the consumer through **PgBouncer in transaction mode**, so the "no session state" rule is proved, not assumed. One of them is the **canary test** (ET-17): a handler throws an `Error` whose message and cause contain a canary string, and after the job fails the test reads the job's raw keys in Valkey (`failedReason`, `stacktrace`, `returnvalue`, and the job data) and asserts that the canary appears nowhere in them, while the structured log (redacted) is the only place the error code appears.
+**Integration tests with real components** (Testcontainers, as the existing `tenant-isolation.integration.test.ts` does for Postgres): the real relay, real BullMQ and a Valkey container (run through a generic container; the exact image is chosen by the worker) and the real roles from `01-roles.sql`. The required tests are the acceptance criteria in the implementation plan (ET-01 to ET-25). One of them runs the relay and the consumer through **PgBouncer in transaction mode**, so the "no session state" rule is proved, not assumed. One of them is the **canary test** (ET-17): a handler throws an `Error` whose message and cause contain a canary string, and after the job fails the test reads the job's raw keys in Valkey (`failedReason`, `stacktrace`, `returnvalue`, and the job data) and asserts that the canary appears nowhere in them, while the structured log (redacted) is the only place the error code appears.
 
 ### D11. Process model and module layout
 
@@ -474,7 +476,7 @@ One image, four entrypoints (the image already produces `dist/main.js` through `
 | --- | --- | --- |
 | API | `node dist/main.js` | HTTP only. Producers write the outbox here. It does not run consumers or the relay. |
 | Relay | `node dist/relay.js` | The claim, publish, mark loop, the purge job, the metrics and the health endpoints. Holds the signing key. |
-| Worker | `node dist/worker.js` | All consumer workers. Holds verify keys only. `--with-relay` also runs the relay loop in the same process, and is **accepted only when `DEPLOYMENT_PROFILE=demo`** (a single container on Render). In any other profile the process refuses to start with that flag, so **production runs relay and worker separately**. |
+| Worker | `node dist/worker.js` | All consumer workers. Holds verify keys only. `--with-relay` also runs the relay loop in the same process, and is **accepted only when `DEPLOYMENT_PROFILE=demo`** (a single container on Render). In any other profile the process refuses to start with that flag, so **production runs relay and worker separately**. That demo process also holds the signing key (D3), because it is the relay. |
 | Operator | `node dist/events-cli.js` | The commands in D5 |
 
 The relay and the worker each expose `/healthz` and `/readyz` (readiness checks the database and Valkey), run as non-root, shut down gracefully on `SIGTERM` (the relay finishes the current batch and releases nothing, because leases expire; the worker closes BullMQ workers so active jobs finish), and read configuration only through the config module.
@@ -492,7 +494,7 @@ A Valkey outage never blocks the API: producers touch PostgreSQL only.
 
 | # | Failure | What happens | Why it is safe |
 | --- | --- | --- | --- |
-| F1 | **Relay crashes after claim, before publish** | Rows stay claimed with `published_at` null. The lease (30 s) expires, any relay re-claims them (`claim_count` rises). | Nothing was published, so nothing is duplicated. Delay is at most the lease. An alert fires if `claim_count` exceeds 5 (poison row). |
+| F1 | **Relay crashes after claim, before publish** | Rows stay claimed with `published_at` null. The lease (30 s) expires, any relay re-claims them (`claim_count` rises). | Nothing was published, so nothing is duplicated. Delay is at most the lease. |
 | F2 | **Relay crashes after publish, before mark** | Jobs exist in Valkey, rows are unmarked. After the lease, another relay publishes the same events again with the same `jobId`. | BullMQ ignores the duplicate while the job is known (S4). If the first job already completed and left the completed set, the inbox drops the duplicate delivery. |
 | F3 | **Relay publishes part of a batch, then fails** | The relay marks only what it confirmed. The rest are re-claimed after the lease. | Marking follows confirmation. The partial case is the same as F2 for the confirmed part. The atomicity of BullMQ's bulk add is UNVERIFIED and not relied on. |
 | F4 | **Valkey down** | The relay's publish fails, backs off (1 s to 30 s with jitter) and retries. Rows accumulate in `outbox_event`. Workers cannot consume. | Producers are unaffected (PostgreSQL only). Lag and queue alerts fire. On recovery the backlog drains in `seq` order. After data loss use `republish --since`. |
@@ -544,6 +546,8 @@ A Valkey outage never blocks the API: producers touch PostgreSQL only.
   - `pm_relay` can read every tenant's outbox rows. That is the price of one cross-tenant reader. It is limited to one table and tested.
   - BullMQ's DLQ is the failed set in Valkey, so a Valkey loss also loses the dead letters (recoverable by `republish` within 14 days).
 - **Follow-ups:**
+  - Edit `docs/product/INTEGRATION_MAP.md`: section 0 (delivery and payload conventions) and the events that carry amounts, E-17, E-32, E-42, E-44, E-46, E-47 and E-49. Under D6 they become thin events (ids and version) and the consumer fetches the amounts.
+  - Edit the threat model: T-16 says "HMAC-signed envelopes", but this ADR chooses Ed25519 signatures with verify-only workers (D3).
   - Implement this ADR (plan below).
   - Tenant lifecycle work: add the "closed" tenant state, make `purge_tenant_events` refuse a tenant that is not closed, and call it from the offboarding procedure before the tenant row is deleted (D7, F9).
   - ADR-0012: define the key-management port and the signing and verify keys for events (D3).
@@ -591,7 +595,7 @@ apps/api/src/platform/events/consumers/
   define-consumer.ts run-consumer.ts error-sanitiser.ts inbox.ts cursor.ts partitioning.ts replay.ts
 apps/api/src/platform/events/observability/
   metrics.ts tracing.ts
-apps/api/test/events/                         integration tests ET-01 to ET-22
+apps/api/test/events/                         integration tests ET-01 to ET-25
 ```
 
 ### PR 3: first real producer and consumer pair
@@ -624,12 +628,15 @@ Each item is checked by a named test or command. All tests run in CI job `test` 
 | ET-14 | Metrics and trace: after a run, the relay lag gauge, queue depth, DLQ size and failure counters are exported with the documented names. The consumer span has the producer's trace id. | Integration with an in-memory OpenTelemetry exporter |
 | ET-15 | First pair (PR 3): `workflow.closed.v1` is emitted by the approval engine transaction and the submittal state changes through the consumer. A unit test with the in-memory harness proves the same without a database. | Unit and integration |
 | ET-16 | `make check` passes, the relay and worker images start, and `/healthz` and `/readyz` answer (readiness is red when Valkey is down). `worker.js --with-relay` refuses to start unless `DEPLOYMENT_PROFILE=demo`. | `make check`, container smoke test |
-| ET-17 | **Canary:** a handler throws an `Error` whose message and `cause` contain a canary string. After the job fails, no key of the job in Valkey (`failedReason`, `stacktrace`, `returnvalue`, data other than the signed envelope) contains the canary. `failedReason` equals the stable error code and `stacktrace` is empty. A handler that returns a value is rejected by the type and, if forced, its value is not stored. | Integration: read the raw keys of the failed job |
+| ET-17 | **Canary:** a handler throws an `Error` whose message and `cause` contain a canary string. After the job fails, no key of the job in Valkey (`failedReason`, `stacktrace`, `returnvalue`, data other than the signed envelope) contains the canary. `failedReason` equals the stable error code, and `stacktrace` contains no canary and nothing beyond the stable code. A handler that returns a value is rejected by the type and, if forced, its value is not stored. | Integration: read the raw keys of the failed job |
 | ET-18 | **Memory guard:** start-up refuses a Valkey whose `maxmemory-policy` is not `noeviction` or whose `maxmemory` is 0, naming the setting. The relay stops publishing above 80% memory and above 5,000 waiting jobs in any queue, resumes below 75% and 80% of the limit, and exports `events_relay_paused` and `events_valkey_memory_ratio`. | Integration: configure the Valkey container, fill a queue |
 | ET-19 | **Quarantine:** a row that is claimed 10 times without being published is quarantined, is no longer claimed, raises the gauge, and `outbox quarantine release` makes it claimable again. A second relay instance cannot mark rows that another instance holds (unique `relay_id`). A batch whose lease has nearly run out is not published. | Integration with the fault hook and a fake clock |
 | ET-20 | **Ordered mode:** with a consumer that orders by aggregate, events delivered in reverse order are applied in version order (a gap waits, then applies). A stale version is `skipped_stale`. A missing cursor accepts the first version seen. A gap that never fills ends as `ORDER_GAP`. The cursor commits with the handler's changes and survives retention purges. Changing `P` with a non-empty partition queue is refused. | Integration |
 | ET-21 | **Offboarding:** `purge_tenant_events` removes the named tenant's unpublished outbox rows, young inbox rows and cursors, leaves other tenants' rows, runs with the pinned `search_path` (a hostile schema earlier in the caller's path changes nothing), and cannot be executed by `pm_app` or `pm_relay`. | Integration |
-| ET-22 | **Key rotation:** envelopes signed with the previous `kid` verify while that `kid` has not retired. A replayed DLQ job signed with a `kid` that is still within its 30-day window verifies. The canonical form matches the RFC 8785 test vectors in the repository. | Unit and integration |
+| ET-22 | **Key rotation:** envelopes signed with the previous `kid` verify while that `kid` has not retired. A replayed DLQ job signed with a `kid` that is still within its 35-day window verifies, and a `kid` is not retired earlier than 35 days after its last signature. The canonical form matches the RFC 8785 test vectors in the repository. | Unit and integration |
+| ET-23 | **Event type shape:** the `outbox_event_type_format` CHECK constraint rejects an `event_type` without a `.v<N>` suffix (`ipc.certified`), with an uppercase letter or with a version of `.v0`, and accepts `ipc.certified.v1`. | Integration: attempt each insert |
+| ET-24 | **Policy re-check:** after start-up, changing `maxmemory-policy` on the Valkey container makes `/readyz` of the relay and the worker red within the 5-minute re-check interval (a fake clock drives the interval) and raises the alert signal. Restoring `noeviction` makes it green. | Integration |
+| ET-25 | **Quarantine listing:** `outbox quarantine list` shows exactly the quarantined rows (event id, type, claim count, quarantined at) and no payload, and `release` makes a row claimable again. | Integration: CLI against the test database |
 
 Definition of done also includes: a `README.md` section in `apps/api` that says how to run the relay and worker locally with verbose logging, the alert runbooks of D9, and the changelog entry.
 
