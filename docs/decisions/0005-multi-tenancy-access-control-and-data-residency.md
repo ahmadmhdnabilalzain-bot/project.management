@@ -63,9 +63,9 @@ covered by the UAE PDPL (Federal Decree-Law No. 45 of 2021).
 
 ## Amendments
 
-### Amendment 1: party-scope isolation in the database, and the joint-venture ruling (2026-12-07)
+### Amendment 1: party-scope isolation in the database (2026-12-07)
 
-This amendment settles threat-model decision D-05 (`docs/security/threat-model.md` section 6) and puts spec 05 question Q-T12 (joint-venture tenancy) up for the leader's ruling. It changes no earlier text. Where it adds a rule, the rule applies on top of the tenancy model above.
+This amendment settles threat-model decision D-05 (`docs/security/threat-model.md` section 6). Amendments 1b and 1c below cover joint-venture tenancy (spec 05 Q-T12) and the scope of directory rows. It changes no earlier text. Where it adds a rule, the rule applies on top of the tenancy model above.
 
 #### Context
 
@@ -221,11 +221,70 @@ Use **A by default and allow B as a provisioning choice. Reject C.** A and B dif
 | --- | --- |
 | JV | An organisation with `jv_venture` and effective-dated `JvShare` rows (spec 05 R-34: shares sum to 100%). Optional own licence and tax registration |
 | Host tenant | Option A: the lead partner's tenant. Option B: the venture's own tenant |
-| Partners | Each partner organisation is a participant on the project with party type contractor and a `jv_partner` role. Each stays an organisation in its own tenant too |
-| Users | One global identity. Membership in the partner organisation. Project roles on the JV project through `project_member`. Partners' staff never need a second login |
+| Partners | Each partner organisation is a participant on the project with party type contractor and a `jv_partner` role. Under Amendment 1c each partner has an organisation row in the host tenant. It also has its own row in its own tenant, linked only by the optional registry key |
+| Users | One login (one identity). One user row in each host tenant the person works in (Amendment 1c), with membership in the partner's organisation row in that tenant. Project roles on the JV project through `project_member`. Partners' staff never need a second login |
 | JV-owned records | Class P or G with `owner_org_id` equal to the JV organisation. Partners see them through `record_party_grant` rows, one per partner |
 | A partner's internal data | Class P, owned by that partner organisation. Not visible to the JV, the lead or other partners (spec 05 sensitivity S1: "JV partner internal costs") |
 | Partner statement | A class G or W projection that each partner reads through its grant. Exported for the partner's own books |
 | Lead partner exit | A: an administrative migration copies the project to a new host tenant (spec 01 section 4.5). B: nothing moves, the partner's participation is removed and its grants deleted |
 
 Follow-ups for the spec-edit pass: spec 05 Q-T12 records the ruling, and spec 01 section 4.5 names the venture tenant option.
+
+### Amendment 1c: directory rows are tenant-scoped and linked to a global identity (provisional leader ruling, 2026-12-07)
+
+#### Context
+
+Spec 01 sections 4.2 and 4.5 say that organisation and user data are global and not tenant-owned. The tenancy slice built them differently: every directory table has `tenant_id` and forced row-level security, and a user row carries the identity provider's subject as `identity_id`, unique per tenant. ADR-0005 above says "users are global identities (one login)". That stays true for the login. This amendment makes clear that only the login is global, and rules on the rows.
+
+#### Decision (provisional, the leader may revise)
+
+1. **The login is global.** There is one identity-provider account (one `identity_id`) per person across all host tenants.
+2. **Directory rows are tenant-scoped.** `user`, `organisation` and `membership` rows are class T (Amendment 1): each has `tenant_id` and forced row-level security. A person who works for several host tenants has one identity and **one user row per tenant**. `(tenant_id, identity_id)` is unique.
+3. **An external organisation invited into a host tenant's project gets an organisation row in that tenant.** The participant row points at that row.
+4. **No global table is readable by `pm_app`.** Cross-tenant views, for example one person's My Work across host tenants, are built later at the identity layer. A request fans out to each tenant under that tenant's own scope and the results merge outside the database. A database read across tenants is never allowed.
+5. **An optional registry key** (normalised trade licence number plus emirate) may be stored on an organisation row. It is a lookup key only. No data is shared through it. Any cross-tenant matching on it is **deferred**. It must run outside `pm_app` in a platform process with its own threat model, and it must never tell a tenant that another tenant knows the same company. That answer would be the same existence oracle that Amendment 1 of ADR-0007 closes for files.
+
+#### Trade-offs against a true global directory
+
+| Concern | Tenant-scoped rows (ruling) | Global directory |
+| --- | --- | --- |
+| Isolation | Every table, including the directory, is covered by the same row-level security. There is no global table to leak, and no organisation or user enumeration across tenants | A global table needs special policies based on links, and an enumeration oracle becomes a design risk (threat T-12). The fitness-test allow-list of global tables grows |
+| Simplicity | One rule for every table. Joins and foreign keys never cross tenants | Two kinds of table, and cross-tenant joins in the data layer |
+| Deletion and tenant exit | Erasure, export and crypto-shredding with the tenant's data key (D-07) cover the whole directory | A person's global profile has no single owner, so erasure needs a rule for who may delete it |
+| Duplicate profiles | The same person and the same company exist once per tenant. Name, locale, mobile and MFA state can drift between rows. The identity provider stays the source of name, locale and mobile and updates each row at sign-in. The tenant row owns job title and status | One profile, one source of truth |
+| Cross-tenant user experience | No My Work or notification digest across tenants at the database level. It must be built at the identity layer. An invited company fills its profile and uploads its licence once per host tenant | Natural cross-tenant views and a single company profile |
+| Compliance data | Each host tenant verifies a company's licence and tax registration itself, which matches how each tenant takes its own legal risk | One verification is reused, but one tenant's check would be trusted by others |
+
+Isolation and simplicity are worth more here than avoiding duplicates. The cost is mostly user experience, and the identity layer can remove it later without touching the database model.
+
+#### What spec 01 sections 4.2 and 4.5 must change to
+
+The leader dispatches the spec edit. Wording to apply:
+
+- **Section 4.2, `organisation`:** add `tenant_id`. Notes become: "One row per host tenant in which the company takes part. Not shared across tenants. Optional `registry_key` (trade licence number plus emirate, normalised) for later platform matching, never exposed to tenants. Trade licence expiry feeds spec 05 and 06 checks."
+- **Section 4.2, `user`:** key fields become `tenant_id`, `identity_id` (identity-provider subject, unique per tenant), display name, locale, mobile, MFA status. Notes become: "One login across tenants, one row per tenant. The identity provider is the source of name, locale, mobile and MFA state."
+- **Section 4.2, `membership`:** add `tenant_id`. It links a tenant's user row to that tenant's organisation row.
+- **Section 4.5, second bullet:** replace with: "Identity is global: one login, one `identity_id`. Organisation, user and membership rows are tenant-owned like every other row. An organisation invited into a project gets a row in the host tenant. A user can see only the organisations of their own tenant that they are connected to through `participant` and `membership` links. No query reads directory data across tenants."
+- **Section 3 (the line "Identity is global: one login, many memberships"):** change to "one login, one user row per tenant, memberships inside each tenant".
+- Check the other specs and the glossary for "global" applied to organisations or users.
+
+#### Interaction with D-05 party scope (Amendment 1)
+
+- `owner_org_id`, `record_party_grant.org_id` and `app.party_org_id` all hold the id of an **organisation row in the host tenant**. The same company in two tenants has two ids, so party scope can never span tenants.
+- Foreign keys from party and grant tables to the organisation table are composite, `(tenant_id, owner_org_id)` to `(tenant_id, id)`. A row therefore cannot name an organisation of another tenant, which closes a covert channel that foreign-key checks would otherwise leave open.
+- A unique index on `organisation (tenant_id, registry_key)` keeps one row per company per tenant. Merging two rows for one company inside a tenant is an administrative operation that rewrites `owner_org_id` and grants in one transaction.
+- Moving a project to another host tenant (spec 01 section 4.5) now also copies the organisation and user rows it needs, because they belong to the old tenant.
+
+#### Interaction with the JV recommendation (Amendment 1b)
+
+- **Option A:** partner companies are organisation rows in the lead partner's tenant. Partner staff get user rows in that tenant, tied to their own identity. They keep their own tenants and rows elsewhere.
+- **Option B:** the same rows are created in the venture tenant. This is more provisioning work per JV, and is part of why A stays the default.
+- A JV partner statement is built from the host tenant's rows only. Reconciling it with a partner's own books in its own tenant is an export, never a join.
+- The optional registry key lets a platform process later recognise that two rows in two tenants are the same partner, but no tenant sees that.
+
+#### Consequences
+
+- **Positive:** the isolation rule stays "every table is tenant-scoped", the fitness allow-list of global tables stays short, and D-05 gets a clean foreign-key story.
+- **Negative:** duplicate company and user rows across tenants, sign-in sync for profile fields, repeated onboarding for an invited company, and no database-level cross-tenant views.
+- **Follow-ups:** the spec edit above, the identity-layer design for My Work across tenants (its own ADR), and a threat model for registry-key matching before any code reads it.
+- **Revisit when:** duplicate onboarding becomes a measured adoption problem, or a customer needs a shared company profile.
