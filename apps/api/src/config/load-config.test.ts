@@ -5,6 +5,8 @@ const validEnvironment = {
   DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
 } as const;
 
+const validEnvironmentFor = () => ({ ...validEnvironment });
+
 function captureError(environment: Record<string, string | undefined>): ConfigValidationError {
   try {
     loadConfig(environment);
@@ -89,6 +91,24 @@ describe('loadConfig', () => {
     expect(
       captureError({ ...validEnvironment, READINESS_TIMEOUT_MS: '5' }).issues[0]?.variable,
     ).toBe('READINESS_TIMEOUT_MS');
+  });
+});
+
+describe('TRUST_PROXY_HOPS', () => {
+  it('defaults to 0 (trust no proxy)', () => {
+    expect(loadConfig(validEnvironmentFor()).trustProxyHops).toBe(0);
+  });
+
+  it.each(['0', '1', '2'])('accepts %s', (hops) => {
+    expect(loadConfig({ ...validEnvironmentFor(), TRUST_PROXY_HOPS: hops }).trustProxyHops).toBe(
+      Number(hops),
+    );
+  });
+
+  it.each(['3', '-1', '1.5', 'abc', ''])('rejects %j at startup', (hops) => {
+    const error = captureError({ ...validEnvironmentFor(), TRUST_PROXY_HOPS: hops });
+
+    expect(error.issues.map((issue) => issue.variable)).toEqual(['TRUST_PROXY_HOPS']);
   });
 });
 
