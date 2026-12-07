@@ -198,11 +198,13 @@ describe('audit chain', () => {
       afterHash: null,
     };
 
-    const attempt = database.withTenant(tenantId, (tx) =>
-      tx.insert(auditEvents).values({ ...fields, hash: computeEventHash(fields) }),
+    const message = await failureMessage(
+      database.withTenant(tenantId, (tx) =>
+        tx.insert(auditEvents).values({ ...fields, hash: computeEventHash(fields) }),
+      ),
     );
 
-    await expect(attempt).rejects.toThrow(/audit_event_ip_null/);
+    expect(message).toMatch(/audit_event_ip_null/);
   });
 
   it('refuses to record without a tenant transaction', async () => {
