@@ -7,7 +7,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import { pino } from 'pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { findRlsViolations } from './support/rls-fitness.js';
+import { findRlsViolations, REVIEWED_RLS_OPTIONS } from './support/rls-fitness.js';
 import { loadConfig } from '../src/config/index.js';
 import { createLoggerOptions } from '../src/platform/logging/logger-options.js';
 import { createPool } from '../src/platform/database/create-pool.js';
@@ -208,22 +208,10 @@ describe('database role model', () => {
   });
 });
 
-/**
- * Tables that are deliberately exempt from tenant RLS: "schema.table" -> why a
- * reviewer accepted it. Empty today. Adding an entry is a security decision.
- */
-const RLS_ALLOWLIST: Readonly<Record<string, string>> = {};
-
-/** Tables whose owning-tenant column is not `tenant_id`. The tenants table is keyed by its own id. */
-const RLS_TENANT_COLUMNS: Readonly<Record<string, string>> = { 'public.tenants': 'id' };
-
 describe('row-level security fitness function', () => {
   // Future modules cannot forget RLS: the live catalogue is checked on every run.
   it('every application table enables and forces RLS, and every policy is tenant-scoped', async () => {
-    const violations = await findRlsViolations(adminPool, {
-      allowlist: RLS_ALLOWLIST,
-      tenantColumns: RLS_TENANT_COLUMNS,
-    });
+    const violations = await findRlsViolations(adminPool, REVIEWED_RLS_OPTIONS);
 
     expect(violations).toEqual([]);
   });

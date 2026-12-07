@@ -1,0 +1,244 @@
+import { Controller, Get, Module, Req, UseGuards } from '@nestjs/common';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { FastifyAdapter } from '@nestjs/platform-fastify';
+import { Test } from '@nestjs/testing';
+import type { Principal, ResourceContext } from '@pm/policy';
+import { getLoggerToken, type PinoLogger } from 'nestjs-pino';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createStub } from '../../../test/support/create-stub.js';
+import { ProblemDetailsFilter } from '../http/problem-details.filter.js';
+import type { ActorContext } from '../../modules/tenancy/domain/actor-context.js';
+import { AuthzModule } from './authz.module.js';
+import { PolicyGuard } from './policy.guard.js';
+import { Public } from './public.decorator.js';
+import { RequirePermission } from './require-permission.decorator.js';
+import { getRequestActor, type PrincipalRequest } from './request-principal.js';
+
+const TENANT = 't1';
+const PROJECT = 'p1';
+const ORG = 'org-1';
+const HTTP = { ok: 200, unauthorized: 401, forbidden: 403, notFound: 404 } as const;
+
+const logs = { info: vi.fn(), debug: vi.fn(), error: vi.fn(), warn: vi.fn() };
+const logger = createStub<PinoLogger>(logs);
+
+const records: Record<string, ResourceContext> = {
+  'rfi-1': { tenantId: TENANT, projectId: PROJECT, ownerOrgId: ORG, id: 'rfi-1' },
+  'rfi-other-project': {
+    tenantId: TENANT,
+    projectId: 'p2',
+    ownerOrgId: ORG,
+    id: 'rfi-other-project',
+  },
+};
+
+const resolveRfi = (request: PrincipalRequest): ResourceContext | undefined =>
+  records[(request.params as { id: string }).id];
+
+@Controller('rfis')
+@UseGuards(PolicyGuard)
+class RfiController {
+  @Get(':id')
+  @RequirePermission('rfi:view', resolveRfi)
+  read(): { ok: true } {
+    return { ok: true };
+  }
+
+  @Get(':id/create')
+  @RequirePermission('rfi:create', resolveRfi)
+  create(): { ok: true } {
+    return { ok: true };
+  }
+
+  @Get(':id/actor')
+  @RequirePermission('rfi:view', resolveRfi)
+  actor(@Req() request: PrincipalRequest): { actor: ActorContext | undefined } {
+    return { actor: getRequestActor(request) };
+  }
+
+  @Get(':id/unannotated')
+  unannotated(): { ok: true } {
+    return { ok: true };
+  }
+}
+
+@Module({ controllers: [RfiController], providers: [PolicyGuard] })
+class TestModule {}
+
+const auditor: Principal = {
+  userId: 'user-1',
+  tenantId: TENANT,
+  orgId: ORG,
+  partyType: 'consultant',
+  hostTenant: true,
+  assignments: [{ roleId: 'read_only_auditor', scope: { level: 'project', projectId: PROJECT } }],
+};
+
+let app: NestFastifyApplication | undefined;
+afterEach(async () => {
+  await app?.close();
+  app = undefined;
+  Object.values(logs).forEach((fn) => fn.mockClear());
+});
+
+async function start(principal: Principal | undefined) {
+  const moduleRef = await Test.createTestingModule({ imports: [TestModule] })
+    .useMocker((token) => (token === getLoggerToken(PolicyGuard.name) ? logs : undefined))
+    .compile();
+  const started = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+  started.useGlobalFilters(new ProblemDetailsFilter(logger));
+  started
+    .getHttpAdapter()
+    .getInstance()
+    .addHook('onRequest', (request, _reply, done) => {
+      const target: PrincipalRequest = request;
+      if (principal) target.principal = principal;
+      done();
+    });
+  await started.init();
+  await started.getHttpAdapter().getInstance().ready();
+  app = started;
+  return started;
+}
+
+describe('PolicyGuard over HTTP', () => {
+  it('allows a granted permission (200)', async () => {
+    const server = await start(auditor);
+    const response = await server.inject({ method: 'GET', url: '/rfis/rfi-1' });
+    expect(response.statusCode).toBe(HTTP.ok);
+    expect(response.json()).toEqual({ ok: true });
+  });
+
+  it('hands the service layer an ActorContext only after an allow', async () => {
+    const server = await start(auditor);
+    const response = await server.inject({ method: 'GET', url: '/rfis/rfi-1/actor' });
+    expect(response.json()).toEqual({ actor: { tenantId: TENANT, actorUserId: 'user-1' } });
+  });
+
+  it('answers 403 FORBIDDEN when the record is visible but the action is not granted', async () => {
+    const server = await start(auditor);
+    const response = await server.inject({ method: 'GET', url: '/rfis/rfi-1/create' });
+    expect(response.statusCode).toBe(HTTP.forbidden);
+    expect(response.json()).toMatchObject({ code: 'FORBIDDEN', status: HTTP.forbidden });
+  });
+
+  it('answers 404 NOT_FOUND when the caller may not see the record (D-04)', async () => {
+    const server = await start(auditor);
+    const response = await server.inject({ method: 'GET', url: '/rfis/rfi-other-project' });
+    expect(response.statusCode).toBe(HTTP.notFound);
+    expect(response.json()).toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('answers a hidden write exactly like a missing record', async () => {
+    const server = await start(auditor);
+    const hidden = await server.inject({ method: 'GET', url: '/rfis/rfi-other-project/create' });
+    const missing = await server.inject({ method: 'GET', url: '/rfis/does-not-exist' });
+    expect(hidden.statusCode).toBe(HTTP.notFound);
+    expect(missing.statusCode).toBe(HTTP.notFound);
+    expect(hidden.json<{ detail: string }>().detail).toBe(
+      missing.json<{ detail: string }>().detail,
+    );
+  });
+
+  it('answers 401 UNAUTHORIZED when nothing attached a principal', async () => {
+    const server = await start(undefined);
+    const response = await server.inject({ method: 'GET', url: '/rfis/rfi-1' });
+    expect(response.statusCode).toBe(HTTP.unauthorized);
+    expect(response.json()).toMatchObject({ code: 'UNAUTHORIZED' });
+  });
+
+  it('refuses a guarded route that has no @RequirePermission (deny by default)', async () => {
+    const server = await start(auditor);
+    const response = await server.inject({ method: 'GET', url: '/rfis/rfi-1/unannotated' });
+    expect(response.statusCode).toBe(HTTP.forbidden);
+    expect(logs.error).toHaveBeenCalled();
+  });
+
+  it('logs identifiers and the reason, never data values', async () => {
+    const server = await start(auditor);
+    await server.inject({ method: 'GET', url: '/rfis/rfi-1/create' });
+    expect(logs.info).toHaveBeenCalledWith(
+      {
+        principalId: 'user-1',
+        permission: 'rfi:create',
+        resourceType: 'rfi',
+        resourceId: 'rfi-1',
+        effect: 'deny',
+        visibility: 'visible',
+        reason: 'NO_GRANT',
+      },
+      'Authorization decision',
+    );
+  });
+});
+
+@Controller('open')
+class OpenController {
+  @Public()
+  @Get('ping')
+  ping(): { ok: true } {
+    return { ok: true };
+  }
+
+  @Get('forgotten')
+  forgotten(): { ok: true } {
+    return { ok: true };
+  }
+
+  @Get('rfi')
+  @RequirePermission('rfi:view', resolveRfi)
+  rfi(): { ok: true } {
+    return { ok: true };
+  }
+}
+
+/** No `@UseGuards`: the guard comes only from `AuthzModule` (APP_GUARD). */
+@Module({ imports: [AuthzModule], controllers: [OpenController] })
+class GlobalModule {}
+
+async function startGlobal(principal: Principal | undefined) {
+  const moduleRef = await Test.createTestingModule({ imports: [GlobalModule] })
+    .useMocker((token) => (token === getLoggerToken(PolicyGuard.name) ? logs : undefined))
+    .compile();
+  const started = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+  started.useGlobalFilters(new ProblemDetailsFilter(logger));
+  started
+    .getHttpAdapter()
+    .getInstance()
+    .addHook('onRequest', (request, _reply, done) => {
+      const target: PrincipalRequest = request;
+      if (principal) target.principal = principal;
+      done();
+    });
+  await started.init();
+  await started.getHttpAdapter().getInstance().ready();
+  app = started;
+  return started;
+}
+
+describe('PolicyGuard as the global guard (AuthzModule)', () => {
+  it('keeps a @Public() route reachable without a session', async () => {
+    const server = await startGlobal(undefined);
+    const response = await server.inject({ method: 'GET', url: '/open/ping' });
+    expect(response.statusCode).toBe(HTTP.ok);
+  });
+
+  it('refuses a route nobody decorated: 401 without a session', async () => {
+    const server = await startGlobal(undefined);
+    const response = await server.inject({ method: 'GET', url: '/open/forgotten' });
+    expect(response.statusCode).toBe(HTTP.unauthorized);
+    expect(response.json()).toMatchObject({ code: 'UNAUTHORIZED' });
+  });
+
+  it('refuses a route nobody decorated: 403 with a session', async () => {
+    const server = await startGlobal(auditor);
+    const response = await server.inject({ method: 'GET', url: '/open/forgotten' });
+    expect(response.statusCode).toBe(HTTP.forbidden);
+  });
+
+  it('answers 401 before any decision on a decorated route without a session', async () => {
+    const server = await startGlobal(undefined);
+    const response = await server.inject({ method: 'GET', url: '/open/rfi' });
+    expect(response.statusCode).toBe(HTTP.unauthorized);
+  });
+});
