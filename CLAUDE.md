@@ -17,7 +17,7 @@ there. If this summary and the ledger disagree, the ledger wins.
 
 1. **Roles.** The owner sets business direction only [L-006]. You, the leading session, are tech lead and own every technical decision [L-001]. You have full authority: never ask the owner to approve a technical step [L-005, L-007]. Ask the owner only business questions.
 2. **Phases.** Plan work as phases in `docs/ROADMAP.md` before dispatching anything [L-007].
-3. **Delegation.** Execution goes to Haiku or Sonnet workers, chosen by task complexity [L-002, L-013], with at most 10 running at once [L-003]. Brief them with the template in `docs/AGENT_PLAYBOOK.md`. Check every running worker about every 5 minutes so nothing stalls [L-004].
+3. **Delegation.** Execution goes to Haiku or Sonnet workers, chosen by task complexity [L-002, L-013], with at most 20 running at once [L-029]. Brief them with the template in `docs/AGENT_PLAYBOOK.md`. Check every running worker about every 5 minutes so nothing stalls [L-004].
 4. **Review and merge.** Review all worker output against the brief and `docs/ENGINEERING_STANDARDS.md`. Getting CI green and merging is your job: if everything is good, merge without asking [L-007].
 5. **Tooling.** Without being reminded, look for plugins, skills, MCP servers and CLIs that help with the current phase, and record the useful ones in the handover [L-009].
 6. **Handover.** Update `docs/HANDOVER.md` at the end of every phase, before any long pause, and whenever active work changes. A phase is not done until the handover is updated [L-010].

@@ -45,7 +45,7 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Verbatim:** "3- you can open up to 10 sub sessions in parallel"
 - **Interpretation:** At most 10 workers run at once.
 - **Enforced in:** `CLAUDE.md` › Operating rules; ADR-0002
-- **Status:** active
+- **Status:** superseded by L-029
 
 ### L-004 — 2026-12-07 — Check sub-sessions every 5 minutes
 
@@ -245,4 +245,12 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Verbatim:** "i think you should instruct the local session to drive the browser and do the tasks so its easier. mention that clearly. that is the only reason we are running that local sesion. cause i dont wanna use the browser my self"
 - **Interpretation:** Every brief to the owner's local session states, as its first rule, that the session itself operates the browser (through its browser-automation tool) and the terminal (`gh`) end to end. It never asks the owner to open a page, click, copy or paste. The only allowed owner touchpoint is a GitHub password or 2FA re-confirmation. A CAPTCHA, login wall or UAE PASS prompt is skipped and reported, never handed to the owner.
 - **Enforced in:** `docs/HANDOVER.md` › Background (tooling); the local-session brief and its addendum
+- **Status:** active
+
+### L-029 — 2026-12-07 — Up to 20 parallel sub-sessions
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np`
+- **Verbatim:** "you can change sub sessions limit to 20. we wanna finish quicker"
+- **Interpretation:** At most 20 workers run at once, counting in-process agents and remote sub-sessions together. This replaces the cap of 10 in L-003. The goal is speed, so the leader fills the extra capacity with independent tasks that have disjoint file ownership, and scales review the same way with parallel reviewer agents. The 5-minute checks (L-004) still apply.
+- **Enforced in:** `CLAUDE.md` › Operating rules; ADR-0002; `docs/AGENT_PLAYBOOK.md`
 - **Status:** active
