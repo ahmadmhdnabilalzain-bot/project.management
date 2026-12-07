@@ -22,9 +22,9 @@ History belongs in git and the ledger, not here.
   - the single permission catalogue in spec 01 §3.3 (#22). `make check` now runs `scripts/check_permission_catalogue.py`.
 
   Main CI is green on all 8 jobs.
-- **In review:** ADR-0010 devices, kiosks and QR (#14), web shell (#23), integration map (#24), traceability sync (#17).
+- **Also merged:** the traceability sync script (#17), whose `--check` now runs in `make check`, and ADR-0009 Accepted with leader decisions and residency rules (#26).
+- **In review:** ADR-0010 devices, kiosks and QR (#14), web shell (#23), integration map (#24), threat-model rulings (#28).
 - **Running:**
-  - ADR-0009 acceptance with leader decisions and residency rules;
   - threat-model rulings and fixes;
   - API hardening round 2;
   - CI security jobs;
@@ -127,7 +127,7 @@ History belongs in git and the ledger, not here.
 ## Recommendation
 
 1. As each worker in Active work replies with a PR and head SHA, verify it against its brief, then merge on green, pinning the reviewed SHA. Use an independent Sonnet reviewer agent for large PRs.
-2. When the CI security PR merges, ask the owner's local session to add its new checks to the ruleset once they have been stable for a few PRs. When #17 merges, add `python3 scripts/sync_traceability.py --check` to the Makefile `governance` target and the CI `governance` job.
+2. When the CI security PR merges, ask the owner's local session to add its new checks to the ruleset once they have been stable for a few PRs. `make governance` already runs `scripts/sync_traceability.py --check`, and the CI security worker adds it to the CI `governance` job.
 3. When #14 and #24 merge, dispatch one spec-edit worker per spec (disjoint files) applying:
    - the glossary conflicts C-1 to C-33, plus the `TRN-` transmittal prefix that collides with the tax registration number (TRN);
    - the integration-map gaps;
@@ -149,14 +149,12 @@ History belongs in git and the ledger, not here.
 
 | Item | Owner (model) | Branch / PR | Status |
 | --- | --- | --- | --- |
-| Specs, foundation, glossary, permission catalogue, threat model, API hardening round 1, spec rulings | worker sessions | PRs #3–#22, #25 | merged |
-| Traceability sync script, Release and Status filled | traceability worker (Haiku) `session_01VEtrwm3nwdJ2oaJpe96ktg` | PR #17 | told to merge main, then mark ready |
+| Specs, foundation, glossary, permission catalogue, threat model, API hardening round 1, spec rulings, traceability sync, ADR-0009 accepted | worker sessions | PRs #3–#22, #25, #26 | merged |
 | `docs/product/INTEGRATION_MAP.md` + 51 seam gaps | spec 03 worker (Sonnet) `session_01VEtrwmaVf2rkfKUpedjqVJ` | PR #24 | aligning with main and the leader rulings |
 | Glossary leader rulings (RFQ, `TMT-`, `SCT-`, `FAS-`) | spec 02 worker (Sonnet) `session_01VEtrwkK2xAxuoeDg4txExz` | `claude/p1-glossary` | briefed |
 | ADR-0010 site devices, kiosks & anonymous QR | worker session (Sonnet) `session_01VEtrwnnE8D5hXz8EhfBbBK` | PR #14 | applying 3 blocking review fixes, then Accepted |
 | `apps/web` shell (EN/AR RTL, Keycloak OIDC) | worker session (Sonnet) `session_01VEtrwnjYtYpB9ML2z8Jw6e` | PR #23 | fixing open-redirect guard and exact redirect URIs; merging main |
-| ADR-0009 accepted: leader decisions, residency rules | worker session (Sonnet) `session_01VEtrwj29vJYUWxvsMwKWH9` | `claude/p2-hosting-adr` | briefed |
-| Threat model: rulings column, D-16, review fixes, §1.6 per ADR-0010 | worker session (Sonnet) `session_01VEtrwkLjQQnbTcE4Tus4pP` | `claude/p3-threat-model` | briefed |
+| Threat model: rulings column, D-16, review fixes, §1.6 per ADR-0010 | worker session (Sonnet) `session_01VEtrwkLjQQnbTcE4Tus4pP` | PR #28 | aligning QR token storage to hash-only, then merge |
 | API hardening round 2 (problem codes, no CORS, trust proxy, Dependabot, RLS and redaction gaps) | foundation worker (Sonnet) `session_01VEtrwitjvb1Lx3zykshf5q` | `claude/p2-api-hardening` | briefed |
 | CI security jobs (audit, dependency review, CodeQL, SBOM, image scan) and the catalogue step in CI | worker session (Sonnet) `session_01VEtrwjeestrMgp9txJ3J9y` | `claude/p2-ci-security` | briefed |
 | ADR-0011 browser session model (backend-for-frontend) | worker session (Sonnet) `session_01VEtrwo4QTdzNQkkJU6bcw2` | `claude/p2-adr-bff` | briefed; waits for #14 (ADR numbers are contiguous) |
