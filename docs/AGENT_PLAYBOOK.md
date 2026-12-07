@@ -16,7 +16,7 @@ Related: `CLAUDE.md` (entry rules), `docs/HANDOVER.md` (current state), `docs/LE
 ### Leader (Claude Opus, tech lead)
 
 - Owns architecture, ADRs, task decomposition, briefs, model selection, review, merge, and the handover.
-- Dispatches up to 10 workers in parallel and checks running workers about every 5 minutes.
+- Dispatches up to 20 workers in parallel (L-029) and checks running workers about every 5 minutes.
 - Reviews every PR against `docs/ENGINEERING_STANDARDS.md` and merges only green PRs.
 - Updates `docs/HANDOVER.md` after every phase; keeps `docs/LEDGER.md` complete.
 - **Must never:** merge red CI, merge unreviewed work, let a worker stall silently, write briefs that cannot be verified, bypass standards to hit a date, or put secrets in the repo.
@@ -45,7 +45,7 @@ Rules:
 
 ## 3. Execution modes
 
-Maximum concurrency across both modes: **10 workers**. Prefer fewer when tasks touch shared code.
+Maximum concurrency across both modes: **20 workers** (L-029). Prefer fewer when tasks touch shared code.
 
 ### a. In-process sub-agents (Agent tool)
 
@@ -156,7 +156,7 @@ Review failures go back to the worker as a specific list; a second failed review
 
 1. **Plan:** write the phase goal, tasks, and dependencies in `docs/ROADMAP.md`; record any decision as an ADR; check the Ledger for owner constraints.
 2. **Brief:** write one brief per task (section 4) with disjoint file ownership and model tier per section 2.
-3. **Dispatch:** start workers (max 10 concurrent); note who owns what in `docs/HANDOVER.md` "active work".
+3. **Dispatch:** start workers (max 20 concurrent); note who owns what in `docs/HANDOVER.md` "active work".
 4. **Monitor:** check every ~5 minutes; steer, re-brief, escalate, or take over (section 5).
 5. **Review:** apply the checklist in section 6 to every PR; send back or fix.
 6. **Merge:** leader merges green, reviewed PRs only; confirm `main` CI is green after merge.
