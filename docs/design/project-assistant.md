@@ -74,10 +74,10 @@ These tables serve both AI features through a `feature` column. This design defi
 
 | Table | Class | Columns (besides the common envelope) | Notes |
 | --- | --- | --- | --- |
-| `ai_feature_settings` | TEN | `feature` (`hints` or `assistant`), `enabled` boolean default false, `max_class` (`S1` default, or `S2`), `retention_days` integer 0 to 365 default 30 (assistant only), `monthly_budget_micro_usd` bigint, `accepted_by` uuid, `accepted_at`, `statement_version` text, `statement_location` text (the processing location shown, from the region profile), `government_lock` boolean, `government_approval_attachment_id` uuid null | One row per tenant and feature. Unique `(tenant_id, feature)`. `enabled` can become true only with a non-null acceptance of the current statement version. A change of the region profile or the statement version sets `enabled = false` until re-accepted (ADR-0008 A1 D2). `S3` and `S4` are not valid values (fixed in code) |
+| `ai_feature_settings` | TEN | `feature` (`hints` or `assistant`), `enabled` boolean default false, `max_class` (`S1` default, or `S2`), `retention_days` integer 0 to 365 default 30 (assistant only), `monthly_budget_micro_usd` bigint NOT NULL default 0, `accepted_by` uuid, `accepted_at`, `statement_version` text, `statement_location` text (the processing location shown, from the region profile), `government_lock` boolean, `government_approval_attachment_id` uuid null | One row per tenant and feature. Unique `(tenant_id, feature)`. `enabled` can become true only with a non-null acceptance of the current statement version. A change of the region profile or the statement version sets `enabled = false` until re-accepted (ADR-0008 A1 D2). `S3` and `S4` are not valid values (fixed in code). `CHECK (NOT enabled OR monthly_budget_micro_usd > 0)`: **the assistant cannot be enabled without a positive monthly budget**, and the settings `PUT` that tries is refused with `422 AI_BUDGET_REQUIRED` before it reaches the constraint |
 | `ai_project_feature_settings` | WSH | `feature`, `enabled` boolean default false, `changed_by`, `changed_at` | Unique `(tenant_id, project_id, feature)`. Effective availability is the tenant row AND the project row AND the permission |
-| `ai_budget_periods` | TEN | `feature`, `period_start` date (first day of the month, UTC), `limit_micro_usd`, `reserved_micro_usd`, `spent_micro_usd`, `overshoot_micro_usd` (what a turn spent beyond its reservation, kept apart so it can never break the `CHECK`), `notified_80` boolean | Unique `(tenant_id, feature, period_start)`. `CHECK (reserved_micro_usd + spent_micro_usd <= limit_micro_usd)`. This constraint makes an overshoot impossible even if a code path forgets to check |
-| `ai_budget_reservations` | TEN | `period_id`, `turn_id` uuid, `amount_micro_usd`, `state` (`reserved`, `settled`, `released`), `expires_at`, `settled_micro_usd` | Unique `(tenant_id, turn_id)`. A reservation not settled by `expires_at` is released by the budget sweeper job |
+| `ai_budget_periods` | TEN | `feature`, `period_start` date (first day of the month, UTC), `limit_micro_usd`, `reserved_micro_usd`, `spent_micro_usd`, `overshoot_micro_usd` (money really spent beyond a reservation, or after one was released, kept apart from `spent` so it can never break the `CHECK`, and **counted against the remaining budget** by every reservation), `notified_80` boolean | Unique `(tenant_id, feature, period_start)`. `CHECK (reserved_micro_usd + spent_micro_usd <= limit_micro_usd)` and `CHECK (reserved_micro_usd >= 0)`. The first makes an overshoot impossible even if a code path forgets to check. The second makes a double subtraction fail loudly instead of leaving a negative reservation that would later admit too much |
+| `ai_budget_reservations` | TEN | `period_id`, `turn_id` uuid, `amount_micro_usd`, `state` (`reserved`, `settled`, `released`), `reserved_at`, `expires_at`, `settled_micro_usd` | Unique `(tenant_id, turn_id)`. `expires_at = reserved_at + 180 seconds`: the 60-second turn timeout (section 6.3) plus a margin of 120 seconds, so a live turn never outlives its reservation. A reservation still `reserved` after `expires_at` is released by the budget sweeper job. A reservation row changes state at most once (`reserved` to `settled` or to `released`) |
 
 **Reservation, in one transaction and in three steps.**
 
@@ -104,23 +104,35 @@ UPDATE ai_budget_periods
  WHERE tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
    AND feature = 'assistant'
    AND period_start = $periodStart
-   AND reserved_micro_usd + spent_micro_usd + $amount <= limit_micro_usd
+   AND reserved_micro_usd + spent_micro_usd + overshoot_micro_usd + $amount <= limit_micro_usd
 RETURNING id;
 ```
 
 **Step 3, tell "no period" from "exhausted".** Zero rows returned from step 2 has two causes. The function reads the period row in the same transaction. **No row** means the assistant is not enabled for the tenant or has no budget configured (step 1 created nothing), and the turn is refused with `ASSISTANT_NOT_ENABLED`. **A row exists** means the budget is used up, and the turn is refused with `ASSISTANT_BUDGET_EXHAUSTED`. Both happen before any model call.
 
-**Settling.** The turn settles to the lesser of its actual cost and its reservation, and records the difference as overshoot, so the `CHECK` cannot fail at settle time:
+**Settling and releasing: the reservation row decides, the period follows.** Settle and release are each **two statements in one transaction**. The first moves the reservation row out of `reserved` and returns what it held. **The period's `reserved` and `spent` are touched only if that statement returned a row.** This makes settle and release race-safe: whichever of a late settle and the sweeper's release runs second finds no row in state `reserved`, returns nothing, and changes nothing, so the reservation can never be subtracted twice.
+
+```sql
+-- settle (release is the same with state = 'released' and no settled amount)
+UPDATE ai_budget_reservations
+   SET state = 'settled', settled_micro_usd = least($actual, amount_micro_usd)
+ WHERE tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+   AND turn_id = $turnId
+   AND state = 'reserved'
+RETURNING period_id, amount_micro_usd, settled_micro_usd;
+```
+
+If a row came back, the turn settles to the lesser of its actual cost and the **returned** reservation amount (never an amount supplied by the caller), and records the difference as overshoot, so the `CHECK` cannot fail at settle time:
 
 ```sql
 UPDATE ai_budget_periods
    SET reserved_micro_usd  = reserved_micro_usd - $reserved,
-       spent_micro_usd     = spent_micro_usd + least($actual, $reserved),
+       spent_micro_usd     = spent_micro_usd + $settled,
        overshoot_micro_usd = overshoot_micro_usd + greatest($actual - $reserved, 0)
- WHERE id = $periodId;
+ WHERE id = $periodId;  -- $periodId, $reserved and $settled come from the RETURNING row above
 ```
 
-The reservation row moves to `settled` in the same transaction, with `settled_micro_usd = least($actual, $reserved)`. Releasing subtracts the reservation and adds nothing to `spent`. The executor stops a turn that passes its reservation (section 4.4), so an overshoot is at most the last model call. A non-zero `overshoot_micro_usd` raises the metric `assistant_budget_overshoot_micro_usd` for review. The `CHECK` constraint remains the second line of defence.
+Releasing runs the same first statement with `state = 'released'` and then only subtracts the returned amount from `reserved_micro_usd`, adding nothing to `spent`. **If the first statement returns no row** (the sweeper already released the reservation, or the turn was already settled), `reserved` and `spent` are not touched, so nothing is subtracted twice. **Money that was really spent is never left uncounted.** A late settle after a release is a recovery-path event: the late settle reads the reservation row by `turn_id` (in whatever state it is, to get its `period_id`) and adds the actual cost to `overshoot_micro_usd` of that period, in the same transaction (`UPDATE ai_budget_periods SET overshoot_micro_usd = overshoot_micro_usd + $actual WHERE id = $periodId`). It adds nothing to `spent` or `reserved`, so the `CHECK` still holds. The audit event `ai.budget.late_settle_counted` records the turn id and the actual cost, and the metric `assistant_budget_late_settle_total` rises. A settle that finds the turn already settled adds nothing, because that cost is already in `spent`. The executor stops a turn that passes its reservation (section 4.4), so an overshoot is at most the last model call. A non-zero `overshoot_micro_usd` raises the metric `assistant_budget_overshoot_micro_usd` for review. Because the reserve step includes `overshoot_micro_usd` (step 2), overshoot from slow turns eats into the remaining budget, so a tenant cannot run past its limit by way of overshoot. The `CHECK` constraint remains the second line of defence.
 
 ### 2.3 Conversation tables (class PRV, narrowed to one participant)
 
@@ -161,7 +173,7 @@ The same pair is created on `assistant_conversations` and `assistant_turn_citati
 - Policies exist `TO pm_assistant_purge` on every table it reads or writes: a `SELECT` policy and a `DELETE` policy on the three conversation tables, and a `SELECT` policy on `ai_feature_settings`, each with the tenant equality as its only predicate (the job purges every project and every participant of that tenant). There is no `INSERT` or `UPDATE` policy for the role.
 - The purge job runs per tenant under the job envelope of ADR-0013, which sets `app.tenant_id` for each tenant in turn. It records an audit event with the tenant and the count, never content.
 - The function is listed in the fitness registry as a registered definer function. **Mutation tests:** dropping the tenant check must fail a cross-tenant test, and widening the policy to another tenant must fail a test.
-- The budget sweeper job that releases expired reservations runs as `pm_app` with the tenant set (the budget tables are TEN with no narrowing), so it needs no definer function.
+- The budget sweeper job that releases expired reservations runs as `pm_app` with the tenant set (the budget tables are TEN with no narrowing), so it needs no definer function. For each reservation still `reserved` past its `expires_at` it runs the **same release statement** as a normal release (section 2.2), so it and a late settle cannot both subtract the amount.
 
 ## 3. Behaviour contract
 
@@ -172,7 +184,7 @@ The same pair is created on `assistant_conversations` and `assistant_turn_citati
 3. It builds the prompt: the versioned system prompt, the tool definitions, the history window (the last 10 turns, from the server copy, never from the client), the question, and the `viewing` reference (already validated in step 2).
 4. The model may call tools, at most 8 per turn. Each call is validated, run as the user in its own transaction, and returned inside the data envelope (section 5).
 5. The final answer passes the output guard (section 5.3), and streams to the client through the incremental guard.
-6. The turn is settled: the reservation becomes spent, the turn row and citations are written (or withheld, section 2.3), the audit event and metrics are recorded.
+6. The turn is settled (the reservation row first, then the period only if the row changed, section 2.2): the reservation becomes spent, the turn row and citations are written (or withheld, section 2.3), the audit event and metrics are recorded.
 
 ### 3.2 The "nothing recorded" contract
 
@@ -314,11 +326,13 @@ All taken from ADR-0008 Amendment 2 A2.2, which cites the pages, and unchanged h
 
 Project routes (R5): `/v1/projects/{projectId}/assistant/...`. JSON is camelCase (R1). Mutable settings use `If-Match` and `rowVersion` (R2). `POST` turn takes an `Idempotency-Key` (R6). A path id that is missing or hidden returns `404 NOT_FOUND`, a body id that is missing or hidden returns `422 REFERENCE_INVALID` (R4), a forbidden action on a visible object returns `403 FORBIDDEN`, a schema failure returns `400 VALIDATION_FAILED`, and `409` is only the concurrent-change family (R3). Every business rule has its own `422`.
 
+**Named exception to R4: the status route.** `GET .../assistant/status` returns `404 NOT_FOUND` to a user who does not hold `ai_assistant:use`, although no path id is hidden. This is the **widget-absence signal**. The widget calls `status` once on load and renders nothing on `404`, so kiosk users, record-only parties and anonymous visitors see no launcher and no error. A `403` would tell them the feature exists, would need an error state in the widget, and would differ from a route that does not exist. The exception applies to this one route. The other assistant routes are reached only by a widget that `status` has enabled, and a caller without the permission who calls them directly gets the ordinary `403 FORBIDDEN`.
+
 ### 6.2 Endpoints
 
 | Method and path | Purpose | Permission | Notes |
 | --- | --- | --- | --- |
-| `GET /v1/projects/{projectId}/assistant/status` | What the widget needs to render: `available`, `reason` (`ok`, `not_enabled`, `statement_pending`, `budget_exhausted`, `region_unavailable`), `statementVersion`, `retentionDays`, `starterQuestions`, remaining hourly turns | `ai_assistant:use` | A user without the permission gets `404`, so the widget is absent for kiosk users and record-only parties. This is the only call the widget makes on page load |
+| `GET /v1/projects/{projectId}/assistant/status` | What the widget needs to render: `available`, `reason` (`ok`, `not_enabled`, `statement_pending`, `budget_exhausted`, `region_unavailable`), `statementVersion`, `retentionDays`, `starterQuestions`, remaining hourly turns | `ai_assistant:use` | A user without the permission gets `404` (the named exception to R4 in section 6.1), so the widget is absent for kiosk users and record-only parties. This is the only call the widget makes on page load |
 | `POST /v1/projects/{projectId}/assistant/turns` | Ask a question. Body: `{ conversationId?, question, viewing? }`. `conversationId` creates a new conversation when absent. Returns `201` with `{ turnId, conversationId, streamUrl }` | `ai_assistant:use` | `Idempotency-Key` required. `question` at most 2,000 characters, else `400 VALIDATION_FAILED`. A hidden `conversationId` or `viewing` id is `422 REFERENCE_INVALID` |
 | `GET /v1/projects/{projectId}/assistant/turns/{turnId}/events` | Server-sent events: `progress` (tool name and a running count, no content), `text` (guarded text deltas), `done` (final validated text, citations, `asOf`, counts), `unavailable` (reason) | `ai_assistant:use` | Owner only. `Last-Event-ID` resumes. The stream ends after `done` or `unavailable` |
 | `GET /v1/projects/{projectId}/assistant/turns/{turnId}` | The turn's final state (for a client that missed the stream) | `ai_assistant:use` | Owner only |
@@ -328,7 +342,7 @@ Project routes (R5): `/v1/projects/{projectId}/assistant/...`. JSON is camelCase
 | `DELETE /v1/projects/{projectId}/assistant/conversations/{conversationId}` | Delete one conversation with its turns and citations | `ai_assistant:use` | Hard delete. Idempotent |
 | `DELETE /v1/projects/{projectId}/assistant/conversations` | Delete all of the user's conversations on this project | `ai_assistant:use` | Hard delete |
 | `POST /v1/projects/{projectId}/assistant/turns/{turnId}/feedback` | Body `{ verdict, reason? }` where `verdict` is `useful` or `wrong`, and `reason` is from a closed list (`missing_record`, `wrong_record`, `out_of_date`, `not_understood`, `other`) | `ai_assistant:use` | Stores verdict and reason code only. No free text |
-| `GET /v1/ai-settings/assistant`, `PUT /v1/ai-settings/assistant` | Tenant settings: enable, `maxClass`, `retentionDays`, `monthlyBudgetMicroUsd`, acceptance of the current statement. `PUT` needs `If-Match` | `ai_settings:view`, `ai_settings:edit` (tenant admin) | Tenant route family of `docs/design/tenant-onboarding-and-host-admin.md` |
+| `GET /v1/ai-settings/assistant`, `PUT /v1/ai-settings/assistant` | Tenant settings: enable, `maxClass`, `retentionDays`, `monthlyBudgetMicroUsd`, acceptance of the current statement. `PUT` needs `If-Match`. Enabling needs `monthlyBudgetMicroUsd` greater than zero, else `422 AI_BUDGET_REQUIRED` | `ai_settings:view`, `ai_settings:edit` (tenant admin) | Tenant route family of `docs/design/tenant-onboarding-and-host-admin.md` |
 | `GET /v1/projects/{projectId}/ai-settings/assistant`, `PUT ...` | Project switch | `ai_settings:view`, `ai_settings:edit` | `If-Match` |
 
 ### 6.3 Turn states
@@ -346,6 +360,7 @@ Project routes (R5): `/v1/projects/{projectId}/assistant/...`. JSON is camelCase
 | `AI_GOVERNMENT_APPROVAL_REQUIRED` | A government-locked tenant tried to enable without the stored written approval and the tenant classification label |
 | `AI_REGION_UNAVAILABLE` | The region profile is `uae_only` and no in-UAE adapter exists (ADR-0008 A1 D3) |
 | `AI_CLASS_NOT_ALLOWED` | A tenant admin tried to set `maxClass` to S3 or S4 |
+| `AI_BUDGET_REQUIRED` | A tenant admin tried to enable the assistant with a monthly budget that is missing, zero or negative |
 
 `429 RATE_LIMITED` (existing, ADR-0011) is returned with `Retry-After` for the hourly and concurrent turn limits.
 
@@ -378,7 +393,7 @@ One new permission, `ai_assistant:use` (resource `ai_assistant`, action `use`, a
 | `assistant_tool_calls_total` | `tool` (12), `outcome` (3) | Which tools are used and fail |
 | `assistant_ungrounded_reference_total` | none | A rise means the model invents references |
 | `assistant_scope_drift_total` | none | A tool result the policy service would deny. **Expected zero.** Any sustained value is an alert |
-| `assistant_budget_stop_total`, `assistant_rate_limited_total`, `assistant_budget_overshoot_micro_usd` | none | Abuse, sizing and reservation accuracy |
+| `assistant_budget_stop_total`, `assistant_rate_limited_total`, `assistant_budget_overshoot_micro_usd`, `assistant_budget_late_settle_total` | none | Abuse, sizing and reservation accuracy |
 | `assistant_location_mismatch_total` | none | Reported provider location differs from the declared one (ADR-0008 A1 D3) |
 | `assistant_language_mismatch_total` | none | Answer language differs from the question's |
 
@@ -572,6 +587,10 @@ Test names are the names of the test files or describe blocks in `apps/api/test/
 | AC-34 | Given a tenant with no period row for the month, when a turn reserves, then step 1 creates it with the limit from the settings. Given no settings row or a disabled setting, then `422 ASSISTANT_NOT_ENABLED`. Given a period row with no budget left, then `422 ASSISTANT_BUDGET_EXHAUSTED` | `assistant.budget.period_upsert_and_not_enabled_versus_exhausted` |
 | AC-35 | Given a turn whose actual cost exceeds its reservation, when it settles, then `spent` rises by the reserved amount only, the excess is added to `overshoot_micro_usd`, and the `CHECK` does not fail. Given a lowered monthly limit, then the current period's limit never drops below `reserved + spent` | `assistant.budget.settle_caps_at_reservation_and_records_overshoot` |
 | AC-36 | Given a tenant with retention 30 and conversations aged 10 and 40 days, when retention is set to 7 and the purge runs, then both are deleted. When retention is raised to 90 afterwards, then nothing is restored. Given retention 0, when the purge runs, then every conversation of that tenant is deleted and no other tenant's | `assistant.retention.lowering_applies_at_next_purge` |
+| AC-37 | Given a reservation that the sweeper has released, when a late settle for the same turn arrives, then `reserved_micro_usd` and `spent_micro_usd` are unchanged (`reserved` is not subtracted twice and never goes negative), the period's `overshoot_micro_usd` rises by the actual cost, `ai.budget.late_settle_counted` is audited with the actual cost, and the metric rises. Given a settle that runs first, then a release for the same turn changes nothing | `assistant.budget.sweeper_release_before_late_settle_subtracts_once` |
+| AC-38 | Given a tenant admin who enables the assistant with a missing, zero or negative monthly budget, when the settings `PUT` runs, then `422 AI_BUDGET_REQUIRED`. Given a direct insert or update that sets `enabled` with a budget of 0, then the `CHECK` rejects it | `assistant.settings.enable_requires_positive_budget` |
+| AC-39 | Given a user without `ai_assistant:use`, when `GET status` is called, then `404 NOT_FOUND` with the body of an unknown route. Given the same user calling another assistant route directly, then `403 FORBIDDEN` | `assistant.api.status_404_is_named_exception_to_r4` |
+| AC-40 | Given a period with limit 100, `reserved` 0, `spent` 60 and `overshoot` 30, when a turn reserves 20, then the reservation is refused (`422 ASSISTANT_BUDGET_EXHAUSTED`) although `reserved + spent + 20 = 80` would have fitted without the overshoot. Given the same period with `overshoot` 0, then the reservation succeeds | `assistant.budget.overshoot_counts_against_remaining_budget` |
 
 ## 12. Slice plan
 
@@ -579,13 +598,13 @@ These slices implement work items B1 to B4 of ADR-0008 Amendment 2 and depend on
 
 | Slice | Content | Depends on | Exit |
 | --- | --- | --- | --- |
-| AS-0 | Shared tables of section 2.2 (`ai_feature_settings`, `ai_project_feature_settings`, `ai_budget_periods`, `ai_budget_reservations`), the reservation service (period upsert, reserve, settle) and sweeper, the gate service, settings routes, the permission and error-code requests landed | ADR-0005 tenancy and policy service, API core | AC-11, AC-12, AC-24, AC-25, AC-34, AC-35 pass |
+| AS-0 | Shared tables of section 2.2 (`ai_feature_settings`, `ai_project_feature_settings`, `ai_budget_periods`, `ai_budget_reservations`), the reservation service (period upsert, reserve, settle) and sweeper, the gate service, settings routes, the permission and error-code requests landed | ADR-0005 tenancy and policy service, API core | AC-11, AC-12, AC-24, AC-25, AC-34, AC-35, AC-37, AC-38, AC-40 pass |
 | AS-1 | `AiAssistantPort` and the fake adapter, the tool executor, the envelope, the output guard and incremental guard, the scripted fake answers for the demo | AS-0 | AC-4 to AC-8, AC-10, AC-13, AC-27 pass |
 | AS-2 | Conversation tables, policies, the purge function, retention 0 path, conversation and turn routes, feedback | AS-0, AS-1 | AC-14 to AC-19, AC-26, AC-36 pass |
 | AS-3 | Tools 1 to 8 and 10 over existing read ports (search, My Work, inspections, submittals, RFIs, NCRs, snags, blockers, minutes) | AS-1, ADR-0015, ADR-0016, the quality, document control, blocker and meetings designs | AC-1, AC-2, AC-3 and AC-33 pass for every registered tool |
 | AS-4 | Tools 9, 11 and 12 as their modules land (progress, owner approvals, expiring documents) | AS-3, PR #75, the variations design, the staff documents design | AC-1 to AC-3 pass for the new tools |
 | AS-5 | Claude adapter (tool loop, `auto` choice, streaming, caching, region check), turn timeouts, SSE through the BFF, cost and latency baseline | AS-1, ADR-0008 A1 S2 | AC-21 and AC-32 pass, measured tokens replace the estimate, latency targets measured |
-| AS-6 | The widget: launcher, panel, history, citations, progress line, feedback, English and Arabic with RTL, accessibility | AS-2, AS-5, the shell slot | AC-22, AC-23, AC-29 pass |
+| AS-6 | The widget: launcher, panel, history, citations, progress line, feedback, English and Arabic with RTL, accessibility | AS-2, AS-5, the shell slot | AC-22, AC-23, AC-29, AC-39 pass |
 | AS-7 | Evaluation harness, oracle, golden sets for the nine party types, fixtures for replay, nightly job, release gate | AS-3, AS-5, the demo seed | AC-9, AC-28 pass, first baseline recorded |
 | AS-8 | Demo enablement, the demo fake script, operations (alerts, dashboards, runbook of section 11.2), the production config validator | AS-6, AS-7 | AC-30, AC-31 pass |
 
