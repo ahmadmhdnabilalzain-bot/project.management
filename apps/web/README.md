@@ -4,6 +4,8 @@ React/Vite web client: the app shell every R1 module plugs into. English and
 Arabic (full RTL), Keycloak sign-in, typed API client. Stack and rationale:
 [ADR-0004](../../docs/decisions/0004-technology-stack-modular-monolith.md),
 [ADR-0005](../../docs/decisions/0005-tenancy-access-model-and-data-residency.md).
+> `src/features/auth` will be replaced by a backend-for-frontend session per ADR-0011. Only `features/auth/*` and `main.tsx` may import `oidc-client-ts` or `react-oidc-context`; everything else uses `useSession()` and `AuthGate`.
+
 Setup, configuration and troubleshooting: the **Web app** section of
 [docs/development.md](../../docs/development.md).
 
