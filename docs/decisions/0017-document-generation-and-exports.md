@@ -123,7 +123,7 @@ Fonts are pinned by SHA-256 in the repo, their licence files live next to them i
 
 ### D5. Templates: versioned, bilingual, reviewed, tested
 
-- **Layout.** Shared package `packages/doc-templates` (pure: data in, HTML and CSS out, no I/O, per Standards §2) holds the base layout, design tokens, number, date and money formatters, the font manifest and each template at `templates/<template-id>/v<N>/`. Each template has a manifest with: id, integer version, supported locales, page size and orientation, archival profile, `audience` and `commercialScope` (D7), maximum sensitivity class, required permission, the Zod schema of its input data, and (for regulated formats) the rule-pack id and effective date range (ADR-0006).
+- **Layout.** Shared package `packages/doc-templates` (pure: data in, HTML and CSS out, no I/O, per Standards §2) holds the base layout, design tokens, number, date and money formatters, the font manifest and each template at `templates/<template-id>/v<N>/`. Each template has a manifest with: id, integer version, supported locales, page size and orientation, archival profile, `audience`, `commercialScope` and, for `contract` templates, `moneyFreeVariant` (D7), maximum sensitivity class, required permission, the Zod schema of its input data, and (for regulated formats) the rule-pack id and effective date range (ADR-0006).
 - **Bilingual by construction.** All strings come from `en` and `ar` message catalogues next to the template. A test fails if a key is missing in either, or if an Arabic string contains Latin letters other than allow-listed tokens (to catch untranslated copies).
 - **Immutable versions.** A published `vN` never changes. A fix is `vN+1`. Each generated document records the template id and version, so an old minute re-renders exactly as it was. Regulated government formats get one version per verified format revision with an effective date. Until a format is verified the report profile shows "template pending" (L-025) and uses the generic report template.
 - **Who may change what.**
@@ -142,7 +142,7 @@ Fonts are pinned by SHA-256 in the repo, their licence files live next to them i
 
 ### D6. Process: asynchronous, idempotent, bounded
 
-- **Request.** `POST /v1/projects/{projectId}/document-jobs` with a template id, parameters, locale and format, and an `Idempotency-Key`. It authorises, checks quotas, and in one transaction inserts a `document_job` row and an outbox event `document.generation.requested` (thin: job id only, ADR-0013). It answers `202` with a `Location` for the job. `GET` returns status, progress, error code and, when done, the document link. `DELETE` cancels a queued or running job.
+- **Request.** `POST /v1/projects/{projectId}/document-jobs` with a template id, parameters, locale and format, and an `Idempotency-Key`. It authorises (a contract-scoped template also takes a `contractId`, and the path-id rule of D7 applies), checks quotas, and in one transaction inserts a `document_job` row and an outbox event `document.generation.requested` (thin: job id only, ADR-0013). It answers `202` with a `Location` for the job. `GET` returns status, progress, error code and, when done, the document link. `DELETE` cancels a queued or running job.
 - **Worker.** The relay puts the event on a BullMQ queue. The consumer is idempotent and runs in a tenant transaction for reads and status writes. Network calls to the renderer and storage happen *outside* any transaction.
   1. *Claim*: status `queued` to `assembling`, or acknowledge if already finished.
   2. *Assemble*: build the input data through the API serialiser and policy under the identity defined by D7, then validate it with the template's Zod schema and take the render snapshot.
@@ -174,15 +174,35 @@ Exports are the easiest place to leak (T-30). Two kinds of output, declared in e
 - **`audience: record`**. A canonical output attached to a record (minutes, transmittal, certified progress report, IPC certificate). Data is assembled under the **baseline view**: the lowest role the policy allows to view that record, with that party's scope. Everything in the file is therefore visible to every user who can see the record, and the file is stored as an attachment under the record's permissions. Templates may include only fields up to their declared maximum class (S0 to S2). S3 and S4 never appear in a record output.
 - **`audience: requester`**. A personal export (dashboards, lists, audit report, payroll lists). Data is assembled under the **requester's** view with masking (S01 R-4), stored visible to the requester only, and expires. Anything S4 needs `export` plus a justification, and is logged (spec 01 §3.5). Sharing a personal export to others is a separate action that re-checks each recipient.
 
-**Commercial scope (L-039).** Every template manifest also declares `commercialScope: none | contract`. A `none` template contains no contract money. A `contract` template contains contract-scoped money (rates, amounts, retention, certified values) and obeys three rules:
+**Commercial scope (L-039, ADR-0005 Amendment 4).** Every template manifest declares `commercialScope: none | contract`. Under Amendment 4 a commercial record is two rows written in one transaction (the split pattern, Amendment 4b): a **WSH row** with time, status and evidence and no money column, and a **CON row** with the cost and a `contract_id`. A subcontract IPC is therefore a CON row, and a consultant or the client reads only its WSH row (and gets `404` for the CON row, Amendment 4c). This ADR follows that split for files.
 
-- It is assembled under the lowest viewer inside the commercial-in-confidence (CON) scope of the record's contract (ADR-0005 Amendment 2, not yet on main). Both `audience` kinds follow this, and so do scheduled reports, which re-check the owner's CON scope at run time (T-16).
-- Where a consultant or client can see the record (for example a subcontract IPC) but is outside the CON scope, the job renders a **money-free variant** of the template, if the manifest declares one, and otherwise **refuses with `DOCGEN_DATA_FORBIDDEN`**. The variant is a separate template id and version, labelled "commercial values omitted", so a stored file can never be mistaken for the full one. Why a variant and not refusal alone: the consultant's and client's real need on a subcontract IPC is the quantities and status, and a bare refusal would push them to ask the contractor for a screenshot. Why refusal as the fallback: a missing variant must fail closed, never fall back to a masked-in-place file whose masking could be wrong.
-- `ExportWriter` applies the same CON masking to CSV and XLSX, so money columns are omitted (not blanked) for a viewer outside the scope.
+| Template | Data it reads | Attaches to | Who may request it | Holds a CON id |
+| --- | --- | --- | --- | --- |
+| `commercialScope: contract` (full file) | WSH, TEN, GRT, PRV and CON rows of **one** contract | The **CON record**. It inherits CON visibility, so only participants with a `contract_party` row on that contract can see the file | A participant that is a `contract_party` on that contract and holds the export permission (for example `ipc:export`) | Yes, in the job and the attachment link only |
+| The money-free **variant** of that template (`moneyFreeVariant` in the manifest, a separate template id and version labelled "commercial values omitted") | WSH, TEN, GRT and PRV rows only | The **WSH row** only | Any viewer of the WSH row who holds the export permission, consultants and the client included | **No.** The variant, its job row and its file name never carry a CON id |
+| `commercialScope: none` | WSH, TEN, GRT and PRV rows only | The record, or the requester (`audience`) | Anyone who may view the record and holds the permission | No |
 
-This depends on the CON policy in ADR-0005 Amendment 2. Until it lands, S4 and S6 do not ship any `contract` template.
+- **Request outcomes** (HTTP statuses, see the error catalogue in D8). A caller who is not a `contract_party` and asks for a contract-scoped output gets `404 NOT_FOUND`, because the CON record is hidden from them, which matches the path-id rule. The same body is returned for an unknown template id, so templates cannot be enumerated. A caller who can see the record but may not use the template (the permission is missing, or the template is not open to their party class) gets `403 FORBIDDEN`. A consultant who wants a document for a subcontract IPC asks for the variant on the WSH row. That is a different template, not a refusal of the full file. If a `contract` template declares no variant, nobody outside the CON scope can obtain a file for that record, which fails closed. We prefer the variant to a bare refusal because the consultant's and client's real need is quantities and status, and a refusal would push them to ask for screenshots. We never mask a CON file in place, because a masking mistake would be a leak.
+- **Binding.** The worker runs every transaction of a job (reads, status writes, snapshot) with `app.tenant_id`, `app.project_id`, `app.party_org_id` and **`app.participant_id`** set from the **requester's** participant for requester jobs, and from the schedule owner's participant for scheduled jobs. The CON predicate needs `app.participant_id`. The values come from the job row's stored requester, never from a request body. Scheduled reports re-check membership at run time (T-16). A participant that has left the contract sees no CON rows, so the job fails with `NOT_FOUND` semantics and the failure is logged.
+- **Table classes** (Amendment 4 registry; the fitness test of Amendment 4 section 8 applies):
 
-The audience test in S2 renders every `record` template with the baseline view and a richer view and asserts the field sets are equal. It also renders a subcontract IPC fixture for a consultant viewer and a client viewer outside the CON scope and asserts that the PDF, CSV and XLSX contain no money values (text extraction for PDF, cell scan for the spreadsheets). A scheduled or re-generated job never widens its audience. This design interacts with ADR-0005 party scope and joint ventures (amendments in flight), so the leader's security review must cover D7 before S4 starts.
+| Table | Class | Notes |
+| --- | --- | --- |
+| `document_job` where `audience: requester` | **PRV** (`owner_org_id` is the requester's organisation) | Personal exports are private to the requesting organisation |
+| `document_job` where `audience: record` and `commercialScope: none` | **WSH** | Visible with the record it was generated for |
+| `document_job` where `commercialScope: contract` | **CON** (`contract_id NOT NULL`, restrictive policy as in Amendment 4), and also PRV when `audience: requester` | A variant job is a WSH or PRV job and has no `contract_id` |
+| `document_render_snapshot` | The **same class as its job**, in its own table, readable by the worker role only | The snapshot holds input data, so a contract snapshot is CON |
+
+- **What routes echo.** `GET` and list routes return status, progress, error code, template id and version, format and the document link, filtered by the same predicates as the job table. They never return the snapshot, parameters that came from CON data, or file names derived from CON data. File names use the template id, the WSH record reference and the date only. A list never reveals that a hidden contract job exists.
+- **Derived data (Amendment 4a).** A dashboard total, export or scheduled report over CON rows is built by running the `contract` loader **once per contract** the viewer is a party to, then combining. It is never read from a pre-aggregated cross-contract table. `ExportWriter` applies the same rule to CSV and XLSX, and money columns of a contract the viewer is not on are omitted, not blanked.
+- **`commercialScope: none` is a self-declaration, so it is enforced, not trusted (B3).**
+  1. *Loader registry.* Every data loader registers the tables it reads. A build-time fitness test resolves each table's class from the Amendment 4 registry and fails if a `none` template's loaders include a CON table. `contract` loaders must take a `contractId` argument and filter by it.
+  2. *Runtime belt.* A `none` job runs with `app.participant_id` **unset**, so the CON predicate matches nothing even if a loader is wrong. Whether any WSH, GRT or PRV policy also needs that variable is checked in S4 (UNVERIFIED until then).
+  3. *Canary.* A test seeds CON rows with a distinctive amount, renders every `none` template and exports, and asserts the amount is absent from the PDF text and every CSV and XLSX cell.
+
+This depends on the CON policy in ADR-0005 Amendment 4 (PR #62, not yet on main). Until it lands, S4 and S6 ship no `contract` template.
+
+The audience test in S2 renders every `record` template with the baseline view and a richer view and asserts the field sets are equal. It also renders a subcontract IPC fixture for a consultant viewer and a client viewer outside the CON scope. It asserts the consultant and client get `404 NOT_FOUND` for the full file, that their variant on the WSH row contains no money values in PDF, CSV or XLSX (text extraction for PDF, cell scan for spreadsheets), and that no CON id appears in the variant's job, link or file name. A scheduled or re-generated job never widens its audience. This design interacts with the party model and joint ventures (ADR-0005 Amendments 3 and 4), so the leader's security review must cover D7 before S4 starts.
 
 ### D8. Observability and operations
 
@@ -190,8 +210,27 @@ The audience test in S2 renders every `record` template with the baseline view a
 - **Metrics (RED)**: jobs by template and outcome, duration histogram by stage, queue depth, retry counts, renderer 429, 503 and timeouts, quota rejections. **No tenant label on metrics** (cardinality). Tenant breakdowns come from logs and traces. Gotenberg 9's docs list no Prometheus route in the pages reviewed, so we do not depend on one. We measure from the worker, and the render instance's health route (`/health`) feeds readiness (**UNVERIFIED** for 9.12.0, S1 checks).
 - **Tracing**: one OpenTelemetry span per stage.
 - **Alerts**: renderer unhealthy, queue age over target, failure rate by template, `DOCGEN_STALLED`, `DOCGEN_PDFA_NONCOMPLIANT` (any occurrence pages an engineer).
-- **Error codes** (stable catalogue, RFC 9457 problem types for the API): `DOCGEN_TEMPLATE_NOT_FOUND`, `DOCGEN_INPUT_INVALID`, `DOCGEN_DATA_FORBIDDEN`, `DOCGEN_QUOTA_EXCEEDED`, `DOCGEN_EXPORT_TOO_LARGE`, `DOCGEN_RENDERER_UNAVAILABLE`, `DOCGEN_RENDER_TIMEOUT`, `DOCGEN_PDFA_NONCOMPLIANT`, `DOCGEN_GLYPH_MISSING` (warning), `DOCGEN_STORE_FAILED`, `DOCGEN_STALLED`, `DOCGEN_CANCELLED`.
-- **Reproduce a failure**: the job row plus its render snapshot is enough to re-render locally with `make` and the pinned image. That is the debugging path.
+- **Error catalogue.** Stable codes, returned as RFC 9457 problem types. `DOCGEN_*` codes are added to `@pm/contracts`, one stable top-level `422` code per business rule. Access failures use the platform's generic codes.
+
+| Code | HTTP status | When |
+| --- | --- | --- |
+| `NOT_FOUND` | 404 | Project, record, contract, job or template not visible to the caller, including a contract-scoped output requested by a non-member |
+| `FORBIDDEN` | 403 | The record is visible but the permission is missing or the template is not open to the caller's party |
+| `DOCGEN_INPUT_INVALID` | 422 | Parameters fail the template's schema |
+| `DOCGEN_EXPORT_TOO_LARGE` | 422 | The estimated or actual rows, pages or bytes exceed the limit |
+| `DOCGEN_QUOTA_EXCEEDED` | 429 at request time, or job `failed` | A rate, queue or daily limit was hit. The response names the limit |
+| `DOCGEN_RENDERER_UNAVAILABLE` | job `failed` | Renderer 503 or 429 after the retries |
+| `DOCGEN_RENDER_TIMEOUT` | job `failed` | The render exceeded its time limit |
+| `DOCGEN_PDFA_NONCOMPLIANT` | job `failed` | Validation failed after remediation |
+| `DOCGEN_STORE_FAILED` | job `failed` | Storage failed after the retries |
+| `DOCGEN_STALLED` | job `failed` | The sweeper found a job past its lease |
+| `DOCGEN_SCOPE_VIOLATION` | job `failed` | The invariant check found data outside the template's declared class (a defect, pages an engineer) |
+| `DOCGEN_CANCELLED` | job `cancelled` | The requester cancelled |
+| `DOCGEN_GLYPH_MISSING` | warning only | A code point has no glyph in the bundled fonts |
+
+A failed job is returned by `GET` with `200` and its error code. The statuses above for `failed` describe the job state, not the HTTP status.
+
+- **Reproduce a failure**: the job row, the template id and version, the renderer image digest and the logs locate the failing stage. Reproduce it locally from a **synthetic fixture** built for that template (never a production snapshot, which is S1 to S4 data under its own class and is readable by the worker role only). A snapshot is read in production only through the audited worker path.
 
 ### Threat summary (Standards §7, STRIDE)
 
@@ -199,6 +238,7 @@ The audience test in S2 renders every `record` template with the baseline view a
 | --- | --- | --- |
 | SSRF, metadata-address read, local file read through the renderer (T-20) | Platform-owned templates, uploaded assets only, allow list `^file:///tmp/`, private-IP deny, scripts off, egress-free instance, no download-from or webhooks (D1) | ST-19 extended: `http://169.254.169.254/`, loopback, link-local, IPv6 forms, redirects, `file:///etc/passwd` all fail in a rendered page |
 | Cross-tenant bleed in the renderer | No shared browser context (Gotenberg default off, asserted), no state kept between requests, per-request files in `/tmp` | S1 test renders two tenants' fixtures in sequence and checks no leakage in cookies, storage or cache |
+| Commercial-in-confidence leak: a consultant or client receives subcontract money in a file, a list or a file name (L-039) | Split-pattern attachment rules, CON binding with `app.participant_id`, per-contract loaders, loader registry fitness test, unset participant for `none` jobs (D7) | Canary amount test, audience test, no CON id in variant artefacts |
 | Masking bypass in exports (T-30) | `ExportWriter` is the only path, audience rules, server-side masking (D4, D7) | ST-05, ST-15, audience test |
 | CSV or formula injection | D4 rules and the payload corpus | S5 corpus test in both formats |
 | HTML or CSS injection through data or tenant parameters | React escaping, hex-only colours, raster-only logos, no tenant HTML | Template lint, fuzz of parameters |
@@ -235,7 +275,7 @@ The audience test in S2 renders every `record` template with the baseline view a
   - Byte-identical re-rendering is not promised.
   - Rendering with scripts disabled means every chart is custom SVG code.
 - **Follow-ups:**
-  - Leader security review of D7 (audience model and commercial scope) against ADR-0005 party scope and Amendment 2 (CON policy, L-039) before S4.
+  - Leader security review of D7 (audience model and commercial scope) against ADR-0005 Amendment 4 (CON policy, L-039) before S4.
   - Add the `report_template` permission resource (`view`, `edit`, `preview`) to spec 01 §3.3 and regenerate the catalogue, in the PR that builds S7.
   - ADR-0007: add `origin = generated` to the pipeline and decide whether generated files are scanned.
   - A signing ADR (file-level PAdES, timestamp authority, UAE PASS, R4) that uses the `sealed from <sha256>` seam.
@@ -243,6 +283,17 @@ The audience test in S2 renders every `record` template with the baseline view a
   - Threat model: add rows for the document-job queue and verification endpoint, and extend ST-19 to rendered pages.
   - Harden the dev compose Gotenberg service to the D1 flags in S1. Today it runs with the open defaults, which is fine for local use but must not be copied.
 - **Revisit when:** a client requires PDF/UA, Hijri dates or a different digit rule; golden tests show Arabic defects Chromium cannot fix; ExcelJS is abandoned or a vulnerability goes unpatched; Gotenberg's licence or project health changes; a measured render time or cost exceeds budget (consider a larger instance, or the separate large-report instance); or tenants need their own layouts (U-07).
+
+## Required spec changes
+
+Recorded here, made in separate PRs by the leader or the owning workers (this PR edits no spec).
+
+1. Spec 01 section 3.3: the `report_template` resource (`view`, `edit`, `preview`), and the `export` permissions the D7 table relies on for contract-scoped templates.
+2. Spec 01 section 4 and ADR-0005 Amendment 4 registry: `document_job` and `document_render_snapshot` with the classes in D7 (PRV, WSH, CON as above).
+3. `@pm/contracts`: the `DOCGEN_*` codes and the status table in D8, one stable top-level `422` code per business rule, plus the generic `NOT_FOUND` and `FORBIDDEN` for access failures.
+4. Spec 05 (IPCs, variations) and spec 03 (delay events): each record type that uses the split pattern names its full CON template and its money-free WSH variant.
+5. The CON policy itself (ADR-0005 Amendment 4, PR #62) before any `contract` template ships.
+6. ADR-0007: `origin = generated`, and an attachment link to a CON record inherits CON visibility.
 
 ## Implementation plan
 
