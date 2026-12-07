@@ -173,7 +173,7 @@ Postgres and Keycloak major versions are upgraded by hand, together with
 everything that depends on them. `scripts/check_postgres_pin.py` (part of
 `make governance` and the CI `governance` job) fails when the Postgres tag in
 `infra/docker/docker-compose.yml` differs from `POSTGRES_IMAGE` in
-`apps/api/test/tenant-isolation.integration.test.ts`. Dependabot ignores major
+`apps/api/test/support/database-fixture.ts`. Dependabot ignores major
 bumps of those two images for the same reason. A Keycloak major also changes the
 realm import in `infra/docker/keycloak/import/`.
 
