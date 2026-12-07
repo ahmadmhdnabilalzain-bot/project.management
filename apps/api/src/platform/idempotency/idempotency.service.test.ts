@@ -15,7 +15,7 @@ const FINGERPRINT_B = 'b'.repeat(64);
 const REQUEST: IdempotentRequest = {
   tenantId: '11111111-1111-4111-8111-111111111111',
   userId: '22222222-2222-4222-8222-222222222222',
-  key: 'key-123456789',
+  key: 'k'.repeat(12),
   fingerprint: FINGERPRINT_A,
 };
 const CREATED: StoredResponse = {
@@ -221,12 +221,12 @@ describe('IdempotencyService.execute', () => {
     ).rejects.toBeInstanceOf(IdempotencyKeyReusedError);
     store.failNextClaimWithLockTimeout = true;
     await expect(
-      service.execute({ ...REQUEST, key: 'another-key-1234' }, () => Promise.resolve(CREATED)),
+      service.execute({ ...REQUEST, key: 'z'.repeat(12) }, () => Promise.resolve(CREATED)),
     ).rejects.toBeInstanceOf(IdempotencyInProgressError);
 
     const logged = JSON.stringify([...logger.info.mock.calls, ...logger.warn.mock.calls]);
     expect(logged).not.toContain(REQUEST.key);
-    expect(logged).not.toContain('another-key-1234');
+    expect(logged).not.toContain('z'.repeat(12));
     expect(logged).not.toContain(FINGERPRINT_A);
     expect(logged).not.toContain(FINGERPRINT_B);
     expect(logged).toContain(REQUEST.tenantId);
