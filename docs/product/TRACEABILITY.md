@@ -232,7 +232,7 @@ This file maps every item of the owner's blueprint (ledger L-014) to the module 
 | BP-17.2.2 | Offline-First Sync | [01](modules/01-platform-core.md) | R2 | specified |
 | BP-17.3.1 | ERP & Accounting | [01](modules/01-platform-core.md) | R2, R3, R4 | specified |
 | BP-17.3.2 | Planning & BIM | [01](modules/01-platform-core.md) | R2, R4 | specified |
-| BP-17.3.3 | Hardware | [01](modules/01-platform-core.md) | R1, R3 | specified |
+| BP-17.3.3 | Hardware | [01](modules/01-platform-core.md) | R1, R2, R3 | specified |
 | BP-17.3.4 | Immutable Audit Trail | [01](modules/01-platform-core.md) | R1, R4 | specified |
 
 ## Summary

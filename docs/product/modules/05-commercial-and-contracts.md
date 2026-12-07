@@ -15,7 +15,7 @@ This module group takes a project from the first feasibility sum and tender, thr
 | **Developer / client** | Approves or rejects IPCs, variations and EOT claims. Sees certified cost, committed cost and cash-flow forecast. Tracks bonds and insurance of the contractor. In R4: feasibility pro-forma, escrow drawdowns, sales collections and buyer handover | Every IPC has a visible owner and clock. Zero IPCs approved with an arithmetic error. Bond and insurance expiries flagged at least 60 days ahead |
 | **Consultant / PMC** | Reviews quantities against inspected progress, certifies IPCs, assesses variations and EOT claims, and certifies completion percentages for escrow | IPC review time falls against the pilot baseline. Every certified line shows its evidence trail (WIR, progress record, measurement sheet) |
 | **Main / EPC contractor** | Builds tenders from first principles, converts won tenders to budgets, prepares IPCs automatically from measured progress, manages subcontracts, back-charges, claims, bonds, insurance and risk | IPC preparation time falls against the pilot baseline. No time-barred claim for lack of a notice clock. Cash-flow forecast available monthly |
-| **Subcontractor** | Submits payment applications against its own package, sees its certified amount, retention, back-charges and pay-when-paid status, and submits its own variations and claims | Own package balance and status visible in one place. Disputed deductions carry evidence |
+| **Subcontractor** | Submits payment applications against its own subcontract, sees its certified amount, retention, back-charges and pay-when-paid status, and submits its own variations and claims | Own subcontract balance and status visible in one place. Disputed deductions carry evidence |
 
 Outcomes that are common to all parties:
 
@@ -37,36 +37,37 @@ Release assignment follows the table in `VISION.md`: the commercial core is R2, 
 | Rate component: labour | BP-2.2.2a | R2 | Trade, output norm, basic wage, allowances and visa, airfare and gratuity burden. Wage inputs are sensitive (section 3.3) |
 | Rate component: material | BP-2.2.2b | R2 | Base price, wastage percentage, delivery and import duty, unloading |
 | Rate component: plant and equipment | BP-2.2.2c | R2 | Ownership or rental rate, fuel, operator cost, maintenance factor |
-| Rate component: subcontract packages | BP-2.2.2d | R2 | Lump sum or measured rate taken from a selected RFQ quote |
-| RFQ portal with side-by-side quote comparison | BP-2.2.3 | R2 | Tender-time RFQ engine. The same engine serves purchasing RFQs in spec 06 (R3). Supplier and subcontractor portals via U-08 |
+| Rate component: subcontract packages | BP-2.2.2d | R2 | Lump sum or measured rate taken from a selected `quotation` |
+| RFQ portal with side-by-side quote comparison | BP-2.2.3 | R2 | One RFQ engine owned by the `boq` module: `rfq`, `rfq_invite` and `quotation`, with `purpose` = `tender`, `purchase` or `subcontract` (glossary C-5). Spec 06 (R3) consumes it and adds vendor rules. Supplier and subcontractor portals via U-08 |
 | Markup, tender adjudication and conversion of a won tender to a project budget | BP-2.2.4 | R2 | Configurable overheads, contingency, financing cost and profit. Formulas in section 6.2 |
-| Site handover certificate from client or master developer | BP-2.3.1 | R2 | Mobilisation record with signed handover certificate and date. Starts the contract time (if the contract says so) |
-| Temporary facilities set-up: offices, hoarding permits, bilingual signboards, temporary power and water, site security | BP-2.3.2 | R2 | Checklist with permit tracking. Authority permits link to spec 02 (NOC tracker). Signboard rules are a rule pack item (UAE-17, UNVERIFIED) |
+| Site handover certificate from client or master developer | BP-2.3.1 | R2 | `mobilisation` records site possession: the signed possession certificate and its date. It starts the contract time if the contract says so. This is not the taking-over certificate (spec 04) or the unit handover to a buyer (section 5.11) |
+| Temporary facilities set-up: offices, hoarding permits, bilingual signboards, temporary power and water, site security | BP-2.3.2 | R2 | Checklist with authority permit tracking (`permit`, `PRM-`). Authority permits link to spec 02 (NOC tracker), and their status arrives by E-16. Signboard rules are a rule pack item (UAE-17, UNVERIFIED) |
 | Contract administration: value, commencement, time for completion, defects notification period, LD cap | BP-11.1.1 | R2 | Contract register for FIDIC 2017 Red, Yellow and Silver Books and bespoke forms (section 4) |
 | Monthly valuations (IPCs) | BP-11.1.2 | R2 | Computation engine in section 6.1. Consultant and developer certification is first-class |
 | IPC input: measured work or milestone percentage | BP-11.1.2a | R2 | Quantity × rate, or lump-sum percentage. Quantities link to approved progress (spec 03) and WIRs (spec 04) |
-| IPC input: materials on site (MOS) | BP-11.1.2b | R2 | MOS percentage is a contract parameter. Needs verified storage, insurance and an approved MIR (spec 06) |
+| IPC input: materials on site (MOS) | BP-11.1.2b | R2 | MOS percentage is a contract parameter. Needs verified storage, insurance and an approved MIR (spec 04) |
 | IPC input: approved variation orders | BP-11.1.2c | R2 | Only VOs in status Approved (or Instructed with provisional value, if the contract allows) |
 | IPC deductions: advance recovery, retention, previous certificates, client back-charges | BP-11.1.2d | R2 | Exact formulas in section 6.1 |
 | Certification cycle: contractor → consultant → developer, with payment due date and late-payment alerts | BP-11.1.2e | R2 | Workflow 5.3. Payment period and suspension notice period come from the contract, not code |
 | Subcontract agreements: lump sum, re-measured, labour-only, with scope matrix | BP-11.2.1 | R2 | Scope matrix says who supplies materials, scaffolding, cranage and power |
 | Subcontract payment certificates with retention, advance recovery and pay-when-paid linkage | BP-11.2.2 | R2 | Workflow 5.4. Pay-when-paid enforceability is UNVERIFIED (UAE-11), so the feature is off by default |
-| Contra-charges (back-charges) with automated deduction | BP-11.2.3 | R2 | Workflow 5.7. Links NCR, DSR, material issue and safety fines |
+| Contra-charges (back-charges) with automated deduction | BP-11.2.3 | R2 | Workflow 5.7. Links NCR, DSR, material issue note, DLP ticket and safety fines |
 | Change register: potential variations, variation instructions, VO proposals and agreed values | BP-11.3.1 | R2 | Workflow 5.5 |
-| EOT and prolongation claims linked to delay events and the critical path | BP-11.3.2 | R2 | Workflow 5.6. Delay evidence chain is U-23 (spec 03). Prolongation formulas in section 6.5 |
+| EOT and prolongation claims linked to delay events and the critical path | BP-11.3.2 | R2 | Workflow 5.6. Delay events and their evidence chain (U-23) are owned by spec 03. Prolongation formulas in section 6.5 |
+| Contract notices register: notices served, deadline clocks, proof | Supports BP-11.3.1 and BP-11.3.2 (glossary C-19) | R2 | `contract_notice` is owned here. Letters flagged as contractual notices (E-15) create or update it |
 | Bonds register: tender, performance, advance-payment (amortising) and retention bonds | BP-14.1.1 | R2 | Single register with expiry and extension tracking |
 | Tender or bid bond tracking | BP-14.1.1a | R2 | Typical 2–5% is a tenant default, not a rule |
 | Performance bond tracking | BP-14.1.1b | R2 | Typical 10% of contract sum, valid to taking-over or DLP end per contract |
 | Advance payment guarantee that amortises as the advance is recovered | BP-14.1.1c | R2 | Reduction formula in section 6.1 and rule R-26 |
 | Retention bond used in place of cash retention | BP-14.1.1d | R2 | Linked to the retention ledger. Cash retention is reduced when a retention bond is accepted |
 | Project insurance policies (CAR, TPL, workmen's compensation and employer's liability, plant, PI) | BP-14.2.1 | R2 | Policy register with insured parties, limits, deductibles and periods |
-| Renewal alerts, endorsement tracking for EOT, insurance claim log | BP-14.2.2 | R2 | An approved EOT creates an endorsement task |
+| Renewal alerts, endorsement tracking for EOT, insurance claim log | BP-14.2.2 | R2 | An approved EOT creates an endorsement task. A claim can be opened from a reported incident (E-33) |
 | Risk register: probability × impact, owners, contingency allocation | BP-14.3.1 | R2 | Five-by-five matrix. Contingency link to tender markup and project budget |
 | Arbitration and adjudication vault with immutable audit trail | BP-14.3.2 | R4 | Packaging for DIAC, arbitrateAD (Abu Dhabi) and ICC. Legal-hold basics from ADR-0007 are available from R2 (Q-T3) |
 | RERA (Dubai) and DMT (Abu Dhabi) escrow management | BP-16.0.1 | R4 | Parent item. Dubai (DLD and RERA) and Abu Dhabi (DMT policy, ADREC technical reports) rule packs (UAE-1, UAE-6) |
 | Escrow management: milestone completion certified by the consultant drives drawdown requests | BP-16.0.1a | R4 | Workflow 5.10. Dubai and Abu Dhabi rule packs (UAE-1, UAE-6) |
-| Off-plan unit sales collections against construction milestones | BP-16.0.1b | R4 | Buyer instalment plans tied to certified milestones, with overdue tracking |
-| Unit customisation options, handover notices, snagging appointments, title deed and Oqood prerequisites | BP-16.0.2 | R4 | Workflow 5.11. Snag mechanics come from spec 04 |
+| Off-plan unit sales collections against construction milestones | BP-16.0.1b | R4 | Buyer instalment plans tied to certified milestones (spec 03 `milestone`), with overdue tracking |
+| Unit customisation options, handover notices, snagging appointments, title deed and Oqood prerequisites | BP-16.0.2 | R4 | Workflow 5.11 (unit handover). Snag mechanics come from spec 04 |
 | Cash-flow forecasting from schedule, IPCs, payment terms and PDCs | U-24 | R2 | Contractor and developer views. PDC maturities from spec 07 |
 | Bid/no-bid scoring and win/loss analytics | U-25 | R2 | Weighted scorecard with knock-out criteria |
 | Joint-venture projects with partner shares in cost and revenue | U-26 | R4 | Hosted by the lead partner's tenant, partners join as participants (ADR-0005) |
@@ -87,14 +88,14 @@ Legend: **C** create, **V** view, **E** edit (own drafts), **S** submit, **R** r
 | `ipc` (client IPC) | P | V, A (payment approval), Ex | V, R, A (certify), Ex | C, E, S, V, Ex | – |
 | `subcontract` | P | – (summary totals only, if the contract allows) | – | C, E, A, V, X | V (own) |
 | `subcontract_payment` (SPC) | P | – | – | C, R, A | C, E, S, V (own) |
-| `variation` (PV, VI, VO) | P | V, A | V, R, A (instruct and assess) | C, E, S, V | C, E, S, V (own package) |
-| `eot_claim` | P | V, A | V, R, A (assess) | C, E, S, V | C, E, S, V (own package) |
+| `variation` (PV, VI, VO) | P | V, A | V, R, A (instruct and assess) | C, E, S, V | C, E, S, V (own subcontract) |
+| `eot_claim` | P | V, A | V, R, A (assess) | C, E, S, V | C, E, S, V (own subcontract) |
 | `back_charge` | P | – | V | C, E, A, X | V (own), dispute |
 | `bond` | P | V (beneficiary view) | V | C, E, V | – |
 | `insurance_policy` | P | V | V | C, E, V | V (own policy) |
 | `risk` | P | V, C, E (own risks) | V, C, E | C, E, V | – |
 | `tender` and `rate_buildup` | O | – | – | C, E, V, A (bid approval) | – |
-| `rfq` | O | – | – | C, E, V, A | V, S quote (invited only) |
+| `rfq` | O | – | – | C, E, V, A | V, S quotation (invited only) |
 | `bid_decision` | O | – | – | C, E, V, A | – |
 | `feasibility_model` | O | C, E, V, A | – | – | – |
 | `escrow_account` and drawdown | P | C, E, S, V, A | V, R, A (certify completion) | V (milestones only) | – |
@@ -139,73 +140,132 @@ Rules for handling:
 
 ### 3.4 Permission catalogue
 
-Adopted into spec 01 §3.3 on 2026-12-07.
+Adopted into spec 01 §3.3 on 2026-12-07. This spec uses only the strings in that catalogue. Needs the catalogue does not yet cover are listed here as requests to spec 01.
+
+#### Catalogue requests
+
+| Request | Reason | Interim position |
+| --- | --- | --- |
+| New resource `contract_notice` with `view`, `create`, `edit` | Notices are a new entity (glossary C-19) | Covered by `contract:view` and `contract:edit` until the catalogue has it |
+| New resource `contract_event` with `view`, `create` | Manual taking-over and DLP-end events (integration map G-09) | Covered by `contract:edit` |
+| Rename `sales_contract` to `sale_agreement` and `rate_buildup` to `rate_build_up` | Canonical table names (glossary C-25, C-32) | The catalogue names stay in use here |
+| Correct the release column: `mobilisation` is R2 here and `feasibility_model` is R4 here | The catalogue lists `mobilisation` as R4 and `feasibility_model` as R2 | No release moves in this edit (question Q-T16) |
 
 ## 4. Domain model
 
-All entities carry `tenant_id` (the host organisation), `project_id` where project-scoped, audit columns, and a status. Entities that take **A** (attachments through the documents module, ADR-0007), **L** (links to other records, both directions), **Loc** (location in the project hierarchy and optional drawing pin) and **Au** (immutable audit entries) are marked. Money is stored as integer fils in the contract currency with an explicit currency code. Calculations record the rule-pack and contract-term version they used (ADR-0006).
+Table names are singular `snake_case`, as set in `docs/product/GLOSSARY.md` (C-32). The `PascalCase` forms used in earlier drafts map mechanically (`BoqItem` is `boq_item`).
 
-| Entity | Identifier convention | Key fields | A | L | Loc | Au |
-| --- | --- | --- | --- | --- | --- | --- |
-| `FeasibilityModel` | `FSB-<tenant>-<seq>` | land cost, fee schedule, revenue plan, scenario set, outputs (ROI, IRR, NPV) | Yes | Yes | Plot | Yes |
-| `Tender` | `TND-<tenant>-<seq>` | client, closing date, bond requirement, status, bid score, outcome | Yes | Yes | – | Yes |
-| `BoqImport` and `BoqItem` | `BOQ-<tender or contract>-<item no.>` | source file, format, item no., description, unit, quantity, rate, amount, section, WBS link | Yes | Yes | Yes | Yes |
-| `RateBuildUp` and `RateComponent` | `RBU-<boqitem>` | component type (labour, material, plant, subcontract), qty or hours per unit, unit cost, wastage, burden | Yes | Yes | – | Yes |
-| `RfqPackage`, `RfqInvite`, `Quote` | `RFQ-<tender>-<seq>` | scope, deadline, invitees, quote lines, validity, compliance flag | Yes | Yes | – | Yes |
-| `TenderMarkup` | `MKP-<tender>-<ver>` | preliminaries, overhead %, contingency %, financing cost, profit %, version | Yes | Yes | – | Yes |
-| `BidDecision` | `BID-<tender>` | criteria scores, weights, knock-outs, decision, approver | Yes | Yes | – | Yes |
-| `Mobilisation` | `MOB-<project>` | handover certificate, date, facility checklist, permits | Yes | Yes | Yes | Yes |
-| `Contract` | `CTR-<project>-<seq>` | form (FIDIC 2017 Red, Yellow, Silver, bespoke), parties, value, currency, commencement, time for completion, defects notification period, LD rate and cap, retention terms, advance terms, payment terms, notice periods, governing law, forum | Yes | Yes | – | Yes |
-| `ContractTerm` | `CTM-<contract>-<key>` | key, value, effective-from, source clause reference, source page, verified-by | Yes | Yes | – | Yes |
-| `Ipc` | `IPC-<contract>-<nn>` | period end, cumulative figures, deductions, net, status, due date | Yes | Yes | Yes (lines) | Yes |
-| `IpcLine` | `IPC-<contract>-<nn>-<line>` | BOQ item, previous quantity, this-period quantity, cumulative quantity, rate, value, evidence links | Yes | Yes | Yes | Yes |
-| `MosEntry` | `MOS-<contract>-<seq>` | material, invoice value, MOS %, delivered, incorporated, insured, storage location | Yes | Yes | Yes | Yes |
-| `AdvancePayment` | `ADV-<contract>` | amount, paid date, recovery method, guarantee link | Yes | Yes | – | Yes |
-| `RetentionLedger` | `RET-<contract>` | retained to date, cap, releases, retention bond link | – | Yes | – | Yes |
-| `Subcontract` | `SUB-<contract>-<seq>` | subcontractor, value, type (lump sum, re-measured, labour-only), scope matrix, pay-when-paid mode, retention, advance | Yes | Yes | Yes | Yes |
-| `SubPayment` (SPC) | `SPC-<subcontract>-<nn>` | same structure as `Ipc`, plus pay-when-paid state | Yes | Yes | Yes | Yes |
-| `BackCharge` | `BC-<project>-<seq>` | subcontractor, cause, evidence, amount, notice date, agreed amount, status | Yes | Yes (NCR, DSR, MIN) | Yes | Yes |
-| `PotentialVariation` | `PV-<contract>-<seq>` | description, estimated cost and time, early-warning date | Yes | Yes | Yes | Yes |
-| `VariationInstruction` | `VI-<contract>-<seq>` | instruction ref, issuer, date, basis | Yes | Yes | Yes | Yes |
-| `VariationOrder` | `VO-<contract>-<seq>` | proposal cost, proposal time, assessed value, agreed value, status | Yes | Yes | Yes | Yes |
-| `DelayEvent` | `DLY-<project>-<seq>` | cause class, start, end, critical-path impact, evidence chain (U-23) | Yes | Yes | Yes | Yes |
-| `EotClaim` | `EOT-<contract>-<seq>` | notice date, days claimed, days assessed, cost claimed, status | Yes | Yes | Yes | Yes |
-| `Bond` | `BND-<contract>-<seq>` | type, issuing bank, bond number, value, beneficiary, issue date, expiry, extension requests | Yes | Yes | – | Yes |
-| `InsurancePolicy` and `InsuranceClaim` | `POL-<project>-<seq>`, `ICL-<policy>-<seq>` | class, insurer, limit, deductible, period, insured parties, endorsements | Yes | Yes | Yes | Yes |
-| `Risk` | `RSK-<project>-<seq>` | probability, impact, score, owner, mitigation, cost exposure, contingency | Yes | Yes | Yes | Yes |
-| `DisputeMatter` | `DSP-<project>-<seq>` | forum, stage, notices, claim value, evidence packs, legal hold | Yes | Yes | – | Yes |
-| `EscrowAccount` and `EscrowDrawdown` | `ESC-<project>`, `ESD-<project>-<seq>` | emirate, account trustee, account reference, stage schedule, certified completion, requested and released amounts | Yes | Yes | Plot | Yes |
-| `SaleUnit` and `SalesContract` | `SPA-<project>-<unit>` | buyer, price, instalment plan, Oqood or interim-register status, handover status | Yes | Yes | Unit | Yes |
-| `BuyerInstalment` | `INS-<spa>-<nn>` | due trigger (date or milestone), amount, paid, overdue days | Yes | Yes | Unit | Yes |
-| `BuyerHandover` | `HND-<spa>` | customisation options, snag appointment, handover notice, prerequisites checklist | Yes | Yes | Unit | Yes |
-| `JvVenture` and `JvShare` | `JV-<tenant>-<seq>` | partners, share percentages (sum 100%), lead partner, liability type | Yes | Yes | – | Yes |
-| `CashflowForecast` | `CFF-<scope>-<ver>` | monthly inflows and outflows, assumptions, scenario, version | – | Yes | – | Yes |
+All entities carry `tenant_id` (the host organisation), `project_id` where project-scoped, audit columns, and a status. Entities that take **A** (attachments through the documents module, ADR-0007), **L** (links to other records, both directions), **Loc** (location in the project hierarchy and optional drawing pin) and **Au** (immutable audit entries) are marked. Calculations record the rule-pack and contract-term version they used (ADR-0006).
+
+Conventions that apply to every entity below:
+
+- **Money** is stored as `<name>_minor` (an integer in minor units) plus a `currency` code. When the currency is not AED, the AED amount is stored alongside (glossary C-33). Field names never carry a unit word such as fils.
+- **Identifiers** follow `<TYPE>-<SCOPE>-<SEQ>`, and the word in angle brackets is the scope of the number: tenant, tender, contract, subcontract, project, policy or sale agreement (glossary C-23).
+- **Approvals** run on the platform `workflow_instance` (spec 01). A domain table stores the outcome the engine writes (certified amount, review result) and a `workflow_instance_id`. It has no approval fields of its own (glossary C-21).
+- **Units of measure** are `uom`. A place is an `lbs_node` (glossary C-29).
+
+| Entity (table) | Module | Identifier (scope) | Key fields | A | L | Loc | Au |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `feasibility_model` | `contracts` | `FSB-<tenant>-<seq>` | land cost, fee schedule, revenue plan, scenario set, outputs (ROI, IRR, NPV) | Yes | Yes | Plot | Yes |
+| `tender` | `boq` | `TND-<tenant>-<seq>` | client, closing date, bond requirement, status, bid score, outcome | Yes | Yes | – | Yes |
+| `boq_import` and `boq_item` | `boq` | `BOQ-<tender or contract>-<item no.>` | source file, format, item no., description, `uom`, quantity, `rate_minor`, `amount_minor`, section, `wbs_node_id` | Yes | Yes | Yes | Yes |
+| `rate_build_up` and `rate_component` | `boq` | `RBU-<boq item>` | component type (labour, material, plant, subcontract), quantity or hours per `uom`, `unit_cost_minor`, wastage, burden, trade (`trade_id`) | Yes | Yes | – | Yes |
+| `rfq` | `boq` | `RFQ-<scope>-<seq>` (scope is the tender or project code) | `purpose` (`tender`, `purchase` or `subcontract`), scope lines, deadline, status | Yes | Yes | – | Yes |
+| `rfq_invite` | `boq` | Part of its `rfq` | invited organisation (`organisation_id`), invite and response dates, compliance flag | Yes | Yes | – | Yes |
+| `quotation` | `boq` | `QT-<seq>` (spec 06 §4.2 numbering) | `rfq_id`, vendor organisation, quotation lines (`rate_minor`, `currency`), validity, exclusions | Yes | Yes | – | Yes |
+| `tender_markup` | `boq` | `MKP-<tender>-<ver>` | preliminaries, overhead %, contingency %, financing cost, profit %, version | Yes | Yes | – | Yes |
+| `bid_decision` | `boq` | `BID-<tender>` | criteria scores, weights, knock-outs, decision, approver | Yes | Yes | – | Yes |
+| `mobilisation` | `contracts` | `MOB-<project>` | site possession certificate, date, facility checklist, authority permits (`permit`, spec 02) | Yes | Yes | Yes | Yes |
+| `contract` | `contracts` | `CTR-<project>-<seq>` | form (FIDIC 2017 Red, Yellow, Silver, bespoke), parties, value, currency, commencement, time for completion, defects notification period, LD rate and cap, retention terms, advance terms, payment terms, governing law, forum | Yes | Yes | – | Yes |
+| `contract_term` | `contracts` | `CTM-<contract>-<key>` | key, value, effective-from, source clause reference, source page, verified-by (published as E-41) | Yes | Yes | – | Yes |
+| `contract_notice` | `contracts` | `NTC-<contract>-<seq>` | clause reference, deadline clock, served date, proof, source `letter_id` (spec 02), linked record (potential variation, delay event or EOT claim), status | Yes | Yes | – | Yes |
+| `contract_event` | `contracts` | `CEV-<contract>-<seq>` | event type (taking-over, defects liability end), date, source (manual in R2 and R3, E-37 to E-39 from R4), evidence | Yes | Yes | – | Yes |
+| `ipc` | `contracts` | `IPC-<contract>-<nn>` | period end, cumulative figures (`_minor`), deductions, net, status, due date, `workflow_instance_id` | Yes | Yes | Yes (lines) | Yes |
+| `ipc_line` | `contracts` | `IPC-<contract>-<nn>-<line>` | `boq_item_id`, previous quantity, this-period quantity, cumulative quantity, `rate_minor`, value, evidence links | Yes | Yes | Yes | Yes |
+| `mos_entry` | `contracts` | `MOS-<contract>-<seq>` | material, invoice value, MOS %, delivered, incorporated, insured, storage `lbs_node_id`, MIR reference (spec 04) | Yes | Yes | Yes | Yes |
+| `advance_payment` | `contracts` | `ADV-<contract>` | amount, paid date, recovery method, guarantee link | Yes | Yes | – | Yes |
+| `retention_ledger` | `contracts` | `RET-<contract>` | retained to date, cap, releases, retention bond link | – | Yes | – | Yes |
+| `subcontract` | `contracts` | `SCT-<contract>-<seq>` | subcontractor (`organisation_id`), value, type (lump sum, re-measured, labour-only), scope matrix, pay-when-paid mode, retention, advance | Yes | Yes | Yes | Yes |
+| `sub_payment` (subcontract payment certificate) | `contracts` | `SPC-<subcontract>-<nn>` | same structure as `ipc`, plus pay-when-paid state, `workflow_instance_id` | Yes | Yes | Yes | Yes |
+| `back_charge` | `contracts` | `BC-<project>-<seq>` | subcontractor, cause, evidence, `amount_minor`, notice date, agreed amount, status | Yes | Yes (`ncr`, `dsr`, `min` (material issue note), `dlp_ticket`) | Yes | Yes |
+| `potential_variation` | `contracts` | `PVR-<contract>-<seq>` | description, estimated cost and time, early-warning date, `contract_notice_id` | Yes | Yes | Yes | Yes |
+| `variation_instruction` | `contracts` | `VI-<contract>-<seq>` | `instruction_id` (spec 02 `instruction`, which must carry a cost or time effect), issuer, date, basis | Yes | Yes | Yes | Yes |
+| `variation_order` | `contracts` | `VO-<contract>-<seq>` | proposal cost, proposal time, assessed value, agreed value, status, `workflow_instance_id` | Yes | Yes | Yes | Yes |
+| `eot_claim` | `contracts` | `EOT-<contract>-<seq>` | `delay_event_ids` (spec 03 `delay_event`), `contract_notice_id`, days claimed, days assessed, cost claimed, status, `workflow_instance_id` | Yes | Yes | Yes | Yes |
+| `bond` | `contracts` | `BND-<contract>-<seq>` | type, issuing bank, bond number, value, beneficiary, issue date, expiry, extension requests | Yes | Yes | – | Yes |
+| `insurance_policy` and `insurance_claim` | `contracts` | `POL-<project>-<seq>`, `ICL-<policy>-<seq>` | class, insurer, limit, deductible, period, insured parties, endorsements. A claim also holds `incident_ref` (spec 04 `incident`) | Yes | Yes | Yes | Yes |
+| `risk` | `contracts` | `RSK-<project>-<seq>` | probability, impact, score, owner, mitigation, cost exposure, contingency | Yes | Yes | Yes | Yes |
+| `dispute_matter` | `contracts` | `DSP-<project>-<seq>` | forum, stage, notices, claim value, evidence packs, legal hold | Yes | Yes | – | Yes |
+| `escrow_account` and `escrow_drawdown` | `contracts` | `ESC-<project>`, `ESD-<project>-<seq>` | emirate, account trustee, account reference, stage schedule (each stage references a spec 03 `milestone_id`), certified completion (`progress_report_id` and `milestone_id`), requested and released amounts | Yes | Yes | Plot | Yes |
+| `sale_unit` and `sale_agreement` | `contracts` | `SPA-<project>-<unit>` | `lbs_node_id` of the unit, buyer, price, instalment plan, Oqood or interim-register status, unit handover status | Yes | Yes | Unit | Yes |
+| `buyer_instalment` | `contracts` | `INS-<sale agreement>-<nn>` | due trigger (date or `milestone_id`), amount, paid, overdue days | Yes | Yes | Unit | Yes |
+| `buyer_handover` | `contracts` | `HND-<sale agreement>` | customisation options, snag appointment, handover notice, prerequisites checklist | Yes | Yes | Unit | Yes |
+| `jv_venture` and `jv_share` | `contracts` | `JV-<tenant>-<seq>` | partners, share percentages (sum 100%), lead partner, liability type | Yes | Yes | – | Yes |
+| `cashflow_forecast` | `contracts` | `CFF-<scope>-<ver>` | monthly inflows and outflows, assumptions, scenario, version | – | Yes | – | Yes |
+
+Delay events are owned by spec 03 (`delay_event`, `DEL-<project>-<seq>`, glossary C-1). This spec does not redefine them. An `eot_claim` references them, and the `DelayEventLogged` state in workflow 5.6 means "a delay event has been received from spec 03".
 
 Relationships that must exist as two-way links:
 
 ```mermaid
 erDiagram
+    TENDER ||--o{ RFQ : requests
+    RFQ ||--o{ RFQ_INVITE : invites
+    RFQ ||--o{ QUOTATION : receives
     CONTRACT ||--o{ IPC : valued_by
     CONTRACT ||--o{ SUBCONTRACT : has
     CONTRACT ||--o{ VARIATION_ORDER : changed_by
     CONTRACT ||--o{ EOT_CLAIM : extended_by
     CONTRACT ||--o{ BOND : secured_by
+    CONTRACT ||--o{ CONTRACT_NOTICE : serves
+    CONTRACT ||--o{ CONTRACT_EVENT : records
     CONTRACT ||--o| ADVANCE_PAYMENT : may_have
     IPC ||--|{ IPC_LINE : contains
     IPC_LINE }o--|| BOQ_ITEM : measures
     VARIATION_ORDER }o--o{ IPC : included_in
+    VARIATION_INSTRUCTION }o--|| INSTRUCTION : orders
     SUBCONTRACT ||--o{ SUB_PAYMENT : valued_by
     SUB_PAYMENT }o--o| IPC : pay_when_paid_on
     BACK_CHARGE }o--|| SUBCONTRACT : charged_to
     BACK_CHARGE }o--o| NCR : caused_by
+    BACK_CHARGE }o--o| DLP_TICKET : caused_by
     DELAY_EVENT ||--o{ EOT_CLAIM : supports
+    CONTRACT_NOTICE }o--o| LETTER : sourced_from
     EOT_CLAIM }o--o{ BOND : forces_extension_of
     EOT_CLAIM }o--o{ INSURANCE_POLICY : forces_endorsement_of
+    INSURANCE_CLAIM }o--o| INCIDENT : arises_from
     ESCROW_ACCOUNT ||--o{ ESCROW_DRAWDOWN : releases
-    ESCROW_DRAWDOWN }o--|| PROGRESS_CERTIFICATE : certified_by
-    SALE_UNIT ||--|| SALES_CONTRACT : sold_by
-    SALES_CONTRACT ||--o{ BUYER_INSTALMENT : collects
+    ESCROW_DRAWDOWN }o--|| PROGRESS_REPORT : certified_by
+    ESCROW_DRAWDOWN }o--|| MILESTONE : stage
+    SALE_UNIT ||--|| SALE_AGREEMENT : sold_by
+    SALE_AGREEMENT ||--o{ BUYER_INSTALMENT : collects
+    BUYER_INSTALMENT }o--o| MILESTONE : due_at
 ```
+
+`DELAY_EVENT`, `PROGRESS_REPORT`, `MILESTONE`, `INSTRUCTION`, `LETTER`, `NCR`, `DLP_TICKET` and `INCIDENT` are owned by specs 02, 03 and 04. They appear only as link targets.
+
+### 4.1 Module split
+
+Spec 05 is two code modules (ADR-0004, `docs/product/INTEGRATION_MAP.md` section 4): `boq` and `contracts`. The split keeps the synchronous (port) dependency graph free of cycles.
+
+| Module | Entities | Workflows | Why |
+| --- | --- | --- | --- |
+| `boq` | `tender`, `boq_import`, `boq_item`, `rate_build_up`, `rate_component`, `rfq`, `rfq_invite`, `quotation`, `tender_markup`, `bid_decision` | 5.1 Tender, bid/no-bid and award. 5.2 RFQ and quotation comparison (the one RFQ engine for tender, purchase and subcontract, glossary C-5) | BOQ and the RFQ engine are lower-level data that specs 03, 06 and the contracts module read. They must not depend on contract administration |
+| `contracts` | `feasibility_model`, `mobilisation`, `contract`, `contract_term`, `contract_notice`, `contract_event`, `ipc`, `ipc_line`, `mos_entry`, `advance_payment`, `retention_ledger`, `subcontract`, `sub_payment`, `back_charge`, `potential_variation`, `variation_instruction`, `variation_order`, `eot_claim`, `bond`, `insurance_policy`, `insurance_claim`, `risk`, `dispute_matter`, `escrow_account`, `escrow_drawdown`, `sale_unit`, `sale_agreement`, `buyer_instalment`, `buyer_handover`, `jv_venture`, `jv_share`, `cashflow_forecast` | 5.3 to 5.11 | Contract administration, certification, claims, security instruments and the developer pillar |
+
+The integration map names the headline contents of each module. Entities it does not name (`feasibility_model`, `mobilisation`, `insurance_*`, `risk`, `dispute_matter`, `jv_*`, `cashflow_forecast`) are placed in `contracts` because they depend on contract data and none of them is read by `boq` (question Q-T14).
+
+Ports and events between the two modules and with the rest of the product:
+
+| Direction | Mechanism | What it carries | Rule |
+| --- | --- | --- | --- |
+| `contracts` → `boq` | Port P-09 `BoqItems.read(contractOrTender, filter)` (solid edge) | BOQ items, rates, quantities, wastage, `wbs_node_id` for IPC lines, variation pricing and contract set-up from a won tender | The only synchronous edge between the two modules. It points from `contracts` to `boq` |
+| `boq` → `contracts` | Event E-48 `rfq.awarded`, with `purpose` | The awardee and lines. `contracts` creates the subcontract when `purpose` is `subcontract` | Event only, so the solid graph has no cycle |
+| `boq` → other modules | Event E-48 | Spec 06 creates the purchase order when `purpose` is `purchase` | Spec 06 supplies vendor rules (technical compliance, vendor status) and does not own an RFQ table |
+| `contracts` → other modules | Events E-41 to E-47 and E-49, ports P-10 and P-06 | See section 10 | Spec 03 reads BOQ through P-09 and `contracts` data through events |
+| other modules → `contracts` | Ports P-05, P-07, P-08, P-11 and the events listed in section 10 | Accepted quantity, tax status, invoice and PDC data, weather days | `contracts` calls these ports. It never calls back into a producer from an event handler |
+
+Open items on the seam are in section 13 (Q-T15: no event hands the converted tender budget to spec 07).
 
 ## 5. Workflows and states
 
@@ -224,7 +284,7 @@ stateDiagram-v2
     Registered --> BidNoBid: scorecard started
     BidNoBid --> NoBid: decision no-bid
     BidNoBid --> Estimating: decision bid
-    Estimating --> RfqOut: packages sent
+    Estimating --> RfqOut: RFQs sent
     RfqOut --> Estimating: quotes in
     Estimating --> MarkupReview: estimate complete
     MarkupReview --> Submitted: bid approved
@@ -241,19 +301,19 @@ stateDiagram-v2
 | --- | --- | --- | --- | --- |
 | Registered → BidNoBid | Tender manager | None | Bid committee | Tender metadata |
 | BidNoBid → Estimating or NoBid | Bid approver (`bid_decision:approve`) | Decision before the clients' bid-closing date minus a tenant buffer | Tender team | Scores, weights, knock-outs, approver |
-| Estimating → RfqOut | Estimator | Quote deadline per RFQ | Invited vendors | Packages, invitee list |
+| Estimating → RfqOut | Estimator | Quotation deadline per RFQ | Invited vendors | RFQs, invitee list |
 | Estimating → MarkupReview | Estimator | None | Commercial manager | Estimate version, hash of build-ups |
 | MarkupReview → Submitted | Bid approver | Before bid closing | Tender team | Markup version, final price, bond reference |
 | Submitted → Won or Lost | Tender manager | None | Bid committee | Outcome, winning price if known (feeds U-25) |
 | Won → Converted | Commercial manager | Within the tenant's mobilisation target | Project team | Budget snapshot (immutable) |
 
-### 5.2 RFQ and quote comparison (R2)
+### 5.2 RFQ and quotation comparison (R2)
 
 ```mermaid
 stateDiagram-v2
     [*] --> Draft
     Draft --> Issued: invite vendors
-    Issued --> Open: first quote
+    Issued --> Open: first quotation
     Open --> Closed: deadline reached
     Closed --> Evaluated: comparison complete
     Evaluated --> Awarded: vendor selected
@@ -265,11 +325,13 @@ stateDiagram-v2
 | Transition | Role allowed | SLA clock | Notifications | Audit detail |
 | --- | --- | --- | --- | --- |
 | Draft → Issued | Estimator, buyer | None | Invitees by portal and email | Scope documents, invitee list (valid trade licence checked) |
-| Issued → Open → Closed | System, vendor | Quote deadline | Reminders to vendors at 50% and 80% | Each quote submission with time and IP |
+| Issued → Open → Closed | System, vendor | Quotation deadline | Reminders to vendors at 50% and 80% | Each quotation submission with time and IP |
 | Closed → Evaluated | Estimator | Evaluation target set per RFQ | Commercial manager | Comparison matrix, technical compliance flag per vendor |
-| Evaluated → Awarded | Commercial manager | None | Selected and unsuccessful vendors | Selected quote, reason for selection |
+| Evaluated → Awarded | Commercial manager | None | Selected and unsuccessful vendors | Selected quotation, reason for selection. Publishes E-48 `rfq.awarded` with `purpose` |
 
-Quote comparison matrix: rows are scope lines, columns are vendors, and cells hold unit rates and totals normalised to a common currency and scope. The matrix flags the lowest compliant price per line, missing lines, qualifications and exclusions. Other vendors' prices are never visible to a vendor.
+This is the one RFQ engine of the product. The `purpose` field says what an award creates: nothing for `tender` (the quotation feeds a rate build-up), a purchase order in spec 06 for `purchase`, and a `subcontract` in the `contracts` module for `subcontract`. Each consumer reacts to E-48. Spec 06 supplies vendor rules (technical compliance, vendor status) and owns no RFQ table.
+
+Quotation comparison matrix: rows are scope lines, columns are vendors, and cells hold unit rates and totals normalised to a common currency and scope. The matrix flags the lowest compliant price per line, missing lines, qualifications and exclusions. Other vendors' prices are never visible to a vendor.
 
 ### 5.3 IPC certification: contractor → consultant → developer (R2)
 
@@ -301,11 +363,11 @@ stateDiagram-v2
 | UnderReview → Returned | Consultant | As above | Contractor | Reasons per line |
 | Certified → ClientApproved | Developer finance (`ipc:approve`) | Developer internal approval target | Contractor commercial manager | Approver, approved net amount |
 | Certified → ClientQuery | Developer | Pauses the developer clock only if the contract says so | Consultant | Query text |
-| Certified (event) | System | Immediate | Spec 07 (event `ipc.certified`) | Event payload: IPC id, certified amounts, retention and VAT-relevant components. Spec 07 creates the tax-invoice draft and runs its own 14-day clock from the date of supply |
+| Certified (event) | System | Immediate | Spec 07 (event E-42 `ipc.certified`) | Event payload as fixed in the integration map (E-42): amounts as `*_minor` integers with `currency`, lines, VAT-relevant components, `due_basis`, `due_date` and the rule-pack version. Spec 07 creates the tax-invoice draft and runs its own 14-day clock from the date of supply |
 | Certified or ClientApproved → Overdue | System | Due date per contract term `due_basis` (certificate date by default, or invoice receipt if the contract says so) plus the payment period | Contractor, developer, consultant | Overdue days, accrued late-payment charge if the contract has one |
-| Certified, ClientApproved or Overdue → Paid | Contractor finance | None | All parties | Receipt reference, bank, value date, amount |
+| Certified, ClientApproved or Overdue → Paid | System, on E-65 `payment.recorded` from spec 07 (direction receipt, `record_ref` this IPC) | None | All parties | Receipt reference, bank, value date, amount. Nobody sets `Paid` by hand, because spec 07 owns payment and PDC records |
 
-The IPC states track certification and payment only. The tax invoice is a linked spec 07 `TaxInvoice` with its own status. Its timing is owned by spec 07, and nothing in this workflow waits for the invoice. The invoice status is shown on the IPC as a read-only link.
+Approvals on the IPC run on the platform approval engine (template `05.ipc_certification`, section 5.12). The IPC states track certification and payment only. The tax invoice is a linked spec 07 `TaxInvoice` with its own status. Its timing is owned by spec 07, and nothing in this workflow waits for the invoice. The invoice status is shown on the IPC as a read-only link.
 
 Late-payment alerts (BP-11.1.2e):
 
@@ -327,7 +389,7 @@ stateDiagram-v2
     Certified --> AwaitingClient: pay-when-paid on
     Certified --> Payable: pay-when-paid off
     AwaitingClient --> Payable: condition met or long-stop reached
-    Payable --> Paid: payment made
+    Payable --> Paid: payment recorded
     Paid --> [*]
 ```
 
@@ -335,10 +397,10 @@ stateDiagram-v2
 | --- | --- | --- | --- | --- |
 | Draft → Submitted | Subcontractor QS (`subcontract_payment:submit`) | Submission by the subcontract valuation date | Contractor QS | Quantities claimed, evidence |
 | Submitted → Measured | Contractor QS | Measurement period per subcontract | Subcontractor | Measured quantities, differences with reasons |
-| Measured → Certified | Contractor PM or commercial manager | Certification period per subcontract | Subcontractor, finance | Gross, deductions, net, back-charges applied |
+| Measured → Certified | Contractor PM or commercial manager | Certification period per subcontract | Subcontractor, finance | Gross, deductions, net, back-charges applied. Publishes E-43 `spc.certified`. An award or an amendment of the subcontract publishes E-47 `subcontract.changed` |
 | Certified → AwaitingClient | System | Starts only if pay-when-paid mode is not `none` | Subcontractor | Linked IPC, expected condition |
-| AwaitingClient → Payable | System | Condition event or long-stop date | Subcontractor, finance | Event that released it (receipt reference or long-stop) |
-| Payable → Paid | Contractor finance | Payment period per subcontract | Subcontractor | Payment or PDC reference (spec 07) |
+| AwaitingClient → Payable | System | E-65 receipt on the linked IPC, or the long-stop date | Subcontractor, finance | Event that released it (receipt reference or long-stop) |
+| Payable → Paid | System, on E-65 `payment.recorded` from spec 07 (direction payment, `record_ref` this certificate) | Payment period per subcontract | Subcontractor | Payment or PDC reference (spec 07) |
 
 Certification check (cross-module integrity): on `Measured → Certified` the system checks the subcontractor's trade licence and tax registration number status. Rule R-21 implements spec 07 R-30: certification is warned or blocked per tenant policy when the licence has expired or the TRN status is `INVALID`. There is no separate hold state. An expired insurance certificate (spec 06) or an open stop-work notice (spec 04) shows as a warning on the certificate and does not change this rule.
 
@@ -364,12 +426,14 @@ stateDiagram-v2
 
 | Transition | Role allowed | SLA clock | Notifications | Audit detail |
 | --- | --- | --- | --- | --- |
-| New → PotentialVariation | Any contractor or consultant user with `variation:create`, or a subcontractor for its package | Notice clock starts at awareness (period per contract, UNVERIFIED for FIDIC, UAE-13) | Contractor commercial manager, consultant | Awareness date, cause, estimated impact |
+| New → PotentialVariation | Any contractor or consultant user with `variation:create`, or a subcontractor for its subcontract | Notice clock starts at awareness (period per contract, UNVERIFIED for FIDIC, UAE-13) | Contractor commercial manager, consultant | Awareness date, cause, estimated impact |
 | PotentialVariation → Instructed | Consultant or developer with `variation:instruct` | None | Contractor | Instruction reference, scope |
 | Instructed → ProposalSubmitted | Contractor commercial manager | Proposal period per contract | Consultant | Cost build-up, time impact |
 | ProposalSubmitted → Assessed | Consultant QS | Assessment period per contract | Developer | Assessed value, assessed days, reasons |
 | Assessed → Approved or Rejected | Developer (`variation:approve`) with value-threshold steps | Approval target | Contractor, consultant | Approved value, signature (U-14) |
 | Approved → Valued | System at IPC build | Next IPC | Contractor QS | IPC line created |
+
+A potential variation can be prompted by an answered RFI with a cost or time flag (E-12), an instruction with an effect flag (E-14) or a minuted decision with `contractual_flag` (E-26). The prompts are suggestions only. A user raises the record. A variation instruction needs a spec 02 `instruction` that carries a cost or time effect (glossary C-20). When a variation order is approved, the module publishes E-44 `vo.approved`.
 
 ### 5.6 EOT and prolongation claim (R2)
 
@@ -390,12 +454,12 @@ stateDiagram-v2
 
 | Transition | Role allowed | SLA clock | Notifications | Audit detail |
 | --- | --- | --- | --- | --- |
-| New → DelayEventLogged | Contractor planner, site engineer | Awareness clock starts | Contractor commercial manager | Start date, cause class, evidence chain links (U-23) |
-| DelayEventLogged → NoticeServed | Contractor commercial manager | Notice window per contract | Consultant, developer | Notice letter (attached), date served |
+| New → DelayEventLogged | System, on E-23 `delay_event.logged` from spec 03 (raised by a contractor planner or site engineer there) | Awareness clock starts | Contractor commercial manager | Delay event id, start date, cause class, evidence chain links (U-23). The delay event itself is owned by spec 03 |
+| DelayEventLogged → NoticeServed | Contractor commercial manager | Notice window per contract | Consultant, developer | Notice letter (attached), date served. The `contract_notice` record (from E-15 when the letter is flagged as a contractual notice) is the proof that the notice was served |
 | NoticeServed → ClaimSubmitted | Contractor commercial manager | Detailed-claim window per contract | Consultant | Fragnet and analysis (spec 03), days, cost |
 | ClaimSubmitted → UnderAssessment → Determined | Consultant | Assessment period per contract | Developer | Assessed days and cost, method |
 | Determined → Accepted or Rejected | Developer (`eot_claim:approve`) | Decision target | Contractor | Decision and reason |
-| Accepted → Applied | System | Immediate | Planner, bond and insurance owners | Revised completion date. Triggers baseline revision (spec 03), bond and policy validity checks (section 6) |
+| Accepted → Applied | System | Immediate | Planner, bond and insurance owners | Revised completion date. Publishes E-45 `eot.applied`, which creates the baseline revision task in spec 03. Triggers bond and policy validity checks (section 6) |
 | DelayEventLogged → Lapsed | System | When the notice window ends and no notice was served | Contractor | The system records the lapse as a fact. Whether the claim is barred is a legal question and is not decided by the system |
 
 The notice windows come from the contract term register. FIDIC 2017 sub-clause 20.2 is described by law-firm commentary as a 28-day notice with a 42-day detailed claim, but the text itself is not freely available and is UNVERIFIED here (UAE-13). The system stores the numbers as contract terms with the clause reference that the user enters.
@@ -419,10 +483,10 @@ stateDiagram-v2
 
 | Transition | Role allowed | SLA clock | Notifications | Audit detail |
 | --- | --- | --- | --- | --- |
-| Raised → NoticeIssued | Contractor site manager or QS | Notice period per subcontract | Subcontractor, consultant (view) | Cause, evidence (photos, NCR, DSR), costed amount and its basis |
+| Raised → NoticeIssued | Contractor site manager or QS | Notice period per subcontract | Subcontractor, consultant (view) | Cause, evidence (photos, NCR, DSR, material issue note, DLP ticket), costed amount and its basis. A confirmed defect from a DLP ticket can raise an NCR in spec 04 |
 | NoticeIssued → Agreed or Disputed | Subcontractor | Response window per subcontract | Contractor QS | Response and comments |
 | NoticeIssued → Deemed | System | Window ends | Both | `Deemed` status needs a subcontract term that allows it. Otherwise the record stays open |
-| Agreed or Deemed → Applied | System at SPC certification | Next SPC | Subcontractor | Amount deducted, SPC reference |
+| Agreed or Deemed → Applied | System at SPC certification | Next SPC | Subcontractor | Amount deducted, SPC reference. Publishes E-46 `backcharge.applied` |
 
 ### 5.8 Bond lifecycle (R2)
 
@@ -448,7 +512,7 @@ stateDiagram-v2
 | Accepted → ExtensionDue | System | Alerts at 90, 60 and 30 days before expiry (tenant-configurable) and a daily alert from 14 days | Contractor finance, commercial manager, developer | Days to expiry, required validity |
 | ExtensionDue → Accepted | Contractor finance | Before expiry | Developer | New expiry and amendment attached |
 | Accepted → ReductionRequested | System or contractor | After an IPC that recovers the advance | Developer | Computed reduced value (rule R-26) |
-| Accepted → Released | Developer | Per contract event (taking-over, DLP end) | Contractor | Release letter attached |
+| Accepted → Released | Developer | Per `contract_event` (taking-over, DLP end) | Contractor | Release letter attached. In R2 and R3 the `contract_event` is recorded by hand. From R4 it comes from E-37 `toc.certified`, E-38 `toc.accepted` and E-39 `dlc.certified`, which supersede the manual record |
 | Accepted → Called | Developer | None | All | Demand letter attached. A call opens a dispute matter task |
 
 ### 5.9 Dispute matter (R4)
@@ -495,21 +559,21 @@ stateDiagram-v2
 
 | Transition | Role allowed | SLA clock | Notifications | Audit detail |
 | --- | --- | --- | --- | --- |
-| MilestoneDue → CompletionCertified | Consultant (`escrow_drawdown:certify`) | Tenant target | Developer finance | Certified percentage, inspection date, evidence (photos, report), the progress record version used |
+| MilestoneDue → CompletionCertified | Consultant (`escrow_drawdown:certify`) | Tenant target | Developer finance | Certified percentage, inspection date, evidence (photos, report). Source is E-21 `progress_report.certified` (the certified spec 03 `progress_report`, glossary C-16) or E-22 `milestone.certified` for a stage. The drawdown stores `progress_report_id` and `milestone_id` |
 | → RequestDrafted | Developer finance | None | Developer project director | Amount computed from the stage schedule and the rule pack |
 | → SubmittedToTrustee | Developer finance | Authority or trustee turnaround | Consultant | Submission package, reference |
-| → Released | Developer finance | None | Developer, contractor (milestone visible) | Release amount, date, bank reference |
+| → Released | Developer finance | None | Developer, contractor (milestone visible) | Release amount, date, bank reference. Publishes E-49 `escrow_drawdown.released` |
 | → Reconciled | Developer finance | Monthly | Finance | Statement import and match |
 
 In Abu Dhabi the completion evidence is a technical report from an ADREC-approved consultancy, and the early-access route by bank guarantee is an optional pre-step flagged UNVERIFIED (UAE-6). In Dubai the evidence feeds the DLD technical report request and the trustee's milestone check (spec 03 section 7). The product produces the consultant's progress certificate and evidence pack. It cannot produce the authority's own report.
 
-### 5.11 Off-plan sale, collections and buyer handover (R4)
+### 5.11 Off-plan sale, collections and unit handover (R4)
 
 ```mermaid
 stateDiagram-v2
     [*] --> Available
     Available --> Reserved: reservation
-    Reserved --> Sold: sales contract signed
+    Reserved --> Sold: sale agreement signed
     Sold --> Registered: interim register entry
     Registered --> Collecting: instalments running
     Collecting --> HandoverReady: certificates and payments complete
@@ -523,11 +587,26 @@ stateDiagram-v2
 
 | Transition | Role allowed | SLA clock | Notifications | Audit detail |
 | --- | --- | --- | --- | --- |
-| Reserved → Sold | Developer sales (`sales_contract:create`) | Reservation expiry | Buyer, sales manager | Price, plan, SPA version |
+| Reserved → Sold | Developer sales (`sales_contract:create`, the catalogue name for the sale agreement) | Reservation expiry | Buyer, sales manager | Price, plan, SPA version |
 | Sold → Registered | Developer sales | Per emirate rule pack (UAE-2) | Buyer, sales manager | Register reference, fee receipt |
-| Collecting → overdue | System | Instalment due date | Buyer, sales, finance | Overdue days |
+| Collecting → overdue | System | Instalment due date (a milestone trigger fires on E-22 `milestone.certified`) | Buyer, sales, finance | Overdue days. An instalment is marked paid by E-65 `payment.recorded` |
 | → HandoverReady | System | None | Buyer, developer handover team | Prerequisite checklist (section 6.8) all green |
-| → HandedOver | Developer handover manager | Appointment slot | Buyer | Signed handover, snag list closed (spec 04) |
+| → HandedOver | Developer handover manager | Appointment slot | Buyer | Signed unit handover, snag list closed (spec 04, E-36 `snag_list.closed`) |
+
+### 5.12 Approval-engine registrations
+
+Every approval above runs on the platform approval engine (glossary C-21). The registrations follow the integration map (section 2.4).
+
+| Record type | Template key | States covered | Acting roles | Status |
+| --- | --- | --- | --- | --- |
+| IPC | `05.ipc_certification` | Submitted, UnderReview, Certified, ClientApproved, ClientQuery | Contractor submits, consultant QS certifies (`ipc:certify`), developer approves payment, consultant answers a client query | Declared |
+| Subcontract payment certificate | `05.spc_certification` | Submitted, Measured, Certified | Subcontractor submits, contractor QS measures, contractor PM certifies. The pay-when-paid wait is a business condition and not a step | Proposed |
+| Variation (PV, VI, VO) | `05.variation` | Instructed, ProposalSubmitted, Assessed, Approved | Consultant or developer instructs, contractor proposes, consultant assesses, developer approves | Declared |
+| EOT claim | `05.eot` | ClaimSubmitted, UnderAssessment, Determined, Accepted | Contractor commercial manager, consultant determines, developer accepts. Serial, with notice-window clocks | Declared |
+| Back-charge | `05.backcharge` | NoticeIssued, Agreed, Disputed, Deemed | Contractor issues, subcontractor responds. Response window with deemed acceptance | Proposed |
+| Bond acceptance and release | `05.bond` | Issued, Accepted, Released | Beneficiary (developer). Single step | Proposed |
+| Tender bid or no-bid, award | `05.bid_decision` | BidNoBid, MarkupReview | Approver inside the contractor organisation. Single step, internal visibility | Proposed |
+| Escrow drawdown | `05.escrow_drawdown` | CompletionCertified, RequestDrafted | Consultant certifies completion (`escrow_drawdown:certify`), developer drafts and approves. Serial | Proposed (R4) |
 
 ## 6. Business rules and validations
 
@@ -575,6 +654,8 @@ Retention release on taking-over (parameter release_at_toc_pct, for example one 
 ```
 
 VAT is computed on the tax invoice by the VAT engine in spec 07. This module delivers `Net(n)`, the retention movement and the period's VAT-relevant components (work, MOS, VO, retention) in structured form. The time-of-supply treatment is UNVERIFIED here and owned by spec 07.
+
+Retention release and bond release depend on the contract events of taking-over and the end of the defects liability period. These are `contract_event` records. They are entered by hand in R2 and R3 and come from E-37, E-38 and E-39 from R4 (integration map G-09).
 
 ### 6.2 Tender, rate build-up and markup (BP-2.2)
 
@@ -636,16 +717,16 @@ Rules marked **(X)** are cross-module integrity rules (principle 9 in `VISION.md
 | R-1 | An IPC cannot be submitted unless the contract has all required terms (payment period, retention, advance terms, valuation date, currency) | Submit with a missing term, expect rejection naming the term |
 | R-2 | `Net(n)` follows the formulas in section 6.1 and the golden vectors in section 6.3 exactly. Per-line amounts round half-up to 2 decimal places and `ARcum` is rounded once. Method B needs `E > S` | Run vectors 1 to 4 in CI. Enter method B with `E` ≤ `S`, expect rejection |
 | R-3 | Cumulative quantity `Qcum(i,n)` is never lower than the previously certified quantity unless a credit reason is recorded | Submit a lower quantity, expect a required reason |
-| R-4 **(X)** | A measured line is limited to the quantity of work accepted through approved WIRs or approved progress for its location. Mode is block, warn or off per contract | Claim above accepted quantity: expect block or warning per mode |
+| R-4 **(X)** | A measured line is limited to the quantity of work accepted through approved WIRs or approved progress for its location, read through port P-05 `AcceptedQuantity.get` (fed by E-20 and E-27). Mode is block, warn or off per contract | Claim above accepted quantity: expect block or warning per mode |
 | R-5 | Cumulative quantity above the BOQ quantity is allowed only with a flag "over-measure" and consultant comment | Claim 110% of BOQ quantity |
 | R-6 | Only VOs in status `Approved` (or `Instructed` with provisional value if the contract allows) can appear in an IPC. A VO appears in exactly one cumulative line | Add an unapproved VO, expect rejection |
-| R-7 **(X)** | MOS requires: an approved MIR for the material (spec 06), proof of insurance, a storage location, and title or ownership evidence. MOS is removed from the MOS balance when the material is incorporated into measured work | Incorporate material and check no double count in `G` |
+| R-7 **(X)** | MOS requires: an approved MIR for the material (spec 04, E-29 `mir.result_recorded`; until it is live in R3 the evidence is attached by hand), proof of insurance, a storage location, and title or ownership evidence. MOS is removed from the MOS balance when the material is incorporated into measured work | Incorporate material and check no double count in `G` |
 | R-8 | Retention never exceeds the cap. When a retention bond is accepted, cash retention is reduced by the bond's covered amount | Vector 2 and a bond acceptance test |
 | R-9 | Advance recovery never exceeds the advance outstanding, and recovery never starts before the advance is paid | Pay no advance, expect `ARcum` = 0 |
 | R-10 | A certified IPC is immutable. A correction is a new IPC or an adjustment in the next IPC, never an edit | Try to edit a certified IPC, expect rejection |
 | R-11 | The consultant may reduce any line but must give a reason. The system keeps the contractor's claimed figure beside the certified figure | Certify with a reduction without a reason, expect rejection |
 | R-12 | The developer can approve payment only on a `Certified` IPC, and only for an amount no higher than certified | Approve above certified, expect rejection |
-| R-13 | `Due date = base date + payment period`, where the base date is the certificate date unless the contract term `due_basis` names another event (for example invoice receipt, read from the linked spec 07 invoice). Overdue alerts follow section 5.3. The IPC never waits for an invoice to be certified or approved | Move the clock and check alerts |
+| R-13 | `Due date = base date + payment period`, where the base date is the certificate date unless the contract term `due_basis` names another event (for example invoice receipt, read from the linked spec 07 invoice). Overdue alerts follow section 5.3. Invoice status and PDC maturities are read through port P-08. The IPC never waits for an invoice to be certified or approved | Move the clock and check alerts |
 | R-14 **(X)** | A performance bond valid until at least the required validity must exist before the first IPC is certified, if the contract requires one (warn or block per contract) | Certify without a bond |
 | R-15 | An EOT in status `Applied` revises the completion date. The system then lists every bond and policy whose validity ends before the revised date plus the defects notification period | Apply an EOT and check the list |
 | R-16 **(X)** | An applied EOT creates tasks to extend the bonds and endorse the insurance policies concerned (BP-14.2.2) | As above |
@@ -653,7 +734,7 @@ Rules marked **(X)** are cross-module integrity rules (principle 9 in `VISION.md
 | R-18 | A subcontract payment is limited so that the cumulative certified amount does not exceed the subcontract value plus approved subcontract variations | Exceed the value, expect rejection |
 | R-19 | Pay-when-paid mode is `none`, `proportional` or `full`. `proportional` releases `SPC net × (client amount received ÷ client amount certified)` for the linked IPC. `full` releases when the linked IPC is paid in full. A long-stop date releases the rest if the contract has one. The mode can be set only when the contract is marked as legally reviewed (UAE-11) | Receipt of 60% of the IPC releases 60% in proportional mode |
 | R-20 | Pay-when-paid defers payability only. It never reduces the amount certified, and the deferred amount is shown as a liability to the subcontractor | Defer an SPC and check the certified net is unchanged |
-| R-21 **(X)** | Single implementation of spec 07 R-30. A subcontract cannot be awarded to an organisation with an expired trade licence. A subcontract payment certificate cannot be certified (`Measured → Certified`) when the payee's trade licence has expired or its TRN status is `INVALID`. The tenant policy is `warn` or `block`. In `block` mode certification is refused with the reason, and in `warn` mode a user with permission can proceed with a recorded reason | Expire the licence, set policy to block, expect refusal. Set policy to warn, expect a warning and a recorded override |
+| R-21 **(X)** | Single implementation of spec 07 R-30. A subcontract cannot be awarded to an organisation with an expired trade licence. A subcontract payment certificate cannot be certified (`Measured → Certified`) when the payee's trade licence has expired (E-05 `organisation.licence_status_changed`) or its TRN status is `INVALID` (E-69 `party_tax.status_changed`, port P-07). The tenant policy is `warn` or `block`. In `block` mode certification is refused with the reason, and in `warn` mode a user with permission can proceed with a recorded reason | Expire the licence, set policy to block, expect refusal. Set policy to warn, expect a warning and a recorded override |
 | R-22 | A back-charge needs an evidence attachment, a costed basis and a notice to the subcontractor before it can be applied | Apply a back-charge with no notice |
 | R-23 | A back-charge applied to a subcontract can be repeated on the client IPC as a deduction only where the client contract allows it (flag on the back-charge) | Client-side flag test |
 | R-24 | A bond expiring before the required validity raises alerts at 90, 60 and 30 days and then daily from 14 days. The tenant can change the day counts | Set expiry and check alerts |
@@ -664,14 +745,24 @@ Rules marked **(X)** are cross-module integrity rules (principle 9 in `VISION.md
 | R-29 | A dispute record can reference only records the user can see, and linking places a legal hold on them (ADR-0007) | Purge a held record, expect refusal |
 | R-30 | Notice clocks for variations, claims and back-charges are created from contract terms. A missing term blocks activation of the clock and raises a configuration task | Contract without a notice term |
 | R-31 | Escrow release requested ≤ the amount allowed by the stage schedule at the consultant-certified completion percentage, using the rule pack (UAE-1, UAE-6) | Request above the allowed amount |
-| R-32 **(X)** | A buyer instalment tied to a construction milestone becomes due only when the consultant-certified progress reaches that milestone | Milestone not certified, no due date |
-| R-33 **(X)** | Buyer handover needs: completion certificate recorded (spec 02 and 04), snag list closed (spec 04), payments complete or waived by finance, and the register entry present (UAE-2) | Missing item blocks handover |
+| R-32 **(X)** | A buyer instalment tied to a construction milestone becomes due only when the spec 03 `milestone` is certified (E-22 `milestone.certified`) | Milestone not certified, no due date |
+| R-33 **(X)** | Unit handover to a buyer needs: completion certificate recorded (spec 02 and 04), snag list closed (spec 04, E-36), payments complete or waived by finance, and the register entry present (UAE-2) | Missing item blocks handover |
 | R-34 | JV partner shares sum to exactly 100% and apply from the effective date. Changing a share is effective-dated and audited | Shares of 60 and 30, expect rejection |
 | R-35 | Every list and export of S1 and S2 fields respects the field masks in section 3.3 | Export as a consultant, expect masked cells |
 | R-36 | Currency conversion on foreign-currency items uses the rate source and date set on the contract. The AED peg to USD is a rule pack value (spec 07) | Convert a USD item |
 | R-37 | Bid scoring: a failed knock-out criterion forces `no-bid` unless an approver records an override with a reason | Fail a knock-out and try to proceed |
-| R-38 | Imported BOQ rows must have item number, unit, quantity and rate or amount. Row-level errors are reported and nothing is half-imported | Import a file with one bad row |
+| R-38 | Imported BOQ rows must have item number, `uom`, quantity and rate or amount. Row-level errors are reported and nothing is half-imported | Import a file with one bad row |
 | R-39 | Every record in section 4 supports attachments, links, audit and, where marked, location. Every status change needs the actor's role permission | Attachment and audit smoke test per entity |
+
+Rules added in the reconciliation pass (glossary and integration map):
+
+| ID | Rule | Test hint |
+| --- | --- | --- |
+| R-40 | An `rfq` has a `purpose` of `tender`, `purchase` or `subcontract`, and an award publishes E-48 with that purpose. Only a `subcontract` award can create a `subcontract` | Award a `purchase` RFQ, expect no subcontract |
+| R-41 | A letter flagged as a contractual notice (E-15) creates or updates one `contract_notice`. A notice window counts as met only when a `contract_notice` with a served date exists inside it | Issue a flagged letter inside and outside the window |
+| R-42 | A `contract_event` for taking-over or the end of the defects liability period is entered by hand in R2 and R3. From R4, E-37 to E-39 supersede a manual entry for the same event | R4: E-37 arrives after a manual entry, expect the event record to supersede it |
+| R-43 | Cash-flow inputs from other modules arrive as events (E-24, E-52, E-53, E-65, E-66, E-70). The forecast does not call other modules. Invoice and PDC data are read through port P-08 | Block the event feed and check the forecast marks the inputs as stale |
+| R-45 | An approved `variation_order` publishes E-44. A `variation_instruction` can reference only a spec 02 `instruction` with a cost or time effect | Reference an instruction with no effect |
 
 ### 6.5 EOT and prolongation formulas
 
@@ -693,7 +784,7 @@ Head-office overhead, Eichleay-type formula (US-origin method, kept UNVERIFIED f
   Daily overhead = allocable overhead ÷ days of performance ;  HO claim = daily overhead × days of delay
 ```
 
-Compensable days exclude concurrent contractor-caused delay and the days a rule or the contract says are excluded. Weather days use the contemporaneous DSR weather evidence (U-17, spec 03).
+Compensable days exclude concurrent contractor-caused delay and the days a rule or the contract says are excluded. Weather days come from port P-11 `WeatherDays.query(projectId, period, thresholds)`, which reads the contemporaneous DSR weather evidence (U-17, spec 03). The thresholds are a contract term with the key `adverse_weather.thresholds` (published in E-41), so a contract defines what counts as an adverse day.
 
 ### 6.6 Cash-flow forecasting rules (U-24)
 
@@ -706,7 +797,7 @@ PDC maturities from spec 07 override payment-lag assumptions for the cheques the
 Net cash(m) = Inflow(m) - Outflow(m) ;  Cumulative cash ; Peak funding need = - min(cumulative cash)
 ```
 
-Inputs are the planned and forecast progress from the schedule (spec 03), the contract terms and the observed average of certification and payment lags from past IPCs. The forecast is versioned, has named scenarios, and shows actual against forecast once the month closes. The developer view forecasts payments to the contractor and, in R4, escrow inflows and releases.
+Inputs arrive as events and are never called synchronously: the locked schedule (E-24), approved payroll runs (E-52), purchase order status (E-53), recorded payments and PDC status (E-65, E-66) and posted actuals (E-70). Invoice and PDC data are also readable through port P-08. The inputs are the planned and forecast progress from the schedule (spec 03), the contract terms and the observed average of certification and payment lags from past IPCs. The forecast is versioned, has named scenarios, and shows actual against forecast once the month closes. The developer view forecasts payments to the contractor and, in R4, escrow inflows and releases.
 
 ### 6.7 Feasibility and bid scoring rules
 
@@ -721,7 +812,7 @@ Equity multiple = total equity returned ÷ total equity invested
 
 Bid/no-bid score = `Σ (weight × score) ÷ Σ (weight × max score) × 100`. Criteria, weights, knock-outs and the go threshold are tenant configuration. Win/loss analytics report win rate, margin against winning price, and reasons by client, type and size. A tender is "lost" with reasons recorded so that analytics improve.
 
-### 6.8 Buyer handover prerequisites (BP-16.0.2)
+### 6.8 Unit handover prerequisites (BP-16.0.2)
 
 The checklist is a rule pack item per emirate. The version to ship in R4 lists the items the rules in section 7 support: unit registered in the interim register (UAE-2), completion certificate on file, snag list closed, payments reconciled, handover notice issued, and title-deed application submitted. Anything beyond that is UNVERIFIED until reviewed (UAE-16).
 
@@ -746,7 +837,7 @@ Verified on **2026-12-07** unless stated otherwise. "Rule pack" means the value 
 | UAE-13 | Contractual | **FIDIC 2017 clause references.** FIDIC publishes the 2017 Red, Yellow and Silver Books under copyright and the text was not obtained. Commentary describes sub-clause 20.2 as one claims clause with a 28-day notice and 42-day detailed claim. No clause number is treated as verified. The product stores the clause reference as a user-entered value and the periods as contract terms. | Not obtained (FIDIC publication) | – | No (contract data) | **UNVERIFIED** |
 | UAE-14 | Federal and emirate | **Mandatory project insurance and decennial insurance.** Which policies are mandatory in Dubai and Abu Dhabi, and any decennial liability insurance requirement, was not verified. The register therefore records which policies the contract requires rather than assuming any. | Not obtained | – | Yes if confirmed | **UNVERIFIED** |
 | UAE-15 | Federal | **VAT on IPCs and retention.** Out of scope here. Spec 07 owns the time-of-supply rules. This spec only supplies structured amounts. | See spec 07 | – | Yes | Owned by spec 07 |
-| UAE-16 | DXB and AUH | **Buyer handover and title-deed prerequisites.** The complete list of documents and conditions for title issue is not verified. Only UAE-1 and UAE-2 items are modelled as hard rules. | Not obtained | – | Yes if confirmed | **UNVERIFIED** |
+| UAE-16 | DXB and AUH | **Unit handover and title-deed prerequisites.** The complete list of documents and conditions for title issue is not verified. Only UAE-1 and UAE-2 items are modelled as hard rules. | Not obtained | – | Yes if confirmed | **UNVERIFIED** |
 | UAE-17 | DXB and AUH | **Signboard and hoarding rules** (bilingual content, permits) for site mobilisation (BP-2.3.2). Not verified. They remain a checklist the user maintains. | Not obtained | – | Yes if confirmed | **UNVERIFIED** |
 | UAE-18 | Contractual | **Typical retention, advance, bond and LD percentages** quoted in the blueprint (retention 10% with a cap, bid bond 2–5%, performance bond 10%, LD cap about 10%, MOS 70–80%). These are market habits, not statutory rules. They are tenant defaults in the contract template and every contract overrides them (ADR-0006). | Not applicable (not a statutory rule) | – | Tenant default only | Not statutory. Never enforced as law |
 
@@ -775,8 +866,8 @@ Verified on **2026-12-07** unless stated otherwise. "Rule pack" means the value 
 
 ### 8.4 Subcontractor: payment application (R2)
 
-1. Log in through the party portal (U-08) and see only its own package.
-2. Enter quantities for its package, attach evidence, and submit.
+1. Log in through the party portal (U-08) and see only its own subcontract.
+2. Enter quantities for its subcontract, attach evidence, and submit.
 3. Track measured, certified, deducted (with back-charge evidence) and payable amounts, and the pay-when-paid status where it applies.
 
 ### 8.5 Estimator: tender (R2)
@@ -797,11 +888,11 @@ Verified on **2026-12-07** unless stated otherwise. "Rule pack" means the value 
 1. Bond and insurance register with a calendar of expiries and one-click extension request letters.
 2. Risk register matrix with owners, review dates and contingency usage.
 
-### 8.8 Developer sales and handover (R4)
+### 8.8 Developer sales and unit handover (R4)
 
 1. Release units, record reservations and contracts, and register in the interim register (Dubai) through the registration step.
 2. Follow collections against certified milestones. Overdue instalments show on a collections board.
-3. Offer customisation options, book snag appointments, issue handover notices, and complete the prerequisites checklist.
+3. Offer customisation options, book snag appointments, issue unit handover notices, and complete the prerequisites checklist.
 
 ### 8.9 Mobile and field needs
 
@@ -823,12 +914,13 @@ Verified on **2026-12-07** unless stated otherwise. "Rule pack" means the value 
 | Subcontract commitments and exposure | Contractor | Value, certified, paid, retention, back-charges, remaining | Excel | English | – |
 | Bond and insurance expiry schedule | All parties (scoped) | Expiries, values, required validity, alerts, extension status | PDF and Excel | Bilingual | – |
 | Risk register and heat map | Project team | Matrix, top risks, EMV, contingency use | PDF and Excel | English | – |
-| Tender comparison and bid summary | Contractor (S1 party-internal) | Quote matrix, markup, bid price, score, win/loss | Excel and PDF | English | – |
+| Tender comparison and bid summary | Contractor (S1 party-internal) | Quotation matrix, markup, bid price, score, win/loss | Excel and PDF | English | – |
 | Cash-flow forecast | Contractor, developer | Monthly inflow, outflow, cumulative, peak funding, scenarios, actual against forecast | PDF and Excel | English | – |
 | Feasibility pro-forma | Developer | Cost stack, revenue, ROI, IRR, NPV, sensitivity | PDF and Excel | English | – |
 | Escrow certification and drawdown pack | Developer, consultant | Certified completion, evidence, amounts, trustee submission | PDF | Bilingual | **Authority or trustee format UNVERIFIED** (UAE-4, UAE-6). Layout is configurable |
 | Sales collections vs milestones | Developer | Instalments due, paid, overdue, linked to certified progress | Excel and PDF | English | – |
 | JV partner statement | JV partners | Share of cost, revenue and cash by partner | PDF and Excel | English | – |
+| Weekly meeting extract (commercial) | Site meeting chair (spec 03) | Open IPCs, variations, EOT claims, back-charges and expiring bonds or policies for the meeting date. Provided through port P-06 `AgendaSourceProvider` and filtered by the viewer's permissions | In the meeting agenda | Bilingual | – |
 | Dispute chronology and bundle | Legal | Notices, events, evidence index, delay analysis | PDF | English and Arabic | Forum rules UNVERIFIED (UAE-7, UAE-8) |
 
 Dashboards (U-10): commercial KPI (value, certified, paid, retention, variations pending), ball-in-court by party, clock board, bond and insurance calendar, cash-flow chart, bid pipeline and hit rate.
@@ -846,7 +938,57 @@ Dashboards (U-10): commercial KPI (value, certified, paid, retention, variations
 | DMT and ADREC (Abu Dhabi) | Escrow technical reports (ADREC-approved consultancies) and register submissions | Manual or export. No public API was verified | Forms or CSV | R4 |
 | E-signature and UAE PASS (U-14) | Signatures on certificates and approvals | Out and in | Provider API | R1 basic, R4 UAE PASS |
 | Documents module | Attachments on every record | Internal | Presigned upload and links (ADR-0007) | R2 |
-| Spec 03 (progress, schedule), spec 04 (WIR, NCR, snags), spec 06 (MIR, vendors, POs, payroll), spec 07 (VAT, accounting, PDCs) | Cross-module rules R-4, R-7, R-14, R-21, R-33 | Internal | Events and links | R2 and later |
+| Spec 03 (progress, schedule), spec 04 (WIR, MIR, NCR, snags), spec 06 (vendors, POs, payroll, GRN), spec 07 (VAT, accounting, PDCs) | Cross-module rules R-4, R-7, R-14, R-21, R-33 (the MIR belongs to spec 04 and the GRN to spec 06) | Internal | Events and links | R2 and later |
+
+### 10.1 Events and ports
+
+Event names and numbers are from `docs/product/INTEGRATION_MAP.md`. Amounts in events are `*_minor` integers with a `currency` code. Events in this spec are carried by the event transport decided in ADR-0013 (transactional outbox). This spec defines names and payloads only.
+
+#### Events this spec produces
+
+| Event | Module | Published when | Main consumers |
+| --- | --- | --- | --- |
+| E-41 `contract.terms_published` | `contracts` | A contract term is created or changed and verified | Spec 04 (defects notification period), spec 03, spec 07 |
+| E-42 `ipc.certified` | `contracts` | The IPC reaches `Certified` | Spec 07 (tax-invoice draft, revenue) |
+| E-43 `spc.certified` | `contracts` | A subcontract payment certificate reaches `Certified` | Spec 07 (accrual, TRN check) |
+| E-44 `vo.approved` | `contracts` | A variation order is approved | Spec 07, spec 06, spec 03 |
+| E-45 `eot.applied` | `contracts` | An EOT is applied and the completion date is revised | Spec 03 (baseline), spec 07 |
+| E-46 `backcharge.applied` | `contracts` | A back-charge is deducted in a subcontract payment | Spec 07, spec 06 |
+| E-47 `subcontract.changed` | `contracts` | A subcontract is awarded or amended | Spec 07 (commitment), spec 06 |
+| E-48 `rfq.awarded` | `boq` | An RFQ award is recorded | `contracts` (subcontract), spec 06 (purchase order) |
+| E-49 `escrow_drawdown.released` | `contracts` | The trustee releases funds (R4) | Spec 07 |
+
+#### Events this spec consumes
+
+| Event | From | Used for |
+| --- | --- | --- |
+| E-05 `organisation.licence_status_changed`, E-69 `party_tax.status_changed` | 01, 07 | Subcontract award and certification checks (R-21) |
+| E-12 `rfi.answered`, E-14 `instruction.issued`, E-26 `minutes.approved` | 02, 03 | Prompts to raise a potential variation or a notice |
+| E-15 `letter.issued` | 02 | Creates or updates a `contract_notice` |
+| E-16 `permit.status_changed` | 02 | Mobilisation checklist (authority permit status) |
+| E-20 `progress.node_certified`, E-27 `wir.result_recorded` | 03, 04 | Accepted quantity for IPC lines (through P-05) |
+| E-21 `progress_report.certified`, E-22 `milestone.certified` | 03 | Escrow stages, buyer instalments, milestone-percentage IPC lines |
+| E-23 `delay_event.logged` | 03 | Opens the EOT workflow and starts the notice clock |
+| E-24 `schedule.version_locked`, E-52 `payroll_run.approved`, E-53 `po.status_changed`, E-70 `cost_actuals.updated` | 03, 06, 07 | Cash-flow forecast inputs |
+| E-29 `mir.result_recorded` | 04 | MIR condition for materials on site |
+| E-32 `ncr.backcharge_requested` (R2) | 04 | Creates a `back_charge` in state `Raised` from an NCR |
+| E-33 `incident.reported` | 04 | Offers to open an `insurance_claim` linked to the incident |
+| E-36 `snag_list.closed`, E-37 `toc.certified`, E-38 `toc.accepted`, E-39 `dlc.certified` | 04 | Unit handover prerequisite, bond and retention release (R4) |
+| E-58 `vendor.status_changed` (R3) | 06 | RFQ invitations and subcontract awards only to approved vendors (BP-2.2.3) |
+| E-61 `min.backcharge_flagged` (R3) | 06 | Creates a back-charge candidate in state `Raised` from a material issue note |
+| E-65 `payment.recorded`, E-66 `pdc.status_changed` | 07 | `Paid` on IPCs, certificates and instalments, pay-when-paid release, forecast |
+| E-01 `workflow.closed`, E-07 `participant.status_changed` | 01 | Record outcomes from the approval engine, contract party checks |
+
+#### Ports
+
+| Port | Owner | Direction for this spec |
+| --- | --- | --- |
+| P-05 `AcceptedQuantity.get` | 03 | Called by `contracts` (R-4, IPC lines) |
+| P-07 `PartyTax.status`, P-08 `InvoiceAndPdc.get` | 07 | Called by `contracts` (R-21, R-13, forecast) |
+| P-11 `WeatherDays.query` | 03 | Called by `contracts` (section 6.5) |
+| P-09 `BoqItems.read` | `boq` | Provided to `contracts`, spec 03 and spec 06 |
+| P-10 `ContractScope.get` and `VariationQuantity.get` | `contracts` | Provided to spec 06 |
+| P-06 `AgendaSourceProvider.items` | 03 | Implemented here for the commercial agenda extract |
 
 ## 11. AI assistance opportunities
 
@@ -856,7 +998,7 @@ Dashboards (U-10): commercial KPI (value, certified, paid, retention, variations
 | Contract Q&A and notice-deadline alerts (U-37) | Questions on FIDIC and particular conditions, and warnings before notice windows close | Keep contract documents as structured `ContractTerm` rows with clause reference, source page and verifier. Keep every notice clock and its trigger event |
 | Claim and letter drafting (U-34) | Drafting notices, claim narratives and responses in English and Arabic | Keep the delay evidence chain and linked records with timestamps |
 | IPC anomaly flags | Quantities that jump, rates that differ from BOQ, MOS without MIR | Keep the line-level history of claimed and certified figures with reasons |
-| Quote comparison commentary | Normalising scope gaps between quotes | Keep quote lines against a common scope structure with exclusions as text |
+| Quotation comparison commentary | Normalising scope gaps between quotations | Keep quotation lines against a common scope structure with exclusions as text |
 | Cash-flow narrative | Explaining forecast changes | Keep forecast versions and assumption sets |
 | Dispute bundle assembly | Chronologies from the vault | Keep the evidence index with document version IDs and hashes |
 
@@ -870,8 +1012,9 @@ This module group starts in R2. The criteria below apply to the earliest release
 
 - **AC-1 BOQ import.** Given a client BOQ in Excel with 500 rows and one invalid row, when the estimator runs the import, then nothing is saved, the report names the row and reason, and after the row is fixed the import saves all 500 items with sections preserved (R-38).
 - **AC-2 Rate build-up.** Given a BOQ item with two labour trades, one material with 5% wastage and one plant item, when the estimator completes the build-up, then the unit rate equals the sum of the components calculated by the formulas in section 6.2, and a consultant user cannot see the build-up (section 3.3).
-- **AC-3 RFQ comparison.** Given an RFQ sent to three invited vendors, when all three submit, then the matrix shows each vendor's totals per line, flags the lowest compliant price, and a vendor sees only its own prices.
+- **AC-3 RFQ comparison.** Given an RFQ with `purpose` = `tender` sent to three invited vendors, when all three submit their quotations, then the matrix shows each vendor's totals per line, flags the lowest compliant price, and a vendor sees only its own prices.
 - **AC-4 Markup and conversion.** Given a finished estimate with overhead, contingency, financing and profit entered, when the tender is marked Won and converted, then an immutable budget snapshot exists by cost code excluding overhead and profit, and the contingency appears as an allocated reserve in the risk register.
+- **AC-4a RFQ purposes.** Given an RFQ with `purpose` = `subcontract`, when it is awarded, then E-48 is published with that purpose and the `contracts` module creates a subcontract. Given `purpose` = `purchase`, then no subcontract is created (R-40).
 - **AC-5 Bid/no-bid.** Given a scorecard with one knock-out criterion failed, when the approver tries to proceed with a bid, then the system requires an override reason and the decision is audited (R-37).
 
 ### 12.2 R2: contracts, IPCs and certification
@@ -880,6 +1023,7 @@ This module group starts in R2. The criteria below apply to the earliest release
 - **AC-7 IPC engine.** Given the inputs of vector 1, when the IPC is computed, then `Net(3)` is 1,394,199.03, and given vector 2 then retention is 515,000.00 and advance recovery is 873,786.41 (R-2, R-8).
 - **AC-8 Evidence limits.** Given approved WIRs covering 100 m³ of concrete in a zone, when the contractor claims 120 m³ in blocking mode, then the line is rejected with the limit shown (R-4).
 - **AC-9 Three-party cycle.** Given a submitted IPC, when the consultant certifies with one line reduced and gives a reason, then the developer sees both figures, approves payment, and each step is audited with role and device (R-11, R-12).
+- **AC-9a Payment by event.** Given a certified IPC, when spec 07 records a receipt and publishes E-65 for it, then the IPC becomes `Paid`, and a user cannot set `Paid` by hand.
 - **AC-10 Late payment.** Given a certified IPC with a contract payment period and base date, when the due date passes without receipt, then the next morning the contractor, developer and consultant receive an overdue alert and the IPC shows `Overdue` with the days late (R-13).
 - **AC-11 Immutability.** Given a certified IPC, when any user tries to edit it, then the edit is refused and the user is offered an adjustment in the next IPC (R-10).
 - **AC-12a Subcontractor refused.** Given a subcontractor user, when they request the main-contract IPC by URL or API, then the response is 403 and an audit entry records the user, the record and the refusal.
@@ -894,6 +1038,7 @@ This module group starts in R2. The criteria below apply to the earliest release
 - **AC-16 Variation chain.** Given a potential variation, when it moves to instructed, proposal, assessed and approved, then each step is performed by an allowed role, the approved value appears in the next IPC exactly once, and an unapproved variation cannot be added (R-6).
 - **AC-17 EOT.** Given a delay event with notice served and a detailed claim, when the developer accepts 30 days, then the completion date moves by 30 days, a baseline revision task is created for spec 03, and tasks are created to extend the affected bonds and policies (R-15, R-16).
 - **AC-18a EOT lapse.** Given a logged delay event with no notice served, when the notice window from the contract term ends, then the status becomes `Lapsed` from `DelayEventLogged`, the contractor is notified, and the system does not state that the claim is barred.
+- **AC-17a Notice record.** Given a letter flagged as a contractual notice and issued inside the notice window, when E-15 arrives, then one `contract_notice` exists with the served date and the EOT claim shows the notice as met (R-41).
 - **AC-18 Clock board.** Given three open notice clocks with different deadlines, when the user opens the clock board, then they are sorted by time remaining with the ball in court shown for each.
 
 ### 12.4 R2: bonds, insurance, risk, cash flow
@@ -910,7 +1055,7 @@ This module group starts in R2. The criteria below apply to the earliest release
 - **AC-25 Feasibility.** Given monthly cash flows of −100, +60, +60, then the IRR shown is 13.07% (vector 5).
 - **AC-26 Escrow drawdown.** Given a project stage schedule entered by the user and a consultant-certified completion of 30%, when the developer drafts a drawdown, then the allowed amount follows the schedule and the rule pack. A request above that amount is refused (R-31).
 - **AC-27 Instalments by milestone.** Given an instalment due at "structure complete", when the consultant has not certified that milestone, then no due date or overdue alert is created (R-32).
-- **AC-28 Handover.** Given a unit with open snags, when handover is attempted, then it is refused listing the open items (R-33).
+- **AC-28 Unit handover.** Given a unit with open snags, when unit handover is attempted, then it is refused listing the open items (R-33).
 - **AC-29 Interim register.** Given an off-plan unit sale without a register entry in Dubai, when the sale is submitted to `Collecting`, then it is refused, quoting the rule in UAE-2.
 - **AC-30 Dispute hold.** Given a dispute matter linking 40 records, when anyone attempts to purge one, then the purge is refused with the matter reference (R-29).
 - **AC-31 JV shares.** Given shares of 60% and 40%, when a cost of 100,000 is posted to the venture, then the partner statements show 60,000 and 40,000, and shares that do not sum to 100% are refused (R-34).
@@ -939,9 +1084,14 @@ This module group starts in R2. The criteria below apply to the earliest release
 | Q-T5 | Dubai escrow law amendments | The text was verified as published on the portal. Check for amendments and for RERA's implementing circulars on stage schedules before the R4 build |
 | Q-T6 | Abu Dhabi decisions of 2026 | Obtain the Arabic text of Decision No. 24 of 2025 and the other DMT decisions (the same backlog item as spec 03 section 13, item 8). Until then the threshold mechanism and the bank-guarantee route stay UNVERIFIED |
 | Q-T7 | Civil code replacement (UAE-10) | Verify the new Civil Transactions Law at an official source and update spec 04 (the blueprint's decennial reference to Article 880) and any retention and LD rules here |
-| Q-T8 | RFQ engine shared with spec 06 | Proposed: build one RFQ engine in R2 (tender use) and extend it for purchasing in R3 |
-| Q-T9 | Mobilisation (BP-2.3) | Proposed R2 with the commercial core. It could move to R1 for the site-handover certificate only |
+| Q-T8 | RFQ engine shared with spec 06 | Resolved 2026-12-07 (leader ruling, glossary C-5): one RFQ engine in the `boq` module (R2) with `purpose` = tender, purchase or subcontract. Spec 06 consumes it in R3 |
+| Q-T9 | Mobilisation (BP-2.3) | Proposed R2 with the commercial core. It could move to R1 for the site possession certificate only |
 | Q-T10 | Retention, advance and VAT | Spec 07 owns VAT time of supply, tax-invoice creation on `ipc.certified`, the 14-day clock and revenue recognition. This spec supplies structured amounts and the event only |
 | Q-T13 | Escrow retention parameter | Resolved 2026-12-07: spec 05 owns `escrow.retention_pct` |
 | Q-T11 | TRACEABILITY and README | Add BP IDs of this spec to `docs/product/TRACEABILITY.md` and confirm the list of upgrades (U-24 to U-26) in the README table |
 | Q-T12 | JV tenancy | Confirm the ADR-0005 model for a JV where each partner is its own tenant: host tenant is the lead partner, others are participants with scoped views |
+| Q-T14 | Module placement of entities the integration map does not name | `feasibility_model`, `mobilisation`, `insurance_policy`, `insurance_claim`, `risk`, `dispute_matter`, `jv_venture`, `jv_share` and `cashflow_forecast` are placed in `contracts` (section 4.1). Confirm |
+| Q-T15 | Converted tender budget | A won tender is converted to a project budget (workflow 5.1, section 6.2), but the integration map defines no event or port that hands the snapshot to spec 07's budget. Define the seam |
+| Q-T16 | Release mismatch in the permission catalogue | Spec 01 §3.3 lists `mobilisation` as R4 and `feasibility_model` as R2. This spec has `mobilisation` in R2 and `feasibility_model` in R4. Correct the catalogue or move the capability |
+| Q-T17 | Identifiers for the new entities | `NTC-<contract>-<seq>` for `contract_notice` and `CEV-<contract>-<seq>` for `contract_event` are proposed here. No prefix collides in integration map section 3.4. Confirm |
+| Q-T18 | EOT claims without a delay event | A claim should reference `delay_event_ids` (integration map G-37). Whether a claim with no linked delay event (for example one driven by a variation) must be rejected is not decided. It is not a rule here |
