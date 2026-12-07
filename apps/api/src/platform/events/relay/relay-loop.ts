@@ -1,4 +1,5 @@
-import { backoffMs, type EventRelay, type RelaySettings } from './relay.js';
+import { backoffMs } from './backoff.js';
+import type { EventRelay, RelaySettings } from './relay.js';
 import type { EventLogger } from '../observability/ports.js';
 
 export interface LoopDependencies {

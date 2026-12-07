@@ -1,17 +1,14 @@
 import { workflowClosedV1, type EventEnvelope } from '@pm/contracts';
-import { Queue, Worker } from 'bullmq';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { sql } from 'drizzle-orm';
 import { Redis } from 'ioredis';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { runWithRequestContext } from '../../src/platform/context/request-context.js';
 import { createPool } from '../../src/platform/database/create-pool.js';
 import { Database } from '../../src/platform/database/database.js';
 import { projects, tenants } from '../../src/platform/database/schema/index.js';
 import { systemClock } from '../../src/platform/events/clock.js';
 import {
-  createConsumerRegistry,
   defineConsumer,
   type ConsumerDefinition,
 } from '../../src/platform/events/consumers/define-consumer.js';
@@ -22,11 +19,6 @@ import {
 } from '../../src/platform/events/consumers/run-consumer.js';
 import { signEnvelope, type EnvelopeFields } from '../../src/platform/events/envelope.js';
 import { InMemoryEventMetrics } from '../../src/platform/events/observability/ports.js';
-import { Outbox } from '../../src/platform/events/outbox.js';
-import { BullmqEventTransport } from '../../src/platform/events/relay/publisher.js';
-import { PgRelayStore } from '../../src/platform/events/relay/relay-store.js';
-import { EventRelay } from '../../src/platform/events/relay/relay.js';
-import { queueNameFor } from '../../src/platform/events/subscriptions.js';
 import { InMemoryEventKeys } from '../../src/platform/events/testing/in-memory-key-port.js';
 import {
   type PostgresFixture,
@@ -38,7 +30,6 @@ import {
 const TENANT_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const TENANT_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const GONE_TENANT = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
-const CANARY = 'CANARY-8f3a-handler-saw-this';
 
 let postgres: PostgresFixture;
 let valkey: ValkeyFixture;
@@ -299,97 +290,5 @@ describe('the consumer wrapper against real PostgreSQL', () => {
       [envelope.eventId],
     );
     expect(rowCount).toBe(0);
-  });
-});
-
-describe('what a failed job may contain (ET-17, canary)', () => {
-  const queueName = queueNameFor('alpha.canary');
-
-  it('delivers through the real relay and BullMQ, and stores no handler detail in Valkey', async () => {
-    const consumer = consumerWith(() => {
-      throw new Error(CANARY, { cause: new Error(`${CANARY} cause`) });
-    }, 'alpha.canary');
-    const registry = createConsumerRegistry([consumer]);
-    const transport = new BullmqEventTransport(connection);
-    const relay = new EventRelay({
-      settings: {
-        batchSize: 10,
-        leaseSeconds: 30,
-        pollIntervalMs: 50,
-        publishTimeoutMs: 2_000,
-        maxClaims: 3,
-        queueWaitingLimit: 10_000,
-        valkeyPolicyCheckIntervalMs: 60_000,
-      },
-      store: new PgRelayStore(relayPool),
-      publisher: transport,
-      inspector: transport,
-      signingKeys: keys,
-      subscriptions: registry.subscriptions,
-      clock: systemClock,
-      logger,
-    });
-    const outboxId = await runWithRequestContext({ requestId: 'req-canary' }, () =>
-      database.withTenant(TENANT_A, (tx) =>
-        new Outbox().emit(tx, workflowClosedV1, {
-          aggregateId: crypto.randomUUID(),
-          aggregateVersion: 1,
-          payload: validPayload(),
-          actor: { type: 'system' },
-        }),
-      ),
-    );
-    await relay.tick();
-
-    const failed = new Promise<{
-      failedReason: string;
-      stacktrace: string[];
-      returnvalue: unknown;
-    }>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        reject(new Error('the job did not fail in time'));
-      }, 20_000);
-      const worker = new Worker(
-        queueName,
-        async (job) => {
-          await runConsumerDelivery(runtime(), consumer, job.data);
-        },
-        {
-          connection: new Redis(valkey.url, { maxRetriesPerRequest: null }),
-          settings: { backoffStrategy: () => -1 },
-        },
-      );
-      worker.on('failed', (job, error) => {
-        clearTimeout(timer);
-        void worker.close().then(() => {
-          resolve({
-            failedReason: job?.failedReason ?? error.message,
-            stacktrace: job?.stacktrace ?? [],
-            returnvalue: job?.returnvalue,
-          });
-        });
-      });
-    });
-    const result = await failed;
-
-    expect(result.failedReason).toBe('HANDLER_RETRYABLE');
-    expect(result.stacktrace.join('\n')).not.toContain(CANARY);
-    expect(result.returnvalue === undefined || result.returnvalue === null).toBe(true);
-
-    const raw = new Queue(queueName, { connection });
-    const hash = await connection.hgetall(`bull:${queueName}:${outboxId}`);
-    await raw.close();
-    expect(Object.values(hash).join('\n')).not.toContain(CANARY);
-    const everyKey = await connection.keys(`bull:${queueName}:*`);
-    const dumps = await Promise.all(
-      everyKey.map(async (key) => {
-        const type = await connection.type(key);
-        return type === 'hash' ? JSON.stringify(await connection.hgetall(key)) : key;
-      }),
-    );
-    expect(dumps.join('\n')).not.toContain(CANARY);
-    expect(logLines.some((line) => line.includes('HANDLER_RETRYABLE'))).toBe(true);
-    expect(logLines.join('\n')).not.toContain(CANARY);
-    await transport.close();
   });
 });

@@ -15,7 +15,8 @@ import {
   row,
   setup,
 } from '../testing/relay-fixtures.js';
-import { backoffMs, EventRelay, LEASE_MARGIN_MS } from './relay.js';
+import { backoffMs } from './backoff.js';
+import { EventRelay, LEASE_MARGIN_MS } from './relay.js';
 
 describe('EventRelay lease', () => {
   it('drops the batch when too little lease is left to publish safely', async () => {

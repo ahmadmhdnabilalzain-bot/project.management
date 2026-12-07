@@ -47,8 +47,7 @@ export class FakeRelayStore implements RelayStore {
         stored.publishedAt === null &&
         stored.quarantinedAt === null &&
         stored.claimCount >= maxClaims &&
-        stored.claimExpiresAt !== null &&
-        stored.claimExpiresAt < this.now,
+        (stored.claimExpiresAt === null || stored.claimExpiresAt < this.now),
     );
     poison.forEach((stored) => {
       stored.quarantinedAt = this.now;

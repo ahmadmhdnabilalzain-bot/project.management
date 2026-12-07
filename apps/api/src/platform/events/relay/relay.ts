@@ -1,5 +1,3 @@
-import { randomUUID } from 'node:crypto';
-import { hostname } from 'node:os';
 import type { EventEnvelope } from '@pm/contracts';
 import type { Clock } from '../clock.js';
 import { signEnvelope } from '../envelope.js';
@@ -13,6 +11,8 @@ import {
 import { type SubscriptionLookup } from '../subscriptions.js';
 import { HighWaterGate, type PauseReason } from './high-water.js';
 import type { EventPublisher } from './publisher.js';
+import { classifyPublishError, PublishTimeoutError } from './publish-errors.js';
+import { newRelayId } from './relay-id.js';
 import type { ClaimedRow, RelayStore } from './relay-store.js';
 import { assertValkeyPolicy, type ValkeyInspector } from './valkey.js';
 
@@ -22,6 +22,8 @@ export interface RelaySettings {
   readonly pollIntervalMs: number;
   readonly publishTimeoutMs: number;
   readonly maxClaims: number;
+  /** Consecutive refunded transport failures on one row after which a failure counts as a claim again (default 20). */
+  readonly maxRefundedFailures: number;
   readonly queueWaitingLimit: number;
   readonly valkeyPolicyCheckIntervalMs: number;
 }
@@ -57,11 +59,6 @@ export type TickOutcome =
 /** Margin kept in hand before the lease runs out (ADR-0013 D2). */
 export const LEASE_MARGIN_MS = 5_000;
 
-/** `relay_id` is unique per process, never a fixed name, so one relay cannot mistake another's lease for its own. */
-export function newRelayId(): string {
-  return `${hostname()}-${String(process.pid)}-${randomUUID()}`;
-}
-
 /**
  * The relay (ADR-0013 D2): claims outbox rows under a lease, publishes them in `seq`
  * order to each subscribed consumer's queue, and marks only what Valkey confirmed.
@@ -73,6 +70,7 @@ export class EventRelay {
   private readonly gate: HighWaterGate;
   private policyViolation: string | undefined;
   private lastPolicyCheckAt: number | undefined;
+  private refundStreak: { rowId: string; count: number } | undefined;
 
   constructor(private readonly deps: RelayDependencies) {
     this.relayId = deps.relayId ?? newRelayId();
@@ -179,6 +177,9 @@ export class EventRelay {
     if (result.unconfirmed.length > 0) {
       await store.releaseClaims(this.relayId, result.unconfirmed, true);
     }
+    if (result.failedRow !== undefined) {
+      await store.releaseClaims(this.relayId, [result.failedRow.id], result.failedRow.refund);
+    }
     this.metrics.gauge(
       EVENT_METRICS.relayLastSuccessTimestampSeconds,
       clock.now().getTime() / 1_000,
@@ -193,20 +194,23 @@ export class EventRelay {
   }
 
   /**
-   * Publishes in `seq` order. A signing failure makes that row poison: it stays
-   * claimed (its claim count rises toward quarantine) and the batch goes on. A
-   * transport failure stops the batch: later rows must not overtake the failed one.
+   * Publishes in `seq` order. A row that cannot be signed, or whose publish fails
+   * permanently, stays claimed (its claim count rises toward quarantine) and the
+   * batch goes on. A transport failure stops the batch: later rows must not overtake
+   * the failed one, and they are released with their attempt refunded because they
+   * were never tried. See `publish-errors.ts` for the classification.
    */
   private async publishRows(rows: readonly ClaimedRow[]): Promise<{
     confirmed: string[];
     unconfirmed: string[];
+    failedRow: { id: string; refund: boolean } | undefined;
     transportFailed: boolean;
   }> {
     const confirmed: string[] = [];
     const unconfirmed: string[] = [];
-    let transportFailed = false;
+    let failedRow: { id: string; refund: boolean } | undefined;
     for (const row of rows) {
-      if (transportFailed) {
+      if (failedRow !== undefined) {
         unconfirmed.push(row.id);
         continue;
       }
@@ -220,21 +224,52 @@ export class EventRelay {
           await this.withTimeout(this.deps.publisher.publish(envelope.consumer, envelope));
         }
       } catch (error) {
-        transportFailed = true;
-        unconfirmed.push(row.id);
-        this.metrics.increment(EVENT_METRICS.relayBatchFailuresTotal);
-        this.deps.logger.error(
-          { code: 'VALKEY_UNAVAILABLE', cause: errorName(error) },
-          'publish failed; the batch stops and the rows are released',
-        );
+        failedRow = this.onPublishFailure(row, error);
         continue;
+      }
+      if (this.refundStreak?.rowId === row.id) {
+        this.refundStreak = undefined;
       }
       confirmed.push(row.id);
       this.metrics.increment(
         envelopes.length === 0 ? EVENT_METRICS.unsubscribedTotal : EVENT_METRICS.publishedTotal,
       );
     }
-    return { confirmed, unconfirmed, transportFailed };
+    return { confirmed, unconfirmed, failedRow, transportFailed: failedRow !== undefined };
+  }
+
+  /**
+   * The row to release (with its refund decision) after a transport failure, or
+   * `undefined` for a permanent one, which leaves the row claimed. After
+   * `maxRefundedFailures` refunded failures in a row on one row a failure counts as a
+   * claim, so even a misclassified error ends in quarantine.
+   */
+  private onPublishFailure(
+    row: ClaimedRow,
+    error: unknown,
+  ): { id: string; refund: boolean } | undefined {
+    const failureClass = classifyPublishError(error);
+    this.metrics.increment(EVENT_METRICS.relayBatchFailuresTotal, { reason: failureClass });
+    if (failureClass === 'permanent') {
+      this.deps.logger.error(
+        {
+          eventId: row.id,
+          eventType: row.eventType,
+          code: 'PUBLISH_FAILED_PERMANENT',
+          cause: errorName(error),
+        },
+        'publish failed permanently; the row stays claimed and will be quarantined',
+      );
+      return undefined;
+    }
+    const streak = this.refundStreak?.rowId === row.id ? this.refundStreak.count + 1 : 1;
+    this.refundStreak = { rowId: row.id, count: streak };
+    const refund = streak <= this.deps.settings.maxRefundedFailures;
+    this.deps.logger.error(
+      { code: 'VALKEY_UNAVAILABLE', cause: errorName(error), streak, refund },
+      'publish failed; the batch stops and the rows are released',
+    );
+    return { id: row.id, refund };
   }
 
   private async signFor(
@@ -285,7 +320,7 @@ export class EventRelay {
     let timer: NodeJS.Timeout | undefined;
     const timeout = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(() => {
-        reject(new Error('publish timed out'));
+        reject(new PublishTimeoutError());
       }, this.deps.settings.publishTimeoutMs);
     });
     try {
@@ -309,10 +344,4 @@ export class EventRelay {
 /** Only the error's class name goes in a log field: messages can echo payload or connection details. */
 function errorName(error: unknown): string {
   return error instanceof Error ? error.name : 'unknown';
-}
-
-/** Exponential backoff with full jitter: 1 s doubling to a 30 s cap (ADR-0013 D2). */
-export function backoffMs(attempt: number, random: () => number): number {
-  const ceiling = Math.min(30_000, 1_000 * 2 ** Math.max(0, attempt - 1));
-  return Math.round(ceiling / 2 + (random() * ceiling) / 2);
 }

@@ -37,7 +37,19 @@ const DENIED_WORDS: ReadonlySet<string> = new Set([
   'name',
   'address',
 ]);
-const DENIED_JOINED = ['emiratesid', 'labourcard'] as const;
+/** Names matched as substrings of the joined words, so `phoneNumber`, `mobileno` or `ibancode` cannot slip past the word list. */
+const DENIED_JOINED = [
+  'emiratesid',
+  'labourcard',
+  'phonenumber',
+  'mobileno',
+  'mobilenumber',
+  'emailaddress',
+  'passportno',
+  'passportnumber',
+  'ibancode',
+  'ibannumber',
+] as const;
 const MONEY_WORDS: ReadonlySet<string> = new Set([
   'amount',
   'rate',
@@ -107,7 +119,13 @@ const WRAPPER_TYPES: ReadonlySet<string> = new Set([
   'readonly',
   'catch',
 ]);
-const UNCONSTRAINED_TYPES: ReadonlySet<string> = new Set(['any', 'unknown']);
+/** `custom` runs arbitrary code and `template_literal` builds an open-ended string: neither is a bounded shape. */
+const UNCONSTRAINED_TYPES: ReadonlySet<string> = new Set([
+  'any',
+  'unknown',
+  'custom',
+  'template_literal',
+]);
 
 /** Splits `workerId`, `worker_id` and `worker-id` into lowercase words. */
 function wordsOf(name: string): string[] {

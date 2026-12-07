@@ -38,6 +38,7 @@ const SETTINGS: RelaySettings = {
   pollIntervalMs: 50,
   publishTimeoutMs: 2_000,
   maxClaims: 3,
+  maxRefundedFailures: 20,
   queueWaitingLimit: 10_000,
   valkeyPolicyCheckIntervalMs: 60_000,
 };

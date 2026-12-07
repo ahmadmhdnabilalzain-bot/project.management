@@ -26,6 +26,7 @@ describe('event transport configuration (ADR-0013)', () => {
         pollIntervalMs: 500,
         publishTimeoutMs: 5_000,
         maxClaims: 10,
+        maxRefundedFailures: 20,
         queueWaitingLimit: 5_000,
         valkeyPolicyCheckIntervalMs: 300_000,
       },
@@ -74,6 +75,9 @@ describe('event transport configuration (ADR-0013)', () => {
   it('rejects out-of-range tuning values instead of clamping them', () => {
     expect(problems({ ...base, EVENTS_RELAY_BATCH_SIZE: '0' })).toEqual([
       expect.stringContaining('EVENTS_RELAY_BATCH_SIZE'),
+    ]);
+    expect(problems({ ...base, EVENTS_RELAY_MAX_REFUNDED_FAILURES: '0' })).toEqual([
+      expect.stringContaining('EVENTS_RELAY_MAX_REFUNDED_FAILURES'),
     ]);
     expect(problems({ ...base, EVENTS_RELAY_MAX_CLAIMS: '' })).toEqual([
       expect.stringContaining('EVENTS_RELAY_MAX_CLAIMS'),

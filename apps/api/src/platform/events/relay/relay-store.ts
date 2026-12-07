@@ -43,7 +43,10 @@ export interface BacklogStats {
  * is safe behind a transaction pooler (ADR-0013 D2).
  */
 export interface RelayStore {
-  /** Quarantines rows claimed `maxClaims` times or more whose lease has expired. Returns their count. */
+  /**
+   * Quarantines rows claimed `maxClaims` times or more that no live lease protects
+   * (expired, or released without a refund). Returns their count.
+   */
   quarantinePoison(maxClaims: number): Promise<number>;
   /** Leases up to `batchSize` of the oldest available rows to `relayId`. */
   claim(relayId: string, leaseSeconds: number, batchSize: number): Promise<ClaimResult>;
@@ -100,7 +103,7 @@ const CLAIM_SQL = `
 const QUARANTINE_SQL = `
   update outbox_event set quarantined_at = now()
    where published_at is null and quarantined_at is null
-     and claim_count >= $1 and claim_expires_at < now()`;
+     and claim_count >= $1 and (claim_expires_at is null or claim_expires_at < now())`;
 
 const MARK_SQL = `
   update outbox_event set published_at = now(), claim_expires_at = null

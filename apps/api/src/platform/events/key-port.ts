@@ -5,7 +5,7 @@
  * compromised worker cannot forge an envelope for another consumer or tenant.
  *
  * Rotation: one active key id signs. Verifiers accept the active id and every
- * earlier id that has not retired. An id retires no sooner than 30 days after its
+ * earlier id that has not retired. An id retires no sooner than 35 days after its
  * last signature, because `dlq replay` re-verifies old failed envelopes.
  *
  * No production adapter exists yet (it arrives with ADR-0012). The only adapter in

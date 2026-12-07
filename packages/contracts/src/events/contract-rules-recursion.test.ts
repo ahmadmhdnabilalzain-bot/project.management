@@ -81,16 +81,29 @@ describe('contract rules recurse into every schema shape', () => {
     ['z.unknown()', z.unknown()],
     ['z.array(z.unknown())', z.array(z.unknown())],
     ['z.record(z.string().max(4), z.any())', z.record(z.string().max(4), z.any())],
+    ['z.custom()', z.custom<string>(() => true)],
+    ['a template-literal string', z.templateLiteral(['id-', z.string().max(8)])],
   ])('rejects %s outright', (_label, schema) => {
     expect(rulesOf({ blob: schema.meta(S0) })).toContain('unconstrained-type');
   });
 
-  it.each(['salary', 'mobile', 'emirates_id', 'passport_no', 'wage', 'phone', 'iban'])(
-    'rejects the personal-data name %s',
-    (name) => {
-      expect(rulesOf({ [name]: z.enum(['x']).meta(S0) })).toContain('denied-field-name');
-    },
-  );
+  it.each([
+    'salary',
+    'mobile',
+    'emirates_id',
+    'passport_no',
+    'wage',
+    'phone',
+    'iban',
+    'phonenumber',
+    'mobileno',
+    'emailaddress',
+    'passportno',
+    'ibancode',
+    'workerPhoneNumber',
+  ])('rejects the personal-data name %s', (name) => {
+    expect(rulesOf({ [name]: z.enum(['x']).meta(S0) })).toContain('denied-field-name');
+  });
 
   it('accepts bounded shapes of every kind', () => {
     const clean = ruleAt({

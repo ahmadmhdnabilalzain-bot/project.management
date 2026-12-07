@@ -38,6 +38,8 @@ const baseEnvSchema = z.object({
   EVENTS_RELAY_PUBLISH_TIMEOUT_MS: integerVariable(500, 60_000).default(5_000),
   /** Claims after which an unpublished row is quarantined as poison. */
   EVENTS_RELAY_MAX_CLAIMS: integerVariable(2, 100).default(10),
+  /** Consecutive refunded transport failures on one row after which a failure counts as a claim. */
+  EVENTS_RELAY_MAX_REFUNDED_FAILURES: integerVariable(1, 1_000).default(20),
   /** The relay stops publishing while any consumer queue has more waiting jobs than this. */
   EVENTS_QUEUE_WAITING_LIMIT: integerVariable(100, 1_000_000).default(5_000),
   EVENTS_VALKEY_POLICY_CHECK_INTERVAL_MS: integerVariable(1_000, 3_600_000).default(300_000),
@@ -140,6 +142,7 @@ export interface AppConfig {
       readonly pollIntervalMs: number;
       readonly publishTimeoutMs: number;
       readonly maxClaims: number;
+      readonly maxRefundedFailures: number;
       readonly queueWaitingLimit: number;
       readonly valkeyPolicyCheckIntervalMs: number;
     };
@@ -173,6 +176,7 @@ export function toAppConfig(env: Env): AppConfig {
         pollIntervalMs: env.EVENTS_RELAY_POLL_INTERVAL_MS,
         publishTimeoutMs: env.EVENTS_RELAY_PUBLISH_TIMEOUT_MS,
         maxClaims: env.EVENTS_RELAY_MAX_CLAIMS,
+        maxRefundedFailures: env.EVENTS_RELAY_MAX_REFUNDED_FAILURES,
         queueWaitingLimit: env.EVENTS_QUEUE_WAITING_LIMIT,
         valkeyPolicyCheckIntervalMs: env.EVENTS_VALKEY_POLICY_CHECK_INTERVAL_MS,
       },

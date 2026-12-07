@@ -14,6 +14,7 @@ export const SETTINGS: RelaySettings = {
   pollIntervalMs: 100,
   publishTimeoutMs: 1_000,
   maxClaims: 3,
+  maxRefundedFailures: 20,
   queueWaitingLimit: 100,
   valkeyPolicyCheckIntervalMs: 1_000,
 };
@@ -39,6 +40,12 @@ export class MutableClock {
 export class RecordingPublisher implements EventPublisher {
   readonly published: { consumer: string; envelope: EventEnvelope }[] = [];
   failOnCall: number | undefined;
+  /** What a failing call rejects with. Defaults to a refused connection (a transport failure). */
+  failWith: Error = Object.assign(new Error(`connect ECONNREFUSED ${SECRET_MARKER}`), {
+    code: 'ECONNREFUSED',
+  });
+  /** Fail only calls whose event has this aggregate version (a deterministic, per-row failure). */
+  failForVersion: number | undefined;
   hang = false;
   private calls = 0;
 
@@ -47,8 +54,11 @@ export class RecordingPublisher implements EventPublisher {
     if (this.hang) {
       return new Promise<void>(() => undefined);
     }
-    if (this.failOnCall !== undefined && this.calls >= this.failOnCall) {
-      return Promise.reject(new Error(`connection refused ${SECRET_MARKER}`));
+    if (
+      (this.failOnCall !== undefined && this.calls >= this.failOnCall) ||
+      (this.failForVersion !== undefined && envelope.aggregateVersion === this.failForVersion)
+    ) {
+      return Promise.reject(this.failWith);
     }
     this.published.push({ consumer, envelope });
     return Promise.resolve();

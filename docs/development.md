@@ -154,6 +154,7 @@ message listing **every** problem. Nothing else in the code reads `process.env`.
 | `EVENTS_RELAY_POLL_INTERVAL_MS` | no | `500` | Wait between cycles when the outbox is empty, 50 to 10000. |
 | `EVENTS_RELAY_PUBLISH_TIMEOUT_MS` | no | `5000` | Upper bound for one publish to Valkey, 500 to 60000. |
 | `EVENTS_RELAY_MAX_CLAIMS` | no | `10` | Claims after which a row that never publishes is quarantined, 2 to 100. |
+| `EVENTS_RELAY_MAX_REFUNDED_FAILURES` | no | `20` | Consecutive refunded transport failures on one row after which a failure counts as a claim again, 1 to 1000. A safety net for a misclassified error; see "Publish failures". |
 | `EVENTS_QUEUE_WAITING_LIMIT` | no | `5000` | Waiting jobs in any one consumer queue above which the relay pauses, 100 to 1000000. |
 | `EVENTS_VALKEY_POLICY_CHECK_INTERVAL_MS` | no | `300000` | How often the running relay re-checks the Valkey memory policy, 1000 to 3600000. |
 
@@ -249,6 +250,18 @@ locally. The relay pauses publishing above 80 percent memory or above
 It signs every envelope with an Ed25519 key through the key-management port
 (`EventSigningKeys`). The in-memory adapter under `platform/events/testing` is for
 tests only. There is no production adapter yet, so no production entrypoint.
+
+### Publish failures
+
+The relay sorts a failed publish into one of two classes
+(`relay/publish-errors.ts`, an ADR-0013 D5 clarification):
+
+- **Transport**: Valkey is unreachable or not accepting writes. The closed list is the socket errors `ECONNREFUSED`, `ECONNRESET`, `ECONNABORTED`, `EPIPE`, `ETIMEDOUT`, `EHOSTUNREACH`, `ENETUNREACH`, `ENOTFOUND` and `EAI_AGAIN`, ioredis `MaxRetriesPerRequestError`, "Connection is closed.", the relay's own publish timeout, and Valkey replies starting `LOADING`, `READONLY`, `OOM`, `CLUSTERDOWN`, `TRYAGAIN` or `MASTERDOWN`. The relay stops the batch, releases the claim and refunds `claim_count`, so an outage never quarantines healthy rows.
+- **Permanent**: everything else (a serialisation `TypeError`, an oversized payload, a rejected command). The claim is **not** refunded and the batch goes on, so the row behind it still publishes. `claim_count` reaches `EVENTS_RELAY_MAX_CLAIMS` and the row is quarantined.
+
+An unknown error is permanent on purpose. As a second guard, after
+`EVENTS_RELAY_MAX_REFUNDED_FAILURES` refunded failures in a row on the same row, the next
+failure counts as a claim, so even a misclassified error ends in quarantine.
 
 ### Events troubleshooting
 
