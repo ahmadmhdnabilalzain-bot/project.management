@@ -2,11 +2,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createVerifiedPrincipal } from '../src/platform/auth/verified-principal.js';
 import type { Database } from '../src/platform/database/database.js';
-import {
-  findRlsViolations,
-  RLS_ALLOWLIST,
-  REVIEWED_RLS_OPTIONS,
-} from './support/rls-fitness.js';
+import { findRlsViolations, RLS_ALLOWLIST, REVIEWED_RLS_OPTIONS } from './support/rls-fitness.js';
 import {
   A,
   failureMessage,

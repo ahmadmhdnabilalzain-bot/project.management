@@ -35,7 +35,11 @@ describe('@Public() is method-only', () => {
       );
       expect(handlers.length).toBeGreaterThan(0);
       expect(
-        handlers.map((name) => publicMetadata(Object.getOwnPropertyDescriptor(controller.prototype, name)?.value as object)),
+        handlers.map((name) =>
+          publicMetadata(
+            Object.getOwnPropertyDescriptor(controller.prototype, name)?.value as object,
+          ),
+        ),
       ).toEqual(handlers.map(() => true));
     },
   );
