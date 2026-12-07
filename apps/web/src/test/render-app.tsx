@@ -31,6 +31,8 @@ export async function renderApp(options: RenderAppOptions = {}) {
     root: document.documentElement,
   });
   const router = createAppRouter({ history: createMemoryHistory({ initialEntries: [path] }) });
+  // Resolve the matched route and its lazy chunk first, so tests never race the pending skeleton.
+  await router.load();
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
   const view = render(
