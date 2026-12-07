@@ -325,7 +325,7 @@ interface ProgressSeriesResponse {
   baselineVersion: number
   weightSetVersion: number
   computedAt: string
-  weeks: { weekEnding: string; plannedBp: number; claimedBp: number | null; certifiedBp: number | null; svPoints: number | null; delayCount: number }[]
+  weeks: { weekEnding: string; certifiedBp: number | null; claimedBp: number | null; plannedBp: number; svPoints: number | null; delayCount: number }[]
   handoverMarker: { plannedDate: string; forecastDate: string | null; certifiedDate: string | null; daysLeft: number | null }
 }
 ```
@@ -432,7 +432,7 @@ The result is **time only** (days and status, no amounts) and is filtered for th
 
 **A weather stoppage is a typical neutral delay.** The daily site report (design PR #79) records the stoppage, with `site_status` `stopped` or `partial` and a `dsr_hindrance` of category `weather` over a time window (spec 03 §4.2). That hindrance proposes a `delay_event` with `cause_party = neutral` and `neutral_cause = weather`, whose start and end come from the hindrance. A person confirms it, as spec 03 §8.1 already says. The delay carries the ids of the DSR and of the hourly `weather_observation` rows in the window as evidence, and nothing else. It can support an EOT claim: the claims side reads the adverse-weather days through `WeatherDays.query` (P-11), whose thresholds are contract terms owned by spec 05, and links the claim to the delay through the port above. This module records the delay and its evidence and does not assess the claim.
 
-The report's delays section (§6.2) shows counts and days **by cause party**, with the claim links resolved through the port at render time for the viewer.
+**Claim links appear in live views only.** They are resolved through the port when a person looks at a live screen, and they never enter a snapshot, a controlled report, an evidence pack or a working export. A frozen, signed report must be identical for every viewer, so its hash covers exactly what was rendered, and a claim reference may be commercial and must not enter a document derived from WSH data. The report's delays section (§6.2) therefore shows only the WSH delay facts: dates, days, cause category and responsible party (the cause party, and the organisation name for a subcontractor, main contractor or MEP contractor).
 
 ## 5. Periods, snapshots, revisions and signatories
 
@@ -529,7 +529,7 @@ interface ProgressReportDocumentData {
   equipment: EquipmentRow[]
   keyPhotos: { derivedDocumentVersionId: string; capturedAt: string; locationCode: string; caption: string; geofence: 'INSIDE' | 'OUTSIDE_GEOFENCE' | 'UNKNOWN' }[]
   weather: { daysAffected: WeatherDay[]; thresholdsApplied: boolean }
-  delays: DelayRow[]                           // time and impact only, no amounts; each row has causeParty, neutralCause, causeOrgName and claimLinks (time only, resolved for the viewer)
+  delays: DelayRow[]                           // time and impact only, no amounts; each row has dates, days, causeParty, neutralCause and causeOrgName only, and never a claim link or reference
   openItems: { overdueRfis: number; overdueSubmittals: number; openActions: number; overdueActions: number }
   lookAhead: LookAheadRow[]
   signoffs: { role: string; party: string; signerName: string; licenceRef: string | null; signedAt: string; signatureEventId: string }[]
@@ -537,7 +537,7 @@ interface ProgressReportDocumentData {
 }
 ```
 
-`Triple` holds `{ claimedBp, certifiedBp }` (planned has `plannedBp` only). Every number is an integer in bp, ppm or days. There is no money anywhere in the type, by design (DD-3, L-039). The contract changes only by version: a field addition is additive within `v1`, a removal is `v2`.
+`Triple` holds `{ certifiedBp, claimedBp }`, with `certifiedBp` first (planned has `plannedBp` only). Every number is an integer in bp, ppm or days. There is no money anywhere in the type, by design (DD-3, L-039). The contract changes only by version: a field addition is additive within `v1`, a removal is `v2`.
 
 Rules for the loader:
 
@@ -560,7 +560,7 @@ The oversight view (U-41, L-041) is one endpoint and one dashboard template for 
 
 | Block | Source | Note |
 | --- | --- | --- |
-| Progress | Overall certified, claimed and planned percentages, SV in points, band | No cost values. |
+| Progress | Headline **certified** percentage (`certifiedBp`), then planned, then claimed by contractor (secondary), SV in points, band | No cost values. The headline is certified progress, never the claim. |
 | Time to handover | §4.4 countdown, with the forecast date beside it | Stops at the taking-over certificate (L-042). |
 | Timeline adherence | Band and adherence ratio | R2 adds the SPI-based forecast (U-53). |
 | Open issues | Open alerts by severity, open blockers (U-38, when it exists), overdue actions | |
@@ -648,11 +648,13 @@ Every route sits under `/v1/projects/{projectId}` (ruling R5). JSON field names 
 | A stale `If-Match` | `409 STALE_VERSION` | `stale_row_version_returns_stale_version` |
 | A closed period, a locked baseline, a non-draft weight set | `422` with its own code | `entry_in_closed_period_returns_period_closed` |
 
-**Public read interfaces consumed by the dashboards design (PR #76).** This module owns the baseline, the progress alerts, the milestones (including the handover countdown) and the progress series (leader ownership ruling). The dashboards design drops its own read-time alerts and progress curve and consumes the four named reads below. Their names and response shapes are stable within `v1`, and a change needs a new version. Every progress figure in them carries both values, labelled `claimed` and `certified`, never a single unlabelled percentage.
+**Public read interfaces consumed by the dashboards design (PR #76).** This module owns the baseline, the progress alerts, the milestones (including the handover countdown) and the progress series (leader ownership ruling). The dashboards design drops its own read-time alerts and progress curve and consumes the four named reads below. Their names and response shapes are stable within `v1`, and a change needs a new version. Every progress figure in them carries both values, labelled, never a single unlabelled percentage. **The headline of the W03 progress widget and of the owner's progress chart (L-045) is `certifiedBp`.** `claimedBp` is secondary and is labelled "claimed by contractor" in every language. In every payload `certifiedBp` is listed before `claimedBp`. The test is `w03_headline_is_certified`: the overview and series responses hold `certifiedBp` first, and a dashboard fixture with claimed 45.57% and certified 31.40% (WE-3) shows 31.40% as the headline.
+
+**One conversion rule, defined here and not recomputed by consumers.** The API carries percentages as integer **bp** (1 bp = 0.01%), already converted from the internal ppm by `roundHalfUpDiv(ppm, 100)` (§2.6). A consumer divides by 100 only to format two decimals and never converts from ppm or rounds again. Variance is carried as `svPoints` in bp-derived points, computed from the already rounded bp values.
 
 | Read | Route | Returns |
 | --- | --- | --- |
-| Overview | `GET /progress/overview` | `plannedBp`, `claimedBp`, `certifiedBp`, `svPoints`, `adherenceBp`, `band`, forecast, handover countdown, `weightSetVersion`, `baselineVersion` |
+| Overview | `GET /progress/overview` | `certifiedBp`, `claimedBp`, `plannedBp`, `svPoints`, `adherenceBp`, `band`, forecast, handover countdown, `weightSetVersion`, `baselineVersion` |
 | Alerts | `GET /progress/alerts` | Open alerts with `ruleKey`, `severity`, `subject`, `responsibleOrgId`, `facts` (no money) |
 | Milestones | `GET /milestones` | Milestones with planned, forecast and actual dates, status, certification, and the handover countdown target |
 | Series | `GET /progress/s-curve` | The `ProgressSeriesResponse` of §3.7: weekly points per scope from project start to the handover week, with `plannedBp`, `claimedBp`, `certifiedBp`, `svPoints`, `delayCount`, `computedAt` and the `handoverMarker` |
@@ -819,12 +821,12 @@ Each slice is one PR of under 400 changed lines of non-generated code where poss
 | --- | --- | --- | --- |
 | S1 | Pure domain package: `roundHalfUpDiv`, weight validation, equal and largest-remainder distribution, effective-weight calculation, the four leaf methods, `rollUp`, planned-curve functions, lag and forecast | none | Golden vectors WE-1 to WE-9, WE-11. Property tests for the five roll-up properties in §2.5. `rounds_half_up_to_basis_point`. `sibling_weights_must_sum_to_10000`. `nano_weights_sum_to_exactly_one_billion`. A test that no function accepts or returns a float. |
 | S2 | Migrations and repositories for §8.1 and §8.2, RLS, append-only triggers, registry entries | project-structure slice | Cross-tenant read and write is refused. Composite FK refuses a node of another tenant. `UPDATE` on `progress_entry` is refused for every role. A child cannot be added to a node with entries. Fitness test: every table has a class and the right policy. |
-| S3 | Entry and verification commands, `ProgressGate` call, DSR-line-to-entry wiring, live `GET /progress/overview` and `nodes`, E-20 | S1, S2, ADR-0013 | AC-11, AC-12, AC-13, AC-14. `claim_below_certified_is_rejected`. `blocked_hold_point_names_the_releasing_party`. `certified_rollup_ignores_claimed_values`. **Benchmark:** overview p95 at 5,000 nodes and 250,000 entries with `EXPLAIN (ANALYZE)` in the PR. The decision on the ancestor read model is made here. |
+| S3 | Entry and verification commands, `ProgressGate` call, DSR-line-to-entry wiring, live `GET /progress/overview` and `nodes`, E-20 | S1, S2, ADR-0013 | AC-11, AC-12, AC-13, AC-14. `claim_below_certified_is_rejected`. `blocked_hold_point_names_the_releasing_party`. `certified_rollup_ignores_claimed_values`. **Benchmark:** overview p95 at 5,000 nodes and 250,000 entries with `EXPLAIN (ANALYZE)` in the PR. The decision on the ancestor read model is made here. `w03_headline_is_certified`. |
 | S4 | Baseline CSV import (upload, validate, commit), weight-set endpoints, baseline lock and acknowledgement, planned curves | S2, ADR-0007 | CSV with a P6-style extra column is ignored and reported. A bad row fails the commit. `baseline_edit_after_lock_returns_BASELINE_LOCKED`. CSV limits (rows, size, encoding, formula-looking cells stored as text). Weekly baseline CSV: `weekly_baseline_must_be_non_decreasing_and_end_at_100`, `weekly_baseline_gap_in_weeks_is_rejected`, `handover_week_mismatch_is_a_warning`, `weekly_points_override_linear_plan_for_their_scope`, `baseline_roles_follow_project_setting`. |
-| S5 | Series read model, builder consumer, nightly reconcile, `GET /progress/s-curve` | S3, S4 | AC-15, WE-10. `series_after_backdated_entry_matches_full_rebuild`. `batch_replay_is_idempotent_on_event_id`. `weight_set_change_rebuilds_series`. Drift detection test with a deliberately corrupted point. **Benchmark** for the series. WE-13 payload: `series_runs_to_the_handover_week`, `future_weeks_carry_planned_only`, `forecast_uses_available_history_up_to_four_weeks`. |
+| S5 | Series read model, builder consumer, nightly reconcile, `GET /progress/s-curve` | S3, S4 | AC-15, WE-10. `series_after_backdated_entry_matches_full_rebuild`. `batch_replay_is_idempotent_on_event_id`. `weight_set_change_rebuilds_series`. Drift detection test with a deliberately corrupted point. **Benchmark** for the series. WE-13 payload: `series_runs_to_the_handover_week`, `future_weeks_carry_planned_only`, `forecast_uses_available_history_up_to_four_weeks`. `series_payload_lists_certified_before_claimed`. |
 | S6 | Milestones with stage templates, handover countdown, look-ahead list, alert evaluator, ADR-0015 type registration, alert endpoints | S4, S5, ADR-0015 | WE-11. `subcontractor_delay_alert_reaches_consultant_and_developer` (L-039). `alert_params_contain_no_money`. `countdown_stops_at_handover_certification`. `alert_does_not_flap_inside_two_evaluations`. WE-12. Delay cause: `neutral_delay_requires_a_neutral_cause`, `subcontractor_delay_requires_cause_org`, `weather_hindrance_proposes_a_neutral_weather_delay`, `delay_alert_names_the_cause_party_without_money`, `claim_links_come_from_the_port_and_empty_in_r1`. |
 | S7 | Freeze, snapshot tables, hashing, review layer, certification, revisions, signoff, filing, E-21 and E-22 | S3, S5, S6, ADR-0014 | AC-16 (amendment after freeze leaves the snapshot unchanged), AC-20. Canonicaliser test vector from §5.3. `snapshot_tables_refuse_update_for_every_role`. `late_entry_appears_in_next_report`. `revision_keeps_the_superseded_report_readable`. `review_lines_are_locked_after_certification`. |
-| S8 | `ProgressReportDocumentData` schema and loader (registered with `commercialScope: none`), `generic.developer_monthly` and `dxb.dm.periodic_inspection` profile data, templates, XLSX and evidence pack through the unified ADR-0017 document job | S7, ADR-0017 | AC-17, AC-18, AC-19. `sentinel_subcontract_amount_absent_from_pdf_xlsx_and_evidence_pack` (the canary).  `template_pending_profile_carries_the_banner_in_pdf_and_xlsx`. `missing_required_field_blocks_issue`. Golden Arabic and English output (the documents team's golden tests). Export masking: a subcontractor export holds only its own packages. |
+| S8 | `ProgressReportDocumentData` schema and loader (registered with `commercialScope: none`), `generic.developer_monthly` and `dxb.dm.periodic_inspection` profile data, templates, XLSX and evidence pack through the unified ADR-0017 document job | S7, ADR-0017 | AC-17, AC-18, AC-19. `sentinel_subcontract_amount_absent_from_pdf_xlsx_and_evidence_pack` (the canary).  `template_pending_profile_carries_the_banner_in_pdf_and_xlsx`. `missing_required_field_blocks_issue`. Golden Arabic and English output (the documents team's golden tests). Export masking: a subcontractor export holds only its own packages. Canary case for delays: `claim_reference_absent_from_snapshot_and_controlled_documents` (a sentinel EOT number returned by a stub `DelayClaimLinks` appears in the live view and in none of the snapshot rows, the PDF, the XLSX, the evidence pack or the hash input). |
 | S9 | Web: progress table, S-curve chart (with a data table alternative for accessibility), review screen, report list, client oversight template | S3 to S8 | axe and keyboard checks, loading, empty and error states (standards §10), a bundle budget per route, RTL snapshot tests. |
 
 Slices S4, S5 and S6 can run in parallel after S3 if they own different files. S7 is the long pole.
@@ -867,4 +869,4 @@ Slices S4, S5 and S6 can run in parallel after S3 if they own different files. S
 | Q-10 | Who may start a revision of a certified report: the contractor's project manager only, or the consultant too? | Owner | The contractor's project manager. The consultant can only return before certification. |
 | Q-11 | Who prepares and who approves the baseline programme in UAE practice (the contractor prepares and the consultant approves, FIDIC clause 8.3)? | Leader (research pending) | Contractor prepares, consultant approves, both configurable per project (§3.2). |
 | Q-12 | Is `mep_contractor` a distinct party type, or a trade of a contractor-class participant? Does it need its own value in `cause_party`? | Leader (party model, PR #62) | Keep the value and map it to the participant's class when `cause_org_id` is set. |
-| Q-13 | Shape of `DelayClaimLinks` (time-only fields, the viewer filter) is proposed here and must be agreed with the variations design. | Leader | As in §4.5. |
+| Q-13 | Shape of `DelayClaimLinks` (time-only fields, the viewer filter) is proposed here and must be agreed with the variations design. Live views only, by the leader's ruling (§4.5). | Leader | As in §4.5. |
