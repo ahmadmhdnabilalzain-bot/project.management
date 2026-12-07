@@ -24,10 +24,30 @@ export function canonicalJson(value: unknown): string {
   return JSON.stringify(value);
 }
 
-/** `sha256:<hex>` over the canonical JSON of the pack without its own `content_hash`. */
-export function computeContentHash(pack: PackDraft | PackManifest): string {
+/**
+ * The hashing port: SHA-256 of bytes as 64 lower-case hex digits. This is the only place the
+ * library touches a crypto implementation, so a WebCrypto or pure-JS one can replace
+ * `node:crypto` (for example in the browser) without changing any pack hash.
+ */
+export type Sha256Hex = (bytes: Uint8Array) => string;
+
+export const sha256: Sha256Hex = (bytes) => createHash('sha256').update(bytes).digest('hex');
+
+/**
+ * `sha256:<hex>` over the UTF-8 bytes of the canonical JSON of the pack without its own
+ * `content_hash`.
+ *
+ * Text rule: strings are hashed exactly as given, so the loader requires every string in a
+ * pack to be Unicode NFC and well-formed (see `findTextProblems`). Otherwise `é` and `e` plus a
+ * combining accent would hash differently, and a pack re-saved by another tool would silently
+ * break every pin that refers to it.
+ */
+export function computeContentHash(
+  pack: PackDraft | PackManifest,
+  hash: Sha256Hex = sha256,
+): string {
   const { content_hash: _declared, ...content } = pack as PackManifest;
-  return `sha256:${createHash('sha256').update(canonicalJson(content)).digest('hex')}`;
+  return `sha256:${hash(new TextEncoder().encode(canonicalJson(content)))}`;
 }
 
 /** Authoring helper: validates a draft and returns it with its `content_hash` filled in. */

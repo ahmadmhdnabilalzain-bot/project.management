@@ -26,6 +26,22 @@ rule.pack; // { pack_id, version, content_hash }: store this with the computatio
 To reproduce a historical result later, pass the stored `rule.pack` back as `pin`.
 Resolution then comes from that exact pack, or it throws. It never searches or falls back.
 
+Turn an instant into the day rules apply to with `toUaeCalendarDate(date)` (Asia/Dubai,
+UTC+4). Do not write your own conversion: 2026-03-01T20:00:00Z is already 2 March in Dubai.
+
+### Relation to spec 01 §6.9
+
+Spec 01 sketches `rules.get(key, { jurisdiction, at, projectId? })`. This library's
+`resolve` / `resolveAs` are the pure part of that: they know nothing about tenants or
+projects. The `rules` module wrapper owns the `projectId` step, that is the tenant's
+per-project override of a `contractual_default` entry (a `statutory` entry is never
+overridable). `list` and `listVersions` match the spec's `rules.list` and `rules.listVersions`.
+
+A pinned `resolve` (with `pin`) deliberately **ignores precedence and `binding`**: it
+answers from the pinned pack alone (whose jurisdiction must still be in the requested
+jurisdiction's chain), because exact reproduction of an old result must not change when
+newer, more specific packs are added later.
+
 ## Model
 
 | Concept | Rule |
@@ -37,7 +53,8 @@ Resolution then comes from that exact pack, or it throws. It never searches or f
 | Kind | `statutory` or `contractual_default`. This library only carries the flag; tenant overrides of contractual defaults belong to the `rules` module. |
 | Values | `number`, `boolean`, `string`, `money` (integer minor units plus currency), `percentage_bp` (basis points) and `parameters` (JSON object). |
 | Verification | A source is verified only with `verified_by` and `verified_on`. A pack is verified only when every source is. |
-| Hash | `sha256:` over the canonical JSON (sorted keys) of the pack without its `content_hash`. `sealPack(draft)` computes it. |
+| Hash | `sha256:` over the UTF-8 bytes of the canonical JSON (sorted keys) of the pack without its `content_hash`. `sealPack(draft)` computes it. SHA-256 sits behind one port, `sha256(bytes)`; pass another implementation to `computeContentHash` (WebCrypto, pure JS) and every hash stays the same. |
+| Text | Every string and object key in a pack must be Unicode **NFC** and well-formed. Text is hashed as given, so `é` and `e` plus a combining accent would hash differently, and a pack re-saved by another tool would break the pins that point at it. The loader rejects such a pack with `RULE_PACK_INVALID`; normalise with `text.normalize('NFC')` when authoring. |
 
 ## Errors
 
@@ -57,7 +74,11 @@ Every failure is a `RuleError` with a stable `code` (`RULE_ERROR_CODES`) and `de
 | `RULE_INVALID_QUERY` | The jurisdiction, date or pin in a query is malformed. |
 
 `context` is required and has no default: `"production"` refuses unverified packs,
-`"non_production"` serves them (development, tests, reviewing a draft).
+`"non_production"` serves them (development, tests, reviewing a draft). The guard covers
+every way to read a pack's content: `resolve`, `resolveAs`, `list`, pinned lookups and
+`getPack`. `listPacks()` returns metadata only (id, version, hash, jurisdiction, dates, the
+verified flag), never rules, so it is safe in production. Every failure, including a
+malformed key, date or jurisdiction passed to any method, is a `RuleError`, never a raw `ZodError`.
 
 ## Fixtures are synthetic
 

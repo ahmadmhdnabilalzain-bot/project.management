@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { InvalidQueryError, UnverifiedPackError, ValueTypeMismatchError } from './errors.js';
+import { ZodError } from 'zod';
+import {
+  ContentHashMismatchError,
+  InvalidQueryError,
+  PinnedPackNotFoundError,
+  RuleError,
+  UnverifiedPackError,
+  ValueTypeMismatchError,
+} from './errors.js';
 import { emirate, federal } from './jurisdiction.js';
+import { createRuleRegistry } from './registry.js';
 import { BREAK, MULTIPLIER, allPacks, registryOf } from '../test/fixtures/registry-helpers.js';
 import {
   federal2026,
@@ -166,15 +175,34 @@ describe('listVersions and listPacks', () => {
     expect(registry.listVersions('example.unknown.key', federal)).toEqual([]);
   });
 
-  it('exposes_the_loaded_packs_for_diagnostics', () => {
-    expect(registry.listPacks().map((p) => p.pack_id)).toEqual([
-      'example-federal',
-      'example-federal',
-      'example-dubai',
-      'example-zone',
+  it('lists_loaded_packs_as_metadata_only_with_the_verified_flag', () => {
+    expect(registry.listPacks().map((p) => [p.pack_id, p.version, p.verified])).toEqual([
+      ['example-federal', '1.0.0', false],
+      ['example-federal', '2.0.0', false],
+      ['example-dubai', '1.0.0', false],
+      ['example-zone', '1.0.0', false],
     ]);
+    expect(registry.listPacks()[0]).toEqual({
+      pack_id: 'example-federal',
+      version: '1.0.0',
+      content_hash: federal2026().content_hash,
+      jurisdiction: { level: 'federal' },
+      effective_from: '2026-01-01',
+      effective_to: '2027-01-01',
+      verified: false,
+    });
   });
 
+  it('never_includes_rules_in_listPacks_even_in_production_for_an_unverified_pack', () => {
+    const production = registryOf(allPacks(), 'production');
+    const listed = production.listPacks();
+    expect(listed).toHaveLength(4);
+    for (const summary of listed) {
+      expect(Object.keys(summary)).not.toContain('rules');
+      expect(Object.keys(summary)).not.toContain('sources');
+    }
+    expect(JSON.stringify(listed)).not.toContain('example.overtime.multiplier');
+  });
   it('sorts_versions_correctly_whatever_order_the_packs_were_loaded_in', () => {
     const reversed = registryOf([federal2027(), federal2026()]);
     expect(reversed.listVersions(MULTIPLIER, federal).map((v) => v.pack.version)).toEqual([
@@ -196,5 +224,103 @@ describe('loading', () => {
     });
     expect(Object.isFrozen(resolved.value)).toBe(true);
     expect(Object.isFrozen(resolved.source)).toBe(true);
+  });
+});
+
+describe('getPack', () => {
+  const ref = (pack: { pack_id: string; version: string; content_hash: string }) => ({
+    pack_id: pack.pack_id,
+    version: pack.version,
+    content_hash: pack.content_hash,
+  });
+
+  it('returns_the_full_pack_outside_production', () => {
+    const pack = registryOf(allPacks()).getPack(ref(federal2026()));
+    expect(pack.rules.map((rule) => rule.key)).toContain(MULTIPLIER);
+    expect(Object.isFrozen(pack)).toBe(true);
+  });
+
+  it('refuses_to_return_an_unverified_pack_in_production', () => {
+    const attempt = () => registryOf(allPacks(), 'production').getPack(ref(federal2026()));
+    expect(attempt).toThrow(UnverifiedPackError);
+  });
+
+  it('returns_a_verified_pack_in_production', () => {
+    const verified = seal({ sources: [syntheticVerifiedSource()] });
+    expect(registryOf([verified], 'production').getPack(ref(verified)).pack_id).toBe(
+      'example-federal',
+    );
+  });
+
+  it('refuses_a_reference_to_a_pack_that_is_not_loaded_or_has_another_hash', () => {
+    const registry = registryOf(allPacks());
+    expect(() => registry.getPack({ ...ref(federal2026()), version: '9.9.9' })).toThrow(
+      PinnedPackNotFoundError,
+    );
+    expect(() =>
+      registry.getPack({ ...ref(federal2026()), content_hash: `sha256:${'b'.repeat(64)}` }),
+    ).toThrow(ContentHashMismatchError);
+  });
+
+  it('rejects_a_malformed_reference_with_a_typed_error', () => {
+    expect(() => registryOf(allPacks()).getPack({ pack_id: 1 } as never)).toThrow(
+      InvalidQueryError,
+    );
+  });
+});
+
+describe('every public failure is a typed RuleError', () => {
+  const registry = registryOf(allPacks());
+  const bad = { level: 'emirate', emirate: 'atlantis' } as never;
+
+  it.each([
+    ['listVersions_with_a_malformed_jurisdiction', () => registry.listVersions(MULTIPLIER, bad)],
+    ['listVersions_with_a_malformed_key', () => registry.listVersions('Not A Key', federal)],
+    [
+      'resolve_with_a_malformed_key',
+      () => registry.resolve('nope', { jurisdiction: federal, at: '2026-06-01' }),
+    ],
+    [
+      'resolve_with_a_non_string_key',
+      () => registry.resolve(undefined as never, { jurisdiction: federal, at: '2026-06-01' }),
+    ],
+    [
+      'resolveAs_with_a_malformed_query',
+      () => registry.resolveAs(MULTIPLIER, 'number', null as never),
+    ],
+    [
+      'list_with_a_malformed_prefix',
+      () => registry.list('Bad Prefix', { jurisdiction: federal, at: '2026-06-01' }),
+    ],
+    [
+      'list_with_a_malformed_jurisdiction',
+      () => registry.list('example', { jurisdiction: bad, at: '2026-06-01' }),
+    ],
+    ['a_bad_registry_context', () => createRuleRegistry({ packs: [], context: 'prod' as never })],
+    [
+      'a_pack_list_that_is_not_an_array',
+      () => createRuleRegistry({ packs: {} as never, context: 'non_production' }),
+    ],
+    [
+      'a_pack_that_cannot_be_cloned',
+      () => createRuleRegistry({ packs: [() => 1], context: 'non_production' }),
+    ],
+  ])('%s', (_name, act) => {
+    expect(act).toThrow(RuleError);
+    try {
+      act();
+    } catch (error) {
+      expect(error).toBeInstanceOf(RuleError);
+      expect(error).not.toBeInstanceOf(ZodError);
+    }
+  });
+
+  it('listVersions_names_the_invalid_query_code', () => {
+    try {
+      registry.listVersions(MULTIPLIER, bad);
+      expect.unreachable();
+    } catch (error) {
+      expect((error as RuleError).code).toBe('RULE_INVALID_QUERY');
+    }
   });
 });

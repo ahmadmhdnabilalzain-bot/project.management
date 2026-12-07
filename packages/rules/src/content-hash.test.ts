@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { canonicalJson, computeContentHash, sealPack } from './content-hash.js';
+import { canonicalJson, computeContentHash, sealPack, sha256 } from './content-hash.js';
 import { PackValidationError } from './errors.js';
 import { draftPack, numberRule } from '../test/fixtures/builders.js';
 
@@ -59,5 +59,76 @@ describe('sealPack', () => {
       expect((error as PackValidationError).code).toBe('RULE_PACK_INVALID');
       expect(JSON.stringify((error as PackValidationError).details)).toContain('version');
     }
+  });
+});
+
+describe('sha256 port', () => {
+  const hex = (text: string): string => sha256(new TextEncoder().encode(text));
+
+  it.each([
+    ['', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'],
+    ['abc', 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'],
+  ])('matches_the_published_sha256_vector_for_%j', (input, expected) => {
+    expect(hex(input)).toBe(expected);
+  });
+
+  it('computeContentHash_hashes_the_utf8_bytes_of_the_canonical_json_through_the_given_port', () => {
+    const seen: Uint8Array[] = [];
+    const pack = draftPack();
+    const hash = computeContentHash(pack, (bytes) => {
+      seen.push(bytes);
+      return 'f'.repeat(64);
+    });
+    expect(hash).toBe(`sha256:${'f'.repeat(64)}`);
+    expect(seen).toHaveLength(1);
+    expect(new TextDecoder().decode(seen[0])).toBe(canonicalJson(pack));
+  });
+
+  it('a_fixed_pack_always_gives_the_same_hash', () => {
+    expect(sealPack(draftPack()).content_hash).toBe(sealPack(draftPack()).content_hash);
+  });
+});
+
+describe('unicode normalisation', () => {
+  const composed = 'caf\u00e9';
+  const decomposed = 'cafe\u0301';
+
+  it('rejects_a_pack_with_text_that_is_not_nfc', () => {
+    const attempt = () => sealPack(draftPack({ title: decomposed }));
+    expect(attempt).toThrow(PackValidationError);
+    expect(
+      JSON.stringify(
+        (() => {
+          try {
+            attempt();
+          } catch (e) {
+            return (e as PackValidationError).details;
+          }
+          return null;
+        })(),
+      ),
+    ).toContain('NFC');
+  });
+
+  it('accepts_the_same_text_in_nfc_form', () => {
+    expect(sealPack(draftPack({ title: composed })).title).toBe(composed);
+  });
+
+  it('rejects_non_nfc_text_in_keys_and_nested_values', () => {
+    const rules = [
+      {
+        ...numberRule('example.a.b', 0),
+        value: { type: 'parameters' as const, value: { [decomposed]: [decomposed] } },
+      },
+    ];
+    expect(() => sealPack(draftPack({ rules }))).toThrow(PackValidationError);
+  });
+
+  it('rejects_a_lone_surrogate', () => {
+    expect(() => sealPack(draftPack({ title: 'bad\ud800' }))).toThrow(PackValidationError);
+  });
+
+  it('the_two_spellings_would_hash_differently_which_is_why_they_are_refused', () => {
+    expect(canonicalJson(composed)).not.toBe(canonicalJson(decomposed));
   });
 });

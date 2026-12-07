@@ -6,6 +6,7 @@ import {
   PackValidationError,
   PrecedenceConflictError,
 } from './errors.js';
+import { computeContentHash } from './content-hash.js';
 import { loadPackSet } from './pack-set.js';
 import {
   dubaiSummer,
@@ -119,5 +120,12 @@ describe('loadPackSet', () => {
     expect(Object.isFrozen(original)).toBe(false);
     original.version = '9.9.9';
     expect(loaded?.version).toBe('1.0.0');
+  });
+
+  it('rejects_a_released_pack_whose_text_is_not_nfc_even_if_its_hash_matches', () => {
+    const draft = { ...federal2026(), title: 'cafe\u0301' };
+    const { content_hash: _ignored, ...withoutHash } = draft;
+    const hashed = { ...withoutHash, content_hash: computeContentHash(withoutHash) };
+    expect(() => loadPackSet([hashed])).toThrow(PackValidationError);
   });
 });

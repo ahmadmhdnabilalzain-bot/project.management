@@ -6,7 +6,9 @@ import {
   intervalsOverlap,
   intervalWithin,
   isoDateSchema,
+  toUaeCalendarDate,
 } from './dates.js';
+import { InvalidQueryError } from './errors.js';
 
 describe('isoDateSchema', () => {
   it.each(['2026-01-01', '2024-02-29', '2026-12-31'])('accepts_%s', (value) => {
@@ -105,5 +107,38 @@ describe('interval properties', () => {
         expect(intervalsOverlap({ from, to }, { from: to })).toBe(false);
       }),
     );
+  });
+});
+
+describe('toUaeCalendarDate', () => {
+  it.each([
+    ['2026-03-01T19:59:59.999Z', '2026-03-01'],
+    ['2026-03-01T20:00:00.000Z', '2026-03-02'],
+    ['2026-03-02T00:00:00.000Z', '2026-03-02'],
+    ['2026-12-31T19:59:59.999Z', '2026-12-31'],
+    ['2026-12-31T20:00:00.000Z', '2027-01-01'],
+    ['2028-02-28T20:00:00.000Z', '2028-02-29'],
+    ['2026-07-15T12:00:00.000Z', '2026-07-15'],
+  ])('maps_%s_to_the_uae_day_%s', (instant, expected) => {
+    expect(toUaeCalendarDate(new Date(instant))).toBe(expected);
+  });
+
+  it('always_returns_a_valid_iso_date', () => {
+    fc.assert(
+      fc.property(
+        fc.date({
+          min: new Date('2000-01-01T00:00:00Z'),
+          max: new Date('2100-01-01T00:00:00Z'),
+          noInvalidDate: true,
+        }),
+        (instant) => {
+          expect(isoDateSchema.safeParse(toUaeCalendarDate(instant)).success).toBe(true);
+        },
+      ),
+    );
+  });
+
+  it('throws_a_typed_error_for_an_invalid_date', () => {
+    expect(() => toUaeCalendarDate(new Date(Number.NaN))).toThrow(InvalidQueryError);
   });
 });

@@ -31,6 +31,21 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 
+/** A private copy, so later edits by the caller cannot reach a loaded pack. Non-cloneable input is a pack error. */
+function cloneRaw(raw: unknown, index: number): unknown {
+  try {
+    return structuredClone(raw);
+  } catch (error) {
+    throw new PackValidationError(
+      `Pack at position ${String(index)} cannot be read as plain data.`,
+      {
+        cause: error,
+        details: { position: index },
+      },
+    );
+  }
+}
+
 function parsePack(raw: unknown, index: number): PackManifest {
   const parsed = packManifestSchema.safeParse(raw);
   if (parsed.success) return parsed.data;
@@ -111,7 +126,7 @@ export function loadPackSet(rawPacks: readonly unknown[]): readonly DeepReadonly
   const packs: DeepReadonly<PackManifest>[] = [];
   const seen = new Set<string>();
   rawPacks.forEach((raw, index) => {
-    const pack = parsePack(structuredClone(raw), index);
+    const pack = parsePack(cloneRaw(raw, index), index);
     verifyHash(pack);
     const identity = `${pack.pack_id}@${pack.version}`;
     if (seen.has(identity)) {

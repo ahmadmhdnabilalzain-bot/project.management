@@ -19,6 +19,7 @@ import {
   isPackVerified,
   packIdSchema,
   packRefOf,
+  ruleKeySchema,
   semverSchema,
   type PackManifest,
   type PackRef,
@@ -68,6 +69,17 @@ function hasValueType<T extends RuleValueType>(
   return rule.value.type === type;
 }
 
+/** Identity and status of a loaded pack, without its rules. Safe to show in any context. */
+export interface PackSummary {
+  readonly pack_id: string;
+  readonly version: string;
+  readonly content_hash: string;
+  readonly jurisdiction: DeepReadonly<Jurisdiction>;
+  readonly effective_from: IsoDate;
+  readonly effective_to: IsoDate | undefined;
+  readonly verified: boolean;
+}
+
 export interface RuleVersion {
   readonly pack: PackRef;
   readonly effective_from: IsoDate;
@@ -89,8 +101,16 @@ export interface RuleRegistry {
   list(prefix: string, query: Omit<RuleQuery, 'pin'>): readonly ResolvedRule[];
   /** Every version of `key` defined for exactly `jurisdiction`, oldest first. */
   listVersions(key: string, jurisdiction: Jurisdiction): readonly RuleVersion[];
-  /** The loaded packs, for diagnostics and tooling. */
-  listPacks(): readonly DeepReadonly<PackManifest>[];
+  /**
+   * The loaded packs as metadata only: id, version, hash, jurisdiction, dates and the verified
+   * flag. Never rules or values, so it cannot leak an unverified pack's content in production.
+   */
+  listPacks(): readonly PackSummary[];
+  /**
+   * The full pack for tooling and review. In `production` an unverified pack is refused
+   * (RULE_PACK_UNVERIFIED), exactly like `resolve`; outside production any loaded pack is returned.
+   */
+  getPack(ref: PackRef): DeepReadonly<PackManifest>;
 }
 
 const queryShape = { jurisdiction: jurisdictionSchema, at: isoDateSchema };
@@ -101,7 +121,27 @@ const pinSchema = z.strictObject({
 });
 const queryWithPinSchema = z.strictObject({ ...queryShape, pin: pinSchema.optional() });
 
+const prefixSchema = z.string().regex(/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*$/u, {
+  error: 'must be one or more dotted lower-case segments',
+});
+
+const contextSchema = z.enum(['production', 'non_production']);
+
 type ParsedQuery = z.infer<typeof queryWithPinSchema>;
+
+function issuesOf(error: z.ZodError): string[] {
+  return error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`);
+}
+
+/** Validates a caller-supplied value, so a bad input is always a typed RULE_INVALID_QUERY. */
+function parseInput<T>(schema: z.ZodType<T>, value: unknown, what: string): T {
+  const parsed = schema.safeParse(value);
+  if (parsed.success) return parsed.data;
+  throw new InvalidQueryError(`The ${what} is malformed.`, {
+    cause: parsed.error,
+    details: { issues: issuesOf(parsed.error) },
+  });
+}
 
 function parseQuery(query: unknown): ParsedQuery {
   const parsed = queryWithPinSchema.safeParse(query);
@@ -122,10 +162,11 @@ export function createRuleRegistry(options: {
   readonly packs: readonly unknown[];
   readonly context: RegistryContext;
 }): RuleRegistry {
-  const packs = loadPackSet(options.packs);
+  const context = parseInput(contextSchema, options.context, 'registry context');
+  const packs = loadPackSet(parseInput(z.array(z.unknown()), options.packs, 'pack list'));
   const entries = indexRules(packs);
   const entriesByKey = Map.groupBy(entries, (entry) => entry.rule.key);
-  const isProduction = options.context === 'production';
+  const isProduction = context === 'production';
 
   function toResolved({ pack, rule, interval }: IndexedRule): ResolvedRule {
     const source = pack.sources.find((candidate) => candidate.id === rule.source);
@@ -159,22 +200,27 @@ export function createRuleRegistry(options: {
     return resolved;
   }
 
-  function resolvePinned(key: string, query: ParsedQuery, pin: PackRef): ResolvedRule {
+  /** The loaded pack with exactly this id, version and hash, or a typed error. */
+  function findPack(ref: PackRef): DeepReadonly<PackManifest> {
     const pack = packs.find(
-      (candidate) => candidate.pack_id === pin.pack_id && candidate.version === pin.version,
+      (candidate) => candidate.pack_id === ref.pack_id && candidate.version === ref.version,
     );
     if (pack === undefined) {
-      throw new PinnedPackNotFoundError(
-        `Pinned pack ${pin.pack_id}@${pin.version} is not loaded.`,
-        { ...pin },
-      );
+      throw new PinnedPackNotFoundError(`Pack ${ref.pack_id}@${ref.version} is not loaded.`, {
+        ...ref,
+      });
     }
-    if (pack.content_hash !== pin.content_hash) {
+    if (pack.content_hash !== ref.content_hash) {
       throw new ContentHashMismatchError(
-        `Pinned pack ${pin.pack_id}@${pin.version} has different content than the pin recorded.`,
-        { ...pin, loaded: pack.content_hash },
+        `Pack ${ref.pack_id}@${ref.version} has different content than the reference recorded.`,
+        { ...ref, loaded: pack.content_hash },
       );
     }
+    return pack;
+  }
+
+  function resolvePinned(key: string, query: ParsedQuery, pin: PackRef): ResolvedRule {
+    const pack = findPack(pin);
     const packJurisdiction = jurisdictionId(pack.jurisdiction);
     const applies = jurisdictionChain(query.jurisdiction).some(
       (j) => jurisdictionId(j) === packJurisdiction,
@@ -226,7 +272,8 @@ export function createRuleRegistry(options: {
     return assertUsable(resolved);
   }
 
-  function resolve(key: string, rawQuery: RuleQuery): ResolvedRule {
+  function resolve(rawKey: string, rawQuery: RuleQuery): ResolvedRule {
+    const key = parseInput(ruleKeySchema, rawKey, 'rule key');
     return resolveParsed(key, parseQuery(rawQuery));
   }
 
@@ -248,7 +295,8 @@ export function createRuleRegistry(options: {
       return resolved;
     },
 
-    list(prefix, rawQuery) {
+    list(rawPrefix, rawQuery) {
+      const prefix = parseInput(prefixSchema, rawPrefix, 'rule key prefix');
       const query = parseQuery(rawQuery);
       const keys = [...entriesByKey.keys()]
         .filter((key) => key === prefix || key.startsWith(`${prefix}.`))
@@ -266,8 +314,10 @@ export function createRuleRegistry(options: {
       return resolved;
     },
 
-    listVersions(key, jurisdiction) {
-      const jurisdictionKey = jurisdictionId(jurisdictionSchema.parse(jurisdiction));
+    listVersions(rawKey, rawJurisdiction) {
+      const key = parseInput(ruleKeySchema, rawKey, 'rule key');
+      const jurisdiction = parseInput(jurisdictionSchema, rawJurisdiction, 'jurisdiction');
+      const jurisdictionKey = jurisdictionId(jurisdiction);
       return (entriesByKey.get(key) ?? [])
         .filter((entry) => jurisdictionId(entry.pack.jurisdiction) === jurisdictionKey)
         .map((entry) => {
@@ -279,6 +329,27 @@ export function createRuleRegistry(options: {
         );
     },
 
-    listPacks: () => packs,
+    listPacks: () =>
+      packs.map((pack) => ({
+        pack_id: pack.pack_id,
+        version: pack.version,
+        content_hash: pack.content_hash,
+        jurisdiction: pack.jurisdiction,
+        effective_from: pack.effective_from,
+        effective_to: pack.effective_to,
+        verified: isPackVerified(pack),
+      })),
+
+    getPack(rawRef) {
+      const ref = parseInput(pinSchema, rawRef, 'pack reference');
+      const pack = findPack(ref);
+      if (isProduction && !isPackVerified(pack)) {
+        throw new UnverifiedPackError(
+          `Pack ${ref.pack_id}@${ref.version} has unverified sources. Its content cannot be read in production.`,
+          { ...ref },
+        );
+      }
+      return pack;
+    },
   };
 }

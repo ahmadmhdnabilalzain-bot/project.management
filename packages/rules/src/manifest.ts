@@ -113,6 +113,25 @@ const packShape = {
   rules: z.array(ruleEntrySchema).min(1),
 };
 
+/** Paths of strings (and object keys) that are not NFC or not well-formed UTF-16. */
+export function findTextProblems(
+  value: unknown,
+  path: (string | number)[] = [],
+): (string | number)[][] {
+  if (typeof value === 'string') {
+    return value.normalize('NFC') === value && value.isWellFormed() ? [] : [path];
+  }
+  if (Array.isArray(value))
+    return value.flatMap((item, index) => findTextProblems(item, [...path, index]));
+  if (typeof value === 'object' && value !== null) {
+    return Object.entries(value).flatMap(([key, member]) => [
+      ...findTextProblems(key, [...path, `${key} (key)`]),
+      ...findTextProblems(member, [...path, key]),
+    ]);
+  }
+  return [];
+}
+
 function checkPackInvariants(
   pack: {
     effective_from: string;
@@ -125,6 +144,9 @@ function checkPackInvariants(
   const issue = (message: string, path: (string | number)[]): void => {
     context.addIssue({ code: 'custom', message, path });
   };
+  for (const problemPath of findTextProblems(pack)) {
+    issue('text must be Unicode NFC and well-formed (re-save the pack normalised)', problemPath);
+  }
   const packInterval: DateInterval = { from: pack.effective_from, to: pack.effective_to };
   if (pack.effective_to !== undefined && pack.effective_to <= pack.effective_from) {
     issue('effective_to must be after effective_from (the interval is half-open)', [

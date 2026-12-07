@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { InvalidQueryError } from './errors.js';
 
 /**
  * Calendar date as `YYYY-MM-DD`. Rules apply to whole UAE calendar days, so dates
@@ -46,4 +47,29 @@ export function intervalWithin(inner: DateInterval, outer: DateInterval): boolea
 
 export function describeInterval(interval: DateInterval): string {
   return `[${interval.from}, ${interval.to ?? 'open'})`;
+}
+
+const UAE_TIME_ZONE = 'Asia/Dubai';
+const uaeDateFormat = new Intl.DateTimeFormat('en-US', {
+  timeZone: UAE_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/**
+ * The UAE calendar day (`Asia/Dubai`, UTC+4, no daylight saving) an instant falls on.
+ * Rules apply to whole UAE days, so every caller converts instants with this one function
+ * instead of writing its own: 2026-03-01T20:00:00Z is already 2 March in Dubai.
+ */
+export function toUaeCalendarDate(instant: Date): IsoDate {
+  if (Number.isNaN(instant.getTime())) {
+    throw new InvalidQueryError('Cannot convert an invalid Date to a UAE calendar date.', {
+      details: { operation: 'toUaeCalendarDate' },
+    });
+  }
+  const parts = Object.fromEntries(
+    uaeDateFormat.formatToParts(instant).map((part) => [part.type, part.value]),
+  );
+  return `${parts['year'] ?? ''}-${parts['month'] ?? ''}-${parts['day'] ?? ''}`;
 }
