@@ -1,6 +1,11 @@
 import { createHash } from 'node:crypto';
 import { canonicalizeJson } from '@pm/contracts';
-import type { DeviceKind, DeviceStatus } from '../../platform/database/schema/index.js';
+import type {
+  CredentialClass,
+  DeviceKind,
+  DeviceMode,
+  DeviceStatus,
+} from '../../platform/database/schema/index.js';
 import { AttendanceDeviceError, DEVICE_ERROR_REASONS } from './attendance-device.errors.js';
 
 /** What the lifecycle rules need to know about a device. */
@@ -61,6 +66,9 @@ export interface EnrolFingerprintInput {
   readonly name: string;
   readonly kind: DeviceKind;
   readonly locationId: string;
+  readonly mode: DeviceMode;
+  readonly credentialClass: CredentialClass;
+  readonly ownerOrgId: string;
 }
 
 /** SHA-256 of the enrol request, so a repeated `clientId` with another body is detected. */

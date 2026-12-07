@@ -25,6 +25,7 @@ describe('PROBLEM_CODES', () => {
     ['segregationOfDuties', 'SEGREGATION_OF_DUTIES'],
     ['clientIdReused', 'CLIENT_ID_REUSED'],
     ['deviceStateInvalid', 'DEVICE_STATE_INVALID'],
+    ['deviceRevoked', 'DEVICE_REVOKED'],
     ['rateLimited', 'RATE_LIMITED'],
     ['payloadTooLarge', 'PAYLOAD_TOO_LARGE'],
     ['uriTooLong', 'URI_TOO_LONG'],

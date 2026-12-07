@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Clock } from '../../platform/events/clock.js';
-import { FixedWindowRateLimiter, NonceCache } from './replay-guards.js';
+import { FixedWindowRateLimiter } from './replay-guards.js';
 
 class FakeClock implements Clock {
   constructor(private ms: number) {}
@@ -11,36 +11,6 @@ class FakeClock implements Clock {
     this.ms += ms;
   }
 }
-
-describe('NonceCache', () => {
-  it('accepts a nonce once per device and refuses a replay', () => {
-    const cache = new NonceCache(new FakeClock(0), 600_000);
-
-    expect(cache.checkAndRemember('d1', 'n1')).toBe(true);
-    expect(cache.checkAndRemember('d1', 'n1')).toBe(false);
-    expect(cache.checkAndRemember('d2', 'n1')).toBe(true);
-  });
-
-  it('forgets a nonce after its time to live', () => {
-    const clock = new FakeClock(0);
-    const cache = new NonceCache(clock, 600_000);
-    cache.checkAndRemember('d1', 'n1');
-
-    clock.advance(600_001);
-
-    expect(cache.checkAndRemember('d1', 'n1')).toBe(true);
-  });
-
-  it('stays bounded: the oldest entry is dropped when full', () => {
-    const cache = new NonceCache(new FakeClock(0), 600_000, 2);
-    cache.checkAndRemember('d', 'a');
-    cache.checkAndRemember('d', 'b');
-    cache.checkAndRemember('d', 'c');
-
-    expect(cache.checkAndRemember('d', 'a')).toBe(true);
-    expect(cache.checkAndRemember('d', 'c')).toBe(false);
-  });
-});
 
 describe('FixedWindowRateLimiter', () => {
   it('allows the limit, refuses the next, and says when to retry', () => {

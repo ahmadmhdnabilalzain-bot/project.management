@@ -1,35 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  credentialAad,
-  encodeDeviceSecret,
-  formatDeviceKeyId,
-  generateDeviceSecret,
-  parseDeviceKeyId,
-} from './device-credential.js';
-
-const TENANT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-const DEVICE = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
-
-describe('device key id', () => {
-  it('round-trips and is lower case', () => {
-    const keyId = formatDeviceKeyId(TENANT.toUpperCase(), DEVICE);
-
-    expect(keyId).toBe(`pmd1.${TENANT}.${DEVICE}`);
-    expect(parseDeviceKeyId(keyId)).toEqual({ tenantId: TENANT, deviceId: DEVICE });
-  });
-
-  it.each([
-    'pmd2.' + TENANT + '.' + DEVICE,
-    `pmd1.${TENANT}`,
-    `pmd1.${TENANT}.${DEVICE}.extra`,
-    `pmd1.${TENANT.toUpperCase()}.${DEVICE}`,
-    `pmd1.${TENANT}.not-a-uuid`,
-    `pmd1.${TENANT}.${DEVICE}\n`,
-    '',
-  ])('rejects %j', (value) => {
-    expect(parseDeviceKeyId(value)).toBeNull();
-  });
-});
+import { credentialAad, encodeDeviceSecret, generateDeviceSecret } from './device-credential.js';
 
 describe('device secret', () => {
   it('is 32 random bytes, different each time, encoded without padding', () => {

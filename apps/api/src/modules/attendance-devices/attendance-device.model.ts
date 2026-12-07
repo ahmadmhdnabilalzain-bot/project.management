@@ -1,5 +1,7 @@
 import type {
+  CredentialClass,
   DeviceKind,
+  DeviceMode,
   DeviceReason,
   DeviceStatus,
 } from '../../platform/database/schema/index.js';
@@ -11,6 +13,10 @@ export interface AttendanceDevice {
   readonly locationId: string;
   readonly kind: DeviceKind;
   readonly status: DeviceStatus;
+  readonly mode: DeviceMode;
+  readonly credentialClass: CredentialClass;
+  readonly lastSeq: number;
+  readonly isSimulated: boolean;
   readonly name: string;
   readonly ownerOrgId: string;
   readonly clientId: string;

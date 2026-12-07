@@ -1,5 +1,5 @@
 {
-  "id": "92300cb1-fbdb-4686-967b-64c4174dd3e9",
+  "id": "ed82277f-ccd8-4017-adf7-0a7711aaeb2a",
   "prevId": "4933cf0a-d950-458d-9971-2f8c37e729d3",
   "version": "7",
   "dialect": "postgresql",
@@ -267,6 +267,18 @@
           "notNull": true,
           "default": "'active'"
         },
+        "enrolment_code_hash": {
+          "name": "enrolment_code_hash",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "enrolment_code_expires_at": {
+          "name": "enrolment_code_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -396,6 +408,10 @@
           "name": "attendance_device_credentials_sealed_length",
           "value": "octet_length(\"attendance_device_credentials\".\"sealed_secret\") = 60"
         },
+        "attendance_device_credentials_enrolment_code_valid": {
+          "name": "attendance_device_credentials_enrolment_code_valid",
+          "value": "(\"attendance_device_credentials\".\"enrolment_code_hash\" is null) = (\"attendance_device_credentials\".\"enrolment_code_expires_at\" is null) and (\"attendance_device_credentials\".\"enrolment_code_hash\" is null or octet_length(\"attendance_device_credentials\".\"enrolment_code_hash\") = 32)"
+        },
         "attendance_device_credentials_revoked_matches_state": {
           "name": "attendance_device_credentials_revoked_matches_state",
           "value": "(\"attendance_device_credentials\".\"state\" = 'revoked') = (\"attendance_device_credentials\".\"revoked_at\" is not null)"
@@ -444,6 +460,34 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'pending'"
+        },
+        "mode": {
+          "name": "mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'unattended'"
+        },
+        "credential_class": {
+          "name": "credential_class",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'vendor_hmac'"
+        },
+        "last_seq": {
+          "name": "last_seq",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "is_simulated": {
+          "name": "is_simulated",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "name": {
           "name": "name",
@@ -806,11 +850,23 @@
       "checkConstraints": {
         "attendance_devices_kind_valid": {
           "name": "attendance_devices_kind_valid",
-          "value": "\"attendance_devices\".\"kind\" in ('kiosk', 'biometric', 'face', 'card', 'turnstile', 'gateway')"
+          "value": "\"attendance_devices\".\"kind\" in ('kiosk', 'biometric', 'face', 'card_reader', 'turnstile', 'gateway')"
         },
         "attendance_devices_status_valid": {
           "name": "attendance_devices_status_valid",
           "value": "\"attendance_devices\".\"status\" in ('pending', 'active', 'suspended', 'revoked')"
+        },
+        "attendance_devices_mode_valid": {
+          "name": "attendance_devices_mode_valid",
+          "value": "\"attendance_devices\".\"mode\" in ('unattended', 'attended')"
+        },
+        "attendance_devices_credential_class_valid": {
+          "name": "attendance_devices_credential_class_valid",
+          "value": "\"attendance_devices\".\"credential_class\" in ('managed_web', 'managed', 'vendor_hmac', 'vendor_pull')"
+        },
+        "attendance_devices_last_seq_valid": {
+          "name": "attendance_devices_last_seq_valid",
+          "value": "\"attendance_devices\".\"last_seq\" >= 0"
         },
         "attendance_devices_name_valid": {
           "name": "attendance_devices_name_valid",
@@ -875,6 +931,24 @@
           "primaryKey": false,
           "notNull": true
         },
+        "batch_id": {
+          "name": "batch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload_hash": {
+          "name": "payload_hash",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "list_state": {
+          "name": "list_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "worker_ref": {
           "name": "worker_ref",
           "type": "text",
@@ -916,6 +990,13 @@
           "type": "boolean",
           "primaryKey": false,
           "notNull": true
+        },
+        "quarantined": {
+          "name": "quarantined",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {
@@ -991,6 +1072,15 @@
       },
       "uniqueConstraints": {},
       "policies": {
+        "tenant_project_select": {
+          "name": "tenant_project_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "pm_app"
+          ],
+          "using": "\"attendance_ingest\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid"
+        },
         "tenant_project_insert": {
           "name": "tenant_project_insert",
           "as": "PERMISSIVE",
@@ -1002,6 +1092,14 @@
         }
       },
       "checkConstraints": {
+        "attendance_ingest_payload_hash_length": {
+          "name": "attendance_ingest_payload_hash_length",
+          "value": "octet_length(\"attendance_ingest\".\"payload_hash\") = 32"
+        },
+        "attendance_ingest_list_state_valid": {
+          "name": "attendance_ingest_list_state_valid",
+          "value": "\"attendance_ingest\".\"list_state\" is null or \"attendance_ingest\".\"list_state\" in ('fresh', 'stale')"
+        },
         "attendance_ingest_seq_positive": {
           "name": "attendance_ingest_seq_positive",
           "value": "\"attendance_ingest\".\"device_seq\" >= 1"

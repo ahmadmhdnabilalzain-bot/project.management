@@ -2,7 +2,10 @@ import { randomUUID } from 'node:crypto';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { Database } from '../../platform/database/database.js';
-import type { DeviceReason } from '../../platform/database/schema/index.js';
+import {
+  HMAC_CREDENTIAL_CLASSES,
+  type DeviceReason,
+} from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { type SecretSealer, SecretSealingError } from '../../platform/crypto/secret-sealer.js';
 import type { Clock } from '../../platform/events/clock.js';
@@ -10,12 +13,7 @@ import { AttendanceDeviceError, DEVICE_ERROR_REASONS } from './attendance-device
 import type { AttendanceDevice, DeviceCaller } from './attendance-device.model.js';
 import type { AttendanceDeviceRepository, DeviceChanges } from './attendance-device.repository.js';
 import type { EnrolDeviceRequest, ListDevicesQuery } from './attendance-device.contract.js';
-import {
-  credentialAad,
-  encodeDeviceSecret,
-  formatDeviceKeyId,
-  generateDeviceSecret,
-} from './device-credential.js';
+import { credentialAad, encodeDeviceSecret, generateDeviceSecret } from './device-credential.js';
 import {
   assertCanApprove,
   assertCanRevoke,
@@ -26,7 +24,7 @@ import {
 export interface EnrolResult {
   readonly device: AttendanceDevice;
   /** The credential to copy to the device. Null on a replay: the secret is never shown twice. */
-  readonly credential: { readonly keyId: string; readonly secret: string } | null;
+  readonly credential: { readonly deviceId: string; readonly secret: string } | null;
   readonly created: boolean;
 }
 
@@ -59,20 +57,32 @@ export class AttendanceDeviceService {
           'The location does not exist in this project.',
         );
       }
+      const ownerOrgId = input.ownerOrganisationId ?? caller.orgId;
+      if (!(await this.repository.organisationExists(tx, ownerOrgId))) {
+        throw new AttendanceDeviceError(
+          DEVICE_ERROR_REASONS.ownerOrganisationInvalid,
+          'The owner organisation does not exist in this tenant.',
+        );
+      }
       const now = this.clock.now();
       const fingerprint = enrolFingerprint({
         projectId,
         name: input.name,
         kind: input.kind,
         locationId: input.locationId,
+        mode: input.mode,
+        credentialClass: input.credentialClass,
+        ownerOrgId,
       });
       const { device, inserted } = await this.repository.insertDevice(tx, {
         tenantId: caller.tenantId,
         projectId,
         locationId: input.locationId,
         kind: input.kind,
+        mode: input.mode,
+        credentialClass: input.credentialClass,
         name: input.name,
-        ownerOrgId: caller.orgId,
+        ownerOrgId,
         clientId: input.clientId,
         enrolFingerprint: fingerprint,
         enrolledBy: caller.userId,
@@ -89,7 +99,10 @@ export class AttendanceDeviceService {
         }
         return { device, credential: null, created: false };
       }
-      const credential = await this.createCredential(tx, caller.tenantId, device);
+      // Only the HMAC classes carry a device secret in slice 1; the others are registered and wait.
+      const credential = HMAC_CREDENTIAL_CLASSES.includes(device.credentialClass)
+        ? await this.createCredential(tx, caller.tenantId, device)
+        : null;
       await this.record(tx, caller, 'device.enrol_requested', device);
       return { device, credential, created: true };
     });
@@ -149,7 +162,6 @@ export class AttendanceDeviceService {
         revokedAt: now,
         revokeReason: reason,
       }),
-      afterUpdate: (tx, now) => this.repository.revokeActiveCredential(tx, deviceId, now),
     });
   }
 
@@ -195,7 +207,6 @@ export class AttendanceDeviceService {
     step: {
       readonly check: (device: AttendanceDevice) => void;
       readonly changes: (now: Date) => DeviceChanges;
-      readonly afterUpdate?: (tx: TenantTransaction, now: Date) => Promise<void>;
     },
   ): Promise<AttendanceDevice> {
     const updated = await this.database.withTenant(caller.tenantId, async (tx) => {
@@ -218,7 +229,6 @@ export class AttendanceDeviceService {
           'The device changed since you read it. Read it again and retry.',
         );
       }
-      await step.afterUpdate?.(tx, now);
       await this.record(tx, caller, action, next);
       return next;
     });
@@ -233,7 +243,7 @@ export class AttendanceDeviceService {
     tx: TenantTransaction,
     tenantId: string,
     device: AttendanceDevice,
-  ): Promise<{ readonly keyId: string; readonly secret: string }> {
+  ): Promise<{ readonly deviceId: string; readonly secret: string }> {
     const credentialId = randomUUID();
     const secret = generateDeviceSecret();
     let sealed;
@@ -260,7 +270,7 @@ export class AttendanceDeviceService {
       sealedSecret: sealed.bytes,
       sealingKeyId: sealed.keyId,
     });
-    return { keyId: formatDeviceKeyId(tenantId, device.id), secret: encodeDeviceSecret(secret) };
+    return { deviceId: device.id, secret: encodeDeviceSecret(secret) };
   }
 
   private async assertProject(tx: TenantTransaction, projectId: string): Promise<void> {

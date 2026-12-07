@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { assessSkew, ingestBatchSchema, ingestEventSchema } from './ingest.schema.js';
 
 const event = {
-  seq: 7,
+  deviceSeq: 7,
   workerRef: 'W-0042',
   deviceTime: '2026-12-07T05:00:00Z',
   direction: 'in',
@@ -10,6 +10,11 @@ const event = {
 } as const;
 
 describe('ingest event schema', () => {
+  it('accepts the optional listState of a managed device', () => {
+    expect(ingestEventSchema.safeParse({ ...event, listState: 'fresh' }).success).toBe(true);
+    expect(ingestEventSchema.safeParse({ ...event, listState: 'stale' }).success).toBe(true);
+  });
+
   it('accepts the documented shape, with or without milliseconds', () => {
     expect(ingestEventSchema.safeParse(event).success).toBe(true);
     expect(
@@ -30,11 +35,11 @@ describe('ingest event schema', () => {
   });
 
   it.each([
-    ['seq zero', { seq: 0 }],
-    ['a negative seq', { seq: -1 }],
-    ['a fractional seq', { seq: 1.5 }],
-    ['a seq as a string', { seq: '7' }],
-    ['a seq above 2^53', { seq: Number.MAX_SAFE_INTEGER + 1 }],
+    ['deviceSeq zero', { deviceSeq: 0 }],
+    ['a negative deviceSeq', { deviceSeq: -1 }],
+    ['a fractional deviceSeq', { deviceSeq: 1.5 }],
+    ['a deviceSeq as a string', { deviceSeq: '7' }],
+    ['a deviceSeq above 2^53', { deviceSeq: Number.MAX_SAFE_INTEGER + 1 }],
     ['an empty worker ref', { workerRef: '' }],
     ['a worker ref with a space', { workerRef: 'A B' }],
     ['a worker ref with a newline', { workerRef: 'W-1\nX' }],
@@ -44,22 +49,40 @@ describe('ingest event schema', () => {
     ['an impossible date', { deviceTime: '2026-13-45T05:00:00Z' }],
     ['an unknown direction', { direction: 'sideways' }],
     ['an unknown method', { verificationMethod: 'fingerprint' }],
+    ['an unknown list state', { listState: 'old' }],
   ])('rejects %s', (_label, change) => {
     expect(ingestEventSchema.safeParse({ ...event, ...change }).success).toBe(false);
   });
 });
 
+const batch = {
+  batchId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  sentAtDeviceTime: '2026-12-07T05:00:00Z',
+  events: [event],
+};
+
 describe('ingest batch schema', () => {
   it('accepts one to 500 events and refuses an empty batch', () => {
-    expect(ingestBatchSchema.safeParse({ events: [event] }).success).toBe(true);
-    expect(ingestBatchSchema.safeParse({ events: [] }).success).toBe(false);
-    const many = Array.from({ length: 501 }, (_unused, i) => ({ ...event, seq: i + 1 }));
-    expect(ingestBatchSchema.safeParse({ events: many }).success).toBe(false);
+    expect(ingestBatchSchema.safeParse(batch).success).toBe(true);
+    expect(ingestBatchSchema.safeParse({ ...batch, events: [] }).success).toBe(false);
+    const many = Array.from({ length: 501 }, (_unused, i) => ({ ...event, deviceSeq: i + 1 }));
+    expect(ingestBatchSchema.safeParse({ ...batch, events: many }).success).toBe(false);
   });
 
-  it('refuses a repeated seq inside one batch and extra top-level properties', () => {
-    expect(ingestBatchSchema.safeParse({ events: [event, event] }).success).toBe(false);
-    expect(ingestBatchSchema.safeParse({ events: [event], extra: true }).success).toBe(false);
+  it('requires a batch id and a device send time, both strict', () => {
+    expect(ingestBatchSchema.safeParse({ ...batch, batchId: 'nope' }).success).toBe(false);
+    expect(ingestBatchSchema.safeParse({ ...batch, sentAtDeviceTime: undefined }).success).toBe(
+      false,
+    );
+    expect(
+      ingestBatchSchema.safeParse({ ...batch, sentAtDeviceTime: '2026-12-07T05:00:00+04:00' })
+        .success,
+    ).toBe(false);
+  });
+
+  it('refuses a repeated deviceSeq inside one batch and extra top-level properties', () => {
+    expect(ingestBatchSchema.safeParse({ ...batch, events: [event, event] }).success).toBe(false);
+    expect(ingestBatchSchema.safeParse({ ...batch, extra: true }).success).toBe(false);
   });
 });
 

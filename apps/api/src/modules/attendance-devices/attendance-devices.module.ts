@@ -20,18 +20,19 @@ import { setDeviceLoader } from './attendance-device.resource.js';
 import { AttendanceDeviceService } from './attendance-device.service.js';
 import { AttendanceIngestController } from './attendance-ingest.controller.js';
 import { AttendanceIngestService } from './attendance-ingest.service.js';
-import { FixedWindowRateLimiter, NonceCache } from './replay-guards.js';
+import { FixedWindowRateLimiter } from './replay-guards.js';
 
 const CLOCK = Symbol('ATTENDANCE_CLOCK');
 /** Failed-ingest audit rows kept per device per minute (the rest are logged only). */
 const AUDIT_EVENTS_PER_DEVICE_PER_MINUTE = 10;
-/** Unauthenticated requests allowed per claimed key id per minute, before any database work. */
+/** Unauthenticated requests allowed per (address, claimed device) and per address a minute, before any database work. */
 const PRE_AUTH_REQUESTS_PER_MINUTE = 600;
+const PRE_AUTH_REQUESTS_PER_ADDRESS_PER_MINUTE = 1_200;
 
 /**
  * Device attendance, slice 1 (ADR-0010, L-053): the device registry with two-person activation,
- * and the signed ingest endpoint. Nonce and rate-limit state is per API process (a replay is also
- * stopped by the signature window and by dedupe on (device, seq)); a shared store comes with the
+ * and the signed ingest endpoint. Nonce and rate-limit state is per API process (a replay is stopped by
+ * dedupe on (device, seq) with a stored payload hash); a shared store comes with the
  * Valkey-backed platform limiter.
  */
 @Module({
@@ -103,11 +104,10 @@ const PRE_AUTH_REQUESTS_PER_MINUTE = 600;
           clock,
           attendance,
           {
+            perAddress: new FixedWindowRateLimiter(clock, PRE_AUTH_REQUESTS_PER_ADDRESS_PER_MINUTE),
             beforeAuth: new FixedWindowRateLimiter(clock, PRE_AUTH_REQUESTS_PER_MINUTE),
             perDevice: new FixedWindowRateLimiter(clock, attendance.ratePerMinute),
             auditThrottle: new FixedWindowRateLimiter(clock, AUDIT_EVENTS_PER_DEVICE_PER_MINUTE),
-            // Twice the signature window: a nonce outlives every timestamp that could replay it.
-            nonces: new NonceCache(clock, attendance.signatureWindowSeconds * 2 * 1_000),
           },
           logger,
         );

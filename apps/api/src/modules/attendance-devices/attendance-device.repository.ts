@@ -1,13 +1,17 @@
 import { and, desc, eq, lt, or, sql } from 'drizzle-orm';
+import type { AppDatabase } from '../../platform/database/tenant-transaction.js';
 import {
   attendanceDeviceCredentials,
   attendanceDevices,
   attendanceIngest,
   locationNodes,
+  organisations,
   projects,
 } from '../../platform/database/schema/index.js';
 import type {
+  CredentialClass,
   DeviceKind,
+  DeviceMode,
   DeviceReason,
   DeviceStatus,
 } from '../../platform/database/schema/index.js';
@@ -19,6 +23,8 @@ export interface NewDevice {
   readonly projectId: string;
   readonly locationId: string;
   readonly kind: DeviceKind;
+  readonly mode: DeviceMode;
+  readonly credentialClass: CredentialClass;
   readonly name: string;
   readonly ownerOrgId: string;
   readonly clientId: string;
@@ -56,12 +62,23 @@ export interface DeviceListPage {
   readonly after?: { readonly createdAt: Date; readonly id: string };
 }
 
-/** What the ingest path needs to authenticate one request. */
+/** What the definer `attendance_resolve_device` tells the verifier before the tenant is known. */
+export interface ResolvedDevice {
+  readonly tenantId: string;
+  readonly projectId: string;
+  readonly credentialClass: CredentialClass;
+  readonly status: DeviceStatus;
+  /** Null when the device has no active credential. */
+  readonly credentialId: string | null;
+}
+
+/** What the ingest path needs to authenticate one request, read under the device's tenant. */
 export interface AuthRecord {
   readonly tenantId: string;
   readonly projectId: string;
   readonly deviceId: string;
   readonly status: DeviceStatus;
+  readonly credentialClass: CredentialClass;
   readonly credentialId: string;
   readonly sealedSecret: Buffer;
   readonly sealingKeyId: string;
@@ -72,6 +89,10 @@ export interface NewIngestEvent {
   readonly projectId: string;
   readonly deviceId: string;
   readonly deviceSeq: number;
+  readonly batchId: string;
+  /** Keyed hash of the event as received (see `payloadHash`). */
+  readonly payloadHash: Buffer;
+  readonly listState: 'fresh' | 'stale' | null;
   readonly workerRef: string;
   readonly deviceTime: Date;
   readonly receivedAt: Date;
@@ -79,6 +100,7 @@ export interface NewIngestEvent {
   readonly verificationMethod: 'device_verified' | 'card' | 'qr' | 'manual';
   readonly skewSeconds: number;
   readonly skewFlagged: boolean;
+  readonly quarantined: boolean;
 }
 
 /** Storage port: every method runs inside the caller's tenant transaction (RLS). */
@@ -94,6 +116,7 @@ export abstract class AttendanceDeviceRepository {
     tx: TenantTransaction,
     device: NewDevice,
   ): Promise<{ readonly device: AttendanceDevice; readonly inserted: boolean }>;
+  abstract organisationExists(tx: TenantTransaction, organisationId: string): Promise<boolean>;
   abstract insertCredential(tx: TenantTransaction, credential: NewCredential): Promise<void>;
   abstract findDevice(
     tx: TenantTransaction,
@@ -113,12 +136,21 @@ export abstract class AttendanceDeviceRepository {
     changes: DeviceChanges,
     now: Date,
   ): Promise<AttendanceDevice | null>;
-  abstract revokeActiveCredential(
+  /** The definer: tenant, project, class, state and credential of a device, from its id alone. Not tenant-scoped. */
+  abstract resolveDevice(db: AppDatabase, deviceId: string): Promise<ResolvedDevice | null>;
+  abstract findAuthRecord(tx: TenantTransaction, deviceId: string): Promise<AuthRecord | null>;
+  /** `SELECT ... FOR UPDATE` on the device row: returns its `last_seq`, or null if it is not visible. */
+  abstract lockDeviceForApply(
     tx: TenantTransaction,
     deviceId: string,
-    now: Date,
-  ): Promise<void>;
-  abstract findAuthRecord(tx: TenantTransaction, deviceId: string): Promise<AuthRecord | null>;
+  ): Promise<{ readonly lastSeq: number } | null>;
+  /** The keyed hash stored for (device, seq), or null when that sequence number is unused. */
+  abstract findStoredPayloadHash(
+    tx: TenantTransaction,
+    deviceId: string,
+    deviceSeq: number,
+  ): Promise<Buffer | null>;
+  abstract setLastSeq(tx: TenantTransaction, deviceId: string, lastSeq: number): Promise<void>;
   /** True when the event was stored, false when (device, seq) already existed. */
   abstract insertIngestEvent(tx: TenantTransaction, event: NewIngestEvent): Promise<boolean>;
 }
@@ -132,6 +164,10 @@ function toDevice(row: DeviceRow): AttendanceDevice {
     locationId: row.locationId,
     kind: row.kind as DeviceKind,
     status: row.status as DeviceStatus,
+    mode: row.mode as DeviceMode,
+    credentialClass: row.credentialClass as CredentialClass,
+    lastSeq: row.lastSeq,
+    isSimulated: row.isSimulated,
     name: row.name,
     ownerOrgId: row.ownerOrgId,
     clientId: row.clientId,
@@ -205,6 +241,14 @@ export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepositor
     return { device: toDevice(existing), inserted: false };
   }
 
+  async organisationExists(tx: TenantTransaction, organisationId: string): Promise<boolean> {
+    const rows = await tx
+      .select({ id: organisations.id })
+      .from(organisations)
+      .where(and(eq(organisations.id, organisationId), sql`${organisations.deletedAt} is null`));
+    return rows.length > 0;
+  }
+
   async insertCredential(tx: TenantTransaction, credential: NewCredential): Promise<void> {
     await tx.insert(attendanceDeviceCredentials).values(credential);
   }
@@ -275,18 +319,6 @@ export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepositor
     return row === undefined ? null : toDevice(row);
   }
 
-  async revokeActiveCredential(tx: TenantTransaction, deviceId: string, now: Date): Promise<void> {
-    await tx
-      .update(attendanceDeviceCredentials)
-      .set({ state: 'revoked', revokedAt: now })
-      .where(
-        and(
-          eq(attendanceDeviceCredentials.deviceId, deviceId),
-          eq(attendanceDeviceCredentials.state, 'active'),
-        ),
-      );
-  }
-
   async findAuthRecord(tx: TenantTransaction, deviceId: string): Promise<AuthRecord | null> {
     const [row] = await tx
       .select({
@@ -294,6 +326,7 @@ export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepositor
         projectId: attendanceDevices.projectId,
         deviceId: attendanceDevices.id,
         status: attendanceDevices.status,
+        credentialClass: attendanceDevices.credentialClass,
         credentialId: attendanceDeviceCredentials.id,
         sealedSecret: attendanceDeviceCredentials.sealedSecret,
         sealingKeyId: attendanceDeviceCredentials.sealingKeyId,
@@ -308,14 +341,69 @@ export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepositor
         ),
       )
       .where(eq(attendanceDevices.id, deviceId));
-    return row === undefined ? null : { ...row, status: row.status as DeviceStatus };
+    return row === undefined
+      ? null
+      : {
+          ...row,
+          status: row.status as DeviceStatus,
+          credentialClass: row.credentialClass as CredentialClass,
+        };
+  }
+
+  async resolveDevice(db: AppDatabase, deviceId: string): Promise<ResolvedDevice | null> {
+    const result = await db.execute<{
+      tenant_id: string;
+      project_id: string;
+      credential_class: string;
+      status: string;
+      credential_id: string | null;
+    }>(sql`select * from attendance_resolve_device(${deviceId}::uuid)`);
+    const row = result.rows[0];
+    return row === undefined
+      ? null
+      : {
+          tenantId: row.tenant_id,
+          projectId: row.project_id,
+          credentialClass: row.credential_class as CredentialClass,
+          status: row.status as DeviceStatus,
+          credentialId: row.credential_id,
+        };
+  }
+
+  async lockDeviceForApply(
+    tx: TenantTransaction,
+    deviceId: string,
+  ): Promise<{ readonly lastSeq: number } | null> {
+    const [row] = await tx
+      .select({ lastSeq: attendanceDevices.lastSeq })
+      .from(attendanceDevices)
+      .where(eq(attendanceDevices.id, deviceId))
+      .for('update');
+    return row ?? null;
+  }
+
+  async findStoredPayloadHash(
+    tx: TenantTransaction,
+    deviceId: string,
+    deviceSeq: number,
+  ): Promise<Buffer | null> {
+    const [row] = await tx
+      .select({ payloadHash: attendanceIngest.payloadHash })
+      .from(attendanceIngest)
+      .where(
+        and(eq(attendanceIngest.deviceId, deviceId), eq(attendanceIngest.deviceSeq, deviceSeq)),
+      );
+    return row?.payloadHash ?? null;
+  }
+
+  async setLastSeq(tx: TenantTransaction, deviceId: string, lastSeq: number): Promise<void> {
+    await tx.update(attendanceDevices).set({ lastSeq }).where(eq(attendanceDevices.id, deviceId));
   }
 
   async insertIngestEvent(tx: TenantTransaction, event: NewIngestEvent): Promise<boolean> {
-    // No RETURNING: the inbox has no read policy. The driver's row count says whether it was stored.
-    // No conflict target either: naming one makes PostgreSQL require SELECT on those columns, a
-    // privilege this table must not grant. The primary key (tenant, device, seq) is its only
-    // unique constraint, so a bare DO NOTHING skips exactly the duplicates.
+    // No RETURNING: `pm_app` cannot read event content back. The driver's row count says whether
+    // it was stored. The caller holds the device row lock, so (device, seq) cannot race; the bare
+    // DO NOTHING is only a backstop on the primary key, the table's one unique constraint.
     const result = await tx.insert(attendanceIngest).values(event).onConflictDoNothing();
     return result.rowCount === 1;
   }

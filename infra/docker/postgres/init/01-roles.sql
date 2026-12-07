@@ -22,6 +22,17 @@ CREATE ROLE pm_app LOGIN PASSWORD 'pm_app_dev'
 CREATE ROLE pm_relay LOGIN PASSWORD 'pm_relay_dev'
   NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
 
+-- Device attendance (migration 0008): the definer that resolves a device id to its tenant before
+-- the tenant is known. Both roles are NOLOGIN. `pm_attendance_def` owns the function and reads two
+-- tables through role-targeted policies; only `pm_attendance_verifier` may execute it, and `pm_app`
+-- inherits that. `pm_migrator` must be able to SET ROLE to the definer owner to hand the function over.
+CREATE ROLE pm_attendance_def NOLOGIN
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+CREATE ROLE pm_attendance_verifier NOLOGIN
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+GRANT pm_attendance_def TO pm_migrator;
+GRANT pm_attendance_verifier TO pm_app;
+
 SELECT format('ALTER DATABASE %I OWNER TO pm_migrator', current_database()) \gexec
 SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app, pm_relay', current_database()) \gexec
 

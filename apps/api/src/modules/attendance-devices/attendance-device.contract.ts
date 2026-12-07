@@ -1,7 +1,9 @@
 import { defineRoute, PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '@pm/contracts';
 import { z } from 'zod';
 import {
+  CREDENTIAL_CLASSES,
   DEVICE_KINDS,
+  DEVICE_MODES,
   DEVICE_REASONS,
   DEVICE_STATUSES,
 } from '../../platform/database/schema/index.js';
@@ -28,6 +30,15 @@ export const enrolDeviceRequestSchema = z.strictObject({
   name: deviceName,
   kind: z.enum(DEVICE_KINDS),
   locationId: z.uuid(),
+  /** Attended (a person runs it) or unattended (stands alone at a gate). */
+  mode: z.enum(DEVICE_MODES).default('unattended'),
+  /**
+   * How the device proves itself. Slice 1 issues a secret for `vendor_hmac` and `managed`; a
+   * `managed_web` or `vendor_pull` device is registered with no secret and cannot ingest yet.
+   */
+  credentialClass: z.enum(CREDENTIAL_CLASSES).default('vendor_hmac'),
+  /** The organisation that runs the device. Defaults to the enroller's own organisation. */
+  ownerOrganisationId: z.uuid().optional(),
 });
 export type EnrolDeviceRequest = z.infer<typeof enrolDeviceRequestSchema>;
 
@@ -50,6 +61,12 @@ export const attendanceDeviceSchema = z.object({
   locationId: z.uuid(),
   kind: z.enum(DEVICE_KINDS),
   status: z.enum(DEVICE_STATUSES),
+  mode: z.enum(DEVICE_MODES),
+  credentialClass: z.enum(CREDENTIAL_CLASSES),
+  /** Highest device sequence number accepted so far. */
+  lastSeq: z.number().int(),
+  /** True only for demo devices a simulator drives. */
+  isSimulated: z.boolean(),
   name: z.string(),
   ownerOrganisationId: z.uuid(),
   enrolledBy: z.uuid(),
@@ -68,7 +85,8 @@ export type AttendanceDeviceResponse = z.infer<typeof attendanceDeviceSchema>;
 
 /** The credential the enroller copies to the device. Shown once; only a sealed copy is stored. */
 export const enrolmentCredentialSchema = z.object({
-  keyId: z.string(),
+  /** The value of the `X-Device-Id` header. */
+  deviceId: z.uuid(),
   secret: z.string(),
 });
 
@@ -108,7 +126,7 @@ export const enrolDeviceRoute = defineRoute({
       description: 'The same clientId and body were sent before.',
       schema: enrolDeviceResponseSchema,
     },
-    422: problem('REFERENCE_INVALID (location), CLIENT_ID_REUSED.'),
+    422: problem('REFERENCE_INVALID (location, owner organisation), CLIENT_ID_REUSED.'),
     503: problem('No sealing key is configured for device secrets.'),
   },
 });
@@ -172,12 +190,31 @@ export const ingestRoute = defineRoute({
   summary: 'Post a batch of signed attendance events (device HMAC, never a user session)',
   tags: ['attendance-ingest'],
   responses: {
-    200: { description: 'Per-event accepted or duplicate.', schema: ingestResponseSchema },
+    200: {
+      description:
+        'One result per event: accepted, duplicate, or rejected (SEQUENCE_REUSED). The rest of the batch applies.',
+      schema: ingestResponseSchema,
+    },
     400: problem(
       'VALIDATION_FAILED: the batch does not match the schema (unknown properties are refused).',
     ),
     401: problem('The device could not be authenticated.'),
-    403: problem('The device is not active.'),
+    403: problem('DEVICE_REVOKED, or the device is not active.'),
+    429: problem('RATE_LIMITED: see Retry-After.'),
+  },
+});
+
+export const quarantineIngestRoute = defineRoute({
+  operationId: 'quarantineIngestAttendanceEvents',
+  method: 'post',
+  path: '/v1/attendance-quarantine-ingest',
+  summary: 'Post the buffered events of a revoked device: stored quarantined, never trusted',
+  tags: ['attendance-ingest'],
+  responses: {
+    200: { description: 'One result per event.', schema: ingestResponseSchema },
+    400: problem('VALIDATION_FAILED.'),
+    401: problem('The device could not be authenticated.'),
+    403: problem('Only a revoked device may use this route.'),
     429: problem('RATE_LIMITED: see Retry-After.'),
   },
 });

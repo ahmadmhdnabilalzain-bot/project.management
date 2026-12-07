@@ -21,6 +21,8 @@ export const PROBLEM_CODES = {
   clientIdReused: 'CLIENT_ID_REUSED',
   /** 422: the record's state does not allow this transition (for example approving an active device). */
   deviceStateInvalid: 'DEVICE_STATE_INVALID',
+  /** 403: the device was revoked and may only use the quarantine route. */
+  deviceRevoked: 'DEVICE_REVOKED',
   /** 401: no or invalid credentials. */
   unauthorized: 'UNAUTHORIZED',
   /**

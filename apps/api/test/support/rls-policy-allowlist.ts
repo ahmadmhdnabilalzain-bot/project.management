@@ -18,4 +18,16 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'ADR-0013 D2: the relay role pm_relay leases and marks rows; its UPDATE grant covers the five lease and publication columns only.',
   },
+  'public.attendance_devices.attendance_resolve_select': {
+    roles: ['pm_attendance_def'],
+    command: 'SELECT',
+    reason:
+      'Design 06 / ADR-0010: the definer owner pm_attendance_def resolves a device id to its tenant before the tenant is known (attendance_resolve_device); it reads five columns and is reachable only through that function.',
+  },
+  'public.attendance_device_credentials.attendance_resolve_select': {
+    roles: ['pm_attendance_def'],
+    command: 'SELECT',
+    reason:
+      'Design 06 / ADR-0010: the definer owner pm_attendance_def reads the id and state of the active credential for attendance_resolve_device; it cannot read the sealed secret.',
+  },
 };

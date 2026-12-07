@@ -90,6 +90,9 @@ describe('enrolFingerprint', () => {
     name: 'Gate 2',
     kind: 'turnstile',
     locationId: 'l',
+    mode: 'unattended',
+    credentialClass: 'vendor_hmac',
+    ownerOrgId: 'o',
   } as const;
 
   it('is stable and sensitive to every field', () => {
@@ -99,6 +102,9 @@ describe('enrolFingerprint', () => {
       { kind: 'kiosk' as const },
       { locationId: 'l2' },
       { projectId: 'p2' },
+      { mode: 'attended' as const },
+      { credentialClass: 'managed' as const },
+      { ownerOrgId: 'o2' },
     ]) {
       expect(enrolFingerprint({ ...base, ...change })).not.toBe(enrolFingerprint(base));
     }

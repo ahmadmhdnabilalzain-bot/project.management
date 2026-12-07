@@ -10,9 +10,10 @@ export async function createApp(config: AppConfig): Promise<NestFastifyApplicati
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule.register(config),
     createFastifyAdapter(config),
-    // Nest declares its options as a class but only reads fields from it.
+    // Nest declares its options as a class but only reads fields from it. `rawBody` keeps the exact
+    // JSON bytes for routes that verify a signature (device attendance).
     // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment
-    { bufferLogs: true },
+    { bufferLogs: true, rawBody: true },
   );
   app.useLogger(app.get(Logger));
   app.enableShutdownHooks();

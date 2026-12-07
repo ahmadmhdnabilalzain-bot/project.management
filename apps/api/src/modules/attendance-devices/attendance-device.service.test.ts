@@ -16,7 +16,7 @@ import {
   decodeCursor,
   encodeCursor,
 } from './attendance-device.service.js';
-import { credentialAad, parseDeviceKeyId } from './device-credential.js';
+import { credentialAad } from './device-credential.js';
 
 const TENANT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const PROJECT = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
@@ -33,6 +33,8 @@ const INPUT = {
   name: 'Gate 2 turnstile',
   kind: 'turnstile',
   locationId: LOCATION,
+  mode: 'unattended',
+  credentialClass: 'vendor_hmac',
 } as const;
 
 class FakeClock implements Clock {
@@ -55,6 +57,7 @@ function rig(
 ): Rig {
   const repository = new InMemoryAttendanceRepository();
   repository.projects.add(PROJECT);
+  repository.organisations.add(ENROLLER.orgId);
   repository.locations.add(LOCATION);
   const audit = vi.fn().mockResolvedValue({ seq: 1, hash: 'h' });
   const clock = new FakeClock();
@@ -94,9 +97,12 @@ describe('enrolment', () => {
       enrolledBy: ENROLLER.userId,
       rowVersion: 1,
     });
-    expect(parseDeviceKeyId(result.credential?.keyId ?? '')).toEqual({
-      tenantId: TENANT,
-      deviceId: result.device.id,
+    expect(result.credential?.deviceId).toBe(result.device.id);
+    expect(result.device).toMatchObject({
+      mode: 'unattended',
+      credentialClass: 'vendor_hmac',
+      lastSeq: 0,
+      isSimulated: false,
     });
     expect(result.credential?.secret).toMatch(/^[A-Za-z0-9_-]{43}$/);
   });
@@ -167,6 +173,46 @@ describe('enrolment', () => {
       ),
     ).toBe(DEVICE_ERROR_REASONS.locationInvalid);
   });
+
+  it("takes the mode, the credential class and an owner organisation of the caller's tenant", async () => {
+    r.repository.organisations.add('0e0e0e0e-0e0e-40e0-80e0-0e0e0e0e0e0e');
+
+    const result = await r.service.enrol(ENROLLER, PROJECT, {
+      ...INPUT,
+      mode: 'attended',
+      credentialClass: 'managed',
+      ownerOrganisationId: '0e0e0e0e-0e0e-40e0-80e0-0e0e0e0e0e0e',
+    });
+
+    expect(result.device).toMatchObject({
+      mode: 'attended',
+      credentialClass: 'managed',
+      ownerOrgId: '0e0e0e0e-0e0e-40e0-80e0-0e0e0e0e0e0e',
+    });
+    expect(result.credential).not.toBeNull();
+  });
+
+  it('refuses an owner organisation outside the tenant as REFERENCE_INVALID', async () => {
+    expect(
+      await reasonOf(
+        r.service.enrol(ENROLLER, PROJECT, {
+          ...INPUT,
+          ownerOrganisationId: '0f0f0f0f-0f0f-40f0-80f0-0f0f0f0f0f0f',
+        }),
+      ),
+    ).toBe(DEVICE_ERROR_REASONS.ownerOrganisationInvalid);
+  });
+
+  it.each(['managed_web', 'vendor_pull'] as const)(
+    'registers a %s device without a secret: it cannot ingest until its slice',
+    async (credentialClass) => {
+      const result = await r.service.enrol(ENROLLER, PROJECT, { ...INPUT, credentialClass });
+
+      expect(result.device.credentialClass).toBe(credentialClass);
+      expect(result.credential).toBeNull();
+      expect(r.repository.credentials.size).toBe(0);
+    },
+  );
 
   it('answers 503 and stores nothing when no sealing key is configured', async () => {
     const noKey = rig(new UnconfiguredSecretSealer());
@@ -257,14 +303,14 @@ describe('suspend and revoke', () => {
     expect([...r.repository.credentials.values()][0]?.state).toBe('active');
   });
 
-  it('revokes for good and retires the credential in the same change', async () => {
+  it('revokes for good but keeps the credential, so the device can still use the quarantine route', async () => {
     const r = rig();
     const id = await activeDevice(r);
 
     const revoked = await r.service.revoke(APPROVER, PROJECT, id, 2, 'lost');
 
     expect(revoked).toMatchObject({ status: 'revoked', revokeReason: 'lost' });
-    expect([...r.repository.credentials.values()][0]?.state).toBe('revoked');
+    expect([...r.repository.credentials.values()][0]?.state).toBe('active');
     expect(r.audit.mock.calls.at(-1)?.[1]).toMatchObject({ action: 'device.revoked' });
   });
 

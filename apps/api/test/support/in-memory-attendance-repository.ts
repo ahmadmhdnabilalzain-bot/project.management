@@ -7,6 +7,7 @@ import {
   type NewCredential,
   type NewDevice,
   type NewIngestEvent,
+  type ResolvedDevice,
 } from '../../src/modules/attendance-devices/attendance-device.repository.js';
 import type { TenantTransaction } from '../../src/platform/database/tenant-transaction.js';
 import { createStub } from './create-stub.js';
@@ -15,6 +16,7 @@ interface Snapshot {
   devices: Map<string, AttendanceDevice>;
   credentials: Map<string, NewCredential & { state: 'active' | 'revoked' }>;
   ingest: Map<string, NewIngestEvent>;
+  lastSeq: Map<string, number>;
 }
 
 /**
@@ -28,10 +30,14 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
   ingest = new Map<string, NewIngestEvent>();
   projects = new Set<string>();
   locations = new Set<string>();
+  organisations = new Set<string>();
+  /** The row lock: `last_seq` per device. */
+  lastSeq = new Map<string, number>();
   private nextId = 1;
 
   snapshot(): Snapshot {
     return {
+      lastSeq: new Map(this.lastSeq),
       devices: new Map(this.devices),
       credentials: new Map(this.credentials),
       ingest: new Map(this.ingest),
@@ -42,6 +48,7 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
     this.devices = snapshot.devices;
     this.credentials = snapshot.credentials;
     this.ingest = snapshot.ingest;
+    this.lastSeq = snapshot.lastSeq;
   }
 
   projectExists(_tx: TenantTransaction, projectId: string): Promise<boolean> {
@@ -68,6 +75,10 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
       locationId: input.locationId,
       kind: input.kind,
       status: 'pending',
+      mode: input.mode,
+      credentialClass: input.credentialClass,
+      lastSeq: 0,
+      isSimulated: false,
       name: input.name,
       ownerOrgId: input.ownerOrgId,
       clientId: input.clientId,
@@ -152,15 +163,6 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
     return Promise.resolve(next);
   }
 
-  revokeActiveCredential(_tx: TenantTransaction, deviceId: string): Promise<void> {
-    for (const [id, credential] of this.credentials) {
-      if (credential.deviceId === deviceId && credential.state === 'active') {
-        this.credentials.set(id, { ...credential, state: 'revoked' });
-      }
-    }
-    return Promise.resolve();
-  }
-
   findAuthRecord(_tx: TenantTransaction, deviceId: string): Promise<AuthRecord | null> {
     const device = this.devices.get(deviceId);
     const credential = [...this.credentials.values()].find(
@@ -174,10 +176,56 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
       projectId: device.projectId,
       deviceId,
       status: device.status,
+      credentialClass: device.credentialClass,
       credentialId: credential.id,
       sealedSecret: credential.sealedSecret,
       sealingKeyId: credential.sealingKeyId,
     });
+  }
+
+  organisationExists(_tx: TenantTransaction, organisationId: string): Promise<boolean> {
+    return Promise.resolve(this.organisations.has(organisationId));
+  }
+
+  resolveDevice(_db: unknown, deviceId: string): Promise<ResolvedDevice | null> {
+    const device = this.devices.get(deviceId);
+    if (device === undefined) {
+      return Promise.resolve(null);
+    }
+    const credential = [...this.credentials.values()].find(
+      (candidate) => candidate.deviceId === deviceId && candidate.state === 'active',
+    );
+    return Promise.resolve({
+      tenantId: credential?.tenantId ?? '',
+      projectId: device.projectId,
+      credentialClass: device.credentialClass,
+      status: device.status,
+      credentialId: credential?.id ?? null,
+    });
+  }
+
+  lockDeviceForApply(
+    _tx: TenantTransaction,
+    deviceId: string,
+  ): Promise<{ readonly lastSeq: number } | null> {
+    return Promise.resolve(
+      this.devices.has(deviceId) ? { lastSeq: this.lastSeq.get(deviceId) ?? 0 } : null,
+    );
+  }
+
+  findStoredPayloadHash(
+    _tx: TenantTransaction,
+    deviceId: string,
+    deviceSeq: number,
+  ): Promise<Buffer | null> {
+    return Promise.resolve(
+      this.ingest.get(`${deviceId}:${String(deviceSeq)}`)?.payloadHash ?? null,
+    );
+  }
+
+  setLastSeq(_tx: TenantTransaction, deviceId: string, lastSeq: number): Promise<void> {
+    this.lastSeq.set(deviceId, lastSeq);
+    return Promise.resolve();
   }
 
   insertIngestEvent(_tx: TenantTransaction, event: NewIngestEvent): Promise<boolean> {
@@ -193,9 +241,11 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
   private queue: Promise<unknown> = Promise.resolve();
 
   database(): {
+    client: never;
     withTenant: <T>(tenantId: string, fn: (tx: TenantTransaction) => Promise<T>) => Promise<T>;
   } {
     return {
+      client: undefined as never,
       withTenant: <T>(_tenantId: string, fn: (tx: TenantTransaction) => Promise<T>): Promise<T> => {
         const run = async (): Promise<T> => {
           const before = this.snapshot();

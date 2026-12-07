@@ -35,8 +35,6 @@ const sealingKeyId = z.preprocess(
 );
 
 export const attendanceEnvShape = {
-  /** Allowed difference between a request's signed timestamp and the server clock. */
-  ATTENDANCE_INGEST_SIGNATURE_WINDOW_SECONDS: integerVariable(30, 900).default(300),
   /** An event whose device time differs from the server receive time by more is kept and flagged. */
   ATTENDANCE_INGEST_SKEW_LIMIT_SECONDS: integerVariable(30, 86_400).default(300),
   /** Ingest requests per device per minute (a batch is one request). */
@@ -49,7 +47,6 @@ export const attendanceEnvShape = {
 } as const;
 
 export interface AttendanceConfig {
-  readonly signatureWindowSeconds: number;
   readonly skewLimitSeconds: number;
   readonly ratePerMinute: number;
   readonly maxEventsPerBatch: number;
@@ -61,7 +58,6 @@ export function toAttendanceConfig(
   env: z.output<z.ZodObject<typeof attendanceEnvShape>>,
 ): AttendanceConfig {
   return {
-    signatureWindowSeconds: env.ATTENDANCE_INGEST_SIGNATURE_WINDOW_SECONDS,
     skewLimitSeconds: env.ATTENDANCE_INGEST_SKEW_LIMIT_SECONDS,
     ratePerMinute: env.ATTENDANCE_INGEST_RATE_PER_MINUTE,
     maxEventsPerBatch: env.ATTENDANCE_INGEST_MAX_EVENTS_PER_BATCH,

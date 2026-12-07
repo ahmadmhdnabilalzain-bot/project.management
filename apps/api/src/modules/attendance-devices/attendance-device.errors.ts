@@ -11,6 +11,7 @@ export const DEVICE_ERROR_REASONS = {
   projectNotFound: 'PROJECT_NOT_FOUND',
   deviceNotFound: 'DEVICE_NOT_FOUND',
   locationInvalid: 'LOCATION_INVALID',
+  ownerOrganisationInvalid: 'OWNER_ORGANISATION_INVALID',
   clientIdReused: 'CLIENT_ID_REUSED',
   separationOfDuties: 'SEPARATION_OF_DUTIES',
   stateInvalid: 'DEVICE_STATE_INVALID',
@@ -30,6 +31,10 @@ const PROBLEMS: Readonly<
   [DEVICE_ERROR_REASONS.projectNotFound]: { code: PROBLEM_CODES.notFound, status: 404 },
   [DEVICE_ERROR_REASONS.deviceNotFound]: { code: PROBLEM_CODES.notFound, status: 404 },
   [DEVICE_ERROR_REASONS.locationInvalid]: { code: PROBLEM_CODES.referenceInvalid, status: 422 },
+  [DEVICE_ERROR_REASONS.ownerOrganisationInvalid]: {
+    code: PROBLEM_CODES.referenceInvalid,
+    status: 422,
+  },
   [DEVICE_ERROR_REASONS.clientIdReused]: { code: PROBLEM_CODES.clientIdReused, status: 422 },
   [DEVICE_ERROR_REASONS.separationOfDuties]: {
     code: PROBLEM_CODES.segregationOfDuties,
@@ -68,10 +73,17 @@ export class DeviceAuthenticationError extends DomainError {
   }
 }
 
-/** A valid device that may not post (suspended, revoked or not yet approved). */
+/** A valid device that may not post (suspended or not yet approved). */
 export class DeviceInactiveError extends DomainError {
   constructor(readonly deviceStatus: string) {
     super(PROBLEM_CODES.forbidden, 403, 'This device is not active.');
+  }
+}
+
+/** A revoked device on the normal route: it may only use the quarantine route (design 06 section 3.3). */
+export class DeviceRevokedError extends DomainError {
+  constructor() {
+    super(PROBLEM_CODES.deviceRevoked, 403, 'This device was revoked. Use the quarantine route.');
   }
 }
 

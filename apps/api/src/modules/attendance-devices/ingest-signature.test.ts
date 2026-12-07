@@ -1,84 +1,76 @@
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   bodyDigest,
   computeSignature,
+  digestsMatch,
   parseSignatureHeaders,
+  payloadHash,
   signaturesMatch,
   signingString,
-  withinWindow,
 } from './ingest-signature.js';
 
-const TENANT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const DEVICE = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
-const KEY_ID = `pmd1.${TENANT}.${DEVICE}`;
+const BATCH = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const NONCE = 'nonce-0123456789abcdef';
 const SECRET = Buffer.alloc(32, 7);
-const BODY = {
-  events: [
-    {
-      seq: 1,
-      workerRef: 'W-1',
-      deviceTime: '2026-12-07T05:00:00Z',
-      direction: 'in',
-      verificationMethod: 'card',
-    },
-  ],
-};
-
-const good = (signature: string) => ({
-  'x-device-key-id': KEY_ID,
-  'x-device-timestamp': '1796619600',
-  'x-device-nonce': NONCE,
-  'x-device-signature': signature,
-});
+const BODY = Buffer.from('{"batchId":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","events":[]}', 'utf8');
+const DIGEST = bodyDigest(BODY);
 const SIG43 = 'A'.repeat(43);
 
-describe('signing string', () => {
-  it('is the prefix, key id, timestamp, nonce and body digest on five lines', () => {
-    const signing = signingString({
-      keyId: KEY_ID,
-      timestamp: 1796619600,
-      nonce: NONCE,
-      body: BODY,
-    });
+const good = (signature: string) => ({
+  'x-device-id': DEVICE,
+  'x-device-created': '1796619600',
+  'x-device-nonce': NONCE,
+  'content-digest': `sha-256=:${DIGEST}:`,
+  'x-device-signature': signature,
+});
 
-    expect(signing.split('\n')).toEqual([
-      'pm-attendance-ingest-v1',
-      KEY_ID,
+const parts = {
+  deviceId: DEVICE,
+  batchId: BATCH,
+  created: 1796619600,
+  nonce: NONCE,
+  digest: DIGEST,
+};
+
+describe('body digest', () => {
+  it('is the base64 SHA-256 of the exact bytes, so a changed byte changes it', () => {
+    expect(DIGEST).toBe(createHash('sha256').update(BODY).digest('base64'));
+    expect(DIGEST).toMatch(/^[A-Za-z0-9+/]{43}=$/);
+    const changed = Buffer.from(BODY);
+    changed[10] = (changed[10] ?? 0) ^ 1;
+    expect(bodyDigest(changed)).not.toBe(DIGEST);
+  });
+
+  it('is a constant-time comparison that refuses different lengths', () => {
+    expect(digestsMatch(DIGEST, DIGEST)).toBe(true);
+    expect(digestsMatch(DIGEST, `${DIGEST.slice(0, -2)}A=`)).toBe(false);
+    expect(digestsMatch(DIGEST, DIGEST.slice(0, 10))).toBe(false);
+  });
+});
+
+describe('signing string', () => {
+  it('is the prefix, device id, batch id, created, nonce and digest on six lines', () => {
+    expect(signingString(parts).split('\n')).toEqual([
+      'pm-attendance-ingest-v2',
+      DEVICE,
+      BATCH,
       '1796619600',
       NONCE,
-      bodyDigest(BODY),
+      DIGEST,
     ]);
   });
 
-  it('does not depend on the key order or spacing of the body (RFC 8785)', () => {
-    const reordered = {
-      events: [
-        {
-          verificationMethod: 'card',
-          direction: 'in',
-          deviceTime: '2026-12-07T05:00:00Z',
-          workerRef: 'W-1',
-          seq: 1,
-        },
-      ],
-    };
-
-    expect(bodyDigest(reordered)).toBe(bodyDigest(BODY));
-  });
-
   it('changes when any covered field changes', () => {
-    const base = { keyId: KEY_ID, timestamp: 1796619600, nonce: NONCE, body: BODY };
+    const reference = signingString(parts);
     const changed = [
-      { ...base, timestamp: 1796619601 },
-      { ...base, nonce: 'nonce-0123456789abcdeX' },
-      { ...base, keyId: `pmd1.${TENANT}.eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee` },
-      { ...base, body: { events: [{ ...BODY.events[0], seq: 2 }] } },
-      { ...base, body: { events: [{ ...BODY.events[0], workerRef: 'W-2' }] } },
-      { ...base, body: { events: [{ ...BODY.events[0], deviceTime: '2026-12-07T05:00:01Z' }] } },
+      { ...parts, deviceId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee' },
+      { ...parts, batchId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc' },
+      { ...parts, created: 1796619601 },
+      { ...parts, nonce: 'nonce-0123456789abcdeX' },
+      { ...parts, digest: bodyDigest(Buffer.from('{}')) },
     ];
-    const reference = signingString(base);
 
     for (const variant of changed) {
       expect(signingString(variant)).not.toBe(reference);
@@ -88,18 +80,11 @@ describe('signing string', () => {
 
 describe('golden vector (the protocol is frozen: devices implement exactly this)', () => {
   it('signs the documented example to a fixed value', () => {
-    const signing = signingString({
-      keyId: KEY_ID,
-      timestamp: 1796619600,
-      nonce: NONCE,
-      body: BODY,
-    });
+    const signing = signingString(parts);
     const expected = createHmac('sha256', SECRET).update(signing, 'utf8').digest();
 
     expect(computeSignature(SECRET, signing).equals(expected)).toBe(true);
-    expect(computeSignature(SECRET, signing).toString('base64url')).toBe(
-      'l175gxuNdCGNRy9SSct9C_ozIdRyRN1XMfr2zvHlzGg',
-    );
+    expect(computeSignature(SECRET, signing).toString('base64url')).toBe(GOLDEN);
   });
 });
 
@@ -116,39 +101,61 @@ describe('signaturesMatch', () => {
   });
 });
 
-describe('parseSignatureHeaders', () => {
-  it('parses a well-formed set', () => {
-    const parsed = parseSignatureHeaders(good(SIG43));
+describe('payloadHash', () => {
+  it('is keyed by the device secret and sensitive to the content', () => {
+    const one = payloadHash(SECRET, '{"deviceSeq":1}');
 
-    expect(parsed).toMatchObject({ keyId: KEY_ID, timestamp: 1796619600, nonce: NONCE });
+    expect(one).toHaveLength(32);
+    expect(payloadHash(SECRET, '{"deviceSeq":1}').equals(one)).toBe(true);
+    expect(payloadHash(SECRET, '{"deviceSeq":2}').equals(one)).toBe(false);
+    expect(payloadHash(Buffer.alloc(32, 8), '{"deviceSeq":1}').equals(one)).toBe(false);
+  });
+});
+
+describe('parseSignatureHeaders', () => {
+  it('parses a well-formed set and lower-cases the device id', () => {
+    const parsed = parseSignatureHeaders({
+      ...good(SIG43),
+      'x-device-id': DEVICE.toUpperCase(),
+    });
+
+    expect(parsed).toMatchObject({
+      deviceId: DEVICE,
+      created: 1796619600,
+      nonce: NONCE,
+      digest: DIGEST,
+    });
     expect(parsed?.signature).toHaveLength(32);
   });
 
   it.each([
     ['a missing header', { ...good(SIG43), 'x-device-nonce': undefined }],
+    ['a missing digest', { ...good(SIG43), 'content-digest': undefined }],
     ['a repeated header', { ...good(SIG43), 'x-device-nonce': [NONCE, NONCE] }],
     ['a short nonce', { ...good(SIG43), 'x-device-nonce': 'short' }],
     ['a nonce with a space', { ...good(SIG43), 'x-device-nonce': 'nonce 0123456789abcdef' }],
-    ['a non-numeric timestamp', { ...good(SIG43), 'x-device-timestamp': '12abc' }],
-    ['a millisecond timestamp', { ...good(SIG43), 'x-device-timestamp': '1796619600000' }],
+    ['a non-numeric created', { ...good(SIG43), 'x-device-created': '12abc' }],
+    ['a device id that is not a UUID', { ...good(SIG43), 'x-device-id': 'device-1' }],
+    [
+      'a digest with another algorithm',
+      { ...good(SIG43), 'content-digest': `sha-512=:${DIGEST}:` },
+    ],
+    [
+      'a digest that is not base64 of 32 bytes',
+      { ...good(SIG43), 'content-digest': 'sha-256=:AAAA:' },
+    ],
     ['a signature of the wrong length', good('A'.repeat(42))],
     ['a signature with padding', good(`${'A'.repeat(42)}=`)],
   ])('returns null for %s', (_label, headers) => {
     expect(parseSignatureHeaders(headers)).toBeNull();
   });
-});
 
-describe('withinWindow', () => {
-  const now = Date.UTC(2026, 11, 7, 5, 0, 0);
-  const nowSeconds = now / 1_000;
-
-  it.each([
-    [0, true],
-    [300, true],
-    [-300, true],
-    [301, false],
-    [-301, false],
-  ])('offset %i seconds with a 300 second window is %s', (offset, expected) => {
-    expect(withinWindow(nowSeconds + offset, now, 300)).toBe(expected);
+  it('has no notion of time: an old or future `created` still parses (no time-based rejection)', () => {
+    expect(parseSignatureHeaders({ ...good(SIG43), 'x-device-created': '1' })).not.toBeNull();
+    expect(
+      parseSignatureHeaders({ ...good(SIG43), 'x-device-created': '999999999999' }),
+    ).not.toBeNull();
   });
 });
+
+const GOLDEN = 'bWvPCLmVFCT23-ZUSBqz1OQu3M-BDxYN2FeCvQq88OY';
