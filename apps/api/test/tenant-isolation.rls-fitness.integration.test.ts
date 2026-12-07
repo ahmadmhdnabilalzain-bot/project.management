@@ -1,37 +1,29 @@
 import pg from 'pg';
+import { findRlsViolations, REVIEWED_RLS_OPTIONS } from './support/rls-fitness.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type DatabaseFixture, startDatabaseFixture } from './support/database-fixture.js';
-import { findRlsViolations } from './support/rls-fitness.js';
+import {
+  startTenantIsolationHarness,
+  type TenantIsolationHarness,
+} from './support/tenant-isolation-harness.js';
+import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 
-let container: DatabaseFixture['container'];
-let adminPool: DatabaseFixture['adminPool'];
-let fixture: DatabaseFixture;
+let harness: TenantIsolationHarness;
+let container: StartedPostgreSqlContainer;
+let adminPool: pg.Pool;
 
 beforeAll(async () => {
-  fixture = await startDatabaseFixture();
-  ({ container, adminPool } = fixture);
+  harness = await startTenantIsolationHarness();
+  ({ container, adminPool } = harness);
 });
 
 afterAll(async () => {
-  await fixture.stop();
+  await harness.stop();
 });
-
-/**
- * Tables that are deliberately exempt from tenant RLS: "schema.table" -> why a
- * reviewer accepted it. Empty today. Adding an entry is a security decision.
- */
-const RLS_ALLOWLIST: Readonly<Record<string, string>> = {};
-
-/** Tables whose owning-tenant column is not `tenant_id`. The tenants table is keyed by its own id. */
-const RLS_TENANT_COLUMNS: Readonly<Record<string, string>> = { 'public.tenants': 'id' };
 
 describe('row-level security fitness function', () => {
   // Future modules cannot forget RLS: the live catalogue is checked on every run.
   it('every application table enables and forces RLS, and every policy is tenant-scoped', async () => {
-    const violations = await findRlsViolations(adminPool, {
-      allowlist: RLS_ALLOWLIST,
-      tenantColumns: RLS_TENANT_COLUMNS,
-    });
+    const violations = await findRlsViolations(adminPool, REVIEWED_RLS_OPTIONS);
 
     expect(violations).toEqual([]);
   });

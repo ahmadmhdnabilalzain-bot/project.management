@@ -6,9 +6,9 @@ import pg from 'pg';
 import { createPool } from '../../src/platform/database/create-pool.js';
 import { Database } from '../../src/platform/database/database.js';
 import { projects, tenants } from '../../src/platform/database/schema/index.js';
+import { POSTGRES_IMAGE } from './postgres-image.js';
 
 /** Keep in sync with infra/docker/docker-compose.yml. */
-const POSTGRES_IMAGE = 'postgres:18.7-alpine';
 const ROLES_SCRIPT = fileURLToPath(
   new URL('../../../../infra/docker/postgres/init/01-roles.sql', import.meta.url),
 );
@@ -17,23 +17,35 @@ const MIGRATIONS_FOLDER = fileURLToPath(new URL('../../drizzle', import.meta.url
 export const TENANT_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 export const TENANT_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 
-export interface DatabaseFixture {
+/**
+ * A real Postgres with every migration applied, two tenants and three projects,
+ * for the tenant-isolation integration tests. Each test file starts its own.
+ */
+export interface TenantIsolationHarness {
   readonly container: StartedPostgreSqlContainer;
-  /** The schema owner `pm_migrator`: runs migrations, subject to RLS because tables are forced. */
   readonly ownerPool: pg.Pool;
   /** Container superuser: provisioning and fixtures. Superusers bypass RLS even when it is forced. */
   readonly adminPool: pg.Pool;
-  /** The application's runtime handle, connected as `pm_app` over a single connection. */
+  /** The runtime role `pm_app`, on a single connection. */
   readonly database: Database;
   stop(): Promise<void>;
 }
 
-/**
- * Starts a throwaway Postgres with the production role model, applies the real
- * migrations, and seeds two tenants with projects. Each integration test file
- * starts its own so the files can run in parallel and never share state.
- */
-export async function startDatabaseFixture(): Promise<DatabaseFixture> {
+// Drizzle wraps driver errors in a DrizzleQueryError; the Postgres message is its `cause`.
+export async function failureMessage(attempt: Promise<unknown>): Promise<string> {
+  try {
+    await attempt;
+  } catch (error) {
+    const cause = error instanceof Error ? error.cause : undefined;
+    return cause instanceof Error ? cause.message : String(error);
+  }
+  throw new Error('expected the statement to fail');
+}
+
+export const projectNames = (rows: { name: string }[]): string[] =>
+  rows.map((row) => row.name).sort();
+
+export async function startTenantIsolationHarness(): Promise<TenantIsolationHarness> {
   const container = await new PostgreSqlContainer(POSTGRES_IMAGE)
     .withDatabase('pm')
     // Same bootstrap script as local dev: creates pm_migrator and pm_app.
@@ -64,7 +76,7 @@ export async function startDatabaseFixture(): Promise<DatabaseFixture> {
   ]);
 
   // The application connects as pm_app with a single connection, so every query
-  // reuses the same session and would expose any leaked tenant setting.
+  // below reuses the same session and would expose any leaked tenant setting.
   const database = new Database(
     createPool(
       {
@@ -92,17 +104,3 @@ export async function startDatabaseFixture(): Promise<DatabaseFixture> {
     },
   };
 }
-
-// Drizzle wraps driver errors in a DrizzleQueryError; the Postgres message is its `cause`.
-export async function failureMessage(attempt: Promise<unknown>): Promise<string> {
-  try {
-    await attempt;
-  } catch (error) {
-    const cause = error instanceof Error ? error.cause : undefined;
-    return cause instanceof Error ? cause.message : String(error);
-  }
-  throw new Error('expected the statement to fail');
-}
-
-export const projectNames = (rows: { name: string }[]): string[] =>
-  rows.map((row) => row.name).sort();
