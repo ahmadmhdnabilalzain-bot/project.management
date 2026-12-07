@@ -16,6 +16,35 @@ const integerVariable = (min: number, max: number) =>
     z.coerce.number().int().min(min).max(max),
   );
 
+/**
+ * Comma-separated list. Entries are trimmed and lower-cased; blanks are dropped so a
+ * trailing comma is harmless, but an empty list is rejected (it would block every upload).
+ */
+const commaSeparatedList = z
+  .string()
+  .transform((value) =>
+    value
+      .split(',')
+      .map((entry) => entry.trim().toLowerCase())
+      .filter((entry) => entry !== ''),
+  )
+  .pipe(z.array(z.string()).min(1));
+
+/** Content types accepted for attachments unless `ATTACHMENT_ALLOWED_CONTENT_TYPES` overrides them. */
+const DEFAULT_ATTACHMENT_CONTENT_TYPES = [
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/heic',
+  'text/plain',
+  'text/csv',
+  'application/msword',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+].join(',');
+
 /** Where this deployment runs. Gates demo-only behaviour; never a security boundary on its own. */
 export const DEPLOYMENT_PROFILES = ['local', 'demo', 'production'] as const;
 export type DeploymentProfile = (typeof DEPLOYMENT_PROFILES)[number];
@@ -31,7 +60,11 @@ const baseEnvSchema = z.object({
   PORT: integerVariable(1, 65535).default(3000),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
   APP_VERSION: z.string().min(1).default('0.0.0-dev'),
-  DEPLOYMENT_PROFILE: z.enum(DEPLOYMENT_PROFILES).default('local'),
+  /**
+   * Defaults to `local` under NODE_ENV=test and to `production` otherwise (see `effectiveProfile`):
+   * a deployment that forgets to set it gets the strict rules, never the dev shortcuts.
+   */
+  DEPLOYMENT_PROFILE: z.enum(DEPLOYMENT_PROFILES).optional(),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   /**
    * Schema-owner URL for the migration step only. Declared so production can REFUSE it:
@@ -52,6 +85,12 @@ const baseEnvSchema = z.object({
   S3_ACCESS_KEY_ID: optionalText,
   S3_SECRET_ACCESS_KEY: optionalText,
   S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'),
+  ATTACHMENT_MAX_SIZE_BYTES: integerVariable(1, 5_368_709_120).default(104_857_600),
+  ATTACHMENT_ALLOWED_CONTENT_TYPES: commaSeparatedList.default(() => [
+    ...DEFAULT_ATTACHMENT_CONTENT_TYPES.split(','),
+  ]),
+  /** Lifetime of presigned upload and download URLs. Threat model T-18: 5 minutes at most. */
+  ATTACHMENT_URL_TTL_SECONDS: integerVariable(10, 300).default(300),
   // Event transport (ADR-0013). Only the relay and worker processes need these; the API does not.
   VALKEY_URL: z.url({ protocol: /^rediss?$/ }).optional(),
   /** Connection of the relay's own database role (`pm_relay`), separate from the API's (T-35). */
@@ -83,6 +122,7 @@ const DEV_DEFAULT_PASSWORDS = new Set([
   'pm_relay_dev',
   'postgres_dev',
 ]);
+const DEV_DEFAULT_STORAGE_SECRETS = new Set(['minio_dev_password']);
 const MIGRATION_OWNER_ROLE = 'pm_migrator';
 
 /**
@@ -91,16 +131,20 @@ const MIGRATION_OWNER_ROLE = 'pm_migrator';
  * URL cannot leak into logs. Hosts such as localhost stay allowed (sidecar DB proxies).
  */
 export const envSchema = baseEnvSchema.superRefine((env, context) => {
-  // Object storage is all-or-nothing: a half-configured bucket fails at startup, not at first upload.
+  // Object storage is all-or-nothing, and fail closed: every profile except `local` (and always
+  // NODE_ENV=production) needs it, so a missing or half-configured bucket fails at startup, not at
+  // first upload.
   const anyS3 =
     env.S3_ENDPOINT !== undefined || S3_REQUIRED_KEYS.some((key) => env[key] !== undefined);
-  if (anyS3) {
+  const storageRequired = env.NODE_ENV === 'production' || effectiveProfile(env) !== 'local';
+  if (anyS3 || storageRequired) {
     for (const key of S3_REQUIRED_KEYS) {
       if (env[key] === undefined) {
         context.addIssue({
           code: 'custom',
           path: [key],
-          message: 'is required when any S3_* variable is set',
+          message:
+            'is required: set the S3_* variables together, and always outside the local profile',
         });
       }
     }
@@ -115,6 +159,23 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
   }
   if (env.NODE_ENV !== 'production') {
     return;
+  }
+  if (effectiveProfile(env) === 'local') {
+    context.addIssue({
+      code: 'custom',
+      path: ['DEPLOYMENT_PROFILE'],
+      message: 'must not be "local" when NODE_ENV is production',
+    });
+  }
+  if (
+    env.S3_SECRET_ACCESS_KEY !== undefined &&
+    DEV_DEFAULT_STORAGE_SECRETS.has(env.S3_SECRET_ACCESS_KEY)
+  ) {
+    context.addIssue({
+      code: 'custom',
+      path: ['S3_SECRET_ACCESS_KEY'],
+      message: 'must not use a local-development default secret in production',
+    });
   }
   if (env.DATABASE_MIGRATION_URL !== undefined) {
     context.addIssue({
@@ -161,6 +222,21 @@ function checkProductionConnection(
 
 export type Env = z.infer<typeof envSchema>;
 
+/**
+ * The profile in force. Fail closed: only an explicit setting, or the test runner (`NODE_ENV=test`),
+ * yields `local`. A deployment that forgets both gets `production` and its stricter rules.
+ */
+function effectiveProfile(env: Pick<Env, 'NODE_ENV' | 'DEPLOYMENT_PROFILE'>): DeploymentProfile {
+  return env.DEPLOYMENT_PROFILE ?? (env.NODE_ENV === 'test' ? 'local' : 'production');
+}
+
+export interface AttachmentConfig {
+  readonly maxSizeBytes: number;
+  /** Lower-case media types, without parameters. Anything else is refused. */
+  readonly allowedContentTypes: readonly string[];
+  readonly urlTtlSeconds: number;
+}
+
 /** Typed, immutable configuration handed to the rest of the application. */
 export interface AppConfig {
   readonly serviceName: 'api';
@@ -187,8 +263,9 @@ export interface AppConfig {
     readonly connectTimeoutMs: number;
     readonly statementTimeoutMs: number;
   };
-  /** Generic S3-compatible storage, or null when none is configured. */
+  /** Generic S3-compatible storage, or null when none is configured (only allowed in the `local` profile). */
   readonly objectStorage: ObjectStorageConfig | null;
+  readonly attachments: AttachmentConfig;
   /** Event transport settings (ADR-0013). The URLs are unset for a process that does not run the relay or workers. */
   readonly events: {
     readonly valkeyUrl: string | undefined;
@@ -243,7 +320,7 @@ export function toAppConfig(env: Env): AppConfig {
     version: env.APP_VERSION,
     nodeEnv: env.NODE_ENV,
     isProduction,
-    deploymentProfile: env.DEPLOYMENT_PROFILE,
+    deploymentProfile: effectiveProfile(env),
     logLevel: env.LOG_LEVEL,
     server: { host: env.HOST, port: env.PORT },
     swaggerUiEnabled: !isProduction,
@@ -256,6 +333,11 @@ export function toAppConfig(env: Env): AppConfig {
       statementTimeoutMs: env.DATABASE_STATEMENT_TIMEOUT_MS,
     },
     objectStorage: toObjectStorage(env),
+    attachments: {
+      maxSizeBytes: env.ATTACHMENT_MAX_SIZE_BYTES,
+      allowedContentTypes: env.ATTACHMENT_ALLOWED_CONTENT_TYPES,
+      urlTtlSeconds: env.ATTACHMENT_URL_TTL_SECONDS,
+    },
     events: {
       valkeyUrl: env.VALKEY_URL,
       relayDatabaseUrl: env.EVENTS_RELAY_DATABASE_URL,

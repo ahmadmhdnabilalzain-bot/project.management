@@ -24,3 +24,8 @@ context, together with the reasoning and trade-offs behind it (see ADR-0001).
 | [0011](0011-browser-session-model-bff.md) | Browser session model: backend-for-frontend with server-side sessions | Proposed |
 | [0012](0012-deployment-targets-and-portability.md) | Deploy to any UAE-capable provider through a portability contract | Proposed |
 | [0013](0013-event-transport-transactional-outbox.md) | Event transport: transactional outbox relayed to BullMQ consumers | Proposed |
+| [0014](0014-approval-and-workflow-engine.md) | Build the approval and workflow engine in-house on PostgreSQL | Proposed |
+| [0015](0015-notifications-and-my-work-inbox.md) | Build notifications and the My Work inbox as outbox consumers with signal-only real-time delivery | Proposed |
+| [0016](0016-search.md) | Search records and attachment text inside PostgreSQL, behind a search port | Proposed |
+| [0017](0017-document-generation-and-exports.md) | Document generation and exports | Proposed |
+| [0018](0018-observability.md) | Observe the platform with OpenTelemetry and redact by allow-list inside each process | Proposed |

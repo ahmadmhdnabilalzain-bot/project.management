@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ConfigValidationError, loadConfig } from './load-config.js';
 
-const base = { DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm' } as const;
+const base = {
+  DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
+  DEPLOYMENT_PROFILE: 'local', // not production: no object storage needed here
+} as const;
 
 function problems(environment: Record<string, string | undefined>): string[] {
   try {
@@ -85,7 +88,16 @@ describe('event transport configuration (ADR-0013)', () => {
   });
 
   it('refuses the development relay password and the migration owner in production', () => {
-    const production = { ...base, NODE_ENV: 'production' } as const;
+    const production = {
+      ...base,
+      NODE_ENV: 'production',
+      DEPLOYMENT_PROFILE: 'production',
+      // Dummy values: storage is mandatory in production.
+      S3_REGION: 'auto',
+      S3_BUCKET: 'pm-files',
+      S3_ACCESS_KEY_ID: 'test-key-id',
+      S3_SECRET_ACCESS_KEY: 'test-secret-value',
+    } as const;
 
     expect(
       problems({
