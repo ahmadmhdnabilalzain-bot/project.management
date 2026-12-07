@@ -1,6 +1,6 @@
 import type { WorkflowDecisionOutcome } from '@pm/contracts';
 import { stepOutcomePermissions, type WorkflowDefinition } from './definition.js';
-import { WORKFLOW_RULES, WorkflowRuleError } from './errors.js';
+import { WORKFLOW_RULES, WorkflowRuleError, WorkflowUsageError } from './errors.js';
 import { advanceAfterDecision } from './lifecycle.js';
 import { violatedRule } from './rules.js';
 import { entryFor, newRun } from './stage.js';
@@ -83,6 +83,20 @@ export async function decideStep(
       'A maker-checker rule forbids you from acting on this step.',
       { ruleKey: rule },
     );
+  }
+  if (input.signatureEventId !== undefined && input.signatureEventId !== null) {
+    if (deps.verifySignature === undefined) {
+      throw new WorkflowUsageError(
+        'A decision carried a signature event but no signature verifier is configured.',
+      );
+    }
+    await deps.verifySignature({
+      signatureEventId: input.signatureEventId,
+      actorId: input.actorId,
+      instanceId: current.id,
+      stepId: existing.id,
+      cycle: current.cycle,
+    });
   }
   const state = draft(current);
   const run = newRun(state, definition, deps);

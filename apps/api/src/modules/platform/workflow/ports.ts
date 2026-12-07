@@ -1,6 +1,12 @@
 import type { WorkflowRecordClass } from '@pm/contracts';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import type { AssigneeContext, Candidate, StepDefinition, WorkflowState } from './domain/index.js';
+import type {
+  AssigneeContext,
+  Candidate,
+  SignatureCheck,
+  StepDefinition,
+  WorkflowState,
+} from './domain/index.js';
 
 /** A record the engine runs on: its module's type code and its id. */
 export interface RecordRef {
@@ -66,4 +72,15 @@ export interface AssigneeResolver {
     step: StepDefinition,
     context: AssigneeContext,
   ): Promise<readonly Candidate[]>;
+}
+
+/**
+ * Proves that a signature event may sign this decision (U-14, ADR-0014 D6). The signature
+ * service implements it: the event must exist and be visible to the actor (a missing or hidden
+ * one is `REFERENCE_INVALID`, 422), belong to the acting user, name this step and cycle, be
+ * recent, and not be used by another decision. The engine also holds a unique index on
+ * `signature_event_id` per decision table, so a replay is refused even if the verifier is lax.
+ */
+export interface SignatureVerifier {
+  verify(tx: TenantTransaction, check: SignatureCheck): Promise<void>;
 }

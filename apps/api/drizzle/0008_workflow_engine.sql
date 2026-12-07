@@ -413,17 +413,20 @@ ALTER TABLE "workflow_timer" ADD CONSTRAINT "workflow_timer_tenant_id_tenants_id
 ALTER TABLE "workflow_timer" ADD CONSTRAINT "workflow_timer_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "con_work_item_owner_idx" ON "con_work_item" USING btree ("tenant_id","owner_org_id","owner_user_id","status");--> statement-breakpoint
 CREATE UNIQUE INDEX "con_workflow_decision_step_uq" ON "con_workflow_decision" USING btree ("tenant_id","step_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "con_workflow_decision_signature_uq" ON "con_workflow_decision" USING btree ("tenant_id","signature_event_id") WHERE "con_workflow_decision"."signature_event_id" is not null;--> statement-breakpoint
 CREATE INDEX "con_workflow_decision_instance_idx" ON "con_workflow_decision" USING btree ("tenant_id","instance_id","decided_at");--> statement-breakpoint
 CREATE INDEX "con_workflow_instance_project_status_idx" ON "con_workflow_instance" USING btree ("tenant_id","project_id","status");--> statement-breakpoint
 CREATE INDEX "con_workflow_step_instance_idx" ON "con_workflow_step" USING btree ("tenant_id","instance_id","cycle");--> statement-breakpoint
 CREATE INDEX "contract_party_participant_idx" ON "contract_party" USING btree ("tenant_id","participant_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "grt_workflow_decision_step_uq" ON "grt_workflow_decision" USING btree ("tenant_id","step_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "grt_workflow_decision_signature_uq" ON "grt_workflow_decision" USING btree ("tenant_id","signature_event_id") WHERE "grt_workflow_decision"."signature_event_id" is not null;--> statement-breakpoint
 CREATE INDEX "grt_workflow_decision_instance_idx" ON "grt_workflow_decision" USING btree ("tenant_id","instance_id","decided_at");--> statement-breakpoint
 CREATE INDEX "grt_workflow_instance_project_status_idx" ON "grt_workflow_instance" USING btree ("tenant_id","project_id","status");--> statement-breakpoint
 CREATE INDEX "grt_workflow_step_instance_idx" ON "grt_workflow_step" USING btree ("tenant_id","instance_id","cycle");--> statement-breakpoint
 CREATE INDEX "record_party_grant_org_idx" ON "record_party_grant" USING btree ("tenant_id","party_org_id");--> statement-breakpoint
 CREATE INDEX "work_item_owner_idx" ON "work_item" USING btree ("tenant_id","owner_org_id","owner_user_id","status");--> statement-breakpoint
 CREATE UNIQUE INDEX "workflow_decision_step_uq" ON "workflow_decision" USING btree ("tenant_id","step_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "workflow_decision_signature_uq" ON "workflow_decision" USING btree ("tenant_id","signature_event_id") WHERE "workflow_decision"."signature_event_id" is not null;--> statement-breakpoint
 CREATE INDEX "workflow_decision_instance_idx" ON "workflow_decision" USING btree ("tenant_id","instance_id","decided_at");--> statement-breakpoint
 CREATE INDEX "workflow_instance_project_status_idx" ON "workflow_instance" USING btree ("tenant_id","project_id","status");--> statement-breakpoint
 CREATE INDEX "workflow_step_instance_idx" ON "workflow_step" USING btree ("tenant_id","instance_id","cycle");--> statement-breakpoint

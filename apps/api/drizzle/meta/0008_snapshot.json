@@ -1,5 +1,5 @@
 {
-  "id": "39ac0ed8-cc64-4269-a4ae-c314d58b7b85",
+  "id": "84140fa9-38ca-4f37-ae42-25788ae8c8bd",
   "prevId": "4933cf0a-d950-458d-9971-2f8c37e729d3",
   "version": "7",
   "dialect": "postgresql",
@@ -4118,6 +4118,28 @@
           "method": "btree",
           "with": {}
         },
+        "con_workflow_decision_signature_uq": {
+          "name": "con_workflow_decision_signature_uq",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "signature_event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"con_workflow_decision\".\"signature_event_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "con_workflow_decision_instance_idx": {
           "name": "con_workflow_decision_instance_idx",
           "columns": [
@@ -5023,6 +5045,28 @@
             }
           ],
           "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "grt_workflow_decision_signature_uq": {
+          "name": "grt_workflow_decision_signature_uq",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "signature_event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"grt_workflow_decision\".\"signature_event_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -6139,6 +6183,28 @@
             }
           ],
           "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "workflow_decision_signature_uq": {
+          "name": "workflow_decision_signature_uq",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "signature_event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"workflow_decision\".\"signature_event_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}

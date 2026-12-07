@@ -12,7 +12,13 @@ import type {
 import type { InstanceRepository, LoadedInstance } from './persistence/instance-repository.js';
 import type { TemplateRepository } from './persistence/template-repository.js';
 import type { WorkItemGateway } from './persistence/work-item-gateway.js';
-import type { ActorContext, AssigneeResolver, ModuleRegistry, RecordRef } from './ports.js';
+import type {
+  ActorContext,
+  AssigneeResolver,
+  ModuleRegistry,
+  RecordRef,
+  SignatureVerifier,
+} from './ports.js';
 
 /** The commands the engine service accepts and the snapshot it returns (slice 1: no HTTP routes yet). */
 
@@ -34,8 +40,6 @@ export interface ResubmitCommand {
   readonly instanceId: string;
   /** The instance `row_version` the caller last saw (If-Match). */
   readonly expectedRowVersion?: number | undefined;
-  /** Defaults to the version the instance already runs on. */
-  readonly templateVersion?: number | undefined;
   readonly factsPublic: Readonly<Record<string, Scalar>>;
   readonly commercial?: CommercialInput | undefined;
   readonly extraConstraints?: readonly ExtraConstraint[] | undefined;
@@ -72,6 +76,8 @@ export interface WorkflowEngineOptions {
   readonly workItems: WorkItemGateway;
   readonly modules: ModuleRegistry;
   readonly resolver: AssigneeResolver;
+  /** Without one, a decision that carries a signature event is refused (fail closed). */
+  readonly signatures?: SignatureVerifier;
   readonly calendar: BusinessCalendar;
   readonly outbox: Outbox;
   readonly audit: AuditWriter;

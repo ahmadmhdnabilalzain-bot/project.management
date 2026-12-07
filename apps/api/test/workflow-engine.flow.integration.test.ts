@@ -254,4 +254,45 @@ describe('submit, decide and close', () => {
     );
     expect(decisions[0]?.n).toBe('0');
   });
+
+  it('resubmits on the then-current published version, and only for the submitting organisation', async () => {
+    const key = 'wf.versioned';
+    await publishTemplate(harness, key, definition(serial(step('review'))));
+    harness.candidates.set('review', [actor.reviewer]);
+    const { state } = await inScope(harness, actor.author, (tx) =>
+      harness.engine.submit(tx, {
+        actor: actor.author,
+        record: { type: 'submittal', id: randomUUID() },
+        templateKey: key,
+        factsPublic: {},
+      }),
+    );
+    expect(state.templateVersion).toBe(1);
+    await inScope(harness, actor.reviewer, (tx) =>
+      harness.engine.decide(tx, {
+        actor: actor.reviewer,
+        instanceId: state.id,
+        stepId: stepAt(state, 0).id,
+        outcome: 'revise_and_resubmit',
+      }),
+    );
+    // A tighter version 2 is published while the record is with its author.
+    await publishTemplate(
+      harness,
+      key,
+      definition(serial(step('review'), step('approve', { permission: 'submittal:approve' }))),
+    );
+
+    await expect(
+      inScope(harness, actor.client, (tx) =>
+        harness.engine.resubmit(tx, { actor: actor.client, instanceId: state.id, factsPublic: {} }),
+      ),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN', status: 403 });
+
+    const again = await inScope(harness, actor.author, (tx) =>
+      harness.engine.resubmit(tx, { actor: actor.author, instanceId: state.id, factsPublic: {} }),
+    );
+    expect(again.state.templateVersion).toBe(2);
+    expect(again.state.steps.map((s) => s.key)).toEqual(['review', 'approve']);
+  });
 });

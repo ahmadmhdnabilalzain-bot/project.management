@@ -68,6 +68,54 @@ describe('decision checks and their order', () => {
     expect(done.state.decisions[0]?.signatureEventId).toBe('sig-1');
   });
 
+  it('asks the verifier about this actor, step and cycle, and a refusal stops the decision', async () => {
+    const { state } = await start(chain);
+    const asked: unknown[] = [];
+    const deps = {
+      ...makeDeps(),
+      verifySignature: (check: unknown) => {
+        asked.push(check);
+        return Promise.reject(new Error('signature refused'));
+      },
+    };
+    const target = stepOf(state, 'only');
+    await expect(
+      decideStep(
+        state,
+        chain,
+        { stepId: target.id, actorId: 'reviewer', outcome: 'approved', signatureEventId: 'sig-9' },
+        deps,
+      ),
+    ).rejects.toThrow('signature refused');
+    expect(asked).toEqual([
+      {
+        signatureEventId: 'sig-9',
+        actorId: 'reviewer',
+        instanceId: state.id,
+        stepId: target.id,
+        cycle: 1,
+      },
+    ]);
+  });
+
+  it('fails closed: a signature id with no verifier configured is refused, not trusted', async () => {
+    const { state } = await start(chain);
+    const { verifySignature: _verifier, ...withoutVerifier } = makeDeps();
+    await expect(
+      decideStep(
+        state,
+        chain,
+        {
+          stepId: stepOf(state, 'only').id,
+          actorId: 'reviewer',
+          outcome: 'approved',
+          signatureEventId: 'sig-1',
+        },
+        withoutVerifier,
+      ),
+    ).rejects.toThrow(/no signature verifier/);
+  });
+
   it('refuses a decision on an instance that is not open', async () => {
     const one = definition(serial(step('only')));
     const { state } = await start(one);

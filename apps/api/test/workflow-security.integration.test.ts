@@ -143,6 +143,33 @@ describe('append-only tables', () => {
   });
 });
 
+describe('signature events', () => {
+  it('signs at most one decision: a replay on another step is refused by the database', async () => {
+    const signature = randomUUID();
+    const openStepOfNewInstance = async (): Promise<{ instanceId: string; stepId: string }> => {
+      const { state } = await inScope(harness, actor.author, (tx) =>
+        harness.engine.submit(tx, {
+          actor: actor.author,
+          record: { type: 'submittal', id: randomUUID() },
+          templateKey: TEMPLATE,
+          factsPublic: {},
+        }),
+      );
+      return { instanceId: state.id, stepId: stepAt(state, 0).id };
+    };
+    const decide = (who: { instanceId: string; stepId: string }) =>
+      postgres.adminPool.query(
+        `insert into workflow_decision (tenant_id, project_id, instance_id, step_id, step_key, cycle, actor_id, outcome, signature_event_id, decided_at)
+         values ($1, $2, $3, $4, 'review', 1, $5, 'approved', $6, now())`,
+        [IDS.tenantA, IDS.projectA1, who.instanceId, who.stepId, IDS.userReviewer, signature],
+      );
+    await decide(await openStepOfNewInstance());
+    await expect(decide(await openStepOfNewInstance())).rejects.toThrow(
+      /workflow_decision_signature_uq/,
+    );
+  });
+});
+
 describe('integrity constraints', () => {
   it('refuses an instance whose template version does not exist', async () => {
     await expect(

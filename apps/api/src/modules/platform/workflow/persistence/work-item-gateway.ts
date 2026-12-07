@@ -17,7 +17,7 @@ export interface OpenWorkItemInput {
 /**
  * The engine's only way to create and close work items (ADR-0014 D4, rule R10). A work item is
  * private to its owner's organisation, so the organisation that decides a step cannot write it
- * directly; the two SECURITY DEFINER functions of migration 0007 do, with the tenant and project
+ * directly; the two SECURITY DEFINER functions of migration 0008 do, with the tenant and project
  * taken from the transaction's own settings and never from an argument. The caller needs no
  * privilege on the work-item tables for this.
  */

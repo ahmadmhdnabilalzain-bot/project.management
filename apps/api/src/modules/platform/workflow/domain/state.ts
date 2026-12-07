@@ -123,11 +123,26 @@ export interface AssigneeContext {
   readonly factsPublic: Readonly<Record<string, Scalar>>;
 }
 
+/** What a signature event must prove before a decision may carry it (ADR-0014 D6, U-14). */
+export interface SignatureCheck {
+  readonly signatureEventId: string;
+  readonly actorId: string;
+  readonly instanceId: string;
+  readonly stepId: string;
+  readonly cycle: number;
+}
+
 /** What the pure core needs from the outside. Everything here is injected so a test is deterministic. */
 export interface EngineDeps {
   readonly now: Date;
   readonly calendar: BusinessCalendar;
   newId(): string;
+  /**
+   * Proves that a signature event belongs to this actor, this step and this cycle and is unused.
+   * Throws `REFERENCE_INVALID` for a missing or hidden event. Absent in a test or a deployment with
+   * no signature service: a decision that then carries a signature id is refused (fail closed).
+   */
+  readonly verifySignature?: (check: SignatureCheck) => Promise<void>;
   /** Who may act on a step. Resolved when the step opens (ADR-0014 D2). */
   resolveCandidates(step: StepDefinition, context: AssigneeContext): Promise<readonly Candidate[]>;
 }

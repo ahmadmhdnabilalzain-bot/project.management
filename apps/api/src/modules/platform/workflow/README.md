@@ -49,6 +49,17 @@ the class policies are RESTRICTIVE, so they AND with it. No policy contains `OR`
 `workflow-engine.service.test.ts` pins this order; `test/workflow-engine.concurrency.integration.test.ts`
 proves it against Postgres (25 decide-versus-recall races, exactly one winner, no deadlock).
 
+## Rules worth knowing before you call the service
+
+* **Resubmission** runs on the **then-current published** template version (ADR-0014 D3); the caller
+  cannot name an older one. Only a member of the submitting organisation may resubmit (`FORBIDDEN`
+  otherwise), and recall and withdraw need the submitter themselves.
+* **Signatures**: a decision that carries `signatureEventId` is checked by the `SignatureVerifier`
+  port (actor, step, cycle, unused; a missing or hidden event is `REFERENCE_INVALID`). With no
+  verifier configured the decision is refused, never trusted. A unique index also lets a signature
+  event sign one decision only. The signature service itself lands with U-14.
+* **Commercial block**: accepted only for a record of class CON.
+
 ## Troubleshooting
 
 - **`STEP_NOT_OPEN` (409)**: the step is not open (decided, cancelled, or never opened) or the instance

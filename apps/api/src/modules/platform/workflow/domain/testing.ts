@@ -36,6 +36,8 @@ export function makeDeps(options: TestDepsOptions = {}): EngineDeps {
     now: options.now ?? T0,
     calendar: everyDayCalendar,
     newId: () => randomUUID(),
+    // Signature proof is the verifier port's job (service tests); the core's rules are tested with it passing.
+    verifySignature: () => Promise.resolve(),
     resolveCandidates: (step: StepDefinition) =>
       Promise.resolve((table[step.key] ?? ['reviewer']).map((name) => person(name))),
   };

@@ -2,7 +2,8 @@ import { sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { EventActor } from '../../../platform/events/outbox.js';
 import { WorkflowUsageError } from './domain/errors.js';
-import type { WorkflowState } from './domain/index.js';
+import type { EngineDeps, WorkflowState } from './domain/index.js';
+import type { WorkflowEngineOptions } from './commands.js';
 import type { TimerScope } from './persistence/instance-repository.js';
 import type { ActorContext } from './ports.js';
 
@@ -60,5 +61,22 @@ export async function readTimer(tx: TenantTransaction, timerId: string): Promise
       partyOrgId: row['party_org_id'] as string,
       participantId: row['participant_id'] as string,
     },
+  };
+}
+
+/** The pure core's injected dependencies for one command, bound to the caller's transaction. */
+export function engineDeps(
+  tx: TenantTransaction,
+  now: Date,
+  options: WorkflowEngineOptions,
+  newId: () => string,
+): EngineDeps {
+  const verifier = options.signatures;
+  return {
+    now,
+    calendar: options.calendar,
+    newId,
+    resolveCandidates: (step, context) => options.resolver.resolve(tx, step, context),
+    ...(verifier === undefined ? {} : { verifySignature: (check) => verifier.verify(tx, check) }),
   };
 }

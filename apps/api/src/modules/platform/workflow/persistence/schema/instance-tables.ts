@@ -287,6 +287,10 @@ const decisionChecks = (prefix: string, table: DecisionColumns) => [
   check(`${prefix}_cycle_positive`, sql`${table.cycle} >= 1`),
   // A step is decided once: the unique key is what makes a double decision impossible even by a race.
   uniqueIndex(`${prefix}_step_uq`).on(table.tenantId, table.stepId),
+  // A signature event signs one decision: a replay of it on another step is refused at the database.
+  uniqueIndex(`${prefix}_signature_uq`)
+    .on(table.tenantId, table.signatureEventId)
+    .where(sql`${table.signatureEventId} is not null`),
   index(`${prefix}_instance_idx`).on(table.tenantId, table.instanceId, table.decidedAt),
 ];
 

@@ -9,7 +9,6 @@ import {
   resubmitWorkflow,
   startWorkflow,
   type Transition,
-  type WorkflowDefinition,
   withdrawReturned,
 } from './domain/index.js';
 import { WORKFLOW_RULES, WorkflowRuleError, WorkflowUsageError } from './domain/errors.js';
@@ -30,7 +29,8 @@ import {
   type LoadedInstance,
 } from './persistence/instance-repository.js';
 import { assertClassKey } from './persistence/tables.js';
-import { boundSetting, readTimer, timerScope, userActor } from './service-support.js';
+import type { StoredTemplate } from './persistence/template-repository.js';
+import { boundSetting, engineDeps, readTimer, timerScope, userActor } from './service-support.js';
 
 export type {
   DecideCommand,
@@ -100,7 +100,7 @@ export class WorkflowEngineService {
       command.templateVersion,
     );
     const now = this.clock.now();
-    const deps = this.deps(tx, now);
+    const deps = engineDeps(tx, now, this.options, this.newId);
     const tenantId = await boundSetting(tx, 'app.tenant_id');
     const projectId = await boundSetting(tx, 'app.project_id');
     const transition = await startWorkflow(
@@ -135,10 +135,10 @@ export class WorkflowEngineService {
   }
 
   async decide(tx: TenantTransaction, command: DecideCommand): Promise<WorkflowSnapshot> {
-    return this.mutate(tx, command, 'workflow.decide', (loaded, definition, deps) =>
+    return this.mutate(tx, command, 'workflow.decide', (loaded, template, deps) =>
       decideStep(
         loaded.state,
-        definition,
+        template.definition,
         {
           stepId: command.stepId,
           actorId: command.actor.userId,
@@ -153,29 +153,43 @@ export class WorkflowEngineService {
   }
 
   async recall(tx: TenantTransaction, command: InstanceCommand): Promise<WorkflowSnapshot> {
-    return this.mutate(tx, command, 'workflow.recall', (loaded, definition, deps) =>
-      Promise.resolve(recallWorkflow(loaded.state, definition, command.actor.userId, deps)),
+    return this.mutate(tx, command, 'workflow.recall', (loaded, template, deps) =>
+      Promise.resolve(
+        recallWorkflow(loaded.state, template.definition, command.actor.userId, deps),
+      ),
     );
   }
 
   async withdraw(tx: TenantTransaction, command: InstanceCommand): Promise<WorkflowSnapshot> {
-    return this.mutate(tx, command, 'workflow.withdraw', (loaded, definition, deps) =>
-      Promise.resolve(withdrawReturned(loaded.state, definition, command.actor.userId, deps)),
+    return this.mutate(tx, command, 'workflow.withdraw', (loaded, template, deps) =>
+      Promise.resolve(
+        withdrawReturned(loaded.state, template.definition, command.actor.userId, deps),
+      ),
     );
   }
 
+  /**
+   * Opens cycle n+1 on the THEN-CURRENT published template version (ADR-0014 D3): a record returned
+   * for days follows today's rules, and the caller cannot pick an older, weaker version. Only a
+   * member of the submitting organisation may resubmit; whoever does becomes the cycle's submitter.
+   */
   async resubmit(tx: TenantTransaction, command: ResubmitCommand): Promise<WorkflowSnapshot> {
-    // A newer template version is allowed on resubmission (ADR-0014 D3); the loaded one is the default.
     return this.mutate(
       tx,
       command,
       'workflow.resubmit',
-      (loaded, definition, deps) =>
-        resubmitWorkflow(
+      (loaded, template, deps) => {
+        if (command.actor.organisationId !== loaded.state.submitterOrganisationId) {
+          throw new WorkflowRuleError(
+            WORKFLOW_RULES.notSubmitter,
+            'Only the submitting organisation can resubmit this record.',
+          );
+        }
+        return resubmitWorkflow(
           loaded.state,
-          definition,
+          template.definition,
           {
-            templateVersion: command.templateVersion ?? loaded.state.templateVersion,
+            templateVersion: template.version,
             submitterId: command.actor.userId,
             submitterOrganisationId: command.actor.organisationId,
             factsPublic: command.factsPublic,
@@ -184,8 +198,9 @@ export class WorkflowEngineService {
             deemedProvision: command.deemedProvision,
           },
           deps,
-        ),
-      command.templateVersion,
+        );
+      },
+      'latest',
     );
   }
 
@@ -230,7 +245,7 @@ export class WorkflowEngineService {
       loaded.state,
       template.definition,
       timerId,
-      this.deps(tx, now),
+      engineDeps(tx, now, this.options, this.newId),
     );
     await this.options.instances.save(
       tx,
@@ -264,10 +279,10 @@ export class WorkflowEngineService {
     action: string,
     run: (
       loaded: LoadedInstance,
-      definition: WorkflowDefinition,
+      template: StoredTemplate,
       deps: EngineDeps,
-    ) => Promise<Transition>,
-    templateVersion?: number,
+    ) => Promise<Transition> | Transition,
+    templates: 'pinned' | 'latest' = 'pinned',
   ): Promise<WorkflowSnapshot> {
     const ref = await this.requireRef(tx, command.instanceId);
     const module = this.options.modules.forRecordType(ref.recordType);
@@ -286,13 +301,14 @@ export class WorkflowEngineService {
         },
       );
     }
+    // `pinned`: the version the cycle started on. `latest`: a resubmission, which opens a new cycle.
     const template = await this.options.templates.load(
       tx,
       loaded.state.templateKey,
-      templateVersion ?? loaded.state.templateVersion,
+      templates === 'pinned' ? loaded.state.templateVersion : undefined,
     );
     const now = this.clock.now();
-    const transition = await run(loaded, template.definition, this.deps(tx, now));
+    const transition = await run(loaded, template, engineDeps(tx, now, this.options, this.newId));
     await this.options.instances.save(
       tx,
       loaded.key,
@@ -318,14 +334,5 @@ export class WorkflowEngineService {
       throw new WorkflowRuleError(WORKFLOW_RULES.notFound, 'The workflow instance was not found.');
     }
     return ref;
-  }
-
-  private deps(tx: TenantTransaction, now: Date): EngineDeps {
-    return {
-      now,
-      calendar: this.options.calendar,
-      newId: this.newId,
-      resolveCandidates: (step, context) => this.options.resolver.resolve(tx, step, context),
-    };
   }
 }
