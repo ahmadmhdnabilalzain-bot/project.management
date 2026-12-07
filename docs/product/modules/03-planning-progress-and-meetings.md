@@ -64,26 +64,9 @@ Attribute conditions used in this module:
 - **Record ownership** and **workflow state** (only the author edits a draft DSR; only the assigned reviewer certifies).
 - **Sensitivity** (unit rates, budgets and EVM cost values are hidden from parties without `evm:view_cost`; progress percentages are visible to all project parties).
 
-### 3.1 Permission catalogue (additions to the platform catalogue)
+### 3.1 Permission catalogue
 
-| Permission | Meaning |
-| --- | --- |
-| `dsr:create`, `dsr:edit_own_draft`, `dsr:submit` | Create, edit own draft and submit a DSR (or a subcontractor DSR section). |
-| `dsr:countersign` | Consultant or developer counter-signs (acknowledges) a submitted DSR. |
-| `dsr:view`, `dsr:export` | View and export DSRs within scope. |
-| `progress:enter` | Enter claimed physical progress on WBS activities in scope. |
-| `progress:verify` | Consultant verifies or adjusts claimed progress (produces certified progress). |
-| `progress_report:view`, `progress_report:export` | View the live report and export it in a profile format. |
-| `progress_report:submit_for_certification`, `progress_report:certify`, `progress_report:record_submission` | Contractor submits, consultant certifies, a named user records filing with an authority. |
-| `report_profile:view` | View report profiles. Profiles are platform-curated rule-pack data. |
-| `report_profile:manage_tenant_layer` | Tenant-level cosmetic layer only (logo, cover page, extra sections). Statutory fields cannot be changed (ADR-0006). |
-| `meeting:schedule`, `meeting:edit_agenda`, `meeting:record_attendance` | Manage the meeting series, agenda and attendance. |
-| `minutes:draft`, `minutes:issue`, `minutes:comment`, `minutes:approve` | Draft, issue (as the configured issuer), comment on and approve minutes. |
-| `action:create`, `action:update_own`, `action:close`, `action:reassign` | Manage action items. |
-| `schedule:import`, `schedule:view`, `schedule:baseline` | R2. Import schedules, view, and create or lock baselines. |
-| `evm:view_progress`, `evm:view_cost` | R2. View SPI-type metrics and cost-bearing EVM values. |
-| `delay_event:create`, `delay_event:link_evidence`, `delay_event:view` | Manage delay events and their evidence chain. |
-| `evidence:view_original` | Download the original untouched photo or file. |
+Adopted into spec 01 §3.3 on 2026-12-07.
 
 ### 3.2 Role matrix
 
@@ -207,7 +190,7 @@ stateDiagram-v2
     Draft --> Draft: autosave, offline sync
     Submitted --> Returned: reviewer returns with comment (contractor PM)
     Returned --> Draft: author edits
-    Submitted --> CounterSigned: consultant RE counter-signs (dsr:countersign)
+    Submitted --> CounterSigned: consultant RE counter-signs (dsr:approve)
     CounterSigned --> Locked: auto-lock after lock window
     Submitted --> Locked: auto-lock if no counter-sign by lock window
     Locked --> Locked: amendment added (append-only)
@@ -218,7 +201,7 @@ stateDiagram-v2
 | --- | --- | --- | --- | --- |
 | Draft to Submitted | Author (contractor site engineer, or subcontractor foreman for own section) | Due by 18:00 site time the same day (default). Missing DSR at 20:00 raises an overdue alert to the contractor PM. A missing DSR for two consecutive working days escalates to the consultant RE. | Subcontractor submission notifies the main-contractor compiler. Final contractor DSR notifies the consultant RE. | Version, who, device, geofence result, attachment hashes, weather source. |
 | Submitted to Returned | Main contractor PM or reviewer | Reviewer acts within 1 working day (default). | Author. | Comment text. |
-| Submitted to CounterSigned | Consultant RE (scope: assigned zones) | 2 working days (default); at expiry the DSR shows "not countersigned" on the developer dashboard. Counter-signing records agreement that the report is a fair record, not agreement on claims. | Contractor PM. | Signature, `dsr:countersign` check. |
+| Submitted to CounterSigned | Consultant RE (scope: assigned zones) | 2 working days (default); at expiry the DSR shows "not countersigned" on the developer dashboard. Counter-signing records agreement that the report is a fair record, not agreement on claims. | Contractor PM. | Signature, `dsr:approve` check. |
 | to Locked | System | Lock window: 3 working days after submission (default, configurable). | None. | Locked hash of the whole DSR, including attachment hashes. |
 | Amendment | Original author or contractor PM, with reason | Allowed only after lock; visible as an amendment banner. | Consultant RE. | Field-level diff, reason. |
 
@@ -274,7 +257,7 @@ stateDiagram-v2
     Open --> InProgress: owner starts
     InProgress --> Done: owner marks complete with evidence
     Open --> Done: owner marks complete with evidence
-    Done --> Closed: raiser or chair verifies (action:close)
+    Done --> Closed: raiser or chair verifies (meeting_action:close)
     Done --> Open: verifier rejects with reason
     Open --> Cancelled: chair cancels with reason
     InProgress --> Cancelled: chair cancels with reason
@@ -293,7 +276,7 @@ stateDiagram-v2
 ```mermaid
 stateDiagram-v2
     [*] --> Live: continuously computed from DSRs and progress entries
-    Live --> Frozen: contractor freezes period (progress_report:submit_for_certification)
+    Live --> Frozen: contractor freezes period (progress_report:submit)
     Frozen --> UnderReview: consultant opens review
     UnderReview --> Returned: consultant returns with item comments
     Returned --> Frozen: contractor corrects and resubmits
@@ -474,7 +457,7 @@ A trimmed example showing the shape (illustrative, not an official form):
 
 Design rules:
 
-1. **Profiles are curated by the platform team, not tenants** (statutory rules, ADR-0006). A tenant can add a cosmetic layer (logo, cover, extra non-statutory sections) through `report_profile:manage_tenant_layer`.
+1. **Profiles are curated by the platform team, not tenants** (statutory rules, ADR-0006). A tenant can add a cosmetic layer (logo, cover, extra non-statutory sections) through `report_profile:edit`.
 2. **Several profiles can be active for one project** (for example Dubai Municipality periodic report and the developer's monthly report), each with its own frequency. The same underlying data feeds all of them, so numbers always agree.
 3. **Missing data is explicit.** A required field with no data blocks the **Issued** transition with a list of missing fields; it never prints a blank or a zero.
 4. **Placeholders are honest.** A profile whose real form is not loaded has `verification_status = template_pending` and every export carries a banner "format not officially verified" (R-30).

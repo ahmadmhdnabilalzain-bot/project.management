@@ -73,7 +73,7 @@ Authorisation follows ADR-0005: the role grants actions (`resource:action`), att
 
 ### 3.2 Action matrix
 
-The Resident Engineer is a read-only role here: they see certified, VAT-exclusive IPC values and nothing else in finance. The Cost Controller has no `margin:view` by default (they see cost, commitment and CTC through `forecast:*`, but rates and margin stay masked until a tenant grants it). R-28 is enforced through `vatpolicy:configure`: until a user with that permission records the tenant's retention VAT mode, no invoice with retention can be submitted.
+The Resident Engineer is a read-only role here: they see certified, VAT-exclusive IPC values and nothing else in finance. The Cost Controller has no `margin:view` by default (they see cost, commitment and CTC through `forecast:view` and `forecast:submit`, but rates and margin stay masked until a tenant grants it). R-28 is enforced through `vatpolicy:configure`: until a user with that permission records the tenant's retention VAT mode, no invoice with retention can be submitted.
 
 Legend: **C** create, **V** view, **E** edit, **S** submit, **R** review, **A** approve, **X** export, **—** no access. A letter in brackets is a narrowing condition: (own) own organisation's records only, (cert) certified and shared values only, (proj) only assigned projects, (sub) only the subcontractor's own packages.
 
@@ -92,14 +92,14 @@ Legend: **C** create, **V** view, **E** edit, **S** submit, **R** review, **A** 
 | Reverse charge (`rcm:review`, `rcm:approve`) | R, A | — | — | — | A | R | — | — | — |
 | Corporate tax tags and schedule (`ct:tag`, `ct:approve`) | C, A | — | — | — | A | C | tag (proj) | — | — |
 | Transfer pricing register (`tp:view`, `tp:manage`) | V, manage | — | — | — | manage | V | — | — | — |
-| FX rates and revaluation (`fx:rate-manage`, `fx:revalue`, `fx:approve`) | manage | — | — | — | A | revalue | — | — | — |
-| PDC register (`pdc:view`, `pdc:create`, `pdc:update-status`) | C, E (issued, own) | V (own) | — | — | C, E | C, E | — | V (proj) | V (sub, PDCs issued to it), C (PDCs it issues) |
+| FX rates and revaluation (`fx:manage`, `fx:revalue`, `fx:approve`) | manage | — | — | — | A | revalue | — | — | — |
+| PDC register (`pdc:view`, `pdc:create`, `pdc:edit`) | C, E (issued, own) | V (own) | — | — | C, E | C, E | — | V (proj) | V (sub, PDCs issued to it), C (PDCs it issues) |
 | Journal batch (`journal:review`, `journal:approve`, `journal:export`) | R, A, X | — | — | — | A, X | R, X | — | — | — |
 | ERP connector and account mapping (`erp:configure`) | configure | — | — | — | configure | — | — | — | — |
 | Period close and lock (`period:close`, `period:reopen`) | A | — | — | — | A | C | — | — | — |
 | Margin, EAC, CTC and rates (`margin:view`), high-sensitivity | V (own books only) | — | — | — | V | — | V | — | — |
 | Over-commitment override (`budget:override`) | — | — | — | — | A (reason required) | — | — | — | — |
-| Early PDC deposit (`pdc:early-deposit`) | A (reason required, own PDCs) | — | — | — | A (reason required) | — | — | — | — |
+| Early PDC deposit (`pdc:early_deposit`) | A (reason required, own PDCs) | — | — | — | A (reason required) | — | — | — | — |
 | Finance policy settings: retention VAT mode, rejection path, TRN re-check months (`vatpolicy:configure`) | configure | — | — | — | configure (after TAX REVIEW sign-off recorded) | — | — | — | — |
 
 ### 3.3 Scope and attribute rules
@@ -317,7 +317,7 @@ States: `Draft` to `Submitted` (Cost Controller) to `Approved` (Finance Manager)
 | R-19 | Reverse charge entries create equal output and input VAT lines when input is fully recoverable. When partly recoverable, only the recoverable share creates input VAT **[TAX REVIEW]** | Equal lines on full recovery |
 | R-20 | Every foreign-currency transaction stores the original amount, currency, rate, rate source and AED amount. Rate is read from the rate table, never typed into code | Missing rate blocks save |
 | R-21 | Realised FX = settlement AED − booking AED. Unrealised FX = closing-rate AED − carrying AED, reversed at the start of next period | Golden vectors in 7.9 |
-| R-22 | A PDC has a maturity date. A post-dated cheque cannot be marked Deposited before its cheque date without `pdc:early-deposit` and a reason | Early deposit blocked |
+| R-22 | A PDC has a maturity date. A post-dated cheque cannot be marked Deposited before its cheque date without `pdc:early_deposit` and a reason | Early deposit blocked |
 | R-23 | PDC expected clearing date = the first banking day on or after maturity, plus the bank clearance lag counted in banking days. Weekend and holidays come from the calendar rule pack | Friday maturity shifts per calendar |
 | R-24 | A journal batch must balance per currency and per AED. Unbalanced batches cannot be approved | Off by 1 fils fails |
 | R-25 | Re-exporting a batch with the same idempotency key never creates duplicates in the ERP. A changed batch needs a new version | Retry twice gives one ERP document |
@@ -609,7 +609,7 @@ Finance has no R1 scope (the template heading says "R1 / next release", so this 
 #### AC-6 PDC register (BP-12.3.2)
 
 - Given a PDC with maturity Thursday 16 July and a bank clearing lag of 1 day, then expected clearing is Friday 17 July (R-23). With the lag 2 days and weekend Saturday-Sunday, then it is Monday 20 July (calendar from rule pack).
-- Given a PDC of status Held with a cheque date in the future, when a user tries to mark it Deposited, then it is blocked without `pdc:early-deposit` and a reason (R-22).
+- Given a PDC of status Held with a cheque date in the future, when a user tries to mark it Deposited, then it is blocked without `pdc:early_deposit` and a reason (R-22).
 - Given a PDC is marked Bounced, then the Finance Manager and commercial owner are notified immediately and the linked invoice shows an unpaid amount.
 - Given PDCs issued to a subcontractor, then the subcontractor sees only its own PDCs (ABAC sub).
 - Given held and issued PDCs, then the cash-flow forecast input lists inflows and outflows by expected clearing date.
@@ -726,5 +726,5 @@ Finance has no R1 scope (the template heading says "R1 / next release", so this 
 - `docs/product/TRACEABILITY.md`: map the ten §12 IDs to this spec and to the releases in section 2.
 - `docs/product/VISION.md`: update the R2 and R4 rows to show the finance split, and note e-invoicing dates.
 - `docs/ROADMAP.md` and spec 05: confirm the IPC certification event and the R2 scope above.
-- `docs/product/modules/01-platform-core.md`: add the `finance:*` permissions from section 3 to the permission catalogue.
+- `docs/product/modules/01-platform-core.md`: the finance permissions from section 3 were adopted into the permission catalogue (section 3.3) on 2026-12-07.
 - An ADR for the native-GL gate criteria (13.1) is recommended before R4 planning.

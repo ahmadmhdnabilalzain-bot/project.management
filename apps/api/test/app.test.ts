@@ -114,7 +114,7 @@ describe('HTTP surface', () => {
     });
   });
 
-  it('returns problem+json (not a parser stack) for malformed JSON', async () => {
+  it('returns fixed wording, not the parser message, for malformed JSON', async () => {
     app = await startApp({ databaseUp: true });
 
     const response = await app.inject({
@@ -125,8 +125,25 @@ describe('HTTP surface', () => {
     });
 
     expect(response.headers['content-type']).toContain('application/problem+json');
-    expect(response.statusCode).toBeGreaterThanOrEqual(400);
-    expect(response.statusCode).toBeLessThan(500);
+    expect(problemDetailsSchema.parse(response.json())).toMatchObject({
+      status: 400,
+      code: 'BAD_REQUEST',
+      detail: 'The request body is not valid JSON.',
+    });
+  });
+
+  it('returns fixed wording for a body over the size limit', async () => {
+    app = await startApp({ databaseUp: true });
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/health',
+      headers: { 'content-type': 'application/json' },
+      payload: JSON.stringify({ filler: 'x'.repeat(1_048_577) }),
+    });
+
+    expect(response.statusCode).toBe(413);
+    expect(response.json<{ detail: string }>().detail).toBe('The request body is too large.');
   });
 });
 
@@ -171,5 +188,34 @@ describe('OpenAPI', () => {
 
     expect(docs.statusCode).toBe(404);
     expect(json.statusCode).toBe(200);
+  });
+});
+
+describe('security headers', () => {
+  it('sets the key headers on /health in production', async () => {
+    app = await startApp({ databaseUp: true, nodeEnv: 'production' });
+
+    const { headers } = await app.inject({ method: 'GET', url: '/health' });
+
+    expect(headers['x-content-type-options']).toBe('nosniff');
+    expect(headers['strict-transport-security']).toMatch(/max-age=\d+/);
+    expect(headers['content-security-policy']).toContain("default-src 'none'");
+    expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
+    expect(headers['x-frame-options']).toBe('DENY');
+    expect(headers['referrer-policy']).toBe('no-referrer');
+    expect(headers['x-powered-by']).toBeUndefined();
+  });
+
+  it('keeps the strict policy on API routes outside production, relaxing only /docs', async () => {
+    app = await startApp({ databaseUp: true });
+
+    const health = await app.inject({ method: 'GET', url: '/health' });
+    const docs = await app.inject({ method: 'GET', url: '/docs/' });
+
+    expect(health.headers['content-security-policy']).toContain("default-src 'none'");
+    expect(docs.statusCode).toBe(200);
+    expect(docs.headers['content-type']).toContain('text/html');
+    expect(docs.headers['content-security-policy']).toContain("script-src 'self'");
+    expect(docs.headers['content-security-policy']).not.toContain("default-src 'none'");
   });
 });
