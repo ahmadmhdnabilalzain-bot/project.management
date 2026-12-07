@@ -19,7 +19,7 @@ This module group controls the three resources a site consumes: **people** (work
 | **Developer / client** | Live view of manpower, key deliveries, long-lead imports and plant on site, and approval rights on nominated suppliers and high-value POs where the contract requires. | Manpower and long-lead dashboards available without a request to the contractor |
 | **All** | Site gates, cranes and delivery slots are booked, not argued over (U-19). Lessons learned from past projects are findable at the moment of the next decision (U-30). | Gate/crane booking adherence; lessons surfaced per new PO or vendor |
 
-Release stance (see §2 and §13): everything in §8–§10 of the blueprint is **R3** per `docs/product/VISION.md`; **site logistics booking (U-19) is R2**. §13 proposes a small R2 slice of the worker certificate register because U-21 (competency-aware permits, R2) depends on it.
+Release stance (see §2 and §13): everything in §8–§10 of the blueprint is **R3** per `docs/product/VISION.md`; **site logistics booking (U-19) is R2**. The worker core, the attendance-device registry and kiosk or QR attendance have an **R2** slice (G-26, ADR-0010 D6), so spec 04 can use worker references. Documents, certificates, biometric adapters, payroll and everything else stay R3.
 
 ## 2. Scope by release
 
@@ -27,10 +27,10 @@ Requirement IDs follow `docs/product/README.md`: `BP-<section>.<subsection>.<n>`
 
 | Capability | Blueprint ref / Upgrade | Release | Notes |
 | --- | --- | --- | --- |
-| Worker master profile: passport, UID, Emirates ID, residency visa, MoHRE labour card / work permit, occupational health card | BP-8.1.1 | R3 | Encrypted, masked, audited (§3, §4, §7). Minimal register proposed for R2, see §13 Q-T1 |
+| Worker master profile: passport, UID, Emirates ID, residency visa, MoHRE labour card / work permit, occupational health card | BP-8.1.1 | R2, R3 | R2: the identity-light worker core (name, employer, trade, status; no wage, no ID number). R3: identity documents and numbers. Encrypted, masked, audited (§3, §4, §7). G-26 |
 | Document-expiry alerts at 90/60/30 days (visa, Emirates ID, medical fitness, health insurance DHA/DoH) | BP-8.1.2 | R3 | Alert offsets are rule-pack parameters (default 90/60/30). Blocks permit rosters on expiry (R-5) |
-| Skill and trade certifications (riggers, scaffolders, crane operators, forklift drivers, welders) | BP-8.1.3 | R3 | Feeds U-21. Minimal register proposed for R2, see §13 Q-T1 |
-| Biometric and facial-recognition gate integration, multi-site real-time sync | BP-8.2.1 | R3 | Adapter model, §10. Biometric data is PDPL sensitive data, §7 |
+| Skill and trade certifications (riggers, scaffolders, crane operators, forklift drivers, welders) | BP-8.1.3 | R3 | Feeds U-21. Until R3, R2 permit checks use manually entered permit-holder competency (spec 04 §2) |
+| Biometric and facial-recognition gate integration, multi-site real-time sync | BP-8.2.1 | R2, R3 | R2: device registry, enrolment, ingest, kiosk and QR-scanner attendance (ADR-0010). R3: biometric, face and turnstile adapters and multi-site sync. Biometric data is PDPL sensitive data, §7 |
 | Timekeeper hours allocation to WBS activities and variation orders | BP-8.2.2 | R3 | Links to spec 03 (WBS) and spec 05 (variations) |
 | Productivity tracking against standard norms | BP-8.2.3 | R3 | Norm library per trade/activity; output from spec 03 progress |
 | Overtime, night work, rest-day and public-holiday pay per Federal Decree-Law 33 of 2021 | BP-8.3.1 | R3 | Formulas in §6; statutory values in rule pack (§7) |
@@ -38,12 +38,12 @@ Requirement IDs follow `docs/product/README.md`: `BP-<section>.<subsection>.<n>`
 | WPS SIF generation for bank or exchange-house upload | BP-8.3.3 | R3 | Record layout **UNVERIFIED** against the official Central Bank specification, §7 and §10 |
 | Camp room/bed capacity, quarantine/isolation beds, bus route manifests, mess deductions | BP-8.4.1 | R3 | Mess deductions are legal-sensitive (R-27) |
 | Material requisition against BOQ line with over-order block/flag including allowable wastage | BP-9.1.1 | R3 | Needs BOQ from spec 05 (R2). Rules R-14 to R-17 |
-| RFQ, multi-vendor bidding, technical compliance (approved MAS) and commercial evaluation, comparative statement | BP-9.1.2 | R3 | Technical check uses approved submittals from spec 02 |
+| RFQ, multi-vendor bidding, technical compliance (approved MAS) and commercial evaluation, comparative statement | BP-9.1.2 | R3 | The RFQ engine is owned by spec 05 (`rfq`, `purpose = purchase`, R2; C-5, G-39). This module supplies vendor rules, the technical check against approved submittals (spec 02), the comparative statement and the PO |
 | Purchase order with value-based multi-level approval, payment terms (CDC, LC, TT, 30/60/90 credit) and Incoterms | BP-9.1.3 | R3 | Thresholds are tenant-configurable defaults, not statutory |
 | Trade finance tracking: letters of credit, bank guarantees, telegraphic transfers | BP-9.2.1 | R3 | Bank guarantees register is owned by spec 05 (BP-14.1); this module links, not duplicates |
 | Shipment milestones from factory dispatch through BL/AWB, vessel ETA, customs clearance, COO and packing-list verification, to site delivery | BP-9.2.2 | R3 | Ports and customs systems in §7 and §10 |
 | Landed-cost calculation apportioning freight, insurance, duty and port charges into unit cost | BP-9.2.3 | R3 | Formula in §6 (R-24). Duty rate from rule pack |
-| Vendor and subcontractor pre-qualification: trade licence, VAT TRN, ISO, track record, financial capacity, periodic scorecards | BP-9.3.1 | R3 | Scorecards are U-27 |
+| Vendor and subcontractor pre-qualification: trade licence, VAT TRN, ISO, track record, financial capacity, periodic scorecards | BP-9.3.1 | R3 | Scorecards are U-27. Trade licence and TRN live in spec 01 `organisation` and spec 07 `party_tax_profile` (C-13); `vendor` links to them |
 | Goods Received Note linked to PO and approved MIR, triggering 3-way match | BP-10.1.1 | R3 | Finance posting is R4 (spec 07); R3 produces the match status |
 | Material Issue Notes and inter-site transfers, optional back-charge flag | BP-10.1.2 | R3 | Back-charge consumed by spec 05 |
 | Wastage and reconciliation of theoretical BOQ consumption vs. actual issue for rebar, ready-mix, cement, blocks, tiles, cables | BP-10.1.3 | R3 | Tolerance bands tenant-configurable |
@@ -55,7 +55,7 @@ Requirement IDs follow `docs/product/README.md`: `BP-<section>.<subsection>.<n>`
 | **Vendor and subcontractor scorecards** from NCRs, delays, safety and delivery data | U-27 | R3 | Built on BP-9.3.1 |
 | **Lessons-learned library** across projects | U-30 | R3 | Tenant-scoped; never cross-tenant (R-47) |
 
-**Coverage:** 24 blueprint requirement IDs (BP-8.1.1 to BP-10.3.3) and 3 upgrades. Release changes proposed in §13: pull a minimal worker and certificate register forward to R2.
+**Coverage:** 24 blueprint requirement IDs (BP-8.1.1 to BP-10.3.3) and 3 upgrades. Release changes applied: BP-8.1.1 and BP-8.2.1 gain an R2 slice (G-26, ADR-0010 D6). The proposal for a minimal plant record in R2 (§13 Q-T2) is still open.
 
 ## 3. Users, roles and permissions
 
@@ -78,6 +78,18 @@ Spec 01 §3.3 owns the catalogue and its contract test (spec 01 R-34) requires e
 #### 3.1.2 Permission catalogue additions
 
 Adopted into spec 01 §3.3 on 2026-12-07.
+
+#### 3.1.3 Catalogue requests (to spec 01 §3.3)
+
+ADR-0010 needs three names that the catalogue does not yet hold, and moves the device permissions to R2. These are requests, not decisions.
+
+| Request | Reason |
+| --- | --- |
+| New action `qr_code:revoke` on the existing `qr_code` resource | Revoke a lost gate card or a printed QR token (ADR-0010 D2). Spec 01 owns `qr_code` |
+| New action `attendance_device:approve` on `attendance_device` | Second approver at device activation; never the enroller (R-54) |
+| New resource `attendance_review` with action `decide` | Decide unverified attendance events in the review queue (R-52). Default grant: timekeeper and security supervisor templates |
+| Release of `attendance_device` and `attendance_review`: R3 to R2 | ADR-0010 D6: registry, enrolment and kiosk or QR attendance ship in R2 |
+| Default grant of `attendance_device:approve` to a role other than the enroller's (security supervisor) | Two-person activation |
 
 ### 3.2 Role matrix by party
 
@@ -121,82 +133,128 @@ Legend: **C** create, **V** view, **E** edit, **S** submit, **R** review, **A** 
 | Workflow state | A PO approver acts only when the PO is pending at their tier |
 | Value | PO and MIN approval tiers depend on value and quantity (R-20) |
 | Ownership | Timekeepers edit only crews they own until the attendance day is locked |
-| Separation of duties | The user who prepares a PO cannot approve it. The user who creates a worker cannot verify that worker's documents (R-6). The user who prepares a payroll run cannot approve it, and the Finance user who approves it cannot be the Finance user who submits it to the bank (R-30) |
+| Separation of duties | The user who prepares a PO cannot approve it. The user who creates a worker cannot verify that worker's documents (R-6). The user who enrols an attendance device cannot activate it (R-54). The user who prepares a payroll run cannot approve it, and the Finance user who approves it cannot be the Finance user who submits it to the bank (R-30) |
 
 ## 4. Domain model
 
 All tenant-owned rows carry `tenant_id` and are protected by RLS (ADR-0005). "Host organisation" below means the tenant that hosts the project. Subcontractor and supplier users act inside the host tenant's context and are scoped by `organisation_id`. Every entity below takes **attachments (ADR-0007), two-way links, a location where meaningful, and an immutable audit trail** unless stated.
 
-### 4.1 People
+Conventions applied from `docs/product/GLOSSARY.md`:
 
-| Entity | Key fields | Identifier | Attach / link / location / audit |
-| --- | --- | --- | --- |
-| **Worker** | `employer_org_id`, `full_name` (en/ar), `nationality`, `trade_id`, `designation`, `status` (candidate, active, on_leave, absconded_reported, offboarded), `photo_doc_id`, `phone`, `iban_enc`, `emirates_id_enc`, `passport_enc`, `uid_enc`, `labour_card_no_enc`, `visa_file_no_enc`, `dob_enc`, `blind_index_passport`, `blind_index_eid` | `WRK-<employer>-<seq>` | Attach: yes. Link: deployments, permits, NCRs, incidents, cert, camp bed. Location: current deployment zone. Audit: yes, including every view of a decrypted field |
-| **WorkerDocument** | `worker_id`, `doc_type` (passport, residence_visa, emirates_id, labour_card, health_card, medical_fitness, health_insurance, other), `number_enc`, `issue_date`, `expiry_date`, `issuer`, `verification_status`, `verified_by` | `WDOC-<seq>` | Attach: the scan. Audit: yes |
-| **WorkerCertificate** | `worker_id`, `skill` (rigger, scaffolder, crane_operator, forklift, welder, …), `issuing_body`, `accreditation_body`, `cert_no`, `valid_from`, `valid_to`, `scope` (equipment class, welding process) | `WCERT-<seq>` | Attach: certificate. Link: permits (spec 04) |
-| **CompetencyRequirement** | `scope_kind` (permit_type, task, equipment_class), `scope_ref`, `required_cert_types[]`, `min_validity_days`, `effective_from` | `CREQ-<seq>` | Org-scoped. This is the "competency matrix" that spec 04 refers to; spec 04's permit checks read it (R-7) |
-| **AttendanceDevice** | `kind` (biometric, face, turnstile, kiosk), `vendor`, `serial_no`, `project_id`, `location_id`, `status`, `last_seen_ts`, `auth_list_synced_at` | `DEV-<proj>-<seq>` | Registry owned by this spec. Location: gate or zone. Audit: yes |
-| **Deployment** | `worker_id`, `project_id`, `organisation_id`, `trade`, `crew_id`, `start_date`, `end_date`, `induction_id` | `DEP-<proj>-<seq>` | Location: zone scope |
-| **AttendanceEvent** (append-only) | `worker_id`, `project_id`, `device_id`, `event_ts`, `direction` (in/out), `source` (biometric, face, turnstile, manual, kiosk), `confidence`, `raw_ref`, `idempotency_key` | UUID | Audit: yes. No attachments |
-| **AttendanceDay** | `worker_id`, `project_id`, `date`, `first_in`, `last_out`, `worked_minutes`, `status` (present, absent, leave, sick, holiday, rest_day), `locked_at` | `ATT-<proj>-<date>-<worker>` | Audit: corrections only |
-| **TimeAllocation** | `attendance_day_id`, `wbs_id` or `variation_id`, `minutes`, `allocated_by` | `TA-<seq>` | Link: WBS (spec 03), VO (spec 05) |
-| **ProductivityNorm** | `trade`, `activity_code`, `unit`, `output_per_manhour`, `source`, `effective_from` | `NORM-<seq>` | Org-scoped library |
-| **PayrollRun** | `organisation_id`, `period_start`, `period_end`, `salary_month`, `status`, `rule_pack_version`, `total_amount`, `sif_doc_id`, `ack_doc_id` | `PAY-<org>-<YYYYMM>-<seq>` | Attach: SIF, bank acknowledgement. Audit: yes |
-| **PayrollLine** | `run_id`, `worker_id`, `basic`, `allowances` (housing, conveyance, medical, passage, other), `overtime_amount`, `deductions`, `unpaid_leave_days`, `net`, `wps_fixed`, `wps_variable` | `PL-<seq>` | High sensitivity |
-| **LeaveRecord** | `worker_id`, `type` (annual, sick, maternity, unpaid, other), `from`, `to`, `paid_fraction`, `medical_report_doc_id` | `LV-<seq>` | Attach: medical report |
-| **EndOfServiceCalc** | `worker_id`, `start_date`, `end_date`, `unpaid_absence_days`, `basic_at_exit`, `years`, `amount`, `rule_pack_version` | `EOSB-<seq>` | Attach: signed settlement |
-| **Camp / CampBuilding / Room / Bed** | `capacity`, `bed_type` (standard, quarantine, isolation), `status`, `gender_block` | `CAMP-<seq>`, `BED-<camp>-<seq>` | Location: address, pin on map |
-| **BedAllocation** | `bed_id`, `worker_id`, `from`, `to`, `mess_plan_id` | `BA-<seq>` | Audit |
-| **BusRoute / Manifest** | `route_id`, `vehicle_id`, `date`, `pickup_stops`, `passengers[]`, `departure_ts` | `BUS-<proj>-<date>-<route>` | Link: plant (vehicle) |
-| **MessDeduction** | `worker_id`, `period`, `amount`, `basis`, `consent_doc_id` | `MD-<seq>` | Attach: written consent |
+- **Names (C-32):** entity, table and field names are singular `snake_case`. The PascalCase names used in earlier drafts map mechanically (`PurchaseOrder` is `purchase_order`).
+- **Identifiers (C-23):** `<TYPE>-<SCOPE>-<SEQ>`. The scope token is the project (`<project>`), the employing organisation (`<employer>`, `<org>`), the tenant (`<tenant>`) or a parent record (`<camp>`, `<pour>`), and is stated in each row. Bare `<TYPE>-<seq>` IDs are not used.
+- **Money (C-33):** every amount is `<name>_minor` (integer minor units) plus a `currency` code. There is no floating-point money and no other suffix. Rounding follows the platform money rule in spec 01 §4.1.
+- **References (C-12, C-15, C-29, C-30):** `wbs_node_id` for WBS, `trade_id` for trade (reference list owned by spec 01), `uom` for units of measure, `location_id` for an `lbs_node`, and `address` or `geo_point` for the other meanings of "location".
+- **Approvals (C-21):** every approval runs on the spec 01 `workflow_instance`. Records here store `workflow_instance_id` and the outcome written by the engine. There are no parallel approval tables or tier fields.
+- **Plant (C-11):** `plant_asset` (`EQP-`) is construction plant. Facility assets for handover are `facility_asset` (`FAS-`, spec 04).
+- **Permits (C-4):** "permit" always means an authority permit (`PRM-`, spec 02). The permit to work is written `ptw` (`PTW-`, spec 04).
+- **Release marker:** rows are R3 unless the Release column says otherwise. The R2 slice (G-26, ADR-0010 D6) is marked **R2**.
 
-### 4.2 Materials and supply chain
+### 4.1 People (module `workforce`)
 
-| Entity | Key fields | Identifier | Attach / link / location / audit |
-| --- | --- | --- | --- |
-| **Vendor** | `legal_name` (en/ar), `trade_licence_no`, `licence_expiry`, `licensing_authority`, `vat_trn`, `iso_certs[]`, `categories[]`, `prequal_status`, `score_current`, `bank_account_enc` | `VND-<seq>` | Attach: licence, VAT certificate, ISO, financials. Org-scoped (tenant), optionally shared as "client-approved" with developer |
-| **VendorEvaluation** | `vendor_id`, `kind` (prequal, periodic), `criteria_scores`, `total`, `evaluator`, `period` | `VEV-<seq>` | Audit |
-| **MaterialRequisition (MR)** | `project_id`, `requested_by`, `needed_by`, `location_id`, `status`, `lines[]` | `MR-<proj>-<seq>` | Link: BOQ lines, approved submittals, WBS. Location: required |
-| **MRLine** | `boq_item_id`, `item_ref`, `qty`, `uom`, `qty_cumulative_requested`, `boq_qty`, `wastage_allowance_pct`, `override_reason` | `MR-<proj>-<seq>-<n>` | |
-| **RFQ** | `mr_ids[]`, `vendor_ids[]`, `issue_date`, `close_date`, `incoterm`, `delivery_place`, `status` | `RFQ-<proj>-<seq>` | Attach: specifications, drawings |
-| **Quotation** | `rfq_id`, `vendor_id`, `lines[]` (price, lead time, alternative), `validity_days`, `technical_status`, `commercial_total` | `QT-<seq>` | Attach: vendor offer, catalogue |
-| **ComparativeStatement (CS)** | `rfq_id`, `technical_results`, `commercial_ranking`, `recommended_vendor_id`, `justification` | `CS-<proj>-<seq>` | Audit, signatures (U-14) |
-| **PurchaseOrder (PO)** | `vendor_id`, `project_id`, `currency`, `incoterm`, `incoterm_place`, `payment_terms`, `total`, `status`, `approval_tier`, `delivery_date` | `PO-<proj>-<seq>` plus `-R<n>` per revision | Link: MR, CS, vendor, shipments, GRNs |
-| **POLine** | `mr_line_id`, `description`, `qty`, `uom`, `unit_price`, `tax_code`, `qty_received`, `qty_invoiced`, `submittal_id` | `PO-…-<n>` | Link: approved material submittal (spec 02) |
-| **TradeFinanceInstrument** | `type` (LC, TT, DP, bank_guarantee_ref), `po_id`, `bank`, `amount`, `currency`, `issue`, `expiry`, `status` | `TF-<seq>` | Link: bank guarantee register (spec 05) |
-| **Shipment** | `po_ids[]`, `mode` (sea, air, road), `bl_awb_no`, `vessel_or_flight`, `etd`, `eta`, `port`, `customs_ref`, `coo_doc_id`, `packing_list_doc_id`, `status` | `SHP-<proj>-<seq>` | Attach: BL/AWB, invoice, packing list, COO. Location: port, bonded store |
-| **LandedCost** | `shipment_id`, `components[]` (kind, amount, basis), `allocation_basis`, `status` | `LC-<seq>` | Audit |
-| **GRN** | `po_id`, `store_id`, `received_by`, `delivery_note_no`, `lines[]` (qty, condition), `mir_id`, `status`, `match_status` | `GRN-<proj>-<seq>` | Attach: delivery note, photos. Link: PO, MIR (spec 04), invoice (spec 07). Location: store, unit |
-| **MIN** | `store_id`, `issued_to_type` (crew, subcontractor, activity), `issued_to_id`, `wbs_id`, `lines[]`, `backcharge_flag` | `MIN-<proj>-<seq>` | Link: WBS, subcontract (spec 05) |
-| **StockTransfer** | `from_project_or_store`, `to_project_or_store`, `lines[]`, `status`, `transfer_valuation` | `TRF-<seq>` | Cross-project within one tenant only |
-| **StockLedger** (append-only) | `store_id`, `item_id`, `movement_type`, `qty`, `unit_cost`, `ref_type`, `ref_id` | UUID | Audit |
-| **WastageReconciliation** | `project_id`, `item_id`, `period`, `theoretical_qty`, `issued_qty`, `variance_pct`, `status`, `explanation` | `WR-<proj>-<period>-<item>` | |
-| **PourRequest** | `location_id`, `element`, `mix_design_id`, `planned_volume_m3`, `requested_by`, `status` | `POUR-<proj>-<seq>` | Link: WIR (spec 04), pour card, cube tests (spec 04). Location: required |
-| **TransitMixerLoad** | `pour_id`, `ticket_no`, `supplier_id`, `volume_m3`, `batch_time`, `arrival_time`, `slump_mm`, `concrete_temp_c`, `discharge_start`, `discharge_end`, `outcome` (accepted, rejected), `reject_reason` | `LOAD-<pour>-<n>` | Attach: delivery ticket, photo |
+| Entity | Release | Key fields | Identifier | Attach / link / location / audit |
+| --- | --- | --- | --- | --- |
+| **`worker`** | **R2** core, R3 identity | R2 core: `employer_org_id`, `full_name` (en/ar), `trade_id`, `designation`, `status` (candidate, active, on_leave, absconded_reported, offboarded), `photo_doc_id`. R3 adds: `nationality`, `phone`, `iban_enc`, `emirates_id_enc`, `passport_enc`, `uid_enc`, `labour_card_no_enc`, `visa_file_no_enc`, `dob_enc`, `blind_index_passport`, `blind_index_eid`. The R2 core holds no wage and no ID number | `WRK-<employer>-<seq>` | Attach: yes. Link: `deployment`, `ptw` (spec 04), `ncr`, `incident`, `worker_certificate`, `bed_allocation`. Location: current deployment zone. Audit: yes, including every view of a decrypted field |
+| **`worker_document`** | R3 | `worker_id`, `doc_type` (passport, residence_visa, emirates_id, labour_card, health_card, medical_fitness, health_insurance, other), `number_enc`, `issue_date`, `expiry_date`, `issuer`, `verification_status`, `verified_by` | `WDOC-<employer>-<seq>` | Attach: the scan. Audit: yes |
+| **`worker_certificate`** | R3 | `worker_id`, `skill` (rigger, scaffolder, crane_operator, forklift, welder, …), `issuing_body`, `accreditation_body`, `cert_no`, `valid_from`, `valid_to`, `scope` (equipment class, welding process) | `WCERT-<employer>-<seq>` | Attach: certificate. Link: `ptw` (spec 04) |
+| **`competency_requirement`** | R3 | `scope_kind` (ptw_type, task, equipment_class), `scope_ref`, `required_cert_types[]`, `min_validity_days`, `effective_from` | `CREQ-<tenant>-<seq>` | Org-scoped. The "competency matrix" that spec 04 refers to; read through port P-02 (R-7) |
+| **`attendance_device`** | **R2** (registry, kiosk, QR scanner, handheld); R3 (biometric, face, turnstile adapters) | `kind` (biometric, face, turnstile, kiosk, qr_scanner, handheld), `vendor`, `serial_no`, `project_id`, `location_id`, `status` (pending, active, revoked, lost), `activated_by`, `approved_by`, `revoked_at`, `credential_class` (managed, vendor_hmac), `last_seen_ts`, `auth_list_synced_at` | `DEV-<project>-<seq>` | Registry owned by this spec. The credential record (`device_credential`: key, state, rotation times) is owned by spec 01 and is not part of this entity. Location: gate or zone. Audit: yes |
+| **`deployment`** | R3 (R2 for the kiosk and TBT roster) | `worker_id`, `project_id`, `organisation_id`, `trade_id`, `crew_id`, `start_date`, `end_date`, `induction_id` (spec 04 `induction`) | `DEP-<project>-<seq>` | Location: `location_id` scope |
+| **`attendance_event`** (append-only) | **R2** | `worker_id`, `project_id`, `device_id`, `event_ts` (server receipt), `device_ts`, `direction` (in/out), `source` (biometric, face, turnstile, qr, kiosk, manual), `assurance` (`device_verified`, `attended_qr`, `unattended_qr`, `vendor_asserted`, `presenter_asserted`), `verification` (`verified`, `unverified`), `unverified_reason`, `verification_hint`, `cosigned_by` (required for `source = manual`), `confidence`, `raw_ref`, `idempotency_key` | UUID | Audit: yes. No attachments |
+| **`attendance_day`** | R3 | `worker_id`, `project_id`, `date`, `first_in`, `last_out`, `worked_minutes`, `status` (present, absent, leave, sick, holiday, rest_day), `locked_at`. Built only from `verified` events (R-51) | `ATT-<project>-<date>-<worker>` | Audit: corrections only |
+| **`time_allocation`** | R3 | `attendance_day_id`, `wbs_node_id` or `variation_id`, `minutes`, `allocated_by` | `TA-<project>-<seq>` | Link: WBS (spec 03), VO (spec 05) |
+| **`productivity_norm`** | R3 | `trade_id`, `activity_code`, `uom`, `output_per_manhour`, `source`, `effective_from` | `NORM-<tenant>-<seq>` | Org-scoped library |
+| **`payroll_run`** | R3 | `organisation_id`, `period_start`, `period_end`, `salary_month`, `status`, `rule_pack_version`, `total_minor`, `currency`, `workflow_instance_id`, `sif_doc_id`, `ack_doc_id`, `prepared_by`, `approved_by`, `submitted_by` | `PAY-<org>-<YYYYMM>-<seq>` | Attach: SIF, bank acknowledgement. Audit: yes |
+| **`payroll_line`** | R3 | `run_id`, `worker_id`, `basic_minor`, `allowances_minor` (housing, conveyance, medical, passage, other), `overtime_minor`, `deductions_minor`, `unpaid_leave_days`, `net_minor`, `wps_fixed_minor`, `wps_variable_minor`, `currency` | `PL-<org>-<seq>` | High sensitivity (S4) |
+| **`leave_record`** | R3 | `worker_id`, `type` (annual, sick, maternity, unpaid, other), `from`, `to`, `paid_fraction`, `medical_report_doc_id` | `LV-<employer>-<seq>` | Attach: medical report |
+| **`end_of_service_calc`** | R3 | `worker_id`, `start_date`, `end_date`, `unpaid_absence_days`, `basic_at_exit_minor`, `years`, `amount_minor`, `currency`, `rule_pack_version` | `EOSB-<employer>-<seq>` | Attach: signed settlement |
+| **`camp`, `camp_building`, `room`, `bed`** | R3 | `capacity`, `bed_type` (standard, quarantine, isolation), `status`, `gender_block`, `address`, `geo_point` | `CAMP-<tenant>-<seq>`, `BED-<camp>-<seq>` | Location: `address`, `geo_point` (pin on map) |
+| **`bed_allocation`** | R3 | `bed_id`, `worker_id`, `from`, `to`, `mess_plan_id` | `BA-<camp>-<seq>` | Audit |
+| **`bus_route`, `manifest`** | R3 | `route_id`, `plant_asset_id` (vehicle), `date`, `pickup_stops`, `passengers[]`, `departure_ts` | `BUS-<project>-<date>-<route>` | Link: `plant_asset` |
+| **`mess_deduction`** | R3 | `worker_id`, `period`, `amount_minor`, `currency`, `basis`, `ministry_approved_service_ref`, `consent_doc_id` | `MD-<employer>-<seq>` | Attach: written agreement (R-27) |
 
-### 4.3 Plant and logistics
+### 4.2 Materials and supply chain (module `supply-chain`)
 
-| Entity | Key fields | Identifier | Attach / link / location / audit |
-| --- | --- | --- | --- |
-| **PlantAsset** | `ownership` (owned, hired), `category` (tower_crane, mobile_crane, hoist, excavator, pressure_vessel, vehicle, …), `make_model`, `serial_no`, `plate_no`, `owner_org_id`, `status`, `qr_code` | `EQP-<seq>` | Attach: registration, manuals. QR (U-06). Location: current site |
-| **HireAgreement** | `asset_id`, `supplier_id`, `basis` (hourly, daily, monthly), `rate`, `wet_or_dry`, `fuel_policy`, `from`, `to` | `HA-<seq>` | Attach: agreement |
-| **PlantCertificate** | `asset_id`, `cert_type`, `issuing_body`, `accreditation_ref`, `cert_no`, `valid_from`, `valid_to`, `safe_working_load`, `status` | `PCERT-<seq>` | Attach: certificate. Link: permits (U-21) |
-| **PlantLog** | `asset_id`, `date`, `engine_hours`, `odometer`, `operator_id`, `fuel_issued_l`, `downtime_min`, `activity` | `PLOG-<seq>` | |
-| **MaintenanceJob** | `asset_id`, `type` (preventive, breakdown), `due_by_hours_or_date`, `status`, `cost` | `MNT-<seq>` | |
-| **LogisticsResource** | `kind` (crane, hoist, loading_bay, gate, unloading_zone), `project_id`, `location_id`, `asset_id` (nullable), `slot_minutes`, `calendar` | `LRES-<proj>-<seq>` | Location |
-| **Booking** (U-19) | `resource_id`, `requested_by`, `organisation_id`, `from_ts`, `to_ts`, `purpose`, `vehicle_ids[]`, `status` | `BK-<proj>-<seq>` | Link: PO/shipment (delivery slot), permit |
-| **GatePass** (U-19) | `kind` (vehicle, visitor), `holder_name`, `eid_scan_ref` (optional), `plate_no`, `valid_from`, `valid_to`, `host_user_id` | `GP-<proj>-<seq>` | Emirates ID scan is personal data (§7) |
-| **Lesson** (U-30) | `title`, `category`, `phase`, `situation`, `root_cause`, `impact`, `recommendation`, `tags[]`, `source_project_id`, `status` | `LL-<seq>` | Attach: photos, documents. Link: NCR, PO, vendor, incident, delay event |
+| Entity | Release | Key fields | Identifier | Attach / link / location / audit |
+| --- | --- | --- | --- | --- |
+| **`vendor`** | R3 | `organisation_id` (spec 01 `organisation`, which owns trade licence number and expiry), `categories[]`, `prequal_status`, `score_current`, `bank_account_enc`. Licence and TRN are not repeated here (C-13): licence status arrives by E-05, TRN status by port P-07 and E-69 | `VND-<tenant>-<seq>` | Attach: ISO certificates, financial statements, references. Org-scoped (tenant), optionally shared as "client-approved" with the developer |
+| **`vendor_evaluation`** | R3 | `vendor_id`, `kind` (prequal, periodic), `criteria_scores`, `total`, `evaluator`, `period` | `VEV-<tenant>-<seq>` | Audit |
+| **`material_requisition`** | R3 | `project_id`, `requested_by`, `needed_by`, `location_id`, `status`, `workflow_instance_id`, `lines[]` | `MR-<project>-<seq>` | Link: BOQ lines, approved submittals, `wbs_node_id`. Location: required |
+| **`mr_line`** | R3 | `boq_item_id`, `item_ref`, `qty`, `uom`, `qty_cumulative_requested`, `boq_qty`, `wastage_allowance_pct`, `override_reason`, `procurement_hold` (set by E-10 and E-11, R-19) | `MR-<project>-<seq>-<n>` | |
+| **`comparative_statement`** | R3 | `rfq_id` (spec 05 `rfq`), `technical_results`, `commercial_ranking`, `recommended_vendor_id`, `justification`, `workflow_instance_id` | `CS-<project>-<seq>` | Audit, signatures (U-14) |
+| **`purchase_order`** | R3 | `vendor_id`, `project_id`, `currency`, `incoterm`, `incoterm_place`, `payment_terms`, `total_minor`, `status`, `workflow_instance_id`, `delivery_date`, `procurement_hold` | `PO-<project>-<seq>` plus `-R<n>` per revision | Link: `mr_line`, `comparative_statement`, `vendor`, `shipment`, `grn` |
+| **`po_line`** | R3 | `mr_line_id`, `description`, `qty`, `uom`, `unit_price_minor`, `tax_code`, `qty_received`, `qty_invoiced`, `submittal_id`, `procurement_hold` | `PO-…-<n>` | Link: approved material submittal (spec 02) |
+| **`trade_finance_instrument`** | R3 | `type` (LC, TT, DP, bank_guarantee_ref), `po_id`, `bank`, `amount_minor`, `currency`, `issue`, `expiry`, `status` | `TF-<project>-<seq>` | Link: bank guarantee register (spec 05 `bond`) |
+| **`shipment`** | R3 | `po_ids[]`, `mode` (sea, air, road), `bl_awb_no`, `vessel_or_flight`, `etd`, `eta`, `port`, `customs_system`, `customs_ref`, `coo_doc_id`, `packing_list_doc_id`, `status` | `SHP-<project>-<seq>` | Attach: BL/AWB, invoice, packing list, COO. Location: port, bonded store |
+| **`landed_cost`** | R3 | `shipment_id`, `components[]` (kind, `amount_minor`, basis), `currency`, `allocation_basis`, `status` | `LCOST-<project>-<seq>` | Audit. This module owns the components and E-57; spec 07 owns the journal and import VAT (G-46) |
+| **`grn`** | R3 | `po_id`, `store_id`, `received_by`, `delivery_note_no`, `lines[]` (qty, condition), `mir_id` (spec 04 `mir`), `status`, `match_status` (a mirror set from E-68, G-40) | `GRN-<project>-<seq>` | Attach: delivery note, photos. Link: PO, MIR (spec 04), vendor invoice (spec 07). Location: store, `location_id` |
+| **`min`** (material issue note) | R3 | `store_id`, `issued_to_type` (crew, subcontractor, activity), `issued_to_id`, `wbs_node_id`, `lines[]`, `backcharge_flag` | `MIN-<project>-<seq>` | Link: WBS, `subcontract` (spec 05) |
+| **`stock_transfer`** | R3 | `from_project_or_store`, `to_project_or_store`, `lines[]`, `status`, `transfer_valuation_minor`, `currency` | `TRF-<tenant>-<seq>` | Cross-project within one tenant only |
+| **`stock_ledger`** (append-only) | R3 | `store_id`, `item_id`, `movement_type`, `qty`, `unit_cost_minor`, `currency`, `ref_type`, `ref_id` | UUID | Audit |
+| **`wastage_reconciliation`** | R3 | `project_id`, `item_id`, `period`, `theoretical_qty`, `issued_qty`, `variance_pct`, `status`, `explanation` | `WR-<project>-<period>-<item>` | |
+| **`pour_request`** | R3 | `location_id`, `element`, `mix_design_id`, `planned_volume_m3`, `requested_by`, `status` | `POUR-<project>-<seq>` | Link: WIR (spec 04), pour card, cube tests (spec 04). Location: required |
+| **`transit_mixer_load`** | R3 | `pour_id`, `ticket_no`, `supplier_id`, `volume_m3`, `batch_time`, `arrival_time`, `slump_mm`, `concrete_temp_c`, `discharge_start`, `discharge_end`, `outcome` (accepted, rejected), `reject_reason` | `LOAD-<pour>-<n>` | Attach: delivery ticket, photo |
+
+**RFQ and quotation are not owned here (C-5, G-39).** Spec 05's `boq` module owns one RFQ engine with the entities `rfq`, `rfq_invite` and `quotation` and the numbering `RFQ-<scope>-<seq>`. A purchasing RFQ is an `rfq` with `purpose = purchase`. This module supplies the inputs and rules around it: the source `mr_ids[]` (kept as links on the `rfq`), the vendor eligibility rules (R-21, R-48), the technical-compliance check against approved submittals (R-19), and the `comparative_statement` and PO that follow the award.
+
+### 4.3 Plant and logistics (module `supply-chain`)
+
+| Entity | Release | Key fields | Identifier | Attach / link / location / audit |
+| --- | --- | --- | --- | --- |
+| **`plant_asset`** | R3 (a minimal record for crane and hoist booking is proposed for R2, §13 Q-T2) | `ownership` (owned, hired), `plant_category` (enum owned by this spec and used by spec 03 `dsr_equipment_line`: tower_crane, mobile_crane, hoist, excavator, pressure_vessel, vehicle, …), `make_model`, `serial_no`, `plate_no`, `owner_org_id`, `status`, `qr_code` | `EQP-<tenant>-<seq>` | Attach: registration, manuals. QR (U-06). Location: current site. Link: `ptw` (spec 04) |
+| **`hire_agreement`** | R3 | `plant_asset_id`, `supplier_id`, `basis` (hourly, daily, monthly), `rate_minor`, `currency`, `wet_or_dry`, `fuel_policy`, `from`, `to` | `HA-<tenant>-<seq>` | Attach: agreement |
+| **`plant_certificate`** | R3 | `plant_asset_id`, `cert_type`, `issuing_body`, `accreditation_ref`, `cert_no`, `valid_from`, `valid_to`, `safe_working_load`, `status` | `PCERT-<tenant>-<seq>` | Attach: certificate. Link: `ptw` (U-21) |
+| **`plant_log`** | R3 | `plant_asset_id`, `date`, `engine_hours`, `odometer`, `operator_id`, `fuel_issued_l`, `downtime_min`, `activity` | `PLOG-<project>-<seq>` | |
+| **`maintenance_job`** | R3 | `plant_asset_id`, `type` (preventive, breakdown), `due_by_hours_or_date`, `status`, `cost_minor`, `currency` | `MNT-<tenant>-<seq>` | |
+| **`plant_cost_accrual`** (G-02) | R3 | `plant_asset_id`, `project_id`, `period`, `hire_minor`, `fuel_minor`, `currency`, `cost_code_id` (spec 07 `cost_code`), `status`. Computed from `hire_agreement` and `plant_log` per R-43 and published as E-60 | `PCA-<project>-<YYYYMM>-<seq>` | Audit. Consumed by spec 07 as `ActualCost` of type `PLANT` |
+| **`logistics_resource`** | **R2** | `kind` (crane, hoist, loading_bay, gate, unloading_zone), `project_id`, `location_id`, `plant_asset_id` (nullable), `slot_minutes`, `calendar_ref` (spec 01 `calendar`, kind `booking`) | `LRES-<project>-<seq>` | Location |
+| **`booking`** (U-19) | **R2** | `resource_id`, `requested_by`, `organisation_id`, `from_ts`, `to_ts`, `purpose`, `vehicle_ids[]`, `status`, `workflow_instance_id` | `BK-<project>-<seq>` | Link: PO/shipment (delivery slot), `ptw` (for lifting) |
+| **`gate_pass`** (U-19) | **R2** | `kind` (vehicle, visitor), `holder_name`, `eid_scan_ref` (optional), `plate_no`, `valid_from`, `valid_to`, `host_user_id` | `GP-<project>-<seq>` | Emirates ID scan is personal data (§7) |
+| **`lesson`** (U-30) | R3 | `title`, `category`, `phase`, `situation`, `root_cause`, `impact`, `recommendation`, `tags[]`, `source_project_id`, `status`, `workflow_instance_id` | `LL-<tenant>-<seq>` | Attach: photos, documents. Link: `ncr`, `purchase_order`, `vendor`, `incident`, `delay_event` |
 
 ### 4.4 Relationships (summary)
 
-- Worker 1—n WorkerDocument, WorkerCertificate, Deployment, AttendanceDay, PayrollLine.
-- MR 1—n MRLine → BOQ item; RFQ n—n MR; CS 1—1 RFQ; PO 1—n POLine → MRLine; Shipment n—n PO; GRN n—1 PO; GRN 1—1 MIR; MIN → StockLedger; PourRequest 1—n TransitMixerLoad.
-- PlantAsset 1—n PlantCertificate, PlantLog, MaintenanceJob; PlantAsset 0..1 LogisticsResource.
+- `worker` 1—n `worker_document`, `worker_certificate`, `deployment`, `attendance_day`, `payroll_line`; `attendance_device` 1—n `attendance_event` n—1 `worker`.
+- `material_requisition` 1—n `mr_line` → BOQ item (spec 05); spec 05 `rfq` (purpose purchase) n—n `mr_line` by link; `comparative_statement` 1—1 `rfq`; `purchase_order` 1—n `po_line` → `mr_line`; `shipment` n—n `purchase_order`; `grn` n—1 `purchase_order`; `grn` 1—1 spec 04 `mir`; `min` → `stock_ledger`; `pour_request` 1—n `transit_mixer_load`.
+- `plant_asset` 1—n `plant_certificate`, `plant_log`, `maintenance_job`, `plant_cost_accrual`; `plant_asset` 0..1 `logistics_resource`.
+
+### 4.5 Modules, entity ownership and ports (G-30, G-33)
+
+Spec 06 is two modules in the modular monolith (ADR-0004). `workforce` sits below `quality` (spec 04 calls it for competency). `supply-chain` sits above `quality` and `contracts` and reads them through ports. The solid (port) graph stays acyclic; the event edges contain cycles by design.
+
+| Module | Entities |
+| --- | --- |
+| `workforce` | `worker`, `worker_document`, `worker_certificate`, `competency_requirement`, `attendance_device`, `deployment`, `attendance_event`, `attendance_day`, `time_allocation`, `productivity_norm`, `payroll_run`, `payroll_line`, `leave_record`, `end_of_service_calc`, `camp`, `camp_building`, `room`, `bed`, `bed_allocation`, `bus_route`, `manifest`, `mess_deduction` |
+| `supply-chain` | `vendor`, `vendor_evaluation`, `material_requisition`, `mr_line`, `comparative_statement`, `purchase_order`, `po_line`, `trade_finance_instrument`, `shipment`, `landed_cost`, `grn`, `min`, `stock_transfer`, `stock_ledger`, `wastage_reconciliation`, `pour_request`, `transit_mixer_load`, `plant_asset`, `hire_agreement`, `plant_certificate`, `plant_log`, `maintenance_job`, `plant_cost_accrual`, `logistics_resource`, `booking`, `gate_pass`, `lesson` |
+
+`lesson` and `vendor_evaluation` are not named in the integration map's ownership table (section 3.2). They are placed in `supply-chain` here and flagged in §13 Q-T10.
+
+| Port | Interface owner | Implemented by | Caller | Purpose |
+| --- | --- | --- | --- | --- |
+| P-02 `Competency.check(workerRef, scope, date)` | 06 `workforce` | 06 `workforce` | 04 | Valid, scope-matched certificates and documents for a permit or lifting task (R-5, R-7). Returns the named failing item |
+| P-06 `AgendaSourceProvider.items(...)` | 03 | 06 (both modules) | 03 | Weekly-meeting agenda extract (§9) |
+| P-07 `PartyTax.status(organisationId)` | 07 | 07 | 06 `supply-chain` | TRN status for vendor checks (R-21) |
+| P-09 `BoqItems.read(contractOrTender, filter)` | 05 `boq` | 05 | 06 `supply-chain` | BOQ quantity, wastage allowance, WBS link (R-14) |
+| P-10 `ContractScope.get`, `VariationQuantity.get` | 05 `contracts` | 05 | 06 `supply-chain` | Subcontract scope matrix and approved VO quantity (R-16, R-38) |
+| P-12 `Calendar`, `Rules.get` | 01 | 01 | 06 both | Booking calendars, SLA clocks and every statutory value (§7) |
+
+The attendance ingest API is owned by spec 01 (§10). Induction reaches `workforce` by E-35, not by a port.
 
 ## 5. Workflows and states
 
 Notation: `[Role]` after a transition label is the role allowed to make it (ADR-0005 permission in §3). SLAs are defaults and tenant-configurable. Every transition writes an audit row: actor, role, device, from-state, to-state, record version, reason (mandatory on reject, cancel and override). Notifications use the platform hub (U-09); "ball in court" is shown in My Work (U-04).
+
+**Approval-engine registrations (C-21).** These records run on spec 01 `workflow_instance`. The template keys follow the integration map (section 2.5).
+
+| Record type | Template key | Acting roles | Engine features |
+| --- | --- | --- | --- |
+| Material requisition | `06.mr_approval` | Site engineer, project engineer, QS; PM and QS for an over-order override | Serial steps, override branch |
+| Comparative statement | `06.cs_approval` | Procurement recommends; approvers by value | Signature (U-14) |
+| Purchase order | `06.po_approval` | Tiered approvers by value (R-20), developer tier where the contract requires | Serial tiers, 2 working day SLA, delegation (U-03) |
+| Payroll run | `06.payroll_run` | HR prepares, Finance approver approves, a submitter submits (R-30) | Serial with maker-checker |
+| Vendor pre-qualification | `06.vendor_prequal` | Evaluators score, approver decides | Parallel scoring, single decision |
+| Site logistics booking (R2) | `06.booking` | Logistics controller | Single step |
+| Lesson learned | `06.lesson` | Reviewer | Single step |
 
 ### 5.1 Worker document and certificate lifecycle (BP-8.1.1 to BP-8.1.3)
 
@@ -262,7 +320,7 @@ stateDiagram-v2
     OverrideRequested --> Approved: [PM and QS] approve with reason
     OverrideRequested --> Rejected: [PM] reject
     Submitted --> Rejected: [Reviewer] reject
-    Approved --> Sourcing: [Procurement] raise RFQ or PO
+    Approved --> Sourcing: [Procurement] raise RFQ in spec 05 engine or PO
     Sourcing --> Closed: all lines ordered
     Draft --> Cancelled: [Requester] cancel
     Closed --> [*]
@@ -270,26 +328,28 @@ stateDiagram-v2
     Cancelled --> [*]
 ```
 
-SLA: review 1 working day, QS check 1 working day. Overdue items escalate to the project manager. Urgent MRs carry a flag and a shorter clock (4 hours).
+SLA: review 1 working day, QS check 1 working day. Overdue items escalate to the project manager. Urgent MRs carry a flag and a shorter clock (4 hours). **Procurement hold (G-07):** E-10 `submittal.reviewed` with code C or D, or no approved MAS (E-11), sets `procurement_hold` on the MR line. A held line cannot leave Sourcing as an RFQ award or PO. From R3 this is a hard gate (spec 02 R-26).
 
-### 5.4 RFQ to comparative statement (BP-9.1.2)
+### 5.4 Purchasing RFQ and comparative statement (BP-9.1.2)
+
+The RFQ itself (draft, issue, quotes, close) runs in spec 05's single RFQ engine with `purpose = purchase` (spec 05 §5.2). This diagram shows the whole path for context. The states from `RfqDraft` to `QuotesReceived` belong to the 05 engine. This module owns the technical check, the comparative statement and the PO that follows the award.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Draft: [Procurement] create from MR
-    Draft --> Issued: [Procurement] issue to 3 or more vendors
+    [*] --> RfqDraft: [Procurement] create rfq from MR, purpose purchase
+    RfqDraft --> Issued: [Procurement] issue to 3 or more eligible vendors
     Issued --> QuotesReceived: close date reached
     QuotesReceived --> TechnicalEvaluation: [Procurement] open quotes
     TechnicalEvaluation --> CommercialEvaluation: [Site engineer and consultant] mark compliant
-    CommercialEvaluation --> Recommended: [Procurement] submit CS
-    Recommended --> Awarded: [Approver by value] approve CS
+    CommercialEvaluation --> Recommended: [Procurement] submit comparative statement
+    Recommended --> Awarded: [Approver by value] approve statement
     Recommended --> CommercialEvaluation: [Approver] return
     Recommended --> Retender: [Approver] reject all
     Retender --> Issued: [Procurement] re-issue
-    Awarded --> [*]
+    Awarded --> [*]: E-48 rfq.awarded creates the PO draft
 ```
 
-SLA: vendor response window default 7 calendar days. Quotes stay sealed to the buyer until the close date. Fewer than three quotes requires a written justification (R-18).
+SLA: vendor response window default 7 calendar days. Quotes stay sealed to the buyer until the close date. Fewer than three quotes requires a written justification (R-18). Only vendors in status Approved or Conditional are eligible (R-21).
 
 ### 5.5 Purchase order (BP-9.1.3)
 
@@ -313,7 +373,7 @@ stateDiagram-v2
     Cancelled --> [*]
 ```
 
-SLA per tier: 2 working days, then escalation to the next delegate (U-03). Approval tiers are in R-20.
+SLA per tier: 2 working days, then escalation to the next delegate (U-03). Approval tiers are in R-20. A PO with a line on `procurement_hold` cannot be issued (R-19). Every state change publishes E-53 `po.status_changed`.
 
 ### 5.6 Shipment and customs (BP-9.2.2)
 
@@ -344,16 +404,16 @@ stateDiagram-v2
     UnderInspection --> PartiallyAccepted: [QA/QC] part rejected
     UnderInspection --> Rejected: [QA/QC] MIR rejected
     Rejected --> Returned: [Storekeeper] return to vendor
-    Accepted --> Matching: system on invoice receipt
+    Accepted --> Matching: system on E-67 vendor invoice received
     PartiallyAccepted --> Matching: system on invoice receipt
-    Matching --> Matched: within tolerance
-    Matching --> Mismatch: outside tolerance
+    Matching --> Matched: E-63 result matched
+    Matching --> Mismatch: E-63 result mismatch
     Mismatch --> Matched: [Procurement and Finance] resolve
     Matched --> [*]
     Returned --> [*]
 ```
 
-SLA: MIR response per spec 04. Quantity accepted is the only quantity that enters stock (R-33).
+SLA: MIR response per spec 04. Quantity accepted is the only quantity that enters stock (R-33). The GRN subscribes to E-29 `mir.result_recorded` (spec 04): the MIR result moves it to Accepted, PartiallyAccepted or Rejected, and rejected stock is quarantined and linked to the NCR. This module owns the match function and publishes E-63. Spec 07 owns the vendor invoice and its status, and `grn.match_status` only mirrors E-68 `vendor_invoice.matched` (G-40). Accepted goods publish E-54 `grn.accepted`.
 
 ### 5.8 Concrete pour (BP-10.2.1)
 
@@ -370,7 +430,7 @@ stateDiagram-v2
     Rejected --> [*]
 ```
 
-Cold-joint rule: the interval between consecutive loads' discharge is tracked against the limit in the approved method statement (R-39); a breach raises an alert to the site engineer and consultant during the pour.
+Approval of a pour also needs the hold point on the linked ITP point to be released: the module subscribes to E-28 `hold_point.released` (spec 04 R-1). A completed pour publishes E-62 `pour.completed`, which creates the cube set in spec 04. Cold-joint rule: the interval between consecutive loads' discharge is tracked against the limit in the approved method statement (R-39); a breach raises an alert to the site engineer and consultant during the pour.
 
 ### 5.9 Plant and certificate (BP-10.3.1, BP-10.3.2)
 
@@ -389,6 +449,8 @@ stateDiagram-v2
     InService --> Demobilised: [Plant manager] release
     Demobilised --> [*]
 ```
+
+Lifting: spec 04 publishes E-34 `ptw.status_changed` naming the plant asset on a lifting permit, and this module publishes E-59 `plant_certificate.status_changed` so the permit can be checked (U-21).
 
 ### 5.10 Vendor pre-qualification (BP-9.3.1, U-27)
 
@@ -454,32 +516,32 @@ Rules are numbered and testable. Statutory parameters are read from rule packs (
 | R-2 | Identity fields (`passport`, `emirates_id`, `uid`, `labour_card_no`, `visa_file_no`, `dob`, `iban`) are stored with application-level field encryption (ADR-0005). `worker:view` returns them masked (last four characters), as spec 01 S3 requires. `worker:view_identity` reveals them, needs a reason code, and each reveal is logged. Exports contain masked values unless the caller holds both `worker:export` (proposed) and `worker:view_identity`. |
 | R-3 | Wage fields (basic, allowances, deductions, gratuity, bank account) are never returned by an endpoint unless the caller holds `worker:view_wage`. Search, lists, logs and AI context (ADR-0008) never include wage or identity values. |
 | R-4 | Expiry alerts fire at each configured offset (default 90, 60, 30 days), on the expiry date, then weekly while expired. An alert is idempotent: a document produces one alert per offset. |
-| R-5 | A worker with an expired residence visa, labour card, Emirates ID or medical fitness, or without a valid site induction, cannot be added to a permit-to-work roster, assigned to a crew for new work, or pass a gate scan (the gate shows the specific reason, for example "visa expired" or "induction missing", not a generic error). Induction is owned by spec 04 (`induction`, spec 04 R-33); this module only reads its validity. An authorised HR user can record a time-boxed exception with reason; it is audited and expires automatically. **Offline gate staleness:** a gate device holds a cached authorisation list. When the list is older than the tenant setting `gate.auth_list_max_age_minutes` (**product default 240 minutes, not a legal value**), the gate shows a warning and every scan is stored with `verification=unverified`; those scans appear in a review queue for the timekeeper and are never silently treated as authorised. |
+| R-5 | A worker with an expired residence visa, labour card, Emirates ID or medical fitness, or without a valid site induction, cannot be added to a permit-to-work roster, assigned to a crew for new work, or pass a gate scan (the gate shows the specific reason, for example "visa expired" or "induction missing", not a generic error). Induction is owned by spec 04 (`induction`, spec 04 R-33); this module only reads its validity. An authorised HR user can record a time-boxed exception with reason; it is audited and expires automatically. **Offline gate staleness:** a gate device holds a cached authorisation list. When the list is older than the tenant setting `gate.auth_list_max_age_minutes` (**product default 240 minutes, not a legal value**), the gate shows a warning and every scan is stored with `verification=unverified`; those scans appear in a review queue for the timekeeper and are never silently treated as authorised. Staleness is measured as monotonic time since the list was received, not by the device clock. After a reboot with no sync the age is unknown and counts as stale. On sync the server attaches a `verification_hint` (`would_pass` or `would_fail:<reason>`) but the event stays unverified until a reviewer decides (R-52); it is never promoted automatically. Each device has an event buffer cap (tenant setting, product default 10,000 events); when it is full the device refuses new scans with a visible message and never drops events silently. Induction validity arrives by E-35 `induction.status_changed`. |
 | R-6 | The user who created a worker or document cannot verify it. Verification needs `worker_document:verify` (proposed) from a different user. |
-| R-7 | A skill certificate is valid for a task only when its `scope` matches (for example, crane class or welding process) and today is within `valid_from` to `valid_to`. The required certificate types come from `CompetencyRequirement`. This is the check U-21 and spec 04 call. |
+| R-7 | A skill certificate is valid for a task only when its `scope` matches (for example, crane class or welding process) and today is within `valid_from` to `valid_to`. The required certificate types come from `competency_requirement`. This is the check U-21 and spec 04 call. It is exposed as port P-02 `Competency.check`. |
 | R-8 | A subcontractor's workers can be created and edited only by users of that subcontractor (ABAC party condition). The host contractor sees them read-only with masked identity. |
 | R-9 | A worker can have only one open deployment per project and cannot be deployed to two projects with overlapping dates unless the employer is shared and both are flagged as part-time. |
-| R-10 | Attendance events are append-only and idempotent on `idempotency_key` (device, worker, timestamp). Duplicate events inside the configured debounce window (default 60 seconds, same direction) collapse to one. |
+| R-10 | Attendance events are append-only and idempotent on `idempotency_key` (device, worker, timestamp). Duplicate events inside the configured debounce window (default 60 seconds, same direction) collapse to one. Idempotency is per device and event. Replay protection also uses the request signature timestamp and nonce enforced by the ingest API (spec 01, ADR-0010 D1). |
 | R-11 | Manual attendance correction needs a reason, is allowed only before the day is locked (default lock at 48 hours), and keeps the original event. After lock, only an approver can reopen, with a reason. |
 | R-12 | Hours allocated to WBS/variation for a worker-day must equal the worked minutes of that day (tolerance 0 minutes). The day cannot be locked while unallocated time remains, except for non-productive codes (idle, weather, waiting for instruction), which are allocated to those codes. Weather and instruction-delay codes link to delay-event evidence (U-23). |
-| R-13 | Productivity factor = actual output ÷ (norm output per man-hour × man-hours allocated). Output comes only from approved progress (spec 03), not from the timekeeper. |
+| R-13 | Productivity factor = actual output ÷ (norm output per man-hour × man-hours allocated). Output comes only from approved progress (spec 03), not from the timekeeper. Output arrives by E-20 `progress.node_certified`. |
 
 ### 6.2 Procurement and imports
 
 | ID | Rule |
 | --- | --- |
-| R-14 | An MR line must reference a BOQ item. For each item, requested quantity must satisfy: `cumulative_MR_qty + this_line_qty ≤ BOQ_qty × (1 + wastage_allowance_pct)`. `cumulative_MR_qty` counts all non-cancelled, non-rejected MRs for that BOQ item. |
+| R-14 | An MR line must reference a BOQ item. For each item, requested quantity must satisfy: `cumulative_MR_qty + this_line_qty ≤ BOQ_qty × (1 + wastage_allowance_pct)`. `cumulative_MR_qty` counts all non-cancelled, non-rejected MRs for that BOQ item. BOQ quantity and wastage allowance are read through port P-09. |
 | R-15 | If R-14 fails, the line is flagged "over BOQ". Tenant setting per item class chooses **block** or **flag for override**. Override needs PM and QS approval and a reason. The overrun quantity and value feed the cost report. |
-| R-16 | A BOQ item with an approved variation order (spec 05) uses `BOQ_qty + approved_VO_qty`. An unapproved or pending VO adds nothing. |
+| R-16 | A BOQ item with an approved variation order (spec 05) uses `BOQ_qty + approved_VO_qty`. An unapproved or pending VO adds nothing. Approved VO quantity is read through port P-10 and E-44 `vo.approved`. |
 | R-17 | `wastage_allowance_pct` is defined per material class in the project's material-control settings, defaulting to the tenant standard. It is a contractual or internal parameter, not a statutory one. |
-| R-18 | An RFQ for a value above the tenant competitive-bidding threshold needs at least three invited vendors. Awarding on fewer than three quotes needs a written justification and one level higher approval. |
-| R-19 | The technical evaluation of a quote is "compliant" only when the quoted material has an approved material submittal (MAS) in spec 02 for the same item and revision, or the quote is marked as an alternative that triggers a new submittal. A PO line for a controlled material must carry the approved `submittal_id`. |
+| R-18 | A purchasing `rfq` (spec 05 engine, `purpose = purchase`) for a value above the tenant competitive-bidding threshold needs at least three invited vendors. Awarding on fewer than three quotes needs a written justification and one level higher approval. |
+| R-19 | The technical evaluation of a quote is "compliant" only when the quoted material has an approved material submittal (MAS) in spec 02 for the same item and revision, or the quote is marked as an alternative that triggers a new submittal. A PO line for a controlled material must carry the approved `submittal_id`. E-10 `submittal.reviewed` with code C or D, or no approved MAS (E-11), sets `procurement_hold` on the MR line and the PO line (G-07). Until R3 spec 02 only flags the line; from R3 the hold is a hard gate. |
 | R-20 | **PO approval matrix** (default values, per tenant, contractual not statutory; an editable table in settings): up to AED 25,000 project manager; above 25,000 to 250,000 procurement manager; above 250,000 to 1,000,000 commercial director; above 1,000,000 managing director. A project's contract may add a developer approval tier for nominated suppliers or for value above a contract threshold (then the developer's approver is a mandatory step, L-023). The preparer cannot approve; each tier approves in sequence; amending a PO re-evaluates the tier on the revised total. |
 | R-21 | A PO cannot be issued to a vendor whose status is not Approved or Conditional, or whose trade licence has expired (VISION principle 9). Conditional vendors need the condition recorded on the PO. |
 | R-22 | A PO's `incoterm` must be one of the Incoterms 2020 codes (EXW, FCA, FAS, FOB, CFR, CIF, CPT, CIP, DAP, DPU, DDP) for imports, and the named place is mandatory. Local purchases may use "delivered to site". The Incoterm decides which cost components the supplier price already includes (R-24). |
-| R-23 | `payment_terms` is one of: CDC (cash against delivery/documents), LC, TT in advance, TT on delivery, credit N days (30, 60, 90 or custom). An LC term requires a linked `TradeFinanceInstrument`. An advance payment above the tenant limit (default 10% of PO) requires an advance-payment guarantee reference. |
-| R-24 | **Landed cost.** For shipment line *i*: `CIF_i = FOB_i + Freight_i + Insurance_i` (components already in the supplier's price per the Incoterm are not added twice). `Duty_i = DutyRate_i × CIF_i` where `DutyRate_i` comes from the rule pack by HS code (default 5% general rate, §7). `Landed_i = CIF_i + Duty_i + PortAndTerminal_i + DeliveryOrder_i + ClearingAgent_i + InlandTransport_i + OtherDirect_i`. Unit landed cost = `Landed_i ÷ qty_received_i`. Recoverable import VAT is excluded from cost and tracked for spec 07. Shared costs (freight, insurance, port, agent) are apportioned across lines by the shipment's configured basis: value for insurance and agent fees, weight or volume (chargeable) for freight and port handling. The allocation basis is stored on the landed-cost record. |
-| R-25 | Landed cost is provisional until the customs declaration and carrier invoices are attached, then finalised. Finalising restates stock valuation through StockLedger adjustments, never by editing history. |
+| R-23 | `payment_terms` is one of: CDC (cash against delivery/documents), LC, TT in advance, TT on delivery, credit N days (30, 60, 90 or custom). An LC term requires a linked `trade_finance_instrument`. An advance payment above the tenant limit (default 10% of PO) requires an advance-payment guarantee reference. |
+| R-24 | **Landed cost.** For shipment line *i*: `CIF_i = FOB_i + Freight_i + Insurance_i` (components already in the supplier's price per the Incoterm are not added twice). `Duty_i = DutyRate_i × CIF_i` where `DutyRate_i` comes from the rule pack by HS code (default 5% general rate, §7). `Landed_i = CIF_i + Duty_i + PortAndTerminal_i + DeliveryOrder_i + ClearingAgent_i + InlandTransport_i + OtherDirect_i`. Unit landed cost = `Landed_i ÷ qty_received_i`. Recoverable import VAT is excluded from cost and tracked for spec 07. Shared costs (freight, insurance, port, agent) are apportioned across lines by the shipment's configured basis: value for insurance and agent fees, weight or volume (chargeable) for freight and port handling. The allocation basis is stored on the landed-cost record. This module owns the components and publishes E-57 `landed_cost.finalised`. Spec 07 owns the journal, account mapping and VAT on imports (G-46). Amounts are `_minor` integers with `currency`. |
+| R-25 | Landed cost is provisional until the customs declaration and carrier invoices are attached, then finalised. Finalising restates stock valuation through `stock_ledger` adjustments, never by editing history. |
 | R-26 | A shipment cannot reach Delivered unless its COO and packing-list documents are attached and the received quantity is reconciled against the packing list (differences become GRN discrepancies). A packing-list mismatch above the tolerance (default 2%) raises a claim task. |
 | R-33 | Only quantity accepted on the GRN (after MIR) enters stock. Rejected quantity stays in a quarantine location until returned or scrapped. |
 
@@ -487,7 +549,7 @@ Rules are numbered and testable. Statutory parameters are read from rule packs (
 
 | ID | Rule |
 | --- | --- |
-| R-27 | **Deductions** are allowed only in the cases of Federal Decree-Law 33 of 2021 Article 25(1), each with a basis code and the attachment named below, and within its limit. "Wage" means the basic wage plus cash allowances and in-kind benefits (Article 1 definition); percentages apply to the wage payable for the period. (a) **Loan recovery**: written consent, no interest. (b) **Recovery of amounts paid in excess of entitlement**: at most 20% of the wage. (c) Contributions to bonuses, pensions and insurance under legislation in force. (d) Savings Fund contributions or Fund loans approved by the Ministry. (e) **Instalments for a social project or any benefit or service provided by the employer and approved by the Ministry, with the worker's written agreement.** (f) **Violation fines** under the Ministry-approved penalty regulation: at most 5% of the wage. (g) **Debts due under a judgment**: at most a quarter (25%) of the wage, except alimony, which may exceed it; several debts are paid by privilege category. (h) **Damage recovery** for destroyed or lost employer property caused by the worker's mistake or breach of instructions: at most 5 days' wage per month; more only with court approval. Article 25(2): when several deductions or withholdings apply, **the total may not exceed 50% of the wage**. A payroll line breaching any per-case limit or the 50% cap is blocked, never silently reduced. **Mess and camp-food deductions** are allowed only as an Article 25(1)(e) service: the service must be Ministry-approved and the worker's written agreement is attached (`MessDeduction.consent_doc_id`). Without both, the deduction type is disabled. The monthly percentage that clause (a) refers to for loan instalments was not separately found in the text read; until the Executive Regulations are checked (Q-L4), loan instalments are limited only by the 50% cap. |
+| R-27 | **Deductions** are allowed only in the cases of Federal Decree-Law 33 of 2021 Article 25(1), each with a basis code and the attachment named below, and within its limit. "Wage" means the basic wage plus cash allowances and in-kind benefits (Article 1 definition); percentages apply to the wage payable for the period. (a) **Loan recovery**: written consent, no interest. (b) **Recovery of amounts paid in excess of entitlement**: at most 20% of the wage. (c) Contributions to bonuses, pensions and insurance under legislation in force. (d) Savings Fund contributions or Fund loans approved by the Ministry. (e) **Instalments for a social project or any benefit or service provided by the employer and approved by the Ministry, with the worker's written agreement.** (f) **Violation fines** under the Ministry-approved penalty regulation: at most 5% of the wage. (g) **Debts due under a judgment**: at most a quarter (25%) of the wage, except alimony, which may exceed it; several debts are paid by privilege category. (h) **Damage recovery** for destroyed or lost employer property caused by the worker's mistake or breach of instructions: at most 5 days' wage per month; more only with court approval. Article 25(2): when several deductions or withholdings apply, **the total may not exceed 50% of the wage**. A payroll line breaching any per-case limit or the 50% cap is blocked, never silently reduced. **Mess and camp-food deductions** are allowed only as an Article 25(1)(e) service: the service must be Ministry-approved and the worker's written agreement is attached (`mess_deduction.consent_doc_id`). Without both, the deduction type is disabled. The monthly percentage that clause (a) refers to for loan instalments was not separately found in the text read; until the Executive Regulations are checked (Q-L4), loan instalments are limited only by the 50% cap. |
 | R-28 | **Hourly basic rate** `H = basic_monthly_wage ÷ 30 ÷ normal_daily_hours`. The divisor 30 follows Article 67 (a month is 30 days); `normal_daily_hours` is the contract's normal hours (default 8, Article 17; reduced by 2 per day in Ramadan, §7). The use of this divisor is a rule-pack parameter pending confirmation against the Executive Regulations (§7, UNVERIFIED). |
 | R-29 | **Overtime** (Article 19). Daytime overtime pay = `OT_hours × H × 1.25`. Overtime between 22:00 and 04:00 = `OT_hours × H × 1.50`; shift workers are excluded from the night uplift. Rest-day work (Article 19(4)) and public-holiday work (Article 28(2)) are compensated by a substitute day off **or** by `day_wage + 0.50 × basic_wage_for_that_day`, where `day_wage = basic_monthly_wage ÷ 30` and the uplift base is basic wage. Overtime per day ≤ 2 hours unless the Executive Regulation conditions apply, and total hours ≤ 144 per 3 weeks. Multipliers are minimums ("not less than"): contracts may pay more. Overlap of night and rest-day uplifts is not specified in the text read: the engine applies the higher single multiplier and flags the line for review (§13 Q-L2). |
 | R-30 | **Maker-checker in payroll.** Always enforced: the approver of a payroll run is not its preparer, and the approver is not the person who submits the SIF to the bank. The preparer may also be the submitter. Tenant option `payroll.sod.three_person` (**product default `false`, not a legal value**), when `true`, additionally requires the preparer, approver and submitter to be three different people. Every run records who prepared, approved and submitted it in the audit log. A tenant with a single user holding the approve permission cannot approve a run it prepared and so cannot complete it until a second approver exists. |
@@ -502,19 +564,34 @@ Rules are numbered and testable. Statutory parameters are read from rule packs (
 | --- | --- |
 | R-36 | A plant asset in a category that requires third-party certification cannot be assigned to a project, booked (U-19) or named on a lifting permit (U-21, spec 04) unless it has a verified, unexpired certificate from an issuer on the tenant's accepted-body list. The expiry alert offsets are 60, 30 and 7 days. |
 | R-37 | A MIN needs stock available at the store (no negative stock) unless an authorised override with reason is given. A MIN above the item's quantity limit needs engineer approval. |
-| R-38 | A MIN to a subcontractor is back-charge-flagged by default for materials the subcontract says are subcontractor-supplied. The flag creates a back-charge candidate in spec 05 and cannot be removed without a reason. |
+| R-38 | A MIN to a subcontractor is back-charge-flagged by default for materials the subcontract says are subcontractor-supplied. The flag creates a back-charge candidate in spec 05 and cannot be removed without a reason. The flag publishes E-61 `min.backcharge_flagged`; E-46 `backcharge.applied` closes the candidate. |
 | R-39 | **Cold joint.** For each element, the maximum interval between consecutive loads' discharge (initial-set window) is read from the approved method statement or mix design (parameter on the pour request, no default invented). If `discharge_start(load n) − discharge_end(load n−1)` exceeds the limit, the system raises a cold-joint alert. |
 | R-40 | A transit mixer load is rejected if arrival slump or concrete temperature falls outside the mix-design acceptance band stored on the mix design. Acceptance bands are project specification data, not system defaults. A rejected load needs a reason and a photo and is reported to the supplier. |
 | R-41 | **Wastage.** `variance_pct = (issued_qty − theoretical_qty) ÷ theoretical_qty × 100`, where `theoretical_qty` = approved progress quantity × BOQ consumption factor. A variance above the item's tolerance band opens a review task and requires an explanation before period close. |
 | R-42 | Inter-site transfers are allowed only within the same tenant. The receiving project's store creates the GRN-equivalent. The transfer valuation uses the weighted average cost at transfer time and is recorded in both projects' ledgers. |
-| R-43 | Hired plant billing = hire basis × rate, from `HireAgreement` and plant logs; wet hire includes operator and fuel, dry hire does not. Idle and breakdown time is deducted per the agreement's terms. |
+| R-43 | Hired plant billing = hire basis × rate, from `hire_agreement` and plant logs; wet hire includes operator and fuel, dry hire does not. Idle and breakdown time is deducted per the agreement's terms. |
 | R-44 | Two approved bookings cannot overlap on the same logistics resource. A booking for a crane or hoist requires a plant asset with a valid certificate (R-36) and an operator with a valid certificate (R-7). |
 | R-45 | A visitor or vehicle pass expires at `valid_to`. An Emirates ID scan, if used, stores only the fields needed to issue the pass, is encrypted (R-2), and is purged after the tenant retention period. |
 | R-46 | A lesson cannot be published without a root cause and a recommendation. |
 | R-47 | Lessons are visible only within the owning tenant. Cross-tenant sharing is never automatic. |
-| R-48 | Vendor trade licence or insurance expiry moves the vendor to Suspended on the expiry date and blocks new POs (R-21). Open POs are flagged, not cancelled. |
+| R-48 | Vendor trade licence or insurance expiry moves the vendor to Suspended on the expiry date and blocks new POs (R-21). Open POs are flagged, not cancelled. The expiry arrives as E-05 `organisation.licence_status_changed` from spec 01 (the licence is a field of `organisation`, not of `vendor`), and TRN status by port P-07 and E-69. |
 | R-49 | **Vendor scorecard (U-27).** `Score = Σ(weight_k × normalised_score_k)` over criteria with weights summing to 100: default quality (NCRs against the vendor's deliveries and work) 30, delivery (on-time-in-full against PO date) 25, safety (incidents and violations) 15, commercial (price compliance and claims) 15, documentation and responsiveness 10, financial standing 5. Weights and the approval threshold (default 70) are tenant settings. Scores are computed from system data wherever possible, with manual entry only for criteria without data. |
-| R-50 | **3-way match.** A supplier invoice line matches when `abs(invoice_qty − accepted_GRN_qty) ≤ qty_tolerance` and `abs(invoice_price − PO_price) ≤ price_tolerance` (defaults 0% quantity and 2% price, tenant-configurable per item class) and the invoice does not exceed `PO_qty − previously_invoiced_qty`. Match status is written to the GRN and PO; payment authorisation is spec 07. |
+| R-50 | **3-way match.** A supplier invoice line matches when `abs(invoice_qty − accepted_GRN_qty) ≤ qty_tolerance` and `abs(invoice_price − PO_price) ≤ price_tolerance` (defaults 0% quantity and 2% price, tenant-configurable per item class) and the invoice does not exceed `PO_qty − previously_invoiced_qty`. Match status is written to the GRN and PO; payment authorisation is spec 07. The match is event-driven: E-67 `vendor_invoice.received` (spec 07 owns the invoice and its status) triggers the evaluation and the result is published as E-63 `three_way_match.evaluated`. `grn.match_status` mirrors E-68 `vendor_invoice.matched`. |
+
+### 6.5 Devices and attendance assurance (ADR-0010)
+
+These rules apply from the release in which each device class ships (R2 for kiosk, QR scanner and handheld; R3 for biometric, face and turnstile). Spec 01 owns the credential record and the ingest API; this spec owns the registry and the attendance rules.
+
+| ID | Rule |
+| --- | --- |
+| R-51 | An `attendance_event` with `verification = unverified` never feeds `attendance_day`, `time_allocation` or payroll (WPS) until a reviewer confirms it. A rejected event never counts. |
+| R-52 | Deciding an unverified event needs `attendance_review:decide`. Confirm or reject each needs a reason and is audited. A decision on `LATE_FROM_REVOKED_DEVICE` needs a security supervisor who is not the device's enroller. Bulk decisions are allowed only for `LIST_STALE` events whose `verification_hint` is `would_pass`. Items age on a 3 working day SLA (product default) and then escalate. |
+| R-53 | An event with `source = manual` (a foreman or timekeeper entering attendance for a worker) needs a supervisor co-sign by a different user before it counts. |
+| R-54 | **Two-person activation.** A user with `attendance_device:manage` creates the registry entry (`status = pending`) and gets a one-time enrolment code valid 15 minutes (product default). A different user holding `attendance_device:approve` must approve before the device becomes `active`. The enroller can never approve. Tenants cannot disable this for devices of kind turnstile, biometric, face or kiosk. |
+| R-55 | **Revocation** takes effect within 60 seconds. A revoked device may use only the quarantine-only ingest path: its events are stored `unverified` with reason `LATE_FROM_REVOKED_DEVICE` and go to the review queue; `device_ts` is not trusted. Every other call returns `DEVICE_REVOKED`. No event is dropped silently. |
+| R-56 | **Anti-spoofing flags.** A per-worker velocity check (the same worker at two sites, or in twice without an out, within a tenant-configurable window) flags the event for review (`VELOCITY_FLAG`) and does not reject it. Device-versus-server clock skew over 5 minutes is flagged. Events with `assurance = unattended_qr` are accepted for attendance but never suffice for a safety-critical roll call: permit team lists and musters read `device_verified` or `attended_qr` only. |
+| R-57 | **Kiosk scope.** An enrolled kiosk allows clock-in and clock-out, signing an open toolbox talk or induction for its project and location, and showing the worker's own pass verdict. It does not allow lookup by a typed name or number, viewing any list, editing, uploading or exporting, and **no hazard, incident or defect reporting**: the foreman raises the hazard observation for the crew. The kiosk shows only the masked form (short display name, trade, employer, verdict, and for a failure the document type, for example "visa expired"). It never shows ID numbers, dates, document images, wages, bank details or phone, and clears after 5 seconds (product default). |
+| R-58 | **QR touchpoint.** A QR touchpoint is a registered scanner device reading the worker's card. A worker scanning with an unregistered personal phone is not accepted. An anonymous scan of any QR reveals nothing except a sign-in prompt (ADR-0010 D2). The gate card is a separate token class, and a lost card is revoked at once (`qr_code:revoke`, requested in §3.1.3). Offline gates keep accepting it until their cached list refreshes, up to `gate.auth_list_max_age_minutes` (R-5). |
 
 ## 7. UAE regulatory rules
 
@@ -558,11 +635,14 @@ These controls are design requirements. The statutory details (lawful bases, con
 | --- | --- |
 | Encryption at rest | Identity, wage and bank fields use application-level field encryption with managed KMS keys (ADR-0005); files use encrypted storage and short-lived signed URLs (ADR-0007) |
 | Data minimisation | Collect only the fields a purpose needs. Gate and attendance events keep a worker reference, not images or templates. Emirates ID scans for passes keep only the fields needed (R-45) |
-| UAE residency | All data, backups and logs stay in the UAE region (ADR-0005). No transfer outside the UAE, including to AI models, without explicit tenant opt-in and a documented basis (ADR-0008) |
+| Residency | Data, backups and logs stay in the region set by the tenant's residency configuration under ADR-0005 and the hosting decision (ADR-0012). The platform does not assume one cloud or one region, because government-entity customers may set their own. No transfer outside that region, including to AI models, without explicit tenant opt-in and a documented basis (ADR-0008). This spec adds no residency requirement of its own |
 | Retention | Retention period is a **tenant-configurable rule** per data class (worker documents, attendance, payroll, visitor passes, biometric references). The platform ships no legal default; an empty value means "retain until the tenant sets a rule" and raises an onboarding warning. Purge runs under legal-hold checks (ADR-0007) |
 | Breach workflow | A security incident can be raised against any record set. The workflow records detection time, affected workers, containment, notification decision and notices to the regulator and affected people, with the timeline fields set by the verified rule (Q-L7). Every step is audited |
 | Subject-access export | HR can produce, for one worker, a structured export (JSON and PDF) of the personal data held, including the audit of who viewed identity fields. The export is itself logged and follows the same masking and permission rules |
 | Biometric data | Biometric templates and face images are sensitive. They are stored on the device or vendor system by default; enabling platform storage is a tenant opt-in. The lawful basis for processing biometrics stays an open item (Q-L7, UNVERIFIED) |
+| Kiosk display minimisation | A kiosk shows only the masked form in R-57 (short display name, trade, employer, verdict, failure document type) and clears after 5 seconds. A worker photo is shown only in attended mode. Display of worker photos at kiosks depends on the PDPL reading (Q-L7, **UNVERIFIED**) |
+| Device cache contents | An offline device holds an encrypted authorisation list of opaque worker handles, verdicts with reason codes, short display names and, for attended profiles only, thumbnails. It holds no ID numbers and no wages. The key is held in the device keystore. Thumbnails are personal data on the device (Q-L7, **UNVERIFIED**) |
+| IP address in access logs | Anonymous QR scans and external-link access are stored in the `access_log` with a truncated IP and a user-agent class. Retention and lawful basis for IP data are **UNVERIFIED** (Q-L7); the retention is a tenant-configurable rule with no invented default |
 
 ## 8. Screens and user journeys
 
@@ -574,7 +654,7 @@ Responsive web in R3 for desk work (HR, procurement, finance). Native offline ap
 | --- | --- | --- | --- | --- |
 | Onboard a worker | Contractor/sub HR | 1 Create worker, capture photo. 2 Scan passport, visa, Emirates ID, labour card (camera, OCR for Arabic and English). 3 Verify by a second user. 4 Deploy to project and trade, issue induction and gate QR. | Worker list, worker form, document capture, verification queue | Camera, document edge detection, offline queue, large touch targets |
 | Expiry watch | HR | Open the expiry dashboard, filter by 30/60/90 days, start renewals in bulk, attach new scans | Expiry board, bulk renewal | Weekly digest by email/WhatsApp |
-| Gate and attendance | Security, timekeeper | Device events sync; gate shows pass/fail with reason; timekeeper reviews exceptions, allocates hours to WBS/VO | Gate console, exception list, allocation grid | Offline gate buffer, gloves-friendly kiosk, sunlight-readable pass/fail colours plus icons |
+| Gate and attendance | Security, timekeeper | Device events sync; gate shows pass/fail with reason; timekeeper reviews exceptions, allocates hours to WBS/VO | Gate console, exception list, allocation grid | Offline gate buffer, gloves-friendly kiosk, sunlight-readable pass/fail colours plus icons From R2 the kiosk and QR scanner record attendance; the kiosk never takes hazard reports (R-57), so the foreman raises the observation for the crew. |
 | Run payroll | HR, finance | Open period, import attendance and overtime, review variances, approve, generate SIF, upload, record acknowledgement | Payroll run, variance review, WPS tracker | Desktop |
 | Requisition | Site engineer | Pick BOQ item, enter quantity, see remaining BOQ and wastage allowance, submit | MR form with live BOQ balance | Mobile with offline drafts, photo of requirement |
 | Source and buy | Procurement | Build RFQ from MR, invite vendors, open quotes, compare, recommend, route PO approval | RFQ board, comparative statement, approval tracker | Desktop |
@@ -592,7 +672,8 @@ Responsive web in R3 for desk work (HR, procurement, finance). Native offline ap
 
 - Offline-first for storekeeper, timekeeper and gate screens (R2 native apps). Conflict policy: append-only events never conflict; edits to a draft use last-writer-wins with a visible merge note; stock movements are validated when synced and rejected with a clear reason if stock would go negative.
 - Camera everywhere: documents, delivery notes, truck tickets, damaged goods, plant certificates.
-- QR/barcode on bed, plant, material batch, PO and worker gate card (U-06).
+- QR/barcode on bed, plant, material batch, PO and worker gate card (U-06). An anonymous scan of any QR reveals nothing except a sign-in prompt, and the gate card is a separate token class (R-58).
+- Peripherals (Emirates ID reader, barcode scanner) attach to an authenticated console or an enrolled kiosk and have no credential of their own (ADR-0010 D1).
 - Large controls and high-contrast pass/fail states for gloves and sunlight.
 - Arabic and the six worker languages from U-11 for gate and induction screens.
 
@@ -624,14 +705,62 @@ All reports export to PDF and Excel, are filterable by project, location, party 
 | Plant register and certificate board | HSE, plant manager, consultant | Assets, certificate expiry, utilisation, fuel, downtime | PDF/Excel | Certificates attach as-issued |
 | Logistics booking calendar | Site management, security | Slots by resource, no-shows | Screen/PDF | No |
 | Lessons-learned digest | PMs | Published lessons by category and tag | PDF | No |
+| Weekly-meeting agenda extract (P-06) | Meeting chair, PMs | Counts of worker documents expiring in 30 days (no names), overdue deliveries and POs, plant certificates expiring in 30 days, MRs on procurement hold, logistics no-shows. Permission-aware (spec 03 R-28) | In-app agenda section | No |
 
 ## 10. Integrations
 
-**Ownership.** Spec 06 owns the attendance-device registry (`AttendanceDevice`, §4.1). Spec 01 owns the ingest API that devices and kiosk apps call (authentication, idempotency, rate limits). Spec 04 uses the same devices for toolbox-talk and induction attendance and records only the device id.
+**Ownership.** Spec 06 owns the attendance-device registry (`attendance_device`, §4.1). Spec 01 owns the ingest API that devices and kiosk apps call (authentication, idempotency, rate limits). Spec 04 uses the same devices for toolbox-talk and induction attendance and records only the device id.
+
+### 10.0 Events and ports (integration map sections 1 and 1.8)
+
+Event names, payloads and releases follow `docs/product/INTEGRATION_MAP.md`. Delivery uses the transactional outbox described there; the event-transport decision is a future ADR (ADR-0013) and is referenced only. Money fields in payloads are `<name>_minor` with `currency`.
+
+Published by this module:
+
+| ID | Event | Module | Trigger |
+| --- | --- | --- | --- |
+| E-50 | `worker_certificate.status_changed` (also worker documents) | `workforce` | Certificate or document becomes Expiring, Expired or valid again |
+| E-51 | `attendance_day.locked` | `workforce` | Day locked after the lock window; DSR manpower and man-hours KPI consumers |
+| E-52 | `payroll_run.approved` | `workforce` | Finance approves a run; totals only, no per-worker data |
+| E-53 | `po.status_changed` | `supply-chain` | PO approved, issued, received, amended or closed |
+| E-54 | `grn.accepted` | `supply-chain` | Goods accepted (full or partial) after MIR |
+| E-55 | `shipment.status_changed` | `supply-chain` | Dispatched, arrived, held, cleared, delivered |
+| E-56 | `customs_entry.cleared` | `supply-chain` | Declaration cleared and duty paid |
+| E-57 | `landed_cost.finalised` | `supply-chain` | Landed cost allocated (R-24) |
+| E-58 | `vendor.status_changed` | `supply-chain` | Approved, conditional, suspended, rejected |
+| E-59 | `plant_certificate.status_changed` | `supply-chain` | Certificate verified, expiring or expired (R-36) |
+| E-60 | `plant_cost.accrued` | `supply-chain` | `plant_cost_accrual` computed for a period (G-02) |
+| E-61 | `min.backcharge_flagged` | `supply-chain` | Material issue to a subcontractor is back-charge flagged (R-38) |
+| E-62 | `pour.completed` | `supply-chain` | Concrete pour completed |
+| E-63 | `three_way_match.evaluated` | `supply-chain` | In response to E-67 (R-50) |
+
+Constraint data for spec 03's look-ahead (port P-04, spec 03 R-23) reaches spec 03 through E-54, E-55, E-59 and E-51; this module registers no synchronous provider (G-04).
+
+Consumed by this module:
+
+| Event | From | Used for |
+| --- | --- | --- |
+| E-05 `organisation.licence_status_changed` | 01 | Vendor suspension (R-48) |
+| E-06 `rule_pack.published` | 01 | Overtime, WPS and duty rules; caches invalidated, in-flight runs keep their pack version |
+| E-10 `submittal.reviewed`, E-11 `submittal.approved` | 02 | `procurement_hold` and the technical check (R-19) |
+| E-09 `drawing.revision_published` | 02 | Warn on MR and PO lines that cite a superseded drawing |
+| E-20 `progress.node_certified` | 03 | Productivity output (R-13) and wastage theoretical quantity (R-41) |
+| E-24 `schedule.version_locked` | 03 | Required-on-site dates for MR checks |
+| E-28 `hold_point.released` | 04 | Pour approval (§5.8) |
+| E-29 `mir.result_recorded` | 04 | GRN acceptance (§5.7) |
+| E-30 `ncr.issued`, E-31 `ncr.closed` | 04 | Vendor scorecard data (R-49) |
+| E-34 `ptw.status_changed` | 04 | Lifting permits naming plant (§5.9) |
+| E-35 `induction.status_changed` | 04 | Gate verdict and crew assignment (R-5) |
+| E-44 `vo.approved`, E-47 `subcontract.changed`, E-46 `backcharge.applied` | 05 | VO quantity (R-16), subcontractor-supplied materials and back-charge closure (R-38) |
+| E-48 `rfq.awarded` | 05 | Creates the PO draft (§5.4) |
+| E-67 `vendor_invoice.received`, E-68 `vendor_invoice.matched` | 07 | Three-way match and PO close (R-50) |
+| E-69 `party_tax.status_changed` | 07 | Vendor master TRN status |
+
+Ports used: P-02 (owned here), P-06 (implemented here), P-07, P-09, P-10 and P-12 (§4.5).
 
 | System | Direction | Data | Format / protocol | Notes |
 | --- | --- | --- | --- | --- |
-| Biometric, facial and turnstile devices | Device → platform | Attendance events (device, worker reference, timestamp, direction, confidence) | Vendor SDK or HTTP push/webhook; CSV batch import as fallback | Adapter per vendor behind one `AttendanceIngest` port. Devices hold templates; the platform stores the worker reference and event, **not** facial images or templates unless a tenant explicitly opts in (PDPL sensitive data, UR-15) |
+| Biometric, facial and turnstile devices | Device → platform | Attendance events (device, worker reference, timestamp, direction, confidence) | Vendor SDK or HTTP push/webhook; CSV batch import as fallback | Adapter per vendor behind one `AttendanceIngest` port. Devices hold templates; the platform stores the worker reference and event, **not** facial images or templates unless a tenant explicitly opts in (PDPL sensitive data, UR-15) Kiosk, QR-scanner and handheld devices and the registry ship in R2; biometric, face and turnstile adapters in R3 (ADR-0010 D6). |
 | Banks and exchange houses (WPS) | Platform → bank | Salary Information File | Fixed text/CSV SIF per UR-12; bank-specific variations; acknowledgement file back | **Format UNVERIFIED** against the official specification. Design for a versioned template and a validator, so a format change is data plus a test, not a rewrite |
 | MoHRE services | Platform ↔ ministry | Work permit status, labour card numbers, establishment ID | Manual entry and document upload in R3 (no public API verified) | API access is an open question (§13) |
 | Dubai Trade / Mirsal 2 (Dubai Customs) | Platform ← broker | Declaration number, status, duty paid, release | Documents and reference numbers entered or emailed in; integration only if an API is verified | Customs filing is done by the clearing agent. The platform tracks and stores |
@@ -641,7 +770,7 @@ All reports export to PDF and Excel, are filterable by project, location, party 
 | Schedule and progress (specs 03, 05) | Internal | WBS, progress quantities, BOQ, variations | Internal API | Required for allocation, wastage and MR checks |
 | Document platform (ADR-0007) | Internal | Attachments, OCR | Attachment links | Sensitive downloads logged |
 | Telematics and fuel systems | Device → platform | Engine hours, location, fuel | API | R4 (U-22); manual logs in R3 |
-| Emirates ID reader (gate) | Device → platform | Name and ID number for visitor pass | USB/NFC reader app | Optional, U-19; PDPL controls (R-45) |
+| Emirates ID reader (gate) | Device → platform | Name and ID number for visitor pass | USB/NFC reader app | Optional, U-19; PDPL controls (R-45) Attaches to an authenticated console or an enrolled kiosk and has no credential of its own (ADR-0010 D1). |
 
 ### 10.1 WPS SIF layout used for design (UNVERIFIED, from a bank-published guide of the ministry format)
 
@@ -663,10 +792,10 @@ Per ADR-0008 the assistant suggests and drafts; people decide. Defaults: **no wo
 
 | Opportunity | Where | Data the module must keep now |
 | --- | --- | --- |
-| Quotation comparison: extract line items and terms from vendor PDFs into the comparative statement; flag deviations from specification | RFQ | Original vendor documents with OCR (ADR-0007), normalised unit and spec fields on `QuotationLine` |
+| Quotation comparison: extract line items and terms from vendor PDFs into the comparative statement; flag deviations from specification | RFQ comparison (spec 05 engine) | Original vendor documents with OCR (ADR-0007), normalised unit and spec fields on the spec 05 `quotation` lines |
 | BOQ-linked MR suggestions: suggest quantities and flag likely over-orders | MR | MR history with BOQ links and approved quantities |
 | Delivery-note and packing-list reading: pre-fill GRN lines and detect shortages against the packing list | GRN, shipment | Photos and PDFs of delivery notes, structured packing-list lines |
-| Document OCR for worker documents (extract expiry dates and numbers) with human verification | Worker | Scans in ADR-0007 storage; extraction runs inside the UAE region or on-device. This touches personal data, so it is opt-in only and never trains models |
+| Document OCR for worker documents (extract expiry dates and numbers) with human verification | Worker | Scans in ADR-0007 storage; extraction runs in the tenant's permitted region (ADR-0005, ADR-0012) or on-device. This touches personal data, so it is opt-in only and never trains models |
 | Wastage anomaly explanation: summarise causes of high variance from issue logs and photos | Wastage | Issue notes with WBS, locations and photos |
 | Vendor risk summary from scorecards, NCRs, late deliveries and licence expiry | Vendor | Linked NCR, delivery and incident history |
 | Lessons-learned retrieval: surface relevant lessons while a PO, vendor or pour request is created | U-30 | Tagged lessons with root cause and links |
@@ -676,7 +805,7 @@ Per ADR-0008 the assistant suggests and drafts; people decide. Defaults: **no wo
 
 ## 12. Acceptance criteria (R1 / next release)
 
-This module has no R1 capability. The earliest release for each capability is shown; criteria are specific enough to automate. The earliest release in this spec is **R2** (U-19), then **R3** for the rest. `Given/When/Then` below uses the rule-pack values in §7.
+This module has no R1 capability. The earliest release for each capability is shown; criteria are specific enough to automate. The earliest release in this spec is **R2** (U-19 and the worker core with device attendance, §12.1a), then **R3** for the rest. AC-12, AC-40 and AC-41 also apply from R2 for kiosk and QR devices. `Given/When/Then` below uses the rule-pack values in §7.
 
 ### 12.1 R2: site logistics booking (U-19)
 
@@ -688,6 +817,19 @@ This module has no R1 capability. The earliest release for each capability is sh
 | AC-4 | **Given** an approved delivery booking **when** security scans the driver's pass at the gate within the slot **then** status becomes Checked-in and the scan is time-stamped and audited. |
 | AC-5 | **Given** an approved booking **when** the slot ends plus the grace period with no check-in **then** the status becomes No-show and the requester is notified. |
 | AC-6 | **Given** a visitor pass that used an Emirates ID scan **when** the tenant retention period elapses **then** the scanned values are purged and only the pass record remains (R-45). |
+
+### 12.1a R2: worker core, device registry and kiosk or QR attendance (G-26, ADR-0010)
+
+| ID | Criterion |
+| --- | --- |
+| AC-44 | **Given** a kiosk enrolled by HR user E **when** E tries to approve the activation **then** it is refused; **when** a different user holding `attendance_device:approve` approves **then** the device becomes `active` and the audit log records both the requester and the approver (R-54). |
+| AC-45 | **Given** a device revoked at time T **when** it calls any endpoint other than the quarantine path at T + 61 seconds **then** the response is `DEVICE_REVOKED`; **when** it later uploads an offline event **then** the event is stored `unverified` with reason `LATE_FROM_REVOKED_DEVICE`, appears in the review queue and can be decided only by a security supervisor who is not the enroller (R-52, R-55). |
+| AC-46 | **Given** a device with an event cap of 10,000 and 10,000 buffered events **when** a worker scans **then** the device refuses the scan with a visible message and no stored event is dropped (R-5). |
+| AC-47 | **Given** worker W clocked in at gate A at 08:00 **when** W scans in at gate B at 08:05, inside the velocity window **then** the event is stored with `VELOCITY_FLAG`, queued for review and not rejected (R-56). |
+| AC-48 | **Given** a foreman enters a manual attendance event **when** no different supervisor has co-signed it **then** the event does not count and is absent from every `attendance_day` (R-53, R-51). |
+| AC-49 | **Given** an enrolled kiosk **when** a user types a worker name or number **then** no lookup occurs and `kiosk.lookup_denied` is audited; and no screen offers hazard, incident or defect reporting (R-57). |
+| AC-50 | **Given** a roll call that reads safety-critical assurance **when** a worker has only an `unattended_qr` event **then** the worker is not shown as present (R-56). |
+| AC-51 | **Given** an unverified event for a worker-day **when** the attendance day is built or a payroll run is calculated (from R3) **then** the event is excluded until a reviewer confirms it (R-51). |
 
 ### 12.2 R3: workforce
 
@@ -755,15 +897,16 @@ This module has no R1 capability. The earliest release for each capability is sh
 
 | ID | Question or proposal |
 | --- | --- |
-| Q-T1 | **Release change proposal.** U-21 (competency-aware permits, R2) needs worker identity-lite and skill certificates, and R1 daily site reports need headcount by trade. Propose a minimal slice in R2: Worker, WorkerCertificate, a gate list and headcount, with encryption and masking already in place (BP-8.1.1 and BP-8.1.3 partial). Full compliance, attendance and payroll stay R3. |
-| Q-T2 | U-19 (R2) needs a logistics-resource master and an unrelated plant register before R3. Proposal: introduce `LogisticsResource` and a minimal `PlantAsset` with certificate in R2, extended in R3. |
+| Q-T1 | **Closed by the leader's G-26 ruling (ADR-0010 D6).** The worker core (identity-light) and kiosk and QR attendance with the device registry and ingest ship in R2. Certificates, documents, biometric adapters and payroll stay R3; until then spec 04 uses manually entered competency for U-21 in R2. |
+| Q-T2 | U-19 (R2) needs a logistics-resource master and an unrelated plant register before R3. Proposal: introduce `logistics_resource` and a minimal `plant_asset` with certificate in R2, extended in R3. |
 | Q-T3 | Field encryption design for blind indexes (HMAC with a per-tenant key) and key rotation for worker identity fields. Needs an ADR extension to ADR-0005. |
-| Q-T4 | Who owns the permission catalogue entries in §3.1? Spec 01 needs to import them. |
+| Q-T4 | **Closed.** Spec 01 §3.3 owns the catalogue and adopted the entries in §3.1.2. Open requests are in §3.1.3. |
 | Q-T5 | Facial and biometric data: confirm that templates stay on devices and only references enter the platform. If a vendor cloud processes faces outside the UAE, PDPL cross-border rules apply (UR-15). |
-| Q-T6 | Interaction with spec 07: where `3-way match` ends and payment authorisation starts, and who owns the landed-cost journal. |
+| Q-T6 | **Closed (G-40, G-46).** Spec 07 owns the vendor invoice, its status and the landed-cost journal. This module owns the match function (E-63), the GRN and the landed-cost components (E-57). |
 | Q-T7 | Interaction with spec 05: confirm that BOQ items expose `boq_qty`, wastage allowance and approved VO quantities as the interface used by R-14 and R-16, and that back-charge candidates created by R-38 are consumed there. |
 | Q-T8 | Interaction with spec 04: certificate and cube-test records for concrete, MIR approval, permit-to-work checks (U-21), and the heat-stress and mid-day-break rule pack owner (UR-13). |
 | Q-T9 | Confirm that the audit log supports "view of decrypted field" events at the volume HR screens create. |
+| Q-T10 | `lesson` and `vendor_evaluation` are not named in the integration map's ownership table (section 3.2). They are placed in `supply-chain` (§4.5). Confirm or move. |
 
 ### 13.3 Legal and rule verification backlog (blocks go-live of R3)
 
