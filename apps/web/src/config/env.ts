@@ -6,6 +6,9 @@ import { z } from 'zod';
  * Everything here ends up in the public browser bundle, so it must never hold a
  * secret. The OIDC client is a public PKCE client: there is no client secret.
  */
+export const DEPLOYMENT_PROFILES = ['local', 'demo', 'production'] as const;
+export type DeploymentProfile = (typeof DEPLOYMENT_PROFILES)[number];
+
 const envSchema = z.object({
   VITE_OIDC_AUTHORITY: z.url({
     error: 'must be an absolute URL, e.g. https://id.example.com/realms/pm',
@@ -15,6 +18,14 @@ const envSchema = z.object({
     .string()
     .regex(/^\/[A-Za-z0-9/_-]*$/, { error: 'must be a path starting with "/", e.g. /api' })
     .transform((path) => path.replace(/\/+$/, '')),
+  /**
+   * Build-time. `demo` shows the permanent "synthetic data only" banner. Required in a
+   * production build: a missing value must fail, never silently become `local` (which
+   * would hide the demo banner). Development builds default to `local` below.
+   */
+  VITE_DEPLOYMENT_PROFILE: z.enum(DEPLOYMENT_PROFILES, {
+    error: 'is required and must be one of: local, demo, production',
+  }),
 });
 
 export interface AppConfig {
@@ -22,6 +33,7 @@ export interface AppConfig {
   readonly oidcClientId: string;
   /** Path prefix for API calls, without a trailing slash (may be empty). */
   readonly apiBasePath: string;
+  readonly deploymentProfile: DeploymentProfile;
 }
 
 /** Defaults for the local docker-compose stack. Applied in development builds only. */
@@ -29,6 +41,7 @@ const DEVELOPMENT_DEFAULTS = {
   VITE_OIDC_AUTHORITY: 'http://127.0.0.1:8080/realms/pm-dev',
   VITE_OIDC_CLIENT_ID: 'pm-web',
   VITE_API_BASE_PATH: '/api',
+  VITE_DEPLOYMENT_PROFILE: 'local',
 } as const;
 
 export class ConfigError extends Error {
@@ -68,6 +81,7 @@ export function loadConfig(
     oidcAuthority: result.data.VITE_OIDC_AUTHORITY,
     oidcClientId: result.data.VITE_OIDC_CLIENT_ID,
     apiBasePath: result.data.VITE_API_BASE_PATH,
+    deploymentProfile: result.data.VITE_DEPLOYMENT_PROFILE,
   };
 }
 

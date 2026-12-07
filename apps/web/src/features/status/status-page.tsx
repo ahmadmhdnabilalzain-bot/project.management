@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/errors';
+import { Badge, Button, Card, ErrorState, PageHeader, Skeleton } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useApiStatus } from './use-api-status';
@@ -11,61 +12,72 @@ export function StatusPage() {
   const query = useApiStatus();
 
   return (
-    <section aria-labelledby="status-title" className="flex flex-col gap-4">
-      <h1 id="status-title" className="text-2xl font-semibold">
-        {t('title')}
-      </h1>
-      <p className="text-ink-muted">{t('intro')}</p>
+    <>
+      <PageHeader
+        title={t('title')}
+        description={t('intro')}
+        actions={
+          <Button
+            variant="secondary"
+            isLoading={query.isFetching}
+            onClick={() => void query.refetch()}
+          >
+            {t('refresh')}
+          </Button>
+        }
+      />
 
-      {query.isPending && <p role="status">{t('state.loading')}</p>}
+      <div className="flex max-w-md flex-col gap-4">
+        {query.isPending && (
+          <div role="status" className="flex flex-col gap-3">
+            <span className="sr-only">{t('state.loading')}</span>
+            <Skeleton className="h-6 w-full" />
+            <Skeleton className="h-6 w-full" />
+            <Skeleton className="h-6 w-full" />
+          </div>
+        )}
 
-      {query.isError && (
-        <div role="alert" className="rounded-md border border-danger-700 bg-danger-50 p-4">
-          <h2 className="font-semibold">{t('error.title')}</h2>
-          <p>{t('error.body')}</p>
-          {query.error instanceof ApiError && (
-            <p className="mt-2 text-sm">
-              <span>{t('error.code', { code: query.error.code })}</span>
-              {query.error.requestId && (
-                <span className="ms-4">
-                  {t('error.reference', { requestId: query.error.requestId })}
-                </span>
-              )}
-            </p>
-          )}
-        </div>
-      )}
+        {query.isError && (
+          <ErrorState title={t('error.title')} description={t('error.body')} error={query.error}>
+            {query.error instanceof ApiError && (
+              <p className="text-sm">{t('error.code', { code: query.error.code })}</p>
+            )}
+          </ErrorState>
+        )}
 
-      {query.isSuccess && (
-        <dl className="grid max-w-md grid-cols-[1fr_auto] gap-x-6 gap-y-2 rounded-md border border-line p-4">
-          <dt>{t('liveness')}</dt>
-          <dd className="font-medium">{t('state.ok')}</dd>
-          <dt>{t('readiness')}</dt>
-          <dd className="font-medium">
-            {query.data.readiness.status === 'ready' ? t('state.ready') : t('state.notReady')}
-          </dd>
-          <dt>{t('database')}</dt>
-          <dd className="font-medium">
-            {query.data.readiness.checks.database === 'up' ? t('state.up') : t('state.down')}
-          </dd>
-        </dl>
-      )}
+        {query.isSuccess && (
+          <Card>
+            <dl className="grid grid-cols-[1fr_auto] items-center gap-x-6 gap-y-3">
+              <dt>{t('liveness')}</dt>
+              <dd>
+                <Badge tone="success">{t('state.ok')}</Badge>
+              </dd>
+              <dt>{t('readiness')}</dt>
+              <dd>
+                {query.data.readiness.status === 'ready' ? (
+                  <Badge tone="success">{t('state.ready')}</Badge>
+                ) : (
+                  <Badge tone="danger">{t('state.notReady')}</Badge>
+                )}
+              </dd>
+              <dt>{t('database')}</dt>
+              <dd>
+                {query.data.readiness.checks.database === 'up' ? (
+                  <Badge tone="success">{t('state.up')}</Badge>
+                ) : (
+                  <Badge tone="danger">{t('state.down')}</Badge>
+                )}
+              </dd>
+            </dl>
+          </Card>
+        )}
 
-      <div className="flex items-center gap-4">
-        <button
-          type="button"
-          className="rounded-md border border-line px-3 py-1.5 hover:bg-surface-muted disabled:opacity-60"
-          disabled={query.isFetching}
-          onClick={() => void query.refetch()}
-        >
-          {t('refresh')}
-        </button>
         {query.isSuccess && (
           <p className="text-sm text-ink-muted">
             {t('lastChecked', { time: formatters.dateTime(query.dataUpdatedAt) })}
           </p>
         )}
       </div>
-    </section>
+    </>
   );
 }

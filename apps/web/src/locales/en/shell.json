@@ -12,6 +12,13 @@
     "label": "Main navigation",
     "dashboard": "Dashboard",
     "status": "System status",
-    "modulesSoon": "Project modules will appear here."
+    "modulesSoon": "Project modules will appear here.",
+    "home": "Home",
+    "toggle": "Collapsible navigation"
+  },
+  "projects": {
+    "none": "No project selected",
+    "select": "Switch project",
+    "loading": "Loading projects…"
   }
 }

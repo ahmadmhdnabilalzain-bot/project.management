@@ -30,7 +30,7 @@ PR_ENV = {"GITHUB_EVENT_NAME": "pull_request", "BASE_SHA": "abc123"}
 class ClassifyTests(unittest.TestCase):
     def test_docs_only_pr_needs_no_code_jobs(self):
         flags = ci_changes.classify(["docs/product/VISION.md", "docs/decisions/0012.md"])
-        self.assertEqual(flags, {"code": False, "docker": False, "deps": False})
+        self.assertEqual(flags, {"code": False, "docker": False, "deps": False, "helm": False})
 
     def test_markdown_outside_docs_counts_as_a_document(self):
         self.assertFalse(ci_changes.classify(["README.md", "apps/api/README.md"])["code"])
@@ -46,13 +46,35 @@ class ClassifyTests(unittest.TestCase):
         self.assertTrue(ci_changes.classify(["scripts/check_governance.py"])["code"])
 
     def test_empty_diff_fails_closed_to_everything(self):
-        self.assertEqual(ci_changes.classify([]), {"code": True, "docker": True, "deps": True})
+        self.assertEqual(ci_changes.classify([]), {"code": True, "docker": True, "deps": True, "helm": True})
 
     def test_docker_flag_for_compose_and_workflows(self):
         self.assertTrue(ci_changes.classify(["infra/docker/docker-compose.yml"])["docker"])
         self.assertTrue(ci_changes.classify([".github/workflows/ci.yml"])["docker"])
         self.assertFalse(ci_changes.classify([".github/dependabot.yml"])["docker"])
         self.assertFalse(ci_changes.classify(["infra/other/x.tf"])["docker"])
+
+    def test_helm_flag_for_chart_makefile_checks_and_workflows(self):
+        for path in (
+            "infra/helm/pm-platform/values.yaml",
+            "infra/helm/pm-platform/templates/web-deployment.yaml",
+            "Makefile",
+            "scripts/tests/check_helm_chart.py",
+            ".github/workflows/ci.yml",
+        ):
+            with self.subTest(path=path):
+                self.assertTrue(ci_changes.classify([path])["helm"])
+
+    def test_helm_flag_is_off_for_unrelated_changes(self):
+        for path in ("apps/api/src/main.ts", "docs/x.md", "infra/docker/docker-compose.yml", "infra/render/render.yaml", "scripts/check_governance.py"):
+            with self.subTest(path=path):
+                self.assertFalse(ci_changes.classify([path])["helm"])
+
+    def test_chart_only_pr_runs_helm_check(self):
+        # A chart-only change is not a document, so `code` is true as well; helm must be true.
+        flags = ci_changes.classify(["infra/helm/pm-platform/Chart.yaml"])
+        self.assertTrue(flags["helm"])
+        self.assertFalse(flags["docker"])
 
     def test_deps_flag_for_manifests_at_any_depth(self):
         for path in ("package.json", "apps/api/package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"):
@@ -69,7 +91,7 @@ class ClassifyTests(unittest.TestCase):
 class DecideTests(unittest.TestCase):
     def test_push_runs_everything(self):
         flags = ci_changes.decide({"GITHUB_EVENT_NAME": "push"}, run=failing_git)
-        self.assertEqual(flags, {"code": True, "docker": True, "deps": True})
+        self.assertEqual(flags, {"code": True, "docker": True, "deps": True, "helm": True})
 
     def test_schedule_runs_everything(self):
         flags = ci_changes.decide({"GITHUB_EVENT_NAME": "schedule"}, run=failing_git)
@@ -77,7 +99,7 @@ class DecideTests(unittest.TestCase):
 
     def test_pull_request_uses_the_diff(self):
         flags = ci_changes.decide(PR_ENV, run=fake_git(["docs/x.md"]))
-        self.assertEqual(flags, {"code": False, "docker": False, "deps": False})
+        self.assertEqual(flags, {"code": False, "docker": False, "deps": False, "helm": False})
 
     def test_renames_are_split_so_a_code_file_moved_into_docs_still_counts(self):
         # With --no-renames git reports both the deleted code path and the new docs path.
@@ -130,11 +152,13 @@ class NulSeparatedPathsTests(unittest.TestCase):
 
     def test_no_output_means_no_paths_and_then_fails_closed(self):
         self.assertEqual(ci_changes.changed_paths("abc123", run=fake_git([])), [])
-        self.assertEqual(ci_changes.decide(PR_ENV, run=fake_git([])), {"code": True, "docker": True, "deps": True})
+        self.assertEqual(
+            ci_changes.decide(PR_ENV, run=fake_git([])), {"code": True, "docker": True, "deps": True, "helm": True}
+        )
 
     def test_docs_only_with_spaces_skips_code(self):
         flags = ci_changes.decide(PR_ENV, run=fake_git(["docs/product/Release Plan.md", "docs/decisions/0012 hosting.md"]))
-        self.assertEqual(flags, {"code": False, "docker": False, "deps": False})
+        self.assertEqual(flags, {"code": False, "docker": False, "deps": False, "helm": False})
 
     def test_docs_and_code_mix_with_spaces_runs_code(self):
         flags = ci_changes.decide(PR_ENV, run=fake_git(["docs/Release Plan.md", "apps/web/src/My Component.tsx"]))
@@ -142,9 +166,14 @@ class NulSeparatedPathsTests(unittest.TestCase):
         self.assertFalse(flags["deps"])
 
     def test_mixed_docs_code_deps_and_docker_set_every_flag(self):
-        paths = ["docs/a b.md", "apps/my app/package.json", "infra/docker/keycloak/import/realm file.json"]
+        paths = [
+            "docs/a b.md",
+            "apps/my app/package.json",
+            "infra/docker/keycloak/import/realm file.json",
+            "infra/helm/pm-platform/values for demo.yaml",
+        ]
         flags = ci_changes.decide(PR_ENV, run=fake_git(paths))
-        self.assertEqual(flags, {"code": True, "docker": True, "deps": True})
+        self.assertEqual(flags, {"code": True, "docker": True, "deps": True, "helm": True})
 
     def test_a_manifest_in_a_directory_with_spaces_is_a_deps_change(self):
         self.assertTrue(ci_changes.classify(["apps/my app/pnpm-lock.yaml"])["deps"])
