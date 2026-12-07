@@ -241,6 +241,17 @@ drizzle-kit (`pnpm --filter @pm/api db:migrate`) and must point at the
 - Client errors caused by malformed requests (bad JSON, body too large, wrong media type, ...) get fixed, generic wording in `detail`. Framework messages are never echoed; the original error is in the logs under the same `requestId`.
 - `/health` is liveness (no dependency checks). `/ready` is readiness: it returns 503 with `{"status":"not_ready"}` when the database is unreachable or does not answer within `READINESS_TIMEOUT_MS`, and logs the cause.
 
+### Audit log
+
+`apps/api/src/platform/audit` is the append-only, tamper-evident audit log (spec 01 R-11 and R-12, threat model T-28).
+
+- **Write it inside your business transaction:** `await auditWriter.record(tx, { actorType, actorId, action, recordType, recordId, ip, deviceId, appVersion, before, after })`, where `tx` is the transaction from `withTenant`. A failure throws and rolls back your write. Never catch and ignore it. `before` and `after` are hashed (SHA-256 of canonical JSON) and never stored. There is no free-text field: identifiers and codes only (D-14).
+- **Chain:** one chain per tenant. `hash = SHA-256(prev_hash || canonical_json(event without hash))`, the first `prev_hash` is 64 zeros, and `seq` is gapless per tenant. A per-tenant `pg_advisory_xact_lock` keeps the chain linear under concurrency. The hashed body is pinned by golden vectors in `audit-hash.test.ts`: changing it breaks every stored hash, so add a new version instead.
+- **Canonical JSON** (`canonical-json.ts`): sorted keys (UTF-16 order), no whitespace, ECMAScript number output, dates as ISO 8601 UTC with milliseconds, `null` for absence. `undefined`, `NaN`, `bigint` and class instances throw.
+- **Privileges:** the migration gives `pm_app` SELECT and INSERT only and revokes UPDATE, DELETE and TRUNCATE. `actor_id` and `record_id` have no foreign key (the log outlives the rows it describes).
+- **Verify a tenant's chain:** `pnpm --filter @pm/api audit:verify <tenant-uuid> [fromSeq]` (needs `DATABASE_URL` for `pm_app`). It prints one JSON line and exits 0 (intact), 1 (broken, with `brokenAtSeq` and `reason`) or 2 (could not run). Compare `headSeq` and `headHash` with the latest anchor: deleting the newest rows cannot be seen from the table alone.
+- **Anchor:** `AuditAnchorStore.put({ tenantId, seq, headHash, anchoredAt })` is a port with no adapter. ADR-0012 picks the write-once store per deployment target. The daily job is a later slice.
+
 ## Web app
 
 `apps/web` (`@pm/web`) is the React/Vite client: app shell, English and Arabic

@@ -4,6 +4,7 @@ import { type AppConfig, ConfigModule } from './config/index.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { OpenApiModule } from './modules/openapi/openapi.module.js';
 import { TenancyModule } from './modules/tenancy/tenancy.module.js';
+import { AuditModule } from './platform/audit/audit.module.js';
 import { DatabaseModule } from './platform/database/database.module.js';
 import { ProblemDetailsFilter } from './platform/http/problem-details.filter.js';
 import { LoggingModule } from './platform/logging/logging.module.js';
@@ -18,6 +19,7 @@ export class AppModule {
         ConfigModule.register(config),
         LoggingModule,
         DatabaseModule,
+        AuditModule,
         HealthModule,
         OpenApiModule,
         TenancyModule,
