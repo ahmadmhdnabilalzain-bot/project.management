@@ -50,7 +50,9 @@ async function startApp(options: {
     ...(options.nodeEnv === 'production' ? { SESSION_KEY_PROVIDER: 'managed' } : {}),
     NODE_ENV: options.nodeEnv ?? 'test',
     // Production refuses to start without an explicit profile (see app-config.ts).
-    ...(options.nodeEnv === 'production' ? { DEPLOYMENT_PROFILE: 'production' } : {}),
+    ...(options.nodeEnv === 'production'
+      ? { DEPLOYMENT_PROFILE: 'production', TELEMETRY_MODE: 'off' }
+      : {}),
     TRUST_PROXY_HOPS: String(options.trustProxyHops ?? 0),
   });
   const databaseStub = {

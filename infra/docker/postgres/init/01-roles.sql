@@ -6,6 +6,7 @@
 --   pm_migrator  owns the schema and runs migrations. Never used by the running app.
 --   pm_app       the runtime role. No BYPASSRLS, not an owner, no DDL rights, so
 --                row-level security always applies to it.
+--   pm_relay     the event relay (ADR-0013). No BYPASSRLS either; see below.
 --
 -- The passwords below are LOCAL DEVELOPMENT defaults only. Real environments
 -- provision these roles through infrastructure with generated passwords.
@@ -29,10 +30,23 @@ CREATE ROLE pm_identity NOLOGIN
   NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
 GRANT pm_identity TO pm_migrator;
 
+-- The workflow timer tick (ADR-0014 D4): finds due timers across tenants through its own
+-- read-only policy on workflow_timer and holds no privilege on any other table.
+CREATE ROLE pm_timer LOGIN PASSWORD 'pm_timer_dev'
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+
+-- Owner of the workflow work-item SECURITY DEFINER functions (leader ruling R10): NOLOGIN, so
+-- nobody can connect as it, and it holds privileges on the work-item tables only.
+CREATE ROLE pm_workflow_definer NOLOGIN
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+-- The migrator hands function ownership to it (ALTER FUNCTION ... OWNER TO needs SET ROLE on the
+-- new owner), so it is a member; the definer role is not a member of anything.
+GRANT pm_workflow_definer TO pm_migrator;
+
 SELECT format('ALTER DATABASE %I OWNER TO pm_migrator', current_database()) \gexec
-SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app, pm_relay', current_database()) \gexec
+SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app, pm_relay, pm_timer', current_database()) \gexec
 
 ALTER SCHEMA public OWNER TO pm_migrator;
 -- Defence in depth: only the schema owner may create objects, whatever the server default.
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-GRANT USAGE ON SCHEMA public TO pm_app, pm_relay, pm_identity;
+GRANT USAGE ON SCHEMA public TO pm_app, pm_relay, pm_timer, pm_identity;

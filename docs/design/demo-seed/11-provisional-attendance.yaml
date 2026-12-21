@@ -1,0 +1,123 @@
+# PROVISIONAL: the attendance model belongs to docs/design/06-site-attendance.md (sections 1 to 13), so field names may change.
+# Item 36 (L-053): site attendance from devices. This file holds the three demo devices, the scripted workday of design 13 and the fixed
+# random seed of the simulator. The simulator runs only under DEPLOYMENT_PROFILE=demo, posts through the real ingest route with synthetic
+# device keys, and marks its devices simulated. It loops every 20 minutes of wall time, so a visitor sees activity at any hour. It uses the
+# 40 workers of 06-provisional-organisation.yaml: the checker recomputes the headcounts from them. No biometric data, photo or real
+# identifier exists anywhere in this file, and the demo banner stays (L-041). The design names a "security supervisor" persona, and the
+# seed has no persona with that role, so the main contractor's project manager (u-faris) stands in for the supervisor.
+provisional_attendance:
+  random_seed: 20260801
+  job_role: 'pm_attendance_demo'
+  loop_minutes: 20
+  banner_stays: true
+  devices:
+    - id: 'att-dvc-001'
+      name: 'Main gate turnstile'
+      kind: 'turnstile'
+      device_class: 'vendor_hmac'
+      transport: 'push'
+      owner_company: 'gc-ironbark'
+      verification: 'device_verified'
+      simulated: true
+      behaviour: 'quiet_then_replay'
+    - id: 'att-dvc-002'
+      name: 'Service gate kiosk'
+      kind: 'kiosk'
+      device_class: 'managed_web'
+      transport: 'unattended'
+      owner_company: 'gc-ironbark'
+      verification: 'unattended_qr'
+      simulated: true
+      behaviour: 'clock_skew'
+    - id: 'att-dvc-003'
+      name: 'Camp-gate export terminal'
+      kind: 'card_reader'
+      device_class: 'csv_only'
+      transport: 'csv_import'
+      owner_company: 'mep-palmcool'
+      verification: 'card'
+      simulated: false
+      behaviour: 'csv_pending_cosign'
+  scenario:
+    punch_in_workers: 30
+    employers_on_site: 10
+    velocity_worker: 'wrk-005'
+    kiosk_review_workers:
+      - 'wrk-031'
+      - 'wrk-032'
+      - 'wrk-033'
+      - 'wrk-034'
+      - 'wrk-035'
+      - 'wrk-036'
+    steps:
+      - id: 'att-step-001'
+        order: 1
+        kind: 'morning_punch_in'
+        device: 'att-dvc-001'
+        observer: null
+        count: 30
+        flag: 'VELOCITY_FLAG'
+        note: 'About 30 workers of ten employers punch in across both gates. One worker punches at both gates within the velocity window.'
+      - id: 'att-step-002'
+        order: 2
+        kind: 'supervisor_views'
+        device: null
+        observer: 'u-faris'
+        count: 0
+        flag: null
+        note: 'The live on-site list, the muster list (face-verified workers accounted for, card-only workers in the low-assurance list), late workers after the grace period and absent workers.'
+      - id: 'att-step-003'
+        order: 3
+        kind: 'turnstile_replay'
+        device: 'att-dvc-001'
+        observer: null
+        count: 40
+        flag: null
+        note: 'The turnstile is quiet for 25 minutes, buffers 40 punches, then replays them in order. Three were already sent and change nothing.'
+      - id: 'att-step-004'
+        order: 4
+        kind: 'skewed_kiosk'
+        device: 'att-dvc-002'
+        observer: null
+        count: 6
+        flag: 'CLOCK_SKEW'
+        note: 'From the second loop the kiosk clock runs 12 minutes fast. Six events wait in the review queue until a reviewer confirms them.'
+      - id: 'att-step-005'
+        order: 5
+        kind: 'headcounts_only'
+        device: null
+        observer: 'u-nadia'
+        count: 0
+        flag: null
+        note: 'The developer and the consultant see headcounts only, and no name.'
+      - id: 'att-step-006'
+        order: 6
+        kind: 'foreman_own_company'
+        device: null
+        observer: 'u-joon'
+        count: 0
+        flag: null
+        note: 'A subcontractor foreman sees only the events of the company own workers.'
+      - id: 'att-step-007'
+        order: 7
+        kind: 'daily_report_prefill'
+        device: null
+        observer: 'u-omar'
+        count: 0
+        flag: 'attendance_derived'
+        note: 'The daily site report shows manpower lines filled from attendance and marked attendance_derived.'
+      - id: 'att-step-008'
+        order: 8
+        kind: 'revoke_device'
+        device: 'att-dvc-002'
+        observer: 'u-faris'
+        count: 0
+        flag: 'LATE_FROM_REVOKED_DEVICE'
+        note: 'The supervisor revokes the service gate kiosk, and a late upload lands in quarantine.'
+  expected_headcounts:
+    - company: 'gc-ironbark'
+      deployed: 10
+    - company: 'mep-palmcool'
+      deployed: 6
+    - company: null
+      deployed: 24

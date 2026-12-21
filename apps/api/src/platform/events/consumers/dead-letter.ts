@@ -176,7 +176,14 @@ export class DeadLetterQueue {
       }
       requeued.push(job.id ?? 'unknown');
       this.logger.info(
-        { service: 'events-operator', consumer, action: 'dlq.requeue', eventId: job.id, code },
+        {
+          service: 'events-operator',
+          consumer,
+          action: 'dlq.requeue',
+          eventId: job.id,
+          code,
+          forced: force,
+        },
         'dead-letter requeue',
       );
     }
@@ -232,7 +239,9 @@ export class DeadLetterQueue {
     for (let start = 0; found.length < max; start += PAGE_SIZE) {
       const page = await source.failedOldestFirst(start, start + PAGE_SIZE - 1);
       found.push(...page.filter(accept).slice(0, max - found.length));
-      if (page.length < PAGE_SIZE) {
+      // Stop only on an empty page. BullMQ drops ids whose job hash is gone, so a page can
+      // come back short while more failed ids remain; positions still advance by PAGE_SIZE.
+      if (page.length === 0) {
         break;
       }
     }

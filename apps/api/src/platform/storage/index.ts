@@ -1,10 +1,14 @@
 export { InMemoryObjectStorage } from './in-memory-object-storage.js';
 export {
   type CopyInput,
+  type DigestInput,
+  type ObjectDigest,
   ObjectChangedError,
   type ObjectHead,
+  ObjectMissingError,
   ObjectStorage,
   ObjectStorageError,
+  ObjectTooLargeError,
   type PresignedRequest,
   type PresignGetInput,
   type PresignPutInput,

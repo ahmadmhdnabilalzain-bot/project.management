@@ -200,6 +200,59 @@ class Schema(unittest.TestCase):
         self.assertIn("alternatives", result.stderr)
 
 
+class AttendanceSealingKey(unittest.TestCase):
+    """The key that seals device secrets: referenced from a Secret, given to the API only."""
+
+    KEY = "ATTENDANCE_DEVICE_SECRET_SEALING_KEY"
+    KEY_ID = "ATTENDANCE_DEVICE_SECRET_SEALING_KEY_ID"
+    REFERENCE = {"attendance": {"sealingKey": {"secretRef": {"name": "pm-attendance"}}}}
+
+    def api_env(self, rendered: str) -> dict[str, dict]:
+        for label, spec in pod_specs(objects(rendered)):
+            if label.startswith("Deployment/") and label.endswith("-api"):
+                return {entry["name"]: entry for entry in spec["containers"][0]["env"]}
+        raise AssertionError("no API deployment")
+
+    def test_not_configured_by_default(self) -> None:
+        env = self.api_env(render({"attendance": {"sealingKey": {"secretRef": {"name": ""}}}}).stdout)
+        self.assertNotIn(self.KEY, env)
+        self.assertNotIn(self.KEY_ID, env)
+
+    def test_the_api_reads_the_key_from_the_secret(self) -> None:
+        env = self.api_env(render(self.REFERENCE).stdout)
+        self.assertNotIn("value", env[self.KEY])
+        self.assertEqual(
+            env[self.KEY]["valueFrom"]["secretKeyRef"], {"name": "pm-attendance", "key": self.KEY}
+        )
+        self.assertEqual(env[self.KEY_ID]["value"], "v1")
+
+    def test_secret_key_name_and_key_id_follow_the_values(self) -> None:
+        overrides = {
+            "attendance": {"sealingKey": {"id": "2027-01", "secretRef": {"name": "pm-attendance", "key": "seal"}}}
+        }
+        env = self.api_env(render(overrides).stdout)
+        self.assertEqual(env[self.KEY]["valueFrom"]["secretKeyRef"]["key"], "seal")
+        self.assertEqual(env[self.KEY_ID]["value"], "2027-01")
+
+    def test_no_other_workload_gets_the_key(self) -> None:
+        for label, spec in pod_specs(objects(render(self.REFERENCE).stdout)):
+            if not label.endswith("-api"):
+                with self.subTest(workload=label):
+                    self.assertNotIn(self.KEY, yaml.safe_dump(spec))
+                    self.assertNotIn("pm-attendance", yaml.safe_dump(spec))
+
+    def test_a_literal_key_or_a_bad_id_is_rejected(self) -> None:
+        for sealing_key in (
+            {"value": "not-a-reference"},
+            {"id": "has space"},
+            {"id": ""},
+            {"id": "x" * 33},
+        ):
+            with self.subTest(sealing_key=sealing_key):
+                result = render({"attendance": {"sealingKey": sealing_key}}, check=False)
+                self.assertNotEqual(result.returncode, 0)
+
+
 class Lint(unittest.TestCase):
     def test_helm_lint_with_ci_values(self) -> None:
         helm = require(HELM, "helm")
@@ -341,6 +394,8 @@ class Rendered(unittest.TestCase):
         }
         self.assertEqual(env["DEPLOYMENT_PROFILE"]["value"], "production")
         self.assertEqual(env["NODE_ENV"]["value"], "production")
+        # Production has no telemetry default (ADR-0018 O3): the chart sets it explicitly.
+        self.assertEqual(env["TELEMETRY_MODE"]["value"], "off")
         self.assertEqual(
             env["DATABASE_URL"]["valueFrom"]["secretKeyRef"]["name"], "pm-db-app"
         )

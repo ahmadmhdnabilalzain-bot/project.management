@@ -61,8 +61,36 @@
     {
       "idx": 8,
       "version": "7",
-      "when": 1796679556158,
-      "tag": "0008_auth_session",
+      "when": 1796677286519,
+      "tag": "0008_scope_platform",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796680705038,
+      "tag": "0009_audit_event_ip_null",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796681402316,
+      "tag": "0010_attendance_devices",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796690000000,
+      "tag": "0011_workflow_engine",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797896286685,
+      "tag": "0012_auth_session",
       "breakpoints": true
     }
   ]

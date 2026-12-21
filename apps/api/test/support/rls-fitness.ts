@@ -1,5 +1,6 @@
 import type pg from 'pg';
 import { RLS_POLICY_ALLOWLIST } from './rls-policy-allowlist.js';
+import { PROJECT_SCOPED_CLASSES, REVIEWED_TABLE_CLASSES } from './reviewed-table-classes.js';
 
 /**
  * Schemas that are never application data: PostgreSQL's own, and drizzle's
@@ -22,6 +23,24 @@ export const RLS_ALLOWLIST: RlsAllowlist = {
 };
 
 /**
+ * The only grants a table of `RLS_ALLOWLIST` may carry (a table not listed here carries none), as
+ * the catalogue records them: "role:PRIVILEGE" or "role:PRIVILEGE(column)". Anything else on the
+ * table, or one of these missing from its grants and added as a wider one, is a violation.
+ */
+export const RLS_ALLOWLIST_GRANTS: Readonly<Record<string, readonly string[]>> = {
+  'public.session_key': ['pm_app:INSERT', 'pm_app:SELECT', 'pm_app:UPDATE(retired_at)'],
+};
+
+/**
+ * Global tables that do carry row-level security, bound to a role instead of a tenant, so they
+ * take no table class. Their policies are reviewed one by one in `RLS_POLICY_ALLOWLIST`.
+ */
+export const GLOBAL_ROLE_BOUND_TABLES: RlsAllowlist = {
+  'public.identity':
+    'Verified (issuer, subject) pairs (ADR-0005 Amendment 1): no tenant exists at sign-in. Only pm_identity has a policy and a grant; pm_app reaches it through identity_for_subject.',
+};
+
+/**
  * Tables whose owning-tenant column is not `tenant_id`: "schema.table" -> column.
  * The tenants table is keyed by its own `id`.
  */
@@ -32,6 +51,7 @@ export const REVIEWED_RLS_OPTIONS = {
   allowlist: RLS_ALLOWLIST,
   tenantColumns: RLS_TENANT_COLUMNS,
   policyAllowlist: RLS_POLICY_ALLOWLIST,
+  tableClasses: REVIEWED_TABLE_CLASSES,
 } as const;
 
 /**
@@ -86,6 +106,17 @@ function isCanonicalTenantPredicate(expression: string, column: string): boolean
   return expression.trim() === canonical;
 }
 
+/**
+ * The project-scoped predicate of the WSH class (ADR-0005 Amendment 2): the canonical tenant
+ * predicate AND the same shape on `app.project_id`, exactly as PostgreSQL renders it. Like the
+ * tenant predicate it is matched as a whole, so an OR or any extra term is rejected.
+ */
+function isCanonicalTenantProjectPredicate(expression: string, column: string): boolean {
+  const tenant = `(${column} = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)`;
+  const project = `(project_id = (NULLIF(current_setting('app.project_id'::text, true), ''::text))::uuid)`;
+  return expression.trim() === `(${tenant} AND ${project})`;
+}
+
 /** True only when the live policy's roles (as a set) and command equal the reviewed entry exactly. */
 function matchesAllowance(policy: PolicyRow, allowance: RlsPolicyAllowance): boolean {
   const live = [...policy.roles].sort();
@@ -125,6 +156,12 @@ export async function findRlsViolations(
     allowlist?: RlsAllowlist;
     tenantColumns?: Readonly<Record<string, string>>;
     policyAllowlist?: RlsPolicyAllowlist;
+    /**
+     * "schema.table" -> class. A table of a project-scoped class (WSH, GRT, PRV, CON) is checked
+     * by `findTableClassViolations` (tenant AND project scope policy), so its policies are not
+     * held to the tenant-only predicate here. RLS enabled and forced still apply to it.
+     */
+    tableClasses?: Readonly<Record<string, string>>;
   } = {},
 ): Promise<RlsViolation[]> {
   const allowlist = options.allowlist ?? {};
@@ -171,6 +208,7 @@ export async function findRlsViolations(
 
   const tablesWithPolicy = new Set(policies.rows.map((policy) => policy.qualified_name));
   const tenantColumns = options.tenantColumns ?? {};
+  const classes = options.tableClasses ?? {};
   const violations: RlsViolation[] = [];
   for (const table of tables.rows) {
     if (table.qualified_name in allowlist) {
@@ -204,16 +242,23 @@ export async function findRlsViolations(
     if (allowance !== undefined && matchesAllowance(policy, allowance)) {
       continue;
     }
+    if (PROJECT_SCOPED_CLASSES.has(classes[policy.qualified_name] ?? '')) {
+      continue;
+    }
     for (const [clause, expression] of [
       ['USING', policy.qual],
       ['WITH CHECK', policy.with_check],
     ] as const) {
       const column = tenantColumns[policy.qualified_name] ?? DEFAULT_TENANT_COLUMN;
-      if (expression !== null && !isCanonicalTenantPredicate(expression, column)) {
+      if (
+        expression !== null &&
+        !isCanonicalTenantPredicate(expression, column) &&
+        !isCanonicalTenantProjectPredicate(expression, column)
+      ) {
         violations.push({
           table: policy.qualified_name,
           rule: 'policy-not-tenant-scoped',
-          detail: `policy "${policy.policyname}" ${clause} is not exactly ${column} = nullif(current_setting('app.tenant_id', true), '')::uuid`,
+          detail: `policy "${policy.policyname}" ${clause} is not exactly ${column} = nullif(current_setting('app.tenant_id', true), '')::uuid (optionally AND project_id = nullif(current_setting('app.project_id', true), '')::uuid)`,
         });
       }
     }

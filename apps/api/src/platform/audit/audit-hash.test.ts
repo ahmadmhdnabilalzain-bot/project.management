@@ -46,6 +46,22 @@ describe('audit hash', () => {
     );
   });
 
+  // Rows written before the client IP left the audit log (ADR-0018 O6, T11) may hold an `ip`.
+  // Rows written since have `ip: null`. The hash body keeps the `ip` key, so one function verifies both.
+  it('verifies a row written before the change and one written after with the same function', () => {
+    const before = GOLDEN_EVENT; // ip: '203.0.113.7'
+    const after: AuditChainFields = { ...GOLDEN_EVENT, ip: null };
+
+    expect(computeEventHash(before)).toBe(
+      'eb7cc6c8266596119df4821c2e5365e7761a30b14406ecd4bc2d328d2673c125',
+    );
+    // Independent implementation: python3 apps/api/test/support/gen_audit_golden.py ("hash (ip null)").
+    expect(computeEventHash(after)).toBe(
+      '6592ba8b15d0435cd7e1f594f6fd29892e4dd9c172dd6104c716972d55e9711c',
+    );
+    expect(canonicalJson(hashedEventBody(after))).toContain('"ip":null');
+  });
+
   it.each([
     ['action', { action: 'document.reject' }],
     ['seq', { seq: 2 }],

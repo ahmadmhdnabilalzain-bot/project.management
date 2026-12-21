@@ -14,6 +14,15 @@ The synthetic "Larkspur Heights Tower" project that every demo sandbox is cloned
 | `08-provisional-approvals.yaml` | **Provisional.** The Dubai approval trail and two authority inspections |
 | `09-provisional-tender-and-variations.yaml` | **Provisional.** The completed tender, two variations with their money kept apart, and a deviation |
 | `10-provisional-assistant.yaml` | **Provisional.** Five assistant questions, re-run by the checker |
+| `11-provisional-attendance.yaml` | **Provisional.** Attendance devices, the scripted workday and the simulator's fixed random seed (Item 36) |
+| `15-provisional-material-samples.yaml` | **Provisional.** Approved samples with placeholder photos, one sample in review and one site check (U-100). Slots 12 and 13 belong to the responsibility and emergency files of wave 2, and slot 14 is reserved for the MEP-package tender of `tender.md` |
+| `16-provisional-programme.yaml` | **Provisional.** The baseline programme with its late-activity flags (U-52) |
+| `17-provisional-authority-set.yaml` | **Provisional.** Authority-stamped drawing sets and a shop drawing that cites one (U-67) |
+| `18-provisional-handover.yaml` | **Provisional.** The 40 closeout package items, the meter inputs and the readiness figure (U-68) |
+| `19-provisional-decisions.yaml` | **Provisional.** Two client decisions and the owner Monday brief inputs (U-73, U-70) |
+| `20-provisional-ai-hints.yaml` | **Provisional.** Planted-defect sheets and the hints they produce |
+| `21-provisional-chat.yaml` | **Provisional.** A record thread, a channel and the demo-only reach rule (U-42) |
+| `22-provisional-quality.yaml` | **Provisional.** One open NCR against the CCTV subcontractor (G-24) |
 | `seed.schema.json` | JSON Schema for the merged dataset. Its `party_type` enum must follow `docs/product/PARTIES.md` |
 | `deny-list.txt` | Real UAE firms and authorities that must never appear |
 
@@ -21,7 +30,7 @@ The synthetic "Larkspur Heights Tower" project that every demo sandbox is cloned
 
 - Everything is fictional. Emails are on `example.com` only. There are no phone numbers (the schema has no phone field).
 - Dates are whole-day offsets from the clone day (`*_day`), so the story stays current.
-- Files `06` to `10` are **provisional**: their models are not designed yet, so field names may change. Every top-level key there starts with `provisional_`. When a design lands, rename the fields in the files, the schema and the checker together.
+- Files `06` to `11` and `15` to `22` are **provisional**: their models are not designed yet, so field names may change. Every top-level key there starts with `provisional_`. When a design lands, rename the fields in the files, the schema and the checker together.
 - Document, approval and officer numbers start with `999-`. Never use a realistic identifier: the checker refuses the Emirates ID layout and long digit runs.
 - Quote every free-text string. The files use a small YAML subset that `scripts/check_demo_seed.py` reads without PyYAML.
 - After any change run `python3 scripts/check_demo_seed.py` and `python3 -m unittest discover -s scripts/tests -p 'test_check_demo_seed.py'`.

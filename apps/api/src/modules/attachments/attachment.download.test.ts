@@ -4,7 +4,7 @@ import {
   setup,
   uploaded,
 } from '../../../test/support/attachment-service-context.js';
-import { callerA1, TENANT_A } from '../../../test/support/attachments-fixtures.js';
+import { callerA1, UPLOADED_SHA256, TENANT_A } from '../../../test/support/attachments-fixtures.js';
 import {
   AttachmentNotFoundError,
   AttachmentOperationNotAllowedError,
@@ -14,7 +14,7 @@ describe('requestDownload', () => {
   async function quarantined(context: ServiceContext) {
     const attachment = await uploaded(context);
     context.memory.simulateUpload(attachment.storageKey, 2048, 'application/pdf');
-    return context.service.completeUpload(callerA1, attachment.id);
+    return context.service.completeUpload(callerA1, attachment.id, UPLOADED_SHA256);
   }
 
   it.each(['pending_upload', 'quarantined', 'rejected'] as const)(
@@ -24,7 +24,7 @@ describe('requestDownload', () => {
       const attachment = await uploaded(context);
       if (status !== 'pending_upload') {
         context.memory.simulateUpload(attachment.storageKey, 2048, 'application/pdf');
-        await context.service.completeUpload(callerA1, attachment.id);
+        await context.service.completeUpload(callerA1, attachment.id, UPLOADED_SHA256);
       }
       if (status === 'rejected') {
         const row = context.repository.rows.get(attachment.id);
@@ -43,13 +43,15 @@ describe('requestDownload', () => {
     const context = setup({ env: { DEPLOYMENT_PROFILE: 'local' } });
     const attachment = await quarantined(context);
     await context.service.markCleanForLocalDevelopment(callerA1, attachment.id);
+    const stored = context.repository.rows.get(attachment.id)?.storageKey;
     const presign = vi.spyOn(context.memory, 'presignGet');
 
     const link = await context.service.requestDownload(callerA1, attachment.id);
 
     expect(link.filename).toBe('Site plan.pdf');
+    expect(stored).toMatch(new RegExp(`^t/${TENANT_A}/stored/`));
     expect(presign).toHaveBeenCalledWith({
-      key: `t/${TENANT_A}/stored/${attachment.id}`,
+      key: stored,
       expiresInSeconds: 300,
       contentDisposition: expect.stringMatching(
         /^attachment; filename="Site plan\.pdf"/,
@@ -72,7 +74,7 @@ describe('requestDownload', () => {
 
 describe('markCleanForLocalDevelopment', () => {
   it.each(['demo', 'production'])('is refused in the %s profile', async (profile) => {
-    const context = setup({ env: { DEPLOYMENT_PROFILE: profile } });
+    const context = setup({ env: { DEPLOYMENT_PROFILE: profile, TELEMETRY_MODE: 'off' } });
     const attachment = await uploaded(context);
 
     await expect(
@@ -89,7 +91,7 @@ describe('markCleanForLocalDevelopment', () => {
     ).rejects.toThrow(/pending_upload.*clean/);
 
     context.memory.simulateUpload(attachment.storageKey, 2048, 'application/pdf');
-    await context.service.completeUpload(callerA1, attachment.id);
+    await context.service.completeUpload(callerA1, attachment.id, UPLOADED_SHA256);
     const clean = await context.service.markCleanForLocalDevelopment(callerA1, attachment.id);
     expect(clean.status).toBe('clean');
   });

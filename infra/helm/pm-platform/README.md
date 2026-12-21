@@ -6,13 +6,28 @@ Installs the project-management platform on Kubernetes or OpenShift: the API, th
 
 Every backing service is **external** and provided by the client. There are no PostgreSQL, Keycloak, Valkey or object-store sub-charts, on purpose: each client has its own operations rules, and a database inside a release is a data-loss risk.
 
-| Service           | Requirement                                                                                                                                                                                                                                                                                                                                                                              |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PostgreSQL        | Version 16 or newer, row-level security, logins `pm_app` (runtime, no `BYPASSRLS`), `pm_relay` (event relay, no `BYPASSRLS`) and `pm_migrator` (schema owner, direct connection), plus the `NOLOGIN` role `pm_identity` (owner of the identity lookup function; `pm_migrator` must be a member, or the migration job fails). Create them as in `infra/docker/postgres/init/01-roles.sql` |
-| Object storage    | S3 API with object lock on the bucket                                                                                                                                                                                                                                                                                                                                                    |
-| Identity provider | OIDC. A confidential client for the API (the backend-for-frontend). The web image's public client is baked into the image                                                                                                                                                                                                                                                                |
-| Valkey            | Redis-compatible, `noeviction`, with a password                                                                                                                                                                                                                                                                                                                                          |
-| SMTP              | A relay that accepts authenticated submission                                                                                                                                                                                                                                                                                                                                            |
+| Service | Requirement |
+| --- | --- |
+| PostgreSQL | Version 16 or newer, row-level security, database roles created before the install, including the `NOLOGIN` role `pm_identity`: see [Database roles](#database-roles) |
+| Object storage | S3 API with object lock on the bucket |
+| Identity provider | OIDC. A confidential client for the API (the backend-for-frontend). The web image's public client is baked into the image |
+| Valkey | Redis-compatible, `noeviction`, with a password |
+| SMTP | A relay that accepts authenticated submission |
+
+## Database roles
+
+Create these before the first install. The migrations grant to them but do not create them, so a missing role fails the migration Job and the release is not installed.
+
+| Role | Used by | Requirement |
+| --- | --- | --- |
+| `pm_migrator` | migration Job | Owns the database and schema `public`; direct connection |
+| `pm_app` | API | `CONNECT` and schema `USAGE`; not an owner; no `SUPERUSER` or `BYPASSRLS` |
+| `pm_relay` | event relay (no workload in this chart yet) | As `pm_app`; table privileges come from the migrations |
+| `pm_timer` | workflow timer tick (no workload in this chart yet) | Read-only; may stay `NOLOGIN` until the tick runs; no `BYPASSRLS` |
+| `pm_workflow_definer` | owner of the two work-item functions | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
+| `pm_identity` | owner of the identity lookup function | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
+
+[`infra/neon/01-app-roles.sql`](../../neon/01-app-roles.sql) creates them all with these properties and checks the result. It is written for Neon and uses only standard PostgreSQL 16+: run it with `psql` as an administrator connected to the application database, with `PM_MIGRATOR_PASSWORD`, `PM_APP_PASSWORD` and `PM_RELAY_PASSWORD` in the environment (see the header of the file). A failed migration Job logs the SQLSTATE and the server's message, and names a missing role in `missingRole`.
 
 ## Images
 
@@ -27,17 +42,20 @@ Set `image.api.repository` and `image.web.repository`. In production set `image.
 
 Create these in the release namespace before installing. The chart only references them: `values.yaml` holds names and keys, never values. The key names below are the defaults; each can be changed in values.
 
-| Secret (name is yours)               | Keys                                                                                                                                                                   | Goes to            |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| `database.app.secretRef`             | `DATABASE_URL`                                                                                                                                                         | API                |
-| `database.migrator.secretRef`        | `DATABASE_MIGRATION_URL`                                                                                                                                               | migration Job only |
-| `objectStorage.credentialsSecretRef` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`                                                                                                                             | API                |
-| `oidc.clientSecretRef`               | `OIDC_CLIENT_SECRET`                                                                                                                                                   | API                |
-| `valkey.urlSecretRef`                | `VALKEY_URL`                                                                                                                                                           | API                |
-| `session.valkeyUrlSecretRef`         | `SESSION_VALKEY_URL` (a separate Valkey; `session.valkeyMaxmemoryPolicy` must stay `noeviction`, the schema refuses any other value, and the API checks it at startup) | API                |
-| `session.keyEncryptionKeySecretRef`  | `SESSION_LOCAL_KEK` (base64 of 32 random bytes)                                                                                                                        | API                |
-| `session.ipPepperSecretRef`          | `AUTH_IP_PEPPER` (16 or more characters)                                                                                                                               | API                |
-| `smtp.authSecretRef`                 | `SMTP_USERNAME`, `SMTP_PASSWORD`                                                                                                                                       | API                |
+| Secret (name is yours) | Keys | Goes to |
+| --- | --- | --- |
+| `database.app.secretRef` | `DATABASE_URL` | API |
+| `database.migrator.secretRef` | `DATABASE_MIGRATION_URL` | migration Job only |
+| `objectStorage.credentialsSecretRef` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | API |
+| `oidc.clientSecretRef` | `OIDC_CLIENT_SECRET` | API |
+| `valkey.urlSecretRef` | `VALKEY_URL` | API |
+| `session.valkeyUrlSecretRef` | `SESSION_VALKEY_URL` (a separate Valkey; `session.valkeyMaxmemoryPolicy` must stay `noeviction`, the schema refuses any other value, and the API checks it at startup) | API |
+| `session.keyEncryptionKeySecretRef` | `SESSION_LOCAL_KEK` (base64 of 32 random bytes) | API |
+| `session.ipPepperSecretRef` | `AUTH_IP_PEPPER` (16 or more characters) | API |
+| `smtp.authSecretRef` | `SMTP_USERNAME`, `SMTP_PASSWORD` | API |
+| `attendance.sealingKey.secretRef` (optional) | `ATTENDANCE_DEVICE_SECRET_SEALING_KEY` | API |
+
+The attendance sealing key is 32 random bytes in base64 (`openssl rand -base64 32`). Create the Secret with your own secret tooling and keep a copy of the key in your secret store. `attendance.sealingKey.id` (default `v1`) names it and is stored with every sealed device secret. The API holds one key at a time, so devices enrolled under a previous key must be enrolled again; give a replacement key a new id. Without the reference the API runs and device enrolment answers 503.
 
 Keep the migrator Secret separate from the runtime one so the API's service account, the namespace's other users and your secret-store policy can never see the schema owner's login. The API refuses to start if `DATABASE_MIGRATION_URL` reaches it, and the migration runner refuses any login other than `pm_migrator` or a pooled endpoint.
 

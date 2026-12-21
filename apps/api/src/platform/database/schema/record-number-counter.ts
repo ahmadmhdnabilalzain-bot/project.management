@@ -11,6 +11,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { currentTenantId } from './current-tenant.js';
+import { currentProjectId } from './current-scope.js';
 import { projects } from './projects.js';
 import { tenants } from './tenants.js';
 
@@ -27,10 +28,10 @@ export const SERIES_CODE_REGEX = '^[A-Z][A-Z0-9]{1,9}$';
  * rolled-back caller leaves the counter where it was (no gap).
  *
  * `next_value` is the value the NEXT allocation returns, so it starts at 2 after
- * the first one. Table class WSH (ADR-0005 Amendment 2): tenant isolation by RLS.
- * The project predicate of the WSH class is not in the schema yet because the
- * `app.project_id` setting does not exist; the composite foreign key below ties
- * every row to a project of the same tenant.
+ * the first one. Table class WSH (ADR-0005 Amendment 2): the one PERMISSIVE
+ * `tenant_project_scope` policy TO pm_app limits every row to the transaction's
+ * tenant AND project, so callers run inside `withScope`. The composite foreign key
+ * below ties every row to a project of the same tenant.
  */
 export const recordNumberCounter = pgTable(
   'record_number_counter',
@@ -61,10 +62,11 @@ export const recordNumberCounter = pgTable(
       sql`${table.series} ~ ${sql.raw(`'${SERIES_CODE_REGEX}'`)}`,
     ),
     check('record_number_counter_next_value_positive', sql`${table.nextValue} >= 2`),
-    pgPolicy('tenant_isolation', {
+    pgPolicy('tenant_project_scope', {
       for: 'all',
-      using: sql`${table.tenantId} = ${currentTenantId}`,
-      withCheck: sql`${table.tenantId} = ${currentTenantId}`,
+      to: 'pm_app',
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+      withCheck: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
     }),
   ],
 ).enableRLS();

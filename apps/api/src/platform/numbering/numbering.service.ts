@@ -28,8 +28,12 @@ interface AllocationRow extends Record<string, unknown> {
  * - **Serialised per project and series:** `INSERT ... ON CONFLICT DO UPDATE` takes the
  *   counter row's lock, so concurrent allocators of one series queue on it. Other series
  *   and other projects do not wait.
- * - **No tenant argument:** the tenant comes from the transaction setting `withTenant`
+ * - **No tenant argument:** the tenant comes from the transaction setting `withScope`
  *   binds. The project is read through RLS, so a project of another tenant is not found.
+ * - **The transaction must be scoped to the project being numbered.** `record_number_counter`
+ *   is class WSH, so its policy needs `app.project_id`. The service reads that setting first
+ *   and refuses (`SCOPE_MISMATCH`, a caller bug) when it is unset or names another project,
+ *   before the counter is touched, instead of surfacing a confusing RLS error.
  * - **Nothing is consumed on failure:** the counter is touched only for a project that
  *   exists and has a code.
  *
@@ -49,6 +53,17 @@ export class NumberingService {
       );
     }
     const { projectId, series } = parsed.data;
+
+    const scope = await tx.execute<{ project_id: string | null }>(
+      sql`select nullif(current_setting('app.project_id', true), '') as project_id`,
+    );
+    const boundProject = scope.rows[0]?.project_id ?? null;
+    if (boundProject?.toLowerCase() !== projectId.toLowerCase()) {
+      throw new NumberingError(
+        NUMBERING_ERROR_REASONS.scopeMismatch,
+        'The transaction is not scoped to the project being numbered. Open it with withScope for that project.',
+      );
+    }
 
     // One statement: read the project (RLS hides other tenants'), bump its counter only when
     // it has a code, and always return one row that says which of the three outcomes happened.

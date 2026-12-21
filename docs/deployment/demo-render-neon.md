@@ -82,9 +82,12 @@ accessed 2026-12-07):
 **Decision:** a small Caddy edge (`pm-demo-web`) serves the built SPA and
 reverse-proxies `/api/*` to the private API over Render's private network
 (`API_UPSTREAM` comes from `fromService ... property: hostport`). The API stays
-unreachable from the internet. Caddy forwards cookies and all other headers
-unchanged, strips the `/api` prefix (the API has no prefix), limits request bodies to
-1 MB, and passes the client address on (see [Client address](#client-address)).
+unreachable from the internet. Caddy forwards the path, cookies and all other headers
+unchanged (it does not strip `/api`: the API itself serves every route under the global
+prefix `api`), limits request bodies to 1 MB, and passes the client address on (see
+[Client address](#client-address)). Files under `/assets/*` are hashed and cached for a
+year; a missing one is a 404 that is not cached. Every other path that is not a file gets
+the app shell.
 Keycloak is on a separate public host (`pm-demo-auth`) on purpose: the realm never
 shares an origin with the app, and Keycloak itself is not public at all.
 
@@ -131,8 +134,9 @@ them from an automated session.
    workspace plan is enough on paper (see [Cost](#monthly-cost)); the first deploy
    shows whether pre-deploy commands and private services need more.
 2. A **Neon** account.
-3. A **Cloudflare** account with R2 enabled (R2 must be purchased before API
-   tokens can be created; the free tier applies).
+3. **Object storage**, before the first deploy: the API does not start without it
+   ([Step 2](#step-2-cloudflare-r2)). For the demo this is a **Cloudflare** account with R2
+   enabled (R2 must be purchased before API tokens can be created; the free tier applies).
 4. A password generator on the machine that runs the commands, for example
    `openssl rand -hex 24` (hex avoids characters that need URL encoding).
 5. `psql` 16 or newer on that machine.
@@ -203,9 +207,10 @@ migrations use the direct host because Neon says to (schema migrations and
 
 ### Roles
 
-The role names are `pm_migrator`, `pm_app`, `pm_relay` and `pm_identity`, not
-`app_migrator` and `app_runtime`: the migrations already grant to them, and the API's production
-guard already refuses `pm_migrator` as a runtime role. Using the same names as local
+The role names are `pm_migrator`, `pm_app`, `pm_relay` and `pm_identity`, not `app_migrator` and
+`app_runtime`: the migrations grant to `pm_app` and `pm_relay`, and the API's production
+guard already refuses `pm_migrator` as a runtime role. All must exist **before
+the first migration run**; the migrations do not create them. Using the same names as local
 development and the integration tests keeps one role model (ADR-0005).
 
 Do **not** create these roles in the Neon Console or API. Roles made there are
@@ -242,24 +247,38 @@ unset PGPASSWORD PM_MIGRATOR_PASSWORD PM_APP_PASSWORD PM_RELAY_PASSWORD KEYCLOAK
 ```
 
 Copy the four generated passwords into your password manager before the last line.
-Each script ends with an `OK:` line. Re-running a script rotates the password. What
+Each script ends with an `OK:` line. A missing or empty password stops it with a non-zero
+exit code.
+
+**Re-running a script sets the passwords it is given.** On an existing project, do not
+generate new ones with the commands above: export the stored `PM_MIGRATOR_PASSWORD` and
+`PM_APP_PASSWORD` (and `KEYCLOAK_DB_PASSWORD`) from your password manager, or, to rotate
+on purpose, update `DATABASE_URL`, `DATABASE_MIGRATION_URL` and `KC_DB_PASSWORD` in Render
+at the same time and redeploy. A project set up before `pm_relay` was part of the script
+needs `01-app-roles.sql` run again before the next deploy: reuse the two stored passwords
+and generate only `PM_RELAY_PASSWORD`. Run
+`02-keycloak-role.sql` again too, with the stored password: earlier versions left the
+`keycloak` database open to every role for `CONNECT`. What
 `01-app-roles.sql` sets up:
 
 - `pm_migrator` owns the `app` database and the `public` schema and runs migrations.
 - `pm_app` can connect and use the schema and gets table privileges from the
   migrations. It is not an owner, has no DDL rights and no `BYPASSRLS`.
-- `pm_relay` is the event relay's login: it reads and leases outbox rows through role-targeted
-  policies and holds no privilege on any other table. It has no `BYPASSRLS`.
+- `pm_relay`, the event relay (ADR-0013), can connect and use the schema. It gets
+  privileges on the outbox tables only, from the migrations, and has no `BYPASSRLS`. No
+  process connects as it yet, so Render needs no variable for it; keep the password.
 - `pm_identity` is a `NOLOGIN` role that owns the identity lookup function. `pm_migrator` is a
   member of it so the auth-session migration can hand the function over. Without this role and
-  membership that migration fails. The script's last block checks all four roles.
-- `pm_app` has `statement_timeout = 10s` and `idle_in_transaction_session_timeout = 30s`
-  set on the **role**, for statements outside `withTenant`. Inside `withTenant` the API
-  also sets `statement_timeout` for each transaction (see
+  membership that migration fails. A project set up before it needs `01-app-roles.sql` run again.
+- `pm_app` and `pm_relay` have `statement_timeout = 10s` and `idle_in_transaction_session_timeout = 30s`
+  set on the **role**; for `pm_app` they cover statements outside `withTenant`. Inside
+  `withTenant` the API also sets `statement_timeout` for each transaction (see
   [Pooled connections](#pooled-connections)).
-- A closing check fails the script if either role is a superuser, has `BYPASSRLS`,
-  `CREATEROLE` or `CREATEDB`, belongs to any other role, or if `pm_migrator` does not
-  own the database.
+- A closing check fails the script if one of the three roles is a superuser, has
+  `BYPASSRLS`, `CREATEROLE` or `CREATEDB`, belongs to any other role, cannot connect or
+  use the schema, or if `pm_migrator` does not own the database.
+- A failed migration logs the SQLSTATE and the server's message (`code`, `cause`); a
+  missing role is also named in `missingRole`.
 
 Check it yourself from the pooled host as the runtime role (the password goes in the
 environment, not on the command line):
@@ -315,9 +334,10 @@ How the API stays safe through PgBouncer:
 
 ## Step 2: Cloudflare R2
 
-The API reads generic S3 settings only; R2 is the demo choice. No upload code exists
-yet (attachments are a separate phase), so this step can wait, but doing it now avoids
-a second redeploy.
+**Mandatory, and before Step 3.** The API reads generic S3 settings only; R2 is the demo
+choice. Outside the `local` profile the API refuses to start without a region, a bucket and
+both keys. Render runs the migration before it starts the API, so a deploy without them
+migrates the database and then fails.
 
 1. In R2, create a bucket named `pm-demo-attachments`. Leave public access off.
 2. Create an **API token** with **Object Read & Write**, scoped to that bucket
@@ -333,8 +353,8 @@ a second redeploy.
 | `S3_ACCESS_KEY_ID` | from the token |
 | `S3_SECRET_ACCESS_KEY` | from the token |
 
-Either set all five or leave all five blank. The API refuses a partial set at startup
-and names the missing variables. Rotating the token later is a Render environment
+Set all five. The API refuses to start and names each missing variable (`S3_ENDPOINT` is
+optional only for AWS S3 itself, so R2 needs it). Rotating the token later is a Render environment
 change and a redeploy; no value is stored anywhere else.
 
 ## Step 3: Render
@@ -377,7 +397,8 @@ Nothing below is stored in the repository.
 | `pm-demo-web` | `KEYCLOAK_ORIGIN` | `AUTH` (no path, no trailing slash) |
 | `pm-demo-api` | `DATABASE_URL` | Step 1, pooled, role `pm_app` |
 | `pm-demo-api` | `DATABASE_MIGRATION_URL` | Step 1, direct, role `pm_migrator` |
-| `pm-demo-api` | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Step 2, all or none |
+| `pm-demo-api` | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Step 2, all mandatory |
+| `pm-demo-api` | `ATTENDANCE_DEVICE_SECRET_SEALING_KEY` | [Attendance sealing key](#attendance-sealing-key) |
 | `pm-demo-api` | `PUBLIC_ORIGIN` | `WEB` (no path, no trailing slash) |
 | `pm-demo-api` | `OIDC_ISSUER_URL` | `AUTH/realms/pm-demo` |
 | `pm-demo-api` | `OIDC_CLIENT_SECRET` | The `pm-web` client secret in the Keycloak realm |
@@ -407,7 +428,7 @@ How the pieces use these values:
   them into the bundle. They are public by nature. Changing one needs a redeploy
   with a fresh build.
 - `DATABASE_MIGRATION_URL` exists for the pre-deploy command only. The API's start
-  command (`sh -c 'unset DATABASE_MIGRATION_URL; exec node dist/main.js'`) removes it
+  command (`sh -c 'unset DATABASE_MIGRATION_URL; exec node --import ./dist/platform/telemetry/register.js dist/main.js'`) removes it
   from the running process's environment, and the API refuses to start in production if
   the variable is still set, so a broken start command cannot go unnoticed. The migration
   script itself refuses to run unless it is connected as `pm_migrator`. The URL is still
@@ -421,13 +442,33 @@ How the pieces use these values:
   were confirmed there; with a full-URL hostname and `xforwarded`, the forwarded headers
   are only used to identify the request origin.
 
+### Attendance sealing key
+
+The API seals each attendance device secret with this key before storing it. Generate it
+on your own machine, paste it into the Render prompt, and keep a copy in your password
+manager:
+
+```bash
+openssl rand -base64 32
+```
+
+It must decode to exactly 32 bytes, or the API refuses to start. Left blank, the API starts
+but device enrolment answers 503. If the Blueprint already exists, Render does not prompt
+for a new `sync: false` variable: add it under `pm-demo-api` > **Environment**, then redeploy.
+
+The key id is `ATTENDANCE_DEVICE_SECRET_SEALING_KEY_ID` (default `v1`) and is stored with
+every sealed secret. The API holds one key at a time: a device enrolled under another key
+cannot send events until it is enrolled again. So do not change the key casually, and give
+a replacement key a new id.
+
 ### Deploy order and first deploy
 
 Render builds the resources in parallel; what matters is what must be true when each
 starts:
 
 1. Neon roles exist (Step 1). Otherwise the API's pre-deploy command fails and the
-   deploy is cancelled, leaving nothing running.
+   deploy is cancelled, leaving nothing running. The object storage values exist too (Step 2),
+   or the migration runs and the API then refuses to start.
 2. `pm-demo-api` builds, then Render runs the pre-deploy command `node migrate.mjs`
    in the new image. It logs `Applying migrations` and `Migrations are up to date`,
    and exits non-zero on any error, which aborts the deploy. Migrations are
@@ -443,7 +484,7 @@ starts:
 ## Step 4: Keycloak first start and realm import
 
 - The image (`infra/render/keycloak/Dockerfile`) is the official Keycloak
-  `26.8.2` image, pinned by digest, built with the PostgreSQL vendor and health
+  `26.8.4` image, pinned by digest, built with the PostgreSQL vendor and health
   endpoints, started with `start --optimized --import-realm`.
 - On the first start Keycloak imports `pm-demo-realm.json` (realm `pm-demo`, public
   PKCE client `pm-web`, four party roles, four demo users). `${NAME}` placeholders in
@@ -566,9 +607,10 @@ In the Render logs of `pm-demo-api`, find one line with `"context":"API started"
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
 | API deploy fails in pre-deploy: `password authentication failed` | wrong `DATABASE_MIGRATION_URL` or role script not run | re-run `01-app-roles.sql`, correct the URL, redeploy |
+| Pre-deploy: `role "pm_relay" does not exist` | the project was set up before `pm_relay` was in the role script | re-run `01-app-roles.sql` with the stored `pm_migrator` and `pm_app` passwords and a new relay password, redeploy |
 | `permission denied for schema public` in pre-deploy | `pm_migrator` does not own the schema | re-run `01-app-roles.sql` |
 | `points at a pooled (PgBouncer) endpoint` | `-pooler` in `DATABASE_MIGRATION_URL` | use the direct host |
-| API exits at start with `Invalid configuration` | a variable is missing or malformed; the message lists every one | fix the named variables; a partial `S3_*` set is one cause |
+| API exits at start with `Invalid configuration` | a variable is missing or malformed; the message lists every one | fix the named variables; a blank `S3_*` value is one cause |
 | `/api/ready` is 503 `not_ready` | database unreachable or wrong `DATABASE_URL` | check the API log; Neon autosuspend can delay the first connection |
 | API exits at start: `DATABASE_MIGRATION_URL must be unset` | the start command no longer unsets it | restore the `dockerCommand` in `render.yaml` |
 | Pre-deploy: `migrations must run as pm_migrator` | `DATABASE_MIGRATION_URL` uses another role | use the `pm_migrator` direct URL |
@@ -597,7 +639,8 @@ In the Render logs of `pm-demo-api`, find one line with `"context":"API started"
 - **Keycloak realm:** see Step 4; recreate the `keycloak` database to start clean.
 - **Secrets:** rotate a database password by re-running the role script and updating
   the matching Render variable, then redeploy. Rotate an R2 token in Cloudflare and
-  update the five `S3_*` variables.
+  update the five `S3_*` variables. The sealing key has the consequence described under
+  [Attendance sealing key](#attendance-sealing-key).
 - **Switch the demo off:** suspend the four services and the Key Value instance in
   the Dashboard (or delete the Blueprint's resources). Suspending stops the Render
   charges; the Neon project can be deleted separately.

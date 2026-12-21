@@ -8,6 +8,8 @@ const storageEnvironment = {
   S3_BUCKET: 'pm-files',
   S3_ACCESS_KEY_ID: 'test-key-id',
   S3_SECRET_ACCESS_KEY: 'test-secret-value',
+  // The browser-session settings are mandatory outside `local` too (ADR-0011).
+  ...authTestEnvironment,
 } as const;
 
 function captureError(environment: Record<string, string | undefined>): ConfigValidationError {
@@ -26,6 +28,7 @@ describe('DEPLOYMENT_PROFILE in production', () => {
   const production = {
     DATABASE_URL: 'postgres://pm_app:S3cure-pw@db.internal:5432/pm',
     NODE_ENV: 'production',
+    TELEMETRY_MODE: 'off',
     ...storageEnvironment,
     ...authTestEnvironment,
   } as const;
@@ -95,6 +98,7 @@ describe('SECURITY_LOG_CLIENT_IP', () => {
   const production = {
     ...base,
     NODE_ENV: 'production',
+    TELEMETRY_MODE: 'off',
     S3_ENDPOINT: 'http://localhost:9000',
     S3_REGION: 'us-east-1',
     S3_BUCKET: 'pm',
@@ -122,5 +126,81 @@ describe('SECURITY_LOG_CLIENT_IP', () => {
     expect(() => loadConfig({ ...base, SECURITY_LOG_CLIENT_IP: 'yes' })).toThrow(
       /SECURITY_LOG_CLIENT_IP/,
     );
+  });
+});
+
+describe('production guards follow the effective profile, whatever NODE_ENV is', () => {
+  const unsetNodeEnv = {
+    DATABASE_URL: 'postgres://pm_app:S3cure-pw@db.internal:5432/pm',
+    TELEMETRY_MODE: 'off',
+    ...storageEnvironment,
+  } as const;
+
+  it.each([
+    ['DATABASE_URL', 'postgres://pm_migrator:S3cure-pw@db.internal:5432/pm'],
+    ['DATABASE_URL', 'postgres://pm_app:pm_app_dev@db.internal:5432/pm'],
+    ['DATABASE_URL', 'postgres://pm_relay:S3cure-pw@db.internal:5432/pm'],
+    ['DATABASE_MIGRATION_URL', 'postgres://pm_migrator:S3cure-pw@db.internal:5432/pm'],
+    ['S3_SECRET_ACCESS_KEY', 'minio_dev_password'],
+  ])('refuses an unsafe %s when only the profile says production', (variable, value) => {
+    const error = captureError({
+      ...unsetNodeEnv,
+      DEPLOYMENT_PROFILE: 'production',
+      [variable]: value,
+    });
+
+    expect(error.issues.map((issue) => issue.variable)).toEqual([variable]);
+  });
+
+  it.each([
+    ['production', undefined],
+    ['production', 'development'],
+    ['demo', 'development'],
+    ['demo', 'test'],
+    [undefined, 'development'],
+  ])('disables Swagger UI for profile %s with NODE_ENV %s', (profile, nodeEnv) => {
+    const config = loadConfig({
+      ...unsetNodeEnv,
+      DEPLOYMENT_PROFILE: profile,
+      NODE_ENV: nodeEnv,
+    });
+
+    expect(config.swaggerUiEnabled).toBe(false);
+  });
+
+  it.each(['development', 'test', undefined])(
+    'keeps Swagger UI and the dev defaults in the local profile with NODE_ENV %s',
+    (nodeEnv) => {
+      const config = loadConfig({
+        DATABASE_URL: 'postgres://pm_app:pm_app_dev@localhost:5432/pm',
+        DEPLOYMENT_PROFILE: 'local',
+        NODE_ENV: nodeEnv,
+      });
+
+      expect(config.swaggerUiEnabled).toBe(true);
+    },
+  );
+});
+
+describe('a database URL that cannot be read, outside the local profile', () => {
+  const production = {
+    DATABASE_URL: 'postgres://pm_app:S3cure-pw@db.internal:5432/pm',
+    NODE_ENV: 'production',
+    DEPLOYMENT_PROFILE: 'production',
+    TELEMETRY_MODE: 'off',
+    ...storageEnvironment,
+  } as const;
+
+  it.each([
+    ['DATABASE_URL', ''],
+    ['DATABASE_URL', ' '],
+    ['DATABASE_URL', 'not-a-url-S3cure-pw'],
+    ['EVENTS_RELAY_DATABASE_URL', ''],
+    ['EVENTS_RELAY_DATABASE_URL', 'not-a-url-S3cure-pw'],
+  ])('is a named configuration problem (%s = %j), never showing the value', (variable, value) => {
+    const error = captureError({ ...production, [variable]: value });
+
+    expect(error.issues.map((issue) => issue.variable)).toEqual([variable]);
+    expect(error.message).not.toContain('S3cure-pw');
   });
 });

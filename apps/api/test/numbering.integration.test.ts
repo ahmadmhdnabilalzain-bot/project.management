@@ -44,7 +44,9 @@ afterAll(async () => {
 });
 
 const allocate = (tenantId: string, projectId: string, series: string) =>
-  database.withTenant(tenantId, (tx) => service.allocateNumber(tx, { projectId, series }));
+  database.withScope({ tenantId, projectId }, (tx) =>
+    service.allocateNumber(tx, { projectId, series }),
+  );
 
 const counterRow = async (projectId: string, series: string) => {
   const { rows } = await postgres.adminPool.query<{ next_value: string; row_version: string }>(
@@ -80,7 +82,7 @@ describe('allocateNumber: gap-free and serialised', () => {
   it('leaves no gap when the caller rolls back', async () => {
     await allocate(TENANT_A, PROJECT_A1, 'NCR');
     await expect(
-      database.withTenant(TENANT_A, async (tx) => {
+      database.withScope({ tenantId: TENANT_A, projectId: PROJECT_A1 }, async (tx) => {
         await service.allocateNumber(tx, { projectId: PROJECT_A1, series: 'NCR' });
         await service.allocateNumber(tx, { projectId: PROJECT_A1, series: 'NCR' });
         throw new Error('the record insert failed');
@@ -94,7 +96,7 @@ describe('allocateNumber: gap-free and serialised', () => {
 
   it('gives the first number again when the very first allocation rolls back', async () => {
     await expect(
-      database.withTenant(TENANT_A, async (tx) => {
+      database.withScope({ tenantId: TENANT_A, projectId: PROJECT_A2 }, async (tx) => {
         await service.allocateNumber(tx, { projectId: PROJECT_A2, series: 'SNAG' });
         throw new Error('rolled back');
       }),
@@ -113,7 +115,7 @@ describe('allocateNumber: gap-free and serialised', () => {
     const firstAllocated = new Promise<void>((resolve) => {
       firstHasNumber = resolve;
     });
-    const first = database.withTenant(TENANT_A, async (tx) => {
+    const first = database.withScope({ tenantId: TENANT_A, projectId: PROJECT_A2 }, async (tx) => {
       await service.allocateNumber(tx, { projectId: PROJECT_A2, series: 'MIR' });
       firstHasNumber();
       await gate;
@@ -137,7 +139,7 @@ describe('allocateNumber: gap-free and serialised', () => {
     const holding = new Promise<void>((resolve) => {
       held = resolve;
     });
-    const open = database.withTenant(TENANT_A, async (tx) => {
+    const open = database.withScope({ tenantId: TENANT_A, projectId: PROJECT_A1 }, async (tx) => {
       await service.allocateNumber(tx, { projectId: PROJECT_A1, series: 'DSR' });
       held();
       await gate;
@@ -178,12 +180,15 @@ describe('allocateNumber: independence and isolation', () => {
     expect(a.formatted).toBe('ISO-AAA1-0001');
     expect(b.formatted).toBe('ISO-BBB1-0001');
     expect(aAgain.formatted).toBe('ISO-AAA1-0002');
-    const visibleToB = await database.withTenant(TENANT_B, async (tx) => {
-      const { rows } = await tx.execute<{ tenant_id: string }>(
-        sql`select tenant_id from record_number_counter where series = 'ISO'`,
-      );
-      return rows.map((row) => row.tenant_id);
-    });
+    const visibleToB = await database.withScope(
+      { tenantId: TENANT_B, projectId: PROJECT_B1 },
+      async (tx) => {
+        const { rows } = await tx.execute<{ tenant_id: string }>(
+          sql`select tenant_id from record_number_counter where series = 'ISO'`,
+        );
+        return rows.map((row) => row.tenant_id);
+      },
+    );
     expect(visibleToB).toEqual([TENANT_B]);
   });
 
@@ -200,6 +205,25 @@ describe('allocateNumber: independence and isolation', () => {
 });
 
 describe('allocateNumber: documented errors', () => {
+  it('refuses a plain withTenant transaction (no project bound) and consumes nothing', async () => {
+    const attempt = database.withTenant(TENANT_A, (tx) =>
+      service.allocateNumber(tx, { projectId: PROJECT_A1, series: 'SCP' }),
+    );
+
+    await expect(attempt).rejects.toMatchObject({ reason: 'SCOPE_MISMATCH', status: 500 });
+    expect(await counterRow(PROJECT_A1, 'SCP')).toBeUndefined();
+  });
+
+  it('refuses a transaction scoped to another project of the same tenant and consumes nothing', async () => {
+    const attempt = database.withScope({ tenantId: TENANT_A, projectId: PROJECT_A2 }, (tx) =>
+      service.allocateNumber(tx, { projectId: PROJECT_A1, series: 'SCP' }),
+    );
+
+    await expect(attempt).rejects.toMatchObject({ reason: 'SCOPE_MISMATCH' });
+    expect(await counterRow(PROJECT_A1, 'SCP')).toBeUndefined();
+    expect(await counterRow(PROJECT_A2, 'SCP')).toBeUndefined();
+  });
+
   it('reports an unknown project as PROJECT_NOT_FOUND (404 NOT_FOUND)', async () => {
     const error = await allocate(TENANT_A, UNKNOWN_PROJECT, 'WIR').catch((e: unknown) => e);
 

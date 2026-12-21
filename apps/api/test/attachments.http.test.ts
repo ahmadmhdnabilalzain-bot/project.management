@@ -23,6 +23,7 @@ import {
   RECORD_ID,
   StubPolicy,
   testConfig,
+  UPLOADED_SHA256,
 } from './support/attachments-fixtures.js';
 
 const MISSING_ID = '12345678-1234-4234-8234-123456789012';
@@ -92,6 +93,7 @@ describe('attachments HTTP API: deny by default', () => {
       method: method as 'GET' | 'POST',
       url,
       ...(method === 'POST' && url === '/api/v1/attachments' ? { payload: BODY } : {}),
+      ...(url.endsWith('/complete') ? { payload: { sha256: UPLOADED_SHA256 } } : {}),
     });
 
     expect(response.statusCode).toBe(401);
@@ -132,6 +134,7 @@ describe('attachments HTTP API: upload, confirm, scan, download', () => {
     const beforeUpload = await running.inject({
       method: 'POST',
       url: `/api/v1/attachments/${attachment.id}/complete`,
+      payload: { sha256: UPLOADED_SHA256 },
     });
     expect(beforeUpload.statusCode).toBe(422);
     expect(beforeUpload.json<{ code: string }>().code).toBe('UPLOAD_INCOMPLETE');
@@ -144,6 +147,7 @@ describe('attachments HTTP API: upload, confirm, scan, download', () => {
     const completed = await running.inject({
       method: 'POST',
       url: `/api/v1/attachments/${attachment.id}/complete`,
+      payload: { sha256: UPLOADED_SHA256 },
     });
     expect(completed.statusCode).toBe(200);
     expect(completed.json<{ status: string }>().status).toBe('quarantined');
@@ -193,6 +197,7 @@ describe('attachments HTTP API: upload, confirm, scan, download', () => {
     const response = await running.inject({
       method: 'POST',
       url: `/api/v1/attachments/${attachment.id}/complete`,
+      payload: { sha256: UPLOADED_SHA256 },
     });
 
     expect(response.statusCode).toBe(422);
@@ -281,6 +286,25 @@ describe('attachments HTTP API: upload, confirm, scan, download', () => {
 
     expect(response.statusCode).toBe(status);
     expect(response.json<{ code: string }>().code).toBe(code);
+  });
+
+  it.each([
+    ['no body', undefined],
+    ['no hash', {}],
+    ['a short hash', { sha256: 'ab' }],
+    ['an uppercase hash', { sha256: UPLOADED_SHA256.toUpperCase() }],
+    ['an unknown field', { sha256: UPLOADED_SHA256, storageKey: 't/x' }],
+  ])('refuses to complete with %s', async (_label, payload) => {
+    const { app: running } = await start({ wired: true });
+
+    const response = await running.inject({
+      method: 'POST',
+      url: `/api/v1/attachments/${MISSING_ID}/complete`,
+      ...(payload === undefined ? {} : { payload }),
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json<{ code: string }>().code).toBe('VALIDATION_FAILED');
   });
 
   it('rejects a malformed attachment id with 400', async () => {

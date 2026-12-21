@@ -1,4 +1,10 @@
 import { z } from 'zod';
+import {
+  type AttendanceConfig,
+  attendanceEnvShape,
+  toAttendanceConfig,
+} from './attendance-config.js';
+import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 
@@ -64,6 +70,7 @@ const baseEnvSchema = z.object({
    * Unset means true in `production` and false in `local` and `demo` (see `toAppConfig`).
    */
   SECURITY_LOG_CLIENT_IP: z.preprocess(blankToUndefined, z.enum(['true', 'false']).optional()),
+  ...telemetryEnvShape,
   APP_VERSION: z.string().min(1).default('0.0.0-dev'),
   /**
    * Defaults to `local` under NODE_ENV=test and to `production` otherwise (see `effectiveProfile`):
@@ -96,6 +103,7 @@ const baseEnvSchema = z.object({
   ]),
   /** Lifetime of presigned upload and download URLs. Threat model T-18: 5 minutes at most. */
   ATTACHMENT_URL_TTL_SECONDS: integerVariable(10, 300).default(300),
+  ...attendanceEnvShape,
   // Event transport (ADR-0013). Only the relay and worker processes need these; the API does not.
   VALKEY_URL: z.url({ protocol: /^rediss?$/ }).optional(),
   /** Connection of the relay's own database role (`pm_relay`), separate from the API's (T-35). */
@@ -176,10 +184,11 @@ const DEV_DEFAULT_STORAGE_SECRETS = new Set(['minio_dev_password']);
 /** The dev-only client secret shipped in `.env.example`; production must never use it. */
 const DEV_DEFAULT_OIDC_SECRETS = new Set(['pm-web-dev-client-secret']);
 const MIGRATION_OWNER_ROLE = 'pm_migrator';
+const EVENT_RELAY_ROLE = 'pm_relay';
 
 /**
- * Production guard: the runtime must connect as the restricted application
- * role with a real password. Messages name the rule, never the value, so a bad
+ * Production guard, in force outside the `local` profile whatever `NODE_ENV` is: the runtime
+ * must connect as the restricted application role with a real password. Messages name the rule, never the value, so a bad
  * URL cannot leak into logs. Hosts such as localhost stay allowed (sidecar DB proxies).
  */
 export const envSchema = baseEnvSchema.superRefine((env, context) => {
@@ -202,6 +211,7 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
     }
   }
   checkAuthConfig(env, context);
+  checkTelemetryEnv(env, effectiveProfile(env), context);
   const leaseMs = env.EVENTS_RELAY_LEASE_SECONDS * 1_000;
   if (leaseMs < env.EVENTS_RELAY_PUBLISH_TIMEOUT_MS + RELAY_LEASE_MARGIN_MS) {
     context.addIssue({
@@ -210,10 +220,10 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
       message: 'must exceed EVENTS_RELAY_PUBLISH_TIMEOUT_MS by at least 5 seconds',
     });
   }
-  if (env.NODE_ENV !== 'production') {
+  if (env.NODE_ENV !== 'production' && effectiveProfile(env) === 'local') {
     return;
   }
-  if (env.DEPLOYMENT_PROFILE === undefined) {
+  if (env.NODE_ENV === 'production' && env.DEPLOYMENT_PROFILE === undefined) {
     // The image bakes in NODE_ENV=production, so an unset profile must stop startup instead of
     // quietly picking a default. Only `demo` and `production` are valid here ("local" is refused).
     const allowed = DEPLOYMENT_PROFILES.filter((profile) => profile !== 'local').join(', ');
@@ -222,7 +232,7 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
       path: ['DEPLOYMENT_PROFILE'],
       message: `must be set explicitly when NODE_ENV=production (one of: ${allowed}); there is no default in production`,
     });
-  } else if (env.DEPLOYMENT_PROFILE === 'local') {
+  } else if (env.NODE_ENV === 'production' && env.DEPLOYMENT_PROFILE === 'local') {
     context.addIssue({
       code: 'custom',
       path: ['DEPLOYMENT_PROFILE'],
@@ -236,7 +246,7 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
     context.addIssue({
       code: 'custom',
       path: ['S3_SECRET_ACCESS_KEY'],
-      message: 'must not use a local-development default secret in production',
+      message: 'must not use a local-development default secret outside the local profile',
     });
   }
   if (env.DATABASE_MIGRATION_URL !== undefined) {
@@ -244,7 +254,7 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
       code: 'custom',
       path: ['DATABASE_MIGRATION_URL'],
       message:
-        'must be unset when the API runs in production (it is for the pre-deploy migration only)',
+        'must be unset when the API runs outside the local profile (it is for the pre-deploy migration only)',
     });
   }
   const connections: [string, string | undefined][] = [
@@ -252,9 +262,18 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
     ['EVENTS_RELAY_DATABASE_URL', env.EVENTS_RELAY_DATABASE_URL],
   ];
   for (const [variable, value] of connections) {
-    if (value !== undefined) {
+    // This rule also runs when a field failed its own check. An unreadable URL is already
+    // reported under its variable name, and parsing it here would throw instead.
+    if (value !== undefined && URL.canParse(value)) {
       checkProductionConnection(variable, new URL(value), context);
     }
+  }
+  if (isRelayLogin(env.DATABASE_URL)) {
+    context.addIssue({
+      code: 'custom',
+      path: ['DATABASE_URL'],
+      message: 'must not use the event relay role; connect as the runtime role',
+    });
   }
 });
 
@@ -366,6 +385,9 @@ function checkAuthConfig(env: Env, context: z.core.$RefinementCtx): void {
 /** Time the relay keeps in hand before a lease runs out, beyond the publish timeout (ADR-0013 D2). */
 const RELAY_LEASE_MARGIN_MS = 5_000;
 
+const isRelayLogin = (url: string): boolean =>
+  URL.canParse(url) && decodeURIComponent(new URL(url).username) === EVENT_RELAY_ROLE;
+
 function checkProductionConnection(
   variable: string,
   url: URL,
@@ -375,14 +397,14 @@ function checkProductionConnection(
     context.addIssue({
       code: 'custom',
       path: [variable],
-      message: 'must not use the migration owner role in production; connect as the runtime role',
+      message: 'must not use the migration owner role; connect as the runtime role',
     });
   }
   if (DEV_DEFAULT_PASSWORDS.has(decodeURIComponent(url.password))) {
     context.addIssue({
       code: 'custom',
       path: [variable],
-      message: 'must not use a local-development default password in production',
+      message: 'must not use a local-development default password outside the local profile',
     });
   }
 }
@@ -415,8 +437,10 @@ export interface AppConfig {
   readonly logLevel: Env['LOG_LEVEL'];
   /** Security-event log lines carry the client IP. Never ordinary lines, spans, metrics or audit. */
   readonly securityLogClientIp: boolean;
+  /** OpenTelemetry settings (ADR-0018). */
+  readonly telemetry: ReturnType<typeof toTelemetryConfig>;
   readonly server: { readonly host: string; readonly port: number };
-  /** Swagger UI is served outside production only. */
+  /** Swagger UI is served in the `local` profile only, and never with `NODE_ENV=production`. */
   readonly swaggerUiEnabled: boolean;
   /**
    * Reverse proxies between the internet and this process whose `X-Forwarded-For`
@@ -437,6 +461,8 @@ export interface AppConfig {
   /** Browser-session (BFF) settings, or null when the auth-session module is not configured. */
   readonly auth: AuthConfig | null;
   readonly attachments: AttachmentConfig;
+  /** Device attendance ingest (ADR-0010, L-053). */
+  readonly attendance: AttendanceConfig;
   /** Event transport settings (ADR-0013). The URLs are unset for a process that does not run the relay or workers. */
   readonly events: {
     readonly valkeyUrl: string | undefined;
@@ -557,8 +583,9 @@ export function toAppConfig(env: Env): AppConfig {
       env.SECURITY_LOG_CLIENT_IP === undefined
         ? effectiveProfile(env) === 'production'
         : env.SECURITY_LOG_CLIENT_IP === 'true',
+    telemetry: toTelemetryConfig(env, effectiveProfile(env)),
     server: { host: env.HOST, port: env.PORT },
-    swaggerUiEnabled: !isProduction,
+    swaggerUiEnabled: !isProduction && effectiveProfile(env) === 'local',
     trustProxyHops: env.TRUST_PROXY_HOPS,
     readinessTimeoutMs: env.READINESS_TIMEOUT_MS,
     database: {
@@ -574,6 +601,7 @@ export function toAppConfig(env: Env): AppConfig {
       allowedContentTypes: env.ATTACHMENT_ALLOWED_CONTENT_TYPES,
       urlTtlSeconds: env.ATTACHMENT_URL_TTL_SECONDS,
     },
+    attendance: toAttendanceConfig(env),
     events: {
       valkeyUrl: env.VALKEY_URL,
       relayDatabaseUrl: env.EVENTS_RELAY_DATABASE_URL,

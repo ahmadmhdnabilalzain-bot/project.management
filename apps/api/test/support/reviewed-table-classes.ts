@@ -1,0 +1,46 @@
+import { TABLE_CLASSES, type TableClass } from '../../src/platform/database/table-classes.js';
+
+/** The reviewed table-class registry in "schema.table" form, shared by the RLS fitness checks. */
+export const REVIEWED_TABLE_CLASSES: Readonly<Record<string, TableClass>> = Object.fromEntries(
+  Object.entries(TABLE_CLASSES).map(([table, tableClass]) => [`public.${table}`, tableClass]),
+);
+
+/** Classes whose rows are project-scoped: they carry `project_id` and the `tenant_project_scope` policy. */
+export const PROJECT_SCOPED_CLASSES: ReadonlySet<string> = new Set(['WSH', 'GRT', 'PRV', 'CON']);
+
+/**
+ * The restrictive policy each non-WSH project-scoped class must carry next to
+ * `tenant_project_scope` (ADR-0005 Amendments 2 and 4). The names are the contract between the
+ * migrations that add those tables and the fitness rule; a class policy under another name does
+ * not count. TND is not listed: its policies arrive with the tender slice.
+ */
+export const CLASS_RESTRICTIVE_POLICY: Readonly<Record<string, string>> = {
+  GRT: 'grt_record_grant',
+  PRV: 'prv_owner_org',
+  CON: 'con_contract_party',
+};
+
+/**
+ * Tables that exist but are not classified yet: "schema.table" -> the class it is expected to
+ * take and which slice classifies it. The list only shrinks: `table-unclassified` fires for a table
+ * on neither the registry nor this list, and `pending-entry-stale` fires for an entry that is
+ * now classified or no longer exists, so finishing a slice means deleting its line here.
+ */
+export const UNCLASSIFIED_PENDING: Readonly<Record<string, string>> = {
+  'public.attachments': 'WSH; classified by attachments slice 2 (project scope).',
+  'public.audit_event': 'TEN; classified with the audit slice.',
+  'public.idempotency_key': 'TEN; classified with the idempotency slice follow-up.',
+  'public.inbox_event': 'TEN; classified with the outbox consumer follow-up.',
+  'public.location_nodes': 'WSH; classified with the project-structure scope follow-up.',
+  'public.memberships': 'TEN; classified with the tenancy follow-up.',
+  'public.organisations': 'TEN; classified with the tenancy follow-up.',
+  'public.outbox_event': 'TEN; classified with the outbox follow-up.',
+  'public.participants': 'WSH; classified with the party-catalogue slice.',
+  'public.project_member_roles': 'WSH; classified with the project-members follow-up.',
+  'public.project_members': 'WSH; classified with the project-members follow-up.',
+  'public.projects': 'WSH; classified with the project-structure scope follow-up.',
+  'public.tenants': 'TEN; classified with the tenancy follow-up.',
+  'public.user_invitations': 'TEN; classified with the tenancy follow-up.',
+  'public.users': 'TEN; classified with the tenancy follow-up.',
+  'public.wbs_nodes': 'WSH; classified with the project-structure scope follow-up.',
+};

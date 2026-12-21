@@ -8,10 +8,10 @@
 # proxy headers, database URL and credentials, admin bootstrap, the demo user
 # passwords) is runtime configuration from render.yaml: no value is in the image.
 #
-# The base image is pinned by digest (verified against the registry on 2026-12-07);
+# The base image is pinned by digest (verified against the registry on 2026-12-21);
 # it already runs as the non-root user `keycloak` (uid 1000).
 
-ARG KEYCLOAK_IMAGE=quay.io/keycloak/keycloak:26.8.2@sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43
+ARG KEYCLOAK_IMAGE=quay.io/keycloak/keycloak:26.8.4@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504
 
 FROM ${KEYCLOAK_IMAGE} AS builder
 ENV KC_DB=postgres \

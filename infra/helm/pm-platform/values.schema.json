@@ -265,12 +265,40 @@
         }
       }
     },
+    "attendance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sealingKey": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "secretRef"],
+          "properties": {
+            "id": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,32}$" },
+            "secretRef": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name", "key"],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^([a-z0-9]([-a-z0-9.]*[a-z0-9])?)?$",
+                  "maxLength": 253
+                },
+                "key": { "$ref": "#/$defs/secretKey" }
+              }
+            }
+          }
+        }
+      }
+    },
     "config": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "logLevel": { "enum": ["fatal", "error", "warn", "info", "debug", "trace", "silent"] },
-        "trustProxyHops": { "type": "integer", "minimum": 0, "maximum": 2 }
+        "trustProxyHops": { "type": "integer", "minimum": 0, "maximum": 2 },
+        "telemetryMode": { "enum": ["off"] }
       }
     },
     "serviceAccount": {

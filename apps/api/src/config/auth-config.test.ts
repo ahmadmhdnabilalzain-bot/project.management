@@ -128,6 +128,8 @@ describe('browser session configuration (ADR-0011)', () => {
         loadConfig({
           ...demo,
           DEPLOYMENT_PROFILE: 'production',
+          // Production has no default for telemetry (ADR-0018).
+          TELEMETRY_MODE: 'off',
           SESSION_KEY_PROVIDER: 'managed',
           OIDC_CLIENT_SECRET: 'a-real-production-client-secret',
         }),

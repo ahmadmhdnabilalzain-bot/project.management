@@ -1,0 +1,92 @@
+import 'reflect-metadata';
+import { readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import type { Type } from '@nestjs/common';
+import { describe, expect, it } from 'vitest';
+import { IS_PUBLIC_KEY } from '../platform/authz/public.decorator.js';
+import { REQUIRE_PERMISSION_KEY } from '../platform/authz/require-permission.decorator.js';
+import { AuthController } from './auth-session/auth.controller.js';
+import { MODULES } from './registry.js';
+
+/**
+ * Every route a registry controller serves is either permission checked or public for a
+ * written reason. The global guard refuses anything else, so an undeclared route is a
+ * route nobody can use.
+ */
+const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
+  'AuthController.login': 'Starts sign-in, so there is no principal yet; rate limited.',
+  'AuthController.callback':
+    'The identity provider returns here; checked against the single-use login transaction.',
+  'AuthController.getSession': "Reports the caller's own session; checks the cookie itself.",
+  'AuthController.logout': "Ends the caller's own session; checks cookie and CSRF itself.",
+  'AuthController.listSessions': "The caller's own sessions only; checks the cookie itself.",
+  'AuthController.revokeSession':
+    "The caller's own sessions only; checks cookie, CSRF and a recent sign-in.",
+  'AuthController.revokeOtherSessions':
+    "The caller's own sessions only; checks cookie, CSRF and a recent sign-in.",
+  'AttendanceIngestController.ingest':
+    'Device request: no user session, the service verifies the signature.',
+  'AttendanceIngestController.quarantine':
+    'Device request: no user session, the service verifies the signature.',
+  'HealthController.getHealth': 'Liveness probe, returns no tenant data.',
+  'HealthController.getReady': 'Readiness probe, returns no tenant data.',
+  'OpenApiController.getDocument': 'The published API description, no tenant data.',
+};
+
+interface Route {
+  readonly name: string;
+  readonly isPublic: boolean;
+  readonly hasPermission: boolean;
+}
+
+/** A dynamic module lists its controllers in `register()`, not in metadata, so they are named here. */
+const DYNAMIC_CONTROLLERS: readonly Type<unknown>[] = [AuthController];
+
+const controllers = [
+  ...MODULES.flatMap(
+    (module) => (Reflect.getMetadata('controllers', module) as Type<unknown>[] | undefined) ?? [],
+  ),
+  ...DYNAMIC_CONTROLLERS,
+];
+
+function routesOf(controller: Type<unknown>): Route[] {
+  const prototype = controller.prototype as object;
+  return Object.getOwnPropertyNames(prototype)
+    .filter((key) => key !== 'constructor')
+    .map((key) => ({ key, handler: Reflect.get(prototype, key) as object }))
+    .filter(({ handler }) => Reflect.getMetadata('path', handler) !== undefined)
+    .map(({ key, handler }) => ({
+      name: `${controller.name}.${key}`,
+      isPublic: Reflect.getMetadata(IS_PUBLIC_KEY, handler) === true,
+      hasPermission:
+        Reflect.getMetadata(REQUIRE_PERMISSION_KEY, handler) !== undefined ||
+        Reflect.getMetadata(REQUIRE_PERMISSION_KEY, controller) !== undefined,
+    }));
+}
+
+const routes = controllers.flatMap(routesOf);
+
+describe('route authorisation', () => {
+  it('walks every controller file of the modules', () => {
+    const files = readdirSync(fileURLToPath(new URL('.', import.meta.url)), {
+      recursive: true,
+      encoding: 'utf8',
+    }).filter((file) => file.endsWith('.controller.ts'));
+
+    expect(controllers).toHaveLength(files.length);
+  });
+
+  it('gives every route a permission or a reasoned public marker', () => {
+    const undeclared = routes
+      .filter((route) => !route.hasPermission && !route.isPublic)
+      .map((route) => route.name);
+
+    expect(undeclared).toEqual([]);
+  });
+
+  it('lists exactly the public routes, each with its reason', () => {
+    const publicRoutes = routes.filter((route) => route.isPublic).map((route) => route.name);
+
+    expect(publicRoutes.sort()).toEqual(Object.keys(PUBLIC_ROUTES).sort());
+  });
+});

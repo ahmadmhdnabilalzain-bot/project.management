@@ -27,6 +27,11 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.idempotencyKeyInvalid]: 'Idempotency Key Invalid',
   [PROBLEM_CODES.referenceInvalid]: 'Reference Invalid',
   [PROBLEM_CODES.projectCodeMissing]: 'Project Code Missing',
+  [PROBLEM_CODES.segregationOfDuties]: 'Segregation Of Duties',
+  [PROBLEM_CODES.clientIdReused]: 'Client Id Reused',
+  [PROBLEM_CODES.deviceStateInvalid]: 'Device State Invalid',
+  [PROBLEM_CODES.deviceRevoked]: 'Device Revoked',
+  [PROBLEM_CODES.rateLimited]: 'Too Many Requests',
   [PROBLEM_CODES.unauthorized]: 'Unauthorized',
   [PROBLEM_CODES.forbidden]: 'Forbidden',
   [PROBLEM_CODES.notFound]: 'Not Found',
@@ -38,6 +43,20 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.idempotencyInProgress]: 'Idempotency Request In Progress',
   [PROBLEM_CODES.idempotencyKeyReused]: 'Idempotency Key Reused',
   [PROBLEM_CODES.preconditionRequired]: 'Precondition Required',
+  [PROBLEM_CODES.stepNotOpen]: 'Step Not Open',
+  [PROBLEM_CODES.outcomeNotAllowed]: 'Outcome Not Allowed',
+  [PROBLEM_CODES.signatureRequired]: 'Signature Required',
+  [PROBLEM_CODES.recallNotAllowed]: 'Recall Not Allowed',
+  [PROBLEM_CODES.templateInvalid]: 'Template Invalid',
+  [PROBLEM_CODES.noApplicableStep]: 'No Applicable Step',
+  [PROBLEM_CODES.instanceNotAwaitingResubmission]: 'Instance Not Awaiting Resubmission',
+  [PROBLEM_CODES.instanceAlreadyOpen]: 'Instance Already Open',
+  [PROBLEM_CODES.instanceClosed]: 'Instance Closed',
+  [PROBLEM_CODES.previousInstanceNotClosed]: 'Previous Instance Not Closed',
+  [PROBLEM_CODES.previousInstanceRequired]: 'Previous Instance Required',
+  [PROBLEM_CODES.previousInstanceAlreadyFollowed]: 'Previous Instance Already Followed',
+  [PROBLEM_CODES.previousInstanceContractMismatch]: 'Previous Instance Contract Mismatch',
+  [PROBLEM_CODES.factMissing]: 'Fact Missing',
   [PROBLEM_CODES.methodNotAllowed]: 'Method Not Allowed',
   [PROBLEM_CODES.payloadTooLarge]: 'Payload Too Large',
   [PROBLEM_CODES.uriTooLong]: 'URI Too Long',
@@ -48,7 +67,6 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.sessionRevoked]: 'Session Revoked',
   [PROBLEM_CODES.stepUpRequired]: 'Step-up Required',
   [PROBLEM_CODES.csrfRejected]: 'CSRF Rejected',
-  [PROBLEM_CODES.rateLimited]: 'Too Many Requests',
   [PROBLEM_CODES.sessionStoreUnavailable]: 'Session Store Unavailable',
   [PROBLEM_CODES.sessionKeyUnavailable]: 'Session Key Unavailable',
   [PROBLEM_CODES.loginBusy]: 'Login Busy',
@@ -168,7 +186,7 @@ function clientStatusOf(exception: unknown): number | undefined {
 
 /**
  * Pure mapping from anything thrown to an RFC 9457 problem. Only text we wrote
- * (or a `DomainError`'s deliberately safe message) reaches the client; every
+ * (or a client-facing `DomainError`'s deliberately safe message) reaches the client; every
  * framework error gets fixed wording and every unrecognised error becomes a
  * generic 500. Internals stay in the logs.
  */
@@ -179,7 +197,11 @@ export function mapExceptionToProblem(exception: unknown, context: ProblemContex
     });
   }
   if (exception instanceof DomainError) {
-    return build(exception.code, exception.status, exception.message, context);
+    // A 5xx is our fault, not the caller's: its wording may name internals (a scope helper, a
+    // storage invariant), so the client gets the fixed line, as for any other 5xx. The original
+    // message stays in the log (`err` in the exception filter).
+    const detail = exception.status >= 500 ? GENERIC_SERVER_DETAIL : exception.message;
+    return build(exception.code, exception.status, detail, context);
   }
   if (exception instanceof HttpException) {
     const status = exception.getStatus();

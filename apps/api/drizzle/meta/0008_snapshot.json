@@ -1,5 +1,5 @@
 {
-  "id": "ce26f77d-f256-47b6-89d7-b08a8f833f4a",
+  "id": "65e5d853-27df-444f-a66f-7a0f69ae5602",
   "prevId": "4933cf0a-d950-458d-9971-2f8c37e729d3",
   "version": "7",
   "dialect": "postgresql",
@@ -636,82 +636,6 @@
         "idempotency_key_expiry_after_creation": {
           "name": "idempotency_key_expiry_after_creation",
           "value": "\"idempotency_key\".\"expires_at\" > \"idempotency_key\".\"created_at\""
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.identity": {
-      "name": "identity",
-      "schema": "",
-      "columns": {
-        "identity_id": {
-          "name": "identity_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "issuer": {
-          "name": "issuer",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "subject": {
-          "name": "subject",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "identity_issuer_subject_uq": {
-          "name": "identity_issuer_subject_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "issuer",
-            "subject"
-          ]
-        }
-      },
-      "policies": {
-        "identity_lookup": {
-          "name": "identity_lookup",
-          "as": "PERMISSIVE",
-          "for": "SELECT",
-          "to": [
-            "pm_identity"
-          ],
-          "using": "true"
-        },
-        "identity_register": {
-          "name": "identity_register",
-          "as": "PERMISSIVE",
-          "for": "INSERT",
-          "to": [
-            "pm_identity"
-          ],
-          "withCheck": "true"
-        }
-      },
-      "checkConstraints": {
-        "identity_issuer_length": {
-          "name": "identity_issuer_length",
-          "value": "char_length(\"identity\".\"issuer\") between 1 and 512"
-        },
-        "identity_subject_length": {
-          "name": "identity_subject_length",
-          "value": "char_length(\"identity\".\"subject\") between 1 and 512"
         }
       },
       "isRLSEnabled": true
@@ -3110,15 +3034,15 @@
       },
       "uniqueConstraints": {},
       "policies": {
-        "tenant_isolation": {
-          "name": "tenant_isolation",
+        "tenant_project_scope": {
+          "name": "tenant_project_scope",
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "public"
+            "pm_app"
           ],
-          "using": "\"record_number_counter\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid",
-          "withCheck": "\"record_number_counter\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid"
+          "using": "\"record_number_counter\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid and \"record_number_counter\".\"project_id\" = nullif(current_setting('app.project_id', true), '')::uuid",
+          "withCheck": "\"record_number_counter\".\"tenant_id\" = nullif(current_setting('app.tenant_id', true), '')::uuid and \"record_number_counter\".\"project_id\" = nullif(current_setting('app.project_id', true), '')::uuid"
         }
       },
       "checkConstraints": {
@@ -3132,77 +3056,6 @@
         }
       },
       "isRLSEnabled": true
-    },
-    "public.session_key": {
-      "name": "session_key",
-      "schema": "",
-      "columns": {
-        "kid": {
-          "name": "kid",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "wrapped_dek": {
-          "name": "wrapped_dek",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "provider": {
-          "name": "provider",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "retired_at": {
-          "name": "retired_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "session_key_one_active": {
-          "name": "session_key_one_active",
-          "columns": [
-            {
-              "expression": "(true)",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"session_key\".\"retired_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "session_key_provider_not_blank": {
-          "name": "session_key_provider_not_blank",
-          "value": "length(btrim(\"session_key\".\"provider\")) > 0"
-        },
-        "session_key_wrapped_not_empty": {
-          "name": "session_key_wrapped_not_empty",
-          "value": "length(\"session_key\".\"wrapped_dek\") > 0"
-        }
-      },
-      "isRLSEnabled": false
     },
     "public.tenants": {
       "name": "tenants",

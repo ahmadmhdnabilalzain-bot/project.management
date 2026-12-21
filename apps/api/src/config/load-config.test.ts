@@ -57,6 +57,7 @@ describe('loadConfig', () => {
       ...authTestEnvironment,
       NODE_ENV: 'production',
       DEPLOYMENT_PROFILE: 'production',
+      TELEMETRY_MODE: 'off',
     });
 
     expect(config.isProduction).toBe(true);
@@ -132,6 +133,7 @@ describe('production configuration guard', () => {
   const production = {
     NODE_ENV: 'production',
     DEPLOYMENT_PROFILE: 'production',
+    TELEMETRY_MODE: 'off',
     ...storageEnvironment,
     ...authTestEnvironment,
   } as const;
@@ -227,8 +229,12 @@ describe('DEPLOYMENT_PROFILE', () => {
 
     expect(loadConfig({ DATABASE_URL: url, NODE_ENV: 'test' }).deploymentProfile).toBe('local');
     expect(
-      loadConfig({ DATABASE_URL: url, ...storageEnvironment, ...authTestEnvironment })
-        .deploymentProfile,
+      loadConfig({
+        DATABASE_URL: url,
+        TELEMETRY_MODE: 'off',
+        ...storageEnvironment,
+        ...authTestEnvironment,
+      }).deploymentProfile,
     ).toBe('production');
   });
 
@@ -238,6 +244,7 @@ describe('DEPLOYMENT_PROFILE', () => {
         ...validEnvironmentFor(),
         ...storageEnvironment,
         ...authTestEnvironment,
+        TELEMETRY_MODE: 'off',
         DEPLOYMENT_PROFILE: profile,
       }).deploymentProfile,
     ).toBe(profile);

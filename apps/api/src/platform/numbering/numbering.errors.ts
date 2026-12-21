@@ -10,6 +10,7 @@ export const NUMBERING_ERROR_REASONS = {
   projectNotFound: 'PROJECT_NOT_FOUND',
   projectCodeMissing: 'PROJECT_CODE_MISSING',
   storageInvariant: 'STORAGE_INVARIANT',
+  scopeMismatch: 'SCOPE_MISMATCH',
 } as const;
 
 export type NumberingErrorReason =
@@ -41,6 +42,11 @@ export const NUMBERING_REASON_PROBLEMS: Readonly<
     status: HTTP_UNPROCESSABLE,
   },
   [NUMBERING_ERROR_REASONS.storageInvariant]: {
+    code: PROBLEM_CODES.internalError,
+    status: HTTP_INTERNAL,
+  },
+  // A caller bug (the transaction was not opened with `withScope` for this project), never user input.
+  [NUMBERING_ERROR_REASONS.scopeMismatch]: {
     code: PROBLEM_CODES.internalError,
     status: HTTP_INTERNAL,
   },

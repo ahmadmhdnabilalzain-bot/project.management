@@ -1,0 +1,86 @@
+import contextlib
+import importlib.util
+import io
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parents[1] / "check_image_pins.py"
+spec = importlib.util.spec_from_file_location("check_image_pins", SCRIPT)
+pins = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(pins)
+
+KC = "quay.io/keycloak/keycloak:26.8.4@sha256:" + "a" * 64
+CADDY = "caddy:2.11.9-alpine@sha256:" + "b" * 64
+
+
+class ImagePinTest(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.write("infra/docker/docker-compose.yml", f"services:\n  keycloak:\n    image: {KC}\n")
+        self.write("infra/render/keycloak/Dockerfile", f"ARG KEYCLOAK_IMAGE={KC}\nFROM ${{KEYCLOAK_IMAGE}}\n")
+        self.write("apps/web/Dockerfile", f"ARG CADDY_IMAGE={CADDY}\n")
+        self.write("infra/render/auth-edge/Dockerfile", f"ARG CADDY_IMAGE={CADDY}\n")
+        self.write(".github/workflows/ci.yml", f"env:\n  CADDY_IMAGE: {CADDY}\n")
+
+    def write(self, relative: str, text: str) -> None:
+        path = self.root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def run_check(self) -> tuple[int, str]:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            status = pins.main([str(self.root)])
+        return status, out.getvalue()
+
+    def test_aligned_pins_pass(self) -> None:
+        status, output = self.run_check()
+        self.assertEqual(status, 0, output)
+
+    def test_a_different_tag_fails_and_names_both_files(self) -> None:
+        self.write("infra/render/keycloak/Dockerfile", f"ARG KEYCLOAK_IMAGE={KC.replace('26.8.4', '26.8.2')}\n")
+        status, output = self.run_check()
+        self.assertEqual(status, 1, output)
+        self.assertIn("infra/render/keycloak/Dockerfile", output)
+        self.assertIn("infra/docker/docker-compose.yml", output)
+
+    def test_a_different_digest_under_the_same_tag_fails(self) -> None:
+        self.write(".github/workflows/ci.yml", f"env:\n  CADDY_IMAGE: {CADDY.replace('b' * 64, 'c' * 64)}\n")
+        status, output = self.run_check()
+        self.assertEqual(status, 1, output)
+
+    def test_a_pin_without_a_digest_cannot_be_read(self) -> None:
+        self.write("apps/web/Dockerfile", "ARG CADDY_IMAGE=caddy:2.11.9-alpine\n")
+        status, output = self.run_check()
+        self.assertEqual(status, 2, output)
+        self.assertIn("apps/web/Dockerfile", output)
+
+    def test_a_missing_file_cannot_be_read(self) -> None:
+        (self.root / "infra/render/auth-edge/Dockerfile").unlink()
+        status, output = self.run_check()
+        self.assertEqual(status, 2, output)
+
+    def test_an_unlisted_pin_is_refused(self) -> None:
+        for relative, text in (
+            ("apps/other/Dockerfile", "FROM caddy:2.10.0\n"),
+            ("infra/helm/x/values.yaml", "image: quay.io/keycloak/keycloak:25.0.0\n"),
+        ):
+            with self.subTest(file=relative):
+                self.write(relative, text)
+                status, output = self.run_check()
+                self.assertEqual(status, 2, output)
+                self.assertIn(relative, output)
+                (self.root / relative).unlink()
+
+    def test_the_repository_pins_are_aligned(self) -> None:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            status = pins.main([])
+        self.assertEqual(status, 0, out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

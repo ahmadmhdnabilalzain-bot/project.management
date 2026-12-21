@@ -84,13 +84,21 @@ accommodation stay later.
 | --- | --- | --- | --- | --- |
 | G-24 | In R1, an NCR on a subcontractor's work closes with either a "no back-charge" decision or a recorded estimated cost. The link to a real back-charge record starts in R2 | Quality problems get a cost decision from the start, without waiting for the R2 commercial module | S | No |
 
+## 4a. Site attendance from devices (L-053)
+
+The owner added this after the list went out: attendance linked to the devices a site already has, built in R1 and shown in the demo (L-053). It is item 36 of the R1 coverage list.
+
+| ID | What it is | Why it matters to the buyer | Size | Demo only |
+| --- | --- | --- | --- | --- |
+| Item 36 (L-053) | Site attendance from devices: a kiosk that reads the gate card, and the biometric, face, card and turnstile terminals a site already runs, connected directly or through a gateway or a file export. The device matches the worker itself, and the platform stores the time, the direction and who, never a fingerprint or a face. A live on-site list, a muster list, late and absent views, and manpower that feeds the daily log. Design: `docs/design/06-site-attendance.md` (ADR-0010 Amendment 1) | The main contractor sees who is on site now. Other parties see only headcounts per company | L | Simulator only |
+
 ## 5. Leader decided, for information
 
 The owner signs business scope only. These are technical or release-plumbing
 decisions the leader made. They need no answer. Say so if one worries you.
 
 - **`schedule:*` permissions.** The schedule permissions (spec 01 §3.4) that investor and consultant roles hold from R2 move to R1, because U-41, U-52 and U-53 need them. Size S. No spec records this move yet, so it is the leader's to confirm.
-- **Minimal worker deployment record.** It moves from R3 to R2, because R2 kiosk sign-on needs it. No effect on R1.
+- **Minimal worker deployment record.** It moves to R1, because R1 kiosk sign-on and the device authorisation list need it (L-053, ADR-0010 Amendment 1). It is the staff-documents roster, so it adds no new screen.
 - **Demo data masking.** The demo holds synthetic people and documents only, with no real identity numbers, and masking stays on (spec 06 R-2). Size S, demo only.
 
 ## 6. If R1 has to shrink

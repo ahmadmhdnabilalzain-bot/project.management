@@ -58,7 +58,11 @@ export const auditEvents = pgTable(
     action: text('action').notNull(),
     recordType: text('record_type'),
     recordId: uuid('record_id'),
-    /** Source IP as text (IPv4 or IPv6), exactly as hashed. */
+    /**
+     * Always null since ADR-0018 O6 and T11: the client IP never goes in the audit log (the
+     * `audit_event_ip_null` check). The column stays because the hash body covers it, so rows
+     * written before that rule still verify. Older rows may hold an address, exactly as hashed.
+     */
     ip: text('ip'),
     /** An opaque device identifier, never a user-agent string. */
     deviceId: text('device_id'),
@@ -102,6 +106,7 @@ export const auditEvents = pgTable(
       'audit_event_ip_format',
       sql`${table.ip} is null or (${table.ip} ~ '^[0-9a-fA-F:.]+$' and length(${table.ip}) <= 45)`,
     ),
+    check('audit_event_ip_null', sql`${table.ip} is null`),
     check(
       'audit_event_device_id_format',
       sql`${table.deviceId} is null or ${table.deviceId} ~ '^[A-Za-z0-9._:-]{1,128}$'`,

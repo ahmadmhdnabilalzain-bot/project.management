@@ -49,6 +49,11 @@ smtp:
   authSecretRef:
     name: pm-smtp
 
+attendance:
+  sealingKey:
+    secretRef:
+      name: pm-attendance
+
 ingress:
   enabled: true
   className: nginx
