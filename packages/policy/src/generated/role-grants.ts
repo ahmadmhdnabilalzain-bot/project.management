@@ -404,6 +404,7 @@ export const ROLE_GRANTS: Grants = {
       'workflow_template:view',
     ] as readonly Permission[],
     conditions: {
+      'attendance_day:approve': ['A2'],
       'attendance_event:approve': ['A2'],
       'attendance_event:view': ['A2'],
     },
@@ -1652,6 +1653,8 @@ export const ROLE_GRANTS: Grants = {
       'worker:view_identity',
     ] as readonly Permission[],
     conditions: {
+      'attendance_day:correct': ['A2'],
+      'attendance_day:view': ['A2'],
       'attendance_event:create': ['A2'],
       'attendance_event:view': ['A2'],
       'attendance_review:decide': ['A2'],
@@ -1876,7 +1879,6 @@ export const ROLE_GRANTS: Grants = {
       'attachment:add',
       'attachment:annotate',
       'attachment:view',
-      'attendance_day:view',
       'attendance_headcount:view',
       'authority_inspection:comment',
       'authority_inspection:view',

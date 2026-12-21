@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { decide } from './decide.js';
 import { assignment, ORG, principal, resource } from './fixtures.js';
-import type { Permission } from './generated/catalogue.js';
+import { type Permission, PERMISSIONS } from './generated/catalogue.js';
 import { ROLE_GRANTS, ROLE_IDS, type RoleId } from './generated/role-grants.js';
 import { type PartyType, ReasonCode } from './model.js';
 import type { RoleDefinition } from './types.js';
@@ -71,8 +71,10 @@ describe('named attendance records stay inside the own organisation', () => {
     'attendance_review:view',
     'attendance_review:decide',
   ] as const;
-  // A foreman records their own crew without reading the register, so create needs no view.
-  const NAMED = ['attendance_event:view', 'attendance_event:create', ...DEPENDENT] as const;
+  // Every action on a named record, so a new one is covered from the start. Headcounts are not named.
+  const NAMED = PERMISSIONS.filter((permission) =>
+    /^attendance_(?:event|day|review):/.test(permission),
+  );
 
   const holdings = (permissions: readonly Permission[]) =>
     ROLE_IDS.flatMap((id) =>
