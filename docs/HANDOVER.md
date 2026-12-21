@@ -197,7 +197,7 @@ No business question is open.
    - **Flaky fuzz test.** `packages/forms/src/expr/hostile.test.ts` "fuzz … random strings" timed out at 5,000 ms in #160's CI. Find out why: bound the case count or input size, or give that test an explicit timeout sized from measured CI runtime. Never skip it. Do this in its own small PR.
    - #163 notes: caps are enforced only in `parseExprLimits`. Brand `ExprLimits`, or have `parse()` assert the caps. `grandtotal` in all lower case is not caught by the M09-1 total rule.
    - **Upload storage (from the #175 review), before a file's hash is stored or shown anywhere (#123, signatures):** sign uploads with a separate identity that may only `PutObject` on the pending prefix. Add a sweep and a bucket lifecycle rule for orphaned `stored/` and pending objects. Limit concurrent completions of one attachment.
-   - **Permissions (from the #149 review):** the NCR module itself enforces who may decide a cost (the contract's employer, or the subcontractor's appointer), because the grant has no organisation limit. Submittal routes always pass `workflow.openStep` and refuse when no step is open. The record-only slice also removes `stamp:apply` from any role a subcontractor could hold, `site_engineer` included.
+   - **Permissions (from the #149 review):** the NCR module itself enforces who may decide a cost (the contract's employer, or the subcontractor's appointer), because the grant has no organisation limit. Submittal routes always pass `workflow.openStep` and refuse when no step is open. The record-only slice also removes `stamp:apply` from any role a subcontractor could hold, `site_engineer` included. The attachment denial log (`logWriteDenied`) should fall back to the record ID when a loader omits the resource ID.
    - before #158 merges, add `pm_grant_definer` to `REQUIRED_ROLES` and to the Neon role script (from #170);
    - the domain-error 5xx detail for `CryptoError`;
    - the threat-model wording from ADR-0012;
@@ -211,16 +211,16 @@ Ten cloud sessions, tagged `batch-a`, one PR each. The rules are in RULINGS §12
 
 | Job | Branch | Session | Status |
 | --- | --- | --- | --- |
-| PA-1 Database connection safety, startup guard (#176) | `claude/pa-db-safety` | `session_01VEtrwmHELibYzHxitvAMdF` | In review at 7500b0e4 |
+| PA-1 Database connection safety, startup guard (#176) | `claude/pa-db-safety` | `session_01VEtrwmHELibYzHxitvAMdF` | Re-review at 1b7d9c3 |
 | PA-2 Images, edge caching, deploy settings (#172) | `claude/pa-images-deploy` | `session_01VEtrwoHfgXRMepaaJaHqi6` | Merged |
 | PA-3 Database roles, migration errors (#170) | `claude/pa-db-roles` | `session_01VEtrwkzw4BDa1dwhKXpwui` | Merged |
-| PA-4 CI builds, scans and starts images (#174) | `claude/pa-ci-images` | `session_01VEtrwjVCMzr2NeFBti2MSt` | Pushed; review next. Merges last |
-| PA-5 Attendance ingest (#178) | `claude/pa-attendance-ingest` | `session_01VEtrwn466G23Fyoq83k1cS` | Re-review of 1781674 |
+| PA-4 CI builds, scans and starts images (#174) | `claude/pa-ci-images` | `session_01VEtrwjVCMzr2NeFBti2MSt` | FIX sent after review of 47f30fa. Merges last |
+| PA-5 Attendance ingest (#178) | `claude/pa-attendance-ingest` | `session_01VEtrwn466G23Fyoq83k1cS` | Merged |
 | PA-6 Attendance device registry (#171) | `claude/pa-attendance-staff` | `session_01VEtrwkrbFzZmUVKtkGMEgH` | Merged |
 | PA-7 Company isolation fitness rules (#173) | `claude/pa-isolation-fitness` | `session_01VEtrwoQnZvfrc6eiJr8qDR` | Merged |
-| PA-8 Permission catalogue (#149) | `claude/p3-permission-catalogue` | `session_01VEtrwnewaHQH6QpSsB34SK` | Approved at b0baf27. One last push adds the RULINGS §12 attendance condition; check only what changed since, then merge |
+| PA-8 Permission catalogue (#149) | `claude/p3-permission-catalogue` | `session_01VEtrwnewaHQH6QpSsB34SK` | Merged |
 | PA-9 Upload integrity (#175) | `claude/pa-uploads` | `session_01VEtrwjWE8WgNJVdcaLrkL9` | Merged |
-| PA-10 Approval engine (#134) | `claude/p1-adr-devices-qr` | `session_01VEtrwngCUxJYMWpcYXVXz7` | FIX sent after review of 1ff277c. #173 has merged, so it also adds its rows to `definer-registry.ts` |
+| PA-10 Approval engine (#134) | `claude/p1-adr-devices-qr` | `session_01VEtrwngCUxJYMWpcYXVXz7` | Re-review at f471ca3 |
 
 ### Pull request queue
 
@@ -241,7 +241,6 @@ Status words:
 | #139 `claude/p1-gap-small-fixes` | Quality NCR cost decision (U-65, G-24, U-71) | FIX | The five items in RULINGS §9 (NCR): stale rules in §2.6 and §3.3, the two audit events, the decider-with-delegation rule, the closer barred for the whole decider history, and the CHECK. Docs only. |
 | #148 `claude/p4-signature-core` | M03-1 signature core | FIX pushed (ddf65d7), re-review | CodeQL flags `hash.ts` twice for "password hashed insecurely". Both are false positives: the tainted value is the `pm-password` ACR label (ADR-0011 D5), hashed as evidence. Leave the code unchanged. The owner's local session dismisses the alerts (local-session brief, Part C). CodeQL is not a required check, so merge on the eight required checks plus the review. Earlier items: test the ACR-level comparison and the NULL-column HMAC branch. `verifyBundle` takes `requirement` from the caller. `hashChannelFields` throws `SignatureCoreError`. Deviations 2 and 4 are accepted. |
 | #150 `claude/p4-progress-core` | M04-1 progress package | FIX | Test the nano tie-break. Fix the design text (WE-3 is 294,000 ppm; WE-5; §2.6 forecast rounding; §3.6 time-zone owner). Add the error codes to the catalogue. |
-| #149 `claude/p3-permission-catalogue` | P-CAT permission catalogue | FIX | (1) Merge main (conflict in `dashboards-and-reports.md`) and regenerate. (2) Add `delivery:view/create/edit` and `site_stock:view/issue/adjust` per `deliveries-and-site-stock.md` §4, with ceiling rows and party-table tests. (3) Land `ncr:decide_cost` (contractor QA/QC manager and engineer, developer representative, PMC; never consultant or subcontractor classes) and remove `ncr:decide_backcharge`. (4) A fitness test: no developer-side or consultant-side role holds `subcontract*` or `subcontract_payment*` (RULINGS §8). (5) Remove `escrow_account` and `escrow_drawdown` (L-055). (6) Add `chat_message:export` to the R-54 separation-of-duties set. |
 | #154 `claude/p3-money-guard-calendar` | P-MG and P-CAL | FIX pushed (e1c8227), needs main merged, then re-review | Catch `AED-500`, en and em dashes, `~`, `≈`, `>` and `#` before the amount. Prefer also catching `(AED) 500` and `500/- AED`. Add a CON-exemption test. Give the migration the next free number at merge. |
 | #162 `claude/p3-key-port` | P-KEY keys and column encryption | FIX: all six items pushed, one test blocked | `schema-snapshot.test.ts` fails because of the draft table. RULINGS §11 is the fix, and the worker is told to make it on this branch. Then re-review. Earlier items: (1) `rewrapDataKey` plus a key ring for master-key rotation. (2) Versioned person data keys: primary key (tenant, subject, key_id), `is_current`, one current per subject. (3) A one-way tombstone trigger. (4) Error logging. (5) State in ADR-0019 D5 that there is no tenant-level key. |
 | #157 `claude/p4-authority-rules` | M12-1a authority rule data | REVIEW | Ready and green at 1703310, with main merged. Its migration is numbered `0011_authority_requirements`, which collides with the chain. Once #162 lands RULINGS §11, convert it to `drafts/M12-1a.sql`, or renumber after the chain. The worker has stopped, so dispatch your own for any fix round. The open points (tenant table, evidence probe port, trigger events, applicability, real rule packs) are in the PR description. |
