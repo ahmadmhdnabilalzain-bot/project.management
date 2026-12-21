@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decide } from './decide.js';
 import { assignment, ORG, principal, resource } from './fixtures.js';
@@ -139,11 +140,60 @@ describe('worker records stay with the employer and the main contractor', () => 
 
 // L-061, money walls: no party sees another party's internal finances (wages, labour and internal
 // cost). Money that passes between parties under a contract is scoped by the contract instead.
+const OWN_BOOKS_RESOURCES: ReadonlySet<string> = new Set([
+  'actual',
+  'bank_profile',
+  'budget',
+  'cashflow_forecast',
+  'commitment',
+  'ct',
+  'erp',
+  'feasibility_model',
+  'forecast',
+  'fx',
+  'journal',
+  'landed_cost',
+  'margin',
+  'payment',
+  'payroll',
+  'pdc',
+  'period',
+  'plant_timesheet',
+  'po',
+  'rate_buildup',
+  'rcm',
+  'revenue',
+  'rfq',
+  'timesheet',
+  'tp',
+  'trn',
+  'vat',
+  'vatpolicy',
+  'vatreturn',
+  'vendorinvoice',
+  'wip',
+  'wps',
+]);
+
+// Internal money fields of resources that are not money as a whole.
+const OWN_BOOKS_PERMISSIONS: ReadonlySet<string> = new Set([
+  'evm:view_cost',
+  'plant_hire:view_cost',
+  'worker:view_wage',
+]);
+
+// Finance-module records that pass between parties, so another organisation must read them.
+const CONTRACT_MONEY_RESOURCES: ReadonlySet<string> = new Set([
+  // Issued by one party to another under their contract.
+  'taxinvoice',
+]);
+
+const resourceOf = (permission: string): string => permission.slice(0, permission.indexOf(':'));
+
 describe('internal finances stay inside the own organisation', () => {
-  const INTERNAL_MONEY = PERMISSIONS.filter((permission) =>
-    /^(?:payroll|wps|timesheet|plant_timesheet|budget|commitment|actual|forecast|cashflow_forecast|revenue|wip|margin|rate_buildup|feasibility_model|journal|bank_profile|payment|pdc|vendorinvoice|po|rfq|landed_cost|ct|vatreturn):|^(?:worker:view_wage|evm:view_cost|plant_hire:view_cost)$/.test(
-      permission,
-    ),
+  const INTERNAL_MONEY = PERMISSIONS.filter(
+    (permission) =>
+      OWN_BOOKS_RESOURCES.has(resourceOf(permission)) || OWN_BOOKS_PERMISSIONS.has(permission),
   );
 
   const cases = ROLE_IDS.flatMap((id) =>
@@ -157,6 +207,33 @@ describe('internal finances stay inside the own organisation', () => {
     const limited = role.abac.includes('A2') || (role.conditions[permission] ?? []).includes('A2');
 
     expect(limited).toBe(true);
+  });
+});
+
+// A new finance permission must be classified before it can ship: own books (A2) or contract money.
+describe('every finance-module permission is classified', () => {
+  const CATALOGUE = new URL('../../../docs/product/modules/01-platform-core.md', import.meta.url);
+  // Catalogue rows of module 07 (finance): | `resource` | actions | 07 ... |
+  const FINANCE_ROW = /^\| `([a-z_]+)` \|[^|]*\| 07\b[^|]*\|/;
+  const financeResources = new Set(
+    readFileSync(CATALOGUE, 'utf8')
+      .split('\n')
+      .flatMap((line) => FINANCE_ROW.exec(line)?.[1] ?? []),
+  );
+  const financePermissions = PERMISSIONS.filter((permission) =>
+    financeResources.has(resourceOf(permission)),
+  );
+
+  it('reads the finance module from the catalogue', () => {
+    expect([...financeResources]).toEqual(
+      expect.arrayContaining(['budget', 'vat', 'period', 'taxinvoice', 'vatpolicy']),
+    );
+  });
+
+  it.each(financePermissions)('%s is own books or contract money, never both', (permission) => {
+    const resource = resourceOf(permission);
+
+    expect(OWN_BOOKS_RESOURCES.has(resource)).not.toBe(CONTRACT_MONEY_RESOURCES.has(resource));
   });
 });
 
