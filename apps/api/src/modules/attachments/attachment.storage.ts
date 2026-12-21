@@ -7,12 +7,17 @@ import type { AttachmentStatus } from './attachment-status.js';
 
 export type AttachmentLogger = Pick<PinoLogger, 'info' | 'warn'>;
 
-/** Where an object lives while the client uploads it, and where the server keeps the checked copy. */
-export const PENDING_STAGE = 'pending';
-export const STORED_STAGE = 'stored';
+/**
+ * Where an object lives while the client uploads it, and where the server keeps the checked copy.
+ * Pending keys start with a fixed prefix, not the tenant, because the upload identity's policy and
+ * the bucket lifecycle rule (`infra/storage/`) can only name a literal prefix.
+ */
+export const PENDING_PREFIX = 'pending/';
 
-export const storageKeyFor = (tenantId: string, stage: string, id: string): string =>
-  `t/${tenantId}/${stage}/${id}`;
+export const pendingKeyFor = (tenantId: string, id: string): string =>
+  `${PENDING_PREFIX}${tenantId}/${id}`;
+
+export const storedKeyFor = (tenantId: string, id: string): string => `t/${tenantId}/stored/${id}`;
 
 /** Storage failures become a 503 with the provider error as `cause`; the client never sees it. */
 export async function callStorage<T>(operation: () => Promise<T>): Promise<T> {

@@ -14,6 +14,7 @@ function storage(forcePathStyle: boolean) {
       forcePathStyle,
       accessKeyId: 'test-key-id',
       secretAccessKey: 'test-secret-value',
+      upload: { accessKeyId: 'upload-key-id', secretAccessKey: 'upload-secret-value' },
     },
     () => NOW,
   );
@@ -21,9 +22,28 @@ function storage(forcePathStyle: boolean) {
 
 /** Presigning is local computation, so the signed URL can be inspected without a provider. */
 describe('S3ObjectStorage presigning', () => {
+  it('signs uploads with the upload identity and downloads with the API identity', async () => {
+    const signer = (url: string) =>
+      new URL(url).searchParams.get('X-Amz-Credential')?.split('/')[0];
+    const put = await storage(true).presignPut({
+      key: 'pending/tenant/abc',
+      contentType: 'application/pdf',
+      sizeBytes: 1,
+      expiresInSeconds: 60,
+    });
+    const get = await storage(true).presignGet({
+      key: 't/tenant/stored/abc',
+      expiresInSeconds: 60,
+      contentDisposition: 'attachment',
+      responseContentType: 'application/octet-stream',
+    });
+
+    expect([signer(put.url), signer(get.url)]).toEqual(['upload-key-id', 'test-key-id']);
+  });
+
   it('signs a PUT for exactly the declared type and length, valid for the requested time', async () => {
     const request = await storage(true).presignPut({
-      key: 't/tenant/pending/abc',
+      key: 'pending/tenant/abc',
       contentType: 'application/pdf',
       sizeBytes: 2048,
       expiresInSeconds: 300,
@@ -36,7 +56,7 @@ describe('S3ObjectStorage presigning', () => {
       'content-length': '2048',
     });
     expect(request.expiresAt).toEqual(new Date('2026-12-07T10:05:00.000Z'));
-    expect(url.pathname).toBe('/pm-files/t/tenant/pending/abc');
+    expect(url.pathname).toBe('/pm-files/pending/tenant/abc');
     expect(url.searchParams.get('X-Amz-Expires')).toBe('300');
     const signedHeaders = url.searchParams.get('X-Amz-SignedHeaders')?.split(';') ?? [];
     expect(signedHeaders).toEqual(
@@ -99,6 +119,7 @@ describe('S3ObjectStorage digest against a misbehaving provider', () => {
       forcePathStyle: true,
       accessKeyId: 'test-key-id',
       secretAccessKey: 'test-secret-value',
+      upload: { accessKeyId: 'upload-key-id', secretAccessKey: 'upload-secret-value' },
     });
   }
 

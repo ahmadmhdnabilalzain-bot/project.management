@@ -10,7 +10,7 @@ import {
   S3ServiceException,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import type { ObjectStorageConfig } from '../../config/index.js';
+import type { ObjectStorageConfig, StorageIdentity } from '../../config/index.js';
 import {
   type CopyInput,
   type DigestInput,
@@ -35,6 +35,21 @@ function isStatus(error: unknown, ...statuses: number[]): boolean {
   );
 }
 
+function s3Client(config: ObjectStorageConfig, identity: StorageIdentity): S3Client {
+  return new S3Client({
+    region: config.region,
+    ...(config.endpoint === undefined ? {} : { endpoint: config.endpoint }),
+    forcePathStyle: config.forcePathStyle,
+    credentials: { accessKeyId: identity.accessKeyId, secretAccessKey: identity.secretAccessKey },
+    // Default CRC32 checksums are added to presigned URLs and are rejected by several
+    // S3-compatible providers; compute them only where the operation requires one.
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+    responseChecksumValidation: 'WHEN_REQUIRED',
+    requestHandler: { requestTimeout: REQUEST_TIMEOUT_MS, connectionTimeout: REQUEST_TIMEOUT_MS },
+    maxAttempts: 3,
+  });
+}
+
 /**
  * S3-compatible adapter built on the AWS SDK v3. Uses only the common subset of the S3 API
  * (PUT, GET, HEAD, COPY, DELETE and presigned URLs), so it runs unchanged against MinIO,
@@ -42,24 +57,16 @@ function isStatus(error: unknown, ...statuses: number[]): boolean {
  */
 export class S3ObjectStorage extends ObjectStorage {
   private readonly client: S3Client;
+  /** Signs uploads with an identity that can do nothing else. */
+  private readonly uploadSigner: S3Client;
   private readonly bucket: string;
 
   constructor(config: ObjectStorageConfig, now: () => Date = () => new Date()) {
     super();
     this.now = now;
     this.bucket = config.bucket;
-    this.client = new S3Client({
-      region: config.region,
-      ...(config.endpoint === undefined ? {} : { endpoint: config.endpoint }),
-      forcePathStyle: config.forcePathStyle,
-      credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
-      // Default CRC32 checksums are added to presigned URLs and are rejected by several
-      // S3-compatible providers; compute them only where the operation requires one.
-      requestChecksumCalculation: 'WHEN_REQUIRED',
-      responseChecksumValidation: 'WHEN_REQUIRED',
-      requestHandler: { requestTimeout: REQUEST_TIMEOUT_MS, connectionTimeout: REQUEST_TIMEOUT_MS },
-      maxAttempts: 3,
-    });
+    this.client = s3Client(config, config);
+    this.uploadSigner = s3Client(config, config.upload);
   }
 
   private readonly now: () => Date;
@@ -76,7 +83,7 @@ export class S3ObjectStorage extends ObjectStorage {
       'content-length': String(input.sizeBytes),
     };
     try {
-      const url = await getSignedUrl(this.client, command, {
+      const url = await getSignedUrl(this.uploadSigner, command, {
         expiresIn: input.expiresInSeconds,
         // Sign both headers so the provider refuses a different type or length.
         signableHeaders: new Set(Object.keys(headers)),
