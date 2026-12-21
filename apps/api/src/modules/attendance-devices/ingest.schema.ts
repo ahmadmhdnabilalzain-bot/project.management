@@ -9,6 +9,12 @@ import {
 /** Largest batch the schema itself accepts. The configured limit (default 100) is checked on top. */
 export const HARD_MAX_EVENTS_PER_BATCH = 500;
 
+/**
+ * Request body limit of the two ingest routes. The largest legal batch (500 events, every field at
+ * its longest) is under half of this; a test computes it. Above it the answer is 413.
+ */
+export const INGEST_BODY_LIMIT_BYTES = 262_144;
+
 /** `YYYY-MM-DDTHH:mm:ss` with optional milliseconds and a mandatory `Z`: UTC, one canonical form. */
 const DEVICE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 
@@ -53,7 +59,7 @@ export type IngestBatch = z.infer<typeof ingestBatchSchema>;
 export const INGEST_RESULT_STATUSES = ['accepted', 'duplicate', 'rejected'] as const;
 
 /** Why an event was rejected while the rest of the batch applied. */
-export const INGEST_REJECTION_CODES = ['SEQUENCE_REUSED'] as const;
+export const INGEST_REJECTION_CODES = ['SEQUENCE_REUSED', 'DEVICE_TIME_UNREPRESENTABLE'] as const;
 
 export const ingestResultSchema = z.object({
   deviceSeq: z.number().int(),
@@ -71,8 +77,22 @@ export const ingestResponseSchema = z.object({
 export type IngestResponse = z.infer<typeof ingestResponseSchema>;
 export type IngestResult = z.infer<typeof ingestResultSchema>;
 
+/**
+ * The instant a shape-valid `deviceTime` names, or null when it cannot be stored as written: year 0
+ * (PostgreSQL has none) or a date that does not exist, which JavaScript would roll forward.
+ */
+export function parseDeviceTime(text: string): Date | null {
+  const time = new Date(text);
+  const asWritten = time.toISOString().slice(0, 19) === text.slice(0, 19);
+  return asWritten && time.getUTCFullYear() >= 1 ? time : null;
+}
+
+/** The range of the `skew_seconds` column (int4). */
+const MIN_SKEW_SECONDS = -2_147_483_648;
+const MAX_SKEW_SECONDS = 2_147_483_647;
+
 export interface SkewVerdict {
-  /** `deviceTime - receivedAt` in whole seconds, rounded toward zero. Never corrected. */
+  /** `deviceTime - receivedAt` in whole seconds, rounded toward zero, clamped to int4. */
   readonly skewSeconds: number;
   readonly flagged: boolean;
 }
@@ -80,5 +100,8 @@ export interface SkewVerdict {
 /** A device-time skew beyond the limit is kept and flagged, never silently corrected (L-053). */
 export function assessSkew(deviceTime: Date, receivedAt: Date, limitSeconds: number): SkewVerdict {
   const skewSeconds = Math.trunc((deviceTime.getTime() - receivedAt.getTime()) / 1_000);
-  return { skewSeconds, flagged: Math.abs(skewSeconds) > limitSeconds };
+  return {
+    skewSeconds: Math.min(MAX_SKEW_SECONDS, Math.max(MIN_SKEW_SECONDS, skewSeconds)),
+    flagged: Math.abs(skewSeconds) > limitSeconds,
+  };
 }

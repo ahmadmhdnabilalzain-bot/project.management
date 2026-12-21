@@ -373,6 +373,8 @@ The reviewer applies mutation checks: drop the `BlockerVisibility` argument, let
 
 ### 11.2 Catalogue requests (spec 01 section 3.3 and 3.4)
 
+> **Landed in P-CAT.** Every request below was decided in the permission catalogue PR (branch `claude/p3-permission-catalogue`, spec 01 sections 3.3 to 3.4): accepted, accepted with a corrected name, rejected, or left as an open question. The decision table is in that PR's description. Build against the catalogue, not against this list.
+
 The leader accepted `blocker:view`, `blocker:create`, `blocker:edit`, `blocker:assign` and `blocker:close` (L-045 message). They go into the spec 01 catalogue follow-up after PR #62, and they do not block this PR.
 
 | ID | Request |

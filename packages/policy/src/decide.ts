@@ -30,6 +30,7 @@ import type { RoleDefinition } from './types.js';
 /** Actions that decide a step in an approval workflow (A6). */
 const DECISION_ACTIONS = new Set([
   'review',
+  'check',
   'approve',
   'reject',
   'certify',
@@ -127,6 +128,10 @@ function evaluate(
   const conditions = role.conditions[permission] ?? [];
   // A9 "own crew": crews do not exist before R2, so it fails closed (spec 01 3.2).
   if (conditions.includes('A9')) return ReasonCode.CrewUnavailable;
+  // Per-string A2 limits one permission of a role that otherwise reaches other organisations.
+  if (conditions.includes('A2') && !orgOk(principal, resource, provisionalParty)) {
+    return ReasonCode.OrgMismatch;
+  }
   if (visibilityOnly) return null;
   const { action } = split(permission);
   const ownRecordsOnly =

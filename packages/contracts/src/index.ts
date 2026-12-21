@@ -8,6 +8,9 @@ export * from './routes.js';
 // One line per module folder, in alphabetical order. A module adds `src/<module>/index.ts` and
 // one line here (see README.md, "Adding a module's contracts"). `barrel.test.ts` fails when this
 // list is unsorted, names a folder twice, or misses a folder that has an `index.ts`.
+export * from './dashboards/index.js';
+export * from './document-control/index.js';
 export * from './events/index.js';
 export * from './project-structure/index.js';
+export * from './quality/index.js';
 export * from './tenancy/index.js';
