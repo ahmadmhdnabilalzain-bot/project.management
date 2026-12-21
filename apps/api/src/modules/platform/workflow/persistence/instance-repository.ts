@@ -131,13 +131,20 @@ export class InstanceRepository {
     return this.read(tx, ref, 'none');
   }
 
-  /** Locks the instance row, then its timers (D8). `wait: false` raises `InstanceBusyError` instead of queueing. */
+  /**
+   * Locks the instance row, then its timers (D8). `wait: false` raises `InstanceBusyError` instead
+   * of queueing. That attempt runs in a savepoint: a refused lock is a failed statement, and
+   * without one a caller that carries on would have its whole transaction rolled back. Locks taken
+   * inside a released savepoint are kept until the transaction ends.
+   */
   loadForUpdate(
     tx: TenantTransaction,
     ref: InstanceRef,
     options: { readonly wait: boolean },
   ): Promise<LoadedInstance> {
-    return this.read(tx, ref, options.wait ? 'wait' : 'nowait');
+    return options.wait
+      ? this.read(tx, ref, 'wait')
+      : tx.transaction((savepoint) => this.read(savepoint, ref, 'nowait'));
   }
 
   private async read(

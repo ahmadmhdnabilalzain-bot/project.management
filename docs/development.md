@@ -37,6 +37,7 @@ export DATABASE_MIGRATION_URL=postgres://pm_migrator:pm_migrator_dev@localhost:5
 pnpm --filter @pm/api db:migrate
 
 export DATABASE_URL=postgres://pm_app:pm_app_dev@localhost:5432/pm
+export DEPLOYMENT_PROFILE=local   # any other profile applies the production guards
 pnpm --filter @pm/api dev
 ```
 
@@ -48,7 +49,7 @@ curl -s localhost:3000/api/ready     # {"status":"ready","checks":{"database":"u
 curl -s localhost:3000/api/openapi.json  # OpenAPI 3.1 document
 ```
 
-Swagger UI is at <http://localhost:3000/api/docs> outside production.
+Swagger UI is at <http://localhost:3000/api/docs> in the `local` profile only.
 
 ## Local services
 
@@ -381,7 +382,7 @@ message listing **every** problem. Nothing else in the code reads `process.env`.
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
 | `DATABASE_URL` | yes | none | Postgres connection URL for the runtime role `pm_app` (`postgres://` or `postgresql://`). |
-| `NODE_ENV` | no | `development` | `development`, `test` or `production`. Production disables Swagger UI. |
+| `NODE_ENV` | no | `development` | `development`, `test` or `production`. Production disables Swagger UI, as does any `DEPLOYMENT_PROFILE` other than `local`. |
 | `HOST` | no | `0.0.0.0` | Interface to bind. |
 | `PORT` | no | `3000` | TCP port, 1 to 65535. |
 | `LOG_LEVEL` | no | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`. |
@@ -413,9 +414,16 @@ message listing **every** problem. Nothing else in the code reads `process.env`.
 | `EVENTS_QUEUE_WAITING_LIMIT` | no | `5000` | Waiting jobs in any one consumer queue above which the relay pauses, 100 to 1000000. |
 | `EVENTS_VALKEY_POLICY_CHECK_INTERVAL_MS` | no | `300000` | How often the running relay re-checks the Valkey memory policy, 1000 to 3600000. |
 
-With `NODE_ENV=production` the API refuses to start if `DATABASE_URL` uses the
-`pm_migrator` user or one of the local-development default passwords. The error
-names the rule, never the value. Hosts such as `localhost` stay allowed.
+Outside the `local` profile (whatever `NODE_ENV` is) the API refuses to start if
+`DATABASE_URL` uses the `pm_migrator` or `pm_relay` user or one of the
+local-development default passwords. The error names the rule, never the value.
+Hosts such as `localhost` stay allowed.
+
+It also asks PostgreSQL what the connected login may do, and refuses one that is a
+superuser, has `BYPASSRLS`, owns an application table or is the relay or a workflow engine role,
+directly or through membership. It refuses too when it cannot ask (database
+unreachable), so the platform restarts it. `/api/ready` repeats the check. In the
+`local` profile it is only logged as a warning.
 
 `DATABASE_MIGRATION_URL` is **not** read by the API. It is read only by
 drizzle-kit (`pnpm --filter @pm/api db:migrate`) and must point at the
@@ -541,7 +549,7 @@ The body is `{ "batchId", "sentAtDeviceTime", "events": [ { "deviceSeq", "worker
 - Errors are `application/problem+json` (RFC 9457) with a stable `code` and the same `requestId`. Take the `requestId` from the response and search the logs for it to find the full error, including the stack trace, which is never sent to clients.
 - **No CORS.** The web app and the API share one origin (Vite proxy in development, ALB path routing in AWS; threat model D-03), so the API sends no `Access-Control-Allow-*` headers and does not register `@fastify/cors`. A test covers a cross-origin request and a preflight. Do not add CORS to make a cross-origin call work; route it through the same origin instead.
 - Logs are scrubbed before they are written: field names in data classes S3 and S4 (identity documents, contact details, injury data, wages, bank details, and `*_enc` columns) are blanked at any depth, and the value of every `X-Amz-*` query parameter in a presigned URL is stripped. Database errors are logged without `detail`, `where`, `hint` or bound parameter values, and neither the logs nor any response ever carry them. Log errors under the `err` key so the error serializer applies.
-- Responses carry security headers from `@fastify/helmet` (strict `default-src 'none'` CSP, `nosniff`, HSTS, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`). Only `/api/docs` (Swagger UI, never present in production) gets a relaxed CSP.
+- Responses carry security headers from `@fastify/helmet` (strict `default-src 'none'` CSP, `nosniff`, HSTS, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`). Only `/api/docs` (Swagger UI, `local` profile only) gets a relaxed CSP.
 - Client errors caused by malformed requests (bad JSON, body too large, wrong media type, ...) get fixed, generic wording in `detail`. Framework messages are never echoed; the original error is in the logs under the same `requestId`.
 - Every route is served under `/api` by the API itself (the Nest global prefix `api`, conventions §1.1), and every hop forwards the path unchanged: the Vite proxy, the Caddy edge and the AWS load balancer. A request without the prefix is a 404. `/api/health` is liveness (no dependency checks). `/api/ready` is readiness: it returns 503 with `{"status":"not_ready"}` when the database is unreachable or does not answer within `READINESS_TIMEOUT_MS`, and logs the cause.
 
