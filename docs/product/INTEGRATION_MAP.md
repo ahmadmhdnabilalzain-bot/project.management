@@ -5,6 +5,8 @@
 - **Based on:** module specs 01 to 07 as merged on `main` at commit `f992d80` (`docs/product/modules/`, including the glossary merge #20, the single permission catalogue #22 and the spec 05 escrow ruling #25), plus `docs/product/VISION.md`, `UPGRADES.md`, `GLOSSARY.md`, ADR-0004 to ADR-0010, ADR-0013 D6 (thin events, in review) and `docs/ENGINEERING_STANDARDS.md`. The thin-event pass (ADR-0013 D6) rewrote section 0 and the event payloads
 - **Purpose:** one map of how modules 01 to 07 depend on each other, so that Phase 3 onward builds clean module boundaries (ADR-0004 modular monolith) and nothing falls between specs. The specs are not edited by this document. Section 5 lists the edits each spec needs.
 
+**Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. Wherever this document has a subcontractor or supplier, or one of their roles or personas, sign in, act, read or be notified, the main contractor does it instead and names that organisation on the record. Nothing is sent to it. This paragraph prevails over the text below.
+
 ## 0. How to read this document
 
 | Term | Meaning |

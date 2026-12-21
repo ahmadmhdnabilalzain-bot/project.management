@@ -8,6 +8,8 @@
 - **Leader rulings applied (2026-12-07):** R1 camelCase JSON and snake_case columns. R2 `row_version`, `If-Match`, `rowVersion` and an ETag, no version in bodies. R3 409 only for `STALE_VERSION`, `STEP_NOT_OPEN` and `IDEMPOTENCY_IN_PROGRESS`, every other business rule is 422 with its own code. R4 a hidden or missing path id or scoping query id is 404 `NOT_FOUND`, a body id is 422 `REFERENCE_INVALID`, authorisation is 403 `FORBIDDEN`. R5 every project-owned route sits under `/v1/projects/{projectId}/`. R6 the platform idempotency store. R7 anything derived from a CON record is CON. R8 reuse the shared pieces. R9 one class per table, with a `security_invoker` `UNION ALL` view for readers that need two classes. The money rules of L-039 restated in section 1.3.
 - **Not covered:** valuation of approved variations into payment certificates (R2, spec 05 section 6.1), prolongation cost formulas and the claim evidence pack (R2), the dispute matter (R4), the user interface layouts, and the dashboard widgets themselves (the dashboards design owns them, section 12 says what they read).
 
+**Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. Wherever this document has a subcontractor or supplier, or one of their roles or personas, sign in, act, read or be notified, the main contractor does it instead and names that organisation on the record. Nothing is sent to it. This paragraph prevails over the text below.
+
 ## 1. Scope and deferrals
 
 ### 1.1 What the owner asked for (L-045)

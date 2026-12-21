@@ -6,6 +6,8 @@
 - **Ledger:** L-016 (attachments everywhere), L-020 (multi-tenant SaaS), L-023 (all parties first-class), L-026 (labourers are records, not users; everyone else is role- and context-scoped), L-053 (site attendance from the devices on site, built in R1)
 - **Status:** Draft
 
+**Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. Wherever this document has a subcontractor or supplier, or one of their roles or personas, sign in, act, read or be notified, the main contractor does it instead and names that organisation on the record. Nothing is sent to it. This paragraph prevails over the text below.
+
 ## 1. Purpose and outcomes
 
 This module group controls the three resources a site consumes: **people** (workforce, attendance, payroll, camps), **materials** (requisition to delivery, imports, stock, concrete) and **machines** (plant and fleet, site logistics). It is where cross-module integrity (VISION principle 9) bites hardest: an expired visa, an expired trade licence or an expired crane certificate must stop work, not just show a warning.

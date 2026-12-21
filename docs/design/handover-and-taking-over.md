@@ -8,6 +8,8 @@
 
 This is a technical design, not a spec and not an ADR. It changes no spec, ADR, catalogue or other design. Everything it needs from them is listed in section 13 as a request, and every decision it needs from the leader is in section 14. No permission string or event is used as if it existed: a string that is not in spec 01 §3.3 today is written as a request in section 13.4.
 
+**Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. Wherever this document has a subcontractor or supplier, or one of their roles or personas, sign in, act, read or be notified, the main contractor does it instead and names that organisation on the record. Nothing is sent to it. This paragraph prevails over the text below.
+
 ## 0. Decisions in one page
 
 | # | Decision | Why |

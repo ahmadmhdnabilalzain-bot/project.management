@@ -6,6 +6,8 @@
 - **Ledger:** L-023 (all parties first-class), L-024 (weekly site meetings), L-025 (live site progress report to the government standard); constrained by L-016 and L-026. Also L-039 (subcontract money hidden, delays visible), L-042 and L-049 (scope ends at handover, no unit sales), L-045 (owner and developer are one party type and the programme layers)
 - **Status:** Draft
 
+**Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. Wherever this document has a subcontractor or supplier, or one of their roles or personas, sign in, act, read or be notified, the main contractor does it instead and names that organisation on the record. Nothing is sent to it. This paragraph prevails over the text below.
+
 ## 1. Purpose and outcomes
 
 This module group is the site's "heartbeat". It records what happened on site each day (daily site report, DSR), turns that into measured physical progress, publishes a live progress report that the developer and consultant can watch and certify, and runs the weekly meetings that drive decisions. In R2 it adds the schedule, baselines, look-ahead and earned-value control.
