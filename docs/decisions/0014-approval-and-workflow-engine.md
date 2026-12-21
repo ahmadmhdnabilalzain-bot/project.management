@@ -428,11 +428,13 @@ For the leader's spec-edit pass. Nothing in the specs was edited by this ADR.
 
 Added with engine slice 1 (PR #134). It adds to D1, D3 and D8 and changes no other decision.
 
-1. **Problem codes.** Three more `422` codes: `PREVIOUS_INSTANCE_REQUIRED` (the record has a closed instance and `start` does not name it), `PREVIOUS_INSTANCE_ALREADY_FOLLOWED` (the named instance already has a successor) and `INSTANCE_CLOSED` (a command that needs an instance that is not closed, such as `systemWithdraw`). `PREVIOUS_INSTANCE_NOT_CLOSED` is unchanged.
+1. **Problem codes.** Four more `422` codes: `PREVIOUS_INSTANCE_REQUIRED` (the record has a closed instance and `start` does not name it), `PREVIOUS_INSTANCE_ALREADY_FOLLOWED` (the named instance already has a successor) `PREVIOUS_INSTANCE_CONTRACT_MISMATCH` (the predecessor belongs to another contract) and `INSTANCE_CLOSED` (a command that needs an instance that is not closed, such as `systemWithdraw`). `PREVIOUS_INSTANCE_NOT_CLOSED` is unchanged.
 2. **System-withdrawal reasons.** The closed list of `reasonCode` values is `source_cleared`, `reassigned`, `cancelled` and `voided`.
-3. **One first instance.** A record has at most one instance without a predecessor, at most one instance that is not closed, and each instance has at most one successor. Partial unique indexes enforce all three.
+3. **One first instance.** A record has at most one instance without a predecessor, at most one instance that is not closed, and each instance has at most one successor. Unique indexes on each instance table enforce all three, so the rule holds within a record class.
 4. **`submitter` on `submit`.** The service's `submit` (the `start` operation of D1) takes an optional `submitter` for when the person acting is not the one the instance is for, for example a reassignment that keeps the raiser as submitter.
-5. **`systemWithdraw` is in slice 1.** The reassignment, void and source-cleared flows cannot run without it. The service takes no actor and cannot verify the calling module in process, so the owning module authorises the person and records them in its own audit event.
+5. **The reason is kept.** `close_reason_code` on the instance, set exactly when the system withdrew it, and `reason_code` on `workflow.closed.v1` (the `reasonCode` of D1 and D7).
+6. **Closed covers the children.** Triggers refuse a write to the steps, decisions and timers of a closed instance.
+7. **`systemWithdraw` is in slice 1.** The reassignment, void and source-cleared flows cannot run without it. The service takes no actor and cannot verify the calling module in process, so the owning module authorises the person and records them in its own audit event.
 
 ## Sources
 
