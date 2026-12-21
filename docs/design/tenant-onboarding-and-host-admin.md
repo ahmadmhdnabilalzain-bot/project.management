@@ -8,6 +8,8 @@
 - **Not covered here:** retention and deletion rules (ADR-0019, written in parallel), the demo persona entry (a separate design, L-041), the digital stamp and signatory detail (the digital signatures session), residents, buyers, tenants of units and facility management (L-042).
 - **Names marked "assumed"** (table, column and function names for code that is not merged yet) are my reading of the leader rulings. Names that exist in PR #78 are used as merged (`user_invitations`, `register_identity_tenant`, `unregister_identity_tenant`, `tenants_for_identity`, `STALE_VERSION`, `INVITATION_INVALID`). The rest are listed in section 17.
 
+> **Narrowed by L-059 (2026-12-21).** Each client has its own installation, with one tenant. The operator plane for many clients and sign-in across several hosts are not built. The first administrator, the organisation directory and guest invitations stay. See `docs/design/RULINGS.md` §13.
+
 ## 1. Summary
 
 This design turns the leader's rulings into one onboarding path:
@@ -696,6 +698,8 @@ Numbers are taken at landing time, after the slices in HANDOVER recommendation 1
 | `tenant_profile_and_access_grants` | `tenant_profile`, `operator_access_grant`, `tenant_export`, `invitation_batch_allowance` |
 
 ## 13. Permissions
+
+> **Landed in P-CAT.** Every request below was decided in the permission catalogue PR (branch `claude/p3-permission-catalogue`, spec 01 sections 3.3 to 3.4): accepted, accepted with a corrected name, rejected, or left as an open question. The decision table is in that PR's description. Build against the catalogue, not against this list.
 
 Spec 01 section 3.3 owns the catalogue. **Existing strings used here:** `tenant:view`, `tenant:admin`, `organisation:view`, `organisation:create`, `organisation:edit`, `organisation:admin`, `user:view`, `user:invite`, `user:edit`, `user:suspend`, `user:admin`, `role:view`, `role:assign`, `project:view`, `project:create`, `project:edit`, `project:archive`, `project:admin`, `participant:view`, `participant:invite`, `participant:edit`, `participant:remove`, `audit_log:view`, `rulepack:view`, `calendar:edit`, `lbs:edit`, `signature:verify`.
 

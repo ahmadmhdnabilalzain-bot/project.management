@@ -27,6 +27,64 @@ const CONNECT_TIMEOUT_MS = 15_000;
 // Bound the wait for a lock held by another session instead of hanging the deploy.
 const LOCK_TIMEOUT_MS = 60_000;
 
+// PostgreSQL error fields that name an object. `detail`, `hint` and `where` are left out on
+// purpose: they can repeat row values.
+const OBJECT_FIELDS = ['schema', 'table', 'column', 'constraint', 'dataType', 'routine'];
+const MISSING_ROLE = /role "([^"]+)" does not exist/;
+
+/** The deepest error in the `cause` chain: drizzle wraps the driver error that says why. */
+function rootCause(error) {
+  let current = error;
+  const seen = new Set();
+  while (current?.cause instanceof Error && !seen.has(current)) {
+    seen.add(current);
+    current = current.cause;
+  }
+  return current;
+}
+
+/** Removes connection URLs and the connection password from a string that will be logged. */
+function scrub(text) {
+  let clean = text.replace(/postgres(?:ql)?:\/\/\S+/gi, '[connection url]');
+  try {
+    const { password } = new URL(process.env.DATABASE_MIGRATION_URL ?? '');
+    for (const secret of new Set([password, decodeURIComponent(password)])) {
+      if (secret !== '') clean = clean.replaceAll(secret, '[password]');
+    }
+  } catch {
+    // Not a URL, so there is no password to look for; main() reports the bad value.
+  }
+  return clean;
+}
+
+/** What the operator needs to see: the failed statement, why it failed, and on what. */
+function describeFailure(error) {
+  let cause = rootCause(error);
+  // A failed connection to several addresses has an empty message and the reasons inside.
+  if (cause instanceof AggregateError && cause.message === '' && cause.errors.length > 0) {
+    cause = rootCause(cause.errors[0]);
+  }
+  const code = cause?.code;
+  let reason = cause instanceof Error ? cause.message : String(cause);
+  // Class 22 (data exception) messages can repeat a data value, in double quotes or after the
+  // first colon. Quotes go first, from the first to the last one: a value may hold either mark.
+  if (typeof code === 'string' && code.startsWith('22')) {
+    reason = reason.replace(/"[\s\S]*"/, '[value]').split(':')[0];
+  }
+  const fields = { code, cause: scrub(reason) };
+  if (cause !== error) fields.error = scrub(error.message);
+  for (const name of OBJECT_FIELDS) {
+    if (typeof cause?.[name] === 'string') fields[name] = cause[name];
+  }
+  const missingRole = MISSING_ROLE.exec(reason)?.[1];
+  if (missingRole !== undefined) {
+    fields.missingRole = missingRole;
+    fields.hint =
+      'Create the database roles before migrating: see "Roles" in the deployment runbook or the Helm chart README.';
+  }
+  return fields;
+}
+
 function log(level, message, fields = {}) {
   process.stdout.write(
     `${JSON.stringify({ timestamp: new Date().toISOString(), level, service: 'migrate', message, ...fields })}\n`,
@@ -71,10 +129,7 @@ async function main() {
 }
 
 main().catch((error) => {
-  // Message and SQLSTATE only: a driver error may carry connection details.
-  log('error', 'Migration failed', {
-    error: error instanceof Error ? error.message : String(error),
-    code: typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined,
-  });
+  // Chosen fields only, never the error object: a driver error may carry connection details.
+  log('error', 'Migration failed', describeFailure(error));
   process.exit(1);
 });

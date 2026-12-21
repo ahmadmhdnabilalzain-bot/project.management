@@ -32,7 +32,10 @@ export interface ProjectStructureFixture {
  * Real Postgres, every migration applied, two tenants and three projects
  * (A1 and A2 of tenant A, B1 of tenant B) and services running as `pm_app`.
  */
-export async function provisionProjectStructureFixture(): Promise<ProjectStructureFixture> {
+export async function provisionProjectStructureFixture(
+  /** Connections of the `pm_app` pool. Race tests need several; one serialises every transaction. */
+  poolMax = 1,
+): Promise<ProjectStructureFixture> {
   const postgres = await startMigratedPostgres();
   const adminExec = async (statement: string, params: unknown[] = []): Promise<void> => {
     await postgres.adminPool.query(statement, params);
@@ -52,7 +55,7 @@ export async function provisionProjectStructureFixture(): Promise<ProjectStructu
     `insert into users (id, tenant_id, display_name) values ($1, $3, 'Actor A'), ($2, $4, 'Actor B')`,
     [ACTOR, ACTOR_B, TENANT_A, TENANT_B],
   );
-  const database = postgres.createAppDatabase(1);
+  const database = postgres.createAppDatabase(poolMax);
   return {
     postgres,
     database,

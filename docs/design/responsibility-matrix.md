@@ -220,6 +220,8 @@ Mutation checks for the reviewer: let the resolver pre-fill on a tie, let a manu
 
 ### 11.2 Catalogue requests (spec 01 §3.3)
 
+> **Landed in P-CAT.** Every request below was decided in the permission catalogue PR (branch `claude/p3-permission-catalogue`, spec 01 sections 3.3 to 3.4): accepted, accepted with a corrected name, rejected, or left as an open question. The decision table is in that PR's description. Build against the catalogue, not against this list.
+
 | Id | Request |
 | --- | --- |
 | MR-1 | Add the resource `responsibility` with the standard actions `view` and `edit`. Owner spec 01, release R1, project scoped. `edit` carries the written-out rule of section 5. `view` goes to every login party type. `edit` goes to Project manager and Planner (Contractor) and to the lead consultant's Principal and Resident engineer |

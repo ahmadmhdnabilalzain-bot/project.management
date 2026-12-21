@@ -244,7 +244,7 @@ CREATE POLICY tenant_project_scope ON ai_hints
         tenant_id  = nullif(current_setting('app.tenant_id',  true), '')::uuid
     AND project_id = nullif(current_setting('app.project_id', true), '')::uuid);
 
-CREATE POLICY party_isolation ON ai_hints
+CREATE POLICY grt_record_grant ON ai_hints
   AS RESTRICTIVE FOR ALL TO pm_app
   USING (
         tenant_id  = nullif(current_setting('app.tenant_id',  true), '')::uuid
@@ -412,6 +412,8 @@ Every end state other than `Completed` shows the same thing to a user: "No hints
 A stored result is reused only when **every** part of this key matches: `tenantId`, `projectId`, attachment version, content hash, prompt version, model id, region profile, the owning `organisationId`, the run `mode`, the catalogue hash and the corpus version. There is no cross-tenant and no cross-project deduplication, even for byte-identical documents. On a hit the module **still re-checks** the switches, the classification gate, the price-bearing gate, the exclusion, the policy read check and the budget. A hit costs nothing and does not count toward the 20 runs per hour. Turning a switch off, lowering `ai.max_class` below the document's class, or killing a class or check invalidates the results it covers. A new revision is a new run (ADR-0008 D8, H4 rule 5).
 
 ## 7. Permissions
+
+> **Landed in P-CAT.** Every request below was decided in the permission catalogue PR (branch `claude/p3-permission-catalogue`, spec 01 sections 3.3 to 3.4): accepted, accepted with a corrected name, rejected, or left as an open question. The decision table is in that PR's description. Build against the catalogue, not against this list.
 
 Strings are `resource:action`. **None of them is in spec 01 §3.3 today** (design 02 CR-8 records that the hint permission does not exist). All are requests, listed again in section 12.3. Nothing here is used until the catalogue accepts them, and until then the routes stay behind the `404` of gate 2.
 
@@ -585,7 +587,7 @@ Each criterion is a test in the slice that ships it (section 12.2). IDs are `AC-
 | AC-AH-22 | Given a contractor's pre-submission hints on a revision, when the consultant (a reviewer) lists hints, then the consultant sees none of them and `GET /ai-hints/{hintId}` is `404`. After submission the result is the same | `ai/privacy/pre-submission-private.int.spec.ts` |
 | AC-AH-23 | Given a reviewer's hints, then another organisation, including the submitter, sees none, and a dismissal is never visible to the other party | `ai/privacy/review-private.int.spec.ts` |
 | AC-AH-24 | Given an `ai_hints` row, then it has exactly one grant, `originator` for its owner organisation, and a commit with no grant or with another grant role fails. Policy test as a member of another organisation of the same project returns no row | `ai/privacy/single-originator-grant.int.spec.ts` |
-| AC-AH-25 | Given each AI table, then it is in the registry with one class, has the PERMISSIVE `tenant_project_scope` and (for GRT) the RESTRICTIVE `party_isolation`, both `TO pm_app`, no policy contains `OR`, no WSH or GRT table has a money column, and no table has `contract_id` | `ai/fitness/tables.spec.ts` |
+| AC-AH-25 | Given each AI table, then it is in the registry with one class, has the PERMISSIVE `tenant_project_scope` and (for GRT) the RESTRICTIVE `grt_record_grant`, both `TO pm_app`, no policy contains `OR`, no WSH or GRT table has a money column, and no table has `contract_id` | `ai/fitness/tables.spec.ts` |
 | AC-AH-26 | Given a reviewer adopts a hint, then a draft review comment exists with `source = 'ai_hint_copied'`, the opaque reference and `ai_assisted`, authored by the reviewer, with editable text, and it follows the review chain's visibility. Before adoption nothing of the hint is in the record | `ai/adopt/draft-comment.int.spec.ts` |
 | AC-AH-27 | Given an uploader marks a hint addressed or copies it, then nothing enters the review record | `ai/adopt/uploader-never-in-record.int.spec.ts` |
 | AC-AH-28 | Given a hint older than its `expires_at`, then its message is null and its status `expired`, and the run and feedback rows remain with no content | `ai/retention/expiry.int.spec.ts` |

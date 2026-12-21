@@ -584,6 +584,17 @@ And, per this document, `Cache-Control` (section 10.2). `Content-Type` is always
 - RED metrics (rate, errors, duration) are labelled by `operationId`, status class and `code` for 4xx and 5xx, never by path with ids.
 - Log lines contain identifiers, never payloads, tokens or personal data (Standards §5).
 
+### 11.0 The `secretPath` route flag
+
+A route whose URL path carries a secret (today the calendar feed, `GET /calendar-feeds/{token}.ics`, `docs/design/dashboards-and-reports.md` §11.5) is declared with the flag **`secretPath: true`** in its route options. For such a route the platform logs the **route template** (`/calendar-feeds/:token.ics`) and never the concrete path, in all of these places:
+
+- the request serializer (the access and request log lines);
+- the 404 handler and every other error filter, including the 404 for an unknown token;
+- `securityEvent` (`apps/api/src/platform/logging/security-event.ts`);
+- telemetry span names and attributes, and the `http.route` and `url.path` attributes.
+
+The flag is read in one place, the request-log serializer, and every other sink takes the already-redacted value from it, so a module cannot forget it. **Test:** `secret-path.canary.test.ts` registers a route with the flag, fetches it with a canary token, and greps every sink (request log, error log, `securityEvent`, spans, the problem body) for the canary. A route without the flag that logs a path with a `:token` parameter fails a lint rule. **Residual risk:** edge proxies and platform logs keep raw URLs unless their own configuration redacts them (the observability ADR-0018 follow-up lists this).
+
 ### 11.1 One shared piece per job (leader ruling R8)
 
 An endpoint uses the platform's shared piece and never a local copy:

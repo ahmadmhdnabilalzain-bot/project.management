@@ -99,7 +99,6 @@ describe('startTelemetry', () => {
   });
 
   it('registers a real provider when on, honouring the sampler', () => {
-    vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
     startTelemetry(on);
     const span = trace.getTracer('t').startSpan('s');
     expect(span.isRecording()).toBe(true);
@@ -109,24 +108,29 @@ describe('startTelemetry', () => {
     }).not.toThrow();
   });
 
-  it('warns that no exporter is wired yet', () => {
-    const warn = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
-    startTelemetry(on);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('no exporter'), 'TelemetryWarning');
-  });
-
   it('does not let OTEL_* environment variables change behaviour', () => {
     vi.stubEnv('OTEL_TRACES_SAMPLER', 'always_off');
     vi.stubEnv('OTEL_SERVICE_NAME', 'evil');
-    vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
     startTelemetry(on);
     expect(trace.getTracer('t').startSpan('s').isRecording()).toBe(true);
     expect(buildResource(on).attributes['service.name']).toBe('api');
     vi.unstubAllEnvs();
   });
 
+  it('propagates W3C Trace Context only: baggage is neither read nor written (T5)', () => {
+    startTelemetry(on);
+    expect(propagation.fields().sort()).toEqual(['traceparent', 'tracestate']);
+    const extracted = propagation.extract(ROOT_CONTEXT, {
+      baggage: 'userId=CANARY,tenant=CANARY',
+      traceparent: '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01',
+    });
+    expect(propagation.getBaggage(extracted)).toBeUndefined();
+    const carrier: Record<string, string> = {};
+    propagation.inject(extracted, carrier);
+    expect(Object.keys(carrier)).not.toContain('baggage');
+  });
+
   it('flushes and shuts down once, and again safely', async () => {
-    vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
     startTelemetry(on);
     await expect(shutdownTelemetry()).resolves.toBeUndefined();
     await expect(shutdownTelemetry()).resolves.toBeUndefined();
