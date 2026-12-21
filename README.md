@@ -29,11 +29,25 @@ make install   # once: install dependencies from the lockfile
 make check
 ```
 
-This runs the same checks as CI: markdown lint, governance checks with their
-unit tests, workflow lint, secret scan, and the code checks (lint, typecheck,
-test, build). The integration tests need Docker. Run `make help` to list the
-individual targets, and see [`docs/development.md`](docs/development.md) for
-setup, running the API locally, environment variables and troubleshooting.
+`make check` runs markdown lint, the governance checks with their unit tests,
+workflow lint, secret scan, and the code checks (lint, typecheck, test, build).
+Workflow lint and secret scan are skipped when `actionlint`, `zizmor` or
+`gitleaks` is not installed. The integration tests need Docker, and so do the
+web edge behaviour tests, which are skipped without it.
+
+It is not everything CI runs. CI also has:
+
+- `make helm-check` (needs `helm` and `kubeconform`): the Helm chart;
+- the migration draft check on a pull request against `main`;
+- `caddy validate` of both edge configurations;
+- the web end-to-end and accessibility tests
+  (`pnpm --filter @pm/web exec playwright test`);
+- CodeQL, the dependency audit and review, the SBOM, and the scan of the
+  dev-stack images.
+
+Run `make help` to list the individual targets, and see
+[`docs/development.md`](docs/development.md) for setup, running the API locally,
+environment variables and troubleshooting.
 
 ## Licence
 

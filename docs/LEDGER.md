@@ -181,7 +181,7 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Verbatim:** "Multi-tenant SaaS (Recommended)"
 - **Interpretation:** One cloud platform hosted in the UAE and sold by subscription to many companies, with strict per-company data isolation.
 - **Enforced in:** ADR-0005; `docs/product/VISION.md`
-- **Status:** active
+- **Status:** superseded by L-059
 
 ### L-021 — 2026-12-07 — Code stays proprietary
 
@@ -661,4 +661,93 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
   - **AI hints.** No independent human engineer co-signs the accuracy gate. The bar is quality: the hints must beat a top engineer's review. The leader signs the gate record for every hint class, (a) and (b), and class (b) is no longer blocked on O-2. In return, the gate is raised so the release needs evidence, not a signature: a larger planted and clean evaluation set, written from real code clauses and drawings and kept apart from prompt tuning; the ADR-0008 H3 thresholds as a minimum; and a re-run on every model, prompt or corpus change. Hints stay advisory: a reviewer adopts or ignores them.
   - **Staff and company documents.** There is no human verification step. One employee of the organisation uploads each document and enters its fields (for example name, number, expiry). An AI check reads the attachment, compares it with the entered fields, and records a note on each mismatch, such as a different expiry date or a name that does not match. The note never blocks saving, clearance or any process. It is visible to the uploading organisation and in the audit trail. The peer-verification and self-attested modes are removed (they answered O-2 differently).
 - **Enforced in:** `docs/design/RULINGS.md` §8; the design updates to `docs/design/ai-review-hints.md` and `docs/design/staff-and-company-documents.md` (queued in `docs/HANDOVER.md` › Recommendation).
+- **Status:** active
+
+### L-058 — 2026-12-21 — Audit the full repository, then fix batch A with ten parallel Sonnet sub-sessions
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`, five messages in order
+- **Verbatim:**
+
+  > audit the full repo line by line and find bugs, errors, upgrades and draft a plan
+  >
+  > Start batch A
+  >
+  > use sub sessions with sonnet
+  >
+  > run 10 in parallel
+  >
+  > sonnet 5.6
+
+- **Interpretation:**
+  - The leader audited the whole repository and gave the owner a plan in batches. Batch A is the safety and deployment fixes, and it comes before the rest of the pull request queue that depends on it.
+  - "Start batch A" authorises that batch: one pull request per package, a regression test that fails before each fix, one independent reviewer each, and merging under L-007.
+  - Batch A runs in ten cloud sub-sessions at the same time, on the Sonnet version the owner named. This narrows the model choice in L-013 for this batch. The cap of 20 in L-029 still stands.
+  - The detailed findings stay out of this public repository (L-008) until the fixes are merged. The plan and the findings archive were sent to the owner in chat.
+- **Enforced in:** `docs/design/RULINGS.md` §12, `docs/HANDOVER.md` (Active work, batch A).
+- **Status:** active
+
+### L-059 — 2026-12-21 — No shared server: every client gets its own copy
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`, sent while batch A was running
+- **Verbatim:** the owner's message, quoted in full:
+
+  > i dont wanna do the tenant system. for every client, i will duplicate the master repo and do the adjustments they need. this way its easier for me.
+  > tenant system will be much riskier for me
+
+- **Interpretation:**
+  - Clients never share a server or a database. Each client gets its own copy of the master repository, adjusted to its needs, with its own installation: server, database, file storage, sign-in service and keys.
+  - This supersedes L-020 (multi-tenant SaaS) and item g of L-055 (one shared production server). The other items of L-055 stay active, so that entry keeps its status.
+  - A government client is no longer a special case, because every client has its own server.
+  - The companies on one client's projects (client side, consultants, contractors, subcontractors) still share that client's installation and must still be kept apart. L-023, L-039, L-043 and L-055 m are unchanged.
+  - How the copies stay up to date with fixes from the master is a technical matter, decided by the leader in RULINGS §13.
+- **Enforced in:** `docs/design/RULINGS.md` §13; ADR-0012 Amendment 1; ADR-0005 Amendment 5; `docs/product/VISION.md`; `CLAUDE.md`; `docs/HANDOVER.md`.
+- **Status:** active
+
+### L-060 — 2026-12-21 — The master holds every feature; each client copy is private, named after the client and trimmed to fit
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`, explaining L-059
+- **Verbatim:** the owner's message, quoted in full:
+
+  > Yeah, because for me, maybe once I will sell it for a consultant, once I will sell it for a main client. So each one would have some differences. Maybe some of them will ask me to do like different colors, different labels, different fields, remove some stuff, adjust some stuff. So what will happen? The master repo will have all the features, everything, like the app at its maximum case. And in case like later a client told me, oh, I don't want that, this is not applicable for my project, whatever, so I will duplicate the repo and I will label it as per that client name. I will make it private at that time, do the adjustment at that time, and then I can sell him the system and host it the way he wants, whether he wants me to host or he will host, whatever. But at that time, I know if he ever calls me one day for a debug issue or whatever or something, I will know it's just this repo. It's not a master repo that I'm giving it to different people and stuff. I mean, I believe this is much more practical to me because I'm a solo founder.
+
+- **Interpretation:**
+  - The master repository is the complete product, with every feature.
+  - Each sale gets a private repository named after the client. Colours, labels, fields and features are adjusted there.
+  - The buyer may be a consultant or the project's client side (L-043). The owner or the buyer may host the installation.
+  - Support is simple by design: one client, one repository, one installation. The product must therefore be easy for one person to run, adjust and debug.
+- **Enforced in:** `docs/design/RULINGS.md` §13; `docs/HANDOVER.md`.
+- **Status:** active
+
+### L-061 — 2026-12-21 — Three portals (client, main consultant, main contractor), no subcontractor login, and full site coverage after the fixes
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`
+- **Verbatim:** the owner's message, quoted in full:
+
+  > So the plan is once we're done with all the fixes and bugs and upgrades, whatever, we have to actually add many things because I remember I stopped mid work on this project. I didn't finish it, and it still doesn't cover every single aspect for any construction site in UAE, and it has to cover everything, from HR, from accounting, from all aspects. And I think you have read the project, so it's also different accesses inside. So when someone opens the app, he will select like I'm a client, I'm a consultant, whatever. He will put his username, password, and then each of those authority will have his own different view. So for every project, there will be a setup divided into categories. So let's say subcontractors, what they will do, they will not have an access to the system. The main contractor will do. So the main contractor, the main consultant, like even if there are two consultants, like MEP and civil, whatever, maybe we will do like for very few cases, I will have two in the system, but my plan is to actually have one client, one main consultant, and one main contractor. These are the main different dashboards and different menus and stuff. Why? Because client will not see the financial parts of the contractor. The same applies for the consultant, so they don't see each other finance and what's happening in terms of the payment. But if there is a delay of a payment, yeah, that should be like a notification. So if a payment is due for the contractor, the consultant should be aware, the client should be aware that the consultant, for example, didn't cash him up still, or any related issues like that in general should pop up in the system. And in terms of the documentation process, the fields, HR, safety, incident reports, material delivered on site, inspection reports from within the team, and like the consultant is doing, let's say, a weekly inspection on the concrete slab or something or anything, he should be able to enter all those data there. The system need to be reading documents. Even if someone took a picture of something, he can attach it. And the client will see the overlook of the view of the project. So in compared to the original plan, where are we in the weekly progress? What's happening in the weekly meeting? He will get the minutes and the details. He would know if there is any major issue or fines or stuff like that, how many laborers are active on site, everything. So he will know everything from because he's the owner eventually, whether he was a developer or owner or whatever, he is funding the project. So he should know what's going on. If there is any inspection that happened from that is booked, for example, for civil defense or municipality, DIWA, whatever, there should be a notification that there is an inspection booked, and it will happen anytime between 2 weeks, for example, because they never say on which date. And when it happens, the exact report need to be uploaded on the system. Like literally, it should cover every single aspect. Chats between departments, like if the consultant want to chat with the main contractor, because the main contractor will have all his main engineers there. I'm not giving access for the laborers. Laborers will be entered only in terms of their IDs, passport, and whatever permits is needed. But like every main engineer who's inside, in every site there will be usually those cabins where they sit. So whoever sits in those cabins should have an access to the system. And yeah, this is the whole point of this project. And this project doesn't exist anywhere in the world. I've checked. If you know any app that is similar to this and you can like get some hints from it that will help us in the push, feel free to do that. But as far as I know, there's nothing like that. And I'm sure this will sell really good for me.
+
+- **Interpretation:**
+  - **Order of work.** The fixes come first. Then the build continues until the product covers every aspect of a UAE site, including HR and accounting (confirms L-014 and L-047).
+  - **Three portals.** A project normally has one client, one main consultant and one main contractor. Each has its own menu, dashboards and views. A second consultant (for example MEP) is supported as the exception.
+  - **Subcontractors have no login.** They stay on record, and the main contractor enters and submits everything for them. This replaces the subcontractor sign-in in L-023, L-041 and L-045. Subcontractor delays stay visible (L-039).
+  - **Who has a login.** The office staff in the site cabins: engineers, managers, document controllers, safety, HR and accounts. Labourers never log in. They are records with their ID, passport and permits.
+  - **Sign-in.** The person picks their party, then enters a username and password, and lands in that party's portal.
+  - **Money walls.** The client and the consultant do not see the contractor's internal finances, and no party sees another party's internal finances. A late or stuck payment is a notification to all three, naming the step and who holds it. The leader reads this as covering internal money (costs, margins, payroll, subcontract and supplier prices). The payment claim under the main contract stays visible to those who must certify or pay it. The owner is told of this reading.
+  - **Client overview.** Progress against the original plan, weekly progress, meeting minutes, major issues, fines, active labour on site, inspections and their reports.
+  - **Authority inspections.** A booking can be an open period (for example "any time in the next two weeks") and notifies everyone. After the visit, the authority's report must be uploaded.
+  - **Data entry.** Every record takes photos and documents, and the system reads the documents. The consultant records its own site inspections.
+  - **Chat** between the parties' engineers stays, under the rules of L-055 j.
+  - **Similar products.** The leader may study them for ideas.
+- **Enforced in:** `docs/design/RULINGS.md` §14; `docs/HANDOVER.md` (Recommendation 2 and 3).
+- **Status:** active
+
+### L-062 — 2026-12-21 — The client and the consultant do not see the amount of the contractor's payment claims
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`, the owner's answer to the leader's question "Should the client and consultant see the amount of the main contractor's payment claims?"
+- **Verbatim:** "no they shouldnt"
+- **Interpretation:**
+  - The amount of a payment claim is visible only to the contractor that raised it. This replaces the leader's reading in L-061, where those who certify or pay a claim would see its amount. For payment claim amounts it also narrows L-038.
+  - The client and the consultant see that a claim exists, its number and period, its stage, its due date, how late it is and who holds it. They get the late-payment notifications of L-061.
+  - Certifying and paying the amount itself happens outside the product. The product records that a step was done, by whom and when.
+  - The question covered payment claims only. Prices in variations carry no money in R1, so the owner is asked about them when that work is planned. Bids at the tender stage stay visible to the client side and the consultant who runs the tender (L-049).
+- **Enforced in:** `docs/design/RULINGS.md` §14; `docs/HANDOVER.md` (Recommendation 2).
 - **Status:** active
