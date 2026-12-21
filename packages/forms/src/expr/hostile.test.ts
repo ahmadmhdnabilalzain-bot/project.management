@@ -194,7 +194,13 @@ describe('fuzz (design §2.5.7): never a host error, never a hang', () => {
     '__proto__',
   ];
 
-  it('random strings', () => {
+  // The work is fixed (seed and case count) and no input is slow: the slowest of the 25,000 took
+  // about 2 ms. The whole test takes about 0.3 s alone, 0.6 s under coverage and 2.1 s under
+  // coverage on a 4-core machine with 16 busy processes. A CI runner that ran every package's tests
+  // at once took 6.6 s, past the 5 s default, so this test has its own limit.
+  const RANDOM_STRINGS_TIMEOUT_MS = 30_000;
+
+  it('random strings', { timeout: RANDOM_STRINGS_TIMEOUT_MS }, () => {
     fc.assert(
       fc.property(fc.string({ maxLength: 600 }), (source) => {
         const result = attempt(source, env);
