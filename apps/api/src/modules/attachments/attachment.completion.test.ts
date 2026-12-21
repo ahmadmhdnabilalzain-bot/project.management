@@ -7,6 +7,7 @@ import {
   AttachmentStorageUnavailableError,
   AttachmentUploadContentMismatchError,
 } from './attachment.errors.js';
+import { objectRef } from './attachment.log-fields.js';
 
 async function ready() {
   const context = setup();
@@ -50,7 +51,10 @@ describe('completeUpload when a step fails', () => {
     expect((await complete()).status).toBe('quarantined');
 
     expect(context.logger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({ attachmentId: attachment.id, storageKey: attachment.storageKey }),
+      expect.objectContaining({
+        attachmentId: attachment.id,
+        objectRef: objectRef(attachment.storageKey),
+      }),
       'Could not delete an unreferenced object',
     );
   });

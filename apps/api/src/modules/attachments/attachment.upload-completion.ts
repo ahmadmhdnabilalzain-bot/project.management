@@ -13,6 +13,7 @@ import {
   AttachmentUploadContentMismatchError,
   AttachmentUploadIncompleteError,
 } from './attachment.errors.js';
+import { failureFields, objectRef } from './attachment.log-fields.js';
 import type { AttachmentRecord } from './attachment.model.js';
 import type { AttachmentRuntime } from './attachment.ports.js';
 import type { AttachmentRepository } from './attachment.repository.js';
@@ -168,7 +169,7 @@ export class UploadCompletion {
       }
     } catch (error) {
       this.logger.warn(
-        { err: error, attachmentId: attachment.id, storageKey: storedKey },
+        { ...failureFields(error), attachmentId: attachment.id, objectRef: objectRef(storedKey) },
         'Outcome of a status change is unknown; keeping the stored copy',
       );
     }
@@ -227,7 +228,7 @@ export class UploadCompletion {
       await this.storage.delete(storageKey);
     } catch (error) {
       this.logger.warn(
-        { err: error, attachmentId, storageKey },
+        { ...failureFields(error), attachmentId, objectRef: objectRef(storageKey) },
         'Could not delete an unreferenced object',
       );
     }
