@@ -162,8 +162,73 @@ describe('verifySignature: verdicts', () => {
       verdict: 'revoked',
       skippedSteps: ['anchor'],
       unavailableSteps: [{ step: 'attachments', reason: 'storage down' }],
-      findings: [{ code: 'STEP_NOT_CHECKED' }],
+      findings: [
+        {
+          code: 'STEP_NOT_CHECKED',
+          detail: 'not checked: skipped: anchor; unavailable: attachments',
+        },
+      ],
     });
+  });
+
+  const LOOKUP_STEPS = [
+    ['columns', 'evidence'],
+    ['key', 'seal'],
+    ['chain', 'chain'],
+    ['subjectSnapshot', 'subject'],
+    ['attachments', 'attachments'],
+    ['anchor', 'anchor'],
+    ['rendition', 'rendition'],
+  ] as const;
+  const VERDICT_LIFECYCLES = [
+    ['revoked', REVOKED],
+    ['superseded', SUPERSEDED],
+    ['indeterminate', { revokedAt: null, supersededBySignatureId: null }],
+  ] as const;
+
+  describe.each(VERDICT_LIFECYCLES)('when the verdict is %s', (verdict, lifecycle) => {
+    it.each(LOOKUP_STEPS)('names_an_unavailable_%s_lookup_as_%s', async (field, step) => {
+      const { input } = await makeFixture();
+      const result = verifySignature({
+        ...input,
+        lifecycle,
+        [field]: { status: 'unavailable', reason: 'storage down' },
+      });
+      expect(result.verdict).toBe(verdict);
+      expect(result.findings).toEqual([
+        {
+          code: 'STEP_NOT_CHECKED',
+          severity: 'informational',
+          detail: `not checked: unavailable: ${step}`,
+        },
+      ]);
+    });
+
+    it.each(LOOKUP_STEPS)('names_a_skipped_%s_lookup_as_%s', async (field, step) => {
+      const { input } = await makeFixture();
+      const result = verifySignature({ ...input, lifecycle, [field]: { status: 'skipped' } });
+      expect(result.verdict).toBe(verdict);
+      expect(result.findings.map((finding) => finding.detail)).toEqual([
+        `not checked: skipped: ${step}`,
+      ]);
+    });
+  });
+
+  it('tells_skipped_from_unavailable_in_one_finding_without_repeating_the_lookup_reason', async () => {
+    const { input } = await makeFixture();
+    const result = verifySignature({
+      ...input,
+      key: { status: 'unavailable', reason: 'host db-7 refused' },
+      anchor: { status: 'skipped' },
+      chain: { status: 'skipped' },
+    });
+    expect(result.findings).toEqual([
+      {
+        code: 'STEP_NOT_CHECKED',
+        severity: 'informational',
+        detail: 'not checked: skipped: anchor, chain; unavailable: seal',
+      },
+    ]);
   });
 
   it('is_valid_for_a_stamp_with_no_snapshot_to_check', async () => {
