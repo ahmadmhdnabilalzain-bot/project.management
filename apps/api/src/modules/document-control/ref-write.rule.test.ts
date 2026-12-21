@@ -9,6 +9,12 @@ describe('findRefWrites', () => {
     ['a multi-line values call', 'values({\n  title,\n  ref: number.formatted,\n})'],
     ['an assignment', 'row.ref = number.formatted;'],
     ['a set call', 'tx.update(t).set({ ref: next })'],
+    ['a quoted key', "const row = { 'ref': next };"],
+    ['a double-quoted key', 'const row = { id, "ref": next };'],
+    ['a bracket assignment', "row['ref'] = next;"],
+    ['a logical assignment', 'row.ref ??= next;'],
+    ['a write after a URL in a string', "const u = 'https://x.test'; row.ref = next;"],
+    ['a write after a string that opens a comment', "const g = 'src/*'; row.ref = next; /* end */"],
   ])('flags_%s', (_name, source) => {
     expect(findRefWrites(source).length).toBeGreaterThan(0);
   });
@@ -20,6 +26,9 @@ describe('findRefWrites', () => {
     ['a block comment', '/* the ref: column */\nconst a = 1;'],
     ['a string', "const text = 'ref: nope';"],
     ['a longer name', 'const row = { prefix: 1, refresh: 2, referenceId: 3 };'],
+    ['a bracket comparison', "if (row['ref'] === other) return;"],
+    ['a quoted word in an argument', "compare('ref', other);"],
+    ['a write inside a comment after a string', "const a = 'x'; // row.ref = y"],
   ])('does_not_flag_%s', (_name, source) => {
     expect(findRefWrites(source)).toEqual([]);
   });

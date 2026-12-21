@@ -6,23 +6,44 @@
  * Slice DC-1 tightens it to the real table and column names once they exist.
  */
 
-/** A `ref` key (`ref: x`, shorthand `ref,` or `ref }`) or an assignment (`x.ref = y`). */
-const REF_KEY = /(^|[{,]\s*|\s)ref\s*(:|,|\})/;
-const REF_ASSIGNMENT = /\.ref\s*=(?!=)/;
+/** A `ref` key: `ref: x`, shorthand `ref,` or `ref }`, or the quoted `'ref': x`. */
+const REF_KEY = /(^|[{,]\s*|\s)#?ref\s*(:|,|\})/;
+/** `x.ref = y` or `x['ref'] = y`, with a plain or a compound (`??=`, `||=`, `+=`) assignment. */
+const REF_ASSIGNMENT = /(\.ref|\[\s*#ref\s*\])\s*(\?\?|\|\||&&|\+)?=(?!=)/;
 
 export interface RefWrite {
   readonly line: number;
   readonly text: string;
 }
 
-/** Removes comments and string contents, so prose that mentions `ref:` is not a write. */
+/**
+ * Comments and string literals, matched in one left-to-right pass, so that `//` or `/*` inside a
+ * string does not start a comment and a quote inside a comment does not start a string.
+ */
+const COMMENT_OR_STRING =
+  /\/\*[\s\S]*?\*\/|\/\/[^\n]*|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g;
+
+const blank = (text: string): string => text.replace(/[^\n]/g, ' ');
+
+/** True when the literal at `start` is a property name (`{ 'ref':`) or an element key (`['ref']`). */
+function isPropertyName(source: string, start: number, end: number): boolean {
+  const before = source.slice(0, start).trimEnd().slice(-1);
+  const after = source.slice(end).trimStart().charAt(0);
+  if (before === '[') return after === ']';
+  return (before === '{' || before === ',') && after === ':';
+}
+
+/**
+ * Removes comments and string contents, so prose that mentions `ref:` is not a write. A quoted
+ * `ref` that names a property is kept as `#ref`, which no identifier can spell.
+ */
 function stripCommentsAndStrings(source: string): string {
-  return source
-    .replace(/\/\*[\s\S]*?\*\//g, (block) => block.replace(/[^\n]/g, ' '))
-    .replace(/\/\/.*$/gm, '')
-    .replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g, (quoted) =>
-      quoted.replace(/[^\n]/g, ' '),
-    );
+  return source.replace(COMMENT_OR_STRING, (literal: string, offset: number) => {
+    const namesRef = literal.slice(1, -1) === 'ref' && !literal.startsWith('/');
+    return namesRef && isPropertyName(source, offset, offset + literal.length)
+      ? '#ref'
+      : blank(literal);
+  });
 }
 
 /** The lines of `source` that write a `ref`. */
