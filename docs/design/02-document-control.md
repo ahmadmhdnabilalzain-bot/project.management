@@ -654,10 +654,14 @@ stateDiagram-v2
     draft --> withdrawn: author withdraws
     approved --> draft: new revision (gated)
     approved_with_comments --> draft: new revision (gated)
+    draft --> approved: discard draft revision (previous was A)
+    draft --> approved_with_comments: discard draft revision (previous was B)
     withdrawn --> [*]
 ```
 
 `returned` and `rejected` are the engine's `awaiting_resubmission` (ADR-0014 D3). A `for_information` acknowledgement as the final step closes the instance as `noted` (ADR-0014). The `workflow.closed` event and the `onClosed` hook carry `decisive_outcome`, the last non-informational decision, and the module reads the outcome (B) from there, so the module state is `approved_with_comments`. **Closed is terminal** (ADR-0014 D3). A revision after A or B is a new instance started with `start(previousInstanceId)`, so the diagram has `approved --> draft` and `approved_with_comments --> draft` on "new revision". `resubmit` is used only after C or D, on the same instance.
+
+A draft revision opened after A or B has no engine instance yet, so it cannot be withdrawn. The module alone discards it: no engine call, the submittal returns to the state of the previous revision, and an audit event records the discard.
 
 | Transition | Who and permission | ABAC | Guards | Concurrency and effects |
 | --- | --- | --- | --- | --- |
@@ -668,6 +672,7 @@ stateDiagram-v2
 | acknowledge comments (B) | Submitting org site engineer or document controller | A1, A2 | Step `acknowledge_comments` is open | Engine `for_information` step (ADR-0014 ER-1). SLA 3 working days, breach notifies the submitting org's PM (spec §5.3) |
 | close action | Submitting org handler: `submittal:edit` (interim, CR-11) | A1, A2, A5 (assigned user or organisation) | `justification` present (section 2.4.3) else `422 VALIDATION_FAILED`. Action `open` | Single UPDATE guarded by `state = 'open'` and `If-Match` |
 | resubmit | As submit | | Gate | See submit. New revision row created first as `draft` |
+| discard draft revision | Author or the org's document controller: `submittal:edit` | A1, A2, A5 | Draft revision opened after an approval, never submitted | Module only, no engine call. The draft revision is soft-deleted, the submittal returns to `approved` or `approved_with_comments`, audit `submittal.revision_discarded` |
 | recall | Author: `submittal:submit` (the engine rule R-35) | A1, A2, A5 | No decision recorded | Engine recall under the instance lock. Open steps cancel, layers in `draft` are discarded, grants of the later organisations are revoked |
 | withdraw | Author: `submittal:close` | A1, A2, A5 | Instance not closed | Engine withdraw. Terminal |
 | approved on final step | Engine hook | | Result of last required step | Sets `approved` (A) or `approved_with_comments` (B). Publishes E-11 `submittal.approved.v1`. For kinds `drawing` and `shop_drawing` it creates or links the register entry (section 4.4) |
@@ -768,6 +773,7 @@ stateDiagram-v2
     answered --> closed: raiser accepts
     answered --> closed: deemed accepted after 5 working days (system)
     answered --> open: raiser rejects, new cycle
+    overdue --> clarification_requested: return for clarification (clock paused)
     open --> overdue: SLA breach (system)
     overdue --> answered: answer late
     open --> voided: raiser withdraws with reason
@@ -775,17 +781,20 @@ stateDiagram-v2
     overdue --> voided: withdraw
 ```
 
+**Engine flow.** One instance of `02.rfi` has two serial steps: `answer` (the addressee) then `accept` (the raiser). The `accept` step has `allow_deemed`: it is due after 4 working days and deemed accepted 1 working day later, 5 working days in all. A rejection is followed by `resubmit` in the same transaction, which opens cycle n+1 at `answer`. A closed instance is never reopened. The `clarification` and `reply` rows need the engine's clarification support (ER-2), which the first engine slice does not include.
+
 | Transition | Who and permission | ABAC | Guards | Effects |
 | --- | --- | --- | --- | --- |
 | create, edit draft | Contractor or subcontractor site engineer: `rfi:create`, `rfi:edit` | A1, A2, A3, A4, A5 | Draft only | |
 | issue | Raiser: `rfi:submit` | A1, A2, A3 | Subject, question, discipline, addressee, due date (R-29). Critical path needs the blocked activity or description and the blocked-from date (R-30). Due date derives from SLA and may be shortened, not extended | Number allocated. Engine `start` of `02.rfi`. Grants: addressee. E-03 item for the addressee |
-| answer | Addressee reviewer: `rfi:respond` | A1, A2 (addressed org), A3, A6 | Step open. Answer text present | Engine decision `approved` (answer recorded). Sets cost and time flags. Publishes E-12 `rfi.answered.v1` |
+| answer | Addressee reviewer: `rfi:respond` | A1, A2 (addressed org), A3, A6 | Step `answer` open. Answer text present | Engine decision `approved` (answer recorded), which opens `accept`. Sets cost and time flags. Publishes E-12 `rfi.answered.v1` |
 | clarification | Addressee reviewer: `rfi:respond` | as above | Once per cycle (`clarification_used = false`) | Engine outcome `request_clarification` (not a decision): the step stays open, the ball moves to the raiser, `pause_on` pauses the clock with the remaining time stored. State `clarification_requested` |
 | reply | Raiser: `rfi:edit` | A1, A2, A5 | State `clarification_requested` | Module call `reply`: the same step resumes in the same cycle with the stored remaining time, no new cycle |
-| accept, reject | Raiser: `rfi:close` for accept, `rfi:reopen` for reject | A1, A2 | `answered`. Reject needs a reason | Reject opens a new cycle with a new SLA (AC-37) |
-| auto-close | System (engine deemed outcome, ADR-0014 D5) | | Step has `allow_deemed`. 5 working days elapsed | `deemed_accepted` by actor `system`. Handler sets `closed` with `closed_by = system`. Notify raiser and answerer (AC-47) |
-| overdue | System on E-02 `workflow.sla_breached` | | | Sets `overdue`, publishes E-13 `rfi.overdue.v1`. Escalation per the template (consultant PM and developer representative, plus the contractor PM when critical) |
-| void | Raiser: `rfi:close` | A1, A2 | Reason required | Engine withdraw. The number is kept |
+| accept | Raiser: `rfi:close` | A1, A2, A6 | Step `accept` open (state `answered`) | Engine decision `approved`. The instance closes. Handler sets `closed` |
+| reject | Raiser: `rfi:reopen` | A1, A2, A6 | Step `accept` open (state `answered`). Reason required | Engine decision `rejected`, then `resubmit`: cycle n+1 at `answer` with a new SLA (AC-37). State `open` |
+| auto-close | System (engine deemed outcome, ADR-0014 D5) | | Step `accept` has `allow_deemed`. 5 working days elapsed | `deemed_accepted` by actor `system`. Handler sets `closed` with `closed_by = system`. Notify raiser and answerer (AC-47) |
+| overdue | System on E-02 `workflow.sla_breached` for the `answer` step | | State `open` | Sets `overdue`, publishes E-13 `rfi.overdue.v1`. Escalation per the template (consultant PM and developer representative, plus the contractor PM when critical). A breach of the `accept` step only reminds |
+| void | Raiser: `rfi:close` | A1, A2 | State `open`, `overdue` or `clarification_requested`. Reason required | System withdrawal of the instance (`voided`), also after a rejection. The number is kept |
 
 ### 3.7 Correspondence and acknowledgement
 
@@ -835,7 +844,7 @@ Registration at boot (`registerRecordType`, ADR-0014 D1). A template that refere
 | --- | --- | --- | --- |
 | `submittal` (kinds `mas`, `shop_drawing`, `drawing`, `specification`, `boq`) | `02.submittal_review` | INTEGRATION_MAP §2.1 | Serial chain, cycles, SLA, optional steps |
 | `submittal` (kinds `method_statement`, `rams`) | `02.submittal_review_hse` | §2.1 | Consultant and HSE review in a parallel group, join `all`, worst code wins |
-| `rfi` | `02.rfi` | §2.1 | One answer step, clarification pause, deemed accept |
+| `rfi` | `02.rfi` | §2.1 | Two steps, `answer` then `accept`. Clarification pause, deemed accept |
 | `permit` (owner sign-off) | `02.permit_signoff` | §2.1 | One step, `noc:approve` |
 | `correspondence` (letter, instruction, site memo) | `02.acknowledgement` | §2.1 | `for_information`, `correspondence:acknowledge` |
 | `transmittal` | `02.transmittal_acknowledgement` (new key, ER-3) | | `for_information`, `transmittal:acknowledge`. A separate key per acknowledgement kind, because a step's default permission is declared per template and outcome-scoped permissions exist only inside a template (ADR-0014 ER-3, ER-4) |
