@@ -223,6 +223,19 @@ class SmokeVerdictTests(unittest.TestCase):
         self.assertEqual(sorted(call.args[-1] for call in docker.call_args_list), ["a", "e", "k", "w"])
         self.assertEqual(len(failures), 4)
 
+    def test_the_smoke_run_checks_the_image_users(self):
+        class ReachedTheStack(Exception):
+            pass
+
+        images = argparse.Namespace()
+        with (
+            mock.patch.object(smoke_images, "check_image_users") as check_image_users,
+            mock.patch.object(smoke_images, "docker", side_effect=ReachedTheStack),
+            self.assertRaises(ReachedTheStack),
+        ):
+            smoke_images.smoke(FakeStack(), images)
+        check_image_users.assert_called_once_with(images, [])
+
 
 def workflow(name: str) -> dict:
     return yaml.safe_load((ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8"))
