@@ -24,8 +24,10 @@ COPY . .
 # Lockfile only: the build fails if pnpm-lock.yaml and the manifests disagree.
 RUN pnpm install --frozen-lockfile --filter @pm/api...
 
-# @pm/contracts must be compiled before the API (and before `pnpm deploy` copies it).
-RUN pnpm --filter @pm/contracts build && pnpm --filter @pm/api build
+# The API and every workspace package it depends on, in topological order: they must be
+# compiled before the API (and before `pnpm deploy` copies them). The `...` selector means a
+# new dependency needs no edit here.
+RUN pnpm --filter "@pm/api..." build
 
 # Source maps are for error tooling, not for the runtime image: do not ship them.
 RUN find apps/api/dist -name '*.map' -delete
