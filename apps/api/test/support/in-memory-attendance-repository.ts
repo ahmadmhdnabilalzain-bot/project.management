@@ -35,6 +35,8 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
   parties: { organisationId: string; partyType: string }[] = [];
   /** The row lock: `last_seq` per device. */
   lastSeq = new Map<string, number>();
+  /** `AttendanceDevice` carries no tenant: kept here for devices that have no credential. */
+  private readonly tenants = new Map<string, string>();
   private nextId = 1;
 
   snapshot(): Snapshot {
@@ -100,6 +102,7 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
       updatedAt: input.updatedAt,
     };
     this.devices.set(id, device);
+    this.tenants.set(id, input.tenantId);
     return Promise.resolve({ device, inserted: true });
   }
 
@@ -183,18 +186,23 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
     const credential = [...this.credentials.values()].find(
       (candidate) => candidate.deviceId === deviceId && candidate.state === 'active',
     );
-    if (device === undefined || credential === undefined) {
+    if (device === undefined) {
       return Promise.resolve(null);
     }
     return Promise.resolve({
-      tenantId: credential.tenantId,
+      tenantId: this.tenants.get(deviceId) ?? '',
       projectId: device.projectId,
       deviceId,
       status: device.status,
       credentialClass: device.credentialClass,
-      credentialId: credential.id,
-      sealedSecret: credential.sealedSecret,
-      sealingKeyId: credential.sealingKeyId,
+      credential:
+        credential === undefined
+          ? null
+          : {
+              id: credential.id,
+              sealedSecret: credential.sealedSecret,
+              sealingKeyId: credential.sealingKeyId,
+            },
     });
   }
 
