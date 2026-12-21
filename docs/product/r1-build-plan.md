@@ -69,6 +69,21 @@ What each module needs, and what is still missing on `main`. `Main` means merged
 | P-CAL | Calendar service over the weekend and holiday rules, tenant setting | PL-1 | S | `platform/calendar` |
 | P-KEY | Key port `sign` and `publicKey`, per-person data keys, column encryption helper | ADR-0012 | S | `platform/crypto` |
 
+### 1.2 Slices added for L-061 and L-062
+
+These are additions to section 2. The leader places them in the waves. Each ships its demo seed and an end-to-end test.
+
+| Id | Delivers | Needs | Size |
+| --- | --- | --- | --- |
+| L61-PORTAL | Three portals (client side, consultant, main contractor) with their navigation, landing dashboard and widget set from the module registry, and the party-first sign-in page with the wrong-party message and redirect. The party choice never reaches an authorisation decision | P-WEB2, P-HOT | M |
+| L61-RECORD | Record-only subcontractors and suppliers: remove their logins and catalogue roles, move their document and device rights to the main contractor in the same PR, and update the seed, the seed checker and the demo personas | P-CAT, P-PTY, P-GRT | L |
+| L62-PAY-a | Payment claim tracker: `payment_claim` (WSH) and `payment_claim_amount` (PRV), steps, due and late notices, a test that no other party reads or derives an amount (spec 05 section 5.0) | P-CON-1, P-NTF1, P-CAL | M |
+| L62-PAY-b | Tracker screens per portal and the demo story of a late claim | L62-PAY-a, L61-PORTAL | M |
+| L61-VISIT | Authority visit window: the two columns, the booking rule, the three notices and the overdue report item (authority design, AC-AA-44 and 45). Ships inside M12 inspections | M12-2a, P-NTF1 | S |
+| L61-FINE | Light fines in R1, pulled forward from M12-4a: cause, authority, responsible party and amount, with the amount closed to the consultant | M12-2a | S |
+| L61-WIDGET | Widgets W14 (claim status), W47 (fines) and W19 (labour counts by trade and company). Before it, and before M11-4a and M10-2a, a short design of how the database keeps named people and their status from a consultant or client host | M09-3a, L62-PAY-a, L61-FINE | M |
+| L61-SITE | The consultant records its own site inspections (for example a weekly slab inspection) with photos and findings. No design covers a consultant-initiated inspection yet: a design comes first, probably as a forms-builder template | M18-2 | M |
+
 ## 2. Slice list
 
 Design slice ids stay in brackets so a worker can open the design section. Order inside a module is the build order. "fake" means the slice builds against the port with a fake, as the design says.

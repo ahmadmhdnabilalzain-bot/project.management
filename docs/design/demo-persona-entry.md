@@ -33,12 +33,22 @@ flowchart TD
 | Screen | What the visitor sees | Data source | Notes |
 | --- | --- | --- | --- |
 | 1. Project name | One text field, a hint ("try Larkspur Heights Tower"), the permanent demo banner | `GET /api/demo/config` | The name is only a label (decision D-2). Enter submits. |
-| 2. Party | Party types in the four owner tiers (ownership, consultancy, execution, verification) with one line each. Types with no login (authorities, escrow bank, testing lab, suppliers) are shown greyed out with "records kept by the main contractor" | `GET .../directory` | Teaches the L-040 rule instead of hiding it. |
+| 2. Party | Party types in the four owner tiers (ownership, consultancy, execution, verification) with one line each. Types with no login (authorities, escrow bank, testing lab, suppliers, and subcontractors, L-061) are shown greyed out with "records kept by the main contractor" | `GET .../directory` | Teaches the L-040 rule instead of hiding it. |
 | 3. Company | The fictional companies of that type, one card each (name, trade) | same | A type with one company skips this screen only when the visitor chose "quick start" (a keyboard shortcut), never by default. |
 | 4. Role | The personas of that company: role title, person name | same | Roles are the spec 01 section 3.4.2 role templates (ids in the checker). |
 | Landing | The party type's default dashboard (PARTIES.md section 3), filtered by the persona's permissions | The normal API, as a normal user | The banner stays on every page, with "Switch persona" and "Start over". |
 
 The banner text (proposed): "DEMO: synthetic data only. Do not enter real or confidential information. This sandbox is deleted 24 hours after it was created." It is rendered by the shell from `GET /api/demo/config`, is not dismissible and is not part of any persona's permission.
+
+### 2.1 Portals and party-first sign-in (L-061, RULINGS §14)
+
+The product has three portals: client side (developer, PMC, cost consultant), consultant (lead, supervision and design consultants) and main contractor (main and enabling contractors). Each has its own navigation, landing dashboard and widget set from one codebase and the module registry.
+
+- The product's sign-in page asks for the party first, then user name and password. The party choice only sets the look and the destination. The account decides the party and the rights, and the choice never appears in an authorisation decision.
+- A person who picks the wrong party gets a clear message after signing in and is sent to their own portal.
+- In the demo, Screen 2 groups the party types under the three portals, and a persona lands in its own portal.
+
+**Record-only subcontractor personas.** Subcontractors have no login. Their companies are listed greyed out, and their stories (sections 6.8 and 6.9) are entered by the main contractor's personas. The dataset still contains subcontractor personas until the record-only slice changes the seed and the checker together. Where this design has a subcontractor persona act, read the main contractor's persona.
 
 ## 3. The profile guard: six layers
 

@@ -3,7 +3,7 @@
 - **Spec owner:** worker session (Sonnet)
 - **Blueprint coverage:** §12 (12.1 Construction accounting and cost control, 12.2 UAE VAT and corporate tax, 12.3 Multi-currency and treasury) of `docs/product/source/uae-construction-pm-module-blueprint.md`. Touches §11 (IPCs, subcontract payments), §9.2 (customs), §16 (escrow, owned by spec 05) and §17.3 (ERP, owned by spec 01) only where they feed or consume finance data.
 - **Upgrades covered:** U-24 (cash-flow forecasting, inputs and PDC data), U-26 (joint-venture shares, hooks only), U-14 (signatures on financial approvals), U-10 and U-13 (finance dashboards and API). This spec owns no new upgrade.
-- **Ledger:** L-020 (multi-tenant SaaS), L-023 (all parties first-class), L-026 (RBAC plus ABAC), L-016 (attachments everywhere), L-014 (blueprint is scope)
+- **Ledger:** L-020 (multi-tenant SaaS), L-023 (all parties first-class), L-026 (RBAC plus ABAC), L-016 (attachments everywhere), L-014 (blueprint is scope), L-061 (no subcontractor users), L-062 (no payment claim amounts for the client or the consultant)
 - **Status:** Draft
 
 > **Tax and accounting disclaimer.** This spec is an engineering input, not tax or accounting advice. Every item marked **[TAX REVIEW]** must be reviewed by a UAE-licensed tax adviser (VAT, corporate tax, transfer pricing) or by the customer's auditor (IFRS 15, IAS 21, IAS 37) before it ships. Anything marked **UNVERIFIED** could not be confirmed against an official source on 2026-12-07 and must not be implemented as a hard rule until it is.
@@ -15,9 +15,9 @@ Finance in this product is **project-centric**. It is not a replacement for the 
 | Party | Outcome | Measure |
 | --- | --- | --- |
 | **Main contractor** | Knows margin and cash position per project before month-end; issues a compliant VAT tax invoice for every certified IPC without re-keying | Budget, committed, actual and cost-to-complete visible per cost code within 1 business day of the transaction; 100% of certified IPCs have a tax invoice draft within 1 minute of certification; zero tax invoices issued later than 14 days after the date of supply |
-| **Subcontractor** | Sees what is certified, retained, back-charged, due and paid; its payment application and VAT invoice are validated before the main contractor rejects them | Rejection rate for invoices failing mandatory VAT particulars under 2% after the first 3 months; payment status visible without phoning the QS |
-| **Consultant / PMC** | Certifies IPC values on a page that already shows retention, advance recovery, back-charges and VAT-exclusive amounts | No arithmetic corrections on certificates; certification SLA clock visible |
-| **Developer / client** | Sees certified value, retention held, payments made and due, and PDCs issued, against contract and approved budget; recovers input VAT with valid tax invoices | Payment due dates and late-payment exposure visible per IPC; 100% of contractor invoices carry a verified TRN |
+| **Subcontractor** | No user (L-061). The main contractor validates and enters its payment applications and VAT invoices | Rejection rate for invoices failing mandatory VAT particulars under 2% after the first 3 months |
+| **Consultant / PMC** | Confirms the certification step of a payment claim and sees its stage, due date and days late, never its amount (L-062) | Certification SLA clock visible |
+| **Developer / client** | Sees payment claim status (never amounts, L-062), and works with its own books: budget, its own PDCs and input VAT on invoices it receives outside claims | Payment due dates and days late visible per claim |
 | **Finance team (any party)** | Closes the project period faster; revenue (IFRS 15), WIP and over/under billing are computed from project data, not rebuilt in Excel | WIP schedule generated in under 5 minutes per period; ERP journal batch balances by currency on first export |
 
 Out of scope for this spec and named here so nobody assumes otherwise: statutory financial statements, the corporate general ledger, fixed assets, payroll accounting (WPS is spec 06), bank statement reconciliation, VAT return filing through EmaraTax (the engine prepares the figures, the user files), corporate tax return filing, and hedge accounting.
@@ -60,53 +60,52 @@ Requirement IDs follow `docs/product/README.md`: `BP-12.2.1a` is the first neste
 
 ## 3. Users, roles and permissions
 
-Authorisation follows ADR-0005: the role grants actions (`resource:action`), attribute conditions narrow scope, and **all fields in this module are high-sensitivity**. A subcontractor, consultant or developer never sees a contractor's internal budget, cost, margin, EAC or rates unless the contractor explicitly shares a report with them. Deny by default.
+Authorisation follows ADR-0005: the role grants actions (`resource:action`), attribute conditions narrow scope, and **all fields in this module are high-sensitivity**. A consultant or developer never sees a contractor's internal budget, cost, margin, EAC or rates unless the contractor explicitly shares a report with them. Deny by default.
 
 ### 3.1 Roles by party
 
 | Party | Roles (templates, tenants can customise) |
 | --- | --- |
-| Developer / client | Finance Manager, Project Director (read and approve payment certificates), Tax Officer |
-| Consultant / PMC | Quantity Surveyor (certifies), Resident Engineer (read certificate values only) |
+| Developer / client | Finance Manager, Project Director (read claim status and confirm payment steps, never amounts), Tax Officer |
+| Consultant / PMC | Quantity Surveyor (confirms claim steps), Resident Engineer (read claim status only) |
 | Main contractor | CFO / Finance Manager, Project Accountant, Cost Controller, Commercial Manager / QS, Project Manager, Tax Officer, Treasury Officer |
-| Subcontractor | Commercial / QS, Accounts Officer |
 
 ### 3.2 Action matrix
 
-The Resident Engineer is a read-only role here: they see certified, VAT-exclusive IPC values and nothing else in finance. The Cost Controller has no `margin:view` by default (they see cost, commitment and CTC through `forecast:view` and `forecast:submit`, but rates and margin stay masked until a tenant grants it). R-28 is enforced through `vatpolicy:configure`: until a user with that permission records the tenant's retention VAT mode, no invoice with retention can be submitted.
+The Resident Engineer is a read-only role here: they see payment claim status and nothing else in finance. The Cost Controller has no `margin:view` by default (they see cost, commitment and CTC through `forecast:view` and `forecast:submit`, but rates and margin stay masked until a tenant grants it). No developer or consultant role reads a contractor's claim amount or the tax invoice raised for it (L-062, spec 05 section 5.0). There is no subcontractor column: subcontractors have no user (L-061).
 
 Legend: **C** create, **V** view, **E** edit, **S** submit, **R** review, **A** approve, **X** export, **—** no access. A letter in brackets is a narrowing condition: (own) own organisation's records only, (cert) certified and shared values only, (proj) only assigned projects, (sub) only the subcontractor's own packages.
 
-| Action (permission) | Developer Finance | Developer Director | Consultant QS | Consultant Resident Engineer | Contractor Finance | Contractor Accountant | Contractor Cost Controller | Contractor QS / PM | Subcontractor |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Cost codes and budget (`budget:view`, `budget:edit`, `budget:approve`) | V (own) | V (own) | — | — | V, A | V | V, E, S | V (proj) | — |
-| Committed cost and actuals (`commitment:view`, `actual:view`) | V (own) | V (own) | — | — | V | V, E | V | V (proj) | V (sub, own contract value and certified amounts only) |
-| Forecast and CTC (`forecast:view`, `forecast:submit`, `forecast:approve`) | — | — | — | — | V, A | V | V, S | V, S (proj) | — |
-| Revenue recognition run (`revenue:run`, `revenue:approve`) | V (own, own books) | — | — | — | R, A | C | V | — | — |
-| WIP and over/under billing (`wip:view`) | — | — | — | — | V | V | V | V (proj) | — |
-| Tax invoice (`taxinvoice:create`, `taxinvoice:issue`, `taxinvoice:cancel`) | C, A for own invoices | — | — | — | A | C, E | — | C (proj, from certified IPC) | C (sub, own invoices to main contractor) |
-| Tax invoice view (`taxinvoice:view`) | V (cert, received) | V (cert, received) | V (cert) | V (cert) | V | V | — | V (proj) | V (sub, own and received) |
-| Vendor invoice and input VAT (`vendorinvoice:capture`, `vendorinvoice:approve`) | C, A | — | — | — | A | C, E | — | R (proj) | — |
-| TRN registry (`trn:view`, `trn:verify`, `trn:override`) | V, verify | V | — | — | V, verify | verify | — | V | V (own) |
-| VAT ledger and return worksheet (`vat:view`, `vatreturn:prepare`, `vatreturn:approve`) | V, prepare | — | — | — | V, A | prepare | — | — | — |
-| Reverse charge (`rcm:review`, `rcm:approve`) | R, A | — | — | — | A | R | — | — | — |
-| Corporate tax tags and schedule (`ct:tag`, `ct:approve`) | C, A | — | — | — | A | C | tag (proj) | — | — |
-| Transfer pricing register (`tp:view`, `tp:manage`) | V, manage | — | — | — | manage | V | — | — | — |
-| FX rates and revaluation (`fx:manage`, `fx:revalue`, `fx:approve`) | manage | — | — | — | A | revalue | — | — | — |
-| PDC register (`pdc:view`, `pdc:create`, `pdc:edit`) | C, E (issued, own) | V (own) | — | — | C, E | C, E | — | V (proj) | V (sub, PDCs issued to it), C (PDCs it issues) |
-| Journal batch (`journal:review`, `journal:approve`, `journal:export`) | R, A, X | — | — | — | A, X | R, X | — | — | — |
-| ERP connector and account mapping (`erp:configure`) | configure | — | — | — | configure | — | — | — | — |
-| Period close and lock (`period:close`, `period:reopen`) | A | — | — | — | A | C | — | — | — |
-| Margin, EAC, CTC and rates (`margin:view`), high-sensitivity | V (own books only) | — | — | — | V | — | V | — | — |
-| Over-commitment override (`budget:override`) | — | — | — | — | A (reason required) | — | — | — | — |
-| Early PDC deposit (`pdc:early_deposit`) | A (reason required, own PDCs) | — | — | — | A (reason required) | — | — | — | — |
-| Finance policy settings: retention VAT mode, rejection path, TRN re-check months (`vatpolicy:configure`) | configure | — | — | — | configure (after TAX REVIEW sign-off recorded) | — | — | — | — |
+| Action (permission) | Developer Finance | Developer Director | Consultant QS | Consultant Resident Engineer | Contractor Finance | Contractor Accountant | Contractor Cost Controller | Contractor QS / PM |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Cost codes and budget (`budget:view`, `budget:edit`, `budget:approve`) | V (own) | V (own) | — | — | V, A | V | V, E, S | V (proj) |
+| Committed cost and actuals (`commitment:view`, `actual:view`) | V (own) | V (own) | — | — | V | V, E | V | V (proj) |
+| Forecast and CTC (`forecast:view`, `forecast:submit`, `forecast:approve`) | — | — | — | — | V, A | V | V, S | V, S (proj) |
+| Revenue recognition run (`revenue:run`, `revenue:approve`) | V (own, own books) | — | — | — | R, A | C | V | — |
+| WIP and over/under billing (`wip:view`) | — | — | — | — | V | V | V | V (proj) |
+| Tax invoice (`taxinvoice:create`, `taxinvoice:issue`, `taxinvoice:cancel`) | C, A for own invoices | — | — | — | A | C, E | — | C (proj, from certified IPC) |
+| Tax invoice view (`taxinvoice:view`) | — | — | — | — | V | V | — | V (proj) |
+| Vendor invoice and input VAT (`vendorinvoice:capture`, `vendorinvoice:approve`) | C, A | — | — | — | A | C, E | — | R (proj) |
+| TRN registry (`trn:view`, `trn:verify`, `trn:override`) | V, verify | V | — | — | V, verify | verify | — | V |
+| VAT ledger and return worksheet (`vat:view`, `vatreturn:prepare`, `vatreturn:approve`) | V, prepare | — | — | — | V, A | prepare | — | — |
+| Reverse charge (`rcm:review`, `rcm:approve`) | R, A | — | — | — | A | R | — | — |
+| Corporate tax tags and schedule (`ct:tag`, `ct:approve`) | C, A | — | — | — | A | C | tag (proj) | — |
+| Transfer pricing register (`tp:view`, `tp:manage`) | V, manage | — | — | — | manage | V | — | — |
+| FX rates and revaluation (`fx:manage`, `fx:revalue`, `fx:approve`) | manage | — | — | — | A | revalue | — | — |
+| PDC register (`pdc:view`, `pdc:create`, `pdc:edit`) | C, E (issued, own) | V (own) | — | — | C, E | C, E | — | V (proj) |
+| Journal batch (`journal:review`, `journal:approve`, `journal:export`) | R, A, X | — | — | — | A, X | R, X | — | — |
+| ERP connector and account mapping (`erp:configure`) | configure | — | — | — | configure | — | — | — |
+| Period close and lock (`period:close`, `period:reopen`) | A | — | — | — | A | C | — | — |
+| Margin, EAC, CTC and rates (`margin:view`), high-sensitivity | V (own books only) | — | — | — | V | — | V | — |
+| Over-commitment override (`budget:override`) | — | — | — | — | A (reason required) | — | — | — |
+| Early PDC deposit (`pdc:early_deposit`) | A (reason required, own PDCs) | — | — | — | A (reason required) | — | — | — |
+| Finance policy settings: retention VAT mode, rejection path, TRN re-check months (`vatpolicy:configure`) | configure | — | — | — | configure (after TAX REVIEW sign-off recorded) | — | — | — |
 
 ### 3.3 Scope and attribute rules
 
 - **Organisation-scoped (legal entity, not project):** VAT registration and TRN, VAT periods, VAT return worksheet, corporate tax tags and schedule, transfer pricing register, FX rate tables, revaluation, ERP connector, account mapping, tax invoice numbering sequence, period close.
 - **Project-scoped:** cost codes, budget, commitments, actuals, forecast, revenue contract and WIP, tax invoices and credit notes (they belong to the project and the legal entity), PDCs, vendor invoices.
-- **ABAC conditions used:** project membership; party and organisation; subcontract package (subcontractor sees only its own packages); legal entity (a user may be limited to one TRN); workflow state (the approver acts only on items assigned to them); amount band (for example, journal approval above a tenant limit needs a second approver); sensitivity (margin, EAC and rates are hidden unless `margin:view`).
+- **ABAC conditions used:** project membership; party and organisation; subcontract package (the main contractor's users are narrowed to their packages); legal entity (a user may be limited to one TRN); workflow state (the approver acts only on items assigned to them); amount band (for example, journal approval above a tenant limit needs a second approver); sensitivity (margin, EAC and rates are hidden unless `margin:view`).
 - **Segregation of duties (enforced, not advisory):** the user who creates a tax invoice cannot approve its cancellation; the user who prepares a journal batch cannot approve it; the user who verifies a TRN override cannot be the one who captured the vendor invoice.
 - **Field-level masking:** unit rates, margin, EAC and CTC are masked for any role without `margin:view`. Masking applies in exports, API responses and AI context (ADR-0008).
 - **No labourer access** (L-026). Labour cost reaches finance only as aggregated cost transactions from spec 06.
@@ -243,7 +242,7 @@ stateDiagram-v2
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Received: Captured by Accountant or submitted by subcontractor
+    [*] --> Received: Captured by the contractor's accountant
     Received --> TrnCheck: Validate format and status (system)
     TrnCheck --> Blocked: TRN invalid or unverified past threshold
     Blocked --> TrnCheck: Tax Officer verifies or overrides with reason
@@ -535,16 +534,16 @@ WIP schedule columns: contract, original price, approved variations, TP, EAC, co
 | # | Journey | Party | Steps | Screens |
 | --- | --- | --- | --- | --- |
 | J-1 | Issue a tax invoice from a certified IPC | Contractor Accountant, Finance Manager | IPC certified (spec 05) → draft invoice appears in My Work → accountant checks lines, retention and advance treatment, recipient TRN → submits → finance manager approves with signature → number assigned → PDF (EN and AR) and e-invoice sent → status tracked | Invoice workbench, invoice preview (bilingual), approval dialog |
-| J-2 | Subcontractor submits payment application with VAT invoice | Subcontractor, Main contractor QS and Accountant | Application → invoice captured with TRN → TRN check → certification → accrual → payment or PDC | Subcontractor portal: application, invoice upload, status timeline |
+| J-2 | Record a subcontractor's payment application with VAT invoice | Main contractor QS and Accountant | Application received outside the product → entered with invoice and TRN → TRN check → certification → accrual → payment or PDC | Application entry, invoice upload, status timeline |
 | J-3 | Cost review | Cost Controller | Pick project and cut-off → table of budget, committed, actual, CTC, EAC by cost code → drill to commitments and actuals → edit CTC with basis note → submit | Cost report, forecast editor, drill-through |
 | J-4 | Month-end close | Accountant, Finance Manager | Run revenue and WIP → review exceptions → approve → export journal → ERP acknowledges → lock period | Close checklist, WIP schedule, journal batch preview |
 | J-5 | Register and track a PDC | Treasury Officer | Create PDC (photo of cheque via camera) → link to invoice or certificate → system forecasts clearing → alerts → update status | PDC register, maturity calendar, cash-flow chart |
 | J-6 | Prepare VAT period | Tax Officer | Open period → review output, input, reverse charge, adjustments → resolve exceptions (missing TRN, late invoices) → export worksheet → file in EmaraTax outside | VAT dashboard, exceptions list, worksheet |
 | J-7 | Verify a TRN | Tax Officer, Accountant | Open party tax profile → open FTA verification in a new tab → upload result screenshot → set status and date → system schedules re-check | Party tax profile |
-| J-8 | Developer payment view | Developer Finance Manager | Select contract → certified amounts, retention, due dates, late-payment exposure, PDCs issued → approve payment release | Payment overview, PDC register (issued) |
-| J-9 | Consultant certification view | Consultant QS | IPC page shows values, VAT-exclusive totals, deductions and attachments → certify | IPC certificate (spec 05) with finance panel |
+| J-8 | Developer payment view | Developer Finance Manager | Select contract → claim stage, due date, days late, holder → confirm payment approval (no amount, L-062) | Payment claim status |
+| J-9 | Consultant certification view | Consultant QS | Claim status page shows period, stage and holder, no amount → confirm certification or return | Payment claim status (spec 05 section 5.0) |
 
-**Mobile and field.** Finance is desk-first. Field needs: capture a PDC (camera with edge detection), capture a supplier invoice or delivery note from site, approve small items from the My Work inbox, view payment status from the subcontractor portal on a phone. Offline: capture of PDC and invoice photos queues in R2 native apps and syncs later. Tax invoices are never issued offline.
+**Mobile and field.** Finance is desk-first. Field needs: capture a PDC (camera with edge detection), capture a supplier invoice or delivery note from site, approve small items from the My Work inbox, view payment claim status on a phone. Offline: capture of PDC and invoice photos queues in R2 native apps and syncs later. Tax invoices are never issued offline.
 
 ## 9. Reports, dashboards and outputs
 
@@ -554,15 +553,15 @@ WIP schedule columns: contract, original price, approved variations, TP, EAC, co
 | Commitment register | Contractor, Developer (own) | Open and closed commitments, pending changes | Project, vendor, cost code | Excel |
 | Forecast and variance trend | Finance | EAC movement by month, drivers | Project, version | PDF, Excel |
 | WIP and over/under-billing schedule | Contractor Finance, auditors | Columns in 7.9 | Entity, project, period | PDF, Excel; EN primary, AR on request |
-| IPC and payment tracker | All parties (scoped) | Certified, invoiced, retention, advance, due, paid, late days | Project, party, status | PDF, Excel |
-| Tax invoice register | Tax Officer, Developer, Subcontractor (own) | Numbers, dates, TRNs, VAT, e-invoice status, 14-day breaches | Entity, period, status | Excel; bilingual invoice PDF |
+| IPC and payment tracker | Contractor (with amounts); client side and consultant (status, dates, days late only, L-062) | Certified, invoiced, retention, advance, due, paid, late days | Project, party, status | PDF, Excel |
+| Tax invoice register | Tax Officer (of the issuing or receiving organisation, never for a contractor's claim invoice on the client side) | Numbers, dates, TRNs, VAT, e-invoice status, 14-day breaches | Entity, period, status | Excel; bilingual invoice PDF |
 | VAT worksheet | Tax Officer | Output, input, RCM, adjustments by period and entity with drill to source. The official return layout (VAT201) was not verified, so the worksheet is labelled "supporting schedule" | Entity, tax period | Excel, PDF |
 | TRN exceptions | Tax Officer | Invoices with invalid, unverified or expired TRNs | Entity, supplier | Excel |
 | Reverse charge register | Tax Officer | Customs and service entries with evidence status | Entity, period | Excel |
 | Disallowed expense schedule | CT adviser | Tagged items, treatment, amount, reason | Entity, financial year | Excel |
 | Transfer pricing register and threshold monitor | TP adviser | Related-party transactions, rolling revenue against AED 200 million | Entity, year | Excel |
 | FX exposure and revaluation | Treasury | Open foreign-currency items, realised, unrealised | Entity, currency, period | Excel |
-| PDC register and maturity forecast | Treasury, Developer, Subcontractor (own) | Held and issued, maturity buckets, bank clearing forecast, bounced | Project, bank, direction, date range | Excel, PDF; feeds U-24 |
+| PDC register and maturity forecast | Treasury, Developer (own) | Held and issued, maturity buckets, bank clearing forecast, bounced | Project, bank, direction, date range | Excel, PDF; feeds U-24 |
 | Journal batch and ERP reconciliation | Finance | Batch totals by currency, acknowledgements, failures | Entity, period, system | Excel |
 | Finance dashboard | Role-based (U-10) | Cash position, margin trend, overdue IPCs, VAT breaches, upcoming PDCs | Project, entity | Interactive; PDF snapshot |
 
@@ -659,7 +658,7 @@ Finance has no R1 scope (the template heading says "R1 / next release", so this 
 
 #### AC-1 Tax invoice from certified IPC (BP-12.2.1a)
 
-- Given an IPC with measured work 1,000,000, a contractor legal entity with a valid TRN, and a recipient registrant with a TRN, when the consultant certifies the IPC, then a draft tax invoice exists within 1 minute with all Art. 59(1) particulars populated and the date-of-supply calculation inputs stored.
+- Given an IPC with measured work 1,000,000, a contractor legal entity with a valid TRN, and a recipient registrant with a TRN, when the consultant has confirmed certification and the contractor records the certified figures, then a draft tax invoice exists within 1 minute with all Art. 59(1) particulars populated and the date-of-supply calculation inputs stored.
 - Given the tenant has not chosen a retention VAT mode, when the accountant submits the first invoice for an IPC with retention, then submission is refused with the message "Choose retention VAT treatment in finance settings" (R-28).
 - Given the date of supply is 1 March and the invoice is not issued by 15 March, then a breach flag appears on 16 March and Finance Manager and Tax Officer are notified (R-16).
 - Given the date of supply differs from the issue date, then the printed invoice shows both dates (R-15).
@@ -694,7 +693,7 @@ Finance has no R1 scope (the template heading says "R1 / next release", so this 
 - Given a PDC with maturity Thursday 16 July and a bank clearing lag of 1 day, then expected clearing is Friday 17 July (R-23). With the lag 2 days and weekend Saturday-Sunday, then it is Monday 20 July (calendar from rule pack).
 - Given a PDC of status Held with a cheque date in the future, when a user tries to mark it Deposited, then it is blocked without `pdc:early_deposit` and a reason (R-22).
 - Given a PDC is marked Bounced, then the Finance Manager and commercial owner are notified immediately and the linked invoice shows an unpaid amount.
-- Given PDCs issued to a subcontractor, then the subcontractor sees only its own PDCs (ABAC sub).
+- Given PDCs issued to a subcontractor, then only the issuing organisation's permitted users see them, and no subcontractor has a user (L-061).
 - Given held and issued PDCs, then the cash-flow forecast input lists inflows and outflows by expected clearing date.
 
 #### AC-7 Journal export, generic (BP-17.3.1 consumer)

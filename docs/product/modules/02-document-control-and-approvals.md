@@ -8,7 +8,9 @@
 
 ## 1. Purpose and outcomes
 
-This module group is the controlled paper trail of the project: what the authorities allowed, what the design team issued, what the contractor submitted and what everyone answered, with a clock on every item. All four parties work on the same records (L-023).
+This module group is the controlled paper trail of the project: what the authorities allowed, what the design team issued, what the contractor submitted and what everyone answered, with a clock on every item. The client side, the consultant and the main contractor work on the same records (L-023).
+
+**Record-only subcontractors (L-061, RULINGS §14).** A subcontractor or supplier has no user. The main contractor prepares and submits its documents, names it on the record (`subcontractor_org_id`) and uploads files that already carry its stamp. Nothing is sent to it. Where this spec says a subcontractor submits, sees or is notified, read this paragraph.
 
 **Terminology (L-045).** The owner and the developer are one party type: whoever invests in the project. This spec writes "developer" for that party. The project's host is that party or the consultant (L-043). Selling units to buyers and everything after handover (the defects liability period and its helpdesk, the final account, the last retention release and the bond return) are outside the platform for now (L-042, L-049). Nothing in this spec depends on them.
 
@@ -17,7 +19,7 @@ This module group is the controlled paper trail of the project: what the authori
 | Owner / developer (client) | One live view of every permit, NOC, submittal and RFI awaiting a decision, and a "ball in court" view that shows who is holding things up | Items waiting on the developer have an owner and due date (100%). Weekly overdue-items report needs no manual assembly |
 | Consultant / PMC | A single review queue with review codes, SLA timers and a complete audit trail, instead of email and transmittal sheets | Consultant review SLA breaches visible per reviewer. Zero submittals reviewed against a superseded revision |
 | Main contractor | Permit tracking with expiry alerts, a drawing register that always shows the current revision, and fast submission of submittals, RFIs and letters | No permit expires unnoticed (alert sent at every configured offset). Time to find the current drawing is under 30 seconds (measured in the pilot) |
-| Subcontractor | Scoped access to their own packages, submittals, RFIs and drawings | A subcontractor sees only its own packages (zero cross-party leaks in the permission tests) |
+| Subcontractor | No user (L-061). The main contractor enters and submits its documents and names it on each | Every record from a subcontractor names it, and the register filters by it |
 | Authorities (indirect) | Not users. Their permits, comments, fees and expiry dates are tracked | Every government submission has a reference, cycle number, receipt and outcome on record |
 
 Out of scope for this spec: payment certificates and variations (spec 05, `contracts`), schedule logic (spec 03), inspection requests WIR and MIR (spec 04), and procurement orders (spec 06, `supply-chain`). This spec defines the links to them.
@@ -40,7 +42,7 @@ Requirement IDs follow `docs/product/modules/TEMPLATE.md`. Releases follow the t
 | Permit tracking fields: submission reference, portal, submission date, reviewer comments, resubmission cycle, government fee receipt, approval issue date, permit expiry date with renewal alerts | BP-3.3.2 | R1 | Expiry alerts at configurable offsets |
 | Obtaining organisation: every permit, NOC and certificate records `obtained_by`. The consultant obtains design-stage approvals and the contractor construction-stage ones | L-045 (research `uae-approvals-and-inspections.md`, implication 3) | R1 | Replaces "the contractor PRO records everything" in §5.1. Rules R-41 and R-42 |
 | Mandatory items per emirate, project type and stage, as rule-pack data. A missing mandatory item blocks the stage gate | ADR-0006 (research `uae-approvals-and-inspections.md`, implication 4) | R1 | Rule R-43. The design is `docs/design/authority-approvals-and-inspections.md` (branch `claude/p4-design-authority-approvals`, not yet on main) |
-| Document-controller chain: a subcontractor's documents reach the consultant only through the main contractor, and no document controller receives contract documents with money | L-039 (research `uae-g10-project-organisation.md`, implication 8) | R1 | Rules R-44 and R-45 |
+| Document-controller chain: a subcontractor's documents reach the consultant only through the main contractor, which enters them (L-061), and no document controller receives contract documents with money | L-039, L-061 (research `uae-g10-project-organisation.md`, implication 8) | R1 | Rules R-44 and R-45 |
 | Tender stage: the register carries an "issued for tender" revision status for the consultant's tender drawings, specifications and documents | L-049 | R1 | Rule R-46. The tender design (packages, bidders, bids) is `docs/design/tender.md` (not yet on main). Bids and prices are not in this spec |
 | CDE status containers: WIP, Shared, Published, Archived | BP-4.1.1 | R1 | ISO 19650 names. Built on the platform `documents` module (ADR-0007) |
 | Revision control: auto numbering (`Rev 00`, `Rev 01`, `Rev A`), superseded watermarking | BP-4.1.2 | R1 | Revision scheme configurable per project |
@@ -79,7 +81,6 @@ Default role templates per party (tenants can customise them):
 | Owner / developer | Development manager, project director, developer's representative, document controller |
 | Consultant / PMC | Project manager, discipline engineer (architect, structural, MEP and so on), resident engineer, document controller, approvals coordinator (obtains design-stage permits and NOCs) |
 | Main contractor | Project manager, site engineer, document controller, permits liaison (PRO), planner, procurement officer |
-| Subcontractor | Project manager, site engineer, document controller |
 | MEP consultant (appointed directly by the owner) | The Consultant / PMC roles, for the MEP disciplines. It reviews MEP submissions on the same footing as the main consultant (L-045) |
 | MEP contractor (appointed directly by the owner) | The Main contractor roles. It is a main contractor in its own right, not a subcontractor, and its subcontractors report to it (L-045, R-44) |
 
@@ -87,28 +88,28 @@ Default role templates per party (tenants can customise them):
 
 Legend: **C** create, **V** view, **E** edit own draft, **S** submit or issue, **R** review and comment, **A** approve or reject (apply a review code), **X** close or void, **P** export. A dash means no access. "Scoped" means the ABAC conditions in §3.3 narrow it.
 
-| Resource | Developer | Consultant / PMC | Contractor | Subcontractor | Scope level |
-| --- | --- | --- | --- | --- | --- |
-| `permit` (authority permit, NOC and certificate record) | V, A (owner sign-off step before submission, only where the gate template requires it). C, E, S, X where the developer is `obtained_by` | V, R. C, E, S, X, P where the consultant is `obtained_by` (design-stage approvals) | V. C, E, S, X, P where the contractor is `obtained_by` (construction-stage approvals) | V (own packages only) | Project. Recording a submission or an outcome needs `obtained_by` to be the actor's organisation (R-41) |
-| `permit_fee` | V | V | C, E | — | Project, sensitivity: commercial |
-| `authority` catalogue (rule pack) | V | V | V | V | Platform-wide, read-only for tenants |
-| `authority` custom (master developer, private) | C, E (own org) | C, E (own org) | C, E (own org) | — | Organisation |
-| `drawing` register entry | V, P | C, E, S (publish), X, P | C, E, V | V (shared or published, own scope) | Project |
-| `document_version` WIP container | — | V, E (own org) | V, E (own org) | V, E (own org) | Organisation |
-| `document_version` Shared | V | V, R | V, R | V (scoped) | Project |
-| `document_version` Published | V | V, S | V | V (scoped) | Project |
-| `submittal` (MAS, shop drawing, MS and RAMS) | V, A (where chain requires) | V, R, A | C, E, S, X | C, E, S (to contractor) | Project, discipline |
-| `rfi` | V, A (where the developer is the responder) | V, R (answer), X | C, E, S, X | C, E, S (via contractor) | Project, discipline |
-| `instruction` (EI and AI) | V, S (developer-issued if configured) | C, E, S, X | V, R (acknowledge, respond) | V (if addressed) | Project |
-| `site_memo` | V | C, E, S | C, E, S | C, E, S | Project |
-| `letter` (formal and contractual) | C, E, S | C, E, S | C, E, S | C, E, S (to contractor) | Organisation (author), project (recipient) |
-| `transmittal` | C, S | C, S | C, S | C, S | Organisation (sender) |
-| `portal_link:create` | C, S | C, S | C, S | C, S (to contractor approval if configured) | Organisation |
-| `drawing_pin` | C, V | C, V | C, V | C, V (own scope) | Project, location |
-| `qr_code:scan` (currency check) | Signed-in, with the same scope as `drawing:view` | Same | Same | Same (own scope) | Project, discipline, location. Decided by the policy service. A signed-out scan gets a sign-in prompt only |
-| `qr_code:generate`, `qr_code:revoke` | Per spec 01 role templates | Per spec 01 role templates | Per spec 01 role templates | — | Project |
-| `bim_link` | V | C, E | C, E, V | V | Project |
-| `numbering_scheme` | — | — | C, E (host org admin) | — | Project (project admin) |
+| Resource | Developer | Consultant / PMC | Contractor | Scope level |
+| --- | --- | --- | --- | --- |
+| `permit` (authority permit, NOC and certificate record) | V, A (owner sign-off step before submission, only where the gate template requires it). C, E, S, X where the developer is `obtained_by` | V, R. C, E, S, X, P where the consultant is `obtained_by` (design-stage approvals) | V. C, E, S, X, P where the contractor is `obtained_by` (construction-stage approvals) | Project. Recording a submission or an outcome needs `obtained_by` to be the actor's organisation (R-41) |
+| `permit_fee` | V | V | C, E | Project, sensitivity: commercial |
+| `authority` catalogue (rule pack) | V | V | V | Platform-wide, read-only for tenants |
+| `authority` custom (master developer, private) | C, E (own org) | C, E (own org) | C, E (own org) | Organisation |
+| `drawing` register entry | V, P | C, E, S (publish), X, P | C, E, V | Project |
+| `document_version` WIP container | — | V, E (own org) | V, E (own org) | Organisation |
+| `document_version` Shared | V | V, R | V, R | Project |
+| `document_version` Published | V | V, S | V | Project |
+| `submittal` (MAS, shop drawing, MS and RAMS) | V, A (where chain requires) | V, R, A | C, E, S, X | Project, discipline |
+| `rfi` | V, A (where the developer is the responder) | V, R (answer), X | C, E, S, X | Project, discipline |
+| `instruction` (EI and AI) | V, S (developer-issued if configured) | C, E, S, X | V, R (acknowledge, respond) | Project |
+| `site_memo` | V | C, E, S | C, E, S | Project |
+| `letter` (formal and contractual) | C, E, S | C, E, S | C, E, S | Organisation (author), project (recipient) |
+| `transmittal` | C, S | C, S | C, S | Organisation (sender) |
+| `portal_link:create` | C, S | C, S | C, S | Organisation |
+| `drawing_pin` | C, V | C, V | C, V | Project, location |
+| `qr_code:scan` (currency check) | Signed-in, with the same scope as `drawing:view` | Same | Same | Project, discipline, location. Decided by the policy service. A signed-out scan gets a sign-in prompt only |
+| `qr_code:generate`, `qr_code:revoke` | Per spec 01 role templates | Per spec 01 role templates | Per spec 01 role templates | Project |
+| `bim_link` | V | C, E | C, E, V | Project |
+| `numbering_scheme` | — | — | C, E (host org admin) | Project (project admin) |
 
 ### 3.3 Attribute conditions (ABAC)
 
@@ -288,7 +289,7 @@ stateDiagram-v2
     state fork_review <<fork>>
     state join_review <<join>>
     [*] --> Draft
-    Draft --> Submitted: Contractor or subcontractor submits
+    Draft --> Submitted: Contractor submits
     Submitted --> Contractor_check: Contractor document controller checks completeness
     Contractor_check --> Returned_incomplete: Contractor rejects subcontractor package
     Returned_incomplete --> Draft: Subcontractor revises
@@ -322,7 +323,7 @@ stateDiagram-v2
 | Transition | Allowed role | SLA (default) and escalation | Notifications |
 | --- | --- | --- | --- |
 | Draft to Submitted | Contractor or subcontractor site engineer or document controller | None | Consultant document controller, contractor document controller |
-| Contractor check | Contractor document controller | 2 working days. Overdue goes to the contractor PM | Subcontractor on return |
+| Contractor check | Contractor document controller | 2 working days. Overdue goes to the contractor PM | The contractor's preparer on return |
 | In review | Assigned consultant reviewer (discipline match) | 14 calendar days for MAS and shop drawings, 7 for MS and RAMS (project setting, contract-driven). 80% elapsed warns the reviewer. Breach notifies resident engineer, then consultant PM | Reviewer assigned and reminded. Contractor sees the countdown |
 | B acknowledged | Contractor site engineer or document controller | 3 working days default. Breach notifies the contractor PM | Consultant reviewer |
 | Developer approval | Developer representative | 7 calendar days default. Breach notifies the project director | Developer rep, consultant |
@@ -340,7 +341,7 @@ Rules specific to review codes:
 ```mermaid
 stateDiagram-v2
     [*] --> Draft
-    Draft --> Open: Contractor or subcontractor issues
+    Draft --> Open: Contractor issues
     Open --> Answered: Consultant answers
     Open --> Clarification_requested: Consultant returns for clarification (clock paused)
     Clarification_requested --> Open: Raiser replies (clock resumes)
@@ -391,7 +392,7 @@ stateDiagram-v2
 | Formal letter | Contractual notice flag and clause reference are optional fields. R1 records the response-due date manually. Automatic notice deadlines come with the contracts module in R2 |
 | Acknowledgement due | Default 2 working days after delivery. Breach notifies the author and escalates to the author's PM |
 | Receipt | `sent_at`, `delivered_at`, `first_viewed_at` and `acknowledged_at` are server-side timestamps and are never editable. The acknowledgement carries the recipient's signature (U-14 basic) |
-| Document-controller chain | A subcontractor's document goes to the main contractor's document controller, who reviews it and forwards it under the main contractor's stamp. The consultant receives only that forwarded transmittal (R-44) |
+| Document-controller chain | A subcontractor's document is entered by the main contractor (L-061), checked by its document controller and forwarded under the main contractor's stamp. The consultant receives only that forwarded transmittal (R-44) |
 | Transmittal | An immutable list of document versions with purpose, sent from one organisation to one or more recipients. Issuing a transmittal is the only way to formally issue a controlled document to another organisation |
 | Automatic transmittal (U-43) | The system creates it, already issued, each time a document or submittal passes between organisations: on submit, on forward by the main contractor, on return with a review code, and on issue for construction. It has a number, the sender and recipient organisations, the exact document revisions, the purpose and a link to the workflow step. It starts no acknowledgement and sends no notification of its own. The document controller's manual and from-list transmittals stay for ad hoc sends, and both appear in one register |
 
@@ -480,7 +481,7 @@ Cross-module integrity (VISION principle 9) is marked **XM**.
 1. **R-41.** **Obtaining organisation.** Every permit, NOC and certificate has an `obtained_by` organisation. The permit template gives a default per gate: the consultant for design-stage gates (for example soil investigation, design approvals, the building-permit application) and the contractor for construction-stage gates (for example enabling works, night-work permits, utility connections). The defaults are product defaults, not statutory. The host can change `obtained_by` with a reason, and the change is audited. Only users of the `obtained_by` organisation record submissions, authority comments and outcomes. Every other party sees the record, without fees (§3.2).
 2. **R-42.** A permit that moves from design stage to construction stage keeps its history. A renewal (R-12) starts with the `obtained_by` of the original, and the host can hand it over to the contractor with a reason.
 3. **R-43.** **XM.** **Mandatory items.** The rule pack (ADR-0006) marks each authority service, NOC or certificate as mandatory per emirate, project type and stage, as effective-dated data with a source. A mandatory item with no Approved or Active record shows as Missing on dashboards and blocks the stage gate it belongs to (R-3). The host can mark an item Not applicable only with a reason and a second approval, both audited. An item whose source is UNVERIFIED cannot be seeded as mandatory (§7 seeding rule): it shows as "to be confirmed" and never blocks. The design is `docs/design/authority-approvals-and-inspections.md`; spec 04 calls this gate for the Taking-Over Certificate request (spec 04 R-45).
-4. **R-44.** **Document-controller chain.** A subcontractor's documents reach the consultant only through the main contractor. The subcontractor submits to the main contractor's document controller, who reviews and forwards under the main contractor's stamp (L-041). The consultant's inbox and register show the main contractor as the sender, and the subcontractor only as the originator named on the forwarded transmittal. A contractor appointed directly by the developer (for example an MEP contractor) is a main contractor in its own right and sends to the consultant directly. The same chain applies below it. A consultant appointed directly by the developer (for example an MEP consultant) receives submissions for its own disciplines like the main consultant, and the main contractor and the MEP contractor each send to the consultant of the matching discipline (L-045).
+4. **R-44.** **Document-controller chain.** A subcontractor's documents reach the consultant only through the main contractor. The subcontractor has no login (L-061): the main contractor's team enters the document, names the subcontractor as originator and submits it to the main contractor's document controller, who reviews and forwards under the main contractor's stamp (L-041). The subcontractor's own stamp is part of the uploaded file. The consultant's inbox and register show the main contractor as the sender, and the subcontractor only as the originator named on the forwarded transmittal. A contractor appointed directly by the developer (for example an MEP contractor) is a main contractor in its own right and sends to the consultant directly. The same chain applies below it. A consultant appointed directly by the developer (for example an MEP consultant) receives submissions for its own disciplines like the main consultant, and the main contractor and the MEP contractor each send to the consultant of the matching discipline (L-045).
 5. **R-45.** **Contract documents with money.** The document-controller role, in any organisation, gives no access to contract documents that carry money (contract sums, priced BOQs, payment certificates, variation valuations, subcontract prices). Those documents belong to the contract scope of spec 05 (L-039) and need the commercial permission. A transmittal that includes one cannot be issued to a recipient without that permission.
 6. **R-46.** **Issued for tender.** The consultant's tender drawings, specifications and documents are published with the revision status "issued for tender". Such a revision is immutable, an addendum is a new revision, and the status is superseded by "issued for construction" at award. Invited bidders see only the revisions of their own tender package, never WIP or Shared documents. The tender package, bidders, clarifications and bids are designed in `docs/design/tender.md`.
 7. **R-47.** **Review against the authority-approved drawings (L-045).** The consultant reviews a contractor's drawing, specification or submittal against the authority-approved (stamped) baseline drawings. The register marks which published revisions carry the authority approval, linked to the permit record (§5.1). Each review records the authority-approved revision it was checked against, and the review form shows that reference beside the submission. If the discipline has no authority-approved baseline yet, the form shows "no authority-approved baseline" and the reviewer must acknowledge it. A review code A or B on a submission that departs from the approved drawing needs the departure recorded as a deviation (spec 04 NCR and the deviation register).
@@ -539,7 +540,6 @@ Rule-pack seeding rule: only VERIFIED or fully fetched PARTIAL entries enter a p
 | Consultant | Issue drawings | Upload new revision to WIP, share, publish, send transmittal | Register, publish dialog, transmittal builder |
 | Consultant | Issue the tender package | Publish the tender drawings, specifications and documents as "issued for tender" (R-46), then issue them to the invited bidders through the tender design | Register, publish dialog, tender package screen (`docs/design/tender.md`) |
 | Owner / developer | Monitor approvals | Open dashboard, drill into overdue items, open critical-path RFIs, approve developer step | Developer dashboard, ball-in-court view, approval screen |
-| Subcontractor | Respond to a comment | Open item in My Work, revise, resubmit via the contractor | Submittal detail, upload |
 | Any signed-in user on site | Check a printed drawing | Scan the QR with the phone camera, sign in if asked, see Current, Superseded by X, Withdrawn or Archived and open the revision, only if allowed | Drawing QR status, behind sign-in |
 | Document controller | Send documents to an authority | Build external transmittal, set expiry and passcode, send, watch receipt | External transmittal screen |
 | Project admin | Configure numbering and chains | Edit schemes and review chains per record type | Settings |
@@ -662,7 +662,7 @@ Each criterion is a testable Given, When, Then.
 5. **AC-5.** Given a permit in Approved, when the PRO tries to set it Active without the certificate attached, then the request is rejected with a message naming the missing certificate.
 6. **AC-6.** Given an Active permit with expiry date D and default alert offsets, when the system date reaches D minus 30, then an alert is sent to the owner, PRO and PM, and exactly one alert exists for that offset even if the job runs twice.
 7. **AC-7.** Given an Active permit, when the system date passes the expiry date, then the permit becomes Expired, linked activities are flagged and the developer rep is notified.
-8. **AC-8.** Given a user whose role is Subcontractor, when the user opens the permit register, then only permits linked to their packages appear and fee amounts are hidden.
+8. **AC-8.** Given a user without permit fee permission, when the user opens the permit register, then fee amounts are hidden. A subcontractor has no user (L-061).
 9. **AC-9.** Given an Active permit P1 with expiry D, when the PRO runs "Open renewal", then a new permit P2 in Draft is created with `renews_permit_id` = P1, and P1 keeps its state and expiry. When P2 becomes Active, then P1 becomes Superseded with its expiry date, history and attachments unchanged, open links are copied to P2, and both records show the link.
 10. **AC-10.** Given a Preparing permit whose gate template requires developer authorisation, when the PRO sends it for sign-off, then the permit moves to Awaiting owner sign-off and only the assigned developer representative can approve or return it through the approval engine. A PRO attempting to submit to the authority from this state is rejected with code `PERMIT_OWNER_SIGNOFF_PENDING`.
 11. **AC-11.** Given an Under review permit, when the PRO records the authority's approval, then no developer approval step is created and the record shows the PRO as the recorder and the authority document as the source.
@@ -717,17 +717,17 @@ Each criterion is a testable Given, When, Then.
 1. **AC-48.** Given a permit for a design-stage gate with `obtained_by` the consultant, when a contractor user tries to record an authority outcome on it, then the action is denied and audited, and the contractor sees the record without fees (R-41).
 2. **AC-49.** Given a stage gate with one mandatory item without an Approved or Active record, when the user tries to approve the gate, then it is blocked and the missing item is named. Given the item is marked Not applicable with a reason and a second approval, then the gate can be approved (R-43).
 3. **AC-50.** Given a rule-pack item whose source is UNVERIFIED, when the stage gate is evaluated, then the item shows "to be confirmed" and does not block (R-43).
-4. **AC-51.** Given a subcontractor submittal, when the subcontractor submits it, then it appears in the main contractor's queue only. When the main contractor forwards it, the consultant sees the main contractor as sender and the subcontractor as originator (R-44).
+4. **AC-51.** Given a submittal that names a subcontractor, when the main contractor submits it, then it appears in the main contractor's document-controller queue only. When it is forwarded, the consultant sees the main contractor as sender and the subcontractor as originator (R-44).
 5. **AC-52.** Given a transmittal that includes a priced BOQ, when the sender adds a recipient without the commercial permission, then issue is blocked, and a document controller's role alone does not grant access (R-45).
 6. **AC-53.** Given a tender drawing published as "issued for tender", when the consultant issues an addendum, then a new revision exists, the old one stays immutable, and an invited bidder sees only the revisions of their own tender package (R-46).
 7. **AC-54.** Given a shop drawing submitted for review and an authority-approved revision of the same discipline in the register, when the consultant opens the review, then the approved revision is shown beside it and recorded on the review when a code is applied. With no approved baseline, then the reviewer must acknowledge "no authority-approved baseline" before coding (R-47). Given a code A on a submission that departs from the approved drawing, then saving is blocked until a deviation is recorded.
-8. **AC-55.** Given an MEP contractor appointed directly by the developer and one of its subcontractors, when the subcontractor submits, then the document goes to the MEP contractor's document controller only. When the MEP contractor forwards it, the owner-appointed MEP consultant receives it, and the main consultant does not unless the discipline matches (R-44).
+8. **AC-55.** Given an MEP contractor appointed directly by the developer and one of its subcontractors, when the MEP contractor submits a document that names that subcontractor, then it goes to the MEP contractor's document controller only. When forwarded, the owner-appointed MEP consultant receives it, and the main consultant does not unless the discipline matches (R-44).
 
 ### 12.6 R1 sign-off additions (L-052): U-43, U-47, U-48a, U-49a
 
 Design: `docs/design/02-document-control.md` sections 2.8, 2.4.4a, 2.5.1b and 2.4.7. The criteria adopt the proposed lines of `docs/product/gap-analysis-L041.md` section 5.5.
 
-1. **AC-56.** Given a subcontractor submits a revision to the main contractor, when the submit succeeds, then exactly one transmittal with trigger `submit` exists for the main contractor organisation, with a number from the numbering service, the sender and recipient organisations, the exact file versions sent, the purpose `for_approval` and a link to the opened step. A repeated hook call creates no second one. (U-43 line 1)
+1. **AC-56.** Given the main contractor submits a revision that names a subcontractor, when the submit succeeds, then exactly one transmittal with trigger `submit` exists for the main contractor organisation, with a number from the numbering service, the sender and recipient organisations, the exact file versions sent, the purpose `for_approval` and a link to the opened step. A repeated hook call creates no second one. (U-43 line 1)
 2. **AC-57.** Given a transmittal created by a hand-off, when the recipient first opens an item, then `first_viewed_at` is set by the server. No role can edit `sent_at`, `delivered_at` or `first_viewed_at`, and an automatic transmittal cannot be edited or voided (`TRANSMITTAL_AUTOMATIC_IMMUTABLE`). (U-43 line 2)
 3. **AC-58.** Given the main contractor forwards a code A or B, or the consultant returns a code, or a drawing revision is published with the issue-for-construction code, when each action succeeds, then one transmittal exists with trigger `forward`, `return` or `issue_for_construction` per recipient organisation. When creating the transmittal fails, the hand-off rolls back.
 4. **AC-59.** Given automatic and manual transmittals exist, when a document controller opens the transmittal register, then both appear in one list and the list filters by origin and trigger. An automatic transmittal sends no notification of its own unless the project turns `auto_transmittal_notify` on.
@@ -736,14 +736,14 @@ Design: `docs/design/02-document-control.md` sections 2.8, 2.4.4a, 2.5.1b and 2.
 7. **AC-62.** Given a reviewing organisation with no active stamp, when a reviewer applies the review stamp, then the request is refused with `STAMP_NOT_CONFIGURED`, the same code as for the company stamp.
 8. **AC-63.** Given a specification section in the project's index, when the contractor submits it, the consultant codes C with a comment, then the resubmission is blocked until the action is closed and accepted (`RESUBMISSION_ACTIONS_OPEN`) and then passes. A section number that is not in the index is refused (`SPEC_SECTION_UNKNOWN`). (U-48a line 1)
 9. **AC-64.** Given a project with a section index, when a user opens the specification-section register, then each section shows its number, title, submittal count and status of the latest submittal, and a section with none shows `not_submitted`. (U-48a line 2)
-10. **AC-65.** Given a subcontractor, when it opens the register, then the counts include only submittals it may see.
+10. **AC-65.** Given a user who may see only some submittals, when they open the register, then the counts include only those submittals.
 11. **AC-66.** Given a drawing whose title block has no revision and a project with `title_block_present` at `block`, when the user submits, then the submit is refused with `PRE_SUBMISSION_CHECK_FAILED`, every failing check is listed in `errors[]`, and the findings are stored on the revision. The same holds for `stamp_present` at `block` when the submitting organisation has no active stamp. (U-49a line 1)
 12. **AC-67.** Given the same drawing and the check set to `warn`, when the user submits, then the submit succeeds and the finding is returned as a warning.
 13. **AC-68.** Given a file whose revision marking is not the next code of the project's revision scheme, when the check runs, then `revision_scheme` fails. Given a file name that does not match the project's pattern, then `file_name_convention` fails.
 14. **AC-69.** Given a file with no text layer, when the checks run, then the title-block and revision checks report `not_checkable` and never block.
 15. **AC-70.** Given any run of the checks, when it finishes, then the file's hash is unchanged and no new file version exists. (U-49a line 2)
 16. **AC-71.** Given a failed check, when the AI hint run asks for the findings, then it receives only the check names and sheet numbers.
-17. **AC-72.** Given a subcontractor's submit and the main contractor's forward, when the transmittals are created, then only the sender and the recipient organisation can read each one. The consultant cannot read the `submit` transmittal, and a nominated subcontractor cannot read the `forward` transmittal.
+17. **AC-72.** Given the main contractor's submit and its forward, when the transmittals are created, then only the sender and the recipient organisation can read each one. The consultant cannot read the `submit` transmittal.
 18. **AC-73.** Given a review stamp applied more than 30 minutes before the decision, or a step reassigned after stamping, when the decision is recorded, then it is refused with `REVIEW_STAMP_REQUIRED`.
 
 ## 13. Open questions

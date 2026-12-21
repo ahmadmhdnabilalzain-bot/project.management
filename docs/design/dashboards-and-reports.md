@@ -83,7 +83,7 @@ Tiles, tables and lists need no chart code, so the landing page paints before th
 
 ### 2.3 Catalogue
 
-W01 to W34 are the ids in PARTIES.md section 3 (spec 01 owns the permission strings). **W35 to W46 are proposed here (most are thin consumers of other designs, section 2.3 notes)** to carry the owner's L-041 and client-oversight asks. They are listed under "Catalogue requests" (section 9.1) for the leader to place in PARTIES.md.
+W01 to W34 are the ids in PARTIES.md section 3 (spec 01 owns the permission strings). **W35 to W47 are proposed here (most are thin consumers of other designs, section 2.3 notes)** to carry the owner's L-041 and client-oversight asks. They are listed under "Catalogue requests" (section 9.1) for the leader to place in PARTIES.md.
 
 Legend. Data class: L live, R read model, S snapshot. Scope: WSH shared on the project (still filtered by A1 to A4), PRV party-private, CON contract-scoped money, USER the signed-in user's own items. "From" is the release in which the source data exists (section 1.2).
 
@@ -102,8 +102,8 @@ Legend. Data class: L live, R read model, S snapshot. Scope: WSH shared on the p
 | W11 | Snags and deficiencies | tile, trend | R | WSH (A2, A4) | `snag:view` | R1 |
 | W12 | NOC and permit tracker | table | L | WSH | `noc:view` | R1 |
 | W13 | Contract summary | tile | R | CON | `contract:view` | R2 |
-| W14 | Payment applications and IPCs | table | R | CON | `ipc:view` or `subcontract_payment:view` | R2 |
-| W15 | Variations (main-contract variations for the employer side: the owner sees main-contract variation amounts. Never a subcontract amount, L-039) | table | L (contracts module port, per contract at read time) | CON | `variation:view` | R1 (L-045), valuation into IPCs R2 |
+| W14 | Payment claim status (R1: number, period, stage, due date, days late, holder; no amount for anyone but the raising contractor, L-062) and payment certificates (R2, contractor only) | table | R | WSH for status, PRV for the amount (spec 05 section 5.0) | `ipc:view` or `subcontract_payment:view` | R1 status, R2 certificates |
+| W15 | Variations: register, status, days and owner decision. **No money in R1** (L-062: the owner is asked about variation prices when that work is planned). Never a subcontract amount (L-039) | table | L (contracts module port, per contract at read time) | CON | `variation:view` | R1 (L-045), valuation into IPCs R2 |
 | W17 | Retention and bonds | table | R | CON | `bond:view` | R2 |
 | W18 | Subcontract status | table | R | CON | `subcontract:view` | R2 |
 | W19 | Manpower and attendance | tile, trend | R | WSH (A2 own organisation) | `man_hours:view` | R1 |
@@ -131,6 +131,7 @@ Legend. Data class: L live, R read model, S snapshot. Scope: WSH shared on the p
 | **W44** | **Authority inspection results** (scheduled, result, comments) | table | L (authority inspections port) | WSH | `authority_inspection:view` (PR #96) | R1 |
 | **W45** | **Approved samples gallery** (client side, built on W39) | list (photos) | L (`ApprovedSamples` port) | WSH, no money | `approved_sample:view` (PR #94) | R1 |
 | **W46** | **Deliveries and site stock (lite)** (expected this week, late, awaiting inspection, quarantined, and the quantity on hand per material) | tile, table | L | WSH (A2), no money | `delivery:view` and `site_stock:view` (`docs/design/deliveries-and-site-stock.md`) | R1 |
+| **W47** | **Authority fines**: cause, authority and responsible party, with the amount for the client side and the main contractor only (authority approvals design section 2.6.4, L-061) | table | L (authority penalties port) | WSH, amount restricted | `noc:view` | R1 |
 
 Notes on the new widgets:
 
@@ -145,22 +146,20 @@ Notes on the new widgets:
 
 ### 2.4 Default dashboards for the R1 login parties
 
-The R1 login parties are the developer, PMC, cost consultant (PQS), lead consultant, supervision consultant, invited design sub-consultants, the enabling contractor, the main contractor, and nominated and domestic subcontractors (L-044). Testing labs, TPI agencies, authorities, the master developer, insurer, bonding bank and escrow bank are record-only in R1 and have **no dashboard**. There are no resident or facility-management dashboards (L-042).
+The R1 login parties are the developer, PMC, cost consultant (PQS), lead consultant, supervision consultant, invited design sub-consultants, the enabling contractor and the main contractor (L-044, L-061). Subcontractors and suppliers have no user and so no dashboard. They are grouped into three portals (client side, consultant, main contractor), each with its own navigation, landing dashboard and widget set. Testing labs, TPI agencies, authorities, the master developer, insurer, bonding bank and escrow bank are record-only in R1 and have **no dashboard**. There are no resident or facility-management dashboards (L-042).
 
 The template for each type starts from PARTIES.md section 2 and keeps only the widgets whose data exists in R1 (section 2.3). The commercial widgets (W13 to W18, W20, W29, W30) are in each template **from the release in which they exist**: a template lists them, and the landing rule hides them until their permission exists. Adding them later is therefore a registry change, not a template rewrite.
 
 | Party type | R1 default widgets | Commercial widgets, in the template from R2 | Notes |
 | --- | --- | --- | --- |
-| `developer` | W01, W32, W36, W03, W41, W35, W33, W37, W43, W42, W15, W44, W45, W40, W02, W12, W34, W22, W09 | W13, W14, W29 | The **owner dashboard** (section 2.7). 19 widgets, inside the limit of 30. |
-| `pmc` | W01, W02, W32, W03, W36, W37, W35, W41, W05, W06, W22, W09, W33, W34, W42, W43, W44, W45, W15, W46, W40 | W14 | Acts for the client within its delegation. W15 shows only the contracts it holds a role on (CON). |
-| `cost_consultant` | W01, W32, W03, W15, W40 | W14, W29, W30, W17 | W03 is **proposed**: the PQS verifies valuations against certified progress and PARTIES.md lists no R1 widget for it. Section 9.1. |
-| `lead_consultant` | W01, W02, W27, W06, W05, W07, W08, W22, W03, W33, W35, W40 | none | |
-| `supervision_consultant` | W01, W02, W07, W08, W11, W22, W09, W10, W33, W35, W36, W46, W40 | none | |
+| `developer` | W01, W32, W36, W03, W41, W35, W33, W37, W43, W42, W15, W44, W45, W40, W02, W12, W34, W22, W09, W14, W19, W47 | W13, W29 | The **owner dashboard** (section 2.7). 22 widgets, inside the limit of 30. W14 shows claim status without amounts. W19 shows counts by trade and company only. |
+| `pmc` | W01, W02, W32, W03, W36, W37, W35, W41, W05, W06, W22, W09, W33, W34, W42, W43, W44, W45, W15, W46, W40, W14, W19, W47 | none | Acts for the client within its delegation. W15 shows only the contracts it holds a role on (CON). |
+| `cost_consultant` | W01, W32, W03, W15, W40, W14 | W29, W30, W17 | W03 is **proposed**: the PQS verifies valuations against certified progress and PARTIES.md lists no R1 widget for it. Section 9.1. |
+| `lead_consultant` | W01, W02, W27, W06, W05, W07, W08, W22, W03, W33, W35, W40, W14, W19, W47 | none | |
+| `supervision_consultant` | W01, W02, W07, W08, W11, W22, W09, W10, W33, W35, W36, W46, W40, W14, W19, W47 | none | |
 | `design_subconsultant` | W01, W02, W27, W06, W05, W07, W40 | none | Own discipline only (A3). |
-| `enabling_contractor` | W01, W02, W03, W07, W05, W06, W10, W19, W27, W22, W35, W38, W39, W46, W40 | W14 | Own contract only. |
-| `main_contractor` | W01, W02, W03, W05, W06, W07, W08, W10, W19, W33, W12, W34, W35, W38, W39, W46, W22, W15, W40, W44, W45 | W14, W17, W18, W20, W30 | |
-| `nominated_subcontractor` | W01, W02, W03, W07, W05, W06, W10, W19, W27, W22, W35, W38, W39, W46, W40 | W14 (own account), W18 | |
-| `domestic_subcontractor` | W01, W02, W03, W07, W05, W06, W10, W19, W27, W22, W35, W38, W39, W46, W40 | W14 (own account) | |
+| `enabling_contractor` | W01, W02, W03, W07, W05, W06, W10, W19, W27, W22, W35, W38, W39, W46, W40, W14 | none | Own contract only. |
+| `main_contractor` | W01, W02, W03, W05, W06, W07, W08, W10, W19, W33, W12, W34, W35, W38, W39, W46, W22, W15, W40, W44, W45, W14, W47 | W17, W18, W20, W30 | |
 
 ### 2.5 The role dashboard (L-041)
 
@@ -176,12 +175,12 @@ L-041 says each person's dashboard shows **everything related to them on the pro
 | Inspections and meetings they take part in | W38 (the combined calendar, section 11), W07 |
 | Blocking issues between parties, with who is responsible | W35 |
 
-**The package view (U-40).** For a subcontractor, this default dashboard is the "my package" view: drawings and specifications (W27, W06), tasks (W01), progress (W03), deliveries and site stock (W46), blockers (W35) and meeting items about the viewer's organisation (W22 with the `aboutMe` parameter). Section 12.1 defines the package and gives its acceptance criteria.
+**The package view (U-40).** Subcontractors have no user (L-061), so the package view is the main contractor's: its default dashboard filtered to one named subcontractor. It joins drawings and specifications (W27, W06), tasks (W01), progress (W03), deliveries and site stock (W46), blockers (W35) and meeting items about that subcontractor (W22). Section 12.1 defines the package and gives its acceptance criteria.
 
-**Customisation limits.** Ceilings in spec 01 section 3.4.1 give `dashboard` as: developer export, create, edit, share. Consultant export only. Contractor create, edit, share, export. Subcontractor none. Every role also holds `dashboard:view` in the baseline (section 3.3.1). The design therefore separates two things:
+**Customisation limits.** Ceilings in spec 01 section 3.4.1 give `dashboard` as: developer export, create, edit, share. Consultant export only. Contractor create, edit, share, export. Every role also holds `dashboard:view` in the baseline (section 3.3.1). The design therefore separates two things:
 
-- **View preferences** (hide, reorder, collapse a widget, choose a date range or location filter within the widget's allowed parameters) are stored per user and participant under `dashboard:view`. This gives every party, including subcontractors and consultants, the personalisation PARTIES.md promises, without granting a permission outside their ceiling. A preference can only narrow or reorder what the template and permissions already allow.
-- **Adding a widget from the catalogue, creating a named dashboard, and sharing** need `dashboard:create`, `dashboard:edit` and `dashboard:share`. Subcontractors and consultants do not hold these by default, so they keep the default dashboard plus preferences. A tenant admin can grant more inside the ceiling.
+- **View preferences** (hide, reorder, collapse a widget, choose a date range or location filter within the widget's allowed parameters) are stored per user and participant under `dashboard:view`. This gives every party, including consultants, the personalisation PARTIES.md promises, without granting a permission outside their ceiling. A preference can only narrow or reorder what the template and permissions already allow.
+- **Adding a widget from the catalogue, creating a named dashboard, and sharing** need `dashboard:create`, `dashboard:edit` and `dashboard:share`. Consultants do not hold these by default, so they keep the default dashboard plus preferences. A tenant admin can grant more inside the ceiling.
 
 Whether this reading of the ceilings is intended is open question Q-1.
 
@@ -662,7 +661,7 @@ Slices are small, single-purpose PRs (ENGINEERING_STANDARDS section 12). Each de
 
 This is the test that proves a viewer never counts what they cannot see. It runs in CI against real PostgreSQL and Valkey.
 
-**Fixture.** One tenant, one project, with the nine R1 viewer participants (developer, PMC, cost consultant, lead consultant, supervision consultant, main contractor, nominated subcontractor, domestic subcontractor A, domestic subcontractor B). Records are seeded so that **each party owns a distinct sentinel count** (for example domestic B owns exactly 7 open RFIs and 3 delay events, and no other party's count equals 7). The fixture adds: restricted (A8) records with an access list; a record in a location outside a foreman's A4 subtree; records in another discipline; a second tenant with the same shapes; and, **from R1**, a main-contract variation with a visible amount and a domestic subcontract (with its own variation) priced at a sentinel amount (1 234 567.89) with a sentinel organisation name.
+**Fixture.** One tenant, one project, with the R1 viewer participants (developer, PMC, cost consultant, lead consultant, supervision consultant, main contractor) and three record-only subcontractors (one nominated, domestic A and domestic B) whose records the main contractor holds (L-061). Where a test below signs in as a subcontractor, it signs in as the main contractor filtering by that subcontractor. Records are seeded so that **each party owns a distinct sentinel count** (for example domestic B owns exactly 7 open RFIs and 3 delay events, and no other party's count equals 7). The fixture adds: restricted (A8) records with an access list; a record in a location outside a foreman's A4 subtree; records in another discipline; a second tenant with the same shapes; and, **from R1**, a main-contract variation with a visible amount and a domestic subcontract (with its own variation) priced at a sentinel amount (1 234 567.89) with a sentinel organisation name.
 
 | Test | What it asserts |
 | --- | --- |
@@ -806,7 +805,7 @@ Table `calendar_feed_token` (PRV, per person: visible to its owner only): `user_
 
 ### 11.8 Demo data (seed records for the seed worker)
 
-The seed is `docs/design/demo-seed/04-operations.yaml` and `08-provisional-approvals.yaml`. This design does not edit them. Persona: Ibrahim Novak (`u-ibrahim`, resident engineer). The seed worker confirms that the `inspections` steps are assigned to the resident engineer role in the seed's workflow data. He is named on the 3 weekly meetings (`mtg-013`, `mtg-014`, `mtg-015`) and on the authority visit `ai-002` (day `-4`). He is **not named** on the WIRs (`u-dina` requests, `u-salma` inspects), but he holds the resident engineer role, so he sees the WIRs whose open step is assigned to that role, and `mir-301`. These records make the upcoming weeks full and show the privacy rule:
+The seed is `docs/design/demo-seed/04-operations.yaml` and `08-provisional-approvals.yaml`. This design does not edit them. Subcontractor personas in the records below stop signing in under L-061, and the record-only slice moves their parts to main contractor personas. Persona: Ibrahim Novak (`u-ibrahim`, resident engineer). The seed worker confirms that the `inspections` steps are assigned to the resident engineer role in the seed's workflow data. He is named on the 3 weekly meetings (`mtg-013`, `mtg-014`, `mtg-015`) and on the authority visit `ai-002` (day `-4`). He is **not named** on the WIRs (`u-dina` requests, `u-salma` inspects), but he holds the resident engineer role, so he sees the WIRs whose open step is assigned to that role, and `mir-301`. These records make the upcoming weeks full and show the privacy rule:
 
 | Add | Fields |
 | --- | --- |
@@ -829,17 +828,17 @@ Demo story: Ibrahim opens the month view. He sees the upcoming meeting `mtg-015`
 
 The lines of `docs/product/gap-analysis-L041.md` §5.5 are adopted as numbered criteria. The three leak tests AL-1 to AL-5 (10.2) are unchanged and apply to every criterion. Tests are named so a reviewer can find them.
 
-### 12.1 U-40, the package dashboard for a subcontractor
+### 12.1 U-40, the package view of one subcontractor
 
-**What "package" means.** The package of a subcontractor user is its own organisation (A2), its trade (A3) and its location subtree (A4), as the policy service resolves them in the `ScopeDescriptor`. No new scope type exists. The package view is the default dashboard of the nominated and domestic subcontractor templates (2.4). It shows drawings and specifications (W27, W06), tasks (W01), progress (W03), deliveries and site stock (W46), the blockers that stop or involve the package (W35) and the meeting items about it (W22 with `aboutMe`).
+**What "package" means.** The package is one record-only subcontractor's work: the records that name it (`subcontractor_org_id`), its trade and its location subtree. It is a filter of the main contractor's dashboard and adds no scope type: the filter only narrows what the policy service already allows the main contractor's user. It shows drawings and specifications (W27, W06), tasks (W01), progress (W03), deliveries and site stock (W46), the blockers that stop or involve the package (W35) and the meeting items about it (W22).
 
 | ID | Criterion | Test |
 | --- | --- | --- |
-| AC-U40-1 | A subcontractor PM sees only its own package's drawings, tasks, deliveries and blockers. | Sign in as `u-lucia` and as a second domestic subcontractor. Each template widget returns only that organisation's rows. The other's sentinel counts never appear (AL-1, AL-2). |
+| AC-U40-1 | A main contractor user filtering by one subcontractor sees only that package's drawings, tasks, deliveries and blockers. | Seed two domestic subcontractors. Each filtered widget returns only the chosen one's rows. The other's sentinel counts never appear (AL-1, AL-2). |
 | AC-U40-2 | A widget shows nothing the policy service denies. | Remove a permission or a grant: that widget is dropped from the layout, and a direct request for its data returns the same `404 NOT_FOUND` as an unknown id (AL-8). |
 | AC-U40-3 | A widget with no R1 data shows an empty state, not an error. | A project with no deliveries, no blockers and no drawings for the trade renders each widget with its empty state, HTTP 200. |
-| AC-U40-4 | The package view joins the five things in one place: drawings, tasks, progress, deliveries and blockers. | Playwright: `u-zaid` opens the dashboard and finds a widget for each, in the template order, with no blank area. |
-| AC-U40-5 | Meeting notes show only the items about the viewer's organisation. | W22 with `aboutMe` returns the actions and tagged minutes items of the viewer's organisation. An item tagged to another party is absent, and so is its count (design 03 §2.7). |
+| AC-U40-4 | The package view joins the five things in one place: drawings, tasks, progress, deliveries and blockers. | Playwright: a main contractor user picks a subcontractor and finds a widget for each, in the template order, with no blank area. |
+| AC-U40-5 | Meeting notes show only the items about the chosen subcontractor. | W22 filtered to the subcontractor returns its actions and tagged minutes items. An item about another is absent, and so is its count (design 03 §2.7). |
 
 ### 12.2 U-41, the client remote-oversight dashboard
 
