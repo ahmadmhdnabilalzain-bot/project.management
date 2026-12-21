@@ -99,6 +99,7 @@ export class EffectApplier {
           outcome: after.closeOutcome,
           decisive_outcome: after.decisiveOutcome,
           closed_by: after.closedBy ?? 'user',
+          ...(after.closeReasonCode === null ? {} : { reason_code: after.closeReasonCode }),
         });
         return;
       case 'step_skipped':

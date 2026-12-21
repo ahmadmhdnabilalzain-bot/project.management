@@ -1,4 +1,4 @@
-import type { WorkflowCloseOutcome } from '@pm/contracts';
+import type { WorkflowCloseOutcome, WorkflowSystemWithdrawReason } from '@pm/contracts';
 import { type Run, cancelOpenSteps, openNextStage, stageResult } from './stage.js';
 import type { WorkflowState } from './state.js';
 
@@ -36,14 +36,18 @@ export function endCycle(run: Run, outcome: 'revise_and_resubmit' | 'rejected'):
   run.effects.push({ type: 'returned', outcome });
 }
 
-/** Closes the instance as withdrawn: the author recalled it, or withdrew it while it awaited resubmission. */
-export function closeWithdrawn(run: Run, closedBy: 'user' | 'system'): void {
+/**
+ * Closes the instance as withdrawn: by the author (recall, or while it awaited resubmission), or
+ * by the system for the owning module, which must say why.
+ */
+export function closeWithdrawn(run: Run, by: 'user' | WorkflowSystemWithdrawReason): void {
   const { state } = run;
   cancelOpenSteps(run);
   state.status = 'closed';
   state.closeOutcome = 'withdrawn';
   state.decisiveOutcome = null;
-  state.closedBy = closedBy;
+  state.closedBy = by === 'user' ? 'user' : 'system';
+  state.closeReasonCode = by === 'user' ? null : by;
   state.rowVersion += 1;
   run.effects.push({ type: 'closed' });
 }

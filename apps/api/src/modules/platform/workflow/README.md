@@ -78,6 +78,11 @@ proves it against Postgres (25 decide-versus-recall races, exactly one winner, n
   `PREVIOUS_INSTANCE_ALREADY_FOLLOWED`, `INSTANCE_ALREADY_OPEN`** on `submit`: read the chain with
   `select id, status, previous_instance_id from workflow_instance_all where record_type = $1 and
   record_id = $2` (inside `withScope`). Name the one closed row that nothing points back to.
+* **`PREVIOUS_INSTANCE_CONTRACT_MISMATCH`**: the record moved to another contract since the named
+  instance closed.
+* **`..._parent_open`** (database error): something wrote a step, decision or timer of a closed, or
+  hidden, instance. `InstanceRepository.save` therefore writes the instance row last.
+* **Why was it withdrawn?** `close_reason_code` on the instance, set only for a system withdrawal.
 * **`INSTANCE_CLOSED`**: `systemWithdraw` on an instance that is already closed.
 * **`STEP_NOT_OPEN` (409)**: the step is not open (decided, cancelled, or never opened) or the instance
   is closed or returned. Look at `workflow_step.status` and `workflow_instance.status`.

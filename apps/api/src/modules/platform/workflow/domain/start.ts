@@ -118,6 +118,7 @@ export async function startWorkflow(
     closeOutcome: null,
     decisiveOutcome: null,
     closedBy: null,
+    closeReasonCode: null,
     submitterId: input.submitterId,
     submitterOrganisationId: input.submitterOrganisationId,
     factsPublic: { ...input.factsPublic },

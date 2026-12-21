@@ -226,6 +226,7 @@ export class InstanceRepository {
       close_outcome: state.closeOutcome,
       decisive_outcome: state.decisiveOutcome,
       closed_by: state.closedBy,
+      close_reason_code: state.closeReasonCode,
       submitter_id: state.submitterId,
       submitter_organisation_id: state.submitterOrganisationId,
       facts_public: jsonb(state.factsPublic),
@@ -259,30 +260,6 @@ export class InstanceRepository {
     at: Date,
   ): Promise<void> {
     const family = TABLE_FAMILIES[key.recordClass];
-    if (after.rowVersion !== before.rowVersion) {
-      const changed = await updateVersionedRow(
-        tx,
-        family.instance,
-        { tenantId: after.tenantId, id: after.id, expectedVersion: before.rowVersion },
-        {
-          template_version: after.templateVersion,
-          cycle: after.cycle,
-          status: after.status,
-          close_outcome: after.closeOutcome,
-          decisive_outcome: after.decisiveOutcome,
-          closed_by: after.closedBy,
-          submitter_id: after.submitterId,
-          submitter_organisation_id: after.submitterOrganisationId,
-          facts_public: jsonb(after.factsPublic),
-          plan: jsonb(after.plan),
-          extra_constraints: jsonb(after.extraConstraints),
-          deemed_provision: after.deemedProvision,
-          row_version: after.rowVersion,
-          updated_at: at,
-        },
-      );
-      assertChanged(changed, 'instance');
-    }
     const stepsBefore = new Map(before.steps.map((step) => [step.id, step]));
     for (const step of after.steps) {
       const previous = stepsBefore.get(step.id);
@@ -333,6 +310,32 @@ export class InstanceRepository {
            where tenant_id = ${after.tenantId} and id = ${timer.id} and status = ${previous.status}
         `);
       }
+    }
+    // Last: the database refuses a write to the children of an instance that is already closed.
+    if (after.rowVersion !== before.rowVersion) {
+      const changed = await updateVersionedRow(
+        tx,
+        family.instance,
+        { tenantId: after.tenantId, id: after.id, expectedVersion: before.rowVersion },
+        {
+          template_version: after.templateVersion,
+          cycle: after.cycle,
+          status: after.status,
+          close_outcome: after.closeOutcome,
+          decisive_outcome: after.decisiveOutcome,
+          closed_by: after.closedBy,
+          close_reason_code: after.closeReasonCode,
+          submitter_id: after.submitterId,
+          submitter_organisation_id: after.submitterOrganisationId,
+          facts_public: jsonb(after.factsPublic),
+          plan: jsonb(after.plan),
+          extra_constraints: jsonb(after.extraConstraints),
+          deemed_provision: after.deemedProvision,
+          row_version: after.rowVersion,
+          updated_at: at,
+        },
+      );
+      assertChanged(changed, 'instance');
     }
   }
 }

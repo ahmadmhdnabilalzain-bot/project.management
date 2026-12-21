@@ -3,6 +3,7 @@ import {
   WORKFLOW_INSTANCE_STATUSES,
   WORKFLOW_STEP_OUTCOMES,
   WORKFLOW_STEP_STATUSES,
+  WORKFLOW_SYSTEM_WITHDRAW_REASONS,
 } from '@pm/contracts';
 import { sql } from 'drizzle-orm';
 import {
@@ -56,6 +57,7 @@ const instanceColumns = () => ({
   closeOutcome: text('close_outcome'),
   decisiveOutcome: text('decisive_outcome'),
   closedBy: text('closed_by'),
+  closeReasonCode: text('close_reason_code'),
   submitterId: uuid('submitter_id').notNull(),
   submitterOrganisationId: uuid('submitter_organisation_id').notNull(),
   factsPublic: jsonb('facts_public')
@@ -93,6 +95,14 @@ const instanceChecks = (prefix: string, table: InstanceColumns) => [
   check(
     `${prefix}_closed_by_valid`,
     sql`${table.closedBy} is null or ${table.closedBy} in ('user', 'system')`,
+  ),
+  check(
+    `${prefix}_close_reason_valid`,
+    sql`${table.closeReasonCode} is null or ${inList(table.closeReasonCode, WORKFLOW_SYSTEM_WITHDRAW_REASONS)}`,
+  ),
+  check(
+    `${prefix}_close_reason_required`,
+    sql`(${table.closeReasonCode} is not null) = (${table.closeOutcome} is not distinct from 'withdrawn' and ${table.closedBy} is not distinct from 'system')`,
   ),
   check(`${prefix}_cycle_positive`, sql`${table.cycle} >= 1`),
   check(`${prefix}_row_version_positive`, sql`${table.rowVersion} >= 1`),

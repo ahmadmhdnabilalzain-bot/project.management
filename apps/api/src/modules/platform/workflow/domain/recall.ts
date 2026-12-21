@@ -49,7 +49,8 @@ export function withdrawBySystem(
   reasonCode: string,
   deps: EngineDeps,
 ): Transition {
-  if (!(WORKFLOW_SYSTEM_WITHDRAW_REASONS as readonly string[]).includes(reasonCode)) {
+  const reason = WORKFLOW_SYSTEM_WITHDRAW_REASONS.find((known) => known === reasonCode);
+  if (reason === undefined) {
     throw new WorkflowRuleError(
       WORKFLOW_RULES.referenceInvalid,
       'The withdrawal reason is not in the list.',
@@ -60,7 +61,7 @@ export function withdrawBySystem(
   }
   const state = draft(current);
   const run = newRun(state, definition, deps);
-  closeWithdrawn(run, 'system');
+  closeWithdrawn(run, reason);
   return { state, effects: run.effects };
 }
 

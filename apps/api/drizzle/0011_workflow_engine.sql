@@ -69,6 +69,7 @@ CREATE TABLE "con_workflow_instance" (
 	"close_outcome" text,
 	"decisive_outcome" text,
 	"closed_by" text,
+	"close_reason_code" text,
 	"submitter_id" uuid NOT NULL,
 	"submitter_organisation_id" uuid NOT NULL,
 	"facts_public" jsonb DEFAULT '{}'::jsonb NOT NULL,
@@ -87,6 +88,8 @@ CREATE TABLE "con_workflow_instance" (
 	CONSTRAINT "con_workflow_instance_close_outcome_valid" CHECK ("con_workflow_instance"."close_outcome" is null or "con_workflow_instance"."close_outcome" in ('approved', 'approved_with_comments', 'noted', 'deemed_accepted', 'withdrawn')),
 	CONSTRAINT "con_workflow_instance_closed_has_outcome" CHECK (("con_workflow_instance"."status" = 'closed') = ("con_workflow_instance"."close_outcome" is not null)),
 	CONSTRAINT "con_workflow_instance_closed_by_valid" CHECK ("con_workflow_instance"."closed_by" is null or "con_workflow_instance"."closed_by" in ('user', 'system')),
+	CONSTRAINT "con_workflow_instance_close_reason_valid" CHECK ("con_workflow_instance"."close_reason_code" is null or "con_workflow_instance"."close_reason_code" in ('source_cleared', 'reassigned', 'cancelled', 'voided')),
+	CONSTRAINT "con_workflow_instance_close_reason_required" CHECK (("con_workflow_instance"."close_reason_code" is not null) = ("con_workflow_instance"."close_outcome" is not distinct from 'withdrawn' and "con_workflow_instance"."closed_by" is not distinct from 'system')),
 	CONSTRAINT "con_workflow_instance_cycle_positive" CHECK ("con_workflow_instance"."cycle" >= 1),
 	CONSTRAINT "con_workflow_instance_row_version_positive" CHECK ("con_workflow_instance"."row_version" >= 1),
 	CONSTRAINT "con_workflow_instance_previous_not_self" CHECK ("con_workflow_instance"."previous_instance_id" <> "con_workflow_instance"."id")
@@ -170,6 +173,7 @@ CREATE TABLE "grt_workflow_instance" (
 	"close_outcome" text,
 	"decisive_outcome" text,
 	"closed_by" text,
+	"close_reason_code" text,
 	"submitter_id" uuid NOT NULL,
 	"submitter_organisation_id" uuid NOT NULL,
 	"facts_public" jsonb DEFAULT '{}'::jsonb NOT NULL,
@@ -186,6 +190,8 @@ CREATE TABLE "grt_workflow_instance" (
 	CONSTRAINT "grt_workflow_instance_close_outcome_valid" CHECK ("grt_workflow_instance"."close_outcome" is null or "grt_workflow_instance"."close_outcome" in ('approved', 'approved_with_comments', 'noted', 'deemed_accepted', 'withdrawn')),
 	CONSTRAINT "grt_workflow_instance_closed_has_outcome" CHECK (("grt_workflow_instance"."status" = 'closed') = ("grt_workflow_instance"."close_outcome" is not null)),
 	CONSTRAINT "grt_workflow_instance_closed_by_valid" CHECK ("grt_workflow_instance"."closed_by" is null or "grt_workflow_instance"."closed_by" in ('user', 'system')),
+	CONSTRAINT "grt_workflow_instance_close_reason_valid" CHECK ("grt_workflow_instance"."close_reason_code" is null or "grt_workflow_instance"."close_reason_code" in ('source_cleared', 'reassigned', 'cancelled', 'voided')),
+	CONSTRAINT "grt_workflow_instance_close_reason_required" CHECK (("grt_workflow_instance"."close_reason_code" is not null) = ("grt_workflow_instance"."close_outcome" is not distinct from 'withdrawn' and "grt_workflow_instance"."closed_by" is not distinct from 'system')),
 	CONSTRAINT "grt_workflow_instance_cycle_positive" CHECK ("grt_workflow_instance"."cycle" >= 1),
 	CONSTRAINT "grt_workflow_instance_row_version_positive" CHECK ("grt_workflow_instance"."row_version" >= 1),
 	CONSTRAINT "grt_workflow_instance_previous_not_self" CHECK ("grt_workflow_instance"."previous_instance_id" <> "grt_workflow_instance"."id")
@@ -292,6 +298,7 @@ CREATE TABLE "workflow_instance" (
 	"close_outcome" text,
 	"decisive_outcome" text,
 	"closed_by" text,
+	"close_reason_code" text,
 	"submitter_id" uuid NOT NULL,
 	"submitter_organisation_id" uuid NOT NULL,
 	"facts_public" jsonb DEFAULT '{}'::jsonb NOT NULL,
@@ -308,6 +315,8 @@ CREATE TABLE "workflow_instance" (
 	CONSTRAINT "workflow_instance_close_outcome_valid" CHECK ("workflow_instance"."close_outcome" is null or "workflow_instance"."close_outcome" in ('approved', 'approved_with_comments', 'noted', 'deemed_accepted', 'withdrawn')),
 	CONSTRAINT "workflow_instance_closed_has_outcome" CHECK (("workflow_instance"."status" = 'closed') = ("workflow_instance"."close_outcome" is not null)),
 	CONSTRAINT "workflow_instance_closed_by_valid" CHECK ("workflow_instance"."closed_by" is null or "workflow_instance"."closed_by" in ('user', 'system')),
+	CONSTRAINT "workflow_instance_close_reason_valid" CHECK ("workflow_instance"."close_reason_code" is null or "workflow_instance"."close_reason_code" in ('source_cleared', 'reassigned', 'cancelled', 'voided')),
+	CONSTRAINT "workflow_instance_close_reason_required" CHECK (("workflow_instance"."close_reason_code" is not null) = ("workflow_instance"."close_outcome" is not distinct from 'withdrawn' and "workflow_instance"."closed_by" is not distinct from 'system')),
 	CONSTRAINT "workflow_instance_cycle_positive" CHECK ("workflow_instance"."cycle" >= 1),
 	CONSTRAINT "workflow_instance_row_version_positive" CHECK ("workflow_instance"."row_version" >= 1),
 	CONSTRAINT "workflow_instance_previous_not_self" CHECK ("workflow_instance"."previous_instance_id" <> "workflow_instance"."id")
@@ -533,7 +542,7 @@ ALTER TABLE "con_workflow_decision" ENABLE ALWAYS TRIGGER "con_workflow_decision
 -- for pm_app: they are opened and closed only through the two functions below.
 GRANT SELECT, INSERT ON "workflow_template_version" TO "pm_app";--> statement-breakpoint
 GRANT SELECT, INSERT ON "workflow_instance", "grt_workflow_instance", "con_workflow_instance" TO "pm_app";--> statement-breakpoint
-GRANT UPDATE ("template_version", "cycle", "status", "close_outcome", "decisive_outcome", "closed_by", "submitter_id", "submitter_organisation_id", "facts_public", "plan", "extra_constraints", "deemed_provision", "row_version", "updated_at") ON "workflow_instance", "grt_workflow_instance", "con_workflow_instance" TO "pm_app";--> statement-breakpoint
+GRANT UPDATE ("template_version", "cycle", "status", "close_outcome", "decisive_outcome", "closed_by", "close_reason_code", "submitter_id", "submitter_organisation_id", "facts_public", "plan", "extra_constraints", "deemed_provision", "row_version", "updated_at") ON "workflow_instance", "grt_workflow_instance", "con_workflow_instance" TO "pm_app";--> statement-breakpoint
 GRANT UPDATE ("facts_commercial") ON "con_workflow_instance" TO "pm_app";--> statement-breakpoint
 GRANT SELECT, INSERT ON "workflow_step", "grt_workflow_step", "con_workflow_step" TO "pm_app";--> statement-breakpoint
 GRANT UPDATE ("status", "candidates", "opened_at", "due_at", "outcome", "decided_by", "decided_at", "reminders_fired", "breach_level", "row_version", "updated_at") ON "workflow_step", "grt_workflow_step", "con_workflow_step" TO "pm_app";--> statement-breakpoint
@@ -553,11 +562,11 @@ GRANT SELECT ON "contract_party" TO "pm_workflow_definer";--> statement-breakpoi
 -- class policies apply to every branch. A caller sees exactly the rows of the classes it may read.
 -- Money never appears here: the commercial facts of a CON instance are not a view column.
 CREATE VIEW "workflow_instance_all" WITH (security_invoker = true) AS
-  SELECT 'wsh'::text AS instance_class, id, tenant_id, project_id, record_type, record_id, template_key, template_version, cycle, status, close_outcome, decisive_outcome, closed_by, submitter_id, submitter_organisation_id, facts_public, plan, extra_constraints, deemed_provision, row_version, created_at, updated_at, NULL::uuid AS contract_id, previous_instance_id FROM "workflow_instance"
+  SELECT 'wsh'::text AS instance_class, id, tenant_id, project_id, record_type, record_id, template_key, template_version, cycle, status, close_outcome, decisive_outcome, closed_by, submitter_id, submitter_organisation_id, facts_public, plan, extra_constraints, deemed_provision, row_version, created_at, updated_at, NULL::uuid AS contract_id, previous_instance_id, close_reason_code FROM "workflow_instance"
   UNION ALL
-  SELECT 'grt'::text, id, tenant_id, project_id, record_type, record_id, template_key, template_version, cycle, status, close_outcome, decisive_outcome, closed_by, submitter_id, submitter_organisation_id, facts_public, plan, extra_constraints, deemed_provision, row_version, created_at, updated_at, NULL::uuid, previous_instance_id FROM "grt_workflow_instance"
+  SELECT 'grt'::text, id, tenant_id, project_id, record_type, record_id, template_key, template_version, cycle, status, close_outcome, decisive_outcome, closed_by, submitter_id, submitter_organisation_id, facts_public, plan, extra_constraints, deemed_provision, row_version, created_at, updated_at, NULL::uuid, previous_instance_id, close_reason_code FROM "grt_workflow_instance"
   UNION ALL
-  SELECT 'con'::text, id, tenant_id, project_id, record_type, record_id, template_key, template_version, cycle, status, close_outcome, decisive_outcome, closed_by, submitter_id, submitter_organisation_id, facts_public, plan, extra_constraints, deemed_provision, row_version, created_at, updated_at, contract_id, previous_instance_id FROM "con_workflow_instance";--> statement-breakpoint
+  SELECT 'con'::text, id, tenant_id, project_id, record_type, record_id, template_key, template_version, cycle, status, close_outcome, decisive_outcome, closed_by, submitter_id, submitter_organisation_id, facts_public, plan, extra_constraints, deemed_provision, row_version, created_at, updated_at, contract_id, previous_instance_id, close_reason_code FROM "con_workflow_instance";--> statement-breakpoint
 CREATE VIEW "workflow_step_all" WITH (security_invoker = true) AS
   SELECT 'wsh'::text AS instance_class, id, tenant_id, project_id, instance_id, step_key, stage_index, cycle, status, candidates, opened_at, due_at, outcome, decided_by, decided_at, reminders_fired, breach_level, row_version, created_at, updated_at, NULL::uuid AS contract_id FROM "workflow_step"
   UNION ALL
@@ -687,4 +696,43 @@ CREATE TRIGGER "workflow_instance_closed_terminal" BEFORE UPDATE ON "workflow_in
 CREATE TRIGGER "grt_workflow_instance_closed_terminal" BEFORE UPDATE ON "grt_workflow_instance"
   FOR EACH ROW WHEN (OLD.status = 'closed') EXECUTE FUNCTION "workflow_instance_closed_is_terminal"();--> statement-breakpoint
 CREATE TRIGGER "con_workflow_instance_closed_terminal" BEFORE UPDATE ON "con_workflow_instance"
-  FOR EACH ROW WHEN (OLD.status = 'closed') EXECUTE FUNCTION "workflow_instance_closed_is_terminal"();
+  FOR EACH ROW WHEN (OLD.status = 'closed') EXECUTE FUNCTION "workflow_instance_closed_is_terminal"();--> statement-breakpoint
+-- The children of a closed instance are terminal too. FOR SHARE makes a writer that races a close
+-- wait for it. The application role is also refused when the parent is missing or hidden from it
+-- (fail closed). AFTER, so that a row's own constraints report first; the refusal still rolls back.
+CREATE FUNCTION "workflow_child_requires_open_instance"() RETURNS trigger
+  LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+DECLARE
+  parent_table text := TG_ARGV[0];
+  parent_status text;
+BEGIN
+  IF parent_table IS NULL THEN
+    parent_table := CASE NEW.instance_class
+      WHEN 'wsh' THEN 'workflow_instance'
+      WHEN 'grt' THEN 'grt_workflow_instance'
+      WHEN 'con' THEN 'con_workflow_instance'
+    END;
+  END IF;
+  EXECUTE format('SELECT status FROM public.%I WHERE tenant_id = $1 AND id = $2 FOR SHARE', parent_table)
+    INTO parent_status USING NEW.tenant_id, NEW.instance_id;
+  IF parent_status = 'closed' OR (parent_status IS NULL AND current_user = 'pm_app') THEN
+    RAISE EXCEPTION 'the workflow instance of this row is closed or not visible'
+      USING ERRCODE = 'check_violation', CONSTRAINT = TG_TABLE_NAME || '_parent_open';
+  END IF;
+  RETURN NEW;
+END;
+$$;--> statement-breakpoint
+CREATE TRIGGER "workflow_step_parent_open" AFTER INSERT OR UPDATE ON "workflow_step"
+  FOR EACH ROW EXECUTE FUNCTION "workflow_child_requires_open_instance"('workflow_instance');--> statement-breakpoint
+CREATE TRIGGER "workflow_decision_parent_open" AFTER INSERT ON "workflow_decision"
+  FOR EACH ROW EXECUTE FUNCTION "workflow_child_requires_open_instance"('workflow_instance');--> statement-breakpoint
+CREATE TRIGGER "grt_workflow_step_parent_open" AFTER INSERT OR UPDATE ON "grt_workflow_step"
+  FOR EACH ROW EXECUTE FUNCTION "workflow_child_requires_open_instance"('grt_workflow_instance');--> statement-breakpoint
+CREATE TRIGGER "grt_workflow_decision_parent_open" AFTER INSERT ON "grt_workflow_decision"
+  FOR EACH ROW EXECUTE FUNCTION "workflow_child_requires_open_instance"('grt_workflow_instance');--> statement-breakpoint
+CREATE TRIGGER "con_workflow_step_parent_open" AFTER INSERT OR UPDATE ON "con_workflow_step"
+  FOR EACH ROW EXECUTE FUNCTION "workflow_child_requires_open_instance"('con_workflow_instance');--> statement-breakpoint
+CREATE TRIGGER "con_workflow_decision_parent_open" AFTER INSERT ON "con_workflow_decision"
+  FOR EACH ROW EXECUTE FUNCTION "workflow_child_requires_open_instance"('con_workflow_instance');--> statement-breakpoint
+CREATE TRIGGER "workflow_timer_parent_open" AFTER INSERT OR UPDATE ON "workflow_timer"
+  FOR EACH ROW EXECUTE FUNCTION "workflow_child_requires_open_instance"();

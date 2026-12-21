@@ -224,7 +224,9 @@ async function closedInstance(recordClass: 'wsh' | 'grt' | 'con'): Promise<Workf
     await grant(postgres, 'submittal', recordId, IDS.orgContractor);
     await grant(postgres, 'submittal', recordId, IDS.orgConsultant);
   }
-  return approve(await approve(await start(recordId), 'review'), 'approve');
+  // Withdrawn after the first step: one decided step with a decision, one cancelled step without.
+  const reviewed = await approve(await start(recordId), 'review');
+  return systemWithdraw(reviewed, 'voided');
 }
 
 const asApp = (statement: SQL) => inScope(harness, actor.reviewer, (tx) => tx.execute(statement));
@@ -259,7 +261,7 @@ describe.each(FAMILIES)('the children of a closed %s instance', (recordClass, pr
       await refusedBy(
         asApp(sql`
           insert into ${decisions} (tenant_id, project_id, instance_id, step_id, step_key, cycle, actor_id, outcome, decided_at${extraKey})
-          select tenant_id, project_id, instance_id, ${randomUUID()}, step_key, cycle, actor_id, outcome, decided_at${extraKey}
+          select tenant_id, project_id, instance_id, ${stepByKey(closed.state, 'approve').id}, step_key, cycle, actor_id, outcome, decided_at${extraKey}
             from ${decisions} where instance_id = ${id} limit 1`),
       ),
     ).toBe(`${prefix}workflow_decision_parent_open`);
@@ -269,6 +271,13 @@ describe.each(FAMILIES)('the children of a closed %s instance', (recordClass, pr
         asApp(sql`
           insert into workflow_timer (tenant_id, project_id, instance_class, instance_id, step_id, kind, fire_at, party_org_id, participant_id)
           values (${IDS.tenantA}, ${IDS.projectA1}, ${recordClass}, ${id}, ${stepId}, 'breach', now(), ${IDS.orgConsultant}, ${IDS.participantConsultant})`),
+      ),
+    ).toBe('workflow_timer_parent_open');
+    expect(
+      await refusedBy(
+        asApp(sql`
+          insert into workflow_timer (tenant_id, project_id, instance_class, instance_id, step_id, kind, fire_at, party_org_id, participant_id)
+          values (${IDS.tenantA}, ${IDS.projectA1}, ${recordClass}, ${randomUUID()}, ${stepId}, 'breach', now(), ${IDS.orgConsultant}, ${IDS.participantConsultant})`),
       ),
     ).toBe('workflow_timer_parent_open');
   });

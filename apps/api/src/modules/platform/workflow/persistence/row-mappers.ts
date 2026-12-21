@@ -75,6 +75,7 @@ export function toInstance(
     closeOutcome: row['close_outcome'] as WorkflowState['closeOutcome'],
     decisiveOutcome: row['decisive_outcome'] as WorkflowState['decisiveOutcome'],
     closedBy: row['closed_by'] as WorkflowState['closedBy'],
+    closeReasonCode: row['close_reason_code'] as WorkflowState['closeReasonCode'],
     submitterId: row['submitter_id'] as string,
     submitterOrganisationId: row['submitter_organisation_id'] as string,
     factsPublic: row['facts_public'] as WorkflowState['factsPublic'],

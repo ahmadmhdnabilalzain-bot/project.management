@@ -2,6 +2,7 @@ import type {
   WorkflowCloseOutcome,
   WorkflowInstanceStatus,
   WorkflowStepOutcome,
+  WorkflowSystemWithdrawReason,
   WorkflowStepStatus,
   WorkflowTimerKind,
 } from '@pm/contracts';
@@ -83,6 +84,8 @@ export interface WorkflowState {
     'for_information' | 'revise_and_resubmit' | 'rejected'
   > | null;
   readonly closedBy: 'user' | 'system' | null;
+  /** Why the owning module withdrew it as the system; null for every other close. */
+  readonly closeReasonCode: WorkflowSystemWithdrawReason | null;
   readonly submitterId: string;
   readonly submitterOrganisationId: string;
   readonly factsPublic: Readonly<Record<string, Scalar>>;

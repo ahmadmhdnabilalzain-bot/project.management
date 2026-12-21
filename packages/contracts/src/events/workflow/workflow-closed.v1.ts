@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { WORKFLOW_SYSTEM_WITHDRAW_REASONS } from '../../workflow/index.js';
 import { defineEventContract } from '../contract.js';
 import {
   workflowCycleField,
@@ -41,6 +42,8 @@ export const workflowClosedV1 = defineEventContract({
       .optional()
       .meta({ sensitivity: 'S1' }),
     closed_by: z.enum(['user', 'system']).optional().meta({ sensitivity: 'S0' }),
+    /** Present only when the owning module withdrew the instance as the system. */
+    reason_code: z.enum(WORKFLOW_SYSTEM_WITHDRAW_REASONS).optional().meta({ sensitivity: 'S0' }),
     cycle: workflowCycleField,
   }),
 });

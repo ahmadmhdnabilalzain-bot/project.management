@@ -5213,6 +5213,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "close_reason_code": {
+          "name": "close_reason_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "submitter_id": {
           "name": "submitter_id",
           "type": "uuid",
@@ -5529,6 +5535,14 @@
         "con_workflow_instance_closed_by_valid": {
           "name": "con_workflow_instance_closed_by_valid",
           "value": "\"con_workflow_instance\".\"closed_by\" is null or \"con_workflow_instance\".\"closed_by\" in ('user', 'system')"
+        },
+        "con_workflow_instance_close_reason_valid": {
+          "name": "con_workflow_instance_close_reason_valid",
+          "value": "\"con_workflow_instance\".\"close_reason_code\" is null or \"con_workflow_instance\".\"close_reason_code\" in ('source_cleared', 'reassigned', 'cancelled', 'voided')"
+        },
+        "con_workflow_instance_close_reason_required": {
+          "name": "con_workflow_instance_close_reason_required",
+          "value": "(\"con_workflow_instance\".\"close_reason_code\" is not null) = (\"con_workflow_instance\".\"close_outcome\" is not distinct from 'withdrawn' and \"con_workflow_instance\".\"closed_by\" is not distinct from 'system')"
         },
         "con_workflow_instance_cycle_positive": {
           "name": "con_workflow_instance_cycle_positive",
@@ -6254,6 +6268,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "close_reason_code": {
+          "name": "close_reason_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "submitter_id": {
           "name": "submitter_id",
           "type": "uuid",
@@ -6558,6 +6578,14 @@
         "grt_workflow_instance_closed_by_valid": {
           "name": "grt_workflow_instance_closed_by_valid",
           "value": "\"grt_workflow_instance\".\"closed_by\" is null or \"grt_workflow_instance\".\"closed_by\" in ('user', 'system')"
+        },
+        "grt_workflow_instance_close_reason_valid": {
+          "name": "grt_workflow_instance_close_reason_valid",
+          "value": "\"grt_workflow_instance\".\"close_reason_code\" is null or \"grt_workflow_instance\".\"close_reason_code\" in ('source_cleared', 'reassigned', 'cancelled', 'voided')"
+        },
+        "grt_workflow_instance_close_reason_required": {
+          "name": "grt_workflow_instance_close_reason_required",
+          "value": "(\"grt_workflow_instance\".\"close_reason_code\" is not null) = (\"grt_workflow_instance\".\"close_outcome\" is not distinct from 'withdrawn' and \"grt_workflow_instance\".\"closed_by\" is not distinct from 'system')"
         },
         "grt_workflow_instance_cycle_positive": {
           "name": "grt_workflow_instance_cycle_positive",
@@ -7492,6 +7520,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "close_reason_code": {
+          "name": "close_reason_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "submitter_id": {
           "name": "submitter_id",
           "type": "uuid",
@@ -7784,6 +7818,14 @@
         "workflow_instance_closed_by_valid": {
           "name": "workflow_instance_closed_by_valid",
           "value": "\"workflow_instance\".\"closed_by\" is null or \"workflow_instance\".\"closed_by\" in ('user', 'system')"
+        },
+        "workflow_instance_close_reason_valid": {
+          "name": "workflow_instance_close_reason_valid",
+          "value": "\"workflow_instance\".\"close_reason_code\" is null or \"workflow_instance\".\"close_reason_code\" in ('source_cleared', 'reassigned', 'cancelled', 'voided')"
+        },
+        "workflow_instance_close_reason_required": {
+          "name": "workflow_instance_close_reason_required",
+          "value": "(\"workflow_instance\".\"close_reason_code\" is not null) = (\"workflow_instance\".\"close_outcome\" is not distinct from 'withdrawn' and \"workflow_instance\".\"closed_by\" is not distinct from 'system')"
         },
         "workflow_instance_cycle_positive": {
           "name": "workflow_instance_cycle_positive",
