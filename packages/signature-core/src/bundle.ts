@@ -6,6 +6,7 @@ import { fromBase64Url, toBase64Url } from './hash.js';
 import { verifySignature } from './verify.js';
 import {
   VERIFIER_VERSION,
+  type Finding,
   type Requirement,
   type StoredKey,
   type VerificationResult,
@@ -161,5 +162,24 @@ export function verifyBundle(
     verifiedAt,
   };
   const result = verifySignature(input);
-  return { ...result, notes: [...result.notes, 'LIVE_STATUS_NOT_CHECKED'] };
+  return {
+    ...result,
+    findings: [...result.findings, ...anchorClaim(data.anchor.verdict)],
+    notes: [...result.notes, 'LIVE_STATUS_NOT_CHECKED'],
+  };
+}
+
+/**
+ * The exporter's own anchor verdict cannot be trusted, but a bad one must not
+ * read as merely unchecked, so it is passed on as an informational claim.
+ */
+function anchorClaim(recorded: EvidenceBundle['anchor']['verdict']): Finding[] {
+  if (recorded === 'match') return [];
+  return [
+    {
+      code: 'BUNDLE_ANCHOR_UNPROVEN',
+      severity: 'informational',
+      detail: `the exporter recorded the audit anchor as ${recorded}; this cannot be proven offline`,
+    },
+  ];
 }

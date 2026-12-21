@@ -1,6 +1,7 @@
 import { acrRank, safeParseEnvelope } from './envelope.js';
 import { sha256Hex } from './hash.js';
 import { instantMillis, sha256HexString, utcInstant } from './formats.js';
+import { assertLookupValue, attachmentsValue, chainValue, snapshotValue } from './lookup-values.js';
 import { type Report } from './verify-report.js';
 import { canonicalOrUndefined, type Verified } from './verify-integrity.js';
 import type { AnchorVerdict, ChainLink, StoredKey, VerifyInput } from './verify-types.js';
@@ -88,7 +89,9 @@ function readLink(
  */
 export function checkChain(input: VerifyInput, report: Report, out: Verified): void {
   const chain = report.resolve('chain', input.chain);
-  if (chain === undefined || out.envelope === undefined) return;
+  if (chain === undefined) return;
+  assertLookupValue('chain', chainValue, chain.value);
+  if (out.envelope === undefined) return;
   let expected = out.envelope.prevEvidenceSha256;
   for (const [index, link] of chain.value.entries()) {
     const proven = readLink(link);
@@ -115,7 +118,9 @@ export function checkSubject(input: VerifyInput, report: Report, out: Verified):
   // A stamp signs a file, not a record: there is no snapshot, so nothing is left unchecked.
   if (out.statement?.kind === 'stamp_application') return;
   const snapshot = report.resolve('subject', input.subjectSnapshot);
-  if (snapshot === undefined || out.statement === undefined) return;
+  if (snapshot === undefined) return;
+  assertLookupValue('subject', snapshotValue, snapshot.value);
+  if (out.statement === undefined) return;
   if (sha256Hex(snapshot.value) !== out.statement.subject.snapshotSha256) {
     report.integrity(
       'SUBJECT_SNAPSHOT_MISMATCH',
@@ -127,7 +132,9 @@ export function checkSubject(input: VerifyInput, report: Report, out: Verified):
 /** Step 7: every signed attachment (or the stamped file) must still hash the same. */
 export function checkAttachments(input: VerifyInput, report: Report, out: Verified): void {
   const check = report.resolve('attachments', input.attachments);
-  if (check === undefined || out.statement === undefined) return;
+  if (check === undefined) return;
+  assertLookupValue('attachments', attachmentsValue, check.value);
+  if (out.statement === undefined) return;
   const statement = out.statement;
   const signed =
     statement.kind === 'stamp_application'

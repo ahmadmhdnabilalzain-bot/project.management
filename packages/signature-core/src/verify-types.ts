@@ -108,6 +108,7 @@ export const FINDING_CODES = [
   'RENDITION_ANCHOR_MISSING',
   'BUNDLE_INVALID',
   'STEP_NOT_CHECKED',
+  'BUNDLE_ANCHOR_UNPROVEN',
 ] as const;
 
 export type FindingCode = (typeof FINDING_CODES)[number];

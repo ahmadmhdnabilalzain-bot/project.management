@@ -7,7 +7,9 @@ import {
   buildStatement,
   hashStatement,
   type SignatureStatementInput,
+  type StampStatementInput,
   type Statement,
+  type StatementInput,
 } from './statement.js';
 import { verifySignature } from './verify.js';
 import type { FindingCode, VerifyInput } from './verify-types.js';
@@ -106,6 +108,36 @@ export function sampleStatementInput(): SignatureStatementInput {
   };
 }
 
+export function sampleStampInput(): StampStatementInput {
+  const { tenantId, projectId, context, signer, signedAt } = sampleStatementInput();
+  const sourceSha256 = sha256Hex(new TextEncoder().encode('file-bytes'));
+  const subject = {
+    documentVersionId: IDS.document,
+    sourceSha256,
+    revision: 2,
+    reviewStep: 'submission',
+  };
+  return {
+    kind: 'stamp_application',
+    tenantId,
+    projectId,
+    context,
+    signer,
+    signedAt,
+    subject,
+    stamp: {
+      stampId: IDS.record,
+      stampVersionId: IDS.step,
+      imageSha256: sha256Hex(new TextEncoder().encode('stamp-png')),
+      reviewStep: subject.reviewStep,
+      documentVersionId: subject.documentVersionId,
+      sourceSha256,
+    },
+    intent: { code: 'apply_stamp', localeShown: 'en' },
+    mark: { kind: 'none', sha256: null },
+  };
+}
+
 export interface Fixture {
   readonly input: VerifyInput;
   readonly statement: Statement;
@@ -119,6 +151,8 @@ export interface FixtureOptions {
   readonly acr?: string;
   /** Bytes for the optional geolocation column; null (the default) means it was not captured. */
   readonly geoBytes?: Uint8Array;
+  /** Defaults to the record signature of `sampleStatementInput`. */
+  readonly statementInput?: StatementInput;
 }
 
 export async function makeFixture(
@@ -127,7 +161,7 @@ export async function makeFixture(
 ): Promise<Fixture> {
   const port = new MemoryKeyPort();
   const publicKey = port.addKey(KEY_ID);
-  const statement = buildStatement(sampleStatementInput());
+  const statement = buildStatement(options.statementInput ?? sampleStatementInput());
   const columnBytes = { ...COLUMN_BYTES, geoEnc: options.geoBytes ?? null };
   const columnsHmac = Object.fromEntries(
     Object.entries(columnBytes).map(([name, bytes]) => [
@@ -156,7 +190,12 @@ export async function makeFixture(
   });
   const sealed = await sealEnvelope(port, envelope);
   const attachment =
-    statement.kind === 'stamp_application' ? undefined : statement.subject.attachments[0];
+    statement.kind === 'stamp_application'
+      ? {
+          documentVersionId: statement.subject.documentVersionId,
+          sha256: statement.subject.sourceSha256,
+        }
+      : statement.subject.attachments[0];
   const input: VerifyInput = {
     statement: JSON.parse(JSON.stringify(statement)) as unknown,
     statementSha256: hashStatement(statement),

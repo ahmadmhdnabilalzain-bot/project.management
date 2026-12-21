@@ -8,6 +8,7 @@ export type SignatureCoreErrorCode =
   | 'ENVELOPE_INVALID'
   | 'INTENT_UNKNOWN'
   | 'BUNDLE_INVALID'
+  | 'LOOKUP_VALUE_INVALID'
   | 'SEAL_SIGNING_FAILED';
 
 export class SignatureCoreError extends Error {

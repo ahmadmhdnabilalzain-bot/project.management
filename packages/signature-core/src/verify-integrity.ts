@@ -3,6 +3,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { canonicalBytes } from './canonical.js';
 import { safeParseEnvelope, type Envelope } from './envelope.js';
 import { hmacSha256Hex, sha256, sha256Hex, toHex } from './hash.js';
+import { assertLookupValue, columnsValue } from './lookup-values.js';
 import { checkSeal } from './seal.js';
 import { safeParseStatement, type Statement } from './statement.js';
 import { type Report } from './verify-report.js';
@@ -81,6 +82,7 @@ export function checkEvidence(input: VerifyInput, report: Report, out: Verified)
     }
   }
   const columns = report.resolve('evidence', input.columns);
+  if (columns !== undefined) assertLookupValue('evidence', columnsValue, columns.value);
   if (columns !== undefined && out.envelope !== undefined) {
     const bad = Object.entries(out.envelope.columnsHmac)
       .filter(([name, expected]) => {

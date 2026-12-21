@@ -16,19 +16,25 @@ import {
   type VerifyInput,
 } from './verify-types.js';
 
+/**
+ * Worst first. A recorded revocation or supersession is a known fact, so a step
+ * that could not run never hides it. Such a step proves nothing either, so it
+ * can never add up to `valid`. The findings and unrun steps are reported anyway.
+ */
 function deriveVerdict(input: VerifyInput, report: Report): Verdict {
   if (report.hasIntegrityFailure) return 'invalid';
-  // A step that did not run proves nothing, so it can never add up to `valid`.
-  if (report.unavailable.length > 0 || report.skipped.length > 0) return 'indeterminate';
   if (input.lifecycle.revokedAt !== null) return 'revoked';
   if (input.lifecycle.supersededBySignatureId !== null) return 'superseded';
+  if (report.unavailable.length > 0 || report.skipped.length > 0) return 'indeterminate';
   return 'valid';
 }
 
 /**
  * Verifies one stored signature (design section 5.4). Pure: every lookup is an
  * input. It reports every failing finding, never throws for a bad signature or
- * malformed stored data, and never reads a clock (`verifiedAt` is an input).
+ * malformed stored data, and never reads a clock (`verifiedAt` is an input). A
+ * lookup value of the wrong shape is a caller's bug and throws
+ * `LOOKUP_VALUE_INVALID`.
  */
 export function verifySignature(input: VerifyInput): VerificationResult {
   const report = new Report();

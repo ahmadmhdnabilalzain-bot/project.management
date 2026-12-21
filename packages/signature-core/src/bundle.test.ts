@@ -132,6 +132,26 @@ describe('verifyBundle', () => {
     expect(problems(lenient)).toEqual(['BUNDLE_INVALID']);
   });
 
+  it.each(['missing', 'mismatch'] as const)(
+    'says_the_exporter_recorded_the_anchor_as_%s_and_that_it_is_unproven',
+    async (verdict) => {
+      const built = await source();
+      const anchor = { verdict, evidenceSha256: built.evidenceSha256 };
+      const result = verifyBundle(roundTrip(buildBundle({ ...built, anchor })), TRUSTED, NOW);
+      expect(result.verdict).toBe('indeterminate');
+      expect(result.findings).toContainEqual({
+        code: 'BUNDLE_ANCHOR_UNPROVEN',
+        severity: 'informational',
+        detail: `the exporter recorded the audit anchor as ${verdict}; this cannot be proven offline`,
+      });
+    },
+  );
+
+  it('adds_no_anchor_finding_when_the_exporter_recorded_a_match', async () => {
+    const result = verifyBundle(roundTrip(buildBundle(await source())), TRUSTED, NOW);
+    expect(result.findings.map((f) => f.code)).toEqual(['STEP_NOT_CHECKED']);
+  });
+
   it('does_not_need_the_bundles_own_public_keys', async () => {
     const built = await source();
     const result = verifyBundle(roundTrip(buildBundle({ ...built, publicKeys: [] })), TRUSTED, NOW);

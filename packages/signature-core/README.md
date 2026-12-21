@@ -52,19 +52,21 @@ const result = verifySignature({
 attachment manifest, and parses the result strictly, so everything it returns passes `parseStatement`.
 Builders throw `SignatureCoreError` with a stable `code` for programmer errors (`STATEMENT_INVALID`,
 `ENVELOPE_INVALID`, `INTENT_UNKNOWN`, `CANONICALIZATION_FAILED`, `SEAL_SIGNING_FAILED`,
-`BUNDLE_INVALID`).
+`BUNDLE_INVALID`, `LOOKUP_VALUE_INVALID` for an `ok` lookup value of the wrong shape).
 
 ### The verifier never throws for bad evidence
+
+Verdicts rank `invalid`, `revoked`, `superseded`, `indeterminate`, `valid`: the first that applies wins.
 
 `verifySignature` takes every database and storage lookup as an input (`Lookup<T>` is `ok`,
 `unavailable` or `skipped`), reports **every** failing finding, and returns a verdict:
 
-| Verdict                  | Meaning                                                                         |
-| ------------------------ | ------------------------------------------------------------------------------- |
-| `valid`                  | No integrity finding, no revocation, no newer version                           |
-| `superseded` / `revoked` | Valid evidence whose lifecycle says so (revoked wins)                           |
-| `invalid`                | At least one `integrity` finding                                                |
-| `indeterminate`          | No integrity finding, but a step did not run (`unavailable` or `skipped`)       |
+| Verdict                  | Meaning                                                                     |
+| ------------------------ | --------------------------------------------------------------------------- |
+| `valid`                  | No integrity finding, no revocation, no newer version                       |
+| `revoked` / `superseded` | No integrity finding, and the lifecycle says so, even if a step did not run |
+| `invalid`                | At least one `integrity` finding                                            |
+| `indeterminate`          | No integrity finding, but a step did not run (`unavailable` or `skipped`)   |
 
 Finding codes are in `FINDING_CODES`. `ATTACHMENTS_ADDED_AFTER` is `informational` and never makes a
 signature invalid. `skippedSteps` lists steps the caller could not run (an offline bundle skips the

@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
+import { SignatureCoreError } from './errors.js';
 import { statementSchema } from './statement.js';
-import { KEY_ID, codes, leafPaths, makeFixture, mutateLeaf } from './test-support.js';
+import {
+  KEY_ID,
+  codes,
+  leafPaths,
+  makeFixture,
+  mutateLeaf,
+  sampleStampInput,
+} from './test-support.js';
 import { verifySignature } from './verify.js';
+import type { Verdict, VerifyInput } from './verify-types.js';
 
 describe('verifySignature: a consistent signature', () => {
   it('is_valid_with_no_findings', async () => {
@@ -115,15 +124,78 @@ describe('verifySignature: verdicts', () => {
     });
   });
 
-  it('prefers_invalid_over_indeterminate_and_revoked', async () => {
+  const REVOKED = { revokedAt: '2026-12-08T00:00:00.000Z', supersededBySignatureId: null };
+  const SUPERSEDED = { revokedAt: null, supersededBySignatureId: 'x' };
+  const BOTH = { ...REVOKED, supersededBySignatureId: 'x' };
+  const BROKEN = { evidenceSha256: '0'.repeat(64) };
+  const NOT_RUN: Partial<VerifyInput>[] = [
+    { attachments: { status: 'unavailable', reason: 'storage down' } },
+    { attachments: { status: 'skipped' } },
+  ];
+
+  it.each<[string, Partial<VerifyInput>, Verdict]>([
+    ['invalid over revoked', { ...BROKEN, lifecycle: REVOKED }, 'invalid'],
+    ['invalid over superseded', { ...BROKEN, lifecycle: SUPERSEDED }, 'invalid'],
+    ['invalid over unavailable', { ...BROKEN, ...NOT_RUN[0] }, 'invalid'],
+    ['invalid over skipped', { ...BROKEN, ...NOT_RUN[1] }, 'invalid'],
+    ['revoked over superseded', { lifecycle: BOTH }, 'revoked'],
+    ['revoked over unavailable', { lifecycle: REVOKED, ...NOT_RUN[0] }, 'revoked'],
+    ['revoked over skipped', { lifecycle: REVOKED, ...NOT_RUN[1] }, 'revoked'],
+    ['superseded over unavailable', { lifecycle: SUPERSEDED, ...NOT_RUN[0] }, 'superseded'],
+    ['superseded over skipped', { lifecycle: SUPERSEDED, ...NOT_RUN[1] }, 'superseded'],
+    ['unavailable over valid', { ...NOT_RUN[0] }, 'indeterminate'],
+    ['skipped over valid', { ...NOT_RUN[1] }, 'indeterminate'],
+  ])('ranks_%s', async (_name, patch, verdict) => {
+    const { input } = await makeFixture();
+    expect(verifySignature({ ...input, ...patch }).verdict).toBe(verdict);
+  });
+
+  it('keeps_every_finding_and_unrun_step_when_the_verdict_is_revoked', async () => {
     const { input } = await makeFixture();
     const result = verifySignature({
       ...input,
-      evidenceSha256: '0'.repeat(64),
+      lifecycle: REVOKED,
+      anchor: { status: 'skipped' },
       attachments: { status: 'unavailable', reason: 'storage down' },
-      lifecycle: { revokedAt: '2026-12-08T00:00:00.000Z', supersededBySignatureId: null },
     });
-    expect(result.verdict).toBe('invalid');
+    expect(result).toMatchObject({
+      verdict: 'revoked',
+      skippedSteps: ['anchor'],
+      unavailableSteps: [{ step: 'attachments', reason: 'storage down' }],
+      findings: [{ code: 'STEP_NOT_CHECKED' }],
+    });
+  });
+
+  it('is_valid_for_a_stamp_with_no_snapshot_to_check', async () => {
+    const { input } = await makeFixture(null, { statementInput: sampleStampInput() });
+    const result = verifySignature({ ...input, subjectSnapshot: { status: 'skipped' } });
+    expect(result).toMatchObject({ verdict: 'valid', findings: [], skippedSteps: [] });
+  });
+
+  it.each<[string, string, unknown]>([
+    ['chain', 'chain', 'not-a-list'],
+    ['chain', 'chain', null],
+    ['columns', 'evidence', null],
+    ['columns', 'evidence', { storedBytes: {} }],
+    ['columns', 'evidence', { hmacKey: new Uint8Array(32) }],
+    ['columns', 'evidence', { hmacKey: new Uint8Array(32), storedBytes: { ipEnc: 'text' } }],
+    ['subjectSnapshot', 'subject', 'snapshot-bytes'],
+    ['subjectSnapshot', 'subject', null],
+    ['attachments', 'attachments', {}],
+    ['attachments', 'attachments', { blobSha256: {} }],
+    ['attachments', 'attachments', { blobSha256: null, currentDocumentVersionIds: [] }],
+    ['attachments', 'attachments', null],
+  ])('throws_LOOKUP_VALUE_INVALID_for_a_malformed_%s_value (%s)', async (field, step, value) => {
+    const { input } = await makeFixture();
+    const bad: Record<string, unknown> = { [field]: { status: 'ok', value } };
+    const run = (): unknown => verifySignature({ ...input, ...(bad as Partial<VerifyInput>) });
+    expect(run).toThrow(SignatureCoreError);
+    expect(run).toThrow(
+      expect.objectContaining({
+        code: 'LOOKUP_VALUE_INVALID',
+        message: expect.stringContaining(step) as string,
+      }),
+    );
   });
 
   it.each([
