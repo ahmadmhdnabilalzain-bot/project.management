@@ -10,11 +10,16 @@ ARG CADDY_IMAGE=caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099
 
 FROM ${CADDY_IMAGE}
 
+# Security fixes that Alpine has published since the base image was built. `image-scan` in CI
+# fails when a fixable HIGH or CRITICAL finding remains.
+RUN apk upgrade --no-cache
+
 # Non-root, with a plain copy of the binary (the stock one carries a file capability
-# that fails under a non-root user; port 10000 needs none).
+# that fails under a non-root user; port 10000 needs none). The original is removed.
 RUN addgroup -S -g 10001 app \
  && adduser -S -u 10001 -G app -H -s /sbin/nologin app \
  && cp /usr/bin/caddy /usr/local/bin/caddy \
+ && rm /usr/bin/caddy \
  && mkdir -p /tmp/caddy \
  && chown app:app /tmp/caddy
 

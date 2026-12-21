@@ -10,9 +10,9 @@
 # same four VITE_* names are set on the service in render.yaml. They are PUBLIC
 # values (they end up in the browser bundle); never pass a secret as a build arg.
 #
-# Base images are pinned by digest (verified against the registry on 2026-12-07).
+# Base images are pinned by digest (verified against the registry on 2026-12-21).
 
-ARG NODE_IMAGE=node:26.14.0-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c
+ARG NODE_IMAGE=node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
 ARG CADDY_IMAGE=caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 
 # ---------------------------------------------------------------------------
@@ -48,12 +48,18 @@ RUN find apps/web/dist -name '*.map' -delete
 # ---------------------------------------------------------------------------
 FROM ${CADDY_IMAGE} AS runtime
 
+# Security fixes that Alpine has published since the base image was built. `image-scan` in CI
+# fails when a fixable HIGH or CRITICAL finding remains.
+RUN apk upgrade --no-cache
+
 # The stock image runs as root and its binary carries a file capability that fails
 # to start under a non-root user when the runtime drops it. A plain copy loses the
-# capability; port 10000 is unprivileged, so none is needed.
+# capability; port 10000 is unprivileged, so none is needed. The original is removed, so that
+# the image holds one copy of the binary.
 RUN addgroup -S -g 10001 app \
  && adduser -S -u 10001 -G app -H -s /sbin/nologin app \
  && cp /usr/bin/caddy /usr/local/bin/caddy \
+ && rm /usr/bin/caddy \
  && mkdir -p /srv /tmp/caddy \
  && chown app:0 /tmp/caddy \
  && chmod g=u /tmp/caddy
