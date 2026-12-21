@@ -4,7 +4,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { applyAllMigrations } from './support/apply-migrations.js';
-import { REQUIRED_ROLES } from './support/database-roles.js';
+import { LOGIN_ROLES, NO_LOGIN_ROLES } from './support/database-roles.js';
 import { prepareRunner, type Runner } from './support/migration-runner.js';
 import { createPoolShutdownGuard } from './support/pool-shutdown.js';
 import { POSTGRES_IMAGE } from './support/postgres-image.js';
@@ -110,7 +110,7 @@ describe('Neon role script on a fresh database', () => {
     expect(tables).toEqual({ tenants: 'tenants', outbox: 'outbox_event' });
   });
 
-  it.each(REQUIRED_ROLES)('%s connects and has no privileged attribute', async (role) => {
+  it.each(LOGIN_ROLES)('%s connects and has no privileged attribute', async (role) => {
     const [attributes] = await queryAs(
       role,
       `SELECT current_user AS name, rolsuper, rolbypassrls, rolcreatedb, rolcreaterole, rolreplication
@@ -124,6 +124,24 @@ describe('Neon role script on a fresh database', () => {
       rolcreaterole: false,
       rolreplication: false,
     });
+  });
+
+  it.each(NO_LOGIN_ROLES)('%s cannot log in and has no privileged attribute', async (role) => {
+    const rows = await queryAs(
+      'pm_migrator',
+      `SELECT rolcanlogin, rolsuper, rolbypassrls, rolcreatedb, rolcreaterole, rolreplication
+       FROM pg_roles WHERE rolname = '${role}'`,
+    );
+    expect(rows).toEqual([
+      {
+        rolcanlogin: false,
+        rolsuper: false,
+        rolbypassrls: false,
+        rolcreatedb: false,
+        rolcreaterole: false,
+        rolreplication: false,
+      },
+    ]);
   });
 
   it.each(['pm_app', 'pm_relay'] as const)(
