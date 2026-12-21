@@ -3,6 +3,7 @@ import {
   AttendanceDeviceRepository,
   type AuthRecord,
   type DeviceChanges,
+  type DeviceInsert,
   type DeviceListPage,
   type NewCredential,
   type NewDevice,
@@ -30,6 +31,8 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
   projects = new Set<string>();
   locations = new Set<string>();
   organisations = new Set<string>();
+  /** Active participants of the project. */
+  parties: { organisationId: string; partyType: string }[] = [];
   /** The row lock: `last_seq` per device. */
   lastSeq = new Map<string, number>();
   private nextId = 1;
@@ -58,13 +61,16 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
     return Promise.resolve(this.locations.has(locationId));
   }
 
-  insertDevice(
-    _tx: TenantTransaction,
-    input: NewDevice,
-  ): Promise<{ device: AttendanceDevice; inserted: boolean }> {
+  projectParties(): Promise<{ organisationId: string; partyType: string }[]> {
+    return Promise.resolve(this.parties);
+  }
+
+  insertDevice(_tx: TenantTransaction, input: NewDevice): Promise<DeviceInsert> {
     for (const device of this.devices.values()) {
       if (device.clientId === input.clientId) {
-        return Promise.resolve({ device, inserted: false });
+        // As under RLS: a row of another project is not readable.
+        const visible = device.projectId === input.projectId ? device : null;
+        return Promise.resolve({ device: visible, inserted: false });
       }
     }
     const id = `00000000-0000-4000-8000-${String(this.nextId++).padStart(12, '0')}`;
@@ -118,6 +124,7 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
   ): Promise<AttendanceDevice[]> {
     const rows = [...this.devices.values()]
       .filter((device) => device.projectId === projectId)
+      .filter((device) => page.ownerOrgIds.includes(device.ownerOrgId))
       .filter((device) => page.status === undefined || device.status === page.status)
       .sort(
         (a, b) =>

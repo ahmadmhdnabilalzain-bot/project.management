@@ -6,6 +6,7 @@
 --   pm_migrator  owns the schema and runs migrations. Never used by the running app.
 --   pm_app       the runtime role. No BYPASSRLS, not an owner, no DDL rights, so
 --                row-level security always applies to it.
+--   pm_relay     the event relay (ADR-0013). No BYPASSRLS either; see below.
 --
 -- The passwords below are LOCAL DEVELOPMENT defaults only. Real environments
 -- provision these roles through infrastructure with generated passwords.

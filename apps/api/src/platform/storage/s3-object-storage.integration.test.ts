@@ -108,6 +108,7 @@ describe('S3ObjectStorage against MinIO', () => {
       sourceKey: 't/x/pending/copy',
       destinationKey: 't/x/stored/copy',
       expectedSourceEtag: inspected?.etag ?? '',
+      contentType: 'image/png',
     });
 
     expect(await storage.head('t/x/stored/copy')).toMatchObject({
@@ -125,6 +126,7 @@ describe('S3ObjectStorage against MinIO', () => {
       sourceKey: 't/x/pending/swap',
       destinationKey: 't/x/stored/swap',
       expectedSourceEtag: inspected?.etag ?? '',
+      contentType: 'application/pdf',
     });
 
     await expect(attempt).rejects.toBeInstanceOf(ObjectChangedError);
@@ -136,6 +138,7 @@ describe('S3ObjectStorage against MinIO', () => {
       sourceKey: 't/x/pending/ghost',
       destinationKey: 't/x/stored/ghost',
       expectedSourceEtag: '"nope"',
+      contentType: 'application/pdf',
     });
 
     await expect(attempt).rejects.toBeInstanceOf(ObjectChangedError);

@@ -112,7 +112,7 @@ Each of these exists once and every module uses it:
 
 ## 8. Owner decisions L-055 as technical rules
 
-- **One shared production deployment (L-055 g).** Production is one multi-tenant deployment in the UAE, run by us, for every host. Tenant isolation rests on FORCE RLS and party scope alone. No feature may assume a database, bucket, key or Keycloak realm per tenant. The Helm chart and the portable interfaces of ADR-0012 stay, because a government client whose rules require its own server gets a dedicated deployment of the same build on a certified UAE host, at its cost. Nothing in the code may fork for that deployment, only its configuration. Per-tenant data keys (P-KEY) stay, because they make a tenant's data separable.
+- **One shared production deployment (L-055 g).** Withdrawn by the owner in L-059. See §13.
 - **Chat reachability (L-055 j).** One server-side check, `canStartConversation(initiator, recipients, project)`, decides every new direct message and every group-channel membership change. Only a member of a consultant party (lead, supervision, PMC, PQS or an invited design sub-consultant) or of the client side may start a conversation that includes a client-side user (the owner, investor or developer party, and the host when the host is the client side). The client side may start a conversation with anyone. Anyone may reply inside a conversation they were added to. Other members may add a client-side user to a group only if they are consultants. All other pairs on a shared project may start conversations freely. The UI never offers what the check would refuse. The refusal is 403 `CHAT_PARTY_NOT_REACHABLE`, and a test covers every party-class pair in both directions.
 - **Escrow is out of scope (L-055 i).** No release contains an escrow bank party, an `escrow` milestone kind, an `escrow_stage_flag` or an escrow progress report. Remove these from designs, PARTIES and the reserved report names. A reviewer rejects any change that adds them back.
 - **AI hints (L-055 k).** The model's hosting region is not a constraint. Hints stay behind the per-project switch, which defaults to on for commercial tenants. A tenant flagged `government` defaults to off and cannot switch it on until GOV-12 and GOV-21 are verified and a ruling here lifts the block. Prompts and outputs follow ADR-0018 redaction, so no personal data reaches the model beyond what the drawing itself carries.
@@ -177,3 +177,73 @@ These were sent in worker messages before the L-056 handover. They are recorded 
   - Tests cover four cases: a draft-owned table is ignored; a table changed with no draft still fails; a draft naming an unknown table fails with a message naming it; and an empty `drafts/` keeps the strict comparison.
   - A slice never hides its table from `schema/index.ts`. The renumber script regenerates the snapshot from that file.
 - **CodeQL false positives.** An alert whose source is a product constant or a test fixture is dismissed with a written reason by someone with security-events access. At present that is the owner's local session (local-session brief, Part C). Code is never renamed or reshaped only to quiet the scanner. CodeQL is not a required check.
+
+## 12. Rulings for batch A (L-058), 2026-12-21
+
+- **Database transactions.**
+  - One transaction runner owns the client from checkout to release. `withScope` and `withTenant` both go through it.
+  - A client goes back to the pool only after a confirmed COMMIT or ROLLBACK. In any other case it is destroyed.
+  - An unknown COMMIT outcome is reported as an error, never as success.
+- **Runtime login.** The API refuses to serve with a login that is a superuser, has BYPASSRLS or owns application tables. The check reads the catalogue, not the role name. Production guards depend on the effective deployment profile, never on `NODE_ENV` alone.
+- **Database roles.** Every role a migration names is created by both the local and the Neon set-up scripts. A test compares the three lists.
+- **Object storage** is mandatory in every profile except `local`.
+- **Images.** CI builds, scans and smoke-tests every image we ship. A document that a test reads counts as code when CI decides what to run.
+- **Attendance ingest.** The order is: header shape, address limit, device lookup, signature, replay check, device limit, then parsing. The signature is checked over the raw bytes first. Only when that fails, and only for a known active device within a small failed-signature budget, is the body parsed once and checked in its canonical form (ADR-0010). A spent budget never refuses a sender whose raw bytes verify. One bad event never fails its batch.
+- **Attendance staff.** State changes, credential actions and `attendance_event:view` are limited to the device's owning organisation. The main contractor may approve a subcontractor's device. Once subcontractors are record-only (§14), the main contractor acts as the owner of their devices. Lists filter by visible organisation in SQL, before pagination.
+- **Isolation fitness.** Catalogue tests also cover table privileges beyond the four data verbs, views, definer functions (one registry) and object ownership.
+- **Permissions.**
+  - A role that the spec limits to its own organisation, books or legal entity carries condition A2, and the generator fails without it.
+  - The `contractor_review` step uses its own permission, `submittal:check`, which never grants the consultant's approval codes.
+  - Every review step has at least one role that can decide each outcome. A matrix test proves it.
+  - Every controller route declares a permission or an explicit, reasoned public marker.
+- **Uploads.**
+  - `complete` takes the client's SHA-256. The server hashes its own stored copy and compares the two before the status changes.
+  - Each attempt writes to a new stored key. The pending object is deleted only after the status change commits.
+  - A losing attempt deletes only its own copy and returns the winner's result.
+- **Approval engine.**
+  - A record has at most one instance that is not closed. A new revision starts a new instance linked to the previous closed one. Closed is final.
+  - A blocker uses the steps `clear` and `confirm` in one instance. Reassigning withdraws the instance and starts a linked one.
+  - An RFI uses the steps `answer` and `accept`, where accept may be deemed.
+  - Discarding a draft revision is a module action with no engine call.
+- **Attendance ingest, amended 2026-12-21.** The canonical check applies to a known device with an active credential, whatever the device's state. This replaces "known active device" above.
+- **Attendance staff, amended 2026-12-21.** The device table stays WSH, and the API applies the narrower rule above. A hidden device and a missing one give the same answer on every route. Until contract parties land (P-CON-1), any active main contractor on the project oversees every subcontractor. That slice narrows it to the contract's own employer.
+- **Blockers.** The organisation that raised a blocker confirms that it is cleared. A blocked subcontractor has no login (§14), so the main contractor raises and confirms for it.
+- **Approve only what you can see.** In every role, `attendance_event:view`, `attendance_event:approve`, `attendance_review:view` and `attendance_review:decide` must carry the own-organisation condition (A2). Other parties use `attendance_headcount:view`. A fitness test over all roles checks it.
+- **Attachment routes** refuse everyone until a module registers a parent resolver. Each module slice registers its own, with a test.
+- **Image scan.** A fixable finding is fixed in the Dockerfile. An exception is allowed only when no fixed build exists upstream: one entry per CVE, limited to the path, with a reason and an expiry of at most 30 days. A CRITICAL finding needs the leader's decision.
+- **Definer registry.** Every `SECURITY DEFINER` function has a row in the test registry `definer-registry.ts`. The three functions owned by `pm_migrator` (ADR-0005 Amendment 1) stay as they are. Every new one is owned by a dedicated NOLOGIN role (§3).
+- **Per-person records with named readers** (`dashboard`, `report_schedule_recipient`, `report_delivery`). No existing class fits them. The first dashboards slice designs their class and policies in an ADR-0005 amendment, before any such table lands. It must cover the owner listing and revoking readers, who may write reader rows, and shares to a whole participant, with no OR inside a policy. It supersedes the per-person policies in `docs/design/dashboards-and-reports.md`. The same slice sets `app.user_id` in the request context and teaches the table-class fitness rules the new class.
+- **`identity_tenant`** gets row-level security enabled with no policy (ADR-0005 Amendment 1), in its own small migration after batch A.
+
+## 13. Owner decisions L-059 and L-060 as technical rules
+
+- **One client, one installation.** Each client has its own server, database, object store, Keycloak and keys. Nothing is shared between two clients. No feature may read, list or sign in across installations.
+- **One tenant row per installation.** An installation holds exactly one tenant: the host. Outside the `local` and `demo` profiles, the API refuses to serve when it finds more than one. A fresh installation holds none until its first administrator is created, and creating a second is refused. The count goes through a registered definer (§3), because the runtime role cannot count tenants under RLS. This guard is its own small slice, after PA-1 merges.
+- **Keep the existing tenant column and policies.** The company-to-company rules (party scope, contracts, private rows) are built on the same database machinery. Removing the column would mean rewriting every table and policy for no gain to a client. No slice removes it, and no slice adds work that only matters between two clients.
+- **Stopped work.** The operator plane that manages many clients, sign-in across several hosts, and any per-client billing or plan logic. `docs/design/tenant-onboarding-and-host-admin.md` keeps only the first administrator, the organisation directory and guest invitations.
+- **Company isolation stays blocking.** A finding that lets one company on a project read another company's restricted data is still a blocker.
+- **Client copies.**
+  - A client copy is a private repository, named after the client and made from a tagged release of the master. It is a duplicate, not a GitHub fork, because a fork of a public repository cannot be made private. The master stays its upstream remote.
+  - Every fix lands in the master first, then goes to each client copy as a merge from the next release tag. A security fix goes to every client copy.
+  - Client adjustments go first into configuration, templates, rule packs and branding. Code changes for one client go in a separate, named place, so that merges from the master stay clean.
+  - A client adjustment that other clients could use moves to the master.
+  - Each copy keeps the full CI. Migrations are never renumbered or edited in a client copy. How client-only migrations are numbered is designed before the first client copy is made.
+- **Built to be adjusted (L-060).** The master holds every feature. The usual client requests must need settings, not code:
+  - colours and logo come from the theme tokens;
+  - labels come from the translation files;
+  - extra fields come from the forms package;
+  - a module can be switched off, which hides its navigation, refuses its routes and stops its jobs, and keeps its data. The switch is designed on the module registry before the next module slices are built.
+- **Support.** Every installation reports its client name, release version and commit in its health output for signed-in administrators and in every log line, so a support call leads straight to one repository and one version.
+- **Client-hosted installations.** Whoever runs the database server can read everything in it, including subcontract money that the app hides from the client side (L-055 m). The offer to a client that wants to host must say so in plain words.
+
+## 14. Owner decisions L-061 and L-062 as technical rules
+
+- **Portals.** Three portals: client side, consultant and main contractor. Each has its own navigation, landing dashboard and widget set, built from one codebase and the module registry. The default project template has one participant of each. A second consultant is an option on the project set-up, not the default.
+- **Sign-in.** The party choice on the sign-in page only sets the look and the destination. The account decides the party and the rights. A person who picks the wrong party gets a clear message after signing in and is sent to their own portal. The choice never appears in an authorisation decision.
+- **Subcontractors are record-only.** The classes `subcontractor` and `supplier` have no users. Every flow that began with a subcontractor starts with the main contractor, which names the subcontractor on the record. The subcontractor's stamp is part of the uploaded file. `docs/product/PARTIES.md`, the review chain, the blocker flow, U-40 and the demo personas change to match. Roles of these classes are removed from the catalogue in their own slice. Nominated subcontractors follow the same rule. For every record-only employer the main contractor acts as the owner: it enters, holds and sees the workers' documents, and it manages the devices. The record-only slice moves these rights in the same PR that removes the logins, so no record is left without a manager. L-061 names only subcontractors and labourers. Keeping suppliers without a login is the leader's decision, because they had none in R1 anyway.
+- **Bidders** are possible main contractors, so the limited tender login (L-049) stays.
+- **Payment status in R1.** A light tracker joins R1: for each payment claim that a contractor raises to the client under its own contract (never a subcontract claim, L-039), its stage, the due date, the days late and who holds it. The amount, and any attached document that shows it, is readable only by the contractor that raised it (L-062). It sits in a separate row that only the contractor can read, so the database enforces the rule. No value derived from the claim amount appears in any total, percentage, export, search result, notification or assistant answer that another party can read. It notifies the client, the consultant and the contractor 7 days before the due date and on the first day late. The 7 days is a project setting. The R2 certificate workflow in spec 05 is redesigned to match: the consultant and the client confirm steps and dates in the product, never amounts.
+- **Authority visit window.** `authority_inspections` gains a window with a start and an end date beside the exact time. A booking needs one of the two. All three parties are notified at the booking, when the window opens and 3 days before it ends. The 3 days is a project setting. A held visit stays open as an overdue item until its report is attached.
+- **Fines.** A fine is visible to the client with its cause, the authority, the party responsible and the amount, because it is an authority's decision and not contract money. The consultant sees the same without the amount.
+- **Labour.** The client and the consultant see counts by trade and company. ID, passport and permit data stay with the employer (L-046), or with the main contractor when the employer is record-only, and are seen by role.
+- **Release order.** R1 stays first, because it is what is sold in the demo. HR with payroll and accounting keep their place after R1 as complete modules. Any item the owner names in L-061 that R1 lacks gets at least a light version in R1.
