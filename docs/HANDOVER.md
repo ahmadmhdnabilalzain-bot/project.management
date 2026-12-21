@@ -256,7 +256,7 @@ Status words:
 | #188 `claude/p3-permission-catalogue` | Remaining finance permissions stay in the owning organisation | DRAFT, session `session_01VEtrwnewaHQH6QpSsB34SK` | `vat`, `rcm`, `fx`, `period`, `trn` and `tp` have A2. Last change: `taxinvoice` gets A2 and leaves the consultant roles, because an invoice shows the claim amount (L-062). The `ipc` grants follow from the PC-1 design. |
 | #168 | Dependabot CodeQL action 4.39.7 | MERGE | Approved at d2beff1. Merge after #174. |
 | #184 `claude/pb-dev-stack-updates` (replaces #177) | Valkey, Mailpit and Gotenberg updates, Gotenberg health path | MERGE after #174 | Approved at b1ded62. When main is merged after #174: keep that PR's globs, `NVMRC`, `PACKAGE_JSON`, `IMAGE_POSITION` and docstring, append `"apps/api/test/**/*.ts"` to the scan block, and keep both sets of tests. Also catch a floating tag such as `valkey/valkey:alpine`. Then close #177. |
-| #165 `claude/p1-seed-ncr-checker` | Seed checker NCR rules | REVIEW at 0361df9 | Green. Also edits design 04 on where the cost rows live. |
+| #165 `claude/p1-seed-ncr-checker` | Seed checker NCR rules | FIX, session `session_01VEtrwjne6wgE2cj7GzE5fS` | Reviewed at 0361df9. Left: on the contract path the contract's employer decides a cost, not the appointer; the decider's role; the record named in the message; three close checks. |
 | Merged this round | leader | #132, #136, #137, #138, #140, #141, #142, #143, #147, #160, #163, #144, #145, #146, #151, #152, #153, #155, #156, #159 | Done. The old sessions are left for the old account to archive. |
 
 ## How to resume
