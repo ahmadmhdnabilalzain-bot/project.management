@@ -119,3 +119,20 @@ describe('private personal records stay inside the own organisation', () => {
     expect(limited).toBe(true);
   });
 });
+
+// RULINGS §14: the client and consultant sides get workforce counts, never worker records.
+describe('worker records stay with the employer and the main contractor', () => {
+  const clientSide = ROLE_IDS.filter((id) =>
+    (ROLE_GRANTS[id].parties as readonly string[]).some(
+      (party) => party === 'consultant' || party === 'developer',
+    ),
+  );
+
+  it('covers the consultant and client roles', () => {
+    expect(clientSide).toEqual(expect.arrayContaining(['resident_engineer', 'inspector']));
+  });
+
+  it.each(clientSide)('%s does not hold worker:view', (id) => {
+    expect(ROLE_GRANTS[id].permissions).not.toContain('worker:view');
+  });
+});

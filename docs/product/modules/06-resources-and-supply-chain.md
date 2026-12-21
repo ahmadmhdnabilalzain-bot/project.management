@@ -99,7 +99,7 @@ Legend: **C** create, **V** view, **E** edit, **S** submit, **R** review, **A** 
 
 | Capability | Timekeeper / HR, HR officer, Contractor HR (payroll) | Project manager, Site engineer | Storekeeper | Procurement officer | Finance manager, WPS submitter | Plant manager | Subcontractor PM, Subcontractor foreman, HR officer (subcontractor) | Resident engineer (RE), Inspector | Project director, Developer representative, Developer finance |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Worker profile | C V E P | V (masked) | – | – | – | – | C V E (own) | V (headcount, trade, certificates only) | V (headcount only) |
+| Worker profile | C V E P | V (masked) | – | – | – | – | C V E (own) | V (counts by trade and company; RE: no worker records, Inspector: certificates only, see the note below) | V (headcount only) |
 | Worker identity (full) | V E (needs reason, audited) | – | – | – | – | – | V (own, needs reason) | – | – |
 | Wages and payroll | V | – | – | – | V P | – | – | – | – |
 | Payroll run and WPS | C S | – | – | – | A P | – | – | – | – |
@@ -116,6 +116,8 @@ Legend: **C** create, **V** view, **E** edit, **S** submit, **R** review, **A** 
 | Plant register and certificates | – | V | – | – | – | C E A | C E (own plant) | V R (verify certificate) | V |
 | Site logistics booking (U-19) | – | C S | V | – | – | V | C S (own) | V | V |
 | Lessons learned | C | C R | C | C | C | C | C | C | V |
+
+Worker records and the consultant and client side (RULINGS §14): no consultant or client role holds `worker:view`. They get workforce counts by trade and company from the counts report. The Inspector verifies certificates, so `worker_certificate:view` shows the person's name, trade, employer, certificate type, number and dates, and nothing else about the person.
 
 ### 3.3 Scope: project versus organisation
 
