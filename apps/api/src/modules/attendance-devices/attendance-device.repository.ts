@@ -72,9 +72,12 @@ export interface AuthRecord {
   readonly deviceId: string;
   readonly status: DeviceStatus;
   readonly credentialClass: CredentialClass;
-  readonly credentialId: string;
-  readonly sealedSecret: Buffer;
-  readonly sealingKeyId: string;
+  /** Null for a registered device with no active credential (never issued one, or retired). */
+  readonly credential: {
+    readonly id: string;
+    readonly sealedSecret: Buffer;
+    readonly sealingKeyId: string;
+  } | null;
 }
 
 export interface NewIngestEvent {
@@ -360,7 +363,7 @@ export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepositor
         sealingKeyId: attendanceDeviceCredentials.sealingKeyId,
       })
       .from(attendanceDevices)
-      .innerJoin(
+      .leftJoin(
         attendanceDeviceCredentials,
         and(
           eq(attendanceDeviceCredentials.tenantId, attendanceDevices.tenantId),
@@ -369,13 +372,19 @@ export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepositor
         ),
       )
       .where(eq(attendanceDevices.id, deviceId));
-    return row === undefined
-      ? null
-      : {
-          ...row,
-          status: row.status as DeviceStatus,
-          credentialClass: row.credentialClass as CredentialClass,
-        };
+    if (row === undefined) {
+      return null;
+    }
+    const { credentialId, sealedSecret, sealingKeyId, ...device } = row;
+    return {
+      ...device,
+      status: row.status as DeviceStatus,
+      credentialClass: row.credentialClass as CredentialClass,
+      credential:
+        credentialId === null || sealedSecret === null || sealingKeyId === null
+          ? null
+          : { id: credentialId, sealedSecret, sealingKeyId },
+    };
   }
 
   async lockDeviceForApply(

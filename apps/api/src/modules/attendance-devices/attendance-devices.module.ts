@@ -23,16 +23,18 @@ import { AttendanceIngestService } from './attendance-ingest.service.js';
 import { FixedWindowRateLimiter } from './replay-guards.js';
 
 const CLOCK = Symbol('ATTENDANCE_CLOCK');
-/** Failed-ingest audit rows kept per device per minute (the rest are logged only). */
+/** Refused-ingest audit rows per device and reason per minute (the rest are counted and logged). */
 const AUDIT_EVENTS_PER_DEVICE_PER_MINUTE = 10;
+/** How often the counts of suppressed audits are written out. */
+const SUPPRESSED_AUDIT_REPORT_MS = 30_000;
 /** Unauthenticated requests allowed per (address, claimed device) and per address a minute, before any database work. */
 const PRE_AUTH_REQUESTS_PER_MINUTE = 600;
 const PRE_AUTH_REQUESTS_PER_ADDRESS_PER_MINUTE = 1_200;
 
 /**
  * Device attendance, slice 1 (ADR-0010, L-053): the device registry with two-person activation,
- * and the signed ingest endpoint. Nonce and rate-limit state is per API process (a replay is stopped by
- * dedupe on (device, seq) with a stored payload hash); a shared store comes with the
+ * and the signed ingest endpoint. Replay and rate-limit state is per API process (dedupe on
+ * (device, seq) with a stored payload hash holds across processes); a shared store comes with the
  * Valkey-backed platform limiter.
  */
 @Module({
@@ -116,13 +118,23 @@ const PRE_AUTH_REQUESTS_PER_ADDRESS_PER_MINUTE = 1_200;
   ],
 })
 export class AttendanceDevicesModule implements OnModuleInit, OnModuleDestroy {
+  private reportTimer: NodeJS.Timeout | undefined;
+
   constructor(
+    @Inject(AttendanceIngestService) private readonly ingest: AttendanceIngestService,
     @Inject(AttendanceDeviceService) private readonly devices: AttendanceDeviceService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Inject(PinoLogger) private readonly logger: PinoLogger,
   ) {}
 
   onModuleInit(): void {
+    // The report logs its own write failures and keeps the counts; a rejection here would be a bug.
+    this.reportTimer = setInterval(() => {
+      this.ingest.reportSuppressedAudits().catch((error: unknown) => {
+        this.logger.error({ err: error }, 'suppressed ingest audit report failed');
+      });
+    }, SUPPRESSED_AUDIT_REPORT_MS);
+    this.reportTimer.unref();
     setDeviceLoader((tenantId, projectId, deviceId) =>
       this.devices.get({ tenantId, userId: '', orgId: '' }, projectId, deviceId),
     );
@@ -134,6 +146,7 @@ export class AttendanceDevicesModule implements OnModuleInit, OnModuleDestroy {
   }
 
   onModuleDestroy(): void {
+    clearInterval(this.reportTimer);
     setDeviceLoader(undefined);
   }
 }
