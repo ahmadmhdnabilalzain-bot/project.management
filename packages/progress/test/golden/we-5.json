@@ -1,0 +1,49 @@
+{
+  "id": "WE-5",
+  "title": "Remainder distribution: equal weights and effective weights",
+  "source": "docs/design/live-progress-report.md \u00a72.7 WE-5",
+  "kind": "distribution",
+  "equal": [
+    {
+      "count": 3,
+      "expected": [3334, 3333, 3333]
+    },
+    {
+      "count": 7,
+      "expected": [1429, 1429, 1429, 1429, 1428, 1428, 1428]
+    }
+  ],
+  "threeLeavesUnderRoot": {
+    "nodes": [
+      {
+        "id": "P",
+        "parentId": null,
+        "code": "P",
+        "sortOrder": 0
+      },
+      {
+        "id": "L1",
+        "parentId": "P",
+        "code": "L1",
+        "sortOrder": 1
+      },
+      {
+        "id": "L2",
+        "parentId": "P",
+        "code": "L2",
+        "sortOrder": 2
+      },
+      {
+        "id": "L3",
+        "parentId": "P",
+        "code": "L3",
+        "sortOrder": 3
+      }
+    ],
+    "expectedNano": {
+      "L1": "333400000",
+      "L2": "333300000",
+      "L3": "333300000"
+    }
+  }
+}
