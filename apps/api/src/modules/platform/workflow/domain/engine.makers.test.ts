@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { definition, serial, step } from './fixtures.js';
+import { definition, group, serial, step } from './fixtures.js';
 import { recallWorkflow } from './recall.js';
 import { type ResubmitInput, resubmitWorkflow } from './start.js';
 import type { WorkflowState } from './state.js';
@@ -140,6 +140,42 @@ describe('extra constraints across cycles', () => {
     await expect(resubmitted(undefined, published)).rejects.toMatchObject({
       code: 'TEMPLATE_INVALID',
     });
+  });
+});
+
+describe('an extra constraint that could never take effect', () => {
+  const both = definition([group('all', step('left'), step('right'))]);
+
+  it.each([
+    ['its own step', two, 'review', 'review'],
+    ['a later step', two, 'prepare', 'review'],
+    ['a step of the same parallel group', both, 'left', 'right'],
+  ])('is refused when it names %s', async (_name, published, stepKey, referenced) => {
+    await expect(
+      start(published, {
+        input: { extraConstraints: [{ stepKey, actorNot: [`step:${referenced}.actor`] }] },
+      }),
+    ).rejects.toThrow(/invalid reference/);
+  });
+
+  it.each([
+    ['moved the referenced step later', definition(serial(review, step('prepare')))],
+    [
+      'put both steps in one parallel group',
+      definition([group('all', step('prepare'), step('review'))]),
+    ],
+  ])('refuses a resubmission when the new version %s', async (_name, published) => {
+    const first = await start(two, {
+      ...reviewers,
+      input: { extraConstraints: [{ stepKey: 'review', actorNot: ['step:prepare.actor'] }] },
+    });
+    const returned = await decide(first.state, two, 'prepare', {
+      actorId: 'preparer',
+      outcome: 'rejected',
+    });
+    await expect(
+      resubmitWorkflow(returned.state, published, input(), makeDeps(reviewers)),
+    ).rejects.toMatchObject({ code: 'TEMPLATE_INVALID' });
   });
 });
 

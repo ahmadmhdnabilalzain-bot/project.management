@@ -14,6 +14,7 @@ import {
   type WorkflowDefinition,
   definitionSchema,
   flattenSteps,
+  isUsableActorRef,
   stepOutcomePermissions,
 } from './definition.js';
 import { WORKFLOW_RULES, WorkflowRuleError, type WorkflowIssue } from './errors.js';
@@ -27,9 +28,6 @@ export interface ValidateOptions {
   /** When given, every permission named by the definition must be in it. */
   readonly catalogue?: PermissionCatalogue;
 }
-
-const ACTOR_NOT_SUBMITTER = 'instance.submitter';
-const ACTOR_NOT_STEP = /^step:([a-z][A-Za-z0-9]*)\.actor$/;
 
 /** The hash stored with a published version, so a later edit is detectable. */
 export function definitionHash(definition: WorkflowDefinition): string {
@@ -156,13 +154,16 @@ function checkStep(
     checkCondition(step.when, earlier, commercial, `${where}.when`, add);
   }
   for (const ref of step.constraints?.actorNot ?? []) {
-    const stepRef = ACTOR_NOT_STEP.exec(ref)?.[1];
-    if (ref !== ACTOR_NOT_SUBMITTER && (stepRef === undefined || !earlier.has(stepRef))) {
+    if (!isUsableActorRef(ref, entry, flat)) {
       add(
         `${where}.constraints`,
         `"${ref}" must be instance.submitter or step:<key>.actor of an earlier step`,
       );
     }
+  }
+  // Refused rather than ignored: the engine takes no sign-in evidence yet (M03).
+  if (step.stepUp) {
+    add(where, 'stepUp is not enforced yet; a step cannot ask for a fresh sign-in');
   }
   if (step.signatureRequired && step.allowDeemed) {
     add(where, 'a step that needs a signature cannot allow a deemed outcome');

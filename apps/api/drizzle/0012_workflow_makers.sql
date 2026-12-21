@@ -104,3 +104,22 @@ CREATE OR REPLACE VIEW "workflow_decision_all" WITH (security_invoker = true) AS
   SELECT 'grt'::text, id, tenant_id, project_id, instance_id, step_id, step_key, cycle, actor_id, outcome, has_text, signature_event_id, decided_at, NULL::uuid, actor_organisation_id FROM "grt_workflow_decision"
   UNION ALL
   SELECT 'con'::text, id, tenant_id, project_id, instance_id, step_id, step_key, cycle, actor_id, outcome, has_text, signature_event_id, decided_at, contract_id, actor_organisation_id FROM "con_workflow_decision";
+--> statement-breakpoint
+-- Timers that keep failing (ADR-0014 D4): the tick counts the tries, waits longer between them and
+-- parks the timer as `failed` at the limit, so it cannot hold up the timers behind it.
+ALTER TABLE "workflow_timer" DROP CONSTRAINT "workflow_timer_status_valid";--> statement-breakpoint
+ALTER TABLE "workflow_timer" ADD COLUMN "attempts" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "workflow_timer" ADD COLUMN "next_attempt_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "workflow_timer" ADD COLUMN "last_error_code" text;--> statement-breakpoint
+ALTER TABLE "workflow_timer" ADD CONSTRAINT "workflow_timer_attempts_valid" CHECK ("workflow_timer"."attempts" >= 0);--> statement-breakpoint
+ALTER TABLE "workflow_timer" ADD CONSTRAINT "workflow_timer_status_valid" CHECK ("workflow_timer"."status" in ('pending', 'fired', 'cancelled', 'failed'));--> statement-breakpoint
+GRANT UPDATE ("attempts", "next_attempt_at", "last_error_code") ON "workflow_timer" TO "pm_app";--> statement-breakpoint
+-- A timer of a hidden instance must still be countable and parkable, or it stays at the front of the
+-- queue for good. Moving between `pending` and `failed` fires nothing, so only that is let through;
+-- firing, cancelling and reviving a fired or cancelled timer still need an open, visible instance.
+DROP TRIGGER "workflow_timer_parent_open" ON "workflow_timer";--> statement-breakpoint
+CREATE TRIGGER "workflow_timer_parent_open" AFTER INSERT ON "workflow_timer"
+  FOR EACH ROW EXECUTE FUNCTION "workflow_child_requires_open_instance"();--> statement-breakpoint
+CREATE TRIGGER "workflow_timer_parent_open_on_update" AFTER UPDATE ON "workflow_timer"
+  FOR EACH ROW WHEN (NOT (OLD.status IN ('pending', 'failed') AND NEW.status IN ('pending', 'failed')))
+  EXECUTE FUNCTION "workflow_child_requires_open_instance"();

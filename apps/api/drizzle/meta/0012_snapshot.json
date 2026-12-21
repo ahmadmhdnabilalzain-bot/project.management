@@ -1,5 +1,5 @@
 {
-  "id": "419aae90-6793-446b-af47-076261517bc6",
+  "id": "de6a7dba-8ffe-4eb5-82fb-eba236e6e438",
   "prevId": "483fb7dc-014c-41ff-a334-0a81414acd51",
   "version": "7",
   "dialect": "postgresql",
@@ -8361,6 +8361,25 @@
           "primaryKey": false,
           "notNull": false
         },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "next_attempt_at": {
+          "name": "next_attempt_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_error_code": {
+          "name": "last_error_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "row_version": {
           "name": "row_version",
           "type": "bigint",
@@ -8469,11 +8488,15 @@
         },
         "workflow_timer_status_valid": {
           "name": "workflow_timer_status_valid",
-          "value": "\"workflow_timer\".\"status\" in ('pending', 'fired', 'cancelled')"
+          "value": "\"workflow_timer\".\"status\" in ('pending', 'fired', 'cancelled', 'failed')"
         },
         "workflow_timer_level_valid": {
           "name": "workflow_timer_level_valid",
           "value": "\"workflow_timer\".\"level\" >= 0"
+        },
+        "workflow_timer_attempts_valid": {
+          "name": "workflow_timer_attempts_valid",
+          "value": "\"workflow_timer\".\"attempts\" >= 0"
         }
       },
       "isRLSEnabled": true

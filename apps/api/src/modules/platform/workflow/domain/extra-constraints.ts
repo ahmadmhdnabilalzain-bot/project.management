@@ -1,4 +1,4 @@
-import type { WorkflowDefinition } from './definition.js';
+import { flattenSteps, isUsableActorRef, type WorkflowDefinition } from './definition.js';
 import { WORKFLOW_RULES, WorkflowRuleError, WorkflowUsageError } from './errors.js';
 import type { ExtraConstraint } from './state.js';
 
@@ -7,27 +7,20 @@ import type { ExtraConstraint } from './state.js';
  * instance keeps every one it was ever given: a resubmission adds to them and never replaces them.
  */
 
-const STEP_ACTOR_REF = /^step:([a-z][A-Za-z0-9]*)\.actor$/;
-
-/** What is wrong with a constraint against a definition, or null when every name resolves. */
+/** What is wrong with a constraint against a definition, or null when every rule can take effect. */
 function problemWith(
   definition: WorkflowDefinition,
   extra: readonly ExtraConstraint[],
 ): string | null {
-  const keys = new Set(
-    definition.stages.flatMap((stage) =>
-      'step' in stage ? [stage.step.key] : stage.group.steps.map((s) => s.key),
-    ),
-  );
+  const flat = flattenSteps(definition);
   for (const constraint of extra) {
-    if (!keys.has(constraint.stepKey)) {
+    const constrained = flat.find((entry) => entry.step.key === constraint.stepKey);
+    if (constrained === undefined) {
       return `extraConstraints names the unknown step "${constraint.stepKey}".`;
     }
-    for (const ref of constraint.actorNot) {
-      const stepRef = STEP_ACTOR_REF.exec(ref)?.[1];
-      if (ref !== 'instance.submitter' && (stepRef === undefined || !keys.has(stepRef))) {
-        return `extraConstraints has the invalid reference "${ref}".`;
-      }
+    const unusable = constraint.actorNot.find((ref) => !isUsableActorRef(ref, constrained, flat));
+    if (unusable !== undefined) {
+      return `extraConstraints has the invalid reference "${unusable}" on step "${constraint.stepKey}".`;
     }
   }
   return null;

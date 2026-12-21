@@ -70,6 +70,9 @@ proves it against Postgres (25 decide-versus-recall races, exactly one winner, n
   (`submitter_ids`). Recall and withdraw stay with the current submitter only.
 * **Extra constraints** only tighten: an instance keeps them for every later cycle, so a resubmission
   adds to them and need not repeat them. A new revision is a new instance: pass them again on `submit`.
+  A reference must be `instance.submitter` or a step of an earlier stage: anything else (the same step,
+  a later one, a parallel sibling) could never take effect and is refused.
+* **`stepUp`** cannot be published yet: nothing enforces a fresh sign-in until its evidence is carried.
 * **Organisation**: a decider must be a candidate as that person *and* for that organisation. The
   decision row records it (`actor_organisation_id`).
 * **Resubmission** runs on the **then-current published** template version (ADR-0014 D3); the caller
@@ -80,6 +83,22 @@ proves it against Postgres (25 decide-versus-recall races, exactly one winner, n
   verifier configured the decision is refused, never trusted. A unique index also lets a signature
   event sign one decision only. The signature service itself lands with U-14.
 * **Commercial block**: accepted only for a record of class CON.
+
+## Timers that fail
+
+The tick counts a failed try (an error, or a scope that lost sight of the instance), then waits 1
+minute, doubling up to 1 hour. At 8 tries the timer is parked as `failed`: **its reminder, breach,
+escalation or deemed acceptance has not happened.** `TimerAlerts.parked` logs
+`workflow.timer_parked` as an error; wire `loggingTimerAlerts` where the tick is scheduled.
+
+```sql
+-- as the owner or admin role: what is parked or retrying, and why
+select id, tenant_id, project_id, party_org_id, participant_id, kind, attempts, last_error_code
+  from workflow_timer where status = 'failed' or attempts > 0;
+```
+
+Fix the cause, then call `TimerSweeper.retry(scope, timerId)` with the scope from that row. A parked
+timer of a step that closes is cancelled.
 
 ## Troubleshooting
 
@@ -109,9 +128,10 @@ proves it against Postgres (25 decide-versus-recall races, exactly one winner, n
 * **404 on a record you can see in the admin database**: a class policy hides it from this caller. Check
   `record_party_grant` (GRT) or `contract_party` (CON) for the caller's organisation or participant, and
   that the transaction was opened with `withScope`, not `withTenant`.
-* **A timer that never fires**: `select * from workflow_timer where status = 'pending'`. The tick lists
-  only rows with `fire_at <= now()`. A timer whose scope lost access to its instance stays pending and is
-  reported as `no_access`; fix the grant or contract membership.
+* **A timer that never fires**: `select * from workflow_timer where status in ('pending', 'failed')`.
+  The tick lists only pending rows with `fire_at` and `next_attempt_at` in the past. `NO_ACCESS` in
+  `last_error_code` means the timer's scope lost access to its instance; fix the grant or contract
+  membership.
 * **No notification arrived**: the engine sends none. Look for the event in `outbox_event`
   (`workflow.step_opened.v1`, ...) and then at the ADR-0015 planner.
 * **No event for a commercial instance**: by design in slice 1, see the PR notes.
