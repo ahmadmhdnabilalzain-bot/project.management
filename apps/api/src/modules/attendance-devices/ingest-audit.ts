@@ -10,6 +10,7 @@ import { type FixedWindowRateLimiter, SuppressedCounts } from './replay-guards.j
 /** Why a request was turned away. Written to the audit log and the server log, never to the device. */
 export const INGEST_REJECTION_REASONS = {
   badSignature: 'bad_signature',
+  bodyUnreadable: 'body_unreadable',
   deviceNotActive: 'device_not_active',
   deviceRevoked: 'device_revoked',
   noActiveCredential: 'no_active_credential',
@@ -20,11 +21,9 @@ export const INGEST_REJECTION_REASONS = {
 export type RejectionReason =
   (typeof INGEST_REJECTION_REASONS)[keyof typeof INGEST_REJECTION_REASONS];
 
-/** Reasons reached without a proven signature: anyone who knows a device id can cause them. */
-const UNAUTHENTICATED: readonly RejectionReason[] = ['bad_signature', 'no_active_credential'];
-
 const SECURITY_EVENTS: Readonly<Record<RejectionReason, SecurityEventName>> = {
   bad_signature: 'signature.verification_failed',
+  body_unreadable: 'policy.denied',
   no_active_credential: 'signature.verification_failed',
   device_not_active: 'policy.denied',
   device_revoked: 'policy.denied',
@@ -40,9 +39,10 @@ interface SuppressedTarget {
 }
 
 /**
- * The audit and security-log trail of a known device. Each (authenticated or not, device, reason)
- * has its own throttle bucket, so a flood of one kind never silences another; what a bucket holds
- * back is counted and reported when its window closes.
+ * The audit and security-log trail of a known device. Each (device, reason) has its own throttle
+ * bucket, and no reason is reached both with and without a proven signature, so unverified traffic
+ * never silences the audit of a verified request. What a bucket holds back is counted and reported
+ * when its window closes.
  */
 export class IngestAuditTrail {
   private readonly suppressed = new SuppressedCounts<SuppressedTarget>();
@@ -115,8 +115,7 @@ export class IngestAuditTrail {
   }
 
   private bucket(device: DeviceTarget, reason: RejectionReason): string {
-    const trust = UNAUTHENTICATED.includes(reason) ? 'unauthenticated' : 'authenticated';
-    return `${trust}|${device.deviceId}|${reason}`;
+    return `${device.deviceId}|${reason}`;
   }
 
   private admit(device: DeviceTarget, reason: RejectionReason, weight: number): boolean {

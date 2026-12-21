@@ -30,7 +30,7 @@ import {
 import { tryParse, verifyNothing, verifyRequest } from './ingest-verifier.js';
 import { addressBucket } from './address-bucket.js';
 import { IngestBatchApplier, type IngestRoute } from './ingest-batch.js';
-import type { IngestResponse, IngestResult } from './ingest.schema.js';
+import { INGEST_REJECTION_CODES, type IngestResponse, type IngestResult } from './ingest.schema.js';
 import { type FirstClaim, FixedWindowRateLimiter, ReplayCache } from './replay-guards.js';
 
 export { INGEST_REJECTION_REASONS, addressBucket, type IngestRoute };
@@ -44,10 +44,13 @@ export interface IngestRequest {
   readonly sourceAddress: string;
 }
 
-/** An answer as the replay memory keeps it: sequence numbers, and the codes of rejected events. */
+/**
+ * An answer as the replay memory keeps it: per event, the sequence number and the index of its
+ * rejection code (0 when it was stored). Nine bytes an event, so a full cache stays small.
+ */
 interface RememberedAnswer {
   readonly seqs: Float64Array;
-  readonly rejected: ReadonlyMap<number, NonNullable<IngestResult['code']>>;
+  readonly codes: Uint8Array;
 }
 
 /** What the transaction decided. A refusal is thrown only after its audit row is committed. */
@@ -79,21 +82,19 @@ const FAILED_SIGNATURES_PER_MINUTE = 10;
 const REPLAY_TTL_MS = 600_000;
 const REPLAY_MAX_ENTRIES = 20_000;
 
-function remember(response: IngestResponse): RememberedAnswer {
+function remember({ results }: IngestResponse): RememberedAnswer {
   return {
-    seqs: Float64Array.from(response.results, (result) => result.deviceSeq),
-    rejected: new Map(
-      response.results.flatMap((result) =>
-        result.code === undefined ? [] : [[result.deviceSeq, result.code] as const],
-      ),
+    seqs: Float64Array.from(results, (result) => result.deviceSeq),
+    codes: Uint8Array.from(results, ({ code }) =>
+      code === undefined ? 0 : INGEST_REJECTION_CODES.indexOf(code) + 1,
     ),
   };
 }
 
 /** The idempotent answer to a replay: what was stored is now a duplicate, a rejection stays one. */
-function replayedResults({ seqs, rejected }: RememberedAnswer): IngestResult[] {
-  return Array.from(seqs, (deviceSeq) => {
-    const code = rejected.get(deviceSeq);
+function replayedResults({ seqs, codes }: RememberedAnswer): IngestResult[] {
+  return Array.from(seqs, (deviceSeq, index) => {
+    const code = INGEST_REJECTION_CODES[(codes[index] ?? 0) - 1];
     return code === undefined
       ? { deviceSeq, status: 'duplicate', flags: [] }
       : { deviceSeq, status: 'rejected', code, flags: [] };
@@ -158,7 +159,8 @@ export class AttendanceIngestService {
         error instanceof AttendanceDeviceError &&
         error.reason === DEVICE_ERROR_REASONS.batchInvalid
       ) {
-        attempt.claim?.keepRefusal(error);
+        // Without the cause: its parsed issues grow with the body, and the entry lives for minutes.
+        attempt.claim?.keepRefusal(new AttendanceDeviceError(error.reason, error.message));
       } else {
         attempt.claim?.release(error);
       }
@@ -175,7 +177,12 @@ export class AttendanceIngestService {
           results: replayedResults(await outcome.answer),
         };
       case 'rejected':
-        attempt.claim?.release(outcome.error);
+        // Unreadable signed bytes stay unreadable; every other refusal here may pass on a retry.
+        if (outcome.error instanceof DeviceAuthenticationError) {
+          attempt.claim?.keepRefusal(outcome.error);
+        } else {
+          attempt.claim?.release(outcome.error);
+        }
         throw outcome.error;
       case 'unknown':
         throw new DeviceAuthenticationError('unknown_device');
@@ -245,10 +252,11 @@ export class AttendanceIngestService {
       }
       const parsed = verification.parsed ?? tryParse(request.rawBody);
       if (parsed === null) {
+        // Reached only with a proven signature over the raw bytes.
         return await this.reject(
           tx,
           known,
-          INGEST_REJECTION_REASONS.badSignature,
+          INGEST_REJECTION_REASONS.bodyUnreadable,
           new DeviceAuthenticationError('body'),
         );
       }

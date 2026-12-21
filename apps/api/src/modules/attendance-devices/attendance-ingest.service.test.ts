@@ -1049,9 +1049,77 @@ describe('hardening: a signed request that cannot be applied still leaves a trac
     expect((error as DeviceAuthenticationError).internalReason).toBe('body');
     expect(auditActions(r)).toEqual(['attendance_ingest.rejected']);
     expect(r.logger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({ deviceId: r.deviceId }),
-      'signature.verification_failed',
+      expect.objectContaining({ deviceId: r.deviceId, reason: 'body_unreadable' }),
+      'policy.denied',
     );
+  });
+
+  it('audits an unreadable signed body as its own reason, whatever unverified traffic did', async () => {
+    const r = await rig();
+    for (let index = 0; index < 50; index += 1) {
+      await reject(r.send(forge(r.sign(batch([event(1)]))), 'ingest', '198.51.100.99'));
+    }
+    r.audit.mockClear();
+
+    const error = await reject(r.send(signedRaw(r, '{"batchId":')));
+
+    expect(error).toBeInstanceOf(DeviceAuthenticationError);
+    expect(r.audit.mock.calls.map((call) => call[1] as unknown)).toEqual([
+      expect.objectContaining({
+        after: {
+          reason: INGEST_REJECTION_REASONS.bodyUnreadable,
+          deviceStatus: 'active',
+        },
+      }),
+    ]);
+  });
+
+  it('does not spend the device budget on a repeat of an unreadable signed body', async () => {
+    const r = await rig({ ratePerMinute: 2 });
+    const unreadable = signedRaw(r, '{"batchId":');
+    for (let index = 0; index < 5; index += 1) {
+      expect(await reject(r.send(unreadable))).toBeInstanceOf(DeviceAuthenticationError);
+    }
+
+    expect((await r.send(r.sign(batch([event(1)])))).results[0]?.status).toBe('accepted');
+  });
+
+  it('remembers a refused batch without the parsed issues behind it', async () => {
+    const r = await rig();
+    const bad = r.sign(batch(Array.from({ length: 50 }, () => ({}))));
+
+    const first = (await reject(r.send(bad))) as AttendanceDeviceError;
+    const repeat = (await reject(r.send(bad))) as AttendanceDeviceError;
+
+    expect(first.cause).toBeDefined();
+    expect(repeat).toBeInstanceOf(AttendanceDeviceError);
+    expect([repeat.reason, repeat.status, repeat.message]).toEqual([
+      first.reason,
+      first.status,
+      first.message,
+    ]);
+    expect(repeat.cause).toBeUndefined();
+  });
+
+  it('answers a repeated batch with the same per-event rejection codes', async () => {
+    const r = await rig();
+    await r.send(r.sign(batch([event(1)])));
+    const mixed = r.sign(
+      batch([
+        event(1, { workerRef: 'W-9999' }),
+        event(2, { deviceTime: '0000-01-01T00:00:00Z' }),
+        event(3),
+      ]),
+    );
+
+    await r.send(mixed);
+    const repeat = await r.send(mixed);
+
+    expect(repeat.results.map((result) => [result.deviceSeq, result.status, result.code])).toEqual([
+      [1, 'rejected', 'SEQUENCE_REUSED'],
+      [2, 'rejected', 'DEVICE_TIME_UNREPRESENTABLE'],
+      [3, 'duplicate', undefined],
+    ]);
   });
 
   it('logs the device of a schema-invalid batch, and a replay of it costs no budget', async () => {
