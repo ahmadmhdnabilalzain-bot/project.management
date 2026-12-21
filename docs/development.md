@@ -420,7 +420,7 @@ local-development default passwords. The error names the rule, never the value.
 Hosts such as `localhost` stay allowed.
 
 It also asks PostgreSQL what the connected login may do, and refuses one that is a
-superuser, has `BYPASSRLS`, owns an application table or is the relay role,
+superuser, has `BYPASSRLS`, owns an application table or is the relay or a workflow engine role,
 directly or through membership. It refuses too when it cannot ask (database
 unreachable), so the platform restarts it. `/api/ready` repeats the check. In the
 `local` profile it is only logged as a warning.

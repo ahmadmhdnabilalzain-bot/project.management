@@ -25,7 +25,11 @@ const RUNTIME_ROLE_QUERY = `
     exists (
       select 1 from logins l, pg_roles r
       where r.rolname = 'pm_relay' and pg_has_role(l.name, r.oid, 'MEMBER')
-    ) as is_event_relay
+    ) as is_event_relay,
+    exists (
+      select 1 from logins l, pg_roles r
+      where r.rolname in ('pm_timer', 'pm_workflow_definer') and pg_has_role(l.name, r.oid, 'MEMBER')
+    ) as is_workflow_role
 `;
 
 interface RuntimeRoleRow {
@@ -33,6 +37,7 @@ interface RuntimeRoleRow {
   bypasses_row_security: boolean;
   owns_application_tables: boolean;
   is_event_relay: boolean;
+  is_workflow_role: boolean;
 }
 
 const REFUSED: Readonly<Record<keyof RuntimeRoleRow, string>> = {
@@ -40,6 +45,7 @@ const REFUSED: Readonly<Record<keyof RuntimeRoleRow, string>> = {
   bypasses_row_security: 'has BYPASSRLS or is a member of a role that has it',
   owns_application_tables: 'owns application tables or is a member of their owner',
   is_event_relay: 'is the event relay role or a member of it',
+  is_workflow_role: 'is a workflow engine role (timer or definer) or a member of one',
 };
 
 /** The login is one row-level security does not fully bind. The message never holds the URL. */

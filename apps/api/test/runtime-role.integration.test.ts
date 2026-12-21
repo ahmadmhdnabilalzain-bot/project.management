@@ -25,6 +25,9 @@ const ROLES = {
   ],
   t_owner_member: ['create role t_owner_member login in role pm_migrator'],
   t_relay_member: ['create role t_relay_member login in role pm_relay'],
+  // Each of these roles has policies of its own that reach past one request's scope.
+  t_timer_member: ['create role t_timer_member login in role pm_app, pm_timer'],
+  t_definer_member: ['create role t_definer_member login in role pm_app, pm_workflow_definer'],
   t_super_member: [
     'create role t_super_group nologin superuser',
     'create role t_super_member login in role t_super_group',
