@@ -59,7 +59,10 @@ DOC_ASSET_SUFFIXES = (".txt", ".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp", 
 # Documents that tests or application code read. Changing one can turn a test red, so it counts
 # as code. An entry ending in "/" covers everything below that directory.
 # scripts/tests/test_ci_changes.py scans apps/ and packages/ and fails when a path is missing here.
-TEST_READ_DOCS = ("docs/decisions/0018-observability.md",)
+TEST_READ_DOCS = (
+    "docs/decisions/0018-observability.md",
+    "docs/design/02-document-control.md",
+)
 
 
 def is_test_read_doc(path: str) -> bool:
