@@ -101,7 +101,7 @@ describe('named attendance records stay inside the own organisation', () => {
 // data spec 06 limits to the employer (R-8), never cross organisations.
 describe('private personal records stay inside the own organisation', () => {
   const PRIVATE = PERMISSIONS.filter((permission) =>
-    /^(?:person_record|person_document|person_certificate|company_document|expiry_item|expiry_watch|pro_case|worker_document):|^worker:(?:create|edit|view_identity|view_wage)$/.test(
+    /^(?:person_record|person_document|person_certificate|company_document|expiry_item|expiry_watch|pro_case|worker_document):|^worker:(?:create|edit|export|offboard|view_identity|view_wage)$/.test(
       permission,
     ),
   );
@@ -134,5 +134,28 @@ describe('worker records stay with the employer and the main contractor', () => 
 
   it.each(clientSide)('%s does not hold worker:view', (id) => {
     expect(ROLE_GRANTS[id].permissions).not.toContain('worker:view');
+  });
+});
+
+// L-061, money walls: no party sees another party's internal finances (wages, labour and internal
+// cost). Money that passes between parties under a contract is scoped by the contract instead.
+describe('internal finances stay inside the own organisation', () => {
+  const INTERNAL_MONEY = PERMISSIONS.filter((permission) =>
+    /^(?:payroll|wps|timesheet|plant_timesheet|budget|commitment|actual|forecast|cashflow_forecast|revenue|wip|margin|rate_buildup|feasibility_model|journal|bank_profile|payment|pdc|vendorinvoice|po|rfq|landed_cost|ct|vatreturn):|^(?:worker:view_wage|evm:view_cost|plant_hire:view_cost)$/.test(
+      permission,
+    ),
+  );
+
+  const cases = ROLE_IDS.flatMap((id) =>
+    INTERNAL_MONEY.filter((permission) =>
+      (ROLE_GRANTS[id].permissions as readonly string[]).includes(permission),
+    ).map((permission) => [id, permission] as const),
+  );
+
+  it.each(cases)('%s: %s carries A2', (id, permission) => {
+    const role: RoleDefinition = ROLE_GRANTS[id];
+    const limited = role.abac.includes('A2') || (role.conditions[permission] ?? []).includes('A2');
+
+    expect(limited).toBe(true);
   });
 });

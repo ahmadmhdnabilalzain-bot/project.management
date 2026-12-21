@@ -693,7 +693,7 @@ All reports export to PDF and Excel, are filterable by project, location, party 
 | --- | --- | --- | --- | --- |
 | Manpower histogram and daily headcount | Contractor PM, consultant, developer | Headcount by trade and organisation per day, planned vs. actual. No names or wages | PDF/Excel, bilingual | Feeds the government progress report (spec 03) |
 | Worker document expiry register | HR, HSE | Documents by expiry band, by organisation. Identity masked | Excel, English/Arabic | No |
-| Certificate validity matrix | HSE, consultant | Workers vs. required certificates per permit type | PDF/Excel | No |
+| Certificate validity matrix | HSE, Inspector | Workers vs. required certificates per permit type | PDF/Excel | No |
 | Attendance and timesheet summary | Timekeeper, PM | Hours by worker, trade, WBS, VO; overtime hours | Excel | No |
 | Productivity report | PM, planner | Actual vs. norm by activity and trade | PDF/Excel | No |
 | Payroll register and payslips | Finance, HR | Per-run lines, overtime, deductions, net | PDF/Excel, bilingual payslip | Payslip fields follow tenant policy |
