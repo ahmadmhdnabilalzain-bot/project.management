@@ -112,7 +112,6 @@ Legend. Data class: L live, R read model, S snapshot. Scope: WSH shared on the p
 | W22 | Meetings and actions | list | L | WSH (A1, A2) | `meeting_action:view` | R1 |
 | W23 | Test and inspection results | table | R | WSH (A2) | `labtest:view` | R1 |
 | W24 | Testing and commissioning | tile | R | WSH | `tc:view` | R4 |
-| W26 | Escrow milestones (team view) | table | R | CON | `escrow_drawdown:view` | R4 |
 | W27 | Drawing register status | tile, table | R | WSH (A2, A3) | `drawing:view` | R1 |
 | W28 | Sustainability and green | tile | R | WSH | `green:view` | R4 |
 | W29 | Cost against budget | chart | S | PRV (own budget) | `budget:view` | R4 |
@@ -148,7 +147,7 @@ Notes on the new widgets:
 
 The R1 login parties are the developer, PMC, cost consultant (PQS), lead consultant, supervision consultant, invited design sub-consultants, the enabling contractor, the main contractor, and nominated and domestic subcontractors (L-044). Testing labs, TPI agencies, authorities, the master developer, insurer, bonding bank and escrow bank are record-only in R1 and have **no dashboard**. There are no resident or facility-management dashboards (L-042).
 
-The template for each type starts from PARTIES.md section 2 and keeps only the widgets whose data exists in R1 (section 2.3). The commercial widgets (W13 to W18, W20, W26, W29, W30) are in each template **from the release in which they exist**: a template lists them, and the landing rule hides them until their permission exists. Adding them later is therefore a registry change, not a template rewrite.
+The template for each type starts from PARTIES.md section 2 and keeps only the widgets whose data exists in R1 (section 2.3). The commercial widgets (W13 to W18, W20, W29, W30) are in each template **from the release in which they exist**: a template lists them, and the landing rule hides them until their permission exists. Adding them later is therefore a registry change, not a template rewrite.
 
 | Party type | R1 default widgets | Commercial widgets, in the template from R2 | Notes |
 | --- | --- | --- | --- |
@@ -546,7 +545,7 @@ The cross-tenant overview that the picker needs (ADR-0011 `/api/auth/tenants`, e
 
 ### 7.4 Permissions (exact strings from spec 01)
 
-Used by this design: `dashboard:view` (baseline), `dashboard:create`, `dashboard:edit`, `dashboard:share`, `dashboard:export`, `report:view`, `report:export`, `report_schedule:view`, `report_schedule:create`, `report_schedule:edit`, `hsekpi:view`, `hsekpi:export`, `my_work:read`, `ball_in_court:read`, `notification_pref:edit`, and the per-widget strings in 2.3 (`progress:view`, `rfi:view`, `submittal:view`, `wir:view`, `mir:view`, `ncr:view`, `snag:view`, `ptw:view`, `noc:view`, `man_hours:view`, `document:view`, `meeting:view`, `meeting_action:view`, `labtest:view`, `drawing:view`, `dsr:view`, `approval_step:review`, `org_chart:view`, `blocker:view`, `deviation:view`, `authority_inspection:view`, `approved_sample:view`, `variation:view`, plus the later `contract:view`, `ipc:view`, `subcontract_payment:view`, `variation:view`, `bond:view`, `subcontract:view`, `eot_claim:view`, `po:view`, `budget:view`, `schedule:view`, `closeout:view`, `tc:view`, `green:view`, `escrow_drawdown:view`). I checked each against the catalogue on `main` with a script, and all exist (section 9.1 lists the ones that do not).
+Used by this design: `dashboard:view` (baseline), `dashboard:create`, `dashboard:edit`, `dashboard:share`, `dashboard:export`, `report:view`, `report:export`, `report_schedule:view`, `report_schedule:create`, `report_schedule:edit`, `hsekpi:view`, `hsekpi:export`, `my_work:read`, `ball_in_court:read`, `notification_pref:edit`, and the per-widget strings in 2.3 (`progress:view`, `rfi:view`, `submittal:view`, `wir:view`, `mir:view`, `ncr:view`, `snag:view`, `ptw:view`, `noc:view`, `man_hours:view`, `document:view`, `meeting:view`, `meeting_action:view`, `labtest:view`, `drawing:view`, `dsr:view`, `approval_step:review`, `org_chart:view`, `blocker:view`, `deviation:view`, `authority_inspection:view`, `approved_sample:view`, `variation:view`, plus the later `contract:view`, `ipc:view`, `subcontract_payment:view`, `variation:view`, `bond:view`, `subcontract:view`, `eot_claim:view`, `po:view`, `budget:view`, `schedule:view`, `closeout:view`, `tc:view`, `green:view`). I checked each against the catalogue on `main` with a script, and all exist (section 9.1 lists the ones that do not).
 
 ### 7.5 Audit
 
@@ -592,7 +591,7 @@ When a CON widget reads S2 values (R2), every view of an S2 export is logged as 
 
 All permission strings the dashboards need already exist in the spec 01 catalogue, **except** the calendar and delivery strings of item 5 **and one more**: W35 needs a view permission for the blocker register, which spec 01 U-38 creates. `blocker:view` is the working name (it is the request CR-5 in PR #79). The other strings the new widgets use are **defined by their own designs and are listed here so the spec 01 catalogue edit takes them in one pass**: `org_chart:view` (staff documents design, PR #93, granted to every login party in the baseline), `approved_sample:view` (material samples design, PR #94), `deviation:view` (variations and deviations design, PR #83), `authority_inspection:view` (authority approvals and inspections design, PR #96). `variation:view` and `minutes:view` already exist in the catalogue. Nothing else is requested as a new string. The requests are these:
 
-1. **PARTIES.md section 3:** add widgets W35 to W46 (2.3), and split W34 into its R1 and R4 variants. W16, W25 and W31 are unused ids and are left alone.
+1. **PARTIES.md section 3:** add widgets W35 to W46 (2.3), and split W34 into its R1 and R4 variants. W16, W25, W26 and W31 are unused ids and are left alone.
 2. **PARTIES.md section 2.2:** add W03 to the `cost_consultant` default widgets (2.4).
 3. **Spec 01 section 3.4.1:** confirm that hide, reorder and date-range preferences sit under baseline `dashboard:view` and that `dashboard:create` and `dashboard:edit` cover named dashboards and adding widgets (2.5, Q-1). If the leader prefers a distinct string, the candidate is `dashboard_preference:edit`, which this design avoids so that no ceiling changes.
 4. **Spec 01 section 9:** add the R1 exports `report.hse_kpi` and the template ids in 6.1 to the outputs table so ADR-0017 and this design agree.

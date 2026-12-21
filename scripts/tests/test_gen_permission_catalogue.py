@@ -346,6 +346,40 @@ class ScopeAndCeilingTests(unittest.TestCase):
         self.assertIn("'search'", out.split("PARTY_CEILING_RESOURCES")[1])
 
 
+class OwnOrganisationProseTests(unittest.TestCase):
+    PM_ROW = "| Project manager (PM) | Contractor | `rfi:create` | A1 |"
+
+    def spec_with(self, abac: str) -> str:
+        return SPEC.replace(
+            self.PM_ROW, f"| Project manager (PM) | Contractor | `rfi:create` | {abac} |"
+        )
+
+    def test_own_organisation_prose_without_a2_is_rejected_and_names_the_role(self) -> None:
+        for prose in (
+            "A1. Own organisation only (S1)",
+            "A1, S2 clearance. Own books only",
+            "A1, S2 clearance, own legal entity",
+            "A1. Own side only",
+            "A1. Own-organisation only",
+        ):
+            with self.subTest(prose=prose):
+                with self.assertRaises(gen.SpecError) as caught:
+                    gen.generate(make_tree(self.spec_with(prose)))
+                self.assertIn("Project manager (PM)", str(caught.exception))
+                self.assertIn("A2", str(caught.exception))
+
+    def test_own_organisation_prose_with_a2_generates(self) -> None:
+        gen.generate(make_tree(self.spec_with("A1, A2. Own organisation only (S1)")))
+
+    def test_a_per_string_a2_is_read_as_a_condition_on_that_string(self) -> None:
+        spec = self.spec_with("A1. Per-string additions: `rfi:create` also A2")
+
+        roles = gen.generate(make_tree(spec))[str(gen.OUT_DIR / gen.ROLES_OUT)]
+
+        pm = roles.split("  project_manager: {")[1].split("  foreman: {")[0]
+        self.assertIn("'rfi:create': ['A2']", pm)
+
+
 class CeilingRuleTests(unittest.TestCase):
     def test_a_grant_above_the_party_ceiling_is_a_hard_error_listing_it(self) -> None:
         spec = SPEC.replace(

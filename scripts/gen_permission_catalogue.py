@@ -9,6 +9,9 @@ Source of truth: docs/product/modules/01-platform-core.md
   * sections 3.4.2, 3.4.3 the role templates (party, explicit permissions, ABAC codes)
   * section 3.4.4 grants added to roles from 3.4.2 by the module specs
 
+A role cell that limits the role to its own organisation, books or legal entity must also
+carry A2, and `perm` also A2 in the per-string part limits one string only.
+
 Outputs (TypeScript, marked "generated, do not edit"):
 
   * packages/policy/src/generated/catalogue.ts
@@ -307,6 +310,11 @@ def parse_parties(cell: str, number: int, labels: dict[str, str]) -> list[str]:
 
 
 PER_STRING_SPLIT_RE = re.compile(r"per-string", re.IGNORECASE)
+# Prose that limits a whole role to its own organisation. Only A2 enforces it, so a row
+# that says it without A2 would let the policy service allow another organisation's records.
+OWN_ORGANISATION_PROSE_RE = re.compile(
+    r"\bown[- ](?:organi[sz]ation|books|legal entity|company|side)\b", re.IGNORECASE
+)
 
 
 def split_abac_cell(cell: str) -> tuple[str, str]:
@@ -328,6 +336,8 @@ def per_string_conditions(text: str) -> dict[str, list[str]]:
         # "A5-style" describes the presenter rule in words; it is not an A5 condition.
         if re.search(r"\bA5\b(?!-style)", window):
             conditions.append("A5")
+        if re.search(r"\bA2\b", window):
+            conditions.append("A2")
         if "presenter_id" in window:
             conditions.append("PRESENTER")
         if conditions:
@@ -362,6 +372,11 @@ def parse_roles(lines: list[str], class_labels: dict[str, str]) -> list[Role]:
                 abac=sorted({f"A{n}" for n in ABAC_RE.findall(abac_cell)}),
                 abbreviation=abbreviation_of(name),
             )
+            if "A2" not in role.abac and OWN_ORGANISATION_PROSE_RE.search(abac_cell):
+                raise SpecError(
+                    f"line {number}: role {name!r} is limited to its own organisation in prose "
+                    "but carries no A2 condition"
+                )
             if role.id in seen:
                 raise SpecError(
                     f"line {number}: role id {role.id!r} (from {name!r}) duplicates line {seen[role.id]}"

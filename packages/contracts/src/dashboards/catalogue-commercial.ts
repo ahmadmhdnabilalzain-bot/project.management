@@ -70,17 +70,6 @@ export const COMMERCIAL_WIDGETS: readonly WidgetDefinition[] = [
     { en: 'Deliveries and orders', ar: 'التوريدات وأوامر الشراء' },
   ),
   widget(
-    'W26',
-    'table',
-    'L',
-    'CON',
-    'per_user',
-    'R4',
-    { allOf: ['escrow_drawdown:view'] },
-    { module: 'escrow', port: 'EscrowMilestones' },
-    { en: 'Escrow milestones (team view)', ar: 'مراحل حساب الضمان (عرض الفريق)' },
-  ),
-  widget(
     'W29',
     'chart',
     'S',
