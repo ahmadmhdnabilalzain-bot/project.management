@@ -839,6 +839,49 @@ describe('hardening: nothing is parsed before it has to be', () => {
   });
 });
 
+describe('hardening: a spent failed-signature budget only switches off the parsing check', () => {
+  const body = batch([event(1)]);
+  const HOSTILE = '198.51.100.99';
+  const spendBudget = async (r: Rig): Promise<void> => {
+    for (let index = 0; index < 10; index += 1) {
+      await reject(r.send(forge(r.sign(body)), 'ingest', HOSTILE));
+    }
+    parser.calls = 0;
+  };
+
+  it('does not call the parser, and answers the same 401, while the budget is spent', async () => {
+    const r = await rig();
+    await spendBudget(r);
+
+    const forged = await reject(r.send(forge(r.sign(body)), 'ingest', HOSTILE));
+    const nonCanonical = await reject(r.send(r.sign(body), 'ingest', HOSTILE));
+
+    expect(forged).toBeInstanceOf(DeviceAuthenticationError);
+    expect(nonCanonical).toBeInstanceOf(DeviceAuthenticationError);
+    expect(parser.calls).toBe(0);
+    expect(r.repository.ingest.size).toBe(0);
+  });
+
+  it('takes a non-canonical sender behind that address again once the window passes', async () => {
+    const r = await rig();
+    await spendBudget(r);
+    r.clock.ms += 60_000;
+
+    const response = await r.send(r.sign(body), 'ingest', HOSTILE);
+
+    expect(response.results[0]?.status).toBe('accepted');
+  });
+
+  it("never spends the device's own event budget on failed signatures", async () => {
+    const r = await rig({ ratePerMinute: 1 });
+    await spendBudget(r);
+
+    const response = await r.send(r.signCanonical(body), 'ingest', HOSTILE);
+
+    expect(response.results[0]?.status).toBe('accepted');
+  });
+});
+
 describe('hardening: replayed requests', () => {
   it('does not spend the device budget, stores once and still answers idempotently', async () => {
     const r = await rig({ ratePerMinute: 2 });
