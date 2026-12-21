@@ -2,7 +2,7 @@
  * Text normalisation for the money guard. The guard is a guard rail, so the cheapest ways round
  * it are closed first: Arabic-Indic and fullwidth digits become ASCII, invisible bidi and
  * zero-width characters vanish, Arabic diacritics and tatweel vanish, and every alef variant
- * becomes a bare alef.
+ * becomes a bare alef. A run of spaces, line breaks or one decoration mark reads as one.
  *
  * Normalisation shortens or keeps length, never grows it, and records for every kept character
  * where it came from, so a match can be reported against the ORIGINAL text.
@@ -40,10 +40,22 @@ const ALEF_VARIANTS: ReadonlySet<number> = new Set([0x0622, 0x0623, 0x0625, 0x06
 const inRanges = (code: number): boolean =>
   IGNORED_RANGES.some(([low, high]) => code >= low && code <= high);
 
+/**
+ * How an invisible character is read. It can be hiding inside a token ("AE<filler>D") or standing
+ * where a space would be ("cost<filler>AED"), so the scanner tries both readings.
+ */
+export type InvisibleReading = '' | ' ';
+
+/** Decoration whose repetition means nothing: a run reads as one, so it cannot pad out a gap. */
+const REPEATABLE: ReadonlySet<string> = new Set([' ', '*', '_', '~', '=', '"', "'"]);
+
 /** The replacement for one code point: '' drops it, otherwise the text to emit. */
-function mapCodePoint(code: number, original: string): string {
-  if (inRanges(code) || INVISIBLE.test(original)) {
+function mapCodePoint(code: number, original: string, invisible: InvisibleReading): string {
+  if (inRanges(code)) {
     return '';
+  }
+  if (INVISIBLE.test(original)) {
+    return invisible;
   }
   if (code >= 0x0660 && code <= 0x0669) {
     return String.fromCharCode(0x30 + code - 0x0660); // Arabic-Indic digits
@@ -60,7 +72,7 @@ function mapCodePoint(code: number, original: string): string {
   if (code >= 0xff01 && code <= 0xff5e) {
     return String.fromCharCode(code - 0xfee0); // fullwidth ASCII, including digits, letters and ＄
   }
-  if (SPACE_CODES.has(code)) {
+  if (SPACE_CODES.has(code) || /\s/.test(original)) {
     return ' ';
   }
   if (HYPHEN_VARIANTS.has(code)) {
@@ -72,18 +84,29 @@ function mapCodePoint(code: number, original: string): string {
   return original;
 }
 
-export function normaliseForMoneyScan(input: string): NormalisedText {
+export function normaliseForMoneyScan(
+  input: string,
+  invisible: InvisibleReading = '',
+): NormalisedText {
   let text = '';
   const starts: number[] = [];
   const ends: number[] = [];
   let index = 0;
+  // Kept apart from `text`: reading the end of a growing string re-flattens it, which is quadratic.
+  let last = '';
   for (const character of input) {
     const code = character.codePointAt(0) ?? 0;
-    const mapped = mapCodePoint(code, character);
+    const mapped = mapCodePoint(code, character, invisible);
     const end = index + character.length;
+    if (REPEATABLE.has(mapped) && mapped === last) {
+      ends[ends.length - 1] = end;
+      index = end;
+      continue;
+    }
     starts.push(...Array.from({ length: mapped.length }, () => index));
     ends.push(...Array.from({ length: mapped.length }, () => end));
     text += mapped;
+    last = mapped === '' ? last : mapped.slice(-1);
     index = end;
   }
   return { text, starts, ends };

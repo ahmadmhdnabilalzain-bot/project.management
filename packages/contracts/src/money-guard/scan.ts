@@ -1,5 +1,5 @@
 import { GUARD_TABLE, MAGNITUDES, type GuardRow, type MagnitudeRow } from './guard-table.js';
-import { normaliseForMoneyScan } from './normalize.js';
+import { normaliseForMoneyScan, type InvisibleReading } from './normalize.js';
 
 /** Where in the ORIGINAL text a rule hit, as a half-open UTF-16 range, and which table row did. */
 export interface MoneyMatch {
@@ -77,7 +77,7 @@ function tokenSource(row: GuardRow): string {
 /** A dash written tight between a number and its token: "500-AED", never "Level 2 - AED". */
 const TIGHT_DASH = '(?<!\\s)[\\-\\u2212\\u2013\\u2014\\u2015](?!\\s)';
 /** The bound on the number-first gap: enough for "** " and the like, and it keeps the scan linear. */
-const MAX_GAP = 8;
+const MAX_GAP = 16;
 
 /**
  * The gap between a number and its token: closing brackets, emphasis, quotes, "/-" and marks.
@@ -86,7 +86,7 @@ const MAX_GAP = 8;
  */
 function gapSource(row: GuardRow): string {
   const code = row.bareDashMatches === false ? '' : `|[/_]|${TIGHT_DASH}`;
-  const marks = '[\\s=)\\]~\\u00b1\\u2243\\u2245\\u2248\\u223c\\u2264\\u2265<>#*"\']';
+  const marks = '[\\s=+)\\]{}~\\u00b1\\u2243\\u2245\\u2248\\u223c\\u2264\\u2265<>#*"\']';
   return `(?:/[-=]|${marks}|${APPROXIMATION}${code}){0,${String(MAX_GAP)}}`;
 }
 
@@ -102,7 +102,9 @@ function compileRow(row: GuardRow, magnitudes: readonly MagnitudeRow[]): RegExp 
   const magnitude =
     magnitudes.length === 0 ? undefined : `(?:${magnitudes.map(magnitudeSource).join('|')})`;
   const tokenThenNumber = `${token}${separatorSource(row)}(?:\\.(?=\\d))?${NUMBER}`;
-  const closed = `(?:\\(${token}\\)|\\[${token}\\]|${token})`;
+  // An opening bracket counts only when it closes round the token: "500 (AED)", not "2 (AED station)".
+  const inside = `[\\s*_"']{0,4}`;
+  const closed = `(?:[(\\[{]${inside}${token}${inside}[)\\]}]|${token})`;
   const gap = gapSource(row);
   const numberThenToken = `(?:(?<![\\d.,])${NUMBER}|\\d)${gap}${magnitude === undefined ? '' : `(?:${magnitude}${gap})?`}${closed}`;
   return new RegExp(`(?:${tokenThenNumber}|${numberThenToken})`, row.caseInsensitive ? 'iu' : 'u');
@@ -120,8 +122,8 @@ export function createMoneyScanner(
   magnitudes: readonly MagnitudeRow[] = MAGNITUDES,
 ): MoneyScanner {
   const compiled = rows.map((row) => ({ id: row.id, pattern: compileRow(row, magnitudes) }));
-  return (text: string): MoneyScanResult => {
-    const normalised = normaliseForMoneyScan(text);
+  const scanReading = (text: string, invisible: InvisibleReading): MoneyScanResult => {
+    const normalised = normaliseForMoneyScan(text, invisible);
     if (!/\d/.test(normalised.text)) {
       return CLEAN;
     }
@@ -142,6 +144,10 @@ export function createMoneyScanner(
       return { clean: false, match: { ruleId: best.ruleId, start: 0, end: text.length } };
     }
     return { clean: false, match: { ruleId: best.ruleId, start, end } };
+  };
+  return (text: string): MoneyScanResult => {
+    const joined = scanReading(text, '');
+    return joined.clean ? scanReading(text, ' ') : joined;
   };
 }
 

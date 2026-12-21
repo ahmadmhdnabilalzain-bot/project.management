@@ -61,6 +61,17 @@ describe('ways round the guard that must be refused', () => {
     ['a supplementary variation selector', 'AED\u{e0100}500'],
     ['a deprecated format character', 'AED\u206a500'],
     ['a Hangul filler', 'AE\u3164D 500'],
+    ['a filler standing for a space before the code', 'cost\u3164AED 500'],
+    ['a zero-width space standing for a space', 'cost\u200bAED\u200b500'],
+    ['a filler standing for a space after the code', '500 AED\u3164each'],
+    ['many spaces, number first', `500${' '.repeat(40)}AED`],
+    ['many line breaks, number first', `500${'\n'.repeat(12)}AED`],
+    ['a long run of emphasis', `500 ${'*'.repeat(40)} AED`],
+    ['a plus after the number', '500+ AED'],
+    ['braces round the code', '500 {AED}'],
+    ['braces round the number', 'AED {500}'],
+    ['quotes inside brackets', '500 ("AED")'],
+    ['emphasis inside brackets', '500 (**AED**)'],
   ])('refuses %s', (_label, text) => {
     expect(refused(text)).toBe(true);
   });
