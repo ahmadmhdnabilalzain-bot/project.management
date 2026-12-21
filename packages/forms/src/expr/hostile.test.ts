@@ -194,17 +194,32 @@ describe('fuzz (design §2.5.7): never a host error, never a hang', () => {
     '__proto__',
   ];
 
-  it('random strings', () => {
-    fc.assert(
-      fc.property(fc.string({ maxLength: 600 }), (source) => {
-        const result = attempt(source, env);
-        return isPrimitiveResult(result);
-      }),
-      FIXED,
-    );
+  // Both slow tests below have fixed work (seed and case count) and no slow input. With coverage,
+  // "random strings" and "random token sequences" take about 1.0 to 1.2 s and 0.4 to 0.5 s on their own, and
+  // 5.0 to 6.7 s and 2.1 to 2.8 s on a 4-core machine with 16 busy processes. A CI runner that ran every
+  // package's tests at once was far slower still: an earlier "random strings" took 6.6 s there,
+  // past the 5 s default.
+  const FUZZ_TIMEOUT_MS = 30_000;
+
+  it('random strings', { timeout: FUZZ_TIMEOUT_MS }, () => {
+    let longest = 0;
+    const run = (arbitrary: fc.Arbitrary<string>, numRuns: number): void => {
+      fc.assert(
+        fc.property(arbitrary, (source) => {
+          longest = Math.max(longest, source.length);
+          return isPrimitiveResult(attempt(source, env));
+        }),
+        { ...FIXED, numRuns },
+      );
+    };
+    // The default size keeps strings to about 10 characters, which is what reaches evaluation.
+    run(fc.string({ maxLength: 600 }), FIXED.numRuns);
+    // `size: 'max'` spreads lengths over 0 to 600, so some pass the expression length limit.
+    run(fc.string({ maxLength: 600, size: 'max' }), 5_000);
+    expect(longest).toBeGreaterThan(parseExprLimits().maxExpressionLength);
   });
 
-  it('random token sequences', () => {
+  it('random token sequences', { timeout: FUZZ_TIMEOUT_MS }, () => {
     fc.assert(
       fc.property(fc.array(fc.constantFrom(...TOKENS), { maxLength: 60 }), (tokens) => {
         return isPrimitiveResult(attempt(tokens.join(' '), env));
