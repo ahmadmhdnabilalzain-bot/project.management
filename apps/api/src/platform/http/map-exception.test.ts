@@ -2,6 +2,7 @@ import { BadRequestException, HttpException, NotFoundException } from '@nestjs/c
 import { PROBLEM_CODES, problemDetailsSchema } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import { DomainError } from '../errors/domain-error.js';
+import { NUMBERING_ERROR_REASONS, NumberingError } from '../numbering/numbering.errors.js';
 import { RequestValidationError } from '../errors/request-validation.error.js';
 import { mapExceptionToProblem } from './map-exception.js';
 
@@ -23,6 +24,30 @@ describe('mapExceptionToProblem', () => {
       requestId: 'req-1',
     });
     expect(logLevel).toBe('warn');
+  });
+
+  it.each([
+    [NUMBERING_ERROR_REASONS.scopeMismatch, 'Open it with withScope for that project.'],
+    [NUMBERING_ERROR_REASONS.storageInvariant, 'The record number could not be formed.'],
+  ])(
+    'hides the internal wording of a numbering %s error behind the generic 5xx detail',
+    (reason, internalMessage) => {
+      const error = new NumberingError(reason, internalMessage);
+
+      const { problem, logLevel } = mapExceptionToProblem(error, context);
+
+      expect(problem.status).toBe(500);
+      expect(problem.code).toBe('INTERNAL_ERROR');
+      expect(problem.detail).not.toContain(internalMessage);
+      expect(problem.detail).toBe(mapExceptionToProblem(new Error('x'), context).problem.detail);
+      expect(logLevel).toBe('error');
+    },
+  );
+
+  it('still returns the safe message of a 4xx DomainError', () => {
+    const error = new DomainError(PROBLEM_CODES.notFound, 404, 'Project not found.');
+
+    expect(mapExceptionToProblem(error, context).problem.detail).toBe('Project not found.');
   });
 
   it('maps a RequestValidationError to 400 with per-field errors', () => {

@@ -7,4 +7,5 @@ export const navEntry: NavEntry = {
   icon: PulseIcon,
   to: '/status',
   order: NAV_ORDER.system,
+  scope: 'app',
 };

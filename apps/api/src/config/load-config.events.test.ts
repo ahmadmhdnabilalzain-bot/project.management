@@ -92,6 +92,7 @@ describe('event transport configuration (ADR-0013)', () => {
       ...base,
       NODE_ENV: 'production',
       DEPLOYMENT_PROFILE: 'production',
+      TELEMETRY_MODE: 'off',
       // Dummy values: storage is mandatory in production.
       S3_REGION: 'auto',
       S3_BUCKET: 'pm-files',

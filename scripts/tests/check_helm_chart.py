@@ -341,6 +341,8 @@ class Rendered(unittest.TestCase):
         }
         self.assertEqual(env["DEPLOYMENT_PROFILE"]["value"], "production")
         self.assertEqual(env["NODE_ENV"]["value"], "production")
+        # Production has no telemetry default (ADR-0018 O3): the chart sets it explicitly.
+        self.assertEqual(env["TELEMETRY_MODE"]["value"], "off")
         self.assertEqual(
             env["DATABASE_URL"]["valueFrom"]["secretKeyRef"]["name"], "pm-db-app"
         )

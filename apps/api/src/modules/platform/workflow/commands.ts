@@ -33,6 +33,13 @@ export interface SubmitCommand {
   readonly commercial?: CommercialInput | undefined;
   readonly extraConstraints?: readonly ExtraConstraint[] | undefined;
   readonly deemedProvision?: boolean | undefined;
+  /** The closed instance of this record that the new one follows (a new revision, ER-9). */
+  readonly previousInstanceId?: string | undefined;
+  /**
+   * Who the submission belongs to, when the actor starts it for another (ADR-0014 D1), for example
+   * a reassignment that must leave the raising side as submitter. Defaults to the actor.
+   */
+  readonly submitter?: Pick<ActorContext, 'userId' | 'organisationId'> | undefined;
 }
 
 export interface ResubmitCommand {
@@ -61,6 +68,12 @@ export interface InstanceCommand {
   readonly actor: ActorContext;
   readonly instanceId: string;
   readonly expectedRowVersion?: number | undefined;
+}
+
+export interface SystemWithdrawCommand {
+  readonly instanceId: string;
+  /** One of `WORKFLOW_SYSTEM_WITHDRAW_REASONS`; anything else is `REFERENCE_INVALID`. */
+  readonly reasonCode: string;
 }
 
 export interface WorkflowSnapshot {

@@ -1,11 +1,11 @@
 # Design: cross-party blocker register (platform, R1)
 
 - **Status:** Draft, written by a worker session for the leader, in the same PR as the meetings and daily-logs design (`docs/design/03-meetings-and-daily-logs.md`). Implementers follow it slice by slice (section 10).
-- **Home:** spec 01 (platform core). The blocker is a platform entity that every module uses, so it sits below `site`, `documents` and `quality` in the build order (INTEGRATION_MAP §1). The gap analysis item is U-38 (`claude/p1-l041-gap-analysis`, not yet on `main`). U-39 (responsibility matrix) is deferred (section 1.2).
+- **Home:** spec 01 (platform core). The blocker is a platform entity that every module uses, so it sits below `site`, `documents` and `quality` in the build order (INTEGRATION_MAP §1). The gap analysis item is U-38 (`claude/p1-l041-gap-analysis`, not yet on `main`). U-39 (responsibility matrix) has its own design, `docs/design/responsibility-matrix.md`, which supplies the routing of section 1.2.
 - **Decisions it builds on:** ADR-0004, ADR-0005 and its Amendments 1, 2 and 4 (tenancy, table classes, party scope), ADR-0013 (outbox), ADR-0014 (engine, PR #43), ADR-0015 (notifications and My Work, PR #59), ADR-0016 (search, PR #63), ADR-0007 (attachments).
 - **Ledger:** L-041 (cross-party blockers, role dashboards, client oversight), L-039 (site status follows the project, commercial values follow the contract), L-042 to L-044 (scope ends at handover, login and record-only parties).
 - **Leader rulings applied (2026-12-07):** R1 camelCase JSON, R2 `If-Match` and `rowVersion`, R3 409 only for the concurrent-change family, R4 404 and `REFERENCE_INVALID`, R5 project routes, R6 the platform idempotency store (`docs/api/conventions.md`, PR #71), R7 no money outside CON records, R8 one shared piece per job.
-- **Not covered:** the dashboard widgets themselves (the dashboards design owns them, section 6.3 lists what they read), the responsibility matrix, cost claims arising from a blocker (spec 05, CON), UI layouts.
+- **Not covered:** the dashboard widgets themselves (the dashboards design owns them, section 6.3 lists what they read), the responsibility matrix itself (`docs/design/responsibility-matrix.md`), cost claims arising from a blocker (spec 05, CON), UI layouts.
 
 ## 1. Scope
 
@@ -19,11 +19,12 @@
 | An engine template for clearing, escalation along a configurable chain, notifications through the planner | ADR-0014, ADR-0015 |
 | A no-price rule on free text, and a structural rule that the entity has no money | L-039, R7 |
 
-### 1.2 Deferred
+### 1.2 Routing and deferred items
+
+**Routing is by matrix with a manual override** (U-39, `docs/design/responsibility-matrix.md`). When a blocker is raised without `blockingOrgId`, the `raise` path asks the matrix for the holding organisation of the trade or work package and zone. If the answer is unambiguous, it pre-fills that organisation. If it is ambiguous or missing, the raise is refused with `BLOCKER_HOLDER_AMBIGUOUS` or `BLOCKER_HOLDER_UNRESOLVED`. A raiser who names `blockingOrgId` is always obeyed, and the `blockingOrgId` field is the same either way. The matrix is read inside the one `raise` path, so there is no second routing path (R8). Editing a matrix row never reassigns an open blocker.
 
 | Item | Why and when |
 | --- | --- |
-| Responsibility matrix and automatic routing (U-39) | R1 lets the raiser pick the blocking organisation from the project's participants. A per-trade and per-location default is a later setup step. The `blockingOrgId` field is the same either way. Question Q-B3 |
 | Link to a `delay_event` and the evidence chain | R2, with spec 03 section 5.5. `source_ref` and the stored times already carry the facts |
 | Cost or time claims from a blocker | Spec 05 (CON). The blocker holds `hasCost`, nothing else |
 | Delivery and stock blockers fed by the delivery log | Spec 06, R3. `reasonCategory = material` exists, and a person can raise it by hand |
@@ -185,7 +186,7 @@ Location scope (A4) and trade (A3) narrow what a user sees inside an organisatio
 | AC-B2 | The client and the consultant see the blocker in project oversight with blocking party, blocked party, location, needed-by date, impact and age, and no money field exists in the response |
 | AC-B3 | Subcontractor S3, with no part in it, gets `404 NOT_FOUND` on a get. The blocker is absent from every list, count, search result, notification and export S3 can reach |
 | AC-B4 | The blocking organisation is a record-only authority (a pending NOC). Its proxy sees the blocker and the clearing task. The authority has no work item and no grant |
-| AC-B5 | Resolving moves the clearing task out of the blocking organisation's My Work and puts a confirm task in the blocked organisation's. Confirming closes it, and both dashboards drop it |
+| AC-B5 | Resolving moves the clearing task out of the blocking organisation's My Work and puts a confirm task in the raising organisation's. Confirming closes it, and both dashboards drop it |
 | AC-B6 | Each free-text field the guard covers refuses an amount with `MONEY_IN_TEXT` and creates or changes no row: `title_en`, `title_ar`, `description`, the `note` of every `blocker_updates` row (acknowledge, re-date, reassign, resolve, confirm, note), `cancel_reason`, the reassign `reason` and the not-ours reason. A test per field, plus a test that `50k lux` is accepted in each |
 | AC-B7 | Raising twice from the same source for the same blocking organisation returns the same blocker (convergent), under 20 parallel requests. A collision with a blocker the caller cannot see is indistinguishable from a hidden source (section 2.6) |
 | AC-B8 | A user removed from the project or a participant that leaves no longer sees the blocker. Its work items close within the ADR-0015 time |
@@ -199,16 +200,18 @@ The `blocker` resource is not in the spec 01 permission catalogue. This design r
 ```mermaid
 stateDiagram-v2
     [*] --> Open: raise
-    Open --> Open: acknowledge, re-date, reassign, escalate
+    Open --> Open: acknowledge, re-date, reassign, not ours, escalate
     Open --> Resolved: blocking organisation clears, or the source clears
-    Resolved --> Closed: blocked organisation confirms
-    Resolved --> Open: blocked organisation says not cleared
+    Resolved --> Closed: raising organisation confirms
+    Resolved --> Open: raising organisation says not cleared
     Open --> Cancelled: raiser withdraws with reason
     Closed --> [*]
     Cancelled --> [*]
 ```
 
-The **blocking-side rule**, written out: the caller's `party_org_id` equals `blocking_org_id` or `proxy_org_id`, and the caller holds the string. The **blocked-side rule**: the caller's `party_org_id` equals `blocked_org_id` or `owner_org_id`.
+The **blocking-side rule**, written out: the caller's `party_org_id` equals `blocking_org_id` or `proxy_org_id`, and the caller holds the string. The **blocked-side rule**: the caller's `party_org_id` equals `blocked_org_id` or `owner_org_id`. The **raising side** is the organisation that raised the blocker. It is the submitter organisation of the engine instance and the fact `raisingOrgId`, and only it decides the `confirm` step, because only the submitter organisation may resubmit the instance.
+
+**Engine flow.** One instance of `01.blocker` has two serial steps: `clear` (the blocking side) then `confirm` (the raising side). "Not cleared" keeps the same instance: the decision `rejected` at `confirm` is followed by `resubmit` in the same transaction, which opens cycle n+1 at `clear`. Reassigning changes who must act, so it is a system withdrawal of the instance (ADR-0014 D3, reason `reassigned`) followed by a new instance linked to it (`previousInstanceId`). The new instance keeps the raiser as its submitter, whoever reassigns. A closed instance is never reopened. `escalation_level` lives on the blocker, so it survives a new cycle or a new instance, and the engine clocks restart.
 
 | Transition | Permission and ABAC | Guards | Effects |
 | --- | --- | --- | --- |
@@ -216,15 +219,17 @@ The **blocking-side rule**, written out: the caller's `party_org_id` equals `blo
 | Acknowledge | `blocker:edit` (blocking-side rule) | Status `open` | `acknowledged_at`. Update `acknowledged`. Notification to the blocked side |
 | Set or change the clear date | `blocker:edit` (blocking-side rule) | Status `open`. A date later than `needed_by` raises an impact note on the dashboards (it is data, not a block) | Update `redated`. Notification to the blocked side. The progress design reads it for delay alerts |
 | Edit description, impact, location | `blocker:edit` (blocked-side rule) | Status `open` | Audited by id. The no-price rule applies |
-| Reassign the blocking organisation | `blocker:assign` (A1, A2, held only by roles that see every blocker of the project (section 3): the main contractor PM, the consultant resident engineer and the developer project director) | Status `open`. New organisation is a participant | The engine instance is resubmitted with the new facts (a new cycle). Update `reassigned`. Both organisations notified |
-| Resolve | Engine decision `approved` at step `clear`: `blocker:edit` (blocking-side rule, A6 assigned step) | Status `open` | Handler sets `resolved`, `resolved_at`, basis `blocking_org`. Confirm task to the blocked side |
-| Resolve from the source | `Blockers.resolve` by the source module (section 5) | The source condition cleared (a hold released, an RFI answered, an inspection passed) | The module withdraws the engine instance with reason `source_cleared` (engine request ER-B1) and sets `resolved` with basis `source_cleared` |
-| Not ours | Engine decision `rejected` at step `clear` (blocking-side rule) | A reason is required | The instance returns to the raiser with `awaiting_resubmission`. The raiser or a holder of `blocker:assign` reassigns |
-| Confirm | `blocker:close` (blocked-side rule) | Status `resolved`. Body outcome `cleared` or `notCleared` | `cleared`: `closed`. `notCleared`: status `open`, the engine instance resubmitted, escalation level kept. Update `closed` or `reopened` |
-| Cancel | `blocker:close` (blocked-side rule) | Status `open`. A reason is required | `cancelled`. Engine instance withdrawn |
+| Reassign the blocking organisation | `blocker:assign` (A1, A2, held only by roles that see every blocker of the project (section 3): the main contractor PM, the consultant resident engineer and the developer project director) | Status `open`. New organisation is a participant | System withdrawal of the instance (`reassigned`), then `start` of a new instance linked to it, with the new facts and the raiser as submitter. Update `reassigned`. Both organisations notified |
+| Resolve | Engine decision `approved` at step `clear`: `blocker:edit` (blocking-side rule, A6 assigned step) | Status `open` | The engine opens `confirm`. Handler sets `resolved`, `resolved_at`, basis `blocking_org`. Confirm task to the raising side |
+| Resolve from the source | `Blockers.resolve` by the source module (section 5) | The source condition cleared (a hold released, an RFI answered, an inspection passed) | System withdrawal of the instance (`source_cleared`). The module sets `resolved` with basis `source_cleared` |
+| Not ours | Engine decision `rejected` at step `clear` (blocking-side rule) | A reason is required | The instance waits for resubmission and the blocker stays `open`. A holder of `blocker:assign` reassigns it, or the raiser cancels it |
+| Confirm cleared | Engine decision `approved` at step `confirm`: `blocker:close` (raising side) | Status `resolved`, basis `blocking_org` | The instance closes. Handler sets `closed`. Update `closed` |
+| Confirm not cleared | Engine decision `rejected` at step `confirm`, then `resubmit`, in one transaction: `blocker:close` (raising side) | Status `resolved`, basis `blocking_org`. A note is required | Cycle n+1 of the same instance, back at `clear`. Status `open`, escalation level kept. Update `reopened` |
+| Confirm after a source cleared | `blocker:close` (raising side). No open step: the instance closed when the source cleared | Status `resolved`, basis `source_cleared` | Cleared: the module sets `closed`, with no engine call. Not cleared: `start` of a new instance linked to the closed one, status `open`, escalation level kept |
+| Cancel | `blocker:close` (blocked-side rule) | Status `open`. A reason is required | `cancelled`. System withdrawal of the instance (`cancelled`). The module audit event records the person |
 | Escalate | System (engine timers) | Section 7 | `escalation_level` increments, update `escalated`, notification to the next target. Escalation never resolves anything |
 
-A deemed outcome is never used. A resolved blocker that the blocked side does not confirm in 5 working days (product default) raises a reminder and then an escalation notice to the confirmer's organisation lead. It stays `resolved` until a person decides.
+A deemed outcome is never used. A resolved blocker that the raising side does not confirm in 5 working days (product default) raises a reminder and then an escalation notice to the confirmer's organisation lead. It stays `resolved` until a person decides.
 
 ## 5. The `Blockers` port
 
@@ -260,7 +265,7 @@ Base path `/v1/projects/{projectId}` (R5). JSON is camelCase (R1). Errors are `a
 | `PATCH /blockers/{blockerId}` | `blocker:edit` | `If-Match`. Which fields a caller may change depends on the side (section 4). `422 BLOCKER_NOT_OPEN` |
 | `POST /blockers/{blockerId}:acknowledge` | `blocker:edit` | Blocking-side rule |
 | `POST /blockers/{blockerId}:reassign` | `blocker:assign` | Body `blockingOrgId`, `reason`. `422 BLOCKER_NOT_OPEN`. `422 BLOCKER_SOURCE_ALREADY_ASSIGNED` when the new organisation already has an open blocker for the same source (the unique index), with that blocker's id in `params` (every holder of `blocker:assign` sees every project blocker, section 3, so the id discloses nothing) |
-| `POST /blockers/{blockerId}:confirm` | `blocker:close` | Body `outcome` (`cleared` or `notCleared`), `note`. `422 BLOCKER_NOT_RESOLVED` |
+| `POST /blockers/{blockerId}:confirm` | `blocker:close` | Body `outcome` (`cleared` or `notCleared`), `note`. Raising side (section 4). The module decides the `confirm` step, or acts alone after a source cleared. `422 BLOCKER_NOT_RESOLVED` |
 | `POST /blockers/{blockerId}:cancel` | `blocker:close` | Body `reason`. `422 BLOCKER_NOT_OPEN` |
 | `GET /blockers/{blockerId}/updates` | `blocker:view` | The history |
 | `GET /blockers/summary` | `blocker:view` | Counts for the caller, as `summary` |
@@ -282,13 +287,14 @@ The assistant gets S0 and S1 fields only: the same fields the user sees, with fr
 
 ## 7. Workflow (ADR-0014)
 
-Record type `blocker`, template key `01.blocker` (INTEGRATION_MAP §2 pattern `<spec>.<record_type>`). Facts are ids, enums and flags only: `blockedOrgId`, `blockingOrgId`, `proxyOrgId`, `reasonCategory`, `impactLevel`, `locationId`, `wbsNodeId`.
+Record type `blocker`, template key `01.blocker` (INTEGRATION_MAP §2 pattern `<spec>.<record_type>`). Facts are ids, enums and flags only: `raisingOrgId`, `blockedOrgId`, `blockingOrgId`, `proxyOrgId`, `reasonCategory`, `impactLevel`, `locationId`, `wbsNodeId`.
 
 | Step | Assignee rule | Permission | Outcomes | SLA and escalation |
 | --- | --- | --- | --- | --- |
 | `clear` | `role_in_participant`: the project manager and engineers of the blocking organisation (the proxy's, when a proxy is set) with an ABAC filter on `facts.locationId` (A4) | `blocker:edit` | `approved` (cleared), `rejected` (not ours, reason required) | `clear` due in 2 working days (product default, configurable). `escalation`: the blocking organisation's lead, then the main contractor PM, then the consultant and the developer, with a configurable interval. `reminders` before due. Escalation never approves |
+| `confirm` | `role_in_participant`: the users of the raising organisation who hold `blocker:close` | `blocker:close` | `approved` (cleared), `rejected` (not cleared, note required) | Due in 5 working days (product default). A reminder, then an escalation notice. Never deemed |
 
-The record state handler runs inside the engine's transaction. It sets `resolved` on `approved` and writes the audit event and the outbox rows. It never calls the engine's write API. The confirm step is a plain module transition (section 4), because confirming is not an approval chain. Lateness against `needed_by` is a separate, date-based signal: a daily job marks the blocker late when today is after `needed_by` and the blocker is open, publishes the status event, and raises the dashboard flag.
+The record state handler runs inside the engine's transaction. It sets `resolved` on `approved` and writes the audit event and the outbox rows. It never calls the engine's write API: the service that handles the request makes the follow-up `resubmit` or `start` call (section 4). Lateness against `needed_by` is a separate, date-based signal: a daily job marks the blocker late when today is after `needed_by` and the blocker is open, publishes the status event, and raises the dashboard flag.
 
 ### 7.1 Work items (E-03)
 
@@ -367,7 +373,7 @@ The reviewer applies mutation checks: drop the `BlockerVisibility` argument, let
 | --- | --- | --- | --- |
 | Q-B1 | Leader | Who may raise against whom? | **Decided:** any project participant may raise a blocker if the blocked organisation is its own or if it sits above it (main contractor, consultant, developer class). A record-only blocking party needs a proxy |
 | Q-B2 | Owner | Does the main contractor see every blocker of the project? | **Decided:** yes. It coordinates the trades, and a blocker is site status, not money |
-| Q-B3 | Leader | When does the responsibility matrix (U-39) land? | **Decided:** deferred to a separate small design. The register works without it |
+| Q-B3 | Leader | When does the responsibility matrix (U-39) land? | **Decided:** it lands in R1 as `docs/design/responsibility-matrix.md`. Routing is by matrix with a manual override (section 1.2), which replaces the earlier "deferred, the raiser picks" answer |
 | Q-B4 | Leader | Should an unconfirmed `resolved` blocker ever auto-close? | **Decided:** no. Remind and escalate |
 
 ### 11.2 Catalogue requests (spec 01 section 3.3 and 3.4)
@@ -404,5 +410,5 @@ The leader accepted `blocker:view`, `blocker:create`, `blocker:edit`, `blocker:a
 | --- | --- |
 | BSE-1 | Spec 01 section 4.2: add the `blocker` entity. Section 3.3: add the resource (BR-1). Section 5.1: list `01.blocker` |
 | BSE-2 | INTEGRATION_MAP: add the `Blockers` port, EV-B1, EV-B2, and the template key `01.blocker` |
-| BSE-3 | Gap analysis U-38: record that the entity is WSH, has no money, supports a record-only blocking party through a proxy, and that U-39 is deferred |
+| BSE-3 | Gap analysis U-38: record that the entity is WSH, has no money, supports a record-only blocking party through a proxy, and that U-39 is a separate design (`docs/design/responsibility-matrix.md`) that routes by matrix with a manual override |
 | BSE-4 | Spec 03: the daily-log link and the meeting link are in design 03 (`dsr_blocker_links`, and `record_link` for the minutes item and the action, both non-CON) |

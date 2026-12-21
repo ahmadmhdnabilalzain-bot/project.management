@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Turns apps/api/drizzle/drafts/<slice-id>.sql into the next numbered migration.
+# Usage: scripts/renumber_migrations <slice-id> [--name <snake_case_name>]
+# The logic is TypeScript, in apps/api/src/platform/database/migrations/ (unit-tested there).
+set -euo pipefail
+cd "$(dirname "$0")/../apps/api"
+exec pnpm exec tsx src/platform/database/migrations/renumber-cli.ts "$@"

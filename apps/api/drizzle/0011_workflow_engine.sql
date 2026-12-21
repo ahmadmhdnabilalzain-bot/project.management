@@ -6,8 +6,8 @@
 -- pm_workflow_definer. Function ownership is handed over below with a temporary CREATE grant.
 -- Also adds `record_party_grant` and `contract_party`, read-only for the runtime role. They are
 -- PROVISIONAL: the party catalogue slice owns them and replaces these definitions.
--- Numbered 0009 for now (0008 is the scope platform on main); the leader's merge order makes it 0013 after #120, #132, #122 and #123. If another
--- migration lands first, rename this file, re-chain the journal entry and the snapshot prevId.
+-- Numbered 0011, after 0010 on main; the leader renumbers it at merge if another migration lands first
+-- (rename this file, re-chain the journal entry and the snapshot prevId). Self-contained.
 -- Rollback/restore: the tables are new. Before the first instance exists, dropping the views, the
 -- two functions and the tables in reverse dependency order undoes it. After instances exist, restore
 -- the pre-migration backup instead: decisions are append-only audit evidence.
@@ -76,18 +76,20 @@ CREATE TABLE "con_workflow_instance" (
 	"extra_constraints" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	"deemed_provision" boolean DEFAULT false NOT NULL,
 	"row_version" bigint DEFAULT 1 NOT NULL,
+	"previous_instance_id" uuid,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"contract_id" uuid NOT NULL,
 	"facts_commercial" jsonb DEFAULT '{}'::jsonb NOT NULL,
 	CONSTRAINT "con_workflow_instance_scope_uq" UNIQUE("tenant_id","id","contract_id"),
-	CONSTRAINT "con_workflow_instance_record_uq" UNIQUE("tenant_id","record_type","record_id"),
+	CONSTRAINT "con_workflow_instance_chain_uq" UNIQUE("tenant_id","project_id","record_type","record_id","id"),
 	CONSTRAINT "con_workflow_instance_status_valid" CHECK ("con_workflow_instance"."status" in ('open', 'awaiting_resubmission', 'closed')),
 	CONSTRAINT "con_workflow_instance_close_outcome_valid" CHECK ("con_workflow_instance"."close_outcome" is null or "con_workflow_instance"."close_outcome" in ('approved', 'approved_with_comments', 'noted', 'deemed_accepted', 'withdrawn')),
 	CONSTRAINT "con_workflow_instance_closed_has_outcome" CHECK (("con_workflow_instance"."status" = 'closed') = ("con_workflow_instance"."close_outcome" is not null)),
 	CONSTRAINT "con_workflow_instance_closed_by_valid" CHECK ("con_workflow_instance"."closed_by" is null or "con_workflow_instance"."closed_by" in ('user', 'system')),
 	CONSTRAINT "con_workflow_instance_cycle_positive" CHECK ("con_workflow_instance"."cycle" >= 1),
-	CONSTRAINT "con_workflow_instance_row_version_positive" CHECK ("con_workflow_instance"."row_version" >= 1)
+	CONSTRAINT "con_workflow_instance_row_version_positive" CHECK ("con_workflow_instance"."row_version" >= 1),
+	CONSTRAINT "con_workflow_instance_previous_not_self" CHECK ("con_workflow_instance"."previous_instance_id" <> "con_workflow_instance"."id")
 );
 --> statement-breakpoint
 ALTER TABLE "con_workflow_instance" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -175,16 +177,18 @@ CREATE TABLE "grt_workflow_instance" (
 	"extra_constraints" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	"deemed_provision" boolean DEFAULT false NOT NULL,
 	"row_version" bigint DEFAULT 1 NOT NULL,
+	"previous_instance_id" uuid,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "grt_workflow_instance_scope_uq" UNIQUE("tenant_id","id","record_type","record_id"),
-	CONSTRAINT "grt_workflow_instance_record_uq" UNIQUE("tenant_id","record_type","record_id"),
+	CONSTRAINT "grt_workflow_instance_chain_uq" UNIQUE("tenant_id","project_id","record_type","record_id","id"),
 	CONSTRAINT "grt_workflow_instance_status_valid" CHECK ("grt_workflow_instance"."status" in ('open', 'awaiting_resubmission', 'closed')),
 	CONSTRAINT "grt_workflow_instance_close_outcome_valid" CHECK ("grt_workflow_instance"."close_outcome" is null or "grt_workflow_instance"."close_outcome" in ('approved', 'approved_with_comments', 'noted', 'deemed_accepted', 'withdrawn')),
 	CONSTRAINT "grt_workflow_instance_closed_has_outcome" CHECK (("grt_workflow_instance"."status" = 'closed') = ("grt_workflow_instance"."close_outcome" is not null)),
 	CONSTRAINT "grt_workflow_instance_closed_by_valid" CHECK ("grt_workflow_instance"."closed_by" is null or "grt_workflow_instance"."closed_by" in ('user', 'system')),
 	CONSTRAINT "grt_workflow_instance_cycle_positive" CHECK ("grt_workflow_instance"."cycle" >= 1),
-	CONSTRAINT "grt_workflow_instance_row_version_positive" CHECK ("grt_workflow_instance"."row_version" >= 1)
+	CONSTRAINT "grt_workflow_instance_row_version_positive" CHECK ("grt_workflow_instance"."row_version" >= 1),
+	CONSTRAINT "grt_workflow_instance_previous_not_self" CHECK ("grt_workflow_instance"."previous_instance_id" <> "grt_workflow_instance"."id")
 );
 --> statement-breakpoint
 ALTER TABLE "grt_workflow_instance" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -295,16 +299,18 @@ CREATE TABLE "workflow_instance" (
 	"extra_constraints" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	"deemed_provision" boolean DEFAULT false NOT NULL,
 	"row_version" bigint DEFAULT 1 NOT NULL,
+	"previous_instance_id" uuid,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "workflow_instance_scope_uq" UNIQUE("tenant_id","id"),
-	CONSTRAINT "workflow_instance_record_uq" UNIQUE("tenant_id","record_type","record_id"),
+	CONSTRAINT "workflow_instance_chain_uq" UNIQUE("tenant_id","project_id","record_type","record_id","id"),
 	CONSTRAINT "workflow_instance_status_valid" CHECK ("workflow_instance"."status" in ('open', 'awaiting_resubmission', 'closed')),
 	CONSTRAINT "workflow_instance_close_outcome_valid" CHECK ("workflow_instance"."close_outcome" is null or "workflow_instance"."close_outcome" in ('approved', 'approved_with_comments', 'noted', 'deemed_accepted', 'withdrawn')),
 	CONSTRAINT "workflow_instance_closed_has_outcome" CHECK (("workflow_instance"."status" = 'closed') = ("workflow_instance"."close_outcome" is not null)),
 	CONSTRAINT "workflow_instance_closed_by_valid" CHECK ("workflow_instance"."closed_by" is null or "workflow_instance"."closed_by" in ('user', 'system')),
 	CONSTRAINT "workflow_instance_cycle_positive" CHECK ("workflow_instance"."cycle" >= 1),
-	CONSTRAINT "workflow_instance_row_version_positive" CHECK ("workflow_instance"."row_version" >= 1)
+	CONSTRAINT "workflow_instance_row_version_positive" CHECK ("workflow_instance"."row_version" >= 1),
+	CONSTRAINT "workflow_instance_previous_not_self" CHECK ("workflow_instance"."previous_instance_id" <> "workflow_instance"."id")
 );
 --> statement-breakpoint
 ALTER TABLE "workflow_instance" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -386,6 +392,7 @@ ALTER TABLE "con_workflow_decision" ADD CONSTRAINT "con_workflow_decision_step_f
 ALTER TABLE "con_workflow_instance" ADD CONSTRAINT "con_workflow_instance_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "con_workflow_instance" ADD CONSTRAINT "con_workflow_instance_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "con_workflow_instance" ADD CONSTRAINT "con_workflow_instance_template_fk" FOREIGN KEY ("tenant_id","template_key","template_version") REFERENCES "public"."workflow_template_version"("tenant_id","template_key","version") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "con_workflow_instance" ADD CONSTRAINT "con_workflow_instance_previous_fk" FOREIGN KEY ("tenant_id","project_id","record_type","record_id","previous_instance_id") REFERENCES "public"."con_workflow_instance"("tenant_id","project_id","record_type","record_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "con_workflow_step" ADD CONSTRAINT "con_workflow_step_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "con_workflow_step" ADD CONSTRAINT "con_workflow_step_instance_fk" FOREIGN KEY ("tenant_id","instance_id","contract_id") REFERENCES "public"."con_workflow_instance"("tenant_id","id","contract_id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "contract_party" ADD CONSTRAINT "contract_party_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
@@ -395,6 +402,7 @@ ALTER TABLE "grt_workflow_decision" ADD CONSTRAINT "grt_workflow_decision_step_f
 ALTER TABLE "grt_workflow_instance" ADD CONSTRAINT "grt_workflow_instance_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "grt_workflow_instance" ADD CONSTRAINT "grt_workflow_instance_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "grt_workflow_instance" ADD CONSTRAINT "grt_workflow_instance_template_fk" FOREIGN KEY ("tenant_id","template_key","template_version") REFERENCES "public"."workflow_template_version"("tenant_id","template_key","version") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "grt_workflow_instance" ADD CONSTRAINT "grt_workflow_instance_previous_fk" FOREIGN KEY ("tenant_id","project_id","record_type","record_id","previous_instance_id") REFERENCES "public"."grt_workflow_instance"("tenant_id","project_id","record_type","record_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "grt_workflow_step" ADD CONSTRAINT "grt_workflow_step_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "grt_workflow_step" ADD CONSTRAINT "grt_workflow_step_instance_fk" FOREIGN KEY ("tenant_id","instance_id","record_type","record_id") REFERENCES "public"."grt_workflow_instance"("tenant_id","id","record_type","record_id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "record_party_grant" ADD CONSTRAINT "record_party_grant_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
@@ -406,6 +414,7 @@ ALTER TABLE "workflow_decision" ADD CONSTRAINT "workflow_decision_step_fk" FOREI
 ALTER TABLE "workflow_instance" ADD CONSTRAINT "workflow_instance_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "workflow_instance" ADD CONSTRAINT "workflow_instance_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "workflow_instance" ADD CONSTRAINT "workflow_instance_template_fk" FOREIGN KEY ("tenant_id","template_key","template_version") REFERENCES "public"."workflow_template_version"("tenant_id","template_key","version") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "workflow_instance" ADD CONSTRAINT "workflow_instance_previous_fk" FOREIGN KEY ("tenant_id","project_id","record_type","record_id","previous_instance_id") REFERENCES "public"."workflow_instance"("tenant_id","project_id","record_type","record_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "workflow_step" ADD CONSTRAINT "workflow_step_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "workflow_step" ADD CONSTRAINT "workflow_step_instance_fk" FOREIGN KEY ("tenant_id","instance_id") REFERENCES "public"."workflow_instance"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "workflow_template_version" ADD CONSTRAINT "workflow_template_version_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
@@ -415,12 +424,18 @@ CREATE INDEX "con_work_item_owner_idx" ON "con_work_item" USING btree ("tenant_i
 CREATE UNIQUE INDEX "con_workflow_decision_step_uq" ON "con_workflow_decision" USING btree ("tenant_id","step_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "con_workflow_decision_signature_uq" ON "con_workflow_decision" USING btree ("tenant_id","signature_event_id") WHERE "con_workflow_decision"."signature_event_id" is not null;--> statement-breakpoint
 CREATE INDEX "con_workflow_decision_instance_idx" ON "con_workflow_decision" USING btree ("tenant_id","instance_id","decided_at");--> statement-breakpoint
+CREATE UNIQUE INDEX "con_workflow_instance_record_open_uq" ON "con_workflow_instance" USING btree ("tenant_id","record_type","record_id") WHERE "con_workflow_instance"."status" <> 'closed';--> statement-breakpoint
+CREATE UNIQUE INDEX "con_workflow_instance_record_first_uq" ON "con_workflow_instance" USING btree ("tenant_id","record_type","record_id") WHERE "con_workflow_instance"."previous_instance_id" is null;--> statement-breakpoint
+CREATE UNIQUE INDEX "con_workflow_instance_previous_uq" ON "con_workflow_instance" USING btree ("tenant_id","previous_instance_id");--> statement-breakpoint
 CREATE INDEX "con_workflow_instance_project_status_idx" ON "con_workflow_instance" USING btree ("tenant_id","project_id","status");--> statement-breakpoint
 CREATE INDEX "con_workflow_step_instance_idx" ON "con_workflow_step" USING btree ("tenant_id","instance_id","cycle");--> statement-breakpoint
 CREATE INDEX "contract_party_participant_idx" ON "contract_party" USING btree ("tenant_id","participant_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "grt_workflow_decision_step_uq" ON "grt_workflow_decision" USING btree ("tenant_id","step_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "grt_workflow_decision_signature_uq" ON "grt_workflow_decision" USING btree ("tenant_id","signature_event_id") WHERE "grt_workflow_decision"."signature_event_id" is not null;--> statement-breakpoint
 CREATE INDEX "grt_workflow_decision_instance_idx" ON "grt_workflow_decision" USING btree ("tenant_id","instance_id","decided_at");--> statement-breakpoint
+CREATE UNIQUE INDEX "grt_workflow_instance_record_open_uq" ON "grt_workflow_instance" USING btree ("tenant_id","record_type","record_id") WHERE "grt_workflow_instance"."status" <> 'closed';--> statement-breakpoint
+CREATE UNIQUE INDEX "grt_workflow_instance_record_first_uq" ON "grt_workflow_instance" USING btree ("tenant_id","record_type","record_id") WHERE "grt_workflow_instance"."previous_instance_id" is null;--> statement-breakpoint
+CREATE UNIQUE INDEX "grt_workflow_instance_previous_uq" ON "grt_workflow_instance" USING btree ("tenant_id","previous_instance_id");--> statement-breakpoint
 CREATE INDEX "grt_workflow_instance_project_status_idx" ON "grt_workflow_instance" USING btree ("tenant_id","project_id","status");--> statement-breakpoint
 CREATE INDEX "grt_workflow_step_instance_idx" ON "grt_workflow_step" USING btree ("tenant_id","instance_id","cycle");--> statement-breakpoint
 CREATE INDEX "record_party_grant_org_idx" ON "record_party_grant" USING btree ("tenant_id","party_org_id");--> statement-breakpoint
@@ -428,6 +443,9 @@ CREATE INDEX "work_item_owner_idx" ON "work_item" USING btree ("tenant_id","owne
 CREATE UNIQUE INDEX "workflow_decision_step_uq" ON "workflow_decision" USING btree ("tenant_id","step_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "workflow_decision_signature_uq" ON "workflow_decision" USING btree ("tenant_id","signature_event_id") WHERE "workflow_decision"."signature_event_id" is not null;--> statement-breakpoint
 CREATE INDEX "workflow_decision_instance_idx" ON "workflow_decision" USING btree ("tenant_id","instance_id","decided_at");--> statement-breakpoint
+CREATE UNIQUE INDEX "workflow_instance_record_open_uq" ON "workflow_instance" USING btree ("tenant_id","record_type","record_id") WHERE "workflow_instance"."status" <> 'closed';--> statement-breakpoint
+CREATE UNIQUE INDEX "workflow_instance_record_first_uq" ON "workflow_instance" USING btree ("tenant_id","record_type","record_id") WHERE "workflow_instance"."previous_instance_id" is null;--> statement-breakpoint
+CREATE UNIQUE INDEX "workflow_instance_previous_uq" ON "workflow_instance" USING btree ("tenant_id","previous_instance_id");--> statement-breakpoint
 CREATE INDEX "workflow_instance_project_status_idx" ON "workflow_instance" USING btree ("tenant_id","project_id","status");--> statement-breakpoint
 CREATE INDEX "workflow_step_instance_idx" ON "workflow_step" USING btree ("tenant_id","instance_id","cycle");--> statement-breakpoint
 CREATE INDEX "workflow_template_version_tenant_idx" ON "workflow_template_version" USING btree ("tenant_id");--> statement-breakpoint
@@ -535,11 +553,11 @@ GRANT SELECT ON "contract_party" TO "pm_workflow_definer";--> statement-breakpoi
 -- class policies apply to every branch. A caller sees exactly the rows of the classes it may read.
 -- Money never appears here: the commercial facts of a CON instance are not a view column.
 CREATE VIEW "workflow_instance_all" WITH (security_invoker = true) AS
-  SELECT 'wsh'::text AS instance_class, id, tenant_id, project_id, record_type, record_id, template_key, template_version, cycle, status, close_outcome, decisive_outcome, closed_by, submitter_id, submitter_organisation_id, facts_public, plan, extra_constraints, deemed_provision, row_version, created_at, updated_at, NULL::uuid AS contract_id FROM "workflow_instance"
+  SELECT 'wsh'::text AS instance_class, id, tenant_id, project_id, record_type, record_id, template_key, template_version, cycle, status, close_outcome, decisive_outcome, closed_by, submitter_id, submitter_organisation_id, facts_public, plan, extra_constraints, deemed_provision, row_version, created_at, updated_at, NULL::uuid AS contract_id, previous_instance_id FROM "workflow_instance"
   UNION ALL
-  SELECT 'grt'::text, id, tenant_id, project_id, record_type, record_id, template_key, template_version, cycle, status, close_outcome, decisive_outcome, closed_by, submitter_id, submitter_organisation_id, facts_public, plan, extra_constraints, deemed_provision, row_version, created_at, updated_at, NULL::uuid FROM "grt_workflow_instance"
+  SELECT 'grt'::text, id, tenant_id, project_id, record_type, record_id, template_key, template_version, cycle, status, close_outcome, decisive_outcome, closed_by, submitter_id, submitter_organisation_id, facts_public, plan, extra_constraints, deemed_provision, row_version, created_at, updated_at, NULL::uuid, previous_instance_id FROM "grt_workflow_instance"
   UNION ALL
-  SELECT 'con'::text, id, tenant_id, project_id, record_type, record_id, template_key, template_version, cycle, status, close_outcome, decisive_outcome, closed_by, submitter_id, submitter_organisation_id, facts_public, plan, extra_constraints, deemed_provision, row_version, created_at, updated_at, contract_id FROM "con_workflow_instance";--> statement-breakpoint
+  SELECT 'con'::text, id, tenant_id, project_id, record_type, record_id, template_key, template_version, cycle, status, close_outcome, decisive_outcome, closed_by, submitter_id, submitter_organisation_id, facts_public, plan, extra_constraints, deemed_provision, row_version, created_at, updated_at, contract_id, previous_instance_id FROM "con_workflow_instance";--> statement-breakpoint
 CREATE VIEW "workflow_step_all" WITH (security_invoker = true) AS
   SELECT 'wsh'::text AS instance_class, id, tenant_id, project_id, instance_id, step_key, stage_index, cycle, status, candidates, opened_at, due_at, outcome, decided_by, decided_at, reminders_fired, breach_level, row_version, created_at, updated_at, NULL::uuid AS contract_id FROM "workflow_step"
   UNION ALL
@@ -654,4 +672,19 @@ GRANT USAGE ON SCHEMA public TO "pm_workflow_definer";--> statement-breakpoint
 REVOKE ALL ON FUNCTION "workflow_work_item_open"(text, uuid, uuid, text, text, uuid, uuid, uuid, uuid, timestamptz) FROM PUBLIC;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "workflow_work_item_close"(uuid, text) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION "workflow_work_item_open"(text, uuid, uuid, text, text, uuid, uuid, uuid, uuid, timestamptz) TO "pm_app";--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION "workflow_work_item_close"(uuid, text) TO "pm_app";
+GRANT EXECUTE ON FUNCTION "workflow_work_item_close"(uuid, text) TO "pm_app";--> statement-breakpoint
+-- Closed is terminal (ADR-0014 D3): no statement, by any role, reopens a closed instance. A revision
+-- after it is a new instance that names it in previous_instance_id.
+CREATE FUNCTION "workflow_instance_closed_is_terminal"() RETURNS trigger
+  LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  RAISE EXCEPTION 'a closed workflow instance is immutable'
+    USING ERRCODE = 'check_violation', CONSTRAINT = TG_TABLE_NAME || '_closed_terminal';
+END;
+$$;--> statement-breakpoint
+CREATE TRIGGER "workflow_instance_closed_terminal" BEFORE UPDATE ON "workflow_instance"
+  FOR EACH ROW WHEN (OLD.status = 'closed') EXECUTE FUNCTION "workflow_instance_closed_is_terminal"();--> statement-breakpoint
+CREATE TRIGGER "grt_workflow_instance_closed_terminal" BEFORE UPDATE ON "grt_workflow_instance"
+  FOR EACH ROW WHEN (OLD.status = 'closed') EXECUTE FUNCTION "workflow_instance_closed_is_terminal"();--> statement-breakpoint
+CREATE TRIGGER "con_workflow_instance_closed_terminal" BEFORE UPDATE ON "con_workflow_instance"
+  FOR EACH ROW WHEN (OLD.status = 'closed') EXECUTE FUNCTION "workflow_instance_closed_is_terminal"();

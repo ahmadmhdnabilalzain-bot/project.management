@@ -69,6 +69,8 @@ const instanceColumns = () => ({
     .default(sql`'[]'::jsonb`),
   deemedProvision: boolean('deemed_provision').notNull().default(false),
   rowVersion: bigint('row_version', { mode: 'number' }).notNull().default(1),
+  /** The closed instance of the same record that this one follows; null for a record's first (ER-9). */
+  previousInstanceId: uuid('previous_instance_id'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
@@ -108,8 +110,35 @@ const instanceChecks = (prefix: string, table: InstanceColumns) => [
       workflowTemplateVersion.version,
     ],
   }).onDelete('restrict'),
-  // One instance per record: a resubmission is a new cycle of the same instance, never a second instance.
-  unique(`${prefix}_record_uq`).on(table.tenantId, table.recordType, table.recordId),
+  // The instances of one record form one chain (ER-9): a resubmission is a new cycle of the same
+  // instance, and only a revision after a closed instance adds a link. The three unique indexes
+  // hold that under any race, and for rows the caller's class policy hides.
+  uniqueIndex(`${prefix}_record_open_uq`)
+    .on(table.tenantId, table.recordType, table.recordId)
+    .where(sql`${table.status} <> 'closed'`),
+  uniqueIndex(`${prefix}_record_first_uq`)
+    .on(table.tenantId, table.recordType, table.recordId)
+    .where(sql`${table.previousInstanceId} is null`),
+  uniqueIndex(`${prefix}_previous_uq`).on(table.tenantId, table.previousInstanceId),
+  unique(`${prefix}_chain_uq`).on(
+    table.tenantId,
+    table.projectId,
+    table.recordType,
+    table.recordId,
+    table.id,
+  ),
+  foreignKey({
+    name: `${prefix}_previous_fk`,
+    columns: [
+      table.tenantId,
+      table.projectId,
+      table.recordType,
+      table.recordId,
+      table.previousInstanceId,
+    ],
+    foreignColumns: [table.tenantId, table.projectId, table.recordType, table.recordId, table.id],
+  }).onDelete('restrict'),
+  check(`${prefix}_previous_not_self`, sql`${table.previousInstanceId} <> ${table.id}`),
   index(`${prefix}_project_status_idx`).on(table.tenantId, table.projectId, table.status),
 ];
 

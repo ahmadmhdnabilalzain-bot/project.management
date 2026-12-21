@@ -23,7 +23,7 @@ BP ids come from `docs/product/TRACEABILITY.md`. Spec section numbers are spec 0
 | E. Hindrances, visitors, safety notes, blockers | BP-5.3.1e; L-041 | Hindrance lines, visitor log, notes, and links from a daily log to the blockers met that day |
 | F. Day locking and gaps | R-4; AC-9, AC-10 | Lock sweep, locked hash, amendments, late entry rule, gap calendar and overdue alerts |
 | G. Offline-tolerant R1 web | U-57; spec §8 intro | Draft queue on the device with idempotent replay. Limits are in section 3.2.5 |
-| H. Meeting series and calendar | U-15; L-024; AC-21; U-44 (meetings half) | Series with recurrence, occurrences with gap-free numbers, holiday prompt, invitation files, "meetings I am in" query |
+| H. Meeting series and calendar | U-15; L-024; AC-21; U-44 (meetings half) | Series with recurrence, occurrences with gap-free numbers, holiday prompt, invitation files, "meetings I am in" query, and the `CalendarSource` for meetings that feeds the combined calendar (`docs/design/dashboards-and-reports.md` section 11) |
 | I. Agenda and attendance | §5.2, §8.4; R-28; AC-22, AC-23; P-06 | Auto and manual agenda items with a permission-aware snapshot, attendance with external guests |
 | J. Minutes, decisions, comments, approval | §5.2; R-27; AC-25, AC-26, AC-27, AC-31 | Immutable minutes versions, party-tagged items, decisions with a contractual flag, comment cycle, approval through the engine, deemed acceptance |
 | K. Distribution and acknowledgement | §4.4 `mom_distribution`; AC-28 | Distribution as a spec 02 transmittal, one per audience |
@@ -47,10 +47,10 @@ Cross-cutting R1 items: attachments on every record (L-016), audit, My Work item
 | Progress entries from DSR lines, verification, report freeze and certification | §4.3, §5.4 | The progress design. This module supplies `dsr_work_lines` and the read port in section 7.6 |
 | Heat index calculation | R-31 | Needs the formula decision (spec 03 §13.2 item 4). The column is reserved |
 | AI drafting of minutes and DSR (U-34) | §11 | Later. R1 keeps the inputs: recordings and voice notes as attachments, agenda snapshot, linked records |
-| Comment translation (U-58), email-in and call log (U-59), subscription calendar feeds | UPGRADES | R2 |
-| Inspection half of the calendar (U-44) | UPGRADES | Spec 04 `wir` and `mir` scheduling. This design supplies the meetings half and the invitation file format |
+| Comment translation (U-58), email-in and call log (U-59) | UPGRADES | R2 |
+| The combined calendar and the per-user `.ics` feed (U-44) | `docs/design/dashboards-and-reports.md` section 11 | **R1, owned by the dashboards design.** This design supplies the meetings half: the `CalendarSource` for meetings, `GET /v1/me/meetings` and the invitation file format. The subscription feed, which this table listed as R2, moved to R1 by the leader's ruling on U-44 |
 | Blocker entity, responsibility matrix, dashboard widgets | U-38, U-39, U-40, U-41 | The register is designed in `docs/design/blocker-register.md` (platform). This design supplies the links (section 2.9). The matrix and the widgets belong to other designs |
-| Material deliveries and site inventory on the daily log | U-51, spec 06 | R3. R1 has no delivery lines. A delivery problem is recorded as a hindrance or a blocker of category `material` |
+| Delivery lines on the daily log | U-51 | **The delivery log and site stock lite are R1 and live in `docs/design/deliveries-and-site-stock.md`** (this row said "R3. R1 has no delivery lines" and is superseded). The daily report still carries no delivery lines. A delivery problem is recorded as a hindrance or a blocker of category `material`, and either can link a delivery through a record link |
 | Chat | ADR-0020 | A chat message is not a formal record. A message is converted into a minutes item or an action through the normal create routes, with the message recorded as a link. The message side belongs to ADR-0020 |
 | Authority portals, filing | §5.4, §10 | Not part of meetings and daily logs |
 
@@ -666,7 +666,7 @@ The consultant's counter-sign and return, and the contractor PM's review, use th
 | `POST P/meetings/{meetingId}/agenda-items`, `PATCH` and `DELETE P/agenda-items/{agendaItemId}` | `meeting:edit` | Manual items |
 | `POST P/meetings/{meetingId}/agenda:regenerate` | `meeting:edit` | Rebuilds auto items while `scheduled` |
 | `PUT P/meetings/{meetingId}/attendees`, `PATCH P/attendees/{attendeeId}` | `meeting:edit` | Guests need name and organisation |
-| `GET /v1/me/meetings?from&to` | `meeting:view` | The caller's meetings as attendee or tagged party in the **active tenant** only (U-44 meetings half). The cross-tenant project picker is `tenants_for_identity()`, which the session and the platform own. This module does not read across tenants |
+| `GET /v1/me/meetings?from&to` | `meeting:view` | Also the meetings `CalendarSource` of the combined calendar (dashboards design section 11, which owns the screen, the other sources and the `.ics` feed). The caller's meetings as attendee or tagged party in the **active tenant** only (U-44 meetings half). The cross-tenant project picker is `tenants_for_identity()`, which the session and the platform own. This module does not read across tenants |
 | `GET P/meetings/{meetingId}/invitation.ics` | `meeting:view` | iCalendar file with a stable `UID` and `SEQUENCE` for updates |
 
 #### Minutes
@@ -705,6 +705,7 @@ Approval and the action verification use the same engine project route `POST /v1
 | `SiteReportInputs` | Provided | 7.6 |
 | `MinutesDistribution.get` | Provided to `documents` | 3.7 |
 | `LatestMinutes.get` | Provided to the dashboards (PR #76) | 2.7a |
+| `CalendarSource.list` (meetings) | Provided to the combined calendar (dashboards design section 11) | Returns the viewer's meetings in a window, filtered by this module's grants. Same data as `GET /v1/me/meetings`, with a stable `UID` and `SEQUENCE` |
 | `SiteDelayEvidence.query` | Provided to the variations and EOT design (R1) | 2.4a |
 | `WorkItemSource.listOpenAssignments` | Provided to the My Work rebuild | 4.3 |
 | P-01 `ProgressGate.check` | Required (the interface is `site`'s, spec 04 implements it) | 3.2.4 |

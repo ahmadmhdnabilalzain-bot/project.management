@@ -113,12 +113,15 @@ export class FakeRecordModule implements WorkflowModulePort {
   readonly closed: ClosedEvent[] = [];
   readonly classes = new Map<string, RecordClassification>();
   failOnClose: Error | null = null;
+  /** False lets two commands on one record run side by side, to prove the database backstop. */
+  locks = true;
 
   register(recordId: string, classification: RecordClassification): void {
     this.classes.set(recordId, classification);
   }
 
   async lockRecord(tx: TenantTransaction, record: RecordRef): Promise<void> {
+    if (!this.locks) return;
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${`record:${record.id}`}, 0))`,
     );
@@ -150,6 +153,8 @@ export interface Harness {
   clock: { now: () => Date; at: Date };
   /** Who may act on each step key; a step not listed gets the reviewer. */
   candidates: Map<string, readonly ActorContext[]>;
+  /** Runs before assignees are resolved, between a start's checks and its insert. */
+  beforeResolve: (() => Promise<void>) | null;
 }
 
 export interface HarnessOptions {
@@ -164,19 +169,20 @@ export function createHarness(postgres: WorkflowPostgres, options: HarnessOption
   const clock = { at: new Date('2026-12-07T08:00:00.000Z'), now: () => clock.at };
   const candidates = new Map<string, readonly ActorContext[]>();
   const templates = new TemplateRepository();
+  const hooks: Pick<Harness, 'beforeResolve'> = { beforeResolve: null };
   const engine = new WorkflowEngineService({
     instances: new InstanceRepository(),
     templates,
     workItems: new WorkItemGateway(),
     modules: registry,
     resolver: {
-      resolve: (_tx, step) =>
-        Promise.resolve(
-          (candidates.get(step.key) ?? [actor.reviewer]).map((who) => ({
-            userId: who.userId,
-            organisationId: who.organisationId,
-          })),
-        ),
+      resolve: async (_tx, step) => {
+        await hooks.beforeResolve?.();
+        return (candidates.get(step.key) ?? [actor.reviewer]).map((who) => ({
+          userId: who.userId,
+          organisationId: who.organisationId,
+        }));
+      },
     },
     calendar: options.calendar ?? everyDayCalendar,
     outbox: new Outbox(),
@@ -184,7 +190,7 @@ export function createHarness(postgres: WorkflowPostgres, options: HarnessOption
     clock,
     newId: randomUUID,
   });
-  return { engine, templates, module, database, clock, candidates };
+  return Object.assign(hooks, { engine, templates, module, database, clock, candidates });
 }
 
 /** Rows every test needs: tenants, projects, and the grant and contract membership the class policies read. */

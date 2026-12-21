@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "key": "quality.wir.rebar",
+  "title": { "en": "Reinforcement inspection", "ar": "فحص حديد التسليح" },
+  "kind": "checklist",
+  "critical": true,
+  "commercialScope": "none",
+  "bind": { "mode": "embedded", "host": "wir", "slots": ["requester", "inspector"] },
+  "audience": { "parties": ["contractor", "subcontractor", "consultant"] },
+  "facts": ["overall_result"],
+  "sections": [
+    {
+      "key": "general",
+      "title": { "en": "General", "ar": "عام" },
+      "fields": [
+        {
+          "key": "location",
+          "type": "location",
+          "label": { "en": "Location", "ar": "الموقع" },
+          "required": true,
+          "primaryLocation": true
+        },
+        {
+          "key": "cover_ok",
+          "type": "check",
+          "label": { "en": "Concrete cover as per drawing", "ar": "الغطاء الخرساني حسب المخطط" },
+          "required": true,
+          "note": "required_on_fail",
+          "photos": { "max": 5 },
+          "naRequiresReason": true,
+          "reportable": true,
+          "passValue": "yes"
+        },
+        {
+          "key": "bar_dia_mm",
+          "type": "number",
+          "label": { "en": "Bar diameter", "ar": "قطر الحديد" },
+          "unit": "mm",
+          "scale": 0,
+          "min": "6",
+          "max": "40",
+          "requiredWhen": "cover_ok == 'yes'"
+        }
+      ]
+    },
+    {
+      "key": "lap_tests",
+      "title": { "en": "Lap length checks", "ar": "فحوص طول الوصلة" },
+      "repeat": { "min": 0, "max": 50, "rowLabelField": "member_ref" },
+      "fields": [
+        {
+          "key": "member_ref",
+          "type": "text",
+          "label": { "en": "Member", "ar": "العنصر" },
+          "maxLength": 40,
+          "required": true
+        },
+        {
+          "key": "lap_mm",
+          "type": "number",
+          "label": { "en": "Lap length", "ar": "طول الوصلة" },
+          "unit": "mm",
+          "scale": 0
+        }
+      ]
+    },
+    {
+      "key": "result",
+      "title": { "en": "Result", "ar": "النتيجة" },
+      "fields": [
+        {
+          "key": "total_lap_mm",
+          "type": "computed",
+          "result": "number",
+          "scale": 0,
+          "expr": "sum(lap_tests.lap_mm)",
+          "label": { "en": "Total lap length", "ar": "إجمالي طول الوصلات" }
+        },
+        {
+          "key": "overall_result",
+          "type": "choice",
+          "label": { "en": "Overall result", "ar": "النتيجة العامة" },
+          "options": [
+            { "key": "approved", "label": { "en": "Approved", "ar": "مقبول" } },
+            { "key": "rejected", "label": { "en": "Rejected", "ar": "مرفوض" } }
+          ],
+          "required": true,
+          "fact": true,
+          "reportable": true
+        },
+        {
+          "key": "inspector_signature",
+          "type": "signature",
+          "label": { "en": "Inspector", "ar": "المفتش" },
+          "methods": ["drawn", "typed"],
+          "signerPermission": "wir:inspect",
+          "required": true
+        }
+      ],
+      "rules": [
+        {
+          "expr": "overall_result != 'approved' || cover_ok != 'no'",
+          "message": {
+            "en": "Approved is not allowed while an item failed",
+            "ar": "لا يجوز القبول مع وجود بند غير مطابق"
+          }
+        }
+      ]
+    }
+  ]
+}

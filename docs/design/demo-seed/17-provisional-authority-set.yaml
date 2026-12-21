@@ -1,0 +1,64 @@
+# PROVISIONAL: the approved-set model belongs to docs/design/02-document-control.md section 2.13 and
+# docs/design/authority-approvals-and-inspections.md section 2 (authority_approved_set_items), so field names may change.
+# U-67: the drawings the authority stamped at the start of the project form the approved baseline (L-045).
+# Each set hangs on an approval of 08-provisional-approvals.yaml and repeats its reference and decision day.
+# `register_document` is the drawing in 03-documents-submittals-rfis.yaml that carries the same sheet today, so a
+# later revision may exist. The consultant (u-anouk) opens the curtain wall bracket shop drawing (sub-008) and sees
+# the stamped facade sheet beside it. References are obviously fake (999- prefix).
+provisional_approved_sets:
+  sets:
+    - id: 'bset-001'
+      name: 'Building permit stamped set, architecture'
+      kind: 'authority_approved'
+      discipline: 'architecture'
+      approval: 'apr-005'
+      authority_company: 'auth-building-control'
+      authority_reference: '999-PRM-0005'
+      stamp_day: -541
+      status: 'frozen'
+      frozen_by: 'u-yusuf'
+    - id: 'bset-002'
+      name: 'Final design approval stamped set, structure'
+      kind: 'authority_approved'
+      discipline: 'structure'
+      approval: 'apr-004'
+      authority_company: 'auth-building-control'
+      authority_reference: '999-DES-0004'
+      stamp_day: -840
+      status: 'frozen'
+      frozen_by: 'u-brahim'
+  items:
+    - id: 'bsi-001'
+      set: 'bset-001'
+      item_kind: 'drawing'
+      sheet_ref: 'ARC-GA-101'
+      stamped_revision: 'A'
+      register_document: 'doc-arc-ga-101'
+      status: 'current'
+    - id: 'bsi-002'
+      set: 'bset-001'
+      item_kind: 'drawing'
+      sheet_ref: 'ARC-FC-401'
+      stamped_revision: 'A'
+      register_document: 'doc-fac-401'
+      status: 'current'
+    - id: 'bsi-003'
+      set: 'bset-002'
+      item_kind: 'drawing'
+      sheet_ref: 'STR-SL-301'
+      stamped_revision: 'A'
+      register_document: 'doc-str-301'
+      status: 'current'
+    - id: 'bsi-004'
+      set: 'bset-002'
+      item_kind: 'drawing'
+      sheet_ref: 'STR-RF-501'
+      stamped_revision: 'A'
+      register_document: 'doc-str-501'
+      status: 'current'
+  baseline_links:
+    - id: 'sbl-001'
+      submittal: 'sub-008'
+      item: 'bsi-002'
+      relation: 'develops'
+      note: 'The bracket layout develops the stamped facade fixing sheet.'

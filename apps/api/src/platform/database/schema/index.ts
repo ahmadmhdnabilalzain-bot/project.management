@@ -1,5 +1,27 @@
 export { ATTACHMENT_STATUSES, type AttachmentStatus, attachments } from './attachments.js';
 export { auditEvents } from './audit-events.js';
+export {
+  ATTENDANCE_DIRECTIONS,
+  attendanceDeviceCredentials,
+  attendanceDevices,
+  attendanceIngest,
+  CREDENTIAL_CLASSES,
+  CREDENTIAL_STATES,
+  type CredentialClass,
+  DEVICE_MODES,
+  type DeviceMode,
+  HMAC_CREDENTIAL_CLASSES,
+  LIST_STATES,
+  DEVICE_KINDS,
+  DEVICE_REASONS,
+  DEVICE_STATUSES,
+  type DeviceKind,
+  type DeviceReason,
+  type DeviceStatus,
+  TWO_PERSON_KINDS,
+  VERIFICATION_METHODS,
+  WORKER_REF_REGEX,
+} from './attendance-devices.js';
 export { locationNodes, wbsNodes } from './project-structure.js';
 export { projects } from './projects.js';
 export { recordNumberCounter } from './record-number-counter.js';

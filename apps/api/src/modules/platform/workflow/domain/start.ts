@@ -30,6 +30,8 @@ export interface StartInput {
   readonly commercial?: CommercialInput | undefined;
   readonly extraConstraints?: readonly ExtraConstraint[] | undefined;
   readonly deemedProvision?: boolean | undefined;
+  /** Set for a revision after a closed instance; the caller has already checked it. */
+  readonly previousInstanceId?: string | undefined;
 }
 
 export interface ResubmitInput {
@@ -128,6 +130,7 @@ export async function startWorkflow(
     decisions: [],
     timers: [],
     rowVersion: 1,
+    previousInstanceId: input.previousInstanceId ?? null,
   };
   const run = newRun(state, definition, deps);
   createCycleSteps(run, input.commercial);

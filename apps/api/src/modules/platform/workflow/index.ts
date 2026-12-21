@@ -9,6 +9,7 @@ export {
   type InstanceCommand,
   type ResubmitCommand,
   type SubmitCommand,
+  type SystemWithdrawCommand,
   type TimerOutcome,
   type WorkflowEngineOptions,
   type WorkflowSnapshot,

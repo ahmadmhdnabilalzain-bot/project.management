@@ -27,6 +27,11 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.idempotencyKeyInvalid]: 'Idempotency Key Invalid',
   [PROBLEM_CODES.referenceInvalid]: 'Reference Invalid',
   [PROBLEM_CODES.projectCodeMissing]: 'Project Code Missing',
+  [PROBLEM_CODES.segregationOfDuties]: 'Segregation Of Duties',
+  [PROBLEM_CODES.clientIdReused]: 'Client Id Reused',
+  [PROBLEM_CODES.deviceStateInvalid]: 'Device State Invalid',
+  [PROBLEM_CODES.deviceRevoked]: 'Device Revoked',
+  [PROBLEM_CODES.rateLimited]: 'Too Many Requests',
   [PROBLEM_CODES.unauthorized]: 'Unauthorized',
   [PROBLEM_CODES.forbidden]: 'Forbidden',
   [PROBLEM_CODES.notFound]: 'Not Found',
@@ -170,7 +175,7 @@ function clientStatusOf(exception: unknown): number | undefined {
 
 /**
  * Pure mapping from anything thrown to an RFC 9457 problem. Only text we wrote
- * (or a `DomainError`'s deliberately safe message) reaches the client; every
+ * (or a client-facing `DomainError`'s deliberately safe message) reaches the client; every
  * framework error gets fixed wording and every unrecognised error becomes a
  * generic 500. Internals stay in the logs.
  */
@@ -181,7 +186,11 @@ export function mapExceptionToProblem(exception: unknown, context: ProblemContex
     });
   }
   if (exception instanceof DomainError) {
-    return build(exception.code, exception.status, exception.message, context);
+    // A 5xx is our fault, not the caller's: its wording may name internals (a scope helper, a
+    // storage invariant), so the client gets the fixed line, as for any other 5xx. The original
+    // message stays in the log (`err` in the exception filter).
+    const detail = exception.status >= 500 ? GENERIC_SERVER_DETAIL : exception.message;
+    return build(exception.code, exception.status, detail, context);
   }
   if (exception instanceof HttpException) {
     const status = exception.getStatus();

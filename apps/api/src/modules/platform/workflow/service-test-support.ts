@@ -90,7 +90,7 @@ export function build(
   };
   const modules: ModuleRegistry = { forRecordType: () => module };
   const instances = {
-    findByRecord: () => (log('instance.findByRecord'), Promise.resolve(null)),
+    listByRecord: () => (log('instance.listByRecord'), Promise.resolve([])),
     findById: () => (
       log('instance.findById'),
       Promise.resolve({

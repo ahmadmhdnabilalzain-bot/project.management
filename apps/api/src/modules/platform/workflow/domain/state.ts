@@ -97,6 +97,8 @@ export interface WorkflowState {
   /** Timers of the current cycle. */
   readonly timers: readonly TimerState[];
   readonly rowVersion: number;
+  /** The closed instance of the same record that this one follows, or null (ADR-0014 ER-9). */
+  readonly previousInstanceId: string | null;
 }
 
 /** What a transition tells the outside world. The service turns these into events, audit entries, hooks and work items. */

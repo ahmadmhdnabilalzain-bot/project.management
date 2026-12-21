@@ -55,6 +55,7 @@ describe('loadConfig', () => {
       ...storageEnvironment,
       NODE_ENV: 'production',
       DEPLOYMENT_PROFILE: 'production',
+      TELEMETRY_MODE: 'off',
     });
 
     expect(config.isProduction).toBe(true);
@@ -130,6 +131,7 @@ describe('production configuration guard', () => {
   const production = {
     NODE_ENV: 'production',
     DEPLOYMENT_PROFILE: 'production',
+    TELEMETRY_MODE: 'off',
     ...storageEnvironment,
   } as const;
   const runtimeUrl = 'postgres://pm_app:S3cure-pw@db.internal:5432/pm';
@@ -223,15 +225,20 @@ describe('DEPLOYMENT_PROFILE', () => {
     const url = validEnvironment.DATABASE_URL;
 
     expect(loadConfig({ DATABASE_URL: url, NODE_ENV: 'test' }).deploymentProfile).toBe('local');
-    expect(loadConfig({ DATABASE_URL: url, ...storageEnvironment }).deploymentProfile).toBe(
-      'production',
-    );
+    expect(
+      loadConfig({ DATABASE_URL: url, TELEMETRY_MODE: 'off', ...storageEnvironment })
+        .deploymentProfile,
+    ).toBe('production');
   });
 
   it.each(['local', 'demo', 'production'])('accepts %s', (profile) => {
     expect(
-      loadConfig({ ...validEnvironmentFor(), ...storageEnvironment, DEPLOYMENT_PROFILE: profile })
-        .deploymentProfile,
+      loadConfig({
+        ...validEnvironmentFor(),
+        ...storageEnvironment,
+        TELEMETRY_MODE: 'off',
+        DEPLOYMENT_PROFILE: profile,
+      }).deploymentProfile,
     ).toBe(profile);
   });
 

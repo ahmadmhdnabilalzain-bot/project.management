@@ -1,7 +1,7 @@
 import type { WorkflowRecordClass } from '@pm/contracts';
 import { WORKFLOW_RULES, WorkflowRuleError } from '../domain/errors.js';
 import type { DecisionState, StepState, TimerState, WorkflowState } from '../domain/state.js';
-import type { InstanceRef } from './instance-repository.js';
+import type { InstanceLink, InstanceRef } from './instance-repository.js';
 import type { ClassKey } from './tables.js';
 
 /** Maps database rows to the engine's state types, and builds the class-key columns of a child row. */
@@ -85,6 +85,7 @@ export function toInstance(
     decisions,
     timers,
     rowVersion: asNumber(row['row_version']),
+    previousInstanceId: row['previous_instance_id'] as string | null,
   };
 }
 
@@ -103,16 +104,25 @@ export function classKeyColumns(key: ClassKey, state: WorkflowState): Record<str
   }
 }
 
-export function refFromRow(row: Row | undefined): InstanceRef | null {
-  if (row === undefined) {
-    return null;
-  }
+function toRef(row: Row): InstanceRef {
   const recordClass = row['instance_class'] as WorkflowRecordClass;
   return {
     key: { recordClass, contractId: (row['contract_id'] as string | null) ?? null },
     id: row['id'] as string,
     recordType: row['record_type'] as string,
     recordId: row['record_id'] as string,
+  };
+}
+
+export function refFromRow(row: Row | undefined): InstanceRef | null {
+  return row === undefined ? null : toRef(row);
+}
+
+export function linkFromRow(row: Row): InstanceLink {
+  return {
+    ...toRef(row),
+    status: row['status'] as WorkflowState['status'],
+    previousInstanceId: row['previous_instance_id'] as string | null,
   };
 }
 

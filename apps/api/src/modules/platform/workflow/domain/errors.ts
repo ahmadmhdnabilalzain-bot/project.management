@@ -15,6 +15,10 @@ export const WORKFLOW_RULES = {
   noApplicableStep: 'NO_APPLICABLE_STEP',
   instanceNotAwaitingResubmission: 'INSTANCE_NOT_AWAITING_RESUBMISSION',
   instanceAlreadyOpen: 'INSTANCE_ALREADY_OPEN',
+  instanceClosed: 'INSTANCE_CLOSED',
+  previousInstanceNotClosed: 'PREVIOUS_INSTANCE_NOT_CLOSED',
+  previousInstanceRequired: 'PREVIOUS_INSTANCE_REQUIRED',
+  previousInstanceAlreadyFollowed: 'PREVIOUS_INSTANCE_ALREADY_FOLLOWED',
   factMissing: 'FACT_MISSING',
   notFound: 'NOT_FOUND',
   referenceInvalid: 'REFERENCE_INVALID',
@@ -66,6 +70,22 @@ const RULE_PROBLEMS = {
   },
   [WORKFLOW_RULES.instanceAlreadyOpen]: {
     code: PROBLEM_CODES.instanceAlreadyOpen,
+    status: HTTP_UNPROCESSABLE,
+  },
+  [WORKFLOW_RULES.instanceClosed]: {
+    code: PROBLEM_CODES.instanceClosed,
+    status: HTTP_UNPROCESSABLE,
+  },
+  [WORKFLOW_RULES.previousInstanceNotClosed]: {
+    code: PROBLEM_CODES.previousInstanceNotClosed,
+    status: HTTP_UNPROCESSABLE,
+  },
+  [WORKFLOW_RULES.previousInstanceRequired]: {
+    code: PROBLEM_CODES.previousInstanceRequired,
+    status: HTTP_UNPROCESSABLE,
+  },
+  [WORKFLOW_RULES.previousInstanceAlreadyFollowed]: {
+    code: PROBLEM_CODES.previousInstanceAlreadyFollowed,
     status: HTTP_UNPROCESSABLE,
   },
   [WORKFLOW_RULES.factMissing]: { code: PROBLEM_CODES.factMissing, status: HTTP_UNPROCESSABLE },

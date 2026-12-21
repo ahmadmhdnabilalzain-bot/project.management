@@ -68,7 +68,7 @@ services:
     preDeployCommand: node migrate.mjs
     # The migration URL (schema-owner credentials) exists only for the pre-deploy step:
     # drop it before the API process starts so the running app cannot read it.
-    dockerCommand: sh -c 'unset DATABASE_MIGRATION_URL; exec node dist/main.js'
+    dockerCommand: sh -c 'unset DATABASE_MIGRATION_URL; exec node --import ./dist/platform/telemetry/register.js dist/main.js'
     autoDeployTrigger: 'off'
     envVars:
       - key: NODE_ENV

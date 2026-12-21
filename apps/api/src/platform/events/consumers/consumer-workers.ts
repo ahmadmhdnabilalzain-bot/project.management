@@ -73,7 +73,7 @@ export interface ConsumerWorkersDependencies {
  * queue (`dead-letter.ts`).
  */
 export class ConsumerWorkers {
-  private readonly workers: QueueWorker[] = [];
+  private readonly workers: { readonly consumer: string; readonly worker: QueueWorker }[] = [];
   private started = false;
 
   constructor(
@@ -98,7 +98,7 @@ export class ConsumerWorkers {
     }
     try {
       for (const consumer of this.registry.consumers) {
-        this.workers.push(this.startOne(consumer));
+        this.workers.push({ consumer: consumer.name, worker: this.startOne(consumer) });
       }
     } catch (error) {
       // Do not leave half a worker set running when a later consumer fails to start. A
@@ -117,14 +117,39 @@ export class ConsumerWorkers {
     );
   }
 
-  /** Stops taking jobs and waits for the active ones to finish (graceful shutdown). */
+  /**
+   * Stops taking jobs and waits for the active ones to finish (graceful shutdown).
+   * Every worker is asked to close, whatever the others do. A worker whose close
+   * fails stays tracked, so a second `close()` can retry it and no worker is left
+   * running without a handle. Each failure is logged by error class only, then an
+   * `AggregateError` carries them all. The set counts as stopped, and can be started
+   * again, only once every worker has closed.
+   */
   async close(): Promise<void> {
-    const workers = this.workers.splice(0);
-    try {
-      await Promise.all(workers.map((worker) => worker.close()));
-    } finally {
-      this.started = false;
+    const entries = this.workers.splice(0);
+    const results = await Promise.allSettled(entries.map((entry) => entry.worker.close()));
+    const failures: Error[] = [];
+    results.forEach((result, index) => {
+      const entry = entries[index];
+      if (result.status === 'fulfilled' || entry === undefined) {
+        return;
+      }
+      this.workers.push(entry);
+      // Never the raw reason: its message can carry a connection string, and whoever catches
+      // the aggregate may serialise `.errors`. Only the consumer and the error class travel on.
+      failures.push(new Error(`${entry.consumer}: ${errorClassName(result.reason)}`));
+      this.dependencies.logger.error(
+        { service: 'worker', consumer: entry.consumer, cause: errorClassName(result.reason) },
+        'worker close failed',
+      );
+    });
+    if (failures.length > 0) {
+      throw new AggregateError(
+        failures,
+        `${String(failures.length)} of ${String(entries.length)} consumer workers failed to close`,
+      );
     }
+    this.started = false;
   }
 
   private startOne(consumer: ConsumerDefinition): QueueWorker {

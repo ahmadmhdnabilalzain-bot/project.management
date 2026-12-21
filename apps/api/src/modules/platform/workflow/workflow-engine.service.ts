@@ -9,6 +9,7 @@ import {
   resubmitWorkflow,
   startWorkflow,
   type Transition,
+  withdrawBySystem,
   withdrawReturned,
 } from './domain/index.js';
 import { WORKFLOW_RULES, WorkflowRuleError, WorkflowUsageError } from './domain/errors.js';
@@ -17,6 +18,7 @@ import type {
   InstanceCommand,
   ResubmitCommand,
   SubmitCommand,
+  SystemWithdrawCommand,
   TimerOutcome,
   WorkflowEngineOptions,
   WorkflowSnapshot,
@@ -37,6 +39,7 @@ export type {
   InstanceCommand,
   ResubmitCommand,
   SubmitCommand,
+  SystemWithdrawCommand,
   TimerOutcome,
   WorkflowEngineOptions,
   WorkflowSnapshot,
@@ -85,15 +88,7 @@ export class WorkflowEngineService {
         'A commercial block is accepted only for a record of class CON (R7): amounts never sit on a WSH or GRT instance.',
       );
     }
-    if (
-      (await this.options.instances.findByRecord(tx, command.record.type, command.record.id)) !==
-      null
-    ) {
-      throw new WorkflowRuleError(
-        WORKFLOW_RULES.instanceAlreadyOpen,
-        'The record already has a workflow instance; resubmit it instead.',
-      );
-    }
+    await this.assertFollows(tx, command, key.recordClass);
     const template = await this.options.templates.load(
       tx,
       command.templateKey,
@@ -112,12 +107,13 @@ export class WorkflowEngineService {
         recordId: command.record.id,
         templateKey: template.templateKey,
         templateVersion: template.version,
-        submitterId: command.actor.userId,
-        submitterOrganisationId: command.actor.organisationId,
+        submitterId: (command.submitter ?? command.actor).userId,
+        submitterOrganisationId: (command.submitter ?? command.actor).organisationId,
         factsPublic: command.factsPublic,
         commercial: command.commercial,
         extraConstraints: command.extraConstraints,
         deemedProvision: command.deemedProvision,
+        previousInstanceId: command.previousInstanceId,
       },
       template.definition,
       deps,
@@ -205,6 +201,43 @@ export class WorkflowEngineService {
   }
 
   /**
+   * Closes an open or returned instance as `withdrawn` by the system (ADR-0014 D1): no person's
+   * decision is faked. Only the module that registered the record type calls this. It records who
+   * asked, and why, in its own audit event.
+   */
+  async systemWithdraw(
+    tx: TenantTransaction,
+    command: SystemWithdrawCommand,
+  ): Promise<WorkflowSnapshot> {
+    const ref = await this.requireRef(tx, command.instanceId);
+    const module = this.options.modules.forRecordType(ref.recordType);
+    await module.lockRecord(tx, { type: ref.recordType, id: ref.recordId });
+    const loaded = await this.options.instances.loadForUpdate(tx, ref, { wait: true });
+    const template = await this.options.templates.load(
+      tx,
+      loaded.state.templateKey,
+      loaded.state.templateVersion,
+    );
+    const now = this.clock.now();
+    const transition = withdrawBySystem(
+      loaded.state,
+      template.definition,
+      command.reasonCode,
+      engineDeps(tx, now, this.options, this.newId),
+    );
+    await this.options.instances.save(tx, loaded.key, loaded.state, transition.state, null, now);
+    await this.finisher.finish(tx, {
+      module,
+      key: loaded.key,
+      before: loaded.state,
+      transition,
+      actor: { type: 'system' },
+      action: 'workflow.withdrawn_by_system',
+    });
+    return { recordClass: loaded.key.recordClass, state: transition.state };
+  }
+
+  /**
    * Fires one due timer as the scope it was created under (`withScope` of the timer's own scope
    * columns). Idempotent: a timer that already fired or was cancelled changes nothing. A timer
    * whose scope has lost access to the instance fails closed (`no_access`) and is left alone.
@@ -271,6 +304,64 @@ export class WorkflowEngineService {
     const ref = await this.requireRef(tx, instanceId);
     const loaded = await this.options.instances.load(tx, ref);
     return { recordClass: loaded.key.recordClass, state: loaded.state };
+  }
+
+  /**
+   * A record's instances form one chain (ER-9): a new one follows the latest, which is closed, and
+   * names it. Runs under the record lock; the chain indexes catch anything that slips past.
+   */
+  private async assertFollows(
+    tx: TenantTransaction,
+    command: SubmitCommand,
+    recordClass: LoadedInstance['key']['recordClass'],
+  ): Promise<void> {
+    const { record, previousInstanceId } = command;
+    const chain = await this.options.instances.listByRecord(tx, record.type, record.id);
+    if (previousInstanceId !== undefined) {
+      const named =
+        chain.find((link) => link.id === previousInstanceId) ??
+        (await this.options.instances.findById(tx, previousInstanceId));
+      if (named === null) {
+        throw new WorkflowRuleError(
+          WORKFLOW_RULES.referenceInvalid,
+          'The previous instance was not found.',
+        );
+      }
+      if (!('status' in named) || named.status !== 'closed') {
+        throw new WorkflowRuleError(
+          WORKFLOW_RULES.previousInstanceNotClosed,
+          'The previous instance must be a closed instance of this record.',
+        );
+      }
+    }
+    if (chain.some((link) => link.status !== 'closed')) {
+      throw new WorkflowRuleError(
+        WORKFLOW_RULES.instanceAlreadyOpen,
+        'The record already has an open workflow; resubmit it instead.',
+      );
+    }
+    const followed = new Set(chain.map((link) => link.previousInstanceId));
+    const latest = chain.find((link) => !followed.has(link.id));
+    if (latest === undefined) {
+      return;
+    }
+    if (previousInstanceId === undefined) {
+      throw new WorkflowRuleError(
+        WORKFLOW_RULES.previousInstanceRequired,
+        'The record has an earlier workflow; name it as the previous instance.',
+      );
+    }
+    if (previousInstanceId !== latest.id) {
+      throw new WorkflowRuleError(
+        WORKFLOW_RULES.previousInstanceAlreadyFollowed,
+        'The previous instance already has a successor.',
+      );
+    }
+    if (latest.key.recordClass !== recordClass) {
+      throw new WorkflowUsageError(
+        'A record changed class between revisions: an instance cannot link across table families.',
+      );
+    }
   }
 
   private async mutate(

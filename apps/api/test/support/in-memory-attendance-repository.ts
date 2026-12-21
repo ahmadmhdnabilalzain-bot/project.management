@@ -1,0 +1,260 @@
+import type { AttendanceDevice } from '../../src/modules/attendance-devices/attendance-device.model.js';
+import {
+  AttendanceDeviceRepository,
+  type AuthRecord,
+  type DeviceChanges,
+  type DeviceListPage,
+  type NewCredential,
+  type NewDevice,
+  type NewIngestEvent,
+} from '../../src/modules/attendance-devices/attendance-device.repository.js';
+import type { TenantTransaction } from '../../src/platform/database/tenant-transaction.js';
+import { createStub } from './create-stub.js';
+
+interface Snapshot {
+  devices: Map<string, AttendanceDevice>;
+  credentials: Map<string, NewCredential & { state: 'active' | 'revoked' }>;
+  ingest: Map<string, NewIngestEvent>;
+  lastSeq: Map<string, number>;
+}
+
+/**
+ * An in-memory `AttendanceDeviceRepository` for unit tests: same unique keys and the same
+ * row-version rule as the database, so service tests exercise the real decisions. It ignores the
+ * transaction; `database()` below rolls its state back when the callback throws.
+ */
+export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
+  devices = new Map<string, AttendanceDevice>();
+  credentials = new Map<string, NewCredential & { state: 'active' | 'revoked' }>();
+  ingest = new Map<string, NewIngestEvent>();
+  projects = new Set<string>();
+  locations = new Set<string>();
+  organisations = new Set<string>();
+  /** The row lock: `last_seq` per device. */
+  lastSeq = new Map<string, number>();
+  private nextId = 1;
+
+  snapshot(): Snapshot {
+    return {
+      lastSeq: new Map(this.lastSeq),
+      devices: new Map(this.devices),
+      credentials: new Map(this.credentials),
+      ingest: new Map(this.ingest),
+    };
+  }
+
+  restore(snapshot: Snapshot): void {
+    this.devices = snapshot.devices;
+    this.credentials = snapshot.credentials;
+    this.ingest = snapshot.ingest;
+    this.lastSeq = snapshot.lastSeq;
+  }
+
+  projectExists(_tx: TenantTransaction, projectId: string): Promise<boolean> {
+    return Promise.resolve(this.projects.has(projectId));
+  }
+
+  locationExists(_tx: TenantTransaction, _projectId: string, locationId: string): Promise<boolean> {
+    return Promise.resolve(this.locations.has(locationId));
+  }
+
+  insertDevice(
+    _tx: TenantTransaction,
+    input: NewDevice,
+  ): Promise<{ device: AttendanceDevice; inserted: boolean }> {
+    for (const device of this.devices.values()) {
+      if (device.clientId === input.clientId) {
+        return Promise.resolve({ device, inserted: false });
+      }
+    }
+    const id = `00000000-0000-4000-8000-${String(this.nextId++).padStart(12, '0')}`;
+    const device: AttendanceDevice = {
+      id,
+      projectId: input.projectId,
+      locationId: input.locationId,
+      kind: input.kind,
+      status: 'pending',
+      mode: input.mode,
+      credentialClass: input.credentialClass,
+      lastSeq: 0,
+      isSimulated: false,
+      name: input.name,
+      ownerOrgId: input.ownerOrgId,
+      clientId: input.clientId,
+      enrolFingerprint: input.enrolFingerprint,
+      enrolledBy: input.enrolledBy,
+      approvedBy: null,
+      approvedAt: null,
+      suspendedAt: null,
+      suspendReason: null,
+      revokedAt: null,
+      revokeReason: null,
+      rowVersion: 1,
+      createdAt: input.createdAt,
+      updatedAt: input.updatedAt,
+    };
+    this.devices.set(id, device);
+    return Promise.resolve({ device, inserted: true });
+  }
+
+  insertCredential(_tx: TenantTransaction, credential: NewCredential): Promise<void> {
+    this.credentials.set(credential.id, { ...credential, state: 'active' });
+    return Promise.resolve();
+  }
+
+  findDevice(
+    _tx: TenantTransaction,
+    projectId: string,
+    deviceId: string,
+  ): Promise<AttendanceDevice | null> {
+    const device = this.devices.get(deviceId);
+    return Promise.resolve(device?.projectId === projectId ? device : null);
+  }
+
+  listDevices(
+    _tx: TenantTransaction,
+    projectId: string,
+    page: DeviceListPage,
+  ): Promise<AttendanceDevice[]> {
+    const rows = [...this.devices.values()]
+      .filter((device) => device.projectId === projectId)
+      .filter((device) => page.status === undefined || device.status === page.status)
+      .sort(
+        (a, b) =>
+          b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0),
+      )
+      .filter((device) => {
+        const after = page.after;
+        if (after === undefined) {
+          return true;
+        }
+        const t = device.createdAt.getTime();
+        const at = after.createdAt.getTime();
+        return t < at || (t === at && device.id < after.id);
+      });
+    return Promise.resolve(rows.slice(0, page.limit));
+  }
+
+  updateDevice(
+    _tx: TenantTransaction,
+    deviceId: string,
+    expectedRowVersion: number,
+    changes: DeviceChanges,
+    now: Date,
+  ): Promise<AttendanceDevice | null> {
+    const device = this.devices.get(deviceId);
+    if (device?.rowVersion !== expectedRowVersion) {
+      return Promise.resolve(null);
+    }
+    const next: AttendanceDevice = {
+      ...device,
+      status: changes.status,
+      approvedBy: changes.approvedBy ?? device.approvedBy,
+      approvedAt: changes.approvedAt ?? device.approvedAt,
+      suspendedAt: changes.suspendedAt ?? device.suspendedAt,
+      suspendReason: changes.suspendReason ?? device.suspendReason,
+      revokedAt: changes.revokedAt ?? device.revokedAt,
+      revokeReason: changes.revokeReason ?? device.revokeReason,
+      rowVersion: device.rowVersion + 1,
+      updatedAt: now,
+    };
+    this.devices.set(deviceId, next);
+    return Promise.resolve(next);
+  }
+
+  revokeActiveCredential(_tx: TenantTransaction, deviceId: string): Promise<void> {
+    for (const [id, credential] of this.credentials) {
+      if (credential.deviceId === deviceId && credential.state === 'active') {
+        this.credentials.set(id, { ...credential, state: 'revoked' });
+      }
+    }
+    return Promise.resolve();
+  }
+
+  findAuthRecord(_tx: TenantTransaction, deviceId: string): Promise<AuthRecord | null> {
+    const device = this.devices.get(deviceId);
+    const credential = [...this.credentials.values()].find(
+      (candidate) => candidate.deviceId === deviceId && candidate.state === 'active',
+    );
+    if (device === undefined || credential === undefined) {
+      return Promise.resolve(null);
+    }
+    return Promise.resolve({
+      tenantId: credential.tenantId,
+      projectId: device.projectId,
+      deviceId,
+      status: device.status,
+      credentialClass: device.credentialClass,
+      credentialId: credential.id,
+      sealedSecret: credential.sealedSecret,
+      sealingKeyId: credential.sealingKeyId,
+    });
+  }
+
+  organisationExists(_tx: TenantTransaction, organisationId: string): Promise<boolean> {
+    return Promise.resolve(this.organisations.has(organisationId));
+  }
+
+  lockDeviceForApply(
+    _tx: TenantTransaction,
+    deviceId: string,
+  ): Promise<{ readonly lastSeq: number } | null> {
+    return Promise.resolve(
+      this.devices.has(deviceId) ? { lastSeq: this.lastSeq.get(deviceId) ?? 0 } : null,
+    );
+  }
+
+  findStoredPayloadHash(
+    _tx: TenantTransaction,
+    deviceId: string,
+    deviceSeq: number,
+  ): Promise<Buffer | null> {
+    return Promise.resolve(
+      this.ingest.get(`${deviceId}:${String(deviceSeq)}`)?.payloadHash ?? null,
+    );
+  }
+
+  setLastSeq(_tx: TenantTransaction, deviceId: string, lastSeq: number): Promise<void> {
+    this.lastSeq.set(deviceId, lastSeq);
+    return Promise.resolve();
+  }
+
+  insertIngestEvent(_tx: TenantTransaction, event: NewIngestEvent): Promise<boolean> {
+    const key = `${event.deviceId}:${String(event.deviceSeq)}`;
+    if (this.ingest.has(key)) {
+      return Promise.resolve(false);
+    }
+    this.ingest.set(key, event);
+    return Promise.resolve(true);
+  }
+
+  /** Transactions run one after the other, like writers serialised by a row lock. */
+  private queue: Promise<unknown> = Promise.resolve();
+
+  database(): {
+    withScope: <T>(
+      scope: { tenantId: string; projectId?: string },
+      fn: (tx: TenantTransaction) => Promise<T>,
+    ) => Promise<T>;
+  } {
+    return {
+      withScope: <T>(
+        _scope: { tenantId: string; projectId?: string },
+        fn: (tx: TenantTransaction) => Promise<T>,
+      ): Promise<T> => {
+        const run = async (): Promise<T> => {
+          const before = this.snapshot();
+          try {
+            return await fn(createStub<TenantTransaction>({}));
+          } catch (error) {
+            this.restore(before);
+            throw error;
+          }
+        };
+        const result = this.queue.then(run, run);
+        this.queue = result.catch(() => undefined);
+        return result;
+      },
+    };
+  }
+}

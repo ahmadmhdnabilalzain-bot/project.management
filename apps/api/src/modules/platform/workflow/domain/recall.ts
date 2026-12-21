@@ -1,3 +1,4 @@
+import { WORKFLOW_SYSTEM_WITHDRAW_REASONS } from '@pm/contracts';
 import type { WorkflowDefinition } from './definition.js';
 import { WORKFLOW_RULES, WorkflowRuleError } from './errors.js';
 import { closeWithdrawn } from './lifecycle.js';
@@ -35,6 +36,31 @@ export function recallWorkflow(
   const state = draft(current);
   const run = newRun(state, definition, deps);
   closeWithdrawn(run, 'user');
+  return { state, effects: run.effects };
+}
+
+/**
+ * The owning module withdraws the instance because its source is gone or replaced (ADR-0014 D1).
+ * It is recorded as the system's act, never as a person's decision. Closed stays terminal.
+ */
+export function withdrawBySystem(
+  current: WorkflowState,
+  definition: WorkflowDefinition,
+  reasonCode: string,
+  deps: EngineDeps,
+): Transition {
+  if (!(WORKFLOW_SYSTEM_WITHDRAW_REASONS as readonly string[]).includes(reasonCode)) {
+    throw new WorkflowRuleError(
+      WORKFLOW_RULES.referenceInvalid,
+      'The withdrawal reason is not in the list.',
+    );
+  }
+  if (current.status === 'closed') {
+    throw new WorkflowRuleError(WORKFLOW_RULES.instanceClosed, 'The workflow is already closed.');
+  }
+  const state = draft(current);
+  const run = newRun(state, definition, deps);
+  closeWithdrawn(run, 'system');
   return { state, effects: run.effects };
 }
 

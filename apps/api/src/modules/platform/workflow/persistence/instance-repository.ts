@@ -1,10 +1,12 @@
 import { sql } from 'drizzle-orm';
+import { isUniqueViolation } from '../../../../platform/database/pg-errors.js';
 import type { TenantTransaction } from '../../../../platform/database/tenant-transaction.js';
 import { WORKFLOW_RULES, WorkflowRuleError } from '../domain/errors.js';
 import type { WorkflowState } from '../domain/state.js';
 import {
   asNumber,
   assertChanged,
+  linkFromRow,
   refFromRow,
   type Row,
   toDecision,
@@ -30,6 +32,12 @@ export interface InstanceRef {
   readonly recordId: string;
 }
 
+/** One link of a record's chain of instances. */
+export interface InstanceLink extends InstanceRef {
+  readonly status: WorkflowState['status'];
+  readonly previousInstanceId: string | null;
+}
+
 export interface LoadedInstance {
   readonly key: ClassKey;
   readonly state: WorkflowState;
@@ -46,6 +54,45 @@ export class InstanceBusyError extends Error {
 const LOCK_NOT_AVAILABLE = '55P03';
 
 /**
+ * The chain indexes of an instance table and what losing a race on each means to the caller. The
+ * service checks first; these catch two starts that both passed the checks.
+ */
+const CHAIN_CONFLICTS = [
+  [
+    'record_open_uq',
+    WORKFLOW_RULES.instanceAlreadyOpen,
+    'The record already has an open workflow.',
+  ],
+  [
+    'record_first_uq',
+    WORKFLOW_RULES.previousInstanceRequired,
+    'The record has an earlier workflow; name it as the previous instance.',
+  ],
+  [
+    'previous_uq',
+    WORKFLOW_RULES.previousInstanceAlreadyFollowed,
+    'The previous instance already has a successor.',
+  ],
+] as const;
+
+async function insertInstance(
+  tx: TenantTransaction,
+  table: string,
+  values: Parameters<typeof insertRow>[2],
+): Promise<void> {
+  try {
+    await insertRow(tx, table, values);
+  } catch (error) {
+    for (const [index, rule, message] of CHAIN_CONFLICTS) {
+      if (isUniqueViolation(error, `${table}_${index}`)) {
+        throw new WorkflowRuleError(rule, message, {}, { cause: error });
+      }
+    }
+    throw error;
+  }
+}
+
+/**
  * Reads and writes one workflow instance and its steps, decisions and timers (ADR-0014 D8).
  *
  * The caller owns the transaction and has bound the party scope (`withScope`), so every statement
@@ -55,17 +102,18 @@ const LOCK_NOT_AVAILABLE = '55P03';
  * skipped the lock could not overwrite a concurrent change silently.
  */
 export class InstanceRepository {
-  /** The instance of a record, through the read view that unions the three class families under the caller's policies. */
-  async findByRecord(
+  /** Every instance of a record the caller may see, through the view that unions the three families. */
+  async listByRecord(
     tx: TenantTransaction,
     recordType: string,
     recordId: string,
-  ): Promise<InstanceRef | null> {
+  ): Promise<readonly InstanceLink[]> {
     const result = await tx.execute<Row>(sql`
-      select instance_class, id, contract_id, record_type, record_id from workflow_instance_all
+      select instance_class, id, contract_id, record_type, record_id, status, previous_instance_id
+        from workflow_instance_all
        where record_type = ${recordType} and record_id = ${recordId}
     `);
-    return refFromRow(result.rows[0]);
+    return result.rows.map(linkFromRow);
   }
 
   async findById(tx: TenantTransaction, instanceId: string): Promise<InstanceRef | null> {
@@ -165,7 +213,7 @@ export class InstanceRepository {
   ): Promise<void> {
     assertClassKey(key);
     const family = TABLE_FAMILIES[key.recordClass];
-    await insertRow(tx, family.instance, {
+    await insertInstance(tx, family.instance, {
       id: state.id,
       tenant_id: state.tenantId,
       project_id: state.projectId,
@@ -185,6 +233,7 @@ export class InstanceRepository {
       extra_constraints: jsonb(state.extraConstraints),
       deemed_provision: state.deemedProvision,
       row_version: state.rowVersion,
+      previous_instance_id: state.previousInstanceId,
       ...(key.contractId === null ? {} : { contract_id: key.contractId }),
     });
     for (const step of state.steps) {
@@ -205,7 +254,8 @@ export class InstanceRepository {
     key: ClassKey,
     before: WorkflowState,
     after: WorkflowState,
-    scope: TimerScope,
+    /** Null for a transition that cannot create a timer. */
+    scope: TimerScope | null,
     at: Date,
   ): Promise<void> {
     const family = TABLE_FAMILIES[key.recordClass];
@@ -270,6 +320,9 @@ export class InstanceRepository {
     for (const timer of after.timers) {
       const previous = timersBefore.get(timer.id);
       if (previous === undefined) {
+        if (scope === null) {
+          throw new Error('A transition without a timer scope created a timer.');
+        }
         await insertTimer(tx, key, after, timer, scope);
       } else if (previous.status !== timer.status) {
         await tx.execute(sql`

@@ -396,7 +396,7 @@ How the pieces use these values:
   them into the bundle. They are public by nature. Changing one needs a redeploy
   with a fresh build.
 - `DATABASE_MIGRATION_URL` exists for the pre-deploy command only. The API's start
-  command (`sh -c 'unset DATABASE_MIGRATION_URL; exec node dist/main.js'`) removes it
+  command (`sh -c 'unset DATABASE_MIGRATION_URL; exec node --import ./dist/platform/telemetry/register.js dist/main.js'`) removes it
   from the running process's environment, and the API refuses to start in production if
   the variable is still set, so a broken start command cannot go unnoticed. The migration
   script itself refuses to run unless it is connected as `pm_migrator`. The URL is still

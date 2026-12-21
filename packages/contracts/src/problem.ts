@@ -15,6 +15,14 @@ export const PROBLEM_CODES = {
   referenceInvalid: 'REFERENCE_INVALID',
   /** 422: the project has no code yet, so its records cannot be numbered (`NumberingService`). */
   projectCodeMissing: 'PROJECT_CODE_MISSING',
+  /** 422: the same person may not take both parts of a maker-checker pair (device enrol and approve). */
+  segregationOfDuties: 'SEGREGATION_OF_DUTIES',
+  /** 422: a `clientId` was repeated with a different body (docs/api/conventions.md §4.5). */
+  clientIdReused: 'CLIENT_ID_REUSED',
+  /** 422: the record's state does not allow this transition (for example approving an active device). */
+  deviceStateInvalid: 'DEVICE_STATE_INVALID',
+  /** 403: the device was revoked and may only use the quarantine route. */
+  deviceRevoked: 'DEVICE_REVOKED',
   /** 401: no or invalid credentials. */
   unauthorized: 'UNAUTHORIZED',
   /**
@@ -30,6 +38,8 @@ export const PROBLEM_CODES = {
   uploadContentMismatch: 'UPLOAD_CONTENT_MISMATCH',
   /** 422: a concurrent request changed the attachment first; re-read it and retry. */
   attachmentStateChanged: 'ATTACHMENT_STATE_CHANGED',
+  /** 429: too many requests; `Retry-After` is set. */
+  rateLimited: 'RATE_LIMITED',
   /** 409: the request clashes with the current state of the resource (duplicate, illegal transition). */
   conflict: 'CONFLICT',
   /** 409: optimistic concurrency, the caller's `If-Match` row version is no longer current (spec 01 R-5, conventions section 5). */
@@ -42,8 +52,6 @@ export const PROBLEM_CODES = {
   preconditionRequired: 'PRECONDITION_REQUIRED',
   /** 409: a workflow decision targets a step that is not open (ADR-0014 D8). */
   stepNotOpen: 'STEP_NOT_OPEN',
-  /** 422: a maker-checker rule forbids this actor from this workflow step (ADR-0014 D2). */
-  segregationOfDuties: 'SEGREGATION_OF_DUTIES',
   /** 422: the chosen outcome is not allowed on this workflow step. */
   outcomeNotAllowed: 'OUTCOME_NOT_ALLOWED',
   /** 422: the step requires a signature event and none was supplied. */
@@ -60,6 +68,14 @@ export const PROBLEM_CODES = {
   instanceAlreadyOpen: 'INSTANCE_ALREADY_OPEN',
   /** 422: a workflow condition names a fact the module did not supply. */
   factMissing: 'FACT_MISSING',
+  /** 422: the workflow instance is closed, which is terminal (ADR-0014 D3). */
+  instanceClosed: 'INSTANCE_CLOSED',
+  /** 422: a new workflow instance can follow only a closed instance of the same record (ADR-0014 ER-9). */
+  previousInstanceNotClosed: 'PREVIOUS_INSTANCE_NOT_CLOSED',
+  /** 422: the record has a closed workflow instance and the start did not name it. */
+  previousInstanceRequired: 'PREVIOUS_INSTANCE_REQUIRED',
+  /** 422: the named instance already has a successor; only the latest can be followed. */
+  previousInstanceAlreadyFollowed: 'PREVIOUS_INSTANCE_ALREADY_FOLLOWED',
   methodNotAllowed: 'METHOD_NOT_ALLOWED',
   payloadTooLarge: 'PAYLOAD_TOO_LARGE',
   uriTooLong: 'URI_TOO_LONG',

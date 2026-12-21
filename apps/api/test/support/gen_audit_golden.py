@@ -50,6 +50,12 @@ def main():
     print("after_hash: ", after_hash)
     print("canonical:  ", text)
     print("hash:       ", sha256_hex(GENESIS + text))
+    # The same event as the writer produces it since the client IP left the audit log
+    # (ADR-0018 O6, T11): `ip` is always null, and the hash body keeps the key.
+    body["ip"] = None
+    text = canonical(body)
+    print("canonical (ip null):", text)
+    print("hash (ip null):     ", sha256_hex(GENESIS + text))
 
 
 if __name__ == "__main__":

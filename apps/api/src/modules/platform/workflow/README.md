@@ -7,7 +7,7 @@ adds them with the first consumer (document control, `docs/design/02-document-co
 
 | Path                                 | What it is                                                                                                                                                                                                                                  | Touches the database?                                                                   |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `domain/`                            | The pure core. Definitions, validation, conditions, and the state machine: `startWorkflow`, `decideStep`, `recallWorkflow`, `withdrawReturned`, `resubmitWorkflow`, `fireTimer`. A transition returns the new state plus a list of effects. | No. Time, ids, calendar and assignees are injected, so every rule is a plain unit test. |
+| `domain/`                            | The pure core. Definitions, validation, conditions, and the state machine: `startWorkflow`, `decideStep`, `recallWorkflow`, `withdrawReturned`, `resubmitWorkflow`, `withdrawBySystem`, `fireTimer`. A transition returns the new state plus a list of effects. | No. Time, ids, calendar and assignees are injected, so every rule is a plain unit test. |
 | `persistence/schema/`                | Drizzle tables, one family per record class, and the RLS policies.                                                                                                                                                                          | Defines it.                                                                             |
 | `persistence/instance-repository.ts` | Loads and locks one instance with its steps, decisions and timers; writes what a transition changed, with `row_version` checks.                                                                                                             | Yes, through the caller's transaction.                                                  |
 | `persistence/template-repository.ts` | Publishes and loads immutable template versions.                                                                                                                                                                                            | Yes.                                                                                    |
@@ -49,6 +49,18 @@ the class policies are RESTRICTIVE, so they AND with it. No policy contains `OR`
 `workflow-engine.service.test.ts` pins this order; `test/workflow-engine.concurrency.integration.test.ts`
 proves it against Postgres (25 decide-versus-recall races, exactly one winner, no deadlock).
 
+## One record, one chain of instances
+
+* At most one instance of a record is not closed. Closed is terminal: no command and no SQL changes
+  the row (a trigger refuses the update).
+* A new revision after a close calls `submit` with `previousInstanceId`, the latest closed instance.
+  The chain has one first instance and each instance has at most one successor.
+* `systemWithdraw` closes an open or returned instance for the owning module, with a reason from
+  `WORKFLOW_SYSTEM_WITHDRAW_REASONS`. It takes no actor and checks no permission, so the module
+  authorises the person first and records them in its own audit event.
+* `submit` takes an optional `submitter` for when the person acting is not the one the instance is
+  for (a reassignment keeps the raiser as submitter).
+
 ## Rules worth knowing before you call the service
 
 * **Resubmission** runs on the **then-current published** template version (ADR-0014 D3); the caller
@@ -62,6 +74,11 @@ proves it against Postgres (25 decide-versus-recall races, exactly one winner, n
 
 ## Troubleshooting
 
+* **`PREVIOUS_INSTANCE_REQUIRED`, `PREVIOUS_INSTANCE_NOT_CLOSED`,
+  `PREVIOUS_INSTANCE_ALREADY_FOLLOWED`, `INSTANCE_ALREADY_OPEN`** on `submit`: read the chain with
+  `select id, status, previous_instance_id from workflow_instance_all where record_type = $1 and
+  record_id = $2` (inside `withScope`). Name the one closed row that nothing points back to.
+* **`INSTANCE_CLOSED`**: `systemWithdraw` on an instance that is already closed.
 * **`STEP_NOT_OPEN` (409)**: the step is not open (decided, cancelled, or never opened) or the instance
   is closed or returned. Look at `workflow_step.status` and `workflow_instance.status`.
 * **`STALE_VERSION` (409)**: the `row_version` the caller sent no longer matches. Compare it with

@@ -47,5 +47,14 @@ export type WorkflowStepStatus = (typeof WORKFLOW_STEP_STATUSES)[number];
 export const WORKFLOW_RECORD_CLASSES = ['wsh', 'grt', 'con'] as const;
 export type WorkflowRecordClass = (typeof WORKFLOW_RECORD_CLASSES)[number];
 
+/** Why the owning module may withdraw an instance as the system (ADR-0014 D1). A closed list. */
+export const WORKFLOW_SYSTEM_WITHDRAW_REASONS = [
+  'source_cleared',
+  'reassigned',
+  'cancelled',
+  'voided',
+] as const;
+export type WorkflowSystemWithdrawReason = (typeof WORKFLOW_SYSTEM_WITHDRAW_REASONS)[number];
+
 export const WORKFLOW_TIMER_KINDS = ['reminder', 'breach', 'escalation', 'deemed'] as const;
 export type WorkflowTimerKind = (typeof WORKFLOW_TIMER_KINDS)[number];

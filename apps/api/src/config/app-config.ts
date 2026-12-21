@@ -1,4 +1,10 @@
 import { z } from 'zod';
+import {
+  type AttendanceConfig,
+  attendanceEnvShape,
+  toAttendanceConfig,
+} from './attendance-config.js';
+import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 
@@ -64,6 +70,7 @@ const baseEnvSchema = z.object({
    * Unset means true in `production` and false in `local` and `demo` (see `toAppConfig`).
    */
   SECURITY_LOG_CLIENT_IP: z.preprocess(blankToUndefined, z.enum(['true', 'false']).optional()),
+  ...telemetryEnvShape,
   APP_VERSION: z.string().min(1).default('0.0.0-dev'),
   /**
    * Defaults to `local` under NODE_ENV=test and to `production` otherwise (see `effectiveProfile`):
@@ -96,6 +103,7 @@ const baseEnvSchema = z.object({
   ]),
   /** Lifetime of presigned upload and download URLs. Threat model T-18: 5 minutes at most. */
   ATTACHMENT_URL_TTL_SECONDS: integerVariable(10, 300).default(300),
+  ...attendanceEnvShape,
   // Event transport (ADR-0013). Only the relay and worker processes need these; the API does not.
   VALKEY_URL: z.url({ protocol: /^rediss?$/ }).optional(),
   /** Connection of the relay's own database role (`pm_relay`), separate from the API's (T-35). */
@@ -154,6 +162,7 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
       }
     }
   }
+  checkTelemetryEnv(env, effectiveProfile(env), context);
   const leaseMs = env.EVENTS_RELAY_LEASE_SECONDS * 1_000;
   if (leaseMs < env.EVENTS_RELAY_PUBLISH_TIMEOUT_MS + RELAY_LEASE_MARGIN_MS) {
     context.addIssue({
@@ -262,6 +271,8 @@ export interface AppConfig {
   readonly logLevel: Env['LOG_LEVEL'];
   /** Security-event log lines carry the client IP. Never ordinary lines, spans, metrics or audit. */
   readonly securityLogClientIp: boolean;
+  /** OpenTelemetry settings (ADR-0018). */
+  readonly telemetry: ReturnType<typeof toTelemetryConfig>;
   readonly server: { readonly host: string; readonly port: number };
   /** Swagger UI is served outside production only. */
   readonly swaggerUiEnabled: boolean;
@@ -282,6 +293,8 @@ export interface AppConfig {
   /** Generic S3-compatible storage, or null when none is configured (only allowed in the `local` profile). */
   readonly objectStorage: ObjectStorageConfig | null;
   readonly attachments: AttachmentConfig;
+  /** Device attendance ingest (ADR-0010, L-053). */
+  readonly attendance: AttendanceConfig;
   /** Event transport settings (ADR-0013). The URLs are unset for a process that does not run the relay or workers. */
   readonly events: {
     readonly valkeyUrl: string | undefined;
@@ -342,6 +355,7 @@ export function toAppConfig(env: Env): AppConfig {
       env.SECURITY_LOG_CLIENT_IP === undefined
         ? effectiveProfile(env) === 'production'
         : env.SECURITY_LOG_CLIENT_IP === 'true',
+    telemetry: toTelemetryConfig(env, effectiveProfile(env)),
     server: { host: env.HOST, port: env.PORT },
     swaggerUiEnabled: !isProduction,
     trustProxyHops: env.TRUST_PROXY_HOPS,
@@ -358,6 +372,7 @@ export function toAppConfig(env: Env): AppConfig {
       allowedContentTypes: env.ATTACHMENT_ALLOWED_CONTENT_TYPES,
       urlTtlSeconds: env.ATTACHMENT_URL_TTL_SECONDS,
     },
+    attendance: toAttendanceConfig(env),
     events: {
       valkeyUrl: env.VALKEY_URL,
       relayDatabaseUrl: env.EVENTS_RELAY_DATABASE_URL,
