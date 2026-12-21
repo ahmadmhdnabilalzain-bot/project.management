@@ -2,6 +2,7 @@ import { tableClasses as attendanceDevices } from '../../modules/attendance-devi
 import { tableClasses as documentControl } from '../../modules/document-control/document-control.table-classes.js';
 import { tableClasses as workflow } from '../../modules/platform/workflow/workflow.table-classes.js';
 import { tableClasses as quality } from '../../modules/quality/quality.table-classes.js';
+import { tableClasses as crypto } from '../crypto/crypto.table-classes.js';
 import { tableClasses as numbering } from '../numbering/numbering.table-classes.js';
 import type { AreaTableClasses, TableClass } from './table-class.js';
 
@@ -46,6 +47,7 @@ export function composeTableClasses(
  */
 export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'attendance-devices', tableClasses: attendanceDevices },
+  { area: 'crypto', tableClasses: crypto },
   { area: 'document-control', tableClasses: documentControl },
   { area: 'numbering', tableClasses: numbering },
   { area: 'quality', tableClasses: quality },

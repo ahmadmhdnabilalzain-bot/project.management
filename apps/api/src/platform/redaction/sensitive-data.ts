@@ -78,13 +78,35 @@ export const SENSITIVE_FIELDS = {
     'accountNumber',
     'bankDetails',
   ],
+  /**
+   * Key material and decrypted values (P-KEY, threat model T-35). A key id is loggable and is
+   * not listed; the key itself, the wrapped key, the root key and a plaintext never are.
+   */
+  KEY: [
+    'dataKey',
+    'wrappedKey',
+    'wrappedDataKey',
+    'rootKey',
+    'devRootKey',
+    'privateKey',
+    'secretKey',
+    'signingSeed',
+    'keyMaterial',
+    'plaintext',
+    'decrypted',
+  ],
 } as const;
+
+const ALL_SENSITIVE_FIELDS = [
+  ...SENSITIVE_FIELDS.S2,
+  ...SENSITIVE_FIELDS.S3,
+  ...SENSITIVE_FIELDS.S4,
+  ...SENSITIVE_FIELDS.KEY,
+] as const;
 
 const normalise = (key: string): string => key.toLowerCase().replaceAll(/[^a-z0-9]/g, '');
 
-const SENSITIVE_KEYS: ReadonlySet<string> = new Set(
-  [...SENSITIVE_FIELDS.S2, ...SENSITIVE_FIELDS.S3, ...SENSITIVE_FIELDS.S4].map(normalise),
-);
+const SENSITIVE_KEYS: ReadonlySet<string> = new Set(ALL_SENSITIVE_FIELDS.map(normalise));
 
 /**
  * Pino applies a serializer to a property of the same name in a log object AND in
@@ -96,7 +118,7 @@ const SENSITIVE_KEYS: ReadonlySet<string> = new Set(
  */
 export const SENSITIVE_FIELD_SERIALIZERS: Readonly<Record<string, () => string>> =
   Object.fromEntries(
-    [...SENSITIVE_FIELDS.S2, ...SENSITIVE_FIELDS.S3, ...SENSITIVE_FIELDS.S4].flatMap((field) => {
+    ALL_SENSITIVE_FIELDS.flatMap((field) => {
       const snake = field.replaceAll(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
       return [field, snake, field.toLowerCase()].map((spelling) => [spelling, () => REDACTED]);
     }),

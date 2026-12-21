@@ -1,0 +1,66 @@
+import { PROBLEM_CODES, type ProblemCode } from '@pm/contracts';
+import { DomainError } from '../errors/domain-error.js';
+
+/**
+ * Stable reasons a cryptographic operation fails. The same condition always yields the same
+ * reason (Standards §5). No reason or message ever carries plaintext, key material or a ciphertext.
+ */
+export const CRYPTO_ERROR_REASONS = {
+  /** No key provider is configured: encryption and signing are unavailable. */
+  providerNotConfigured: 'PROVIDER_NOT_CONFIGURED',
+  /** The development provider was selected in the production profile. Startup refuses. */
+  providerRefusedInProduction: 'PROVIDER_REFUSED_IN_PRODUCTION',
+  invalidKeyRef: 'INVALID_KEY_REF',
+  /** The provider does not hold the wrapping key named by a wrapped key (a different root key, or a retired one). */
+  unknownWrappingKey: 'UNKNOWN_WRAPPING_KEY',
+  /** The wrapped key failed authentication: tampered bytes or the wrong owner context. */
+  unwrapFailed: 'UNWRAP_FAILED',
+  invalidDataKey: 'INVALID_DATA_KEY',
+  envelopeMalformed: 'ENVELOPE_MALFORMED',
+  envelopeUnsupportedVersion: 'ENVELOPE_UNSUPPORTED_VERSION',
+  /** The ciphertext failed authentication: tampered envelope, wrong key or wrong table, column or row. */
+  envelopeAuthenticationFailed: 'ENVELOPE_AUTHENTICATION_FAILED',
+  plaintextTooLarge: 'PLAINTEXT_TOO_LARGE',
+  invalidBinding: 'INVALID_BINDING',
+  /** The data key named by an envelope does not exist in this tenant. */
+  dataKeyNotFound: 'DATA_KEY_NOT_FOUND',
+  /** The person's data key was destroyed (crypto-shredding): the data is gone for good. */
+  dataKeyDestroyed: 'DATA_KEY_DESTROYED',
+  invalidSubject: 'INVALID_SUBJECT',
+  /** The transaction was not opened with `withTenant` or `withScope`: a caller bug. */
+  tenantNotBound: 'TENANT_NOT_BOUND',
+  storageInvariant: 'STORAGE_INVARIANT',
+} as const;
+
+export type CryptoErrorReason = (typeof CRYPTO_ERROR_REASONS)[keyof typeof CRYPTO_ERROR_REASONS];
+
+const HTTP_INTERNAL = 500;
+const HTTP_UNAVAILABLE = 503;
+
+/**
+ * Every crypto failure is a server-side fault or a gone-for-good record, never a client mistake,
+ * so none maps to a 4xx. A 5xx response carries a generic `detail` (RULINGS §7), and the reason goes to the log.
+ * Callers that want a business answer (for example "this person was erased") catch the reason
+ * and answer in their own module.
+ */
+const REASON_PROBLEMS: Readonly<
+  Record<CryptoErrorReason, { readonly code: ProblemCode; readonly status: number }>
+> = Object.fromEntries(
+  Object.values(CRYPTO_ERROR_REASONS).map((reason) => [
+    reason,
+    reason === CRYPTO_ERROR_REASONS.providerNotConfigured
+      ? { code: PROBLEM_CODES.serviceUnavailable, status: HTTP_UNAVAILABLE }
+      : { code: PROBLEM_CODES.internalError, status: HTTP_INTERNAL },
+  ]),
+) as Record<CryptoErrorReason, { code: ProblemCode; status: number }>;
+
+export class CryptoError extends DomainError {
+  constructor(
+    readonly reason: CryptoErrorReason,
+    message: string,
+    options?: { readonly cause?: unknown },
+  ) {
+    const { code, status } = REASON_PROBLEMS[reason];
+    super(code, status, message, options);
+  }
+}
