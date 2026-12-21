@@ -272,6 +272,7 @@ Field errors: `path` is the dot-separated path in the request (`items.3.quantity
 | `PREVIOUS_INSTANCE_NOT_CLOSED` | 422 | A new workflow instance can follow only a closed instance of the same record | ADR-0014 |
 | `PREVIOUS_INSTANCE_REQUIRED` | 422 | The record has a closed workflow instance, so a new one must name it as its predecessor | ADR-0014 module |
 | `PREVIOUS_INSTANCE_ALREADY_FOLLOWED` | 422 | The named workflow instance already has a successor | ADR-0014 module |
+| `PREVIOUS_INSTANCE_CONTRACT_MISMATCH` | 422 | The named workflow instance belongs to another contract than the record now does | ADR-0014 module |
 | `INSTANCE_CLOSED` | 422 | The workflow instance is closed, and a closed instance never changes | ADR-0014 module |
 | `DELEGATION_EXCEEDS_AUTHORITY` | 422 | The delegator lacks, or the delegate cannot hold, a delegated permission | ADR-0014 |
 | `DELEGATION_NOT_ELIGIBLE` | 422 | The delegate is not in the step's organisation | ADR-0014 |

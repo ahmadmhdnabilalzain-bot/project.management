@@ -11,7 +11,7 @@ export async function assertFollows(
   tx: TenantTransaction,
   instances: InstanceRepository,
   command: SubmitCommand,
-  recordClass: LoadedInstance['key']['recordClass'],
+  key: LoadedInstance['key'],
 ): Promise<void> {
   const { record, previousInstanceId } = command;
   const chain = await instances.listByRecord(tx, record.type, record.id);
@@ -55,9 +55,16 @@ export async function assertFollows(
       'The previous instance already has a successor.',
     );
   }
-  if (latest.key.recordClass !== recordClass) {
+  if (latest.key.recordClass !== key.recordClass) {
     throw new WorkflowUsageError(
       'A record changed class between revisions: an instance cannot link across table families.',
+    );
+  }
+  // The chain foreign key holds no contract, so a predecessor on another contract is refused here.
+  if (latest.key.contractId !== key.contractId) {
+    throw new WorkflowRuleError(
+      WORKFLOW_RULES.previousInstanceContractMismatch,
+      'The previous instance belongs to another contract.',
     );
   }
 }

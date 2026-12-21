@@ -55,6 +55,7 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.previousInstanceNotClosed]: 'Previous Instance Not Closed',
   [PROBLEM_CODES.previousInstanceRequired]: 'Previous Instance Required',
   [PROBLEM_CODES.previousInstanceAlreadyFollowed]: 'Previous Instance Already Followed',
+  [PROBLEM_CODES.previousInstanceContractMismatch]: 'Previous Instance Contract Mismatch',
   [PROBLEM_CODES.factMissing]: 'Fact Missing',
   [PROBLEM_CODES.methodNotAllowed]: 'Method Not Allowed',
   [PROBLEM_CODES.payloadTooLarge]: 'Payload Too Large',

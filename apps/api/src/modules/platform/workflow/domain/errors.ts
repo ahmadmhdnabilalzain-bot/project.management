@@ -19,6 +19,7 @@ export const WORKFLOW_RULES = {
   previousInstanceNotClosed: 'PREVIOUS_INSTANCE_NOT_CLOSED',
   previousInstanceRequired: 'PREVIOUS_INSTANCE_REQUIRED',
   previousInstanceAlreadyFollowed: 'PREVIOUS_INSTANCE_ALREADY_FOLLOWED',
+  previousInstanceContractMismatch: 'PREVIOUS_INSTANCE_CONTRACT_MISMATCH',
   factMissing: 'FACT_MISSING',
   notFound: 'NOT_FOUND',
   referenceInvalid: 'REFERENCE_INVALID',
@@ -86,6 +87,10 @@ const RULE_PROBLEMS = {
   },
   [WORKFLOW_RULES.previousInstanceAlreadyFollowed]: {
     code: PROBLEM_CODES.previousInstanceAlreadyFollowed,
+    status: HTTP_UNPROCESSABLE,
+  },
+  [WORKFLOW_RULES.previousInstanceContractMismatch]: {
+    code: PROBLEM_CODES.previousInstanceContractMismatch,
     status: HTTP_UNPROCESSABLE,
   },
   [WORKFLOW_RULES.factMissing]: { code: PROBLEM_CODES.factMissing, status: HTTP_UNPROCESSABLE },

@@ -89,7 +89,7 @@ export class WorkflowEngineService {
         'A commercial block is accepted only for a record of class CON (R7): amounts never sit on a WSH or GRT instance.',
       );
     }
-    await assertFollows(tx, this.options.instances, command, key.recordClass);
+    await assertFollows(tx, this.options.instances, command, key);
     const template = await this.options.templates.load(
       tx,
       command.templateKey,

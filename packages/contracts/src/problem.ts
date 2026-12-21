@@ -76,6 +76,7 @@ export const PROBLEM_CODES = {
   previousInstanceRequired: 'PREVIOUS_INSTANCE_REQUIRED',
   /** 422: the named instance already has a successor; only the latest can be followed. */
   previousInstanceAlreadyFollowed: 'PREVIOUS_INSTANCE_ALREADY_FOLLOWED',
+  previousInstanceContractMismatch: 'PREVIOUS_INSTANCE_CONTRACT_MISMATCH',
   methodNotAllowed: 'METHOD_NOT_ALLOWED',
   payloadTooLarge: 'PAYLOAD_TOO_LARGE',
   uriTooLong: 'URI_TOO_LONG',
