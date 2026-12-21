@@ -24,6 +24,7 @@ import type {
   WorkflowSnapshot,
 } from './commands.js';
 import { EffectApplier } from './effects.js';
+import { assertFollows } from './instance-chain.js';
 import { TransitionFinisher } from './transition-finisher.js';
 import {
   InstanceBusyError,
@@ -88,7 +89,7 @@ export class WorkflowEngineService {
         'A commercial block is accepted only for a record of class CON (R7): amounts never sit on a WSH or GRT instance.',
       );
     }
-    await this.assertFollows(tx, command, key.recordClass);
+    await assertFollows(tx, this.options.instances, command, key.recordClass);
     const template = await this.options.templates.load(
       tx,
       command.templateKey,
@@ -304,64 +305,6 @@ export class WorkflowEngineService {
     const ref = await this.requireRef(tx, instanceId);
     const loaded = await this.options.instances.load(tx, ref);
     return { recordClass: loaded.key.recordClass, state: loaded.state };
-  }
-
-  /**
-   * A record's instances form one chain (ER-9): a new one follows the latest, which is closed, and
-   * names it. Runs under the record lock; the chain indexes catch anything that slips past.
-   */
-  private async assertFollows(
-    tx: TenantTransaction,
-    command: SubmitCommand,
-    recordClass: LoadedInstance['key']['recordClass'],
-  ): Promise<void> {
-    const { record, previousInstanceId } = command;
-    const chain = await this.options.instances.listByRecord(tx, record.type, record.id);
-    if (previousInstanceId !== undefined) {
-      const named =
-        chain.find((link) => link.id === previousInstanceId) ??
-        (await this.options.instances.findById(tx, previousInstanceId));
-      if (named === null) {
-        throw new WorkflowRuleError(
-          WORKFLOW_RULES.referenceInvalid,
-          'The previous instance was not found.',
-        );
-      }
-      if (!('status' in named) || named.status !== 'closed') {
-        throw new WorkflowRuleError(
-          WORKFLOW_RULES.previousInstanceNotClosed,
-          'The previous instance must be a closed instance of this record.',
-        );
-      }
-    }
-    if (chain.some((link) => link.status !== 'closed')) {
-      throw new WorkflowRuleError(
-        WORKFLOW_RULES.instanceAlreadyOpen,
-        'The record already has an open workflow; resubmit it instead.',
-      );
-    }
-    const followed = new Set(chain.map((link) => link.previousInstanceId));
-    const latest = chain.find((link) => !followed.has(link.id));
-    if (latest === undefined) {
-      return;
-    }
-    if (previousInstanceId === undefined) {
-      throw new WorkflowRuleError(
-        WORKFLOW_RULES.previousInstanceRequired,
-        'The record has an earlier workflow; name it as the previous instance.',
-      );
-    }
-    if (previousInstanceId !== latest.id) {
-      throw new WorkflowRuleError(
-        WORKFLOW_RULES.previousInstanceAlreadyFollowed,
-        'The previous instance already has a successor.',
-      );
-    }
-    if (latest.key.recordClass !== recordClass) {
-      throw new WorkflowUsageError(
-        'A record changed class between revisions: an instance cannot link across table families.',
-      );
-    }
   }
 
   private async mutate(

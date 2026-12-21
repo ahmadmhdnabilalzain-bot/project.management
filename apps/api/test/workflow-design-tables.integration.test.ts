@@ -122,7 +122,7 @@ const decide = (
   snapshot: WorkflowSnapshot,
   stepKey: string,
   who: ActorContext,
-  outcome: string = 'approved',
+  outcome = 'approved',
 ): Promise<WorkflowSnapshot> =>
   inScope(harness, who, (tx) =>
     harness.engine.decide(tx, {
