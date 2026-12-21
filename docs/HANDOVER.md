@@ -168,7 +168,7 @@ No business question is open.
    - P-ENG2, after #134;
    - P-NTF1 and P-DOC1;
    - the M02 document-control chain, the critical path to the stamped review demo;
-   - M11-4a roster, then M10-2a;
+   - M11-4a roster, then M10-2a. Design first how the database, not only the permission, keeps named people and statuses from a consultant or client host, and the counts route by trade and company (RULINGS §14);
    - the one-tenant startup guard, after PA-1 (RULINGS §13);
    - the module on/off switch on the registry, designed before the next module slices (RULINGS §13);
    - a release, client-copy and upgrade runbook, before the first client signs (RULINGS §13);
