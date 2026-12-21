@@ -1,7 +1,7 @@
 # 07. Finance, VAT and corporate tax
 
 - **Spec owner:** worker session (Sonnet)
-- **Blueprint coverage:** §12 (12.1 Construction accounting and cost control, 12.2 UAE VAT and corporate tax, 12.3 Multi-currency and treasury) of `docs/product/source/uae-construction-pm-module-blueprint.md`. Touches §11 (IPCs, subcontract payments), §9.2 (customs), §16 (escrow, owned by spec 05) and §17.3 (ERP, owned by spec 01) only where they feed or consume finance data.
+- **Blueprint coverage:** §12 (12.1 Construction accounting and cost control, 12.2 UAE VAT and corporate tax, 12.3 Multi-currency and treasury) of `docs/product/source/uae-construction-pm-module-blueprint.md`. Touches §11 (IPCs, subcontract payments), §9.2 (customs), §16 (escrow is out of scope, L-055; owned by spec 05) and §17.3 (ERP, owned by spec 01) only where they feed or consume finance data.
 - **Upgrades covered:** U-24 (cash-flow forecasting, inputs and PDC data), U-26 (joint-venture shares, hooks only), U-14 (signatures on financial approvals), U-10 and U-13 (finance dashboards and API). This spec owns no new upgrade.
 - **Ledger:** L-020 (multi-tenant SaaS), L-023 (all parties first-class), L-026 (RBAC plus ABAC), L-016 (attachments everywhere), L-014 (blueprint is scope), L-061 (no subcontractor users), L-062 (no payment claim amounts for the client or the consultant)
 - **Status:** Draft
@@ -51,12 +51,12 @@ Requirement IDs follow `docs/product/README.md`: `BP-12.2.1a` is the first neste
 | Base currency AED, rate tables, foreign-currency transactions (USD, EUR, GBP, CNY, SAR) | BP-12.3.1 | **R2** (rate tables, foreign-currency subcontracts and POs captured in original currency), **R4** (FX gain and loss) | AED rate is data, not a constant |
 | Realised and unrealised FX gain and loss, period revaluation | BP-12.3.1 | **R4** | **[TAX REVIEW]** and auditor review |
 | PDC register with maturity forecasting | BP-12.3.2 | **R2** | Issued and received PDCs, bank profiles, forecast feeds U-24 |
-| PDC lifecycle events (deposit, clear, bounce, replace), bank clearance calendar | BP-12.3.2 | **R2** (core), **R4** (bank-file import, escrow link) | |
+| PDC lifecycle events (deposit, clear, bounce, replace), bank clearance calendar | BP-12.3.2 | **R2** (core), **R4** (bank-file import) | |
 | Cash-flow forecast inputs (IPC certification and payment dates, PDC maturities, subcontract payment terms) | U-24 | **R2** | Owned by spec 05, supplied by this spec |
 | ERP posting interface: canonical journal batch, mapping tables, idempotent export, acknowledgement | BP-17.3.1 (consumer of §12) | **R2** (generic CSV and JSON), **R4** (SAP, Oracle Fusion, Dynamics 365, Odoo connectors) | Blueprint 17.3.1 is owned by spec 01. Finance defines the journal contract |
 | Native general ledger | VISION non-goal | **Decision gate in R4** | Options analysed in section 13. Default is no native GL |
 | JV partner share in cost and revenue | U-26 | **R4** | Model carries `jv_share` hooks from R2; no logic |
-| Developer escrow drawdown and unit-sale collections | BP-16.0.1 (spec 05) | Not in this spec | Finance supplies PDC and payment records only |
+| Developer escrow drawdown and unit-sale collections | BP-16.0.1 (spec 05) | Out of scope | Escrow (L-055) and unit sales (L-049) |
 
 ## 3. Users, roles and permissions
 
@@ -159,7 +159,7 @@ Conventions applied here (glossary C-21, C-23, C-32, C-33):
 | `tp_transaction` | `counterparty_org_id` (related party), `type` (plant hire, labour supply, management charge, other), `amount_minor`, `currency`, `pricing_method`, evidence, `arms_length_conclusion`, `period` | `TP-<LE>-<yyyy>-<seq>` |
 | `fx_rate` | `currency_pair`, `rate`, `source`, `valid_from`, `valid_to`, `rate_type` (`BOOKING`, `PERIOD_END`, `VAT`) | system |
 | `fx_revaluation` | `period`, monetary item set, `closing_rate`, `unrealised_minor`, `reversal_flag`, `workflow_instance_id` | `FXR-<LE>-<yyyymm>` |
-| `payment` (**owned by this spec**, see 5.3 and glossary gap G-08) | `direction` (`RECEIPT`, `PAYMENT`), `record_ref` (an IPC, `sub_payment`, `vendor_invoice`, `buyer_instalment`, `escrow_drawdown` or `po`), `amount_minor`, `currency`, `value_date`, `method`, `pdc_id` (optional), `bank_reference` | `PMT-<project>-<seq>` (proposed, glossary row needed) |
+| `payment` (**owned by this spec**, see 5.3 and glossary gap G-08) | `direction` (`RECEIPT`, `PAYMENT`), `record_ref` (an IPC, `sub_payment`, `vendor_invoice`, `buyer_instalment`, or `po`), `amount_minor`, `currency`, `value_date`, `method`, `pdc_id` (optional), `bank_reference` | `PMT-<project>-<seq>` (proposed, glossary row needed) |
 | `pdc` | `direction` (`ISSUED`, `RECEIVED`), `cheque_no`, `bank`, `account`, `payer_org_id`, `payee_org_id`, `amount_minor`, `currency`, `cheque_date`, `maturity_date`, `record_ref` (IPC, `sub_payment`, invoice), `status`, `expected_clearing_date`, `bounce_reason` | `PDC-<project>-<seq>` |
 | `pdc_event` | `pdc_id`, `event_type`, `event_date`, `actor_id`, `note`, attachment | append-only |
 | `bank_profile` | `bank`, `clearing_lag_days`, `cutoff_time`, `calendar_ref` (a 01 `calendar` of kind `banking`) | per tenant |
@@ -439,7 +439,7 @@ Further verified constraints (Art. 59): a simplified invoice is allowed only whe
 
 ### 7.6 What stays in code versus data
 
-Statutory values (5%, 14 days, AED 10,000, 50%, AED 375,000, 9%, e-invoicing dates, TP thresholds, peg) live in rule packs with effective dates. Contractual defaults (retention percentage, advance recovery, payment terms) are tenant data. The escrow retention key `escrow.retention_pct` is owned by spec 05, and spec 07 only reads it for retention accounting. Formulas live in code and are covered by golden-vector tests per rule-pack version (ADR-0006).
+Statutory values (5%, 14 days, AED 10,000, 50%, AED 375,000, 9%, e-invoicing dates, TP thresholds, peg) live in rule packs with effective dates. Contractual defaults (retention percentage, advance recovery, payment terms) are tenant data.
 
 ### 7.7 Items that need professional review before go-live
 
@@ -611,7 +611,6 @@ Spec 07 has no solid dependency on specs 05 and 06. It reacts to these events an
 | `eot.applied` (E-45) | 05 | Contract modification on the `revenue_contract` | R2 |
 | `backcharge.applied` (E-46) | 05 | Reduces the taxable amount only where the commercial rule says so **[TAX REVIEW]** | R2 |
 | `subcontract.changed` (E-47) | 05 | `commitment` from subcontracts | R2 |
-| `escrow_drawdown.released` (E-49) | 05 | Receipt record and escrow link | R4 |
 | `attendance_day.locked` (E-51) | 06 | Labour cost, aggregated, no worker names | R3 |
 | `payroll_run.approved` (E-52) | 06 | `actual_cost` of source type `PAYROLL` and a journal | R3 |
 | `po.status_changed` (E-53) | 06 | `commitment` from POs | R3 |
@@ -788,7 +787,7 @@ Finance has no R1 scope (the template heading says "R1 / next release", so this 
 2. Are customers mostly above or below AED 50 million revenue? Entities at or above must implement e-invoicing from 1 January 2027, which is within weeks of this draft (today is 2026-12-07). Which ASPs do pilot customers use or prefer?
 3. Does the product need its own ASP accreditation, or is integrating with customers' ASPs enough? Recommendation: integrate only.
 4. Which tax adviser or audit firm will review the **[TAX REVIEW]** items, and who owns rule-pack verification (ADR-0006)?
-5. Should the developer side (escrow, sales collections, VAT on sales of units and exempt supplies, partial input recovery) be covered in this spec or in spec 05 (§16)? This spec assumes spec 05 owns it and finance supplies payment and PDC data only.
+5. Should the developer side (sales collections, VAT on sales of units and exempt supplies, partial input recovery) be covered in this spec or in spec 05 (§16)? This spec assumes spec 05 owns it and finance supplies payment and PDC data only.
 6. Do customers want retention tracked as contract asset or receivable by default, and is VAT on retention invoiced at certification or release (V-6, R-28)?
 7. Are joint-venture projects (U-26) needed before R4 for pilot customers?
 8. Is the government-style progress report (L-025) expected to carry payment or cost data? If so, the finance dashboard needs a sharing rule that never reveals contractor margin.

@@ -40,7 +40,7 @@ There are three portals. Each has its own navigation, landing dashboard and widg
 | `subcontractor` | `nominated_subcontractor`, `domestic_subcontractor` |
 | `supplier` | `supplier`, `manpower_agency` |
 | `verifier` | `testing_lab`, `tpi_agency`, `commissioning_agent`, `hotel_operator` |
-| `financier` | `escrow_bank`, `insurer_broker`, `bonding_bank` |
+| `financier` | `insurer_broker`, `bonding_bank` |
 | `authority` | `authority` (attribute `authority_kind`), `master_developer` |
 | `operator` | `fm_operator` |
 
@@ -50,7 +50,7 @@ There are three portals. Each has its own navigation, landing dashboard and widg
 
 | Tier | Owner's entities | Types | Primary system interaction |
 | --- | --- | --- | --- |
-| Ownership | Client, PMC, Cost Consultant (PQS), Escrow Bank | `developer`, `pmc`, `cost_consultant`, `escrow_bank` | Approves budgets, IPCs, variations and high-level milestones |
+| Ownership | Client, PMC, Cost Consultant (PQS) | `developer`, `pmc`, `cost_consultant` | Approves budgets, IPCs, variations and high-level milestones |
 | Consultancy | Lead Consultant, Architect, Structural, MEP, Specialists | `lead_consultant`, `design_subconsultant` (specialisms), `supervision_consultant` | Reviews drawings, MAS, RFIs, WIRs and NCRs. Issues Engineer's Instructions |
 | Execution | Enabling Contractor, Main Contractor, MEP, NSCs, Subcontractors | `enabling_contractor`, `main_contractor`, `nominated_subcontractor`, `domestic_subcontractor` (specialism `mep`, among others) | Submits schedules, WIRs, material requests, manpower logs and IPC claims |
 | Verification | 3rd-Party Labs, TPI Agencies, Authorities (DM, DCD, DEWA) | `testing_lab`, `tpi_agency`, `authority` | Uploads test certificates, inspection tags, permits and NOCs |
@@ -83,10 +83,9 @@ Column notes. **Appointed by** is the `appointed_by_participant_id` (the partici
 
 | Type id | Name (en / ar) | Class | Tier | Appointed by | Counterparty | R1 mode | What it does on the platform | Default widgets | Financial visibility | Release |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `developer` | Developer / Client (Employer) / المطور (صاحب العمل) | `developer` | ownership | none (project owner) | main contractor, lead consultant, PMC, cost consultant | user | Approves, monitors, instructs variations, pays. Escrow, sales and handover are spec 05 R4 | W01, W02, W03, W04, W13, W14, W15, W29, W12, W22, W09, W33, W34 | Contracts where it is the employer side: main contract, consultant agreements, PMC and PQS appointments. Not downstream subcontract terms | R1 |
+| `developer` | Developer / Client (Employer) / المطور (صاحب العمل) | `developer` | ownership | none (project owner) | main contractor, lead consultant, PMC, cost consultant | user | Approves, monitors, instructs variations, pays. Handover is spec 05 R4. Escrow is out of scope (L-055) | W01, W02, W03, W04, W13, W14, W15, W29, W12, W22, W09, W33, W34 | Contracts where it is the employer side: main contract, consultant agreements, PMC and PQS appointments. Not downstream subcontract terms | R1 |
 | `pmc` | Project Management Consultant (PMC) / مستشار إدارة المشروع | `developer` | ownership | `developer` | `developer` | user | The client's representative. Manages the lead consultant and the main contractor, reviews and certifies on the client's behalf | W01, W02, W32, W03, W04, W05, W06, W14, W15, W22, W09, W33, W34 | Contract role `pmc` on the main contract and on the consultant agreements it manages, within its delegation (`delegation_ref`, `approval_limit_minor`, kept in the CON table `contract_party_authority`). Never sees a contractor's payment claim amount (L-062), cost build-ups or subcontract values (L-039) | R1 |
 | `cost_consultant` | Cost Consultant / Quantity Surveyor (PQS) / مستشار التكاليف (مساح الكميات) | `developer` | ownership | `developer` | `developer` | user | Independent of the contractor. Checks progress, variations and the dates of payment claims for the client | W01, W32, W14, W15, W29, W30, W17 | Contract role `pqs` on the main contract and on the consultant agreements it values. Reads those contracts under 4.4. **Never** sees a contractor's payment claim amounts (L-062), or any subcontract, supplier or manpower-agency value (L-039, L-055 m) | R1 |
-| `escrow_bank` | Escrow Account Trustee / Bank / بنك حساب الضمان (الأمين) | `financier` | ownership | `developer` (by the escrow agreement) | `developer` | **record** (default, **owner to confirm**, question i) | Releases buyer funds against certified milestones. The developer's team uploads the bank's milestone release confirmations and records the milestone certificates submitted to it | none (record-only, no dashboard) | Read-only on the milestone and progress certificates submitted for escrow release, and nothing else (when guest access exists, R5) | R1 record. R4 guest read if the owner agrees (escrow module is spec 05 R4) |
 | `insurer_broker` | Insurer or broker (contractor's all-risks policy) / شركة التأمين أو الوسيط | `financier` | execution (proposed) | `main_contractor` | `main_contractor` | **record** | Issues the contractor's all-risks (CAR) policy and certificates. The project team uploads the policy documents to the `insurance_policy` record (spec 05). Bonds and CAR insurance as universal conditions are UNVERIFIED | none (no dashboard) | None | R1 record |
 | `bonding_bank` | Bonding bank (performance bond, advance payment guarantee) / البنك مُصدر الضمانات | `financier` | execution (proposed) | `main_contractor` | `main_contractor` | **record** | Issues bonds and guarantees. The project team uploads them to the `bond` record (spec 05) | none (no dashboard) | None | R1 record |
 
@@ -131,7 +130,7 @@ Decided from the lifecycle research (`docs/product/research/uae-project-lifecycl
 | Group | Types |
 | --- | --- |
 | **Login in R1** | `developer`, `pmc`, `cost_consultant`, `lead_consultant`, `mep_consultant`, `supervision_consultant`, `design_subconsultant` (invited by its appointer), `enabling_contractor`, `main_contractor` (covers EPC and design-and-build) |
-| **Record-only in R1** (another party uploads their documents) | `nominated_subcontractor`, `domestic_subcontractor` and `supplier` (L-061, the main contractor), `testing_lab` and `tpi_agency` (login from R2), `authority`, `master_developer`, `insurer_broker`, `bonding_bank`, `escrow_bank` (owner question i) |
+| **Record-only in R1** (another party uploads their documents) | `nominated_subcontractor`, `domestic_subcontractor` and `supplier` (L-061, the main contractor), `testing_lab` and `tpi_agency` (login from R2), `authority`, `master_developer`, `insurer_broker`, `bonding_bank` |
 | **Later** | `manpower_agency` (record-only, R3), `commissioning_agent` (R3), `hotel_operator` (R3 or after) |
 | **Record-only permanently** | `fm_operator` (L-042) |
 
@@ -242,7 +241,6 @@ Rows marked Y show **no amounts**. Where a family mixes time and money, the time
 | Case | Rule | Status |
 | --- | --- | --- |
 | NSC (nominated subcontractor) | **Never shown (L-039, L-055 m):** the client side and the consultants see no NSC price, payment, retention or term, nominated or domestic alike. There is no project setting that changes this. The NSC has no login (L-061) | Settled. FIDIC 1999 Red Book clause 5 has four sub-clauses: 5.1 (definition), 5.2 (objection to nomination), 5.3 (payments to nominated Subcontractors) and 5.4 (evidence of payments). The structure is confirmed by the table of contents in the FIDIC users' guide ([Totterdill, chapter 13](https://www.emerald.com/books/book/15018/chapter/86160471/Chapter-13-Clause-5-RB-Nominated-Subcontractors)). **UNVERIFIED:** the wording of 5.3 and 5.4. FIDIC texts are paid and were not read |
-| Escrow bank | Record-only by default. The developer's team uploads its milestone release confirmations. If it gets guest access later it reads only the milestone and progress certificates submitted for escrow release | Proposed, owner to confirm. See section 5 for the law |
 | Employer-side roles | `pmc` and `pqs` see the contracts they hold a role on, within the client's delegation, not every contract of the client | Proposed |
 | Same organisation in two roles | Each participant row has its own contract roles. The organisation does not merge them | Rule |
 
@@ -266,8 +264,6 @@ Every claim below has a source or is marked UNVERIFIED. "Accessed" is 2026-12-07
 
 | Topic | What is stated | Source | Status |
 | --- | --- | --- | --- |
-| Dubai escrow law | Law No. (8) of 2007 concerns escrow accounts for real estate development in Dubai. Developers selling off-plan keep buyer payments in a project account at an approved bank that acts as escrow trustee | Dubai Legislation Portal, [Law No. (8) of 2007](https://dlp.dubai.gov.ae/Legislation%20Reference/2007/Law%20No.%20%288%29%20of%202007.html) (found by search, **page body not read**) | The title and scope are from search results. **UNVERIFIED:** article-level duties (RERA approval of the bank, periodic statements to RERA, 5 per cent retention after completion) come from press and law-firm summaries. Counsel to confirm |
-| Abu Dhabi escrow | Law No. 3 of 2015 regulates off-plan sales and requires a dedicated escrow account with an approved trustee. Law No. 2 of 2025 amended it, and withdrawals wait for 20 per cent completion unless ADREC approves earlier access (Decision No. 24 of 2025) | Search results from law firms ([A&O Shearman](https://www.aoshearman.com/en/insights/abu-dhabis-new-escrow-and-off-plan-sales-regime-from-momentum-to-regulated-delivery), [Al Tamimi](https://www.tamimi.com/law-update/the-real-estate-issue/articles/abu-dhabi-administrative-resolution-no-24-of-2025-new-mechanism-allows-qualifying-developers-earlier-access-to-escrow-funds/)) and the regulator news item ([DMT](https://www.dmt.gov.ae/en/Media-Centre/News/DMT-Issues-Regulatory-Decisions-to-Enhance-Transparency-and-Governance-in-Real-Estate-Sector)) | **UNVERIFIED** against the official gazette text. The regulator news page was not read |
 | NSC under FIDIC | See section 4.3 | FIDIC 1999 Red Book clause 5 | UNVERIFIED (wording) |
 | Authorities | DM, DMT, Trakhees, DCD, ADCD, DEWA, ADDC, Etisalat and du as permit and certificate issuers | Integration map and `docs/product/modules/02-document-control-and-approvals.md` section 5.1 (NOC lifecycle) | Names are as used in the owner's list. Official pages for each were **not** re-verified in this PR. UNVERIFIED |
 | Design-stage approvals (for example the building permit) by the registered consultant | In practice the registered design consultant often applies for the building permit and other design-stage approvals, and the main contractor is responsible for the construction-stage NOCs and permits and for uploading authority records (L-040) | Owner's words (L-040) and general practice | **UNVERIFIED** on an official authority site (for example Dubai Municipality building permit guidance). The model allows it as a narrowed grant (`noc:create`, `edit`, `submit` for `lead_consultant` only) and does not change who is primarily responsible |
@@ -281,7 +277,7 @@ The leader dispatches follow-ups from this list. This PR edits only spec 01. Sec
 | Spec | Section | Change |
 | --- | --- | --- |
 | 02 Document control | 3.1 (roles) and 8.1 (journeys by party) | Add journeys for PMC, cost consultant, lead consultant, supervision consultant and authority (record-only). Replace the party column keys with party classes where needed |
-| 02 | 4.1 `transmittal`, distribution | Recipients are participants (not organisations), so a second participant of one organisation can be addressed separately. Authorities and escrow bank are recipient-only records |
+| 02 | 4.1 `transmittal`, distribution | Recipients are participants (not organisations), so a second participant of one organisation can be addressed separately. Authorities are recipient-only records |
 | 02 | 5.1 and 6.1 (permit and NOC lifecycle) | The issuer is a participant of type `authority` with `authority_kind`. Applicant is the appointing participant. Add a "received from authority" evidence step for record-only authorities |
 | 03 Planning, progress, meetings | 3.1, 8.1 and the reporting sections | Attendees and distribution use party types. The government progress report names the lead consultant, PMC and supervision consultant separately |
 | 04 Quality, HSE, handover | 5.4 and 6.2 (lab test result) | `testing_lab` is a participant (record-only in R1, user in R2). `labtest` rows carry `lab_participant_id` |
@@ -294,7 +290,6 @@ The leader dispatches follow-ups from this list. This PR edits only spec 01. Sec
 | 05 Commercial | 3.1, 3.4 and every entity in section 4 | Add `contract_id` and the class `CON` tag to contract, IPC, variation, EoT, back-charge, subcontract, subcontract payment, final account entities. Add `contract_party` and `contract_role` |
 | 05 | 5.3 (IPC certification) | Certification chain is contract roles: contractor, `pqs` verifies, `engineer` or `pmc` certifies, employer approves. Each step records who and when, never an amount (L-062, section 4.6) |
 | 05 | 5.4 (subcontractor payment certificate) | Separate domestic from nominated flow. NSC: nomination, then contract, then evidence of payment. The main contractor enters the subcontractor's side (L-061) |
-| 05 | 5.10 (escrow drawdown) and 5.11 | Escrow bank is a record-only `financier` participant. The bank's release decision is recorded by the developer's team. Read-only guest access later |
 | 06 Resources and supply chain | 3.2 (role matrix) and vendor sections (5.10, 6.4) | `supplier` and `manpower_agency` are party types. Manpower agency labour records and deployment (minimal deployment record is already planned for R2). Supplier access starts in R3 |
 | 06 | 5.9 (plant and certificate) | TPI is a `verifier` participant that certifies plant and operators |
 | 07 Finance and tax | 3.1 and sections 5.1, 5.2 | Invoices, payments and retention carry `contract_id`. A party's internal books are PRV in its own tenant. Payment records between contract parties are `CON` |
@@ -339,7 +334,6 @@ A subcontractor has no login and creates nothing (L-061). On every contract with
 | Developer / Client (Employer) | `developer` |
 | Project Management Consultant (PMC) | `pmc` |
 | Cost Consultant / Quantity Surveyor (PQS) | `cost_consultant` |
-| Escrow Account Trustee / Bank | `escrow_bank` |
 | Lead Design Consultant / Engineer of Record (EoR) | `lead_consultant` |
 | Architect | `design_subconsultant`, specialism `architecture` |
 | MEP consultant | `mep_consultant` (owner-appointed). A designer with specialism `mep` under the lead consultant is `design_subconsultant` |
@@ -370,6 +364,6 @@ The main contractor, who anchors the execution tier, is `main_contractor`. 23 ty
 ## 8. Open questions for the owner
 
 - **h. (withdrawn, L-044).** The R1 party set is the leader's call after the lifecycle research.
-- **i. Escrow bank login.** Default: record-only, the developer's team uploads the bank's milestone release confirmations. Do you want a read-only guest login for the bank later, and from which release? (Authorities are settled by L-040: record-only, uploaded by the main contractor.)
+- **i. Escrow bank login.** Closed: escrow is out of scope and there is no escrow bank party (L-055). (Authorities are settled by L-040: record-only, uploaded by the main contractor.)
 - **Tiers outside the owner's table.** The tier of `supplier`, `manpower_agency`, `commissioning_agent` and `fm_operator` is proposed, because the owner's table does not list them.
 - **m. NSC visibility. Closed (L-055 m, L-061).** The client side and the consultants never see any subcontractor's money, nominated or domestic.

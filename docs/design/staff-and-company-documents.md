@@ -842,7 +842,7 @@ flowchart TD
 The chart follows the **participant visibility rules** of spec 01 §3.7 and PARTIES.md, with one addition for work contacts:
 
 - A caller sees the chart of a project it is a participant of, within `org_chart:view` (granted to every login party type in the baseline, spec 01 §3.3.1).
-- Every participant appears with its party type and legal name. A **record-only** participant (authority, escrow bank, insurer, bonding bank) appears, because the chart's purpose is to show who is involved. Its named contacts appear as the participant's host recorded them.
+- Every participant appears with its party type and legal name. A **record-only** participant (authority, insurer, bonding bank) appears, because the chart's purpose is to show who is involved. Its named contacts appear as the participant's host recorded them.
 - A subcontractor's own seats are visible up the chain (site status, L-039) and to the other participants of the project that may see the participant. Which participant types may see which is the visibility matrix of PARTIES.md. This design adds **no new visibility rule**. If PARTIES.md lets a domestic subcontractor see another domestic subcontractor's name, the chart shows it. Open question L-3 asks whether the chart needs a narrower rule for subcontractors under different main contractors.
 - Work phone and work email follow `contact_visibility`. The default `project` shows them to every participant who can see the seat. A holder or an administrator may narrow them to `organisation` or `hidden`.
 - **The chart never shows a person's documents, status or number of documents.** A fitness test asserts that the chart's read model has no join to any PRV or projection table.

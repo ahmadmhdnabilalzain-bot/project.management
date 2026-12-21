@@ -72,7 +72,7 @@ designed for phones.
 
 ## Assumptions to validate with the owner
 
-- The progress-report "government standard" (L-025) means the formats used by RERA/DLD (escrow progress certification), DM/DDA and DMT. The field-operations spec will verify which apply and in what format. A template from the owner would settle it.
+- The progress-report "government standard" (L-025) means the formats used by RERA/DLD (escrow is out of scope, L-055), DM/DDA and DMT. The field-operations spec will verify which apply and in what format. A template from the owner would settle it.
 - R1 pilots in Dubai first, and other emirates' rule packs follow. The model supports every emirate from day one.
 - Customers expect their data to stay in the UAE (UAE PDPL, Federal Decree-Law No. 45 of 2021, and government-client contract terms). See ADR-0005.
 

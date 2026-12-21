@@ -146,7 +146,7 @@ Notes on the new widgets:
 
 ### 2.4 Default dashboards for the R1 login parties
 
-The R1 login parties are the developer, PMC, cost consultant (PQS), lead consultant, supervision consultant, invited design sub-consultants, the enabling contractor and the main contractor (L-044, L-061). Subcontractors and suppliers have no user and so no dashboard. They are grouped into three portals (client side, consultant, main contractor), each with its own navigation, landing dashboard and widget set. Testing labs, TPI agencies, authorities, the master developer, insurer, bonding bank and escrow bank are record-only in R1 and have **no dashboard**. There are no resident or facility-management dashboards (L-042).
+The R1 login parties are the developer, PMC, cost consultant (PQS), lead consultant, supervision consultant, invited design sub-consultants, the enabling contractor and the main contractor (L-044, L-061). Subcontractors and suppliers have no user and so no dashboard. They are grouped into three portals (client side, consultant, main contractor), each with its own navigation, landing dashboard and widget set. Testing labs, TPI agencies, authorities, the master developer, insurer, bonding bank are record-only in R1 and have **no dashboard**. There are no resident or facility-management dashboards (L-042).
 
 The template for each type starts from PARTIES.md section 2 and keeps only the widgets whose data exists in R1 (section 2.3). The commercial widgets (W13 to W18, W20, W29, W30) are in each template **from the release in which they exist**: a template lists them, and the landing rule hides them until their permission exists. Adding them later is therefore a registry change, not a template rewrite.
 
