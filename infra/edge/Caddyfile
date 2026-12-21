@@ -89,14 +89,30 @@
 		root * /srv
 		encode zstd gzip
 
-		# Hashed build assets never change; the shell document must always be revalidated.
-		@assets path /assets/*
-		header @assets Cache-Control "public, max-age=31536000, immutable"
-		@shell not path /assets/*
-		header @shell Cache-Control "no-cache"
+		# Hashed build assets never change. A missing one (for example from a tab opened before
+		# a deploy) is a real 404 that nothing may cache: it must never be answered with the app
+		# shell, nor carry the long cache lifetime. A path ending in "/" is never an asset.
+		handle /assets/* {
+			@present {
+				file
+				not path */
+			}
+			handle @present {
+				header Cache-Control "public, max-age=31536000, immutable"
+				file_server
+			}
+			handle {
+				header Cache-Control "no-store"
+				respond "Not found" 404
+			}
+		}
 
-		# Client-side routing: any path that is not a file gets index.html.
-		try_files {path} /index.html
-		file_server
+		# Client-side routing: any other path that is not a file gets index.html. The shell
+		# document must always be revalidated.
+		handle {
+			header Cache-Control "no-cache"
+			try_files {path} /index.html
+			file_server
+		}
 	}
 }
