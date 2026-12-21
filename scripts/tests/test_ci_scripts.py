@@ -308,6 +308,58 @@ class ImageJobTests(unittest.TestCase):
         self.assertEqual(job["steps"], ci["jobs"]["image-scan"]["steps"])
 
 
+def all_steps() -> list[tuple[str, str, dict]]:
+    """(workflow file, job id, step) for every step of every workflow."""
+    return [
+        (path.name, job_id, step)
+        for path in sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+        for job_id, job in workflow(path.name)["jobs"].items()
+        for step in job.get("steps", [])
+    ]
+
+
+class ToolDownloadTests(unittest.TestCase):
+    """Release downloads go through one action: retried, cached and checksum-verified."""
+
+    def test_no_workflow_downloads_a_release_by_itself(self):
+        for file, job, step in all_steps():
+            with self.subTest(workflow=file, job=job, step=step.get("name")):
+                self.assertNotRegex(step.get("run", ""), r"\b(curl|wget)\b.*https://|releases/download")
+
+    def test_every_fetch_is_pinned_and_has_a_checkout_before_it(self):
+        fetches = 0
+        checked_out = set()
+        for file, job, step in all_steps():
+            if step.get("uses", "").startswith("actions/checkout@"):
+                checked_out.add((file, job))
+            if step.get("uses") != "./.github/actions/fetch-tool":
+                continue
+            fetches += 1
+            with self.subTest(workflow=file, job=job, step=step.get("name")):
+                self.assertIn((file, job), checked_out)
+                values = step["with"]
+                self.assertEqual(sorted(values), ["name", "sha256", "url", "version"])
+                self.assertRegex(values["sha256"], r"^\$\{\{ env\.\w+_SHA256 \}\}$")
+                self.assertRegex(values["version"], r"^\$\{\{ env\.\w+_VERSION \}\}$")
+        self.assertGreaterEqual(fetches, 8)
+
+    def test_the_matrix_scans_find_trivy_already_cached(self):
+        jobs = workflow("ci.yml")["jobs"]
+        self.assertIn("compose-images", [jobs["image-scan-dev-stack"]["needs"]])
+        self.assertIn("./.github/actions/fetch-tool", [s.get("uses") for s in jobs["compose-images"]["steps"]])
+
+    def test_a_cache_hit_is_verified_like_a_download(self):
+        action = yaml.safe_load((ROOT / ".github" / "actions" / "fetch-tool" / "action.yml").read_text(encoding="utf-8"))
+        steps = action["runs"]["steps"]
+        (verify,) = [s for s in steps if "fetch_tool.py" in s.get("run", "")]
+        self.assertNotIn("if", verify)
+        self.assertNotIn("continue-on-error", verify)
+        (save,) = [s for s in steps if s.get("uses", "").startswith("actions/cache/save@")]
+        self.assertGreater(steps.index(save), steps.index(verify))
+        self.assertIn("inputs.sha256", save["with"]["key"])
+        self.assertIn("inputs.version", save["with"]["key"])
+
+
 class RepositoryRuleTests(unittest.TestCase):
     def test_a_stage_that_upgrades_packages_is_never_taken_from_the_cache(self):
         bake = (ROOT / "scripts" / "ci" / "docker-bake.hcl").read_text(encoding="utf-8")

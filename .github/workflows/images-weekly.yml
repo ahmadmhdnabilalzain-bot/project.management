@@ -47,13 +47,20 @@ jobs:
           load: true
         env:
           GHA_CACHE: read # the `images` job writes the cache
+      - name: Fetch Trivy
+        id: fetch-trivy
+        uses: ./.github/actions/fetch-tool
+        with:
+          name: trivy
+          version: ${{ env.TRIVY_VERSION }}
+          url: ${{ format('https://github.com/aquasecurity/trivy/releases/download/v{0}/trivy_{0}_Linux-64bit.tar.gz', env.TRIVY_VERSION) }}
+          sha256: ${{ env.TRIVY_SHA256 }}
       - name: Install Trivy
+        env:
+          ARCHIVE: ${{ steps.fetch-trivy.outputs.path }}
         run: |
           set -euo pipefail
-          url="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
-          curl --fail --silent --show-error --location --output "${RUNNER_TEMP}/trivy.tar.gz" "${url}"
-          echo "${TRIVY_SHA256}  ${RUNNER_TEMP}/trivy.tar.gz" | sha256sum --check --strict
           mkdir "${RUNNER_TEMP}/trivy"
-          tar -xzf "${RUNNER_TEMP}/trivy.tar.gz" -C "${RUNNER_TEMP}/trivy" trivy
+          tar -xzf "${ARCHIVE}" -C "${RUNNER_TEMP}/trivy" trivy
       - name: Scan (fail on fixable HIGH and CRITICAL)
         run: TRIVY_BIN="${RUNNER_TEMP}/trivy/trivy" scripts/ci/scan_images.sh pm-api:ci pm-web:ci pm-auth-edge:ci pm-keycloak:ci

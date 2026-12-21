@@ -154,6 +154,10 @@ When a job fails:
 - **`image-scan-dev-stack`:** it never blocks. Read the job summary and the code-scanning alerts (tool Trivy). Findings clear when Dependabot proposes a rebuilt image digest. Bump the pinned tag and digest deliberately in a reviewed PR.
 - **`image-scan`:** the log names each package, the installed version and the fixed version. Bump the base image (tag and digest) or the dependency. See [Image scanning policy](#image-scanning-policy) for the only allowed exception.
 - **`codeql`:** open the alert under Security, Code scanning. Fix it, or dismiss it with a written reason.
+  A **neutral** `CodeQL` check with "configuration not found" means `main` holds a result
+  category that the pull request did not upload. The "Show the result categories" step of
+  the `codeql` job prints what a run produced; compare it with Security, Code scanning,
+  Tool status.
 
 Compose images are pinned by tag **and** `sha256` digest (the multi-arch index
 digest). To bump one, pick the new tag, read its index digest from the registry
@@ -161,6 +165,21 @@ digest). To bump one, pick the new tag, read its index digest from the registry
 `infra/docker/docker-compose.yml`, and let `image-scan-dev-stack` report on it. Dependabot
 (`docker-compose` ecosystem, weekly) proposes these bumps. Trivy's version is
 pinned in the Makefile (`TRIVY_VERSION`) and must match `ci.yml`.
+
+### Tool downloads
+
+gitleaks, actionlint, helm, kubeconform and Trivy come from their release pages, so
+every workflow fetches them through `.github/actions/fetch-tool`
+(`scripts/ci/fetch_tool.py`):
+
+- the SHA-256 pinned in the workflow is checked on every run, cache hit or not;
+- 403, 429, 408, server and network errors are retried (five attempts, waits of 5 to
+  60 seconds); any other status fails at once, and so does the job;
+- the verified file is cached under tool name, version and checksum. A pull request can
+  only write caches that it alone can read, so it cannot change what `main` restores;
+- `compose-images` fetches Trivy before the matrix scans start, so they find it cached.
+
+To bump a tool, change its `_VERSION` and `_SHA256` together.
 
 `dependency-review` uses the action's `deny-licenses` option, which upstream has
 deprecated for possible removal in a later major release (see
@@ -179,8 +198,8 @@ the PR against its base and gates the heavy jobs. No third-party action is used.
 | --- | --- | --- |
 | `code` | any changed file is not a document: a document is any `*.md`, or an inert asset (`.txt`, `.svg`, `.png`, `.jpg`, `.gif`, `.webp`, `.pdf`, `.csv`) under `docs/`. YAML, JSON and any unknown type under `docs/` count as code, because prettier checks them, and so does every document that code or a test reads (`TEST_READ_DOCS`; a test fails when one is missing) | `lint`, `typecheck`, `test`, `build`, `codeql`, `images`, `image-scan` |
 | `deps` | a `package.json`, `pnpm-lock.yaml` or `pnpm-workspace.yaml` changed anywhere | `dependency-audit` (also runs when `code` is true) |
-| `docker` | anything under `infra/docker/` or `.github/workflows/` changed | `compose-images`, `image-scan-dev-stack` |
-| `helm` | anything under `infra/helm/`, `scripts/tests/check_helm*`, `.github/workflows/`, or the `Makefile` changed | `helm-check` |
+| `docker` | anything under `infra/docker/`, `.github/workflows/` or `.github/actions/` changed | `compose-images`, `image-scan-dev-stack` |
+| `helm` | anything under `infra/helm/`, `scripts/tests/check_helm*`, `.github/workflows/`, `.github/actions/`, or the `Makefile` changed | `helm-check` |
 
 `markdown-lint`, `governance`, `secret-scan`, `workflow-lint` and
 `dependency-review` always run. Pushes to `main` and scheduled runs set every

@@ -73,6 +73,17 @@ jobs:
       # Dependabot-triggered runs get a read-only token, so skip the upload
       # there (analysis still runs). The default per-language categories
       # (/language:<name>) apply because no `category` is set.
-      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      - id: analyze
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           upload: ${{ github.actor == 'dependabot[bot]' && 'never' || 'always' }}
+      # Code scanning compares results by category. A PR is reported as "neutral" when the
+      # default branch has a category that the PR did not upload, so print what was produced.
+      - name: Show the result categories
+        env:
+          SARIF_DIR: ${{ steps.analyze.outputs.sarif-output }}
+        run: |
+          set -euo pipefail
+          for file in "${SARIF_DIR}"/*.sarif; do
+            jq -r --arg file "${file##*/}" '.runs[] | "\($file): category=\(.automationDetails.id // "(none)")"' "${file}"
+          done

@@ -153,6 +153,12 @@ class ClassifyTests(unittest.TestCase):
         self.assertTrue(flags["deps"])
 
 
+class CompositeActionTests(unittest.TestCase):
+    def test_a_change_to_a_composite_action_runs_the_jobs_that_use_it(self):
+        flags = ci_changes.classify([".github/actions/fetch-tool/action.yml"])
+        self.assertTrue(flags["code"] and flags["docker"] and flags["helm"])
+
+
 class TestReadDocsTests(unittest.TestCase):
     """A document that a test reads must count as code, or a docs-only PR turns main red."""
 

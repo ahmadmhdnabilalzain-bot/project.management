@@ -10,7 +10,7 @@ Outputs (written to $GITHUB_OUTPUT as `name=true|false`, and printed):
           (.txt, .svg, .png, .pdf and similar) under docs/. YAML and JSON under docs/
           count as code, because prettier checks them, and so does every document a
           test reads (TEST_READ_DOCS). The image jobs run on this flag too
-  docker  true if anything under infra/docker/ or .github/workflows/ changed
+  docker  true if anything under infra/docker/, .github/workflows/ or .github/actions/ changed
   deps    true if a package.json, pnpm-lock.yaml or pnpm-workspace.yaml changed
   helm    true if the Helm chart, its checks, the Makefile or a workflow changed
 
@@ -37,11 +37,11 @@ import subprocess
 import sys
 from collections.abc import Callable
 
-DOCKER_PREFIXES = ("infra/docker/", ".github/workflows/")
+DOCKER_PREFIXES = ("infra/docker/", ".github/workflows/", ".github/actions/")
 DEPS_FILES = ("package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml")
 # helm-check renders the chart with the tools pinned in ci.yml and runs scripts/tests/check_helm*.py
 # through the Makefile, so each of these can change its result.
-HELM_PREFIXES = ("infra/helm/", ".github/workflows/", "scripts/tests/check_helm")
+HELM_PREFIXES = ("infra/helm/", ".github/workflows/", ".github/actions/", "scripts/tests/check_helm")
 HELM_FILES = ("Makefile",)
 ALL_TRUE = {"code": True, "docker": True, "deps": True, "helm": True}
 
