@@ -7,6 +7,7 @@ import {
   canPost,
   enrolFingerprint,
   parseIfMatch,
+  overseenOrgIds,
 } from './device-rules.js';
 
 const ENROLLER = 'e0e0e0e0-e0e0-4e0e-8e0e-e0e0e0e0e0e0';
@@ -127,5 +128,23 @@ describe('parseIfMatch', () => {
       expect(reasonOf(() => parseIfMatch(bad))).toBe(DEVICE_ERROR_REASONS.ifMatchInvalid);
     }
     expect(reasonOf(() => parseIfMatch(['"1"', '"2"']))).toBe(DEVICE_ERROR_REASONS.ifMatchInvalid);
+  });
+});
+
+describe('oversight of subcontractor devices', () => {
+  const parties = [
+    { organisationId: 'main', partyType: 'contractor' },
+    { organisationId: 'sub', partyType: 'subcontractor' },
+    { organisationId: 'both', partyType: 'subcontractor' },
+    { organisationId: 'both', partyType: 'contractor' },
+    { organisationId: 'developer', partyType: 'developer' },
+  ];
+
+  it("gives the project's contractor its subcontractors, and no other organisation", () => {
+    expect([...overseenOrgIds(parties, 'main')]).toEqual(['sub']);
+  });
+
+  it.each(['sub', 'developer', 'stranger'])('gives %s nothing to oversee', (orgId) => {
+    expect([...overseenOrgIds(parties, orgId)]).toEqual([]);
   });
 });
