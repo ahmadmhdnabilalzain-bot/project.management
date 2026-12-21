@@ -99,6 +99,15 @@ describe('authority_requirements isolation (class WSH)', () => {
 describe('authority_requirements grants and constraints', () => {
   const scope = { tenantId: TENANT_A, projectId: PROJECT_A1 };
 
+  it.each(['pm_timer', 'pm_workflow_definer'])('gives_%s_no_access', async (role) => {
+    const result = await postgres.adminPool.query<{ allowed: boolean }>(
+      `select has_table_privilege($1, 'authority_requirements', 'SELECT, INSERT, UPDATE, DELETE')
+           or has_any_column_privilege($1, 'authority_requirements', 'SELECT, INSERT, UPDATE') as allowed`,
+      [role],
+    );
+    expect(result.rows[0]?.allowed).toBe(false);
+  });
+
   it('gives_the_runtime_role_no_delete', async () => {
     const attempt = database.withScope(scope, (tx) =>
       tx.execute(sql`delete from authority_requirements`),
