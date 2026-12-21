@@ -224,3 +224,126 @@ describe('POST /api/v1/attendance-ingest', () => {
     expect(response.statusCode).toBe(415);
   });
 });
+
+describe('device ingest over HTTP: limits, refusals and replay', () => {
+  const INGEST = '/api/v1/attendance-ingest';
+
+  const largestBatch = (count: number, indent?: number): string =>
+    JSON.stringify(
+      {
+        batchId: BATCH,
+        sentAtDeviceTime: NOW,
+        events: Array.from({ length: count }, (_unused, index) => ({
+          deviceSeq: Number.MAX_SAFE_INTEGER - index,
+          workerRef: 'W'.repeat(64),
+          deviceTime: NOW,
+          direction: 'out',
+          verificationMethod: 'device_verified',
+          listState: 'fresh',
+        })),
+      },
+      null,
+      indent,
+    );
+
+  it.each(['/api/v1/attendance-ingest', '/api/v1/attendance-quarantine-ingest'])(
+    'answers 413 above the device body limit on %s',
+    async (url) => {
+      const { app: running, keyId, secret } = await start();
+      const payload = `${PAYLOAD}${' '.repeat(262_145 - PAYLOAD.length)}`;
+
+      const response = await running.inject({
+        method: 'POST',
+        url,
+        headers: signedRequest(keyId, secret, payload),
+        payload,
+      });
+
+      expect(response.statusCode).toBe(413);
+      expect(problemDetailsSchema.parse(response.json())).toMatchObject({
+        code: 'PAYLOAD_TOO_LARGE',
+      });
+    },
+  );
+
+  it('keeps the ordinary body limit on other routes', async () => {
+    const { app: running } = await start();
+
+    const response = await running.inject({
+      method: 'POST',
+      url: '/api/v1/attachments',
+      headers: { 'content-type': 'application/json' },
+      payload: JSON.stringify({ filler: 'x'.repeat(300_000) }),
+    });
+
+    expect(response.statusCode).not.toBe(413);
+  });
+
+  it('lets the largest legal batch, pretty-printed, reach the handler', async () => {
+    const { app: running, keyId, secret } = await start();
+    const payload = largestBatch(500, 2);
+
+    const response = await running.inject({
+      method: 'POST',
+      url: INGEST,
+      headers: signedRequest(keyId, secret, payload),
+      payload,
+    });
+
+    // 400, not 413: the configured batch size (100 by default) refuses it after authentication.
+    expect(response.statusCode).toBe(400);
+  });
+
+  it('answers one identical 401 for an unknown device and for a bad signature', async () => {
+    const { app: running, keyId, secret } = await start();
+    const good = signedRequest(keyId, secret, PAYLOAD);
+    const unknown = `${keyId.slice(0, keyId.lastIndexOf('.'))}.dddddddd-dddd-4ddd-8ddd-dddddddddddd`;
+    const bodies: unknown[] = [];
+
+    for (const headers of [
+      { ...good, [DEVICE_HEADERS.keyId]: unknown },
+      { ...good, [DEVICE_HEADERS.signature]: 'A'.repeat(43) },
+    ]) {
+      const response = await running.inject({
+        method: 'POST',
+        url: INGEST,
+        headers,
+        payload: PAYLOAD,
+      });
+      expect(response.statusCode).toBe(401);
+      const { requestId: _requestId, ...rest } = problemDetailsSchema.parse(response.json());
+      bodies.push(rest);
+    }
+
+    expect(bodies[0]).toEqual(bodies[1]);
+  });
+
+  it('answers 429 with Retry-After once the device budget is spent', async () => {
+    const { app: running, keyId, secret } = await start();
+    let response;
+    for (let index = 0; index <= 60; index += 1) {
+      response = await running.inject({
+        method: 'POST',
+        url: INGEST,
+        headers: signedRequest(keyId, secret, PAYLOAD),
+        payload: PAYLOAD,
+      });
+    }
+
+    expect(response?.statusCode).toBe(429);
+    expect(Number(response?.headers['retry-after'])).toBeGreaterThan(0);
+  });
+
+  it('answers a replayed request with the idempotent 200', async () => {
+    const { app: running, keyId, secret, repository } = await start();
+    const headers = signedRequest(keyId, secret, PAYLOAD);
+    const post = () => running.inject({ method: 'POST', url: INGEST, headers, payload: PAYLOAD });
+    await post();
+
+    const again = await post();
+
+    expect(again.statusCode).toBe(200);
+    expect(again.json()).toMatchObject({ results: [{ deviceSeq: 1, status: 'duplicate' }] });
+    expect(repository.ingest.size).toBe(1);
+  });
+});

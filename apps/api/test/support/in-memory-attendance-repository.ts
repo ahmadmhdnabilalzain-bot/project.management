@@ -3,6 +3,7 @@ import {
   AttendanceDeviceRepository,
   type AuthRecord,
   type DeviceChanges,
+  type DeviceInsert,
   type DeviceListPage,
   type NewCredential,
   type NewDevice,
@@ -30,8 +31,12 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
   projects = new Set<string>();
   locations = new Set<string>();
   organisations = new Set<string>();
+  /** Active participants of the project. */
+  parties: { organisationId: string; partyType: string }[] = [];
   /** The row lock: `last_seq` per device. */
   lastSeq = new Map<string, number>();
+  /** `AttendanceDevice` carries no tenant: kept here for devices that have no credential. */
+  private readonly tenants = new Map<string, string>();
   private nextId = 1;
 
   snapshot(): Snapshot {
@@ -58,13 +63,16 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
     return Promise.resolve(this.locations.has(locationId));
   }
 
-  insertDevice(
-    _tx: TenantTransaction,
-    input: NewDevice,
-  ): Promise<{ device: AttendanceDevice; inserted: boolean }> {
+  projectParties(): Promise<{ organisationId: string; partyType: string }[]> {
+    return Promise.resolve(this.parties);
+  }
+
+  insertDevice(_tx: TenantTransaction, input: NewDevice): Promise<DeviceInsert> {
     for (const device of this.devices.values()) {
       if (device.clientId === input.clientId) {
-        return Promise.resolve({ device, inserted: false });
+        // As under RLS: a row of another project is not readable.
+        const visible = device.projectId === input.projectId ? device : null;
+        return Promise.resolve({ device: visible, inserted: false });
       }
     }
     const id = `00000000-0000-4000-8000-${String(this.nextId++).padStart(12, '0')}`;
@@ -94,6 +102,7 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
       updatedAt: input.updatedAt,
     };
     this.devices.set(id, device);
+    this.tenants.set(id, input.tenantId);
     return Promise.resolve({ device, inserted: true });
   }
 
@@ -118,6 +127,7 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
   ): Promise<AttendanceDevice[]> {
     const rows = [...this.devices.values()]
       .filter((device) => device.projectId === projectId)
+      .filter((device) => page.ownerOrgIds.includes(device.ownerOrgId))
       .filter((device) => page.status === undefined || device.status === page.status)
       .sort(
         (a, b) =>
@@ -176,18 +186,23 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
     const credential = [...this.credentials.values()].find(
       (candidate) => candidate.deviceId === deviceId && candidate.state === 'active',
     );
-    if (device === undefined || credential === undefined) {
+    if (device === undefined) {
       return Promise.resolve(null);
     }
     return Promise.resolve({
-      tenantId: credential.tenantId,
+      tenantId: this.tenants.get(deviceId) ?? '',
       projectId: device.projectId,
       deviceId,
       status: device.status,
       credentialClass: device.credentialClass,
-      credentialId: credential.id,
-      sealedSecret: credential.sealedSecret,
-      sealingKeyId: credential.sealingKeyId,
+      credential:
+        credential === undefined
+          ? null
+          : {
+              id: credential.id,
+              sealedSecret: credential.sealedSecret,
+              sealingKeyId: credential.sealingKeyId,
+            },
     });
   }
 

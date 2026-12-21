@@ -120,6 +120,31 @@ describe('budgets (design §2.5.6): at the limit passes, one past fails with its
   });
 });
 
+describe('parseExprLimits caps', () => {
+  it('accepts overrides up to the caps and rejects above them at configuration time', () => {
+    expect(parseExprLimits({ maxDepth: 64 }).maxDepth).toBe(64);
+    expect(() => parseExprLimits({ maxDepth: 65 })).toThrow();
+    expect(parseExprLimits({ maxExpressionLength: 10_000 }).maxExpressionLength).toBe(10_000);
+    expect(() => parseExprLimits({ maxExpressionLength: 10_001 })).toThrow();
+  });
+
+  it('a flat chain of 17 operands is EXPR_TOO_DEEP and the message says what to do', () => {
+    const chain = Array.from({ length: 17 }, () => '1').join('+');
+    expect(codeOf(() => parse(chain))).toBe('EXPR_TOO_DEEP');
+    try {
+      parse(chain);
+      expect.unreachable();
+    } catch (error) {
+      expect((error as ExprError).message).toContain('x in [a, b]');
+      expect((error as ExprError).params).toMatchObject({
+        limit: 16,
+        hint: 'flat_chain_use_in_list',
+      });
+    }
+    expect(codeOf(() => parse(Array.from({ length: 16 }, () => '1').join('+')))).toBe('NO_ERROR');
+  });
+});
+
 describe('parseExprLimits', () => {
   it('fills defaults and freezes the result', () => {
     const limits = parseExprLimits({ maxSteps: 5 });

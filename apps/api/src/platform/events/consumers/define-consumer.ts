@@ -5,6 +5,7 @@ import {
   type ConsumerScope,
   type EventScopeClass,
 } from './event-scope.js';
+import { recordConsumerName } from './consumer-names.js';
 import type { ConsumerHandler } from './handler.js';
 import { MAX_DELIVERY_ATTEMPTS } from './retry-policy.js';
 
@@ -100,6 +101,8 @@ export function defineConsumer(
       `Consumer "${spec.name}" asks for ${String(maxAttempts)} attempts; the ceiling is ${String(MAX_DELIVERY_ATTEMPTS)}.`,
     );
   }
+  // Only a fully valid declaration becomes a valid metric label (ADR-0018 O8).
+  recordConsumerName(spec.name);
   return Object.freeze({ ...spec, scope, concurrency, maxAttempts });
 }
 

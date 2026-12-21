@@ -295,6 +295,8 @@ Mutation checks for the reviewer: return the chart name to the kiosk when the fl
 
 ### 13.1 Catalogue and design requests
 
+> **Landed in P-CAT.** Every request below was decided in the permission catalogue PR (branch `claude/p3-permission-catalogue`, spec 01 sections 3.3 to 3.4): accepted, accepted with a corrected name, rejected, or left as an open question. The decision table is in that PR's description. Build against the catalogue, not against this list.
+
 | Id | Request |
 | --- | --- |
 | ER-1 | Spec 01 §3.3: add the resource `emergency_plan` with the standard actions `view` and `edit`. Owner spec 04, release R1, project scoped. `view` goes to every login party type. `edit` goes to HSE manager and Project manager (Contractor), with the written-out rule of section 4. The HSE manager role in spec 01 §3.4 gets `emergency_plan:view` and `emergency_plan:edit` |

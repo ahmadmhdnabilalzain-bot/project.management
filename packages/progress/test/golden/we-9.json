@@ -1,0 +1,17 @@
+{
+  "id": "WE-9",
+  "title": "Claim below certified: rejected without a reason, a flagged correction with one",
+  "source": "docs/design/live-progress-report.md §2.7 WE-9",
+  "kind": "claim",
+  "lastCertifiedPpm": 550000,
+  "cases": [
+    { "claimedPpm": 540000, "expectedCode": "PROGRESS_CLAIM_BELOW_CERTIFIED" },
+    {
+      "claimedPpm": 540000,
+      "correctionReason": "Rework after a failed inspection",
+      "expectedIsCorrection": true
+    },
+    { "claimedPpm": 550000, "expectedIsCorrection": false },
+    { "claimedPpm": 560000, "expectedIsCorrection": false }
+  ]
+}
