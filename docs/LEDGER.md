@@ -745,7 +745,7 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`, the owner's answer to the leader's question "Should the client and consultant see the amount of the main contractor's payment claims?"
 - **Verbatim:** "no they shouldnt"
 - **Interpretation:**
-  - The amount of a payment claim is visible only to the main contractor. This replaces the leader's reading in L-061, where those who certify or pay a claim would see its amount.
+  - The amount of a payment claim is visible only to the contractor that raised it. This replaces the leader's reading in L-061, where those who certify or pay a claim would see its amount. For payment claim amounts it also narrows L-038.
   - The client and the consultant see that a claim exists, its number and period, its stage, its due date, how late it is and who holds it. They get the late-payment notifications of L-061.
   - Certifying and paying the amount itself happens outside the product. The product records that a step was done, by whom and when.
   - The question covered payment claims only. Prices in variations carry no money in R1, so the owner is asked about them when that work is planned. Bids at the tender stage stay visible to the client side and the consultant who runs the tender (L-049).

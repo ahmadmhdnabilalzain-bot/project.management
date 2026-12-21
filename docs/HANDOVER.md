@@ -156,7 +156,7 @@ No business question is open.
    - `docs/design/ai-review-hints.md`: no co-signer, the larger evaluation set, class (b) unblocked;
    - `docs/design/staff-and-company-documents.md`: remove `verification_mode`, peer and self-attested modes, and add the `DocumentFieldCheck` notes;
    - L-061: PARTIES and VISION (record-only subcontractors), the review chain, the three portals and sign-in page, the payment status tracker, the authority visit window, fines, U-40 and the demo personas;
-   - L-062: spec 05 (payment certificates without amounts for the client side and the consultant), the commercial widgets, and the visibility matrix in PARTIES;
+   - L-062: spec 05 (payment certificates without amounts for the client side and the consultant), spec 07, the role grants in spec 01 and the permission catalogue, the commercial widgets, and the visibility matrix in PARTIES;
    - a line-by-line check of L-061 against the specs and `docs/product/r1-coverage.md`, with the missing items added to the build plan;
    - `docs/product/r1-coverage.md`: update the affected rows.
 3. **Keep the build moving** (L-054) with the next slices from `docs/product/r1-build-plan.md`:
