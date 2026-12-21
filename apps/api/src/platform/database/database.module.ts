@@ -13,9 +13,12 @@ import { Database } from './database.js';
       useFactory: (config: AppConfig, logger: PinoLogger): Database => {
         logger.setContext(Database.name);
         const pool = createPool(config.database, (error) => {
-          logger.error({ err: error }, 'Idle database client error');
+          logger.error({ err: error }, 'Database client error');
         });
-        return new Database(pool, config.database.statementTimeoutMs);
+        return new Database(pool, config.database.statementTimeoutMs, {
+          logger,
+          requireRestrictedRole: config.deploymentProfile !== 'local',
+        });
       },
     },
   ],

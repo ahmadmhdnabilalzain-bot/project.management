@@ -123,3 +123,56 @@ describe('SECURITY_LOG_CLIENT_IP', () => {
     );
   });
 });
+
+describe('production guards follow the effective profile, whatever NODE_ENV is', () => {
+  const unsetNodeEnv = {
+    DATABASE_URL: 'postgres://pm_app:S3cure-pw@db.internal:5432/pm',
+    TELEMETRY_MODE: 'off',
+    ...storageEnvironment,
+  } as const;
+
+  it.each([
+    ['DATABASE_URL', 'postgres://pm_migrator:S3cure-pw@db.internal:5432/pm'],
+    ['DATABASE_URL', 'postgres://pm_app:pm_app_dev@db.internal:5432/pm'],
+    ['DATABASE_URL', 'postgres://pm_relay:S3cure-pw@db.internal:5432/pm'],
+    ['DATABASE_MIGRATION_URL', 'postgres://pm_migrator:S3cure-pw@db.internal:5432/pm'],
+    ['S3_SECRET_ACCESS_KEY', 'minio_dev_password'],
+  ])('refuses an unsafe %s when only the profile says production', (variable, value) => {
+    const error = captureError({
+      ...unsetNodeEnv,
+      DEPLOYMENT_PROFILE: 'production',
+      [variable]: value,
+    });
+
+    expect(error.issues.map((issue) => issue.variable)).toEqual([variable]);
+  });
+
+  it.each([
+    ['production', undefined],
+    ['production', 'development'],
+    ['demo', 'development'],
+    ['demo', 'test'],
+    [undefined, 'development'],
+  ])('disables Swagger UI for profile %s with NODE_ENV %s', (profile, nodeEnv) => {
+    const config = loadConfig({
+      ...unsetNodeEnv,
+      DEPLOYMENT_PROFILE: profile,
+      NODE_ENV: nodeEnv,
+    });
+
+    expect(config.swaggerUiEnabled).toBe(false);
+  });
+
+  it.each(['development', 'test', undefined])(
+    'keeps Swagger UI and the dev defaults in the local profile with NODE_ENV %s',
+    (nodeEnv) => {
+      const config = loadConfig({
+        DATABASE_URL: 'postgres://pm_app:pm_app_dev@localhost:5432/pm',
+        DEPLOYMENT_PROFILE: 'local',
+        NODE_ENV: nodeEnv,
+      });
+
+      expect(config.swaggerUiEnabled).toBe(true);
+    },
+  );
+});

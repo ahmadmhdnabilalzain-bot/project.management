@@ -137,10 +137,11 @@ const DEV_DEFAULT_PASSWORDS = new Set([
 ]);
 const DEV_DEFAULT_STORAGE_SECRETS = new Set(['minio_dev_password']);
 const MIGRATION_OWNER_ROLE = 'pm_migrator';
+const EVENT_RELAY_ROLE = 'pm_relay';
 
 /**
- * Production guard: the runtime must connect as the restricted application
- * role with a real password. Messages name the rule, never the value, so a bad
+ * Production guard, in force outside the `local` profile whatever `NODE_ENV` is: the runtime
+ * must connect as the restricted application role with a real password. Messages name the rule, never the value, so a bad
  * URL cannot leak into logs. Hosts such as localhost stay allowed (sidecar DB proxies).
  */
 export const envSchema = baseEnvSchema.superRefine((env, context) => {
@@ -171,10 +172,10 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
       message: 'must exceed EVENTS_RELAY_PUBLISH_TIMEOUT_MS by at least 5 seconds',
     });
   }
-  if (env.NODE_ENV !== 'production') {
+  if (env.NODE_ENV !== 'production' && effectiveProfile(env) === 'local') {
     return;
   }
-  if (env.DEPLOYMENT_PROFILE === undefined) {
+  if (env.NODE_ENV === 'production' && env.DEPLOYMENT_PROFILE === undefined) {
     // The image bakes in NODE_ENV=production, so an unset profile must stop startup instead of
     // quietly picking a default. Only `demo` and `production` are valid here ("local" is refused).
     const allowed = DEPLOYMENT_PROFILES.filter((profile) => profile !== 'local').join(', ');
@@ -183,7 +184,7 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
       path: ['DEPLOYMENT_PROFILE'],
       message: `must be set explicitly when NODE_ENV=production (one of: ${allowed}); there is no default in production`,
     });
-  } else if (env.DEPLOYMENT_PROFILE === 'local') {
+  } else if (env.NODE_ENV === 'production' && env.DEPLOYMENT_PROFILE === 'local') {
     context.addIssue({
       code: 'custom',
       path: ['DEPLOYMENT_PROFILE'],
@@ -197,7 +198,7 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
     context.addIssue({
       code: 'custom',
       path: ['S3_SECRET_ACCESS_KEY'],
-      message: 'must not use a local-development default secret in production',
+      message: 'must not use a local-development default secret outside the local profile',
     });
   }
   if (env.DATABASE_MIGRATION_URL !== undefined) {
@@ -205,7 +206,7 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
       code: 'custom',
       path: ['DATABASE_MIGRATION_URL'],
       message:
-        'must be unset when the API runs in production (it is for the pre-deploy migration only)',
+        'must be unset when the API runs outside the local profile (it is for the pre-deploy migration only)',
     });
   }
   const connections: [string, string | undefined][] = [
@@ -216,6 +217,13 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
     if (value !== undefined) {
       checkProductionConnection(variable, new URL(value), context);
     }
+  }
+  if (decodeURIComponent(new URL(env.DATABASE_URL).username) === EVENT_RELAY_ROLE) {
+    context.addIssue({
+      code: 'custom',
+      path: ['DATABASE_URL'],
+      message: 'must not use the event relay role; connect as the runtime role',
+    });
   }
 });
 
@@ -231,14 +239,14 @@ function checkProductionConnection(
     context.addIssue({
       code: 'custom',
       path: [variable],
-      message: 'must not use the migration owner role in production; connect as the runtime role',
+      message: 'must not use the migration owner role; connect as the runtime role',
     });
   }
   if (DEV_DEFAULT_PASSWORDS.has(decodeURIComponent(url.password))) {
     context.addIssue({
       code: 'custom',
       path: [variable],
-      message: 'must not use a local-development default password in production',
+      message: 'must not use a local-development default password outside the local profile',
     });
   }
 }
@@ -274,7 +282,7 @@ export interface AppConfig {
   /** OpenTelemetry settings (ADR-0018). */
   readonly telemetry: ReturnType<typeof toTelemetryConfig>;
   readonly server: { readonly host: string; readonly port: number };
-  /** Swagger UI is served outside production only. */
+  /** Swagger UI is served in the `local` profile only, and never with `NODE_ENV=production`. */
   readonly swaggerUiEnabled: boolean;
   /**
    * Reverse proxies between the internet and this process whose `X-Forwarded-For`
@@ -357,7 +365,7 @@ export function toAppConfig(env: Env): AppConfig {
         : env.SECURITY_LOG_CLIENT_IP === 'true',
     telemetry: toTelemetryConfig(env, effectiveProfile(env)),
     server: { host: env.HOST, port: env.PORT },
-    swaggerUiEnabled: !isProduction,
+    swaggerUiEnabled: !isProduction && effectiveProfile(env) === 'local',
     trustProxyHops: env.TRUST_PROXY_HOPS,
     readinessTimeoutMs: env.READINESS_TIMEOUT_MS,
     database: {
