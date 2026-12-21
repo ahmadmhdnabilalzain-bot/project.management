@@ -1071,3 +1071,9 @@ GRANT EXECUTE ON FUNCTION remove_contract_party(uuid, uuid, text) TO pm_app;
 - **Negative:** four session variables per project-scoped request (Amendment 2 section 1 and its consequences count three, plus `app.participant_id`), one semi-join on commercial lists, and a membership table to keep in step with appointments.
 - **Follow-ups:** the spec-edit pass for specs 02 to 07 (list in `docs/product/PARTIES.md` section 6). The policy generator reads the nine class columns. The registry gains the class `CON`.
 - **Revisit when:** the performance gate fails, the owner rules differently on the NSC or escrow exceptions, or per-contract encryption is required.
+
+### Amendment 5: one tenant per installation (2026-12-21)
+
+- **Context:** in L-059 the owner decided that clients never share an installation.
+- **Decision:** production has one tenant per installation. The tenant column, its keys and its policies stay as they are, because party scope, contract visibility and private rows are built on them. The identity discovery across tenants in Amendment 1 is not extended further.
+- **Consequences:** row-level security now mainly separates the companies on one client's projects. That separation keeps its full test obligations. The physical separation of installations protects clients from each other.
