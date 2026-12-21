@@ -8,7 +8,7 @@ Every backing service is **external** and provided by the client. There are no P
 
 | Service | Requirement |
 | --- | --- |
-| PostgreSQL | Version 16 or newer, row-level security, three logins created before the install: see [Database roles](#database-roles) |
+| PostgreSQL | Version 16 or newer, row-level security, database roles created before the install: see [Database roles](#database-roles) |
 | Object storage | S3 API with object lock on the bucket |
 | Identity provider | OIDC. A confidential client for the API (the backend-for-frontend). The web image's public client is baked into the image |
 | Valkey | Redis-compatible, `noeviction`, with a password |
@@ -23,8 +23,10 @@ Create these before the first install. The migrations grant to them but do not c
 | `pm_migrator` | migration Job | Owns the database and schema `public`; direct connection |
 | `pm_app` | API | `CONNECT` and schema `USAGE`; not an owner; no `SUPERUSER` or `BYPASSRLS` |
 | `pm_relay` | event relay (no workload in this chart yet) | As `pm_app`; table privileges come from the migrations |
+| `pm_timer` | workflow timer tick (no workload in this chart yet) | Read-only; may stay `NOLOGIN` until the tick runs; no `BYPASSRLS` |
+| `pm_workflow_definer` | owner of the two work-item functions | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 
-[`infra/neon/01-app-roles.sql`](../../neon/01-app-roles.sql) creates all three with these properties and checks the result. It is written for Neon and uses only standard PostgreSQL 16+: run it with `psql` as an administrator connected to the application database, with `PM_MIGRATOR_PASSWORD`, `PM_APP_PASSWORD` and `PM_RELAY_PASSWORD` in the environment (see the header of the file). A failed migration Job logs the SQLSTATE and the server's message, and names a missing role in `missingRole`.
+[`infra/neon/01-app-roles.sql`](../../neon/01-app-roles.sql) creates them all with these properties and checks the result. It is written for Neon and uses only standard PostgreSQL 16+: run it with `psql` as an administrator connected to the application database, with `PM_MIGRATOR_PASSWORD`, `PM_APP_PASSWORD` and `PM_RELAY_PASSWORD` in the environment (see the header of the file). A failed migration Job logs the SQLSTATE and the server's message, and names a missing role in `missingRole`.
 
 ## Images
 

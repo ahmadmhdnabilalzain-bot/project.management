@@ -1,0 +1,101 @@
+import type { WorkflowRecordClass } from '@pm/contracts';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type {
+  AssigneeContext,
+  Scalar,
+  Candidate,
+  SignatureCheck,
+  StepDefinition,
+  WorkflowState,
+} from './domain/index.js';
+
+/** A record the engine runs on: its module's type code and its id. */
+export interface RecordRef {
+  readonly type: string;
+  readonly id: string;
+}
+
+/** Who is acting. The engine takes this from the verified session, never from request input. */
+export interface ActorContext {
+  readonly userId: string;
+  readonly organisationId: string;
+  /** The caller's participant on the project, which is the CON read right and the timer scope. */
+  readonly participantId: string;
+}
+
+/** The class of a record decides which table family holds its instance (ADR-0014 D9, R9). */
+export interface RecordClassification {
+  readonly recordClass: WorkflowRecordClass;
+  /** Required for CON and forbidden otherwise. */
+  readonly contractId: string | null;
+}
+
+export interface ClosedEvent {
+  readonly record: RecordRef;
+  readonly instanceId: string;
+  readonly outcome: NonNullable<WorkflowState['closeOutcome']>;
+  readonly decisiveOutcome: WorkflowState['decisiveOutcome'];
+  readonly cycle: number;
+  readonly closedBy: 'user' | 'system';
+}
+
+/** A second workflow a record asks for when its first one closes (ER-10, for example handover after the last sign-off). */
+export interface FollowOn {
+  readonly templateKey: string;
+  readonly recordRef: RecordRef;
+  readonly factsPublic: Readonly<Record<string, Scalar>>;
+}
+
+/** What `onClosed` may return. Designed now so `followOn` is not a breaking change later. */
+export interface ClosedResult {
+  readonly followOn?: FollowOn;
+}
+
+/**
+ * What a record module (the first is document control, spec 02) gives the engine. One port per
+ * record type, registered with the `ModuleRegistry`. The engine never reads a module's tables.
+ */
+export interface WorkflowModulePort {
+  /**
+   * Takes the record's own row lock. The FIRST lock of every path (ADR-0014 D8), so a decision,
+   * a recall and a resubmission on one record queue here before any workflow row is touched.
+   * Must throw NOT_FOUND for a record the caller cannot see.
+   */
+  lockRecord(tx: TenantTransaction, record: RecordRef): Promise<void>;
+  /** The record's class and, for a commercial record, its contract. Read through the caller's RLS. */
+  classify(tx: TenantTransaction, record: RecordRef): Promise<RecordClassification>;
+  /** Fails with NOT_FOUND (not FORBIDDEN) when the caller may not read the record. */
+  assertCanRead(tx: TenantTransaction, record: RecordRef, actor: ActorContext): Promise<void>;
+  /**
+   * Runs in the SAME transaction when the instance closes, so the record's own status and the
+   * workflow close together or not at all. A throw rolls back the whole decision.
+   * It may return a `followOn` (ER-10). Slice 1 does not start it: a returned `followOn` is refused
+   * loudly (the decision rolls back) so no module can believe it was honoured.
+   */
+  onClosed(tx: TenantTransaction, event: ClosedEvent): Promise<ClosedResult | undefined>;
+}
+
+export interface ModuleRegistry {
+  /** Throws when no module is registered for the record type: an unknown record type cannot be submitted. */
+  forRecordType(recordType: string): WorkflowModulePort;
+}
+
+/** Who may act on a step. Resolved when the step opens (ADR-0014 D2). */
+export interface AssigneeResolver {
+  resolve(
+    tx: TenantTransaction,
+    step: StepDefinition,
+    context: AssigneeContext,
+  ): Promise<readonly Candidate[]>;
+}
+
+/**
+ * Proves that a signature event may sign this decision (U-14, ADR-0014 D6). The signature
+ * service implements it: the event must exist and be visible to the actor (a missing or hidden
+ * one is `REFERENCE_INVALID`, 422), belong to the acting user, name this step and cycle, be
+ * recent, and not be used by another decision. The engine also holds a unique index on
+ * `signature_event_id` per decision table, so a replay is refused even if the verifier is lax.
+ */
+export interface SignatureVerifier {
+  verify(tx: TenantTransaction, check: SignatureCheck): Promise<void>;
+}
