@@ -62,6 +62,14 @@ export class InMemoryAttachmentRepository extends AttachmentRepository {
     return Promise.resolve(row?.tenantId === tenantId ? row : undefined);
   }
 
+  findByStorageKey(tenantId: string, storageKey: string): Promise<AttachmentRecord | undefined> {
+    return Promise.resolve(
+      [...this.rows.values()].find(
+        (row) => row.tenantId === tenantId && row.storageKey === storageKey,
+      ),
+    );
+  }
+
   transition(change: AttachmentTransition): Promise<AttachmentRecord | undefined> {
     const row = this.rows.get(change.id);
     if (

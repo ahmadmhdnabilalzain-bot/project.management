@@ -45,6 +45,11 @@ export abstract class AttachmentRepository {
   abstract insert(attachment: NewAttachment, now: Date): Promise<AttachmentRecord>;
   /** `undefined` when the id does not exist in this tenant (row-level security hides other tenants). */
   abstract findById(tenantId: string, id: string): Promise<AttachmentRecord | undefined>;
+  /** The row of this tenant that refers to the object, if any does. */
+  abstract findByStorageKey(
+    tenantId: string,
+    storageKey: string,
+  ): Promise<AttachmentRecord | undefined>;
   /** `undefined` when the row changed since it was read. */
   abstract transition(change: AttachmentTransition): Promise<AttachmentRecord | undefined>;
   /** `undefined` when someone else holds the row or it changed since it was read. */
@@ -74,6 +79,16 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
   async findById(tenantId: string, id: string): Promise<AttachmentRecord | undefined> {
     const [row] = await this.database.withTenant(tenantId, (tx) =>
       tx.select().from(attachments).where(eq(attachments.id, id)).limit(1),
+    );
+    return row;
+  }
+
+  async findByStorageKey(
+    tenantId: string,
+    storageKey: string,
+  ): Promise<AttachmentRecord | undefined> {
+    const [row] = await this.database.withTenant(tenantId, (tx) =>
+      tx.select().from(attachments).where(eq(attachments.storageKey, storageKey)).limit(1),
     );
     return row;
   }

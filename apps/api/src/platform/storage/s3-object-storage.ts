@@ -5,6 +5,7 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
   S3ServiceException,
@@ -14,6 +15,8 @@ import type { ObjectStorageConfig, StorageIdentity } from '../../config/index.js
 import {
   type CopyInput,
   type DigestInput,
+  type ListInput,
+  type ObjectListing,
   type ObjectDigest,
   type ObjectHead,
   ObjectChangedError,
@@ -191,6 +194,30 @@ export class S3ObjectStorage extends ObjectStorage {
       throw new ObjectStorageError('digest', { cause: error });
     } finally {
       clearTimeout(timer);
+    }
+  }
+
+  async list(input: ListInput): Promise<ObjectListing> {
+    try {
+      const output = await this.client.send(
+        new ListObjectsV2Command({
+          Bucket: this.bucket,
+          Prefix: input.prefix,
+          StartAfter: input.startAfter,
+          MaxKeys: input.limit,
+        }),
+      );
+      return {
+        objects: (output.Contents ?? []).map(({ Key, LastModified }) => {
+          if (Key === undefined || LastModified === undefined) {
+            throw new Error('The provider omitted Key or LastModified from a listing.');
+          }
+          return { key: Key, lastModified: LastModified };
+        }),
+        truncated: output.IsTruncated === true,
+      };
+    } catch (error) {
+      throw new ObjectStorageError('list', { cause: error });
     }
   }
 

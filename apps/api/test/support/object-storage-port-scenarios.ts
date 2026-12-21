@@ -23,6 +23,30 @@ export function objectStoragePortScenarios(backend: () => UploadBackend): void {
   const hashOf = (body: Uint8Array) => createHash('sha256').update(body).digest('hex');
   const limits = { maxBytes: 1024, timeoutMs: 10_000 };
 
+  describe('list', () => {
+    it('pages through a prefix in key order with modification times', async () => {
+      const before = Date.now() - 60_000;
+      for (const name of ['b', 'a', 'c']) {
+        await put(`pending/list/${name}`, randomBytes(4));
+      }
+
+      const first = await backend().storage.list({ prefix: 'pending/list/', limit: 2 });
+      const rest = await backend().storage.list({
+        prefix: 'pending/list/',
+        startAfter: first.objects[1]?.key,
+        limit: 2,
+      });
+
+      expect(first.objects.map((object) => object.key)).toEqual([
+        'pending/list/a',
+        'pending/list/b',
+      ]);
+      expect([first.truncated, rest.truncated]).toEqual([true, false]);
+      expect(rest.objects.map((object) => object.key)).toEqual(['pending/list/c']);
+      expect(rest.objects[0]?.lastModified.getTime()).toBeGreaterThan(before);
+    });
+  });
+
   describe('digest', () => {
     it('hashes the stored bytes', async () => {
       const body = randomBytes(1024);
