@@ -89,8 +89,15 @@
     {
       "idx": 12,
       "version": "7",
-      "when": 1797896869642,
-      "tag": "0012_attachment_completion_lease",
+      "when": 1796690000001,
+      "tag": "0012_authority_requirements",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797897590868,
+      "tag": "0013_attachment_completion_lease",
       "breakpoints": true
     }
   ]
