@@ -120,6 +120,19 @@ config:
   # purpose. Only `off` is accepted until the collector configuration ships (slice 7).
   telemetryMode: "off"
 
+attendance:
+  # Device attendance: the key that seals device secrets at rest (32 random bytes, base64,
+  # `openssl rand -base64 32`). Optional: without it the API runs, but device enrolment
+  # answers 503.
+  sealingKey:
+    # -- Name of the current key, stored with every sealed secret (1-32 of A-Za-z0-9._-).
+    # Give a replacement key a new id; devices enrolled under the old key must enrol again.
+    id: v1
+    secretRef:
+      # -- Secret holding the key. Empty means not configured. Goes to the API only.
+      name: ""
+      key: ATTENDANCE_DEVICE_SECRET_SEALING_KEY
+
 # ----------------------------------------------------------------------------
 # Workloads
 # ----------------------------------------------------------------------------
