@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-07, 23:30 UTC. Written for a **new leader on a different Claude account** (L-056). The old leading session (`session_01VEtrwmMHAftPqPrYpHp3np`) opens no new sub-sessions. Its running workers finish their current PRs and stop. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-057), `docs/design/RULINGS.md` (§1 to §11), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
+**Last updated:** 2026-12-21, 21:30 UTC. The leader is now `session_01VEtrwmD8H1mTM4H1yxdRJH`. It audited the whole repository and is running **batch A**, ten parallel fix sessions (L-058). Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-062), `docs/design/RULINGS.md` (§1 to §14), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -11,15 +11,17 @@ History belongs in git and the ledger, not here.
 
 ### The product
 
-- **What it is.** "MubinFlow - Project Management" (L-051): a UAE construction project-management platform, meant to be the only tool a site needs, sold as multi-tenant SaaS.
+- **What it is.** "MubinFlow - Project Management" (L-051): a UAE construction project-management platform, meant to be the only tool a site needs. Each client gets its own copy and its own installation (L-059).
 - **Parties.** The host is the investor or developer, or a consultant. Every other party is a guest organisation inside the host's tenant (L-043, L-045). Construction only: no real-estate sales, no escrow (L-055). Scope ends at handover (L-042, L-049).
 - **Where to start.** Read `docs/product/VISION.md`, then the whole ledger.
 
 ### The owner never wants to repeat an answer (L-056)
 
 - Read `docs/LEDGER.md` end to end before asking the owner anything. Ask only business questions the ledger does not answer, in plain words, with options and a recommendation.
-- Today every owner question is answered. The newest answers are L-055 and L-057:
-  - one shared production server for all clients, and a dedicated one at the client's cost for a government client whose rules need it;
+- Today every owner question is answered. The newest answers are L-055, L-057 and L-059 to L-062:
+  - no shared server: every client gets its own copy of the master repository and its own installation (L-059, which replaces the shared server in L-055). The master holds every feature, and each copy is private, named after the client and trimmed to fit (L-060);
+  - three portals: client, main consultant, main contractor. Subcontractors and labourers have no login (L-061);
+  - the client and the consultant do not see the amount of the contractor's payment claims, only their status and delays (L-062);
   - escrow is out of scope;
   - only a consultant may start a chat with the client side, and the client side may message anyone;
   - where the AI model runs does not matter;
@@ -81,9 +83,9 @@ History belongs in git and the ledger, not here.
 - **Stack.** A TypeScript modular monolith (ADR-0004): NestJS on Fastify, PostgreSQL with FORCE RLS and Drizzle, BullMQ on Valkey, Keycloak, and object storage behind the S3 API, with React and Vite for the web and Expo for mobile.
 - **Tenancy.** Tenancy and party scope follow ADR-0005 and its amendments. The table classes TEN, WSH, GRT, PRV, CON and TND are in RULINGS §2, and definer functions follow R10 (RULINGS §3).
 - **Hosting.**
-  - Production is one shared multi-tenant deployment in the UAE (L-055).
+  - Production is one installation per client, in the UAE (L-059, RULINGS §13).
   - The demo runs on Render and Neon with synthetic data.
-  - The code stays portable (ADR-0012, Helm chart), so a dedicated deployment is possible for a government client.
+  - The code stays portable (ADR-0012, Helm chart), so each client can choose its host.
 - **Other ADRs.** The outbox is ADR-0013, the approval engine ADR-0014, notifications ADR-0015, search ADR-0016, document generation ADR-0017, observability ADR-0018, backup and lifecycle ADR-0019, and chat ADR-0020.
 
 ### Leader tooling (all in the repository)
@@ -122,7 +124,8 @@ History belongs in git and the ledger, not here.
 
 - **Scope.** R1 alone is about 140 module slices over six waves. The demo must be perfect (L-052). None of the 17 demo stories is clickable end to end yet. Document control is the critical path: six slices in a row, with signatures and the engine beside it.
 - **Review is the bottleneck.** Workers finish faster than reviews clear. Run reviews in parallel, one Sonnet agent per PR.
-- **One shared server (L-055).** Tenant isolation rests entirely on RLS, party scope and the fitness tests. Treat any RLS or definer finding as blocking.
+- **Company isolation.** Clients are separated by having their own installations (L-059). The companies inside one installation are separated only by RLS, party scope and the fitness tests. Treat any RLS or definer finding as blocking.
+- **Many client copies (L-059).** Each fix must reach every client copy. Copies that drift from the master make upgrades slow and risky. RULINGS §13 sets the rules, and the release and upgrade procedure must exist before the first client copy is made.
 - **Government clients (L-030).** GOV-01 to GOV-25 in `docs/security/government-compliance.md` are unverified until the owner's local session reports (Recommendation 4). Government tenants keep AI features off until GOV-12 and GOV-21 are verified (RULINGS §8).
 - **Rule packs.** The payroll, WPS, VAT and corporate-tax rule packs need professional review before go-live (ADR-0006).
 - **Counsel questions.** PDPL erasure against the 10-year audit log, and the staff-document count threshold.
@@ -137,19 +140,24 @@ No business question is open.
 
 ## Recommendation
 
-1. **Clear the PR queue first**, using the Active work table below. Merge in this order:
-   - the migration chain: #122 as 0011, then #123 as 0012, then #134 as 0013, then #154 renumbered after them;
-   - everything else as its review passes.
+1. **Finish batch A, then clear the PR queue**, using the two Active work tables below. The order changed on 2026-12-21, and it replaces the migration numbers written in the older table rows:
+   - steps that may run beside batch A: #167 and #168; a small PR for the flaky forms fuzz test; #139 then #165; #148 and #150; then the migration PRs #162, #161, #157 (still needs its first review) and #154, in that order;
+   - #149 (PA-8) and #134 (PA-10) are finished and merged inside batch A;
+   - held until batch A has merged: #122, #158 and #123, in that order;
+   - each migration takes the next free number when it merges. Do not reserve numbers in advance.
 
    After each merge, tell stacked and migration PRs to merge main.
-2. **Fold L-055 and L-057 into the designs.** Dispatch one Sonnet worker on a docs branch to apply RULINGS §8 and §10:
-   - ADR-0012 amendment: one shared production deployment, and a dedicated deployment for a government client, at its cost;
+2. **Fold L-055, L-057 and L-059 to L-062 into the designs.** Start this before any new module slice, because L-061 changes who signs in. Dispatch one Sonnet worker on a docs branch to apply RULINGS §8, §10, §13 and §14:
+   - remove what is left of the shared server (L-059): threat model, data classification, spec 01, the onboarding design and the build plan;
    - ADR-0020 and the chat design: `canStartConversation`;
    - remove escrow everywhere: PARTIES, `escrow_bank`, the `escrow` milestone kind and `escrow_stage_flag` in `docs/design/live-progress-report.md`, the reserved escrow report names, and the "developer escrow" item in VISION R4 and ROADMAP Phase 9;
    - spec 05: subcontractor money hidden from the client side and consultants, enforced by CON policies;
    - ADR-0010 and the attendance design: vendor adapters are post-R1;
    - `docs/design/ai-review-hints.md`: no co-signer, the larger evaluation set, class (b) unblocked;
    - `docs/design/staff-and-company-documents.md`: remove `verification_mode`, peer and self-attested modes, and add the `DocumentFieldCheck` notes;
+   - L-061: PARTIES and VISION (record-only subcontractors), the review chain, the three portals and sign-in page, the payment status tracker, the authority visit window, fines, U-40 and the demo personas;
+   - L-062: spec 05 (payment certificates without amounts for the client side and the consultant), spec 07, the role grants in spec 01 and the permission catalogue, the commercial widgets, and the visibility matrix in PARTIES;
+   - a line-by-line check of L-061 against the specs and `docs/product/r1-coverage.md`, with the missing items added to the build plan;
    - `docs/product/r1-coverage.md`: update the affected rows.
 3. **Keep the build moving** (L-054) with the next slices from `docs/product/r1-build-plan.md`:
    - P-CON-1, after #134 and #161;
@@ -158,13 +166,16 @@ No business question is open.
    - P-NTF1 and P-DOC1;
    - the M02 document-control chain, the critical path to the stamped review demo;
    - M11-4a roster, then M10-2a;
+   - the one-tenant startup guard, after PA-1 (RULINGS §13);
+   - the module on/off switch on the registry, designed before the next module slices (RULINGS §13);
+   - a release, client-copy and upgrade runbook, before the first client signs (RULINGS §13);
    - observability slice 4: the route-class hook, pg pool and runtime metrics, and pino correlation;
    - **remove `escrow_bank` from the demo seed and from `scripts/check_demo_seed.py`** (L-055). Then drop the matching exemption in #161's seed cross-check test;
    - seed wave 2: U-39 (slot 12), U-86 (slot 13), U-43, U-47, U-48a, U-49a, U-51, plus the records in `docs/design/deliveries-and-site-stock.md` §9.1 and `docs/design/dashboards-and-reports.md` §11.8;
 
    Every module slice ships its demo seed and an end-to-end test of its demo story.
 4. **Owner's local session.** When its PR (`claude/local-gov-verification`) arrives, review it, fold the findings into `docs/security/government-compliance.md`, `docs/research/hosting-provider-matrix.md` and the attendance design, and pick the UAE production host.
-5. **Device attendance follow-ups** (not started, re-dispatch). Do the first two first. Both came from an automated security review of #132's code on main, and on a shared server they count as blocking:
+5. **Device attendance follow-ups** (not started, re-dispatch). Do the first two first. Both came from an automated security review of #132's code on main, and they break company isolation, so they count as blocking:
    - **Party scope on the device list.** `apps/api/src/modules/attendance-devices/attendance-device.controller.ts`: the list route checks `attendance_device:view` against a resource the caller owns, so the list is not scoped to each device's owning party. Scope the list per device owner through the policy service and `withScope`, and add an out-of-scope test.
    - **Audit throttle.** `attendance-ingest.service.ts` shares one audit throttle between unauthenticated bad-signature rejections and authenticated events (`sequence_reused`, state refusals). A flood of bad signatures can suppress the authenticated audits. Give each its own throttle bucket, and test that a flood does not suppress an authenticated audit.
    - HTTP-level test cases for the ingest route;
@@ -172,10 +183,12 @@ No business question is open.
    - test-vector cleanups;
    - the two #132 findings listed in #162's description, item 8.
 
+   The first two are in batch A (PA-6 and PA-5), with the HTTP-level tests.
+
    Also check the CodeQL "remote property injection" alert on `apps/api/src/modules/attendance-devices/strict-json.ts`. The code uses `Object.fromEntries`, so dismiss the alert as a false positive with that reason, or add a null-prototype guard and a test.
 6. **Review notes from the merged #143, #146, #152, #153 and #155** (non-blocking, give them to the next slice that touches the area):
    - #146: assert the attendance tables in `table-classes.test.ts`. When #122 lands, `AuthSessionModule` goes into `MODULES`, or into `DYNAMIC_MODULES` with a reason. The first project module must add a way into a project, since project nav entries show only when the URL names one.
-   - #152: add a CI guard that fails on `--diff-filter=MDR` for numbered migrations, snapshots and existing journal entries. Make the renumber script write the snapshot and journal to temp files before renaming. After the first real renumber with the script, change RULINGS §7 from "hand renumbering" to the script. Until then #122, #123 and #134 stay hand-numbered 0011 to 0013.
+   - #152: add a CI guard that fails on `--diff-filter=MDR` for numbered migrations, snapshots and existing journal entries. Make the renumber script write the snapshot and journal to temp files before renaming. After the first real renumber with the script, change RULINGS §7 from "hand renumbering" to the script. Until then they are renumbered by hand, each taking the next free number when it merges (Recommendation 1).
    - #143: the test pinning the default `onDropped` as a no-op asserts little. Slice 3b (#160) replaces it. A client can put an IP in `Host`, and it is exported as `server.address` on inbound spans. It is the client's own value, so this is accepted.
    - #160 (observability slice 3b): `isAllowedSegment` in `span-name.ts` still accepts letter-first raw ids such as `user_12345678`. Reject segments containing four or more digits in a row, with a test. Also assert that the `pm.telemetry.export_failures` point carries only `pm.telemetry.signal`.
    - #155: add `PRICING_NOT_AVAILABLE` to the code-ownership disjointness test when the commercial module lands. The inspections repository slice must use `inspectionVisibilityWithin`, or the equivalent SQL AND with `canView` and `withScope`.
@@ -189,6 +202,25 @@ No business question is open.
 
 ## Active work
 
+### Batch A (L-058)
+
+Ten cloud sessions, tagged `batch-a`, one PR each. The rules are in RULINGS §12. PA-4 merges after PA-2 and PA-3. #123 merges main after PA-9. If a session is unreachable from your account, continue from its branch, its PR description and RULINGS §12, and ask the owner for the plan and findings archive that the leader sent in chat on 2026-12-21.
+
+| Job | Branch | Session | Status |
+| --- | --- | --- | --- |
+| PA-1 Database connection safety, startup guard | `claude/pa-db-safety` | `session_01VEtrwmHELibYzHxitvAMdF` | Building |
+| PA-2 Images, edge caching, deploy settings | `claude/pa-images-deploy` | `session_01VEtrwoHfgXRMepaaJaHqi6` | Building |
+| PA-3 Database roles, migration errors (#170) | `claude/pa-db-roles` | `session_01VEtrwkzw4BDa1dwhKXpwui` | In review |
+| PA-4 CI builds, scans and starts images | `claude/pa-ci-images` | `session_01VEtrwjVCMzr2NeFBti2MSt` | Building |
+| PA-5 Attendance ingest | `claude/pa-attendance-ingest` | `session_01VEtrwn466G23Fyoq83k1cS` | Building |
+| PA-6 Attendance device registry (#171) | `claude/pa-attendance-staff` | `session_01VEtrwkrbFzZmUVKtkGMEgH` | Building |
+| PA-7 Company isolation fitness rules (narrowed after L-059) | `claude/pa-isolation-fitness` | `session_01VEtrwoQnZvfrc6eiJr8qDR` | Building |
+| PA-8 Permission catalogue (#149) | `claude/p3-permission-catalogue` | `session_01VEtrwnewaHQH6QpSsB34SK` | Building |
+| PA-9 Upload integrity | `claude/pa-uploads` | `session_01VEtrwjWE8WgNJVdcaLrkL9` | Building |
+| PA-10 Approval engine (#134) | `claude/p1-adr-devices-qr` | `session_01VEtrwngCUxJYMWpcYXVXz7` | Building |
+
+### Pull request queue
+
 Status words:
 
 | Status | Meaning |
@@ -200,14 +232,14 @@ Status words:
 
 | PR / branch | Slice | Status | What is left |
 | --- | --- | --- | --- |
-| #122 `claude/p2-hosting-adr` | Auth-session BFF slice 1 (ADR-0011) | MERGE after renumber | Merge main and renumber the migration to 0011 (journal `when` above 0010's, `prevId` is 0010's id). CI has not run on head d8676f9. |
-| #123 `claude/p3-attachments-storage` | Attachments slice 2 | MERGE after #122 | Merge main and renumber to 0012. |
-| #134 `claude/p1-adr-devices-qr` | ADR-0014 engine slice 1 | MERGE after #123 | Merge main and renumber to 0013. P-CON-1 replaces its provisional `contract_party`. |
+| #122 `claude/p2-hosting-adr` | Auth-session BFF slice 1 (ADR-0011) | Held until batch A merges | Merge main and give the migration the next free number. CI has not run on head d8676f9. |
+| #123 `claude/p3-attachments-storage` | Attachments slice 2 | Held until batch A, #122 and #158 merge | Merge main and give the migration the next free number. |
+| #134 `claude/p1-adr-devices-qr` | ADR-0014 engine slice 1 | In batch A as PA-10 | Merges with batch A at the next free number. P-CON-1 replaces its provisional `contract_party`. |
 | #139 `claude/p1-gap-small-fixes` | Quality NCR cost decision (U-65, G-24, U-71) | FIX | The five items in RULINGS §9 (NCR): stale rules in §2.6 and §3.3, the two audit events, the decider-with-delegation rule, the closer barred for the whole decider history, and the CHECK. Docs only. |
 | #148 `claude/p4-signature-core` | M03-1 signature core | FIX pushed (ddf65d7), re-review | CodeQL flags `hash.ts` twice for "password hashed insecurely". Both are false positives: the tainted value is the `pm-password` ACR label (ADR-0011 D5), hashed as evidence. Leave the code unchanged. The owner's local session dismisses the alerts (local-session brief, Part C). CodeQL is not a required check, so merge on the eight required checks plus the review. Earlier items: test the ACR-level comparison and the NULL-column HMAC branch. `verifyBundle` takes `requirement` from the caller. `hashChannelFields` throws `SignatureCoreError`. Deviations 2 and 4 are accepted. |
 | #150 `claude/p4-progress-core` | M04-1 progress package | FIX | Test the nano tie-break. Fix the design text (WE-3 is 294,000 ppm; WE-5; §2.6 forecast rounding; §3.6 time-zone owner). Add the error codes to the catalogue. |
 | #149 `claude/p3-permission-catalogue` | P-CAT permission catalogue | FIX | (1) Merge main (conflict in `dashboards-and-reports.md`) and regenerate. (2) Add `delivery:view/create/edit` and `site_stock:view/issue/adjust` per `deliveries-and-site-stock.md` §4, with ceiling rows and party-table tests. (3) Land `ncr:decide_cost` (contractor QA/QC manager and engineer, developer representative, PMC; never consultant or subcontractor classes) and remove `ncr:decide_backcharge`. (4) A fitness test: no developer-side or consultant-side role holds `subcontract*` or `subcontract_payment*` (RULINGS §8). (5) Remove `escrow_account` and `escrow_drawdown` (L-055). (6) Add `chat_message:export` to the R-54 separation-of-duties set. |
-| #154 `claude/p3-money-guard-calendar` | P-MG and P-CAL | FIX pushed (e1c8227), needs main merged, then re-review | Catch `AED-500`, en and em dashes, `~`, `≈`, `>` and `#` before the amount. Prefer also catching `(AED) 500` and `500/- AED`. Add a CON-exemption test. Renumber migration 0011 if #122 lands first. |
+| #154 `claude/p3-money-guard-calendar` | P-MG and P-CAL | FIX pushed (e1c8227), needs main merged, then re-review | Catch `AED-500`, en and em dashes, `~`, `≈`, `>` and `#` before the amount. Prefer also catching `(AED) 500` and `500/- AED`. Add a CON-exemption test. Give the migration the next free number at merge. |
 | #162 `claude/p3-key-port` | P-KEY keys and column encryption | FIX: all six items pushed, one test blocked | `schema-snapshot.test.ts` fails because of the draft table. RULINGS §11 is the fix, and the worker is told to make it on this branch. Then re-review. Earlier items: (1) `rewrapDataKey` plus a key ring for master-key rotation. (2) Versioned person data keys: primary key (tenant, subject, key_id), `is_current`, one current per subject. (3) A one-way tombstone trigger. (4) Error logging. (5) State in ADR-0019 D5 that there is no tenant-level key. |
 | #157 `claude/p4-authority-rules` | M12-1a authority rule data | REVIEW | Ready and green at 1703310, with main merged. Its migration is numbered `0011_authority_requirements`, which collides with the chain. Once #162 lands RULINGS §11, convert it to `drafts/M12-1a.sql`, or renumber after the chain. The worker has stopped, so dispatch your own for any fix round. The open points (tenant table, evidence probe port, trigger events, applicability, real rule packs) are in the PR description. |
 | #158 `claude/p3-record-grants` | P-GRT record grants | DRAFT | The worker is building. Review when ready. |
