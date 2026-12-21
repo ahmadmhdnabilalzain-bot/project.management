@@ -81,9 +81,12 @@ accessed 2026-12-07):
 **Decision:** a small Caddy edge (`pm-demo-web`) serves the built SPA and
 reverse-proxies `/api/*` to the private API over Render's private network
 (`API_UPSTREAM` comes from `fromService ... property: hostport`). The API stays
-unreachable from the internet. Caddy forwards cookies and all other headers
-unchanged, strips the `/api` prefix (the API has no prefix), limits request bodies to
-1 MB, and passes the client address on (see [Client address](#client-address)).
+unreachable from the internet. Caddy forwards the path, cookies and all other headers
+unchanged (it does not strip `/api`: the API itself serves every route under the global
+prefix `api`), limits request bodies to 1 MB, and passes the client address on (see
+[Client address](#client-address)). Files under `/assets/*` are hashed and cached for a
+year; a missing one is a 404 that is not cached. Every other path that is not a file gets
+the app shell.
 Keycloak is on a separate public host (`pm-demo-auth`) on purpose: the realm never
 shares an origin with the app, and Keycloak itself is not public at all.
 
@@ -130,8 +133,9 @@ them from an automated session.
    workspace plan is enough on paper (see [Cost](#monthly-cost)); the first deploy
    shows whether pre-deploy commands and private services need more.
 2. A **Neon** account.
-3. A **Cloudflare** account with R2 enabled (R2 must be purchased before API
-   tokens can be created; the free tier applies).
+3. **Object storage**, before the first deploy: the API does not start without it
+   ([Step 2](#step-2-cloudflare-r2)). For the demo this is a **Cloudflare** account with R2
+   enabled (R2 must be purchased before API tokens can be created; the free tier applies).
 4. A password generator on the machine that runs the commands, for example
    `openssl rand -hex 24` (hex avoids characters that need URL encoding).
 5. `psql` 16 or newer on that machine.
@@ -308,9 +312,10 @@ How the API stays safe through PgBouncer:
 
 ## Step 2: Cloudflare R2
 
-The API reads generic S3 settings only; R2 is the demo choice. No upload code exists
-yet (attachments are a separate phase), so this step can wait, but doing it now avoids
-a second redeploy.
+**Mandatory, and before Step 3.** The API reads generic S3 settings only; R2 is the demo
+choice. Outside the `local` profile the API refuses to start without a region, a bucket and
+both keys. Render runs the migration before it starts the API, so a deploy without them
+migrates the database and then fails.
 
 1. In R2, create a bucket named `pm-demo-attachments`. Leave public access off.
 2. Create an **API token** with **Object Read & Write**, scoped to that bucket
@@ -326,8 +331,8 @@ a second redeploy.
 | `S3_ACCESS_KEY_ID` | from the token |
 | `S3_SECRET_ACCESS_KEY` | from the token |
 
-Either set all five or leave all five blank. The API refuses a partial set at startup
-and names the missing variables. Rotating the token later is a Render environment
+Set all five. The API refuses to start and names each missing variable (`S3_ENDPOINT` is
+optional only for AWS S3 itself, so R2 needs it). Rotating the token later is a Render environment
 change and a redeploy; no value is stored anywhere else.
 
 ## Step 3: Render
@@ -370,7 +375,8 @@ Nothing below is stored in the repository.
 | `pm-demo-web` | `KEYCLOAK_ORIGIN` | `AUTH` (no path, no trailing slash) |
 | `pm-demo-api` | `DATABASE_URL` | Step 1, pooled, role `pm_app` |
 | `pm-demo-api` | `DATABASE_MIGRATION_URL` | Step 1, direct, role `pm_migrator` |
-| `pm-demo-api` | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Step 2, all or none |
+| `pm-demo-api` | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Step 2, all mandatory |
+| `pm-demo-api` | `ATTENDANCE_DEVICE_SECRET_SEALING_KEY` | [Attendance sealing key](#attendance-sealing-key) |
 | `pm-demo-keycloak` | `KC_HOSTNAME` | `AUTH`, the full URL the browser uses |
 | `pm-demo-keycloak` | `KC_DB_URL` | Step 1, JDBC, direct |
 | `pm-demo-keycloak` | `KC_DB_PASSWORD` | Step 1 |
@@ -410,13 +416,33 @@ How the pieces use these values:
   were confirmed there; with a full-URL hostname and `xforwarded`, the forwarded headers
   are only used to identify the request origin.
 
+### Attendance sealing key
+
+The API seals each attendance device secret with this key before storing it. Generate it
+on your own machine, paste it into the Render prompt, and keep a copy in your password
+manager:
+
+```bash
+openssl rand -base64 32
+```
+
+It must decode to exactly 32 bytes, or the API refuses to start. Left blank, the API starts
+but device enrolment answers 503. If the Blueprint already exists, Render does not prompt
+for a new `sync: false` variable: add it under `pm-demo-api` > **Environment**, then redeploy.
+
+The key id is `ATTENDANCE_DEVICE_SECRET_SEALING_KEY_ID` (default `v1`) and is stored with
+every sealed secret. The API holds one key at a time: a device enrolled under another key
+cannot send events until it is enrolled again. So do not change the key casually, and give
+a replacement key a new id.
+
 ### Deploy order and first deploy
 
 Render builds the resources in parallel; what matters is what must be true when each
 starts:
 
 1. Neon roles exist (Step 1). Otherwise the API's pre-deploy command fails and the
-   deploy is cancelled, leaving nothing running.
+   deploy is cancelled, leaving nothing running. The object storage values exist too (Step 2),
+   or the migration runs and the API then refuses to start.
 2. `pm-demo-api` builds, then Render runs the pre-deploy command `node migrate.mjs`
    in the new image. It logs `Applying migrations` and `Migrations are up to date`,
    and exits non-zero on any error, which aborts the deploy. Migrations are
@@ -432,7 +458,7 @@ starts:
 ## Step 4: Keycloak first start and realm import
 
 - The image (`infra/render/keycloak/Dockerfile`) is the official Keycloak
-  `26.8.2` image, pinned by digest, built with the PostgreSQL vendor and health
+  `26.8.4` image, pinned by digest, built with the PostgreSQL vendor and health
   endpoints, started with `start --optimized --import-realm`.
 - On the first start Keycloak imports `pm-demo-realm.json` (realm `pm-demo`, public
   PKCE client `pm-web`, four party roles, four demo users). `${NAME}` placeholders in
@@ -557,7 +583,7 @@ In the Render logs of `pm-demo-api`, find one line with `"context":"API started"
 | API deploy fails in pre-deploy: `password authentication failed` | wrong `DATABASE_MIGRATION_URL` or role script not run | re-run `01-app-roles.sql`, correct the URL, redeploy |
 | `permission denied for schema public` in pre-deploy | `pm_migrator` does not own the schema | re-run `01-app-roles.sql` |
 | `points at a pooled (PgBouncer) endpoint` | `-pooler` in `DATABASE_MIGRATION_URL` | use the direct host |
-| API exits at start with `Invalid configuration` | a variable is missing or malformed; the message lists every one | fix the named variables; a partial `S3_*` set is one cause |
+| API exits at start with `Invalid configuration` | a variable is missing or malformed; the message lists every one | fix the named variables; a blank `S3_*` value is one cause |
 | `/api/ready` is 503 `not_ready` | database unreachable or wrong `DATABASE_URL` | check the API log; Neon autosuspend can delay the first connection |
 | API exits at start: `DATABASE_MIGRATION_URL must be unset` | the start command no longer unsets it | restore the `dockerCommand` in `render.yaml` |
 | Pre-deploy: `migrations must run as pm_migrator` | `DATABASE_MIGRATION_URL` uses another role | use the `pm_migrator` direct URL |
@@ -586,7 +612,8 @@ In the Render logs of `pm-demo-api`, find one line with `"context":"API started"
 - **Keycloak realm:** see Step 4; recreate the `keycloak` database to start clean.
 - **Secrets:** rotate a database password by re-running the role script and updating
   the matching Render variable, then redeploy. Rotate an R2 token in Cloudflare and
-  update the five `S3_*` variables.
+  update the five `S3_*` variables. The sealing key has the consequence described under
+  [Attendance sealing key](#attendance-sealing-key).
 - **Switch the demo off:** suspend the four services and the Key Value instance in
   the Dashboard (or delete the Blueprint's resources). Suspending stops the Render
   charges; the Neon project can be deleted separately.
