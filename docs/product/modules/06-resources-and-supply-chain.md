@@ -99,11 +99,11 @@ Legend: **C** create, **V** view, **E** edit, **S** submit, **R** review, **A** 
 
 | Capability | Timekeeper / HR, HR officer, Contractor HR (payroll) | Project manager, Site engineer | Storekeeper | Procurement officer | Finance manager, WPS submitter | Plant manager | Subcontractor PM, Subcontractor foreman, HR officer (subcontractor) | Resident engineer (RE), Inspector | Project director, Developer representative, Developer finance |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Worker profile | C V E P | V (masked) | – | – | – | – | C V E (own) | V (headcount, trade, certificates only) | V (headcount only) |
+| Worker profile | C V E P | V (masked) | – | – | – | – | C V E (own) | V (counts by trade and company; RE: no worker records, Inspector: certificates only, see the note below) | V (headcount only) |
 | Worker identity (full) | V E (needs reason, audited) | – | – | – | – | – | V (own, needs reason) | – | – |
 | Wages and payroll | V | – | – | – | V P | – | – | – | – |
 | Payroll run and WPS | C S | – | – | – | A P | – | – | – | – |
-| Attendance and timesheets | C E S | A (WBS allocation) | – | – | – | – | C S (own crew) | V | V (totals) |
+| Attendance and timesheets | C E S | A (WBS allocation) | – | – | – | – | C S (own crew) | V (counts, RULINGS §14) | V (totals) |
 | Camp and transport | C E | V | – | – | – | – | V (own residents) | – | – |
 | Material requisition | – | C S | V | R | – | – | C S (own scope) | V | – |
 | RFQ and comparative statement | – | R (technical) | – | C S A | V | – | – | R (technical compliance) | V (if nominated or above threshold) |
@@ -116,6 +116,8 @@ Legend: **C** create, **V** view, **E** edit, **S** submit, **R** review, **A** 
 | Plant register and certificates | – | V | – | – | – | C E A | C E (own plant) | V R (verify certificate) | V |
 | Site logistics booking (U-19) | – | C S | V | – | – | V | C S (own) | V | V |
 | Lessons learned | C | C R | C | C | C | C | C | C | V |
+
+Worker records and the consultant and client side (RULINGS §14): no consultant or client role holds `worker:view`. They get workforce counts by trade and company from the counts report. The Inspector verifies certificates, so `worker_certificate:view` shows the person's name, trade, employer, certificate type, number and dates, and nothing else about the person.
 
 ### 3.3 Scope: project versus organisation
 
@@ -691,7 +693,7 @@ All reports export to PDF and Excel, are filterable by project, location, party 
 | --- | --- | --- | --- | --- |
 | Manpower histogram and daily headcount | Contractor PM, consultant, developer | Headcount by trade and organisation per day, planned vs. actual. No names or wages | PDF/Excel, bilingual | Feeds the government progress report (spec 03) |
 | Worker document expiry register | HR, HSE | Documents by expiry band, by organisation. Identity masked | Excel, English/Arabic | No |
-| Certificate validity matrix | HSE, consultant | Workers vs. required certificates per permit type | PDF/Excel | No |
+| Certificate validity matrix | HSE, Inspector | Workers vs. required certificates per permit type | PDF/Excel | No |
 | Attendance and timesheet summary | Timekeeper, PM | Hours by worker, trade, WBS, VO; overtime hours | Excel | No |
 | Productivity report | PM, planner | Actual vs. norm by activity and trade | PDF/Excel | No |
 | Payroll register and payslips | Finance, HR | Per-run lines, overtime, deductions, net | PDF/Excel, bilingual payslip | Payslip fields follow tenant policy |

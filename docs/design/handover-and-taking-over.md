@@ -943,6 +943,8 @@ Withdraw E-38 and E-39 as above. No new event is invented beyond section 8.1.
 
 ### 13.4 Catalogue requests (resource and action, nothing here is used as a permission until added)
 
+> **Landed in P-CAT.** Every request below was decided in the permission catalogue PR (branch `claude/p3-permission-catalogue`, spec 01 sections 3.3 to 3.4): accepted, accepted with a corrected name, rejected, or left as an open question. The decision table is in that PR's description. Build against the catalogue, not against this list.
+
 | # | Resource and action | Why | Interim use |
 | --- | --- | --- | --- |
 | A | resource `closeout`: actions `submit`, `review`, `approve`, `reopen`, `admin`; and move `closeout` from R4 to R1 | Package submission, review, waiver and not-applicable decisions, reopen, and the settings | None. The routes of section 7 are unbuilt until these exist |

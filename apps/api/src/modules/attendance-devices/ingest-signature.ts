@@ -20,7 +20,8 @@ import { canonicalizeJson } from '@pm/contracts';
  *   <lower-case hex SHA-256 of the RFC 8785 canonical JSON of the body>
  *
  * The body is canonicalised with the shared RFC 8785 function, so the device and the server
- * hash identical bytes whatever the JSON formatting.
+ * hash identical bytes whatever the JSON formatting. A device should SEND the canonical bytes: the
+ * server then verifies the MAC over the raw body without parsing it first (`ingest-verifier.ts`).
  *
  * There is NO time-based rejection: `X-Device-Timestamp` is covered by the MAC but never compared
  * with the server clock, because an offline device uploads old batches. A skewed event is stored
@@ -84,19 +85,23 @@ export function bodyDigest(body: unknown): string {
   return createHash('sha256').update(canonicalizeJson(body), 'utf8').digest('hex');
 }
 
-export function signingString(parts: {
+/** The digest of the body bytes as received: equal to `bodyDigest` when they are canonical. */
+export function rawBodyDigest(rawBody: Uint8Array): string {
+  return createHash('sha256').update(rawBody).digest('hex');
+}
+
+interface SigningParts {
   readonly keyId: string;
   readonly timestamp: number;
   readonly nonce: string;
-  readonly body: unknown;
-}): string {
-  return [
-    SIGNING_PREFIX,
-    parts.keyId,
-    String(parts.timestamp),
-    parts.nonce,
-    bodyDigest(parts.body),
-  ].join('\n');
+}
+
+export function signingStringForDigest(parts: SigningParts, digest: string): string {
+  return [SIGNING_PREFIX, parts.keyId, String(parts.timestamp), parts.nonce, digest].join('\n');
+}
+
+export function signingString(parts: SigningParts & { readonly body: unknown }): string {
+  return signingStringForDigest(parts, bodyDigest(parts.body));
 }
 
 export function computeSignature(secret: Uint8Array, signing: string): Buffer {

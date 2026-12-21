@@ -11,6 +11,7 @@ import { type SecretSealer, SecretSealingError } from '../../platform/crypto/sec
 import type { Clock } from '../../platform/events/clock.js';
 import { AttendanceDeviceError, DEVICE_ERROR_REASONS } from './attendance-device.errors.js';
 import type { AttendanceDevice, DeviceCaller } from './attendance-device.model.js';
+import type { DeviceViewPolicy, LoadedDevice } from './attendance-device.resource.js';
 import type { AttendanceDeviceRepository, DeviceChanges } from './attendance-device.repository.js';
 import type { EnrolDeviceRequest, ListDevicesQuery } from './attendance-device.contract.js';
 import {
@@ -24,6 +25,7 @@ import {
   assertCanRevoke,
   assertCanSuspend,
   enrolFingerprint,
+  overseenOrgIds,
 } from './device-rules.js';
 
 export interface EnrolResult {
@@ -106,7 +108,8 @@ export class AttendanceDeviceService {
         });
         if (!inserted) {
           // Another user's clientId, or the same id with another body, must not reveal that it exists.
-          if (device.enrolledBy !== caller.userId || device.enrolFingerprint !== fingerprint) {
+          // A null device is one in another project.
+          if (device?.enrolledBy !== caller.userId || device.enrolFingerprint !== fingerprint) {
             throw new AttendanceDeviceError(
               DEVICE_ERROR_REASONS.clientIdReused,
               'This clientId was already used for a different request.',
@@ -138,6 +141,7 @@ export class AttendanceDeviceService {
     ifMatch: number,
   ): Promise<AttendanceDevice> {
     return this.transition(caller, projectId, deviceId, ifMatch, 'device.enrol_approved', {
+      mainContractorMayAct: true,
       check: (device) => {
         assertCanApprove(device, caller.userId);
       },
@@ -153,6 +157,7 @@ export class AttendanceDeviceService {
     reason: DeviceReason,
   ): Promise<AttendanceDevice> {
     return this.transition(caller, projectId, deviceId, ifMatch, 'device.suspended', {
+      mainContractorMayAct: false,
       check: assertCanSuspend,
       changes: (now) => ({
         status: 'suspended',
@@ -171,6 +176,7 @@ export class AttendanceDeviceService {
     reason: DeviceReason,
   ): Promise<AttendanceDevice> {
     return this.transition(caller, projectId, deviceId, ifMatch, 'device.revoked', {
+      mainContractorMayAct: false,
       check: assertCanRevoke,
       changes: (now) => ({
         status: 'revoked',
@@ -187,10 +193,28 @@ export class AttendanceDeviceService {
     });
   }
 
-  async get(caller: DeviceCaller, projectId: string, deviceId: string): Promise<AttendanceDevice> {
+  /**
+   * The attribute load behind the policy check of the device routes. It is NOT scoped to an
+   * organisation: never return its result to a caller. Responses use `view`.
+   */
+  async get(caller: DeviceCaller, projectId: string, deviceId: string): Promise<LoadedDevice> {
     return this.database.withScope({ tenantId: caller.tenantId, projectId }, async (tx) => {
-      const device = await this.repository.findDevice(tx, projectId, deviceId);
-      if (device === null) {
+      const device = await this.findDevice(tx, projectId, deviceId);
+      return { ...device, parties: await this.repository.projectParties(tx, projectId) };
+    });
+  }
+
+  /** One device, if the caller may see it. A hidden one is indistinguishable from a missing one. */
+  async view(
+    caller: DeviceCaller,
+    projectId: string,
+    deviceId: string,
+    mayView: DeviceViewPolicy,
+  ): Promise<AttendanceDevice> {
+    return this.database.withScope({ tenantId: caller.tenantId, projectId }, async (tx) => {
+      const device = await this.findDevice(tx, projectId, deviceId);
+      const visible = await this.visibleOwners(tx, caller, projectId, mayView);
+      if (!visible.includes(device.ownerOrgId)) {
         throw this.deviceNotFound();
       }
       return device;
@@ -201,12 +225,15 @@ export class AttendanceDeviceService {
     caller: DeviceCaller,
     projectId: string,
     query: ListDevicesQuery,
+    mayView: DeviceViewPolicy,
   ): Promise<DevicePage> {
     const after = query.cursor === undefined ? undefined : decodeCursor(query.cursor);
     return this.database.withScope({ tenantId: caller.tenantId, projectId }, async (tx) => {
       await this.assertProject(tx, projectId);
+      const ownerOrgIds = await this.visibleOwners(tx, caller, projectId, mayView);
       // One extra row tells whether another page exists.
       const rows = await this.repository.listDevices(tx, projectId, {
+        ownerOrgIds,
         limit: query.limit + 1,
         ...(query.status === undefined ? {} : { status: query.status }),
         ...(after === undefined ? {} : { after }),
@@ -220,6 +247,62 @@ export class AttendanceDeviceService {
     });
   }
 
+  private async findDevice(
+    tx: TenantTransaction,
+    projectId: string,
+    deviceId: string,
+  ): Promise<AttendanceDevice> {
+    const device = await this.repository.findDevice(tx, projectId, deviceId);
+    if (device === null) {
+      throw this.deviceNotFound();
+    }
+    return device;
+  }
+
+  private async overseen(
+    tx: TenantTransaction,
+    caller: DeviceCaller,
+    projectId: string,
+  ): Promise<ReadonlySet<string>> {
+    return overseenOrgIds(await this.repository.projectParties(tx, projectId), caller.orgId);
+  }
+
+  /** The owning organisations whose devices the caller may see: its own and overseen ones. */
+  private async visibleOwners(
+    tx: TenantTransaction,
+    caller: DeviceCaller,
+    projectId: string,
+    mayView: DeviceViewPolicy,
+  ): Promise<string[]> {
+    const overseen = await this.overseen(tx, caller, projectId);
+    return [caller.orgId, ...overseen].filter((owner) => mayView(owner, owner !== caller.orgId));
+  }
+
+  /**
+   * Defence in depth behind the route guard: a role without an own-organisation condition must
+   * still not change another organisation's device.
+   */
+  private async assertMayChange(
+    tx: TenantTransaction,
+    caller: DeviceCaller,
+    device: AttendanceDevice,
+    mainContractorMayAct: boolean,
+  ): Promise<void> {
+    if (device.ownerOrgId === caller.orgId) {
+      return;
+    }
+    const overseen = await this.overseen(tx, caller, device.projectId);
+    if (!overseen.has(device.ownerOrgId)) {
+      throw this.deviceNotFound();
+    }
+    if (!mainContractorMayAct) {
+      throw new AttendanceDeviceError(
+        DEVICE_ERROR_REASONS.notOwner,
+        'Only the organisation that owns the device may do this.',
+      );
+    }
+  }
+
   private async transition(
     caller: DeviceCaller,
     projectId: string,
@@ -227,6 +310,8 @@ export class AttendanceDeviceService {
     ifMatch: number,
     action: string,
     step: {
+      /** Approval may also come from the main contractor of a subcontractor that owns the device. */
+      readonly mainContractorMayAct: boolean;
       readonly check: (device: AttendanceDevice) => void;
       readonly changes: (now: Date) => DeviceChanges;
       readonly afterUpdate?: ((tx: TenantTransaction, now: Date) => Promise<void>) | undefined;
@@ -235,10 +320,9 @@ export class AttendanceDeviceService {
     const updated = await this.database.withScope(
       { tenantId: caller.tenantId, projectId },
       async (tx) => {
-        const device = await this.repository.findDevice(tx, projectId, deviceId);
-        if (device === null) {
-          throw this.deviceNotFound();
-        }
+        const device = await this.findDevice(tx, projectId, deviceId);
+        // Before state and version, so a hidden device reveals neither.
+        await this.assertMayChange(tx, caller, device, step.mainContractorMayAct);
         step.check(device);
         const now = this.clock.now();
         const next = await this.repository.updateDevice(

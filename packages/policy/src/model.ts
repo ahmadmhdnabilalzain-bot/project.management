@@ -13,6 +13,7 @@ export const ReasonCode = {
   PartyCeiling: 'PARTY_CEILING',
   TenantScopeRequired: 'TENANT_SCOPE_REQUIRED',
   GroupScopeUnsupported: 'GROUP_SCOPE_UNSUPPORTED',
+  OperatorPlaneOnly: 'OPERATOR_PLANE_ONLY',
   OrgMismatch: 'ORG_MISMATCH',
   DisciplineMismatch: 'DISCIPLINE_MISMATCH',
   LocationOutOfScope: 'LOCATION_OUT_OF_SCOPE',

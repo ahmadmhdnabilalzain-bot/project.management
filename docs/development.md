@@ -37,6 +37,7 @@ export DATABASE_MIGRATION_URL=postgres://pm_migrator:pm_migrator_dev@localhost:5
 pnpm --filter @pm/api db:migrate
 
 export DATABASE_URL=postgres://pm_app:pm_app_dev@localhost:5432/pm
+export DEPLOYMENT_PROFILE=local   # any other profile applies the production guards
 pnpm --filter @pm/api dev
 ```
 
@@ -48,7 +49,7 @@ curl -s localhost:3000/api/ready     # {"status":"ready","checks":{"database":"u
 curl -s localhost:3000/api/openapi.json  # OpenAPI 3.1 document
 ```
 
-Swagger UI is at <http://localhost:3000/api/docs> outside production.
+Swagger UI is at <http://localhost:3000/api/docs> in the `local` profile only.
 
 ## Local services
 
@@ -381,7 +382,7 @@ message listing **every** problem. Nothing else in the code reads `process.env`.
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
 | `DATABASE_URL` | yes | none | Postgres connection URL for the runtime role `pm_app` (`postgres://` or `postgresql://`). |
-| `NODE_ENV` | no | `development` | `development`, `test` or `production`. Production disables Swagger UI. |
+| `NODE_ENV` | no | `development` | `development`, `test` or `production`. Production disables Swagger UI, as does any `DEPLOYMENT_PROFILE` other than `local`. |
 | `HOST` | no | `0.0.0.0` | Interface to bind. |
 | `PORT` | no | `3000` | TCP port, 1 to 65535. |
 | `LOG_LEVEL` | no | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`. |
@@ -413,9 +414,16 @@ message listing **every** problem. Nothing else in the code reads `process.env`.
 | `EVENTS_QUEUE_WAITING_LIMIT` | no | `5000` | Waiting jobs in any one consumer queue above which the relay pauses, 100 to 1000000. |
 | `EVENTS_VALKEY_POLICY_CHECK_INTERVAL_MS` | no | `300000` | How often the running relay re-checks the Valkey memory policy, 1000 to 3600000. |
 
-With `NODE_ENV=production` the API refuses to start if `DATABASE_URL` uses the
-`pm_migrator` user or one of the local-development default passwords. The error
-names the rule, never the value. Hosts such as `localhost` stay allowed.
+Outside the `local` profile (whatever `NODE_ENV` is) the API refuses to start if
+`DATABASE_URL` uses the `pm_migrator` or `pm_relay` user or one of the
+local-development default passwords. The error names the rule, never the value.
+Hosts such as `localhost` stay allowed.
+
+It also asks PostgreSQL what the connected login may do, and refuses one that is a
+superuser, has `BYPASSRLS`, owns an application table or is the relay or a workflow engine role,
+directly or through membership. It refuses too when it cannot ask (database
+unreachable), so the platform restarts it. `/api/ready` repeats the check. In the
+`local` profile it is only logged as a warning.
 
 `DATABASE_MIGRATION_URL` is **not** read by the API. It is read only by
 drizzle-kit (`pnpm --filter @pm/api db:migrate`) and must point at the
@@ -434,7 +442,7 @@ an in-memory fake) and `apps/api/src/modules/attachments` (service, controller, 
 
 1. `POST /` with `recordType`, `recordId`, `filename`, `contentType`, `sizeBytes` returns an upload slot: a presigned `PUT` URL and the headers to send with it. The size and type are part of the signature.
 2. The client `PUT`s the bytes straight to storage.
-3. `POST /{id}/complete`. The server `HEAD`s the object, checks size and type against the declaration, copies exactly the inspected bytes (pinned by etag) to a server-owned key, deletes the client-writable one and sets the status to `quarantined`. A mismatch deletes the object and sets `rejected`.
+3. `POST /{id}/complete` with `{"sha256": "<64 lowercase hex of the file>"}`. The server `HEAD`s the object and checks its size and type against the declaration and that it has no `Content-Encoding`. It copies the ETag-pinned object to a new random `stored/` key, with the verified content type as its only metadata, hashes that copy, records `quarantined` and then deletes the pending object. A mismatch sets `rejected` and then deletes the pending object. The call is safe to retry.
 4. `GET /{id}/download` returns a presigned `GET` (at most 5 minutes, `Content-Disposition: attachment`, neutral content type) **only when the status is `clean`**. Anything else, and anything the caller may not see, is `404`.
 5. `GET /{id}` returns the metadata and status, so a client can poll.
 
@@ -470,9 +478,9 @@ export DEPLOYMENT_PROFILE=local S3_ENDPOINT=http://localhost:9000 \
 
 **Implementation notes, slice 1** (decisions and deferrals, so slice 2 starts from facts):
 
-- **Key layout.** ADR-0007 describes content-addressed storage. Slice 1 uses `t/<tenant>/<stage>/<uuid>` instead: a random key carries no content hash, so it is no existence oracle and allows no dedup, inside or across tenants (D-16). Content hashing, if wanted, is slice 2's SHA-256 recompute and lives in the database, never in the key.
+- **Key layout.** ADR-0007 describes content-addressed storage. Slice 1 uses `t/<tenant>/<stage>/<uuid>` instead: a random key carries no content hash, so it is no existence oracle and allows no dedup, inside or across tenants (D-16). `complete` checks the client's SHA-256 against the stored copy and does not persist it; a persisted hash would live in the database, never in the key.
 - **Error mapping.** An attachment id in the URL that is missing or hidden is `404 NOT_FOUND` (D-04). A `recordId` in the request body that the caller cannot attach to is `422 REFERENCE_INVALID`. Each `complete` rule has its own stable 422 code: `UPLOAD_INCOMPLETE`, `UPLOAD_CONTENT_MISMATCH`, `ATTACHMENT_STATE_CHANGED`.
-- **Deferred to slice 2:** the per-tenant data key through the key-management port (D-07); the SHA-256 recompute; the `locked/<version_id>` stage for S3 object lock; EXIF stripping (T-19); a sweeper for abandoned `pending_upload` rows and orphaned `pending` objects; project scope (a nullable `project_id` with a composite `(tenant_id, project_id)` foreign key, before the policy service lands).
+- **Deferred to slice 2:** the per-tenant data key through the key-management port (D-07); persisting the SHA-256; the `locked/<version_id>` stage for S3 object lock; EXIF stripping (T-19); a sweeper for abandoned `pending_upload` rows and orphaned `pending` and `stored` objects; project scope (a nullable `project_id` with a composite `(tenant_id, project_id)` foreign key, before the policy service lands).
 - **Also deferred.** (R5) Routes move under `/v1/projects/{projectId}` once `project_id` lands in slice 2, before the policy wiring. (R7, L-039) An attachment inherits its parent record's class: one on a CON record lives in a CON sibling table (ruling R9: one class per table, no nullable `contract_id` with a conditional policy) and the policy port checks it. (R2) There is no `rowVersion` or ETag in responses yet; mutating routes take `If-Match` when slice 2 adds client-visible state changes.
 - **Migration follow-ups.** `0001` is renumbered when the API core slice lands. Any foreign key on `uploaded_by` to a tenant-scoped `users` table must be composite `(tenant_id, id)`.
 
@@ -486,7 +494,8 @@ including signature checks) use Testcontainers like the rest of `test:integratio
 - `503` with "File storage is not available": local profile with no `S3_*` variables set.
 - `503` with "temporarily unavailable": the provider call failed; the log line carries the SDK error as `cause` and the operation name (`head`, `copy`, ...). Check the endpoint, the path-style flag and the credentials.
 - The client's `PUT` gets `403 SignatureDoesNotMatch`: it must send exactly the returned `content-type` and `content-length`, and not after the URL expired.
-- `complete` answers `422 UPLOAD_CONTENT_MISMATCH` and the attachment is `rejected`: the stored size or type differs from the declaration. Request a new slot. `422 UPLOAD_INCOMPLETE` means nothing reached storage yet (upload, then retry); `422 ATTACHMENT_STATE_CHANGED` means a concurrent request won (re-read and retry).
+- `complete` answers `422 UPLOAD_CONTENT_MISMATCH` and the attachment is `rejected`: the upload's size, type or SHA-256 differs from what was declared, or it was stored with a content encoding. The log line `Attachment upload rejected` has `reason` `declaration_mismatch` (size, type, encoding) or `content_mismatch` (bytes). Request a new slot. `422 UPLOAD_INCOMPLETE` means nothing reached storage yet (upload, then retry); `422 ATTACHMENT_STATE_CHANGED` means a concurrent request won (re-read and retry).
+- Warnings `Could not delete an unreferenced object` and `Outcome of a status change is unknown; keeping the stored copy` leave an object to clean up. They name it by `objectRef`, the first 12 hex digits of the SHA-256 of its key (`printf %s "$key" | sha256sum | cut -c1-12`), never by the key.
 - Logs never contain presigned URLs: the logger strips `X-Amz-*` values (`platform/logging/sensitive-data.ts`). Do not log a URL anyway.
 
 ## Device attendance (slice 1)
@@ -540,7 +549,7 @@ The body is `{ "batchId", "sentAtDeviceTime", "events": [ { "deviceSeq", "worker
 - Errors are `application/problem+json` (RFC 9457) with a stable `code` and the same `requestId`. Take the `requestId` from the response and search the logs for it to find the full error, including the stack trace, which is never sent to clients.
 - **No CORS.** The web app and the API share one origin (Vite proxy in development, ALB path routing in AWS; threat model D-03), so the API sends no `Access-Control-Allow-*` headers and does not register `@fastify/cors`. A test covers a cross-origin request and a preflight. Do not add CORS to make a cross-origin call work; route it through the same origin instead.
 - Logs are scrubbed before they are written: field names in data classes S3 and S4 (identity documents, contact details, injury data, wages, bank details, and `*_enc` columns) are blanked at any depth, and the value of every `X-Amz-*` query parameter in a presigned URL is stripped. Database errors are logged without `detail`, `where`, `hint` or bound parameter values, and neither the logs nor any response ever carry them. Log errors under the `err` key so the error serializer applies.
-- Responses carry security headers from `@fastify/helmet` (strict `default-src 'none'` CSP, `nosniff`, HSTS, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`). Only `/api/docs` (Swagger UI, never present in production) gets a relaxed CSP.
+- Responses carry security headers from `@fastify/helmet` (strict `default-src 'none'` CSP, `nosniff`, HSTS, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`). Only `/api/docs` (Swagger UI, `local` profile only) gets a relaxed CSP.
 - Client errors caused by malformed requests (bad JSON, body too large, wrong media type, ...) get fixed, generic wording in `detail`. Framework messages are never echoed; the original error is in the logs under the same `requestId`.
 - Every route is served under `/api` by the API itself (the Nest global prefix `api`, conventions §1.1), and every hop forwards the path unchanged: the Vite proxy, the Caddy edge and the AWS load balancer. A request without the prefix is a 404. `/api/health` is liveness (no dependency checks). `/api/ready` is readiness: it returns 503 with `{"status":"not_ready"}` when the database is unreachable or does not answer within `READINESS_TIMEOUT_MS`, and logs the cause.
 
@@ -554,7 +563,9 @@ The body is `{ "batchId", "sentAtDeviceTime", "events": [ { "deviceSeq", "worker
 
 - The API starts with `node --import ./dist/platform/telemetry/register.js dist/main.js` (the `start` script, the Dockerfile and the Render demo already do). The loader reads the config module and, when `TELEMETRY_MODE` is not `off`, registers the OpenTelemetry provider with the process-role resource, the head sampler (a remote `traceparent` that says "sampled" is re-decided by `TELEMETRY_TRACE_SAMPLE_RATIO`), async context and W3C Trace Context (no baggage). `OTEL_SERVICE_NAME` and other stray `OTEL_*` variables are not read.
 - Spans go to the configured exporter (`otlp` over `http/protobuf` or `http/json`, or `console`) only through `ScrubbingSpanExporter`, behind a bounded batch processor. The wrapper hands the exporter a copy of each span (the original is never changed): only declared attribute keys survive, a value that looks like a bearer token, JWT, email, UAE phone number, IBAN, Emirates ID, presigned signature or IP address drops its attribute (`server.address` may hold an IP: it names infrastructure, never a client), the status message and exception messages are removed, and the span name must be a route template or becomes `{METHOD} unmatched`. Event names and the instrumentation scope are checked too. If scrubbing throws, the span is dropped and a rate-limited `TelemetryWarning` names the error class only. A test sends canaries to a local collector and checks the bytes on the wire.
-- Dropped attributes are reported through the wrapper's `onDropped` callback. The `pm.telemetry.attributes_dropped` counter that reads it arrives with the metric views.
+- Metrics: every instrument is created through the typed factories in `platform/telemetry/metrics/instruments.ts` (`createCounter`, `createHistogram`, `createGauge`) from a name in `metrics/registry.ts`, the code form of ADR-0018 O8's declared attribute list. The call site can pass only the declared labels, with values from a closed set (`pm.route.class`, `pm.reason`, `pm.outcome`, SQL operations, ...), from a registry in the code (`pm.consumer` is any name `defineConsumer` declared, `pm.event.type` any registered event contract type), or a strict pattern (`pm.queue`, table names). A view per metric drops anything else and sets the series bound (5,000 for `http.server.request.duration`, 2,000 otherwise), and the metric exporter drops any metric whose name is not registered. To add a metric: add it to the ADR table and to the registry in the same PR; a drift test compares them.
+- `pm.telemetry.attributes_dropped{pm.telemetry.signal}` counts what the span wrapper, the metric views and the metric exporter removed.
+- Instrumentations are named, not the auto-instrumentations package: HTTP, pg and undici with no header capture, no statement values and probes ignored, plus `@fastify/otel`, registered on the Fastify adapter in `configureHttpApp` before the routes. Spans created by hand use the `traced()` helper once it exists, and never build a span name from data.
 - If telemetry is on and the loader did not run, startup stops with "telemetry enabled but SDK not registered (is `--import` missing?)". For a local `tsx` run, leave `TELEMETRY_MODE` at its default `off`.
 - `main.ts` flushes the SDK on shutdown (bounded to 5 seconds). The startup log line shows `telemetryMode`.
 

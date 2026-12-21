@@ -20,14 +20,14 @@
 SELECT (:{?keycloak_password}) AS have_password \gset
 \if :have_password
 \else
-  \echo 'Set KEYCLOAK_DB_PASSWORD in the environment.'
-  \quit
+  \set ON_ERROR_STOP on
+  DO $$ BEGIN RAISE EXCEPTION 'Set KEYCLOAK_DB_PASSWORD in the environment.'; END $$;
 \endif
 SELECT (length(:'keycloak_password') > 0) AS non_empty \gset
 \if :non_empty
 \else
-  \echo 'KEYCLOAK_DB_PASSWORD must not be empty.'
-  \quit
+  \set ON_ERROR_STOP on
+  DO $$ BEGIN RAISE EXCEPTION 'KEYCLOAK_DB_PASSWORD must not be empty.'; END $$;
 \endif
 
 SELECT 'CREATE ROLE keycloak LOGIN NOCREATEDB NOCREATEROLE' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'keycloak') \gexec
@@ -38,12 +38,15 @@ SELECT format(
 GRANT keycloak TO CURRENT_USER WITH SET TRUE;
 SELECT format('ALTER DATABASE %I OWNER TO keycloak', current_database()) \gexec
 ALTER SCHEMA public OWNER TO keycloak;
-REVOKE keycloak FROM CURRENT_USER;
 
 -- Keep the project owner able to connect (to re-run this script and to provision), then close the door to everyone else.
 SELECT format('GRANT CONNECT ON DATABASE %I TO %I', current_database(), current_user) \gexec
 SELECT format('REVOKE CONNECT ON DATABASE %I FROM PUBLIC', current_database()) \gexec
 SELECT format('GRANT CONNECT ON DATABASE %I TO keycloak', current_database()) \gexec
+
+-- Only now: a non-superuser owner grants and revokes on the database through this membership,
+-- and without it those statements above would only warn.
+REVOKE keycloak FROM CURRENT_USER;
 
 DO $check$
 BEGIN

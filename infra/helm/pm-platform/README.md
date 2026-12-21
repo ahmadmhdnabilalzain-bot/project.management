@@ -8,11 +8,25 @@ Every backing service is **external** and provided by the client. There are no P
 
 | Service | Requirement |
 | --- | --- |
-| PostgreSQL | Version 16 or newer, row-level security, two logins: `pm_app` (runtime, no `BYPASSRLS`) and `pm_migrator` (schema owner, direct connection) |
+| PostgreSQL | Version 16 or newer, row-level security, database roles created before the install: see [Database roles](#database-roles) |
 | Object storage | S3 API with object lock on the bucket |
 | Identity provider | OIDC. A confidential client for the API (the backend-for-frontend). The web image's public client is baked into the image |
 | Valkey | Redis-compatible, `noeviction`, with a password |
 | SMTP | A relay that accepts authenticated submission |
+
+## Database roles
+
+Create these before the first install. The migrations grant to them but do not create them, so a missing role fails the migration Job and the release is not installed.
+
+| Role | Used by | Requirement |
+| --- | --- | --- |
+| `pm_migrator` | migration Job | Owns the database and schema `public`; direct connection |
+| `pm_app` | API | `CONNECT` and schema `USAGE`; not an owner; no `SUPERUSER` or `BYPASSRLS` |
+| `pm_relay` | event relay (no workload in this chart yet) | As `pm_app`; table privileges come from the migrations |
+| `pm_timer` | workflow timer tick (no workload in this chart yet) | Read-only; may stay `NOLOGIN` until the tick runs; no `BYPASSRLS` |
+| `pm_workflow_definer` | owner of the two work-item functions | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
+
+[`infra/neon/01-app-roles.sql`](../../neon/01-app-roles.sql) creates them all with these properties and checks the result. It is written for Neon and uses only standard PostgreSQL 16+: run it with `psql` as an administrator connected to the application database, with `PM_MIGRATOR_PASSWORD`, `PM_APP_PASSWORD` and `PM_RELAY_PASSWORD` in the environment (see the header of the file). A failed migration Job logs the SQLSTATE and the server's message, and names a missing role in `missingRole`.
 
 ## Images
 
@@ -35,6 +49,9 @@ Create these in the release namespace before installing. The chart only referenc
 | `oidc.clientSecretRef` | `OIDC_CLIENT_SECRET` | API |
 | `valkey.urlSecretRef` | `VALKEY_URL` | API |
 | `smtp.authSecretRef` | `SMTP_USERNAME`, `SMTP_PASSWORD` | API |
+| `attendance.sealingKey.secretRef` (optional) | `ATTENDANCE_DEVICE_SECRET_SEALING_KEY` | API |
+
+The attendance sealing key is 32 random bytes in base64 (`openssl rand -base64 32`). Create the Secret with your own secret tooling and keep a copy of the key in your secret store. `attendance.sealingKey.id` (default `v1`) names it and is stored with every sealed device secret. The API holds one key at a time, so devices enrolled under a previous key must be enrolled again; give a replacement key a new id. Without the reference the API runs and device enrolment answers 503.
 
 Keep the migrator Secret separate from the runtime one so the API's service account, the namespace's other users and your secret-store policy can never see the schema owner's login. The API refuses to start if `DATABASE_MIGRATION_URL` reaches it, and the migration runner refuses any login other than `pm_migrator` or a pooled endpoint.
 

@@ -8,14 +8,29 @@ export interface PoolSettings {
 }
 
 /**
+ * Reports errors of checked-out connections. `pg` removes its own listener while a connection is
+ * checked out, so one the server closes between two queries of a transaction would otherwise
+ * raise an unhandled 'error' event and end the process. Idle ones stay with `pool.on('error')`.
+ */
+function reportCheckedOutErrors(pool: pg.Pool, report: (error: Error) => void): void {
+  const checkedOut = new WeakSet<pg.PoolClient>();
+  pool.on('connect', (client) => {
+    client.on('error', (error) => {
+      if (checkedOut.has(client)) {
+        report(error);
+      }
+    });
+  });
+  pool.on('acquire', (client) => checkedOut.add(client));
+  pool.on('release', (_error, client) => checkedOut.delete(client));
+}
+
+/**
  * Builds a pool with every wait bounded (Standards §4): connecting, running a
  * statement (client side; the server side is `withTenant`), and holding an idle
  * client all have explicit timeouts.
  */
-export function createPool(
-  settings: PoolSettings,
-  onIdleClientError: (error: Error) => void,
-): pg.Pool {
+export function createPool(settings: PoolSettings, onClientError: (error: Error) => void): pg.Pool {
   const pool = new pg.Pool({
     connectionString: settings.url,
     max: settings.poolMax,
@@ -28,6 +43,7 @@ export function createPool(
     application_name: 'pm-api',
   });
   // An idle client can error (e.g. the server restarts). Without a listener Node would crash.
-  pool.on('error', onIdleClientError);
+  pool.on('error', onClientError);
+  reportCheckedOutErrors(pool, onClientError);
   return pool;
 }

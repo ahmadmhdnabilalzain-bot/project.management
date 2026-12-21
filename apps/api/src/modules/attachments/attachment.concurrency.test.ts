@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { setup, uploaded } from '../../../test/support/attachment-service-context.js';
-import { callerA1 } from '../../../test/support/attachments-fixtures.js';
+import { callerA1, UPLOADED_SHA256 } from '../../../test/support/attachments-fixtures.js';
 import { AttachmentConcurrentChangeError } from './attachment.errors.js';
 import type { AttachmentRecord } from './attachment.model.js';
 
@@ -13,7 +13,7 @@ describe('losing a race to change an attachment', () => {
   async function quarantinedRow(context: ReturnType<typeof setup>): Promise<AttachmentRecord> {
     const attachment = await uploaded(context);
     context.memory.simulateUpload(attachment.storageKey, 2048, 'application/pdf');
-    return context.service.completeUpload(callerA1, attachment.id);
+    return context.service.completeUpload(callerA1, attachment.id, UPLOADED_SHA256);
   }
 
   it('succeeds when the concurrent request already reached the wanted status', async () => {

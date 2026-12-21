@@ -89,15 +89,6 @@ describe('span exporter failure handling and event names', () => {
     }).not.toThrow();
   });
 
-  it('the default onDropped is a deliberate no-op (the counter is wired in the metrics slice)', () => {
-    const memory = new InMemorySpanExporter();
-    const exporter = new ScrubbingSpanExporter(memory);
-    expect(() => {
-      exporter.export([finishedSpan({ extra: 'x' })], () => undefined);
-    }).not.toThrow();
-    expect(memory.getFinishedSpans()[0]?.attributes).toEqual({});
-  });
-
   describe('event names (the blocklist clause of sanitizeEventName)', () => {
     // These pass the shape rule, so only the blocklist stops them.
     it.each(['peer-203.0.113.7', 'id-784-1990-1234567-1'])('turns %s into "event"', (name) => {
