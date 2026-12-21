@@ -182,3 +182,64 @@ Purpose: an authoritative, append-only record of what the owner asked for.
 - Follow the entry format defined at the top of `docs/LEDGER.md` (Source, Verbatim, Interpretation, Enforced in, Status); CI rejects malformed entries.
 - Put the leader's reading of the instruction in **Interpretation**, never in **Verbatim**.
 - Before planning each phase and at each phase end, re-read the ledger and confirm no instruction is violated.
+
+## 9. Leader tooling and the review loop
+
+Everything a leader needs is in the repository, so a new Claude account can take over (L-056).
+
+### Tools
+
+- `scripts/leader/ci_status.sh N [N...]` prints, for each PR, the head SHA, the draft flag, the mergeable state and any required check that is not green (`ALLGREEN` otherwise).
+- Merge: `gh api -X PUT repos/ahmadmhdnabilalzain-bot/project.management/pulls/N/merge -f merge_method=squash -f sha=<full head sha>`. Always pass the full SHA you reviewed, so a later push makes the merge fail instead of landing unreviewed code.
+- Mark ready: `gh api -X POST repos/ahmadmhdnabilalzain-bot/project.management/pulls/N/ccr/ready_for_review`.
+- Cloud workers:
+  - `create_session` with model sonnet or haiku, `source_url` set to the repository, `outcome_branch` set to the worker branch, and tags;
+  - `send_message` to brief or steer;
+  - `list_sessions` with `children: true` to watch;
+  - `list_events` with kinds user and result to confirm a brief arrived. Messages can be lost, so resend marked as a resend.
+- In-process agents use the Agent tool with `model: sonnet` or `haiku`, and `isolation: worktree` for builders.
+
+### Independent review, one per PR
+
+The leader never reviews a whole PR alone. For each PR it starts one background Sonnet agent with this brief, then checks only the findings.
+
+> You are an independent reviewer. Review only: never edit, commit, push, comment on GitHub or merge, and never check out a branch in the leader's working copy.
+>
+> - Read the PR with `gh api repos/ahmadmhdnabilalzain-bot/project.management/pulls/<N>`, then `git fetch origin <head.ref> <base.ref>` and `git diff origin/<base.ref>...FETCH_HEAD`.
+> - Run checks in your own worktree under the scratchpad: `git worktree add --detach <dir> <head.sha>`, then `pnpm install --frozen-lockfile`. Run each touched package's `lint`, `typecheck`, unit tests and `build` one package at a time, because turbo cannot spawn in cloud containers.
+> - There is no Docker, so read the Testcontainers tests and check that CI ran them.
+>
+> Judge against:
+>
+> - the slice's row in `docs/product/r1-build-plan.md` and its design;
+> - `docs/design/RULINGS.md`, which is binding and never reopened;
+> - `docs/ENGINEERING_STANDARDS.md`;
+> - `docs/api/conventions.md`;
+> - the PR's own claims.
+>
+> Look, most important first, for:
+>
+> 1. **Security and tenancy:** RLS and table classes, R10 definers, fail-closed policy, no secrets or personal data in logs.
+> 2. **Correctness:** edge cases, concurrency and idempotency.
+> 3. **Test strength:** run 3 to 6 targeted mutations, and revert each one.
+> 4. **Organisation and debuggability:** no swallowed errors.
+> 5. **Scope.**
+>
+> Report in at most 600 words:
+>
+> - `VERDICT: MERGE` or `VERDICT: FIX`, with the head SHA;
+> - for a re-review, a done, not done or done-wrong table of the earlier FIX items;
+> - blocking findings, each with `file:line`, a failure scenario and the exact fix;
+> - a mutation table;
+> - non-blocking notes and check results.
+
+A docs-only PR gets the same brief without package checks.
+
+### Loop
+
+1. A worker reports a head.
+2. The leader starts a reviewer.
+3. On `MERGE` with green CI, the leader merges at that SHA.
+4. On `FIX`, the leader sends the worker a numbered fix list, decides any ruling the review raised, and writes that ruling into `docs/design/RULINGS.md` in its next PR.
+5. A re-review checks only the fix list and the commits after it.
+6. After every merge, the leader tells the workers with stacked or migration-ordered PRs to merge main (RULINGS §7). A CI rerun is not enough, because a rerun reuses the old merge ref.

@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const INIT_DIRECTORY = fileURLToPath(
@@ -21,3 +21,15 @@ export const POSTGRES_INIT_FILES: readonly { source: string; target: string }[] 
     source: `${INIT_DIRECTORY}${name}`,
     target: `/docker-entrypoint-initdb.d/${name}`,
   }));
+
+/**
+ * The statements of the init scripts that live inside one database (area schemas and their USAGE
+ * grants). Roles are cluster-wide, so a test that creates a second database runs only these in it.
+ */
+export function perDatabaseStatements(): string[] {
+  return POSTGRES_INIT_FILES.flatMap(({ source }) =>
+    readFileSync(source, 'utf8')
+      .split('\n')
+      .filter((line) => /^(CREATE SCHEMA|GRANT USAGE ON SCHEMA pm_)/.test(line)),
+  ).concat('GRANT USAGE ON SCHEMA public TO pm_grant_definer;');
+}

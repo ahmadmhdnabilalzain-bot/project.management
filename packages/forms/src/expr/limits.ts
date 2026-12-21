@@ -1,0 +1,42 @@
+import { z } from 'zod';
+
+/**
+ * Expression budgets (design §2.5.6). Product defaults; the API's config module may
+ * override them, and `parseExprLimits` is the only way to build a `ExprLimits`, so a bad
+ * value fails at start-up (Standards §3).
+ */
+const positiveInt = z.number().int().positive().max(10_000_000);
+
+/**
+ * Hard caps on what configuration may raise the budgets to. The parser recurses once per
+ * nesting level, so an unbounded `maxDepth` would turn a configuration mistake into a stack
+ * overflow on tenant input. An override above a cap throws at start-up.
+ */
+export const MAX_DEPTH_CAP = 64;
+export const MAX_EXPRESSION_LENGTH_CAP = 10_000;
+
+export const exprLimitsSchema = z.strictObject({
+  /** Characters in one expression. */
+  maxExpressionLength: positiveInt.max(MAX_EXPRESSION_LENGTH_CAP).default(500),
+  /** AST nodes in one expression. */
+  maxNodes: positiveInt.default(200),
+  /** Nesting depth, both of the parser's recursion and of the finished tree. */
+  maxDepth: positiveInt.max(MAX_DEPTH_CAP).default(16),
+  /** Interpreter steps in one evaluation. */
+  maxSteps: positiveInt.default(10_000),
+  /** Elements of a list literal or a projection. */
+  maxListLength: positiveInt.default(1_000),
+  /** Characters of any string an expression produces. */
+  maxStringLength: positiveInt.default(1_000),
+  /** Hard ceiling on steps over a whole resolve pass (many evaluations). */
+  maxPassSteps: positiveInt.default(1_000_000),
+});
+
+export type ExprLimits = z.infer<typeof exprLimitsSchema>;
+
+/** Validates overrides and fills defaults. Throws a ZodError naming the bad key. */
+export function parseExprLimits(overrides: Partial<ExprLimits> = {}): ExprLimits {
+  return Object.freeze(exprLimitsSchema.parse(overrides));
+}
+
+export const DEFAULT_EXPR_LIMITS: ExprLimits = parseExprLimits();

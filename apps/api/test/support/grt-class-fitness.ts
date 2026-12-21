@@ -78,11 +78,62 @@ export function isGrtDefinerPolicy(policy: GrtPolicyRow): boolean {
   );
 }
 
+/**
+ * GRT satellite tables: their rows are not records of their own. Each row names the record it
+ * belongs to (`record_type`, `record_id`) and is visible to whoever holds a grant on that record,
+ * so it has no originator, no declaration and no definer policy. Adding one is a reviewed decision.
+ */
+export const GRT_SATELLITE_TABLES: ReadonlySet<string> = new Set([
+  'public.grt_workflow_instance',
+  'public.grt_workflow_step',
+  'public.grt_workflow_decision',
+]);
+
+/** A satellite predicate must tie the caller's grant to the row's own record. */
+function satellitePredicateProblems(
+  table: string,
+  clause: 'USING' | 'WITH CHECK',
+  expression: string | null,
+): string[] {
+  const name = table.slice(table.indexOf('.') + 1);
+  const expected: [string, RegExp][] = [
+    ['a read of record_party_grant', /record_party_grant/],
+    ['the caller organisation (app.party_org_id)', /app\.party_org_id/],
+    ['the grantee column (org_id)', /\bg\.org_id = /],
+    ...['tenant_id', 'record_type', 'record_id'].map((column): [string, RegExp] => [
+      `the row's own ${column}`,
+      new RegExp(`\\bg\\.${column} = ${name}\\.${column}\\b`),
+    ]),
+  ];
+  const text = expression ?? '';
+  return expected
+    .filter(([, pattern]) => !pattern.test(text))
+    .map(([label]) => `${clause} lacks ${label}`);
+}
+
+function trivialPolicy(table: string, problem: string): TableClassViolation {
+  return {
+    table,
+    rule: 'class-restrictive-policy-trivial',
+    detail: `"grt_record_grant" is not the class policy: ${problem}`,
+  };
+}
+
 export function grtViolations(
   table: string,
   onTable: readonly GrtPolicyRow[],
   declaration: GrtDeclarationRow | undefined,
 ): TableClassViolation[] {
+  const restrictive = onTable.find(
+    (policy) => policy.policyname === 'grt_record_grant' && policy.permissive === 'RESTRICTIVE',
+  );
+  if (GRT_SATELLITE_TABLES.has(table)) {
+    if (restrictive === undefined) return []; // reported as class-restrictive-policy-missing
+    return [
+      ...satellitePredicateProblems(table, 'USING', restrictive.qual),
+      ...satellitePredicateProblems(table, 'WITH CHECK', restrictive.with_check),
+    ].map((problem) => trivialPolicy(table, problem));
+  }
   const found: TableClassViolation[] = [];
   if (declaration === undefined) {
     found.push({
@@ -104,21 +155,12 @@ export function grtViolations(
       detail: `class GRT needs the PERMISSIVE ${GRT_DEFINER_POLICY} policy FOR SELECT TO ${GRT_DEFINER_ROLE}, so the grant functions can see the record`,
     });
   }
-  const restrictive = onTable.find(
-    (policy) => policy.policyname === 'grt_record_grant' && policy.permissive === 'RESTRICTIVE',
-  );
   if (restrictive !== undefined) {
     const problems = [
       ...trivialGrtPredicateProblems('USING', restrictive.qual, declaration?.record_type),
       ...trivialGrtPredicateProblems('WITH CHECK', restrictive.with_check, undefined),
     ];
-    for (const problem of problems) {
-      found.push({
-        table,
-        rule: 'class-restrictive-policy-trivial',
-        detail: `"grt_record_grant" is not the class policy: ${problem}`,
-      });
-    }
+    found.push(...problems.map((problem) => trivialPolicy(table, problem)));
   }
   return found;
 }

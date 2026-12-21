@@ -8,4 +8,5 @@ export const navEntry: NavEntry = {
   to: '/',
   order: NAV_ORDER.home,
   isExact: true,
+  scope: 'app',
 };

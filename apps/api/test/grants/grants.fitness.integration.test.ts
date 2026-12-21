@@ -1,12 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { TableClass } from '../../src/platform/database/table-classes.js';
 import { startMigratedPostgres, type MigratedPostgres } from '../support/migrated-postgres.js';
-import {
-  findDefinerFunctionViolations,
-  findGrantRoleViolations,
-  GRANT_DEFINER_REGISTRY,
-  type DefinerFunctionEntry,
-} from '../support/grant-fitness.js';
+import { findGrantRoleViolations } from '../support/grant-fitness.js';
+import { DEFINER_REGISTRY } from '../support/isolation/definer-registry.js';
+import { findIsolationViolations } from '../support/isolation/isolation-fitness.js';
 import { REVIEWED_TABLE_CLASSES } from '../support/reviewed-table-classes.js';
 import { findRlsViolations, REVIEWED_RLS_OPTIONS } from '../support/rls-fitness.js';
 import { findTableClassViolations } from '../support/table-class-fitness.js';
@@ -34,7 +31,7 @@ describe('the real schema, before any GRT table exists', () => {
   it('has no table-class, RLS, definer-function or definer-role violation', async () => {
     expect(await findTableClassViolations(postgres.adminPool)).toEqual([]);
     expect(await findRlsViolations(postgres.adminPool, REVIEWED_RLS_OPTIONS)).toEqual([]);
-    expect(await findDefinerFunctionViolations(postgres.adminPool)).toEqual([]);
+    expect(await findIsolationViolations(postgres.adminPool)).toEqual([]);
     expect(await findGrantRoleViolations(postgres.adminPool)).toEqual([]);
   });
 
@@ -59,6 +56,7 @@ describe('the real schema, before any GRT table exists', () => {
       grt_record_table: false,
       grt_reject_reused_id: false,
       grt_require_originator: false,
+      is_login_party_type: false,
       revoke_record_access: true,
     });
   });
@@ -259,101 +257,22 @@ describe('GRT fitness: the rules fire on a bad table', () => {
 // Definer function rules, the five mutants of ADR-0005 Amendment 1.
 // ---------------------------------------------------------------------------------------------
 
-const GOOD_FUNCTION = `create function ${SCRATCH}.probe(p_id uuid) returns boolean
-  language sql security definer set search_path = pg_catalog, pg_temp as $$ select true $$;
-  alter function ${SCRATCH}.probe(uuid) owner to pm_grant_definer;
-  revoke all on function ${SCRATCH}.probe(uuid) from public;
-  grant execute on function ${SCRATCH}.probe(uuid) to pm_app;`;
-const PROBE_ENTRY: DefinerFunctionEntry = {
-  signature: `${SCRATCH}.probe(uuid)`,
-  owner: 'pm_grant_definer',
-  executableBy: ['pm_app'],
-  returns: 'boolean',
-  reason: 'probe',
-};
-
-async function probeFunction(setup: string, entry: DefinerFunctionEntry = PROBE_ENTRY) {
-  await postgres.adminPool
-    .query(`drop schema if exists ${SCRATCH} cascade; create schema ${SCRATCH};
-    grant usage on schema ${SCRATCH} to pm_grant_definer, pm_app;`);
-  try {
-    await postgres.adminPool.query(setup);
-    return await findDefinerFunctionViolations(postgres.adminPool, {
-      registry: [entry],
-      schemas: [SCRATCH],
-    });
-  } finally {
-    await postgres.adminPool.query(`drop schema ${SCRATCH} cascade`);
-  }
-}
-
-describe('definer function fitness: the rules fire on a bad function', () => {
-  it('accepts a correct definer function', async () => {
-    expect(await probeFunction(GOOD_FUNCTION)).toEqual([]);
-  });
-
-  it.each([
-    [
-      'one without a pinned search_path',
-      GOOD_FUNCTION.replace('set search_path = pg_catalog, pg_temp', ''),
-      'definer-search-path-not-pinned',
-    ],
-    [
-      'one that is not SECURITY DEFINER',
-      GOOD_FUNCTION.replace('security definer', ''),
-      'definer-not-security-definer',
-    ],
-    [
-      'one owned by the wrong role',
-      GOOD_FUNCTION.replace('owner to pm_grant_definer', 'owner to pm_relay'),
-      'definer-owner-wrong',
-    ],
-    [
-      'one executable by PUBLIC',
-      `${GOOD_FUNCTION} grant execute on function ${SCRATCH}.probe(uuid) to public;`,
-      'definer-execute-public',
-    ],
-    [
-      'one the runtime role cannot execute',
-      GOOD_FUNCTION.replace('to pm_app', 'to pm_relay'),
-      'definer-execute-roles-wrong',
-    ],
-    [
-      'one that takes a tenant argument',
-      GOOD_FUNCTION.replace('p_id uuid', 'p_tenant_id uuid'),
-      'definer-tenant-argument',
-    ],
-    [
-      'one that returns more than a boolean',
-      GOOD_FUNCTION.replace('returns boolean', 'returns setof uuid').replace(
-        'select true',
-        'select gen_random_uuid()',
-      ),
-      'definer-returns-wrong-type',
-    ],
-  ])('flags %s', async (_label, setup, rule) => {
-    const violations = await probeFunction(setup);
-
-    expect(rules(violations)).toContain(rule);
-  });
-
-  it('flags a registered function that does not exist, and a definer function that is not registered', async () => {
-    const missing = await probeFunction('select 1');
-    const unregistered = await probeFunction(GOOD_FUNCTION, {
-      ...PROBE_ENTRY,
-      signature: 'pm_grants.grant_record_access(text, uuid, uuid, text)',
-      returns: 'boolean',
-    });
-
-    expect(rules(missing)).toEqual(['definer-function-missing']);
-    expect(rules(unregistered)).toContain('definer-unregistered');
-  });
-
-  it('knows the two real grant functions and nothing else in pm_grants', () => {
-    expect(GRANT_DEFINER_REGISTRY.map((entry) => entry.signature)).toEqual([
+describe('the grant functions in the definer registry', () => {
+  it('are the only definers of pm_grants, and each returns a boolean, never rows of another party', async () => {
+    const signatures = DEFINER_REGISTRY.map((entry) => entry.signature).filter((signature) =>
+      signature.startsWith('pm_grants.'),
+    );
+    expect(signatures).toEqual([
       'pm_grants.grant_record_access(text, uuid, uuid, text)',
       'pm_grants.revoke_record_access(text, uuid, uuid)',
     ]);
+    for (const signature of signatures) {
+      const { rows } = await postgres.adminPool.query<{ returns: string }>(
+        `select format_type(prorettype, null) as returns from pg_proc where oid = to_regprocedure($1)`,
+        [signature],
+      );
+      expect(rows).toEqual([{ returns: 'boolean' }]);
+    }
   });
 });
 

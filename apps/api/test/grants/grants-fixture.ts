@@ -25,6 +25,8 @@ export const IDS = {
   removed: 'c4c4c4c4-c4c4-4c4c-8c4c-c4c4c4c4c4c4',
   /** Contractor of tenant B, a participant of B1. */
   otherTenantContractor: 'd0d0d0d0-d0d0-4d0d-8d0d-d0d0d0d0d0d0',
+  /** A live subcontractor of A1: record-only, so it has no login and no grant (L-061). */
+  subcontractor: 'c5c5c5c5-c5c5-4c5c-8c5c-c5c5c5c5c5c5',
   user: 'e0e0e0e0-e0e0-4e0e-8e0e-e0e0e0e0e0e0',
 } as const;
 
@@ -83,6 +85,7 @@ export async function startGrantsFixture(
   await org(IDS.client, IDS.tenantA, 'Client', 'developer');
   await org(IDS.outsider, IDS.tenantA, 'Outsider', 'supplier');
   await org(IDS.removed, IDS.tenantA, 'Removed', 'subcontractor');
+  await org(IDS.subcontractor, IDS.tenantA, 'Subcontractor', 'subcontractor');
   await org(IDS.otherTenantContractor, IDS.tenantB, 'Other contractor', 'contractor');
   const participant = (
     tenant: string,
@@ -101,6 +104,7 @@ export async function startGrantsFixture(
   await participant(IDS.tenantA, IDS.projectA2, IDS.consultant, 'consultant', 'invited');
   await participant(IDS.tenantA, IDS.projectA1, IDS.client, 'developer', 'active');
   await participant(IDS.tenantA, IDS.projectA1, IDS.removed, 'subcontractor', 'removed');
+  await participant(IDS.tenantA, IDS.projectA1, IDS.subcontractor, 'subcontractor', 'active');
   await participant(IDS.tenantB, IDS.projectB1, IDS.otherTenantContractor, 'contractor', 'active');
 
   await admin.query(await sampleTableMigrationSql());

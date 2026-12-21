@@ -3,6 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { IDS, newId, startGrantsFixture, type GrantsFixture } from './grants-fixture.js';
 import { grantHelpers, grantSql, revokeSql, sorted, sqlState } from './grants-helpers.js';
 import { SAMPLE_RECORD_TYPE } from './sample-grt-table.js';
+import { PARTY_TYPES } from '../../src/platform/database/schema/tenancy-enums.js';
+import { LOGIN_PARTY_TYPES } from '../../src/platform/grants/grant-roles.js';
 
 // The two SECURITY DEFINER functions, grant_record_access and revoke_record_access, against the real
 // migrated schema as pm_app: who may grant and revoke, what each refusal is, and that pm_app has no
@@ -136,6 +138,61 @@ describe('grant_record_access', () => {
         tx.execute(grantSql(record, IDS.consultant, 'copy', 'Not-A-Type')),
       ),
     ).rejects.toMatchObject(sqlState('GR002'));
+  });
+});
+
+describe('record-only organisations (L-061)', () => {
+  /** A fresh organisation taking part in project A1 as each of `partyTypes`. */
+  async function participantAs(partyTypes: readonly string[]): Promise<string> {
+    const orgId = newId();
+    const admin = fixture.postgres.adminPool;
+    await admin.query(
+      `insert into organisations (id, tenant_id, legal_name_en, party_types) values ($1, $2, 'Party', $3::text[])`,
+      [orgId, IDS.tenantA, partyTypes],
+    );
+    for (const partyType of partyTypes) {
+      await admin.query(
+        `insert into participants (tenant_id, project_id, organisation_id, party_type, status) values ($1, $2, $3, $4, 'active')`,
+        [IDS.tenantA, IDS.projectA1, orgId, partyType],
+      );
+    }
+    return orgId;
+  }
+
+  async function grantToNewNote(orgId: string): Promise<unknown> {
+    const record = newId();
+    await fixture.createNote(IDS.contractor, record);
+    return fixture.asParty(IDS.contractor, (tx) => tx.execute(grantSql(record, orgId, 'copy')));
+  }
+
+  // The database list and the TypeScript list must agree for every party type there is.
+  it.each(PARTY_TYPES)('grants a %s participant only if it can log in', async (partyType) => {
+    const attempt = grantToNewNote(await participantAs([partyType]));
+
+    if ((LOGIN_PARTY_TYPES as readonly string[]).includes(partyType)) {
+      await expect(attempt).resolves.toBeDefined();
+    } else {
+      await expect(attempt).rejects.toMatchObject(sqlState('GR012'));
+    }
+  });
+
+  it('grants an organisation that is a supplier and also a contractor on the project', async () => {
+    const orgId = await participantAs(['supplier', 'contractor']);
+
+    await expect(grantToNewNote(orgId)).resolves.toBeDefined();
+  });
+
+  it('leaves the record to the main contractor who acts for a subcontractor', async () => {
+    const record = newId();
+    await fixture.createNote(IDS.contractor, record);
+
+    await expect(
+      fixture.asParty(IDS.contractor, (tx) =>
+        tx.execute(grantSql(record, IDS.subcontractor, 'addressee')),
+      ),
+    ).rejects.toMatchObject(sqlState('GR012'));
+    expect(await fixture.visibleNotes(IDS.contractor)).toContain(record);
+    expect(await fixture.visibleNotes(IDS.subcontractor)).not.toContain(record);
   });
 });
 

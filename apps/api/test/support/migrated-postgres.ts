@@ -1,15 +1,11 @@
-import { fileURLToPath } from 'node:url';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import { drizzle } from 'drizzle-orm/node-postgres';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import { createPool } from '../../src/platform/database/create-pool.js';
 import { Database } from '../../src/platform/database/database.js';
 import { POSTGRES_IMAGE } from './postgres-image.js';
-import { createPoolShutdownGuard } from './pool-shutdown.js';
 import { POSTGRES_INIT_FILES } from './postgres-init-scripts.js';
-
-const MIGRATIONS_FOLDER = fileURLToPath(new URL('../../drizzle', import.meta.url));
+import { createPoolShutdownGuard } from './pool-shutdown.js';
+import { applyAllMigrations } from './apply-migrations.js';
 
 const POOL_TIMEOUT_MS = 10_000;
 const CONNECT_TIMEOUT_MS = 5_000;
@@ -40,7 +36,7 @@ export async function startMigratedPostgres(): Promise<MigratedPostgres> {
       max: MIGRATION_POOL_MAX,
     }),
   );
-  await migrate(drizzle(ownerPool), { migrationsFolder: MIGRATIONS_FOLDER });
+  await applyAllMigrations(ownerPool);
   await ownerPool.end();
 
   const adminPool = shutdown.watch(

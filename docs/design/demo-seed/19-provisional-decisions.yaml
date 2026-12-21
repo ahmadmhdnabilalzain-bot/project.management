@@ -1,0 +1,112 @@
+# PROVISIONAL: the decisions log and the owner brief belong to docs/design/client-decisions-and-owner-brief.md
+# (sections 2 to 5 and 7), so field names may change.
+# U-73 and U-70 (design item D6): two decisions, one overdue with its blocker (blk-006 in 04-operations.yaml), one decided
+# with an approved sample. The decisions carry no money. The owner side (developer or PMC) is always the addressee, and the
+# due date is the programme need date minus the lead time (section 2.4). The Monday brief runs every Monday at 07:00
+# Asia/Dubai for the owner side only (section 7). `expected_brief` holds the counts that the brief reads from this dataset
+# with the recipient's view, and the checker recomputes every one of them, so the brief cannot drift from the data.
+provisional_decisions:
+  settings:
+    default_lead_time_working_days: 10
+    min_response_working_days: 2
+  decisions:
+    - id: 'dec-001'
+      ref: 'DEC-LH-0001'
+      title: 'Choose the finish of the apartment door hardware'
+      category: 'finish_selection'
+      response_kind: 'choice'
+      source_kind: 'submittal'
+      source_ref: 'submittals:sub-006'
+      raised_by: 'u-faris'
+      affected_company: 'gc-ironbark'
+      addressed_company: 'dev-cedar-plateau'
+      status: 'open'
+      raised_day: -25
+      due_day: -3
+      due_basis: 'manual'
+      due_reason_code: 'agreed_in_meeting'
+      lead_time_working_days: 35
+      effect_areas:
+        - 'programme'
+        - 'quality'
+      critical_to_handover: false
+      late_effect_text: 'The hardware order has a 35 working day lead time. A later decision delays the joinery start.'
+      overdue_since_day: -3
+      blocker: 'blk-006'
+      options:
+        - option_no: 1
+          label: 'Brushed stainless steel'
+          recommended: true
+          approved_sample: null
+        - option_no: 2
+          label: 'Matt black'
+          recommended: false
+          approved_sample: null
+        - option_no: 3
+          label: 'Satin brass'
+          recommended: false
+          approved_sample: null
+      selected_option: null
+      decided_by: null
+      decided_day: null
+      decided_late_working_days: null
+    - id: 'dec-002'
+      ref: 'DEC-LH-0002'
+      title: 'Choose the sanitary-ware set for the apartment bathrooms'
+      category: 'finish_selection'
+      response_kind: 'choice'
+      source_kind: 'manual'
+      source_ref: null
+      raised_by: 'u-tomas'
+      affected_company: 'mep-palmcool'
+      addressed_company: 'dev-cedar-plateau'
+      status: 'decided'
+      raised_day: -34
+      due_day: -9
+      due_basis: 'manual'
+      due_reason_code: 'no_programme_link'
+      lead_time_working_days: 20
+      effect_areas:
+        - 'quality'
+      critical_to_handover: false
+      late_effect_text: 'The sanitary-ware order is placed after the choice. A later choice delays the bathroom fit-out.'
+      overdue_since_day: null
+      blocker: null
+      options:
+        - option_no: 1
+          label: 'Wall-hung set, white (the approved sample)'
+          recommended: true
+          approved_sample: 'smp-002'
+        - option_no: 2
+          label: 'Floor-standing set, white'
+          recommended: false
+          approved_sample: null
+      selected_option: 1
+      decided_by: 'u-nadia'
+      decided_day: -12
+      decided_late_working_days: 0
+  owner_brief:
+    schedule:
+      cadence: 'weekly'
+      weekday: 'monday'
+      local_time: '07:00'
+      time_zone: 'Asia/Dubai'
+      next_working_day_on_holiday: true
+    params:
+      top_n: 5
+      look_ahead_days: 14
+    recipients:
+      - 'u-sami'
+      - 'u-nadia'
+      - 'u-tariq'
+      - 'u-mei'
+    expected_brief:
+      decisions_open: 1
+      decisions_overdue: 1
+      approvals_waiting: 1
+      progress_alerts_open: 3
+      open_blockers: 5
+      latest_minutes: 'mtg-014'
+      open_deviations: 1
+      upcoming_inspections: 2
+      open_authority_comments: 3

@@ -270,6 +270,10 @@ Field errors: `path` is the dot-separated path in the request (`items.3.quantity
 | `RECALL_NOT_ALLOWED` | 422 | A decision exists, so the record can no longer be recalled | ADR-0014 |
 | `TEMPLATE_INVALID` | 422 | A workflow template failed publish validation. `errors[]` lists the failures | ADR-0014 |
 | `PREVIOUS_INSTANCE_NOT_CLOSED` | 422 | A new workflow instance can follow only a closed instance of the same record | ADR-0014 |
+| `PREVIOUS_INSTANCE_REQUIRED` | 422 | The record has a closed workflow instance, so a new one must name it as its predecessor | ADR-0014 module |
+| `PREVIOUS_INSTANCE_ALREADY_FOLLOWED` | 422 | The named workflow instance already has a successor | ADR-0014 module |
+| `PREVIOUS_INSTANCE_CONTRACT_MISMATCH` | 422 | The named workflow instance belongs to another contract than the record now does | ADR-0014 module |
+| `INSTANCE_CLOSED` | 422 | The workflow instance is closed, and a closed instance never changes | ADR-0014 module |
 | `DELEGATION_EXCEEDS_AUTHORITY` | 422 | The delegator lacks, or the delegate cannot hold, a delegated permission | ADR-0014 |
 | `DELEGATION_NOT_ELIGIBLE` | 422 | The delegate is not in the step's organisation | ADR-0014 |
 | `UPLOAD_INCOMPLETE` | 422 | `complete` was called but the object is not in storage | Proposed (ADR-0007 module) |
@@ -314,6 +318,7 @@ Field errors: `path` is the dot-separated path in the request (`items.3.quantity
 | `TRANSMITTAL_AUTOMATIC_IMMUTABLE` | 422 | An automatic transmittal cannot be edited or voided | Document control |
 | `CLASSIFICATION_LOCKED` | 422 | The classification can no longer be changed in the record's current stage | Document control (PR #69) |
 | `ATTACHMENT_STATE_CHANGED` | 422 | The attachment changed state between the request and the action | Attachments (PR #58) |
+| `RECORD_ONLY_PARTICIPANT` | 422 | The organisation is record-only and has no login (L-061: a subcontractor or supplier), so no record can be shared with it | Record grants (`pm_grants.grant_record_access`) |
 | `GRANT_ROLE_CONFLICT` | 422 | The grantee already holds a different role on the record; revoke it before granting another | Record grants (`pm_grants.grant_record_access`) |
 | `LAST_ORIGINATOR` | 422 | A record keeps at least one originator, so the last originator grant cannot be revoked | Record grants (`pm_grants.revoke_record_access`) |
 
@@ -585,6 +590,17 @@ And, per this document, `Cache-Control` (section 10.2). `Content-Type` is always
 - Every error is logged once at the boundary with `code`, `status`, `requestId`, the tenant id and the cause chain. 4xx are `warn`, 5xx are `error` (the existing filter behaviour).
 - RED metrics (rate, errors, duration) are labelled by `operationId`, status class and `code` for 4xx and 5xx, never by path with ids.
 - Log lines contain identifiers, never payloads, tokens or personal data (Standards §5).
+
+### 11.0 The `secretPath` route flag
+
+A route whose URL path carries a secret (today the calendar feed, `GET /calendar-feeds/{token}.ics`, `docs/design/dashboards-and-reports.md` §11.5) is declared with the flag **`secretPath: true`** in its route options. For such a route the platform logs the **route template** (`/calendar-feeds/:token.ics`) and never the concrete path, in all of these places:
+
+- the request serializer (the access and request log lines);
+- the 404 handler and every other error filter, including the 404 for an unknown token;
+- `securityEvent` (`apps/api/src/platform/logging/security-event.ts`);
+- telemetry span names and attributes, and the `http.route` and `url.path` attributes.
+
+The flag is read in one place, the request-log serializer, and every other sink takes the already-redacted value from it, so a module cannot forget it. **Test:** `secret-path.canary.test.ts` registers a route with the flag, fetches it with a canary token, and greps every sink (request log, error log, `securityEvent`, spans, the problem body) for the canary. A route without the flag that logs a path with a `:token` parameter fails a lint rule. **Residual risk:** edge proxies and platform logs keep raw URLs unless their own configuration redacts them (the observability ADR-0018 follow-up lists this).
 
 ### 11.1 One shared piece per job (leader ruling R8)
 

@@ -11,6 +11,7 @@ import { attachments, tenants, users } from '../src/platform/database/schema/ind
 import { InMemoryObjectStorage } from '../src/platform/storage/index.js';
 import {
   callerA1,
+  UPLOADED_SHA256,
   RECORD_ID,
   StubPolicy,
   TENANT_A,
@@ -197,6 +198,23 @@ describe('attachments table: state changes', () => {
     expect((await repository.findById(TENANT_A, stored.id))?.rowVersion).toBe(2);
   });
 
+  it('lets a same-status change fence off a change that has not applied yet', async () => {
+    const stored = await repository.insert(newAttachment(), new Date());
+    const from = {
+      tenantId: TENANT_A,
+      id: stored.id,
+      from: 'pending_upload' as const,
+      expectedRowVersion: 1,
+      now: new Date(),
+    };
+
+    const fence = await repository.transition({ ...from, to: 'pending_upload' });
+    const late = await repository.transition({ ...from, to: 'quarantined' });
+
+    expect(fence).toMatchObject({ status: 'pending_upload', rowVersion: 2 });
+    expect(late).toBeUndefined();
+  });
+
   it.each([
     ['an unknown status', { status: 'archived' }],
     ['a record type with capitals', { record_type: 'RFI' }],
@@ -257,6 +275,35 @@ describe('attachments table: state changes', () => {
 });
 
 describe('attachment service against the real database', () => {
+  it('lets only one of two overlapping confirmations record its copy', async () => {
+    const storage = new InMemoryObjectStorage();
+    const service = new AttachmentService(
+      repository,
+      storage,
+      new StubPolicy(),
+      new SystemAttachmentRuntime(),
+      testConfig(),
+      { info: vi.fn(), warn: vi.fn() },
+    );
+    const { attachment } = await service.requestUpload(callerA1, {
+      recordType: 'rfi',
+      recordId: RECORD_ID,
+      filename: 'Site plan.pdf',
+      contentType: 'application/pdf',
+      sizeBytes: 2048,
+    });
+    storage.simulateUpload(attachment.storageKey, 2048, 'application/pdf');
+
+    const [first, second] = await Promise.all([
+      service.completeUpload(callerA1, attachment.id, UPLOADED_SHA256),
+      service.completeUpload(callerA1, attachment.id, UPLOADED_SHA256),
+    ]);
+
+    expect(first).toEqual(second);
+    expect(first).toMatchObject({ status: 'quarantined', rowVersion: 2 });
+    expect(storage.keys()).toEqual([first.storageKey]);
+  });
+
   it('runs upload, confirmation and a cross-tenant lookup through row-level security', async () => {
     const storage = new InMemoryObjectStorage();
     const policy = new StubPolicy();
@@ -277,7 +324,7 @@ describe('attachment service against the real database', () => {
     });
     storage.simulateUpload(attachment.storageKey, 2048, 'application/pdf');
 
-    const quarantined = await service.completeUpload(callerA1, attachment.id);
+    const quarantined = await service.completeUpload(callerA1, attachment.id, UPLOADED_SHA256);
     const clean = await service.markCleanForLocalDevelopment(callerA1, attachment.id);
     const link = await service.requestDownload(callerA1, attachment.id);
 

@@ -805,7 +805,7 @@ Counters and spans, with names the observability ADR lists explicitly: `pm.tende
 
 ## 11. Demo seed (one tender, three bidders)
 
-The demo project is **Larkspur Heights Tower** (`docs/design/demo-seed/`). The seed owner adds a file `06-tender.yaml` with this content (a proposal; the seed checker and schema are not changed here). Names are fictional and already in `02-parties.yaml` where possible. Every price is synthetic.
+The demo project is **Larkspur Heights Tower** (`docs/design/demo-seed/`). The seed owner adds a file `14-provisional-tender.yaml` (slots 06, 12 and 13 belong to the organisation, responsibility and emergency files) with this content (a proposal; the seed checker and schema are not changed here). Names are fictional and already in `02-parties.yaml` where possible. Every price is synthetic.
 
 ```yaml
 # Demo tender for the MEP package of Larkspur Heights Tower (synthetic data only).
@@ -897,6 +897,8 @@ Each slice is one PR within the size limit of the standards, with its own migrat
 | RQ-12 | **Clock.** The deadline rule uses the database clock. State the NTP requirement for the database host in ADR-0012 |
 
 ### 13.3 Catalogue requests (spec 01 section 3.3)
+
+> **Landed in P-CAT.** Every request below was decided in the permission catalogue PR (branch `claude/p3-permission-catalogue`, spec 01 sections 3.3 to 3.4): accepted, accepted with a corrected name, rejected, or left as an open question. The decision table is in that PR's description. Build against the catalogue, not against this list.
 
 No permission below is used until the catalogue has it.
 

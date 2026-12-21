@@ -1,0 +1,152 @@
+import { Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { Inject } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
+import { type AppConfig, APP_CONFIG } from '../../config/index.js';
+import { AuditWriter } from '../../platform/audit/audit-writer.js';
+import {
+  AesGcmSecretSealer,
+  SECRET_SEALER,
+  type SecretSealer,
+  UnconfiguredSecretSealer,
+} from '../../platform/crypto/secret-sealer.js';
+import { Database } from '../../platform/database/database.js';
+import { type Clock, systemClock } from '../../platform/events/clock.js';
+import { AttendanceDeviceController } from './attendance-device.controller.js';
+import {
+  AttendanceDeviceRepository,
+  DrizzleAttendanceDeviceRepository,
+} from './attendance-device.repository.js';
+import { setDeviceLoader } from './attendance-device.resource.js';
+import { AttendanceDeviceService } from './attendance-device.service.js';
+import { AttendanceIngestController } from './attendance-ingest.controller.js';
+import { AttendanceIngestService } from './attendance-ingest.service.js';
+import { FixedWindowRateLimiter } from './replay-guards.js';
+
+const CLOCK = Symbol('ATTENDANCE_CLOCK');
+/** Refused-ingest audit rows per device and reason per minute (the rest are counted and logged). */
+const AUDIT_EVENTS_PER_DEVICE_PER_MINUTE = 10;
+/** How often the counts of suppressed audits are written out. */
+const SUPPRESSED_AUDIT_REPORT_MS = 30_000;
+/** Unauthenticated requests allowed per (address, claimed device) and per address a minute, before any database work. */
+const PRE_AUTH_REQUESTS_PER_MINUTE = 600;
+const PRE_AUTH_REQUESTS_PER_ADDRESS_PER_MINUTE = 1_200;
+
+/**
+ * Device attendance, slice 1 (ADR-0010, L-053): the device registry with two-person activation,
+ * and the signed ingest endpoint. Replay and rate-limit state is per API process (dedupe on
+ * (device, seq) with a stored payload hash holds across processes); a shared store comes with the
+ * Valkey-backed platform limiter.
+ */
+@Module({
+  controllers: [AttendanceDeviceController, AttendanceIngestController],
+  providers: [
+    { provide: CLOCK, useValue: systemClock },
+    {
+      provide: SECRET_SEALER,
+      inject: [APP_CONFIG],
+      useFactory: (config: AppConfig): SecretSealer =>
+        config.attendance.sealingKey === null
+          ? new UnconfiguredSecretSealer()
+          : new AesGcmSecretSealer(
+              new Map([
+                [
+                  config.attendance.sealingKey.id,
+                  Buffer.from(config.attendance.sealingKey.material, 'base64'),
+                ],
+              ]),
+              config.attendance.sealingKey.id,
+            ),
+    },
+    {
+      provide: AttendanceDeviceRepository,
+      useFactory: () => new DrizzleAttendanceDeviceRepository(),
+    },
+    {
+      provide: AttendanceDeviceService,
+      inject: [Database, AttendanceDeviceRepository, AuditWriter, SECRET_SEALER, CLOCK, PinoLogger],
+      useFactory: (
+        database: Database,
+        repository: AttendanceDeviceRepository,
+        audit: AuditWriter,
+        sealer: SecretSealer,
+        clock: Clock,
+        logger: PinoLogger,
+      ): AttendanceDeviceService => {
+        logger.setContext(AttendanceDeviceService.name);
+        return new AttendanceDeviceService(database, repository, audit, sealer, clock, logger);
+      },
+    },
+    {
+      provide: AttendanceIngestService,
+      inject: [
+        Database,
+        AttendanceDeviceRepository,
+        AuditWriter,
+        SECRET_SEALER,
+        CLOCK,
+        APP_CONFIG,
+        PinoLogger,
+      ],
+      useFactory: (
+        database: Database,
+        repository: AttendanceDeviceRepository,
+        audit: AuditWriter,
+        sealer: SecretSealer,
+        clock: Clock,
+        config: AppConfig,
+        logger: PinoLogger,
+      ): AttendanceIngestService => {
+        logger.setContext(AttendanceIngestService.name);
+        const { attendance } = config;
+        return new AttendanceIngestService(
+          database,
+          repository,
+          audit,
+          sealer,
+          clock,
+          attendance,
+          {
+            perAddress: new FixedWindowRateLimiter(clock, PRE_AUTH_REQUESTS_PER_ADDRESS_PER_MINUTE),
+            beforeAuth: new FixedWindowRateLimiter(clock, PRE_AUTH_REQUESTS_PER_MINUTE),
+            perDevice: new FixedWindowRateLimiter(clock, attendance.ratePerMinute),
+            auditThrottle: new FixedWindowRateLimiter(clock, AUDIT_EVENTS_PER_DEVICE_PER_MINUTE),
+          },
+          logger,
+        );
+      },
+    },
+  ],
+})
+export class AttendanceDevicesModule implements OnModuleInit, OnModuleDestroy {
+  private reportTimer: NodeJS.Timeout | undefined;
+
+  constructor(
+    @Inject(AttendanceIngestService) private readonly ingest: AttendanceIngestService,
+    @Inject(AttendanceDeviceService) private readonly devices: AttendanceDeviceService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(PinoLogger) private readonly logger: PinoLogger,
+  ) {}
+
+  onModuleInit(): void {
+    // The report logs its own write failures and keeps the counts; a rejection here would be a bug.
+    this.reportTimer = setInterval(() => {
+      this.ingest.reportSuppressedAudits().catch((error: unknown) => {
+        this.logger.error({ err: error }, 'suppressed ingest audit report failed');
+      });
+    }, SUPPRESSED_AUDIT_REPORT_MS);
+    this.reportTimer.unref();
+    setDeviceLoader((tenantId, projectId, deviceId) =>
+      this.devices.get({ tenantId, userId: '', orgId: '' }, projectId, deviceId),
+    );
+    if (this.config.attendance.sealingKey === null) {
+      this.logger.warn(
+        'ATTENDANCE_DEVICE_SECRET_SEALING_KEY is not set: device enrolment answers 503 and device ingest cannot authenticate.',
+      );
+    }
+  }
+
+  onModuleDestroy(): void {
+    clearInterval(this.reportTimer);
+    setDeviceLoader(undefined);
+  }
+}

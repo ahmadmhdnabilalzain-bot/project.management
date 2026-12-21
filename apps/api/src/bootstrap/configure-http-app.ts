@@ -4,15 +4,20 @@ import fastifySwagger from '@fastify/swagger';
 import fastifySwaggerUi from '@fastify/swagger-ui';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { AppConfig } from '../config/index.js';
+import { INGEST_BODY_LIMIT_BYTES } from '../modules/attendance-devices/ingest.schema.js';
 import { OpenApiService } from '../modules/openapi/openapi.service.js';
 import { runWithRequestContext } from '../platform/context/request-context.js';
+import { registerRawJsonRoutes } from '../platform/http/raw-body.js';
 import { REQUEST_ID_HEADER, resolveRequestId } from '../platform/http/request-id.js';
+import { createFastifyOtel } from '../platform/telemetry/instrumentations.js';
 
 /** Largest request body accepted (Standards §11: bound every payload). */
 const BODY_LIMIT_BYTES = 1_048_576;
 const REQUEST_TIMEOUT_MS = 30_000;
 /** Global route prefix. The web edge forwards `/api/*` unchanged (infra/edge/Caddyfile, Vite proxy). */
 export const API_PREFIX = 'api';
+/** Routes that take a signed JSON body as raw bytes. Keep in step with the device attendance contract. */
+const DEVICE_INGEST_PATHS = ['/v1/attendance-ingest', '/v1/attendance-quarantine-ingest'] as const;
 
 /**
  * `false` ignores X-Forwarded-For entirely. Otherwise trust exactly `hops`
@@ -40,7 +45,7 @@ export function createFastifyAdapter(config: Pick<AppConfig, 'trustProxyHops'>):
 /**
  * HTTP concerns shared by production and tests: echo the request id, open the
  * per-request logging context, set security headers, and serve Swagger UI
- * outside production.
+ * in the `local` profile.
  * Call before `app.init()`.
  */
 export async function configureHttpApp(
@@ -51,12 +56,23 @@ export async function configureHttpApp(
   // OpenAPI document included, lives under /api, so every hop forwards the path unchanged.
   app.setGlobalPrefix(API_PREFIX);
   const fastify = app.getHttpAdapter().getInstance();
+  // Signed device messages are read as raw bytes and parsed once by the handler (device attendance).
+  registerRawJsonRoutes(
+    fastify,
+    DEVICE_INGEST_PATHS.map((path) => `/${API_PREFIX}${path}`),
+    INGEST_BODY_LIMIT_BYTES,
+  );
 
   fastify.addHook('onRequest', (request, reply, done) => {
     void reply.header(REQUEST_ID_HEADER, request.id);
     // Calling `done` inside `run` makes everything after this hook share the context.
     runWithRequestContext({ requestId: request.id, clientIp: request.ip }, done);
   });
+
+  // Route spans (ADR-0018 O2). Must come before the routes, which Nest registers at `init`.
+  if (config.telemetry.mode !== 'off') {
+    await app.register(createFastifyOtel().plugin());
+  }
 
   // A JSON API renders nothing, so the policy is as strict as it gets: no
   // resource may load and nothing may frame a response. Everything else keeps
@@ -79,8 +95,8 @@ export async function configureHttpApp(
       specification: { document: document as never },
     });
     // Swagger UI needs scripts and styles to render, so its own routes (and only
-    // those) replace the strict policy with the plugin's CSP. This block does not
-    // run in production, where /api/docs does not exist.
+    // those) replace the strict policy with the plugin's CSP. This block runs only
+    // in the `local` profile; elsewhere /api/docs does not exist.
     await app.register(fastifySwaggerUi, { routePrefix: `/${API_PREFIX}/docs`, staticCSP: true });
   }
 }

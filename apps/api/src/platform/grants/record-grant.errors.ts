@@ -3,7 +3,7 @@ import { DomainError } from '../errors/domain-error.js';
 
 /**
  * Why a grant or a revoke was refused. Each reason is raised by the database function under its own
- * SQLSTATE (class `GR`, see migration 0010), so the mapping never parses a message.
+ * SQLSTATE (class `GR`, see migration 0012), so the mapping never parses a message.
  */
 export const RECORD_GRANT_REASONS = {
   /** The transaction was not opened with `withScope` for a project and a party. A caller bug. */
@@ -15,6 +15,8 @@ export const RECORD_GRANT_REASONS = {
   recordNotFound: 'RECORD_NOT_FOUND',
   notController: 'NOT_CONTROLLER',
   granteeNotParticipant: 'GRANTEE_NOT_PARTICIPANT',
+  /** A subcontractor or supplier: no login, so nobody could read the grant (L-061). */
+  granteeRecordOnly: 'GRANTEE_RECORD_ONLY',
   roleConflict: 'ROLE_CONFLICT',
   lastOriginator: 'LAST_ORIGINATOR',
   /** The deferred trigger of a GRT table: the record was inserted without an originator grant. A module bug. */
@@ -40,6 +42,7 @@ export const SQLSTATE_REASONS: Readonly<Record<string, RecordGrantReason>> = {
   GR009: RECORD_GRANT_REASONS.recordWithoutOriginator,
   GR010: RECORD_GRANT_REASONS.identityChange,
   GR011: RECORD_GRANT_REASONS.recordIdReused,
+  GR012: RECORD_GRANT_REASONS.granteeRecordOnly,
 };
 
 const HTTP_FORBIDDEN = 403;
@@ -86,6 +89,10 @@ const REASON_PROBLEMS: Readonly<
     code: PROBLEM_CODES.referenceInvalid,
     status: HTTP_UNPROCESSABLE,
   },
+  [RECORD_GRANT_REASONS.granteeRecordOnly]: {
+    code: PROBLEM_CODES.recordOnlyParticipant,
+    status: HTTP_UNPROCESSABLE,
+  },
   [RECORD_GRANT_REASONS.roleConflict]: {
     code: PROBLEM_CODES.grantRoleConflict,
     status: HTTP_UNPROCESSABLE,
@@ -108,6 +115,8 @@ const REASON_MESSAGES: Readonly<Record<RecordGrantReason, string>> = {
     'Your organisation does not control who can see this record.',
   [RECORD_GRANT_REASONS.granteeNotParticipant]:
     'The organisation is not a participant of this project.',
+  [RECORD_GRANT_REASONS.granteeRecordOnly]:
+    'The organisation has no login on this project. Share the record with the organisation that acts for it.',
   [RECORD_GRANT_REASONS.roleConflict]:
     'The organisation already holds another role on this record. Revoke it first.',
   [RECORD_GRANT_REASONS.lastOriginator]: 'A record must keep at least one originator.',

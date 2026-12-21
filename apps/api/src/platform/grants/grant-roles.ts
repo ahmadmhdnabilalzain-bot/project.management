@@ -14,6 +14,14 @@ export type GrantRole = (typeof GRANT_ROLES)[number];
  */
 export const GRT_RECORD_TYPE_PATTERN = /^[a-z][a-z0-9_]{0,62}$/;
 
+/**
+ * Party types whose organisations have users, so a grant to them can be read (L-061, leader ruling
+ * section 14). `pm_grants.is_login_party_type` (migration 0012) is the database twin: it decides.
+ */
+export const LOGIN_PARTY_TYPES = ['developer', 'consultant', 'contractor'] as const;
+/** Named on records only, never granted: the main contractor acts for them. */
+export const RECORD_ONLY_PARTY_TYPES = ['subcontractor', 'supplier'] as const;
+
 /** Database roles of the grants slice. The role SQL is in `infra/docker/postgres/init/02-grants.sql`. */
 export const GRANT_DEFINER_ROLE = 'pm_grant_definer';
 export const APP_ROLE = 'pm_app';

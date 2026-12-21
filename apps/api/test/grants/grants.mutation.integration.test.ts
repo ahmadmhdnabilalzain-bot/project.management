@@ -81,24 +81,41 @@ describe('mutating grant_record_access', () => {
     await expect(stranger()).rejects.toMatchObject(sqlState('GR005'));
   });
 
-  it('without the participant check, a grant could name an organisation outside the project', async () => {
+  it('without the participant and login checks, a grant could name an organisation outside the project', async () => {
     const record = newId();
     await fixture.createNote(IDS.contractor, record);
     const outsider = () =>
       fixture.asParty(IDS.contractor, (tx) => tx.execute(grantSql(record, IDS.outsider, 'copy')));
 
     await expect(outsider()).rejects.toMatchObject(sqlState('GR006'));
-    await withMutation(
-      GRANT_FN,
-      'IF NOT EXISTS (\n\t\tSELECT 1 FROM public.participants p',
-      'IF false AND NOT EXISTS (\n\t\tSELECT 1 FROM public.participants p',
-      async () => {
+    await withMutation(GRANT_FN, 'IF NOT v_participates THEN', 'IF false THEN', async () => {
+      // The login check is a second, independent refusal.
+      await expect(outsider()).rejects.toMatchObject(sqlState('GR012'));
+      await withMutation(GRANT_FN, 'IF NOT v_has_login THEN', 'IF false THEN', async () => {
         await expect(outsider()).resolves.toBeDefined();
-      },
-    );
+      });
+    });
     await fixture.postgres.adminPool.query(
       `delete from record_party_grant where record_id = $1 and org_id = $2`,
       [record, IDS.outsider],
+    );
+  });
+
+  it('without the login check, a record-only subcontractor could be granted', async () => {
+    const record = newId();
+    await fixture.createNote(IDS.contractor, record);
+    const subcontractor = () =>
+      fixture.asParty(IDS.contractor, (tx) =>
+        tx.execute(grantSql(record, IDS.subcontractor, 'copy')),
+      );
+
+    await expect(subcontractor()).rejects.toMatchObject(sqlState('GR012'));
+    await withMutation(GRANT_FN, 'IF NOT v_has_login THEN', 'IF false THEN', async () => {
+      await expect(subcontractor()).resolves.toBeDefined();
+    });
+    await fixture.postgres.adminPool.query(
+      `delete from record_party_grant where record_id = $1 and org_id = $2`,
+      [record, IDS.subcontractor],
     );
   });
 

@@ -152,3 +152,15 @@ Provider choice belongs to the client. Our job is to say what each choice costs 
 2. **Demo email.** Mailpit-style sandbox, or a real SMTP relay limited to an owner-controlled test address?
 3. **Per-client operations.** Do we operate each client deployment, or does the client's IT team? This decides the support-access follow-up.
 4. **Tenancy per deployment.** Is one deployment per client always single-tenant, or may it hold several tenants (for example a developer's consultants and contractors)? ADR-0005 allows both.
+
+## Amendments
+
+### Amendment 1: every client has its own installation (2026-12-21)
+
+- **Context:** L-055 briefly moved production to one shared deployment. In L-059 the owner withdrew that: every client gets its own copy of the product, because a shared server carries more risk.
+- **Decision:** the client production profile above is the only production model. It holds for every client, not only for government clients. Each installation has one tenant, which answers open question 4. The sentence above that lets one deployment serve several tenants no longer applies outside the demo.
+- **Client copies:** each client's repository is made from a tagged release and takes fixes from the master. The rules are in `docs/design/RULINGS.md` §13.
+- **Consequences:**
+  - A fault or a breach in one installation cannot reach another client.
+  - Every release must be rolled out once per client. Repeatable installation, upgrades, monitoring and backups therefore matter more, and the cost grows with each client.
+  - The more a client copy differs from the master, the harder each upgrade is. That is why adjustments go into configuration first.

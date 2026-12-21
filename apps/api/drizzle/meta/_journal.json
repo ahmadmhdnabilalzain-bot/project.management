@@ -75,8 +75,22 @@
     {
       "idx": 10,
       "version": "7",
-      "when": 1796682886639,
-      "tag": "0010_record_party_grants",
+      "when": 1796681402316,
+      "tag": "0010_attendance_devices",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796690000000,
+      "tag": "0011_workflow_engine",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797896422416,
+      "tag": "0012_record_party_grants",
       "breakpoints": true
     }
   ]

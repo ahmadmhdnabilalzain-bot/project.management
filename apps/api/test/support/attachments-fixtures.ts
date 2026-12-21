@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { vi } from 'vitest';
 import { type AppConfig, loadConfig } from '../../src/config/index.js';
 import type {
@@ -19,6 +20,12 @@ export const TENANT_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 export const USER_1 = '11111111-1111-4111-8111-111111111111';
 export const USER_2 = '22222222-2222-4222-8222-222222222222';
 export const RECORD_ID = '99999999-9999-4999-8999-999999999999';
+
+/** The SHA-256 of `sizeBytes` zero bytes: what `simulateUpload(key, sizeBytes, ...)` stores. */
+export const zeroesSha256 = (sizeBytes: number): string =>
+  createHash('sha256').update(new Uint8Array(sizeBytes)).digest('hex');
+/** The hash of the 2048-byte upload most tests declare. */
+export const UPLOADED_SHA256 = zeroesSha256(2048);
 
 export const callerA1: AttachmentCaller = { tenantId: TENANT_A, userId: USER_1 };
 
