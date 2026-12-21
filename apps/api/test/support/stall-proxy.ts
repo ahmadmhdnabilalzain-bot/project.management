@@ -5,7 +5,7 @@ import { connect, createServer, type AddressInfo, type Socket } from 'node:net';
  * A TCP proxy that can stop delivering what the client sends, to stand in for a stalled network
  * between the API and PostgreSQL. Held bytes are delayed, never lost: `resume` delivers them, and
  * so does the client closing its socket (as TCP would), so the server always sees every statement
- * the client really sent before it sees the disconnect.
+ * the client really sent before it sees the disconnect. `stop` resolves once the server is done.
  */
 export interface StallProxy {
   readonly port: number;
@@ -17,7 +17,8 @@ export interface StallProxy {
 export async function startStallProxy(target: { host: string; port: number }): Promise<StallProxy> {
   let stalled = false;
   const flushers = new Set<() => void>();
-  const sockets = new Set<Socket>();
+  const clients = new Set<Socket>();
+  const serverClosed: Promise<void>[] = [];
 
   const server = createServer((client) => {
     const upstream = connect(target.port, target.host);
@@ -26,7 +27,14 @@ export async function startStallProxy(target: { host: string; port: number }): P
       held.splice(0).forEach((chunk) => upstream.write(chunk));
     };
     flushers.add(flush);
-    sockets.add(client).add(upstream);
+    clients.add(client);
+    serverClosed.push(
+      new Promise((resolve) => {
+        upstream.once('close', () => {
+          resolve();
+        });
+      }),
+    );
     client.on('data', (chunk: Buffer) => {
       if (stalled) {
         held.push(chunk);
@@ -60,7 +68,13 @@ export async function startStallProxy(target: { host: string; port: number }): P
       });
     },
     stop: async () => {
-      sockets.forEach((socket) => socket.destroy());
+      // Only the client side is cut. Each upstream then delivers what it held and ends, and
+      // PostgreSQL closes it after running those statements: waiting for that means nothing
+      // from one test can still land in the next.
+      clients.forEach((client) => {
+        client.destroy();
+      });
+      await Promise.all(serverClosed);
       server.close();
       await once(server, 'close');
     },
