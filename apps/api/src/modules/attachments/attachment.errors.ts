@@ -66,7 +66,7 @@ export class AttachmentUploadContentMismatchError extends DomainError {
     super(
       PROBLEM_CODES.uploadContentMismatch,
       422,
-      'The uploaded file does not match the declared size or type and was rejected.',
+      'The uploaded file does not match what was declared and was rejected.',
     );
   }
 }
