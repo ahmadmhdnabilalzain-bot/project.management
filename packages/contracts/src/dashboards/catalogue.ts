@@ -4,14 +4,14 @@ import { OVERSIGHT_WIDGETS } from './catalogue-oversight.js';
 import type { WidgetDefinition } from './widget-definition.js';
 
 /**
- * The widget catalogue: W01 to W45 from dashboards design §2.3 (W16, W25 and W31 are
+ * The widget catalogue: W01 to W45 from dashboards design §2.3 (W16, W25, W26 and W31 are
  * unused ids and stay unused). Definitions only. No data provider exists in this slice.
  *
  * Reading the design table:
  * - A row listing several classes ("tile, table") registers its first class. The widget
  *   frame (S3) renders the rest from the same payload.
  * - CON widgets are class L. Design §3.4 says CON money has no read model, so the
- *   "R" in the §2.3 table for W13, W14, W17, W18, W20, W26 and W30 is registered as L.
+ *   "R" in the §2.3 table for W13, W14, W17, W18, W20 and W30 is registered as L.
  *   UNVERIFIED against the design owner: raised in the PR as an open question.
  * - W41 reads live and read-model sources. It is registered as R, its slower source.
  * - `a8` is `per_user` for lists, USER, CON and PRV widgets, and `split` for WSH

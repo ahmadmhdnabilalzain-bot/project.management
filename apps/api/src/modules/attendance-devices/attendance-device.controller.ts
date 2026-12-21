@@ -10,7 +10,11 @@ import {
   Res,
 } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { getRequestPrincipal, RequirePermission } from '../../platform/authz/index.js';
+import {
+  getRequestPrincipal,
+  RequirePermission,
+  type RequestPrincipal,
+} from '../../platform/authz/index.js';
 import { DomainError } from '../../platform/errors/domain-error.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
@@ -36,20 +40,30 @@ import {
 } from './attendance-device.contract.js';
 import { toDeviceResponse } from './attendance-device.mapper.js';
 import type { DeviceCaller } from './attendance-device.model.js';
-import { deviceResource, projectResource } from './attendance-device.resource.js';
+import {
+  deviceResource,
+  deviceViewPolicy,
+  overseenDeviceResource,
+  projectResource,
+} from './attendance-device.resource.js';
 import { AttendanceDeviceService } from './attendance-device.service.js';
 import { parseIfMatch } from './device-rules.js';
 
 const projectPipe = new ZodValidationPipe(projectIdParamSchema);
 const devicePipe = new ZodValidationPipe(deviceIdParamSchema);
 
-function callerOf(request: FastifyRequest): DeviceCaller {
+function principalOf(request: FastifyRequest): RequestPrincipal {
   const principal = getRequestPrincipal(request);
   if (principal === undefined) {
     // The guard answers 401 first; this only protects against a route wired without it.
     throw new DomainError(PROBLEM_CODES.unauthorized, 401, 'Authentication is required.');
   }
-  return { tenantId: principal.tenantId, userId: principal.userId, orgId: principal.orgId };
+  return principal;
+}
+
+function callerOf(request: FastifyRequest): DeviceCaller {
+  const { tenantId, userId, orgId } = principalOf(request);
+  return { tenantId, userId, orgId };
 }
 
 const etag = (rowVersion: number): string => `"${String(rowVersion)}"`;
@@ -85,30 +99,36 @@ export class AttendanceDeviceController {
     @Param('projectId', projectPipe) projectId: string,
     @Query(new ZodValidationPipe(listDevicesQuerySchema)) query: ListDevicesQuery,
   ): Promise<DeviceListResponse> {
-    const page = await this.service.list(callerOf(request), projectId, {
-      limit: query.limit,
-      status: query.status,
-      cursor: query.cursor,
-    });
+    const page = await this.service.list(
+      callerOf(request),
+      projectId,
+      { limit: query.limit, status: query.status, cursor: query.cursor },
+      deviceViewPolicy(principalOf(request), projectId),
+    );
     return { items: page.items.map(toDeviceResponse), nextCursor: page.nextCursor };
   }
 
   @Route(getDeviceRoute)
-  @RequirePermission('attendance_device:view', deviceResource)
+  @RequirePermission('attendance_device:view', overseenDeviceResource)
   async get(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
     @Param('projectId', projectPipe) projectId: string,
     @Param('deviceId', devicePipe) deviceId: string,
   ): Promise<AttendanceDeviceResponse> {
-    const device = await this.service.get(callerOf(request), projectId, deviceId);
+    const device = await this.service.view(
+      callerOf(request),
+      projectId,
+      deviceId,
+      deviceViewPolicy(principalOf(request), projectId),
+    );
     reply.header('etag', etag(device.rowVersion));
     return toDeviceResponse(device);
   }
 
   @Route(approveDeviceRoute)
   @HttpCode(200)
-  @RequirePermission('attendance_device:approve', deviceResource)
+  @RequirePermission('attendance_device:approve', overseenDeviceResource)
   async approve(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,

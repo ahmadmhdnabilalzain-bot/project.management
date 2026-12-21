@@ -527,6 +527,8 @@ A subcontractor who finds a mismatch has `deviation:create` limited to `sample_m
 
 ### 8.2 Catalogue requests for the spec 01 edit
 
+> **Landed in P-CAT.** Every request below was decided in the permission catalogue PR (branch `claude/p3-permission-catalogue`, spec 01 sections 3.3 to 3.4): accepted, accepted with a corrected name, rejected, or left as an open question. The decision table is in that PR's description. Build against the catalogue, not against this list.
+
 | ID | Request | Interim |
 | --- | --- | --- |
 | CR-S1 | New resource `approved_sample` with actions `view`, `edit`, `tag`, `withdraw`, `retract`, release R1. `view` for every class that logs in, `edit` for the contractor, subcontractor and consultant classes, `tag`, `withdraw` and `retract` for the consultant class only | None. The register slices wait |

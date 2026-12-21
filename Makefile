@@ -40,7 +40,7 @@ build: ## Build every package and app
 lint-md: ## Lint markdown with markdownlint-cli2
 	npx --yes markdownlint-cli2@$(MARKDOWNLINT_CLI2_VERSION)
 
-governance: ## Run governance unit tests, the docs checker, the permission catalogue, traceability, Postgres pin, Render blueprint, demo seed, R1 coverage and migration draft checks
+governance: ## Run governance unit tests, the docs checker, the permission catalogue, traceability, Postgres pin, image pins, Render blueprint, demo seed, R1 coverage and migration draft checks
 	@python3 -c "import yaml, jsonschema" 2>/dev/null || { echo "ERROR: missing Python dev dependencies. Run: python3 -m pip install --require-hashes -r requirements-dev.txt" >&2; exit 1; }
 	python3 -m unittest discover -s scripts/tests -v
 	python3 scripts/check_governance.py
@@ -48,6 +48,7 @@ governance: ## Run governance unit tests, the docs checker, the permission catal
 	python3 scripts/gen_permission_catalogue.py --check
 	python3 scripts/sync_traceability.py --check
 	python3 scripts/check_postgres_pin.py
+	python3 scripts/check_image_pins.py
 	python3 -m unittest discover -s infra/render -p 'test_*.py' -v
 	python3 infra/render/validate-blueprint.py
 	python3 scripts/check_demo_seed.py

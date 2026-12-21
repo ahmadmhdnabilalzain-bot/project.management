@@ -11,7 +11,7 @@ const OPTIONS: LintOptions = { permissions: new Set<string>(PERMISSIONS) };
 
 const EXPECTED_IDS = [
   ...Array.from({ length: 45 }, (_, index) => `W${String(index + 1).padStart(2, '0')}`),
-].filter((id) => !['W16', 'W25', 'W31'].includes(id));
+].filter((id) => !['W16', 'W25', 'W26', 'W31'].includes(id));
 
 const audienceWith = (widgetId: string, parties: readonly string[]): CommercialAudience =>
   ({ ...COMMERCIAL_AUDIENCE, [widgetId]: parties }) as CommercialAudience;
@@ -27,7 +27,7 @@ describe('the shipped catalogue', () => {
     expect(createWidgetRegistry(WIDGET_CATALOGUE, OPTIONS).size).toBe(WIDGET_CATALOGUE.length);
   });
 
-  it('holds_exactly_the_ids_of_design_2_3_and_leaves_W16_W25_and_W31_unused', () => {
+  it('holds_exactly_the_ids_of_design_2_3_and_leaves_W16_W25_W26_and_W31_unused', () => {
     expect(WIDGET_CATALOGUE.map((widget) => widget.id)).toEqual(EXPECTED_IDS);
   });
 

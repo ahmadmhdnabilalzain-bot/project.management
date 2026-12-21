@@ -391,6 +391,7 @@ Rules:
 - **The list is defence in depth.** The control is still that bodies, payloads and record content never reach telemetry (item 4). A new commercial field whose name is not on the list is not thereby allowed into telemetry.
 - **Adding a name.** A module that adds a CON field with a new money-bearing name adds it to this table and to the classifier in the same PR. The drift test fails if the two differ.
 - **Values are a later slice.** Slice 3 adds a value canary for declared keys, and a value-pattern blocklist in the exporter wrapper. Slice 4 adds the metric-label allow-list.
+- **Numbers and booleans skip the value blocklist.** The blocklist matches string patterns only. A declared numeric or boolean attribute must be an S0 count, duration or code, never an identifier or an amount. The allow-list review enforces that when the key is declared, and `telemetry-attributes.ts` pins it with a test (#143).
 
 ## Threat model for this decision
 
