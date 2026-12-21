@@ -59,11 +59,18 @@ function scrub(text) {
 
 /** What the operator needs to see: the failed statement, why it failed, and on what. */
 function describeFailure(error) {
-  const cause = rootCause(error);
+  let cause = rootCause(error);
+  // A failed connection to several addresses has an empty message and the reasons inside.
+  if (cause instanceof AggregateError && cause.message === '' && cause.errors.length > 0) {
+    cause = rootCause(cause.errors[0]);
+  }
   const code = cause?.code;
   let reason = cause instanceof Error ? cause.message : String(cause);
-  // Class 22 (data exception) messages quote the offending value after the first colon.
-  if (typeof code === 'string' && code.startsWith('22')) reason = reason.split(':')[0];
+  // Class 22 (data exception) messages can repeat a data value, after the first colon or in
+  // double quotes (which may themselves hold quotes, hence first quote to last).
+  if (typeof code === 'string' && code.startsWith('22')) {
+    reason = reason.split(':')[0].replace(/"[\s\S]*"/, '[value]');
+  }
   const fields = { code, cause: scrub(reason) };
   if (cause !== error) fields.error = scrub(error.message);
   for (const name of OBJECT_FIELDS) {

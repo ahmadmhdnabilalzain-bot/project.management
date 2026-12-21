@@ -6,13 +6,33 @@
 export const REQUIRED_ROLES = ['pm_app', 'pm_migrator', 'pm_relay'] as const;
 
 /** Never provisioned: keywords that stand for a role. `pg_*` roles are predefined by PostgreSQL. */
-const PSEUDO_ROLES = new Set(['public', 'current_user', 'current_role', 'session_user', 'none']);
+const PSEUDO_ROLES = new Set([
+  'all',
+  'public',
+  'current_user',
+  'current_role',
+  'session_user',
+  'none',
+]);
 
 const IDENTIFIER = String.raw`(?:"[^"]+"|[a-z_][a-z0-9_$]*)`;
 const ROLE_LIST = `((?:group\\s+)?${IDENTIFIER}(?:\\s*,\\s*${IDENTIFIER})*)`;
 
-function stripComments(sql: string): string {
-  return sql.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/--[^\n]*/g, ' ');
+/**
+ * One token that can hide another's markers: a string (plain or `E'...'`), a quoted identifier or
+ * a comment. Matching them in a single pass means `--` inside a string is not a comment and `'`
+ * inside a comment or identifier does not start a string.
+ */
+const OPAQUE_TOKEN =
+  /\b[eE]'(?:\\[\s\S]|''|[^'\\])*'|'(?:''|[^'])*'|"(?:""|[^"])*"|--[^\n]*|\/\*[\s\S]*?\*\//g;
+
+/** Comments become a space; strings are kept, or emptied with `strings: 'empty'`. */
+function cleanSql(sql: string, strings: 'keep' | 'empty'): string {
+  return sql.replace(OPAQUE_TOKEN, (token) => {
+    if (token.startsWith('--') || token.startsWith('/*')) return ' ';
+    if (token.startsWith('"') || strings === 'keep') return token;
+    return "''";
+  });
 }
 
 function roleNames(list: string): string[] {
@@ -31,9 +51,15 @@ function rolePatterns(statement: string): RegExp[] {
     `\\bset\\s+(?:local\\s+|session\\s+)?role\\s+(?:to\\s+)?${ROLE_LIST}`,
     `\\bauthorization\\s+${ROLE_LIST}`,
     `\\bfor\\s+(?:role|user)\\s+${ROLE_LIST}`,
+    `\\breassign\\s+owned\\s+by\\s+${ROLE_LIST}`,
+    `\\breassign\\s+owned\\s+by\\s+[\\s\\S]+?\\bto\\s+${ROLE_LIST}`,
+    `\\balter\\s+(?:role|user)\\s+${ROLE_LIST}`,
   ];
   if (/\b(create|alter)\s+policy\b/i.test(statement))
     patterns.push(`(?<!rename\\s+)\\bto\\s+${ROLE_LIST}`);
+  if (/\bcreate\s+(?:role|user)\b/i.test(statement)) {
+    patterns.push(`\\bin\\s+(?:role|group)\\s+${ROLE_LIST}`);
+  }
   if (/\bgrant\b/i.test(statement)) patterns.push(`\\bto\\s+${ROLE_LIST}`);
   if (/\brevoke\b/i.test(statement)) patterns.push(`\\bfrom\\s+${ROLE_LIST}`);
   // `GRANT role TO role` and `REVOKE role FROM role` (no ON clause) name roles on both sides.
@@ -49,7 +75,7 @@ function rolePatterns(statement: string): RegExp[] {
  * every migration against the roles the script creates, covers that case.
  */
 export function referencedRoles(sql: string): Set<string> {
-  const code = stripComments(sql).replace(/'(?:[^']|'')*'/g, "''");
+  const code = cleanSql(sql, 'empty');
   const found = new Set<string>();
   for (const statement of code.split(';')) {
     const lists = rolePatterns(statement).flatMap((pattern) => [...statement.matchAll(pattern)]);
@@ -62,7 +88,7 @@ export function referencedRoles(sql: string): Set<string> {
 export function createdRoles(sql: string): Set<string> {
   const pattern = new RegExp(`\\bcreate\\s+(?:role|user)\\s+(${IDENTIFIER})`, 'gi');
   return new Set(
-    [...stripComments(sql).matchAll(pattern)].flatMap((match) => roleNames(match[1] ?? '')),
+    [...cleanSql(sql, 'keep').matchAll(pattern)].flatMap((match) => roleNames(match[1] ?? '')),
   );
 }
 

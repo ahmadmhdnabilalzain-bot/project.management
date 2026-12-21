@@ -63,6 +63,38 @@ describe('migration runner failure log', () => {
     expect(result.output).not.toContain('PRIVATE-VALUE');
   });
 
+  it('does not repeat a quoted value in a data message that has no colon', async () => {
+    const result = await runFailing(
+      "CREATE TABLE t (v int);\n--> statement-breakpoint\nINSERT INTO t VALUES ('123456789012345');",
+    );
+    const line = failure(result);
+    expect(line).toMatchObject({
+      code: '22003',
+      cause: 'value [value] is out of range for type integer',
+    });
+    // The statement text is the migration's own; the server's message is what must not echo data.
+    expect(line?.['cause']).not.toContain('123456789012345');
+  });
+
+  it('reports the first inner error of an AggregateError, scrubbed', async () => {
+    const preload = `
+      import pg from 'pg';
+      pg.Pool.prototype.query = async () => {
+        const inner = new Error('connect ECONNREFUSED for ' + process.env.DATABASE_MIGRATION_URL);
+        throw new AggregateError([Object.assign(inner, { code: 'ECONNREFUSED' })]);
+      };`;
+    const runner = prepareRunner();
+    try {
+      const result = await runner.run(postgres.urlFor('pm_migrator'), preload);
+      expect(failure(result)).toMatchObject({
+        code: 'ECONNREFUSED',
+        cause: 'connect ECONNREFUSED for [connection url]',
+      });
+    } finally {
+      runner.remove();
+    }
+  });
+
   it('removes a connection URL or password that reaches an error message', async () => {
     const echo = `postgres://pm_migrator:${DEV_PASSWORDS.pm_migrator}@db.invalid/pm`;
     const result = await runFailing(

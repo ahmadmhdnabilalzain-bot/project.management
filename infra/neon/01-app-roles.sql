@@ -38,15 +38,15 @@
 SELECT (:{?migrator_password} AND :{?runtime_password} AND :{?relay_password}) AS have_passwords \gset
 \if :have_passwords
 \else
-  \echo 'Set PM_MIGRATOR_PASSWORD, PM_APP_PASSWORD and PM_RELAY_PASSWORD in the environment.'
-  \quit
+  \set ON_ERROR_STOP on
+  DO $$ BEGIN RAISE EXCEPTION 'Set PM_MIGRATOR_PASSWORD, PM_APP_PASSWORD and PM_RELAY_PASSWORD in the environment.'; END $$;
 \endif
 SELECT (length(:'migrator_password') > 0 AND length(:'runtime_password') > 0
   AND length(:'relay_password') > 0) AS non_empty \gset
 \if :non_empty
 \else
-  \echo 'PM_MIGRATOR_PASSWORD, PM_APP_PASSWORD and PM_RELAY_PASSWORD must not be empty.'
-  \quit
+  \set ON_ERROR_STOP on
+  DO $$ BEGIN RAISE EXCEPTION 'PM_MIGRATOR_PASSWORD, PM_APP_PASSWORD and PM_RELAY_PASSWORD must not be empty.'; END $$;
 \endif
 
 -- Create when missing, then always (re)apply attributes and password: re-running rotates them.

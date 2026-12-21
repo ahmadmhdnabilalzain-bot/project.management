@@ -242,9 +242,16 @@ unset PGPASSWORD PM_MIGRATOR_PASSWORD PM_APP_PASSWORD PM_RELAY_PASSWORD KEYCLOAK
 ```
 
 Copy the four generated passwords into your password manager before the last line.
-Each script ends with an `OK:` line. Re-running a script rotates the password. A project
-set up before `pm_relay` was part of the script needs `01-app-roles.sql` run again (with
-all three variables) before the next deploy. What
+Each script ends with an `OK:` line. A missing or empty password stops it with a non-zero
+exit code.
+
+**Re-running a script sets the passwords it is given.** On an existing project, do not
+generate new ones with the commands above: export the stored `PM_MIGRATOR_PASSWORD` and
+`PM_APP_PASSWORD` (and `KEYCLOAK_DB_PASSWORD`) from your password manager, or, to rotate
+on purpose, update `DATABASE_URL`, `DATABASE_MIGRATION_URL` and `KC_DB_PASSWORD` in Render
+at the same time and redeploy. A project set up before `pm_relay` was part of the script
+needs `01-app-roles.sql` run again before the next deploy: reuse the two stored passwords
+and generate only `PM_RELAY_PASSWORD`. What
 `01-app-roles.sql` sets up:
 
 - `pm_migrator` owns the `app` database and the `public` schema and runs migrations.
@@ -564,6 +571,7 @@ In the Render logs of `pm-demo-api`, find one line with `"context":"API started"
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
 | API deploy fails in pre-deploy: `password authentication failed` | wrong `DATABASE_MIGRATION_URL` or role script not run | re-run `01-app-roles.sql`, correct the URL, redeploy |
+| Pre-deploy: `role "pm_relay" does not exist` | the project was set up before `pm_relay` was in the role script | re-run `01-app-roles.sql` with the stored `pm_migrator` and `pm_app` passwords and a new relay password, redeploy |
 | `permission denied for schema public` in pre-deploy | `pm_migrator` does not own the schema | re-run `01-app-roles.sql` |
 | `points at a pooled (PgBouncer) endpoint` | `-pooler` in `DATABASE_MIGRATION_URL` | use the direct host |
 | API exits at start with `Invalid configuration` | a variable is missing or malformed; the message lists every one | fix the named variables; a partial `S3_*` set is one cause |

@@ -16,6 +16,10 @@ import { POSTGRES_IMAGE } from './support/postgres-image.js';
  */
 const SCRIPT = fileURLToPath(new URL('../../../infra/neon/01-app-roles.sql', import.meta.url));
 const SCRIPT_IN_CONTAINER = '/tmp/01-app-roles.sql';
+const KEYCLOAK_SCRIPT = fileURLToPath(
+  new URL('../../../infra/neon/02-keycloak-role.sql', import.meta.url),
+);
+const KEYCLOAK_IN_CONTAINER = '/tmp/02-keycloak-role.sql';
 const OWNER = 'neondb_owner';
 const PASSWORD_VARIABLES = {
   pm_migrator: 'PM_MIGRATOR_PASSWORD',
@@ -57,7 +61,10 @@ describe('Neon role script on a fresh database', () => {
   beforeAll(async () => {
     container = await new PostgreSqlContainer(POSTGRES_IMAGE)
       .withDatabase('app')
-      .withCopyFilesToContainer([{ source: SCRIPT, target: SCRIPT_IN_CONTAINER }])
+      .withCopyFilesToContainer([
+        { source: SCRIPT, target: SCRIPT_IN_CONTAINER },
+        { source: KEYCLOAK_SCRIPT, target: KEYCLOAK_IN_CONTAINER },
+      ])
       .start();
     const admin = shutdown.watch(
       new pg.Pool({ connectionString: container.getConnectionUri(), max: 1 }),
@@ -141,12 +148,27 @@ describe('Neon role script on a fresh database', () => {
     });
   });
 
+  it('stops the Keycloak role script with a failing exit code without its password', async () => {
+    for (const env of [{}, { KEYCLOAK_DB_PASSWORD: '' }]) {
+      const result = await container.exec(
+        ['psql', '-U', OWNER, '-d', 'app', '-f', KEYCLOAK_IN_CONTAINER],
+        { env },
+      );
+      expect(result.output).toContain('KEYCLOAK_DB_PASSWORD');
+      expect(result.exitCode).not.toBe(0);
+    }
+  });
+
   it('stops with a message when the relay password is missing or empty', async () => {
     const { PM_RELAY_PASSWORD: _omitted, ...missing } = environment;
     for (const env of [missing, { ...environment, PM_RELAY_PASSWORD: '' }]) {
-      const result = await runScript(env);
+      const result = await container.exec(
+        ['psql', '-U', OWNER, '-d', 'app', '-f', SCRIPT_IN_CONTAINER],
+        { env },
+      );
       expect(result.output).toContain('PM_RELAY_PASSWORD');
       expect(result.output).not.toContain('OK:');
+      expect(result.exitCode).not.toBe(0);
     }
   });
 });

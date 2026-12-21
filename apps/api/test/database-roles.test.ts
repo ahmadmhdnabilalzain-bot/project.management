@@ -67,10 +67,23 @@ describe('database roles', () => {
     'ALTER FUNCTION f(uuid) OWNER TO pm_unknown',
     'CREATE SCHEMA s AUTHORIZATION pm_unknown',
     'ALTER DEFAULT PRIVILEGES FOR ROLE pm_unknown REVOKE ALL ON TABLES FROM PUBLIC',
+    'REASSIGN OWNED BY pm_unknown TO pm_app',
+    'REASSIGN OWNED BY pm_app TO pm_unknown',
+    'ALTER ROLE pm_unknown SET statement_timeout = 0',
+    'CREATE ROLE pm_app IN ROLE pm_unknown',
+    "SELECT '--'; GRANT SELECT ON t TO pm_unknown",
+    "SELECT '/*'; GRANT SELECT ON t TO pm_unknown; SELECT '*/'",
+    "SELECT 1 AS \"it's\"; GRANT SELECT ON t TO pm_unknown; SELECT 'x'",
+    "SELECT E'a\\'b'; GRANT SELECT ON t TO pm_unknown; SELECT 'x'",
+    "-- it's a note\nGRANT SELECT ON t TO pm_unknown; SELECT 'x'",
   ])('reports an unknown role named by: %s', (statement) => {
     expect(drift({ migrations: `${migrationSql}\n;\n${statement};` })).toEqual([
       'migrations and drafts names pm_unknown, which is not in REQUIRED_ROLES',
     ]);
+  });
+
+  it('keeps a role created after a string that contains a comment marker', () => {
+    expect([...createdRoles("SELECT '/*'; CREATE ROLE pm_app; SELECT '*/';")]).toEqual(['pm_app']);
   });
 
   it('does not read comments, messages or renames as role names', () => {

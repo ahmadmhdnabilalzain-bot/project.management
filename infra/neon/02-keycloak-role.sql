@@ -20,14 +20,14 @@
 SELECT (:{?keycloak_password}) AS have_password \gset
 \if :have_password
 \else
-  \echo 'Set KEYCLOAK_DB_PASSWORD in the environment.'
-  \quit
+  \set ON_ERROR_STOP on
+  DO $$ BEGIN RAISE EXCEPTION 'Set KEYCLOAK_DB_PASSWORD in the environment.'; END $$;
 \endif
 SELECT (length(:'keycloak_password') > 0) AS non_empty \gset
 \if :non_empty
 \else
-  \echo 'KEYCLOAK_DB_PASSWORD must not be empty.'
-  \quit
+  \set ON_ERROR_STOP on
+  DO $$ BEGIN RAISE EXCEPTION 'KEYCLOAK_DB_PASSWORD must not be empty.'; END $$;
 \endif
 
 SELECT 'CREATE ROLE keycloak LOGIN NOCREATEDB NOCREATEROLE' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'keycloak') \gexec
