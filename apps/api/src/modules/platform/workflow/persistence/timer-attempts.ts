@@ -32,9 +32,7 @@ export async function recordTimerFailure(
      returning attempts, status
   `);
   const row = result.rows[0];
-  return row === undefined
-    ? null
-    : { attempts: row.attempts, parked: row.status === 'failed' };
+  return row === undefined ? null : { attempts: row.attempts, parked: row.status === 'failed' };
 }
 
 /** Puts a parked timer back in the tick's queue with a fresh count. False when it is not parked. */
