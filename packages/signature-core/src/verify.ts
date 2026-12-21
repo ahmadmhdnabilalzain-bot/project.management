@@ -30,6 +30,24 @@ function deriveVerdict(input: VerifyInput, report: Report): Verdict {
 }
 
 /**
+ * Names every step that did not run in one finding, so an unchecked step shows
+ * in `findings` whatever the verdict. Only step names go in: an unavailable
+ * lookup's own reason stays in `unavailableSteps`.
+ */
+function noteUnrunSteps(report: Report): void {
+  const groups = [
+    ['skipped', report.skipped],
+    ['unavailable', report.unavailable.map((entry) => entry.step)],
+  ] as const;
+  const parts = groups
+    .filter(([, steps]) => steps.length > 0)
+    .map(([why, steps]) => `${why}: ${steps.join(', ')}`);
+  if (parts.length > 0) {
+    report.informational('STEP_NOT_CHECKED', `not checked: ${parts.join('; ')}`);
+  }
+}
+
+/**
  * Verifies one stored signature (design section 5.4). Pure: every lookup is an
  * input. It reports every failing finding, never throws for a bad signature or
  * malformed stored data, and never reads a clock (`verifiedAt` is an input). A
@@ -51,9 +69,7 @@ export function verifySignature(input: VerifyInput): VerificationResult {
   checkAttachments(input, report, out);
   checkLevel(input, report, out);
   checkRendition(input, report);
-  if (report.skipped.length > 0) {
-    report.informational('STEP_NOT_CHECKED', `not checked: ${report.skipped.join(', ')}`);
-  }
+  noteUnrunSteps(report);
 
   return {
     verdict: deriveVerdict(input, report),
