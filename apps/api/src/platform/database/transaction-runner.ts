@@ -21,6 +21,12 @@ export class TransactionClosedError extends Error {
   }
 }
 
+/** A statement the server or driver refused: the error, and the SQL text with placeholders. */
+interface FailedStatement {
+  readonly error: unknown;
+  readonly query: string | undefined;
+}
+
 /**
  * PostgreSQL answered COMMIT with a rollback, so nothing was saved: the callback caught a failed
  * statement and carried on. To tolerate a failing statement, run it in a savepoint
@@ -28,10 +34,16 @@ export class TransactionClosedError extends Error {
  */
 export class TransactionRolledBackError extends Error {
   readonly code = 'TRANSACTION_ROLLED_BACK';
+  /** For the log only. Parameter values are never part of it. */
+  readonly query: string | undefined;
 
-  constructor() {
-    super('Nothing was committed: a statement in the transaction had failed.');
+  constructor(failed?: FailedStatement) {
+    super(
+      'Nothing was committed: a statement in the transaction had failed.',
+      failed === undefined ? undefined : { cause: failed.error },
+    );
     this.name = 'TransactionRolledBackError';
+    this.query = failed?.query;
   }
 }
 
@@ -42,6 +54,10 @@ type RelationalSchema = RelationalSchemaConfig<TablesRelationalConfig>;
 type Query = (...args: unknown[]) => Promise<unknown>;
 
 const dialect = new PgDialect();
+
+/** Drizzle hands the client a query config; its `text` holds placeholders, never values. */
+const statementTextOf = (query: unknown): string | undefined =>
+  typeof query === 'string' ? query : (query as { text?: string } | undefined)?.text;
 
 const sqlStateOf = (error: unknown): unknown => {
   const cause = error instanceof Error && error.cause !== undefined ? error.cause : error;
@@ -74,6 +90,8 @@ export async function runTransaction<T>(
   let readTimeout: Error | undefined;
   let isOpen = true;
   let isReusable = false;
+  /** The first failure no savepoint rollback has undone: what a rolled-back COMMIT comes from. */
+  let failed: FailedStatement | undefined;
 
   const send: Query = async (...args) => {
     // After a read timeout the connection is still busy with the abandoned statement, so
@@ -81,9 +99,15 @@ export async function runTransaction<T>(
     if (readTimeout !== undefined) {
       throw readTimeout;
     }
+    const statement = statementTextOf(args[0]);
     try {
-      return await (connection.query.bind(connection) as unknown as Query)(...args);
+      const result = await (connection.query.bind(connection) as unknown as Query)(...args);
+      if (statement?.startsWith('rollback to savepoint') === true) {
+        failed = undefined;
+      }
+      return result;
     } catch (error) {
+      failed ??= { error, query: statement };
       if (error instanceof Error && error.message === READ_TIMEOUT_MESSAGE) {
         readTimeout = error;
       }
@@ -133,7 +157,7 @@ export async function runTransaction<T>(
     isReusable = true;
     if (commit.command !== 'COMMIT') {
       logger.warn({ answer: commit.command }, 'COMMIT rolled the transaction back');
-      throw new TransactionRolledBackError();
+      throw new TransactionRolledBackError(failed);
     }
     return result;
   } finally {

@@ -1,9 +1,12 @@
 import { sql } from 'drizzle-orm';
 import type pg from 'pg';
+import { pino } from 'pino';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createPool } from '../src/platform/database/create-pool.js';
 import { Database } from '../src/platform/database/database.js';
 import { projects } from '../src/platform/database/schema/index.js';
+import { mapExceptionToProblem } from '../src/platform/http/map-exception.js';
+import { sanitizeSerializedError } from '../src/platform/redaction/sensitive-data.js';
 import { type PostgresFixture, startPostgres } from './support/infrastructure.js';
 import { type StallProxy, startStallProxy } from './support/stall-proxy.js';
 
@@ -171,6 +174,23 @@ describe('a transaction whose outcome is not a confirmed commit is never reporte
     await expect(attempt).rejects.toMatchObject({ name: 'TransactionRolledBackError' });
     expect(await projectNames()).toEqual([]);
     expect(pool.totalCount).toBe(pool.idleCount);
+  });
+
+  it('traces the rollback to its statement without exposing the values', async () => {
+    const value = 'private-value-of-the-request';
+    const error = await database
+      .withTenant(TENANT_A, async (tx) => {
+        await tx.execute(sql`select ${value}::uuid`).catch(() => undefined);
+      })
+      .catch((reason: unknown) => reason as Error);
+
+    expect(error).toMatchObject({ query: 'select $1::uuid', cause: { code: '22P02' } });
+    const logged = sanitizeSerializedError(pino.stdSerializers.errWithCause(error as Error));
+    expect(JSON.stringify(logged)).toContain('select $1::uuid');
+    expect(JSON.stringify(logged)).not.toContain(value);
+    const response = mapExceptionToProblem(error, { requestId: 'r', instance: '/x' }).problem;
+    expect(response.status).toBe(500);
+    expect(JSON.stringify(response)).not.toMatch(/select|uuid|private-value/);
   });
 
   it('rejects when COMMIT gets no answer', async () => {

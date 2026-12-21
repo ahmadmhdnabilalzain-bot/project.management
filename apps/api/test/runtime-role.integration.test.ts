@@ -25,6 +25,16 @@ const ROLES = {
   ],
   t_owner_member: ['create role t_owner_member login in role pm_migrator'],
   t_relay_member: ['create role t_relay_member login in role pm_relay'],
+  t_super_member: [
+    'create role t_super_group nologin superuser',
+    'create role t_super_member login in role t_super_group',
+  ],
+  // Starts every session as pm_app, so only `session_user` shows the bypass.
+  t_session_bypass: [
+    'create role t_session_bypass login bypassrls',
+    'grant pm_app to t_session_bypass',
+    'alter role t_session_bypass set role pm_app',
+  ],
 } as const;
 const PASSWORD = 'throwaway-test-only';
 const HTTP_OK = 200;

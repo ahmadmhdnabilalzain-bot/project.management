@@ -103,4 +103,37 @@ describe('runTransaction', () => {
       'COMMIT rolled the transaction back',
     );
   });
+
+  it('names the first failed statement as the cause of a rolled-back COMMIT', async () => {
+    const first = failure('division by zero', '22012');
+    const { database } = setup((statement) => {
+      if (statement === 'select 1') return first;
+      if (statement === 'select 2') return failure('transaction is aborted', '25P02');
+      return statement === 'commit' ? { command: 'ROLLBACK', rows: [] } : undefined;
+    });
+
+    const attempt = database.transaction(async (tx) => {
+      await tx.execute(sql`select 1`).catch(() => undefined);
+      await tx.execute(sql`select 2`).catch(() => undefined);
+    });
+
+    await expect(attempt).rejects.toMatchObject({ query: 'select 1' });
+    await expect(attempt).rejects.toHaveProperty('cause', first);
+  });
+
+  it('forgets a failure that a savepoint rollback undid', async () => {
+    const later = failure('division by zero', '22012');
+    const { database } = setup((statement) => {
+      if (statement === 'select 1') return failure('undone', '23505');
+      if (statement === 'select 2') return later;
+      return statement === 'commit' ? { command: 'ROLLBACK', rows: [] } : undefined;
+    });
+
+    const attempt = database.transaction(async (tx) => {
+      await tx.transaction((savepoint) => savepoint.execute(sql`select 1`)).catch(() => undefined);
+      await tx.execute(sql`select 2`).catch(() => undefined);
+    });
+
+    await expect(attempt).rejects.toHaveProperty('cause', later);
+  });
 });
