@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { addAbortSignal, Readable } from 'node:stream';
 import {
   CopyObjectCommand,
   DeleteObjectCommand,
@@ -11,10 +13,14 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { ObjectStorageConfig } from '../../config/index.js';
 import {
   type CopyInput,
+  type DigestInput,
+  type ObjectDigest,
   type ObjectHead,
   ObjectChangedError,
+  ObjectMissingError,
   ObjectStorage,
   ObjectStorageError,
+  ObjectTooLargeError,
   type PresignedRequest,
   type PresignGetInput,
   type PresignPutInput,
@@ -107,6 +113,7 @@ export class S3ObjectStorage extends ObjectStorage {
       return {
         sizeBytes: output.ContentLength,
         contentType: output.ContentType,
+        contentEncoding: output.ContentEncoding,
         etag: output.ETag,
       };
     } catch (error) {
@@ -126,14 +133,58 @@ export class S3ObjectStorage extends ObjectStorage {
           // Keys here are server-generated UUID paths, so no URL-encoding surprises.
           CopySource: `${this.bucket}/${input.sourceKey}`,
           CopySourceIfMatch: input.expectedSourceEtag,
-          MetadataDirective: 'COPY',
+          MetadataDirective: 'REPLACE',
+          ContentType: input.contentType,
         }),
       );
     } catch (error) {
-      if (isStatus(error, 404, 412)) {
+      // A 404 can also mean a missing bucket, which must stay a storage failure.
+      if (error instanceof S3ServiceException && error.name === 'NoSuchKey') {
+        throw new ObjectMissingError({ cause: error });
+      }
+      if (isStatus(error, 412)) {
         throw new ObjectChangedError({ cause: error });
       }
       throw new ObjectStorageError('copy', { cause: error });
+    }
+  }
+
+  async digest(input: DigestInput): Promise<ObjectDigest> {
+    const deadline = new AbortController();
+    const timer = setTimeout(() => {
+      deadline.abort(new Error('Reading the object exceeded its time limit.'));
+    }, input.timeoutMs);
+    try {
+      const output = await this.client.send(
+        new GetObjectCommand({ Bucket: this.bucket, Key: input.key }),
+        { abortSignal: deadline.signal },
+      );
+      if (!(output.Body instanceof Readable)) {
+        throw new Error('The provider returned no readable body.');
+      }
+      // The SDK's abort signal ends with the response headers; this one also ends the body.
+      const body = addAbortSignal(deadline.signal, output.Body);
+      const hash = createHash('sha256');
+      let sizeBytes = 0;
+      // Leaving the loop early destroys the stream, which releases the connection.
+      for await (const chunk of body as AsyncIterable<Buffer>) {
+        sizeBytes += chunk.length;
+        if (sizeBytes > input.maxBytes) {
+          throw new ObjectTooLargeError();
+        }
+        hash.update(chunk);
+      }
+      if (sizeBytes !== output.ContentLength) {
+        throw new Error('The object body ended before its declared length.');
+      }
+      return { sizeBytes, sha256: hash.digest('hex') };
+    } catch (error) {
+      if (error instanceof ObjectTooLargeError) {
+        throw error;
+      }
+      throw new ObjectStorageError('digest', { cause: error });
+    } finally {
+      clearTimeout(timer);
     }
   }
 
