@@ -21,6 +21,7 @@ export type LeafPlan =
  * on, the value stays at the last point.
  */
 export function overrideCurvePpm(points: readonly CurvePoint[], asOf: IsoDate): number {
+  toEpochDay(asOf);
   if (points.length === 0) throw inputInvalid('points', 'must not be empty');
   points.forEach((point, i) => {
     toEpochDay(point.date);
@@ -56,6 +57,10 @@ export function linearPlannedPpm(
   plannedFinish: IsoDate,
   asOf: IsoDate,
 ): number {
+  // The comparisons below are string comparisons, which only order well-formed dates.
+  toEpochDay(plannedStart);
+  toEpochDay(plannedFinish);
+  toEpochDay(asOf);
   if (plannedFinish < plannedStart) {
     throw inputInvalid('plannedFinish', 'must not be before plannedStart');
   }

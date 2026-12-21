@@ -67,7 +67,7 @@ indicate a bug upstream and map to a 5xx.
 - **Override curves** interpolate in calendar days and are 0 before their first point. The design
   says only "linear between points".
 - **Forecast days** round once from the exact fraction. Rounding a milli-day value first and then the
-  days would double round (22.49 days would become 23).
+  days would double round (22.4996 days would become 22.500, then 23, instead of 22).
 - **Step weights** that do not sum to 10,000 use `PROGRESS_WEIGHT_SUM_INVALID`, because the error
   catalogue has no step-specific code.
 - **A leaf without a weight** in the active set is excluded and listed in `excludedLeafIds`. A

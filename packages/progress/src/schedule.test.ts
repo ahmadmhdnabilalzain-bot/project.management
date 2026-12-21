@@ -52,9 +52,9 @@ describe('forecastDaysToComplete', () => {
       kind: 'days',
       days: 23,
     });
-    // 1,000 bp left at 1,245 bp over 4 weeks: 28,000 / 1,245 = 22.49 days. Rounding a milli-day
-    // value first (22,490 -> 22.5 -> 23) is not what the exact fraction gives.
-    expect(forecastDaysToComplete({ currentBp: 9000, earlierBp: 7755, weeksBetween: 4 })).toEqual({
+    // 4,021 bp left at 1,251 bp in a week: 28,147 / 1,251 = 22.4996 days. Rounding a milli-day
+    // value first (22.500) and then the days would give 23.
+    expect(forecastDaysToComplete({ currentBp: 5979, earlierBp: 4728, weeksBetween: 1 })).toEqual({
       kind: 'days',
       days: 22,
     });

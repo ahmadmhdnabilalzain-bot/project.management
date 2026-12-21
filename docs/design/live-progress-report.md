@@ -147,7 +147,7 @@ Properties the implementation must prove with property tests:
 | Reported percentage | `roundHalfUpDiv(ppm, 100)` bp, shown with two decimals (R-13). |
 | Variance in points | `reported_bp(actual) − reported_bp(planned)` in bp, shown as points with two decimals. Computed from the **rounded** reported values so the numbers on a page add up. |
 | Ratios (adherence) | `roundHalfUpDiv(actual_ppm × 10000, planned_ppm)` bp. Absent when planned is 0. |
-| Dates and days | Dates are Asia/Dubai calendar dates. Forecast days are rounded once with `roundHalfUpDiv`, from the exact fraction `remaining × 7 × weeks / gained`, and displayed as whole days. Rounding a milli-day value first and then the days would double round (22.49 days would become 23). |
+| Dates and days | Dates are Asia/Dubai calendar dates. Forecast days are rounded once with `roundHalfUpDiv`, from the exact fraction `remaining × 7 × weeks / gained`, and displayed as whole days. Rounding a milli-day value first and then the days would double round (22.4996 days would become 22.500, then 23, instead of 22). |
 
 ### 2.7 Worked examples (these become tests)
 

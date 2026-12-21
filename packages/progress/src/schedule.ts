@@ -1,4 +1,4 @@
-import { addDays, type IsoDate } from './dates.js';
+import { addDays, type IsoDate, toEpochDay } from './dates.js';
 import { addWorkingDays, type WorkCalendar } from './calendar.js';
 import { inputInvalid } from './errors.js';
 import { assertInt, assertIntInRange, roundHalfUpDiv } from './int.js';
@@ -77,5 +77,6 @@ export function forecastDaysToComplete(input: ForecastInput): Forecast {
 }
 
 export function forecastDate(dataDate: IsoDate, forecast: Forecast): IsoDate | null {
+  toEpochDay(dataDate);
   return forecast.kind === 'none' ? null : addDays(dataDate, forecast.days);
 }

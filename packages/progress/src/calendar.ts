@@ -52,6 +52,7 @@ export function addWorkingDays(
   date: IsoDate,
   workingDays: number,
 ): IsoDate {
+  toEpochDay(date);
   assertInt(workingDays, 'workingDays');
   if (workingDays < 0) throw inputInvalid('workingDays', 'must not be negative');
   let current = date;
