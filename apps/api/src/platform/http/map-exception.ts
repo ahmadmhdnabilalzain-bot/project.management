@@ -195,8 +195,8 @@ export function mapExceptionToProblem(exception: unknown, context: ProblemContex
     // storage invariant), so the client gets the fixed line, as for any other 5xx. The original
     // message stays in the log (`err` in the exception filter).
     const detail = exception.status >= 500 ? GENERIC_SERVER_DETAIL : exception.message;
-    // `params` are values the throwing code chose for the client, so a 5xx never carries them.
-    const params = exception.status >= 500 ? undefined : exception.params;
+    // `clientParams` are values the throwing code chose for the client, so a 5xx never carries them.
+    const params = exception.status >= 500 ? undefined : exception.clientParams;
     return build(
       exception.code,
       exception.status,

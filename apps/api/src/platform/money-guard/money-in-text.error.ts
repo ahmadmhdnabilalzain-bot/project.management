@@ -12,7 +12,7 @@ export class MoneyInTextError extends DomainError {
   readonly ruleId: string;
 
   constructor(field: string, ruleId: string) {
-    super(PROBLEM_CODES.moneyInText, 422, MONEY_IN_TEXT_MESSAGE, { params: { field } });
+    super(PROBLEM_CODES.moneyInText, 422, MONEY_IN_TEXT_MESSAGE, { clientParams: { field } });
     this.ruleId = ruleId;
   }
 }

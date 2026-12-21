@@ -8,19 +8,22 @@ import type { ProblemCode, ProblemParams } from '@pm/contracts';
 export class DomainError extends Error {
   readonly code: ProblemCode;
   readonly status: number;
-  /** Rule-specific scalar values for the client (conventions section 3): never free text or ids it may not see. */
-  readonly params: ProblemParams | undefined;
+  /**
+   * Rule-specific scalar values sent to the client as the problem's `params` (conventions section
+   * 3): never free text or ids it may not see. A subclass's own diagnostic fields stay server-side.
+   */
+  readonly clientParams: ProblemParams | undefined;
 
   constructor(
     code: ProblemCode,
     status: number,
     message: string,
-    options?: { readonly cause?: unknown; readonly params?: ProblemParams },
+    options?: { readonly cause?: unknown; readonly clientParams?: ProblemParams },
   ) {
     super(message, options?.cause === undefined ? undefined : { cause: options.cause });
     this.name = new.target.name;
     this.code = code;
     this.status = status;
-    this.params = options?.params;
+    this.clientParams = options?.clientParams;
   }
 }

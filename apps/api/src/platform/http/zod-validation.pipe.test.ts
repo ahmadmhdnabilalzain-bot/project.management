@@ -32,13 +32,13 @@ describe('ZodValidationPipe and the money guard', () => {
   it('answers 422 MONEY_IN_TEXT with the field path when the only problem is an amount', () => {
     const error = thrown(() => pipe.transform({ title: 'AED 450', count: 2 }));
     expect(error).toBeInstanceOf(MoneyInTextError);
-    expect((error as MoneyInTextError).params).toEqual({ field: 'title' });
+    expect((error as MoneyInTextError).clientParams).toEqual({ field: 'title' });
     expect((error as MoneyInTextError).status).toBe(422);
   });
 
   it('names a nested field by its dotted path', () => {
     const error = thrown(() => pipe.transform({ title: 'ok', count: 1, nested: { note: '$5' } }));
-    expect((error as MoneyInTextError).params).toEqual({ field: 'nested.note' });
+    expect((error as MoneyInTextError).clientParams).toEqual({ field: 'nested.note' });
   });
 
   it('answers 400 VALIDATION_FAILED when the shape is wrong, even with an amount present', () => {

@@ -1,6 +1,7 @@
 import { BadRequestException, HttpException, NotFoundException } from '@nestjs/common';
 import { PROBLEM_CODES, problemDetailsSchema } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
+import { WORKFLOW_RULES, WorkflowRuleError } from '../../modules/platform/workflow/domain/errors.js';
 import { DomainError } from '../errors/domain-error.js';
 import { NUMBERING_ERROR_REASONS, NumberingError } from '../numbering/numbering.errors.js';
 import { RequestValidationError } from '../errors/request-validation.error.js';
@@ -52,7 +53,7 @@ describe('mapExceptionToProblem', () => {
 
   it('carries the params of a 4xx DomainError and validates against the problem schema', () => {
     const error = new DomainError(PROBLEM_CODES.moneyInText, 422, 'No prices in text.', {
-      params: { field: 'title' },
+      clientParams: { field: 'title' },
     });
 
     const { problem } = mapExceptionToProblem(error, context);
@@ -68,11 +69,22 @@ describe('mapExceptionToProblem', () => {
 
   it('never sends the params of a 5xx DomainError', () => {
     const error = new DomainError(PROBLEM_CODES.internalError, 500, 'Names an internal helper.', {
-      params: { table: 'secret_table' },
+      clientParams: { table: 'secret_table' },
     });
     const { problem } = mapExceptionToProblem(error, context);
     expect(problem).not.toHaveProperty('params');
     expect(JSON.stringify(problem)).not.toContain('secret_table');
+  });
+
+  it('keeps the diagnostic params of a workflow rule error on the server', () => {
+    const error = new WorkflowRuleError(WORKFLOW_RULES.factMissing, 'A fact is missing.', {
+      ruleKey: 'internal.rule',
+    });
+
+    const { problem } = mapExceptionToProblem(error, context);
+
+    expect(problem).not.toHaveProperty('params');
+    expect(JSON.stringify(problem)).not.toContain('internal.rule');
   });
 
   it('maps a RequestValidationError to 400 with per-field errors', () => {

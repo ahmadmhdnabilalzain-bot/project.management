@@ -44,9 +44,9 @@ describe('MoneyGuard.check', () => {
 
     expect(error.code).toBe(PROBLEM_CODES.moneyInText);
     expect(error.status).toBe(422);
-    expect(error.params).toEqual({ field: 'description' });
+    expect(error.clientParams).toEqual({ field: 'description' });
     expect(error.ruleId).toBe('MG-001');
-    expect(JSON.stringify(error.params)).not.toContain('450');
+    expect(JSON.stringify(error.clientParams)).not.toContain('450');
   });
 
   it('logs the field and the rule row but never the text', () => {
@@ -91,7 +91,7 @@ describe('MoneyGuard.checkAll', () => {
     const error = failure(() => {
       guard.checkAll({ title: 'fine', description: 'AED 5', note: '$9' });
     });
-    expect(error.params).toEqual({ field: 'description' });
+    expect(error.clientParams).toEqual({ field: 'description' });
   });
 
   it('passes when every field is clean or empty', () => {
