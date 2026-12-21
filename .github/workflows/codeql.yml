@@ -21,8 +21,10 @@ on:
 permissions:
   contents: read
 
+# Pull requests: a newer push cancels the older run. Otherwise one group per commit,
+# because GitHub replaces a PENDING run in a shared group.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

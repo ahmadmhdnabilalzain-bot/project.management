@@ -50,7 +50,7 @@ def require_docker() -> None:
 
 def caddy_image() -> str:
     """The exact image the web edge ships (scripts/check_image_pins.py keeps the other pins equal)."""
-    match = re.search(r"^ARG CADDY_IMAGE=(\S+)$", WEB_DOCKERFILE.read_text("utf-8"), re.MULTILINE)
+    match = re.search(r"^FROM (caddy:\S+)", WEB_DOCKERFILE.read_text("utf-8"), re.MULTILINE)
     assert match, f"no CADDY_IMAGE pin in {WEB_DOCKERFILE}"
     return match.group(1)
 
