@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-21, 21:30 UTC. The leader is now `session_01VEtrwmD8H1mTM4H1yxdRJH`. It audited the whole repository and is running **batch A**, ten parallel fix sessions (L-058). Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-060), `docs/design/RULINGS.md` (§1 to §13), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
+**Last updated:** 2026-12-21, 21:30 UTC. The leader is now `session_01VEtrwmD8H1mTM4H1yxdRJH`. It audited the whole repository and is running **batch A**, ten parallel fix sessions (L-058). Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-061), `docs/design/RULINGS.md` (§1 to §14), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -18,8 +18,9 @@ History belongs in git and the ledger, not here.
 ### The owner never wants to repeat an answer (L-056)
 
 - Read `docs/LEDGER.md` end to end before asking the owner anything. Ask only business questions the ledger does not answer, in plain words, with options and a recommendation.
-- Today every owner question is answered. The newest answers are L-055, L-057, L-059 and L-060:
+- Today every owner question is answered. The newest answers are L-055, L-057 and L-059 to L-061:
   - no shared server: every client gets its own copy of the master repository and its own installation (L-059, which replaces the shared server in L-055). The master holds every feature, and each copy is private, named after the client and trimmed to fit (L-060);
+  - three portals: client, main consultant, main contractor. Subcontractors and labourers have no login (L-061);
   - escrow is out of scope;
   - only a consultant may start a chat with the client side, and the client side may message anyone;
   - where the AI model runs does not matter;
@@ -144,7 +145,7 @@ No business question is open.
    - #149 is finished inside batch A.
 
    After each merge, tell stacked and migration PRs to merge main.
-2. **Fold L-055, L-057 and L-059 into the designs.** Dispatch one Sonnet worker on a docs branch to apply RULINGS §8, §10 and §13:
+2. **Fold L-055, L-057 and L-059 to L-061 into the designs.** Start this before any new module slice, because L-061 changes who signs in. Dispatch one Sonnet worker on a docs branch to apply RULINGS §8, §10, §13 and §14:
    - remove what is left of the shared server (L-059): threat model, data classification, spec 01, the onboarding design and the build plan;
    - ADR-0020 and the chat design: `canStartConversation`;
    - remove escrow everywhere: PARTIES, `escrow_bank`, the `escrow` milestone kind and `escrow_stage_flag` in `docs/design/live-progress-report.md`, the reserved escrow report names, and the "developer escrow" item in VISION R4 and ROADMAP Phase 9;
@@ -152,6 +153,8 @@ No business question is open.
    - ADR-0010 and the attendance design: vendor adapters are post-R1;
    - `docs/design/ai-review-hints.md`: no co-signer, the larger evaluation set, class (b) unblocked;
    - `docs/design/staff-and-company-documents.md`: remove `verification_mode`, peer and self-attested modes, and add the `DocumentFieldCheck` notes;
+   - L-061: PARTIES (record-only subcontractors), the review chain, the three portals and sign-in page, the payment status tracker, the authority visit window, fines, U-40 and the demo personas;
+   - a line-by-line check of L-061 against the specs and `docs/product/r1-coverage.md`, with the missing items added to the build plan;
    - `docs/product/r1-coverage.md`: update the affected rows.
 3. **Keep the build moving** (L-054) with the next slices from `docs/product/r1-build-plan.md`:
    - P-CON-1, after #134 and #161;
