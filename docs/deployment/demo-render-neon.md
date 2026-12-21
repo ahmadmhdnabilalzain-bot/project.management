@@ -252,8 +252,9 @@ Each script ends with an `OK:` line. A missing or empty password stops it with a
 exit code.
 
 **Re-running a script sets the passwords it is given.** On an existing project, do not
-generate new ones with the commands above: export the stored `PM_MIGRATOR_PASSWORD` and
-`PM_APP_PASSWORD` (and `KEYCLOAK_DB_PASSWORD`) from your password manager, or, to rotate
+generate new ones with the commands above: export the stored `PM_MIGRATOR_PASSWORD`,
+`PM_APP_PASSWORD` and `PM_RELAY_PASSWORD` (and `KEYCLOAK_DB_PASSWORD`) from your password
+manager, or, to rotate
 on purpose, update `DATABASE_URL`, `DATABASE_MIGRATION_URL` and `KC_DB_PASSWORD` in Render
 at the same time and redeploy. A project set up before `pm_relay` was part of the script
 needs `01-app-roles.sql` run again before the next deploy: reuse the two stored passwords
@@ -278,7 +279,7 @@ needs it run again before migration `0011_workflow_engine`, which grants to `pm_
   `withTenant` the API also sets `statement_timeout` for each transaction (see
   [Pooled connections](#pooled-connections)).
 - A closing check fails the script if one of the five roles is a superuser, has
-  `BYPASSRLS`, `CREATEROLE` or `CREATEDB`, belongs to any other role, cannot connect or
+  `BYPASSRLS`, `CREATEROLE` or `CREATEDB`, belongs to any other role (except `pm_migrator`, a member of `pm_workflow_definer`), cannot connect or
   use the schema, or if `pm_migrator` does not own the database.
 - A failed migration logs the SQLSTATE and the server's message (`code`, `cause`); a
   missing role is also named in `missingRole`.

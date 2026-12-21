@@ -58,7 +58,7 @@ History belongs in git and the ledger, not here.
 - **Code: API core.** Policy service, scope platform (`withScope`, table-class fitness rules), outbox with consumers and the dead-letter queue, idempotency store, `NumberingService`, attachments slice 1, redaction, and observability slices 1 and 2.
 - **Code: device attendance slice 1** (#132, migration 0010).
 - **Code: approval and workflow engine slice 1** (#134, migration 0011). No module may use it before its hardening (#185) is merged.
-- **Code: authority rule data and generator** (#157, migration 0012).
+- **Code: authority rule data and generator** (#157, migration 0012), and the document control and quality skeletons (#155).
 - **Batch A:** a startup guard and safe transactions (#176), one source for database roles (#170), isolation fitness rules (#173), attendance fixes (#171, #178), upload integrity (#175), the permission catalogue with own-organisation limits (#149, #182), and CI that builds, scans and starts the images we ship (#172, #174).
 - **Code: `@pm/signature-core`** (#148, #183).
 - **Code: `@pm/progress`** (#150). The progress API slice adds the `PROGRESS_*` codes to the catalogue.
@@ -146,7 +146,7 @@ No business question is open.
 ## Recommendation
 
 1. **Clear the PR queue** in the table below. Each migration takes the next free number when it merges, so whichever approved PR is green first goes first. Three orders are fixed: #162 before #161, the upload storage follow-ups before #123, and #185 before any module uses the engine. After each merge, tell stacked and migration PRs to merge main.
-2. **Fold L-055, L-057 and L-059 to L-062 into the designs.** Start this before any new module slice, because L-061 changes who signs in. Dispatch one Sonnet worker on a docs branch to apply RULINGS §8, §10, §13 and §14:
+2. **Fold L-055, L-057 and L-059 to L-062 into the designs.** In progress: #186, then a second PR by the same session (see Active work). Do not dispatch another worker for it. A module slice that starts before they merge reads both PRs first, because L-061 changes who signs in. Together they apply RULINGS §8, §10, §13 and §14:
    - remove what is left of the shared server (L-059): threat model, data classification, spec 01, the onboarding design and the build plan;
    - ADR-0020 and the chat design: `canStartConversation`;
    - remove escrow everywhere: PARTIES, `escrow_bank`, the `escrow` milestone kind and `escrow_stage_flag` in `docs/design/live-progress-report.md`, the reserved escrow report names, and the "developer escrow" item in VISION R4 and ROADMAP Phase 9;
@@ -159,13 +159,13 @@ No business question is open.
    - a line-by-line check of L-061 against the specs and `docs/product/r1-coverage.md`, with the missing items added to the build plan;
    - `docs/product/r1-coverage.md`: update the affected rows.
 3. **Keep the build moving** (L-054) with the next slices from `docs/product/r1-build-plan.md`:
-   - P-CON-1, after #134 and #161;
+   - P-CON-1, after #161;
    - P-WEB2, after #122;
-   - P-ENG2, after #134;
-   - P-NTF1 and P-DOC1;
-   - the M02 document-control chain, the critical path to the stamped review demo;
+   - P-ENG2, after #185;
+   - P-NTF1 and P-DOC1, both in Active work;
+   - the M02 document-control chain, the critical path to the stamped review demo. The skeleton is on main (#155). Next is M02-2a, after #123, #158 and P-DOC1;
    - M11-4a roster, then M10-2a. Design first how the database, not only the permission, keeps named people and statuses from a consultant or client host, and the counts route by trade and company (RULINGS §14);
-   - the one-tenant startup guard, after PA-1 (RULINGS §13);
+   - the one-tenant startup guard (RULINGS §13);
    - the module on/off switch on the registry, designed before the next module slices (RULINGS §13);
    - a release, client-copy and upgrade runbook, before the first client signs (RULINGS §13);
    - observability slice 4: the route-class hook, pg pool and runtime metrics, and pino correlation;
@@ -174,15 +174,10 @@ No business question is open.
 
    Every module slice ships its demo seed and an end-to-end test of its demo story.
 4. **Owner's local session.** When its PR (`claude/local-gov-verification`) arrives, review it, fold the findings into `docs/security/government-compliance.md`, `docs/research/hosting-provider-matrix.md` and the attendance design, and pick the UAE production host.
-5. **Device attendance follow-ups.** The first two are done. Both came from an automated security review of #132's code on main, and they break company isolation, so they count as blocking:
-   - **Party scope on the device list.** `apps/api/src/modules/attendance-devices/attendance-device.controller.ts`: the list route checks `attendance_device:view` against a resource the caller owns, so the list is not scoped to each device's owning party. Scope the list per device owner through the policy service and `withScope`, and add an out-of-scope test.
-   - **Audit throttle.** `attendance-ingest.service.ts` shares one audit throttle between unauthenticated bad-signature rejections and authenticated events (`sequence_reused`, state refusals). A flood of bad signatures can suppress the authenticated audits. Give each its own throttle bucket, and test that a flood does not suppress an authenticated audit.
-   - HTTP-level test cases for the ingest route;
+5. **Device attendance follow-ups** (non-blocking). The two isolation findings and the HTTP-level tests are done (#171, #178). Left, unless the code shows otherwise:
    - unsafe-number forms in the strict JSON parser;
    - test-vector cleanups;
    - the two #132 findings listed in #162's description, item 8.
-
-   The first two and the HTTP-level tests are done (#171, #178).
 
    Also check the CodeQL "remote property injection" alert on `apps/api/src/modules/attendance-devices/strict-json.ts`. The code uses `Object.fromEntries`, so dismiss the alert as a false positive with that reason, or add a null-prototype guard and a test.
 6. **Review notes from the merged #143, #146, #152, #153 and #155** (non-blocking, give them to the next slice that touches the area):
@@ -231,7 +226,7 @@ Status words:
 | #185 `claude/p1-adr-devices-qr` | Approval engine hardening | REVIEW at 720c3ae, session `session_01VEtrwngCUxJYMWpcYXVXz7` | All six items are in and green. One more small commit follows: recall and withdraw match the organisation, with a proposal for a submitter who has left. It must merge before any module uses the engine. |
 | `claude/pa-db-safety` (restarted) | The relay, the worker and the workflow timer tick as running processes (ADR-0013 D11, ADR-0014 D4) | DRAFT, session `session_01VEtrwmHELibYzHxitvAMdF` | Only the API process exists today, so no event is delivered and no timer fires in any deployment. Needs #174 for the images and #185 for the tick. Adds a signing key adapter from configuration. No module registers a consumer yet (P-ENG2, P-NTF1). The operator CLI of ADR-0013 D5 is still open. |
 | #162 `claude/p3-key-port` | P-KEY keys and column encryption | FIX, session `session_01VEtrwo1qBYCnfUauqx8BGL` | Reviewed at efd72ac. Left: one lock for erasing and rotating a person's key (a race left a live key), person and tenant bound into every encrypted field, redaction names, a list of keys under an old root. The migration is `drafts/P-KEY.sql`. |
-| M02-1 (new PR) | Document control skeleton (DC-0) | DRAFT, session `session_01VEtrwoDYPRN3DGujx3hLGU` | First link of the critical path. #157 is merged with migration 0012. |
+| Document control numbering test (new PR), then P-NTF1 | What DC-0 still misses after #155 (README, numbering test, two holes in the reference check), then the notification registry, planner and in-app list | DRAFT, session `session_01VEtrwoDYPRN3DGujx3hLGU` | The M02-1 skeleton is on main since #155. |
 | P-DOC1 (new PR) | PDF renderer, ADR-0017 S1 to S3 | DRAFT, session `session_01VEtrwkrbFzZmUVKtkGMEgH` | Touches the image and compose files only after #174 and #184. |
 | #158 `claude/p3-record-grants` | P-GRT record grants | FIX, session `session_01VEtrwjne6wgE2cj7GzE5fS` | New owner. Merge main, `pm_grant_definer` in the role source and the startup guard, the meaning of a grant to a record-only organisation. Then a review. |
 | #161 `claude/p3-party-catalogue` | P-PTY party catalogue v2 | FIX, session `session_01VEtrwo1qBYCnfUauqx8BGL`, push after #162 | Subcontractors, suppliers and manpower agencies become record-only (L-061), and the main contractor manages the attendance devices of a record-only employer. `schema-snapshot.test.ts` passes with the fix in #162. After the merge run `scripts/renumber_migrations P-PTY` per `docs/development.md`. Next slice for the same session: remove these personas from the demo seed, with the named exemption in the cross-check test until then. P-CON-1 waits for this PR. |
@@ -240,7 +235,7 @@ Status words:
 | #184 `claude/pb-dev-stack-updates` (replaces #177) | Valkey, Mailpit and Gotenberg updates, Gotenberg health path | FIX, session `session_01VEtrwo1qBYCnfUauqx8BGL` | Approved at b1ded62. The worker merges main after #174, with the recipe the leader sent. Check that delta, merge, then close #177. |
 | `claude/pa-ci-images` (new PR) | Tool downloads in CI with retry, checksum and cache; CodeQL on every push to main | DRAFT, session `session_01VEtrwjVCMzr2NeFBti2MSt` | One scan on main failed on 2026-12-21 because a download from GitHub answered 403. |
 | #165 `claude/p1-seed-ncr-checker` | Seed checker NCR rules | FIX, session `session_01VEtrwjne6wgE2cj7GzE5fS` | Reviewed at 0361df9. Left: on the contract path the contract's employer decides a cost, not the appointer; the decider's role; the record named in the message; three close checks. |
-| Merged this round | leader | #132, #136, #137, #138, #140, #141, #142, #143, #147, #160, #163, #144, #145, #146, #151, #152, #153, #155, #156, #159 | Done. The old sessions are left for the old account to archive. |
+| Merged this round | leader | #132, #136, #137, #138, #140, #141, #142, #143, #147, #160, #163, #144, #145, #146, #151, #152, #153, #155, #156, #159, then #169 to #176, #178, #179, #181 to #183, #187, #134, #139, #148, #149, #150, #157, #168 | Done. The old sessions are left for the old account to archive. |
 
 ## How to resume
 
