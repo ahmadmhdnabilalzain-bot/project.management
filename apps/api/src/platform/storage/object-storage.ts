@@ -33,6 +33,8 @@ export interface PresignGetInput {
 export interface ObjectHead {
   readonly sizeBytes: number;
   readonly contentType: string | undefined;
+  /** The stored `Content-Encoding`, which the provider would replay on every download. */
+  readonly contentEncoding: string | undefined;
   /** Opaque version tag; pass it to `copy` to copy exactly the bytes that were inspected. */
   readonly etag: string;
 }
@@ -42,6 +44,22 @@ export interface CopyInput {
   readonly destinationKey: string;
   /** Fails with {@link ObjectChangedError} unless the source still has this etag. */
   readonly expectedSourceEtag: string;
+  /** The only metadata the destination gets. Nothing the uploader attached is carried over. */
+  readonly contentType: string;
+}
+
+export interface DigestInput {
+  readonly key: string;
+  /** Reading stops with {@link ObjectTooLargeError} once the object exceeds this. */
+  readonly maxBytes: number;
+  /** Upper bound for the whole read, not for one idle period. */
+  readonly timeoutMs: number;
+}
+
+export interface ObjectDigest {
+  readonly sizeBytes: number;
+  /** Lowercase hex SHA-256 of the stored bytes. */
+  readonly sha256: string;
 }
 
 export abstract class ObjectStorage {
@@ -49,8 +67,14 @@ export abstract class ObjectStorage {
   abstract presignGet(input: PresignGetInput): Promise<PresignedRequest>;
   /** `undefined` when the object does not exist. Any other failure throws {@link ObjectStorageError}. */
   abstract head(key: string): Promise<ObjectHead | undefined>;
-  /** Server-side copy that keeps the content type. The destination must not already exist. */
+  /**
+   * Server-side copy that replaces all metadata with `contentType`. It OVERWRITES an existing
+   * destination (S3 semantics), so a caller that must not overwrite passes a fresh random key.
+   * A missing source throws {@link ObjectMissingError}.
+   */
   abstract copy(input: CopyInput): Promise<void>;
+  /** Streams the stored bytes through SHA-256 in bounded memory. */
+  abstract digest(input: DigestInput): Promise<ObjectDigest>;
   /** Idempotent: deleting a missing object succeeds. */
   abstract delete(key: string): Promise<void>;
 }
@@ -71,5 +95,22 @@ export class ObjectChangedError extends Error {
   constructor(options?: { readonly cause?: unknown }) {
     super('The object changed after it was inspected.', options);
     this.name = 'ObjectChangedError';
+  }
+}
+
+/** The object to copy does not exist. */
+export class ObjectMissingError extends ObjectChangedError {
+  constructor(options?: { readonly cause?: unknown }) {
+    super(options);
+    this.name = 'ObjectMissingError';
+    this.message = 'The object does not exist.';
+  }
+}
+
+/** The object is longer than the caller was prepared to read. */
+export class ObjectTooLargeError extends Error {
+  constructor() {
+    super('The object is larger than the read limit.');
+    this.name = 'ObjectTooLargeError';
   }
 }

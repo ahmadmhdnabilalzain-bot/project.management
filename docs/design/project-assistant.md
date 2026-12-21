@@ -142,7 +142,7 @@ Releasing runs the same first statement with `state = 'released'` and then only 
 | `assistant_turns` | PRV (narrowed) | `conversation_id`, `seq` integer, `question` text, `question_lang` (`en` or `ar`), `answer` text null, `answer_withheld_reason` text null (`contract_scoped` only), `status` (`running`, `done`, `unavailable`), `unavailable_reason` text null, `model_id`, `prompt_version`, `prompt_hash`, `tool_calls` integer, `input_tokens`, `output_tokens`, `cost_micro_usd`, `latency_ms`, `feedback` (`useful`, `wrong` or null), `feedback_reason` text null, `viewing_record_type` text null, `viewing_record_id` uuid null | Unique `(conversation_id, seq)`. `CHECK` that `answer` is null when `answer_withheld_reason` is set. `question` is the user's own text, at most 2,000 characters |
 | `assistant_turn_citations` | PRV (narrowed) | `turn_id`, `position` integer, `record_type`, `record_id` uuid, `ref_text` text (the human reference such as `WIR-AZR-0042`) | References only. No record content. A citation can be opened only through the normal record route, which checks access again |
 
-**Class and policy.** The class is PRV, the organisation-private class of ADR-0005 Amendment 2, with one registered narrowing: the rows also belong to one participant. The registry entry is `class: PRV, narrowedBy: owner_participant_id` (section 13, request R-2). The policies are the PERMISSIVE `tenant_project_scope` and one RESTRICTIVE policy with no `OR`:
+**Class and policy.** The class is PRV, the organisation-private class of ADR-0005 Amendment 2, with one registered narrowing: the rows also belong to one participant. The registry entry is `class: PRV, narrowedBy: owner_participant_id` (section 13, request R-2). The policies are the PERMISSIVE `tenant_project_scope`, the PRV class policy `prv_owner_org` and, beside it, the per-user policy `assistant_owner_participant`, both RESTRICTIVE and with no `OR`:
 
 ```sql
 CREATE POLICY tenant_project_scope ON assistant_turns
@@ -152,15 +152,18 @@ CREATE POLICY tenant_project_scope ON assistant_turns
   WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
           AND project_id = nullif(current_setting('app.project_id', true), '')::uuid);
 
-CREATE POLICY assistant_private ON assistant_turns
+CREATE POLICY prv_owner_org ON assistant_turns
   AS RESTRICTIVE FOR ALL TO pm_app
-  USING (owner_org_id = nullif(current_setting('app.party_org_id', true), '')::uuid
-     AND owner_participant_id = nullif(current_setting('app.participant_id', true), '')::uuid)
-  WITH CHECK (owner_org_id = nullif(current_setting('app.party_org_id', true), '')::uuid
-          AND owner_participant_id = nullif(current_setting('app.participant_id', true), '')::uuid);
+  USING (owner_org_id = nullif(current_setting('app.party_org_id', true), '')::uuid)
+  WITH CHECK (owner_org_id = nullif(current_setting('app.party_org_id', true), '')::uuid);
+
+CREATE POLICY assistant_owner_participant ON assistant_turns
+  AS RESTRICTIVE FOR ALL TO pm_app
+  USING (owner_participant_id = nullif(current_setting('app.participant_id', true), '')::uuid)
+  WITH CHECK (owner_participant_id = nullif(current_setting('app.participant_id', true), '')::uuid);
 ```
 
-The same pair is created on `assistant_conversations` and `assistant_turn_citations` (the two child tables carry `owner_org_id` and `owner_participant_id` themselves, so no join is needed in a policy). A tenant admin, a project manager and every other participant read none of a user's conversations, and so does support. `FORCE ROW LEVEL SECURITY` is on.
+The same three policies are created on `assistant_conversations` and `assistant_turn_citations` (the two child tables carry `owner_org_id` and `owner_participant_id` themselves, so no join is needed in a policy). A tenant admin, a project manager and every other participant read none of a user's conversations, and so does support. `FORCE ROW LEVEL SECURITY` is on.
 
 **Why CON-derived answers are not stored.** R9 forbids a table that is "PRV for some rows and CON for others", and an answer that quotes an amount cannot carry a single `contract_id` when it combines contracts. The rule is therefore simple: if any tool result in a turn came from a CON-class row, the turn row stores the question, sets `answer = NULL` and `answer_withheld_reason = 'contract_scoped'`, and the history shows "This answer used contract-scoped information and is not kept." The live answer is still shown once, in the open widget. The same rule applies to the volatile Valkey copy (section 9.2). This also means that a user who later leaves a contract never re-reads old money in history.
 

@@ -1,10 +1,11 @@
-import { and, desc, eq, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
 import {
   attendanceDeviceCredentials,
   attendanceDevices,
   attendanceIngest,
   locationNodes,
   organisations,
+  participants,
   projects,
 } from '../../platform/database/schema/index.js';
 import type {
@@ -16,6 +17,7 @@ import type {
 } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { AttendanceDevice } from './attendance-device.model.js';
+import type { ProjectParty } from './device-rules.js';
 
 export interface NewDevice {
   readonly tenantId: string;
@@ -56,6 +58,8 @@ export interface DeviceChanges {
 }
 
 export interface DeviceListPage {
+  /** Only devices of these organisations: hidden rows never reach a page or a cursor. */
+  readonly ownerOrgIds: readonly string[];
   readonly limit: number;
   readonly status?: DeviceStatus;
   readonly after?: { readonly createdAt: Date; readonly id: string };
@@ -68,9 +72,12 @@ export interface AuthRecord {
   readonly deviceId: string;
   readonly status: DeviceStatus;
   readonly credentialClass: CredentialClass;
-  readonly credentialId: string;
-  readonly sealedSecret: Buffer;
-  readonly sealingKeyId: string;
+  /** Null for a registered device with no active credential (never issued one, or retired). */
+  readonly credential: {
+    readonly id: string;
+    readonly sealedSecret: Buffer;
+    readonly sealingKeyId: string;
+  } | null;
 }
 
 export interface NewIngestEvent {
@@ -92,6 +99,10 @@ export interface NewIngestEvent {
   readonly quarantined: boolean;
 }
 
+export type DeviceInsert =
+  | { readonly device: AttendanceDevice; readonly inserted: true }
+  | { readonly device: AttendanceDevice | null; readonly inserted: false };
+
 /** Storage port: every method runs inside the caller's tenant transaction (RLS). */
 export abstract class AttendanceDeviceRepository {
   abstract projectExists(tx: TenantTransaction, projectId: string): Promise<boolean>;
@@ -100,11 +111,13 @@ export abstract class AttendanceDeviceRepository {
     projectId: string,
     locationId: string,
   ): Promise<boolean>;
-  /** Inserts, or returns the row an earlier request with the same `clientId` created. */
-  abstract insertDevice(
-    tx: TenantTransaction,
-    device: NewDevice,
-  ): Promise<{ readonly device: AttendanceDevice; readonly inserted: boolean }>;
+  /**
+   * Inserts, or reports the earlier request with the same `clientId`: its row, or null when that
+   * row is in a project this transaction cannot see.
+   */
+  abstract insertDevice(tx: TenantTransaction, device: NewDevice): Promise<DeviceInsert>;
+  /** The active participants of the project. */
+  abstract projectParties(tx: TenantTransaction, projectId: string): Promise<ProjectParty[]>;
   /** Retires the device's active credential (a lost, stolen or compromised device). */
   abstract revokeActiveCredential(
     tx: TenantTransaction,
@@ -206,10 +219,7 @@ export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepositor
     return rows.length > 0;
   }
 
-  async insertDevice(
-    tx: TenantTransaction,
-    device: NewDevice,
-  ): Promise<{ readonly device: AttendanceDevice; readonly inserted: boolean }> {
+  async insertDevice(tx: TenantTransaction, device: NewDevice): Promise<DeviceInsert> {
     const [created] = await tx
       .insert(attendanceDevices)
       .values(device)
@@ -227,11 +237,24 @@ export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepositor
           eq(attendanceDevices.clientId, device.clientId),
         ),
       );
-    if (existing === undefined) {
-      // The conflicting row belongs to a project this transaction cannot see: treat it as a reuse.
-      throw new Error('attendance device client id conflict with an invisible row');
-    }
-    return { device: toDevice(existing), inserted: false };
+    // The key is tenant-wide but reads are project-scoped: the conflicting row may be hidden.
+    return { device: existing === undefined ? null : toDevice(existing), inserted: false };
+  }
+
+  async projectParties(tx: TenantTransaction, projectId: string): Promise<ProjectParty[]> {
+    return tx
+      .select({
+        organisationId: participants.organisationId,
+        partyType: participants.partyType,
+      })
+      .from(participants)
+      .where(
+        and(
+          eq(participants.projectId, projectId),
+          eq(participants.status, 'active'),
+          sql`${participants.deletedAt} is null`,
+        ),
+      );
   }
 
   async organisationExists(tx: TenantTransaction, organisationId: string): Promise<boolean> {
@@ -263,7 +286,10 @@ export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepositor
     projectId: string,
     page: DeviceListPage,
   ): Promise<AttendanceDevice[]> {
-    const conditions = [eq(attendanceDevices.projectId, projectId)];
+    const conditions = [
+      eq(attendanceDevices.projectId, projectId),
+      inArray(attendanceDevices.ownerOrgId, [...page.ownerOrgIds]),
+    ];
     if (page.status !== undefined) {
       conditions.push(eq(attendanceDevices.status, page.status));
     }
@@ -337,7 +363,7 @@ export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepositor
         sealingKeyId: attendanceDeviceCredentials.sealingKeyId,
       })
       .from(attendanceDevices)
-      .innerJoin(
+      .leftJoin(
         attendanceDeviceCredentials,
         and(
           eq(attendanceDeviceCredentials.tenantId, attendanceDevices.tenantId),
@@ -346,13 +372,19 @@ export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepositor
         ),
       )
       .where(eq(attendanceDevices.id, deviceId));
-    return row === undefined
-      ? null
-      : {
-          ...row,
-          status: row.status as DeviceStatus,
-          credentialClass: row.credentialClass as CredentialClass,
-        };
+    if (row === undefined) {
+      return null;
+    }
+    const { credentialId, sealedSecret, sealingKeyId, ...device } = row;
+    return {
+      ...device,
+      status: row.status as DeviceStatus,
+      credentialClass: row.credentialClass as CredentialClass,
+      credential:
+        credentialId === null || sealedSecret === null || sealingKeyId === null
+          ? null
+          : { id: credentialId, sealedSecret, sealingKeyId },
+    };
   }
 
   async lockDeviceForApply(
