@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findRefWrites } from './ref-write.rule.js';
+import { findRefWrites } from '../../../test/support/ref-write.rule.js';
 
 describe('findRefWrites', () => {
   it.each([
@@ -15,6 +15,21 @@ describe('findRefWrites', () => {
     ['a logical assignment', 'row.ref ??= next;'],
     ['a write after a URL in a string', "const u = 'https://x.test'; row.ref = next;"],
     ['a write after a string that opens a comment', "const g = 'src/*'; row.ref = next; /* end */"],
+    ['a quoted key after a block comment', "const row = { /* c */ 'ref': next };"],
+    ['a quoted key after a line comment', "const row = {\n  // c\n  'ref': next,\n};"],
+    ['a computed string key', "const row = { ['ref']: next };"],
+    ['a computed template key', 'const row = { [`ref`]: next };'],
+    ['an escaped key', 'const row = { "\\u0072ef": next };'],
+    ['an assignment split over lines', 'row.ref\n  = next;'],
+    ['a parenthesised target', '(row.ref) = next;'],
+    ['a cast target', '(row.ref as string) = next;'],
+    ['a destructuring into the property', '[row.ref] = values;'],
+    ['an object destructuring into the property', '({ a: row.ref } = source);'],
+    ['a destructuring default', '[row.ref = fallback] = values;'],
+    ['a loop target', 'for (row.ref of values) use();'],
+    ['a class field', "class Row { ref = 'X'; }"],
+    ['a getter', 'const row = { get ref() { return next; } };'],
+    ['an increment', 'row.ref++;'],
   ])('flags_%s', (_name, source) => {
     expect(findRefWrites(source).length).toBeGreaterThan(0);
   });
@@ -29,6 +44,8 @@ describe('findRefWrites', () => {
     ['a bracket comparison', "if (row['ref'] === other) return;"],
     ['a quoted word in an argument', "compare('ref', other);"],
     ['a write inside a comment after a string', "const a = 'x'; // row.ref = y"],
+    ['a type', 'interface Row { ref: string }\ntype Other = { ref?: string };'],
+    ['a destructuring read', 'const { ref } = row;\nfunction f({ ref: x }: Row) {}'],
   ])('does_not_flag_%s', (_name, source) => {
     expect(findRefWrites(source)).toEqual([]);
   });

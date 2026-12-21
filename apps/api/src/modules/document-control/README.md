@@ -11,7 +11,7 @@ tables yet. Slices DC-1 onward add them inside this directory.
 | `document-control.module.ts` | The Nest module, listed in `modules/registry.ts`. |
 | `document-control.table-classes.ts` | Table class of each table this module owns. Empty until DC-1. |
 | `document-control.numbering.ts` | The record types it numbers: series, default pattern and scope (design §2.2). |
-| `ref-write.rule.ts` | Static rule: only a number from `NumberingService` becomes a `ref`. |
+| `test/support/ref-write.rule.ts` (under `apps/api`) | Static rule on the syntax tree that flags `ref` writes in this module; it cannot see raw SQL, spreads or `Reflect.set`. |
 | `index.ts` | The only import path for other code. |
 
 Problem codes and permission strings are in `packages/contracts/src/document-control/`. The web
@@ -48,8 +48,8 @@ pnpm --filter @pm/api exec vitest run document-control   # needs Docker for the 
 
 | Symptom | Cause and fix |
 | --- | --- |
-| `document control ref writes` test fails | A file sets `ref` itself. Take the value from `allocateNumber`. The message names the file and line. |
-| The check flags a `ref` that is not a record number | It reads text, not types. Rename the property, for example `clauseRef`. |
+| `document control ref writes` test fails | Every `ref` write outside the `ALLOWED` files in `ref-write.architecture.test.ts` is flagged, whatever the value. A slice that stores a number from `allocateNumber` adds its file there. The message names the file and line. |
+| The check flags a `ref` that is not a record number | It reads syntax, not types. Rename the property, for example `clauseRef`. |
 | `Document control has no registered record type` | Add the type to `document-control.numbering.ts` before numbering it. |
 | `SCOPE_MISMATCH` from numbering | The transaction is not `withScope` for that project. |
 | `PROJECT_CODE_MISSING` (422) | The project has no code. Set one, then retry. |
