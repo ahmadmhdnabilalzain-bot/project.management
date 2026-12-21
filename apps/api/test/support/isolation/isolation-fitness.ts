@@ -1,10 +1,9 @@
 import type pg from 'pg';
-import { RLS_ALLOWLIST, RLS_TENANT_COLUMNS } from '../rls-fitness.js';
+import { RLS_ALLOWLIST } from '../rls-fitness.js';
 import { loadContext, missingRoleViolations } from './catalogue.js';
 import { defaultPrivilegeViolations } from './default-privilege-rules.js';
 import { DEFINER_REGISTRY } from './definer-registry.js';
 import { definerViolations } from './definer-rules.js';
-import { foreignKeyViolations } from './foreign-key-rules.js';
 import {
   allowlistedTableViolations,
   dangerousPrivilegeViolations,
@@ -36,8 +35,8 @@ export interface IsolationOptions {
 }
 
 /**
- * Catalogue rules for the ways around row-level security (threat T-13; all tenants share one
- * server, L-055). They complement `findRlsViolations` and `findTableClassViolations`, which check
+ * Catalogue rules for the ways around row-level security (threat T-13). Companies on a project
+ * share one installation and database and must be kept apart there. These rules complement `findRlsViolations` and `findTableClassViolations`, which check
  * tables and their policies. Every application schema of the live database is scanned.
  *
  * Violations are ordered by object, then rule.
@@ -53,7 +52,6 @@ export async function findIsolationViolations(
   // One at a time: the callers' pools are small.
   const found = [
     ...missingRoleViolations(context, declared),
-    ...(await foreignKeyViolations(context, RLS_TENANT_COLUMNS)),
     ...(await dangerousPrivilegeViolations(context)),
     ...(await materialisedViewViolations(context)),
     ...(await viewViolations(context)),

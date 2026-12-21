@@ -9,7 +9,6 @@ export interface DefinerEntry {
 }
 
 export type IsolationRule =
-  | 'foreign-key-without-tenant'
   | 'dangerous-relation-privilege'
   | 'materialised-view-readable'
   | 'view-without-security-invoker'

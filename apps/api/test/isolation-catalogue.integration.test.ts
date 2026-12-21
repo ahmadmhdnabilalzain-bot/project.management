@@ -10,7 +10,7 @@ import {
 import { findRlsViolations, REVIEWED_RLS_OPTIONS } from './support/rls-fitness.js';
 import { findTableClassViolations } from './support/table-class-fitness.js';
 
-// Catalogue rules for tenant isolation on the shared server (L-055). Each case creates one bad
+// Catalogue rules for keeping the companies of one installation apart. Each case creates one bad
 // object in the real migrated schema, shows that the RLS and table-class checkers report nothing,
 // expects exactly the violations of the new rule, and removes the object again.
 
@@ -66,58 +66,41 @@ const DROP_PROBE = 'drop function public.probe_definer';
 
 const MUTATIONS: readonly Mutation[] = [
   {
-    name: 'a single-column foreign key between tenant-owned tables',
-    setup: `alter table public.attachments add column probe_id uuid
-              constraint probe_fk references public.projects (id)`,
-    teardown: 'alter table public.attachments drop column probe_id',
-    expected: [['foreign-key-without-tenant', 'public.attachments.probe_fk']],
-  },
-  {
-    name: 'a composite foreign key whose tenant columns are not matched to each other',
-    setup: `alter table public.projects add constraint probe_uq unique (id, tenant_id);
-            alter table public.attachments add column probe_id uuid;
-            alter table public.attachments add constraint probe_fk
-              foreign key (tenant_id, probe_id) references public.projects (id, tenant_id)`,
-    teardown: `alter table public.attachments drop column probe_id;
-               alter table public.projects drop constraint probe_uq`,
-    expected: [['foreign-key-without-tenant', 'public.attachments.probe_fk']],
-  },
-  {
     name: 'TRUNCATE granted to the runtime role',
-    setup: 'grant truncate on public.projects to pm_app',
-    teardown: 'revoke truncate on public.projects from pm_app',
-    expected: [['dangerous-relation-privilege', 'public.projects']],
+    setup: 'grant truncate on public.participants to pm_app',
+    teardown: 'revoke truncate on public.participants from pm_app',
+    expected: [['dangerous-relation-privilege', 'public.participants']],
   },
   {
     name: 'REFERENCES granted on one column',
-    setup: 'grant references (id) on public.projects to pm_app',
-    teardown: 'revoke references (id) on public.projects from pm_app',
-    expected: [['dangerous-relation-privilege', 'public.projects']],
+    setup: 'grant references (id) on public.participants to pm_app',
+    teardown: 'revoke references (id) on public.participants from pm_app',
+    expected: [['dangerous-relation-privilege', 'public.participants']],
   },
   {
     name: 'TRIGGER granted to PUBLIC',
-    setup: 'grant trigger on public.projects to public',
-    teardown: 'revoke trigger on public.projects from public',
-    expected: [['dangerous-relation-privilege', 'public.projects']],
+    setup: 'grant trigger on public.participants to public',
+    teardown: 'revoke trigger on public.participants from public',
+    expected: [['dangerous-relation-privilege', 'public.participants']],
   },
   {
     name: 'TRUNCATE reached through a role membership that does not inherit',
     setup: `create role probe_group nologin;
-            grant truncate on public.projects to probe_group;
+            grant truncate on public.participants to probe_group;
             grant probe_group to pm_app with inherit false`,
-    teardown: `revoke truncate on public.projects from probe_group; drop role probe_group`,
-    expected: [['dangerous-relation-privilege', 'public.projects']],
+    teardown: `revoke truncate on public.participants from probe_group; drop role probe_group`,
+    expected: [['dangerous-relation-privilege', 'public.participants']],
   },
   {
     name: 'a materialised view readable by the runtime role',
-    setup: `create materialized view public.probe_mv as select name from public.projects;
+    setup: `create materialized view public.probe_mv as select organisation_id from public.participants;
             grant select on public.probe_mv to pm_app`,
     teardown: 'drop materialized view public.probe_mv',
     expected: [['materialised-view-readable', 'public.probe_mv']],
   },
   {
     name: 'a readable view without security_invoker',
-    setup: `create view public.probe_view as select name from public.projects;
+    setup: `create view public.probe_view as select organisation_id from public.participants;
             grant select on public.probe_view to pm_app`,
     teardown: 'drop view public.probe_view',
     expected: [['view-without-security-invoker', 'public.probe_view']],
@@ -318,12 +301,12 @@ describe('isolation fitness: guards against a vacuous pass', () => {
 
   it('names the object and the fix in every message', async () => {
     const { details } = await mutated(
-      'grant truncate on public.projects to pm_app',
-      'revoke truncate on public.projects from pm_app',
+      'grant truncate on public.participants to pm_app',
+      'revoke truncate on public.participants from pm_app',
     );
 
     expect(details[0]?.detail).toBe(
-      'pm_app holds TRUNCATE: REVOKE TRUNCATE ON public.projects FROM pm_app',
+      'pm_app holds TRUNCATE: REVOKE TRUNCATE ON public.participants FROM pm_app',
     );
   });
 });

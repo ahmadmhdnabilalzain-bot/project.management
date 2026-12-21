@@ -28,7 +28,7 @@ export async function dangerousPrivilegeViolations(
   return toViolations('dangerous-relation-privilege', holdings, '');
 }
 
-/** A materialised view stores rows of every tenant and cannot carry row-level security. */
+/** A materialised view stores rows of every organisation and cannot carry row-level security. */
 export async function materialisedViewViolations(
   context: CatalogueContext,
 ): Promise<IsolationViolation[]> {
@@ -36,7 +36,7 @@ export async function materialisedViewViolations(
   return toViolations(
     'materialised-view-readable',
     holdings,
-    ' (a materialised view has no row-level security; read a tenant-scoped table instead)',
+    ' (a materialised view has no row-level security; read a table with row-level security instead)',
   );
 }
 
@@ -73,7 +73,7 @@ export async function foreignTableViolations(
 }
 
 /**
- * SELECT on a sequence exposes volume across tenants and UPDATE can rewind it. USAGE, which a
+ * SELECT on a sequence exposes another organisation's volume and UPDATE can rewind it. USAGE, which a
  * column default needs, is allowed.
  */
 export async function sequenceViolations(context: CatalogueContext): Promise<IsolationViolation[]> {
@@ -81,7 +81,7 @@ export async function sequenceViolations(context: CatalogueContext): Promise<Iso
   return toViolations(
     'sequence-privilege',
     holdings,
-    ' (grant USAGE only, on a sequence shared by all tenants)',
+    ' (grant USAGE only, on a sequence shared by all organisations)',
   );
 }
 
