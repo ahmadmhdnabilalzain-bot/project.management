@@ -93,9 +93,11 @@ export function checkTelemetryEnv(
       message: 'is required when TELEMETRY_MODE is otlp',
     });
   }
+  // An unreadable endpoint is already reported by the schema under its variable name.
   if (
     profile === 'production' &&
     env.OTEL_EXPORTER_OTLP_ENDPOINT !== undefined &&
+    URL.canParse(env.OTEL_EXPORTER_OTLP_ENDPOINT) &&
     env.TELEMETRY_MODE !== 'off'
   ) {
     const url = new URL(env.OTEL_EXPORTER_OTLP_ENDPOINT);

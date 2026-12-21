@@ -15,7 +15,7 @@ is [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md).
 
 ## Prerequisites
 
-- **Node.js 26.14.0** (the current LTS line, pinned in `.nvmrc` and `engines`). With nvm: `nvm install && nvm use`.
+- **Node.js 26.15.1** (the current LTS line, pinned in `.nvmrc` and `engines`). With nvm: `nvm install && nvm use`.
 - **pnpm 12.26.0**, pinned by the `packageManager` field. With Corepack: `corepack enable`. Corepack then selects the right version automatically.
 - **Docker** with the Compose plugin: needed for the local stack and for the integration tests (Testcontainers).
 - **make** (optional but convenient). Every target is a thin wrapper over a `pnpm` or `docker compose` command.
@@ -37,6 +37,7 @@ export DATABASE_MIGRATION_URL=postgres://pm_migrator:pm_migrator_dev@localhost:5
 pnpm --filter @pm/api db:migrate
 
 export DATABASE_URL=postgres://pm_app:pm_app_dev@localhost:5432/pm
+export DEPLOYMENT_PROFILE=local   # any other profile applies the production guards
 pnpm --filter @pm/api dev
 ```
 
@@ -48,7 +49,7 @@ curl -s localhost:3000/api/ready     # {"status":"ready","checks":{"database":"u
 curl -s localhost:3000/api/openapi.json  # OpenAPI 3.1 document
 ```
 
-Swagger UI is at <http://localhost:3000/api/docs> outside production.
+Swagger UI is at <http://localhost:3000/api/docs> in the `local` profile only.
 
 ## Local services
 
@@ -132,7 +133,7 @@ run `pnpm --filter @pm/api test:unit` and rely on CI for the integration tests.
 
 ## CI security checks
 
-Five jobs close threat-model gap T-34 (decision D-15). They run next to the
+These jobs close threat-model gap T-34 (decision D-15). They run next to the
 eight required jobs and are **not required checks yet**; the leader adds them
 once they are stable. Tool versions and checksums are pinned in
 `.github/workflows/ci.yml` and `.github/workflows/codeql.yml`.
@@ -142,6 +143,7 @@ once they are stable. Tool versions and checksums are pinned in
 | `dependency-audit` (ci.yml) | PR, push to `main` | HIGH or CRITICAL advisories in `pnpm-lock.yaml`. Lower severities are printed, not blocking. | `pnpm audit --audit-level=high` |
 | `dependency-review` (ci.yml) | PR only | New dependencies with a HIGH+ advisory, or an AGPL, GPL or SSPL licence (the code is proprietary, L-021). | Not possible: needs GitHub's dependency graph. Check licences with `pnpm licenses list`. |
 | `codeql` (codeql.yml) | PR, push to `main`, weekly | Alerts from the `security-extended` JavaScript/TypeScript queries. Results also appear under Security, Code scanning. | Not practical: use the CodeQL CLI only to reproduce one alert. |
+| `image-scan` (ci.yml) | PR (code changes), push to `main` | Fixable HIGH or CRITICAL findings in the four images we ship. | See [The images we ship](#the-images-we-ship). |
 | `sbom` (ci.yml) | push to `main` | Nothing. Uploads a CycloneDX SBOM (`sbom-cyclonedx`) as a workflow artifact kept 30 days. | `trivy fs --format cyclonedx --output sbom.cdx.json .` |
 | `image-scan-dev-stack` (ci.yml) | PR, push to `main` | **Nothing (informational, never a required check).** Scans the third-party dev-stack images in `infra/docker/docker-compose.yml` for fixable HIGH or CRITICAL findings, uploads SARIF to code scanning (one category per image) and writes a per-image count table to the job summary. A pull or scan error still fails the job. | `docker compose -f infra/docker/docker-compose.yml config --images` lists the images; scan each with `trivy image --severity HIGH,CRITICAL --ignore-unfixed <image>`. |
 
@@ -150,6 +152,7 @@ When a job fails:
 - **`dependency-audit`:** run `pnpm why <package>` to find the parent, upgrade it or add an `overrides` entry (`pnpm-workspace.yaml`) in a reviewed PR. Never lower `--audit-level` to get green.
 - **`dependency-review`:** the job summary names the package and licence or advisory. Replace the dependency. A licence exception needs an ADR.
 - **`image-scan-dev-stack`:** it never blocks. Read the job summary and the code-scanning alerts (tool Trivy). Findings clear when Dependabot proposes a rebuilt image digest. Bump the pinned tag and digest deliberately in a reviewed PR.
+- **`image-scan`:** the log names each package, the installed version and the fixed version. Bump the base image (tag and digest) or the dependency. See [Image scanning policy](#image-scanning-policy) for the only allowed exception.
 - **`codeql`:** open the alert under Security, Code scanning. Fix it, or dismiss it with a written reason.
 
 Compose images are pinned by tag **and** `sha256` digest (the multi-arch index
@@ -174,7 +177,7 @@ the PR against its base and gates the heavy jobs. No third-party action is used.
 
 | Flag | True when | Jobs it gates |
 | --- | --- | --- |
-| `code` | any changed file is not a document: a document is any `*.md`, or an inert asset (`.txt`, `.svg`, `.png`, `.jpg`, `.gif`, `.webp`, `.pdf`, `.csv`) under `docs/`. YAML, JSON and any unknown type under `docs/` count as code, because prettier checks them | `lint`, `typecheck`, `test`, `build`, `codeql` |
+| `code` | any changed file is not a document: a document is any `*.md`, or an inert asset (`.txt`, `.svg`, `.png`, `.jpg`, `.gif`, `.webp`, `.pdf`, `.csv`) under `docs/`. YAML, JSON and any unknown type under `docs/` count as code, because prettier checks them, and so does every document that code or a test reads (`TEST_READ_DOCS`; a test fails when one is missing) | `lint`, `typecheck`, `test`, `build`, `codeql`, `images`, `image-scan` |
 | `deps` | a `package.json`, `pnpm-lock.yaml` or `pnpm-workspace.yaml` changed anywhere | `dependency-audit` (also runs when `code` is true) |
 | `docker` | anything under `infra/docker/` or `.github/workflows/` changed | `compose-images`, `image-scan-dev-stack` |
 | `helm` | anything under `infra/helm/`, `scripts/tests/check_helm*`, `.github/workflows/`, or the `Makefile` changed | `helm-check` |
@@ -182,6 +185,10 @@ the PR against its base and gates the heavy jobs. No third-party action is used.
 `markdown-lint`, `governance`, `secret-scan`, `workflow-lint` and
 `dependency-review` always run. Pushes to `main` and scheduled runs set every
 flag, so nothing is skipped there.
+
+On a pull request, a newer push cancels the older run. Every other run has its own
+concurrency group per commit, so each commit on `main` gets a full result. A group
+shared by `main` would not be enough, because GitHub replaces a pending run in it.
 
 The gate **fails closed**. GitHub counts a job skipped by `if` as a pass for a
 required check, so a wrong skip would let an unchecked change merge. Each gated
@@ -204,6 +211,20 @@ open PR's branch would then turn the required check red on every other PR.
 A secret committed to a PR and then removed in a later commit is still found,
 because the PR's commits are scanned, not its final tree. Rotate it, then clean
 the history. Never add an allowlist entry for a real secret.
+
+### Base image pins
+
+The shipped Dockerfiles pin their base images in literal `FROM` lines, because
+Dependabot (`docker` ecosystem) does not read `ARG` references.
+`scripts/check_image_pins.py` (in `make governance` and the CI `governance` job)
+requires every copy of the Node, Keycloak and Caddy pins to be identical, and
+`.nvmrc` to match both the Node version and `engines` in `package.json`. A bare or
+non-numeric tag of these images (`node`, `node:lts-slim`) is refused. A Dependabot bump that leaves a copy behind fails
+on purpose. Finish it by hand in the same PR:
+
+- **Node:** `.nvmrc`, `engines` in `package.json`, and the version in this guide.
+- **Caddy:** `CADDY_IMAGE` in `.github/workflows/ci.yml`.
+- **Keycloak:** the image in `infra/docker/docker-compose.yml`.
 
 ### Dev-stack version pins
 
@@ -239,10 +260,42 @@ a migration check and the same change in every place above.
 ### Image scanning policy
 
 - `image-scan-dev-stack` covers third-party, dev-only images that we never ship. Their findings clear only when upstream rebuilds and change daily, so the job reports and never blocks. It must not be added to the required checks.
-- The job name `image-scan` is reserved for the images **we build and ship**. It is added with the first Dockerfiles.
-- When it exists it blocks on HIGH or CRITICAL findings that have a fix available (`ignore-unfixed`).
-- An exception is allowed only as an entry in `.trivyignore.yaml` with a `statement` (the reason) and an `expired_at` date at most 30 days out. A bare `.trivyignore` list is not allowed.
+- `image-scan` covers the images **we build and ship**. It blocks on HIGH or CRITICAL findings that have a fix available (`ignore-unfixed`).
+- An exception is allowed only as an entry in `.trivyignore.yaml` with a `statement` (the reason) and an `expired_at` date at most 30 days out. A bare `.trivyignore` list is not allowed. A vulnerability entry also lists the files it covers in `paths`, literally (no globs), and each id appears once. `scripts/ci/check_trivyignore.py` enforces all of this in `image-scan`, and fails on an expired entry until it is removed.
+- Stages that run `apk upgrade` are never taken from the build cache (`no-cache-filter` in `scripts/ci/docker-bake.hcl`), so a newly published Alpine fix arrives with the next build.
+- The `images-weekly` workflow (Mondays, or run it by hand from the Actions tab) builds and scans `main` with the same steps, so that a new CVE shows without a code change.
 - `sbom` shows as *skipped* on pull requests because it runs only on pushes to `main`: one SBOM per merged commit. Its artifact appears on the `main` run.
+
+### The images we ship
+
+`scripts/ci/docker-bake.hcl` is the one list of them: API, web, auth edge and
+Keycloak. The `images` job builds all four from a clean checkout and runs
+`scripts/ci/smoke_images.py`; `image-scan` builds them again (from the cache) and
+runs `scripts/ci/scan_images.sh`. A test fails if a `Dockerfile` under `apps/` or
+`infra/` has no bake target.
+
+The smoke test fails when:
+
+- the Neon role scripts (`infra/neon/*.sql`) fail when run, or re-run, by a database owner that is not a superuser;
+- `node migrate.mjs` in the API image cannot apply every migration;
+- the relay's login (`pm_relay`) cannot log in or read the outbox after the migrations (no relay process ships yet, so none is started);
+- the API image does not refuse to serve with the migrator's login, or with a login that merely inherits it;
+- the API or web image does not become healthy as an arbitrary non-root uid (group 0) with a read-only root filesystem and no capabilities;
+- `/api/health` or `/api/ready` through the web edge is not healthy, the app shell or its asset is not served, or a missing `/assets/` file is not a 404;
+- Keycloak does not serve the demo realm through the auth edge, or the auth edge exposes an admin path.
+
+Object storage is configured with placeholder values and is not started: nothing
+calls it at start-up. Run it all locally (needs Docker):
+
+```bash
+docker buildx bake -f scripts/ci/docker-bake.hcl --load
+python3 scripts/ci/smoke_images.py
+scripts/ci/scan_images.sh pm-api:ci pm-web:ci pm-auth-edge:ci pm-keycloak:ci   # needs trivy
+```
+
+On failure the script prints the last log lines of every container it started,
+then removes only those containers. Pushes to `main` write the build cache and
+pull requests only read it.
 
 ### Private-repo fallback
 
@@ -381,7 +434,7 @@ message listing **every** problem. Nothing else in the code reads `process.env`.
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
 | `DATABASE_URL` | yes | none | Postgres connection URL for the runtime role `pm_app` (`postgres://` or `postgresql://`). |
-| `NODE_ENV` | no | `development` | `development`, `test` or `production`. Production disables Swagger UI. |
+| `NODE_ENV` | no | `development` | `development`, `test` or `production`. Production disables Swagger UI, as does any `DEPLOYMENT_PROFILE` other than `local`. |
 | `HOST` | no | `0.0.0.0` | Interface to bind. |
 | `PORT` | no | `3000` | TCP port, 1 to 65535. |
 | `LOG_LEVEL` | no | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`. |
@@ -413,9 +466,16 @@ message listing **every** problem. Nothing else in the code reads `process.env`.
 | `EVENTS_QUEUE_WAITING_LIMIT` | no | `5000` | Waiting jobs in any one consumer queue above which the relay pauses, 100 to 1000000. |
 | `EVENTS_VALKEY_POLICY_CHECK_INTERVAL_MS` | no | `300000` | How often the running relay re-checks the Valkey memory policy, 1000 to 3600000. |
 
-With `NODE_ENV=production` the API refuses to start if `DATABASE_URL` uses the
-`pm_migrator` user or one of the local-development default passwords. The error
-names the rule, never the value. Hosts such as `localhost` stay allowed.
+Outside the `local` profile (whatever `NODE_ENV` is) the API refuses to start if
+`DATABASE_URL` uses the `pm_migrator` or `pm_relay` user or one of the
+local-development default passwords. The error names the rule, never the value.
+Hosts such as `localhost` stay allowed.
+
+It also asks PostgreSQL what the connected login may do, and refuses one that is a
+superuser, has `BYPASSRLS`, owns an application table or is the relay or a workflow engine role,
+directly or through membership. It refuses too when it cannot ask (database
+unreachable), so the platform restarts it. `/api/ready` repeats the check. In the
+`local` profile it is only logged as a warning.
 
 `DATABASE_MIGRATION_URL` is **not** read by the API. It is read only by
 drizzle-kit (`pnpm --filter @pm/api db:migrate`) and must point at the
@@ -541,7 +601,7 @@ The body is `{ "batchId", "sentAtDeviceTime", "events": [ { "deviceSeq", "worker
 - Errors are `application/problem+json` (RFC 9457) with a stable `code` and the same `requestId`. Take the `requestId` from the response and search the logs for it to find the full error, including the stack trace, which is never sent to clients.
 - **No CORS.** The web app and the API share one origin (Vite proxy in development, ALB path routing in AWS; threat model D-03), so the API sends no `Access-Control-Allow-*` headers and does not register `@fastify/cors`. A test covers a cross-origin request and a preflight. Do not add CORS to make a cross-origin call work; route it through the same origin instead.
 - Logs are scrubbed before they are written: field names in data classes S3 and S4 (identity documents, contact details, injury data, wages, bank details, and `*_enc` columns) are blanked at any depth, and the value of every `X-Amz-*` query parameter in a presigned URL is stripped. Database errors are logged without `detail`, `where`, `hint` or bound parameter values, and neither the logs nor any response ever carry them. Log errors under the `err` key so the error serializer applies.
-- Responses carry security headers from `@fastify/helmet` (strict `default-src 'none'` CSP, `nosniff`, HSTS, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`). Only `/api/docs` (Swagger UI, never present in production) gets a relaxed CSP.
+- Responses carry security headers from `@fastify/helmet` (strict `default-src 'none'` CSP, `nosniff`, HSTS, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`). Only `/api/docs` (Swagger UI, `local` profile only) gets a relaxed CSP.
 - Client errors caused by malformed requests (bad JSON, body too large, wrong media type, ...) get fixed, generic wording in `detail`. Framework messages are never echoed; the original error is in the logs under the same `requestId`.
 - Every route is served under `/api` by the API itself (the Nest global prefix `api`, conventions §1.1), and every hop forwards the path unchanged: the Vite proxy, the Caddy edge and the AWS load balancer. A request without the prefix is a 404. `/api/health` is liveness (no dependency checks). `/api/ready` is readiness: it returns 503 with `{"status":"not_ready"}` when the database is unreachable or does not answer within `READINESS_TIMEOUT_MS`, and logs the cause.
 
@@ -891,8 +951,8 @@ secret here.
 | `VITE_API_BASE_PATH` | production | Path the browser calls the API on. Development default: `/api`. |
 | `VITE_DEPLOYMENT_PROFILE` | no | Build-time `local` (default), `demo` or `production`. `demo` shows the permanent "Demo: synthetic data only" banner (English and Arabic). Any other value stops the app with a message naming the key. |
 
-In development, Vite proxies `/api/*` to the API on `127.0.0.1:3000` (stripping
-`/api`), so no CORS is needed. See `apps/web/.env.example`.
+In development, Vite proxies `/api/*` to the API on `127.0.0.1:3000` and forwards
+the path unchanged, so no CORS is needed. See `apps/web/.env.example`.
 
 ### Rules the web app enforces
 
