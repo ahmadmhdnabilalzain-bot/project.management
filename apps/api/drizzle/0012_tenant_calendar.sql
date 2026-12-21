@@ -28,6 +28,7 @@ CREATE TABLE "tenant_calendar_holiday" (
 	"tenant_id" uuid NOT NULL,
 	"holiday_date" date NOT NULL,
 	"label" text,
+	"announced" boolean DEFAULT false NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "tenant_calendar_holiday_pk" PRIMARY KEY("tenant_id","holiday_date"),

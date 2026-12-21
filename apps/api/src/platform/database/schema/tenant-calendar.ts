@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   date,
   integer,
@@ -70,6 +71,8 @@ export const tenantCalendarHoliday = pgTable(
     holidayDate: date('holiday_date', { mode: 'string' }).notNull(),
     /** A short label for the list screen ("National Day"). Plain text, no amounts, at most 120 characters. */
     label: text('label'),
+    /** True once the authority has announced the date. Until then it is unconfirmed. */
+    announced: boolean('announced').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

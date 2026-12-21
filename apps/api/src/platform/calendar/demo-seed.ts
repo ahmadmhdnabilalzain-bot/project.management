@@ -8,6 +8,8 @@ export interface CalendarSeedHoliday {
   /** A civil date in Asia/Dubai, `YYYY-MM-DD`. */
   readonly date: string;
   readonly label: string;
+  /** True only when an authority announcement of this date was checked. Defaults to false. */
+  readonly announced?: boolean;
 }
 
 export interface CalendarSeedSettings {
@@ -20,7 +22,8 @@ export interface CalendarSeedSettings {
  * law are listed (National Day on 2 and 3 December, New Year on 1 January). Lunar holidays
  * (Eid, Hijri New Year, the Prophet's Birthday) are deliberately absent: they are announced
  * late and an admin enters them when announced (spec 01 section 6.6, AC-32), and the demo story
- * "a holiday is announced" does exactly that. Synthetic demo data, not a statutory announcement.
+ * "a holiday is announced" does exactly that. No official announcement was checked for these
+ * dates, so all are stored as unconfirmed. Synthetic demo data, not a statutory announcement.
  */
 export const DEMO_CALENDAR_SETTINGS: CalendarSeedSettings = {
   weekendDays: DEFAULT_WEEKEND,
@@ -46,6 +49,7 @@ export async function seedTenantCalendar(
     tenantId,
     holidayDate: civilDate(holiday.date),
     label: holiday.label,
+    announced: holiday.announced ?? false,
   }));
   await transaction
     .insert(tenantCalendar)
@@ -64,7 +68,12 @@ export async function seedTenantCalendar(
       .values(holidays)
       .onConflictDoUpdate({
         target: [tenantCalendarHoliday.tenantId, tenantCalendarHoliday.holidayDate],
-        set: { label: sql`excluded.label`, updatedAt: sql`now()` },
+        set: {
+          label: sql`excluded.label`,
+          // A recorded announcement is never taken back by seeding again.
+          announced: sql`${tenantCalendarHoliday.announced} or excluded.announced`,
+          updatedAt: sql`now()`,
+        },
       });
   }
 }

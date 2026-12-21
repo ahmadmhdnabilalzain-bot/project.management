@@ -21,6 +21,12 @@ export interface CalendarRules {
   readonly weekendDays: readonly IsoWeekday[];
   /** Public holidays as civil dates in Asia/Dubai. A holiday on a weekend changes nothing. */
   readonly holidays: readonly string[];
+  /**
+   * The holidays no authority announcement has been recorded for (expected from the statutory
+   * rule, or moon-sighting estimates). They count as holidays like any other; a screen that shows
+   * a due date across one says the date is unconfirmed.
+   */
+  readonly unconfirmedHolidays?: readonly string[];
 }
 
 export class InvalidCalendarRulesError extends Error {
@@ -54,6 +60,7 @@ const ALL_WEEKDAYS: readonly IsoWeekday[] = [1, 2, 3, 4, 5, 6, 7];
 export class WorkingCalendar {
   private readonly weekend: ReadonlySet<IsoWeekday>;
   private readonly holidaySet: ReadonlySet<string>;
+  private readonly unconfirmedSet: ReadonlySet<string>;
 
   constructor(rules: CalendarRules) {
     const weekend = new Set<IsoWeekday>();
@@ -70,11 +77,19 @@ export class WorkingCalendar {
     }
     this.weekend = weekend;
     this.holidaySet = new Set(rules.holidays.map((holiday) => civilDate(holiday)));
+    this.unconfirmedSet = new Set(
+      (rules.unconfirmedHolidays ?? []).map((holiday) => civilDate(holiday)),
+    );
   }
 
   /** True when `date` is neither a weekend day nor a holiday. */
   isWorkingDay(date: CivilDate): boolean {
     return !this.weekend.has(isoWeekday(date)) && !this.holidaySet.has(date);
+  }
+
+  /** True when `date` is a holiday that no announcement has confirmed yet. */
+  isUnconfirmedHoliday(date: CivilDate): boolean {
+    return this.holidaySet.has(date) && this.unconfirmedSet.has(date);
   }
 
   /** `date` shifted by `offset` working days; see the counting convention on the class. */
@@ -123,16 +138,33 @@ export class WorkingCalendar {
    * `instant` moved by working days, keeping its Dubai time of day (spec 01 section 6.6 step 2).
    * It counts from the Dubai DATE of the instant, so 21:00Z on the 6th (01:00 on the 7th in
    * Dubai) counts from the 7th. Working hours and closing times are not applied here.
+   *
+   * A clock (`offset` above 0) that starts on a non-working day starts on the next working day
+   * (step 1), so one working day from a Saturday is Tuesday, not Monday.
    */
   addWorkingDaysToInstant(instant: Date, offset: number): Date {
     const start = dubaiDateOf(instant);
-    const target = this.addWorkingDays(start, offset);
+    const target = this.addWorkingDays(offset > 0 ? this.clockStartDate(start) : start, offset);
     return addDubaiDays(instant, daysBetween(start, target));
   }
 
-  /** Working days between the Dubai dates of two instants. */
+  /**
+   * Working days between the Dubai dates of two instants. Going forward, a `from` on a non-working
+   * day counts from the next working day, so elapsed time agrees with `addWorkingDaysToInstant`.
+   */
   workingDaysBetweenInstants(from: Date, to: Date): number {
-    return this.workingDaysBetween(dubaiDateOf(from), dubaiDateOf(to));
+    const start = dubaiDateOf(from);
+    const end = dubaiDateOf(to);
+    if (daysBetween(start, end) <= 0) {
+      return this.workingDaysBetween(start, end);
+    }
+    const clockStart = this.clockStartDate(start);
+    return daysBetween(clockStart, end) <= 0 ? 0 : this.workingDaysBetween(clockStart, end);
+  }
+
+  /** The day a clock that starts on `date` runs from: `date`, or the next working day. */
+  private clockStartDate(date: CivilDate): CivilDate {
+    return this.isWorkingDay(date) ? date : this.addWorkingDays(date, 1);
   }
 }
 

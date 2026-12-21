@@ -46,6 +46,21 @@ describe('ways round the guard that must be refused', () => {
     ['thousands as k after a code', 'AED 5k'],
     ['millions as m before a code', '1.2m AED'],
     ['millions as m after a code', 'AED 1.2m'],
+    ['markdown emphasis, number first', '**500** AED'],
+    ['underscores, number first', '_500_ AED'],
+    ['quotes, number first', '"500" AED'],
+    ['a tight dash, number first', '500-AED'],
+    ['a tight en dash, number first', '500\u2013AED'],
+    ['a slash, number first', '500/AED'],
+    ['an underscore, number first', '500_AED'],
+    ['approx, number first', '500 approx AED'],
+    ['emphasis round a magnitude', '**5k** AED'],
+    ['emphasis between magnitude and code', '5 million** AED'],
+    ['the suffix before Dh', '500/- Dh'],
+    ['emphasis before Dh', '**500** Dh'],
+    ['a supplementary variation selector', 'AED\u{e0100}500'],
+    ['a deprecated format character', 'AED\u206a500'],
+    ['a Hangul filler', 'AE\u3164D 500'],
   ])('refuses %s', (_label, text) => {
     expect(refused(text)).toBe(true);
   });
@@ -75,6 +90,11 @@ describe('site text that must not trigger', () => {
     ['the defibrillator without a number beside it', 'the AED (defibrillator) on floor 2'],
     ['a defibrillator heading', 'On level 2, AED cabinets are fitted'],
     ['a number beside a bracketed remark that starts with a code', 'Level 2 (AED station)'],
+    ['a level before a spaced dash', 'Level 2 - AED cabinet'],
+    ['a level before a colon', 'On level 2: AED cabinets'],
+    ['a count before a comma', 'On level 2, AED cabinets'],
+    ['a sentence end before the code', 'Gate 3. AED cabinet'],
+    ['a drawing number before a Dh code', '500-DH rev B'],
     ['a word ending in approx', 'AED cabinet, approx 5 m from the lift'],
   ])('passes %s', (_label, text) => {
     expect(scanForMoney(text)).toEqual({ clean: true });
@@ -95,6 +115,9 @@ describe('running time on hostile input', () => {
     ['dense tokens', `${repeatTo('AED:')}x1`],
     ['dense symbols', `${repeatTo('$ ')}x1`],
     ['dense Arabic words', `${repeatTo('\u062f\u0631\u0647\u0645 ')} 1`],
+    ['numbers with decoration and no code', repeatTo('1** ')],
+    ['numbers with approximation words', repeatTo('1 approx ')],
+    ['numbers with magnitudes and no code', repeatTo('1 million** ')],
     ['only ignored characters', `${repeatTo('\u200b')}1`],
   ])('stays fast on %s', (_label, text) => {
     const started = performance.now();

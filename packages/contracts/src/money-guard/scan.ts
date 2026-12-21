@@ -74,6 +74,22 @@ function tokenSource(row: GuardRow): string {
   }
 }
 
+/** A dash written tight between a number and its token: "500-AED", never "Level 2 - AED". */
+const TIGHT_DASH = '(?<!\\s)[\\-\\u2212\\u2013\\u2014\\u2015](?!\\s)';
+/** The bound on the number-first gap: enough for "** " and the like, and it keeps the scan linear. */
+const MAX_GAP = 8;
+
+/**
+ * The gap between a number and its token: closing brackets, emphasis, quotes, "/-" and marks.
+ * Sentence punctuation (colon, comma, full stop) and a spaced dash separate two statements
+ * ("Level 2: AED cabinets"), so they are not part of it.
+ */
+function gapSource(row: GuardRow): string {
+  const code = row.bareDashMatches === false ? '' : `|[/_]|${TIGHT_DASH}`;
+  const marks = '[\\s=)\\]~\\u00b1\\u2243\\u2245\\u2248\\u223c\\u2264\\u2265<>#*"\']';
+  return `(?:/[-=]|${marks}|${APPROXIMATION}${code}){0,${String(MAX_GAP)}}`;
+}
+
 /**
  * One regex per row, with two shapes joined by `|`:
  * - token then number: `AED 500`, `$5`, `Dhs. 5,000`, `[AED] 500`, `AED .75`;
@@ -84,10 +100,11 @@ function tokenSource(row: GuardRow): string {
 function compileRow(row: GuardRow, magnitudes: readonly MagnitudeRow[]): RegExp {
   const token = tokenSource(row);
   const magnitude =
-    magnitudes.length === 0 ? '' : `(?:\\s{0,3}(?:${magnitudes.map(magnitudeSource).join('|')}))?`;
+    magnitudes.length === 0 ? undefined : `(?:${magnitudes.map(magnitudeSource).join('|')})`;
   const tokenThenNumber = `${token}${separatorSource(row)}(?:\\.(?=\\d))?${NUMBER}`;
   const closed = `(?:\\(${token}\\)|\\[${token}\\]|${token})`;
-  const numberThenToken = `(?:(?<![\\d.,])${NUMBER}|\\d)(?:\\)|\\]|/[-=])?${magnitude}\\s{0,3}${closed}`;
+  const gap = gapSource(row);
+  const numberThenToken = `(?:(?<![\\d.,])${NUMBER}|\\d)${gap}${magnitude === undefined ? '' : `(?:${magnitude}${gap})?`}${closed}`;
   return new RegExp(`(?:${tokenThenNumber}|${numberThenToken})`, row.caseInsensitive ? 'iu' : 'u');
 }
 

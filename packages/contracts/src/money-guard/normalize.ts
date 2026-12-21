@@ -16,21 +16,14 @@ export interface NormalisedText {
   readonly ends: readonly number[];
 }
 
+/** Characters that render as nothing: zero-width, bidi controls, variation selectors, fillers, tags. */
+const INVISIBLE = /\p{Default_Ignorable_Code_Point}/u;
+
+/** Arabic marks that are visible but do not change the word. */
 const IGNORED_RANGES: readonly (readonly [number, number])[] = [
-  [0x00ad, 0x00ad], // soft hyphen
-  [0x034f, 0x034f], // combining grapheme joiner
   [0x0640, 0x0640], // tatweel
-  [0x061c, 0x061c], // Arabic letter mark
-  [0x064b, 0x065f], // Arabic diacritics
+  [0x064b, 0x065f], // diacritics
   [0x0670, 0x0670], // superscript alef
-  [0x180b, 0x180f], // Mongolian variation selectors and vowel separator
-  [0x200b, 0x200f], // zero-width space, joiners, LRM, RLM
-  [0x202a, 0x202e], // bidi embeddings and overrides
-  [0x2060, 0x2064], // word joiner, invisible operators
-  [0x2066, 0x2069], // bidi isolates
-  [0xfe00, 0xfe0f], // variation selectors
-  [0xfeff, 0xfeff], // byte-order mark / zero-width no-break space
-  [0xe0000, 0xe007f], // tag characters
 ];
 
 const SPACE_CODES: ReadonlySet<number> = new Set([
@@ -49,7 +42,7 @@ const inRanges = (code: number): boolean =>
 
 /** The replacement for one code point: '' drops it, otherwise the text to emit. */
 function mapCodePoint(code: number, original: string): string {
-  if (inRanges(code)) {
+  if (inRanges(code) || INVISIBLE.test(original)) {
     return '';
   }
   if (code >= 0x0660 && code <= 0x0669) {

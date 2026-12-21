@@ -1,5 +1,5 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CalendarService } from '../../src/platform/calendar/calendar.service.js';
 import { civilDate } from '../../src/platform/calendar/civil-date.js';
@@ -81,6 +81,25 @@ describe('tenant calendar settings (TEN)', () => {
     expect(settings.find((row) => row.tenantId === TENANT_A)?.rowVersion).toBe(2);
   });
 
+  it('marks a holiday as unconfirmed until an announcement is recorded, and keeps that record', async () => {
+    const read = () => database.withTenant(TENANT_A, (tx) => service.forTenant(tx));
+    expect((await read()).isUnconfirmedHoliday(civilDate('2026-12-02'))).toBe(true);
+
+    await database.withTenant(TENANT_A, (tx) =>
+      tx
+        .update(tenantCalendarHoliday)
+        .set({ announced: true })
+        .where(eq(tenantCalendarHoliday.holidayDate, '2026-12-02')),
+    );
+    // Seeding again must not turn a confirmed date back into an unconfirmed one.
+    await database.withTenant(TENANT_A, (tx) =>
+      seedTenantCalendar(tx, TENANT_A, DEMO_CALENDAR_SETTINGS),
+    );
+
+    expect((await read()).isUnconfirmedHoliday(civilDate('2026-12-02'))).toBe(false);
+    expect((await read()).isUnconfirmedHoliday(civilDate('2026-12-03'))).toBe(true);
+  });
+
   it('never shows one tenant the holidays or weekend of another', async () => {
     await database.withTenant(TENANT_B, (tx) =>
       seedTenantCalendar(tx, TENANT_B, {
@@ -145,5 +164,45 @@ describe('tenant calendar settings (TEN)', () => {
       ),
     );
     expect(label).toMatch(/tenant_calendar_holiday_label_length|check constraint/i);
+  });
+});
+
+describe('which database roles can reach the calendar tables', () => {
+  const tables = ['tenant_calendar', 'tenant_calendar_holiday'];
+  const privileges = async (role: string, table: string): Promise<string[]> => {
+    const held: string[] = [];
+    for (const privilege of [
+      'SELECT',
+      'INSERT',
+      'UPDATE',
+      'DELETE',
+      'TRUNCATE',
+      'REFERENCES',
+      'TRIGGER',
+    ]) {
+      const result = await postgres.adminPool.query<{ held: boolean }>(
+        'select has_table_privilege($1, $2, $3) as held',
+        [role, table, privilege],
+      );
+      if (result.rows[0]?.held === true) held.push(privilege);
+    }
+    return held;
+  };
+
+  it.each(['pm_timer', 'pm_workflow_definer', 'pm_relay'])('gives %s no access', async (role) => {
+    for (const table of tables) {
+      expect(await privileges(role, table), table).toEqual([]);
+    }
+  });
+
+  it('gives the runtime role the four data verbs and nothing more', async () => {
+    for (const table of tables) {
+      expect(await privileges('pm_app', table), table).toEqual([
+        'SELECT',
+        'INSERT',
+        'UPDATE',
+        'DELETE',
+      ]);
+    }
   });
 });

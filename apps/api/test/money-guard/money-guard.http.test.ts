@@ -17,6 +17,9 @@ const probeSchema = z.object({
   count: z.number().int().min(0),
 });
 
+/** A contract-scoped (CON) body: its text may carry amounts, so no field uses the guard. */
+const contractRecordSchema = z.object({ costNote: z.string().trim().min(1).max(200) });
+
 /** What a module's controller looks like: contract-refined body, then the guard for non-request text. */
 @Controller('probe')
 class ProbeController {
@@ -29,6 +32,14 @@ class ProbeController {
   create(@Body(new ZodValidationPipe(probeSchema)) body: z.infer<typeof probeSchema>) {
     ProbeController.writes += 1;
     return { title: body.title };
+  }
+
+  @Post('con')
+  createContractRecord(
+    @Body(new ZodValidationPipe(contractRecordSchema))
+    body: z.infer<typeof contractRecordSchema>,
+  ) {
+    return { costNote: body.costNote };
   }
 
   @Post('direct')
@@ -96,6 +107,17 @@ describe('MONEY_IN_TEXT over HTTP', () => {
     const response = await post('/probe/contract', { title: 'AED 450', count: 'many' });
     expect(response.statusCode).toBe(400);
     expect(problemDetailsSchema.parse(response.json()).code).toBe('VALIDATION_FAILED');
+  });
+
+  it('exempts a contract (CON) field: the same amount is stored there and refused on a visible one', async () => {
+    const amount = 'AED 450/m2 agreed';
+
+    const contractRecord = await post('/probe/con', { costNote: amount });
+    expect(contractRecord.statusCode).toBe(201);
+    expect(contractRecord.json()).toEqual({ costNote: amount });
+
+    const visibleRecord = await post('/probe/contract', { title: amount, count: 1 });
+    expect(visibleRecord.statusCode).toBe(422);
   });
 
   it('accepts clean text, including Arabic and the false-positive cases of the designs', async () => {

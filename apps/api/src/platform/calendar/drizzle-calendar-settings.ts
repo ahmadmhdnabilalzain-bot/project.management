@@ -25,7 +25,10 @@ export class DrizzleCalendarSettings implements CalendarSettingsPort {
       .from(tenantCalendar)
       .limit(1);
     const holidays = await transaction
-      .select({ date: tenantCalendarHoliday.holidayDate })
+      .select({
+        date: tenantCalendarHoliday.holidayDate,
+        announced: tenantCalendarHoliday.announced,
+      })
       .from(tenantCalendarHoliday)
       .orderBy(asc(tenantCalendarHoliday.holidayDate));
 
@@ -36,6 +39,9 @@ export class DrizzleCalendarSettings implements CalendarSettingsPort {
     return {
       weekendDays: stored === undefined ? DEFAULT_WEEKEND : stored.filter(isIsoWeekday),
       holidays: holidays.map((holiday) => holiday.date),
+      unconfirmedHolidays: holidays
+        .filter((holiday) => !holiday.announced)
+        .map((holiday) => holiday.date),
     };
   }
 }
