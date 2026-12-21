@@ -269,5 +269,20 @@ describe('person data keys on Postgres', () => {
       expect(rows).toEqual([{ enabled: true, forced: true }]);
       expect(await findRlsViolations(postgres.adminPool, REVIEWED_RLS_OPTIONS)).toEqual([]);
     });
+
+    it('gives the workflow engine roles no access to the keys', async () => {
+      // `has_*_privilege` follows role membership and PUBLIC, not only direct grants.
+      const { rows } = await postgres.adminPool.query(
+        `select role, privilege
+           from unnest(array['pm_timer', 'pm_workflow_definer']) as role
+          cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE',
+                                  'REFERENCES', 'TRIGGER']) as privilege
+          where has_table_privilege(role, 'public.person_data_key', privilege)
+             or (privilege in ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES')
+                 and has_any_column_privilege(role, 'public.person_data_key', privilege))`,
+      );
+
+      expect(rows).toEqual([]);
+    });
   });
 });
