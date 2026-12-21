@@ -403,7 +403,10 @@ export const ROLE_GRANTS: Grants = {
       'workflow_template:publish',
       'workflow_template:view',
     ] as readonly Permission[],
-    conditions: {},
+    conditions: {
+      'attendance_event:approve': ['A2'],
+      'attendance_event:view': ['A2'],
+    },
   },
   project_director: {
     id: 'project_director',
@@ -1249,7 +1252,9 @@ export const ROLE_GRANTS: Grants = {
       'worker:view',
       'worker_certificate:view',
     ] as readonly Permission[],
-    conditions: {},
+    conditions: {
+      'attendance_event:view': ['A2'],
+    },
   },
   contractor_document_controller: {
     id: 'contractor_document_controller',
@@ -1646,7 +1651,11 @@ export const ROLE_GRANTS: Grants = {
       'worker:view',
       'worker:view_identity',
     ] as readonly Permission[],
-    conditions: {},
+    conditions: {
+      'attendance_event:view': ['A2'],
+      'attendance_review:decide': ['A2'],
+      'attendance_review:view': ['A2'],
+    },
   },
   resident_engineer: {
     id: 'resident_engineer',
@@ -2720,7 +2729,9 @@ export const ROLE_GRANTS: Grants = {
       'weather_rule:view',
       'worker:view',
     ] as readonly Permission[],
-    conditions: {},
+    conditions: {
+      'attendance_event:view': ['A2'],
+    },
   },
   qa_qc_manager: {
     id: 'qa_qc_manager',

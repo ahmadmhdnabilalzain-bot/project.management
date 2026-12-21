@@ -380,6 +380,16 @@ class OwnOrganisationProseTests(unittest.TestCase):
         self.assertIn("'rfi:create': ['A2']", pm)
 
 
+    def test_a_per_string_a2_may_limit_a_string_that_3_4_4_grants(self) -> None:
+        # `noc:view` reaches the PM only through the 3.4.4 table, read after the role table.
+        spec = self.spec_with("A1. Per-string additions: `noc:view` also A2")
+
+        roles = gen.generate(make_tree(spec))[str(gen.OUT_DIR / gen.ROLES_OUT)]
+
+        pm = roles.split("  project_manager: {")[1].split("  foreman: {")[0]
+        self.assertIn("'noc:view': ['A2']", pm)
+
+
 class CeilingRuleTests(unittest.TestCase):
     def test_a_grant_above_the_party_ceiling_is_a_hard_error_listing_it(self) -> None:
         spec = SPEC.replace(

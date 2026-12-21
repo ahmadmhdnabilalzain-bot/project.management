@@ -99,6 +99,7 @@ class Role:
     conditions: dict[str, list[str]] = field(default_factory=dict)  # per-string A5/A9/PRESENTER
     same_as: str | None = None
     abbreviation: str | None = None
+    line: int = 0  # of the role row in the spec, for error messages
 
 
 def slug(name: str) -> str:
@@ -371,6 +372,7 @@ def parse_roles(lines: list[str], class_labels: dict[str, str]) -> list[Role]:
                 parties=parse_parties(party_cell, number, labels),
                 abac=sorted({f"A{n}" for n in ABAC_RE.findall(abac_cell)}),
                 abbreviation=abbreviation_of(name),
+                line=number,
             )
             if "A2" not in role.abac and OWN_ORGANISATION_PROSE_RE.search(abac_cell):
                 raise SpecError(
@@ -390,12 +392,6 @@ def parse_roles(lines: list[str], class_labels: dict[str, str]) -> list[Role]:
                 role.sources.setdefault(match.group(1), source)
             if role.same_as is None:
                 role.conditions = per_string_conditions(additions)
-                unknown = [t for t in role.conditions if t not in role.permissions]
-                if unknown:
-                    raise SpecError(
-                        f"line {number}: per-string condition on {', '.join(unknown)}, "
-                        f"which role {name!r} does not hold"
-                    )
             roles.append(role)
     if not roles:
         raise SpecError("no roles found in 3.4.2 and 3.4.3")
@@ -433,6 +429,17 @@ def apply_additions(lines: list[str], roles: list[Role]) -> None:
                     continue
                 role.permissions.add(token)
                 role.sources.setdefault(token, "3.4.4")
+
+
+def check_conditions_are_held(roles: list[Role]) -> None:
+    """A per-string condition must limit a string the role holds, from 3.4.2, 3.4.3 or 3.4.4."""
+    for role in roles:
+        unknown = [t for t in role.conditions if t not in role.permissions]
+        if unknown:
+            raise SpecError(
+                f"line {role.line}: per-string condition on {', '.join(unknown)}, "
+                f"which role {role.name!r} does not hold"
+            )
 
 
 def apply_prose_conditions(lines: list[str], roles: list[Role]) -> None:
@@ -641,6 +648,7 @@ def generate(root: Path) -> dict[str, str]:
     }
     roles = parse_roles(lines, class_labels)
     apply_additions(lines, roles)
+    check_conditions_are_held(roles)
     apply_prose_conditions(lines, roles)
     resolve_aliases(roles)
     violations = ceiling_violations(roles, ceilings, covered)

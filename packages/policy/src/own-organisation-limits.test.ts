@@ -63,26 +63,33 @@ describe('own-organisation limits', () => {
   });
 });
 
-// Nobody approves or decides on an attendance record they cannot see.
-describe('attendance decisions never reach further than attendance_event:view', () => {
+// Named attendance records belong to the employer (other parties get headcounts only), and
+// nobody approves or decides on a record they cannot see.
+describe('named attendance records stay inside the own organisation', () => {
   const DEPENDENT = [
     'attendance_event:approve',
     'attendance_review:view',
     'attendance_review:decide',
   ] as const;
+  const NAMED = ['attendance_event:view', ...DEPENDENT] as const;
 
-  const cases = ROLE_IDS.flatMap((id) =>
-    DEPENDENT.filter((permission) =>
-      (ROLE_GRANTS[id].permissions as readonly string[]).includes(permission),
-    ).map((permission) => [id, permission] as const),
-  );
-
-  it.each(cases)('%s: %s is no wider than its view', (id, permission) => {
-    const role: RoleDefinition = ROLE_GRANTS[id];
-
-    expect(role.permissions).toContain('attendance_event:view');
-    expect(role.conditions[permission] ?? []).toEqual(
-      expect.arrayContaining([...(role.conditions['attendance_event:view'] ?? [])]),
+  const holdings = (permissions: readonly Permission[]) =>
+    ROLE_IDS.flatMap((id) =>
+      permissions
+        .filter((permission) =>
+          (ROLE_GRANTS[id].permissions as readonly string[]).includes(permission),
+        )
+        .map((permission) => [id, permission] as const),
     );
+
+  it.each(holdings(NAMED))('%s: %s carries A2', (id, permission) => {
+    const role: RoleDefinition = ROLE_GRANTS[id];
+    const limited = role.abac.includes('A2') || (role.conditions[permission] ?? []).includes('A2');
+
+    expect(limited).toBe(true);
+  });
+
+  it.each(holdings(DEPENDENT))('%s: %s is held with attendance_event:view', (id) => {
+    expect(ROLE_GRANTS[id].permissions).toContain('attendance_event:view');
   });
 });
