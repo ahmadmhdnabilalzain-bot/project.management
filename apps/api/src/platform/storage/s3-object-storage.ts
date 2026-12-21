@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { addAbortSignal, Readable } from 'node:stream';
+import { Readable } from 'node:stream';
 import {
   CopyObjectCommand,
   DeleteObjectCommand,
@@ -162,12 +162,11 @@ export class S3ObjectStorage extends ObjectStorage {
       if (!(output.Body instanceof Readable)) {
         throw new Error('The provider returned no readable body.');
       }
-      // The SDK's abort signal ends with the response headers; this one also ends the body.
-      const body = addAbortSignal(deadline.signal, output.Body);
       const hash = createHash('sha256');
       let sizeBytes = 0;
-      // Leaving the loop early destroys the stream, which releases the connection.
-      for await (const chunk of body as AsyncIterable<Buffer>) {
+      // The abort signal also ends a body that stalls (pinned by the adapter's tests), and leaving
+      // the loop early destroys the stream, which releases the connection.
+      for await (const chunk of output.Body as AsyncIterable<Buffer>) {
         sizeBytes += chunk.length;
         if (sizeBytes > input.maxBytes) {
           throw new ObjectTooLargeError();

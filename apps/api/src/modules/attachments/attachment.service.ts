@@ -1,10 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger } from 'nestjs-pino';
 import { type AppConfig, APP_CONFIG } from '../../config/index.js';
-import {
-  ObjectStorage,
-  type PresignedRequest,
-} from '../../platform/storage/index.js';
+import { ObjectStorage, type PresignedRequest } from '../../platform/storage/index.js';
 import {
   attachmentContentDisposition,
   normaliseContentType,

@@ -138,9 +138,9 @@ describe('completeUpload', () => {
     const context = setup();
     const attachment = await uploaded(context);
 
-    await expect(context.service.completeUpload(callerA1, attachment.id, UPLOADED_SHA256)).rejects.toBeInstanceOf(
-      AttachmentUploadIncompleteError,
-    );
+    await expect(
+      context.service.completeUpload(callerA1, attachment.id, UPLOADED_SHA256),
+    ).rejects.toBeInstanceOf(AttachmentUploadIncompleteError);
     expect(context.repository.rows.get(attachment.id)?.status).toBe('pending_upload');
   });
 
@@ -153,9 +153,9 @@ describe('completeUpload', () => {
     const attachment = await uploaded(context);
     context.memory.simulateUpload(attachment.storageKey, size, type);
 
-    await expect(context.service.completeUpload(callerA1, attachment.id, UPLOADED_SHA256)).rejects.toBeInstanceOf(
-      AttachmentUploadContentMismatchError,
-    );
+    await expect(
+      context.service.completeUpload(callerA1, attachment.id, UPLOADED_SHA256),
+    ).rejects.toBeInstanceOf(AttachmentUploadContentMismatchError);
 
     expect(context.repository.rows.get(attachment.id)?.status).toBe('rejected');
     expect(context.memory.keys()).toEqual([]);
@@ -172,9 +172,9 @@ describe('completeUpload', () => {
       return inspected;
     });
 
-    await expect(context.service.completeUpload(callerA1, attachment.id, UPLOADED_SHA256)).rejects.toBeInstanceOf(
-      AttachmentUploadContentMismatchError,
-    );
+    await expect(
+      context.service.completeUpload(callerA1, attachment.id, UPLOADED_SHA256),
+    ).rejects.toBeInstanceOf(AttachmentUploadContentMismatchError);
 
     expect(context.repository.rows.get(attachment.id)?.status).toBe('rejected');
     expect(context.memory.keys()).toEqual([]);
@@ -196,7 +196,11 @@ describe('completeUpload', () => {
     const attachment = await uploaded(context);
 
     await expect(
-      context.service.completeUpload({ tenantId: TENANT_A, userId: USER_2 }, attachment.id, UPLOADED_SHA256),
+      context.service.completeUpload(
+        { tenantId: TENANT_A, userId: USER_2 },
+        attachment.id,
+        UPLOADED_SHA256,
+      ),
     ).rejects.toBeInstanceOf(AttachmentNotFoundError);
   });
 
@@ -205,9 +209,9 @@ describe('completeUpload', () => {
     const attachment = await uploaded(context);
     vi.spyOn(context.memory, 'head').mockRejectedValueOnce(new ObjectStorageError('head'));
 
-    await expect(context.service.completeUpload(callerA1, attachment.id, UPLOADED_SHA256)).rejects.toBeInstanceOf(
-      AttachmentStorageUnavailableError,
-    );
+    await expect(
+      context.service.completeUpload(callerA1, attachment.id, UPLOADED_SHA256),
+    ).rejects.toBeInstanceOf(AttachmentStorageUnavailableError);
     expect(context.repository.rows.get(attachment.id)?.status).toBe('pending_upload');
   });
 });

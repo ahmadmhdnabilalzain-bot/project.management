@@ -58,8 +58,7 @@ function context(backend: UploadBackend) {
     return { ...issued, pendingKey: issued.attachment.storageKey };
   };
   const row = (id: string) => repository.rows.get(id);
-  const tenantKeys = (caller: AttachmentCaller = callerA1) =>
-    backend.keys(`t/${caller.tenantId}/`);
+  const tenantKeys = (caller: AttachmentCaller = callerA1) => backend.keys(`t/${caller.tenantId}/`);
   return { service, repository, logger, slot, row, tenantKeys };
 }
 
@@ -113,9 +112,9 @@ export function uploadScenarios(backend: () => UploadBackend): void {
       // ignores or refuses it must not be able to make this scenario pass vacuously.
       await expect(attempt).rejects.toBeInstanceOf(AttachmentUploadContentMismatchError);
       expect(run.row(attacker.attachment.id)?.status).toBe('rejected');
-      expect(
-        (await provider.keys('t/')).filter((key) => key.includes('/stored/')),
-      ).toEqual([stored.storageKey]);
+      expect((await provider.keys('t/')).filter((key) => key.includes('/stored/'))).toEqual([
+        stored.storageKey,
+      ]);
     });
 
     it('refuses a hash that does not match the uploaded bytes, and keeps no copy', async () => {

@@ -19,14 +19,18 @@ afterAll(async () => {
   await minio.stop();
 });
 
+/** A separate function, so the file's buffer is unreachable before memory is measured. */
+async function putRandomFile(key: string): Promise<string> {
+  const body = randomBytes(MAX_SIZE);
+  await minio.client.send(
+    new PutObjectCommand({ Bucket: minio.config.bucket, Key: key, Body: body }),
+  );
+  return createHash('sha256').update(body).digest('hex');
+}
+
 describe('hashing a file of the maximum size', () => {
   it('streams it instead of holding it in memory', async () => {
-    let body: Buffer | undefined = randomBytes(MAX_SIZE);
-    const expected = createHash('sha256').update(body).digest('hex');
-    await minio.client.send(
-      new PutObjectCommand({ Bucket: minio.config.bucket, Key: 'large', Body: body }),
-    );
-    body = undefined;
+    const expected = await putRandomFile('large');
     const storage = new S3ObjectStorage(minio.config);
     const held = (): number => process.memoryUsage().heapUsed + process.memoryUsage().arrayBuffers;
     globalThis.gc?.();
