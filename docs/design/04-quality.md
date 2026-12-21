@@ -7,6 +7,8 @@
 
 This is a technical design, not a spec. It decides how spec 04's R1 quality scope is built. It does not change the spec, the catalogue or the integration map. Anything it needs from them is listed in section 9 as a request. No permission string or event is invented: every `resource:action` below exists in spec 01 §3.3, and every event is an E-id in the integration map.
 
+**Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. Wherever this document has a subcontractor or supplier, or one of their roles or personas, sign in, act, read or be notified, the main contractor does it instead and names that organisation on the record. Nothing is sent to it. The cost rules do not change: the consultant and the client side still read no subcontract cost. This paragraph prevails over the text below.
+
 ## 0. Decisions in one page
 
 | # | Decision | Why |

@@ -380,6 +380,8 @@ The tenant ceiling of data classification §3 applies. A `SENSITIVE` tenant bloc
 
 ### 3.2 What each party sees
 
+**Record-only employers (L-061, RULINGS §14).** A subcontractor has no user. For such an employer the main contractor acts as the owner: it enters, holds and sees the workers' documents, under the "Employing organisation" rows below, and it manages the devices. Every other row, and the counts-only rule for the host, the client side and the consultant, is unchanged. The record-only slice moves these rights in the same change that removes the logins.
+
 | Reader | Person or company document | Status and flags | Chart |
 | --- | --- | --- | --- |
 | Employing organisation: HR officer, timekeeper | Yes. Number masked by default, reveal with a reason | Yes, for its own people | Yes |
@@ -387,7 +389,7 @@ The tenant ceiling of data classification §3 applies. A `SENSITIVE` tenant bloc
 | Employing organisation: PRO | Only the documents named on a case assigned to it, while the case is open (A10) | Own cases only | Yes |
 | Employing organisation: project manager | No document. Status of its own people | Yes (originator grant) | Yes |
 | Project host (consultant or client) | **No document.** | **No named person.** Counts only (`org_status_count`, counts by trade and company) and company flags (RULINGS §14) | Yes |
-| Main contractor | **No document.** | Named status of its own staff and of the staff of the subcontractors it contracted (site access control), by grant | Yes |
+| Main contractor | **No document** of an employer that has a login (record-only employers: see below) | Named status of its own staff and of the staff of the subcontractors it contracted (site access control), by grant | Yes |
 | Consultants that are not the host, PMC, PQS, developer when not the host | No document | **Counts only** (`org_status_count`) and company flags. No named row | Yes |
 | Another guest organisation (a different subcontractor, a supplier) | Nothing | **Zero named rows.** Counts only, if it holds `compliance_status:view_counts` | Per section 7.3 |
 | Host tenant administrator, platform support | **Nothing.** `tenant:admin` and `organisation:admin` carry no document permission. Support "view as" is read-only, consented and audited (ADR-0005 Amendment 2 §6), and a `SENSITIVE` ceiling forbids it | Nothing | Yes |
