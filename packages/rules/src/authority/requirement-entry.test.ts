@@ -100,3 +100,31 @@ describe('predicateSchema', () => {
     expect(predicateSchema.safeParse(predicate).success).toBe(false);
   });
 });
+
+describe('predicate values match the type of the attribute', () => {
+  const parse = (predicate: unknown) =>
+    requirementEntrySchema.safeParse({ ...validEntry(), appliesWhen: [predicate] }).success;
+
+  it.each([
+    { attr: 'storeysAboveGround', eq: '4' },
+    { attr: 'basementLevels', in: [1, '2'] },
+    { attr: 'heightMetres', eq: true },
+    { attr: 'inMasterCommunity', eq: 'true' },
+    { attr: 'inMasterCommunity', gte: 1 },
+    { attr: 'buildingClass', lte: 2 },
+    { attr: 'buildingClass', eq: 'tower' },
+    { attr: 'projectType', in: ['residential', 3] },
+  ])('refuses %o', (predicate) => {
+    expect(parse(predicate)).toBe(false);
+  });
+
+  it.each([
+    { attr: 'storeysAboveGround', eq: 4 },
+    { attr: 'heightMetres', lte: 23.5 },
+    { attr: 'inMasterCommunity', eq: true },
+    { attr: 'buildingClass', in: ['villa', 'non_villa'] },
+    { attr: 'projectType', eq: 'mixed' },
+  ])('accepts %o', (predicate) => {
+    expect(parse(predicate)).toBe(true);
+  });
+});

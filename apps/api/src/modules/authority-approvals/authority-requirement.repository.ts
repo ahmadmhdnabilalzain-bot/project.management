@@ -1,5 +1,10 @@
-import type { ExistingRequirement, NewRequirement } from '@pm/rules';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import {
+  type ExistingRequirement,
+  type NewRequirement,
+  OBTAINER_PARTY_TYPES,
+  type RequirementChange,
+} from '@pm/rules';
+import { and, eq, inArray, isNotNull, isNull, ne, or, type SQL, sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { authorityRequirements } from './authority-requirements.schema.js';
 
@@ -17,25 +22,45 @@ export interface InsertRequirement {
   readonly row: NewRequirement;
 }
 
+/** The columns a rerun may change on one row. */
+export type RequirementRowUpdate = Omit<Extract<RequirementChange, { kind: 'update' }>, 'kind'>;
+
 /** What the generator needs from storage. A test supplies an in-memory one. */
 export interface RequirementStore {
   lockProject(tx: TenantTransaction, projectId: string): Promise<void>;
   list(tx: TenantTransaction, projectId: string): Promise<readonly StoredRequirement[]>;
-  insert(tx: TenantTransaction, input: InsertRequirement): Promise<void>;
-  withdraw(tx: TenantTransaction, projectId: string, keys: readonly string[]): Promise<void>;
+  insert(tx: TenantTransaction, input: InsertRequirement): Promise<string>;
+  update(
+    tx: TenantTransaction,
+    projectId: string,
+    change: RequirementRowUpdate,
+  ): Promise<readonly string[]>;
+  withdraw(
+    tx: TenantTransaction,
+    projectId: string,
+    keys: readonly string[],
+  ): Promise<readonly string[]>;
   flagWithdrawn(
     tx: TenantTransaction,
     projectId: string,
     keys: readonly string[],
     on: string,
-  ): Promise<void>;
-  reinstate(tx: TenantTransaction, projectId: string, keys: readonly string[]): Promise<void>;
+  ): Promise<readonly string[]>;
+  reinstate(
+    tx: TenantTransaction,
+    projectId: string,
+    keys: readonly string[],
+  ): Promise<readonly string[]>;
 }
 
 /**
  * Storage of `authority_requirements`. Every method takes the caller's scoped transaction (opened
  * with `withScope` for the project), so the WSH policy limits each statement to that tenant and
  * project. Nothing here deletes a row: the generator never does.
+ *
+ * A person may answer or waive a row between the generator's read and its write. Each update
+ * therefore repeats its precondition in the `where`, so it never overwrites that decision, and
+ * returns the ids it really changed.
  */
 export class AuthorityRequirementRepository implements RequirementStore {
   /**
@@ -55,6 +80,11 @@ export class AuthorityRequirementRepository implements RequirementStore {
         origin: authorityRequirements.origin,
         decision: authorityRequirements.decision,
         ruleWithdrawnOn: authorityRequirements.ruleWithdrawnOn,
+        applicability: authorityRequirements.applicability,
+        applicabilityBy: authorityRequirements.applicabilityBy,
+        obtainedByPartyType: authorityRequirements.obtainedByPartyType,
+        obtainedByOrgId: authorityRequirements.obtainedByOrgId,
+        obtainedByReason: authorityRequirements.obtainedByReason,
       })
       .from(authorityRequirements)
       .where(eq(authorityRequirements.projectId, projectId));
@@ -65,12 +95,20 @@ export class AuthorityRequirementRepository implements RequirementStore {
       decision:
         row.decision === 'waived' ? 'waived' : row.decision === 'withdrawn' ? 'withdrawn' : 'open',
       ruleWithdrawnOn: row.ruleWithdrawnOn,
+      applicability:
+        row.applicability === 'applies' || row.applicability === 'not_applicable'
+          ? row.applicability
+          : 'unanswered',
+      applicabilityBy: row.applicabilityBy,
+      obtainedByPartyType: toPartyType(row.obtainedByPartyType),
+      obtainedByOrgId: row.obtainedByOrgId,
+      obtainedByReason: row.obtainedByReason,
     }));
   }
 
-  async insert(tx: TenantTransaction, input: InsertRequirement): Promise<void> {
+  async insert(tx: TenantTransaction, input: InsertRequirement): Promise<string> {
     const { row } = input;
-    await tx.insert(authorityRequirements).values({
+    const inserted = tx.insert(authorityRequirements).values({
       tenantId: input.tenantId,
       projectId: input.projectId,
       ref: input.ref,
@@ -97,40 +135,104 @@ export class AuthorityRequirementRepository implements RequirementStore {
       packVersion: row.pin.packVersion,
       packContentHash: row.pin.packContentHash,
     });
+    const [created] = await inserted.returning({ id: authorityRequirements.id });
+    if (created === undefined) throw new Error('The insert of a requirement returned no row.');
+    return created.id;
   }
 
-  /** Withdraws rule-pack rows whose entry left the pack and that have nothing attached. */
-  async withdraw(tx: TenantTransaction, projectId: string, keys: readonly string[]): Promise<void> {
-    await this.updateRulePackRows(tx, projectId, keys, { decision: 'withdrawn' });
+  /**
+   * Applies what a rerun recomputed. Each column changes only while no person has decided it, the
+   * row is not waived, and something differs, so a no-op never grows `row_version`.
+   */
+  async update(
+    tx: TenantTransaction,
+    projectId: string,
+    change: RequirementRowUpdate,
+  ): Promise<readonly string[]> {
+    const { applicability, obtainedByOrgId } = change;
+    const set: { applicability?: SQL; obtainedByOrgId?: SQL } = {};
+    const differs: (SQL | undefined)[] = [];
+    if (applicability !== undefined) {
+      const column = authorityRequirements.applicability;
+      const free = isNull(authorityRequirements.applicabilityBy);
+      set.applicability = sql`case when ${free} then ${applicability} else ${column} end`;
+      differs.push(and(free, ne(column, applicability)));
+    }
+    if (obtainedByOrgId !== undefined) {
+      const column = authorityRequirements.obtainedByOrgId;
+      const free = isNull(authorityRequirements.obtainedByReason);
+      set.obtainedByOrgId = sql`case when ${free} then ${obtainedByOrgId}::uuid else ${column} end`;
+      differs.push(and(free, sql`${column} is distinct from ${obtainedByOrgId}::uuid`));
+    }
+    if (differs.length === 0) return [];
+    return this.updateRulePackRows(
+      tx,
+      projectId,
+      [change.requirementKey],
+      set,
+      and(ne(authorityRequirements.decision, 'waived'), or(...differs)),
+    );
+  }
+
+  /** Withdraws rule-pack rows whose entry left the pack. A row waived meanwhile is left alone. */
+  withdraw(
+    tx: TenantTransaction,
+    projectId: string,
+    keys: readonly string[],
+  ): Promise<readonly string[]> {
+    return this.updateRulePackRows(
+      tx,
+      projectId,
+      keys,
+      { decision: 'withdrawn' },
+      eq(authorityRequirements.decision, 'open'),
+    );
   }
 
   /** Flags rows whose entry left the pack but that have evidence: the row stays, with the day it left. */
-  async flagWithdrawn(
+  flagWithdrawn(
     tx: TenantTransaction,
     projectId: string,
     keys: readonly string[],
     on: string,
-  ): Promise<void> {
-    await this.updateRulePackRows(tx, projectId, keys, { ruleWithdrawnOn: on });
+  ): Promise<readonly string[]> {
+    return this.updateRulePackRows(
+      tx,
+      projectId,
+      keys,
+      { ruleWithdrawnOn: on },
+      isNull(authorityRequirements.ruleWithdrawnOn),
+    );
   }
 
-  /** The entry is back: clear a generator withdrawal and flag. */
-  async reinstate(
+  /** The entry is back: clear the flag, and reopen a generator withdrawal. A waiver stays. */
+  reinstate(
     tx: TenantTransaction,
     projectId: string,
     keys: readonly string[],
-  ): Promise<void> {
-    await this.updateRulePackRows(tx, projectId, keys, { decision: 'open', ruleWithdrawnOn: null });
+  ): Promise<readonly string[]> {
+    const { decision, ruleWithdrawnOn } = authorityRequirements;
+    return this.updateRulePackRows(
+      tx,
+      projectId,
+      keys,
+      {
+        decision: sql`case when ${decision} = 'withdrawn' then 'open' else ${decision} end`,
+        ruleWithdrawnOn: null,
+      },
+      or(eq(decision, 'withdrawn'), isNotNull(ruleWithdrawnOn)),
+    );
   }
 
   private async updateRulePackRows(
     tx: TenantTransaction,
     projectId: string,
     keys: readonly string[],
-    set: { decision?: 'open' | 'withdrawn'; ruleWithdrawnOn?: string | null },
-  ): Promise<void> {
-    if (keys.length === 0) return;
-    await tx
+    set: Record<string, SQL | string | null>,
+    onlyWhere: SQL | undefined,
+  ): Promise<readonly string[]> {
+    if (keys.length === 0) return [];
+    const rows = await tx
       .update(authorityRequirements)
       .set({ ...set, updatedAt: sql`now()` })
       .where(
@@ -138,7 +240,17 @@ export class AuthorityRequirementRepository implements RequirementStore {
           eq(authorityRequirements.projectId, projectId),
           eq(authorityRequirements.origin, 'rule_pack'),
           inArray(authorityRequirements.requirementKey, [...keys]),
+          onlyWhere,
         ),
-      );
+      )
+      .returning({ id: authorityRequirements.id });
+    return rows.map((row) => row.id);
   }
+}
+
+/** The CHECK constraint keeps the column inside the list: a value outside it is a broken schema. */
+function toPartyType(value: string): ExistingRequirement['obtainedByPartyType'] {
+  const partyType = OBTAINER_PARTY_TYPES.find((candidate) => candidate === value);
+  if (partyType === undefined) throw new Error(`Unknown obtainer party type "${value}".`);
+  return partyType;
 }

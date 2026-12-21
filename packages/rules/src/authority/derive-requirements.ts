@@ -42,6 +42,13 @@ export interface ExistingRequirement {
   /** Any document, permit link, inspection or soil record is attached. */
   readonly hasEvidence: boolean;
   readonly ruleWithdrawnOn: string | null;
+  readonly applicability: Applicability;
+  /** Set when a person answered: the generator never overwrites that answer. */
+  readonly applicabilityBy: string | null;
+  readonly obtainedByPartyType: ObtainerPartyType;
+  readonly obtainedByOrgId: string | null;
+  /** Set when a person assigned the obtainer: the generator never overwrites that choice. */
+  readonly obtainedByReason: string | null;
 }
 
 export interface NewRequirement {
@@ -74,7 +81,14 @@ export type RequirementChange =
   /** The entry left the pack but evidence exists: the row stays and is flagged with the day it left. */
   | { readonly kind: 'flag_withdrawn'; readonly requirementKey: string; readonly on: string }
   /** The entry is back in the pack: a generator withdrawal or flag is cleared. */
-  | { readonly kind: 'reinstate'; readonly requirementKey: string };
+  | { readonly kind: 'reinstate'; readonly requirementKey: string }
+  /** The attributes or participants changed. Only the columns that differ are present. */
+  | {
+      readonly kind: 'update';
+      readonly requirementKey: string;
+      readonly applicability?: Applicability;
+      readonly obtainedByOrgId?: string | null;
+    };
 
 export interface DeriveInput {
   readonly rules: readonly RuleRequirement[];
@@ -131,13 +145,46 @@ function toRow(rule: RuleRequirement, input: DeriveInput): NewRequirement {
   };
 }
 
+/**
+ * What a rerun changes on a row that exists (design §2.4): the applicability unless a person
+ * answered it, and the obtaining organisation unless a person assigned it. A waiver is a person's
+ * decision about the whole row, so a waived row is left alone.
+ */
+function recompute(
+  rule: RuleRequirement,
+  current: ExistingRequirement,
+  input: DeriveInput,
+): RequirementChange | null {
+  if (current.decision === 'waived') return null;
+  const applicability =
+    current.applicabilityBy === null
+      ? deriveApplicability(rule.entry, input.attributes)
+      : current.applicability;
+  // The row's own party type: it was copied when the row was written and never moves.
+  const obtainedByOrgId =
+    current.obtainedByReason === null
+      ? resolveObtainer(current.obtainedByPartyType, input.organisationsByPartyType)
+      : current.obtainedByOrgId;
+  const changed = {
+    ...(applicability === current.applicability ? {} : { applicability }),
+    ...(obtainedByOrgId === current.obtainedByOrgId ? {} : { obtainedByOrgId }),
+  };
+  return Object.keys(changed).length === 0
+    ? null
+    : { kind: 'update', requirementKey: rule.slug, ...changed };
+}
+
 const compareRules = (a: RuleRequirement, b: RuleRequirement): number =>
   STAGE_ORDER[a.entry.stage] - STAGE_ORDER[b.entry.stage] || a.slug.localeCompare(b.slug);
 
 /**
- * The plan to bring a project's rule-pack rows in line with the entries in force. A row that
- * exists keeps its place, its evidence and its answers: only a missing row is inserted. Changes come
- * in a fixed order (inserts by stage then slug, then the rest by key), so two runs agree byte for byte.
+ * The plan to bring a project's rule-pack rows in line with the entries in force, the project's
+ * attributes and its participants. A row that exists keeps its place, its evidence and what a person
+ * answered. Changes come in a fixed order (the entries in force by stage then slug, then the entries
+ * that left by key), so two runs agree byte for byte.
+ *
+ * With no rules in force at all (another jurisdiction, or a registry with no pack) nothing is known
+ * about which entries left, so nothing is withdrawn or flagged.
  */
 export function deriveRequirementChanges(input: DeriveInput): readonly RequirementChange[] {
   const slugs = new Set<string>();
@@ -152,13 +199,15 @@ export function deriveRequirementChanges(input: DeriveInput): readonly Requireme
     const current = existingByKey.get(rule.slug);
     if (current === undefined) {
       changes.push({ kind: 'insert', row: toRow(rule, input) });
-    } else if (
-      current.origin === 'rule_pack' &&
-      (current.decision === 'withdrawn' || current.ruleWithdrawnOn !== null)
-    ) {
-      changes.push({ kind: 'reinstate', requirementKey: rule.slug });
+    } else if (current.origin === 'rule_pack') {
+      if (current.decision === 'withdrawn' || current.ruleWithdrawnOn !== null) {
+        changes.push({ kind: 'reinstate', requirementKey: rule.slug });
+      }
+      const update = recompute(rule, current, input);
+      if (update !== null) changes.push(update);
     }
   }
+  if (input.rules.length === 0) return changes;
 
   const stale = input.existing
     .filter((row) => row.origin === 'rule_pack' && !slugs.has(row.requirementKey))

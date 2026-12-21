@@ -13,7 +13,15 @@ const INPUT: RefreshRequirementsInput = {
   attributes: {},
   organisationsByPartyType: {},
 };
-const RESULT = { inserted: 3, withdrawn: 0, flagged: 0, reinstated: 0, rulesInForce: 3 };
+const RESULT = {
+  inserted: 3,
+  updated: 0,
+  withdrawn: 0,
+  flagged: 0,
+  reinstated: 0,
+  rulesInForce: 3,
+  withdrawalSkipped: false,
+};
 
 describe('RefreshAuthorityRequirementsJob', () => {
   it('runs_the_generator_in_a_transaction_scoped_to_the_tenant_and_project', async () => {

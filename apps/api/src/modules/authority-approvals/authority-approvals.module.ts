@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { createRuleRegistry, DEMO_AUTHORITY_PACK, type RuleRegistry } from '@pm/rules';
 import { PinoLogger } from 'nestjs-pino';
 import { type AppConfig, APP_CONFIG } from '../../config/index.js';
+import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
 import { NumberingService } from '../../platform/numbering/numbering.service.js';
 import { AuthorityRequirementGenerator } from './authority-requirement.generator.js';
@@ -38,6 +39,7 @@ export const AUTHORITY_RULE_REGISTRY = Symbol('AUTHORITY_RULE_REGISTRY');
         AuthorityRequirementRepository,
         NumberingService,
         RequirementEvidenceProbe,
+        AuditWriter,
         PinoLogger,
       ],
       useFactory: (
@@ -45,6 +47,7 @@ export const AUTHORITY_RULE_REGISTRY = Symbol('AUTHORITY_RULE_REGISTRY');
         repository: AuthorityRequirementRepository,
         numbering: NumberingService,
         evidence: RequirementEvidenceProbe,
+        audit: AuditWriter,
         logger: PinoLogger,
       ): AuthorityRequirementGenerator => {
         logger.setContext(AuthorityRequirementGenerator.name);
@@ -53,6 +56,7 @@ export const AUTHORITY_RULE_REGISTRY = Symbol('AUTHORITY_RULE_REGISTRY');
           repository,
           numbering,
           evidence,
+          audit,
           () => new Date(),
           logger,
         );

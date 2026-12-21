@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import {
+  applyChanges as apply,
+  deriveInput as input,
+  storedRow,
+  testRule as rule,
+} from './derive-fixtures.js';
+import {
+  type DeriveInput,
+  deriveRequirementChanges,
+  type ExistingRequirement,
+} from './derive-requirements.js';
+
+describe('deriveRequirementChanges reruns (design section 2.4)', () => {
+  const ORG = 'org-main-contractor';
+  const OTHER = 'org-second-contractor';
+  const tall = rule('tall', {
+    appliesWhen: [{ attr: 'storeysAboveGround', gte: 4 }],
+    obtainedBy: { default: 'main_contractor', allowed: ['main_contractor'] },
+  });
+  const row = (overrides: Partial<ExistingRequirement> = {}) =>
+    storedRow('tall', { obtainedByPartyType: 'main_contractor', ...overrides });
+  const plan = (
+    existing: ExistingRequirement,
+    attributes: DeriveInput['attributes'],
+    organisations: readonly string[] = [],
+  ) =>
+    deriveRequirementChanges(
+      input({
+        rules: [tall],
+        attributes,
+        organisationsByPartyType: { main_contractor: organisations },
+        existing: [existing],
+      }),
+    );
+  const update = (fields: object) => [{ kind: 'update', requirementKey: 'tall', ...fields }];
+
+  it.each([
+    ['unanswered', 11, 'applies'],
+    ['not_applicable', 11, 'applies'],
+    ['applies', 2, 'not_applicable'],
+    ['applies', null, 'unanswered'],
+  ] as const)('follows_corrected_attributes_from_%s_with_%s_storeys', (from, storeys, to) => {
+    expect(plan(row({ applicability: from }), { storeysAboveGround: storeys })).toEqual(
+      update({ applicability: to }),
+    );
+  });
+
+  it('assigns_a_contractor_appointed_later', () => {
+    expect(plan(row(), { storeysAboveGround: 11 }, [ORG])).toEqual(
+      update({ obtainedByOrgId: ORG }),
+    );
+  });
+
+  it.each([
+    ['the_organisation_left', []],
+    ['a_second_one_joined_so_the_host_must_pick', [ORG, OTHER]],
+  ])('unassigns_when_%s', (_case, organisations) => {
+    expect(plan(row({ obtainedByOrgId: ORG }), { storeysAboveGround: 11 }, organisations)).toEqual(
+      update({ obtainedByOrgId: null }),
+    );
+  });
+
+  it('never_overwrites_a_persons_answer_or_assignment', () => {
+    const answered = row({
+      applicability: 'not_applicable',
+      applicabilityBy: 'user-1',
+      obtainedByOrgId: OTHER,
+      obtainedByReason: 'the host picked',
+    });
+    expect(plan(answered, { storeysAboveGround: 11 }, [ORG])).toEqual([]);
+  });
+
+  it('recomputes_only_the_column_no_person_decided', () => {
+    const answered = row({ applicability: 'not_applicable', applicabilityBy: 'user-1' });
+    expect(plan(answered, { storeysAboveGround: 11 }, [ORG])).toEqual(
+      update({ obtainedByOrgId: ORG }),
+    );
+  });
+
+  it('skips_a_waived_row', () => {
+    const waived = row({ decision: 'waived', applicability: 'unanswered' });
+    expect(plan(waived, { storeysAboveGround: 11 }, [ORG])).toEqual([]);
+  });
+
+  it('reinstates_and_recomputes_a_row_that_returns', () => {
+    const gone = row({ decision: 'withdrawn', applicability: 'unanswered' });
+    expect(plan(gone, { storeysAboveGround: 11 })).toEqual([
+      { kind: 'reinstate', requirementKey: 'tall' },
+      ...update({ applicability: 'applies' }),
+    ]);
+  });
+
+  it('plans_nothing_on_a_second_run_with_no_change', () => {
+    const first = input({
+      rules: [tall],
+      attributes: { storeysAboveGround: 11 },
+      organisationsByPartyType: { main_contractor: [ORG] },
+      existing: [row({ applicability: 'unanswered' })],
+    });
+    const after = apply(first.existing, deriveRequirementChanges(first));
+    expect(deriveRequirementChanges({ ...first, existing: after })).toEqual([]);
+  });
+});
+
+describe('deriveRequirementChanges with no rules in force', () => {
+  it('withdraws_and_flags_nothing', () => {
+    const existing = [storedRow('plain'), storedRow('with_evidence', { hasEvidence: true })];
+    expect(deriveRequirementChanges(input({ rules: [], existing }))).toEqual([]);
+  });
+});

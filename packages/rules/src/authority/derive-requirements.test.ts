@@ -1,77 +1,18 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
-  type DeriveInput,
   deriveRequirementChanges,
   type ExistingRequirement,
-  type RequirementChange,
   type RuleRequirement,
 } from './derive-requirements.js';
-import { validEntry } from './fixtures.js';
-import type { RequirementEntry } from './requirement-entry.js';
-
-const PIN = {
-  packId: 'demo-test',
-  packVersion: '1.0.0',
-  packContentHash: `sha256:${'a'.repeat(64)}`,
-};
-const TODAY = '2026-12-07';
-
-const rule = (slug: string, overrides: Partial<RequirementEntry> = {}): RuleRequirement => ({
-  slug,
-  entry: validEntry(overrides),
-  pin: PIN,
-});
-
-const input = (overrides: Partial<DeriveInput> = {}): DeriveInput => ({
-  rules: [],
-  attributes: {},
-  organisationsByPartyType: {},
-  existing: [],
-  today: TODAY,
-  ...overrides,
-});
-
-/** Applies a plan to the existing rows, the way the repository will, so a second run can be compared. */
-function apply(
-  existing: readonly ExistingRequirement[],
-  changes: readonly RequirementChange[],
-): ExistingRequirement[] {
-  const rows = new Map(existing.map((row) => [row.requirementKey, row]));
-  for (const change of changes) {
-    if (change.kind === 'insert') {
-      rows.set(change.row.requirementKey, {
-        requirementKey: change.row.requirementKey,
-        origin: 'rule_pack',
-        decision: 'open',
-        hasEvidence: false,
-        ruleWithdrawnOn: null,
-      });
-      continue;
-    }
-    const row = rows.get(change.requirementKey);
-    if (row === undefined) throw new Error('The plan names a row that does not exist.');
-    if (change.kind === 'withdraw') rows.set(row.requirementKey, { ...row, decision: 'withdrawn' });
-    if (change.kind === 'flag_withdrawn')
-      rows.set(row.requirementKey, { ...row, ruleWithdrawnOn: change.on });
-    if (change.kind === 'reinstate')
-      rows.set(row.requirementKey, { ...row, decision: 'open', ruleWithdrawnOn: null });
-  }
-  return [...rows.values()];
-}
-
-const row = (
-  requirementKey: string,
-  overrides: Partial<ExistingRequirement> = {},
-): ExistingRequirement => ({
-  requirementKey,
-  origin: 'rule_pack',
-  decision: 'open',
-  hasEvidence: false,
-  ruleWithdrawnOn: null,
-  ...overrides,
-});
-
+import {
+  applyChanges as apply,
+  deriveInput as input,
+  PIN,
+  storedRow,
+  testRule as rule,
+  TODAY,
+} from './derive-fixtures.js';
 describe('deriveRequirementChanges', () => {
   it('inserts_a_row_for_each_entry_a_project_does_not_have_yet', () => {
     const changes = deriveRequirementChanges(input({ rules: [rule('a'), rule('b')] }));
@@ -120,7 +61,7 @@ describe('deriveRequirementChanges', () => {
 
   it('plans_nothing_for_a_row_that_exists_so_it_keeps_its_evidence_and_answers', () => {
     const changes = deriveRequirementChanges(
-      input({ rules: [rule('a')], existing: [row('a', { hasEvidence: true })] }),
+      input({ rules: [rule('a')], existing: [storedRow('a', { hasEvidence: true })] }),
     );
     expect(changes).toEqual([]);
   });
@@ -161,37 +102,39 @@ describe('deriveRequirementChanges', () => {
   });
 
   describe('an entry that left the pack', () => {
+    /** Another entry stays in force: with none at all, nothing is withdrawn. */
+    const leaving = (...existing: ExistingRequirement[]) =>
+      deriveRequirementChanges(
+        input({ rules: [rule('kept')], existing: [storedRow('kept'), ...existing] }),
+      );
+
     it('withdraws_the_row_when_no_evidence_exists', () => {
-      expect(deriveRequirementChanges(input({ existing: [row('old')] }))).toEqual([
-        { kind: 'withdraw', requirementKey: 'old' },
-      ]);
+      expect(leaving(storedRow('old'))).toEqual([{ kind: 'withdraw', requirementKey: 'old' }]);
     });
     it('flags_the_row_with_the_day_when_evidence_exists', () => {
-      expect(
-        deriveRequirementChanges(input({ existing: [row('old', { hasEvidence: true })] })),
-      ).toEqual([{ kind: 'flag_withdrawn', requirementKey: 'old', on: TODAY }]);
+      expect(leaving(storedRow('old', { hasEvidence: true }))).toEqual([
+        { kind: 'flag_withdrawn', requirementKey: 'old', on: TODAY },
+      ]);
     });
     it('flags_rather_than_withdraws_a_waived_row', () => {
-      expect(
-        deriveRequirementChanges(input({ existing: [row('old', { decision: 'waived' })] })),
-      ).toEqual([{ kind: 'flag_withdrawn', requirementKey: 'old', on: TODAY }]);
+      expect(leaving(storedRow('old', { decision: 'waived' }))).toEqual([
+        { kind: 'flag_withdrawn', requirementKey: 'old', on: TODAY },
+      ]);
     });
     it('does_not_touch_a_row_a_tenant_added', () => {
-      expect(
-        deriveRequirementChanges(input({ existing: [row('tenant_x', { origin: 'tenant' })] })),
-      ).toEqual([]);
+      expect(leaving(storedRow('tenant_x', { origin: 'tenant' }))).toEqual([]);
     });
     it('does_not_repeat_a_withdrawal_or_a_flag', () => {
       const existing = [
-        row('a', { decision: 'withdrawn' }),
-        row('b', { hasEvidence: true, ruleWithdrawnOn: '2026-11-01' }),
+        storedRow('a', { decision: 'withdrawn' }),
+        storedRow('b', { hasEvidence: true, ruleWithdrawnOn: '2026-11-01' }),
       ];
-      expect(deriveRequirementChanges(input({ existing }))).toEqual([]);
+      expect(leaving(...existing)).toEqual([]);
     });
     it('reinstates_a_row_whose_entry_is_back', () => {
       const existing = [
-        row('a', { decision: 'withdrawn' }),
-        row('b', { ruleWithdrawnOn: '2026-11-01' }),
+        storedRow('a', { decision: 'withdrawn' }),
+        storedRow('b', { ruleWithdrawnOn: '2026-11-01' }),
       ];
       const changes = deriveRequirementChanges(input({ rules: [rule('a'), rule('b')], existing }));
       expect(changes).toEqual([
@@ -220,7 +163,7 @@ describe('deriveRequirementChanges', () => {
         },
       )
       .map((rows) =>
-        rows.map(([slug, hasEvidence, decision]) => row(slug, { hasEvidence, decision })),
+        rows.map(([slug, hasEvidence, decision]) => storedRow(slug, { hasEvidence, decision })),
       );
 
     it('is_idempotent_a_second_run_on_the_result_plans_nothing', () => {

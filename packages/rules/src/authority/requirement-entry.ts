@@ -55,6 +55,24 @@ export const PROJECT_ATTRIBUTES = [
 ] as const;
 export type ProjectAttributeName = (typeof PROJECT_ATTRIBUTES)[number];
 
+/**
+ * The values each attribute can hold (design §13.4). A predicate that compares another type would
+ * never hold, so the item would silently not apply: a pack with one is refused when it loads.
+ */
+const ATTRIBUTE_VALUES: Readonly<Record<ProjectAttributeName, z.ZodType>> = {
+  projectType: z.enum(['residential', 'commercial', 'industrial', 'mixed']),
+  buildingClass: z.enum(['villa', 'non_villa']),
+  storeysAboveGround: z.number(),
+  basementLevels: z.number(),
+  heightMetres: z.number(),
+  inMasterCommunity: z.boolean(),
+};
+const NUMERIC_ATTRIBUTES: ReadonlySet<ProjectAttributeName> = new Set([
+  'storeysAboveGround',
+  'basementLevels',
+  'heightMetres',
+]);
+
 const scalar = z.union([z.string().min(1), z.number(), z.boolean()]);
 export type PredicateScalar = z.infer<typeof scalar>;
 
@@ -66,6 +84,13 @@ export const predicateSchema = z.union([
   z.strictObject({ attr: z.enum(PROJECT_ATTRIBUTES), lte: z.number() }),
 ]);
 export type Predicate = z.infer<typeof predicateSchema>;
+
+/** Whether the operator and every compared value fit the type of the attribute. */
+function fitsAttribute(predicate: Predicate): boolean {
+  if ('gte' in predicate || 'lte' in predicate) return NUMERIC_ATTRIBUTES.has(predicate.attr);
+  const values = 'eq' in predicate ? [predicate.eq] : predicate.in;
+  return values.every((value) => ATTRIBUTE_VALUES[predicate.attr].safeParse(value).success);
+}
 
 const slugSchema = z.string().regex(/^[a-z][a-z0-9_]*$/u);
 
@@ -103,6 +128,14 @@ export const requirementEntrySchema = z
     const issue = (message: string, path: string[]): void => {
       context.addIssue({ code: 'custom', message, path });
     };
+    for (const [index, predicate] of entry.appliesWhen.entries()) {
+      if (!fitsAttribute(predicate)) {
+        issue(`the operator or value does not fit the attribute "${predicate.attr}"`, [
+          'appliesWhen',
+          String(index),
+        ]);
+      }
+    }
     if (!entry.obtainedBy.allowed.includes(entry.obtainedBy.default)) {
       issue('the default obtainer must be one of the allowed party types', [
         'obtainedBy',
