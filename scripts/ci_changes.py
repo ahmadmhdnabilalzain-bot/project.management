@@ -62,6 +62,7 @@ DOC_ASSET_SUFFIXES = (".txt", ".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp", 
 TEST_READ_DOCS = (
     "docs/decisions/0018-observability.md",
     "docs/design/02-document-control.md",
+    "docs/design/blocker-register.md",
 )
 
 

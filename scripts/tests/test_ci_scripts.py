@@ -236,6 +236,42 @@ class SmokeVerdictTests(unittest.TestCase):
             smoke_images.smoke(FakeStack(), images)
         check_image_users.assert_called_once_with(images, [])
 
+    def test_the_smoke_run_checks_both_database_logins(self):
+        images = argparse.Namespace(api_image="a", web_image="w", edge_image="e", keycloak_image="k")
+        stubbed = ("check_image_users", "compose_images", "psql", "run_role_script", "wait_until", "check_app", "check_auth")
+        with (
+            mock.patch.multiple(smoke_images, **{name: mock.DEFAULT for name in stubbed}) as stubs,
+            mock.patch.object(smoke_images, "check_relay_login") as relay,
+            mock.patch.object(smoke_images, "check_login_is_refused") as refused,
+            mock.patch.object(smoke_images, "docker", return_value="0\n"),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            stubs["compose_images"].return_value = {"postgres": "p", "valkey": "v"}
+            self.assertEqual(smoke_images.smoke(mock.Mock(), images), [])
+        relay.assert_called_once()
+        tried = [(call.args[3]["DATABASE_URL"].split(":")[1], call.args[4]) for call in refused.call_args_list]
+        self.assertEqual(
+            tried,
+            [
+                ("//pm_migrator", smoke_images.OWNER_LOGIN_REFUSAL),
+                ("//smoke_reporting", smoke_images.CATALOG_REFUSAL),
+            ],
+        )
+
+    def refusal_failures(self, exit_code: str, output: str) -> list[str]:
+        stack = mock.Mock()
+        stack.state.side_effect = lambda _name, template: "false" if "Running" in template else exit_code
+        failures: list[str] = []
+        with mock.patch.object(smoke_images, "docker", return_value=output), contextlib.redirect_stdout(io.StringIO()):
+            smoke_images.check_login_is_refused(stack, "api-x", "a", {}, smoke_images.CATALOG_REFUSAL, failures)
+        return failures
+
+    def test_only_a_named_refusal_counts_as_refusing_a_privileged_login(self):
+        refusal = "Refusing to serve: the database login in DATABASE_URL owns application tables"
+        self.assertEqual(self.refusal_failures("1", refusal), [])
+        self.assertEqual(len(self.refusal_failures("0", refusal)), 1)
+        self.assertEqual(len(self.refusal_failures("1", "Error: Cannot find module")), 1)
+
 
 def workflow(name: str) -> dict:
     return yaml.safe_load((ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8"))

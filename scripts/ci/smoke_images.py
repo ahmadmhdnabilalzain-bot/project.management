@@ -7,8 +7,9 @@ What it does, in order:
   1. PostgreSQL and Valkey from the image pins in infra/docker/docker-compose.yml.
   2. A non-superuser database owner (as on Neon), then the REAL role scripts
      infra/neon/*.sql, run twice because the runbook says re-running rotates passwords.
-  3. `node migrate.mjs` from the API image, as the schema owner.
-  4. The API and web images as an arbitrary non-root uid with a read-only root
+  3. `node migrate.mjs` from the API image, as the schema owner. The relay's own login
+     must then work against the migrated schema (no relay process ships yet).
+  4. The API image must refuse the owner's login and one that only inherits it. Then the API and web images as an arbitrary non-root uid with a read-only root
      filesystem, then HTTP checks through the web edge.
   5. Keycloak behind the auth edge: the public discovery document answers and the
      admin paths do not.
@@ -59,6 +60,9 @@ HARDENED = (
     "no-new-privileges",
 )
 DB_OWNER = "neondb_owner"
+# What the API says when it refuses a login: by name (app-config.ts) and by catalog (runtime-role.ts).
+OWNER_LOGIN_REFUSAL = "must not use the migration owner role"
+CATALOG_REFUSAL = "Refusing to serve: the database login"
 MISSING_ASSET = "/assets/does-not-exist-0000.js"
 DISCOVERY = "/realms/pm-demo/.well-known/openid-configuration"
 # No proxy: every request goes to a port on this machine.
@@ -364,6 +368,37 @@ def run_role_script(
         log(f"PASS: infra/neon/{script} ({attempt})")
 
 
+def check_relay_login(postgres: str, relay_password: str) -> None:
+    """The relay's own login works against the migrated schema. No relay process ships yet."""
+    psql(postgres, "pm_relay", relay_password, "app", "SELECT count(*) FROM outbox_event;")
+    log("PASS: pm_relay logs in with its own password and reads the outbox")
+
+
+def check_login_is_refused(
+    stack: Stack,
+    alias: str,
+    image: str,
+    env: dict[str, str],
+    refusal: str,
+    failures: list[str],
+) -> None:
+    """The shipped API must exit, naming `refusal`, instead of serving with this login."""
+    name = stack.run(alias, image, env=env, options=HARDENED)
+    wait_until(
+        f"{alias} to exit",
+        lambda: stack.state(name, "{{.State.Running}}") != "true",
+        60,
+    )
+    exit_code = stack.state(name, "{{.State.ExitCode}}")
+    output = docker("logs", name)
+    check(
+        failures,
+        f"{alias}: the API refuses this database login",
+        exit_code != "0" and refusal in output,
+        f"exit {exit_code}: {output.strip()[-400:]}",
+    )
+
+
 def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
     failures: list[str] = []
     check_image_users(images, failures)
@@ -381,6 +416,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
         "keycloak_admin",
         "demo_user",
         "s3",
+        "reporting",
     )
     password = {name: secrets.token_hex(24) for name in names}
 
@@ -448,6 +484,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
     if exit_code != "0":
         raise SmokeError(f"migrate.mjs from the API image exited {exit_code}")
     log("PASS: migrations applied by the runner in the API image")
+    check_relay_login(postgres, password["relay"])
 
     # Keycloak is slow to start, so it starts now and is checked after the app.
     keycloak = stack.run(
@@ -469,24 +506,37 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
         },
     )
 
-    api = stack.run(
-        "api",
-        images.api_image,
-        options=HARDENED,
-        env={
-            "NODE_ENV": "production",
-            "DEPLOYMENT_PROFILE": "demo",
-            "TRUST_PROXY_HOPS": "1",
-            "DATABASE_URL": f"postgres://pm_app:{password['app']}@postgres:5432/app",
-            "VALKEY_URL": "redis://valkey:6379",
-            # Required outside the local profile. Nothing calls object storage at start-up.
-            "S3_ENDPOINT": "http://storage.invalid:9000",
-            "S3_REGION": "smoke",
-            "S3_BUCKET": "smoke",
-            "S3_ACCESS_KEY_ID": "smoke",
-            "S3_SECRET_ACCESS_KEY": password["s3"],
-        },
+    api_env = {
+        "NODE_ENV": "production",
+        "DEPLOYMENT_PROFILE": "demo",
+        "TRUST_PROXY_HOPS": "1",
+        "DATABASE_URL": f"postgres://pm_app:{password['app']}@postgres:5432/app",
+        "VALKEY_URL": "redis://valkey:6379",
+        # Required outside the local profile. Nothing calls object storage at start-up.
+        "S3_ENDPOINT": "http://storage.invalid:9000",
+        "S3_REGION": "smoke",
+        "S3_BUCKET": "smoke",
+        "S3_ACCESS_KEY_ID": "smoke",
+        "S3_SECRET_ACCESS_KEY": password["s3"],
+    }
+    # Two layers: the configuration guard knows the owner by name; the start-up guard asks the
+    # catalog, so it also catches a harmless-looking login that inherits the owner.
+    psql(
+        postgres,
+        "postgres",
+        password["superuser"],
+        "app",
+        f"CREATE ROLE smoke_reporting LOGIN PASSWORD '{password['reporting']}' IN ROLE pm_migrator;",
     )
+    reporting_url = f"postgres://smoke_reporting:{password['reporting']}@postgres:5432/app"
+    for alias, url, refusal in (
+        ("api-as-owner", migration_env["DATABASE_MIGRATION_URL"], OWNER_LOGIN_REFUSAL),
+        ("api-inheriting-owner", reporting_url, CATALOG_REFUSAL),
+    ):
+        check_login_is_refused(
+            stack, alias, images.api_image, {**api_env, "DATABASE_URL": url}, refusal, failures
+        )
+    api = stack.run("api", images.api_image, env=api_env, options=HARDENED)
     web = stack.run(
         "web",
         images.web_image,

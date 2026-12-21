@@ -278,6 +278,8 @@ The smoke test fails when:
 
 - the Neon role scripts (`infra/neon/*.sql`) fail when run, or re-run, by a database owner that is not a superuser;
 - `node migrate.mjs` in the API image cannot apply every migration;
+- the relay's login (`pm_relay`) cannot log in or read the outbox after the migrations (no relay process ships yet, so none is started);
+- the API image does not refuse to serve with the migrator's login, or with a login that merely inherits it;
 - the API or web image does not become healthy as an arbitrary non-root uid (group 0) with a read-only root filesystem and no capabilities;
 - `/api/health` or `/api/ready` through the web edge is not healthy, the app shell or its asset is not served, or a missing `/assets/` file is not a 404;
 - Keycloak does not serve the demo realm through the auth edge, or the auth edge exposes an admin path.
