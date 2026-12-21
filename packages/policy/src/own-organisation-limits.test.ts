@@ -96,3 +96,26 @@ describe('named attendance records stay inside the own organisation', () => {
     expect(ROLE_GRANTS[id].permissions).toContain('attendance_event:view');
   });
 });
+
+// Records in the organisation-private (PRV) tables of the staff documents design, and the personal
+// data spec 06 limits to the employer (R-8), never cross organisations.
+describe('private personal records stay inside the own organisation', () => {
+  const PRIVATE = PERMISSIONS.filter((permission) =>
+    /^(?:person_record|person_document|person_certificate|company_document|expiry_item|expiry_watch|pro_case|worker_document):|^worker:(?:create|edit|view_identity|view_wage)$/.test(
+      permission,
+    ),
+  );
+
+  const cases = ROLE_IDS.flatMap((id) =>
+    PRIVATE.filter((permission) =>
+      (ROLE_GRANTS[id].permissions as readonly string[]).includes(permission),
+    ).map((permission) => [id, permission] as const),
+  );
+
+  it.each(cases)('%s: %s carries A2', (id, permission) => {
+    const role: RoleDefinition = ROLE_GRANTS[id];
+    const limited = role.abac.includes('A2') || (role.conditions[permission] ?? []).includes('A2');
+
+    expect(limited).toBe(true);
+  });
+});
