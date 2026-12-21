@@ -924,8 +924,8 @@ secret here.
 | `VITE_API_BASE_PATH` | production | Path the browser calls the API on. Development default: `/api`. |
 | `VITE_DEPLOYMENT_PROFILE` | no | Build-time `local` (default), `demo` or `production`. `demo` shows the permanent "Demo: synthetic data only" banner (English and Arabic). Any other value stops the app with a message naming the key. |
 
-In development, Vite proxies `/api/*` to the API on `127.0.0.1:3000` (stripping
-`/api`), so no CORS is needed. See `apps/web/.env.example`.
+In development, Vite proxies `/api/*` to the API on `127.0.0.1:3000` and forwards
+the path unchanged, so no CORS is needed. See `apps/web/.env.example`.
 
 ### Rules the web app enforces
 

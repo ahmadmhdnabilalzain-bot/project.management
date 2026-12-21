@@ -38,7 +38,6 @@ web edge behaviour tests, which are skipped without it.
 It is not everything CI runs. CI also has:
 
 - `make helm-check` (needs `helm` and `kubeconform`): the Helm chart;
-- the migration draft check on a pull request against `main`;
 - `caddy validate` of both edge configurations;
 - the web end-to-end and accessibility tests
   (`pnpm --filter @pm/web exec playwright test`);

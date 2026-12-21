@@ -75,6 +75,41 @@ class ImagePinTest(unittest.TestCase):
                 self.assertIn(relative, output)
                 (self.root / relative).unlink()
 
+    def test_an_unlisted_pin_with_a_registry_prefix_is_refused(self) -> None:
+        digest = "@sha256:" + "d" * 64
+        for reference in (
+            "docker.io/library/caddy:2.10.0",
+            "mirror.gcr.io/library/caddy:2.10.0",
+            "registry.example:5000/library/caddy:2.10.0",
+            "${MIRROR}/caddy:2.10.0",
+            f"caddy{digest}",
+            "docker.io/quay.io/keycloak/keycloak:25.0.0",
+        ):
+            with self.subTest(reference=reference):
+                self.write("apps/other/Dockerfile", f"FROM {reference}\n")
+                status, output = self.run_check()
+                self.assertEqual(status, 2, output)
+                self.assertIn("apps/other/Dockerfile", output)
+
+    def test_an_unlisted_pin_in_a_suffixed_dockerfile_is_refused(self) -> None:
+        for relative in ("Dockerfile.dev", "apps/web/Dockerfile.dev", "infra/render/auth-edge/Dockerfile.test"):
+            with self.subTest(file=relative):
+                self.write(relative, "FROM caddy:2.10.0\n")
+                status, output = self.run_check()
+                self.assertEqual(status, 2, output)
+                self.assertIn(relative, output)
+                (self.root / relative).unlink()
+
+    def test_a_prefixed_pin_in_a_listed_file_differs_from_the_others(self) -> None:
+        self.write("apps/web/Dockerfile", f"ARG CADDY_IMAGE=mirror.gcr.io/library/{CADDY}\n")
+        status, output = self.run_check()
+        self.assertEqual(status, 1, output)
+
+    def test_a_longer_image_name_is_not_a_pin(self) -> None:
+        self.write("apps/other/Dockerfile", "FROM example/foocaddy:2.10.0\n")
+        status, output = self.run_check()
+        self.assertEqual(status, 0, output)
+
     def test_the_repository_pins_are_aligned(self) -> None:
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):

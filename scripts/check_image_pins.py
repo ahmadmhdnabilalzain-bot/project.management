@@ -13,8 +13,9 @@ a tag can move, and these images are deployed.
   * Caddy:    apps/web/Dockerfile, infra/render/auth-edge/Dockerfile,
               .github/workflows/ci.yml (job edge-config)
 
-A pin of either image in any other Dockerfile, compose file, chart or workflow is
-refused, so a new copy cannot go unchecked.
+A pin of either image in any other Dockerfile (also Dockerfile.*), compose file,
+chart or workflow is refused, with or without a registry prefix, so a new copy
+cannot go unchecked.
 
 Exit status:
   0  every image has one reference across its files
@@ -42,8 +43,9 @@ IMAGES = {
     ),
 }
 # Where an unlisted pin would matter (anything that names an image to run or build).
-SCANNED = ("apps/*/Dockerfile", "infra/**/Dockerfile", "infra/**/*.yml", "infra/**/*.yaml",
-           ".github/workflows/*.yml", "*.yaml")  # fmt: skip
+SCANNED = ("Dockerfile", "Dockerfile.*", "apps/*/Dockerfile", "apps/*/Dockerfile.*",
+           "infra/**/Dockerfile", "infra/**/Dockerfile.*", "infra/**/*.yml", "infra/**/*.yaml",
+           ".github/workflows/*.yml", "*.yml", "*.yaml")  # fmt: skip
 
 
 class PinError(Exception):
@@ -51,8 +53,16 @@ class PinError(Exception):
 
 
 def reference_pattern(repository: str) -> re.Pattern[str]:
-    """`repository:<version>[@sha256:...]`, not preceded by a path or a longer name."""
-    return re.compile(rf"(?<![\w./-]){re.escape(repository)}:\d[\w.-]*(?:@sha256:[0-9a-f]{{64}})?")
+    """`[registry/path/]repository:<version>[@sha256:...]`, or the digest without a tag.
+
+    A registry or mirror prefix is part of the match, so a prefixed copy is found
+    (and, in a listed file, differs from the other pins). A longer name such as
+    `foocaddy` does not match.
+    """
+    prefix = r"(?:[\w.-]+(?::\d+)?/)*"
+    digest = r"@sha256:[0-9a-f]{64}"
+    version = rf"(?::\d[\w.-]*(?:{digest})?|{digest})"
+    return re.compile(rf"(?<![\w.-]){prefix}{re.escape(repository)}{version}")
 
 
 def read_pin(root: Path, relative: str, repository: str) -> str:
