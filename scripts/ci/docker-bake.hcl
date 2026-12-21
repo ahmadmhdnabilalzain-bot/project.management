@@ -1,0 +1,64 @@
+# The images we ship, defined once for CI (jobs `images` and `image-scan`) and local use.
+# Run from the repository root, which is the build context of all four:
+#
+#   docker buildx bake -f scripts/ci/docker-bake.hcl --load
+#
+# tests: scripts/tests/test_ci_scripts.py checks that every Dockerfile in apps/ and infra/
+# has a target here, so a new image cannot be left unbuilt and unscanned.
+
+# "" (local: the builder's own cache), "read" (pull requests) or "write" (pushes to main).
+# Only main writes, so that pull requests do not fill the repository's cache quota.
+variable "GHA_CACHE" {
+  default = ""
+}
+
+function "cache_from" {
+  params = [scope]
+  result = GHA_CACHE == "" ? [] : ["type=gha,scope=image-${scope}"]
+}
+
+function "cache_to" {
+  params = [scope]
+  result = GHA_CACHE == "write" ? ["type=gha,scope=image-${scope},mode=max"] : []
+}
+
+group "default" {
+  targets = ["api", "web", "auth-edge", "keycloak"]
+}
+
+target "api" {
+  context    = "."
+  dockerfile = "apps/api/Dockerfile"
+  tags       = ["pm-api:ci"]
+  cache-from = cache_from("api")
+  cache-to   = cache_to("api")
+}
+
+target "web" {
+  context    = "."
+  dockerfile = "apps/web/Dockerfile"
+  tags       = ["pm-web:ci"]
+  # Public build-time values. The smoke test never signs in, so the authority need not resolve.
+  args = {
+    VITE_OIDC_AUTHORITY     = "https://auth.smoke.invalid/realms/pm-demo"
+    VITE_DEPLOYMENT_PROFILE = "demo"
+  }
+  cache-from = cache_from("web")
+  cache-to   = cache_to("web")
+}
+
+target "auth-edge" {
+  context    = "."
+  dockerfile = "infra/render/auth-edge/Dockerfile"
+  tags       = ["pm-auth-edge:ci"]
+  cache-from = cache_from("auth-edge")
+  cache-to   = cache_to("auth-edge")
+}
+
+target "keycloak" {
+  context    = "."
+  dockerfile = "infra/render/keycloak/Dockerfile"
+  tags       = ["pm-keycloak:ci"]
+  cache-from = cache_from("keycloak")
+  cache-to   = cache_to("keycloak")
+}
