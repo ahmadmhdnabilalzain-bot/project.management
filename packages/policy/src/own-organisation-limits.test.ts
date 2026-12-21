@@ -164,6 +164,7 @@ const OWN_BOOKS_RESOURCES: ReadonlySet<string> = new Set([
   'rcm',
   'revenue',
   'rfq',
+  'taxinvoice',
   'timesheet',
   'tp',
   'trn',
@@ -182,11 +183,10 @@ const OWN_BOOKS_PERMISSIONS: ReadonlySet<string> = new Set([
   'worker:view_wage',
 ]);
 
-// Finance-module records that pass between parties, so another organisation must read them.
-const CONTRACT_MONEY_RESOURCES: ReadonlySet<string> = new Set([
-  // Issued by one party to another under their contract.
-  'taxinvoice',
-]);
+// Finance-module records that pass between parties, so another organisation must read them. Empty:
+// under L-062 no value derived from a claim amount is readable by another party, tax invoices
+// included. A new entry needs a ruling that names the ledger entry which allows it.
+const CONTRACT_MONEY_RESOURCES: ReadonlySet<string> = new Set<string>();
 
 const resourceOf = (permission: string): string => permission.slice(0, permission.indexOf(':'));
 
@@ -207,6 +207,19 @@ describe('internal finances stay inside the own organisation', () => {
     const limited = role.abac.includes('A2') || (role.conditions[permission] ?? []).includes('A2');
 
     expect(limited).toBe(true);
+  });
+});
+
+// L-062: the consultant has no books of their own that hold another party's tax invoices.
+describe('consultant roles hold no tax invoice permission', () => {
+  const consultants = ROLE_IDS.filter((id) =>
+    (ROLE_GRANTS[id].parties as readonly string[]).includes('consultant'),
+  );
+
+  it.each(consultants)('%s holds no taxinvoice permission', (id) => {
+    const held: readonly string[] = ROLE_GRANTS[id].permissions;
+
+    expect(held.filter((permission) => permission.startsWith('taxinvoice:'))).toEqual([]);
   });
 });
 
