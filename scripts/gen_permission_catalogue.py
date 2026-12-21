@@ -9,6 +9,9 @@ Source of truth: docs/product/modules/01-platform-core.md
   * sections 3.4.2, 3.4.3 the role templates (party, explicit permissions, ABAC codes)
   * section 3.4.4 grants added to roles from 3.4.2 by the module specs
 
+A role cell that limits the role to its own organisation, books or legal entity must also
+carry A2, and `perm` also A2 in the per-string part limits one string only.
+
 Outputs (TypeScript, marked "generated, do not edit"):
 
   * packages/policy/src/generated/catalogue.ts
@@ -96,6 +99,7 @@ class Role:
     conditions: dict[str, list[str]] = field(default_factory=dict)  # per-string A5/A9/PRESENTER
     same_as: str | None = None
     abbreviation: str | None = None
+    line: int = 0  # of the role row in the spec, for error messages
 
 
 def slug(name: str) -> str:
@@ -171,7 +175,7 @@ ACTION_MARK_RE = re.compile(r"`([a-z][a-z0-9_]*)`(?:\s*\(([^`)]*)\))?")
 
 
 def scope_mark(annotation: str | None) -> str | None:
-    """Map a catalogue annotation to a scope kind: (T), (G), (T and project), (T, or project ...)."""
+    """Map a catalogue annotation to a scope kind: (T), (G), (O), (T and project), (T, or project ...)."""
     if annotation is None:
         return None
     note = annotation.strip()
@@ -179,13 +183,15 @@ def scope_mark(annotation: str | None) -> str | None:
         return "tenant"
     if note == "G":
         return "group"
+    if note == "O":
+        return "operator_plane"
     if note.startswith("T and project") or note.startswith("T, or project"):
         return "tenant_or_project"
     return None
 
 
 def parse_scope_marks(text: str) -> dict[str, str]:
-    """Pairs whose catalogue cell carries a (T) or (G) scope mark. Unmarked pairs are project-scoped."""
+    """Pairs whose catalogue cell carries a (T), (G) or (O) scope mark. Unmarked pairs are project-scoped."""
     lines = text.splitlines()
     start = next(i for i, line in enumerate(lines) if line.startswith(cpc.CATALOGUE_HEADING))
     marks: dict[str, str] = {}
@@ -305,6 +311,11 @@ def parse_parties(cell: str, number: int, labels: dict[str, str]) -> list[str]:
 
 
 PER_STRING_SPLIT_RE = re.compile(r"per-string", re.IGNORECASE)
+# Prose that limits a whole role to its own organisation. Only A2 enforces it, so a row
+# that says it without A2 would let the policy service allow another organisation's records.
+OWN_ORGANISATION_PROSE_RE = re.compile(
+    r"\bown[- ](?:organi[sz]ation|books|legal entity|company|side)\b", re.IGNORECASE
+)
 
 
 def split_abac_cell(cell: str) -> tuple[str, str]:
@@ -326,6 +337,8 @@ def per_string_conditions(text: str) -> dict[str, list[str]]:
         # "A5-style" describes the presenter rule in words; it is not an A5 condition.
         if re.search(r"\bA5\b(?!-style)", window):
             conditions.append("A5")
+        if re.search(r"\bA2\b", window):
+            conditions.append("A2")
         if "presenter_id" in window:
             conditions.append("PRESENTER")
         if conditions:
@@ -359,7 +372,13 @@ def parse_roles(lines: list[str], class_labels: dict[str, str]) -> list[Role]:
                 parties=parse_parties(party_cell, number, labels),
                 abac=sorted({f"A{n}" for n in ABAC_RE.findall(abac_cell)}),
                 abbreviation=abbreviation_of(name),
+                line=number,
             )
+            if "A2" not in role.abac and OWN_ORGANISATION_PROSE_RE.search(abac_cell):
+                raise SpecError(
+                    f"line {number}: role {name!r} is limited to its own organisation in prose "
+                    "but carries no A2 condition"
+                )
             if role.id in seen:
                 raise SpecError(
                     f"line {number}: role id {role.id!r} (from {name!r}) duplicates line {seen[role.id]}"
@@ -373,12 +392,6 @@ def parse_roles(lines: list[str], class_labels: dict[str, str]) -> list[Role]:
                 role.sources.setdefault(match.group(1), source)
             if role.same_as is None:
                 role.conditions = per_string_conditions(additions)
-                unknown = [t for t in role.conditions if t not in role.permissions]
-                if unknown:
-                    raise SpecError(
-                        f"line {number}: per-string condition on {', '.join(unknown)}, "
-                        f"which role {name!r} does not hold"
-                    )
             roles.append(role)
     if not roles:
         raise SpecError("no roles found in 3.4.2 and 3.4.3")
@@ -416,6 +429,17 @@ def apply_additions(lines: list[str], roles: list[Role]) -> None:
                     continue
                 role.permissions.add(token)
                 role.sources.setdefault(token, "3.4.4")
+
+
+def check_conditions_are_held(roles: list[Role]) -> None:
+    """A per-string condition must limit a string the role holds, from 3.4.2, 3.4.3 or 3.4.4."""
+    for role in roles:
+        unknown = [t for t in role.conditions if t not in role.permissions]
+        if unknown:
+            raise SpecError(
+                f"line {role.line}: per-string condition on {', '.join(unknown)}, "
+                f"which role {role.name!r} does not hold"
+            )
 
 
 def apply_prose_conditions(lines: list[str], roles: list[Role]) -> None:
@@ -505,9 +529,9 @@ def render_catalogue(
     out.append("} as const satisfies Record<PartyClassId, readonly string[]>;\n\n")
     out.append("/** Resources that have a 3.4.1 row. Only these are subject to the party ceiling. */\n")
     out.append(ts_list(covered, "", "export const PARTY_CEILING_RESOURCES: readonly string[] = ", ";"))
-    out.append("\n/** Spec 01 3.3 scope marks: (T) tenant, (T and project) either, (G) group. Unmarked = project. */\n")
+    out.append("\n/** Spec 01 3.3 scope marks: (T) tenant, (T and project) either, (G) group, (O) operator plane. Unmarked = project. */\n")
     out.append("export const PERMISSION_SCOPES: Readonly<\n")
-    out.append("  Partial<Record<Permission, 'tenant' | 'tenant_or_project' | 'group'>>\n")
+    out.append("  Partial<Record<Permission, 'tenant' | 'tenant_or_project' | 'group' | 'operator_plane'>>\n")
     out.append("> = {\n")
     for pair in pairs:
         if pair in marks:
@@ -624,6 +648,7 @@ def generate(root: Path) -> dict[str, str]:
     }
     roles = parse_roles(lines, class_labels)
     apply_additions(lines, roles)
+    check_conditions_are_held(roles)
     apply_prose_conditions(lines, roles)
     resolve_aliases(roles)
     violations = ceiling_violations(roles, ceilings, covered)

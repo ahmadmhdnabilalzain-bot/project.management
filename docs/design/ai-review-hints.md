@@ -413,6 +413,8 @@ A stored result is reused only when **every** part of this key matches: `tenantI
 
 ## 7. Permissions
 
+> **Landed in P-CAT.** Every request below was decided in the permission catalogue PR (branch `claude/p3-permission-catalogue`, spec 01 sections 3.3 to 3.4): accepted, accepted with a corrected name, rejected, or left as an open question. The decision table is in that PR's description. Build against the catalogue, not against this list.
+
 Strings are `resource:action`. **None of them is in spec 01 §3.3 today** (design 02 CR-8 records that the hint permission does not exist). All are requests, listed again in section 12.3. Nothing here is used until the catalogue accepts them, and until then the routes stay behind the `404` of gate 2.
 
 | Permission | Holders (proposed) | ABAC | Notes |

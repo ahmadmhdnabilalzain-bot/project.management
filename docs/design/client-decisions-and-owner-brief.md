@@ -620,6 +620,8 @@ AI narration of the brief is R5 (U-70). Nothing in R1 calls a model. When it is 
 
 ## 8. Permissions
 
+> **Landed in P-CAT.** Every request below was decided in the permission catalogue PR (branch `claude/p3-permission-catalogue`, spec 01 sections 3.3 to 3.4): accepted, accepted with a corrected name, rejected, or left as an open question. The decision table is in that PR's description. Build against the catalogue, not against this list.
+
 The permission strings follow spec 01 and use **standard actions only**. New resource requested (section 12): `client_decision` with `view`, `create`, `edit`, `submit`, `approve`, `close`. Ceilings are the party ceilings of spec 01 section 3.4.1, which cannot be widened by a grant.
 
 | Permission | Held by (proposed default) | Notes |
