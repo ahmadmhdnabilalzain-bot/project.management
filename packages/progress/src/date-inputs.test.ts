@@ -29,3 +29,19 @@ describe.each(['2026-03-13T20:30:00Z', '2026-13-45', '2026-02-30', 'garbage', ''
     });
   },
 );
+
+// Each call returns early on the string comparison, so only the parse of that one argument can
+// refuse it: the start before the asOf, then the finish before the asOf.
+describe('linearPlannedPpm with an impossible date that would otherwise return early', () => {
+  it('refuses the plannedStart', () => {
+    expect(() => linearPlannedPpm(calendar, '2026-02-30', '2026-03-13', '2026-02-01')).toThrow(
+      inputInvalid,
+    );
+  });
+
+  it('refuses the plannedFinish', () => {
+    expect(() => linearPlannedPpm(calendar, '2026-03-02', '2026-04-31', '2026-05-04')).toThrow(
+      inputInvalid,
+    );
+  });
+});
