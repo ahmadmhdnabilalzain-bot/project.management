@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { createServer, type Server, type ServerResponse } from 'node:http';
+import { afterEach, describe, expect, it } from 'vitest';
+import { ObjectStorageError } from './object-storage.js';
 import { S3ObjectStorage } from './s3-object-storage.js';
 
 const NOW = new Date('2026-12-07T10:00:00.000Z');
@@ -70,5 +72,47 @@ describe('S3ObjectStorage presigning', () => {
     );
     expect(url.searchParams.get('response-content-type')).toBe('application/octet-stream');
     expect(url.searchParams.get('X-Amz-Expires')).toBe('120');
+  });
+});
+
+/** A provider that answers the headers and then misbehaves while sending the body. */
+describe('S3ObjectStorage digest against a misbehaving provider', () => {
+  let server: Server | undefined;
+  afterEach(() => {
+    server?.closeAllConnections();
+    server?.close();
+    server = undefined;
+  });
+
+  async function provider(body: (response: ServerResponse) => void): Promise<S3ObjectStorage> {
+    server = createServer((_request, response) => {
+      response.writeHead(200, { 'content-length': '100' });
+      body(response);
+    });
+    await new Promise<void>((resolve) => server?.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    const port = typeof address === 'object' && address !== null ? address.port : 0;
+    return new S3ObjectStorage({
+      endpoint: `http://127.0.0.1:${String(port)}`,
+      region: 'auto',
+      bucket: 'pm-files',
+      forcePathStyle: true,
+      accessKeyId: 'test-key-id',
+      secretAccessKey: 'test-secret-value',
+    });
+  }
+
+  it.each<[string, (response: ServerResponse) => void]>([
+    ['stalls', (response) => response.write('x'.repeat(10))],
+    ['cuts the connection', (response) => response.write('x', () => response.destroy())],
+  ])('fails in time when the body %s', async (_label, body) => {
+    const storage = await provider(body);
+    const started = performance.now();
+
+    await expect(
+      storage.digest({ key: 'k', maxBytes: 100, timeoutMs: 500 }),
+    ).rejects.toBeInstanceOf(ObjectStorageError);
+
+    expect(performance.now() - started).toBeLessThan(5_000);
   });
 });

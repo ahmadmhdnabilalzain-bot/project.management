@@ -5,24 +5,28 @@
 -- connected to the `app` database over the DIRECT (non-pooled) URL:
 --
 --   export PGHOST=... PGUSER=... PGPASSWORD=... PGDATABASE=app PGSSLMODE=require
---   export PM_MIGRATOR_PASSWORD=... PM_APP_PASSWORD=...
+--   export PM_MIGRATOR_PASSWORD=... PM_APP_PASSWORD=... PM_RELAY_PASSWORD=...
 --   psql -v ON_ERROR_STOP=1 -f infra/neon/01-app-roles.sql
 --
---   (libpq reads the connection from the PG* variables and this script reads the two
+--   (libpq reads the connection from the PG* variables and this script reads the three
 --   passwords from the environment, so no secret is ever a command-line argument.)
 --
--- Two roles, the same model as local dev (infra/docker/postgres/init/01-roles.sql)
--- and ADR-0005. The names are the ones migration 0000 and the production
--- configuration guard already know (`pm_app`, `pm_migrator`):
+-- Three roles, the same model as local dev (infra/docker/postgres/init/01-roles.sql),
+-- ADR-0005 and ADR-0013. The names are the ones the migrations and the production
+-- configuration guard already know (`pm_migrator`, `pm_app`, `pm_relay`). All three
+-- must exist BEFORE the first migration run:
 --
 --   pm_migrator  owns the database and the schema; runs migrations over the DIRECT
 --                URL as Render's pre-deploy command. The running API never uses it.
 --   pm_app       the runtime role, used over the POOLED (PgBouncer) URL. Not an owner,
 --                no DDL rights, no BYPASSRLS, so row-level security always applies.
+--   pm_relay     the event relay (ADR-0013). No BYPASSRLS: it reaches outbox rows of every
+--                tenant only through the role-targeted policies the migrations create, and
+--                gets table privileges from the migrations only. No process uses it yet.
 --
 -- Why SQL and not the Neon Console: roles created in the Console or API are
 -- members of `neon_superuser`, which carries BYPASSRLS. Roles created with
--- CREATE ROLE are not. The final block fails the script if either role ended
+-- CREATE ROLE are not. The final block fails the script if a role ended
 -- up with a privileged attribute or membership.
 --
 -- Passwords are read from the environment with psql's \getenv (PostgreSQL 15+ client), so
@@ -30,22 +34,25 @@
 
 \getenv migrator_password PM_MIGRATOR_PASSWORD
 \getenv runtime_password PM_APP_PASSWORD
-SELECT (:{?migrator_password} AND :{?runtime_password}) AS have_passwords \gset
+\getenv relay_password PM_RELAY_PASSWORD
+SELECT (:{?migrator_password} AND :{?runtime_password} AND :{?relay_password}) AS have_passwords \gset
 \if :have_passwords
 \else
-  \echo 'Set PM_MIGRATOR_PASSWORD and PM_APP_PASSWORD in the environment.'
-  \quit
+  \set ON_ERROR_STOP on
+  DO $$ BEGIN RAISE EXCEPTION 'Set PM_MIGRATOR_PASSWORD, PM_APP_PASSWORD and PM_RELAY_PASSWORD in the environment.'; END $$;
 \endif
-SELECT (length(:'migrator_password') > 0 AND length(:'runtime_password') > 0) AS non_empty \gset
+SELECT (length(:'migrator_password') > 0 AND length(:'runtime_password') > 0
+  AND length(:'relay_password') > 0) AS non_empty \gset
 \if :non_empty
 \else
-  \echo 'PM_MIGRATOR_PASSWORD and PM_APP_PASSWORD must not be empty.'
-  \quit
+  \set ON_ERROR_STOP on
+  DO $$ BEGIN RAISE EXCEPTION 'PM_MIGRATOR_PASSWORD, PM_APP_PASSWORD and PM_RELAY_PASSWORD must not be empty.'; END $$;
 \endif
 
 -- Create when missing, then always (re)apply attributes and password: re-running rotates them.
 SELECT 'CREATE ROLE pm_migrator LOGIN NOCREATEDB NOCREATEROLE' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pm_migrator') \gexec
 SELECT 'CREATE ROLE pm_app LOGIN NOCREATEDB NOCREATEROLE' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pm_app') \gexec
+SELECT 'CREATE ROLE pm_relay LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pm_relay') \gexec
 
 SELECT format(
   'ALTER ROLE pm_migrator WITH LOGIN PASSWORD %L',
@@ -53,6 +60,9 @@ SELECT format(
 SELECT format(
   'ALTER ROLE pm_app WITH LOGIN PASSWORD %L',
   :'runtime_password') \gexec
+SELECT format(
+  'ALTER ROLE pm_relay WITH LOGIN PASSWORD %L',
+  :'relay_password') \gexec
 
 -- Server-side bounds that hold whatever the client or the pooler does. PgBouncer in
 -- transaction mode does not apply a client's `statement_timeout` startup parameter
@@ -61,6 +71,8 @@ SELECT format(
 -- server connection of the role, i.e. also to pooled ones.
 ALTER ROLE pm_app SET statement_timeout = '10s';
 ALTER ROLE pm_app SET idle_in_transaction_session_timeout = '30s';
+ALTER ROLE pm_relay SET statement_timeout = '10s';
+ALTER ROLE pm_relay SET idle_in_transaction_session_timeout = '30s';
 
 -- Changing an owner requires being able to SET ROLE to the new owner (PostgreSQL 16+).
 GRANT pm_migrator TO CURRENT_USER WITH SET TRUE;
@@ -68,13 +80,13 @@ GRANT pm_migrator TO CURRENT_USER WITH SET TRUE;
 SELECT format('ALTER DATABASE %I OWNER TO pm_migrator', current_database()) \gexec
 ALTER SCHEMA public OWNER TO pm_migrator;
 
--- Only the schema owner may create objects, whatever the server default; the runtime role may use them.
+-- Only the schema owner may create objects, whatever the server default; the runtime roles may use them.
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 -- Keep the project owner able to connect (to re-run this script and to provision), then close the door to everyone else.
 SELECT format('GRANT CONNECT ON DATABASE %I TO %I', current_database(), current_user) \gexec
 SELECT format('REVOKE CONNECT ON DATABASE %I FROM PUBLIC', current_database()) \gexec
-SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app', current_database()) \gexec
-GRANT USAGE ON SCHEMA public TO pm_app;
+SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app, pm_relay', current_database()) \gexec
+GRANT USAGE ON SCHEMA public TO pm_app, pm_relay;
 
 -- Postgres 16+ lets the role creator keep admin rights over the role; the owner needs only the
 -- SET option above for the ALTERs, so drop it again and keep the grant surface minimal.
@@ -87,7 +99,7 @@ DECLARE
 BEGIN
   SELECT string_agg(rolname, ', ') INTO offender
   FROM pg_roles
-  WHERE rolname IN ('pm_app', 'pm_migrator')
+  WHERE rolname IN ('pm_app', 'pm_migrator', 'pm_relay')
     AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication);
   IF offender IS NOT NULL THEN
     RAISE EXCEPTION 'role(s) with privileged attributes: %', offender;
@@ -97,7 +109,7 @@ BEGIN
   FROM pg_auth_members m
   JOIN pg_roles r ON r.oid = m.member
   JOIN pg_roles g ON g.oid = m.roleid
-  WHERE r.rolname IN ('pm_app', 'pm_migrator');
+  WHERE r.rolname IN ('pm_app', 'pm_migrator', 'pm_relay');
   IF offender IS NOT NULL THEN
     RAISE EXCEPTION 'unexpected role membership: %', offender;
   END IF;
@@ -108,7 +120,17 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'pm_migrator does not own the database';
   END IF;
+
+  -- A GRANT by a role without the right to grant only warns, so check the result.
+  SELECT string_agg(rolname, ', ') INTO offender
+  FROM pg_roles
+  WHERE rolname IN ('pm_app', 'pm_migrator', 'pm_relay')
+    AND NOT (has_database_privilege(oid, current_database(), 'CONNECT')
+             AND has_schema_privilege(oid, 'public', 'USAGE'));
+  IF offender IS NOT NULL THEN
+    RAISE EXCEPTION 'role(s) without CONNECT on the database or USAGE on schema public: %', offender;
+  END IF;
 END
 $check$;
 
-\echo 'OK: pm_migrator owns the database; pm_app is a plain runtime role with no BYPASSRLS.'
+\echo 'OK: pm_migrator owns the database; pm_app and pm_relay are plain runtime roles with no BYPASSRLS.'

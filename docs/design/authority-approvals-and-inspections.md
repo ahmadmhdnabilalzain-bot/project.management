@@ -1154,6 +1154,8 @@ PR #82 follows up the quality design. It must make these changes so that authori
 
 ### 13.4 Spec 01, catalogue, integration map, glossary
 
+> **Landed in P-CAT.** Every request below was decided in the permission catalogue PR (branch `claude/p3-permission-catalogue`, spec 01 sections 3.3 to 3.4): accepted, accepted with a corrected name, rejected, or left as an open question. The decision table is in that PR's description. Build against the catalogue, not against this list.
+
 **Permission catalogue requests (spec 01 §3.3).**
 
 | Resource | Actions | Proposed holders | Note |

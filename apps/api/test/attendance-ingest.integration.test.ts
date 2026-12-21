@@ -1,0 +1,176 @@
+import { randomBytes } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { DeviceAuthenticationError } from '../src/modules/attendance-devices/attendance-device.errors.js';
+import type { DeviceCaller } from '../src/modules/attendance-devices/attendance-device.model.js';
+import { DrizzleAttendanceDeviceRepository } from '../src/modules/attendance-devices/attendance-device.repository.js';
+import { AttendanceDeviceService } from '../src/modules/attendance-devices/attendance-device.service.js';
+import { AttendanceIngestService } from '../src/modules/attendance-devices/attendance-ingest.service.js';
+import {
+  DEVICE_HEADERS,
+  computeSignature,
+  signingString,
+} from '../src/modules/attendance-devices/ingest-signature.js';
+import { FixedWindowRateLimiter } from '../src/modules/attendance-devices/replay-guards.js';
+import { AuditWriter } from '../src/platform/audit/audit-writer.js';
+import { AesGcmSecretSealer } from '../src/platform/crypto/secret-sealer.js';
+import { systemClock } from '../src/platform/events/clock.js';
+import {
+  ACTOR,
+  PROJECT_A1,
+  TENANT_A,
+  createNode,
+  ctxA,
+  provisionProjectStructureFixture,
+  type ProjectStructureFixture,
+} from './support/project-structure-fixture.js';
+
+/** Signed ingest against real PostgreSQL: column ranges and joins the in-memory fake cannot show. */
+const ORG = 'a0a0a0a0-0a0a-40a0-80a0-a0a0a0a0a0a0';
+const APPROVER = 'a9a9a9a9-a9a9-49a9-89a9-a9a9a9a9a9a9';
+const ENROLLER_CALLER: DeviceCaller = { tenantId: TENANT_A, userId: ACTOR, orgId: ORG };
+const APPROVER_CALLER: DeviceCaller = { ...ENROLLER_CALLER, userId: APPROVER };
+
+let fixture: ProjectStructureFixture;
+let devices: AttendanceDeviceService;
+let ingest: AttendanceIngestService;
+let location: string;
+let counter = 0;
+const id = (): string => `00000000-0000-4000-8000-${String(++counter).padStart(12, '0')}`;
+
+beforeAll(async () => {
+  fixture = await provisionProjectStructureFixture();
+  const database = fixture.database;
+  await fixture.adminExec(
+    `insert into organisations (id, tenant_id, legal_name_en, party_types) values ($1, $2, 'Org A', '{contractor}')`,
+    [ORG, TENANT_A],
+  );
+  await fixture.adminExec(
+    `insert into users (id, tenant_id, display_name) values ($1, $2, 'Approver A')`,
+    [APPROVER, TENANT_A],
+  );
+  location = (await createNode(fixture.locations, ctxA, PROJECT_A1, null, 'plot', 'GATE')).id;
+
+  const quiet = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+  const repository = new DrizzleAttendanceDeviceRepository();
+  const audit = new AuditWriter();
+  const sealer = new AesGcmSecretSealer(new Map([['v1', randomBytes(32)]]), 'v1');
+  devices = new AttendanceDeviceService(database, repository, audit, sealer, systemClock, quiet);
+  const unlimited = () => new FixedWindowRateLimiter(systemClock, 10_000);
+  ingest = new AttendanceIngestService(
+    database,
+    repository,
+    audit,
+    sealer,
+    systemClock,
+    { skewLimitSeconds: 300, maxEventsPerBatch: 100 },
+    {
+      perAddress: unlimited(),
+      beforeAuth: unlimited(),
+      perDevice: unlimited(),
+      auditThrottle: unlimited(),
+    },
+    quiet,
+  );
+});
+
+afterAll(async () => {
+  await fixture.postgres.stop();
+});
+
+async function activeDevice() {
+  const enrolled = await devices.enrol(ENROLLER_CALLER, PROJECT_A1, {
+    clientId: id(),
+    name: 'Gate turnstile',
+    kind: 'turnstile',
+    locationId: location,
+    mode: 'unattended',
+    credentialClass: 'vendor_hmac',
+  });
+  await devices.approve(APPROVER_CALLER, PROJECT_A1, enrolled.device.id, 1);
+  return {
+    id: enrolled.device.id,
+    keyId: enrolled.credential?.keyId ?? '',
+    secret: Buffer.from(enrolled.credential?.secret ?? '', 'base64url'),
+  };
+}
+
+function post(device: Awaited<ReturnType<typeof activeDevice>>, events: unknown[]) {
+  const body = { batchId: id(), sentAtDeviceTime: new Date().toISOString(), events };
+  const timestamp = Math.floor(Date.now() / 1_000);
+  const nonce = randomBytes(18).toString('base64url');
+  const signature = computeSignature(
+    device.secret,
+    signingString({ keyId: device.keyId, timestamp, nonce, body }),
+  ).toString('base64url');
+  return ingest.ingest({
+    route: 'ingest',
+    sourceAddress: '203.0.113.7',
+    rawBody: Buffer.from(JSON.stringify(body), 'utf8'),
+    headers: {
+      [DEVICE_HEADERS.keyId]: device.keyId,
+      [DEVICE_HEADERS.timestamp]: String(timestamp),
+      [DEVICE_HEADERS.nonce]: nonce,
+      [DEVICE_HEADERS.signature]: signature,
+    },
+  });
+}
+
+const event = (deviceSeq: number, deviceTime: string) => ({
+  deviceSeq,
+  workerRef: 'W-1001',
+  deviceTime,
+  direction: 'in',
+  verificationMethod: 'card',
+});
+
+describe('a device with a broken clock, against the real database', () => {
+  it('stores every representable event beside a good one and rejects only the other', async () => {
+    const device = await activeDevice();
+
+    const response = await post(device, [
+      event(1, new Date().toISOString()),
+      event(2, '1950-01-01T00:00:00Z'),
+      event(3, '2099-01-01T00:00:00Z'),
+      event(4, '9999-12-31T23:59:59Z'),
+      event(5, '0000-01-01T00:00:00Z'),
+    ]);
+
+    expect(response.results.map((result) => result.status)).toEqual([
+      'accepted',
+      'accepted',
+      'accepted',
+      'accepted',
+      'rejected',
+    ]);
+    const { rows } = await fixture.postgres.adminPool.query<{
+      device_seq: string;
+      skew_seconds: number;
+      device_time: Date;
+    }>(
+      `select device_seq, skew_seconds, device_time from attendance_ingest where device_id = $1 order by device_seq`,
+      [device.id],
+    );
+    expect(rows.map((row) => Number(row.device_seq))).toEqual([1, 2, 3, 4]);
+    expect(rows[1]?.skew_seconds).toBe(-2_147_483_648);
+    expect(rows[2]?.device_time.toISOString()).toBe('2099-01-01T00:00:00.000Z');
+    expect(rows[3]?.device_time.toISOString()).toBe('9999-12-31T23:59:59.000Z');
+  });
+});
+
+describe('a known device without an active credential, against the real database', () => {
+  it('gets the generic 401 and leaves an audit event with its id', async () => {
+    const device = await activeDevice();
+    await devices.revoke(APPROVER_CALLER, PROJECT_A1, device.id, 2, 'stolen');
+
+    await expect(post(device, [event(1, new Date().toISOString())])).rejects.toBeInstanceOf(
+      DeviceAuthenticationError,
+    );
+
+    // `audit_event` stores a hash of `after`, so the reason itself is asserted in the unit test.
+    const { rows } = await fixture.postgres.adminPool.query<{ n: string }>(
+      `select count(*) as n from audit_event where record_id = $1 and action = 'attendance_ingest.rejected'`,
+      [device.id],
+    );
+    expect(rows).toEqual([{ n: '1' }]);
+  });
+});

@@ -641,7 +641,7 @@ The seed additions are provisional (a file `11-provisional-attendance.yaml`, add
 | Spec 06, spec 04 | Release moves and rules R-59 to R-62, citing ADR-0010 Amendment 1 | Done in this PR |
 | ADR-0010 | Amendment 1 appended | Done in this PR |
 | `docs/product/r1-scope-signoff.md` | Item 36 row | Done in this PR |
-| Spec 01 §3.3 catalogue | Add `attendance_headcount:view` **(requested)** for every project role. Grant `attendance_device:manage` to the contractor's security supervisor and HR, `attendance_device:approve` to a different role, `attendance_review:decide` to the timekeeper and the security supervisor (R-52), `attendance_event:view` to the device owner's security, timekeeper and HSE roles | Request to the leader |
+| Spec 01 §3.3 catalogue | Add `attendance_headcount:view` **(requested)** for every project role. Grant `attendance_device:manage` to the contractor's security supervisor and HR, `attendance_device:approve` to a different role, `attendance_review:decide` to the timekeeper and the security supervisor (R-52), `attendance_event:view` to the device owner's security, timekeeper and HSE roles | Landed in P-CAT (catalogue PR, branch `claude/p3-permission-catalogue`). The device, event and review strings are R1 (RULINGS section 6) |
 | Spec 01 §10 and §4.2 | Credential classes `managed_web` and `vendor_pull` on the credential record | Request |
 | `docs/product/INTEGRATION_MAP.md` | Register the port `AttendanceManpower.get`, the events `attendance.event_recorded` and `attendance.device_status_changed` (thin, identifiers only), and the `AttendanceDeviceAdapter` port | Request |
 | `docs/api/conventions.md` §6.3 | Add the codes of section 7.4 with this module as owner | Request |

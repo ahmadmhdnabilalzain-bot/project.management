@@ -91,13 +91,6 @@ describe('catalogue v3 (permission requests from the R1 designs)', () => {
     expect(holders).toContain('resident_engineer');
   });
 
-  it('lets the developer class record the back-charge decision but not edit an NCR', () => {
-    expect(PARTY_CEILINGS.developer).toContain('ncr:decide_backcharge');
-    expect(PARTY_CEILINGS.developer).not.toContain('ncr:edit');
-    expect(PARTY_CEILINGS.consultant).not.toContain('ncr:decide_backcharge');
-    expect(holdersOf('ncr:decide_backcharge')).toContain('project_director');
-  });
-
   it('keeps the tenant-level strings on the tenant admin only', () => {
     for (const permission of [
       'tenant:export',

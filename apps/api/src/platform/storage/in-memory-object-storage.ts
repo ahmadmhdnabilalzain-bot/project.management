@@ -1,17 +1,28 @@
+import { createHash } from 'node:crypto';
 import {
   type CopyInput,
+  type DigestInput,
+  type ObjectDigest,
   type ObjectHead,
   ObjectChangedError,
+  ObjectMissingError,
   ObjectStorage,
+  ObjectStorageError,
+  ObjectTooLargeError,
   type PresignedRequest,
   type PresignGetInput,
   type PresignPutInput,
 } from './object-storage.js';
 
 interface StoredObject {
-  readonly sizeBytes: number;
+  readonly body: Uint8Array;
   readonly contentType: string | undefined;
-  readonly etag: string;
+  readonly contentEncoding: string | undefined;
+}
+
+/** S3 returns the quoted MD5 of the bytes for a single-part object, so identical bytes share it. */
+function etagOf(body: Uint8Array): string {
+  return `"${createHash('md5').update(body).digest('hex')}"`;
 }
 
 /**
@@ -21,19 +32,32 @@ interface StoredObject {
  */
 export class InMemoryObjectStorage extends ObjectStorage {
   private readonly objects = new Map<string, StoredObject>();
-  private etagCounter = 0;
 
   constructor(private readonly now: () => Date = () => new Date()) {
     super();
   }
 
-  simulateUpload(key: string, sizeBytes: number, contentType: string | undefined): void {
-    this.etagCounter += 1;
-    this.objects.set(key, { sizeBytes, contentType, etag: `"etag-${String(this.etagCounter)}"` });
+  /** `content` is the bytes, or a length for that many zero bytes. */
+  simulateUpload(
+    key: string,
+    content: number | Uint8Array,
+    contentType: string | undefined,
+    options: { readonly contentEncoding?: string } = {},
+  ): void {
+    this.objects.set(key, {
+      body: typeof content === 'number' ? new Uint8Array(content) : Uint8Array.from(content),
+      contentType,
+      contentEncoding: options.contentEncoding,
+    });
   }
 
   keys(): string[] {
     return [...this.objects.keys()].sort();
+  }
+
+  read(key: string): Uint8Array | undefined {
+    const found = this.objects.get(key);
+    return found === undefined ? undefined : Uint8Array.from(found.body);
   }
 
   presignPut(input: PresignPutInput): Promise<PresignedRequest> {
@@ -59,20 +83,46 @@ export class InMemoryObjectStorage extends ObjectStorage {
 
   head(key: string): Promise<ObjectHead | undefined> {
     const found = this.objects.get(key);
-    return Promise.resolve(found === undefined ? undefined : { ...found });
+    return Promise.resolve(
+      found === undefined
+        ? undefined
+        : {
+            sizeBytes: found.body.length,
+            contentType: found.contentType,
+            contentEncoding: found.contentEncoding,
+            etag: etagOf(found.body),
+          },
+    );
   }
 
   copy(input: CopyInput): Promise<void> {
     const source = this.objects.get(input.sourceKey);
-    if (source?.etag !== input.expectedSourceEtag) {
+    if (source === undefined) {
+      return Promise.reject(new ObjectMissingError());
+    }
+    if (etagOf(source.body) !== input.expectedSourceEtag) {
       return Promise.reject(new ObjectChangedError());
     }
-    this.etagCounter += 1;
     this.objects.set(input.destinationKey, {
-      ...source,
-      etag: `"etag-${String(this.etagCounter)}"`,
+      body: source.body,
+      contentType: input.contentType,
+      contentEncoding: undefined,
     });
     return Promise.resolve();
+  }
+
+  digest(input: DigestInput): Promise<ObjectDigest> {
+    const found = this.objects.get(input.key);
+    if (found === undefined) {
+      return Promise.reject(new ObjectStorageError('digest'));
+    }
+    if (found.body.length > input.maxBytes) {
+      return Promise.reject(new ObjectTooLargeError());
+    }
+    return Promise.resolve({
+      sizeBytes: found.body.length,
+      sha256: createHash('sha256').update(found.body).digest('hex'),
+    });
   }
 
   delete(key: string): Promise<void> {
