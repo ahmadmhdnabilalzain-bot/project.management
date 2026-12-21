@@ -1,0 +1,41 @@
+# Temporary image-scan exceptions (docs/development.md, "Image scanning policy").
+# All are in the Caddy binary of the web and auth-edge images. Caddy 2.11.9 is the newest
+# release and still carries the older Go toolchain and modules, so there is no fixed build
+# to move to. Reachability is judged from our two Caddyfiles (infra/edge/), not tested.
+# When a fixed Caddy image exists: bump CADDY_IMAGE and delete this file's entries.
+vulnerabilities:
+  - id: CVE-2026-116591
+    paths:
+      - usr/local/bin/caddy
+    statement: 'klauspost/compress: a crafted zstd input can crash the decoder. Not reached: Caddy only compresses responses here and decodes no zstd.'
+    expired_at: 2027-01-18
+  - id: CVE-2026-78661
+    paths:
+      - usr/local/bin/caddy
+    statement: 'golang.org/x/net/html: crafted HTML makes parsing slow. Not reached: no directive in use parses HTML.'
+    expired_at: 2027-01-18
+  - id: CVE-2026-97044
+    paths:
+      - usr/local/bin/caddy
+    statement: 'Long labels make Unicode host name conversion slow. Not expected to be reached: the server refuses non-ASCII Host headers and the upstream names are our own ASCII configuration.'
+    expired_at: 2027-01-18
+  - id: CVE-2026-97048
+    paths:
+      - usr/local/bin/caddy
+    statement: 'Many RFC 2231 parameters make media type parsing allocate heavily. Not expected to be reached: we parse no forms and match on no client Content-Type.'
+    expired_at: 2027-01-18
+  - id: CVE-2026-97049
+    paths:
+      - usr/local/bin/caddy
+    statement: 'A long Content-Disposition header is held in memory during multipart parsing. Not reached: the edge parses no multipart bodies.'
+    expired_at: 2027-01-18
+  - id: CVE-2026-97050
+    paths:
+      - usr/local/bin/caddy
+    statement: 'encoding/json can build very many errors for crafted input. Not reached: the only JSON decoded is our own configuration, and the admin API is off.'
+    expired_at: 2027-01-18
+  - id: CVE-2026-97053
+    paths:
+      - usr/local/bin/caddy
+    statement: 'With an https:// proxy, a client connection can be reused wrongly. Not reached: no outbound proxy is configured and the upstreams are private http.'
+    expired_at: 2027-01-18
