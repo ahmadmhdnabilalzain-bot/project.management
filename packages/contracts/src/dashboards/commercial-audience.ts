@@ -25,7 +25,6 @@ export const COMMERCIAL_AUDIENCE: CommercialAudience = {
   W17: ['cost_consultant', 'main_contractor'],
   W18: ['main_contractor', 'nominated_subcontractor'],
   W20: ['main_contractor'],
-  W26: ['developer'],
   W30: ['cost_consultant', 'main_contractor'],
 };
 

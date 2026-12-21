@@ -320,6 +320,21 @@ class ScopeAndCeilingTests(unittest.TestCase):
         self.assertNotIn("'noc:view_fee':", out)
         self.assertNotIn("'rfi:view':", out)
 
+    def test_operator_plane_mark_is_extracted_and_typed(self) -> None:
+        spec = SPEC.replace(
+            "| `noc` | `view`, `view_fee` |",
+            "| `noc` | `view`, `view_fee` (O) |",
+        )
+        out = self.render(spec)
+        self.assertIn("'noc:view_fee': 'operator_plane'", out)
+        self.assertNotIn("'noc:view':", out)
+        # The generated type admits the new kind, so a typed consumer can switch on it.
+        self.assertIn("'tenant' | 'tenant_or_project' | 'group' | 'operator_plane'", out)
+
+    def test_an_unknown_scope_word_is_not_a_scope_mark(self) -> None:
+        self.assertIsNone(gen.scope_mark("operator"))
+        self.assertEqual(gen.scope_mark("O"), "operator_plane")
+
     def test_ceiling_resources_list_every_row_even_when_all_parties_get_none(self) -> None:
         spec = SPEC.replace(
             "| `rfi` | view | view, respond | view, create, respond | view, create, respond | A1, A2 |",
@@ -329,6 +344,73 @@ class ScopeAndCeilingTests(unittest.TestCase):
         out = self.render(spec)
         self.assertIn("PARTY_CEILING_RESOURCES", out)
         self.assertIn("'search'", out.split("PARTY_CEILING_RESOURCES")[1])
+
+
+class OwnOrganisationProseTests(unittest.TestCase):
+    PM_ROW = "| Project manager (PM) | Contractor | `rfi:create` | A1 |"
+
+    def spec_with(self, abac: str) -> str:
+        return SPEC.replace(
+            self.PM_ROW, f"| Project manager (PM) | Contractor | `rfi:create` | {abac} |"
+        )
+
+    def test_own_organisation_prose_without_a2_is_rejected_and_names_the_role(self) -> None:
+        for prose in (
+            "A1. Own organisation only (S1)",
+            "A1, S2 clearance. Own books only",
+            "A1, S2 clearance, own legal entity",
+            "A1. Own side only",
+            "A1. Own-organisation only",
+        ):
+            with self.subTest(prose=prose):
+                with self.assertRaises(gen.SpecError) as caught:
+                    gen.generate(make_tree(self.spec_with(prose)))
+                self.assertIn("Project manager (PM)", str(caught.exception))
+                self.assertIn("A2", str(caught.exception))
+
+    def test_own_organisation_prose_with_a2_generates(self) -> None:
+        gen.generate(make_tree(self.spec_with("A1, A2. Own organisation only (S1)")))
+
+    def test_a_per_string_a2_is_read_as_a_condition_on_that_string(self) -> None:
+        spec = self.spec_with("A1. Per-string additions: `rfi:create` also A2")
+
+        roles = gen.generate(make_tree(spec))[str(gen.OUT_DIR / gen.ROLES_OUT)]
+
+        pm = roles.split("  project_manager: {")[1].split("  foreman: {")[0]
+        self.assertIn("'rfi:create': ['A2']", pm)
+
+
+    def test_a_per_string_a2_may_limit_a_string_that_3_4_4_grants(self) -> None:
+        # `noc:view` reaches the PM only through the 3.4.4 table, read after the role table.
+        spec = self.spec_with("A1. Per-string additions: `noc:view` also A2")
+
+        roles = gen.generate(make_tree(spec))[str(gen.OUT_DIR / gen.ROLES_OUT)]
+
+        pm = roles.split("  project_manager: {")[1].split("  foreman: {")[0]
+        self.assertIn("'noc:view': ['A2']", pm)
+
+
+class ConditionsAreHeldTests(unittest.TestCase):
+    def role(self, permissions: set[str]) -> "gen.Role":
+        return gen.Role(
+            name="Timekeeper",
+            id="timekeeper",
+            parties=[],
+            abac=[],
+            permissions=permissions,
+            conditions={"rfi:view": ["A2"]},
+            line=7,
+        )
+
+    def test_a_condition_on_a_held_string_passes(self) -> None:
+        gen.check_conditions_are_held([self.role({"rfi:view"})])
+
+    def test_a_condition_on_a_string_the_role_lacks_names_the_line_role_and_string(self) -> None:
+        with self.assertRaises(gen.SpecError) as caught:
+            gen.check_conditions_are_held([self.role({"rfi:create"})])
+
+        for part in ("line 7", "Timekeeper", "rfi:view"):
+            self.assertIn(part, str(caught.exception))
 
 
 class CeilingRuleTests(unittest.TestCase):
