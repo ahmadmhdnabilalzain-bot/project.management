@@ -6,7 +6,7 @@ import {
 } from './attendance-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
 
-const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
+export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 
 /**
  * Every environment variable the API reads. This schema is the single source
@@ -16,7 +16,7 @@ const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'
  * Integer environment variable. An empty value is invalid rather than silently
  * becoming 0, so a blank template entry fails at startup instead of changing behaviour.
  */
-const integerVariable = (min: number, max: number) =>
+export const integerVariable = (min: number, max: number) =>
   z.preprocess(
     (value) => (value === '' ? Number.NaN : value),
     z.coerce.number().int().min(min).max(max),
@@ -56,7 +56,7 @@ export const DEPLOYMENT_PROFILES = ['local', 'demo', 'production'] as const;
 export type DeploymentProfile = (typeof DEPLOYMENT_PROFILES)[number];
 
 /** An optional variable: unset and blank both mean "not configured", anything else is validated. */
-const blankToUndefined = (value: unknown) =>
+export const blankToUndefined = (value: unknown) =>
   typeof value === 'string' && value.trim() === '' ? undefined : value;
 const optionalText = z.preprocess(blankToUndefined, z.string().min(1).optional());
 
@@ -129,7 +129,7 @@ const S3_REQUIRED_KEYS = [
 ] as const;
 
 /** Credentials shipped in infra/docker for local development; they must never reach production. */
-const DEV_DEFAULT_PASSWORDS = new Set([
+export const DEV_DEFAULT_PASSWORDS = new Set([
   'pm_app_dev',
   'pm_migrator_dev',
   'pm_relay_dev',
@@ -230,12 +230,12 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
 });
 
 /** Time the relay keeps in hand before a lease runs out, beyond the publish timeout (ADR-0013 D2). */
-const RELAY_LEASE_MARGIN_MS = 5_000;
+export const RELAY_LEASE_MARGIN_MS = 5_000;
 
 const isRelayLogin = (url: string): boolean =>
   URL.canParse(url) && decodeURIComponent(new URL(url).username) === EVENT_RELAY_ROLE;
 
-function checkProductionConnection(
+export function checkProductionConnection(
   variable: string,
   url: URL,
   context: z.core.$RefinementCtx,
@@ -262,7 +262,7 @@ export type Env = z.infer<typeof envSchema>;
  * The profile in force. Fail closed: only an explicit setting, or the test runner (`NODE_ENV=test`),
  * yields `local`. A deployment that forgets both gets `production` and its stricter rules.
  */
-function effectiveProfile(env: Pick<Env, 'NODE_ENV' | 'DEPLOYMENT_PROFILE'>): DeploymentProfile {
+export function effectiveProfile(env: Pick<Env, 'NODE_ENV' | 'DEPLOYMENT_PROFILE'>): DeploymentProfile {
   return env.DEPLOYMENT_PROFILE ?? (env.NODE_ENV === 'test' ? 'local' : 'production');
 }
 

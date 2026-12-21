@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest';
+import { ConfigValidationError } from './load-config.js';
+import { loadRelayConfig, loadWorkerConfig } from './process-config.js';
+
+const RELAY_URL = 'postgres://pm_relay:r3lay-pass@db:5432/pm';
+const APP_URL = 'postgres://pm_app:app-pass@db:5432/pm';
+const BASE = { NODE_ENV: 'production', DEPLOYMENT_PROFILE: 'production', TELEMETRY_MODE: 'off' };
+const RELAY_ENV = {
+  ...BASE,
+  VALKEY_URL: 'redis://valkey:6379',
+  EVENTS_RELAY_DATABASE_URL: RELAY_URL,
+  EVENTS_SIGNING_KEY_ID: 'k1',
+  EVENTS_SIGNING_PRIVATE_KEY: 'c2lnbmluZw==',
+};
+const WORKER_ENV = {
+  ...BASE,
+  VALKEY_URL: 'redis://valkey:6379',
+  DATABASE_URL: APP_URL,
+  EVENTS_VERIFY_PUBLIC_KEYS: 'k1:cHVibGlj, k2:cHVibGlj',
+};
+
+const problems = (load: () => unknown): string[] => {
+  try {
+    load();
+  } catch (error) {
+    if (error instanceof ConfigValidationError) {
+      return error.issues.map((issue) => issue.variable);
+    }
+    throw error;
+  }
+  return [];
+};
+
+describe('relay configuration', () => {
+  it('needs no API database, object storage or verify keys', () => {
+    const config = loadRelayConfig(RELAY_ENV);
+
+    expect(config.serviceName).toBe('relay');
+    expect(config.database.url).toBe(RELAY_URL);
+    expect(config.signing).toEqual({ keyId: 'k1', privateKey: 'c2lnbmluZw==' });
+    expect(config.healthPort).toBe(3001);
+  });
+
+  it('names every missing variable', () => {
+    expect(problems(() => loadRelayConfig(BASE))).toEqual(
+      expect.arrayContaining([
+        'VALKEY_URL',
+        'EVENTS_RELAY_DATABASE_URL',
+        'EVENTS_SIGNING_KEY_ID',
+        'EVENTS_SIGNING_PRIVATE_KEY',
+      ]),
+    );
+  });
+
+  it('refuses a development default password outside local', () => {
+    const env = { ...RELAY_ENV, EVENTS_RELAY_DATABASE_URL: 'postgres://pm_relay:pm_relay_dev@db/pm' };
+
+    expect(problems(() => loadRelayConfig(env))).toContain('EVENTS_RELAY_DATABASE_URL');
+  });
+
+  it('refuses a lease shorter than the publish timeout plus its margin', () => {
+    const env = { ...RELAY_ENV, EVENTS_RELAY_LEASE_SECONDS: '10', EVENTS_RELAY_PUBLISH_TIMEOUT_MS: '8000' };
+
+    expect(problems(() => loadRelayConfig(env))).toContain('EVENTS_RELAY_LEASE_SECONDS');
+  });
+});
+
+describe('worker configuration', () => {
+  it('reads the runtime login and the verify keys', () => {
+    const config = loadWorkerConfig(WORKER_ENV, { withRelay: false });
+
+    expect(config.serviceName).toBe('worker');
+    expect(config.database.url).toBe(APP_URL);
+    expect(config.verifyKeys).toEqual([
+      { keyId: 'k1', publicKey: 'cHVibGlj' },
+      { keyId: 'k2', publicKey: 'cHVibGlj' },
+    ]);
+    expect(config.healthPort).toBe(3002);
+    expect(config.relay).toBeNull();
+  });
+
+  it.each(['EVENTS_SIGNING_PRIVATE_KEY', 'EVENTS_RELAY_DATABASE_URL'])(
+    'refuses to hold %s, which belongs to the relay alone',
+    (variable) => {
+      const env = { ...WORKER_ENV, [variable]: RELAY_URL };
+
+      expect(problems(() => loadWorkerConfig(env, { withRelay: false }))).toContain(variable);
+    },
+  );
+
+  it('refuses --with-relay outside the demo profile', () => {
+    const env = { ...WORKER_ENV, ...RELAY_ENV };
+
+    expect(() => loadWorkerConfig(env, { withRelay: true })).toThrow(/--with-relay.*demo/s);
+  });
+
+  it('carries the relay configuration with --with-relay in the demo profile', () => {
+    const env = { ...RELAY_ENV, ...WORKER_ENV, DEPLOYMENT_PROFILE: 'demo' };
+
+    const config = loadWorkerConfig(env, { withRelay: true });
+
+    expect(config.relay?.database.url).toBe(RELAY_URL);
+    expect(config.database.url).toBe(APP_URL);
+  });
+
+  it('refuses a malformed verify key entry without echoing it', () => {
+    const env = { ...WORKER_ENV, EVENTS_VERIFY_PUBLIC_KEYS: 'nokeyid' };
+
+    expect(() => loadWorkerConfig(env, { withRelay: false })).toThrow(/EVENTS_VERIFY_PUBLIC_KEYS/);
+    expect(() => loadWorkerConfig(env, { withRelay: false })).not.toThrow(/nokeyid/);
+  });
+});
