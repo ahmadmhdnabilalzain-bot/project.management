@@ -85,6 +85,15 @@ These are additions to section 2. The leader places them in the waves. Each ship
 | L61-DELIV | Delivery log and site stock lite (material delivered on site), from `docs/design/deliveries-and-site-stock.md`. The design exists and section 2 has no slice for it | P-HOT, M07-3a | M |
 | L61-SITE | The consultant records its own site inspections (for example a weekly slab inspection) with photos and findings. No design covers a consultant-initiated inspection yet: a design comes first, probably as a forms-builder template | M18-2 | M |
 
+### 1.3 Slices added for L-059 and L-060
+
+| ID | Slice | Depends on | Size |
+| --- | --- | --- | --- |
+| L59-ONE | Start-up guard: refuse to serve with more than one tenant outside `local` and `demo` (registered definer for the count) | PA-1 | S |
+| L59-SWITCH | Module on/off on the module registry: hides navigation, refuses routes, stops jobs, keeps data. Designed before the next module slices | P-HOT | M |
+| L59-VERSION | Client name, release version and commit in the health output for administrators and in every log line | - | S |
+| L59-RELEASE | Release, client-copy and upgrade runbook, including how client-only migrations are numbered. Needed before the first client copy | - | M |
+
 ## 2. Slice list
 
 Design slice ids stay in brackets so a worker can open the design section. Order inside a module is the build order. "fake" means the slice builds against the port with a fake, as the design says.
@@ -209,7 +218,7 @@ Each module slice that owns a widget adds the widget provider and its leak-suite
 | M10-1 | slice 1 | Registry, enrolment, signed ingest (#132, running) | Open | item 36 | DS-5 | GRT | done |
 | M10-2a | slice 2 | `attendance_events`, decisions, headcount, review queue, manual events, co-sign, idempotency on (device, seq) | M10-1, M11-4a (`project_person`) | item 36 | DS-5 | GRT | L |
 | M10-3a | slice 4 | Presence, muster, late, absent, headcount and manpower routes, `AttendanceManpower.get`, muster export job | M10-2a, P-DOC2 | item 36 | DS-5 | GRT | M |
-| M10-4a | slice 5 | Adapter port, generic push contract, CSV import and mapping | M10-2a | item 36 | DS-5 | GRT | M |
+| M10-4a | slice 5 | Generic push contract, CSV import and mapping. No vendor adapter and no pull mode in R1 (L-055) | M10-2a | item 36 | DS-5 | GRT | M |
 | M10-5a | slice 6 | **Demo simulator** (demo profile only), seed `11-provisional-attendance.yaml`, scripted demo run (AM-15) | M10-3a, M01-2a | item 36 | DS-5 | - | M |
 | M10-6b | slice 7 | Registry, enrolment approval, review queue, live list, muster, late and absent, headcount tiles | M10-3a, P-WEB2 | item 36 | DS-5 | - | L |
 | M10-7a | slice 3 | Kiosk route, IndexedDB queue, authorisation list job. Later wave, not on the anchor path | M10-2a | item 36 | - | - | L |
@@ -332,6 +341,8 @@ M11-4a and SD-4 overlap. The leader asks the design owner which one stands befor
 | M21-4b | slice 7 | Conversation list, composer, informal-chat banner, convert to record | M21-3a, P-WEB2 | U-42 | DS-15 | - | L |
 
 ### M22 Tenant onboarding and host admin (`docs/design/tenant-onboarding-and-host-admin.md` §15.1)
+
+Narrowed by L-059: S7 (operator plane) and sign-in across hosts are not built. S2 becomes a first-administrator deployment job, and offboarding is export and hand-back of one installation.
 
 Not a sign-off row and not needed for the demo (the demo entry creates sandbox tenants itself). It is the Phase 6 pilot path. Listed so it is not forgotten: S1 contracts (S), S2 provisioning (M), S3 and S3b invitations (L), S4 accept flow (M, needs #122), S5 to S6 directory and resolver (L), S7 operator plane (L), S8 offboarding (M), S9 web (L), S10 review. Plan after wave 4.
 

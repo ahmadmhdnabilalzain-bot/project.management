@@ -9,6 +9,8 @@
 - **Names marked "assumed"** (table, column and function names for code that is not merged yet) are my reading of the leader rulings. Names that exist in PR #78 are used as merged (`user_invitations`, `register_identity_tenant`, `unregister_identity_tenant`, `tenants_for_identity`, `STALE_VERSION`, `INVITATION_INVALID`). The rest are listed in section 17.
 
 > **Narrowed by L-059 (2026-12-21).** Each client has its own installation, with one tenant. The operator plane for many clients and sign-in across several hosts are not built. The first administrator, the organisation directory and guest invitations stay. See `docs/design/RULINGS.md` §13.
+>
+> **Not built:** the operator plane, its realm, routes, console, permissions and break-glass flow (sections 2 to 4, 10.3, 11.1 and slice S7), sign-in across hosts (section 8), and suspension or deletion of one tenant beside others (section 9.1 and 9.2). Export and hand-back of a client's data stay. The first administrator is created by a deployment job, and creating a second tenant is refused. This note prevails over the text below.
 
 ## 1. Summary
 

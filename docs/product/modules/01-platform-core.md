@@ -8,6 +8,8 @@
 
 **Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. Wherever this document has a subcontractor or supplier, or one of their roles, sign in, act, read or be notified, the main contractor does it instead and names that organisation on the record. The role and permission tables still list the subcontractor roles; the record-only slice removes them together with the catalogue. This paragraph prevails over the text below.
 
+**One installation per client (L-059, L-060, RULINGS §13).** Each client has its own server, database, object store, identity service and keys, and an installation holds exactly one tenant: the host. There is no shared server, no operator plane for many clients and no sign-in across installations. The operator permissions and operator-plane rules of this spec are not built. The API refuses to serve when it finds a second tenant outside the `local` and `demo` profiles. A client copy of the repository is a private duplicate made from a tagged release, and a client adjustment is a setting, not code: theme, translations, form fields and a module on/off switch.
+
 ## 1. Purpose and outcomes
 
 The platform core is the shared foundation that every other module group builds on. It owns tenants, organisations, projects, participants, identity, permissions, the approval engine, documents and attachments, notifications, search, dashboards, audit, localisation and the integration surface. It has no construction business logic of its own.
