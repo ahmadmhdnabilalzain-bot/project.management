@@ -190,7 +190,7 @@ describe('isolation fitness: the advice names the grant to remove', () => {
       'grant trigger on public.participants to public',
       'revoke trigger on public.participants from public',
       'public.participants',
-      'pm_app, pm_relay, public hold TRIGGER: REVOKE TRIGGER ON public.participants FROM PUBLIC',
+      'pm_app, pm_relay, pm_timer, public hold TRIGGER: REVOKE TRIGGER ON public.participants FROM PUBLIC',
     ],
     [
       'CREATE on a schema held through a group',
