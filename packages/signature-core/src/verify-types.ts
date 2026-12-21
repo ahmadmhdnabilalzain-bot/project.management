@@ -4,7 +4,7 @@
  * A lookup the platform performed before calling the verifier. `unavailable`
  * (storage down) and `skipped` (the caller cannot perform it at all, as with an
  * offline bundle) both make the verdict `indeterminate` unless something already
- * failed. Skipped steps are also named in a `STEP_NOT_CHECKED` finding.
+ * failed. Both are also named in a `STEP_NOT_CHECKED` finding.
  */
 export type Lookup<T> =
   | { readonly status: 'ok'; readonly value: T }
