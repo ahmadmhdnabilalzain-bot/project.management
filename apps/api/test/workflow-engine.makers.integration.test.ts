@@ -179,7 +179,12 @@ describe('the organisation a submission is taken back for', () => {
   });
 
   it('refuses withdrawing a returned record for another organisation', async () => {
-    const returned = await decide(await submit(randomUUID()), 'prepare', actor.reviewer, 'rejected');
+    const returned = await decide(
+      await submit(randomUUID()),
+      'prepare',
+      actor.reviewer,
+      'rejected',
+    );
     const withdraw = inScope(harness, moved, (tx) =>
       harness.engine.withdraw(tx, { actor: moved, instanceId: returned.state.id }),
     );
