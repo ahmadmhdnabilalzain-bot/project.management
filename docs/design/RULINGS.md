@@ -188,7 +188,7 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 - **Database roles.** Every role a migration names is created by both the local and the Neon set-up scripts. A test compares the three lists.
 - **Object storage** is mandatory in every profile except `local`.
 - **Images.** CI builds, scans and smoke-tests every image we ship. A document that a test reads counts as code when CI decides what to run.
-- **Attendance ingest.** The order is: header shape, address limit, device lookup, signature, replay check, device limit, then parsing. A body is never parsed before its signature is verified. One bad event never fails its batch.
+- **Attendance ingest.** The order is: header shape, address limit, device lookup, signature, replay check, device limit, then parsing. The signature is checked over the raw bytes first. Only when that fails, and only for a known active device within a small failed-signature budget, is the body parsed once and checked in its canonical form (ADR-0010). A spent budget never refuses a sender whose raw bytes verify. One bad event never fails its batch.
 - **Attendance staff.** State changes, credential actions and `attendance_event:view` are limited to the device's owning organisation. The main contractor may approve a subcontractor's device. Lists filter by visible organisation in SQL, before pagination.
 - **Isolation fitness.** Catalogue tests also cover table privileges beyond the four data verbs, views, definer functions (one registry) and object ownership.
 - **Permissions.**
