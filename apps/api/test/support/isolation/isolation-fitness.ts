@@ -13,9 +13,10 @@ import {
   viewViolations,
 } from './relation-rules.js';
 import {
+  createViolations,
   ownedObjectViolations,
+  privateSchemaViolations,
   privilegedRoleViolations,
-  schemaCreateViolations,
 } from './role-rules.js';
 import type { DefinerEntry, IsolationViolation } from './types.js';
 
@@ -62,7 +63,8 @@ export async function findIsolationViolations(
     ...(await definerViolations(context, options.definers ?? DEFINER_REGISTRY)),
     ...(await privilegedRoleViolations(context)),
     ...(await ownedObjectViolations(context)),
-    ...(await schemaCreateViolations(context)),
+    ...(await createViolations(context)),
+    ...(await privateSchemaViolations(context)),
   ];
   return found.sort((a, b) => a.object.localeCompare(b.object) || a.rule.localeCompare(b.rule));
 }

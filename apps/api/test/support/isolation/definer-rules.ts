@@ -7,17 +7,23 @@ interface DefinerRow {
   readonly config: string[] | null;
   readonly public_execute: boolean;
   readonly callers: string[];
-  readonly arguments: string[] | null;
+  readonly input_arguments: string[];
 }
 
-/** `pg_temp` must be named, and last, or it is searched first (ADR-0005). */
+/**
+ * `pg_temp` must be named, and only last: its first appearance decides when it is searched
+ * (ADR-0005). `$user` would let the schema name depend on who calls.
+ */
 function pinsSearchPath(config: readonly string[] | null): boolean {
   const setting = config?.find((entry) => entry.startsWith('search_path='));
   const schemas = setting
     ?.slice('search_path='.length)
     .split(',')
     .map((schema) => schema.trim().replaceAll('"', ''));
-  return schemas?.at(-1) === 'pg_temp';
+  if (schemas === undefined || schemas.includes('$user')) {
+    return false;
+  }
+  return schemas.indexOf('pg_temp') === schemas.length - 1;
 }
 
 async function loadDefiners({ pool }: CatalogueContext): Promise<DefinerRow[]> {
@@ -34,7 +40,10 @@ async function loadDefiners({ pool }: CatalogueContext): Promise<DefinerRow[]> {
                                 and has_function_privilege(held.oid, p.oid, 'EXECUTE'))
                order by 1
             ) as callers,
-            p.proargnames as arguments
+            array(
+              select arg.name from unnest(p.proargnames) with ordinality as arg(name, position)
+               where coalesce(p.proargmodes[arg.position], 'i') in ('i', 'b', 'v')
+            ) as input_arguments
        from pg_proc p
        join pg_namespace n on n.oid = p.pronamespace
        join pg_roles owner on owner.oid = p.proowner
@@ -53,7 +62,7 @@ function hardeningViolations(definer: DefinerRow): IsolationViolation[] {
   if (!pinsSearchPath(definer.config)) {
     report(
       'definer-search-path',
-      'SECURITY DEFINER without a pinned search_path: add SET search_path = pg_catalog, pg_temp (pg_temp last)',
+      'SECURITY DEFINER without a safe search_path: SET search_path = pg_catalog, pg_temp (pg_temp once and last, no "$user")',
     );
   }
   if (definer.public_execute) {
@@ -62,7 +71,7 @@ function hardeningViolations(definer: DefinerRow): IsolationViolation[] {
       `PUBLIC may execute it: REVOKE ALL ON FUNCTION ${definer.signature} FROM PUBLIC and grant EXECUTE to the listed callers`,
     );
   }
-  if (definer.arguments?.some((name) => name.includes('tenant'))) {
+  if (definer.input_arguments.some((name) => name.includes('tenant'))) {
     report(
       'definer-tenant-argument',
       "takes a tenant argument: read the transaction's tenant from app.tenant_id instead",

@@ -27,7 +27,8 @@ export type IsolationRule =
   | 'runtime-role-missing'
   | 'runtime-role-privileged'
   | 'runtime-role-owns-object'
-  | 'runtime-role-can-create';
+  | 'runtime-role-can-create'
+  | 'runtime-role-uses-private-schema';
 
 export interface IsolationViolation {
   /** The offending object, schema-qualified where it has a schema. */

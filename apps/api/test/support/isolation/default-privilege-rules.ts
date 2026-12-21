@@ -13,6 +13,7 @@ export async function defaultPrivilegeViolations(
     object: string;
     privileges: string[];
     holders: string[];
+    grantees: string[];
   }>(
     `with ${REACH_CTE}
      select case d.defaclobjtype
@@ -21,7 +22,8 @@ export async function defaultPrivilegeViolations(
             end || ' created by ' || owner.rolname ||
               coalesce(' in ' || n.nspname, '') as object,
             array_agg(distinct acl.privilege_type order by acl.privilege_type) as privileges,
-            array_agg(distinct reach.principal order by reach.principal) as holders
+            array_agg(distinct reach.principal order by reach.principal) as holders,
+            array_agg(distinct coalesce(grantee.rolname::text, 'PUBLIC')) as grantees
        from pg_default_acl d
        join pg_roles owner on owner.oid = d.defaclrole
        left join pg_namespace n on n.oid = d.defaclnamespace
@@ -34,9 +36,9 @@ export async function defaultPrivilegeViolations(
       order by 1`,
     reachParameters(context),
   );
-  return rows.map(({ object, privileges, holders }) => ({
+  return rows.map(({ object, privileges, holders, grantees }) => ({
     object,
     rule: 'default-privilege-grant',
-    detail: `${holders.join(', ')} would get ${privileges.join(', ')}: remove it with ALTER DEFAULT PRIVILEGES ... REVOKE and grant on each object in its migration`,
+    detail: `${holders.join(', ')} would get ${privileges.join(', ')}: ALTER DEFAULT PRIVILEGES ... REVOKE ${privileges.join(', ')} FROM ${grantees.join(', ')} and grant on each object in its migration`,
   }));
 }

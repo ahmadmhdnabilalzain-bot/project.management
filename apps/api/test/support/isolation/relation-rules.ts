@@ -1,5 +1,6 @@
 import { APPLICATION_SCHEMA, type CatalogueContext } from './catalogue.js';
-import { findHoldings, revokeAdvice, type Holding, type RelationKind } from './privileges.js';
+import { findHoldings, holdersOf, revokeAdvice } from './privileges.js';
+import type { Holding, RelationKind } from './privileges.js';
 import type { IsolationRule, IsolationViolation } from './types.js';
 
 const ALL_TABLE_LIKE: readonly RelationKind[] = ['r', 'p', 'v', 'm', 'f'];
@@ -13,7 +14,7 @@ const toViolations = (
   holdings.map((holding) => ({
     object: holding.object,
     rule,
-    detail: `${revokeAdvice(holding)}${why}`,
+    detail: `${revokeAdvice(holding, holding.object)}${why}`,
   }));
 
 /** TRUNCATE skips row-level security; REFERENCES and TRIGGER let a role probe or observe rows. */
@@ -53,6 +54,7 @@ export async function viewViolations(context: CatalogueContext): Promise<Isolati
   const safe = new Set(invoker.rows.map((row) => row.object));
   return holdings
     .filter((holding) => !safe.has(holding.object))
+    .map((holding) => ({ object: holding.object, holders: holdersOf(holding) }))
     .map(({ object, holders }) => ({
       object,
       rule: 'view-without-security-invoker',

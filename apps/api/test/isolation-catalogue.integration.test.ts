@@ -5,8 +5,8 @@ import {
   findIsolationViolations,
   type DefinerEntry,
   type IsolationOptions,
-  type IsolationRule,
 } from './support/isolation/isolation-fitness.js';
+import { definer, DROP_PROBE, MUTATIONS } from './support/isolation/mutations.js';
 import { findRlsViolations, REVIEWED_RLS_OPTIONS } from './support/rls-fitness.js';
 import { findTableClassViolations } from './support/table-class-fitness.js';
 
@@ -40,21 +40,6 @@ async function mutated(setup: string, teardown: string, options: IsolationOption
   }
 }
 
-interface Mutation {
-  readonly name: string;
-  readonly setup: string;
-  readonly teardown: string;
-  readonly expected: readonly (readonly [IsolationRule, string])[];
-}
-
-/** A correctly hardened definer; each case below breaks one property of it. */
-const definer = (name: string, args = '', path = 'pg_catalog, pg_temp') =>
-  `create function public.${name}(${args}) returns void language sql security definer
-     set search_path = ${path} as 'select';
-   alter function public.${name} owner to pm_migrator;
-   revoke all on function public.${name} from public;
-   grant execute on function public.${name} to pm_app;`;
-
 const PROBE: DefinerEntry = {
   signature: 'public.probe_definer()',
   owner: 'pm_migrator',
@@ -62,127 +47,6 @@ const PROBE: DefinerEntry = {
   reason: 'probe',
 };
 const listed = { definers: [...DEFINER_REGISTRY, PROBE] };
-const DROP_PROBE = 'drop function public.probe_definer';
-
-const MUTATIONS: readonly Mutation[] = [
-  {
-    name: 'TRUNCATE granted to the runtime role',
-    setup: 'grant truncate on public.participants to pm_app',
-    teardown: 'revoke truncate on public.participants from pm_app',
-    expected: [['dangerous-relation-privilege', 'public.participants']],
-  },
-  {
-    name: 'REFERENCES granted on one column',
-    setup: 'grant references (id) on public.participants to pm_app',
-    teardown: 'revoke references (id) on public.participants from pm_app',
-    expected: [['dangerous-relation-privilege', 'public.participants']],
-  },
-  {
-    name: 'TRIGGER granted to PUBLIC',
-    setup: 'grant trigger on public.participants to public',
-    teardown: 'revoke trigger on public.participants from public',
-    expected: [['dangerous-relation-privilege', 'public.participants']],
-  },
-  {
-    name: 'TRUNCATE reached through a role membership that does not inherit',
-    setup: `create role probe_group nologin;
-            grant truncate on public.participants to probe_group;
-            grant probe_group to pm_app with inherit false`,
-    teardown: `revoke truncate on public.participants from probe_group; drop role probe_group`,
-    expected: [['dangerous-relation-privilege', 'public.participants']],
-  },
-  {
-    name: 'a materialised view readable by the runtime role',
-    setup: `create materialized view public.probe_mv as select organisation_id from public.participants;
-            grant select on public.probe_mv to pm_app`,
-    teardown: 'drop materialized view public.probe_mv',
-    expected: [['materialised-view-readable', 'public.probe_mv']],
-  },
-  {
-    name: 'a readable view without security_invoker',
-    setup: `create view public.probe_view as select organisation_id from public.participants;
-            grant select on public.probe_view to pm_app`,
-    teardown: 'drop view public.probe_view',
-    expected: [['view-without-security-invoker', 'public.probe_view']],
-  },
-  {
-    name: 'a foreign table granted to the runtime role',
-    setup: `create foreign data wrapper probe_fdw;
-            create server probe_server foreign data wrapper probe_fdw;
-            create foreign table public.probe_remote (tenant_id uuid) server probe_server;
-            grant select on public.probe_remote to pm_app`,
-    teardown: 'drop foreign data wrapper probe_fdw cascade',
-    expected: [['foreign-table-granted', 'public.probe_remote']],
-  },
-  {
-    name: 'a sequence the runtime role can rewind',
-    setup: 'grant update on sequence public.outbox_event_seq_seq to pm_app',
-    teardown: 'revoke update on sequence public.outbox_event_seq_seq from pm_app',
-    expected: [['sequence-privilege', 'public.outbox_event_seq_seq']],
-  },
-  {
-    name: 'a grant on the allow-listed table without RLS',
-    setup: 'grant select on public.identity_tenant to pm_app',
-    teardown: 'revoke select on public.identity_tenant from pm_app',
-    expected: [['allowlisted-table-granted', 'public.identity_tenant']],
-  },
-  {
-    name: 'a column grant on the allow-listed table',
-    setup: 'grant update (tenant_id) on public.identity_tenant to pm_relay',
-    teardown: 'revoke update (tenant_id) on public.identity_tenant from pm_relay',
-    expected: [['allowlisted-table-granted', 'public.identity_tenant']],
-  },
-  {
-    name: 'a default privilege that would grant every new table',
-    setup: `alter default privileges for role pm_migrator in schema public
-              grant select on tables to pm_app`,
-    teardown: `alter default privileges for role pm_migrator in schema public
-                 revoke select on tables from pm_app`,
-    expected: [['default-privilege-grant', 'tables created by pm_migrator in public']],
-  },
-  {
-    name: 'an unlisted definer with no pinned search_path and PUBLIC execute',
-    setup: `create function public.probe_definer() returns void language sql security definer
-              as 'select'`,
-    teardown: DROP_PROBE,
-    expected: [
-      ['definer-public-execute', 'public.probe_definer()'],
-      ['definer-search-path', 'public.probe_definer()'],
-      ['definer-unlisted', 'public.probe_definer()'],
-    ],
-  },
-  {
-    name: 'an unlisted definer that is otherwise hardened',
-    setup: definer('probe_definer'),
-    teardown: DROP_PROBE,
-    expected: [['definer-unlisted', 'public.probe_definer()']],
-  },
-  {
-    name: 'a runtime role that owns an object',
-    setup: `create type public.probe_kind as enum ('a'); alter type public.probe_kind owner to pm_app`,
-    teardown: 'drop type public.probe_kind',
-    expected: [['runtime-role-owns-object', 'type public.probe_kind']],
-  },
-  {
-    name: 'a runtime role with BYPASSRLS',
-    setup: 'alter role pm_app bypassrls',
-    teardown: 'alter role pm_app nobypassrls',
-    expected: [['runtime-role-privileged', 'pm_app']],
-  },
-  {
-    name: 'a runtime role that can become a superuser through membership',
-    setup: `create role probe_super superuser nologin;
-            grant probe_super to pm_relay with inherit false`,
-    teardown: 'drop role probe_super',
-    expected: [['runtime-role-privileged', 'pm_relay']],
-  },
-  {
-    name: 'a runtime role that may create objects in a schema',
-    setup: 'grant create on schema public to pm_app',
-    teardown: 'revoke create on schema public from pm_app',
-    expected: [['runtime-role-can-create', 'public']],
-  },
-];
 
 describe('isolation fitness: the real schema', () => {
   it('has no violation', async () => {
@@ -239,6 +103,16 @@ describe('isolation fitness: a listed definer must match its registry row', () =
       'definer-callers-mismatch',
     ],
     [
+      'names pg_temp before the last entry as well',
+      'alter function public.probe_definer set search_path = pg_temp, public, pg_temp',
+      'definer-search-path',
+    ],
+    [
+      'searches the schema named after the caller',
+      'alter function public.probe_definer set search_path = "$user", pg_catalog, pg_temp',
+      'definer-search-path',
+    ],
+    [
       'changed owner',
       'alter function public.probe_definer owner to current_user',
       'definer-owner-mismatch',
@@ -263,6 +137,20 @@ describe('isolation fitness: a listed definer must match its registry row', () =
     expect(found).toEqual([{ rule: 'definer-tenant-argument', object: signature }]);
   });
 
+  it('does not mistake a returned column for a tenant argument', async () => {
+    const { found } = await mutated(
+      `create function public.probe_definer() returns table (tenant_id uuid) language sql
+         security definer set search_path = pg_catalog, pg_temp as 'select null::uuid';
+       alter function public.probe_definer owner to pm_migrator;
+       revoke all on function public.probe_definer from public;
+       grant execute on function public.probe_definer to pm_app`,
+      DROP_PROBE,
+      listed,
+    );
+
+    expect(found).toEqual([]);
+  });
+
   it('flags a registry row whose function does not exist', async () => {
     const found = await findIsolationViolations(postgres.adminPool, listed);
 
@@ -275,6 +163,53 @@ describe('isolation fitness: a listed definer must match its registry row', () =
     await expect(
       findIsolationViolations(postgres.adminPool, { definers: [{ ...PROBE, reason: ' ' }] }),
     ).rejects.toThrow(/needs a reason/);
+  });
+});
+
+describe('isolation fitness: the advice names the grant to remove', () => {
+  const GROUP = 'create role probe_group nologin; grant probe_group to pm_app';
+  const DROP_GROUP = 'drop owned by probe_group; drop role probe_group';
+
+  it.each([
+    [
+      'a table privilege held through a group',
+      `${GROUP}; grant truncate on public.participants to probe_group`,
+      DROP_GROUP,
+      'public.participants',
+      'pm_app holds TRUNCATE through probe_group: REVOKE TRUNCATE ON public.participants FROM probe_group',
+    ],
+    [
+      'a column privilege held through a group without INHERIT',
+      `${GROUP} with inherit false; grant references (id) on public.participants to probe_group`,
+      DROP_GROUP,
+      'public.participants',
+      'pm_app holds REFERENCES through probe_group: REVOKE REFERENCES ON public.participants FROM probe_group',
+    ],
+    [
+      'a privilege granted to PUBLIC',
+      'grant trigger on public.participants to public',
+      'revoke trigger on public.participants from public',
+      'public.participants',
+      'pm_app, pm_relay, public hold TRIGGER: REVOKE TRIGGER ON public.participants FROM PUBLIC',
+    ],
+    [
+      'CREATE on a schema held through a group',
+      `${GROUP}; grant create on schema public to probe_group`,
+      DROP_GROUP,
+      'public',
+      'pm_app holds CREATE through probe_group: REVOKE CREATE ON SCHEMA public FROM probe_group',
+    ],
+    [
+      'a right that comes from a predefined role',
+      'grant pg_read_all_data to pm_app',
+      'revoke pg_read_all_data from pm_app',
+      'public.identity_tenant',
+      'pm_app holds SELECT through pg_read_all_data: REVOKE pg_read_all_data FROM pm_app',
+    ],
+  ])('for %s', async (_label, setup, teardown, object, detail) => {
+    const { details } = await mutated(setup, teardown);
+
+    expect(details.find((violation) => violation.object === object)?.detail).toBe(detail);
   });
 });
 
