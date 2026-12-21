@@ -109,6 +109,17 @@ async function brokenTimer() {
   return made;
 }
 
+/** A GRT timer whose grants are withdrawn after it was scheduled. */
+async function hiddenTimer() {
+  const recordId = randomUUID();
+  harness.module.register(recordId, { recordClass: 'grt', contractId: null });
+  await grant(postgres, 'submittal', recordId, IDS.orgContractor);
+  await grant(postgres, 'submittal', recordId, IDS.orgConsultant);
+  const made = await instanceWithTimer({ recordId });
+  await postgres.adminPool.query(`delete from record_party_grant where record_id = $1`, [recordId]);
+  return made;
+}
+
 /** Lets the sweep run late enough for every breach timer to be due. */
 const later = (): void => {
   harness.clock.at = new Date(Date.now() - 1000);
@@ -138,8 +149,8 @@ const elapse = () =>
   );
 
 describe('a timer that keeps failing', () => {
-  it('does not hold up the timers behind it, however many fail', async () => {
-    const stuck = [await brokenTimer(), await brokenTimer(), await brokenTimer()];
+  it('does not hold up the timers behind it, however many fail or are out of sight', async () => {
+    const stuck = [await brokenTimer(), await hiddenTimer(), await hiddenTimer()];
     const healthy = await instanceWithTimer();
     later();
 
@@ -147,8 +158,8 @@ describe('a timer that keeps failing', () => {
     const second = await sweeper.sweep(2);
 
     expect(second).toContainEqual({ timerId: healthy.timerId, outcome: 'fired' });
-    expect(failures.map((alert) => alert.timerId).sort()).toEqual(
-      stuck.map((made) => made.timerId).sort(),
+    expect(failures.map((alert) => [alert.timerId, alert.errorCode]).sort()).toEqual(
+      stuck.map((made, index) => [made.timerId, index === 0 ? 'TypeError' : 'NO_ACCESS']).sort(),
     );
   });
 
@@ -197,14 +208,7 @@ describe('a timer that keeps failing', () => {
   });
 
   it('counts a timer whose scope lost sight of the instance as a failure', async () => {
-    const recordId = randomUUID();
-    harness.module.register(recordId, { recordClass: 'grt', contractId: null });
-    await grant(postgres, 'submittal', recordId, IDS.orgContractor);
-    await grant(postgres, 'submittal', recordId, IDS.orgConsultant);
-    const hidden = await instanceWithTimer({ recordId });
-    await postgres.adminPool.query(`delete from record_party_grant where record_id = $1`, [
-      recordId,
-    ]);
+    const hidden = await hiddenTimer();
     later();
 
     await sweeper.sweep(10);
