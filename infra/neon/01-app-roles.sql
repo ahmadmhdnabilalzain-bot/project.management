@@ -11,10 +11,10 @@
 --   (libpq reads the connection from the PG* variables and this script reads the three
 --   passwords from the environment, so no secret is ever a command-line argument.)
 --
--- Three roles, the same model as local dev (infra/docker/postgres/init/01-roles.sql),
+-- Five roles, the same model as local dev (infra/docker/postgres/init/01-roles.sql),
 -- ADR-0005 and ADR-0013. The names are the ones the migrations and the production
--- configuration guard already know (`pm_migrator`, `pm_app`, `pm_relay`). All three
--- must exist BEFORE the first migration run:
+-- configuration guard already know (`pm_migrator`, `pm_app`, `pm_relay`, `pm_timer`,
+-- `pm_workflow_definer`). All must exist BEFORE the first migration run:
 --
 --   pm_migrator  owns the database and the schema; runs migrations over the DIRECT
 --                URL as Render's pre-deploy command. The running API never uses it.
@@ -54,6 +54,13 @@ SELECT 'CREATE ROLE pm_migrator LOGIN NOCREATEDB NOCREATEROLE' WHERE NOT EXISTS 
 SELECT 'CREATE ROLE pm_app LOGIN NOCREATEDB NOCREATEROLE' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pm_app') \gexec
 SELECT 'CREATE ROLE pm_relay LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pm_relay') \gexec
 
+-- Workflow engine roles (ADR-0014, migration 0011 onwards). pm_workflow_definer owns the two
+-- work-item SECURITY DEFINER functions and can never log in. pm_timer is the read-only role of the
+-- timer tick; it is created without a login here, and enabling it needs its own password variable
+-- (follow-up with the tick runner), so a demo migration succeeds without it.
+SELECT 'CREATE ROLE pm_workflow_definer NOLOGIN NOCREATEDB NOCREATEROLE' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pm_workflow_definer') \gexec
+SELECT 'CREATE ROLE pm_timer NOLOGIN NOCREATEDB NOCREATEROLE' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pm_timer') \gexec
+
 SELECT format(
   'ALTER ROLE pm_migrator WITH LOGIN PASSWORD %L',
   :'migrator_password') \gexec
@@ -85,8 +92,10 @@ REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 -- Keep the project owner able to connect (to re-run this script and to provision), then close the door to everyone else.
 SELECT format('GRANT CONNECT ON DATABASE %I TO %I', current_database(), current_user) \gexec
 SELECT format('REVOKE CONNECT ON DATABASE %I FROM PUBLIC', current_database()) \gexec
-SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app, pm_relay', current_database()) \gexec
-GRANT USAGE ON SCHEMA public TO pm_app, pm_relay;
+SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app, pm_relay, pm_timer, pm_workflow_definer', current_database()) \gexec
+GRANT USAGE ON SCHEMA public TO pm_app, pm_relay, pm_timer, pm_workflow_definer;
+-- The migrator hands the work-item functions to pm_workflow_definer (ALTER FUNCTION ... OWNER TO needs SET ROLE).
+GRANT pm_workflow_definer TO pm_migrator WITH SET TRUE;
 
 -- Postgres 16+ lets the role creator keep admin rights over the role; the owner needs only the
 -- SET option above for the ALTERs, so drop it again and keep the grant surface minimal.
@@ -99,7 +108,7 @@ DECLARE
 BEGIN
   SELECT string_agg(rolname, ', ') INTO offender
   FROM pg_roles
-  WHERE rolname IN ('pm_app', 'pm_migrator', 'pm_relay')
+  WHERE rolname IN ('pm_app', 'pm_migrator', 'pm_relay', 'pm_timer', 'pm_workflow_definer')
     AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication);
   IF offender IS NOT NULL THEN
     RAISE EXCEPTION 'role(s) with privileged attributes: %', offender;
@@ -109,7 +118,8 @@ BEGIN
   FROM pg_auth_members m
   JOIN pg_roles r ON r.oid = m.member
   JOIN pg_roles g ON g.oid = m.roleid
-  WHERE r.rolname IN ('pm_app', 'pm_migrator', 'pm_relay');
+  WHERE r.rolname IN ('pm_app', 'pm_migrator', 'pm_relay', 'pm_timer', 'pm_workflow_definer')
+    AND NOT (r.rolname = 'pm_migrator' AND g.rolname = 'pm_workflow_definer');
   IF offender IS NOT NULL THEN
     RAISE EXCEPTION 'unexpected role membership: %', offender;
   END IF;
@@ -124,7 +134,7 @@ BEGIN
   -- A GRANT by a role without the right to grant only warns, so check the result.
   SELECT string_agg(rolname, ', ') INTO offender
   FROM pg_roles
-  WHERE rolname IN ('pm_app', 'pm_migrator', 'pm_relay')
+  WHERE rolname IN ('pm_app', 'pm_migrator', 'pm_relay', 'pm_timer', 'pm_workflow_definer')
     AND NOT (has_database_privilege(oid, current_database(), 'CONNECT')
              AND has_schema_privilege(oid, 'public', 'USAGE'));
   IF offender IS NOT NULL THEN
@@ -133,4 +143,4 @@ BEGIN
 END
 $check$;
 
-\echo 'OK: pm_migrator owns the database; pm_app and pm_relay are plain runtime roles with no BYPASSRLS.'
+\echo 'OK: pm_migrator owns the database; no role has BYPASSRLS; pm_timer and pm_workflow_definer cannot log in.'
