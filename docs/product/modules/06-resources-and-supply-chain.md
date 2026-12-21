@@ -103,7 +103,7 @@ Legend: **C** create, **V** view, **E** edit, **S** submit, **R** review, **A** 
 | Worker identity (full) | V E (needs reason, audited) | – | – | – | – | – | V (own, needs reason) | – | – |
 | Wages and payroll | V | – | – | – | V P | – | – | – | – |
 | Payroll run and WPS | C S | – | – | – | A P | – | – | – | – |
-| Attendance and timesheets | C E S | A (WBS allocation) | – | – | – | – | C S (own crew) | V | V (totals) |
+| Attendance and timesheets | C E S | A (WBS allocation) | – | – | – | – | C S (own crew) | V (counts, RULINGS §14) | V (totals) |
 | Camp and transport | C E | V | – | – | – | – | V (own residents) | – | – |
 | Material requisition | – | C S | V | R | – | – | C S (own scope) | V | – |
 | RFQ and comparative statement | – | R (technical) | – | C S A | V | – | – | R (technical compliance) | V (if nominated or above threshold) |

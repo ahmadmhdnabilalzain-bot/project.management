@@ -33,7 +33,9 @@ describe('generated catalogue and role grants', () => {
         expect(ROLE_GRANTS[id].permissions, `${id}: ${p}`).toContain(p);
       });
     });
+    // Platform staff hold only platform strings: the rule packs and the government AI unlock (P-CAT).
     expect(ROLE_GRANTS.platform_administrator.permissions).toEqual([
+      'ai_platform:unlock_government',
       'rulepack:admin',
       'rulepack:view',
     ]);

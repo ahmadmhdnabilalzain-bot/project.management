@@ -911,6 +911,8 @@ Each slice is one PR within the size limit, with its own migration (expand then 
 
 ### 9.3 Catalogue requests (resource and action in words; nothing here is a permission until added)
 
+> **Landed in P-CAT.** Every request below was decided in the permission catalogue PR (branch `claude/p3-permission-catalogue`, spec 01 sections 3.3 to 3.4): accepted, accepted with a corrected name, rejected, or left as an open question. The decision table is in that PR's description. Build against the catalogue, not against this list.
+
 | # | Resource and actions | Why | Interim use |
 | --- | --- | --- | --- |
 | A | Resource plant hire: view_cost, create, edit, amend, confirm, reconcile | The CON side. `plant:hire` is too broad and carries no cost-view split | `plant:hire` |
