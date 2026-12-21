@@ -270,6 +270,10 @@ export class WorkflowEngineService {
       }
       throw error;
     }
+    // A concurrent call may have fired it while this one waited for the record lock.
+    if (!loaded.state.timers.some((held) => held.id === timerId && held.status === 'pending')) {
+      return 'not_pending';
+    }
     const template = await this.options.templates.load(
       tx,
       loaded.state.templateKey,
