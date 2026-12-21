@@ -1292,6 +1292,8 @@ Every handler logs a `requestId`, the module and ids. No log holds a number, a n
 | --- | --- |
 | L-3 | Does the chart need a narrower visibility rule between subcontractors of different main contractors than PARTIES.md gives? This design adds none |
 
+**Open for the roster slice.** A consultant or client host must not be able to read named people or named statuses in the database either. Today the permission alone blocks them: the rows of `project_person` and the host grant on the named status rows still admit the host's database context. The likely shape is no named-row grant to such a host, the counts written and read through a definer function (RULINGS §2 and §3), and `project_person` split or reclassified. This is its own design step before the roster slice.
+
 ### 16.5 Deviations from the brief and from the specs
 
 | # | Deviation | Reason |
