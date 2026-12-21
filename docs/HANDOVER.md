@@ -198,7 +198,7 @@ No business question is open.
    - #163 notes: caps are enforced only in `parseExprLimits`. Brand `ExprLimits`, or have `parse()` assert the caps. `grandtotal` in all lower case is not caught by the M09-1 total rule.
    - **Upload storage (from the #175 review), before a file's hash is stored or shown anywhere (#123, signatures):** sign uploads with a separate identity that may only `PutObject` on the pending prefix. Add a sweep and a bucket lifecycle rule for orphaned `stored/` and pending objects. Limit concurrent completions of one attachment.
    - **Permissions (from the #149 review):** the NCR module itself enforces who may decide a cost (the contract's employer, or the subcontractor's appointer), because the grant has no organisation limit. Submittal routes always pass `workflow.openStep` and refuse when no step is open. The record-only slice also removes `stamp:apply` from any role a subcontractor could hold, `site_engineer` included.
-   - when #158 resumes, add `pm_grant_definer` to `REQUIRED_ROLES` and to the Neon role script (from #170);
+   - before #158 merges, add `pm_grant_definer` to `REQUIRED_ROLES` and to the Neon role script (from #170);
    - the domain-error 5xx detail for `CryptoError`;
    - the threat-model wording from ADR-0012;
    - the idempotency `Retry-After` and `params.currentRowVersion` items from #107.
@@ -218,7 +218,7 @@ Ten cloud sessions, tagged `batch-a`, one PR each. The rules are in RULINGS §12
 | PA-5 Attendance ingest (#178) | `claude/pa-attendance-ingest` | `session_01VEtrwn466G23Fyoq83k1cS` | FIX sent after review of 817278a |
 | PA-6 Attendance device registry (#171) | `claude/pa-attendance-staff` | `session_01VEtrwkrbFzZmUVKtkGMEgH` | FIX sent after review of f8801ae |
 | PA-7 Company isolation fitness rules (#173) | `claude/pa-isolation-fitness` | `session_01VEtrwoQnZvfrc6eiJr8qDR` | FIX sent after review of 4fbead4. Merges before #134 |
-| PA-8 Permission catalogue (#149) | `claude/p3-permission-catalogue` | `session_01VEtrwnewaHQH6QpSsB34SK` | Approved at b0baf27; one last push, check only the change, then merge |
+| PA-8 Permission catalogue (#149) | `claude/p3-permission-catalogue` | `session_01VEtrwnewaHQH6QpSsB34SK` | Reviewed at b0baf27. One last push must add the RULINGS §12 attendance condition; have that change checked, then merge |
 | PA-9 Upload integrity (#175) | `claude/pa-uploads` | `session_01VEtrwjWE8WgNJVdcaLrkL9` | FIX (docs, log line) sent after review of e3b3024 |
 | PA-10 Approval engine (#134) | `claude/p1-adr-devices-qr` | `session_01VEtrwngCUxJYMWpcYXVXz7` | FIX sent after review of 1ff277c. Waits for #173, then adds its rows to `definer-registry.ts` |
 
