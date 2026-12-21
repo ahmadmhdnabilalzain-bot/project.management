@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-21, 22:05 UTC. The leader is now `session_01VEtrwmD8H1mTM4H1yxdRJH`. It audited the whole repository and is running **batch A**, ten parallel fix sessions (L-058). Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-062), `docs/design/RULINGS.md` (§1 to §14), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
+**Last updated:** 2026-12-21, 23:00 UTC. The leader is now `session_01VEtrwmD8H1mTM4H1yxdRJH`. It audited the whole repository and is running **batch A**, ten parallel fix sessions (L-058). Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-062), `docs/design/RULINGS.md` (§1 to §14), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -57,6 +57,7 @@ History belongs in git and the ledger, not here.
 - **Designs** for every R1 module are in `docs/design/`. The index is the R1 coverage matrix. Contracts are in `docs/design/contracts-minimal.md`.
 - **Code: API core.** Policy service, scope platform (`withScope`, table-class fitness rules), outbox with consumers and the dead-letter queue, idempotency store, `NumberingService`, attachments slice 1, redaction, and observability slices 1 and 2.
 - **Code: device attendance slice 1** (#132, migration 0010).
+- **Code: approval and workflow engine slice 1** (#134, migration 0011).
 - **Code: web.** The web frame with the MubinFlow theme (#97, #119), the Render and Neon demo and the Helm chart.
 - **Code: `@pm/forms`** (#156), the P-HOT module registry and navigation scopes (#146), the P-MIG draft-migration lane and renumber script (#152), and `@pm/charts` with the widget frame (#153).
 - **Demo seed** wave 1 (#144).
@@ -108,7 +109,7 @@ History belongs in git and the ledger, not here.
 - A CI rerun reuses the old merge ref. After main moves, the PR must merge main and push.
 - The governance check keeps ADR numbers contiguous.
 - Cloud containers have no Docker, so Testcontainers tests run only in CI. `turbo` cannot spawn, so run package checks one package at a time.
-- Migrations are numbered in merge order, and the journal `when` must strictly increase (RULINGS §7). Main ends at **0010**.
+- Migrations are numbered in merge order, and the journal `when` must strictly increase (RULINGS §7). Main ends at **0011**.
 
 ### Sessions from the old account (assume unreachable)
 
@@ -198,6 +199,8 @@ No business question is open.
    - #163 notes: caps are enforced only in `parseExprLimits`. Brand `ExprLimits`, or have `parse()` assert the caps. `grandtotal` in all lower case is not caught by the M09-1 total rule.
    - **Upload storage (from the #175 review), before a file's hash is stored or shown anywhere (#123, signatures):** sign uploads with a separate identity that may only `PutObject` on the pending prefix. Add a sweep and a bucket lifecycle rule for orphaned `stored/` and pending objects. Limit concurrent completions of one attachment.
    - **Permissions (from the #149 review):** the NCR module itself enforces who may decide a cost (the contract's employer, or the subcontractor's appointer), because the grant has no organisation limit. Submittal routes always pass `workflow.openStep` and refuse when no step is open. The record-only slice also removes `stamp:apply` from any role a subcontractor could hold, `site_engineer` included. The attachment denial log (`logWriteDenied`) should fall back to the record ID when a loader omits the resource ID.
+   - **Database and engine (from the #176 and #134 reviews):** `TransactionRolledBackError.cause` should record only errors that carry a SQLSTATE. Add `pm_timer` to `RUNTIME_ROLES` in `isolation-fitness.ts` when it gets a login.
+   - **Attendance:** a `deviceId` that is not a UUID reaches the database query in `attendance-device.resource.ts`, because the resolver runs before the validation pipe. Validate it first and add a test.
    - before #158 merges, add `pm_grant_definer` to `REQUIRED_ROLES` and to the Neon role script (from #170);
    - the domain-error 5xx detail for `CryptoError`;
    - the threat-model wording from ADR-0012;
@@ -211,16 +214,16 @@ Ten cloud sessions, tagged `batch-a`, one PR each. The rules are in RULINGS §12
 
 | Job | Branch | Session | Status |
 | --- | --- | --- | --- |
-| PA-1 Database connection safety, startup guard (#176) | `claude/pa-db-safety` | `session_01VEtrwmHELibYzHxitvAMdF` | Re-review at 1b7d9c3 |
+| PA-1 Database connection safety, startup guard (#176) | `claude/pa-db-safety` | `session_01VEtrwmHELibYzHxitvAMdF` | Approved at 6d3757d. Merging main (#134), then merge on green |
 | PA-2 Images, edge caching, deploy settings (#172) | `claude/pa-images-deploy` | `session_01VEtrwoHfgXRMepaaJaHqi6` | Merged |
 | PA-3 Database roles, migration errors (#170) | `claude/pa-db-roles` | `session_01VEtrwkzw4BDa1dwhKXpwui` | Merged |
-| PA-4 CI builds, scans and starts images (#174) | `claude/pa-ci-images` | `session_01VEtrwjVCMzr2NeFBti2MSt` | FIX sent after review of 47f30fa. Merges last |
+| PA-4 CI builds, scans and starts images (#174) | `claude/pa-ci-images` | `session_01VEtrwjVCMzr2NeFBti2MSt` | Approved at 999912d. Merges main after #176, adds the `smoke()` test, then merges last |
 | PA-5 Attendance ingest (#178) | `claude/pa-attendance-ingest` | `session_01VEtrwn466G23Fyoq83k1cS` | Merged |
 | PA-6 Attendance device registry (#171) | `claude/pa-attendance-staff` | `session_01VEtrwkrbFzZmUVKtkGMEgH` | Merged |
 | PA-7 Company isolation fitness rules (#173) | `claude/pa-isolation-fitness` | `session_01VEtrwoQnZvfrc6eiJr8qDR` | Merged |
 | PA-8 Permission catalogue (#149) | `claude/p3-permission-catalogue` | `session_01VEtrwnewaHQH6QpSsB34SK` | Merged |
 | PA-9 Upload integrity (#175) | `claude/pa-uploads` | `session_01VEtrwjWE8WgNJVdcaLrkL9` | Merged |
-| PA-10 Approval engine (#134) | `claude/p1-adr-devices-qr` | `session_01VEtrwngCUxJYMWpcYXVXz7` | Re-review at f471ca3 |
+| PA-10 Approval engine (#134) | `claude/p1-adr-devices-qr` | `session_01VEtrwngCUxJYMWpcYXVXz7` | Merged |
 
 ### Pull request queue
 
@@ -237,15 +240,17 @@ Status words:
 | --- | --- | --- | --- |
 | #122 `claude/p2-hosting-adr` | Auth-session BFF slice 1 (ADR-0011) | Held until batch A merges | Merge main and give the migration the next free number. CI has not run on head d8676f9. |
 | #123 `claude/p3-attachments-storage` | Attachments slice 2 | Held until batch A, #122 and #158 merge | Merge main and give the migration the next free number. After #175: pass `sha256` on completion, give `copy()` a `contentType`, and add `digest()` to the storage test doubles. |
-| #134 `claude/p1-adr-devices-qr` | ADR-0014 engine slice 1 | In batch A as PA-10 | Merges with batch A at the next free number. P-CON-1 replaces its provisional `contract_party`. |
-| #139 `claude/p1-gap-small-fixes` | Quality NCR cost decision (U-65, G-24, U-71) | FIX | The five items in RULINGS §9 (NCR): stale rules in §2.6 and §3.3, the two audit events, the decider-with-delegation rule, the closer barred for the whole decider history, and the CHECK. Docs only. |
-| #148 `claude/p4-signature-core` | M03-1 signature core | FIX pushed (ddf65d7), re-review | CodeQL flags `hash.ts` twice for "password hashed insecurely". Both are false positives: the tainted value is the `pm-password` ACR label (ADR-0011 D5), hashed as evidence. Leave the code unchanged. The owner's local session dismisses the alerts (local-session brief, Part C). CodeQL is not a required check, so merge on the eight required checks plus the review. Earlier items: test the ACR-level comparison and the NULL-column HMAC branch. `verifyBundle` takes `requirement` from the caller. `hashChannelFields` throws `SignatureCoreError`. Deviations 2 and 4 are accepted. |
-| #150 `claude/p4-progress-core` | M04-1 progress package | FIX | Test the nano tie-break. Fix the design text (WE-3 is 294,000 ppm; WE-5; §2.6 forecast rounding; §3.6 time-zone owner). Add the error codes to the catalogue. |
+| #139 `claude/p1-gap-small-fixes` | Quality NCR cost decision (U-65, G-24, U-71) | FIX, session `session_01VEtrwjne6wgE2cj7GzE5fS` | The NCR part is approved. In `staff-and-company-documents.md` the site clearance must fail closed: a lock per person, `person_profile_version`, counts under the host, a new version on catalogue upgrades. Docs only. The same session then takes #165. |
+| #148 `claude/p4-signature-core` | M03-1 signature core | REVIEW of the fix round at e968ff4, session `session_01VEtrwkW8CNZb6ShXjFguDm` | The verifier now fails closed and chain links carry their envelopes. The two CodeQL alerts on `hash.ts` are false positives: leave the code unchanged, the owner's local session dismisses them (local-session brief, Part C). CodeQL is not a required check. |
+| #150 `claude/p4-progress-core` | M04-1 progress package | MERGE | Approved at 4212a28; 937fab2 adds two test cases the reviewer asked for. The progress API slice adds the `PROGRESS_*` codes to the catalogue. |
 | #154 `claude/p3-money-guard-calendar` | P-MG and P-CAL | FIX pushed (e1c8227), needs main merged, then re-review | Catch `AED-500`, en and em dashes, `~`, `≈`, `>` and `#` before the amount. Prefer also catching `(AED) 500` and `500/- AED`. Add a CON-exemption test. Give the migration the next free number at merge. |
 | #162 `claude/p3-key-port` | P-KEY keys and column encryption | FIX: all six items pushed, one test blocked | `schema-snapshot.test.ts` fails because of the draft table. RULINGS §11 is the fix, and the worker is told to make it on this branch. Then re-review. Earlier items: (1) `rewrapDataKey` plus a key ring for master-key rotation. (2) Versioned person data keys: primary key (tenant, subject, key_id), `is_current`, one current per subject. (3) A one-way tombstone trigger. (4) Error logging. (5) State in ADR-0019 D5 that there is no tenant-level key. |
-| #157 `claude/p4-authority-rules` | M12-1a authority rule data | REVIEW | Ready and green at 1703310, with main merged. Its migration is numbered `0011_authority_requirements`, which collides with the chain. Once #162 lands RULINGS §11, convert it to `drafts/M12-1a.sql`, or renumber after the chain. The worker has stopped, so dispatch your own for any fix round. The open points (tenant table, evidence probe port, trigger events, applicability, real rule packs) are in the PR description. |
+| #157 `claude/p4-authority-rules` | M12-1a authority rule data | FIX, session `session_01VEtrwoDYPRN3DGujx3hLGU` | Re-evaluate existing rows on reruns, keep waivers on reinstatement, real concurrency test, audit event. Provisional migration number 0012; the leader gives the final one after #162 and #161. AA-2 replaces the evidence probe, and the main contractor acts for subcontractors (L-061). |
 | #158 `claude/p3-record-grants` | P-GRT record grants | DRAFT | The worker is building. Review when ready. |
 | #161 `claude/p3-party-catalogue` | P-PTY party catalogue v2 | Fix round pushed (7c61379), waiting on #162 | All four review items are done: no `escrow_bank` (22 types), the migration is `drafts/P-PTY.sql`, the FORCE RLS window is commented, and `RECORD_ONLY_PARTICIPANT` has its own problem code. Only `schema-snapshot.test.ts` fails, and RULINGS §11 lands in #162 to fix it. After #162 merges, the worker merges main. Then confirm green, merge, and run `scripts/renumber_migrations P-PTY` per `docs/development.md`. P-CON-1 waits for this PR. |
+| #181 `claude/pb-forms-fuzz-timeout` | Flaky forms fuzz test | REVIEW at abb57b5 | Measured timeout and 5,000 long inputs. Tests only. |
+| #182 `claude/p3-permission-catalogue` | Private records stay in the owning organisation | FIX sent, session `session_01VEtrwnewaHQH6QpSsB34SK` | Also removes `worker:view` from consultant and client roles (counts only, RULINGS §14). Then its first review. |
+| #167, #168, #177 | Dependabot images and actions | REVIEW | #167 and #177 overlap. Check against the pin and exception files of #174. |
 | #165 `claude/p1-seed-ncr-checker` | Seed checker NCR rules | REVIEW after #139 | Ready and green. Adds RULINGS §9 rules (a) to (e) with failing-seed tests. Deviation to check: ncr-001 is replaced by ncr-301 to ncr-304. Merge #139 first; the worker then merges main and re-checks against the final 04-quality.md. |
 | Merged this round | leader | #132, #136, #137, #138, #140, #141, #142, #143, #147, #160, #163, #144, #145, #146, #151, #152, #153, #155, #156, #159 | Done. The old sessions are left for the old account to archive. |
 
