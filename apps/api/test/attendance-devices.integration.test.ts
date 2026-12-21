@@ -530,7 +530,7 @@ describe('signed ingest against the real database', () => {
     // Hold the device row until all the uploads are waiting inside their transactions, so they
     // really overlap: left to themselves they mostly run one after the other.
     const holder = await fixture.postgres.adminPool.connect();
-    let uploads: ReturnType<typeof send>[] = [];
+    let uploads: ReturnType<typeof send>[];
     try {
       await holder.query('begin');
       await holder.query('select 1 from attendance_devices where id = $1 for update', [device.id]);
