@@ -3,7 +3,7 @@ import { definition, group, serial, step } from './fixtures.js';
 import { recallWorkflow } from './recall.js';
 import { type ResubmitInput, resubmitWorkflow } from './start.js';
 import type { WorkflowState } from './state.js';
-import { decide, makeDeps, start, stepOf, type TestDepsOptions } from './testing.js';
+import { decide, makeDeps, start, stepOf, type TestDepsOptions, by } from './testing.js';
 
 const review = step('review', { constraints: { actorNot: ['instance.submitter'] } });
 const two = definition(serial(step('prepare'), review));
@@ -86,10 +86,12 @@ describe('maker-checker across cycles and revisions', () => {
       outcome: 'rejected',
     });
     const next = await resubmitWorkflow(returned.state, two, input(), makeDeps(reviewers));
-    expect(() => recallWorkflow(next.state, two, 'author', makeDeps())).toThrow(
+    expect(() => recallWorkflow(next.state, two, by('author'), makeDeps())).toThrow(
       expect.objectContaining({ rule: 'NOT_SUBMITTER' }),
     );
-    expect(recallWorkflow(next.state, two, 'colleague', makeDeps()).state.status).toBe('closed');
+    expect(recallWorkflow(next.state, two, by('colleague'), makeDeps()).state.status).toBe(
+      'closed',
+    );
   });
 });
 

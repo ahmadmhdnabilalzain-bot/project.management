@@ -151,17 +151,13 @@ export class WorkflowEngineService {
 
   async recall(tx: TenantTransaction, command: InstanceCommand): Promise<WorkflowSnapshot> {
     return this.mutate(tx, command, 'workflow.recall', (loaded, template, deps) =>
-      Promise.resolve(
-        recallWorkflow(loaded.state, template.definition, command.actor.userId, deps),
-      ),
+      Promise.resolve(recallWorkflow(loaded.state, template.definition, command.actor, deps)),
     );
   }
 
   async withdraw(tx: TenantTransaction, command: InstanceCommand): Promise<WorkflowSnapshot> {
     return this.mutate(tx, command, 'workflow.withdraw', (loaded, template, deps) =>
-      Promise.resolve(
-        withdrawReturned(loaded.state, template.definition, command.actor.userId, deps),
-      ),
+      Promise.resolve(withdrawReturned(loaded.state, template.definition, command.actor, deps)),
     );
   }
 

@@ -164,6 +164,29 @@ describe('which template a submission runs on', () => {
   });
 });
 
+describe('the organisation a submission is taken back for', () => {
+  /** The submitter's account, now acting for the consultant, who can see the record. */
+  const moved: ActorContext = { ...actor.reviewer, userId: actor.author.userId };
+
+  it('refuses a recall by the submitter acting for another organisation', async () => {
+    const { state } = await submit(randomUUID());
+    const recall = (who: ActorContext) =>
+      inScope(harness, who, (tx) =>
+        harness.engine.recall(tx, { actor: who, instanceId: state.id }),
+      );
+    await expect(recall(moved)).rejects.toHaveProperty('rule', 'NOT_SUBMITTER');
+    expect((await recall(actor.author)).state.closeOutcome).toBe('withdrawn');
+  });
+
+  it('refuses withdrawing a returned record for another organisation', async () => {
+    const returned = await decide(await submit(randomUUID()), 'prepare', actor.reviewer, 'rejected');
+    const withdraw = inScope(harness, moved, (tx) =>
+      harness.engine.withdraw(tx, { actor: moved, instanceId: returned.state.id }),
+    );
+    await expect(withdraw).rejects.toHaveProperty('rule', 'NOT_SUBMITTER');
+  });
+});
+
 describe('the organisation a decision is made for', () => {
   it('refuses the same user acting for another organisation', async () => {
     const snapshot = await submit(randomUUID());

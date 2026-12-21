@@ -72,6 +72,8 @@ proves it against Postgres (25 decide-versus-recall races, exactly one winner, n
   adds to them and need not repeat them. A new revision is a new instance: pass them again on `submit`.
   A reference must be `instance.submitter` or a step of an earlier stage: anything else (the same step,
   a later one, a parallel sibling) could never take effect and is refused.
+* **Recall and withdraw** need the current submitter, acting for the organisation they submitted for.
+  If that person has left, nobody can do either yet (open point in ADR-0014, Amendment 2).
 * **`stepUp`** cannot be published yet: nothing enforces a fresh sign-in until its evidence is carried.
 * **Organisation**: a decider must be a candidate as that person *and* for that organisation. The
   decision row records it (`actor_organisation_id`).
