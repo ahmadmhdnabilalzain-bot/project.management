@@ -105,9 +105,9 @@ beforeEach(() => {
   repository.locations.add(LOCATION);
   for (const org of [MAIN, SUB, OTHER_SUB, OUTSIDER]) repository.organisations.add(org);
   repository.parties = [
-    { organisationId: MAIN, partyType: 'contractor' },
-    { organisationId: SUB, partyType: 'subcontractor' },
-    { organisationId: OTHER_SUB, partyType: 'subcontractor' },
+    { organisationId: MAIN, partyType: 'main_contractor' },
+    { organisationId: SUB, partyType: 'domestic_subcontractor' },
+    { organisationId: OTHER_SUB, partyType: 'domestic_subcontractor' },
   ];
 });
 

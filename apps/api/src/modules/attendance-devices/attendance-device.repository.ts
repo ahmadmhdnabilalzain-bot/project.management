@@ -1,3 +1,4 @@
+import type { PartyType } from '@pm/contracts';
 import { and, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
 import {
   attendanceDeviceCredentials,
@@ -242,7 +243,7 @@ export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepositor
   }
 
   async projectParties(tx: TenantTransaction, projectId: string): Promise<ProjectParty[]> {
-    return tx
+    const rows = await tx
       .select({
         organisationId: participants.organisationId,
         partyType: participants.partyType,
@@ -255,6 +256,8 @@ export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepositor
           sql`${participants.deletedAt} is null`,
         ),
       );
+    // The CHECK on the column keeps it to the catalogue.
+    return rows.map((row) => ({ ...row, partyType: row.partyType as PartyType }));
   }
 
   async organisationExists(tx: TenantTransaction, organisationId: string): Promise<boolean> {

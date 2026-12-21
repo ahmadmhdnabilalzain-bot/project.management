@@ -3,6 +3,7 @@ import {
   createMembershipSchema,
   createUserSchema,
   invitationTokenSchema,
+  isAccessModeAllowed,
   linkIdentitySchema,
   type Membership,
   type User,
@@ -195,8 +196,15 @@ export class UserService {
         if ((await this.users.findUserById(tx, fields.userId)) === undefined) {
           throw referenceInvalid('user');
         }
-        if ((await this.organisations.findById(tx, fields.organisationId)) === undefined) {
+        const organisation = await this.organisations.findById(tx, fields.organisationId);
+        if (organisation === undefined) {
           throw referenceInvalid('organisation');
+        }
+        if (!organisation.partyTypes.some((type) => isAccessModeAllowed(type, 'user'))) {
+          throw new TenancyRuleError(
+            TENANCY_RULES.recordOnlyParticipant,
+            'A record-only party has no users.',
+          );
         }
         return this.users.insertMembership(tx, context.tenantId, context.actorUserId, fields);
       });

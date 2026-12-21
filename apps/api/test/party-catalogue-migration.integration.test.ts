@@ -1,4 +1,9 @@
-import { LEGACY_PARTY_TYPE_MAP, partyClassOf, partyTierOf } from '@pm/contracts';
+import {
+  LEGACY_PARTY_TYPE_MAP,
+  PARTY_TYPE_CATALOGUE,
+  partyClassOf,
+  partyTierOf,
+} from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   applyUnit,
@@ -82,7 +87,7 @@ describe('the party catalogue migration maps the old ids onto the v2 catalogue',
         party_type: type,
         party_class: partyClassOf(type),
         tier: partyTierOf(type),
-        access_mode: 'user',
+        access_mode: PARTY_TYPE_CATALOGUE[type].defaultAccessMode,
         status,
       };
     });
@@ -103,9 +108,56 @@ describe('the party catalogue migration maps the old ids onto the v2 catalogue',
 
     // FORCE ROW LEVEL SECURITY was lifted for the data fix and must be back.
     const force = await superuser.query<{ relname: string; relforcerowsecurity: boolean }>(
-      `select relname, relforcerowsecurity from pg_class where relname in ('participants', 'organisations')`,
+      `select relname, relforcerowsecurity from pg_class
+        where relname in ('participants', 'organisations', 'project_members')`,
     );
-    expect(force.rows.map((r) => r.relforcerowsecurity)).toEqual([true, true]);
+    expect(force.rows.map((r) => r.relforcerowsecurity)).toEqual([true, true, true]);
+    await owner.end();
+    await superuser.end();
+  });
+
+  it('stops when a person is seated through a subcontractor, and changes nothing', async () => {
+    const { owner, superuser } = await server.database(
+      'pm_legacy_seat',
+      PARTY_MIGRATION.stopBefore,
+    );
+    const organisation = '7b000000-0000-4000-8000-0000000000c1';
+    const user = '7b000000-0000-4000-8000-0000000000c2';
+    const participant = '7b000000-0000-4000-8000-0000000000c3';
+    await superuser.query(`insert into tenants (id, name) values ($1, 'Seated tenant')`, [
+      OLD_TENANT,
+    ]);
+    await superuser.query(`insert into projects (id, tenant_id, name) values ($1, $2, 'Seated')`, [
+      OLD_PROJECT,
+      OLD_TENANT,
+    ]);
+    await superuser.query(
+      `insert into organisations (id, tenant_id, legal_name_en, party_types)
+       values ($1, $2, 'Seated', '{subcontractor}')`,
+      [organisation, OLD_TENANT],
+    );
+    await superuser.query(
+      `insert into users (id, tenant_id, display_name) values ($1, $2, 'Seated')`,
+      [user, OLD_TENANT],
+    );
+    await superuser.query(
+      `insert into participants (id, tenant_id, project_id, organisation_id, party_type)
+       values ($1, $2, $3, $4, 'subcontractor')`,
+      [participant, OLD_TENANT, OLD_PROJECT, organisation],
+    );
+    await superuser.query(
+      `insert into project_members (tenant_id, project_id, user_id, participant_id)
+       values ($1, $2, $3, $4)`,
+      [OLD_TENANT, OLD_PROJECT, user, participant],
+    );
+
+    await expect(applyUnit(owner, PARTY_MIGRATION)).rejects.toThrow(
+      /seated through a subcontractor or supplier/,
+    );
+    const left = await superuser.query<{ party_type: string }>(
+      `select party_type from participants`,
+    );
+    expect(left.rows).toEqual([{ party_type: 'subcontractor' }]);
     await owner.end();
     await superuser.end();
   });

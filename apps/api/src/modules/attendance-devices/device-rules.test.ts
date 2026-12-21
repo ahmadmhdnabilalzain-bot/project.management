@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AttendanceDeviceError, DEVICE_ERROR_REASONS } from './attendance-device.errors.js';
 import {
+  type ProjectParty,
   assertCanApprove,
   assertCanRevoke,
   assertCanSuspend,
@@ -132,11 +133,11 @@ describe('parseIfMatch', () => {
 });
 
 describe('oversight of subcontractor devices', () => {
-  const parties = [
-    { organisationId: 'main', partyType: 'contractor' },
-    { organisationId: 'sub', partyType: 'subcontractor' },
-    { organisationId: 'both', partyType: 'subcontractor' },
-    { organisationId: 'both', partyType: 'contractor' },
+  const parties: ProjectParty[] = [
+    { organisationId: 'main', partyType: 'main_contractor' },
+    { organisationId: 'sub', partyType: 'domestic_subcontractor' },
+    { organisationId: 'both', partyType: 'domestic_subcontractor' },
+    { organisationId: 'both', partyType: 'main_contractor' },
     { organisationId: 'developer', partyType: 'developer' },
   ];
 

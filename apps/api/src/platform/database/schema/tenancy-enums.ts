@@ -95,8 +95,19 @@ export const PARTY_TYPE_TIER = {
   fm_operator: 'verification',
 } as const satisfies Record<PartyTypeId, (typeof PARTY_TIERS)[number]>;
 
-/** Types that are record-only for good (L-040, L-042): the CHECK refuses `user` for them. */
-export const RECORD_ONLY_TYPES = ['authority', 'master_developer', 'fm_operator'] as const;
+/**
+ * Types with no login: the CHECK refuses `user` for them. Authorities, master developers and FM
+ * operators (L-040, L-042), and the subcontractor and supplier classes (L-061, RULINGS §14).
+ */
+export const RECORD_ONLY_TYPES = [
+  'nominated_subcontractor',
+  'domestic_subcontractor',
+  'supplier',
+  'manpower_agency',
+  'authority',
+  'master_developer',
+  'fm_operator',
+] as const;
 /** Types that are record-only in R1 and may gain a login later: either mode is valid. */
 export const EITHER_MODE_TYPES = [
   'testing_lab',

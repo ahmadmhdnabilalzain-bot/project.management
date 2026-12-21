@@ -1,3 +1,4 @@
+import { partyClassOf, type PartyType } from '@pm/contracts';
 import { createHash } from 'node:crypto';
 import { canonicalizeJson } from '@pm/contracts';
 import type {
@@ -59,7 +60,7 @@ export function assertCanRevoke(device: DeviceLifecycleState): void {
 /** One organisation's active place on a project. */
 export interface ProjectParty {
   readonly organisationId: string;
-  readonly partyType: string;
+  readonly partyType: PartyType;
 }
 
 /**
@@ -74,7 +75,7 @@ export function overseenOrgIds(
 ): ReadonlySet<string> {
   const contractors = new Set(
     parties
-      .filter((party) => party.partyType === 'contractor')
+      .filter((party) => partyClassOf(party.partyType) === 'contractor')
       .map((party) => party.organisationId),
   );
   if (!contractors.has(orgId)) {
@@ -82,7 +83,7 @@ export function overseenOrgIds(
   }
   return new Set(
     parties
-      .filter((party) => party.partyType === 'subcontractor')
+      .filter((party) => partyClassOf(party.partyType) === 'subcontractor')
       .map((party) => party.organisationId)
       .filter((organisationId) => !contractors.has(organisationId)),
   );

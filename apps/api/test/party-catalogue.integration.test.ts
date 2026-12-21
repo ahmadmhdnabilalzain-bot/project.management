@@ -137,7 +137,11 @@ describe('participant constraints', () => {
       insert(organisation, 'party_type, specialism', ['design_subconsultant', 'fit_out']),
     ).rejects.toThrow('participants_specialism_valid');
     await expect(
-      insert(organisation, 'party_type, specialism', ['domestic_subcontractor', 'bim']),
+      insert(organisation, 'party_type, access_mode, specialism', [
+        'domestic_subcontractor',
+        'record_only',
+        'bim',
+      ]),
     ).rejects.toThrow('participants_specialism_valid');
     await expect(
       insert(organisation, 'party_type, specialism', ['main_contractor', 'mep']),

@@ -213,6 +213,22 @@ describe('UserService.addMembership', () => {
     });
   });
 
+  it('refuses a user in an organisation whose every party type has no login', async () => {
+    const insertMembership = vi.fn();
+    const { service } = setup(
+      { findUserById: () => Promise.resolve(userFixture()), insertMembership },
+      {
+        findById: () =>
+          Promise.resolve(organisationFixture({ partyTypes: ['domestic_subcontractor'] })),
+      },
+    );
+
+    await expect(
+      service.addMembership(context, { userId: ID_1, organisationId: ID_2 }),
+    ).rejects.toMatchObject({ rule: 'RECORD_ONLY_PARTICIPANT' });
+    expect(insertMembership).not.toHaveBeenCalled();
+  });
+
   it.each(['memberships_user_fk', 'memberships_organisation_fk'])(
     'maps a concurrent delete (FK %s) to REFERENCE_INVALID',
     async (constraint) => {

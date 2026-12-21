@@ -215,6 +215,29 @@ describe('validateDefinition', () => {
   });
 });
 
+describe('a step assigned to a party without a login', () => {
+  const assigned = (partyType: string) =>
+    definition(
+      serial(step('review', { assigneeRule: { kind: 'role', role: 'reviewer', partyType } })),
+    );
+
+  it.each(['subcontractor', 'supplier', 'domestic_subcontractor', 'authority'])(
+    'is refused for %s',
+    (partyType) => {
+      expect(issuesOf(assigned(partyType))).toEqual([
+        expect.stringContaining(`"${partyType}" has no login`),
+      ]);
+    },
+  );
+
+  it.each(['contractor', 'consultant', 'testing_lab', 'verifier'])(
+    'is accepted for %s',
+    (partyType) => {
+      expect(issuesOf(assigned(partyType))).toEqual([]);
+    },
+  );
+});
+
 describe('definitionHash', () => {
   it('is stable for equal content and changes with any edit', () => {
     const one = definition(serial(step('a')));

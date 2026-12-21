@@ -78,12 +78,13 @@ beforeAll(async () => {
   );
   await fixture.adminExec(
     `insert into organisations (id, tenant_id, legal_name_en, party_types)
-     values ($1, $2, 'Org A sub', '{subcontractor}')`,
+     values ($1, $2, 'Org A sub', '{domestic_subcontractor}')`,
     [ORG_A_SUB, TENANT_A],
   );
   await fixture.adminExec(
-    `insert into participants (tenant_id, project_id, organisation_id, party_type, status) values
-       ($1, $2, $3, 'contractor', 'active'), ($1, $2, $4, 'subcontractor', 'active')`,
+    `insert into participants (tenant_id, project_id, organisation_id, party_type, access_mode, status)
+     values ($1, $2, $3, 'main_contractor', 'user', 'active'),
+            ($1, $2, $4, 'domestic_subcontractor', 'record_only', 'active')`,
     [TENANT_A, PROJECT_A1, ORG_A, ORG_A_SUB],
   );
   await fixture.adminExec(

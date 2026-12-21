@@ -1,3 +1,4 @@
+import type { ProjectParty } from '../../src/modules/attendance-devices/device-rules.js';
 import type { AttendanceDevice } from '../../src/modules/attendance-devices/attendance-device.model.js';
 import {
   AttendanceDeviceRepository,
@@ -32,7 +33,7 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
   locations = new Set<string>();
   organisations = new Set<string>();
   /** Active participants of the project. */
-  parties: { organisationId: string; partyType: string }[] = [];
+  parties: ProjectParty[] = [];
   /** The row lock: `last_seq` per device. */
   lastSeq = new Map<string, number>();
   /** `AttendanceDevice` carries no tenant: kept here for devices that have no credential. */
@@ -63,7 +64,7 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
     return Promise.resolve(this.locations.has(locationId));
   }
 
-  projectParties(): Promise<{ organisationId: string; partyType: string }[]> {
+  projectParties(): Promise<ProjectParty[]> {
     return Promise.resolve(this.parties);
   }
 

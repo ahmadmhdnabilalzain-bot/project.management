@@ -56,6 +56,22 @@ describe('party catalogue v2', () => {
     }
   });
 
+  it('gives no login to the subcontractor and supplier classes (L-061)', () => {
+    const recordOnly = PARTY_TYPES.filter((type) =>
+      ['subcontractor', 'supplier'].includes(partyClassOf(type)),
+    );
+
+    expect(recordOnly).toEqual([
+      'nominated_subcontractor',
+      'domestic_subcontractor',
+      'supplier',
+      'manpower_agency',
+    ]);
+    for (const type of recordOnly) {
+      expect(PARTY_TYPE_CATALOGUE[type].accessModes, type).toEqual(['record_only']);
+    }
+  });
+
   it('defaults to a mode the type allows, for every type', () => {
     for (const type of PARTY_TYPES) {
       const { defaultAccessMode } = PARTY_TYPE_CATALOGUE[type];
@@ -117,7 +133,12 @@ describe('party catalogue v2', () => {
         checkPartyAppointment({ ...ok, partyType: 'main_contractor', specialism: 'mep' }),
       ).toBe('SPECIALISM_NOT_ALLOWED');
       expect(
-        checkPartyAppointment({ ...ok, partyType: 'domestic_subcontractor', specialism: 'bim' }),
+        checkPartyAppointment({
+          ...ok,
+          partyType: 'domestic_subcontractor',
+          accessMode: 'record_only',
+          specialism: 'bim',
+        }),
       ).toBe('SPECIALISM_NOT_ALLOWED');
       expect(
         checkPartyAppointment({ ...ok, partyType: 'design_subconsultant', specialism: 'bim' }),
@@ -187,6 +208,14 @@ describe('party catalogue v2', () => {
       ...source.matchAll(/^\s+"([a-z_]+)": \("([a-z]+)", "([a-z]+)", "(user|record)", "R\d"\),$/gm),
     ];
     expect(rows.length).toBeGreaterThan(10);
+    // L-061 made these record-only. The seed checker and the seed still give them `user` mode and
+    // personas until the seed slice changes both.
+    const seedStillGivesLogin = new Set([
+      'nominated_subcontractor',
+      'domestic_subcontractor',
+      'supplier',
+      'manpower_agency',
+    ]);
     for (const [, type, cls, tier, mode] of rows) {
       // L-055 removed `escrow_bank`. The seed checker and the seed still carry it until the seed owner
       // drops it, so it is the one type the checker may have and the catalogue may not.
@@ -197,6 +226,7 @@ describe('party catalogue v2', () => {
       expect(partyClassOf(known), `${known} class`).toBe(cls);
       expect(partyTierOf(known), `${known} tier`).toBe(tier);
       // The seed's R1 mode: `record` is the contract's record_only, and a seed `user` type allows login.
+      if (seedStillGivesLogin.has(known)) continue;
       expect(
         isAccessModeAllowed(known, mode === 'record' ? 'record_only' : 'user'),
         `${known} mode`,
