@@ -3,7 +3,10 @@
  * honest. `database-roles.test.ts` compares it with what the migrations and drafts name, what
  * the local init scripts create and what the Neon script creates.
  */
-export const REQUIRED_ROLES = ['pm_app', 'pm_migrator', 'pm_relay'] as const;
+export const LOGIN_ROLES = ['pm_app', 'pm_migrator', 'pm_relay'] as const;
+/** Created without a login: pm_timer until the tick runs, pm_workflow_definer for good. */
+export const NO_LOGIN_ROLES = ['pm_timer', 'pm_workflow_definer'] as const;
+export const REQUIRED_ROLES = [...LOGIN_ROLES, ...NO_LOGIN_ROLES] as const;
 
 /** Never provisioned: keywords that stand for a role. `pg_*` roles are predefined by PostgreSQL. */
 const PSEUDO_ROLES = new Set([
