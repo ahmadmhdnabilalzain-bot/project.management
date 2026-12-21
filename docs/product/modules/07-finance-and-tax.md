@@ -72,6 +72,8 @@ Authorisation follows ADR-0005: the role grants actions (`resource:action`), att
 
 ### 3.2 Action matrix
 
+**Tax invoices and claim amounts (L-062).** A tax invoice shows the claim amount, so `taxinvoice` records are read by the issuing organisation only. An invoice the contractor issues for a claim reaches the client outside the product, or as an entry the client's finance staff make in their own books. The product never shows the contractor's row to another party, and no consultant role holds a `taxinvoice` permission.
+
 The Resident Engineer is a read-only role here: they see payment claim status and nothing else in finance. The Cost Controller has no `margin:view` by default (they see cost, commitment and CTC through `forecast:view` and `forecast:submit`, but rates and margin stay masked until a tenant grants it). No developer or consultant role reads a contractor's claim amount or the tax invoice raised for it (L-062, spec 05 section 5.0). There is no subcontractor column: subcontractors have no user (L-061).
 
 Legend: **C** create, **V** view, **E** edit, **S** submit, **R** review, **A** approve, **X** export, **—** no access. A letter in brackets is a narrowing condition: (own) own organisation's records only, (cert) certified and shared values only, (proj) only assigned projects, (sub) only the subcontractor's own packages.

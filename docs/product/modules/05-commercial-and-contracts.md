@@ -298,6 +298,8 @@ R1 has a light tracker of the contractor's payment claims. It records steps and 
 - Notifications go to the client side, the consultant and the main contractor a set number of days before the due date (project setting, default 7) and on the first day late. A late or stuck claim names the step and the holder. No notification carries an amount.
 - No value derived from a claim amount appears in any total, percentage, chart, export, search result, assistant answer or audit view that another party can read.
 - The client side and the consultant see that a claim exists even before it has an amount.
+- A tax invoice shows the claim amount, so `taxinvoice` records are read by the issuing organisation only. An invoice for a claim reaches the client outside the product, or as an entry the client's finance staff make in their own books. The product never shows the contractor's row to another party.
+- The developer cash flow forecast (section 6.6) takes nothing from a claim amount. It uses the developer's own entries and the contract terms.
 
 ### 5.1 Tender, bid/no-bid and award (R2)
 
