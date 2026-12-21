@@ -390,6 +390,29 @@ class OwnOrganisationProseTests(unittest.TestCase):
         self.assertIn("'noc:view': ['A2']", pm)
 
 
+class ConditionsAreHeldTests(unittest.TestCase):
+    def role(self, permissions: set[str]) -> "gen.Role":
+        return gen.Role(
+            name="Timekeeper",
+            id="timekeeper",
+            parties=[],
+            abac=[],
+            permissions=permissions,
+            conditions={"rfi:view": ["A2"]},
+            line=7,
+        )
+
+    def test_a_condition_on_a_held_string_passes(self) -> None:
+        gen.check_conditions_are_held([self.role({"rfi:view"})])
+
+    def test_a_condition_on_a_string_the_role_lacks_names_the_line_role_and_string(self) -> None:
+        with self.assertRaises(gen.SpecError) as caught:
+            gen.check_conditions_are_held([self.role({"rfi:create"})])
+
+        for part in ("line 7", "Timekeeper", "rfi:view"):
+            self.assertIn(part, str(caught.exception))
+
+
 class CeilingRuleTests(unittest.TestCase):
     def test_a_grant_above_the_party_ceiling_is_a_hard_error_listing_it(self) -> None:
         spec = SPEC.replace(

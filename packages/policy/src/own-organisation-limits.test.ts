@@ -64,14 +64,15 @@ describe('own-organisation limits', () => {
 });
 
 // Named attendance records belong to the employer (other parties get headcounts only), and
-// nobody approves or decides on a record they cannot see.
+// nobody writes, approves or decides on a record they cannot see.
 describe('named attendance records stay inside the own organisation', () => {
   const DEPENDENT = [
     'attendance_event:approve',
     'attendance_review:view',
     'attendance_review:decide',
   ] as const;
-  const NAMED = ['attendance_event:view', ...DEPENDENT] as const;
+  // A foreman records their own crew without reading the register, so create needs no view.
+  const NAMED = ['attendance_event:view', 'attendance_event:create', ...DEPENDENT] as const;
 
   const holdings = (permissions: readonly Permission[]) =>
     ROLE_IDS.flatMap((id) =>

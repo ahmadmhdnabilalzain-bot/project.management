@@ -1,7 +1,14 @@
 import { Body, Controller, HttpCode, Inject, Param, Req } from '@nestjs/common';
 import { PROBLEM_CODES } from '@pm/contracts';
-import { decide, type Permission, type ResourceContext } from '@pm/policy';
+import {
+  decide,
+  type Permission,
+  type Principal,
+  ReasonCode,
+  type ResourceContext,
+} from '@pm/policy';
 import type { FastifyRequest } from 'fastify';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import {
   getRequestPrincipal,
   type PrincipalRequest,
@@ -67,6 +74,7 @@ export function registerAttachmentParent(
 
 /** Set by the controller: `@RequirePermission` resolvers are plain functions, without injection. */
 let attachments: AttachmentRepository | undefined;
+let authzLog: Pick<PinoLogger, 'info'> | undefined;
 
 const parentOfBody = createAttachmentRequestSchema.pick({ recordType: true, recordId: true });
 
@@ -78,6 +86,25 @@ async function recordOf(request: PrincipalRequest, tenantId: string) {
   }
   const id = attachmentIdParamSchema.safeParse(attachmentId).data;
   return id === undefined ? undefined : await attachments?.findById(tenantId, id);
+}
+
+/** The guard never decides this case, so log it in the guard's shape: identifiers and reason only. */
+function logWriteDenied(principal: Principal, parent: AttachmentParent): void {
+  const [first] = parent.write.map((permission) =>
+    decide({ principal, permission, resource: parent.resource }),
+  );
+  authzLog?.info(
+    {
+      principalId: principal.userId,
+      permission: 'attachment:add',
+      resourceType: 'attachment',
+      resourceId: parent.resource.id,
+      effect: 'deny',
+      visibility: 'visible',
+      reason: first?.reason ?? ReasonCode.NoGrant,
+    },
+    'Authorization decision',
+  );
 }
 
 /**
@@ -100,6 +127,7 @@ const parentResource =
       decide({ principal, permission, resource: parent.resource }).effect === 'allow';
     if (!may(parent.view)) return undefined;
     if (access === 'add' && !parent.write.some(may)) {
+      logWriteDenied(principal, parent);
       throw new DomainError(
         PROBLEM_CODES.forbidden,
         403,
@@ -116,8 +144,10 @@ export class AttachmentController {
     @Inject(AttachmentService) private readonly service: AttachmentService,
     @Inject(AttachmentCallerResolver) private readonly callers: AttachmentCallerResolver,
     @Inject(AttachmentRepository) repository: AttachmentRepository,
+    @InjectPinoLogger(AttachmentController.name) logger: PinoLogger,
   ) {
     attachments = repository;
+    authzLog = logger;
   }
 
   @Route(createAttachmentRoute)

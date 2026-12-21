@@ -1,10 +1,14 @@
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
-import type { Principal, RoleAssignment } from '@pm/policy';
-import { afterEach, describe, expect, it } from 'vitest';
+import type { Permission, Principal, RoleAssignment } from '@pm/policy';
+import { getLoggerToken } from 'nestjs-pino';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureHttpApp, createFastifyAdapter } from '../src/bootstrap/configure-http-app.js';
-import { registerAttachmentParent } from '../src/modules/attachments/attachment.controller.js';
+import {
+  AttachmentController,
+  registerAttachmentParent,
+} from '../src/modules/attachments/attachment.controller.js';
 import {
   AttachmentAccessPolicy,
   AttachmentCallerResolver,
@@ -59,9 +63,12 @@ afterEach(async () => {
 });
 
 /** The real global guard, a principal on every request and an in-memory parent record. */
-async function start(parent: { ownerOrgId: string } | 'unknown-type' | 'missing') {
+async function start(
+  parent: { ownerOrgId: string; write?: Permission } | 'unknown-type' | 'missing',
+) {
   const config = testConfig();
   const repository = new InMemoryAttachmentRepository();
+  const logger = { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(config)] })
     .overrideProvider(Database)
     .useValue({})
@@ -75,6 +82,8 @@ async function start(parent: { ownerOrgId: string } | 'unknown-type' | 'missing'
     .useValue({ resolve: () => callerA1 })
     .overrideProvider(AttachmentRuntime)
     .useValue(new FixedRuntime())
+    .overrideProvider(getLoggerToken(AttachmentController.name))
+    .useValue(logger)
     .compile();
   app = moduleRef.createNestApplication<NestFastifyApplication>(createFastifyAdapter(config));
   await configureHttpApp(app, config);
@@ -95,12 +104,12 @@ async function start(parent: { ownerOrgId: string } | 'unknown-type' | 'missing'
           : {
               resource: { tenantId: TENANT_A, projectId: PROJECT, ownerOrgId: parent.ownerOrgId },
               view: 'rfi:view',
-              write: ['rfi:edit'],
+              write: [parent.write ?? 'rfi:edit'],
             },
       ),
     );
   }
-  return { app, repository };
+  return { app, repository, logger };
 }
 
 const create = (running: NestFastifyApplication) =>
@@ -151,5 +160,58 @@ describe('attachments HTTP API: the parent record decides', () => {
     ]);
 
     expect(responses.map((response) => response.statusCode)).toEqual([404, 404, 404, 404, 404]);
+  });
+
+  it('answers 403 to writes and 200 to reads when the caller can only view the parent', async () => {
+    // A subcontractor PM sees RFIs but never closes them.
+    const {
+      app: running,
+      repository,
+      logger,
+    } = await start({ ownerOrgId: OWN_ORG, write: 'rfi:close' });
+    const id = '00000000-0000-4000-8000-0000000000bb';
+    await repository.insert(
+      {
+        id,
+        tenantId: TENANT_A,
+        recordType: 'rfi',
+        recordId: RECORD_ID,
+        uploadedBy: USER_1,
+        originalFilename: 'a.pdf',
+        declaredContentType: 'application/pdf',
+        sizeBytes: 1,
+        status: 'pending_upload',
+        storageKey: 'k',
+        createdAt: new Date(0),
+      },
+      new Date(0),
+    );
+    const base = `/api/v1/attachments/${id}`;
+
+    const writes = await Promise.all([
+      create(running),
+      running.inject({
+        method: 'POST',
+        url: `${base}/complete`,
+        payload: { sha256: 'a'.repeat(64) },
+      }),
+      running.inject({ method: 'POST', url: `${base}/mark-clean` }),
+    ]);
+    const read = await running.inject({ method: 'GET', url: base });
+
+    expect(writes.map((response) => response.statusCode)).toEqual([403, 403, 403]);
+    expect(read.statusCode).toBe(200);
+    expect(logger.info).toHaveBeenCalledWith(
+      {
+        principalId: USER_1,
+        permission: 'attachment:add',
+        resourceType: 'attachment',
+        resourceId: undefined,
+        effect: 'deny',
+        visibility: 'visible',
+        reason: 'NO_GRANT',
+      },
+      'Authorization decision',
+    );
   });
 });

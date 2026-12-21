@@ -1652,6 +1652,7 @@ export const ROLE_GRANTS: Grants = {
       'worker:view_identity',
     ] as readonly Permission[],
     conditions: {
+      'attendance_event:create': ['A2'],
       'attendance_event:view': ['A2'],
       'attendance_review:decide': ['A2'],
       'attendance_review:view': ['A2'],
