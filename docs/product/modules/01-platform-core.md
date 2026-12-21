@@ -581,7 +581,6 @@ Each row adds the listed strings to the role of the same name in 3.4.2. The rele
 | Tenant admin | R1 | `ai_settings:view`, `ai_settings:edit`, `code_basis:edit`, `compliance_settings:view`, `compliance_settings:edit`, `document_type:view`, `document_type:edit`, `document_requirement:view`, `document_requirement:edit`, `chat_channel:admin`, `chat_hold:admin`, `chat_message:export` |
 | Project manager (PM), Contractor | R1 | `submittal:check`, `stamp:apply` |
 | Contractor document controller | R1 | `submittal:check` |
-| Subcontractor PM | R1 | `stamp:apply` |
 | Resident engineer (RE), Consultant | R1 | `stamp:apply` |
 | Lead consultant / design manager | R1 | `stamp:apply` |
 | Developer representative | R1 | `submittal:review`, `submittal:reject` |

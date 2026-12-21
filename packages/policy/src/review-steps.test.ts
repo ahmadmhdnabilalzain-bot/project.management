@@ -35,6 +35,12 @@ const STEPS: Readonly<Record<string, Step>> = {
   client_approval: { party: 'developer', roles: ['developer_representative'], stamps: false },
 };
 
+/** Contractor-only roles the main contractor submits with; no subcontractor role counts. */
+const CONTRACTOR_SUBMITTERS: readonly RoleId[] = [
+  'project_manager',
+  'contractor_document_controller',
+];
+
 /** `key -> permissions the design table names for the step`. */
 function designSteps(): ReadonlyMap<string, readonly Permission[]> {
   const rows = new Map<string, readonly Permission[]>();
@@ -82,12 +88,21 @@ describe('seeded review steps', () => {
     }
   });
 
-  it.each(['project_manager', 'subcontractor_pm'] as const)(
-    '%s can apply the company stamp at submit',
-    (role) => {
-      expect(ROLE_GRANTS[role].permissions).toContain('stamp:apply');
-    },
-  );
+  // Subcontractors get no login: the main contractor enters and submits on their behalf.
+  it.each([
+    'submittal:create',
+    'submittal:edit',
+    'submittal:submit',
+    'stamp:apply',
+  ] as const)('lets a contractor role do the submitter step %s', (permission) => {
+    const holders = CONTRACTOR_SUBMITTERS.filter((role) => holds(role, permission, 'contractor'));
+
+    expect(holders).not.toEqual([]);
+  });
+
+  it('gives subcontractor roles no company stamp', () => {
+    expect(ROLE_GRANTS.subcontractor_pm.permissions).not.toContain('stamp:apply');
+  });
 
   it('gives submittal:check to contractor roles only', () => {
     const holders = ROLE_IDS.filter((id) =>

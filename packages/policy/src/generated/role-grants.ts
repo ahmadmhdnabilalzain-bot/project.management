@@ -2220,7 +2220,6 @@ export const ROLE_GRANTS: Grants = {
       'snag:fix',
       'snag:view',
       'soil_investigation:view',
-      'stamp:apply',
       'subcontract:view',
       'subcontract_payment:create',
       'subcontract_payment:edit',
