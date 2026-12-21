@@ -1,12 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger } from 'nestjs-pino';
 import { type AppConfig, APP_CONFIG } from '../../config/index.js';
-import {
-  ObjectChangedError,
-  ObjectStorage,
-  ObjectStorageError,
-  type PresignedRequest,
-} from '../../platform/storage/index.js';
+import { ObjectStorage, type PresignedRequest } from '../../platform/storage/index.js';
 import {
   attachmentContentDisposition,
   normaliseContentType,
@@ -20,14 +15,19 @@ import {
   AttachmentNotFoundError,
   AttachmentOperationNotAllowedError,
   AttachmentRecordInvalidError,
-  AttachmentStorageUnavailableError,
   AttachmentTooLargeError,
-  AttachmentUploadContentMismatchError,
-  AttachmentUploadIncompleteError,
 } from './attachment.errors.js';
 import type { AttachmentCaller, AttachmentRecord } from './attachment.model.js';
 import { AttachmentAccessPolicy, AttachmentRuntime } from './attachment.ports.js';
 import { AttachmentRepository } from './attachment.repository.js';
+import {
+  type AttachmentLogger,
+  callStorage,
+  PENDING_STAGE,
+  statusChange,
+  storageKeyFor,
+} from './attachment.storage.js';
+import { UploadCompletion } from './attachment.upload-completion.js';
 
 export interface UploadSlotRequest {
   readonly recordType: string;
@@ -47,20 +47,14 @@ export interface DownloadLink {
   readonly download: PresignedRequest;
 }
 
-type ServiceLogger = Pick<PinoLogger, 'info' | 'warn'>;
-
-/** Where an object lives while the client uploads it, and where the server keeps the verified copy. */
-const PENDING_STAGE = 'pending';
-const STORED_STAGE = 'stored';
-
 /**
  * Upload slots, upload confirmation, quarantine and downloads (ADR-0007, slice 1).
  *
  * Storage keys are `t/<tenantId>/<stage>/<uuid>`: tenant-prefixed, random, with no filename and
  * no content hash, so a key can never act as an existence oracle across or within tenants (D-16).
- * The client can only write to the `pending` key. On confirmation the server inspects that object,
- * copies exactly the inspected bytes (pinned by etag) to the `stored` key and deletes the pending
- * one, so a still-valid presigned URL cannot swap the content after the check.
+ * The client can only write to the `pending` key. What is served is a `stored` copy under a key
+ * made fresh for each confirmation attempt, checked against the uploader's SHA-256, so neither a
+ * still-valid presigned URL nor another attempt can change it after the check.
  */
 @Injectable()
 export class AttachmentService {
@@ -70,7 +64,7 @@ export class AttachmentService {
     @Inject(AttachmentAccessPolicy) private readonly policy: AttachmentAccessPolicy,
     @Inject(AttachmentRuntime) private readonly runtime: AttachmentRuntime,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
-    @InjectPinoLogger(AttachmentService.name) private readonly logger: ServiceLogger,
+    @InjectPinoLogger(AttachmentService.name) private readonly logger: AttachmentLogger,
   ) {}
 
   async requestUpload(caller: AttachmentCaller, request: UploadSlotRequest): Promise<UploadSlot> {
@@ -94,7 +88,7 @@ export class AttachmentService {
     }
 
     const id = this.runtime.newId();
-    const storageKey = this.keyFor(caller.tenantId, PENDING_STAGE, id);
+    const storageKey = storageKeyFor(caller.tenantId, PENDING_STAGE, id);
     // Presigning is local computation: do it before the insert so a failure leaves no orphan row.
     const upload = await this.presignUpload(storageKey, contentType, request.sizeBytes);
     const attachment = await this.repository.insert(
@@ -119,8 +113,15 @@ export class AttachmentService {
     return { attachment, upload };
   }
 
-  /** Idempotent: confirming an attachment that is already past `pending_upload` returns it unchanged. */
-  async completeUpload(caller: AttachmentCaller, id: string): Promise<AttachmentRecord> {
+  /**
+   * Confirms the uploader's bytes and quarantines a private copy of them ({@link UploadCompletion}).
+   * Idempotent: confirming an attachment that is already past `pending_upload` returns it unchanged.
+   */
+  async completeUpload(
+    caller: AttachmentCaller,
+    id: string,
+    sha256: string,
+  ): Promise<AttachmentRecord> {
     const attachment = await this.requireVisible(caller, id);
     if (attachment.uploadedBy !== caller.userId) {
       throw new AttachmentNotFoundError();
@@ -128,38 +129,10 @@ export class AttachmentService {
     if (attachment.status !== 'pending_upload') {
       return attachment;
     }
-
-    const inspected = await this.callStorage(() => this.storage.head(attachment.storageKey));
-    if (inspected === undefined) {
-      throw new AttachmentUploadIncompleteError();
-    }
-    const matchesDeclaration =
-      inspected.sizeBytes === attachment.sizeBytes &&
-      normaliseContentType(inspected.contentType ?? '') === attachment.declaredContentType;
-    if (!matchesDeclaration) {
-      return this.rejectPending(attachment, 'declaration_mismatch');
-    }
-
-    const storedKey = this.keyFor(caller.tenantId, STORED_STAGE, attachment.id);
-    try {
-      await this.callStorage(() =>
-        this.storage.copy({
-          sourceKey: attachment.storageKey,
-          destinationKey: storedKey,
-          expectedSourceEtag: inspected.etag,
-        }),
-      );
-    } catch (error) {
-      if (error instanceof ObjectChangedError) {
-        return this.rejectPending(attachment, 'changed_after_inspection');
-      }
-      throw error;
-    }
-    await this.callStorage(() => this.storage.delete(attachment.storageKey));
-
-    const updated = await this.moveTo(attachment, 'quarantined', storedKey);
-    this.logger.info({ attachmentId: id, status: updated.status }, 'Attachment upload confirmed');
-    return updated;
+    return new UploadCompletion(this.repository, this.storage, this.runtime, this.logger).confirm(
+      attachment,
+      sha256,
+    );
   }
 
   /** Metadata for one attachment; hidden and missing attachments are both 404 (D-04). */
@@ -173,7 +146,7 @@ export class AttachmentService {
     if (!isDownloadable(attachment.status)) {
       throw new AttachmentNotFoundError();
     }
-    const download = await this.callStorage(() =>
+    const download = await callStorage(() =>
       this.storage.presignGet({
         key: attachment.storageKey,
         expiresInSeconds: this.config.attachments.urlTtlSeconds,
@@ -214,32 +187,14 @@ export class AttachmentService {
     return attachment;
   }
 
-  /** Deletes the client-writable object, then records the rejection. Retry-safe: a failed delete leaves the row pending. */
-  private async rejectPending(attachment: AttachmentRecord, reason: string): Promise<never> {
-    await this.callStorage(() => this.storage.delete(attachment.storageKey));
-    await this.moveTo(attachment, 'rejected');
-    this.logger.warn(
-      { attachmentId: attachment.id, reason, declaredSizeBytes: attachment.sizeBytes },
-      'Attachment upload rejected',
-    );
-    throw new AttachmentUploadContentMismatchError();
-  }
-
   private async moveTo(
     attachment: AttachmentRecord,
     to: AttachmentStatus,
-    storageKey?: string,
   ): Promise<AttachmentRecord> {
     assertTransition(attachment.status, to);
-    const updated = await this.repository.transition({
-      tenantId: attachment.tenantId,
-      id: attachment.id,
-      from: attachment.status,
-      expectedRowVersion: attachment.rowVersion,
-      to,
-      ...(storageKey === undefined ? {} : { storageKey }),
-      now: this.runtime.now(),
-    });
+    const updated = await this.repository.transition(
+      statusChange(attachment, to, this.runtime.now()),
+    );
     if (updated !== undefined) {
       return updated;
     }
@@ -256,7 +211,7 @@ export class AttachmentService {
     contentType: string,
     sizeBytes: number,
   ): Promise<PresignedRequest> {
-    return this.callStorage(() =>
+    return callStorage(() =>
       this.storage.presignPut({
         key,
         contentType,
@@ -264,21 +219,5 @@ export class AttachmentService {
         expiresInSeconds: this.config.attachments.urlTtlSeconds,
       }),
     );
-  }
-
-  private keyFor(tenantId: string, stage: string, id: string): string {
-    return `t/${tenantId}/${stage}/${id}`;
-  }
-
-  /** Storage failures become a 503 with the provider error as `cause`; the client never sees it. */
-  private async callStorage<T>(operation: () => Promise<T>): Promise<T> {
-    try {
-      return await operation();
-    } catch (error) {
-      if (error instanceof ObjectStorageError) {
-        throw new AttachmentStorageUnavailableError({ cause: error });
-      }
-      throw error;
-    }
   }
 }

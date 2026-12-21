@@ -244,7 +244,7 @@ CREATE POLICY tenant_project_scope ON ai_hints
         tenant_id  = nullif(current_setting('app.tenant_id',  true), '')::uuid
     AND project_id = nullif(current_setting('app.project_id', true), '')::uuid);
 
-CREATE POLICY party_isolation ON ai_hints
+CREATE POLICY grt_record_grant ON ai_hints
   AS RESTRICTIVE FOR ALL TO pm_app
   USING (
         tenant_id  = nullif(current_setting('app.tenant_id',  true), '')::uuid
@@ -585,7 +585,7 @@ Each criterion is a test in the slice that ships it (section 12.2). IDs are `AC-
 | AC-AH-22 | Given a contractor's pre-submission hints on a revision, when the consultant (a reviewer) lists hints, then the consultant sees none of them and `GET /ai-hints/{hintId}` is `404`. After submission the result is the same | `ai/privacy/pre-submission-private.int.spec.ts` |
 | AC-AH-23 | Given a reviewer's hints, then another organisation, including the submitter, sees none, and a dismissal is never visible to the other party | `ai/privacy/review-private.int.spec.ts` |
 | AC-AH-24 | Given an `ai_hints` row, then it has exactly one grant, `originator` for its owner organisation, and a commit with no grant or with another grant role fails. Policy test as a member of another organisation of the same project returns no row | `ai/privacy/single-originator-grant.int.spec.ts` |
-| AC-AH-25 | Given each AI table, then it is in the registry with one class, has the PERMISSIVE `tenant_project_scope` and (for GRT) the RESTRICTIVE `party_isolation`, both `TO pm_app`, no policy contains `OR`, no WSH or GRT table has a money column, and no table has `contract_id` | `ai/fitness/tables.spec.ts` |
+| AC-AH-25 | Given each AI table, then it is in the registry with one class, has the PERMISSIVE `tenant_project_scope` and (for GRT) the RESTRICTIVE `grt_record_grant`, both `TO pm_app`, no policy contains `OR`, no WSH or GRT table has a money column, and no table has `contract_id` | `ai/fitness/tables.spec.ts` |
 | AC-AH-26 | Given a reviewer adopts a hint, then a draft review comment exists with `source = 'ai_hint_copied'`, the opaque reference and `ai_assisted`, authored by the reviewer, with editable text, and it follows the review chain's visibility. Before adoption nothing of the hint is in the record | `ai/adopt/draft-comment.int.spec.ts` |
 | AC-AH-27 | Given an uploader marks a hint addressed or copies it, then nothing enters the review record | `ai/adopt/uploader-never-in-record.int.spec.ts` |
 | AC-AH-28 | Given a hint older than its `expires_at`, then its message is null and its status `expired`, and the run and feedback rows remain with no content | `ai/retention/expiry.int.spec.ts` |
