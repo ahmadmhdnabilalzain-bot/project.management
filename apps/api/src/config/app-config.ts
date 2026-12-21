@@ -175,22 +175,7 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
   if (env.NODE_ENV !== 'production' && effectiveProfile(env) === 'local') {
     return;
   }
-  if (env.NODE_ENV === 'production' && env.DEPLOYMENT_PROFILE === undefined) {
-    // The image bakes in NODE_ENV=production, so an unset profile must stop startup instead of
-    // quietly picking a default. Only `demo` and `production` are valid here ("local" is refused).
-    const allowed = DEPLOYMENT_PROFILES.filter((profile) => profile !== 'local').join(', ');
-    context.addIssue({
-      code: 'custom',
-      path: ['DEPLOYMENT_PROFILE'],
-      message: `must be set explicitly when NODE_ENV=production (one of: ${allowed}); there is no default in production`,
-    });
-  } else if (env.NODE_ENV === 'production' && env.DEPLOYMENT_PROFILE === 'local') {
-    context.addIssue({
-      code: 'custom',
-      path: ['DEPLOYMENT_PROFILE'],
-      message: 'must not be "local" when NODE_ENV is production',
-    });
-  }
+  checkProductionProfile(env, context);
   if (
     env.S3_SECRET_ACCESS_KEY !== undefined &&
     DEV_DEFAULT_STORAGE_SECRETS.has(env.S3_SECRET_ACCESS_KEY)
@@ -229,6 +214,34 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
   }
 });
 
+/**
+ * The image bakes in NODE_ENV=production, so every process must be told its profile: an unset one
+ * must stop startup rather than pick a default, and `local` would turn the guards off.
+ */
+export function checkProductionProfile(
+  env: { readonly NODE_ENV: string; readonly DEPLOYMENT_PROFILE?: DeploymentProfile | undefined },
+  context: z.core.$RefinementCtx,
+): void {
+  if (env.NODE_ENV !== 'production') {
+    return;
+  }
+  if (env.DEPLOYMENT_PROFILE === undefined) {
+    // Only `demo` and `production` are valid here.
+    const allowed = DEPLOYMENT_PROFILES.filter((profile) => profile !== 'local').join(', ');
+    context.addIssue({
+      code: 'custom',
+      path: ['DEPLOYMENT_PROFILE'],
+      message: `must be set explicitly when NODE_ENV=production (one of: ${allowed}); there is no default in production`,
+    });
+  } else if (env.DEPLOYMENT_PROFILE === 'local') {
+    context.addIssue({
+      code: 'custom',
+      path: ['DEPLOYMENT_PROFILE'],
+      message: 'must not be "local" when NODE_ENV is production',
+    });
+  }
+}
+
 /** Time the relay keeps in hand before a lease runs out, beyond the publish timeout (ADR-0013 D2). */
 export const RELAY_LEASE_MARGIN_MS = 5_000;
 
@@ -262,7 +275,9 @@ export type Env = z.infer<typeof envSchema>;
  * The profile in force. Fail closed: only an explicit setting, or the test runner (`NODE_ENV=test`),
  * yields `local`. A deployment that forgets both gets `production` and its stricter rules.
  */
-export function effectiveProfile(env: Pick<Env, 'NODE_ENV' | 'DEPLOYMENT_PROFILE'>): DeploymentProfile {
+export function effectiveProfile(
+  env: Pick<Env, 'NODE_ENV' | 'DEPLOYMENT_PROFILE'>,
+): DeploymentProfile {
   return env.DEPLOYMENT_PROFILE ?? (env.NODE_ENV === 'test' ? 'local' : 'production');
 }
 

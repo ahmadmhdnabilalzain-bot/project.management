@@ -1,0 +1,28 @@
+/**
+ * Entrypoint of the background-process test: the real relay or worker, with one consumer that
+ * records what it handled. Run as a child process: `tsx test/support/process-entry.ts <role>`.
+ */
+import { sql } from 'drizzle-orm';
+import { defineConsumer } from '../../src/platform/events/consumers/define-consumer.js';
+import { runRelay, runWorker } from '../../src/processes/run-process.js';
+
+/** How long the handler holds its transaction, so a test can stop a process in mid-batch. */
+const handlerDelayMs = Number(process.argv[3] ?? 0);
+
+const recorder = defineConsumer({
+  name: 'test.recorder',
+  subscribes: ['workflow.closed.v1'],
+  ordering: 'none',
+  runAs: { systemCapability: 'test.record' },
+  concurrency: 2,
+  handler: async ({ tx, event }) => {
+    await new Promise((resolve) => setTimeout(resolve, handlerDelayMs));
+    await tx.execute(sql`insert into t_handled (event_id) values (${event.envelope.eventId})`);
+  },
+});
+
+if (process.argv[2] === 'relay') {
+  runRelay([recorder]);
+} else {
+  runWorker([recorder], []);
+}

@@ -772,19 +772,49 @@ fail again with `INVALID_ENVELOPE_SIGNATURE`, and the inbox drops a repeat, so a
 requeue is safe to repeat. The `events-cli` command line of ADR-0013 D5 wraps this
 class and is a follow-up.
 
-### Run the relay
+### Run the relay and the worker
 
-The relay needs `VALKEY_URL` and `EVENTS_RELAY_DATABASE_URL`. It **refuses to
-start** unless Valkey reports `maxmemory-policy noeviction` and a non-zero
-`maxmemory`, and the message names the setting and the value it found. The stock
-`valkey` service in `docker-compose.yml` has no memory limit, so start Valkey
-with `--maxmemory 256mb --maxmemory-policy noeviction` when you run the relay
-locally. The relay pauses publishing above 80 percent memory or above
+Both are processes of the API image (ADR-0013 D11). Build first, then:
+
+```bash
+pnpm --filter @pm/api start:relay    # node dist/relay.js, login pm_relay
+pnpm --filter @pm/api start:worker   # node dist/worker.js, login pm_app
+```
+
+`node dist/worker.js --with-relay` runs both in one process, and is accepted only
+when `DEPLOYMENT_PROFILE=demo`. Each process reads only its own settings:
+
+| Variable | Process | Default | Purpose |
+| --- | --- | --- | --- |
+| `VALKEY_URL` | both | required | The queue instance. |
+| `EVENTS_RELAY_DATABASE_URL` | relay | required | Login `pm_relay`. A worker that holds it refuses to start. |
+| `EVENTS_SIGNING_KEY_ID`, `EVENTS_SIGNING_PRIVATE_KEY` | relay | required | Ed25519 key id and base64 PKCS#8 DER private key. A worker that holds the key refuses to start. |
+| `DATABASE_URL` | worker | required | Login `pm_app`. |
+| `EVENTS_VERIFY_PUBLIC_KEYS` | worker | required | `keyId:base64` SPKI DER public keys, comma separated: the active key and every one not yet retired. |
+| `EVENTS_RELAY_HEALTH_PORT`, `EVENTS_WORKER_HEALTH_PORT` | each | `3001`, `3002` | `GET /healthz` and `GET /readyz`. No other route. |
+| `SHUTDOWN_TIMEOUT_MS` | both | `25000` | Upper bound of a graceful stop on `SIGTERM`. |
+
+Make a key pair for one installation (keep the private half in the platform's secret store):
+
+```bash
+node -e 'const k=require("node:crypto").generateKeyPairSync("ed25519");
+console.log("private", k.privateKey.export({type:"pkcs8",format:"der"}).toString("base64"));
+console.log("public ", k.publicKey.export({type:"spki",format:"der"}).toString("base64"))'
+```
+
+To rotate: add the new public key to every worker, switch the relay to the new key,
+and remove the old public key 35 days later.
+
+Both processes **refuse to start** with a database login that could step around
+row-level security, or unless Valkey reports `maxmemory-policy noeviction` and a
+non-zero `maxmemory`. The stock `valkey` service in `docker-compose.yml` has no
+memory limit, so start it with `--maxmemory 256mb --maxmemory-policy noeviction`.
+The relay pauses publishing above 80 percent memory or above
 `EVENTS_QUEUE_WAITING_LIMIT` waiting jobs, and resumes below 75 percent.
 
-It signs every envelope with an Ed25519 key through the key-management port
-(`EventSigningKeys`). The in-memory adapter under `platform/events/testing` is for
-tests only. There is no production adapter yet, so no production entrypoint.
+Consumers are listed in `platform/events/registered-consumers.ts`, which both
+processes read. While it is empty the relay marks events published with no receiver.
+Stuck or unready processes: `docs/runbooks/background-processes.md`.
 
 ### Publish failures
 

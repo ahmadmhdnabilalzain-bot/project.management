@@ -55,7 +55,10 @@ const NEVER_ALLOWED: readonly Rule[] = [
   [(row) => row.is_superuser, 'is a superuser or a member of one'],
   [(row) => row.bypasses_row_security, 'has BYPASSRLS or is a member of a role that has it'],
   [(row) => row.owns_application_tables, 'owns application tables or is a member of their owner'],
-  [(row) => row.is_workflow_role, 'is a workflow engine role (timer or definer) or a member of one'],
+  [
+    (row) => row.is_workflow_role,
+    'is a workflow engine role (timer or definer) or a member of one',
+  ],
 ];
 
 const LOGINS: Readonly<

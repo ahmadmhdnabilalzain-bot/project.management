@@ -8,6 +8,7 @@ import { z } from 'zod';
 import {
   blankToUndefined,
   checkProductionConnection,
+  checkProductionProfile,
   DEPLOYMENT_PROFILES,
   type DeploymentProfile,
   effectiveProfile,
@@ -89,13 +90,7 @@ type CommonEnv = z.infer<z.ZodObject<typeof commonShape>>;
 
 function checkCommon(env: CommonEnv, context: z.core.$RefinementCtx): void {
   checkTelemetryEnv(env, effectiveProfile(env), context);
-  if (env.NODE_ENV === 'production' && env.DEPLOYMENT_PROFILE === undefined) {
-    context.addIssue({
-      code: 'custom',
-      path: ['DEPLOYMENT_PROFILE'],
-      message: 'must be set explicitly when NODE_ENV=production',
-    });
-  }
+  checkProductionProfile(env, context);
 }
 
 const isStrict = (env: CommonEnv): boolean =>
@@ -188,11 +183,7 @@ function parse<Output>(schema: z.ZodType<Output>, environment: Environment): Out
   );
 }
 
-function toProcess(
-  env: CommonEnv,
-  url: string,
-  healthPort: number,
-): ProcessConfig {
+function toProcess(env: CommonEnv, url: string, healthPort: number): ProcessConfig {
   const profile = effectiveProfile(env);
   return {
     version: env.APP_VERSION,
@@ -274,5 +265,6 @@ export function loadWorkerConfig(
 }
 
 export const loadRelayConfigFromProcess = (): RelayConfig => loadRelayConfig(process.env);
-export const loadWorkerConfigFromProcess = (options: { readonly withRelay: boolean }): WorkerConfig =>
-  loadWorkerConfig(process.env, options);
+export const loadWorkerConfigFromProcess = (options: {
+  readonly withRelay: boolean;
+}): WorkerConfig => loadWorkerConfig(process.env, options);

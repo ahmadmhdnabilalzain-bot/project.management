@@ -53,13 +53,20 @@ describe('relay configuration', () => {
   });
 
   it('refuses a development default password outside local', () => {
-    const env = { ...RELAY_ENV, EVENTS_RELAY_DATABASE_URL: 'postgres://pm_relay:pm_relay_dev@db/pm' };
+    const env = {
+      ...RELAY_ENV,
+      EVENTS_RELAY_DATABASE_URL: 'postgres://pm_relay:pm_relay_dev@db/pm',
+    };
 
     expect(problems(() => loadRelayConfig(env))).toContain('EVENTS_RELAY_DATABASE_URL');
   });
 
   it('refuses a lease shorter than the publish timeout plus its margin', () => {
-    const env = { ...RELAY_ENV, EVENTS_RELAY_LEASE_SECONDS: '10', EVENTS_RELAY_PUBLISH_TIMEOUT_MS: '8000' };
+    const env = {
+      ...RELAY_ENV,
+      EVENTS_RELAY_LEASE_SECONDS: '10',
+      EVENTS_RELAY_PUBLISH_TIMEOUT_MS: '8000',
+    };
 
     expect(problems(() => loadRelayConfig(env))).toContain('EVENTS_RELAY_LEASE_SECONDS');
   });
@@ -108,5 +115,20 @@ describe('worker configuration', () => {
 
     expect(() => loadWorkerConfig(env, { withRelay: false })).toThrow(/EVENTS_VERIFY_PUBLIC_KEYS/);
     expect(() => loadWorkerConfig(env, { withRelay: false })).not.toThrow(/nokeyid/);
+  });
+});
+
+describe('the deployment profile in a production build', () => {
+  const loaders = [
+    ['relay', (env: Record<string, string>) => loadRelayConfig({ ...RELAY_ENV, ...env })],
+    [
+      'worker',
+      (env: Record<string, string>) =>
+        loadWorkerConfig({ ...WORKER_ENV, ...env }, { withRelay: false }),
+    ],
+  ] as const;
+
+  it.each(loaders)('is never "local" for the %s', (_name, load) => {
+    expect(problems(() => load({ DEPLOYMENT_PROFILE: 'local' }))).toContain('DEPLOYMENT_PROFILE');
   });
 });
