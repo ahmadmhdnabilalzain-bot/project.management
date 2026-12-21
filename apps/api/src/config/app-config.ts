@@ -214,11 +214,13 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
     ['EVENTS_RELAY_DATABASE_URL', env.EVENTS_RELAY_DATABASE_URL],
   ];
   for (const [variable, value] of connections) {
-    if (value !== undefined) {
+    // This rule also runs when a field failed its own check. An unreadable URL is already
+    // reported under its variable name, and parsing it here would throw instead.
+    if (value !== undefined && URL.canParse(value)) {
       checkProductionConnection(variable, new URL(value), context);
     }
   }
-  if (decodeURIComponent(new URL(env.DATABASE_URL).username) === EVENT_RELAY_ROLE) {
+  if (isRelayLogin(env.DATABASE_URL)) {
     context.addIssue({
       code: 'custom',
       path: ['DATABASE_URL'],
@@ -229,6 +231,9 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
 
 /** Time the relay keeps in hand before a lease runs out, beyond the publish timeout (ADR-0013 D2). */
 const RELAY_LEASE_MARGIN_MS = 5_000;
+
+const isRelayLogin = (url: string): boolean =>
+  URL.canParse(url) && decodeURIComponent(new URL(url).username) === EVENT_RELAY_ROLE;
 
 function checkProductionConnection(
   variable: string,

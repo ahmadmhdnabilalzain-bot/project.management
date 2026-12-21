@@ -176,3 +176,26 @@ describe('production guards follow the effective profile, whatever NODE_ENV is',
     },
   );
 });
+
+describe('a database URL that cannot be read, outside the local profile', () => {
+  const production = {
+    DATABASE_URL: 'postgres://pm_app:S3cure-pw@db.internal:5432/pm',
+    NODE_ENV: 'production',
+    DEPLOYMENT_PROFILE: 'production',
+    TELEMETRY_MODE: 'off',
+    ...storageEnvironment,
+  } as const;
+
+  it.each([
+    ['DATABASE_URL', ''],
+    ['DATABASE_URL', ' '],
+    ['DATABASE_URL', 'not-a-url-S3cure-pw'],
+    ['EVENTS_RELAY_DATABASE_URL', ''],
+    ['EVENTS_RELAY_DATABASE_URL', 'not-a-url-S3cure-pw'],
+  ])('is a named configuration problem (%s = %j), never showing the value', (variable, value) => {
+    const error = captureError({ ...production, [variable]: value });
+
+    expect(error.issues.map((issue) => issue.variable)).toEqual([variable]);
+    expect(error.message).not.toContain('S3cure-pw');
+  });
+});
