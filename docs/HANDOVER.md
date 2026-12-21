@@ -251,6 +251,7 @@ Status words:
 | #181 `claude/pb-forms-fuzz-timeout` | Flaky forms fuzz test | REVIEW at abb57b5 | Measured timeout and 5,000 long inputs. Tests only. |
 | #182 `claude/p3-permission-catalogue` | Private records stay in the owning organisation | FIX sent, session `session_01VEtrwnewaHQH6QpSsB34SK` | Also removes `worker:view` from consultant and client roles (counts only, RULINGS §14). Then its first review. |
 | #167, #168, #177 | Dependabot images and actions | REVIEW | #167 and #177 overlap. Check against the pin and exception files of #174. |
+| `claude/p1-adr-devices-qr` (new PR) | Approval engine hardening | DRAFT, session `session_01VEtrwngCUxJYMWpcYXVXz7` | Before any module uses the engine: every submitter of any cycle counts as the maker, extra constraints only tighten, only the current template version starts, decisions match the acting organisation. |
 | #165 `claude/p1-seed-ncr-checker` | Seed checker NCR rules | REVIEW after #139 | Ready and green. Adds RULINGS §9 rules (a) to (e) with failing-seed tests. Deviation to check: ncr-001 is replaced by ncr-301 to ncr-304. Merge #139 first; the worker then merges main and re-checks against the final 04-quality.md. |
 | Merged this round | leader | #132, #136, #137, #138, #140, #141, #142, #143, #147, #160, #163, #144, #145, #146, #151, #152, #153, #155, #156, #159 | Done. The old sessions are left for the old account to archive. |
 
