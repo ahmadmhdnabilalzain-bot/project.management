@@ -284,7 +284,7 @@ The files `06` to `11` and `15` to `22` are the **provisional** sections: the mo
 | `provisional_material_samples` | Three approved samples with placeholder photos, one sample in review that the client cannot see, and one site check by the client (U-100) | `PROV-SAMPLES` |
 | `provisional_ai_hints` | Three synthetic sheets with one planted defect each, one clean sheet, and the hints the fake adapter returns (AI review hints) | `PROV-HINTS` |
 | `provisional_chat` | One record thread on a submittal, one project channel, and the reach rule for the demo only (U-42, owner question j open) | `PROV-CHAT` |
-| `provisional_quality` | One open NCR against the CCTV subcontractor, owned by the QA/QC engineer (G-24) | `PROV-QUALITY` |
+| `provisional_quality` | Four NCRs in every cost state and their cost rows; the open one, against the waterproofing subcontractor, is decided live by the QA/QC engineer (G-24) | `PROV-QUALITY` |
 | `provisional_attendance` | Three devices, the eight-step scripted workday and the fixed random seed of the simulator (Item 36, L-053) | `PROV-ATTENDANCE` |
 
 **Timeline.** The programme is 22 months (the research's assumption for a G+10), the project started 380 days before the clone day and handover is 290 days after it. The winning bid's programme (22 months) agrees with it, and the checker enforces that. Construction-stage approval dates follow the same timeline.

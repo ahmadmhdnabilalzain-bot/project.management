@@ -4,10 +4,12 @@ import fastifySwagger from '@fastify/swagger';
 import fastifySwaggerUi from '@fastify/swagger-ui';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { AppConfig } from '../config/index.js';
+import { INGEST_BODY_LIMIT_BYTES } from '../modules/attendance-devices/ingest.schema.js';
 import { OpenApiService } from '../modules/openapi/openapi.service.js';
 import { runWithRequestContext } from '../platform/context/request-context.js';
 import { registerRawJsonRoutes } from '../platform/http/raw-body.js';
 import { REQUEST_ID_HEADER, resolveRequestId } from '../platform/http/request-id.js';
+import { createFastifyOtel } from '../platform/telemetry/instrumentations.js';
 
 /** Largest request body accepted (Standards §11: bound every payload). */
 const BODY_LIMIT_BYTES = 1_048_576;
@@ -58,6 +60,7 @@ export async function configureHttpApp(
   registerRawJsonRoutes(
     fastify,
     DEVICE_INGEST_PATHS.map((path) => `/${API_PREFIX}${path}`),
+    INGEST_BODY_LIMIT_BYTES,
   );
 
   fastify.addHook('onRequest', (request, reply, done) => {
@@ -65,6 +68,11 @@ export async function configureHttpApp(
     // Calling `done` inside `run` makes everything after this hook share the context.
     runWithRequestContext({ requestId: request.id, clientIp: request.ip }, done);
   });
+
+  // Route spans (ADR-0018 O2). Must come before the routes, which Nest registers at `init`.
+  if (config.telemetry.mode !== 'off') {
+    await app.register(createFastifyOtel().plugin());
+  }
 
   // A JSON API renders nothing, so the policy is as strict as it gets: no
   // resource may load and nothing may frame a response. Everything else keeps

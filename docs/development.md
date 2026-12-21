@@ -77,11 +77,11 @@ data, run `docker compose -f infra/docker/docker-compose.yml down -v`.
 
 ### Request scope and table classes
 
-Tables are classified in `apps/api/src/platform/database/table-classes.ts` (one class each: TEN, WSH, GRT, PRV, CON, TND; ADR-0005 Amendments 2 and 4, `docs/design/RULINGS.md` section 2). A table of class WSH, GRT, PRV or CON carries `tenant_id` and `project_id` and these policies: one PERMISSIVE `tenant_project_scope` policy `TO pm_app` (tenant AND project, no OR), plus RESTRICTIVE class policies that are explicitly `TO pm_app`.
+Tables are classified by the area that owns them, in `<area>.table-classes.ts`, and composed in `apps/api/src/platform/database/table-classes.ts` (one class each: TEN, WSH, GRT, PRV, CON, TND; ADR-0005 Amendments 2 and 4, `docs/design/RULINGS.md` section 2). A table of class WSH, GRT, PRV or CON carries `tenant_id` and `project_id` and these policies: one PERMISSIVE `tenant_project_scope` policy `TO pm_app` (tenant AND project, no OR), plus RESTRICTIVE class policies that are explicitly `TO pm_app`.
 
 - **Binding the scope.** `Database.withScope({ tenantId, projectId, partyOrgId, participantId, principalKeys }, fn)` (`scope-transaction.ts`) sets `app.tenant_id`, `app.project_id`, `app.party_org_id`, `app.participant_id` and `app.principal_keys` once per transaction with `set_config(..., true)`. Only the tenant is required; a setting that is not provided stays unset and every policy helper (`schema/current-scope.ts`) reads it as NULL, so a policy that needs it matches no row. Modules never call `set_config` themselves: the request context builds the scope from the session and memberships, never from a header or body. `withTenant` is `withScope` with a tenant-only scope (one code path) for tenant-level work that needs no project; against a WSH table it sees no rows. `NumberingService.allocateNumber` checks `app.project_id` first and fails with `SCOPE_MISMATCH` (500, a caller bug) when the transaction is not scoped to the project being numbered.
 - **Principal keys** are opaque strings (`[A-Za-z0-9_.:-]`, 1 to 128 characters, at most 64) bound sorted and de-duplicated as one comma-separated value; `currentPrincipalKeys` reads them as a text array.
-- **Registering a table.** Add it to `TABLE_CLASSES` in the same PR as its migration. The fitness rules in `test/support/table-class-fitness.ts` then check it against the live catalogue: no OR in any policy; restrictive policies `TO pm_app`; the table exists with the columns its class needs (PRV `owner_org_id`, CON `contract_id NOT NULL`); exactly the canonical `tenant_project_scope` policy, and no second PERMISSIVE policy unless it is on the reviewed policy allowlist (a job role with its own mutation tests). Every public table must be registered, global (the reviewed RLS allowlist) or on `UNCLASSIFIED_PENDING` in `test/support/reviewed-table-classes.ts` (`table-unclassified`); that list only shrinks, and `pending-entry-stale` fires for a line whose table is now classified or gone. GRT, PRV and CON tables must also carry the RESTRICTIVE policy named in `CLASS_RESTRICTIVE_POLICY` (`grt_record_grant`, `prv_owner_org`, `con_contract_party`; `class-restrictive-policy-missing`). `test/table-class-fitness.integration.test.ts` proves each rule fires on a bad table and mutates the real `record_number_counter` policy to show the live check notices.
+- **Registering a table.** Add it to your area's `<area>.table-classes.ts` in the same PR as its migration (see [How a module plugs in](#how-a-module-plugs-in)). The fitness rules in `test/support/table-class-fitness.ts` then check it against the live catalogue: no OR in any policy; restrictive policies `TO pm_app`; the table exists with the columns its class needs (PRV `owner_org_id`, CON `contract_id NOT NULL`); exactly the canonical `tenant_project_scope` policy, and no second PERMISSIVE policy unless it is on the reviewed policy allowlist (a job role with its own mutation tests). Every public table must be registered, global (the reviewed RLS allowlist) or on `UNCLASSIFIED_PENDING` in `test/support/reviewed-table-classes.ts` (`table-unclassified`); that list only shrinks, and `pending-entry-stale` fires for a line whose table is now classified or gone. GRT, PRV and CON tables must also carry the RESTRICTIVE policy named in `CLASS_RESTRICTIVE_POLICY` (`grt_record_grant`, `prv_owner_org`, `con_contract_party`; `class-restrictive-policy-missing`). `test/table-class-fitness.integration.test.ts` proves each rule fires on a bad table and mutates the real `record_number_counter` policy to show the live check notices.
 - **Troubleshooting.** A WSH table that returns no rows is almost always a transaction opened with `withTenant` (or a `withScope` without `projectId`). A failing fitness rule names the table, the rule and the policy.
 
 ### Project structure
@@ -95,6 +95,21 @@ Every project has two trees (spec 01 §4.3): the work breakdown (`wbs_nodes`, no
 - **Archive, not delete.** `archiveNode` sets `deleted_at` on a leaf. A node with live children is refused (`HAS_CHILDREN`). An archived node leaves every read and frees its code.
 - **`wbs_nodes.cost_code_id`** is a plain `uuid` with no foreign key: `cost_code` belongs to spec 07 and does not exist yet. The migration that creates it adds the foreign key.
 - **Troubleshooting.** A failed operation throws `ProjectStructureError` with a stable `reason` (`NESTING_NOT_ALLOWED`, `CYCLE`, `DUPLICATE_SIBLING_CODE`, `PARENT_NOT_FOUND`, `HAS_CHILDREN`, ...). A node of another tenant reads as `NODE_NOT_FOUND`. Structure changes log `Structure node created`, `moved`, `renamed` or `archived` with `fromPath`, `toPath` and `actorUserId`. There is no HTTP layer yet.
+
+## How a module plugs in
+
+R1 is built by many workers at once, so every module adds its own files and edits at most one sorted line in each shared registry. A parallel PR that adds another module then conflicts on a line that is easy to resolve, and a test catches a mistake. Do not set `merge=union` on any registry file: a union merge can silently produce a duplicate or broken line.
+
+| Part | Your files (new) | The one shared line you add (sorted) | Guard test |
+| --- | --- | --- | --- |
+| API module | `apps/api/src/modules/<module>/<module>.module.ts`, its controllers, services and repositories | An import line and an array entry in `apps/api/src/modules/registry.ts`. Only the `MODULES` array is kept sorted (by class name), not the import lines. A dynamic module built from config (wired conditionally in `app.module.ts`) is listed instead in `DYNAMIC_MODULES` with a reason | `registry.test.ts`: array sorted, no duplicate, and every `*.module.ts` in the tree, nested directories included, is in `MODULES` or `DYNAMIC_MODULES`. The failure names the file's path |
+| Table classes | `apps/api/src/modules/<module>/<module>.table-classes.ts` exporting `tableClasses` (`Record<table, class>`, one class per table) | An import line and an entry in `TABLE_CLASS_AREAS` in `apps/api/src/platform/database/table-classes.ts` (alphabetical by area) | `table-classes.test.ts`: sorted, every file composed, and composition throws at load when two areas claim one table |
+| Contracts | `packages/contracts/src/<module>/` with an `index.ts`: routes, schemas, problem codes (`<NAME>_PROBLEM_CODES`) and events | One `export * from './<module>/index.js';` line in `packages/contracts/src/index.ts` (alphabetical) | `barrel.test.ts`: sorted, no duplicate, no folder left out, no problem code defined twice |
+| Web route | `apps/web/src/features/<module>/route-entry.ts` exporting `routeEntry` (`scope: 'project'` mounts under `/projects/$projectId/`, `scope: 'app'` at the root) and a lazy route file `route.lazy.tsx` | None: `features/*/route-entry.ts` is discovered by glob | `route-entries.test.ts`: a route entry has only `import type` statements (a bare `import './page'` fails too), so the page stays in its lazy chunk |
+| Web navigation | `apps/web/src/features/<module>/nav-entry.ts` exporting `navEntry` with `scope: 'app'` or `scope: 'project'` (a project entry writes `to: '/projects/$projectId/<path>'`, and the side navigation fills in the current project and hides the entry outside a project) | None: discovered by glob | `frame.test.tsx` (duplicate id throws), `side-nav-project-scope.test.tsx` (a project link is `/projects/<id>/...`, never a literal `$projectId`), `navigation-links.test.ts` (every nav `to` and every `to="/..."` literal in the source is a route of the router) |
+| Web strings | `apps/web/src/locales/en/<module>.json` and `apps/web/src/locales/ar/<module>.json`, and a `locale-types.ts` that merges the namespace type into `LazyNamespaces` | None: discovered by glob. Only the shell owns `common.json` | `locale-parity.test.ts` covers every discovered namespace. `locale-files.test.ts` fails when a file other than the shell reads `common.json` |
+
+Tests sit beside the code (`*.test.ts` next to the file). Integration tests that need the database go in `apps/api/test/<module>/`. A new table also needs its migration and its fitness entry (see [Request scope and table classes](#request-scope-and-table-classes)).
 
 ## Run, test and check
 
@@ -244,8 +259,69 @@ working unchanged.
 
 ## Migrations
 
-Migrations are forward-only SQL files in `apps/api/drizzle/`, generated by
-drizzle-kit and reviewed like code (Standards §8).
+Migrations are forward-only SQL files in `apps/api/drizzle/`, reviewed like code (Standards §8).
+Many slices add migrations in parallel, so a slice never claims a number. It writes a **draft**,
+and the leader numbers it at merge.
+
+### Add a migration (a slice author)
+
+1. Write the SQL as `apps/api/drizzle/drafts/<slice-id>.sql`. The slice id is the id in the
+   build plan and must match `^(P-[A-Z0-9]+|M\d{2}-\d+[ab]?)$` (`M02-4a`, `P-CAT`). Statements are
+   separated by `--> statement-breakpoint`, as in a numbered migration.
+2. If you changed the Drizzle schema in `apps/api/src/platform/database/schema/`, let drizzle-kit
+   write the `CREATE TABLE` for you, then move it into the draft. Take **only the SQL**; discard
+   the number, journal entry and snapshot it made:
+
+   ```bash
+   pnpm --filter @pm/api db:generate --name draft_tmp
+   mv apps/api/drizzle/00*_draft_tmp.sql apps/api/drizzle/drafts/<slice-id>.sql
+   git checkout -- apps/api/drizzle/meta && git clean -fq apps/api/drizzle/meta   # drop its journal entry and snapshot
+   git status --short apps/api/drizzle   # only drafts/<slice-id>.sql (and your schema) may differ
+   ```
+
+3. Review the SQL. Add `GRANT`s for `pm_app` on any new table and a rollback or restore note. A
+   draft must not depend on another draft: a slice that needs another slice's tables waits for
+   it to merge.
+4. Run the tests. The test harness (`applyAllMigrations` in `apps/api/test/support/`) applies every
+   numbered migration and then every draft in slice-id order (digits compare as numbers, so
+   `M02-4a` runs before `M02-10`). Your branch is green on its own, with no number.
+
+A branch adds a draft **or** a numbered migration, never both. `drafts/` holds only its
+`README.md` on `main`. `make governance` and CI enforce both, and a draft file whose name is not a
+slice id.
+
+### Renumber at merge (the leader)
+
+Migration PRs merge one at a time. On the PR branch, with a clean working tree:
+
+```bash
+git merge origin/main
+scripts/renumber_migrations M02-4a                  # or: --name document_register
+pnpm --filter @pm/api exec vitest run src/platform/database/migrations-journal.test.ts
+git add -A && git commit -m "chore: renumber migration M02-4a"
+```
+
+`scripts/renumber_migrations` moves the draft to the next `NNNN_<name>.sql` (`<name>` is the slice
+id in snake case unless `--name` is given), appends the journal entry with `when` equal to the
+previous entry plus one (drizzle's migrator skips an entry whose `when` is older than the last
+applied one), and writes the snapshot. It prints each file it changed. It refuses on a dirty
+tree and changes nothing, and running it again after success prints "nothing to do".
+
+Snapshots are not read by the migrator. They are read by `drizzle-kit generate`, which diffs the
+Drizzle schema against the latest one, so each new migration still gets a snapshot: the state of
+the Drizzle TS schema chained to the previous snapshot. The script computes it by running
+`drizzle-kit generate` in a throw-away copy of the folder (it needs no database). If drizzle-kit
+cannot decide without a prompt (for example a renamed table), the script stops with nothing
+changed; run `pnpm --filter @pm/api db:generate` by hand to answer it.
+
+If a draft fails in the harness, the error names the slice (`draft migration M02-4a failed`) and
+the Postgres error is its cause. Production never applies drafts: `infra/render/migrate.mjs` and
+the image read the journal only, and `drafts/` is empty on `main`.
+
+### Generated migrations (platform work)
+
+A change that is not a slice (a platform fix the leader numbers directly) can still use the
+generated flow, on a branch that adds no draft:
 
 ```bash
 # 1. Edit the schema in apps/api/src/platform/database/schema/
@@ -358,7 +434,7 @@ an in-memory fake) and `apps/api/src/modules/attachments` (service, controller, 
 
 1. `POST /` with `recordType`, `recordId`, `filename`, `contentType`, `sizeBytes` returns an upload slot: a presigned `PUT` URL and the headers to send with it. The size and type are part of the signature.
 2. The client `PUT`s the bytes straight to storage.
-3. `POST /{id}/complete`. The server `HEAD`s the object, checks size and type against the declaration, copies exactly the inspected bytes (pinned by etag) to a server-owned key, deletes the client-writable one and sets the status to `quarantined`. A mismatch deletes the object and sets `rejected`.
+3. `POST /{id}/complete` with `{"sha256": "<64 lowercase hex of the file>"}`. The server `HEAD`s the object and checks its size and type against the declaration and that it has no `Content-Encoding`. It copies the ETag-pinned object to a new random `stored/` key, with the verified content type as its only metadata, hashes that copy, records `quarantined` and then deletes the pending object. A mismatch sets `rejected` and then deletes the pending object. The call is safe to retry.
 4. `GET /{id}/download` returns a presigned `GET` (at most 5 minutes, `Content-Disposition: attachment`, neutral content type) **only when the status is `clean`**. Anything else, and anything the caller may not see, is `404`.
 5. `GET /{id}` returns the metadata and status, so a client can poll.
 
@@ -394,9 +470,9 @@ export DEPLOYMENT_PROFILE=local S3_ENDPOINT=http://localhost:9000 \
 
 **Implementation notes, slice 1** (decisions and deferrals, so slice 2 starts from facts):
 
-- **Key layout.** ADR-0007 describes content-addressed storage. Slice 1 uses `t/<tenant>/<stage>/<uuid>` instead: a random key carries no content hash, so it is no existence oracle and allows no dedup, inside or across tenants (D-16). Content hashing, if wanted, is slice 2's SHA-256 recompute and lives in the database, never in the key.
+- **Key layout.** ADR-0007 describes content-addressed storage. Slice 1 uses `t/<tenant>/<stage>/<uuid>` instead: a random key carries no content hash, so it is no existence oracle and allows no dedup, inside or across tenants (D-16). `complete` checks the client's SHA-256 against the stored copy and does not persist it; a persisted hash would live in the database, never in the key.
 - **Error mapping.** An attachment id in the URL that is missing or hidden is `404 NOT_FOUND` (D-04). A `recordId` in the request body that the caller cannot attach to is `422 REFERENCE_INVALID`. Each `complete` rule has its own stable 422 code: `UPLOAD_INCOMPLETE`, `UPLOAD_CONTENT_MISMATCH`, `ATTACHMENT_STATE_CHANGED`.
-- **Deferred to slice 2:** the per-tenant data key through the key-management port (D-07); the SHA-256 recompute; the `locked/<version_id>` stage for S3 object lock; EXIF stripping (T-19); a sweeper for abandoned `pending_upload` rows and orphaned `pending` objects; project scope (a nullable `project_id` with a composite `(tenant_id, project_id)` foreign key, before the policy service lands).
+- **Deferred to slice 2:** the per-tenant data key through the key-management port (D-07); persisting the SHA-256; the `locked/<version_id>` stage for S3 object lock; EXIF stripping (T-19); a sweeper for abandoned `pending_upload` rows and orphaned `pending` and `stored` objects; project scope (a nullable `project_id` with a composite `(tenant_id, project_id)` foreign key, before the policy service lands).
 - **Also deferred.** (R5) Routes move under `/v1/projects/{projectId}` once `project_id` lands in slice 2, before the policy wiring. (R7, L-039) An attachment inherits its parent record's class: one on a CON record lives in a CON sibling table (ruling R9: one class per table, no nullable `contract_id` with a conditional policy) and the policy port checks it. (R2) There is no `rowVersion` or ETag in responses yet; mutating routes take `If-Match` when slice 2 adds client-visible state changes.
 - **Migration follow-ups.** `0001` is renumbered when the API core slice lands. Any foreign key on `uploaded_by` to a tenant-scoped `users` table must be composite `(tenant_id, id)`.
 
@@ -410,7 +486,8 @@ including signature checks) use Testcontainers like the rest of `test:integratio
 - `503` with "File storage is not available": local profile with no `S3_*` variables set.
 - `503` with "temporarily unavailable": the provider call failed; the log line carries the SDK error as `cause` and the operation name (`head`, `copy`, ...). Check the endpoint, the path-style flag and the credentials.
 - The client's `PUT` gets `403 SignatureDoesNotMatch`: it must send exactly the returned `content-type` and `content-length`, and not after the URL expired.
-- `complete` answers `422 UPLOAD_CONTENT_MISMATCH` and the attachment is `rejected`: the stored size or type differs from the declaration. Request a new slot. `422 UPLOAD_INCOMPLETE` means nothing reached storage yet (upload, then retry); `422 ATTACHMENT_STATE_CHANGED` means a concurrent request won (re-read and retry).
+- `complete` answers `422 UPLOAD_CONTENT_MISMATCH` and the attachment is `rejected`: the upload's size, type or SHA-256 differs from what was declared, or it was stored with a content encoding. The log line `Attachment upload rejected` has `reason` `declaration_mismatch` (size, type, encoding) or `content_mismatch` (bytes). Request a new slot. `422 UPLOAD_INCOMPLETE` means nothing reached storage yet (upload, then retry); `422 ATTACHMENT_STATE_CHANGED` means a concurrent request won (re-read and retry).
+- Warnings `Could not delete an unreferenced object` and `Outcome of a status change is unknown; keeping the stored copy` leave an object to clean up. They name it by `objectRef`, the first 12 hex digits of the SHA-256 of its key (`printf %s "$key" | sha256sum | cut -c1-12`), never by the key.
 - Logs never contain presigned URLs: the logger strips `X-Amz-*` values (`platform/logging/sensitive-data.ts`). Do not log a URL anyway.
 
 ## Device attendance (slice 1)
@@ -477,7 +554,10 @@ The body is `{ "batchId", "sentAtDeviceTime", "events": [ { "deviceSeq", "worker
 ### Telemetry startup
 
 - The API starts with `node --import ./dist/platform/telemetry/register.js dist/main.js` (the `start` script, the Dockerfile and the Render demo already do). The loader reads the config module and, when `TELEMETRY_MODE` is not `off`, registers the OpenTelemetry provider with the process-role resource, the head sampler (a remote `traceparent` that says "sampled" is re-decided by `TELEMETRY_TRACE_SAMPLE_RATIO`), async context and W3C Trace Context (no baggage). `OTEL_SERVICE_NAME` and other stray `OTEL_*` variables are not read.
-- Slice 2 attaches no exporter: with the mode on, nothing is exported and the process prints a `TelemetryWarning` at start. Exporters arrive in slice 3, behind the attribute allow-list.
+- Spans go to the configured exporter (`otlp` over `http/protobuf` or `http/json`, or `console`) only through `ScrubbingSpanExporter`, behind a bounded batch processor. The wrapper hands the exporter a copy of each span (the original is never changed): only declared attribute keys survive, a value that looks like a bearer token, JWT, email, UAE phone number, IBAN, Emirates ID, presigned signature or IP address drops its attribute (`server.address` may hold an IP: it names infrastructure, never a client), the status message and exception messages are removed, and the span name must be a route template or becomes `{METHOD} unmatched`. Event names and the instrumentation scope are checked too. If scrubbing throws, the span is dropped and a rate-limited `TelemetryWarning` names the error class only. A test sends canaries to a local collector and checks the bytes on the wire.
+- Metrics: every instrument is created through the typed factories in `platform/telemetry/metrics/instruments.ts` (`createCounter`, `createHistogram`, `createGauge`) from a name in `metrics/registry.ts`, the code form of ADR-0018 O8's declared attribute list. The call site can pass only the declared labels, with values from a closed set (`pm.route.class`, `pm.reason`, `pm.outcome`, SQL operations, ...), from a registry in the code (`pm.consumer` is any name `defineConsumer` declared, `pm.event.type` any registered event contract type), or a strict pattern (`pm.queue`, table names). A view per metric drops anything else and sets the series bound (5,000 for `http.server.request.duration`, 2,000 otherwise), and the metric exporter drops any metric whose name is not registered. To add a metric: add it to the ADR table and to the registry in the same PR; a drift test compares them.
+- `pm.telemetry.attributes_dropped{pm.telemetry.signal}` counts what the span wrapper, the metric views and the metric exporter removed.
+- Instrumentations are named, not the auto-instrumentations package: HTTP, pg and undici with no header capture, no statement values and probes ignored, plus `@fastify/otel`, registered on the Fastify adapter in `configureHttpApp` before the routes. Spans created by hand use the `traced()` helper once it exists, and never build a span name from data.
 - If telemetry is on and the loader did not run, startup stops with "telemetry enabled but SDK not registered (is `--import` missing?)". For a local `tsx` run, leave `TELEMETRY_MODE` at its default `off`.
 - `main.ts` flushes the SDK on shutdown (bounded to 5 seconds). The startup log line shows `telemetryMode`.
 

@@ -56,6 +56,38 @@ export function assertCanRevoke(device: DeviceLifecycleState): void {
   }
 }
 
+/** One organisation's active place on a project. */
+export interface ProjectParty {
+  readonly organisationId: string;
+  readonly partyType: string;
+}
+
+/**
+ * The organisations whose devices `orgId` oversees as main contractor: the project's
+ * subcontractors, and only when `orgId` is a contractor on that project. An organisation that is
+ * also a contractor there is nobody's subcontractor for this purpose. Participants carry no parent
+ * yet, so every contractor on the project (enabling and main) oversees every subcontractor.
+ */
+export function overseenOrgIds(
+  parties: readonly ProjectParty[],
+  orgId: string,
+): ReadonlySet<string> {
+  const contractors = new Set(
+    parties
+      .filter((party) => party.partyType === 'contractor')
+      .map((party) => party.organisationId),
+  );
+  if (!contractors.has(orgId)) {
+    return new Set();
+  }
+  return new Set(
+    parties
+      .filter((party) => party.partyType === 'subcontractor')
+      .map((party) => party.organisationId)
+      .filter((organisationId) => !contractors.has(organisationId)),
+  );
+}
+
 /** True when a device in this state may post events. */
 export function canPost(status: DeviceStatus): boolean {
   return status === 'active';

@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import { decide } from './decide.js';
+import { assignment, ORG, principal, resource } from './fixtures.js';
+import { type Permission, PERMISSIONS } from './generated/catalogue.js';
+import { ROLE_GRANTS, ROLE_IDS, type RoleId } from './generated/role-grants.js';
+import { type PartyType, ReasonCode } from './model.js';
+import type { RoleDefinition } from './types.js';
+
+const OTHER_ORG = 'org-other';
+
+/** Every role that spec 01 limits to its own organisation, books or legal entity. */
+const OWN_ORGANISATION_ROLES: readonly RoleId[] = [
+  'contractor_estimator',
+  'tender_manager',
+  'bid_approver',
+  'development_manager',
+  'developer_finance',
+  'tax_officer',
+  'treasury_officer',
+  'hr_supervisor',
+];
+
+const decideFor = (roleId: RoleId, permission: Permission, ownerOrgId: string) => {
+  const party = ROLE_GRANTS[roleId].parties[0] as PartyType;
+  return decide({
+    principal: principal([assignment(roleId)], party),
+    permission,
+    resource: resource({ ownerOrgId, createdBy: 'user-1', makerUserIds: ['user-2'] }),
+  });
+};
+
+describe('own-organisation limits', () => {
+  it.each(OWN_ORGANISATION_ROLES)('%s never acts on another organisation record', (roleId) => {
+    const allowedOnOwn = ROLE_GRANTS[roleId].permissions.filter(
+      (permission) => decideFor(roleId, permission, ORG).effect === 'allow',
+    );
+
+    expect(allowedOnOwn.length).toBeGreaterThan(0);
+    for (const permission of allowedOnOwn) {
+      expect(decideFor(roleId, permission, OTHER_ORG).reason, permission).toBe(
+        ReasonCode.OrgMismatch,
+      );
+    }
+  });
+
+  describe('security_supervisor (own organisation per permission)', () => {
+    it.each(['attendance_device:manage', 'attendance_event:view'] as const)(
+      '%s is own organisation only',
+      (permission) => {
+        expect(decideFor('security_supervisor', permission, ORG).effect).toBe('allow');
+        expect(decideFor('security_supervisor', permission, OTHER_ORG).reason).toBe(
+          ReasonCode.OrgMismatch,
+        );
+      },
+    );
+
+    it.each(['attendance_device:approve', 'attendance_device:view'] as const)(
+      '%s reaches a device another organisation owns on the same project',
+      (permission) => {
+        expect(decideFor('security_supervisor', permission, OTHER_ORG).effect).toBe('allow');
+      },
+    );
+  });
+});
+
+// Named attendance records belong to the employer (other parties get headcounts only), and
+// nobody writes, approves or decides on a record they cannot see.
+describe('named attendance records stay inside the own organisation', () => {
+  const DEPENDENT = [
+    'attendance_event:approve',
+    'attendance_review:view',
+    'attendance_review:decide',
+  ] as const;
+  // Every action on a named record, so a new one is covered from the start. Headcounts are not named.
+  const NAMED = PERMISSIONS.filter((permission) =>
+    /^attendance_(?:event|day|review):/.test(permission),
+  );
+
+  const holdings = (permissions: readonly Permission[]) =>
+    ROLE_IDS.flatMap((id) =>
+      permissions
+        .filter((permission) =>
+          (ROLE_GRANTS[id].permissions as readonly string[]).includes(permission),
+        )
+        .map((permission) => [id, permission] as const),
+    );
+
+  it.each(holdings(NAMED))('%s: %s carries A2', (id, permission) => {
+    const role: RoleDefinition = ROLE_GRANTS[id];
+    const limited = role.abac.includes('A2') || (role.conditions[permission] ?? []).includes('A2');
+
+    expect(limited).toBe(true);
+  });
+
+  it.each(holdings(DEPENDENT))('%s: %s is held with attendance_event:view', (id) => {
+    expect(ROLE_GRANTS[id].permissions).toContain('attendance_event:view');
+  });
+});

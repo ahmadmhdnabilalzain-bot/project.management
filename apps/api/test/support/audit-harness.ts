@@ -1,8 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import { drizzle } from 'drizzle-orm/node-postgres';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
 import { verifyChain } from '../../src/platform/audit/chain-verifier.js';
@@ -10,12 +8,12 @@ import { createPool } from '../../src/platform/database/create-pool.js';
 import { Database } from '../../src/platform/database/database.js';
 import { POSTGRES_IMAGE } from './postgres-image.js';
 import { createPoolShutdownGuard } from './pool-shutdown.js';
+import { applyAllMigrations } from './apply-migrations.js';
 
 /** Keep in sync with infra/docker/docker-compose.yml. */
 const ROLES_SCRIPT = fileURLToPath(
   new URL('../../../../infra/docker/postgres/init/01-roles.sql', import.meta.url),
 );
-const MIGRATIONS_FOLDER = fileURLToPath(new URL('../../drizzle', import.meta.url));
 
 const POOL_SIZE = 10;
 
@@ -82,7 +80,7 @@ export async function startAuditHarness(): Promise<AuditHarness> {
       max: 2,
     }),
   );
-  await migrate(drizzle(ownerPool), { migrationsFolder: MIGRATIONS_FOLDER });
+  await applyAllMigrations(ownerPool);
   const adminPool = shutdown.watch(
     new pg.Pool({ connectionString: container.getConnectionUri(), max: 2 }),
   );

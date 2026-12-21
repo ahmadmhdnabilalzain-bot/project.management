@@ -15,7 +15,7 @@ This is a technical design, not a spec. It decides how the L-046 scope is built.
 | SD-1 | **One document engine.** `person_document` serves everyone (users and workers who are not users) and `company_document` serves companies. Both are driven by a `document_type` reference table seeded from the research catalogue. There is no separate engine for certificates: a certificate is a person document whose type has `domain = competency`. | Leader decision 1. One lifecycle, one expiry clock, one PRO flow |
 | SD-2 | **A `person_record` per employing organisation.** Every compliance row points at `person_record`, which points at exactly one of a `user` or a `worker`. The employer on the work permit owns it. | Avoids polymorphic foreign keys on four tables. Handles an agency worker or a user with two employers |
 | SD-3 | **Staff documents are class PRV, owned by the employing organisation, with no project line.** The host tenant holds the rows (guests have no tenant in R1). A host administrator, a tenant administrator and every other party read zero rows. Passports, Emirates ID, visas and labour cards are S3. A `health` flag marks medical fitness and health insurance. Wage and bank data are not modelled here. | Leader decision 2. ADR-0005 Amendment 2 (PRV without project line for organisation-wide data) |
-| SD-4 | **Other parties see a compliance status, never a document, and a named person's status only through a grant.** A named person's status is personal data, so `person_site_status` and `person_competency_flag` are class **GRT**, granted to the employer, the project host and the main contractor for its own subcontractors' staff (section 3.2). Every other party sees **aggregate counts only**, from the WSH table `org_status_count`. All of them, and the company-level `org_compliance_flag` (WSH), are written only by one registered `SECURITY DEFINER` pair that reads the PRV rows and also writes the grants. A fixed column allow-list stops any date or number leaking into them. | Leader decision 3 and ruling B3 (N4) |
+| SD-4 | **Other parties see a compliance status, never a document, and a named person's status only through a grant.** A named person's status is personal data, so `person_site_status` and `person_competency_flag` are class **GRT**, granted to the employer, the project host and the main contractor for its own subcontractors' staff (section 3.2). Every other party sees **aggregate counts only**, from the WSH table `org_status_count`. A consultant or client, host or not, reads no named status; its grant serves only the count refresh. All of them, and the company-level `org_compliance_flag` (WSH), are written only by one registered `SECURITY DEFINER` pair that reads the PRV rows and also writes the grants. A fixed column allow-list stops any date or number leaking into them. | Leader decision 3 and ruling B3 (N4) |
 | SD-5 | **Immigration documents never show a date.** `conditional` is driven by competency certificates and unverified documents, not by an immigration document nearing expiry. The employer is warned by the watchtower; other parties learn only that the person is `blocked` once a right-to-work document is not valid. | Leader decision 3 ("no number and no date"). A `conditional` caused by a near visa expiry would leak timing |
 | SD-6 | **One expiry watchtower** for staff documents, company documents, authority permits, third-party plant certificates, bonds and insurance. Items are projected into three sibling tables by class (`expiry_item` PRV, `expiry_item_wsh`, `expiry_item_con`), read together through one `security_invoker` view. One hourly sweep per tenant emits thin alert events. Alert offsets are tenant-configurable defaults, not legal deadlines. Fines and grace periods come from rule-pack data. | Leader decision 4, R7, R9 |
 | SD-7 | **Alerts go only through the ADR-0015 planner.** This module registers notification types and recipient resolvers and has no send call. | Leader decision 4, R8 |
@@ -93,12 +93,12 @@ This is a technical design, not a spec. It decides how the L-046 scope is built.
 
 | Table | Class | Holds |
 | --- | --- | --- |
-| `document_type`, `document_requirement`, `staff_role`, `position_requirement`, `compliance_settings` | TEN | Reference data and tenant settings |
+| `document_type`, `document_requirement`, `staff_role`, `position_requirement`, `compliance_settings`, `person_profile_version` | TEN | Reference data and tenant settings |
 | `org_compliance_settings` | PRV (no project line) | One organisation's offsets and verification mode |
 | `person_record`, `person_document`, `company_document` | PRV | The documents themselves |
 | `expiry_item` | PRV | Clock rows for staff and company documents (derived) |
 | `pro_case`, `pro_case_item`, `pro_case_event` | PRV | A company's PRO work |
-| `project_person` | WSH | Who an organisation has on a project (R1 roster). Names, roles and company only, the same data the WSH organisation chart shows (L-046). No document data |
+| `project_person` | WSH | Who an organisation has on a project (R1 roster). Names, roles and company only. No document data. Reading it needs `worker:view`, which no consultant or client role holds (RULINGS §14) |
 | `person_site_status`, `person_competency_flag`, `person_induction_state` | GRT | A named person's status. Readable only by the organisations granted in `record_party_grant` (section 3.2). Written only by the definer function (section 4) |
 | `org_status_count`, `org_compliance_flag` | WSH | Aggregate counts per employer and status, and company document flags. No named person. Written only by the definer functions |
 | `expiry_item_wsh` | WSH | Clock rows for permits (spec 02) and plant certificates (spec 06), project-visible, no amount |
@@ -112,6 +112,8 @@ This is a technical design, not a spec. It decides how the L-046 scope is built.
 All reference tables are seeded per tenant at tenant creation by a versioned migration from the research catalogue, and carry `origin` (`system` or `tenant`) and `catalogue_version`. There is no global reference table: ADR-0005 allows only the global tables on its list, which are now five (the tenant registry, `identity`, `identity_tenant`, the project host index, and `break_glass_approval` from ADR-0019).
 
 #### `document_type`
+
+A type with an active requirement row cannot be deactivated (`422 DOCUMENT_TYPE_LOCKED`). Evaluation never reads `document_type.active`.
 
 | Column | Type | Notes |
 | --- | --- | --- |
@@ -138,7 +140,7 @@ Seeded rows: 12 person documents, 24 certificates and licences, 13 company docum
 
 #### `staff_role`
 
-The one role list used for a person's job, a project position and the requirement matrix. Columns: `code` (for example `hse_manager`, `site_engineer`, `foreman`, `crane_operator`, `labourer`, `project_director`), `name_en`, `name_ar`, `department_code`, `tier` (`management`, `engineer`, `supervisor`, `trade`, `labour`), `party_types text[]` (party types that normally have it, from PARTIES.md and research §3 and the G+10 file), `sort_order`. It is not a permission role. Permission roles stay in spec 01.
+The one role list used for a person's job, a project position and the requirement matrix. Columns: `code` (for example `hse_manager`, `site_engineer`, `foreman`, `crane_operator`, `labourer`, `project_director`), `name_en`, `name_ar`, `department_code`, `tier` (`management`, `engineer`, `supervisor`, `trade`, `labour`), `party_types text[]` (party types that normally have it, from PARTIES.md and research §3 and the G+10 file), `sort_order`, `requirements_changed_at timestamptz NULL` (the version of this role's requirement rows, server-written only, section 4.6). It is not a permission role. Permission roles stay in spec 01.
 
 #### `document_requirement`
 
@@ -152,7 +154,22 @@ The required-documents matrix (research §3, U-71). One row per `(role, type)`.
 | `emirate_profile` | `any`, `dubai` or `abu_dhabi`. The person's `emirate_profile` selects the rows |
 | `applies_to_regime` | `expatriate`, `uae_national`, `gcc_national`, or `any`. `P-RESVISA` and `P-WORKPERMIT` apply to expatriates only (research §2.1) |
 | `basis` | `law`, `practice`, `unverified`, carried from the research. A tenant may add rows and change `severity` of `practice` and `unverified` rows. A `law` row cannot be removed or relaxed (`422 REQUIREMENT_LOCKED`) |
+| `active` | boolean NOT NULL DEFAULT true. A deactivated row is ignored by the evaluator. A removal of a seeded (`origin = system`) row sets `active = false` and keeps the row, so a catalogue upgrade never brings it back |
+| `origin`, `catalogue_version` | `system` or `tenant`, as on the other reference tables |
 | `source_ref`, `note` | |
+
+Unique `(tenant_id, staff_role_id, document_type_id, emirate_profile, applies_to_regime)` among active rows, so a role has one row per type, profile and regime (`422 REQUIREMENT_DUPLICATE`).
+
+**Who may edit the matrix (U-71).** `document_requirement:edit` is held by the **tenant administrator** and by nobody else in R1. No organisation role, project role or guest holds it, so a guest organisation cannot relax what the host requires of it, and the delegation rule (spec 01 R-71) cannot hand it out, because the delegator must hold it. Everyone who may see compliance may `view` it. The edit rules:
+
+- a `law` row cannot be removed, deactivated or relaxed (`422 REQUIREMENT_LOCKED`). A `practice` or `unverified` row may change severity or be deactivated. A tenant may add rows (`origin = tenant`);
+- the type must apply to the row's subject (`DOCUMENT_TYPE_NOT_APPLICABLE`), and a duplicate is `REQUIREMENT_DUPLICATE`;
+- every write carries `If-Match`, and every write is audited in the same transaction (`compliance.requirement_changed`, section 10): ids, the kind of change and a hash of the row before and after, never a value, and a failed audit write fails the edit;
+- a catalogue upgrade never overwrites a row the tenant changed and never reactivates a row the tenant deactivated;
+- **a catalogue upgrade is a matrix write.** For every requirement row it adds or changes, the upgrade step takes the same locks, writes the version of the row's scope and emits EV-S7, in the transaction that changes the row (section 4.6). A migration that changes rows without both fails the seed test;
+- **a change re-evaluates the people it touches** (section 4.6).
+
+**Seeded per position (U-71).** The versioned tenant-creation migration seeds the matrix from the research §3 table: the **baseline set** (`staff_role_id` NULL: `P-PASSPORT`, `P-RESVISA`, `P-EID`, `P-WORKPERMIT`, `P-EMPCONTRACT`, `P-HEALTHINS`, `P-MEDFIT` and `P-ILOE`, with the induction taken from the induction state, section 4.3) and the **added documents of each of the 22 positions** of that table (for example the HSE manager's `C-OHS-DM` or `C-OSHAD`, `C-NEBOSH` and `C-FIRSTAID`). A position the research says needs "none beyond baseline" (the document controller) has no role row and evaluates against the baseline. An item the research calls optional is `advisory`. The source is one versioned data file in the module (`seed/document-requirements.v1.json`), so the migration, the tests and the demo seed read the same rows. The migration is idempotent.
 
 The seeded matrix is the research §3 table. Where the research says UNVERIFIED (for example individual electrician cards, DM professional competency grades, scaffolder card scheme), the row is seeded with `basis = unverified` and `severity = advisory`, so it never blocks a person on a claim nobody has confirmed.
 
@@ -162,7 +179,7 @@ Mandatory positions per party type for the chart's gap display: `party_type`, `s
 
 #### `compliance_settings` (one row per tenant)
 
-`default_alert_offsets_days int[]` (default `{90,60,30,7}`), `expired_repeat_days int` (default 7, "weekly while expired"), `status_stale_after_hours int` (default 36, section 4.5), `verification_mode` (`peer_required` or `peer_optional`, default `peer_required`), `row_version`.
+`default_alert_offsets_days int[]` (default `{90,60,30,7}`), `expired_repeat_days int` (default 7, "weekly while expired"), `status_stale_after_hours int` (default 36, section 4.5), `requirements_changed_at timestamptz NULL` (the version of the **baseline** requirement rows) and `company_requirements_changed_at timestamptz NULL` (the version of the company-document rows). Both are server-written in the same transaction as the matrix write, are never client-written and are not in the `PUT` body (section 4.6), `verification_mode` (`peer_required` or `peer_optional`, default `peer_required`), `row_version`.
 
 #### `org_compliance_settings` (PRV, one row per organisation)
 
@@ -219,7 +236,7 @@ For a type with `expiry_source = organisation_licence` (the trade licence) the e
 
 #### `project_person` (the R1 roster)
 
-`id`, `tenant_id`, `project_id`, `employer_org_id`, `subject_kind`, `user_id`, `worker_id` (exactly one), `from_date`, `to_date NULL`, `status` (`planned`, `active`, `ended`), `row_version`. It says "this organisation has this person on this project". For a user it is created from `project_member`. For a worker the employer's HR or the main contractor's timekeeper creates it. Spec 06's R2 `deployment` extends this table (question T-4). It holds no document data and is visible under the normal WSH rules **by intent**: it carries a person's identity, role and company only, which is the same information the WSH organisation chart shows every participant (L-046). It is not a status and holds no date beyond the assignment dates.
+`id`, `tenant_id`, `project_id`, `employer_org_id`, `subject_kind`, `user_id`, `worker_id` (exactly one), `from_date`, `to_date NULL`, `status` (`planned`, `active`, `ended`), `row_version`. It says "this organisation has this person on this project". For a user it is created from `project_member`. For a worker the employer's HR or the main contractor's timekeeper creates it. Spec 06's R2 `deployment` extends this table (question T-4). It holds no document data and carries a person's identity, role and company only. The table class is WSH, and the policy service decides who reads rows: a caller needs `worker:view`, which no consultant or client role holds (RULINGS §14). The main contractor keeps the masked view of record-only employers. A consultant or client host gets counts by trade and company only. The organisation chart (L-046) is separate and shows only the people placed in its seats. It is not a status and holds no date beyond the assignment dates.
 
 #### `person_induction_state` (GRT)
 
@@ -231,6 +248,7 @@ Class **GRT**, with the same grants as `person_site_status` (section 2.5): the e
 | --- | --- |
 | `id`, `tenant_id`, `project_id`, `employer_org_id` | |
 | `subject_kind`, `user_id`, `worker_id` | Identifies the person to the reader without exposing `person_record` or any PRV id |
+| `staff_role_id` | The role the status was computed for. A reader uses it to pick the role version (section 4.6). Not a date and not PRV: the role is already on the organisation chart |
 | `status` | `cleared`, `conditional` or `blocked`. **A missing row means "not assessed" and every consumer treats it as not cleared** (fail closed) |
 | `right_to_work_ok`, `insurance_ok`, `induction_ok`, `competency_ok` | `boolean NOT NULL`. A `false` value is a reason category. There is no medical category: medical fitness is part of the residence process and folds into `right_to_work` (deviation DV-2) |
 | `computed_at` | `timestamptz`. The time of computation, never a document date |
@@ -250,6 +268,12 @@ Unique `(tenant_id, project_id, subject_kind, user_id, worker_id)` with nulls no
 
 `id`, `tenant_id`, `project_id`, `employer_org_id uuid NULL`, `is_pool boolean`, `cleared_count`, `conditional_count`, `blocked_count`, `total_count` (all `int`), `computed_at`. It names nobody. **Rule (leader ruling, replacing cell suppression).** The headcount per employer is already public through the organisation chart, so suppressing small cells cannot hold. For a viewer without a grant on named status, a per-employer row exists **only for an employer with at least 5 people on the project** (the threshold is a planning default, tenant-configurable upward only). All smaller employers fold into **one pooled row** (`employer_org_id` NULL, `is_pool` true, labelled "other employers"), which exists **only if it holds at least 5 people**. Otherwise it is not written and nothing is shown. Cells inside a written row are exact. A `CHECK` requires `total_count >= 5` on every row. The rows are maintained by a third registered definer function, `compliance.refresh_status_counts(p_project_id uuid)`, run by a job that sets the **host organisation** as `app.party_org_id` (the host holds a grant on every named row, so it reads them all legitimately), and writes this table only. **Why the host context is deliberate:** `refresh_status_counts` asserts that `app.party_org_id` is the project's host organisation, because the host holds a grant on every named row (section 2.5) and the function counts only rows the caller could legitimately read. When the host is a consultant and the developer is not the host, the consultant is the grantee and the writer, the developer holds no grant and reads the pooled counts only. **Accepted residual:** homogeneity. A row that says 5 of 5 blocked tells the reader every person in it is blocked. This is recorded as counsel question C-6. Consultants, the PMC, the PQS, the developer (when not the host) and unrelated subcontractors read this table only.
 
+**A count can be out of date.** A count row is current only if `computed_at` is at or after the baseline version, every role version and the newest `person_profile_version.changed_at` of the employers it counts (for the pooled row, every employer without a row of its own). Otherwise the screen shows "updating" and never presents the counts as cleared. `refresh_status_counts` counts a named status row that is itself not current in `blocked_count`, never in `cleared_count` or `conditional_count`. It takes the shared version locks (baseline, then every role in id order) before it reads, and stamps `computed_at = clock_timestamp()`. A profile change triggers a count refresh, and the hourly sweep runs one per project. A count refresh that overlaps an uncommitted profile change can show the previous count until that change's own event refreshes it. Counts never open a gate, and the hourly sweep is the backstop.
+
+#### `person_profile_version` (TEN)
+
+`tenant_id`, `employer_org_id`, `subject_kind`, `user_id`, `worker_id`, `changed_at`. Unique `(tenant_id, employer_org_id, subject_kind, user_id, worker_id)` with nulls not distinct. It says only that a person's profile changed, and when. It holds no role, regime, emirate profile or other personal value, so every reader of a status can read it. `pm_app` holds `SELECT` only. The one writer is the definer function `compliance.record_person_profile_change` (section 4.1).
+
 #### Grants of a named status
 
 `person_site_status`, `person_competency_flag` and `person_induction_state` are class GRT (ADR-0005 Amendment 2, section 4). Their rows carry the policy of that section: the project predicate plus a semi-join to `record_party_grant` for `app.party_org_id`, with `record_type` of `person_site_status`, `person_competency_flag` or `person_induction_state`. For each row the refresh function writes these grants, and nothing else writes them:
@@ -260,7 +284,7 @@ Unique `(tenant_id, project_id, subject_kind, user_id, worker_id)` with nulls no
 | The project host's organisation | `reviewer` | The host participant of the project (consultant or project owner, L-043) |
 | The organisation that contracted the employer on this project, and that organisation's own contracting parent up to the main contractor | `reviewer` | `participant.contracted_by_participant_id` of the employer's participant (spec 01 §5.5, Amendment 4). The walk follows `contracted_by` upward and **stops at the main contractor: it never includes a developer-class organisation that is not the host** (a developer that contracted the main contractor is not granted the main contractor's or any subcontractor's staff unless it is the host). A main contractor is therefore granted its own staff and its subcontractors' staff for site access control. A subcontractor is never granted another subcontractor's staff |
 
-The grant set is recomputed on every refresh and when a participant is removed or re-contracted (the existing "removing an organisation revokes its grants in the same transaction" rule). A consultant that is not the host, the PMC, the PQS and the developer when it is not the host hold no grant, so they read counts only. This answers the leader's ruling on who sees a named person (B3).
+The grant set is recomputed on every refresh and when a participant is removed or re-contracted (the existing "removing an organisation revokes its grants in the same transaction" rule). A consultant that is not the host, the PMC, the PQS and the developer when it is not the host hold no grant, so they read counts only. A grant alone shows nothing: reading a named row also needs `compliance_status:view`, which no consultant or client role holds (RULINGS §14), so a consultant or client **host** reads counts only too. Its grant remains because `refresh_status_counts` runs in the host's context. This answers the leader's ruling on who sees a named person (B3).
 
 **The column allow-list.** The projection tables (the five of this section, including `person_induction_state`, which may hold only `valid_until` as a date) may hold exactly the columns above. The fitness test fails the build if any other column appears, and in particular any `date` or `timestamptz` column other than `valid_until` (on `person_competency_flag` and `org_compliance_flag`), `computed_at`, `created_at` and `from_date` or `to_date` on `project_person`. This is what stops a visa expiry date from reaching a WSH table (mutation M6, section 4.4).
 
@@ -362,7 +386,7 @@ The tenant ceiling of data classification §3 applies. A `SENSITIVE` tenant bloc
 | Employing organisation: HSE manager | Competency certificates and training. Not identity, immigration or health documents | Yes | Yes |
 | Employing organisation: PRO | Only the documents named on a case assigned to it, while the case is open (A10) | Own cases only | Yes |
 | Employing organisation: project manager | No document. Status of its own people | Yes (originator grant) | Yes |
-| Project host (consultant or project owner) | **No document.** | Named status of every person on the project, by grant, with `compliance_status:view` | Yes |
+| Project host (consultant or client) | **No document.** | **No named person.** Counts only (`org_status_count`, counts by trade and company) and company flags (RULINGS §14) | Yes |
 | Main contractor | **No document.** | Named status of its own staff and of the staff of the subcontractors it contracted (site access control), by grant | Yes |
 | Consultants that are not the host, PMC, PQS, developer when not the host | No document | **Counts only** (`org_status_count`) and company flags. No named row | Yes |
 | Another guest organisation (a different subcontractor, a supplier) | Nothing | **Zero named rows.** Counts only, if it holds `compliance_status:view_counts` | Per section 7.3 |
@@ -372,7 +396,7 @@ A caller outside the predicate gets `404 NOT_FOUND`, never `403` (R4, threat D-0
 
 ### 3.3 What a non-employer reads
 
-- **`person_site_status`** (grantees only): `status` and the four category flags. A `false` category tells the host which kind of gap exists (right to work, insurance, induction, role competency) and nothing more.
+- **`person_site_status`** (grantees only): `status` and the four category flags. A `false` category tells a reader which kind of gap exists (right to work, insurance, induction, role competency) and nothing more.
 - **`person_competency_flag`:** a type, a valid flag and `valid_until`. For example "crane operator certificate: valid until 2027-02-28". It carries no certificate number.
 - **Immigration documents:** only as `right_to_work_ok`. No number, no date, no document type beyond the category.
 - **`org_compliance_flag`:** a company type, a valid flag and `valid_until`.
@@ -444,7 +468,7 @@ A `purged` state is added to the `state` set of `person_document` and `company_d
 
 ### 4.1 Who writes the projection
 
-The five projection tables (`person_site_status`, `person_competency_flag`, `person_induction_state`, `org_status_count` and `org_compliance_flag`) are written **only** by three registered `SECURITY DEFINER` functions: `refresh_person_site_status` (writes the first three and its `record_party_grant` rows), `refresh_org_compliance_flags` (writes `org_compliance_flag`) and `refresh_status_counts` (writes `org_status_count`). `pm_app` has `SELECT` on the five tables and **no `INSERT`, `UPDATE` or `DELETE` grant** on them (checked from `information_schema.table_privileges`). **The owner is a dedicated `NOLOGIN` role, `compliance_definer` (ruling R10), not `pm_migrator`.** Under `FORCE` row security `pm_migrator` would see no PRV rows, or would need a policy that reads across organisations. `compliance_definer` has no `LOGIN`, no `BYPASSRLS`, owns only the three functions, and holds only the grants and policies listed below. `pm_app` holds `EXECUTE` on the functions and nothing else on this role. This is the pattern of ADR-0016 condition h (PR #63): a dedicated definer role with its own tenant-only policy per table it touches. The functions read PRV rows by their own policy for this role, and **enforce the organisation themselves** from `app.party_org_id`.
+The five projection tables (`person_site_status`, `person_competency_flag`, `person_induction_state`, `org_status_count` and `org_compliance_flag`) are written **only** by three registered `SECURITY DEFINER` functions (a fourth, `record_person_profile_change`, writes only `person_profile_version`): `refresh_person_site_status` (writes the first three and its `record_party_grant` rows), `refresh_org_compliance_flags` (writes `org_compliance_flag`) and `refresh_status_counts` (writes `org_status_count`). `pm_app` has `SELECT` on the five tables and **no `INSERT`, `UPDATE` or `DELETE` grant** on them (checked from `information_schema.table_privileges`). **The owner is a dedicated `NOLOGIN` role, `compliance_definer` (ruling R10), not `pm_migrator`.** Under `FORCE` row security `pm_migrator` would see no PRV rows, or would need a policy that reads across organisations. `compliance_definer` has no `LOGIN`, no `BYPASSRLS`, owns only the four functions, and holds only the grants and policies listed below. `pm_app` holds `EXECUTE` on the functions and nothing else on this role. This is the pattern of ADR-0016 condition h (PR #63): a dedicated definer role with its own tenant-only policy per table it touches. The functions read PRV rows by their own policy for this role, and **enforce the organisation themselves** from `app.party_org_id`.
 
 ```sql
 CREATE FUNCTION compliance.refresh_person_site_status(p_person_id uuid, p_project_id uuid)
@@ -459,10 +483,13 @@ BEGIN
   IF v_tenant IS NULL OR v_org IS NULL OR v_proj IS NULL OR v_proj <> p_project_id THEN
     RAISE EXCEPTION 'context mismatch' USING ERRCODE = '42501';
   END IF;
+  -- 0. take the person's exclusive advisory lock, before any other lock or read (section 4.6)
   -- 1. the person must belong to the calling organisation and be on this project
-  -- 2. evaluate the requirement rows for the person's role, profile and regime
+  -- 2. take the shared advisory locks of the baseline version and then the role version
+  --    (section 4.6), and only then evaluate the requirement rows for the role, profile and regime
   -- 3. count only state = 'verified' and validity in ('valid','expiring')
-  -- 4. upsert person_site_status and person_competency_flag, project-scoped, plus the
+  -- 4. upsert person_site_status (with staff_role_id) and person_competency_flag, project-scoped,
+  --    with computed_at = clock_timestamp() (never now(), the transaction start), plus the
   --    record_party_grant rows of section 2.5 (org_status_count is written by refresh_status_counts)
   -- 5. write an audit event with ids and the new status only
   -- 6. emit compliance.person_site_status_changed.v1 through emitEvent when the status changed
@@ -480,21 +507,25 @@ CREATE FUNCTION compliance.refresh_person_site_status(
 BEGIN
   -- the same context assertions as the two-argument form (tenant, party org, project equality,
   -- person belongs to the calling organisation and is on the project), then:
-  -- upsert person_induction_state for (project, person) with computed_at = now(), write its
+  -- take the person lock first, then upsert person_induction_state for (project, person) with computed_at = now(), write its
   -- record_party_grant rows, then PERFORM compliance.refresh_person_site_status(p_person_id, p_project_id)
 END $$;
 REVOKE ALL ON FUNCTION compliance.refresh_person_site_status(uuid, uuid, boolean, date) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION compliance.refresh_person_site_status(uuid, uuid, boolean, date) TO pm_app;
 ```
 
-`compliance.refresh_org_compliance_flags(p_org_id uuid, p_project_id uuid)` has the same shape for company documents, and `compliance.refresh_status_counts(p_project_id uuid)` (section 2.5) maintains the counts. Neither function takes a tenant argument, and neither reads a value from a request. The function body is written out in the implementation PR and reviewed line by line, as for the other registered functions.
+`compliance.refresh_org_compliance_flags(p_org_id uuid, p_project_id uuid)` has the same shape for company documents (it locks the company version and stamps `computed_at` the same way), and `compliance.refresh_status_counts(p_project_id uuid)` (section 2.5) maintains the counts. Neither function takes a tenant argument, and neither reads a value from a request.
+
+`compliance.record_person_profile_change(p_person_id uuid)` has the same attributes (`SECURITY DEFINER`, owner `compliance_definer`, pinned `search_path`, `EXECUTE` for `pm_app` only, no tenant argument). The service that changes a person's `staff_role_id`, `emirate_profile`, `residency_regime` or `status` calls it **first, in the same transaction** as the change. It raises unless `app.tenant_id` and `app.party_org_id` are set and the person belongs to that organisation, takes the person's exclusive advisory lock and upserts `person_profile_version` with `changed_at = clock_timestamp()`. The old clearance therefore stops at the commit of the change, with no event needed. The function body is written out in the implementation PR and reviewed line by line, as for the other registered functions.
 
 #### The role, its tables and its policies
 
 | Table | Class | Read by | Written by | Policy `TO compliance_definer` |
 | --- | --- | --- | --- | --- |
-| `person_record`, `person_document`, `company_document`, `expiry_item` | PRV | The three functions | None | `FOR SELECT`, tenant predicate only. **No owner-organisation predicate**: the function asserts `app.party_org_id` |
-| `document_type`, `document_requirement`, `staff_role` | TEN | `refresh_person_site_status`, `refresh_org_compliance_flags` | None | `FOR SELECT`, tenant predicate |
+| `person_record`, `person_document`, `company_document`, `expiry_item` | PRV | All four functions | None | `FOR SELECT`, tenant predicate only. **No owner-organisation predicate**: the function asserts `app.party_org_id` |
+| `document_type`, `document_requirement` | TEN | `refresh_person_site_status`, `refresh_org_compliance_flags` | None | `FOR SELECT`, tenant predicate |
+| `staff_role`, `compliance_settings` | TEN | The three refresh functions | None | `FOR SELECT`, tenant predicate |
+| `person_profile_version` | TEN | `refresh_status_counts` | `record_person_profile_change` | `FOR ALL`, tenant predicate |
 | `organisation`, `participant` | TEN, WSH | All three (licence expiry, party type, `contracted_by`, the host participant) | None | `FOR SELECT`, tenant predicate, and the project predicate on `participant` |
 | `project_person` | WSH | `refresh_person_site_status`, `refresh_status_counts` | None | `FOR SELECT`, tenant and project predicates |
 | `person_induction_state` | GRT | `refresh_person_site_status` | `refresh_person_site_status` | `FOR ALL`, tenant and project predicates |
@@ -507,15 +538,18 @@ The tenant and project values are read from the transaction settings (`app.tenan
 
 ### 4.2 Who calls it, and when
 
-The caller is a **status-refresh consumer** (ADR-0013 consumer) and the expiry sweep, never an HTTP handler. The consumer sets the three variables from the **event or row it is processing**, never from a request, then calls the function:
+The caller of the refresh functions is a **status-refresh consumer** (ADR-0013 consumer) and the expiry sweep, never an HTTP handler. The consumer sets the three variables from the **event or row it is processing**, never from a request, then calls the function:
 
 1. A document write (create, verify, return, renew, archive, expiry transition) commits and emits E-50 `person_document.status_changed.v1` through the outbox in the same transaction.
 2. The consumer reads the person's `project_person` rows (it must set the project variable per project, so it loops: one transaction per project) and calls `refresh_person_site_status(person, project)` in each.
 3. The E-35 consumer calls `refresh_person_site_status(person, project, induction_ok, induction_valid_until)`, whose optional third and fourth arguments carry the induction state. The function writes `person_induction_state` and recomputes in one call. `pm_app` cannot write the table directly.
 4. A new `project_person` row calls it once for the new project.
 5. The sweep (section 5) drives time-based changes through the same consumer.
+6. A change to the requirement matrix drives a re-evaluation of the people it touches through the same function (section 4.6).
+7. A change to a person's `staff_role_id`, `emirate_profile`, `residency_regime` or `status` calls `record_person_profile_change` in its own transaction, which stops the old clearance at once, and commits EV-S8 `compliance.person_profile_changed.v1` with it. The consumer then calls the refresh for each of the person's projects, and after that runs `refresh_status_counts` for each project in a separate transaction under the host. EV-S8 only speeds the recompute. A lost EV-S8 leaves the person not current, never cleared.
+8. The hourly sweep also queues a refresh for every status row that is not current, and runs `refresh_status_counts` for each project. This recovers a lost EV-S7 or EV-S8.
 
-**Latency and fail-closed behaviour.** The target is a refresh within 5 seconds at p95 (a planning default, to be measured in slice 6). A downgrade matters most. A consumer that cannot refresh keeps retrying with the ADR-0013 backoff, and every reader sees `computedAt`: a consumer that gates access treats a row older than `compliance_settings.status_stale_after_hours` (default 36) as not cleared. R1 has no gating consumer, so the dashboard shows the age.
+**Latency and fail-closed behaviour.** The target is a refresh within 5 seconds at p95 (a planning default, to be measured in slice 6). A downgrade matters most. A consumer that cannot refresh keeps retrying with the ADR-0013 backoff, and every reader sees `computedAt`: a consumer that gates access treats a row as not cleared when it is older than `compliance_settings.status_stale_after_hours` (default 36) or is not current against its requirement and profile versions (section 4.6). R1 has no gating consumer, so the dashboard shows the age.
 
 ### 4.3 The evaluation rule
 
@@ -529,6 +563,8 @@ For a person on a project, take the requirement rows for the baseline, the perso
 | `blocked` | Any of `right_to_work_ok`, `insurance_ok`, `induction_ok` is `false`, or a `blocking` competency is not met |
 | `conditional` | Not blocked, and a `conditional` competency is unmet, or a **competency certificate is within its alert window**, or a required document is `pending_verification` |
 | `cleared` | Neither of the above |
+
+An offboarded person is `blocked`. A gate also requires an `active` `project_person` row.
 
 An immigration or insurance document nearing expiry does **not** make the status `conditional` (SD-5). A competency certificate nearing expiry does, because its `valid_until` is visible by rule.
 
@@ -544,7 +580,7 @@ An immigration or insurance document nearing expiry does **not** make the status
 | Reason | The only writers of the status projections (GRT, WSH) and of their `record_party_grant` rows. They read PRV documents as the employing organisation and write project-scoped rows, which no single session context allows |
 | Conditions | `SECURITY DEFINER`, owner the dedicated `NOLOGIN` role `compliance_definer` (no `BYPASSRLS`, no `LOGIN`), `search_path = pg_catalog, pg_temp`, `EXECUTE` revoked from `PUBLIC` and granted to `pm_app`, no tenant argument, raises when `app.party_org_id` or `app.project_id` does not match, returns `void`, audits and emits in the same transaction |
 | Table checks | Registry classes: `person_site_status`, `person_competency_flag` and `person_induction_state` GRT, `org_status_count` and `org_compliance_flag` WSH. `pm_app` holds `SELECT` only on all five and no write grant on `record_party_grant` rows of these record types. The grant policy references `app.party_org_id`. The column allow-list of section 2.5 holds. No policy contains `OR`. The function maps `record_type` through a fixed allow-list of these three types |
-| Scope | These three functions are the only `SECURITY DEFINER` functions of this design. The PRO case grant (A10) is enforced in the policy service and a query helper, with no definer function |
+| Scope | The three refresh functions and `record_person_profile_change` are the only `SECURITY DEFINER` functions of this design. The PRO case grant (A10) is enforced in the policy service and a query helper, with no definer function |
 
 **Mutation tests.** Each mutation is applied to the function or its migration, and the named test must then fail. A mutation that survives is a test gap and blocks the merge.
 
@@ -570,12 +606,64 @@ An immigration or insurance document nearing expiry does **not** make the status
 | M18 | Grant `compliance_definer` `BYPASSRLS`, drop the tenant predicate from any of its policies, add an owner-organisation `OR`-free widening, or let it read a table outside the section 4.1 list | The fitness test (registry of the role's policies and grants, ADR-0016 condition h pattern) fails |
 | M19 | Remove the parent-readable check from the attachment route for staff and company document scans | AC-SD-31: a user of another organisation, the HSE manager (for a visa scan) and a status grantee must each get `404` for the scan, and the test fails when the check is removed |
 | M20 | Remove the context assertions, the person-belongs-to-caller check or the `REVOKE` and `GRANT` from the four-argument overload of `refresh_person_site_status` | The tests of M1 and M2 repeated against the overload, and the definer fitness test that checks `EXECUTE` per signature, fail |
+| M21 | Remove the person lock from the refresh or from `record_person_profile_change` | AC-SD-44 |
+| M22 | Drop the `record_person_profile_change` call from a profile write, or drop the profile version from the current rule | AC-SD-45 |
+| M23 | Count a status row that is not current as `cleared`, or ignore the versions when reading a count | AC-SD-47 |
+| M24 | Drop the `record_person_profile_change` call from offboarding, or let an offboarded person evaluate as anything but `blocked` | AC-SD-48 |
+| M25 | Let a gate clear a person without an `active` `project_person` row | AC-SD-49 |
 
 **Other tests for this section.** Two-tenant isolation. A grantee reads the status of a subcontractor's person and gets no PRV row, by id or by list. A tenant administrator reads zero `person_document` rows. A direct `SELECT` on `person_document` by a user of another organisation returns zero rows. The member of a different subcontractor reads no flag of the first one's staff when the project predicate and the `compliance_status:view` rule say so.
 
 ### 4.5 Why a function and not a trigger
 
 A trigger on `person_document` would run in the writer's context, which holds one project variable, so it could not write a person's status on every project at once. It would also give a document write the power to write WSH rows. The function is called by one consumer that sets each context from a trusted row, and it is the only thing that can write the projection. The alternative of letting the consumer write the tables as `pm_app` was rejected: any later bug in any handler could then write a `cleared` status. Question T-1 asks the leader to confirm.
+
+### 4.6 When the matrix changes (U-71)
+
+A person's status depends on two inputs: the documents and the matrix. Sections 4.1 to 4.3 react to documents and to time. This section reacts to the matrix. Without it, editing a requirement would change nothing until each person's next document write, and the statuses other parties read would be wrong.
+
+**Requirement versions.** There is one version per role and one for the baseline, so a change for one role says nothing about the status of people in other roles.
+
+| Scope of the changed row | Version written | Applies to |
+| --- | --- | --- |
+| A role (`staff_role_id` set) | `staff_role.requirements_changed_at` | The people with that role |
+| Baseline (role NULL, a person document) | `compliance_settings.requirements_changed_at` | Every person |
+| A company document type | `compliance_settings.company_requirements_changed_at` | `org_compliance_flag` rows only, never a person |
+
+A write that moves a row between scopes writes the version of both. A person's status is **current** when `computedAt` is at or after the newest of: the baseline version, the version of the role in the row's `staff_role_id`, and the person's `person_profile_version.changed_at`. A NULL or missing version means never changed and is ignored. An `org_compliance_flag` row is current against the company version by the same rule. A competency flag follows the current or not current state of its person's status row.
+
+**Locks.** Timestamps alone would race. A refresh could read the old matrix, or a person's old role, and write after a newer change with a later time. Two kinds of transaction advisory lock stop this, in separate key namespaces:
+
+- **The person lock**, exclusive, on `(tenant, person)`. Every refresh and every profile write takes it before any other lock or read, and holds it to commit. So a refresh that read the old role has committed before the change can, and no refresh can write an old role after it.
+- **The version lock** on `(tenant, scope)`: exclusive for a matrix write, shared for a refresh before it reads the requirement rows.
+
+**Lock order:** person locks in ascending person id, then the baseline version, then role versions in ascending id. A matrix write takes only version locks, a profile write only person locks, a count refresh only version locks, and a person refresh takes both in that order. Every transaction acquires in one total order, so no cycle of waits can form. Each side reads `clock_timestamp()` only after it holds its locks.
+
+A transaction that refreshes a page of people holds **one role**. The consumer takes all the page's person locks first, in ascending id, then reads their roles again. It leaves out a person who has moved to another role, whom EV-S8 recomputes, and only then calls the function for the rest.
+
+**Steps.**
+
+1. A write to `document_requirement` (add, change severity or scope, deactivate) commits in one transaction with: the row, the new version of its scope (below), the audit entry `compliance.requirement_changed` and the outbox event EV-S7 `compliance.requirement_changed.v1` (section 10).
+2. The consumer `requirement-reevaluation` (an ADR-0013 consumer, never an HTTP handler) reads the changed row. A row with a `staff_role_id` touches the people with that role. A baseline row (role NULL) touches every person. A row whose type is a company document touches the organisations (`refresh_org_compliance_flags`) and no person. Then it lists the organisations that hold affected people and, for each, the projects they are on (`project_person`).
+3. For each (organisation, project, role) it opens **one transaction** per keyset page of up to 200 people in ascending id (locks as above), sets the three variables from the organisation and project rows (never from a request, section 4.2), and calls `refresh_person_site_status(person, project)` for each. It does **not** refresh counts here. It checkpoints `(eventId, organisationId, projectId, staffRoleId, lastPersonId)`, so a crashed run resumes where it stopped. After all employers are done, it calls `refresh_status_counts(project)` once per project, in a separate transaction with the **host** organisation as `app.party_org_id` (section 2.5).
+4. The function recomputes from the current rows, so the run is **idempotent**. A redelivered event, or a second edit during a run, ends in the state of the newest matrix.
+
+**What a change does to a person.**
+
+| Change | Effect on a person the row applies to |
+| --- | --- |
+| A `blocking` row is added, or a row is raised to `blocking` | `cleared` or `conditional` becomes `blocked` when the document is missing, unverified or expired. Unchanged when it is held and valid |
+| A row is added or raised to `conditional` | `cleared` becomes `conditional` when the document is missing. A `blocked` person stays `blocked` |
+| A row is lowered to `conditional` or `advisory`, or deactivated | `blocked` becomes `conditional` or `cleared` when that row was the only unmet requirement. A person with another unmet row keeps the worse status |
+| `emirate_profile` or `applies_to_regime` of a row changes | People move into or out of the row's scope, and their status follows |
+
+`cleared` is the compliant state. A status change emits EV-S4, and the planner tells the owning organisation (`compliance.person_blocked` for a newly blocked person). A move to `cleared` sends nothing.
+
+**The window between a change and the recompute fails closed.** A matrix edit or a profile change stops the old clearance in its own transaction, because the new version is committed with it. Until the recompute reaches the person, the status is not current. The status read returns `computedAt`, `requirementsChangedAt` (the newest version that applies to that person) and `notCurrentReason` (`profile_changed`, `requirements_changed` or `stale`). A gate treats a row that is not current as **not cleared**, and the screens show "updating" with the reason. A person the change does not touch stays current and keeps their clearance. A relaxation leaves a person held a little longer, which is the safe direction.
+
+**Target and gate procedure.** A person is current again within 5 seconds at p95 after a profile change, and within the full-run target below after a matrix edit (planning defaults). A lost event is recovered by the next hourly sweep. While a person shows "updating", the gate officer does not admit them on the system's status. The officer reads it again, and after 5 minutes (a planning default) calls the employer's HR or the main contractor's HSE manager, who apply the site's manual access procedure. The system records no override.
+
+**Failure, scale and observability.** A failed page is retried with the ADR-0013 backoff, and the run is resumable. The target is a full run over 5,000 people within 60 seconds at p95 (a planning default, measured in slice SD-4). Metrics: `requirement_reevaluation_duration_seconds`, `requirement_reevaluation_people_total{outcome}` (`unchanged`, `blocked`, `conditional`, `cleared`) the gauge `requirement_reevaluation_pending` and the gauge `person_status_not_current` (alert when a row stays not current for more than 5 minutes). The run ends with the audit entry `compliance.requirement_reevaluation_completed`, which holds the counts and the event id and no name. Section 15.3 has the runbook line.
 
 ## 5. The expiry watchtower (U-69)
 
@@ -610,7 +698,7 @@ Registered with `registerNotificationType` (ADR-0015 D1). Every `paramsSchema` c
 | `compliance.pro_action_needed` | `assignment` | The organisation's PRO pool, planned only when the expired document is named on an open case or the organisation has set a PRO pool and the item is in the PRO's `alert_audience` (the explicit rule that lets it plan) | `caseRef` if a case exists. **No type, no action** | none |
 | `compliance.pro_case_assigned` | `assignment` | The assigned PRO, or the PRO pool | `caseRef` | `caseRef` |
 | `compliance.pro_case_status_changed` | `outcome` | The initiator | `caseRef`, `status` | `caseRef` |
-| `compliance.person_blocked` | `deadline` | The grantees of the status row (section 3.2) | `statusCode` only. The person's name is rendered in-app by `describe` after the check | none |
+| `compliance.person_blocked` | `deadline` | Members of the owning organisation only. For a record-only employer's people these are the main contractor's members, because it acts as owner (RULINGS §14) | `statusCode` only. The person's name is rendered in-app by `describe` after the check | none |
 | `compliance.chart_gap` | `activity` | The host project manager and the participant's administrator | `roleCode`, `participantRef` | none |
 
 `class` is the ADR-0015 class. An alert on a document is `deadline` (in-app locked on, email default on). **Email rules (leader ruling B1).** An email about a staff document is the generic line "You have a compliance item to review", a case reference where a case exists, and a sign-in deep link (ADR-0015 D6, no magic links). The document type, the offset, the requested action and the target date stay in-app only. Each email-rendered type therefore declares an `emailParams` set that holds none of them (the table above: empty, or `caseRef` only. `status` is never an email parameter), and the registry refuses a type whose `emailParams` accepts a field marked S1 or above. The hostile-fixture template test renders every type and fails if a type label, action, offset or date appears in an email body or subject. Staff alerts never reach another organisation. The planner's plan-time check runs `canView` per recipient, so a user who lost the permission after the event gets nothing.
@@ -779,9 +867,9 @@ All routes follow `docs/api/conventions.md` and the leader rulings. JSON is came
 | --- | --- | --- |
 | `GET /v1/compliance/document-types` | `document_type:view` | Filters `subjectKind`, `domain`, `active`. Any signed-in member |
 | `POST /v1/compliance/document-types` | `document_type:edit` | A tenant type (`origin = tenant`) |
-| `PATCH /v1/compliance/document-types/{documentTypeId}` | `document_type:edit` | `If-Match`. `422 DOCUMENT_TYPE_LOCKED` for a locked field of a system type |
+| `PATCH /v1/compliance/document-types/{documentTypeId}` | `document_type:edit` | `If-Match`. `422 DOCUMENT_TYPE_LOCKED` for a locked field of a system type, or for deactivating a type with an active requirement row |
 | `GET /v1/compliance/requirements` and `GET /v1/compliance/staff-roles` | `document_requirement:view` | |
-| `POST /v1/compliance/requirements`, `PATCH`, `DELETE .../{requirementId}` | `document_requirement:edit` | `422 REQUIREMENT_LOCKED` for a `law` row |
+| `POST /v1/compliance/requirements`, `PATCH`, `DELETE .../{requirementId}` | `document_requirement:edit` (tenant administrator only) | `PATCH` and `DELETE` need `If-Match` (`428`, `409 STALE_VERSION`). `422 REQUIREMENT_LOCKED` for a `law` row, `422 REQUIREMENT_DUPLICATE`, `422 DOCUMENT_TYPE_NOT_APPLICABLE`. `DELETE` deactivates (section 2.3). The `200` or `201` answer carries `reevaluation: { state: "queued" }`, and the re-evaluation runs after the response (section 4.6) |
 | `GET`, `PUT /v1/compliance/settings` | `compliance_settings:view`, `compliance_settings:edit` | `PUT` replaces the singleton. `If-Match` |
 | `GET`, `PUT /v1/organisations/{organisationId}/compliance-settings` | `compliance_settings:view`, `compliance_settings:edit` | The organisation's own offsets and verification mode |
 
@@ -792,7 +880,7 @@ All routes follow `docs/api/conventions.md` and the leader rulings. JSON is came
 | `GET /v1/organisations/{organisationId}/people` | `worker:view` | Filters `staffRoleId`, `status`, `projectId`, `hasExpiring`. Returns the person card and counts only (no number, no date) |
 | `POST /v1/organisations/{organisationId}/people` | `worker:create` | Creates a worker-backed person record (and the identity-light `worker`). A user-backed record is created by the membership flow |
 | `GET`, `PATCH /v1/organisations/{organisationId}/people/{personId}` | `worker:view`, `worker:edit` | Role, profile, regime. Regime is S3 and returned only with `worker:view_identity` |
-| `POST .../people/{personId}/offboard` | `worker:offboard` | Archives open documents per the retention rule. Alerts stop |
+| `POST .../people/{personId}/offboard` | `worker:offboard` | Archives open documents per the retention rule. Alerts stop. The clearance stops in the same transaction (section 4.2) |
 | `GET .../people/{personId}/documents` | `person_document:view` and `person_certificate:view` (by `domain`) | A list returns only the rows the caller may read, by a shared predicate. Numbers masked. Filters `domain`, `state`, `validity`, `typeCode` |
 | `POST .../people/{personId}/documents` | `person_document:create` or `person_certificate:create` | Body: `documentTypeId`, optional `number`, `issueDate`, `expiryDate`, `issuingBody`. The server encrypts the number, computes the mask and the blind index. `422 DOCUMENT_TYPE_NOT_APPLICABLE`, `422 DOCUMENT_DATES_INVALID`, `422 DOCUMENT_NUMBER_DUPLICATE` |
 | `GET`, `PATCH .../documents/{documentId}` | view or edit | `PATCH` only while `draft` or `rejected`, plus `issuingBody` after verification |
@@ -812,13 +900,13 @@ Company documents mirror this shape: `GET`, `POST /v1/organisations/{organisatio
 
 | Method and path | Permission | Notes |
 | --- | --- | --- |
-| `GET /v1/projects/{projectId}/compliance/people` | `compliance_status:view` and a grant | Lists `person_site_status` rows: person label (rendered by `describe`), employer, `status`, the four category flags, `computedAt`. Filters `employerOrgId`, `status`, `category`. Cursor pagination. A person never appears with a date or a number |
+| `GET /v1/projects/{projectId}/compliance/people` | `compliance_status:view` and a grant (no consultant or client role, host or not) | Lists `person_site_status` rows: person label (rendered by `describe`), employer, `status`, the four category flags, `computedAt`, `requirementsChangedAt` and `notCurrentReason` (per person, section 4.6). Filters `employerOrgId`, `status`, `category`. Cursor pagination. A person never appears with a date or a number |
 | `GET /v1/projects/{projectId}/compliance/people/{statusId}` | `compliance_status:view` and a grant | One row, with its competency flags (type, `valid`, `validUntil`) |
 | `GET /v1/projects/{projectId}/compliance/summary` | `compliance_status:view_counts` | Counts by status and by employer from `org_status_count`, for the dashboard widget. Rows below the threshold are absent or pooled in the table itself (section 2.5), not hidden by the API. No named row |
-| `GET /v1/projects/{projectId}/compliance/organisations` | `compliance_status:view` | `org_compliance_flag` rows: company, type, `valid`, `validUntil` |
-| `GET`, `POST /v1/projects/{projectId}/people` and `PATCH`, `DELETE .../{projectPersonId}` | `worker:view`, `worker:create` | The R1 roster (`project_person`). A subcontractor's staff are created by that subcontractor only (A2, spec 06 R-8). The host reads them |
+| `GET /v1/projects/{projectId}/compliance/organisations` | `compliance_status:view_counts` or `compliance_status:view` | `org_compliance_flag` rows: company, type, `valid`, `validUntil` |
+| `GET`, `POST /v1/projects/{projectId}/people` and `PATCH`, `DELETE .../{projectPersonId}` | `worker:view`, `worker:create` | The R1 roster (`project_person`). An employer's staff are created by that employer only (A2, spec 06 R-8), and by the main contractor for a record-only employer (RULINGS §14). A consultant or client, host or not, gets no roster and no row: counts by trade and company only |
 
-A caller without `compliance_status:view` gets `404` on these routes.
+A caller without a route's permission gets `404` on it.
 
 ### 8.5 Expiry watchtower
 
@@ -866,6 +954,8 @@ Updates to `person_document`, `company_document`, `pro_case`, `position_holder` 
 
 ### 9.2 Catalogue requests (spec 01 §3.3)
 
+> **Landed in P-CAT.** Every request below was decided in the permission catalogue PR (branch `claude/p3-permission-catalogue`, spec 01 sections 3.3 to 3.4): accepted, accepted with a corrected name, rejected, or left as an open question. The decision table is in that PR's description. Build against the catalogue, not against this list.
+
 Nothing here is used as a permission until it is added.
 
 | Resource | Actions | Release | Scope mark | Notes |
@@ -876,7 +966,7 @@ Nothing here is used as a permission until it is added.
 | `compliance_status` | `view`, `view_counts` | R1 | (G) project | `view` reads named GRT rows and needs a grant. `view_counts` reads the WSH counts and company flags |
 | `compliance_settings` | `view`, `edit` | R1 | (T) | Tenant and organisation settings |
 | `document_type` | `view`, `edit` | R1 | (T) | |
-| `document_requirement` | `view`, `edit` | R1 | (T) | |
+| `document_requirement` | `view`, `edit` | R1 | (T) | `edit` is held by the tenant administrator only (section 2.3). Request: add `document_requirement:edit` to the `tenant_admin` role and `view` to the HR officer, HSE manager and project manager roles |
 | `pro_case` | `view`, `create`, `edit`, `process`, `assign` | R1 | org-owned | |
 | `expiry_watch` | `view` | R1 | (G) | The calendar. What a caller sees is decided by each row's class |
 | `org_chart` | `view` | R1 | (G) | Baseline grant to every login party type |
@@ -888,7 +978,7 @@ The domain-to-permission mapping lives in the module's policy registration, not 
 
 - **A10 "case grant"** (requested): the record is named by a live `pro_case_item` of an open case assigned to the principal (section 6.4). Attached only to the `pro` role's `person_document:view`, `person_document:create`, `company_document:view` and `pro_case:process`.
 - **Role `pro` (company)**, scope `organisation`: `pro_case:view`, `pro_case:process`, `pro_case:create`, `person_document:view`, `person_document:create`, `company_document:view`, all with A2 and A10 as above. No project permission.
-- **Existing roles that gain grants** (suggested): HR officer and Timekeeper/HR (contractor and subcontractor): all `person_document`, `person_certificate`, `company_document`, `pro_case:create`, `pro_case:view`, `worker:view_identity` (already), `expiry_watch:view`. HSE manager and HSE officer: `person_certificate:view`, `person_certificate:create`, `expiry_watch:view`, `compliance_status:view_counts` and, for its own people, `compliance_status:view`, `pro_case:create`. Project manager (all contractors and subcontractors): `compliance_status:view` (own organisation's people), `expiry_watch:view`, `pro_case:create`, `org_chart:view`, `position:edit` (own participant). Host contractor HSE manager: `compliance_status:view` (the grants decide which rows it reads). Supervision consultant HSE adviser and PMC HSE adviser: `compliance_status:view_counts` only, unless that organisation is the project host. Tenant admin and organisation admin: **none of the document permissions**.
+- **Existing roles that gain grants** (suggested): HR officer and Timekeeper/HR (contractor and subcontractor): all `person_document`, `person_certificate`, `company_document`, `pro_case:create`, `pro_case:view`, `worker:view_identity` (already), `expiry_watch:view`. HSE manager and HSE officer: `person_certificate:view`, `person_certificate:create`, `expiry_watch:view`, `compliance_status:view_counts` and, for its own people, `compliance_status:view`, `pro_case:create`. Project manager (all contractors and subcontractors): `compliance_status:view` (own organisation's people), `expiry_watch:view`, `pro_case:create`, `org_chart:view`, `position:edit` (own participant). Main contractor HSE manager: `compliance_status:view` (the grants decide which rows it reads). Supervision consultant HSE adviser and PMC HSE adviser: `compliance_status:view_counts` only, host or not (RULINGS §14). Tenant admin and organisation admin: **none of the document permissions**.
 - **Separation of duties:** `person_document:verify` must be held by a different user from the creator unless the organisation is self-attested (spec 06 R-6). The same for `company_document:verify`.
 
 ## 10. Events
@@ -902,13 +992,15 @@ New events follow ADR-0013 D6: thin, S0 and S1 fields only, every field annotate
 | EV-S3 | `compliance.expiry_alert_due.v1` | the sweep | `itemClass`, `itemKind`, `itemId`, `ownerOrgId`, `offsetDays` (or `expired`) | The planner only |
 | EV-S4 | `compliance.person_site_status_changed.v1` | `refresh_person_site_status` | `projectId`, `employerOrgId`, `subjectKind`, `userId` or `workerId`, `status`, `categoriesFailed[]` | The planner (`compliance.person_blocked`), the dashboards cache, spec 04 R2 permit rosters |
 | EV-S5 | `compliance.pro_case.status_changed.v1` | compliance | `caseId`, `ownerOrgId`, `status`, `requestedAction`, `assignedProUserId?` | The planner, the E-03 work-item publisher |
+| EV-S7 | `compliance.requirement_changed.v1` | compliance | `requirementId`, `staffRoleId?` (NULL for the baseline), `documentTypeId`, `changeKind` (`added`, `severity_changed`, `scope_changed`, `deactivated`) | The `requirement-reevaluation` consumer only |
 | EV-S6 | `compliance.org_chart.changed.v1` | org-chart | `projectId`, `participantId` | The dashboards cache, the gap notifier |
+| EV-S8 | `compliance.person_profile_changed.v1` | compliance | `personId`, `ownerOrgId` (no role, profile or regime value) | The status-refresh consumer, which also refreshes the counts |
 
 EV-S5 is PRV-scoped: its consumers are the planner and the E-03 publisher for the **owning organisation only**. EV-S5 carries `requestedAction` and `status`. **The email and notification rules of section 5.4 keep both out of any non-employer consumer's task title, work item, notification and email** (a non-employer consumer does not exist for this event, and the hostile-fixture test asserts that neither field renders outside the owning organisation).
 
 **Consumed:** E-35 `induction.status_changed` (spec 04) into `person_induction_state`; E-05 `organisation.licence_status_changed` (spec 01) for organisation-backed company documents; `membership` activation and deactivation (spec 01) to create and offboard person records for users; E-59 and spec 05 bond and insurance changes as those sources register; E-03 is **published** for My Work tasks (verification waiting, case assigned, case target near).
 
-**Audit events** (identifiers and hashes only): `person_document.created`, `.submitted`, `.verified`, `.returned`, `.revealed`, `.exported`, `.superseded`, `.archived`; `company_document.*` likewise; `pro_case.created`, `.started`, `.submitted_to_authority`, `.blocked`, `.completed`, `.cancelled`, `.assigned`, `.item_added`, `.item_removed`, `.document_viewed`; `compliance.site_status_changed`; `position.created`, `.holder_changed`; `compliance.settings_changed`.
+**Audit events** (identifiers and hashes only): `person_document.created`, `.submitted`, `.verified`, `.returned`, `.revealed`, `.exported`, `.superseded`, `.archived`; `company_document.*` likewise; `pro_case.created`, `.started`, `.submitted_to_authority`, `.blocked`, `.completed`, `.cancelled`, `.assigned`, `.item_added`, `.item_removed`, `.document_viewed`; `compliance.site_status_changed`; `position.created`, `.holder_changed`; `compliance.settings_changed`; `compliance.requirement_changed` (ids, change kind, a hash of the row before and after); `compliance.requirement_reevaluation_completed` (event id and counts).
 
 ## 11. Error codes
 
@@ -917,13 +1009,14 @@ Added to `@pm/contracts` (`PROBLEM_CODES`) in the same change as the module, eac
 | Code | Meaning |
 | --- | --- |
 | `DOCUMENT_TYPE_NOT_APPLICABLE` | The type does not apply to this subject kind or this document family |
-| `DOCUMENT_TYPE_LOCKED` | A locked field of a system type was edited |
+| `DOCUMENT_TYPE_LOCKED` | A locked field of a system type was edited, or a type with an active requirement row was deactivated |
 | `DOCUMENT_DATES_INVALID` | Expiry before issue, or no expiry for a type that has one |
 | `DOCUMENT_NUMBER_DUPLICATE` | The same number (by blind index) already exists for this organisation and type. The number is never echoed |
 | `DOCUMENT_SCAN_REQUIRED` | Submit without a scan |
 | `DOCUMENT_ALREADY_SUPERSEDED` | A renewal was started from a document that is no longer current |
 | `PERSON_OFFBOARDED` | A document was added to an offboarded person |
-| `REQUIREMENT_LOCKED` | A `law` requirement row cannot be removed or relaxed |
+| `REQUIREMENT_LOCKED` | A `law` requirement row cannot be removed, deactivated or relaxed |
+| `REQUIREMENT_DUPLICATE` | A second active row for the same role, type, profile and regime |
 | `PRO_CASE_NOT_OPEN` | An action on a completed or cancelled case |
 | `PRO_CASE_NO_ITEMS` | Start with no document named |
 | `PRO_CASE_ITEM_SUBJECT_MISMATCH` | A named document does not belong to the case's person or company |
@@ -940,7 +1033,7 @@ Each criterion is testable. AC-SD numbers are local to this design.
 ### 12.1 Documents and visibility
 
 - AC-SD-1: An HR officer of organisation A creates, submits and (as a second user) verifies a passport for one of its workers. The number is stored encrypted, the default read returns the mask, and the plain number appears only after a reveal with a reason.
-- AC-SD-2: A user of organisation B, a user of the host contractor, the developer's project director and the tenant administrator each request organisation A's document by id and get `404`. A direct `SELECT` on `person_document` under each of their contexts returns zero rows.
+- AC-SD-2: A user of organisation B, a user of the main contractor, the developer's project director and the tenant administrator each request organisation A's document by id and get `404`. A direct `SELECT` on `person_document` under each of their contexts returns zero rows.
 - AC-SD-3: The HSE manager of A reads A's competency certificates and gets `404` for A's visa. A user holding `person_document:view` but not `view_health` gets `404` for the medical fitness result and the health insurance document, and these never appear in a list, a count or an export.
 - AC-SD-4: A document cannot be verified by its creator (`403`) unless the organisation is self-attested, in which case the row says so.
 - AC-SD-5: Renewing a verified residence visa keeps the old document valid until the new one is verified, then marks the old one `superseded`.
@@ -953,10 +1046,10 @@ Each criterion is testable. AC-SD numbers are local to this design.
 - AC-SD-9: A crane operator whose certificate is within its alert window is `conditional` with `competencyOk` true and a `validUntil` shown. The same certificate after expiry is `blocked`.
 - AC-SD-10: The projection tables contain no number and no immigration date: a schema test reads their column list against the allow-list and fails on any addition.
 - AC-SD-11: A person with no `project_person` row on a project has no status there, and a consumer that reads a missing row treats it as not cleared.
-- AC-SD-11a: An unrelated subcontractor, a non-host consultant, the PMC and a supplier each read zero named status rows, by id (`404`) and by list, and read counts only. The host reads the named rows of every employer. The main contractor reads its own staff and its subcontractors' staff, not another main contractor's.
+- AC-SD-11a: An unrelated subcontractor, a non-host consultant, the PMC and a supplier each read zero named status rows, by id (`404`) and by list, and read counts only. A consultant or client host reads no named row either (`404` by id and by list, also on the people and roster routes) and reads counts only. The main contractor reads its own staff and its subcontractors' staff, not another main contractor's.
 - AC-SD-11b: A raw read of `org_status_count` by a non-grantee shows a per-employer row only for employers with at least 5 people, one pooled "other employers" row only when the pool holds at least 5, and nothing otherwise, enumerating employers of 1 to 6 people. Cells in a shown row are exact.
-- AC-SD-11c: An unrelated subcontractor, a non-host consultant and the PMC read zero `person_induction_state` rows, by id and by list. The host and the contracting chain read them through their grants.
-- AC-SD-12: The mutation tests M1 to M20 of section 4.4 each fail the suite when applied.
+- AC-SD-11c: An unrelated subcontractor, a non-host consultant and the PMC read zero `person_induction_state` rows, by id and by list. The contracting chain reads them through its grants. A consultant or client host reads none, because it holds no `compliance_status:view`.
+- AC-SD-12: The mutation tests M1 to M25 of section 4.4 each fail the suite when applied.
 
 ### 12.3 Expiry watchtower
 
@@ -988,6 +1081,28 @@ Each criterion is testable. AC-SD numbers are local to this design.
 - AC-SD-29: Arabic and English labels exist for every type, role and status, the screens work in RTL, and numbers and dates render with the tenant's digit setting.
 - AC-SD-30: Purging a document writes a `scope = subject` erasure-ledger record with an opaque id and no personal values before any deletion, runs as the registered retention job role, and refuses while a legal hold applies or a project's `retention_floor_until` has not passed. After a restore the ledger is re-applied and the purged number and scan do not reappear. The retention clock is measured from `end_of_service_at`. The design states that a single person leaves backups only by backup expiry.
 - AC-SD-31: A user of organisation B who knows the id of a scan of organisation A requests it through the attachment route and gets `404`. The HSE manager of A gets `404` for A's visa scan. A grantee of the status gets `404` for any scan. Removing the parent-readable check from the attachment route makes this test fail (mutation M19).
+
+### 12.7 Required documents per position (U-71)
+
+- AC-SD-32: The tenant administrator changes the severity of a `practice` row and gets `200`. An organisation admin, an HR officer, an HSE manager, a project manager and a project administrator each get `403 FORBIDDEN` on `POST`, `PATCH` and `DELETE` of a requirement and each get `200` on `GET`. The organisation admin cannot assign itself `document_requirement:edit` (spec 01 AC-78).
+- AC-SD-33: Deleting, deactivating or relaxing a `law` row is `422 REQUIREMENT_LOCKED`. A second active row for the same role, type, profile and regime is `422 REQUIREMENT_DUPLICATE`. A type that does not apply to the subject is `422 DOCUMENT_TYPE_NOT_APPLICABLE`. A write without `If-Match` is `428`, and a stale one is `409 STALE_VERSION`.
+- AC-SD-34: Each matrix write writes exactly one `compliance.requirement_changed` entry in the same transaction, with ids, the change kind and hashes of the row before and after, and no value. A forced audit failure leaves the row unchanged and fails the call. A mutation that skips the audit write fails the test.
+- AC-SD-35: A new tenant has the baseline rows and the rows of all 22 positions of the research §3 table, every `UNVERIFIED` item as `basis = unverified` and `severity = advisory`. Running the seed migration twice adds no row. A labourer with the baseline documents is `cleared`. An HSE manager with the baseline and no `C-OHS-DM` (a `law` row) is `blocked`. An electrician with no `C-ELEC` stays `cleared`, because that row is advisory.
+- AC-SD-36 (tighten): Raising an `advisory` row to `conditional` turns every `cleared` person of that role who lacks the document into `conditional`. Raising it to `blocking` turns them `blocked`. People who hold a verified, valid document keep their status.
+- AC-SD-37 (relax): Lowering a `practice` `blocking` row to `advisory`, or deactivating it, turns a `blocked` person whose only unmet row it was into `cleared`. A person with another unmet row keeps the worse status.
+- AC-SD-38 (fail closed): With the re-evaluation paused, a person who the edit would block has `computedAt` older than `requirementsChangedAt`. The status read returns both values, the dashboard shows "updating", and a gating consumer treats the row as not cleared. After the run the row is current and the status is correct. A two-transaction test runs a refresh against an uncommitted edit in both start orders and never ends with a current row computed from the old matrix. A mutation that drops the version write, drops either lock or stamps `computed_at` with `now()` fails the test.
+- AC-SD-39 (scope): A change to a `crane_operator` row writes only the `crane_operator` version and re-evaluates only people with that role, in every organisation and project they are on. A baseline change writes the baseline version and re-evaluates everyone. A company-document row writes only the company version and re-evaluates no person. A person of another tenant is never touched (two-tenant test). Every call sets the three variables from the organisation of the person it evaluates, and none reads another organisation's rows. A test counts the function calls per case.
+- AC-SD-40 (idempotent and resumable): Running the re-evaluation twice leaves the same state and emits no second EV-S4. Killing it mid-run and restarting it completes the run. A second matrix edit during a run ends in the state of the newest matrix.
+- AC-SD-41 (no leak): A person who becomes blocked produces `compliance.person_blocked` for the owning organisation only. No notification, count or audit entry from the run holds a name, a document type name or a date. The completion audit entry holds counts. The status counts follow the minimum-group rule (AC-SD-11b).
+- AC-SD-42 (scope fields): Changing a row's `emirate_profile` from `dubai` to `abu_dhabi` removes it from a Dubai person's evaluation and adds it to an Abu Dhabi person's. A row with `applies_to_regime = expatriate` never affects a UAE national.
+- AC-SD-43 (one role does not touch another): With the re-evaluation paused, a matrix change for `crane_operator` leaves a `cleared` foreman current and cleared at the gate, with `computedAt` and `requirementsChangedAt` unchanged and no "updating". Every `crane_operator` is "updating" and not cleared until recomputed, then current. A baseline change makes both "updating". A person who moves to another role is not current until recomputed for the new role. A mutation that compares against one tenant-wide value fails the test.
+- AC-SD-44 (role race): Two-transaction tests run a refresh against a change of the person's role in both start orders, including a second refresh queued behind the change. No order ends with a current `cleared` row computed for the old role. A page refresh running against matrix writes and profile writes does not deadlock.
+- AC-SD-45 (lost event): With EV-S8 dropped, a change of role, emirate profile or regime makes the person not current in the same transaction, with `notCurrentReason` `profile_changed`, and a gating consumer treats them as not cleared. The next sweep recomputes them. The same holds for a dropped EV-S7.
+- AC-SD-46 (catalogue upgrade): An upgrade that adds or changes a requirement row writes that scope's version and one EV-S7 per changed row in the same transaction, and the affected people show "updating" until recomputed. An upgrade step that omits either fails the test. A row the tenant changed gets no write, no version and no event.
+- AC-SD-47 (stale count): After a matrix edit or a profile change and before the count refresh, the count rows it affects show "updating" and are never presented as cleared. A count refresh that runs while a person is not current puts that person in `blocked_count`. A matrix run calls `refresh_status_counts` once per project under the host, after all employers, and the page transactions never call it.
+- AC-SD-48 (offboarding): With EV-S8 dropped, offboarding a `cleared` person makes their status not current in the same transaction, and a gating consumer treats them as not cleared. After the recompute the status is `blocked`.
+- AC-SD-49 (roster at the gate): A gating consumer treats a `cleared` person whose `project_person` row is `planned`, `ended` or missing as not cleared.
+- AC-SD-50 (type deactivation): Deactivating a document type that has an active requirement row, a `law` row included, is `422 DOCUMENT_TYPE_LOCKED` and changes nothing. An evaluation gives the same status whatever `document_type.active` holds.
 
 ## 13. Demo seed
 
@@ -1052,6 +1167,17 @@ positions:
 
 The demo persona entry design lists personas as `user`. The seeder creates a user-backed person for each, a worker-backed person for labourers, and the `project_person` rows. The demo banner (L-041) stays. No document leaves the sandbox, no email is sent, and the sandbox is rate limited and expiring as the persona entry design says.
 
+**Seed records for the required-documents matrix (U-71).** This design does not edit the seed. The seed worker adds these to the staff-documents seed file (today `07-provisional-staff-documents.yaml`, and this section's `06-staff-and-company-documents.yaml` name is the one to settle with the seed README). The matrix is tenant reference data, so it is seeded once per tenant by the migration of section 2.3. The demo seed adds only the people below, so the matrix has something to evaluate.
+
+| Seed id | Person and story | Fields |
+| --- | --- | --- |
+| `p-foreman-02` | **The U-71 story.** Reema Fitzgerald (`u-reema`, `mep-palmcool`, project manager) opens her compliance widget and sees one foreman `conditional` because the position needs `C-LIFTSUP` and he has none. Every baseline document is verified | `company: mep-palmcool`, `staff_role: foreman`, `regime: expatriate`, baseline documents `verified`, no `C-LIFTSUP` |
+| `p-hse-01` | An HSE manager at `gc-ironbark` with the baseline and `C-OHS-DM`, `C-NEBOSH` and `C-FIRSTAID`, all verified. He shows `cleared`, which proves a position with several added documents evaluates | `company: gc-ironbark`, `staff_role: hse_manager`, `emirate_profile: dubai` |
+| `p-electrician-03` | An electrician with the baseline and no `C-ELEC`. He stays `cleared`, because that row is `advisory` (UNVERIFIED in the research) | `company: mep-palmcool`, `staff_role: electrician` |
+| `p-labourer-07` | Already in the seed for the PRO story. A labourer evaluates against the baseline alone. No change for U-71 | unchanged |
+
+The seed also records every requirement version (baseline, company and each role) as empty. The seed check script (`scripts/check_demo_seed.py`) gains one rule: every `staff_role` used by a seeded person exists in the seeded role list, and every seeded status is the one the evaluation rule of section 4.3 gives for that person's documents.
+
 ## 14. Spec and catalogue changes
 
 **Spec 06 (workforce).** Payroll, WPS, camps and attendance stay later.
@@ -1090,7 +1216,7 @@ The demo persona entry design lists personas as `user`. The seeder creates a use
 - **Dashboards (PR #76):** add widgets for the compliance summary (W-C1, over `compliance/summary`, counts only), the expiry watch (W-C2, over `expiry-watch/summary` for the employer) and the organisation chart (W-C3). They are requests to the leader to place in PARTIES.md. The status widgets need `compliance_status:view_counts` (a named list widget needs `view` and a grant), and the employer widgets need `expiry_watch:view`.
 - **ADR-0006:** the rule-pack keys of section 5.5.
 - **ADR-0015:** the six types of section 5.4.
-- **INTEGRATION_MAP:** E-ids for EV-S1 to EV-S6 and the consumed events.
+- **INTEGRATION_MAP:** E-ids for EV-S1 to EV-S8 and the consumed events.
 
 ## 15. Slice plan, tests and troubleshooting
 
@@ -1098,10 +1224,11 @@ The demo persona entry design lists personas as `user`. The seeder creates a use
 
 | Slice | Content | Depends on | Key tests |
 | --- | --- | --- | --- |
-| SD-1 | `document_type`, `staff_role`, `document_requirement`, settings, seed catalogue, registry entries | API core (tenancy), policy service | Catalogue seed matches the research counts (49), locked fields, RLS two-tenant |
+| SD-1 | `document_type`, `staff_role`, `document_requirement`, settings, seed catalogue (including the matrix per position), registry entries | API core (tenancy), policy service | Catalogue seed matches the research counts (49) and the 22 positions, locked fields, RLS two-tenant, AC-SD-32 to AC-SD-35 |
 | SD-2 | `person_record`, `person_document`, scan link, encryption, masked read, reveal, verification, renewal | SD-1, attachments slice 2 (`prv_` sibling, ADR-0007), the key port | AC-SD-1 to AC-SD-6, a hostile fixture that searches logs for a number, composite-FK checks |
 | SD-3 | `company_document`, the organisation-backed trade licence | SD-2, spec 01 organisation | The licence expiry is read from `organisation`, never copied |
-| SD-4 | `project_person`, `person_induction_state`, the refresh functions, projections, grants, counts, consumer | SD-2, E-35, outbox, `record_party_grant` | AC-SD-7 to AC-SD-12, M1 to M20, the allow-lists |
+| SD-4 | `project_person`, `person_induction_state`, the refresh functions, projections, grants, counts, consumer | SD-2, E-35, outbox, `record_party_grant` | AC-SD-7 to AC-SD-12, AC-SD-49, M1 to M20 and M25, the allow-lists |
+| SD-4b | The `requirement-reevaluation` consumer, EV-S7 and EV-S8, the requirement and profile versions, `record_person_profile_change`, the fail-closed read, metrics (section 4.6) | SD-1, SD-4 | AC-SD-36 to AC-SD-48 and AC-SD-50, mutations M21 to M24, a mutation that drops a version write, and a kill-and-resume test |
 | SD-5 | `expiry_item` tables, `ExpirySource`, clock, sweep, planner types, calendar | SD-2, ADR-0015 | AC-SD-13 to AC-SD-17, property tests, sweep crash and redelivery |
 | SD-6 | PRO role, A10, cases, inbox, share action, renewal | SD-2, SD-5, spec 01 role changes | AC-SD-18 to AC-SD-23, A10 mutation: remove the case-status predicate and the closed-case test fails |
 | SD-7 | `project_position`, `position_holder`, chart, gaps, export | SD-1, participant | AC-SD-24 to AC-SD-27, the no-join static check |
@@ -1111,7 +1238,7 @@ The demo persona entry design lists personas as `user`. The seeder creates a use
 ### 15.2 Test plan
 
 - **Integration (real PostgreSQL, CI):** two-tenant and two-organisation isolation for every table, including a direct `SELECT` by each wrong reader; the column allow-lists; grants of the projection tables; the A10 case grant with the closed-case, removed-item and reassigned-case cases; the sweep under crash and replay; the refresh consumer's retry. The container for this session has no Docker, so these run only in CI.
-- **Mutation:** M1 to M11, and the A10 predicate mutation. A surviving mutation blocks the merge.
+- **Mutation:** M1 to M25, and the A10 predicate mutation. A surviving mutation blocks the merge.
 - **Property:** `computeAlertSchedule`, the status evaluation rule (any combination of requirement and document states gives the expected status, and an immigration date never changes `conditional`).
 - **Security:** a hostile fixture puts numbers and dates into every field and asserts none appears in a log line, an event payload, a notification row, an email, an export row for a non-holder, a projection table or an error body. The OWASP checks for IDOR on every `{documentId}` route use the two-organisation fixture.
 - **Accessibility and RTL:** the register, the calendar, the PRO inbox and the chart pass axe, work by keyboard, and render in Arabic.
@@ -1125,6 +1252,7 @@ The demo persona entry design lists personas as `user`. The seeder creates a use
 | An alert did not arrive | `expiry_item.next_alert_at`, `last_alert_offset_days`, whether `muted_by_case_id` is set, the recipient's role against `alert_audience`, then the planner's suppression counter `notification_suppressed_total{reason="authz_denied"}` |
 | A PRO cannot open a document | The case status, whether the item is removed, whether the PRO is the assignee or the pool, and whether the document is `health` and the PRO lacks `view_health` |
 | The chart shows a gap that is wrong | `position_requirement` for the party type, the holder's `valid_from` and `valid_to`, whether the holder is `is_primary` |
+| A person's status is wrong after a matrix edit | The versions that apply (`compliance_settings.requirements_changed_at` the role's `staff_role.requirements_changed_at` and the person's `person_profile_version.changed_at`) against `person_site_status.computedAt`, the gauge `requirement_reevaluation_pending`, the outbox backlog for EV-S7, then the audit entry `compliance.requirement_reevaluation_completed` for the event id |
 | A reveal is refused | The reason code, the rate limit counter, the caller's `worker:view_identity` |
 
 Every handler logs a `requestId`, the module and ids. No log holds a number, a name or a date of a document.
@@ -1135,7 +1263,7 @@ Every handler logs a `requestId`, the module and ids. No log holds a number, a n
 
 | # | Question | Default taken here |
 | --- | --- | --- |
-| T-1 | Confirm the definer-function design for the five projections and the three registered functions (section 4.5) | A consumer sets the three variables from a trusted row and calls the function |
+| T-1 | Confirm the definer-function design for the five projections and the four registered functions (section 4.5) | A consumer sets the three variables from a trusted row and calls the function |
 | T-2 | R8 says decisions go through the ADR-0014 engine. Document verification and PRO cases are single-actor tasks with no chain. May they be module-sourced tasks published through E-03, as the quality design does for its tasks? | Yes. If not, `compliance.document_verification` becomes a one-step engine template and PRO cases stay tasks |
 | T-3 | Spec 01 roles are project-scoped. The PRO role is organisation-scoped. Is an organisation-scoped role assignment on `membership` acceptable, with the policy service reading it? | Yes |
 | T-4 | Is `project_person` an acceptable R1 roster that spec 06's R2 `deployment` later extends, or should it be named `deployment` now? | Name it `project_person` now and have `deployment` extend it |
@@ -1161,7 +1289,7 @@ Every handler logs a `requestId`, the module and ids. No log holds a number, a n
 | # | Question |
 | --- | --- |
 | C-1 | Which exception under Federal Decree-Law No. 45 of 2021 covers processing needed for statutory employer duties (permits, insurance, safety), and does the employing organisation act as the controller with the platform as processor? The research marks every article-level claim UNVERIFIED because the article text returned HTTP 403 |
-| C-2 | Does naming a person with a `blocked` status to the granted organisations (the host and the contracting chain) need a legal basis or a data-sharing clause? Does the status flip let a grantee infer an immigration expiry day, and is that acceptable for site access control? Is the category `insurance` (health insurance) personal health data? |
+| C-2 | Does naming a person with a `blocked` status to the granted organisations (the contracting chain; the host's grant serves only the count refresh) need a legal basis or a data-sharing clause? Does the status flip let a grantee infer an immigration expiry day, and is that acceptable for site access control? Is the category `insurance` (health insurance) personal health data? |
 | C-3 | Do the executive regulations of the PDPL exist yet? The research found only a single secondary source (3 December 2026) saying not |
 | C-4 | Does an employer's storage of scans of identity documents conflict with the rule against withholding a worker's documents (Article 13, Federal Decree-Law No. 33 of 2021, per commentary)? |
 | C-5 | Which reasons may justify retaining a document after an erasure request (the 5-year safety-record floor, legal hold, an employer's statutory record duty), and are the product-default retention periods of section 3.7 acceptable? The retention periods and every PDPL article-level claim in this design are UNVERIFIED until counsel confirms. The research did not cover two further points that counsel must confirm: the reported two-year minimum for keeping an employee file after employment ends, and the rule for who may hold an employee's medical results. Both are UNVERIFIED and neither is built. |
@@ -1173,17 +1301,20 @@ Every handler logs a `requestId`, the module and ids. No log holds a number, a n
 | --- | --- |
 | L-3 | Does the chart need a narrower visibility rule between subcontractors of different main contractors than PARTIES.md gives? This design adds none |
 
+**Open for the roster slice.** A consultant or client host must not be able to read named people or named statuses in the database either. Today the permission alone blocks them: the rows of `project_person` and the host grant on the named status rows still admit the host's database context. The likely shape is no named-row grant to such a host, the counts written and read through a definer function (RULINGS §2 and §3), and `project_person` split or reclassified. This is its own design step before the roster slice. The counts today have no trade dimension, and the roster slice adds it.
+
 ### 16.5 Deviations from the brief and from the specs
 
 | # | Deviation | Reason |
 | --- | --- | --- |
 | DV-1 | Document numbers are unique **per employing organisation**, not per tenant (spec 06 R-1) | ADR-0005 Amendment 2 §7: a PRV unique index must include the owner organisation so a unique violation reveals nothing |
-| DV-2 | The status has four category flags and **no medical category**. The research lists five (right to work, insurance, induction, role competency, medical). Medical fitness is part of the residence process and folds into `right_to_work` | A separate "medical" reason would tell a host something about a worker's health file. Counsel is asked in C-2 |
+| DV-2 | The status has four category flags and **no medical category**. The research lists five (right to work, insurance, induction, role competency, medical). Medical fitness is part of the residence process and folds into `right_to_work` | A separate "medical" reason would tell a reader something about a worker's health file. Counsel is asked in C-2 |
 | DV-3 | An immigration or insurance document nearing expiry does **not** set `conditional` | Leader decision 3: no date. A near-expiry `conditional` leaks timing |
 | DV-4 | The watchtower has three sibling item tables and no single table | R7 and R9: one class per table, and CON-derived data is CON |
 | DV-5 | Verification and PRO work are module tasks (E-03), not engine instances | Question T-2 |
 | DV-6 | `person_record` exists as a separate entity | SD-2. Not in spec 06 |
 | DV-7 | `project_person` is an R1 roster | Spec 06's `deployment` is R2. Question T-4 |
+| DV-9 | The matrix is editable by the tenant administrator only, and an edit re-evaluates the people it touches (section 4.6). The earlier text only said the tenant may add rows | U-71 needs ACs for who edits, seeding and re-evaluation. A matrix edit that waited for the next document write would leave other parties reading a wrong status |
 | DV-8 | The permission families are `person_document`, `person_certificate` and `company_document`, replacing spec 06's `worker_document` and `worker_certificate` | One engine for every person |
 
 ### 16.6 Unverified facts carried forward

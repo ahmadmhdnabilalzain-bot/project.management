@@ -1319,6 +1319,8 @@ class QualityTests(unittest.TestCase):
         self.assertTrue(has(found, "PROV-QUALITY", "G-24 story"))
         found = run(lambda d: prov_item(d, QUAL, "ncrs", "ncr-301").update(status="closed", closed_day=-1, closed_by="u-ibrahim"))
         self.assertTrue(has(found, "PROV-QUALITY", "G-24 story") or has(found, "PROV-QUALITY", "pending"))
+        found = run(lambda d: prov_item(d, QUAL, "ncrs", "ncr-301").update(reinspection=None))
+        self.assertTrue(has(found, "PROV-QUALITY", "G-24 story"))
 
     # Rule (a): has_cost is true exactly when one estimate row exists.
     def test_a_has_cost_needs_exactly_one_estimate_row(self) -> None:
@@ -1346,15 +1348,20 @@ class QualityTests(unittest.TestCase):
         self.assertTrue(has(found, "PROV-QUALITY", "exactly one cost row"))
         found = run(lambda d: prov_item(d, QUAL, "ncrs", "ncr-301").update(cost_state="decided", cost_decided_by="u-dina"))
         self.assertTrue(has(found, "PROV-QUALITY", "exactly one cost row"))
+        found = run(lambda d: prov(d, QUAL, "ncr_costs").append({**prov_item(d, QUAL, "ncr_costs", "ncrc-303"), "id": "ncrc-398"}))
+        self.assertTrue(has(found, "PROV-QUALITY", "exactly one cost row"))
 
     # Rule (d): the no-contract path is decided, with no cost row and no cost.
     def test_d_a_no_contract_basis_implies_decided_without_a_cost_row(self) -> None:
         def no_contract(d: dict, **extra: object) -> None:
+            by_id(d, "contracts", "con-tidemark")["parties"][1] = "dom-glasswing-facade"  # no subcontract on file
             ncr = prov_item(d, QUAL, "ncrs", "ncr-301")
             ncr.update(contract=None, cost_state="decided", cost_decided_by="u-dina",
                        no_contract_basis="rework_at_own_cost", no_contract_reason="No subcontract is on file for this work.")
             ncr.update(extra)
-        self.assertEqual([], [f for f in run(no_contract) if f.rule == "PROV-QUALITY" and "no_contract" in f.path])
+        self.assertEqual([], [f for f in run(no_contract) if f.rule == "PROV-QUALITY" and ("ncrs[0]." in f.path)])
+        found = run(lambda d: no_contract(d, cost_decided_by="u-anouk"))
+        self.assertTrue(has(found, "PROV-QUALITY", "appointed the responsible subcontractor"))
         found = run(lambda d: no_contract(d, cost_state="pending_decision", cost_decided_by=None))
         self.assertTrue(has(found, "PROV-QUALITY", "implies decided, no cost row and has_cost false"))
         found = run(lambda d: no_contract(d, has_cost=True))
@@ -1390,6 +1397,14 @@ class QualityTests(unittest.TestCase):
     def test_the_decider_belongs_to_the_organisation_that_appointed_the_subcontractor(self) -> None:
         found = run(lambda d: prov_item(d, QUAL, "ncrs", "ncr-302").update(cost_decided_by="u-anouk"))
         self.assertTrue(has(found, "PROV-QUALITY", "appointed the responsible subcontractor"))
+
+    def test_an_ncr_names_the_contract_on_file(self) -> None:
+        def claim_none(d: dict) -> None:
+            prov_item(d, QUAL, "ncrs", "ncr-301").update(contract=None, cost_state="decided", cost_decided_by="u-dina",
+                                                         no_contract_basis="rejected", no_contract_reason="Claimed without a subcontract.")
+        found = run(claim_none)
+        self.assertTrue(has(found, "PROV-QUALITY", "no subcontract on file"))
+        self.assertTrue(has(found, "PROV-QUALITY", "so the NCR names it"))
 
     def test_the_contract_and_the_cost_state_agree(self) -> None:
         found = run(lambda d: prov_item(d, QUAL, "ncrs", "ncr-301").update(contract=None, cost_state="none"))

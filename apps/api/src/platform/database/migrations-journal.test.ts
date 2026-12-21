@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { readDrafts } from './migrations/drafts.js';
+import { checkJournal, type JournalEntry } from './migrations/migration-journal.js';
 
 /**
  * The migration journal is what drizzle's migrator trusts, and it applies a
@@ -10,50 +12,6 @@ import { describe, expect, it } from 'vitest';
  * checked here, in the unit run, before any database is involved.
  */
 const DRIZZLE_DIR = fileURLToPath(new URL('../../../drizzle/', import.meta.url));
-
-interface JournalEntry {
-  readonly idx: number;
-  readonly tag: string;
-  readonly when: number;
-}
-
-export function checkJournal(
-  entries: readonly JournalEntry[],
-  sqlFiles: readonly string[],
-  snapshotFiles: readonly string[],
-): string[] {
-  const problems: string[] = [];
-  entries.forEach((entry, position) => {
-    const prefix = String(entry.idx).padStart(4, '0');
-    if (entry.idx !== position) {
-      problems.push(
-        `entry ${String(position)} has idx ${String(entry.idx)}: idx must run 0..n-1 with no gaps`,
-      );
-    }
-    if (!entry.tag.startsWith(`${prefix}_`)) {
-      problems.push(`tag ${entry.tag} must start with its zero-padded idx ${prefix}_`);
-    }
-    const previous = entries[position - 1];
-    if (previous !== undefined && entry.when <= previous.when) {
-      problems.push(
-        `${entry.tag}: when ${String(entry.when)} must be greater than ${previous.tag}'s ${String(previous.when)}`,
-      );
-    }
-    if (!sqlFiles.includes(`${entry.tag}.sql`)) {
-      problems.push(`journal tag ${entry.tag} has no SQL file`);
-    }
-    if (!snapshotFiles.includes(`${prefix}_snapshot.json`)) {
-      problems.push(`journal tag ${entry.tag} has no ${prefix}_snapshot.json`);
-    }
-  });
-  const tags = new Set(entries.map((entry) => entry.tag));
-  for (const file of sqlFiles) {
-    if (!tags.has(file.replace(/\.sql$/, ''))) {
-      problems.push(`SQL file ${file} is not in the journal`);
-    }
-  }
-  return problems;
-}
 
 const journal = JSON.parse(readFileSync(`${DRIZZLE_DIR}meta/_journal.json`, 'utf8')) as {
   entries: JournalEntry[];
@@ -83,6 +41,13 @@ describe('drizzle migration journal', () => {
     ids.slice(1).forEach((snapshot, position) => {
       expect(snapshot.prevId, `snapshot ${String(position + 1)} prevId`).toBe(ids[position]?.id);
     });
+  });
+});
+
+describe('draft migrations', () => {
+  it('holds only slice-id named drafts (and the README)', () => {
+    // readDrafts throws on any other file, so this fails with the offending name.
+    expect(() => readDrafts(`${DRIZZLE_DIR}drafts`)).not.toThrow();
   });
 });
 

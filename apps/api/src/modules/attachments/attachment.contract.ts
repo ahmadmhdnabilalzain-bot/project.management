@@ -20,6 +20,12 @@ export const createAttachmentRequestSchema = z.strictObject({
 });
 export type CreateAttachmentRequest = z.infer<typeof createAttachmentRequestSchema>;
 
+export const completeAttachmentRequestSchema = z.strictObject({
+  /** SHA-256 of the uploaded file's bytes, as 64 lowercase hex characters. */
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+});
+export type CompleteAttachmentRequest = z.infer<typeof completeAttachmentRequestSchema>;
+
 export const attachmentIdParamSchema = z.uuid();
 
 export const attachmentSchema = z.object({
@@ -86,7 +92,7 @@ export const completeAttachmentRoute = defineRoute({
     200: { description: 'Upload confirmed (or already confirmed).', schema: attachmentSchema },
     404: problem('No such attachment.'),
     422: problem(
-      'UPLOAD_INCOMPLETE: nothing was uploaded yet. UPLOAD_CONTENT_MISMATCH: the file did not match its declaration and was rejected. ATTACHMENT_STATE_CHANGED: a concurrent change won; retry.',
+      'UPLOAD_INCOMPLETE: nothing was uploaded yet. UPLOAD_CONTENT_MISMATCH: the file did not match its declared size, type or SHA-256, or carried a content encoding, and was rejected. ATTACHMENT_STATE_CHANGED: a concurrent change won; retry.',
     ),
   },
 });
