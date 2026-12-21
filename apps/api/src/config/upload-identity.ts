@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import type { z } from 'zod';
 
 /**
  * Uploads are signed by their own storage identity, which may only write pending objects. The

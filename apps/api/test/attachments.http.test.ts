@@ -15,6 +15,7 @@ import {
   AttachmentCallerResolver,
   AttachmentRuntime,
 } from '../src/modules/attachments/attachment.ports.js';
+import type { DomainError } from '../src/platform/errors/domain-error.js';
 import { AttachmentRepository } from '../src/modules/attachments/attachment.repository.js';
 import { Database } from '../src/platform/database/database.js';
 import { InMemoryObjectStorage, ObjectStorage } from '../src/platform/storage/index.js';
@@ -205,7 +206,7 @@ describe('attachments HTTP API: upload, confirm, scan, download', () => {
     expect(after.json<{ status: string }>().status).toBe('rejected');
   });
 
-  it.each([
+  it.each<[number, string, DomainError]>([
     [429, 'RATE_LIMITED', new AttachmentCompletionBusyError(10)],
     [503, 'SERVICE_UNAVAILABLE', new AttachmentCompletionCapacityError(10)],
   ])('answers %i %s with Retry-After when a completion is refused', async (status, code, error) => {

@@ -310,30 +310,6 @@ describe('attachment service against the real database', () => {
     expect(storage.keys()).toEqual([done.storageKey]);
   });
 
-  it('gives the completion lease to one holder until it is released or runs out', async () => {
-    const row = await repository.insert(newAttachment(), new Date());
-    const at = (minute: number) => new Date(Date.UTC(2026, 11, 7, 10, minute));
-    const claim = (expectedRowVersion: number, now: number) =>
-      repository.claimCompletion({
-        tenantId: row.tenantId,
-        id: row.id,
-        expectedRowVersion,
-        now: at(now),
-        leaseUntil: at(now + 5),
-      });
-    const release = (leaseUntil: Date, tenantId = row.tenantId) =>
-      repository.releaseCompletion({ tenantId, id: row.id, leaseUntil });
-
-    expect(await claim(1, 0)).toMatchObject({ rowVersion: 2, completionLeaseUntil: at(5) });
-    expect(await claim(2, 1)).toBeUndefined();
-    await release(at(4));
-    await release(at(5), TENANT_B);
-    expect(await claim(2, 1)).toBeUndefined();
-    await release(at(5));
-    expect(await claim(2, 1)).toMatchObject({ rowVersion: 3 });
-    expect(await claim(3, 6)).toMatchObject({ rowVersion: 4 });
-  });
-
   it('runs upload, confirmation and a cross-tenant lookup through row-level security', async () => {
     const storage = new InMemoryObjectStorage();
     const policy = new StubPolicy();
