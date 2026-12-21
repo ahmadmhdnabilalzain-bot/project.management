@@ -205,6 +205,15 @@ These were sent in worker messages before the L-056 handover. They are recorded 
   - A blocker uses the steps `clear` and `confirm` in one instance. Reassigning withdraws the instance and starts a linked one.
   - An RFI uses the steps `answer` and `accept`, where accept may be deemed.
   - Discarding a draft revision is a module action with no engine call.
+- **Attendance ingest, amended 2026-12-21.** The canonical check applies to a known device with an active credential, whatever the device's state. This replaces "known active device" above.
+- **Attendance staff, amended 2026-12-21.** The device table stays WSH, and the API applies the narrower rule above. A hidden device and a missing one give the same answer on every route. Until contract parties land (P-CON-1), any active main contractor on the project oversees every subcontractor. That slice narrows it to the contract's own employer.
+- **Blockers.** The organisation that raised a blocker confirms that it is cleared. A blocked subcontractor has no login (§14), so the main contractor raises and confirms for it.
+- **Approve only what you can see.** In every role, `attendance_event:view`, `attendance_event:approve`, `attendance_review:view` and `attendance_review:decide` must carry the own-organisation condition (A2). Other parties use `attendance_headcount:view`. A fitness test over all roles checks it.
+- **Attachment routes** refuse everyone until a module registers a parent resolver. Each module slice registers its own, with a test.
+- **Image scan.** A fixable finding is fixed in the Dockerfile. An exception is allowed only when no fixed build exists upstream: one entry per CVE, limited to the path, with a reason and an expiry of at most 30 days. A CRITICAL finding needs the leader's decision.
+- **Definer registry.** Every `SECURITY DEFINER` function has a row in the test registry `definer-registry.ts`. The three functions owned by `pm_migrator` (ADR-0005 Amendment 1) stay as they are. Every new one is owned by a dedicated NOLOGIN role (§3).
+- **Per-person records with named readers** (`dashboard`, `report_schedule_recipient`, `report_delivery`). No existing class fits them. The first dashboards slice designs their class and policies in an ADR-0005 amendment, before any such table lands. It must cover the owner listing and revoking readers, who may write reader rows, and shares to a whole participant, with no OR inside a policy. It supersedes the per-person policies in `docs/design/dashboards-and-reports.md`. The same slice sets `app.user_id` in the request context and teaches the table-class fitness rules the new class.
+- **`identity_tenant`** gets row-level security enabled with no policy (ADR-0005 Amendment 1), in its own small migration after batch A.
 
 ## 13. Owner decisions L-059 and L-060 as technical rules
 
