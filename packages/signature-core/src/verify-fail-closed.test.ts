@@ -27,7 +27,7 @@ describe('verifySignature fails closed', () => {
     });
     expect(result.verdict).toBe('indeterminate');
     expect(result.findings).toEqual([
-      { code: 'STEP_NOT_CHECKED', severity: 'informational', detail: 'not checked: seal' },
+      { code: 'STEP_NOT_CHECKED', severity: 'informational', detail: 'not checked: skipped: seal' },
     ]);
   });
 
