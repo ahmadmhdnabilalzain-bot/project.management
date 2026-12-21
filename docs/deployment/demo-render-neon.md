@@ -206,9 +206,10 @@ migrations use the direct host because Neon says to (schema migrations and
 
 ### Roles
 
-The role names are `pm_migrator` and `pm_app`, not `app_migrator` and
-`app_runtime`: migration 0000 already grants to `pm_app`, and the API's production
-guard already refuses `pm_migrator` as a runtime role. Using the same names as local
+The role names are `pm_migrator`, `pm_app` and `pm_relay`, not `app_migrator` and
+`app_runtime`: the migrations grant to `pm_app` and `pm_relay`, and the API's production
+guard already refuses `pm_migrator` as a runtime role. All three must exist **before
+the first migration run**; the migrations do not create them. Using the same names as local
 development and the integration tests keeps one role model (ADR-0005).
 
 Do **not** create these roles in the Neon Console or API. Roles made there are
@@ -229,6 +230,7 @@ output or in a shell history of the command line. The owner role's password in
 ```bash
 export PM_MIGRATOR_PASSWORD="$(openssl rand -hex 24)"
 export PM_APP_PASSWORD="$(openssl rand -hex 24)"
+export PM_RELAY_PASSWORD="$(openssl rand -hex 24)"
 export KEYCLOAK_DB_PASSWORD="$(openssl rand -hex 24)"
 
 # Direct (non-pooled) host and the PROJECT OWNER role, from the Neon Console "Connect" dialog.
@@ -240,23 +242,39 @@ export PGSSLMODE=require
 PGDATABASE=app psql -v ON_ERROR_STOP=1 -f infra/neon/01-app-roles.sql
 PGDATABASE=keycloak psql -v ON_ERROR_STOP=1 -f infra/neon/02-keycloak-role.sql
 
-unset PGPASSWORD PM_MIGRATOR_PASSWORD PM_APP_PASSWORD KEYCLOAK_DB_PASSWORD
+unset PGPASSWORD PM_MIGRATOR_PASSWORD PM_APP_PASSWORD PM_RELAY_PASSWORD KEYCLOAK_DB_PASSWORD
 ```
 
-Copy the three generated passwords into your password manager before the last line.
-Each script ends with an `OK:` line. Re-running a script rotates the password. What
+Copy the four generated passwords into your password manager before the last line.
+Each script ends with an `OK:` line. A missing or empty password stops it with a non-zero
+exit code.
+
+**Re-running a script sets the passwords it is given.** On an existing project, do not
+generate new ones with the commands above: export the stored `PM_MIGRATOR_PASSWORD` and
+`PM_APP_PASSWORD` (and `KEYCLOAK_DB_PASSWORD`) from your password manager, or, to rotate
+on purpose, update `DATABASE_URL`, `DATABASE_MIGRATION_URL` and `KC_DB_PASSWORD` in Render
+at the same time and redeploy. A project set up before `pm_relay` was part of the script
+needs `01-app-roles.sql` run again before the next deploy: reuse the two stored passwords
+and generate only `PM_RELAY_PASSWORD`. Run
+`02-keycloak-role.sql` again too, with the stored password: earlier versions left the
+`keycloak` database open to every role for `CONNECT`. What
 `01-app-roles.sql` sets up:
 
 - `pm_migrator` owns the `app` database and the `public` schema and runs migrations.
 - `pm_app` can connect and use the schema and gets table privileges from the
   migrations. It is not an owner, has no DDL rights and no `BYPASSRLS`.
-- `pm_app` has `statement_timeout = 10s` and `idle_in_transaction_session_timeout = 30s`
-  set on the **role**, for statements outside `withTenant`. Inside `withTenant` the API
-  also sets `statement_timeout` for each transaction (see
+- `pm_relay`, the event relay (ADR-0013), can connect and use the schema. It gets
+  privileges on the outbox tables only, from the migrations, and has no `BYPASSRLS`. No
+  process connects as it yet, so Render needs no variable for it; keep the password.
+- `pm_app` and `pm_relay` have `statement_timeout = 10s` and `idle_in_transaction_session_timeout = 30s`
+  set on the **role**; for `pm_app` they cover statements outside `withTenant`. Inside
+  `withTenant` the API also sets `statement_timeout` for each transaction (see
   [Pooled connections](#pooled-connections)).
-- A closing check fails the script if either role is a superuser, has `BYPASSRLS`,
-  `CREATEROLE` or `CREATEDB`, belongs to any other role, or if `pm_migrator` does not
-  own the database.
+- A closing check fails the script if one of the three roles is a superuser, has
+  `BYPASSRLS`, `CREATEROLE` or `CREATEDB`, belongs to any other role, cannot connect or
+  use the schema, or if `pm_migrator` does not own the database.
+- A failed migration logs the SQLSTATE and the server's message (`code`, `cause`); a
+  missing role is also named in `missingRole`.
 
 Check it yourself from the pooled host as the runtime role (the password goes in the
 environment, not on the command line):
@@ -581,6 +599,7 @@ In the Render logs of `pm-demo-api`, find one line with `"context":"API started"
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
 | API deploy fails in pre-deploy: `password authentication failed` | wrong `DATABASE_MIGRATION_URL` or role script not run | re-run `01-app-roles.sql`, correct the URL, redeploy |
+| Pre-deploy: `role "pm_relay" does not exist` | the project was set up before `pm_relay` was in the role script | re-run `01-app-roles.sql` with the stored `pm_migrator` and `pm_app` passwords and a new relay password, redeploy |
 | `permission denied for schema public` in pre-deploy | `pm_migrator` does not own the schema | re-run `01-app-roles.sql` |
 | `points at a pooled (PgBouncer) endpoint` | `-pooler` in `DATABASE_MIGRATION_URL` | use the direct host |
 | API exits at start with `Invalid configuration` | a variable is missing or malformed; the message lists every one | fix the named variables; a blank `S3_*` value is one cause |

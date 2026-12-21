@@ -14,6 +14,8 @@ import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import {
   type AttachmentResponse,
   attachmentIdParamSchema,
+  type CompleteAttachmentRequest,
+  completeAttachmentRequestSchema,
   completeAttachmentRoute,
   createAttachmentRequestSchema,
   type CreateAttachmentRequest,
@@ -137,9 +139,10 @@ export class AttachmentController {
   async complete(
     @Req() request: FastifyRequest,
     @Param('attachmentId', idPipe) attachmentId: string,
+    @Body(new ZodValidationPipe(completeAttachmentRequestSchema)) body: CompleteAttachmentRequest,
   ): Promise<AttachmentResponse> {
     return toAttachmentResponse(
-      await this.service.completeUpload(this.callers.resolve(request), attachmentId),
+      await this.service.completeUpload(this.callers.resolve(request), attachmentId, body.sha256),
     );
   }
 

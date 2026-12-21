@@ -101,13 +101,13 @@ The rules that keep the line sharp:
 
 | Table | Class | Policy shape | Holds |
 | --- | --- | --- | --- |
-| `client_decisions` | **GRT** (`record_type = 'client_decision'`) | `project_isolation` (permissive: tenant and project equal the session variables) AND `grant_scope` (restrictive: a `record_party_grant` row for this record and `app.party_org_id`). **Grant-only, no `OR` and no `owner_org_id` branch**: the originator's grant is written in the create transaction (section 3.2) | The decision |
+| `client_decisions` | **GRT** (`record_type = 'client_decision'`) | `tenant_project_scope` (permissive: tenant and project equal the session variables) AND `grt_record_grant` (restrictive: a `record_party_grant` row for this record and `app.party_org_id`). **Grant-only, no `OR` and no `owner_org_id` branch**: the originator's grant is written in the create transaction (section 3.2) | The decision |
 | `client_decision_options` | GRT child | Same, keyed on the parent decision | The options |
 | `client_decision_links` | GRT child | Same | Links to related records (plain ids, no foreign key across modules) |
 | `client_decision_updates` | GRT child, append-only | Same, plus a trigger that refuses `UPDATE`, `DELETE` and `TRUNCATE` for every role | The history: submissions, re-dates, returns, decisions, overdue marks |
 | `client_decision_settings` | **TEN** (project scoped) | Tenant and project equal the session variables. Written by a tenant or project administrator, read by the policy service and the module | Per-project defaults (section 2.5) |
 
-**Role binding.** The permissive project policy and the restrictive class policies are explicitly `TO pm_app`, and the participant comes from `app.participant_id`. The only other role with a policy is `pm_decisions_job` (section 4.1a), with named tenant-and-project-only policies on `client_decisions` (SELECT and UPDATE) and on `client_decision_updates` (INSERT).
+**Role binding.** The permissive project policy and the restrictive class policies are explicitly `TO pm_app`, and the participant comes from `app.participant_id`. The only other role with a policy is `pm_decisions_job` (section 4.1a), with named tenant-and-project-only policies on `client_decisions` (SELECT and UPDATE) and on `client_decision_updates` (INSERT). The table-class fitness rule refuses a second PERMISSIVE policy beside `tenant_project_scope` unless it is on the reviewed policy allow-list, so the migration slice adds these three there with their reasons.
 
 There is **no WSH table and no CON table in this design**, so no policy has an `OR` and no WSH row refers to a GRT row. The only foreign keys are GRT to GRT inside this family and composite keys to platform tables (organisations, participants, WBS and LBS nodes). Every id that points to another module's record (RFI, submittal, minutes item, variation, deviation, blocker, sample) is a plain `uuid`, validated through the owner's port at write time (the pattern of the variations design for `instruction_id`).
 
@@ -676,7 +676,7 @@ Other behaviour tests:
 
 The reviewer mutates the implementation and the suite must fail for each mutant. A surviving mutant blocks the PR:
 
-1. drop the `grant_scope` policy of `client_decisions` or one of its children;
+1. drop the `grt_record_grant` policy of `client_decisions` or one of its children;
 2. drop the `owner` mapping and set a fixed cause class in the blocker input;
 3. let `addressed_org_id` be a contractor;
 4. remove the money guard from the owner's note, from an option label, or from the late-effect text;
