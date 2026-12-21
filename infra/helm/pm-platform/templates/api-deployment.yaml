@@ -96,6 +96,17 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.objectStorage.credentialsSecretRef.name }}
                   key: {{ .Values.objectStorage.credentialsSecretRef.secretAccessKeyKey }}
+            {{- with .Values.attendance.sealingKey }}
+            {{- if .secretRef.name }}
+            - name: ATTENDANCE_DEVICE_SECRET_SEALING_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .secretRef.name }}
+                  key: {{ .secretRef.key }}
+            - name: ATTENDANCE_DEVICE_SECRET_SEALING_KEY_ID
+              value: {{ .id | quote }}
+            {{- end }}
+            {{- end }}
             - name: OIDC_ISSUER_URL
               value: {{ .Values.oidc.issuerUrl | quote }}
             - name: OIDC_CLIENT_ID
