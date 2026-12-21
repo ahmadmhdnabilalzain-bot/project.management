@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { assessSkew, ingestBatchSchema, ingestEventSchema } from './ingest.schema.js';
+import {
+  HARD_MAX_EVENTS_PER_BATCH,
+  INGEST_BODY_LIMIT_BYTES,
+  assessSkew,
+  ingestBatchSchema,
+  ingestEventSchema,
+} from './ingest.schema.js';
 
 const event = {
   deviceSeq: 7,
@@ -100,5 +106,39 @@ describe('assessSkew', () => {
       skewSeconds: skew,
       flagged,
     });
+  });
+});
+
+describe('assessSkew storage bounds', () => {
+  const received = new Date('2026-12-07T05:00:00Z');
+
+  it.each([
+    ['1950-01-01T00:00:00Z', -2_147_483_648],
+    ['2099-01-01T00:00:00Z', 2_147_483_647],
+    ['9999-12-31T23:59:59Z', 2_147_483_647],
+  ])('clamps the skew of %s to the int4 range and flags it', (deviceTime, skewSeconds) => {
+    expect(assessSkew(new Date(deviceTime), received, 300)).toEqual({ skewSeconds, flagged: true });
+  });
+});
+
+describe('ingest body limit', () => {
+  it('leaves room for twice the largest legal batch', () => {
+    const largest = {
+      batchId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      sentAtDeviceTime: '2026-12-07T05:00:00.000Z',
+      events: Array.from({ length: HARD_MAX_EVENTS_PER_BATCH }, (_unused, index) => ({
+        deviceSeq: Number.MAX_SAFE_INTEGER - index,
+        workerRef: 'W'.repeat(64),
+        deviceTime: '2026-12-07T05:00:00.000Z',
+        direction: 'out',
+        verificationMethod: 'device_verified',
+        listState: 'fresh',
+      })),
+    };
+
+    expect(ingestBatchSchema.safeParse(largest).success).toBe(true);
+    expect(Buffer.byteLength(JSON.stringify(largest)) * 2).toBeLessThanOrEqual(
+      INGEST_BODY_LIMIT_BYTES,
+    );
   });
 });

@@ -1,5 +1,8 @@
 import { tableClasses as attendanceDevices } from '../../modules/attendance-devices/attendance-devices.table-classes.js';
 import { tableClasses as calendar } from '../calendar/calendar.table-classes.js';
+import { tableClasses as documentControl } from '../../modules/document-control/document-control.table-classes.js';
+import { tableClasses as workflow } from '../../modules/platform/workflow/workflow.table-classes.js';
+import { tableClasses as quality } from '../../modules/quality/quality.table-classes.js';
 import { tableClasses as numbering } from '../numbering/numbering.table-classes.js';
 import type { AreaTableClasses, TableClass } from './table-class.js';
 
@@ -45,7 +48,10 @@ export function composeTableClasses(
 export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'attendance-devices', tableClasses: attendanceDevices },
   { area: 'calendar', tableClasses: calendar },
+  { area: 'document-control', tableClasses: documentControl },
   { area: 'numbering', tableClasses: numbering },
+  { area: 'quality', tableClasses: quality },
+  { area: 'workflow', tableClasses: workflow },
 ];
 
 /**

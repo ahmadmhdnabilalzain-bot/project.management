@@ -161,6 +161,8 @@ const transition = (operationId: string, action: string, summary: string) =>
     tags: ['attendance-devices'],
     responses: {
       200: { description: 'The device after the change.', schema: attendanceDeviceSchema },
+      403: problem('FORBIDDEN: the caller may see the device but not change it.'),
+      404: problem('The device does not exist or is hidden from the caller.'),
       409: problem('STALE_VERSION: the If-Match rowVersion is no longer current.'),
       422: problem('DEVICE_STATE_INVALID, SEGREGATION_OF_DUTIES (approver is the enroller).'),
       428: problem('PRECONDITION_REQUIRED: send If-Match.'),
