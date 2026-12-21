@@ -98,7 +98,7 @@ This is a technical design, not a spec. It decides how the L-046 scope is built.
 | `person_record`, `person_document`, `company_document` | PRV | The documents themselves |
 | `expiry_item` | PRV | Clock rows for staff and company documents (derived) |
 | `pro_case`, `pro_case_item`, `pro_case_event` | PRV | A company's PRO work |
-| `project_person` | WSH | Who an organisation has on a project (R1 roster). Names, roles and company only, the same data the WSH organisation chart shows (L-046). No document data |
+| `project_person` | WSH | Who an organisation has on a project (R1 roster). Names, roles and company only. No document data. Reading it needs `worker:view`, which no consultant or client role holds (RULINGS §14) |
 | `person_site_status`, `person_competency_flag`, `person_induction_state` | GRT | A named person's status. Readable only by the organisations granted in `record_party_grant` (section 3.2). Written only by the definer function (section 4) |
 | `org_status_count`, `org_compliance_flag` | WSH | Aggregate counts per employer and status, and company document flags. No named person. Written only by the definer functions |
 | `expiry_item_wsh` | WSH | Clock rows for permits (spec 02) and plant certificates (spec 06), project-visible, no amount |
@@ -234,7 +234,7 @@ For a type with `expiry_source = organisation_licence` (the trade licence) the e
 
 #### `project_person` (the R1 roster)
 
-`id`, `tenant_id`, `project_id`, `employer_org_id`, `subject_kind`, `user_id`, `worker_id` (exactly one), `from_date`, `to_date NULL`, `status` (`planned`, `active`, `ended`), `row_version`. It says "this organisation has this person on this project". For a user it is created from `project_member`. For a worker the employer's HR or the main contractor's timekeeper creates it. Spec 06's R2 `deployment` extends this table (question T-4). It holds no document data and is visible under the normal WSH rules **by intent**: it carries a person's identity, role and company only, which is the same information the WSH organisation chart shows every participant (L-046). It is not a status and holds no date beyond the assignment dates.
+`id`, `tenant_id`, `project_id`, `employer_org_id`, `subject_kind`, `user_id`, `worker_id` (exactly one), `from_date`, `to_date NULL`, `status` (`planned`, `active`, `ended`), `row_version`. It says "this organisation has this person on this project". For a user it is created from `project_member`. For a worker the employer's HR or the main contractor's timekeeper creates it. Spec 06's R2 `deployment` extends this table (question T-4). It holds no document data and carries a person's identity, role and company only. The table class is WSH, and the policy service decides who reads rows: a caller needs `worker:view`, which no consultant or client role holds (RULINGS §14). The main contractor keeps the masked view of record-only employers. A consultant or client host gets counts by trade and company only. The organisation chart (L-046) is separate and shows only the people placed in its seats. It is not a status and holds no date beyond the assignment dates.
 
 #### `person_induction_state` (GRT)
 
@@ -282,7 +282,7 @@ Unique `(tenant_id, project_id, subject_kind, user_id, worker_id)` with nulls no
 | The project host's organisation | `reviewer` | The host participant of the project (consultant or project owner, L-043) |
 | The organisation that contracted the employer on this project, and that organisation's own contracting parent up to the main contractor | `reviewer` | `participant.contracted_by_participant_id` of the employer's participant (spec 01 §5.5, Amendment 4). The walk follows `contracted_by` upward and **stops at the main contractor: it never includes a developer-class organisation that is not the host** (a developer that contracted the main contractor is not granted the main contractor's or any subcontractor's staff unless it is the host). A main contractor is therefore granted its own staff and its subcontractors' staff for site access control. A subcontractor is never granted another subcontractor's staff |
 
-The grant set is recomputed on every refresh and when a participant is removed or re-contracted (the existing "removing an organisation revokes its grants in the same transaction" rule). A consultant that is not the host, the PMC, the PQS and the developer when it is not the host hold no grant, so they read counts only. This answers the leader's ruling on who sees a named person (B3).
+The grant set is recomputed on every refresh and when a participant is removed or re-contracted (the existing "removing an organisation revokes its grants in the same transaction" rule). A consultant that is not the host, the PMC, the PQS and the developer when it is not the host hold no grant, so they read counts only. A grant alone shows nothing: reading a named row also needs `compliance_status:view`, which no consultant or client role holds (RULINGS §14), so a consultant or client **host** reads counts only too. Its grant remains because `refresh_status_counts` runs in the host's context. This answers the leader's ruling on who sees a named person (B3).
 
 **The column allow-list.** The projection tables (the five of this section, including `person_induction_state`, which may hold only `valid_until` as a date) may hold exactly the columns above. The fitness test fails the build if any other column appears, and in particular any `date` or `timestamptz` column other than `valid_until` (on `person_competency_flag` and `org_compliance_flag`), `computed_at`, `created_at` and `from_date` or `to_date` on `project_person`. This is what stops a visa expiry date from reaching a WSH table (mutation M6, section 4.4).
 
@@ -384,7 +384,7 @@ The tenant ceiling of data classification §3 applies. A `SENSITIVE` tenant bloc
 | Employing organisation: HSE manager | Competency certificates and training. Not identity, immigration or health documents | Yes | Yes |
 | Employing organisation: PRO | Only the documents named on a case assigned to it, while the case is open (A10) | Own cases only | Yes |
 | Employing organisation: project manager | No document. Status of its own people | Yes (originator grant) | Yes |
-| Project host (consultant or project owner) | **No document.** | Named status of every person on the project, by grant, with `compliance_status:view` | Yes |
+| Project host (consultant or client) | **No document.** | **No named person.** Counts only (`org_status_count`, counts by trade and company) and company flags (RULINGS §14) | Yes |
 | Main contractor | **No document.** | Named status of its own staff and of the staff of the subcontractors it contracted (site access control), by grant | Yes |
 | Consultants that are not the host, PMC, PQS, developer when not the host | No document | **Counts only** (`org_status_count`) and company flags. No named row | Yes |
 | Another guest organisation (a different subcontractor, a supplier) | Nothing | **Zero named rows.** Counts only, if it holds `compliance_status:view_counts` | Per section 7.3 |
@@ -394,7 +394,7 @@ A caller outside the predicate gets `404 NOT_FOUND`, never `403` (R4, threat D-0
 
 ### 3.3 What a non-employer reads
 
-- **`person_site_status`** (grantees only): `status` and the four category flags. A `false` category tells the host which kind of gap exists (right to work, insurance, induction, role competency) and nothing more.
+- **`person_site_status`** (grantees only): `status` and the four category flags. A `false` category tells a reader which kind of gap exists (right to work, insurance, induction, role competency) and nothing more.
 - **`person_competency_flag`:** a type, a valid flag and `valid_until`. For example "crane operator certificate: valid until 2027-02-28". It carries no certificate number.
 - **Immigration documents:** only as `right_to_work_ok`. No number, no date, no document type beyond the category.
 - **`org_compliance_flag`:** a company type, a valid flag and `valid_until`.
@@ -655,7 +655,7 @@ A transaction that refreshes a page of people holds **one role**. The consumer t
 
 **The window between a change and the recompute fails closed.** A matrix edit or a profile change stops the old clearance in its own transaction, because the new version is committed with it. Until the recompute reaches the person, the status is not current. The status read returns `computedAt`, `requirementsChangedAt` (the newest version that applies to that person) and `notCurrentReason` (`profile_changed`, `requirements_changed` or `stale`). A gate treats a row that is not current as **not cleared**, and the screens show "updating" with the reason. A person the change does not touch stays current and keeps their clearance. A relaxation leaves a person held a little longer, which is the safe direction.
 
-**Target and gate procedure.** A person is current again within 5 seconds at p95 after a profile change, and within the full-run target below after a matrix edit (planning defaults). A lost event is recovered by the next hourly sweep. While a person shows "updating", the gate officer does not admit them on the system's status. The officer reads it again, and after 5 minutes (a planning default) calls the employer's HR or the host's HSE manager, who apply the site's manual access procedure. The system records no override.
+**Target and gate procedure.** A person is current again within 5 seconds at p95 after a profile change, and within the full-run target below after a matrix edit (planning defaults). A lost event is recovered by the next hourly sweep. While a person shows "updating", the gate officer does not admit them on the system's status. The officer reads it again, and after 5 minutes (a planning default) calls the employer's HR or the main contractor's HSE manager, who apply the site's manual access procedure. The system records no override.
 
 **Failure, scale and observability.** A failed page is retried with the ADR-0013 backoff, and the run is resumable. The target is a full run over 5,000 people within 60 seconds at p95 (a planning default, measured in slice SD-4). Metrics: `requirement_reevaluation_duration_seconds`, `requirement_reevaluation_people_total{outcome}` (`unchanged`, `blocked`, `conditional`, `cleared`) the gauge `requirement_reevaluation_pending` and the gauge `person_status_not_current` (alert when a row stays not current for more than 5 minutes). The run ends with the audit entry `compliance.requirement_reevaluation_completed`, which holds the counts and the event id and no name. Section 15.3 has the runbook line.
 
@@ -894,11 +894,11 @@ Company documents mirror this shape: `GET`, `POST /v1/organisations/{organisatio
 
 | Method and path | Permission | Notes |
 | --- | --- | --- |
-| `GET /v1/projects/{projectId}/compliance/people` | `compliance_status:view` and a grant | Lists `person_site_status` rows: person label (rendered by `describe`), employer, `status`, the four category flags, `computedAt`, `requirementsChangedAt` and `notCurrentReason` (per person, section 4.6). Filters `employerOrgId`, `status`, `category`. Cursor pagination. A person never appears with a date or a number |
+| `GET /v1/projects/{projectId}/compliance/people` | `compliance_status:view` and a grant (no consultant or client role, host or not) | Lists `person_site_status` rows: person label (rendered by `describe`), employer, `status`, the four category flags, `computedAt`, `requirementsChangedAt` and `notCurrentReason` (per person, section 4.6). Filters `employerOrgId`, `status`, `category`. Cursor pagination. A person never appears with a date or a number |
 | `GET /v1/projects/{projectId}/compliance/people/{statusId}` | `compliance_status:view` and a grant | One row, with its competency flags (type, `valid`, `validUntil`) |
 | `GET /v1/projects/{projectId}/compliance/summary` | `compliance_status:view_counts` | Counts by status and by employer from `org_status_count`, for the dashboard widget. Rows below the threshold are absent or pooled in the table itself (section 2.5), not hidden by the API. No named row |
 | `GET /v1/projects/{projectId}/compliance/organisations` | `compliance_status:view` | `org_compliance_flag` rows: company, type, `valid`, `validUntil` |
-| `GET`, `POST /v1/projects/{projectId}/people` and `PATCH`, `DELETE .../{projectPersonId}` | `worker:view`, `worker:create` | The R1 roster (`project_person`). A subcontractor's staff are created by that subcontractor only (A2, spec 06 R-8). The host reads them |
+| `GET`, `POST /v1/projects/{projectId}/people` and `PATCH`, `DELETE .../{projectPersonId}` | `worker:view`, `worker:create` | The R1 roster (`project_person`). An employer's staff are created by that employer only (A2, spec 06 R-8), and by the main contractor for a record-only employer (RULINGS §14). A consultant or client, host or not, gets no roster and no row: counts by trade and company only |
 
 A caller without `compliance_status:view` gets `404` on these routes.
 
@@ -1040,9 +1040,9 @@ Each criterion is testable. AC-SD numbers are local to this design.
 - AC-SD-9: A crane operator whose certificate is within its alert window is `conditional` with `competencyOk` true and a `validUntil` shown. The same certificate after expiry is `blocked`.
 - AC-SD-10: The projection tables contain no number and no immigration date: a schema test reads their column list against the allow-list and fails on any addition.
 - AC-SD-11: A person with no `project_person` row on a project has no status there, and a consumer that reads a missing row treats it as not cleared.
-- AC-SD-11a: An unrelated subcontractor, a non-host consultant, the PMC and a supplier each read zero named status rows, by id (`404`) and by list, and read counts only. The host reads the named rows of every employer. The main contractor reads its own staff and its subcontractors' staff, not another main contractor's.
+- AC-SD-11a: An unrelated subcontractor, a non-host consultant, the PMC and a supplier each read zero named status rows, by id (`404`) and by list, and read counts only. A consultant or client host reads no named row either (`404` by id and by list, also on the people and roster routes) and reads counts only. The main contractor reads its own staff and its subcontractors' staff, not another main contractor's.
 - AC-SD-11b: A raw read of `org_status_count` by a non-grantee shows a per-employer row only for employers with at least 5 people, one pooled "other employers" row only when the pool holds at least 5, and nothing otherwise, enumerating employers of 1 to 6 people. Cells in a shown row are exact.
-- AC-SD-11c: An unrelated subcontractor, a non-host consultant and the PMC read zero `person_induction_state` rows, by id and by list. The host and the contracting chain read them through their grants.
+- AC-SD-11c: An unrelated subcontractor, a non-host consultant and the PMC read zero `person_induction_state` rows, by id and by list. The contracting chain reads them through its grants. A consultant or client host reads none, because it holds no `compliance_status:view`.
 - AC-SD-12: The mutation tests M1 to M20 of section 4.4 each fail the suite when applied.
 
 ### 12.3 Expiry watchtower
