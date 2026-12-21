@@ -137,7 +137,8 @@ describe('verifySignature: verdicts', () => {
     const { input } = await makeFixture();
     const result = verifySignature({ ...input, [field]: { status: 'skipped' } });
     expect(result.skippedSteps).toEqual([step]);
-    expect(result.verdict).toBe('valid');
+    expect(result.verdict).toBe('indeterminate');
+    expect(result.findings.map((finding) => finding.code)).toEqual(['STEP_NOT_CHECKED']);
   });
 
   it('is_deterministic_for_the_same_input', async () => {

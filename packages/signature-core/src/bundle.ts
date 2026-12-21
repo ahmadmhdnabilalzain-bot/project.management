@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { SignatureCoreError } from './errors.js';
 import { sha256HexString } from './formats.js';
 import { fromBase64Url, toBase64Url } from './hash.js';
 import { verifySignature } from './verify.js';
@@ -13,10 +14,11 @@ import {
 
 /**
  * The offline evidence bundle (design section 5.4): statement, envelope, seal,
- * chain links, public keys and the audit anchor verdict, as one JSON file. It
- * proves integrity and the seal without platform access. It does not prove live
- * revocation status, the stored snapshot or the attachments, and the anchor
- * verdict is the platform's own claim, so those steps are reported as skipped.
+ * the envelopes of the earlier signatures, public keys and the audit anchor
+ * verdict, as one JSON file. It checks integrity and the seal without platform
+ * access. It cannot check live revocation status, the stored columns, snapshot
+ * or attachments, and the anchor verdict is the platform's own claim, so those
+ * steps are reported as skipped and the best verdict is `indeterminate`.
  *
  * The bundle carries the statement verbatim, including `subject.ref`. The
  * export endpoint (slice S6) must gate it by the subject record's visibility.
@@ -24,10 +26,8 @@ import {
 
 export const BUNDLE_VERSION = 1;
 
-const linkSchema = z.strictObject({
-  evidenceSha256: sha256HexString,
-  prevEvidenceSha256: sha256HexString.nullable(),
-});
+/** The whole envelope of an earlier signature: the verifier recomputes its hash and predecessor. */
+const linkSchema = z.strictObject({ envelope: z.unknown() });
 
 const publicKeySchema = z.strictObject({
   kid: z.string().min(1).max(128),
@@ -66,7 +66,7 @@ export interface BundleSource {
 
 /** Assembles the JSON-ready bundle from stored evidence (used by the export endpoint). */
 export function buildBundle(source: BundleSource): EvidenceBundle {
-  return bundleSchema.parse({
+  const parsed = bundleSchema.safeParse({
     v: BUNDLE_VERSION,
     statement: source.statement,
     statementSha256: source.statementSha256,
@@ -77,6 +77,17 @@ export function buildBundle(source: BundleSource): EvidenceBundle {
     publicKeys: source.publicKeys,
     anchor: source.anchor,
   });
+  if (!parsed.success) {
+    throw new SignatureCoreError(
+      'BUNDLE_INVALID',
+      `bundle source is invalid: ${describeIssues(parsed.error)}`,
+    );
+  }
+  return parsed.data;
+}
+
+function describeIssues(error: z.ZodError): string {
+  return error.issues.map((issue) => `${issue.path.join('.') || '$'}: ${issue.message}`).join('; ');
 }
 
 function invalidBundle(reason: string, verifiedAt: string): VerificationResult {
@@ -125,14 +136,7 @@ export function verifyBundle(
   verifiedAt: string,
 ): VerificationResult {
   const parsed = bundleSchema.safeParse(bundle);
-  if (!parsed.success) {
-    return invalidBundle(
-      parsed.error.issues
-        .map((issue) => `${issue.path.join('.') || '$'}: ${issue.message}`)
-        .join('; '),
-      verifiedAt,
-    );
-  }
+  if (!parsed.success) return invalidBundle(describeIssues(parsed.error), verifiedAt);
   const data = parsed.data;
   const signature = fromBase64Url(data.sealSignature);
   if (signature === null) return invalidBundle('sealSignature is not strict base64url', verifiedAt);

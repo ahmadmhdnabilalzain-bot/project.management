@@ -44,7 +44,10 @@ function serializeNumber(value: number): string {
 }
 
 function serializeArray(items: readonly unknown[], path: string, depth: number): string {
-  const parts = items.map((item, index) => serialize(item, `${path}[${String(index)}]`, depth + 1));
+  // Array.from visits holes, which `map` would skip and `join` would print as nothing.
+  const parts = Array.from(items, (item, index) =>
+    serialize(item, `${path}[${String(index)}]`, depth + 1),
+  );
   return `[${parts.join(',')}]`;
 }
 

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { buildBundle, verifyBundle, type BundleSource, type BundleTrust } from './bundle.js';
 import { toBase64Url } from './hash.js';
 import { makeFixture } from './test-support.js';
-import type { StoredKey } from './verify-types.js';
+import type { StoredKey, VerificationResult } from './verify-types.js';
 
 async function source(prev: string | null = null): Promise<BundleSource> {
   const { input } = await makeFixture(prev);
@@ -32,10 +32,15 @@ function firstKey(built: BundleSource): StoredKey {
 const NOW = '2026-12-08T09:00:00.000Z';
 const roundTrip = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
 
+/** The findings that count against a bundle; `STEP_NOT_CHECKED` is on every offline result. */
+const problems = (result: VerificationResult): string[] =>
+  result.findings.filter((f) => f.severity === 'integrity').map((f) => f.code);
+
 describe('verifyBundle', () => {
-  it('is_valid_offline_and_says_which_steps_were_not_checked', async () => {
+  it('is_indeterminate_offline_and_says_which_steps_were_not_checked', async () => {
     const result = verifyBundle(roundTrip(buildBundle(await source())), TRUSTED, NOW);
-    expect(result.verdict).toBe('valid');
+    expect(result.verdict).toBe('indeterminate');
+    expect(problems(result)).toEqual([]);
     expect(result.notes).toEqual(['LIVE_STATUS_NOT_CHECKED']);
     expect(result.skippedSteps).toEqual([
       'evidence',
@@ -58,13 +63,8 @@ describe('verifyBundle', () => {
     const built = await source();
     const flipped = new Uint8Array(built.sealSignature);
     flipped[0] = (flipped[0] ?? 0) ^ 0xff;
-    expect(
-      verifyBundle(
-        roundTrip(buildBundle({ ...built, sealSignature: flipped })),
-        TRUSTED,
-        NOW,
-      ).findings.map((f) => f.code),
-    ).toEqual(['SEAL_INVALID']);
+    const tampered = buildBundle({ ...built, sealSignature: flipped });
+    expect(problems(verifyBundle(roundTrip(tampered), TRUSTED, NOW))).toEqual(['SEAL_INVALID']);
   });
 
   it('rejects_a_bundle_forged_with_the_attackers_own_key_even_when_the_bundle_carries_that_key', async () => {
@@ -72,7 +72,7 @@ describe('verifyBundle', () => {
     const trustedReal = { keys: [firstKey(real)], requirement: REQUIREMENT };
     const forger = await source();
     const result = verifyBundle(roundTrip(buildBundle(forger)), trustedReal, NOW);
-    expect(result.findings.map((f) => f.code)).toEqual(['SEAL_INVALID']);
+    expect(problems(result)).toEqual(['SEAL_INVALID']);
   });
 
   it('reports_KEY_UNKNOWN_when_the_trusted_set_lacks_the_key_even_if_the_bundle_carries_it', async () => {
@@ -82,7 +82,7 @@ describe('verifyBundle', () => {
       { keys: [], requirement: REQUIREMENT },
       NOW,
     );
-    expect(result.findings.map((f) => f.code)).toEqual(['KEY_UNKNOWN']);
+    expect(problems(result)).toEqual(['KEY_UNKNOWN']);
   });
 
   it('takes_key_status_from_the_trusted_set_and_fails_closed_without_an_anchor', async () => {
@@ -97,7 +97,7 @@ describe('verifyBundle', () => {
       { keys: [compromised], requirement: REQUIREMENT },
       NOW,
     );
-    expect(result.findings.map((f) => f.code)).toEqual(['KEY_COMPROMISED']);
+    expect(problems(result)).toEqual(['KEY_COMPROMISED']);
   });
 
   it('ignores_the_self_reported_anchor_and_reports_the_step_as_skipped', async () => {
@@ -110,7 +110,8 @@ describe('verifyBundle', () => {
         TRUSTED,
         NOW,
       );
-      expect(result.verdict).toBe('valid');
+      expect(result.verdict).toBe('indeterminate');
+      expect(problems(result)).toEqual([]);
       expect(result.skippedSteps).toContain('anchor');
     }
   });
@@ -122,27 +123,26 @@ describe('verifyBundle', () => {
       keys: TRUSTED.keys,
       requirement: { levelMin: 'basic', acrMin: 'pm-uaepass-sop3' },
     } as const;
-    expect(verifyBundle(bundle, strict, NOW).findings.map((f) => f.code)).toEqual([
-      'LEVEL_BELOW_REQUIRED',
-    ]);
+    expect(problems(verifyBundle(bundle, strict, NOW))).toEqual(['LEVEL_BELOW_REQUIRED']);
     const lenient = verifyBundle(
       { ...bundle, requirement: { levelMin: 'basic', acrMin: 'pm-password' } },
       strict,
       NOW,
     );
-    expect(lenient.findings.map((f) => f.code)).toEqual(['BUNDLE_INVALID']);
+    expect(problems(lenient)).toEqual(['BUNDLE_INVALID']);
   });
 
   it('does_not_need_the_bundles_own_public_keys', async () => {
     const built = await source();
     const result = verifyBundle(roundTrip(buildBundle({ ...built, publicKeys: [] })), TRUSTED, NOW);
-    expect(result.verdict).toBe('valid');
+    expect(result.verdict).toBe('indeterminate');
+    expect(problems(result)).toEqual([]);
   });
 
   it('reports_a_broken_chain', async () => {
     const built = await source('c'.repeat(64));
     const result = verifyBundle(roundTrip(buildBundle(built)), TRUSTED, NOW);
-    expect(result.findings.map((f) => f.code)).toEqual(['CHAIN_BROKEN']);
+    expect(problems(result)).toEqual(['CHAIN_BROKEN']);
   });
 
   it('is_BUNDLE_INVALID_for_any_malformed_input_and_never_throws', async () => {
@@ -158,15 +158,14 @@ describe('verifyBundle', () => {
     ]) {
       const result = verifyBundle(junk, TRUSTED, NOW);
       expect(result.verdict).toBe('invalid');
-      expect(result.findings.map((f) => f.code)).toEqual(['BUNDLE_INVALID']);
+      expect(problems(result)).toEqual(['BUNDLE_INVALID']);
     }
   });
 
   it('reports_a_well_formed_but_short_seal_as_SEAL_INVALID', async () => {
     const good = roundTrip(buildBundle(await source())) as Record<string, unknown>;
-    expect(
-      verifyBundle({ ...good, sealSignature: 'AAAB' }, TRUSTED, NOW).findings.map((f) => f.code),
-    ).toEqual(['SEAL_INVALID']);
+    const result = verifyBundle({ ...good, sealSignature: 'AAAB' }, TRUSTED, NOW);
+    expect(problems(result)).toEqual(['SEAL_INVALID']);
   });
 
   it('flags_a_malformed_envelope_without_a_key_id', async () => {

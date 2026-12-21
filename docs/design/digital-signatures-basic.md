@@ -340,8 +340,8 @@ seal_signature  = KeyPort.sign(kid, "pm.signature.v1" || 0x00 || evidence_sha256
 | 1 | Re-canonicalise `statement_json` and compare with `statement_sha256` | `STATEMENT_HASH_MISMATCH` |
 | 2 | Recompute `evidence_sha256` from the envelope fields, and recompute each column HMAC from the stored bytes | `EVIDENCE_HASH_MISMATCH`, `COLUMN_HMAC_MISMATCH` |
 | 3 | Load the public key by `kid`. Verify the seal | `KEY_UNKNOWN`, `SEAL_INVALID` |
-| 4 | Check key status against `signed_at` (section 5.3) | `KEY_COMPROMISED` |
-| 5 | Walk `prev_evidence_sha256` back to the record's first signature | `CHAIN_BROKEN` |
+| 4 | Check key status against `signed_at` (section 5.3). A status other than `active`, `retired` or `compromised` is a failure | `KEY_COMPROMISED`, `KEY_STATUS_UNKNOWN` |
+| 5 | Walk back to the record's first signature from the earlier signatures' stored envelopes: each envelope must hash to the `prev_evidence_sha256` its successor holds, and its own predecessor is read from it, never supplied beside it | `CHAIN_BROKEN` |
 | 6 | Load `signed_subject` bytes. Recompute `snapshot_sha256` | `SUBJECT_SNAPSHOT_MISMATCH` |
 | 7 | For each attachment, read the blob hash from storage and compare | `ATTACHMENT_HASH_MISMATCH`, informational `ATTACHMENTS_ADDED_AFTER` |
 | 8 | Ask the audit module, by an internal call that returns a verdict only (`match`, `mismatch`, `missing`) and no audit row, whether a `signature.created` event with this `evidence_sha256` exists and the chain around it verifies. No `audit_log:view` is needed | `ANCHOR_MISSING`, `ANCHOR_MISMATCH` |
@@ -349,11 +349,11 @@ seal_signature  = KeyPort.sign(kid, "pm.signature.v1" || 0x00 || evidence_sha256
 | 10 | Derive status: revocation rows, supersession (section 6) | none (verdict) |
 | 11 | For a rendition (stamp or PDF block): compare the stored rendition hash with the blob, and ask the audit module (same verdict-only internal call) whether a matching `stamp.rendition_recorded` or `signature.rendition_recorded` event exists | `RENDITION_MISMATCH`, `RENDITION_ANCHOR_MISSING` |
 
-**Verdicts:** `valid`, `superseded` (valid for its version, and a newer version exists), `revoked`, `invalid` (any integrity finding) and `indeterminate` (a dependency could not be read, for example storage is down). The result also carries `findings[]`, the key id, the verification time and the verifier version.
+**Verdicts:** `valid`, `superseded` (valid for its version, and a newer version exists), `revoked`, `invalid` (any integrity finding) and `indeterminate` (no integrity finding, but a step did not run: a dependency could not be read, for example storage is down, or the caller cannot perform it, as offline). A step that did not run never counts towards `valid`, and skipped steps are named in an informational `STEP_NOT_CHECKED` finding. The result also carries `findings[]`, the key id, the verification time and the verifier version.
 
 **Verify an uploaded file.** `POST /v1/projects/{projectId}/signatures/verify-file` takes a file and returns whether its SHA-256 equals any recorded source or rendition hash of any signature or stamp event the caller may see. This is how a person checks a printed or emailed PDF.
 
-**Offline verification.** `GET /v1/projects/{projectId}/signatures/{signatureId}/evidence-bundle` returns the statement, envelope, seal, chain links, public keys and the audit anchor **verdict and hashes** as one JSON file. The bundle carries no audit row and, for any subject, no `recordRef`. A small open command-line verifier in `@pm/signature-core` checks a bundle with no platform access (it proves integrity and the seal, not the live revocation status).
+**Offline verification.** `GET /v1/projects/{projectId}/signatures/{signatureId}/evidence-bundle` returns the statement, envelope, seal, the envelopes of the earlier signatures on the record (the chain links), public keys and the audit anchor **verdict and hashes** as one JSON file. The bundle carries no audit row and, for any subject, no `recordRef`. A small open command-line verifier in `@pm/signature-core` checks a bundle with no platform access. It checks integrity, the chain and the seal, but not the live revocation status, the stored columns, the snapshot, the attachments, the renditions or the audit anchor, so the best offline verdict is `indeterminate`.
 
 **Placement on generated PDFs (ADR-0017).** ADR-0017 was written in parallel and could not be read. This design assumes its interface and lists what it must provide (section 11):
 

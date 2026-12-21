@@ -88,4 +88,11 @@ export {
   type BundleSource,
   type EvidenceBundle,
 } from './bundle.js';
-export { EXIT_NOT_VALID, EXIT_USAGE, EXIT_VALID, runCli, type CliIo } from './cli-run.js';
+export {
+  EXIT_INDETERMINATE,
+  EXIT_NOT_VALID,
+  EXIT_USAGE,
+  EXIT_VALID,
+  runCli,
+  type CliIo,
+} from './cli-run.js';

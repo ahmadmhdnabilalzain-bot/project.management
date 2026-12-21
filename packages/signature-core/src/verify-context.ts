@@ -1,9 +1,9 @@
-import { acrRank } from './envelope.js';
+import { acrRank, safeParseEnvelope } from './envelope.js';
 import { sha256Hex } from './hash.js';
-import { instantMillis } from './formats.js';
+import { instantMillis, sha256HexString, utcInstant } from './formats.js';
 import { type Report } from './verify-report.js';
-import type { Verified } from './verify-integrity.js';
-import type { AnchorVerdict, StoredKey, VerifyInput } from './verify-types.js';
+import { canonicalOrUndefined, type Verified } from './verify-integrity.js';
+import type { AnchorVerdict, ChainLink, StoredKey, VerifyInput } from './verify-types.js';
 
 const LEVEL_RANK = { basic: 0, advanced: 1, qualified: 2 } as const;
 
@@ -15,17 +15,39 @@ export function checkKeyStatus(
   report: Report,
   out: Verified,
 ): void {
-  if (key?.status !== 'compromised' || out.statement === undefined) return;
-  if (key.compromisedAt === null) {
+  if (key == null) return;
+  switch (key.status) {
+    case 'active':
+    case 'retired':
+      return;
+    case 'compromised':
+      checkCompromise(key.compromisedAt, anchor, anchorSkipped, report, out);
+      return;
+    default: {
+      key.status satisfies never;
+      report.integrity('KEY_STATUS_UNKNOWN', 'the stored key status is not recognised');
+    }
+  }
+}
+
+function checkCompromise(
+  compromisedAtText: string | null,
+  anchor: AnchorVerdict | undefined,
+  anchorSkipped: boolean,
+  report: Report,
+  out: Verified,
+): void {
+  if (out.statement === undefined) return;
+  if (compromisedAtText === null) {
     report.integrity('KEY_COMPROMISED', 'the key is compromised but has no compromise time');
     return;
   }
-  const compromisedAt = instantMillis(key.compromisedAt);
-  if (Number.isNaN(compromisedAt)) {
+  const compromisedAt = utcInstant.safeParse(compromisedAtText);
+  if (!compromisedAt.success) {
     report.integrity('KEY_COMPROMISED', 'the key compromise time is not a valid instant');
     return;
   }
-  if (instantMillis(out.statement.signedAt) >= compromisedAt) {
+  if (instantMillis(out.statement.signedAt) >= instantMillis(compromisedAt.data)) {
     report.integrity(
       'KEY_COMPROMISED',
       'the signature claims a time at or after the key was compromised',
@@ -49,20 +71,39 @@ export function checkKeyStatus(
   }
 }
 
-/** Step 5: walk `prevEvidenceSha256` back to the record's first signature. */
+/** What one earlier envelope proves: its own hash, and the hash it points back to. */
+function readLink(
+  link: ChainLink | null,
+): { readonly sha256: string; readonly prev: string | null } | undefined {
+  const bytes = canonicalOrUndefined(link?.envelope);
+  const parsed = safeParseEnvelope(link?.envelope);
+  if (bytes === undefined || !parsed.ok) return undefined;
+  return { sha256: sha256Hex(bytes), prev: parsed.envelope.prevEvidenceSha256 };
+}
+
+/**
+ * Step 5: walk `prevEvidenceSha256` back to the record's first signature. The
+ * current envelope is sealed and each earlier one must hash to the value its
+ * successor holds, so no link can be dropped, moved or rewritten.
+ */
 export function checkChain(input: VerifyInput, report: Report, out: Verified): void {
   const chain = report.resolve('chain', input.chain);
   if (chain === undefined || out.envelope === undefined) return;
   let expected = out.envelope.prevEvidenceSha256;
-  for (const link of chain.value) {
-    if (expected === null || link.evidenceSha256 !== expected) {
+  for (const [index, link] of chain.value.entries()) {
+    const proven = readLink(link);
+    if (proven === undefined) {
+      report.integrity('CHAIN_BROKEN', `chain link ${String(index)} holds no valid envelope`);
+      return;
+    }
+    if (proven.sha256 !== expected) {
       report.integrity(
         'CHAIN_BROKEN',
-        'a chain link does not match the hash its successor points to',
+        `chain link ${String(index)} does not match the hash its successor points to`,
       );
       return;
     }
-    expected = link.prevEvidenceSha256;
+    expected = proven.prev;
   }
   if (expected !== null) {
     report.integrity('CHAIN_BROKEN', 'the chain ends before the first signature of the record');
@@ -71,14 +112,10 @@ export function checkChain(input: VerifyInput, report: Report, out: Verified): v
 
 /** Step 6: the stored snapshot bytes must hash to the sealed `snapshotSha256`. Records only. */
 export function checkSubject(input: VerifyInput, report: Report, out: Verified): void {
+  // A stamp signs a file, not a record: there is no snapshot, so nothing is left unchecked.
+  if (out.statement?.kind === 'stamp_application') return;
   const snapshot = report.resolve('subject', input.subjectSnapshot);
-  if (
-    snapshot === undefined ||
-    out.statement === undefined ||
-    out.statement.kind === 'stamp_application'
-  ) {
-    return;
-  }
+  if (snapshot === undefined || out.statement === undefined) return;
   if (sha256Hex(snapshot.value) !== out.statement.subject.snapshotSha256) {
     report.integrity(
       'SUBJECT_SNAPSHOT_MISMATCH',
@@ -128,10 +165,19 @@ export function checkAttachments(input: VerifyInput, report: Report, out: Verifi
 export function checkAnchor(input: VerifyInput, report: Report): AnchorVerdict | undefined {
   const anchor = report.resolve('anchor', input.anchor);
   if (anchor === undefined) return undefined;
-  if (anchor.value === 'missing') {
-    report.integrity('ANCHOR_MISSING', 'no audit event anchors this evidence hash');
-  } else if (anchor.value === 'mismatch') {
-    report.integrity('ANCHOR_MISMATCH', 'the audit chain around the anchor does not verify');
+  switch (anchor.value) {
+    case 'match':
+      break;
+    case 'missing':
+      report.integrity('ANCHOR_MISSING', 'no audit event anchors this evidence hash');
+      break;
+    case 'mismatch':
+      report.integrity('ANCHOR_MISMATCH', 'the audit chain around the anchor does not verify');
+      break;
+    default: {
+      anchor.value satisfies never;
+      report.integrity('ANCHOR_MISMATCH', 'the audit anchor verdict is not recognised');
+    }
   }
   return anchor.value;
 }
@@ -140,7 +186,9 @@ export function checkAnchor(input: VerifyInput, report: Report): AnchorVerdict |
 export function checkLevel(input: VerifyInput, report: Report, out: Verified): void {
   if (out.statement === undefined || out.envelope === undefined) return;
   const { levelMin, acrMin } = input.requirement;
-  if (LEVEL_RANK[out.statement.level] < LEVEL_RANK[levelMin]) {
+  if (!Object.hasOwn(LEVEL_RANK, levelMin)) {
+    report.integrity('LEVEL_BELOW_REQUIRED', 'the required signature level is not recognised');
+  } else if (LEVEL_RANK[out.statement.level] < LEVEL_RANK[levelMin]) {
     report.integrity('LEVEL_BELOW_REQUIRED', `sealed level is below the required ${levelMin}`);
   }
   const required = acrRank(acrMin);
@@ -158,10 +206,10 @@ export function checkRendition(input: VerifyInput, report: Report): void {
   const rendition = report.resolve('rendition', input.rendition);
   if (rendition?.value == null) return;
   const { storedSha256, blobSha256, anchor } = rendition.value;
-  if (blobSha256 !== storedSha256) {
+  if (!sha256HexString.safeParse(storedSha256).success || blobSha256 !== storedSha256) {
     report.integrity('RENDITION_MISMATCH', 'the rendition blob does not match its recorded hash');
   }
   if (anchor !== 'match') {
-    report.integrity('RENDITION_ANCHOR_MISSING', `the rendition audit anchor is ${anchor}`);
+    report.integrity('RENDITION_ANCHOR_MISSING', 'the rendition audit anchor does not match');
   }
 }

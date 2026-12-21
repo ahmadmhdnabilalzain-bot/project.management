@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { buildBundle } from './bundle.js';
-import { EXIT_NOT_VALID, EXIT_USAGE, EXIT_VALID, runCli, type CliIo } from './cli-run.js';
+import { EXIT_INDETERMINATE, EXIT_NOT_VALID, EXIT_USAGE, runCli, type CliIo } from './cli-run.js';
 import { makeFixture } from './test-support.js';
 
 function io(files: Record<string, string>): CliIo & { output: string[] } {
@@ -38,10 +38,10 @@ async function fixtureFiles(tamper = false): Promise<Record<string, string>> {
 }
 
 describe('runCli', () => {
-  it('prints_the_result_and_exits_0_for_a_valid_bundle', async () => {
+  it('prints_the_result_and_exits_3_for_a_bundle_with_nothing_wrong', async () => {
     const fake = io(await fixtureFiles());
-    expect(runCli(['bundle.json', '--trust', 'trust.json'], fake)).toBe(EXIT_VALID);
-    expect(JSON.parse(fake.output.join(''))).toMatchObject({ verdict: 'valid' });
+    expect(runCli(['bundle.json', '--trust', 'trust.json'], fake)).toBe(EXIT_INDETERMINATE);
+    expect(JSON.parse(fake.output.join(''))).toMatchObject({ verdict: 'indeterminate' });
   });
 
   it('exits_1_for_an_invalid_bundle', async () => {

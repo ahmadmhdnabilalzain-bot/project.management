@@ -1,3 +1,5 @@
+import { timingSafeEqual } from 'node:crypto';
+
 import { canonicalBytes } from './canonical.js';
 import { safeParseEnvelope, type Envelope } from './envelope.js';
 import { hmacSha256Hex, sha256, sha256Hex, toHex } from './hash.js';
@@ -14,13 +16,20 @@ export interface Verified {
   evidenceDigest: Uint8Array | undefined;
 }
 
-function canonicalOrUndefined(value: unknown): Uint8Array | undefined {
+export function canonicalOrUndefined(value: unknown): Uint8Array | undefined {
   try {
     return canonicalBytes(value);
   } catch {
     // Not canonicalisable (for example a lone surrogate): the caller reports it as invalid.
     return undefined;
   }
+}
+
+/** Constant-time comparison of two hex digests; a different length is simply unequal. */
+function sameDigest(computedHex: string, expectedHex: string): boolean {
+  const computed = Buffer.from(computedHex, 'hex');
+  const expected = Buffer.from(expectedHex, 'hex');
+  return computed.length === expected.length && timingSafeEqual(computed, expected);
 }
 
 /** Step 1: re-canonicalise the statement and compare with the stored and sealed hashes. */
@@ -77,8 +86,8 @@ export function checkEvidence(input: VerifyInput, report: Report, out: Verified)
       .filter(([name, expected]) => {
         const stored = columns.value.storedBytes[name];
         if (stored === undefined) return true;
-        if (stored === null) return expected !== null;
-        return hmacSha256Hex(columns.value.hmacKey, stored) !== expected;
+        if (stored === null || expected === null) return stored !== null || expected !== null;
+        return !sameDigest(hmacSha256Hex(columns.value.hmacKey, stored), expected);
       })
       .map(([name]) => name);
     if (bad.length > 0) {

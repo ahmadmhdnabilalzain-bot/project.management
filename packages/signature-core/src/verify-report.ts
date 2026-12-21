@@ -28,16 +28,34 @@ export class Report {
 
   /**
    * Unwraps a lookup for a step. Returns the value, or undefined after recording
-   * why the step could not run (skipped or unavailable).
+   * why the step could not run. Anything that is not a well-formed lookup is
+   * `unavailable`, so a caller's mistake can never pass for a checked step.
    */
-  resolve<T>(step: StepId, lookup: Lookup<T>): { readonly value: T } | undefined {
-    if (lookup.status === 'ok') return { value: lookup.value };
-    if (lookup.status === 'skipped') {
-      this.skipped.push(step);
-    } else {
-      this.unavailable.push({ step, reason: lookup.reason });
+  resolve<T>(step: StepId, lookup: Lookup<T> | undefined): { readonly value: T } | undefined {
+    switch (lookup?.status) {
+      case 'ok':
+        if (lookup.value !== undefined) return { value: lookup.value };
+        this.#unresolved(step, 'the lookup returned no value');
+        return undefined;
+      case 'skipped':
+        this.skipped.push(step);
+        return undefined;
+      case 'unavailable':
+        this.#unresolved(step, lookup.reason);
+        return undefined;
+      case undefined:
+        this.#unresolved(step, 'no lookup was supplied');
+        return undefined;
+      default: {
+        lookup satisfies never;
+        this.#unresolved(step, 'the lookup status is not recognised');
+        return undefined;
+      }
     }
-    return undefined;
+  }
+
+  #unresolved(step: StepId, reason: string): void {
+    this.unavailable.push({ step, reason });
   }
 
   get hasIntegrityFailure(): boolean {

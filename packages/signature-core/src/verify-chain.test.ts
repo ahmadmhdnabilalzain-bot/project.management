@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { codes, makeFixture } from './test-support.js';
+import { verifyBundle } from './bundle.js';
+import { codes, makeFixture, type Fixture } from './test-support.js';
 import { verifySignature } from './verify.js';
+import type { ChainLink, VerificationResult, VerifyInput } from './verify-types.js';
 
-describe('verifySignature: key status and chain', () => {
+describe('verifySignature: key status', () => {
   describe('key status', () => {
     const compromised = (compromisedAt: string | null) => ({
       status: 'compromised' as const,
@@ -75,7 +77,7 @@ describe('verifySignature: key status and chain', () => {
         },
       });
       expect(result.verdict).toBe('invalid');
-      expect(result.findings.map((f) => f.code)).toEqual(['KEY_COMPROMISED']);
+      expect(result.findings.map((f) => f.code)).toEqual(['KEY_COMPROMISED', 'STEP_NOT_CHECKED']);
     });
 
     it('a_retired_key_still_verifies', async () => {
@@ -89,61 +91,114 @@ describe('verifySignature: key status and chain', () => {
       ).toBe('valid');
     });
   });
+});
 
-  describe('chain', () => {
-    it('accepts_a_complete_chain', async () => {
-      const first = await makeFixture();
-      const second = await makeFixture(first.input.evidenceSha256);
-      const result = verifySignature({
-        ...second.input,
-        chain: {
-          status: 'ok',
-          value: [{ evidenceSha256: first.input.evidenceSha256, prevEvidenceSha256: null }],
-        },
-      });
-      expect(result.verdict).toBe('valid');
-    });
+/** s1 <- s2 <- s3 on one record, with the links s3 needs, newest first. */
+async function threeSignatures(): Promise<{ last: Fixture; s2: ChainLink; s1: ChainLink }> {
+  const first = await makeFixture();
+  const second = await makeFixture(first.input.evidenceSha256);
+  const third = await makeFixture(second.input.evidenceSha256);
+  return {
+    last: third,
+    s2: { envelope: second.input.envelope },
+    s1: { envelope: first.input.envelope },
+  };
+}
 
-    it.each([
-      [
-        'a missing predecessor',
-        (hash: string) => ({
-          value: [] as { evidenceSha256: string; prevEvidenceSha256: string | null }[],
-          hash,
-        }),
-      ],
-      [
-        'a wrong predecessor',
-        (hash: string) => ({
-          value: [{ evidenceSha256: 'e'.repeat(64), prevEvidenceSha256: null }],
-          hash,
-        }),
-      ],
-      [
-        'a chain that never reaches the first signature',
-        (hash: string) => ({
-          value: [{ evidenceSha256: hash, prevEvidenceSha256: 'd'.repeat(64) }],
-          hash,
-        }),
-      ],
-    ])('CHAIN_BROKEN_for_%s', async (_name, make) => {
-      const first = await makeFixture();
-      const second = await makeFixture(first.input.evidenceSha256);
-      const { value } = make(first.input.evidenceSha256);
-      expect(codes({ ...second.input, chain: { status: 'ok', value } })).toEqual(['CHAIN_BROKEN']);
-    });
+function tampered(link: ChainLink, patch: Record<string, unknown>): ChainLink {
+  return { envelope: { ...(link.envelope as Record<string, unknown>), ...patch } };
+}
 
-    it('CHAIN_BROKEN_when_a_first_signature_claims_a_predecessor_that_is_not_listed', async () => {
-      const { input } = await makeFixture();
-      expect(
-        codes({
-          ...input,
-          chain: {
-            status: 'ok',
-            value: [{ evidenceSha256: 'e'.repeat(64), prevEvidenceSha256: null }],
-          },
-        }),
-      ).toEqual(['CHAIN_BROKEN']);
+const codesOf = (result: VerificationResult): string[] => result.findings.map((f) => f.code);
+
+function storedKey(input: VerifyInput) {
+  if (input.key.status !== 'ok' || input.key.value === null) throw new Error('fixture');
+  return input.key.value;
+}
+
+/** A value the types forbid: what a bad row or a careless adapter could hand in. */
+const outside = (patch: Record<string, unknown>): Partial<VerifyInput> => patch;
+
+const CHAIN_ATTACKS: [string, (s2: ChainLink, s1: ChainLink) => unknown[]][] = [
+  ['truncation', (s2) => [s2]],
+  ['truncation by claiming a null predecessor', (s2) => [{ ...s2, prevEvidenceSha256: null }]],
+  [
+    'truncation by rewriting the predecessor in the envelope',
+    (s2) => [tampered(s2, { prevEvidenceSha256: null })],
+  ],
+  ['a removed middle link', (_s2, s1) => [s1]],
+  ['swapped links', (s2, s1) => [s1, s2]],
+  ['an altered link', (s2, s1) => [tampered(s2, { channelSha256: 'f'.repeat(64) }), s1]],
+  ['an altered first link', (s2, s1) => [s2, tampered(s1, { channelSha256: 'f'.repeat(64) })]],
+  ['a link with no envelope', (_s2, s1) => [{}, s1]],
+  ['a link that is not an object', (_s2, s1) => [null, s1]],
+  ['a repeated link', (s2, s1) => [s2, s1, s1]],
+];
+
+describe('the chain is rebuilt from the envelopes', () => {
+  it('is_valid_live_with_the_complete_chain', async () => {
+    const { last, s2, s1 } = await threeSignatures();
+    const result = verifySignature({ ...last.input, chain: { status: 'ok', value: [s2, s1] } });
+    expect(result).toMatchObject({ verdict: 'valid', findings: [] });
+  });
+
+  it('CHAIN_BROKEN_when_a_first_signature_is_given_a_predecessor', async () => {
+    const first = await makeFixture();
+    expect(
+      codes({
+        ...first.input,
+        chain: { status: 'ok', value: [{ envelope: first.input.envelope }] },
+      }),
+    ).toEqual(['CHAIN_BROKEN']);
+  });
+
+  it.each(CHAIN_ATTACKS)('CHAIN_BROKEN_live_for_%s', async (_name, attack) => {
+    const { last, s2, s1 } = await threeSignatures();
+    const result = verifySignature({
+      ...last.input,
+      ...outside({ chain: { status: 'ok', value: attack(s2, s1) } }),
     });
+    expect(codesOf(result)).toEqual(['CHAIN_BROKEN']);
+  });
+
+  const offline = (last: Fixture, chain: unknown[]): VerificationResult => {
+    const key = storedKey(last.input);
+    const bundle = {
+      v: 1,
+      statement: last.input.statement,
+      statementSha256: last.input.statementSha256,
+      envelope: last.input.envelope,
+      evidenceSha256: last.input.evidenceSha256,
+      sealSignature: Buffer.from(last.input.sealSignature).toString('base64url'),
+      chain,
+      publicKeys: [],
+      anchor: { verdict: 'match', evidenceSha256: last.input.evidenceSha256 },
+    };
+    return verifyBundle(
+      JSON.parse(JSON.stringify(bundle)),
+      { keys: [key], requirement: last.input.requirement },
+      last.input.verifiedAt,
+    );
+  };
+
+  it('finds_nothing_wrong_offline_with_the_complete_chain_but_is_only_indeterminate', async () => {
+    const { last, s2, s1 } = await threeSignatures();
+    const result = offline(last, [s2, s1]);
+    expect(result.verdict).toBe('indeterminate');
+    expect(result.findings).toEqual([
+      {
+        code: 'STEP_NOT_CHECKED',
+        severity: 'informational',
+        detail: 'not checked: evidence, anchor, subject, attachments, rendition',
+      },
+    ]);
+  });
+
+  it.each(CHAIN_ATTACKS)('is_invalid_offline_for_%s', async (_name, attack) => {
+    const { last, s2, s1 } = await threeSignatures();
+    const result = offline(last, attack(s2, s1));
+    expect(result.verdict).toBe('invalid');
+    // Extra or missing fields on a link are refused by the bundle format itself.
+    expect(['CHAIN_BROKEN', 'BUNDLE_INVALID']).toContain(result.findings[0]?.code);
   });
 });

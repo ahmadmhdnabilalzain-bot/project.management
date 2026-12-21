@@ -2,8 +2,9 @@
 
 /**
  * A lookup the platform performed before calling the verifier. `unavailable`
- * (storage down) makes the verdict `indeterminate`; `skipped` means the caller
- * cannot perform it at all (an offline bundle) and the step is listed as skipped.
+ * (storage down) and `skipped` (the caller cannot perform it at all, as with an
+ * offline bundle) both make the verdict `indeterminate` unless something already
+ * failed. Skipped steps are also named in a `STEP_NOT_CHECKED` finding.
  */
 export type Lookup<T> =
   | { readonly status: 'ok'; readonly value: T }
@@ -24,9 +25,13 @@ export interface StoredKey {
 /** The audit module's verdict-only answer (design section 4.7). It never returns a row. */
 export type AnchorVerdict = 'match' | 'mismatch' | 'missing';
 
+/**
+ * An earlier signature on the same record: its stored envelope, parsed from JSON
+ * but otherwise untrusted. The verifier derives both its hash and its
+ * predecessor from these bytes, so a caller cannot restate either.
+ */
 export interface ChainLink {
-  readonly evidenceSha256: string;
-  readonly prevEvidenceSha256: string | null;
+  readonly envelope: unknown;
 }
 
 export interface AttachmentCheck {
@@ -89,6 +94,7 @@ export const FINDING_CODES = [
   'EVIDENCE_HASH_MISMATCH',
   'COLUMN_HMAC_MISMATCH',
   'KEY_UNKNOWN',
+  'KEY_STATUS_UNKNOWN',
   'SEAL_INVALID',
   'KEY_COMPROMISED',
   'CHAIN_BROKEN',
@@ -101,6 +107,7 @@ export const FINDING_CODES = [
   'RENDITION_MISMATCH',
   'RENDITION_ANCHOR_MISSING',
   'BUNDLE_INVALID',
+  'STEP_NOT_CHECKED',
 ] as const;
 
 export type FindingCode = (typeof FINDING_CODES)[number];

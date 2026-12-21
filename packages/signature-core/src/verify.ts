@@ -18,7 +18,8 @@ import {
 
 function deriveVerdict(input: VerifyInput, report: Report): Verdict {
   if (report.hasIntegrityFailure) return 'invalid';
-  if (report.unavailable.length > 0) return 'indeterminate';
+  // A step that did not run proves nothing, so it can never add up to `valid`.
+  if (report.unavailable.length > 0 || report.skipped.length > 0) return 'indeterminate';
   if (input.lifecycle.revokedAt !== null) return 'revoked';
   if (input.lifecycle.supersededBySignatureId !== null) return 'superseded';
   return 'valid';
@@ -38,12 +39,15 @@ export function verifySignature(input: VerifyInput): VerificationResult {
   checkStatement(input, report, out);
   const key = checkSealStep(input, report, out);
   const anchor = checkAnchor(input, report);
-  checkKeyStatus(key, anchor, input.anchor.status === 'skipped', report, out);
+  checkKeyStatus(key, anchor, report.skipped.includes('anchor'), report, out);
   checkChain(input, report, out);
   checkSubject(input, report, out);
   checkAttachments(input, report, out);
   checkLevel(input, report, out);
   checkRendition(input, report);
+  if (report.skipped.length > 0) {
+    report.informational('STEP_NOT_CHECKED', `not checked: ${report.skipped.join(', ')}`);
+  }
 
   return {
     verdict: deriveVerdict(input, report),

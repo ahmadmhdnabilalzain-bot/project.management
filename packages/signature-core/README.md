@@ -51,7 +51,8 @@ const result = verifySignature({
 `buildStatement` fills the intent texts from the registry (the client never supplies them), sorts the
 attachment manifest, and parses the result strictly, so everything it returns passes `parseStatement`.
 Builders throw `SignatureCoreError` with a stable `code` for programmer errors (`STATEMENT_INVALID`,
-`ENVELOPE_INVALID`, `INTENT_UNKNOWN`, `CANONICALIZATION_FAILED`, `SEAL_SIGNING_FAILED`).
+`ENVELOPE_INVALID`, `INTENT_UNKNOWN`, `CANONICALIZATION_FAILED`, `SEAL_SIGNING_FAILED`,
+`BUNDLE_INVALID`).
 
 ### The verifier never throws for bad evidence
 
@@ -63,25 +64,33 @@ Builders throw `SignatureCoreError` with a stable `code` for programmer errors (
 | `valid`                  | No integrity finding, no revocation, no newer version                           |
 | `superseded` / `revoked` | Valid evidence whose lifecycle says so (revoked wins)                           |
 | `invalid`                | At least one `integrity` finding                                                |
-| `indeterminate`          | No integrity finding, but a lookup was `unavailable` (for example storage down) |
+| `indeterminate`          | No integrity finding, but a step did not run (`unavailable` or `skipped`)       |
 
 Finding codes are in `FINDING_CODES`. `ATTACHMENTS_ADDED_AFTER` is `informational` and never makes a
 signature invalid. `skippedSteps` lists steps the caller could not run (an offline bundle skips the
-column HMACs, the stored snapshot, the attachments and the rendition).
+column HMACs, the audit anchor, the stored snapshot, the attachments and the rendition), and the
+informational `STEP_NOT_CHECKED` finding names them. A step that did not run never adds up to
+`valid`. A value the types do not allow (an unknown lookup status, key status, anchor verdict or
+required level) fails closed in the same way.
+
+A chain link is `{ envelope }`, newest first: the stored envelope of each earlier signature on the
+record. The verifier hashes it and reads its predecessor from it, so a link cannot be dropped, moved
+or rewritten.
 
 ### Offline bundle
 
 ```sh
 pnpm --filter @pm/signature-core build
 node packages/signature-core/dist/cli.js evidence-bundle.json --trust trust.json
-# exit 0 valid, 1 not valid, 2 usage
+# exit 0 valid, 1 not valid, 2 usage, 3 indeterminate (nothing failed, but not everything could be checked)
 ```
 
-It proves integrity and the seal against a **pinned trusted key set** that the verifier obtains out of
+It checks integrity, the chain and the seal against a **pinned trusted key set** that the verifier obtains out of
 band (`--trust`, JSON `{ keys: [{ kid, publicKey, status, compromisedAt }], requirement: { levelMin, acrMin } }`, where the requirement is the template minimum the verifier demands). Keys, key status,
 the requirement and the anchor verdict are claims by whoever made it, so they are ignored: a bundle
 forged with its own key fails as `KEY_UNKNOWN` or `SEAL_INVALID`, and the anchor step is reported as
-skipped. A signature under a compromised key is therefore never `valid` offline: its sealed
+skipped, so **a good bundle is `indeterminate`, not `valid`** (exit 3).
+A signature under a compromised key is `invalid` offline: its sealed
 time could be backdated, and only the audit anchor can confirm it. It does not prove live revocation (`LIVE_STATUS_NOT_CHECKED`). The bundle holds the statement
 verbatim, including `subject.ref`, so the export endpoint must gate it by the subject record's
 visibility.
