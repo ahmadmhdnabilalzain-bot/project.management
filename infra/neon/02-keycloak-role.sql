@@ -38,12 +38,15 @@ SELECT format(
 GRANT keycloak TO CURRENT_USER WITH SET TRUE;
 SELECT format('ALTER DATABASE %I OWNER TO keycloak', current_database()) \gexec
 ALTER SCHEMA public OWNER TO keycloak;
-REVOKE keycloak FROM CURRENT_USER;
 
 -- Keep the project owner able to connect (to re-run this script and to provision), then close the door to everyone else.
 SELECT format('GRANT CONNECT ON DATABASE %I TO %I', current_database(), current_user) \gexec
 SELECT format('REVOKE CONNECT ON DATABASE %I FROM PUBLIC', current_database()) \gexec
 SELECT format('GRANT CONNECT ON DATABASE %I TO keycloak', current_database()) \gexec
+
+-- Only now: a non-superuser owner grants and revokes on the database through this membership,
+-- and without it those statements above would only warn.
+REVOKE keycloak FROM CURRENT_USER;
 
 DO $check$
 BEGIN

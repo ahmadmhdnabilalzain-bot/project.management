@@ -76,6 +76,13 @@ describe('migration runner failure log', () => {
     expect(line?.['cause']).not.toContain('123456789012345');
   });
 
+  it('does not repeat a quoted value that itself contains a colon', async () => {
+    const result = await runFailing("SELECT now() AT TIME ZONE 'PRIVATE:VALUE';");
+    const line = failure(result);
+    expect(line).toMatchObject({ code: '22023', cause: 'time zone [value] not recognized' });
+    expect(line?.['cause']).not.toContain('PRIVATE');
+  });
+
   it('reports the first inner error of an AggregateError, scrubbed', async () => {
     const preload = `
       import pg from 'pg';

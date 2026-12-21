@@ -251,7 +251,9 @@ generate new ones with the commands above: export the stored `PM_MIGRATOR_PASSWO
 on purpose, update `DATABASE_URL`, `DATABASE_MIGRATION_URL` and `KC_DB_PASSWORD` in Render
 at the same time and redeploy. A project set up before `pm_relay` was part of the script
 needs `01-app-roles.sql` run again before the next deploy: reuse the two stored passwords
-and generate only `PM_RELAY_PASSWORD`. What
+and generate only `PM_RELAY_PASSWORD`. Run
+`02-keycloak-role.sql` again too, with the stored password: earlier versions left the
+`keycloak` database open to every role for `CONNECT`. What
 `01-app-roles.sql` sets up:
 
 - `pm_migrator` owns the `app` database and the `public` schema and runs migrations.

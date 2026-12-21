@@ -66,10 +66,10 @@ function describeFailure(error) {
   }
   const code = cause?.code;
   let reason = cause instanceof Error ? cause.message : String(cause);
-  // Class 22 (data exception) messages can repeat a data value, after the first colon or in
-  // double quotes (which may themselves hold quotes, hence first quote to last).
+  // Class 22 (data exception) messages can repeat a data value, in double quotes or after the
+  // first colon. Quotes go first, from the first to the last one: a value may hold either mark.
   if (typeof code === 'string' && code.startsWith('22')) {
-    reason = reason.split(':')[0].replace(/"[\s\S]*"/, '[value]');
+    reason = reason.replace(/"[\s\S]*"/, '[value]').split(':')[0];
   }
   const fields = { code, cause: scrub(reason) };
   if (cause !== error) fields.error = scrub(error.message);

@@ -19,20 +19,54 @@ const IDENTIFIER = String.raw`(?:"[^"]+"|[a-z_][a-z0-9_$]*)`;
 const ROLE_LIST = `((?:group\\s+)?${IDENTIFIER}(?:\\s*,\\s*${IDENTIFIER})*)`;
 
 /**
- * One token that can hide another's markers: a string (plain or `E'...'`), a quoted identifier or
- * a comment. Matching them in a single pass means `--` inside a string is not a comment and `'`
- * inside a comment or identifier does not start a string.
+ * The next thing that can hide another's markers: a string (plain or `E'...'`), a quoted
+ * identifier, a line comment, or the opening of a block comment or dollar quote. Scanning them in
+ * one pass means `--` inside a string is not a comment and `'` inside a comment or identifier does
+ * not start a string.
  */
-const OPAQUE_TOKEN =
-  /\b[eE]'(?:\\[\s\S]|''|[^'\\])*'|'(?:''|[^'])*'|"(?:""|[^"])*"|--[^\n]*|\/\*[\s\S]*?\*\//g;
+const OPAQUE_START =
+  /(?<![\w$])[eE]'(?:\\[\s\S]|''|[^'\\])*'|'(?:''|[^'])*'|"(?:""|[^"])*"|--[^\n]*|\/\*|(?<![\w$])\$(?:[A-Za-z_]\w*)?\$/g;
 
-/** Comments become a space; strings are kept, or emptied with `strings: 'empty'`. */
+/** Where the block comment opened just before `from` ends; PostgreSQL lets them nest. */
+function blockCommentEnd(sql: string, from: number): number {
+  const marker = /\/\*|\*\//g;
+  marker.lastIndex = from;
+  let depth = 1;
+  for (let match = marker.exec(sql); match !== null; match = marker.exec(sql)) {
+    depth += match[0] === '/*' ? 1 : -1;
+    if (depth === 0) return marker.lastIndex;
+  }
+  return sql.length;
+}
+
+/**
+ * Comments become a space; strings are kept, or emptied with `strings: 'empty'`. A dollar-quoted
+ * body is usually code (a function or `DO` block), so it is cleaned the same way and kept.
+ */
 function cleanSql(sql: string, strings: 'keep' | 'empty'): string {
-  return sql.replace(OPAQUE_TOKEN, (token) => {
-    if (token.startsWith('--') || token.startsWith('/*')) return ' ';
-    if (token.startsWith('"') || strings === 'keep') return token;
-    return "''";
-  });
+  const start = new RegExp(OPAQUE_START);
+  let clean = '';
+  let copied = 0;
+  for (let match = start.exec(sql); match !== null; match = start.exec(sql)) {
+    const token = match[0];
+    let end = start.lastIndex;
+    let replacement = strings === 'keep' || token.startsWith('"') ? token : "''";
+    if (token.startsWith('--')) {
+      replacement = ' ';
+    } else if (token === '/*') {
+      replacement = ' ';
+      end = blockCommentEnd(sql, end);
+    } else if (token.startsWith('$')) {
+      const close = sql.indexOf(token, end);
+      const bodyEnd = close === -1 ? sql.length : close;
+      replacement = ` ${cleanSql(sql.slice(end, bodyEnd), strings)} `;
+      end = close === -1 ? sql.length : close + token.length;
+    }
+    clean += sql.slice(copied, match.index) + replacement;
+    copied = end;
+    start.lastIndex = end;
+  }
+  return clean + sql.slice(copied);
 }
 
 function roleNames(list: string): string[] {

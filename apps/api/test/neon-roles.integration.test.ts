@@ -148,6 +148,45 @@ describe('Neon role script on a fresh database', () => {
     });
   });
 
+  it('closes the keycloak database to everyone but keycloak and the owner', async () => {
+    const admin = shutdown.watch(
+      new pg.Pool({ connectionString: container.getConnectionUri(), max: 1 }),
+    );
+    try {
+      await admin.query(`CREATE DATABASE keycloak OWNER ${OWNER}`);
+      const env = { KEYCLOAK_DB_PASSWORD: randomBytes(18).toString('hex') };
+      for (const attempt of ['first run', 're-run']) {
+        const result = await container.exec(
+          [
+            'psql',
+            '-v',
+            'ON_ERROR_STOP=1',
+            '-U',
+            OWNER,
+            '-d',
+            'keycloak',
+            '-f',
+            KEYCLOAK_IN_CONTAINER,
+          ],
+          { env },
+        );
+        expect(result.output, attempt).not.toMatch(/WARNING|ERROR/);
+        expect(result.exitCode, attempt).toBe(0);
+      }
+      // grantee 0 is PUBLIC; only CONNECT entries are compared.
+      const { rows } = await admin.query<{ grantee: string }>(
+        `SELECT DISTINCT coalesce(r.rolname, 'PUBLIC') AS grantee
+         FROM pg_database d CROSS JOIN LATERAL aclexplode(d.datacl) a
+         LEFT JOIN pg_roles r ON r.oid = a.grantee
+         WHERE d.datname = 'keycloak' AND a.privilege_type = 'CONNECT'
+         ORDER BY 1`,
+      );
+      expect(rows.map((row) => row.grantee)).toEqual(['keycloak', OWNER]);
+    } finally {
+      await admin.end();
+    }
+  });
+
   it('stops the Keycloak role script with a failing exit code without its password', async () => {
     for (const env of [{}, { KEYCLOAK_DB_PASSWORD: '' }]) {
       const result = await container.exec(
