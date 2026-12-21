@@ -18,21 +18,28 @@ export interface NormalisedText {
 
 const IGNORED_RANGES: readonly (readonly [number, number])[] = [
   [0x00ad, 0x00ad], // soft hyphen
+  [0x034f, 0x034f], // combining grapheme joiner
   [0x0640, 0x0640], // tatweel
   [0x061c, 0x061c], // Arabic letter mark
   [0x064b, 0x065f], // Arabic diacritics
   [0x0670, 0x0670], // superscript alef
+  [0x180b, 0x180f], // Mongolian variation selectors and vowel separator
   [0x200b, 0x200f], // zero-width space, joiners, LRM, RLM
   [0x202a, 0x202e], // bidi embeddings and overrides
   [0x2060, 0x2064], // word joiner, invisible operators
   [0x2066, 0x2069], // bidi isolates
+  [0xfe00, 0xfe0f], // variation selectors
   [0xfeff, 0xfeff], // byte-order mark / zero-width no-break space
+  [0xe0000, 0xe007f], // tag characters
 ];
 
 const SPACE_CODES: ReadonlySet<number> = new Set([
   0x00a0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009,
   0x200a, 0x202f, 0x205f, 0x3000,
 ]);
+
+/** Hyphen, non-breaking hyphen and figure dash read as "-", so they are part of a code too. */
+const HYPHEN_VARIANTS: ReadonlySet<number> = new Set([0x2010, 0x2011, 0x2012]);
 
 /** Alef with hamza above or below, alef madda and alef wasla all become a bare alef. */
 const ALEF_VARIANTS: ReadonlySet<number> = new Set([0x0622, 0x0623, 0x0625, 0x0671]);
@@ -62,6 +69,9 @@ function mapCodePoint(code: number, original: string): string {
   }
   if (SPACE_CODES.has(code)) {
     return ' ';
+  }
+  if (HYPHEN_VARIANTS.has(code)) {
+    return '-';
   }
   if (ALEF_VARIANTS.has(code)) {
     return 'ا';

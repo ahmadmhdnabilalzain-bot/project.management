@@ -22,12 +22,33 @@ const ARABIC_LETTER = '[\\u0621-\\u064A\\u0671-\\u06D3\\u06FA-\\u06FF]';
 /** Arabic one-letter prefixes (wa, fa, bi, ka, li) and the article: "بالدرهم" is still "dirham". */
 const ARABIC_PREFIX = '(?:[وفبكل]{1,2}(?:ال)?|ال)?';
 
-/** What may sit between a token and its number: spaces, a colon, equals, a bracket, or an approximation or comparison mark. */
-const SEPARATOR_CHARS = '[\\s:=(~\\u2248<>#]';
-/** A sign or dash before the number: hyphen, plus, minus, en dash, em dash ("AED-500", "AED \u2013 500"). */
-const SIGN = '[-+\\u2212\\u2013\\u2014]\\s?';
-/** A closing bracket after the token: "(AED) 500". */
-const CLOSE_BRACKET = '\\)?';
+/**
+ * What may sit between a token and its number. Spaces, punctuation that only decorates (colon,
+ * equals, brackets, quotes, markdown emphasis) and marks of approximation or comparison.
+ */
+const MARKS = '\\s:=()\\[\\]{}~\\u00b1\\u2243\\u2245\\u2248\\u223c\\u2264\\u2265<>#*"\'';
+/** Signs that no drawing code uses: plus, minus, en dash, em dash, horizontal bar. */
+const LONG_SIGNS = '+\\u2212\\u2013\\u2014\\u2015';
+/** Punctuation that drawing codes do use ("DH-12", "DH/12", "DH_12"). */
+const CODE_PUNCTUATION = '\\-/_';
+
+/** `k` becomes `[kK]`: a word reads the same in any case, whatever the token row's flags. */
+const anyCase = (word: string): string =>
+  Array.from(word, (letter) =>
+    /[a-z]/i.test(letter) ? `[${letter.toLowerCase()}${letter.toUpperCase()}]` : letter,
+  ).join('');
+
+/** Words that only soften the amount: "AED approx. 500". Matched whole, never letter by letter. */
+const APPROXIMATION = `(?:${anyCase('approx')}\\.?|${anyCase('circa')})`;
+
+/**
+ * The gap between a token and its number. When a glued dash is part of a code, the gap may not
+ * START with code punctuation; after a space or a mark it may hold anything.
+ */
+function separatorSource(row: GuardRow): string {
+  const any = `(?:[${MARKS}${LONG_SIGNS}${CODE_PUNCTUATION}]|${APPROXIMATION})*`;
+  return row.bareDashMatches === false ? `(?:(?:[${MARKS}${LONG_SIGNS}]|\\.(?=\\s))${any})?` : any;
+}
 
 /**
  * A whole number: digits with `.` or `,` groups. The report covers all of it, not just a digit.
@@ -35,12 +56,6 @@ const CLOSE_BRACKET = '\\)?';
  * scan linear on a long chain of digit groups; the bare `\\d` fallback keeps `item.5 AED` caught.
  */
 const NUMBER = '\\d+(?:[.,]\\d+)*';
-
-/** `k` becomes `[kK]`: a magnitude word reads the same in any case, whatever the token row's flags. */
-const anyCase = (word: string): string =>
-  Array.from(word, (letter) =>
-    /[a-z]/i.test(letter) ? `[${letter.toLowerCase()}${letter.toUpperCase()}]` : letter,
-  ).join('');
 
 function magnitudeSource(magnitude: MagnitudeRow): string {
   return magnitude.script === 'latin'
@@ -61,21 +76,18 @@ function tokenSource(row: GuardRow): string {
 
 /**
  * One regex per row, with two shapes joined by `|`:
- * - token then number: `AED 500`, `$5`, `Dhs. 5,000`, `درهم 500`;
- * - number (with an optional magnitude) then token: `500 AED`, `50k AED`, `3 million dirhams`.
- * Quantifiers are bounded and never nested, so a hostile string cannot make it backtrack badly.
+ * - token then number: `AED 500`, `$5`, `Dhs. 5,000`, `[AED] 500`, `AED .75`;
+ * - number (with an optional magnitude) then token: `500 AED`, `50k AED`, `500 (AED)`.
+ * No quantifier is nested over an ambiguous choice, and only a token starts an unbounded run,
+ * so the running time stays linear on hostile input (`scan-evasion.test.ts`).
  */
 function compileRow(row: GuardRow, magnitudes: readonly MagnitudeRow[]): RegExp {
   const token = tokenSource(row);
   const magnitude =
     magnitudes.length === 0 ? '' : `(?:\\s{0,3}(?:${magnitudes.map(magnitudeSource).join('|')}))?`;
-  // A bare dash right after "Dh" or "Dhs" is a drawing code ("DH-12"), so those rows need a space first.
-  const separator =
-    row.bareDashMatches === false
-      ? `(?:${SEPARATOR_CHARS}+(?:${SIGN})?)?`
-      : `${SEPARATOR_CHARS}*(?:${SIGN})?`;
-  const tokenThenNumber = `${token}${CLOSE_BRACKET}${separator}${NUMBER}`;
-  const numberThenToken = `(?:(?<![\\d.,])${NUMBER}|\\d)(?:\\)|/-)?${magnitude}\\s{0,3}${token}`;
+  const tokenThenNumber = `${token}${separatorSource(row)}(?:\\.(?=\\d))?${NUMBER}`;
+  const closed = `(?:\\(${token}\\)|\\[${token}\\]|${token})`;
+  const numberThenToken = `(?:(?<![\\d.,])${NUMBER}|\\d)(?:\\)|\\]|/[-=])?${magnitude}\\s{0,3}${closed}`;
   return new RegExp(`(?:${tokenThenNumber}|${numberThenToken})`, row.caseInsensitive ? 'iu' : 'u');
 }
 

@@ -119,9 +119,8 @@ export const GUARD_TABLE: readonly GuardRow[] = [
     'latin',
     'Dhs\\.?',
     true,
-    ['Dhs 5', 'Dhs. 5,000', '5 Dhs', '5000 Dhs.'],
+    ['Dhs 5', 'Dhs. 5,000', '5 Dhs', '5000 Dhs.', 'Dhs-500'],
     ['Dhs only', 'Dhsx 5'],
-    false,
   ),
   row(
     'MG-014',
@@ -211,6 +210,25 @@ export const GUARD_TABLE: readonly GuardRow[] = [
   row('MG-024', 'pound sign', 'symbol', '£', false, ['£5', '£ 12', '12£'], ['the £ sign']),
   row('MG-025', 'rupee sign', 'symbol', '₹', false, ['₹500', '500₹'], ['the ₹ sign']),
   row('MG-026', 'rial sign', 'symbol', '﷼', false, ['﷼500', '500﷼'], ['the ﷼ sign']),
+
+  row(
+    'MG-036',
+    'UAE dirham sign (U+20C3, Unicode 18)',
+    'symbol',
+    '\\u20c3',
+    false,
+    ['\u20c3500', '\u20c3 1,200', '500\u20c3'],
+    ['the \u20c3 sign'],
+  ),
+  row(
+    'MG-037',
+    'Saudi riyal sign (U+20C1, Unicode 17)',
+    'symbol',
+    '\\u20c1',
+    false,
+    ['\u20c1500', '500 \u20c1'],
+    ['the \u20c1 sign'],
+  ),
 
   // --- Arabic ---------------------------------------------------------------------------
   row(

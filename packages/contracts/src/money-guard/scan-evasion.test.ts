@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+import { scanForMoney } from './scan.js';
+
+const refused = (text: string): boolean => !scanForMoney(text).clean;
+
+describe('ways round the guard that must be refused', () => {
+  it.each([
+    ['a hyphen, U+2010', 'AED\u2010500'],
+    ['a non-breaking hyphen', 'AED\u2011500'],
+    ['a figure dash', 'AED \u2012 500'],
+    ['a horizontal bar', 'AED \u2015 500'],
+    ['a dash then an approximation mark', 'AED - ~ 500'],
+    ['an asymptotic equality mark', 'AED \u2243 500'],
+    ['at least', 'AED \u2265500'],
+    ['at most', 'AED \u2264 500'],
+    ['plus or minus', 'AED \u00b1500'],
+    ['square brackets round the code', '[AED] 500'],
+    ['square brackets round the number', 'AED [500]'],
+    ['brackets round the code after the number', '500 (AED)'],
+    ['square brackets round the code after the number', '500 [AED]'],
+    ['the "only" suffix', '500/= AED'],
+    ['the word approx', 'AED approx 500'],
+    ['the word approx with a stop', 'AED Approx. 500'],
+    ['the word circa', 'AED circa 500'],
+    ['a leading decimal point', 'AED .75'],
+    ['a stop glued to the code', 'AED.500'],
+    ['markdown emphasis on the number', 'AED **500**'],
+    ['markdown emphasis on the code', '**AED** 500'],
+    ['an underscore', 'AED_500'],
+    ['a slash', 'AED/500'],
+    ['quotes', 'AED "500"'],
+    ['Dhs with a dash', 'Dhs-500'],
+    ['Dh with an en dash', 'Dh\u2013500'],
+    ['Dh with an em dash', 'Dh\u2014500'],
+    ['the UAE dirham sign before', '\u20c3 500'],
+    ['the UAE dirham sign after', '500\u20c3'],
+    ['the Saudi riyal sign', '\u20c1500'],
+    ['a zero-width space between code and number', 'AED\u200b500'],
+    ['a no-break space between number and code', '500\u00a0AED'],
+    ['an Arabic letter mark', '\u062f\u0631\u0647\u0645\u061c500'],
+    ['a variation selector', 'AED\ufe0f500'],
+    ['a combining grapheme joiner', 'AE\u034fD 500'],
+    ['a Mongolian vowel separator', 'AED\u180e500'],
+    ['a tag character', 'AED\u{e0020}500'],
+    ['thousands as k before a code', '5k AED'],
+    ['thousands as k after a code', 'AED 5k'],
+    ['millions as m before a code', '1.2m AED'],
+    ['millions as m after a code', 'AED 1.2m'],
+  ])('refuses %s', (_label, text) => {
+    expect(refused(text)).toBe(true);
+  });
+});
+
+describe('site text that must not trigger', () => {
+  it.each([
+    ['a volume', '12 m3 of concrete'],
+    ['a length', '500 m of cable'],
+    ['a thickness', '200 mm slab, 25 mm cover'],
+    ['a weight', '500 kg per pallet'],
+    ['a bare 5k', '5k lux at desk level'],
+    ['a bare 1.2m', 'Barrier 1.2m high'],
+    ['a count', 'Block A, 5 floors, 12 nos. doors'],
+    ['a percentage', 'T&C 100% complete'],
+    ['a diameter', 'Pipe \u00d8500'],
+    ['a drawing number', 'Drawing A-500 rev 3'],
+    ['a Dh drawing code', 'DH-12 and DH-500 rev B'],
+    ['a Dh drawing code with a slash', 'DH/12'],
+    ['a Dh drawing code with an underscore', 'DH_12'],
+    ['a Dh drawing code with a non-breaking hyphen', 'DH\u201112'],
+    ['a record number', 'RFI-0042 and NCR 15'],
+    ['a grid reference', 'Grid 5/D-6'],
+    ['an ISO date', '2026-12-21'],
+    ['a slashed date', '21/12/2026 at 09:30'],
+    ['a clause number', 'Clause 5.000.2 and clause 12.3 (e)'],
+    ['the defibrillator without a number beside it', 'the AED (defibrillator) on floor 2'],
+    ['a defibrillator heading', 'On level 2, AED cabinets are fitted'],
+    ['a number beside a bracketed remark that starts with a code', 'Level 2 (AED station)'],
+    ['a word ending in approx', 'AED cabinet, approx 5 m from the lift'],
+  ])('passes %s', (_label, text) => {
+    expect(scanForMoney(text)).toEqual({ clean: true });
+  });
+});
+
+describe('running time on hostile input', () => {
+  const SIZE = 200_000;
+  const repeatTo = (unit: string): string => unit.repeat(Math.ceil(SIZE / unit.length));
+
+  it.each([
+    ['separators after one token', `AED${repeatTo('- ~[*_')}x1`],
+    ['approx repeated', `AED ${repeatTo('approx.')}x1`],
+    ['many tokens with long gaps', repeatTo(`AED${' '.repeat(500)}`) + '1'],
+    ['a long chain of digit groups', `${repeatTo('1,')} x`],
+    ['one long number', `${repeatTo('1')} x`],
+    ['digits split by spaces', repeatTo('1   ')],
+    ['dense tokens', `${repeatTo('AED:')}x1`],
+    ['dense symbols', `${repeatTo('$ ')}x1`],
+    ['dense Arabic words', `${repeatTo('\u062f\u0631\u0647\u0645 ')} 1`],
+    ['only ignored characters', `${repeatTo('\u200b')}1`],
+  ])('stays fast on %s', (_label, text) => {
+    const started = performance.now();
+    scanForMoney(text);
+    // Linear scans take well under 200 ms; a quadratic one takes many seconds at this size.
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+});

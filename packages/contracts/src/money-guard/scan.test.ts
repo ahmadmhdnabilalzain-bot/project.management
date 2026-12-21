@@ -114,7 +114,7 @@ describe('dashes, marks and brackets between a token and its number', () => {
     expect(refused(text)).toBe(true);
   });
 
-  it.each(['AED-DOC-0012', 'AED-A5', 'DH-12', 'DHS-12', 'AED / DOC', 'AED (see note)'])(
+  it.each(['AED-DOC-0012', 'AED-A5', 'DH-12', 'AED / DOC', 'AED (see note)'])(
     'passes %s',
     (text) => {
       expect(scanForMoney(text)).toEqual({ clean: true });
