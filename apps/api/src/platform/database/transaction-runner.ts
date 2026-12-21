@@ -21,6 +21,20 @@ export class TransactionClosedError extends Error {
   }
 }
 
+/**
+ * PostgreSQL answered COMMIT with a rollback, so nothing was saved: the callback caught a failed
+ * statement and carried on. To tolerate a failing statement, run it in a savepoint
+ * (`tx.transaction`), or catch the error outside the transaction.
+ */
+export class TransactionRolledBackError extends Error {
+  readonly code = 'TRANSACTION_ROLLED_BACK';
+
+  constructor() {
+    super('Nothing was committed: a statement in the transaction had failed.');
+    this.name = 'TransactionRolledBackError';
+  }
+}
+
 /** The message `pg` gives a query that outlives `query_timeout`; it carries no code. */
 const READ_TIMEOUT_MESSAGE = 'Query read timeout';
 
@@ -118,8 +132,8 @@ export async function runTransaction<T>(
     const commit = await control.execute(sql`commit`);
     isReusable = true;
     if (commit.command !== 'COMMIT') {
-      // The callback caught a failed statement and returned: PostgreSQL rolled everything back.
       logger.warn({ answer: commit.command }, 'COMMIT rolled the transaction back');
+      throw new TransactionRolledBackError();
     }
     return result;
   } finally {

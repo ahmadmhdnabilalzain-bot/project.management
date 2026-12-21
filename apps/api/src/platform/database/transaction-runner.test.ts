@@ -86,13 +86,18 @@ describe('runTransaction', () => {
     expect(release).toHaveBeenCalledWith(true);
   });
 
-  it('warns when the server answers COMMIT with a rollback', async () => {
-    const { database, logger } = setup((statement) =>
+  it('rejects with a named error, and warns, when the server answers COMMIT with a rollback', async () => {
+    const { database, logger, release } = setup((statement) =>
       statement === 'commit' ? { command: 'ROLLBACK', rows: [] } : undefined,
     );
 
-    await database.transaction(() => Promise.resolve());
+    await expect(database.transaction(() => Promise.resolve('saved'))).rejects.toMatchObject({
+      name: 'TransactionRolledBackError',
+      code: 'TRANSACTION_ROLLED_BACK',
+    });
 
+    // The server answered, so the connection is in a known state and stays in the pool.
+    expect(release.mock.calls).toEqual([[]]);
     expect(logger.warn).toHaveBeenCalledWith(
       { answer: 'ROLLBACK' },
       'COMMIT rolled the transaction back',

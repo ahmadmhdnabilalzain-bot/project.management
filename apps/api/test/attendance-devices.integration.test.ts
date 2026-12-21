@@ -383,11 +383,11 @@ describe('tenant isolation', () => {
   });
 
   it('gives the application role no read of event content, only the key and hash columns', async () => {
-    const readContent = await database.withScope(
-      { tenantId: TENANT_A, projectId: PROJECT_A1 },
-      async (tx) =>
-        tx.execute(sql`select worker_ref from attendance_ingest`).catch((e: unknown) => e),
-    );
+    const readContent = await database
+      .withScope({ tenantId: TENANT_A, projectId: PROJECT_A1 }, async (tx) =>
+        tx.execute(sql`select worker_ref from attendance_ingest`),
+      )
+      .catch((e: unknown) => e);
     const readHashes = await database.withScope(
       { tenantId: TENANT_B, projectId: PROJECT_A1 },
       async (tx) =>

@@ -91,6 +91,17 @@ describe('telemetry configuration (ADR-0018 O3)', () => {
     expect(problems({ ...otlp, OTEL_EXPORTER_OTLP_ENDPOINT: 'http://localhost:4318' })).toEqual([]);
   });
 
+  it('names an unreadable endpoint in production and never shows its value', () => {
+    const found = problems({
+      ...production,
+      TELEMETRY_MODE: 'otlp',
+      OTEL_EXPORTER_OTLP_ENDPOINT: 'unreadable-endpoint-value',
+    });
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatch(/^OTEL_EXPORTER_OTLP_ENDPOINT: /);
+    expect(found.join()).not.toContain('unreadable-endpoint-value');
+  });
+
   it('applies the documented defaults and bounds', () => {
     const defaults = loadConfig(local).telemetry;
     expect(defaults).toMatchObject({

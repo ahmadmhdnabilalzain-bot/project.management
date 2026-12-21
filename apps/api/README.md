@@ -59,4 +59,4 @@ Every record that carries a human reference (`WIR-DXB123-0042`) gets it from `Nu
 - `/api/ready` returns 503: the log line `Readiness check failed` carries the database error.
 - `PrivilegedRuntimeRoleError` / `RuntimeRoleUnverifiedError` at startup: `DATABASE_URL` is not the restricted `pm_app` login, or the database did not answer.
 - `Discarding a database connection in an unknown state`: a transaction did not end cleanly (`reason` says why). One is noise; a run of them points at a slow or unstable database.
-- `COMMIT rolled the transaction back`: code caught a failed statement inside a transaction and carried on; nothing was saved.
+- `COMMIT rolled the transaction back` (`TransactionRolledBackError`): code caught a failed statement inside a transaction and carried on; nothing was saved. Catch the error outside `withScope`/`withTenant`, or run the statement that may fail in a savepoint (`tx.transaction`).

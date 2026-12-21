@@ -162,6 +162,17 @@ describe('a transaction whose outcome is not a confirmed commit is never reporte
     expect(await projectNames()).toEqual(['next request']);
   });
 
+  it('rejects when the callback swallows a statement error, so PostgreSQL rolled back', async () => {
+    const attempt = database.withTenant(TENANT_A, async (tx) => {
+      await tx.insert(projects).values({ tenantId: TENANT_A, name: 'aborted' });
+      await tx.execute(sql`select 1 / 0`).catch(() => undefined);
+    });
+
+    await expect(attempt).rejects.toMatchObject({ name: 'TransactionRolledBackError' });
+    expect(await projectNames()).toEqual([]);
+    expect(pool.totalCount).toBe(pool.idleCount);
+  });
+
   it('rejects when COMMIT gets no answer', async () => {
     const attempt = database.withTenant(TENANT_A, async (tx) => {
       await tx.insert(projects).values({ tenantId: TENANT_A, name: 'unknown outcome' });
