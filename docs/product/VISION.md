@@ -3,8 +3,9 @@
 ## One line
 
 The single operating system for a UAE construction project. Everyone on the
-project works in it: the investor (owner and developer), consultants,
-contractors and subcontractors. It covers the project from tender to
+project works in it: the investor (owner and developer), consultants
+and contractors. Subcontractors and labourers are on record and have no login
+(L-061). It covers the project from tender to
 handover, so no site needs another tool (L-016). The scope ends at handover
 (L-042). The year after handover is decided per customer (L-049).
 
@@ -19,7 +20,7 @@ permits (L-023):
 | **Consultant / PMC** | Main and MEP consultants, resident engineer, inspectors, document controller, QS | Run the design and the tender, compare bids and recommend the award, review and approve submittals, answer RFIs, inspect (WIR/MIR), issue NCRs and instructions, decide deviations, certify IPCs and progress |
 | **Bidders (tender stage)** | Invited contractors | Limited guests during tender: receive the tender package, ask clarifications, submit sealed bids. They never see each other's bids (L-049) |
 | **Main / EPC contractor** (and MEP contractor) | PM, site engineers, planners, QA/QC, HSE, QS, storekeepers, HR/timekeepers | Execute and record: submit, report daily, manage labour, procurement, plant, cost and claims |
-| **Subcontractors** | PM, foremen, QS | Submit WIRs, shop drawings, labour lists and payment applications, and close NCRs and snags |
+| **Subcontractors and suppliers** | None in the product | Record only, no login (L-061). The main contractor enters and submits their WIRs, drawings, labour lists and documents, and names them on each record |
 | **Authorities (indirect)** | DM, DDA, DMT, Civil Defence, DEWA… | Not users. Their permits, NOCs and report formats are tracked and produced by the product |
 
 Every organisation has its own document controller, staff and finance, and runs

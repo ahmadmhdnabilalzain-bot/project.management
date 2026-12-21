@@ -140,9 +140,10 @@ No business question is open.
 ## Recommendation
 
 1. **Finish batch A, then clear the PR queue**, using the two Active work tables below. The order changed on 2026-12-21, and it replaces the migration numbers written in the older table rows:
-   - steps that may run beside batch A: #167 and #168; a small PR for the flaky forms fuzz test; #139 then #165; #148 and #150; #162 (0011); #161 (0012); #157 (0013, still needs its first review); #154 (0014);
-   - held until batch A has merged: #122, #134, #158 and #123, renumbered in that order;
-   - #149 is finished inside batch A.
+   - steps that may run beside batch A: #167 and #168; a small PR for the flaky forms fuzz test; #139 then #165; #148 and #150; then the migration PRs #162, #161, #157 (still needs its first review) and #154, in that order;
+   - #149 (PA-8) and #134 (PA-10) are finished and merged inside batch A;
+   - held until batch A has merged: #122, #158 and #123, in that order;
+   - each migration takes the next free number when it merges. Do not reserve numbers in advance.
 
    After each merge, tell stacked and migration PRs to merge main.
 2. **Fold L-055, L-057 and L-059 to L-061 into the designs.** Start this before any new module slice, because L-061 changes who signs in. Dispatch one Sonnet worker on a docs branch to apply RULINGS §8, §10, §13 and §14:
@@ -153,7 +154,7 @@ No business question is open.
    - ADR-0010 and the attendance design: vendor adapters are post-R1;
    - `docs/design/ai-review-hints.md`: no co-signer, the larger evaluation set, class (b) unblocked;
    - `docs/design/staff-and-company-documents.md`: remove `verification_mode`, peer and self-attested modes, and add the `DocumentFieldCheck` notes;
-   - L-061: PARTIES (record-only subcontractors), the review chain, the three portals and sign-in page, the payment status tracker, the authority visit window, fines, U-40 and the demo personas;
+   - L-061: PARTIES and VISION (record-only subcontractors), the review chain, the three portals and sign-in page, the payment status tracker, the authority visit window, fines, U-40 and the demo personas;
    - a line-by-line check of L-061 against the specs and `docs/product/r1-coverage.md`, with the missing items added to the build plan;
    - `docs/product/r1-coverage.md`: update the affected rows.
 3. **Keep the build moving** (L-054) with the next slices from `docs/product/r1-build-plan.md`:
@@ -201,16 +202,16 @@ No business question is open.
 
 ### Batch A (L-058)
 
-Ten cloud sessions, tagged `batch-a`, one PR each. The rules are in RULINGS §12. PA-4 merges after PA-2 and PA-3. #123 merges main after PA-9.
+Ten cloud sessions, tagged `batch-a`, one PR each. The rules are in RULINGS §12. PA-4 merges after PA-2 and PA-3. #123 merges main after PA-9. If a session is unreachable from your account, continue from its branch, its PR description and RULINGS §12, and ask the owner for the plan and findings archive that the leader sent in chat on 2026-12-21.
 
 | Job | Branch | Session | Status |
 | --- | --- | --- | --- |
 | PA-1 Database connection safety, startup guard | `claude/pa-db-safety` | `session_01VEtrwmHELibYzHxitvAMdF` | Building |
 | PA-2 Images, edge caching, deploy settings | `claude/pa-images-deploy` | `session_01VEtrwoHfgXRMepaaJaHqi6` | Building |
-| PA-3 Database roles, migration errors | `claude/pa-db-roles` | `session_01VEtrwkzw4BDa1dwhKXpwui` | Building |
+| PA-3 Database roles, migration errors (#170) | `claude/pa-db-roles` | `session_01VEtrwkzw4BDa1dwhKXpwui` | In review |
 | PA-4 CI builds, scans and starts images | `claude/pa-ci-images` | `session_01VEtrwjVCMzr2NeFBti2MSt` | Building |
 | PA-5 Attendance ingest | `claude/pa-attendance-ingest` | `session_01VEtrwn466G23Fyoq83k1cS` | Building |
-| PA-6 Attendance device registry | `claude/pa-attendance-staff` | `session_01VEtrwkrbFzZmUVKtkGMEgH` | Building |
+| PA-6 Attendance device registry (#171) | `claude/pa-attendance-staff` | `session_01VEtrwkrbFzZmUVKtkGMEgH` | Building |
 | PA-7 Company isolation fitness rules (narrowed after L-059) | `claude/pa-isolation-fitness` | `session_01VEtrwoQnZvfrc6eiJr8qDR` | Building |
 | PA-8 Permission catalogue (#149) | `claude/p3-permission-catalogue` | `session_01VEtrwnewaHQH6QpSsB34SK` | Building |
 | PA-9 Upload integrity | `claude/pa-uploads` | `session_01VEtrwjWE8WgNJVdcaLrkL9` | Building |
@@ -229,9 +230,9 @@ Status words:
 
 | PR / branch | Slice | Status | What is left |
 | --- | --- | --- | --- |
-| #122 `claude/p2-hosting-adr` | Auth-session BFF slice 1 (ADR-0011) | MERGE after renumber | Merge main and renumber the migration to 0011 (journal `when` above 0010's, `prevId` is 0010's id). CI has not run on head d8676f9. |
-| #123 `claude/p3-attachments-storage` | Attachments slice 2 | MERGE after #122 | Merge main and renumber to 0012. |
-| #134 `claude/p1-adr-devices-qr` | ADR-0014 engine slice 1 | MERGE after #123 | Merge main and renumber to 0013. P-CON-1 replaces its provisional `contract_party`. |
+| #122 `claude/p2-hosting-adr` | Auth-session BFF slice 1 (ADR-0011) | Held until batch A merges | Merge main and give the migration the next free number. CI has not run on head d8676f9. |
+| #123 `claude/p3-attachments-storage` | Attachments slice 2 | Held until batch A and #122 merge | Merge main and give the migration the next free number. |
+| #134 `claude/p1-adr-devices-qr` | ADR-0014 engine slice 1 | In batch A as PA-10 | Merges with batch A at the next free number. P-CON-1 replaces its provisional `contract_party`. |
 | #139 `claude/p1-gap-small-fixes` | Quality NCR cost decision (U-65, G-24, U-71) | FIX | The five items in RULINGS §9 (NCR): stale rules in §2.6 and §3.3, the two audit events, the decider-with-delegation rule, the closer barred for the whole decider history, and the CHECK. Docs only. |
 | #148 `claude/p4-signature-core` | M03-1 signature core | FIX pushed (ddf65d7), re-review | CodeQL flags `hash.ts` twice for "password hashed insecurely". Both are false positives: the tainted value is the `pm-password` ACR label (ADR-0011 D5), hashed as evidence. Leave the code unchanged. The owner's local session dismisses the alerts (local-session brief, Part C). CodeQL is not a required check, so merge on the eight required checks plus the review. Earlier items: test the ACR-level comparison and the NULL-column HMAC branch. `verifyBundle` takes `requirement` from the caller. `hashChannelFields` throws `SignatureCoreError`. Deviations 2 and 4 are accepted. |
 | #150 `claude/p4-progress-core` | M04-1 progress package | FIX | Test the nano tie-break. Fix the design text (WE-3 is 294,000 ppm; WE-5; §2.6 forecast rounding; §3.6 time-zone owner). Add the error codes to the catalogue. |

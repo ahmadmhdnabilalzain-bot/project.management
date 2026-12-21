@@ -681,7 +681,7 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Interpretation:**
   - The leader audited the whole repository and gave the owner a plan in batches. Batch A is the safety and deployment fixes, and it comes before the rest of the pull request queue that depends on it.
   - "Start batch A" authorises that batch: one pull request per package, a regression test that fails before each fix, one independent reviewer each, and merging under L-007.
-  - Batch A runs in ten cloud sub-sessions at the same time, on Sonnet 5.6. This narrows the model choice in L-013 for this batch. The cap of 20 in L-029 still stands.
+  - Batch A runs in ten cloud sub-sessions at the same time, on the Sonnet version the owner named. This narrows the model choice in L-013 for this batch. The cap of 20 in L-029 still stands.
   - The detailed findings stay out of this public repository (L-008) until the fixes are merged. The plan and the findings archive were sent to the owner in chat.
 - **Enforced in:** `docs/design/RULINGS.md` §12, `docs/HANDOVER.md` (Active work, batch A).
 - **Status:** active

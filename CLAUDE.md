@@ -7,7 +7,7 @@ Claude account that picks up this project. Read it in full, then follow
 ## Project
 
 - **Repository:** `ahmadmhdnabilalzain-bot/project.management`. It stays public until the build is finished (L-008).
-- **Product:** a UAE construction project-management platform, meant to be the only tool a site needs (L-014, L-016). Each client gets its own copy and its own installation (L-059), shared by the developers, consultants, contractors and subcontractors on its projects (L-023). Start with `docs/product/VISION.md`.
+- **Product:** a UAE construction project-management platform, meant to be the only tool a site needs (L-014, L-016). Each client gets its own copy and its own installation (L-059), shared by the client, the consultants and the main contractor on its projects (L-023). Subcontractors are on record, without a login (L-061). Start with `docs/product/VISION.md`.
 - **Stack:** a TypeScript modular monolith (NestJS API, React/Vite web, Expo mobile, PostgreSQL with RLS, Keycloak). See ADR-0004 to ADR-0008 in `docs/decisions/`.
 
 ## Operating rules
