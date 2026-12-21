@@ -78,3 +78,6 @@ const number = await encryption.decryptText(tx, { envelope: stored, binding });
 - Startup failure: the message lists every invalid environment variable.
 - A record cannot be numbered: the `NumberingError` `reason` (`PROJECT_NOT_FOUND`, `PROJECT_CODE_MISSING` (also the problem code), `INVALID_INPUT`) says why. The debug log line `Record number allocated` carries series, project id and value.
 - `/api/ready` returns 503: the log line `Readiness check failed` carries the database error.
+- `PrivilegedRuntimeRoleError` / `RuntimeRoleUnverifiedError` at startup: `DATABASE_URL` is not the restricted `pm_app` login, or the database did not answer.
+- `Discarding a database connection in an unknown state`: a transaction did not end cleanly (`reason` says why). One is noise; a run of them points at a slow or unstable database.
+- `COMMIT rolled the transaction back` (`TransactionRolledBackError`): code caught a failed statement inside a transaction and carried on; nothing was saved. The logged error's `query` and `cause` name the failed statement. Catch the error outside `withScope`/`withTenant`, or run the statement that may fail in a savepoint (`tx.transaction`).

@@ -189,7 +189,7 @@ describe('the chain is rebuilt from the envelopes', () => {
       {
         code: 'STEP_NOT_CHECKED',
         severity: 'informational',
-        detail: 'not checked: evidence, anchor, subject, attachments, rendition',
+        detail: 'not checked: skipped: evidence, anchor, subject, attachments, rendition',
       },
     ]);
   });

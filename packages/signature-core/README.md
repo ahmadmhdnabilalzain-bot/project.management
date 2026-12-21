@@ -71,7 +71,8 @@ Verdicts rank `invalid`, `revoked`, `superseded`, `indeterminate`, `valid`: the 
 Finding codes are in `FINDING_CODES`. `ATTACHMENTS_ADDED_AFTER` is `informational` and never makes a
 signature invalid. `skippedSteps` lists steps the caller could not run (an offline bundle skips the
 column HMACs, the audit anchor, the stored snapshot, the attachments and the rendition), and the
-informational `STEP_NOT_CHECKED` finding names them. A step that did not run never adds up to
+informational `STEP_NOT_CHECKED` finding names every step that did not run, marked `skipped` or
+`unavailable`. A step that did not run never adds up to
 `valid`. A value the types do not allow (an unknown lookup status, key status, anchor verdict or
 required level) fails closed in the same way.
 

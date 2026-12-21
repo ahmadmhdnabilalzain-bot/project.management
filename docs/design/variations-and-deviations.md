@@ -50,7 +50,7 @@ The first plan put variations in R2, next to payment certificates. A variation r
 Three consequences shape the design:
 
 1. A subcontract variation has **no WSH row at all**. The existence of a priced subcontract change is itself commercial. What reaches the consultant and the owner is the delay (time only) and, if the main contractor chooses to pass the change up, a **new main-contract variation** that the main contractor raises on its own contract. The link runs from the subcontract side to the main side, never the other way (section 3.4).
-2. A main-contract variation is **two rows in one transaction**: a WSH row with no amount and a CON row with the money (ADR-0005 Amendment 4b). The WSH row carries `hasCost` and nothing else about money.
+2. A main-contract variation is **two rows in one transaction**: a WSH row with no amount and a CON row with the money (ADR-0005 Amendment 4b). The WSH row carries `hasCost` and nothing else about money. That WSH row is the money-free early-warning register of U-65 (section 3.2).
 3. Nobody who is not on the contract learns a price from a title, a comment, an event, a notification, a count or a total. Section 10 lists the tests.
 
 ### 1.4 EOT: R1 record, R2 claim workflow
@@ -106,6 +106,23 @@ This section records what the design relies on and how sure it is. Nothing here 
 ### 3.2 The variation: one lifecycle, two rows
 
 Spec 05 has three tables (`potential_variation`, `variation_instruction`, `variation_order`) for what is one record at three stages. They are replaced by **one** `variation` record so a variation has one number, one status and one history. The old stage names become statuses (section 5.1). Spec 05 section 4 and 5.5 change accordingly (section 13).
+
+#### The register has no money (U-65)
+
+The owner signed off the early-warning register as "a register of possible variations with cause, time and scope effect and status, without money. Money joins in R2" (`docs/product/r1-scope-signoff.md`, U-65). This design keeps that promise as follows.
+
+| Part | What it is | Money | Who sees it |
+| --- | --- | --- | --- |
+| **The register** | The WSH table `variations`: title, cause, origin, status, time effect, location, `hasCost` | **None.** No `*_minor` or `currency` column, and no price in any text field (R7, `MONEY_IN_TEXT`) | Everyone on the project who holds `variation:view`. It is the same register for every party |
+| **The commercial sibling** | The CON table `variation_commercial` and its ledger `variation_cost_entries`. A separate record, not a view of the register and not part of it | All amounts: estimate, quotation, assessment, approved value | Only the parties on the main contract (section 1.3). Everyone else gets `404` on it |
+
+Three consequences:
+
+1. **Nothing in the register changes when money is added.** A quotation is written to the sibling. The register row changes only by `hasCost` going to true (rule R-VAR-2). A reader who is not a contract party cannot tell the size of a change from the register, a count, an event or a notification.
+2. **The sibling exists in R1 for a reason that is not the register.** The approval chain needs a price to decide whether the owner must approve (section 3.5), and the contractor, the consultant and the owner must record what they agreed (section 5.1). The sign-off's "Money joins in R2" is read as: money joins the *register and the dashboards' shared views* and the payment valuation in R2 (spec 05 section 6.1). In R1 a price lives only in the contract-scoped sibling.
+3. **The conflict recorded in `docs/product/r1-coverage.md` is closed.** The earlier text of section 1.3 ("a main-contract variation is two rows in one transaction") and the sign-off agree once the register is read as the WSH row alone.
+
+Rule **R-VAR-10 (the register reads only `variations`)**: every register read path reads the WSH table and no CON table. The paths are the list and detail routes, `GET P/variation-register`, the `variation-register` export (section 8.3), the W15a widget and its rollup, the `variation.*` events, the notification type `05.variation.status_public`, the search index and the owner's brief (U-70). Section 10.1 test T-ISO-12 proves it. A change that adds a join from one of them to a CON table fails the build.
 
 **`variations`** (class WSH). One row per main-contract change.
 
@@ -332,7 +349,7 @@ stateDiagram-v2
 | Transition | Who and permission | Guards (422 code unless stated) | Effects |
 | --- | --- | --- | --- |
 | create | Contractor or consultant: `variation:create`. Owner side: `variation:instruct` | The contract is the main contract (`VARIATION_CONTRACT_KIND_NOT_SUPPORTED`). The caller's participant is on the contract. A body id that is hidden is `REFERENCE_INVALID` | Draft with `draft_ref`. No number. No CON row yet |
-| serve early warning | Contractor: `variation:edit` | Needs a description, a cause, an optional estimate | `notified`. Records the awareness date, the date served and **who it was served on** (`employer`, `engineer` or `both`, `early_warning_served_to`). R1 checks **no notice period** (section 1.4) |
+| serve early warning | Contractor: `variation:edit` | Needs a description, a cause, an optional estimate. The estimate is **not** a field of the request to the register: it goes to the commercial sibling through `POST C/variations/{variationId}/commercial` (section 11.1) | `notified`. Records the awareness date, the date served and **who it was served on** (`employer`, `engineer` or `both`, `early_warning_served_to`). R1 checks **no notice period** (section 1.4). An estimate, if given, writes `variation_commercial.estimated_minor` and one `estimate` ledger entry in the same transaction and sets `has_cost`. The register row shows only `hasCost` |
 | start instruction | Consultant (role `engineer`) or owner side: `variation:instruct` | `ENGINEER_NOT_NAMED` if the consultant is not `engineer` or `pmc` on the contract. If the cause is in `owner_prior_approval_causes` and not `emergency`, the engine template `05.variation_prior_approval` starts and the status is `prior_approval` | See section 5.2 |
 | issue instruction | Same | `OWNER_PRIOR_APPROVAL_REQUIRED` unless `prior_approval_status = approved`, `not_required` or `emergency`. A spec 02 `instruction_ei` with a cost or time effect flag must exist (`VARIATION_INSTRUCTION_REQUIRED`) | `instructed`. Publishes the prompt to the contractor. The instruction document itself is the document-control module's |
 | request a proposal | Consultant: `variation:instruct` | As above | `proposal_requested`. No instruction is issued yet |
@@ -353,6 +370,7 @@ Rules:
 - **R-VAR-6.** A variation with `has_cost = false` and `affects_completion = false` (a pure scope or information change) still goes through the chain, because it can change what the owner pays for in the end (a scope change). The owner step is skipped only when `ownerRequired` is false.
 - **R-VAR-7.** Time effect is claimed on the variation (`timeEffectDaysClaimed`) and assessed by the consultant (`timeEffectDaysAssessed`). A positive assessed time effect **prompts** an EOT claim (section 6.4). It does not extend the completion date by itself.
 - **R-VAR-9.** `timeEffectDaysClaimed` and `timeEffectDaysAssessed` on a variation are information for the Engineer and the owner. No widget, report or port sums them with EOT days. A variation whose time effect should extend the completion date must be linked to an EOT claim (`eot_claim_variation_links`), and the EOT claim carries the entitlement.
+- **R-VAR-11.** The register every party sees has no money (section 3.2, R-VAR-10). The status machine above writes the WSH row for every transition and writes the commercial sibling only in the transactions named in the table (early warning with an estimate, submit, assess, owner decision, resubmit). A transition never copies an amount into the WSH row, into an event, into a notification or into the engine's `factsPublic`. The amounts travel in the engine's `commercial` block, which is CON (ADR-0014 D9).
 - **R-VAR-8.** Approved variations are exposed to the R2 valuation through a CON read port `ApprovedVariations.forContract(contractId, asOf)`, which returns nothing to a caller who is not a party to the contract. R2's rule R-6 (only `approved` enters an IPC, exactly once) reads `status` and `approved_minor`.
 
 ### 5.2 Owner prior approval and emergency instructions
@@ -588,7 +606,7 @@ The signature binds the record's canonical snapshot hash, its version and its at
 
 | Document | Template | `commercialScope` | Notes |
 | --- | --- | --- | --- |
-| Variation register (project) | `variation-register` | `none` | WSH rows only. Status, time, `hasCost`. Everyone with `variation:view` and `report:export` |
+| Variation register (project) | `variation-register` | `none` | The `variations` table only (R-VAR-10). Status, time, `hasCost`. No subcontract variation, because that is a CON record. Everyone with `variation:view` and `report:export` |
 | Variation register with amounts | `variation-register-priced` | `contract` | One contract. Only parties of that contract. Watermarked with user and time (spec 05 section 3.3) |
 | Variation notice and variation order | `variation-order` | `contract` | The rendition of the approved variation with the signature block (signatures design 5.4). A rendition inherits CON from the record |
 | Deviation register and deviation notice | `deviation-register`, `deviation-notice` | `none` | WSH only. A deviation's commercial half is never in it |
@@ -686,6 +704,8 @@ Producers register types and never send. A type that can carry commercial conten
 | `05.eot.decided` | Decision | Contractor, consultant, owner | No (days only) |
 | `05.sub_variation.submitted`, `05.sub_variation.decided` | Subcontract variation | The parties of the subcontract | Yes |
 
+Register notifications read only the WSH row (R-VAR-10). The only type that reaches project members who are not contract parties is `05.variation.status_public`, and it renders status, cause, location and time, never an amount, a quotation or `hasCost` detail beyond the flag. Every type marked Commercial above reads the sibling and goes to contract parties only.
+
 Class `assignment` is mandatory for the owner step. Reminders at 80% of the SLA and breach notices follow the ADR-0015 classes. The engine decides when, the notification module delivers. Escalation of an overdue owner step goes to the next target in the template and never approves.
 
 ### 9.5 Audit
@@ -710,8 +730,8 @@ The suite follows the dashboards design's fixture: one tenant, one project, with
 | ID | Test | Expectation |
 | --- | --- | --- |
 | T-ISO-1 | Seed a main-contract variation with a quotation and an assessment. Request it as each viewer: every list, detail, commercial sub-resource, cost entries, search result, work item, notification, audit view, export and dashboard widget | The **owner** (employer), the **PMC** and the **PQS** see the amounts. The **lead consultant named `engineer`** sees them. The **supervision consultant not named `engineer`** sees the WSH row and gets **404** on the commercial sub-resource and **no** `amount` field anywhere. Subcontractors get the WSH row and no amount |
-| T-ISO-2 | The owner (client) reads main-contract amounts | Yes: list column, detail, queue row, widget W15b, signed PDF. A test fails if the owner's amount is missing, because hiding the owner's own price is also a defect |
-| T-ISO-3 | Seed a subcontract variation with a sentinel price and a delay link. Request it as the consultant, the PMC, the PQS, the owner, the other subcontractors and the NSC | **404** by id (path), **absent** from every list and the `variation_register` view, `422 REFERENCE_INVALID` by body id, absent from search, My Work, notifications, audit, dashboards, counts and totals, with no change in any count or ETag whether or not the subcontract variation exists. The subcontractor and the main contractor see it |
+| T-ISO-2 | The owner (client) reads main-contract amounts | Yes, through the commercial record: the priced list (`GET C/variation-register/amounts`), the commercial panel of the detail (`GET C/variations/{variationId}/commercial`), the queue row, widget W15b and the signed PDF. **Not** through the register (T-ISO-12), whose rows are the same for the owner as for everyone else. A test fails if the owner's amount is missing from those places, because hiding the owner's own price is also a defect |
+| T-ISO-3 | Seed a subcontract variation with a sentinel price and a delay link. Request it as the consultant, the PMC, the PQS, the owner, the other subcontractors and the NSC | **404** by id (path), **absent** from every list and from the register (which reads `variations` only), `422 REFERENCE_INVALID` by body id, absent from search, My Work, notifications, audit, dashboards, counts and totals, with no change in any count or ETag whether or not the subcontract variation exists. The subcontractor and the main contractor see it |
 | T-ISO-4 | No WSH row carries an amount. (a) The registry fitness test lists every table of this module and fails a WSH or GRT table with a `*_minor` or `currency` column. (b) A response-schema test fails any WSH endpoint whose JSON contains a key ending in `Minor`. (c) An event-schema test does the same for events | Pass. A mutation that adds `quotedMinor` to the WSH row fails (a), (b) and (c) |
 | T-ISO-5 | `hasCost` invariant: a property test runs random create, quote, withdraw and resubmit sequences | `has_cost` equals the existence of the CON row after every step. A mutation that writes the WSH row first and fails the CON write inside the transaction leaves neither row |
 | T-ISO-6 | A WSH `variations` row cannot be created for a subcontract (composite FK), and a `variation_commercial` row cannot name a contract different from its parent | Both rejected by the database |
@@ -721,6 +741,7 @@ The suite follows the dashboards design's fixture: one tenant, one project, with
 | T-ISO-9 | Owner queue as the owner, the PMC (non-party on a given contract) and the consultant | The owner sees items with `amount`. The PMC sees an item for a contract it is not on without `amount` and with `hasCost`. The consultant sees no owner step (not assignee, and the queue endpoint needs `approval_step:review`) |
 | T-ISO-10 | The cross-contract matrix of Amendment 4 over `variation_commercial`, `subcontract_variations`, `eot_claim_commercial`, `deviation_commercial`, `variation_cost_entries` and `contract_approval_policies` | Each participant tries select, insert, update and delete on each row of each contract. Expected: rows, `404`, `422`, `403` as Amendment 4. Repeated under PgBouncer transaction pooling with one server connection |
 | T-ISO-11 | An aggregate test: total of approved variations by contract on the dashboard widget as the consultant not on the subcontract | The total never includes a subcontract amount, and no figure changes when a subcontract variation is added (AC-73) |
+| T-ISO-12 | The register is money-free (U-65). Seed a main-contract variation with a sentinel quotation, a sentinel estimate and a sentinel assessment, then read every register path as the owner, the PMC, the lead consultant named `engineer`, the supervision consultant, the contractor and a subcontractor: the list, the detail, `GET P/variation-register`, the `variation-register` export, W15a and its rollup, the `variation.*` events, the `05.variation.status_public` notification, the search index and the owner's brief | No sentinel and no `*Minor` key appears on any of them for **any** viewer, **including the owner and the contract parties**: they read amounts only through `GET C/variations/{variationId}/commercial` and `GET C/variation-register/amounts`. A static check lists the tables each register read path touches and fails if one is a CON table. A mutation that adds a join to `variation_commercial` in the list query, or `quotedMinor` to an event, fails the test. Serving an early warning with an estimate leaves the register row unchanged except `hasCost` |
 
 ### 10.2 Behaviour tests
 
@@ -771,8 +792,8 @@ Base paths. `P` is `/v1/projects/{projectId}`. `C` is `P/contracts/{contractId}`
 | `GET C/variations/{variationId}/commercial` | `variation:view` | The CON row. `404` for a non-party |
 | `POST C/variations/{variationId}/commercial`, `PATCH C/variations/{variationId}/commercial` | `variation:edit` (contractor for quotation fields, consultant for assessment fields) | Field-level write rules: only the contractor writes `estimatedMinor`, `quotedMinor`, `valuationBasis`, `justification`. Only the consultant writes `assessedMinor` and `assessmentNotes`. `approvedMinor` is never client-written. `COST_FLAG_MISMATCH` |
 | `GET C/variations/{variationId}/cost-entries` | `variation:view` | The insert-only ledger |
-| `GET P/variation-register` | `variation:view` | The `security_invoker` view over `variations` and `subcontract_variations`. A non-party sees only main-contract rows. Non-money columns only |
-| `GET C/variation-register/amounts` | `variation:view` | The same over the CON halves, for one contract |
+| `GET P/variation-register` | `variation:view` | The register: a plain read of `variations` (WSH) with the list filters, the same rows and columns for every caller (R-VAR-10). **No view, no join to a CON table, no subcontract variation** (a subcontract variation is listed only by `GET C/subcontract-variations`, section 11.2). No amount column and no sort by amount |
+| `GET C/variation-register/amounts` | `variation:view` | The priced list for one main contract: `variations` joined to `variation_commercial` in one `security_invoker` query. Only parties of that contract. `404` for a non-party. This is a separate record from the register |
 | `GET`, `POST C/approval-policy`, `PATCH C/approval-policy` | `contract:view`, `contract:edit` (employer, PMC or administrator on the contract) | `POST` creates once (`APPROVAL_POLICY_EXISTS`), `PATCH` needs `If-Match`. Every change audited. `FORBIDDEN` for the contractor side |
 
 ### 11.2 Subcontract variations (CON)
@@ -842,7 +863,7 @@ The rollup read model follows the dashboards design: grouped by every attribute 
 
 - Project scale used for the benchmark: 2,000 variations, 5,000 deviations, 300 EOT claims, 40 contracts, 12 organisations.
 - `GET P/variations` (50 rows, filters, keyset): p95 at most 150 ms. Index `(tenant_id, project_id, status, id)`.
-- `GET P/variation-register`: p95 at most 250 ms. The `UNION ALL` view applies each half's policy. The CON half costs one semi-join on `contract_party (tenant_id, participant_id, contract_id)`, which is indexed (Amendment 4).
+- `GET P/variation-register`: p95 at most 150 ms, the same as `GET P/variations`, because it reads one WSH table. `GET C/variation-register/amounts`: p95 at most 250 ms. The join to `variation_commercial` costs one semi-join on `contract_party (tenant_id, participant_id, contract_id)`, which is indexed (Amendment 4).
 - `GET P/owner-approvals` (500 open items): p95 at most 150 ms, `work_item_all` with its partial index on open items and the `LEFT JOIN` to `variation_commercial` by primary key.
 - Submit (allocate number, write four rows, start the engine, outbox, audit): p95 at most 300 ms. The audit chain lock is last and held shortest (ADR-0014 D8).
 - Lock order on every command: the module record row, the engine instance, steps and timers, work items, the outbox row, the audit chain last (ADR-0014 D8). A module calls the engine at most once per instance per transaction.
@@ -889,7 +910,7 @@ Each slice is one pull request, with its migration, registry entries, tests and 
 | V3 Deviations | `deviations`, links, `deviation_commercial`, the port, start assessment, owner rule, conversion, close rules, consumers of E-31 | V2, document-control and quality calls (null implementations replaced) | Port idempotency, NCR closing, critical and authority rules, `DEVIATION_COST_UNRESOLVED` |
 | V4 EOT record | `eot_claims`, links, `eot_claim_commercial`, chain, `DelayClaimLinks`, prompts | V2, progress design delay events | `EOT_BASIS_REQUIRED`, T-ISO-8, weather end-to-end |
 | V5 Owner queue and dashboards | The read, summary, `OwnerApprovals` port, rollups, W15a, W15b, W40, W41 | V2 to V4, dashboards design, ADR-0015 | T-ISO-9, T-ISO-11, performance run |
-| V6 Subcontract variations | `subcontract_variations`, CON links, the two-party chain, pass-up, the `variation_register` view | V2, V1 | T-ISO-3, T-ISO-7 |
+| V6 Subcontract variations | `subcontract_variations`, CON links, the two-party chain, pass-up | V2, V1 | T-ISO-3, T-ISO-7 |
 | V7 Documents and notifications | Templates of section 8.3, notification types of section 9.4, search entries (WSH only, CON after the CON search policy), exports | ADR-0015, ADR-0016, ADR-0017 | Loader fitness, hostile-fixture notification tests, document isolation |
 
 ## 15. Open questions, unverified items and sources
