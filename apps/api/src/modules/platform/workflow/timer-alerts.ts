@@ -1,3 +1,5 @@
+import type { TypedCounter } from '../../../platform/telemetry/metrics/instruments.js';
+
 /** How the tick makes a failure visible: an SLA breach or a deemed acceptance is never lost silently. */
 
 export interface TimerAlert {
@@ -20,7 +22,10 @@ export interface AlertLogger {
   error(fields: object, message: string): void;
 }
 
-export function loggingTimerAlerts(logger: AlertLogger): TimerAlerts {
+export function loggingTimerAlerts(
+  logger: AlertLogger,
+  parkedTimers: TypedCounter<'workflow_timers_parked_total'>,
+): TimerAlerts {
   return {
     failed: (alert) => {
       logger.warn(
@@ -29,6 +34,7 @@ export function loggingTimerAlerts(logger: AlertLogger): TimerAlerts {
       );
     },
     parked: (alert) => {
+      parkedTimers.add(1, {});
       logger.error(
         { ...alert, event: 'workflow.timer_parked' },
         'A workflow timer is parked: its SLA action has not happened. See the workflow README.',

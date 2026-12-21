@@ -436,6 +436,19 @@ Added with engine slice 1 (PR #134). It adds to D1, D3 and D8 and changes no oth
 6. **Closed covers the children.** Triggers refuse a write to the steps, decisions and timers of a closed instance.
 7. **`systemWithdraw` is in slice 1.** The reassignment, void and source-cleared flows cannot run without it. The service takes no actor and cannot verify the calling module in process, so the owning module authorises the person and records them in its own audit event.
 
+## Amendment 2 (2026-12-21): hardening before first use
+
+Added after a review of engine slice 1. It adds to D2, D3, D4 and D8.
+
+1. **Maker-checker reads every submitter.** `instance.submitter` matches everyone who submitted any cycle of the instance, or of an instance it follows through `previousInstanceId`: the person acting and the person they acted for. A revision cannot launder a maker into a checker.
+2. **Extra constraints are carried forward.** A resubmission keeps the constraints of the earlier cycle and can only add to them. Each names `instance.submitter` or a step of an earlier stage. One that the current template version can no longer apply fails with `TEMPLATE_INVALID`.
+3. **Template version.** `submit` runs on the current published version. A revision keeps its predecessor's template key (`REFERENCE_INVALID` otherwise).
+4. **Organisation.** A decision needs the assigned user acting for the assigned organisation, and records that organisation. Recall and withdraw need the current submitter acting for the submitting organisation.
+5. **`stepUp`** is refused at publish until the sign-in evidence is enforced.
+6. **Failing timers.** A timer that fails, or whose scope cannot see its instance, is retried after 1 minute, doubling to 1 hour. After 8 tries it is parked as `failed`, logged, counted (`workflow_timers_parked_total`) and can be retried. It has not fired. Closing its step cancels it.
+
+**Open point: the submitter has left.** Nobody can then recall or withdraw. Resubmission is not affected: any member of the submitting organisation may resubmit. Recommendation: allow recall and withdraw also to a member of the submitting organisation who holds a dedicated permission (for example `workflow:withdraw_for_organisation`, for the organisation's administrator), checked by the policy service and audited under that person. It needs the permission in the catalogue and a policy port on the engine, so it is not part of this amendment.
+
 ## Sources
 
 All pages were read on 2026-12-07.
