@@ -27,6 +27,8 @@ const ENROLLER: DeviceCaller = {
   orgId: 'o1o1o1o1-o1o1-4o1o-8o1o-o1o1o1o1o1o1',
 };
 const APPROVER: DeviceCaller = { ...ENROLLER, userId: 'a0a0a0a0-a0a0-4a0a-8a0a-a0a0a0a0a0a0' };
+/** The policy half of the visibility rule, open: ownership still limits what is listed. */
+const ANY = () => true;
 const CLIENT_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const INPUT = {
   clientId: CLIENT_ID,
@@ -381,15 +383,25 @@ describe('list and get', () => {
       });
     }
 
-    const first = await r.service.list(ENROLLER, PROJECT, { limit: 2 });
-    const second = await r.service.list(ENROLLER, PROJECT, {
-      limit: 2,
-      cursor: first.nextCursor ?? '',
-    });
-    const third = await r.service.list(ENROLLER, PROJECT, {
-      limit: 2,
-      cursor: second.nextCursor ?? '',
-    });
+    const first = await r.service.list(ENROLLER, PROJECT, { limit: 2 }, ANY);
+    const second = await r.service.list(
+      ENROLLER,
+      PROJECT,
+      {
+        limit: 2,
+        cursor: first.nextCursor ?? '',
+      },
+      ANY,
+    );
+    const third = await r.service.list(
+      ENROLLER,
+      PROJECT,
+      {
+        limit: 2,
+        cursor: second.nextCursor ?? '',
+      },
+      ANY,
+    );
 
     expect([...first.items, ...second.items, ...third.items].map((device) => device.name)).toEqual([
       'Device 5',
@@ -406,10 +418,10 @@ describe('list and get', () => {
     const { device } = await r.service.enrol(ENROLLER, PROJECT, INPUT);
 
     expect(
-      (await r.service.list(ENROLLER, PROJECT, { limit: 10, status: 'active' })).items,
+      (await r.service.list(ENROLLER, PROJECT, { limit: 10, status: 'active' }, ANY)).items,
     ).toEqual([]);
     expect(
-      (await r.service.list(ENROLLER, PROJECT, { limit: 10, status: 'pending' })).items,
+      (await r.service.list(ENROLLER, PROJECT, { limit: 10, status: 'pending' }, ANY)).items,
     ).toHaveLength(1);
     expect(
       await reasonOf(r.service.get(ENROLLER, 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', device.id)),

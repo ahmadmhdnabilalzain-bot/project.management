@@ -27,6 +27,7 @@ import { systemClock } from '../src/platform/events/clock.js';
 import {
   ACTOR,
   PROJECT_A1,
+  PROJECT_A2,
   PROJECT_B1,
   TENANT_A,
   TENANT_B,
@@ -51,17 +52,24 @@ const enroller = (tenantId: string, userId: string, orgId: string): DeviceCaller
 const ENROL_A = enroller(TENANT_A, ACTOR, ORG_A);
 const APPROVE_A = enroller(TENANT_A, APPROVER_A, ORG_A);
 const ENROL_B = enroller(TENANT_B, ENROLLER_B, ORG_B);
+const ORG_A_SUB = 'a5a5a5a5-5a5a-45a5-85a5-a5a5a5a5a5a5';
+const SUB_A = enroller(TENANT_A, ACTOR, ORG_A_SUB);
+/** The policy half of the visibility rule, open: these tests exercise the SQL and ownership half. */
+const ANY = () => true;
+/** Enough connections for the concurrent uploads to really overlap. */
+const POOL_MAX = 8;
 
 let fixture: ProjectStructureFixture;
 let database: Database;
 let devices: AttendanceDeviceService;
 let ingest: AttendanceIngestService;
 let locationA: string;
+let locationA2: string;
 let locationB: string;
 const quiet = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
 beforeAll(async () => {
-  fixture = await provisionProjectStructureFixture();
+  fixture = await provisionProjectStructureFixture(POOL_MAX);
   database = fixture.database;
   await fixture.adminExec(
     `insert into organisations (id, tenant_id, legal_name_en, party_types) values
@@ -69,10 +77,21 @@ beforeAll(async () => {
     [ORG_A, ORG_B, TENANT_A, TENANT_B],
   );
   await fixture.adminExec(
+    `insert into organisations (id, tenant_id, legal_name_en, party_types)
+     values ($1, $2, 'Org A sub', '{subcontractor}')`,
+    [ORG_A_SUB, TENANT_A],
+  );
+  await fixture.adminExec(
+    `insert into participants (tenant_id, project_id, organisation_id, party_type, status) values
+       ($1, $2, $3, 'contractor', 'active'), ($1, $2, $4, 'subcontractor', 'active')`,
+    [TENANT_A, PROJECT_A1, ORG_A, ORG_A_SUB],
+  );
+  await fixture.adminExec(
     `insert into users (id, tenant_id, display_name) values ($1, $2, 'Approver A')`,
     [APPROVER_A, TENANT_A],
   );
   locationA = (await createNode(fixture.locations, ctxA, PROJECT_A1, null, 'plot', 'GATE')).id;
+  locationA2 = (await createNode(fixture.locations, ctxA, PROJECT_A2, null, 'plot', 'GATE')).id;
   locationB = (await createNode(fixture.locations, ctxB, PROJECT_B1, null, 'plot', 'GATE')).id;
 
   const repository = new DrizzleAttendanceDeviceRepository();
@@ -330,6 +349,50 @@ describe('two-person activation against the real database', () => {
   });
 });
 
+describe('clientId is unique per tenant, across projects', () => {
+  it('answers CLIENT_ID_REUSED when another project already used it', async () => {
+    const input = {
+      clientId: clientId(),
+      name: 'Gate 3',
+      kind: 'turnstile',
+      locationId: locationA,
+      ...ENROL_BASE,
+    } as const;
+    await devices.enrol(ENROL_A, PROJECT_A1, input);
+
+    await expect(
+      devices.enrol(ENROL_A, PROJECT_A2, { ...input, locationId: locationA2 }),
+    ).rejects.toMatchObject({ status: 422, code: 'CLIENT_ID_REUSED' });
+    expect(await count('attendance_devices', `client_id = '${input.clientId}'`)).toBe(1);
+  });
+});
+
+describe('organisation scope against the real database', () => {
+  it('lists own and overseen devices only, filtered before the page is cut', async () => {
+    const subDevice = await devices.enrol(SUB_A, PROJECT_A1, {
+      clientId: clientId(),
+      name: 'Sub gate',
+      kind: 'turnstile',
+      locationId: locationA,
+      ...ENROL_BASE,
+    });
+    // A newer device of the main contractor: it would fill the first page if filtering came later.
+    await activeDevice();
+
+    const own = await devices.list(SUB_A, PROJECT_A1, { limit: 1 }, ANY);
+    const main = await devices.list(APPROVE_A, PROJECT_A1, { limit: 100 }, ANY);
+
+    expect(own).toMatchObject({ items: [{ id: subDevice.device.id }], nextCursor: null });
+    expect(main.items.map((device) => device.id)).toContain(subDevice.device.id);
+    await expect(
+      devices.suspend(APPROVE_A, PROJECT_A1, subDevice.device.id, 1, 'other'),
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(
+      devices.approve(APPROVE_A, PROJECT_A1, subDevice.device.id, 1),
+    ).resolves.toMatchObject({ status: 'active' });
+  });
+});
+
 describe('tenant isolation', () => {
   it("hides another tenant's devices and projects", async () => {
     const own = await activeDevice();
@@ -344,7 +407,7 @@ describe('tenant isolation', () => {
         ...ENROL_BASE,
       }),
     ).rejects.toMatchObject({ status: 404 });
-    expect((await devices.list(ENROL_B, PROJECT_B1, { limit: 100 })).items).toEqual([]);
+    expect((await devices.list(ENROL_B, PROJECT_B1, { limit: 100 }, ANY)).items).toEqual([]);
   });
 
   it('refuses a location of another project as REFERENCE_INVALID', async () => {
@@ -464,12 +527,31 @@ describe('signed ingest against the real database', () => {
   it('serialises concurrent uploads of the same event under the device row lock: exactly one row', async () => {
     const device = await activeDevice();
     const body = batch([event(1)]);
+    // Hold the device row until all the uploads are waiting inside their transactions, so they
+    // really overlap: left to themselves they mostly run one after the other.
+    const holder = await fixture.postgres.adminPool.connect();
+    let uploads: ReturnType<typeof send>[] = [];
+    try {
+      await holder.query('begin');
+      await holder.query('select 1 from attendance_devices where id = $1 for update', [device.id]);
+      uploads = Array.from({ length: POOL_MAX }, () => send(signed(device, body)));
+      await vi.waitFor(
+        async () => {
+          expect(await count('pg_stat_activity', `wait_event_type = 'Lock'`)).toBe(POOL_MAX);
+        },
+        { timeout: 10_000, interval: 50 },
+      );
+      await holder.query('commit');
+    } finally {
+      await holder.query('rollback');
+      holder.release();
+    }
 
-    const results = await Promise.all(Array.from({ length: 8 }, () => send(signed(device, body))));
+    const results = await Promise.all(uploads);
 
     const statuses = results.flatMap((r) => r.results.map((x) => x.status));
     expect(statuses.filter((s) => s === 'accepted')).toHaveLength(1);
-    expect(statuses.filter((s) => s === 'duplicate')).toHaveLength(7);
+    expect(statuses.filter((s) => s === 'duplicate')).toHaveLength(POOL_MAX - 1);
     expect(await count('attendance_ingest', `device_id = '${device.id}'`)).toBe(1);
   });
 
