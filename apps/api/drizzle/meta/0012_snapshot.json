@@ -1498,6 +1498,12 @@
           "notNull": true,
           "default": "'{}'::text[]"
         },
+        "applies_when": {
+          "name": "applies_when",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
         "applicability": {
           "name": "applicability",
           "type": "text",

@@ -91,8 +91,7 @@ describe('AuthorityRequirementGenerator on a rerun', () => {
     store.seed('gone');
     store.seed('demo_site_registration', { decision: 'withdrawn', applicability: 'unanswered' });
     await generator.refresh(TX, input());
-    expect(audited).toHaveLength(1);
-    expect(audited[0]).toMatchObject({
+    expect(audited.find((event) => event.recordType === 'project')).toMatchObject({
       actorType: 'system',
       action: 'authority_requirement.generated',
       recordType: 'project',
@@ -113,10 +112,39 @@ describe('AuthorityRequirementGenerator on a rerun', () => {
     });
   });
 
+  it('writes_one_audit_event_per_changed_row_with_its_state_before_and_after', async () => {
+    const { store, generator, audited } = setup();
+    store.seed('gone');
+    store.seed('demo_site_registration', { decision: 'withdrawn', applicability: 'unanswered' });
+    await generator.refresh(TX, input());
+    const rows = audited.filter((event) => event.recordType === 'authority_requirement');
+    // Every insert, the withdrawal, and one event for the row that was reinstated and recomputed.
+    expect(rows).toHaveLength(DEMO_AUTHORITY_PACK.rules.length + 1);
+    expect(audited).toHaveLength(rows.length + 1);
+    const eventOf = (key: string) => rows.filter((event) => event.recordId === `id-${key}`);
+    expect(eventOf('gone')).toHaveLength(1);
+    expect(eventOf('gone')[0]).toMatchObject({
+      action: 'authority_requirement.generated',
+      actorType: 'system',
+      before: { decision: 'open' },
+      after: { decision: 'withdrawn' },
+    });
+    expect(eventOf('demo_site_registration')).toHaveLength(1);
+    expect(eventOf('demo_site_registration')[0]).toMatchObject({
+      before: { decision: 'withdrawn', applicability: 'unanswered' },
+      after: { decision: 'open', applicability: 'applies' },
+    });
+    const inserted = eventOf('demo_utility_final_connection');
+    expect(inserted).toHaveLength(1);
+    expect(inserted[0]).not.toHaveProperty('before');
+    expect(inserted[0]).toHaveProperty('after.decision', 'open');
+  });
+
   it('writes_no_audit_event_when_nothing_changed', async () => {
     const { generator, audited } = setup();
     await generator.refresh(TX, input());
+    const afterFirst = audited.length;
     await generator.refresh(TX, input());
-    expect(audited).toHaveLength(1);
+    expect(audited).toHaveLength(afterFirst);
   });
 });

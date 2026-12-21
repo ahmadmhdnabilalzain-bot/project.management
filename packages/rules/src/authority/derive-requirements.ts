@@ -5,6 +5,7 @@ import {
 } from './applicability.js';
 import {
   type OBTAINER_PARTY_TYPES,
+  type Predicate,
   type REQUIREMENT_STAGES,
   type RequirementEntry,
 } from './requirement-entry.js';
@@ -42,6 +43,9 @@ export interface ExistingRequirement {
   /** Any document, permit link, inspection or soil record is attached. */
   readonly hasEvidence: boolean;
   readonly ruleWithdrawnOn: string | null;
+  /** Copied from the entry when the row was written, like its pin, and never changed after. */
+  readonly ruleStatus: RequirementEntry['status'];
+  readonly appliesWhen: readonly Predicate[];
   readonly applicability: Applicability;
   /** Set when a person answered: the generator never overwrites that answer. */
   readonly applicabilityBy: string | null;
@@ -67,6 +71,7 @@ export interface NewRequirement {
   readonly needsAcceptance: boolean;
   readonly validityMonths: number | null;
   readonly dependsOnKeys: readonly string[];
+  readonly appliesWhen: readonly Predicate[];
   readonly applicability: Applicability;
   readonly obtainedByPartyType: ObtainerPartyType;
   /** The one organisation of the default party type, or `null` when none or several (the host picks). */
@@ -138,6 +143,7 @@ function toRow(rule: RuleRequirement, input: DeriveInput): NewRequirement {
     needsAcceptance: entry.needsAcceptance,
     validityMonths: entry.validityMonths,
     dependsOnKeys: [...entry.dependsOn],
+    appliesWhen: entry.appliesWhen,
     applicability: deriveApplicability(entry, input.attributes),
     obtainedByPartyType: entry.obtainedBy.default,
     obtainedByOrgId: resolveObtainer(entry.obtainedBy.default, input.organisationsByPartyType),
@@ -147,18 +153,18 @@ function toRow(rule: RuleRequirement, input: DeriveInput): NewRequirement {
 
 /**
  * What a rerun changes on a row that exists (design §2.4): the applicability unless a person
- * answered it, and the obtaining organisation unless a person assigned it. A waiver is a person's
+ * answered it, judged by the status and predicates stored on the row (a newer pack never moves a
+ * row that cites an older one), and the obtaining organisation unless a person assigned it. A waiver is a person's
  * decision about the whole row, so a waived row is left alone.
  */
-function recompute(
-  rule: RuleRequirement,
-  current: ExistingRequirement,
-  input: DeriveInput,
-): RequirementChange | null {
+function recompute(current: ExistingRequirement, input: DeriveInput): RequirementChange | null {
   if (current.decision === 'waived') return null;
   const applicability =
     current.applicabilityBy === null
-      ? deriveApplicability(rule.entry, input.attributes)
+      ? deriveApplicability(
+          { status: current.ruleStatus, appliesWhen: current.appliesWhen },
+          input.attributes,
+        )
       : current.applicability;
   // The row's own party type: it was copied when the row was written and never moves.
   const obtainedByOrgId =
@@ -171,7 +177,7 @@ function recompute(
   };
   return Object.keys(changed).length === 0
     ? null
-    : { kind: 'update', requirementKey: rule.slug, ...changed };
+    : { kind: 'update', requirementKey: current.requirementKey, ...changed };
 }
 
 const compareRules = (a: RuleRequirement, b: RuleRequirement): number =>
@@ -203,7 +209,7 @@ export function deriveRequirementChanges(input: DeriveInput): readonly Requireme
       if (current.decision === 'withdrawn' || current.ruleWithdrawnOn !== null) {
         changes.push({ kind: 'reinstate', requirementKey: rule.slug });
       }
-      const update = recompute(rule, current, input);
+      const update = recompute(current, input);
       if (update !== null) changes.push(update);
     }
   }

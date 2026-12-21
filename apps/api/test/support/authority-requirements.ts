@@ -50,6 +50,7 @@ export async function seedRow(
     rule_status: 'required',
     reference_required: true,
     needs_acceptance: false,
+    applies_when: '[]',
     applicability: 'applies',
     obtained_by_party_type: 'lead_consultant',
     pack_id: 'demo-authority-requirements',

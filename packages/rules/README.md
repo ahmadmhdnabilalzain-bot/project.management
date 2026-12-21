@@ -52,7 +52,7 @@ newer, more specific packs are added later.
 `src/authority/` holds the pure part of the authority module (authority design §2.3): the key families
 (`authority.requirement.<slug>` and five more), the requirement entry schema, `validateAuthorityPack`
 (including the rules that keep a synthetic `demo-` pack from passing as real), the predicate evaluation
-and `deriveRequirementChanges`, the deterministic plan the API generator applies. It recomputes on a rerun whatever no person has decided, and withdraws nothing when no rules are in force. A predicate that does not fit its attribute is refused when a pack loads. `DEMO_AUTHORITY_PACK`
+and `deriveRequirementChanges`, the deterministic plan the API generator applies. It recomputes on a rerun whatever no person has decided (applicability by the predicates stored on the row), and withdraws nothing when no rules are in force. A predicate that does not fit its attribute is refused when a pack loads. `DEMO_AUTHORITY_PACK`
 is synthetic and unverified: a production registry refuses it. Real packs need a cited, verified source.
 
 ## Model

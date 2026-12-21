@@ -42,6 +42,8 @@ export const storedRow = (
   decision: 'open',
   hasEvidence: false,
   ruleWithdrawnOn: null,
+  ruleStatus: 'required',
+  appliesWhen: [],
   applicability: 'applies',
   applicabilityBy: null,
   obtainedByPartyType: 'lead_consultant',
@@ -62,6 +64,8 @@ export function applyChanges(
       rows.set(
         row.requirementKey,
         storedRow(row.requirementKey, {
+          ruleStatus: row.ruleStatus,
+          appliesWhen: row.appliesWhen,
           applicability: row.applicability,
           obtainedByPartyType: row.obtainedByPartyType,
           obtainedByOrgId: row.obtainedByOrgId,

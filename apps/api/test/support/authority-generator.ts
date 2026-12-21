@@ -7,6 +7,8 @@ import {
 import type {
   InsertRequirement,
   RequirementRowUpdate,
+  RequirementState,
+  RowChange,
   RequirementStore,
   StoredRequirement,
 } from '../../src/modules/authority-approvals/authority-requirement.repository.js';
@@ -23,6 +25,13 @@ export const TX = createStub<TenantTransaction>({});
 export const NOW = new Date('2026-12-07T08:00:00Z');
 
 export const idOf = (key: string): string => `id-${key}`;
+
+export const stateOf = (row: StoredRequirement): RequirementState => ({
+  decision: row.decision,
+  ruleWithdrawnOn: row.ruleWithdrawnOn,
+  applicability: row.applicability,
+  obtainedByOrgId: row.obtainedByOrgId,
+});
 
 /** An in-memory store that records every call, so a test sees what the generator asked for. */
 export class MemoryStore implements RequirementStore {
@@ -45,6 +54,8 @@ export class MemoryStore implements RequirementStore {
       origin: 'rule_pack',
       decision: 'open',
       ruleWithdrawnOn: null,
+      ruleStatus: input.row.ruleStatus,
+      appliesWhen: input.row.appliesWhen,
       applicability: input.row.applicability,
       applicabilityBy: null,
       obtainedByPartyType: input.row.obtainedByPartyType,
@@ -59,34 +70,32 @@ export class MemoryStore implements RequirementStore {
     _tx: TenantTransaction,
     _project: string,
     { requirementKey, ...set }: RequirementRowUpdate,
-  ): Promise<readonly string[]> {
-    this.patch(requirementKey, set);
-    return Promise.resolve([idOf(requirementKey)]);
+  ): Promise<readonly RowChange[]> {
+    return Promise.resolve([this.patch(requirementKey, set)]);
   }
   withdraw(
     _tx: TenantTransaction,
     _project: string,
     keys: readonly string[],
-  ): Promise<readonly string[]> {
-    for (const key of keys) this.patch(key, { decision: 'withdrawn' });
-    return Promise.resolve(keys.map(idOf));
+  ): Promise<readonly RowChange[]> {
+    return Promise.resolve(keys.map((key) => this.patch(key, { decision: 'withdrawn' })));
   }
   flagWithdrawn(
     _tx: TenantTransaction,
     _project: string,
     keys: readonly string[],
     on: string,
-  ): Promise<readonly string[]> {
-    for (const key of keys) this.patch(key, { ruleWithdrawnOn: on });
-    return Promise.resolve(keys.map(idOf));
+  ): Promise<readonly RowChange[]> {
+    return Promise.resolve(keys.map((key) => this.patch(key, { ruleWithdrawnOn: on })));
   }
   reinstate(
     _tx: TenantTransaction,
     _project: string,
     keys: readonly string[],
-  ): Promise<readonly string[]> {
-    for (const key of keys) this.patch(key, { decision: 'open', ruleWithdrawnOn: null });
-    return Promise.resolve(keys.map(idOf));
+  ): Promise<readonly RowChange[]> {
+    return Promise.resolve(
+      keys.map((key) => this.patch(key, { decision: 'open', ruleWithdrawnOn: null })),
+    );
   }
   seed(key: string, overrides: Partial<StoredRequirement> = {}): void {
     this.rows.set(key, {
@@ -94,6 +103,8 @@ export class MemoryStore implements RequirementStore {
       origin: 'rule_pack',
       decision: 'open',
       ruleWithdrawnOn: null,
+      ruleStatus: 'required',
+      appliesWhen: [],
       applicability: 'applies',
       applicabilityBy: null,
       obtainedByPartyType: 'lead_consultant',
@@ -104,10 +115,12 @@ export class MemoryStore implements RequirementStore {
       ...overrides,
     });
   }
-  private patch(key: string, change: Partial<StoredRequirement>): void {
+  private patch(key: string, change: Partial<StoredRequirement>): RowChange {
     const row = this.rows.get(key);
     if (row === undefined) throw new Error(`no row ${key}`);
-    this.rows.set(key, { ...row, ...change });
+    const next = { ...row, ...change };
+    this.rows.set(key, next);
+    return { id: idOf(key), before: stateOf(row), after: stateOf(next) };
   }
 }
 

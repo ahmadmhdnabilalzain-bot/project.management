@@ -6,6 +6,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgPolicy,
   pgTable,
   text,
@@ -16,6 +17,7 @@ import {
 import {
   EVIDENCE_KINDS,
   OBTAINER_PARTY_TYPES,
+  type Predicate,
   REQUIREMENT_KINDS,
   REQUIREMENT_STAGES,
   REQUIREMENT_STATUSES,
@@ -78,6 +80,8 @@ export const authorityRequirements = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
+    /** The entry's predicates, copied with its pin. A rerun judges the row by these. */
+    appliesWhen: jsonb('applies_when').$type<readonly Predicate[]>().notNull(),
     applicability: text('applicability').notNull(),
     applicabilityReason: text('applicability_reason'),
     applicabilityBy: uuid('applicability_by'),

@@ -78,9 +78,9 @@ describe('authority_requirements isolation (class WSH)', () => {
       tx.execute(sql`
         insert into authority_requirements (tenant_id, project_id, ref, seq, requirement_key, origin, title_en,
           authority_key, kind, evidence_kind, stage, rule_status, reference_required, needs_acceptance,
-          applicability, obtained_by_party_type, pack_id, pack_version, pack_content_hash)
+          applies_when, applicability, obtained_by_party_type, pack_id, pack_version, pack_content_hash)
         values (${TENANT_A}, ${PROJECT_A2}, 'ARQ-X-99', 99, 'sneaky', 'rule_pack', 't', 'demo.x', 'approval',
-          'document', 'DS', 'required', true, false, 'applies', 'lead_consultant', 'p', '1.0.0', ${HASH})`),
+          'document', 'DS', 'required', true, false, '[]', 'applies', 'lead_consultant', 'p', '1.0.0', ${HASH})`),
     );
     expect(await failure(attempt)).toMatch(/row-level security/);
   });
@@ -134,6 +134,12 @@ describe('authority_requirements grants and constraints', () => {
       ),
     );
     expect(await failure(repinned)).toMatch(/permission denied/);
+    const repredicated = database.withScope(scope, (tx) =>
+      tx.execute(
+        sql`update authority_requirements set applies_when = '[]' where requirement_key = 'item_1'`,
+      ),
+    );
+    expect(await failure(repredicated)).toMatch(/permission denied/);
   });
 
   it('grows_row_version_by_exactly_one_on_an_update', async () => {

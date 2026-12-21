@@ -11,7 +11,12 @@ import type { PinoLogger } from 'nestjs-pino';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { NumberingService } from '../../platform/numbering/numbering.service.js';
-import { type RequirementStore, REQUIREMENT_SERIES } from './authority-requirement.repository.js';
+import {
+  REQUIREMENT_SERIES,
+  type RequirementState,
+  type RequirementStore,
+  type RowChange,
+} from './authority-requirement.repository.js';
 import type { RequirementEvidenceProbe } from './requirement-evidence.js';
 
 export interface RefreshRequirementsInput {
@@ -43,8 +48,8 @@ export interface RefreshRequirementsResult {
  * Derives a project's authority requirements from the rule pack and writes them (authority design
  * §2.4, "The generator"). Deterministic, additive and idempotent: running it twice changes nothing
  * the second time, an existing row keeps its evidence and what a person answered, and it never
- * deletes. A run that changes something writes one `authority_requirement.generated` audit event in
- * the same transaction (design §9.2).
+ * deletes. A run that changes something writes an `authority_requirement.generated` audit event for
+ * each changed row and one for the run, in the same transaction (design §9.2).
  *
  * Runs inside the caller's transaction, opened with `withScope` for the project: the numbers come
  * from `NumberingService` in that same transaction (gap-free, rolled back with it) and the WSH
@@ -90,8 +95,16 @@ export class AuthorityRequirementGenerator {
       today,
     });
 
+    // Net state per row: a row reinstated and then recomputed is one change and one audit event.
+    const audited = new Map<string, { before?: RequirementState; after: RequirementState }>();
+    const record = (rows: readonly RowChange[]): string[] =>
+      rows.map(({ id, before, after }) => {
+        const earlier = audited.get(id);
+        audited.set(id, { before: earlier?.before ?? before, after });
+        return id;
+      });
+
     const insertedIds: string[] = [];
-    const updatedIds: string[] = [];
     for (const change of changes) {
       if (change.kind !== 'insert') continue;
       // One at a time and in plan order, so the numbers follow the stage order of the plan.
@@ -99,39 +112,45 @@ export class AuthorityRequirementGenerator {
         projectId,
         series: REQUIREMENT_SERIES,
       });
-      insertedIds.push(
-        await this.repository.insert(tx, {
-          tenantId,
-          projectId,
-          ref: number.formatted,
-          seq: number.value,
-          row: change.row,
-        }),
-      );
+      const id = await this.repository.insert(tx, {
+        tenantId,
+        projectId,
+        ref: number.formatted,
+        seq: number.value,
+        row: change.row,
+      });
+      const { applicability, obtainedByOrgId } = change.row;
+      audited.set(id, {
+        after: { decision: 'open', ruleWithdrawnOn: null, applicability, obtainedByOrgId },
+      });
+      insertedIds.push(id);
     }
     const keysOf = (kind: 'withdraw' | 'reinstate'): string[] =>
       changes.flatMap((change) => (change.kind === kind ? [change.requirementKey] : []));
-    const withdrawnIds = await this.repository.withdraw(tx, projectId, keysOf('withdraw'));
-    const reinstatedIds = await this.repository.reinstate(tx, projectId, keysOf('reinstate'));
+    const withdrawnIds = record(await this.repository.withdraw(tx, projectId, keysOf('withdraw')));
+    const reinstatedIds = record(
+      await this.repository.reinstate(tx, projectId, keysOf('reinstate')),
+    );
     // After the reinstatements, so a returned row is open again when its answers are recomputed.
+    const updatedIds: string[] = [];
     for (const change of changes) {
       if (change.kind !== 'update') continue;
-      updatedIds.push(...(await this.repository.update(tx, projectId, change)));
+      updatedIds.push(...record(await this.repository.update(tx, projectId, change)));
     }
     const flagged = changes.flatMap((change) => (change.kind === 'flag_withdrawn' ? [change] : []));
     const flaggedIds: string[] = [];
     for (const [on, group] of Map.groupBy(flagged, (change) => change.on)) {
       const keys = group.map((change) => change.requirementKey);
-      flaggedIds.push(...(await this.repository.flagWithdrawn(tx, projectId, keys, on)));
+      flaggedIds.push(...record(await this.repository.flagWithdrawn(tx, projectId, keys, on)));
     }
 
     const keptRows = rules.length === 0 ? stored.filter((row) => row.origin === 'rule_pack') : [];
     const requirementIds = {
       inserted: insertedIds,
       updated: updatedIds,
-      withdrawn: [...withdrawnIds],
+      withdrawn: withdrawnIds,
       flagged: flaggedIds,
-      reinstated: [...reinstatedIds],
+      reinstated: reinstatedIds,
     };
     const counts = {
       inserted: insertedIds.length,
@@ -151,8 +170,18 @@ export class AuthorityRequirementGenerator {
         'No authority rules in force: existing requirements were kept, not withdrawn',
       );
     }
-    if (Object.values(counts).some((count) => count > 0)) {
-      // The writer stores only a hash of `after`. The log line below carries the same ids.
+    for (const [recordId, { before, after }] of audited) {
+      await this.audit.record(tx, {
+        actorType: 'system',
+        action: 'authority_requirement.generated',
+        recordType: 'authority_requirement',
+        recordId,
+        ...(before === undefined ? {} : { before }),
+        after,
+      });
+    }
+    if (audited.size > 0) {
+      // The writer stores only hashes. The log line below carries the same ids.
       await this.audit.record(tx, {
         actorType: 'system',
         action: 'authority_requirement.generated',

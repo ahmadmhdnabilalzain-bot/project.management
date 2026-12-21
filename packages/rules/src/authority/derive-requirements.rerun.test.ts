@@ -19,7 +19,11 @@ describe('deriveRequirementChanges reruns (design section 2.4)', () => {
     obtainedBy: { default: 'main_contractor', allowed: ['main_contractor'] },
   });
   const row = (overrides: Partial<ExistingRequirement> = {}) =>
-    storedRow('tall', { obtainedByPartyType: 'main_contractor', ...overrides });
+    storedRow('tall', {
+      obtainedByPartyType: 'main_contractor',
+      appliesWhen: [{ attr: 'storeysAboveGround', gte: 4 }],
+      ...overrides,
+    });
   const plan = (
     existing: ExistingRequirement,
     attributes: DeriveInput['attributes'],
@@ -44,6 +48,32 @@ describe('deriveRequirementChanges reruns (design section 2.4)', () => {
     expect(plan(row({ applicability: from }), { storeysAboveGround: storeys })).toEqual(
       update({ applicability: to }),
     );
+  });
+
+  it('keeps_the_predicates_the_row_was_written_with_when_only_the_pack_changes', () => {
+    // A newer pack narrows the predicate to 20 storeys. The row still cites the older pack.
+    const narrowed = rule('tall', {
+      appliesWhen: [{ attr: 'storeysAboveGround', gte: 20 }],
+      obtainedBy: { default: 'main_contractor', allowed: ['main_contractor'] },
+    });
+    const unchanged = input({
+      rules: [narrowed],
+      attributes: { storeysAboveGround: 11 },
+      existing: [row()],
+    });
+    expect(deriveRequirementChanges(unchanged)).toEqual([]);
+    expect(
+      deriveRequirementChanges({ ...unchanged, attributes: { storeysAboveGround: 2 } }),
+    ).toEqual(update({ applicability: 'not_applicable' }));
+  });
+
+  it('reads_the_status_the_row_was_written_with', () => {
+    const conditional = row({
+      ruleStatus: 'conditional',
+      appliesWhen: [],
+      applicability: 'unanswered',
+    });
+    expect(plan(conditional, { storeysAboveGround: 11 })).toEqual([]);
   });
 
   it('assigns_a_contractor_appointed_later', () => {

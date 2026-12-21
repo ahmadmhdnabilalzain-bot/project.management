@@ -33,6 +33,7 @@ CREATE TABLE "authority_requirements" (
 	"needs_acceptance" boolean NOT NULL,
 	"validity_months" integer,
 	"depends_on_keys" text[] DEFAULT '{}'::text[] NOT NULL,
+	"applies_when" jsonb NOT NULL,
 	"applicability" text NOT NULL,
 	"applicability_reason" text,
 	"applicability_by" uuid,
