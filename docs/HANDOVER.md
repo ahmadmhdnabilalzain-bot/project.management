@@ -58,7 +58,7 @@ History belongs in git and the ledger, not here.
 - **Code: API core.** Policy service, scope platform (`withScope`, table-class fitness rules), outbox with consumers and the dead-letter queue, idempotency store, `NumberingService`, attachments slice 1, redaction, and observability slices 1 and 2.
 - **Code: device attendance slice 1** (#132, migration 0010).
 - **Code: approval and workflow engine slice 1** (#134, migration 0011).
-- **Code: `@pm/signature-core`** (#148).
+- **Code: `@pm/signature-core`** (#148, #183).
 - **Code: `@pm/progress`** (#150). The progress API slice adds the `PROGRESS_*` codes to the catalogue.
 - **Code: web.** The web frame with the MubinFlow theme (#97, #119), the Render and Neon demo and the Helm chart.
 - **Code: `@pm/forms`** (#156), the P-HOT module registry and navigation scopes (#146), the P-MIG draft-migration lane and renumber script (#152), and `@pm/charts` with the widget frame (#153).
@@ -244,7 +244,6 @@ Status words:
 | #122 `claude/p2-hosting-adr` | Auth-session BFF slice 1 (ADR-0011) | Held until batch A merges | Merge main and give the migration the next free number. CI has not run on head d8676f9. |
 | #123 `claude/p3-attachments-storage` | Attachments slice 2 | Held until batch A, #122 and #158 merge | Merge main and give the migration the next free number. After #175: pass `sha256` on completion, give `copy()` a `contentType`, and add `digest()` to the storage test doubles. Once the scanner works, remove the local-only `mark-clean` route and give tests a scanner double. |
 | #139 `claude/p1-gap-small-fixes` | Quality NCR cost decision (U-65, G-24, U-71) | FIX (last round), session `session_01VEtrwjne6wgE2cj7GzE5fS` | The NCR part is approved. In `staff-and-company-documents.md` the site clearance must fail closed: a lock per person, `person_profile_version`, counts under the host, a new version on catalogue upgrades. Docs only. The same session then takes #165. |
-| #183 `claude/p4-signature-core` | Signature report names unavailable steps | MERGE, session `session_01VEtrwkW8CNZb6ShXjFguDm` | Approved at 95f1115; main is being merged for the #181 test fix, then merge on green. `STEP_NOT_CHECKED` must cover unavailable steps, so that `revoked` or `superseded` never hides an unchecked one. The two CodeQL alerts on `hash.ts` are false positives; the owner's local session dismisses them (local-session brief, Part C). |
 | #154 `claude/p3-money-guard-calendar` | P-MG and P-CAL | FIX pushed (e1c8227), needs main merged, then re-review | Catch `AED-500`, en and em dashes, `~`, `≈`, `>` and `#` before the amount. Prefer also catching `(AED) 500` and `500/- AED`. Add a CON-exemption test. Give the migration the next free number at merge. |
 | `claude/pc-owner-decisions`, then `claude/pc-installation-and-scope` | Recommendation 2: L-055, L-057, L-059 to L-062 in the designs | DRAFT, session `session_01VEtrwjAzVG6oPJUNyJWEvU` | Two docs PRs. The first covers logins, visibility and money, with a line-by-line check of L-061. |
 | #162 `claude/p3-key-port` | P-KEY keys and column encryption | FIX, session `session_01VEtrwo1qBYCnfUauqx8BGL` | New owner. Merge main, verify the six earlier items with tests, apply RULINGS §11 to `schema-snapshot.test.ts`, then an independent re-review. First of the migration queue. |
