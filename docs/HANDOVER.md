@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-21, 23:00 UTC. The leader is now `session_01VEtrwmD8H1mTM4H1yxdRJH`. It audited the whole repository and is running **batch A**, ten parallel fix sessions (L-058). Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-062), `docs/design/RULINGS.md` (§1 to §14), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
+**Last updated:** 2026-12-21, 23:55 UTC. The leader is `session_01VEtrwmD8H1mTM4H1yxdRJH`. It audited the whole repository, and **batch A**, the ten fix sessions that followed (L-058), is complete and merged. The next round is running: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-062), `docs/design/RULINGS.md` (§1 to §14), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -45,7 +45,7 @@ History belongs in git and the ledger, not here.
 - Phases 2 and 3 (architecture, platform core) are mostly on main.
 - Phases 4 and 5 (the R1 module build) started with wave 0 and wave 1 of `docs/product/r1-build-plan.md`.
 
-### On main (as of the merge of #153)
+### On main (as of the merge of #168)
 
 - **Specs, upgrades and the sign-off.**
   - Specs 01 to 07 and the v2 party model (`docs/product/PARTIES.md`).
@@ -57,7 +57,9 @@ History belongs in git and the ledger, not here.
 - **Designs** for every R1 module are in `docs/design/`. The index is the R1 coverage matrix. Contracts are in `docs/design/contracts-minimal.md`.
 - **Code: API core.** Policy service, scope platform (`withScope`, table-class fitness rules), outbox with consumers and the dead-letter queue, idempotency store, `NumberingService`, attachments slice 1, redaction, and observability slices 1 and 2.
 - **Code: device attendance slice 1** (#132, migration 0010).
-- **Code: approval and workflow engine slice 1** (#134, migration 0011).
+- **Code: approval and workflow engine slice 1** (#134, migration 0011). No module may use it before its hardening (#185) is merged.
+- **Code: authority rule data and generator** (#157, migration 0012).
+- **Batch A:** a startup guard and safe transactions (#176), one source for database roles (#170), isolation fitness rules (#173), attendance fixes (#171, #178), upload integrity (#175), the permission catalogue with own-organisation limits (#149, #182), and CI that builds, scans and starts the images we ship (#172, #174).
 - **Code: `@pm/signature-core`** (#148, #183).
 - **Code: `@pm/progress`** (#150). The progress API slice adds the `PROGRESS_*` codes to the catalogue.
 - **Code: web.** The web frame with the MubinFlow theme (#97, #119), the Render and Neon demo and the Helm chart.
@@ -143,13 +145,7 @@ No business question is open.
 
 ## Recommendation
 
-1. **Finish batch A, then clear the PR queue**, using the two Active work tables below. The order changed on 2026-12-21, and it replaces the migration numbers written in the older table rows:
-   - steps that may run beside batch A: #167 and #168; a small PR for the flaky forms fuzz test; #139 then #165; #148 and #150; then the migration PRs #162, #161, #157 (still needs its first review) and #154, in that order;
-   - #149 (PA-8) and #134 (PA-10) are finished and merged inside batch A;
-   - held until batch A has merged: #122, #158 and #123, in that order;
-   - each migration takes the next free number when it merges. Do not reserve numbers in advance.
-
-   After each merge, tell stacked and migration PRs to merge main.
+1. **Clear the PR queue** in the table below. Each migration takes the next free number when it merges, so whichever approved PR is green first goes first. Three orders are fixed: #162 before #161, the upload storage follow-ups before #123, and #185 before any module uses the engine. After each merge, tell stacked and migration PRs to merge main.
 2. **Fold L-055, L-057 and L-059 to L-062 into the designs.** Start this before any new module slice, because L-061 changes who signs in. Dispatch one Sonnet worker on a docs branch to apply RULINGS §8, §10, §13 and §14:
    - remove what is left of the shared server (L-059): threat model, data classification, spec 01, the onboarding design and the build plan;
    - ADR-0020 and the chat design: `canStartConversation`;
@@ -178,7 +174,7 @@ No business question is open.
 
    Every module slice ships its demo seed and an end-to-end test of its demo story.
 4. **Owner's local session.** When its PR (`claude/local-gov-verification`) arrives, review it, fold the findings into `docs/security/government-compliance.md`, `docs/research/hosting-provider-matrix.md` and the attendance design, and pick the UAE production host.
-5. **Device attendance follow-ups** (not started, re-dispatch). Do the first two first. Both came from an automated security review of #132's code on main, and they break company isolation, so they count as blocking:
+5. **Device attendance follow-ups.** The first two are done. Both came from an automated security review of #132's code on main, and they break company isolation, so they count as blocking:
    - **Party scope on the device list.** `apps/api/src/modules/attendance-devices/attendance-device.controller.ts`: the list route checks `attendance_device:view` against a resource the caller owns, so the list is not scoped to each device's owning party. Scope the list per device owner through the policy service and `withScope`, and add an out-of-scope test.
    - **Audit throttle.** `attendance-ingest.service.ts` shares one audit throttle between unauthenticated bad-signature rejections and authenticated events (`sequence_reused`, state refusals). A flood of bad signatures can suppress the authenticated audits. Give each its own throttle bucket, and test that a flood does not suppress an authenticated audit.
    - HTTP-level test cases for the ingest route;
@@ -186,7 +182,7 @@ No business question is open.
    - test-vector cleanups;
    - the two #132 findings listed in #162's description, item 8.
 
-   The first two are in batch A (PA-6 and PA-5), with the HTTP-level tests.
+   The first two and the HTTP-level tests are done (#171, #178).
 
    Also check the CodeQL "remote property injection" alert on `apps/api/src/modules/attendance-devices/strict-json.ts`. The code uses `Object.fromEntries`, so dismiss the alert as a false positive with that reason, or add a null-prototype guard and a test.
 6. **Review notes from the merged #143, #146, #152, #153 and #155** (non-blocking, give them to the next slice that touches the area):
@@ -213,22 +209,7 @@ No business question is open.
 
 ## Active work
 
-### Batch A (L-058)
-
-Ten cloud sessions, tagged `batch-a`, one PR each. The rules are in RULINGS §12. PA-4 merges after PA-2 and PA-3. #123 merges main after PA-9. If a session is unreachable from your account, continue from its branch, its PR description and RULINGS §12, and ask the owner for the plan and findings archive that the leader sent in chat on 2026-12-21.
-
-| Job | Branch | Session | Status |
-| --- | --- | --- | --- |
-| PA-1 Database connection safety, startup guard (#176) | `claude/pa-db-safety` | `session_01VEtrwmHELibYzHxitvAMdF` | Merged |
-| PA-2 Images, edge caching, deploy settings (#172) | `claude/pa-images-deploy` | `session_01VEtrwoHfgXRMepaaJaHqi6` | Merged |
-| PA-3 Database roles, migration errors (#170) | `claude/pa-db-roles` | `session_01VEtrwkzw4BDa1dwhKXpwui` | Merged |
-| PA-4 CI builds, scans and starts images (#174) | `claude/pa-ci-images` | `session_01VEtrwjVCMzr2NeFBti2MSt` | Main merged at 0cdd74b. Delta check running, then merge on green |
-| PA-5 Attendance ingest (#178) | `claude/pa-attendance-ingest` | `session_01VEtrwn466G23Fyoq83k1cS` | Merged |
-| PA-6 Attendance device registry (#171) | `claude/pa-attendance-staff` | `session_01VEtrwkrbFzZmUVKtkGMEgH` | Merged |
-| PA-7 Company isolation fitness rules (#173) | `claude/pa-isolation-fitness` | `session_01VEtrwoQnZvfrc6eiJr8qDR` | Merged |
-| PA-8 Permission catalogue (#149) | `claude/p3-permission-catalogue` | `session_01VEtrwnewaHQH6QpSsB34SK` | Merged |
-| PA-9 Upload integrity (#175) | `claude/pa-uploads` | `session_01VEtrwjWE8WgNJVdcaLrkL9` | Merged |
-| PA-10 Approval engine (#134) | `claude/p1-adr-devices-qr` | `session_01VEtrwngCUxJYMWpcYXVXz7` | Merged |
+The sessions below are cloud sessions. Most may push only to the branch they started with, so a new job of the same session often reuses that branch, restarted from main. If a session is unreachable from your account, continue from its branch, its PR description and RULINGS §12.
 
 ### Pull request queue
 
@@ -244,20 +225,20 @@ Status words:
 | PR / branch | Slice | Status | What is left |
 | --- | --- | --- | --- |
 | #122 `claude/p2-hosting-adr` | Auth-session BFF slice 1 (ADR-0011) | FIX, session `session_01VEtrwn466G23Fyoq83k1cS` | New owner. Merge main (about 15 conflicts), `pm_identity` in the role source and the startup guard, extra sign-in security tests. Then an independent security review. |
-| #123 `claude/p3-attachments-storage` | Attachments slice 2 | Held until batch A, #122 and #158 merge | Merge main and give the migration the next free number. After #175: pass `sha256` on completion, give `copy()` a `contentType`, and add `digest()` to the storage test doubles. Once the scanner works, remove the local-only `mark-clean` route and give tests a scanner double. |
+| #123 `claude/p3-attachments-storage` | Attachments slice 2 | Held until #122, #158 and the upload follow-ups merge | Merge main and give the migration the next free number. After #175: pass `sha256` on completion, give `copy()` a `contentType`, and add `digest()` to the storage test doubles. Once the scanner works, remove the local-only `mark-clean` route and give tests a scanner double. |
 | #154 `claude/p3-money-guard-calendar` | P-MG and P-CAL | FIX, session `session_01VEtrwkW8CNZb6ShXjFguDm` | New owner. Merge main, prove every amount form with tests and what must not trigger, the CON-exemption test. Then an independent re-review. |
 | #186 `claude/pc-owner-decisions`, then `claude/pc-installation-and-scope` | Recommendation 2: L-055, L-057, L-059 to L-062 in the designs | FIX, session `session_01VEtrwjAzVG6oPJUNyJWEvU` | The first PR covers logins, visibility and money, with a line-by-line check of L-061 and nine new slices. The answers to its open points are in RULINGS §14 and go into its fix round. Reviewed at 1fd2167: six blocking points, mostly places where a claim amount or a subcontractor login survived. The second PR follows. |
 | #185 `claude/p1-adr-devices-qr` | Approval engine hardening | REVIEW at 720c3ae, session `session_01VEtrwngCUxJYMWpcYXVXz7` | All six items are in and green. One more small commit follows: recall and withdraw match the organisation, with a proposal for a submitter who has left. It must merge before any module uses the engine. |
 | `claude/pa-db-safety` (restarted) | The relay, the worker and the workflow timer tick as running processes (ADR-0013 D11, ADR-0014 D4) | DRAFT, session `session_01VEtrwmHELibYzHxitvAMdF` | Only the API process exists today, so no event is delivered and no timer fires in any deployment. Needs #174 for the images and #185 for the tick. Adds a signing key adapter from configuration. No module registers a consumer yet (P-ENG2, P-NTF1). The operator CLI of ADR-0013 D5 is still open. |
-| #162 `claude/p3-key-port` | P-KEY keys and column encryption | REVIEW at efd72ac, session `session_01VEtrwo1qBYCnfUauqx8BGL` | Green, main merged. First of the migration queue; the migration is `drafts/P-KEY.sql`. |
+| #162 `claude/p3-key-port` | P-KEY keys and column encryption | FIX, session `session_01VEtrwo1qBYCnfUauqx8BGL` | Reviewed at efd72ac. Left: one lock for erasing and rotating a person's key (a race left a live key), person and tenant bound into every encrypted field, redaction names, a list of keys under an old root. The migration is `drafts/P-KEY.sql`. |
 | M02-1 (new PR) | Document control skeleton (DC-0) | DRAFT, session `session_01VEtrwoDYPRN3DGujx3hLGU` | First link of the critical path. #157 is merged with migration 0012. |
 | P-DOC1 (new PR) | PDF renderer, ADR-0017 S1 to S3 | DRAFT, session `session_01VEtrwkrbFzZmUVKtkGMEgH` | Touches the image and compose files only after #174 and #184. |
 | #158 `claude/p3-record-grants` | P-GRT record grants | FIX, session `session_01VEtrwjne6wgE2cj7GzE5fS` | New owner. Merge main, `pm_grant_definer` in the role source and the startup guard, the meaning of a grant to a record-only organisation. Then a review. |
 | #161 `claude/p3-party-catalogue` | P-PTY party catalogue v2 | FIX, session `session_01VEtrwo1qBYCnfUauqx8BGL`, push after #162 | Subcontractors, suppliers and manpower agencies become record-only (L-061), and the main contractor manages the attendance devices of a record-only employer. `schema-snapshot.test.ts` passes with the fix in #162. After the merge run `scripts/renumber_migrations P-PTY` per `docs/development.md`. Next slice for the same session: remove these personas from the demo seed, with the named exemption in the cross-check test until then. P-CON-1 waits for this PR. |
 | `claude/pa-uploads` (new PR) | Upload storage follow-ups: a separate upload identity, an orphan sweep, limits on concurrent completions | DRAFT, session `session_01VEtrwjWE8WgNJVdcaLrkL9` | #187 (sound memory test) is merged. Must merge before #123. The sweep is scheduled once the worker process exists. |
 | #188 `claude/p3-permission-catalogue` | Remaining finance permissions stay in the owning organisation | DRAFT, session `session_01VEtrwnewaHQH6QpSsB34SK` | `vat`, `rcm`, `fx`, `period`, `trn` and `tp` have A2. Last change: `taxinvoice` gets A2 and leaves the consultant roles, because an invoice shows the claim amount (L-062). The `ipc` grants follow from the PC-1 design. |
-| #168 | Dependabot CodeQL action 4.39.7 | MERGE | Approved at d2beff1. Merge after #174. |
-| #184 `claude/pb-dev-stack-updates` (replaces #177) | Valkey, Mailpit and Gotenberg updates, Gotenberg health path | MERGE after #174 | Approved at b1ded62. When main is merged after #174: keep that PR's globs, `NVMRC`, `PACKAGE_JSON`, `IMAGE_POSITION` and docstring, append `"apps/api/test/**/*.ts"` to the scan block, and keep both sets of tests. Also catch a floating tag such as `valkey/valkey:alpine`. Then close #177. |
+| #184 `claude/pb-dev-stack-updates` (replaces #177) | Valkey, Mailpit and Gotenberg updates, Gotenberg health path | FIX, session `session_01VEtrwo1qBYCnfUauqx8BGL` | Approved at b1ded62. The worker merges main after #174, with the recipe the leader sent. Check that delta, merge, then close #177. |
+| `claude/pa-ci-images` (new PR) | Tool downloads in CI with retry, checksum and cache; CodeQL on every push to main | DRAFT, session `session_01VEtrwjVCMzr2NeFBti2MSt` | One scan on main failed on 2026-12-21 because a download from GitHub answered 403. |
 | #165 `claude/p1-seed-ncr-checker` | Seed checker NCR rules | FIX, session `session_01VEtrwjne6wgE2cj7GzE5fS` | Reviewed at 0361df9. Left: on the contract path the contract's employer decides a cost, not the appointer; the decider's role; the record named in the message; three close checks. |
 | Merged this round | leader | #132, #136, #137, #138, #140, #141, #142, #143, #147, #160, #163, #144, #145, #146, #151, #152, #153, #155, #156, #159 | Done. The old sessions are left for the old account to archive. |
 
