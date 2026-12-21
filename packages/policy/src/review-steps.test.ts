@@ -89,16 +89,14 @@ describe('seeded review steps', () => {
   });
 
   // Subcontractors get no login: the main contractor enters and submits on their behalf.
-  it.each([
-    'submittal:create',
-    'submittal:edit',
-    'submittal:submit',
-    'stamp:apply',
-  ] as const)('lets a contractor role do the submitter step %s', (permission) => {
-    const holders = CONTRACTOR_SUBMITTERS.filter((role) => holds(role, permission, 'contractor'));
+  it.each(['submittal:create', 'submittal:edit', 'submittal:submit', 'stamp:apply'] as const)(
+    'lets a contractor role do the submitter step %s',
+    (permission) => {
+      const holders = CONTRACTOR_SUBMITTERS.filter((role) => holds(role, permission, 'contractor'));
 
-    expect(holders).not.toEqual([]);
-  });
+      expect(holders).not.toEqual([]);
+    },
+  );
 
   it('gives subcontractor roles no company stamp', () => {
     expect(ROLE_GRANTS.subcontractor_pm.permissions).not.toContain('stamp:apply');
