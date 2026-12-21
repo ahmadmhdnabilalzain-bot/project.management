@@ -25,8 +25,9 @@ permits (L-023):
 Every organisation has its own document controller, staff and finance, and runs
 its own side of the project in the product (L-045).
 
-Business model: multi-tenant SaaS hosted in the UAE (L-020). The code is
-proprietary (L-021).
+Business model: each client gets its own copy of the product and its own
+installation, hosted in the UAE (L-059). Clients never share a server or a
+database. The code is proprietary (L-021).
 
 ## Product principles
 

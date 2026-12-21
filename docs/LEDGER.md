@@ -181,7 +181,7 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Verbatim:** "Multi-tenant SaaS (Recommended)"
 - **Interpretation:** One cloud platform hosted in the UAE and sold by subscription to many companies, with strict per-company data isolation.
 - **Enforced in:** ADR-0005; `docs/product/VISION.md`
-- **Status:** active
+- **Status:** superseded by L-059
 
 ### L-021 — 2026-12-07 — Code stays proprietary
 
@@ -661,4 +661,59 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
   - **AI hints.** No independent human engineer co-signs the accuracy gate. The bar is quality: the hints must beat a top engineer's review. The leader signs the gate record for every hint class, (a) and (b), and class (b) is no longer blocked on O-2. In return, the gate is raised so the release needs evidence, not a signature: a larger planted and clean evaluation set, written from real code clauses and drawings and kept apart from prompt tuning; the ADR-0008 H3 thresholds as a minimum; and a re-run on every model, prompt or corpus change. Hints stay advisory: a reviewer adopts or ignores them.
   - **Staff and company documents.** There is no human verification step. One employee of the organisation uploads each document and enters its fields (for example name, number, expiry). An AI check reads the attachment, compares it with the entered fields, and records a note on each mismatch, such as a different expiry date or a name that does not match. The note never blocks saving, clearance or any process. It is visible to the uploading organisation and in the audit trail. The peer-verification and self-attested modes are removed (they answered O-2 differently).
 - **Enforced in:** `docs/design/RULINGS.md` §8; the design updates to `docs/design/ai-review-hints.md` and `docs/design/staff-and-company-documents.md` (queued in `docs/HANDOVER.md` › Recommendation).
+- **Status:** active
+
+### L-058 — 2026-12-21 — Audit the full repository, then fix batch A with ten parallel Sonnet sub-sessions
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`, five messages in order
+- **Verbatim:**
+
+  > audit the full repo line by line and find bugs, errors, upgrades and draft a plan
+  >
+  > Start batch A
+  >
+  > use sub sessions with sonnet
+  >
+  > run 10 in parallel
+  >
+  > sonnet 5.6
+
+- **Interpretation:**
+  - The leader audited the whole repository and gave the owner a plan in batches. Batch A is the safety and deployment fixes, and it comes before the rest of the pull request queue that depends on it.
+  - "Start batch A" authorises that batch: one pull request per package, a regression test that fails before each fix, one independent reviewer each, and merging under L-007.
+  - Batch A runs in ten cloud sub-sessions at the same time, on Sonnet 5.6. This narrows the model choice in L-013 for this batch. The cap of 20 in L-029 still stands.
+  - The detailed findings stay out of this public repository (L-008) until the fixes are merged. The plan and the findings archive were sent to the owner in chat.
+- **Enforced in:** `docs/design/RULINGS.md` §12, `docs/HANDOVER.md` (Active work, batch A).
+- **Status:** active
+
+### L-059 — 2026-12-21 — No shared server: every client gets its own copy
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`, sent while batch A was running
+- **Verbatim:** the owner's message, quoted in full:
+
+  > i dont wanna do the tenant system. for every client, i will duplicate the master repo and do the adjustments they need. this way its easier for me.
+  > tenant system will be much riskier for me
+
+- **Interpretation:**
+  - Clients never share a server or a database. Each client gets its own copy of the master repository, adjusted to its needs, with its own installation: server, database, file storage, sign-in service and keys.
+  - This supersedes L-020 (multi-tenant SaaS) and item g of L-055 (one shared production server). The other items of L-055 stay active, so that entry keeps its status.
+  - A government client is no longer a special case, because every client has its own server.
+  - The companies on one client's projects (client side, consultants, contractors, subcontractors) still share that client's installation and must still be kept apart. L-023, L-039, L-043 and L-055 m are unchanged.
+  - How the copies stay up to date with fixes from the master is a technical matter, decided by the leader in RULINGS §13.
+- **Enforced in:** `docs/design/RULINGS.md` §13; ADR-0012 Amendment 1; ADR-0005 Amendment 5; `docs/product/VISION.md`; `CLAUDE.md`; `docs/HANDOVER.md`.
+- **Status:** active
+
+### L-060 — 2026-12-21 — The master holds every feature; each client copy is private, named after the client and trimmed to fit
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`, explaining L-059
+- **Verbatim:** the owner's message, quoted in full:
+
+  > Yeah, because for me, maybe once I will sell it for a consultant, once I will sell it for a main client. So each one would have some differences. Maybe some of them will ask me to do like different colors, different labels, different fields, remove some stuff, adjust some stuff. So what will happen? The master repo will have all the features, everything, like the app at its maximum case. And in case like later a client told me, oh, I don't want that, this is not applicable for my project, whatever, so I will duplicate the repo and I will label it as per that client name. I will make it private at that time, do the adjustment at that time, and then I can sell him the system and host it the way he wants, whether he wants me to host or he will host, whatever. But at that time, I know if he ever calls me one day for a debug issue or whatever or something, I will know it's just this repo. It's not a master repo that I'm giving it to different people and stuff. I mean, I believe this is much more practical to me because I'm a solo founder.
+
+- **Interpretation:**
+  - The master repository is the complete product, with every feature.
+  - Each sale gets a private repository named after the client. Colours, labels, fields and features are adjusted there.
+  - The buyer may be a consultant or the project's client side (L-043). The owner or the buyer may host the installation.
+  - Support is simple by design: one client, one repository, one installation. The product must therefore be easy for one person to run, adjust and debug.
+- **Enforced in:** `docs/design/RULINGS.md` §13; `docs/HANDOVER.md`.
 - **Status:** active
