@@ -38,6 +38,8 @@ target "web" {
   context    = "."
   dockerfile = "apps/web/Dockerfile"
   tags       = ["pm-web:ci"]
+  # `apk upgrade` must run on every build: a cached layer never receives a newer fix.
+  no-cache-filter = ["runtime"]
   # Public build-time values. The smoke test never signs in, so the authority need not resolve.
   args = {
     VITE_OIDC_AUTHORITY     = "https://auth.smoke.invalid/realms/pm-demo"
@@ -51,6 +53,8 @@ target "auth-edge" {
   context    = "."
   dockerfile = "infra/render/auth-edge/Dockerfile"
   tags       = ["pm-auth-edge:ci"]
+  # As for web: the stage that upgrades packages is never taken from the cache.
+  no-cache-filter = ["runtime"]
   cache-from = cache_from("auth-edge")
   cache-to   = cache_to("auth-edge")
 }

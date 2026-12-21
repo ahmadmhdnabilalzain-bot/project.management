@@ -2,6 +2,8 @@
 """Start the images we ship, the way a deployment does, and check that they work.
 
 What it does, in order:
+  0. Every image must declare a non-root user. Step 4 overrides the user, so it
+     alone would let an image that runs as root pass.
   1. PostgreSQL and Valkey from the image pins in infra/docker/docker-compose.yml.
   2. A non-superuser database owner (as on Neon), then the REAL role scripts
      infra/neon/*.sql, run twice because the runbook says re-running rotates passwords.
@@ -157,6 +159,28 @@ def check(failures: list[str], name: str, ok: bool, detail: str) -> None:
     log(f"{'PASS' if ok else 'FAIL'}: {name}")
     if not ok:
         failures.append(f"{name}: {detail[:500]}")
+
+
+def is_root_user(user: str) -> bool:
+    """True when an image's `USER` (`name|uid[:group]`, empty if unset) means root."""
+    uid = user.strip().split(":")[0]
+    return uid in ("", "root") or (uid.isdigit() and int(uid) == 0)
+
+
+def check_image_users(images: argparse.Namespace, failures: list[str]) -> None:
+    for image in (
+        images.api_image,
+        images.web_image,
+        images.edge_image,
+        images.keycloak_image,
+    ):
+        user = docker("image", "inspect", "--format", "{{.Config.User}}", image).strip()
+        check(
+            failures,
+            f"{image} declares a non-root user",
+            not is_root_user(user),
+            f"USER is {user!r}",
+        )
 
 
 def check_app(base: str, failures: list[str]) -> None:
@@ -341,6 +365,8 @@ def run_role_script(
 
 
 def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
+    failures: list[str] = []
+    check_image_users(images, failures)
     pins = compose_images(
         docker("compose", "-f", str(COMPOSE_FILE), "config", "--format", "json"),
         ("postgres", "valkey"),
@@ -473,7 +499,6 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
     stack.wait_healthy(api, 90)
     stack.wait_healthy(web, 60)
 
-    failures: list[str] = []
     check_app(stack.base_url(web, 10000), failures)
 
     stack.wait_healthy(keycloak, 240)

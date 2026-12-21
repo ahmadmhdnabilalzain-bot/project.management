@@ -216,8 +216,9 @@ the history. Never add an allowlist entry for a real secret.
 The shipped Dockerfiles pin their base images in literal `FROM` lines, because
 Dependabot (`docker` ecosystem) does not read `ARG` references.
 `scripts/check_image_pins.py` (in `make governance` and the CI `governance` job)
-requires every copy of the Node, Keycloak and Caddy pins to be identical, and the
-Node version to equal `.nvmrc`. A Dependabot bump that leaves a copy behind fails
+requires every copy of the Node, Keycloak and Caddy pins to be identical, and
+`.nvmrc` to match both the Node version and `engines` in `package.json`. A bare or
+non-numeric tag of these images (`node`, `node:lts-slim`) is refused. A Dependabot bump that leaves a copy behind fails
 on purpose. Finish it by hand in the same PR:
 
 - **Node:** `.nvmrc`, `engines` in `package.json`, and the version in this guide.
@@ -259,7 +260,9 @@ a migration check and the same change in every place above.
 
 - `image-scan-dev-stack` covers third-party, dev-only images that we never ship. Their findings clear only when upstream rebuilds and change daily, so the job reports and never blocks. It must not be added to the required checks.
 - `image-scan` covers the images **we build and ship**. It blocks on HIGH or CRITICAL findings that have a fix available (`ignore-unfixed`).
-- An exception is allowed only as an entry in `.trivyignore.yaml` with a `statement` (the reason) and an `expired_at` date at most 30 days out. A bare `.trivyignore` list is not allowed. `scripts/ci/check_trivyignore.py` enforces this in `image-scan`, and fails on an expired entry until it is removed.
+- An exception is allowed only as an entry in `.trivyignore.yaml` with a `statement` (the reason) and an `expired_at` date at most 30 days out. A bare `.trivyignore` list is not allowed. A vulnerability entry also lists the files it covers in `paths`, literally (no globs), and each id appears once. `scripts/ci/check_trivyignore.py` enforces all of this in `image-scan`, and fails on an expired entry until it is removed.
+- Stages that run `apk upgrade` are never taken from the build cache (`no-cache-filter` in `scripts/ci/docker-bake.hcl`), so a newly published Alpine fix arrives with the next build.
+- The `images-weekly` workflow (Mondays, or run it by hand from the Actions tab) builds and scans `main` with the same steps, so that a new CVE shows without a code change.
 - `sbom` shows as *skipped* on pull requests because it runs only on pushes to `main`: one SBOM per merged commit. Its artifact appears on the `main` run.
 
 ### The images we ship

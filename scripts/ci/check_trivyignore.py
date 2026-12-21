@@ -5,7 +5,10 @@ The policy (docs/development.md, "Image scanning policy"):
   * the only exception file is `.trivyignore.yaml` at the repository root; the bare
     `.trivyignore` list is not allowed, because it can hold neither field;
   * every entry has an `id`, a non-empty `statement` (why) and an `expired_at` date
-    that is in the future and at most 30 days away.
+    that is in the future and at most 30 days away;
+  * a vulnerability entry names the files it covers in `paths`, each one literally
+    (no glob), and an id appears once. Without this an entry hides its CVE in every
+    package of every image (docs/design/RULINGS.md §12).
 
 No file means no exceptions, which passes. Needs PyYAML (requirements-dev.txt) only
 when the file exists. Exit status: 0 compliant, 1 violations, 2 unreadable file.
@@ -20,6 +23,16 @@ from pathlib import Path
 MAX_DAYS = 30
 # The top-level keys Trivy reads from .trivyignore.yaml.
 SECTIONS = ("vulnerabilities", "misconfigurations", "secrets", "licenses")
+# Trivy reads `paths` as doublestar globs. Any of these characters makes a pattern.
+GLOB_CHARACTERS = frozenset("*?[]{}\\")
+
+
+def is_literal_path(path: object) -> bool:
+    return (
+        isinstance(path, str)
+        and bool(path.strip(" ./"))
+        and not GLOB_CHARACTERS.intersection(path)
+    )
 
 
 def violations(document: object, today: dt.date) -> list[str]:
@@ -33,6 +46,7 @@ def violations(document: object, today: dt.date) -> list[str]:
         if not isinstance(entries, list):
             problems.append(f"'{section}' must be a list")
             continue
+        seen: set[str] = set()
         for index, entry in enumerate(entries):
             where = f"{section}[{index}]"
             if not isinstance(entry, dict):
@@ -41,6 +55,17 @@ def violations(document: object, today: dt.date) -> list[str]:
             where = f"{where} ({entry.get('id', 'no id')})"
             if not str(entry.get("id") or "").strip():
                 problems.append(f"{where}: 'id' is required")
+            elif entry["id"] in seen:
+                problems.append(f"{where}: duplicate id; list every path in one entry")
+            else:
+                seen.add(entry["id"])
+            paths = entry.get("paths")
+            if section == "vulnerabilities" and not (
+                isinstance(paths, list) and paths and all(map(is_literal_path, paths))
+            ):
+                problems.append(
+                    f"{where}: 'paths' is required, a list of literal file paths without globs"
+                )
             statement = entry.get("statement")
             if not isinstance(statement, str) or not statement.strip():
                 problems.append(f"{where}: 'statement' (the reason) is required")

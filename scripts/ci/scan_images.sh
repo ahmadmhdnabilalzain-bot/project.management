@@ -19,12 +19,19 @@ if [ -f "${root}/.trivyignore.yaml" ]; then
   ignore=(--ignorefile "${root}/.trivyignore.yaml")
 fi
 
+# Each report goes to the log and to this file: a scan that exits 0 and reports nothing
+# has not scanned anything.
+report="$(mktemp)"
+trap 'rm -f "${report}"' EXIT
+
 failed=()
 for image in "$@"; do
   echo "== ${image}"
-  "${TRIVY_BIN:-trivy}" image --no-progress --scanners vuln \
-    --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "${ignore[@]}" "${image}" ||
+  if ! "${TRIVY_BIN:-trivy}" image --no-progress --scanners vuln \
+    --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "${ignore[@]}" "${image}" |
+    tee "${report}" || [ ! -s "${report}" ]; then
     failed+=("${image}")
+  fi
 done
 
 if [ "${#failed[@]}" -ne 0 ]; then

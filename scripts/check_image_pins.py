@@ -16,11 +16,14 @@ a tag can move, and these images are deployed.
 
 A pin of either image in any other Dockerfile (also Dockerfile.*), compose file,
 chart or workflow is refused, with or without a registry prefix, so a new copy
-cannot go unchecked.
+cannot go unchecked. Wherever one of these images is named as an image (FROM,
+--from=, an *IMAGE ARG, an image: key), it needs a numeric tag or a digest: a
+bare name or `lts-slim` is refused. `engines.node` in package.json must be
+`>=<.nvmrc> <<next major>`.
 
 Exit status:
   0  every image has one reference across its files
-  1  the references of an image differ, or Node differs from .nvmrc
+  1  the references of an image differ, or Node or engines differ from .nvmrc
   2  a file or a pin could not be read, or a pin exists in an unlisted file
 
 Standard library only.
@@ -28,6 +31,7 @@ Standard library only.
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -51,6 +55,19 @@ SCANNED = ("Dockerfile", "Dockerfile.*", "apps/*/Dockerfile", "apps/*/Dockerfile
 
 
 NVMRC = ".nvmrc"
+PACKAGE_JSON = "package.json"
+
+
+# A line that names an image, whatever its tag.
+IMAGE_POSITION = re.compile(
+    r"""^[ \t]*(?:
+          FROM(?:[ \t]+--\S+)*[ \t]+
+        | COPY[ \t]+(?:--\S+[ \t]+)*?--from=
+        | ARG[ \t]+\w*IMAGE\w*=
+        | (?:-[ \t]+)?["']?\w*image["']?:[ \t]*
+        )["']?(?P<reference>[\w./:@${}-]+)""",
+    re.MULTILINE | re.IGNORECASE | re.VERBOSE,
+)
 
 
 class PinError(Exception):
@@ -83,34 +100,75 @@ def read_pin(root: Path, relative: str, repository: str) -> str:
     return references[0]
 
 
-def unlisted_pins(root: Path, repository: str, listed: tuple[str, ...]) -> list[str]:
-    pattern = reference_pattern(repository)
-    found = set()
-    for glob in SCANNED:
-        for path in root.glob(glob):
-            relative = path.relative_to(root).as_posix()
-            if relative not in listed and "node_modules" not in path.parts and path.is_file():
-                if pattern.search(path.read_text(encoding="utf-8")):
-                    found.add(relative)
+def scanned_files(root: Path) -> dict[str, str]:
+    """Contents of every file that may name an image, by path."""
+    return {
+        path.relative_to(root).as_posix(): path.read_text(encoding="utf-8")
+        for glob in SCANNED
+        for path in root.glob(glob)
+        if "node_modules" not in path.parts and path.is_file()
+    }
+
+
+def image_name(reference: str) -> str:
+    """The reference without its tag and digest."""
+    name = reference.split("@")[0]
+    head, separator, last = name.rpartition("/")
+    return head + separator + last.split(":")[0]
+
+
+def vague_references(files: dict[str, str], repository: str) -> list[str]:
+    """`file: reference` wherever the image is named without a numeric tag or a digest."""
+    pinned = reference_pattern(repository)
+    found = []
+    for relative, text in files.items():
+        for match in IMAGE_POSITION.finditer(text):
+            reference = match["reference"]
+            name = image_name(reference)
+            if (name == repository or name.endswith("/" + repository)) and not pinned.fullmatch(reference):
+                found.append(f"{relative}: {reference}")
     return sorted(found)
 
 
-def node_version_matches(root: Path, relative: str, reference: str) -> bool:
-    """The image must run the Node that developers and CI run (.nvmrc)."""
+def unlisted_pins(files: dict[str, str], repository: str, listed: tuple[str, ...]) -> list[str]:
+    pattern = reference_pattern(repository)
+    return sorted(
+        relative for relative, text in files.items() if relative not in listed and pattern.search(text)
+    )
+
+
+def read_nvmrc(root: Path) -> str:
     try:
-        expected = (root / NVMRC).read_text(encoding="utf-8").strip().removeprefix("v")
+        version = (root / NVMRC).read_text(encoding="utf-8").strip().removeprefix("v")
     except OSError as exc:
         raise PinError(f"cannot read {NVMRC}: {exc}") from exc
+    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+        raise PinError(f"{NVMRC} must hold a full version, not {version!r}")
+    return version
+
+
+def read_engines(root: Path) -> str:
+    try:
+        return str(json.loads((root / PACKAGE_JSON).read_text(encoding="utf-8"))["engines"]["node"])
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise PinError(f"cannot read engines.node in {PACKAGE_JSON}: {exc!r}") from exc
+
+
+def node_version_matches(root: Path, relative: str, reference: str) -> bool:
+    """The image must run the Node that developers and CI run (.nvmrc), as `engines` says."""
+    expected = read_nvmrc(root)
     tagged = re.search(r":(\d+\.\d+\.\d+)(?![\d.])", reference)
     if tagged is None:
         raise PinError(f"{relative} pins {reference} without a full version tag")
-    if tagged.group(1) == expected:
-        return True
-    print(
-        f"image-pins: FAILED, {relative} ships Node {tagged.group(1)} but {NVMRC} says {expected}",
-        file=sys.stderr,
-    )
-    return False
+    problems = []
+    if tagged.group(1) != expected:
+        problems.append(f"{relative} ships Node {tagged.group(1)} but {NVMRC} says {expected}")
+    engines, wanted = read_engines(root), f">={expected} <{int(expected.split('.')[0]) + 1}"
+    if engines != wanted:
+        problems.append(f"engines.node in {PACKAGE_JSON} is '{engines}' but {NVMRC} needs '{wanted}'")
+    for problem in problems:
+        print(f"image-pins: FAILED, {problem}", file=sys.stderr)
+    return not problems
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -118,8 +176,12 @@ def main(argv: list[str] | None = None) -> int:
     root = Path(args[0]) if args else Path(__file__).resolve().parent.parent
     status = 0
     try:
+        scanned = scanned_files(root)
         for name, (repository, files) in IMAGES.items():
-            strays = unlisted_pins(root, repository, files)
+            vague = vague_references(scanned, repository)
+            if vague:
+                raise PinError(f"{name} needs a numeric tag or a digest: {', '.join(vague)}")
+            strays = unlisted_pins(scanned, repository, files)
             if strays:
                 raise PinError(f"{name} is pinned in unchecked file(s): {', '.join(strays)}")
             found = {relative: read_pin(root, relative, repository) for relative in files}

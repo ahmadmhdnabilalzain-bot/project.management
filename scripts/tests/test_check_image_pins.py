@@ -23,6 +23,7 @@ class ImagePinTest(unittest.TestCase):
         self.write("infra/docker/docker-compose.yml", f"services:\n  keycloak:\n    image: {KC}\n")
         self.write("infra/render/keycloak/Dockerfile", f"ARG KEYCLOAK_IMAGE={KC}\nFROM ${{KEYCLOAK_IMAGE}}\n")
         self.write(".nvmrc", "26.15.1\n")
+        self.write("package.json", '{"engines": {"node": ">=26.15.1 <27"}}')
         self.write("apps/api/Dockerfile", f"FROM {NODE} AS build\nFROM {NODE} AS runtime\n")
         self.write("apps/web/Dockerfile", f"FROM {NODE} AS build\nFROM {CADDY}\n")
         self.write("infra/render/auth-edge/Dockerfile", f"ARG CADDY_IMAGE={CADDY}\n")
@@ -131,6 +132,46 @@ class ImagePinTest(unittest.TestCase):
         (self.root / ".nvmrc").unlink()
         status, output = self.run_check()
         self.assertEqual(status, 2, output)
+
+    def test_engines_must_follow_nvmrc(self) -> None:
+        for engines in (">=26.14.0 <27", ">=26.15.1", ">=26 <27", "26.x"):
+            with self.subTest(engines=engines):
+                self.write("package.json", '{"engines": {"node": "%s"}}' % engines)
+                status, output = self.run_check()
+                self.assertEqual(status, 1, output)
+                self.assertIn("package.json", output)
+
+    def test_an_unreadable_engines_value_cannot_be_checked(self) -> None:
+        for text in ("{}", "not json", '{"engines": {}}'):
+            with self.subTest(text=text):
+                self.write("package.json", text)
+                status, output = self.run_check()
+                self.assertEqual(status, 2, output)
+
+    def test_a_bare_or_non_numeric_tag_is_refused(self) -> None:
+        for relative, text in (
+            ("apps/api/Dockerfile", f"FROM {NODE} AS build\nFROM node:lts-slim\n"),
+            ("apps/api/Dockerfile", f"FROM {NODE} AS build\nFROM node AS runtime\n"),
+            ("apps/api/Dockerfile", f"FROM {NODE} AS build\nCOPY --from=node:latest /a /a\n"),
+            ("apps/other/Dockerfile", "FROM --platform=linux/amd64 docker.io/library/node:current\n"),
+            ("apps/other/Dockerfile", "ARG BASE_IMAGE=caddy:alpine\n"),
+            ("infra/x/compose.yml", "services:\n  a:\n    image: \"caddy:latest\"\n"),
+            (".github/workflows/x.yml", "env:\n  NODE_IMAGE: node\n"),
+        ):
+            with self.subTest(text=text):
+                path = self.root / relative
+                before = path.read_text(encoding="utf-8") if path.exists() else None
+                self.write(relative, text)
+                status, output = self.run_check()
+                self.assertEqual(status, 2, output)
+                self.assertIn(relative, output)
+                path.unlink() if before is None else self.write(relative, before)
+
+    def test_other_images_and_node_protocol_imports_are_not_pins(self) -> None:
+        self.write("apps/other/Dockerfile", "FROM build AS x\nFROM nginx:latest\nRUN node -e \"require('node:fs')\"\n")
+        self.write("infra/x/compose.yml", "services:\n  a:\n    image: axllent/mailpit\n    test: node:http\n")
+        status, output = self.run_check()
+        self.assertEqual(status, 0, output)
 
     def test_the_repository_pins_are_aligned(self) -> None:
         out = io.StringIO()
