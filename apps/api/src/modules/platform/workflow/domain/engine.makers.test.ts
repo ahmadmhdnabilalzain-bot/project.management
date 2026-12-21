@@ -1,0 +1,159 @@
+import { describe, expect, it } from 'vitest';
+import { definition, serial, step } from './fixtures.js';
+import { recallWorkflow } from './recall.js';
+import { type ResubmitInput, resubmitWorkflow } from './start.js';
+import type { WorkflowState } from './state.js';
+import { decide, makeDeps, start, stepOf, type TestDepsOptions } from './testing.js';
+
+const review = step('review', { constraints: { actorNot: ['instance.submitter'] } });
+const two = definition(serial(step('prepare'), review));
+const reviewers: TestDepsOptions = {
+  candidates: { prepare: ['preparer'], review: ['author', 'colleague', 'delegator', 'reviewer'] },
+};
+
+const input = (overrides: Partial<ResubmitInput> = {}): ResubmitInput => ({
+  templateVersion: 1,
+  submitterId: 'colleague',
+  submitterOrganisationId: 'org-a',
+  factsPublic: {},
+  ...overrides,
+});
+
+/** `author` submits, the preparer returns the record, `colleague` resubmits, the preparer approves. */
+async function secondCycle(
+  overrides: Partial<ResubmitInput> = {},
+  options: Parameters<typeof start>[1] = reviewers,
+): Promise<WorkflowState> {
+  const first = await start(two, options);
+  const returned = await decide(first.state, two, 'prepare', {
+    actorId: 'preparer',
+    outcome: 'rejected',
+  });
+  const next = await resubmitWorkflow(returned.state, two, input(overrides), makeDeps(reviewers));
+  return (await decide(next.state, two, 'prepare', { actorId: 'preparer' }, reviewers)).state;
+}
+
+const refusalOf = (state: WorkflowState, actorId: string): Promise<string> =>
+  decide(state, two, 'review', { actorId }, reviewers).then(
+    () => 'accepted',
+    (error: unknown) => (error as { code: string }).code,
+  );
+
+describe('maker-checker across cycles and revisions', () => {
+  it('bars everyone who submitted any cycle from approving', async () => {
+    const state = await secondCycle();
+    expect(await refusalOf(state, 'author')).toBe('SEGREGATION_OF_DUTIES');
+    expect(await refusalOf(state, 'colleague')).toBe('SEGREGATION_OF_DUTIES');
+    expect(await refusalOf(state, 'reviewer')).toBe('accepted');
+  });
+
+  it('bars both the person who submits and the person it is submitted for', async () => {
+    const { state } = await start(two, {
+      ...reviewers,
+      input: { submitterId: 'delegator', actingId: 'author' },
+    });
+    const prepared = await decide(state, two, 'prepare', { actorId: 'preparer' }, reviewers);
+    expect(await refusalOf(prepared.state, 'author')).toBe('SEGREGATION_OF_DUTIES');
+    expect(await refusalOf(prepared.state, 'delegator')).toBe('SEGREGATION_OF_DUTIES');
+    expect(prepared.state.submitterId).toBe('delegator');
+  });
+
+  it('bars the submitters of the revisions this one follows', async () => {
+    const { state } = await start(two, {
+      ...reviewers,
+      input: { submitterId: 'colleague', priorSubmitterIds: ['author'] },
+    });
+    const prepared = await decide(state, two, 'prepare', { actorId: 'preparer' }, reviewers);
+    expect(await refusalOf(prepared.state, 'author')).toBe('SEGREGATION_OF_DUTIES');
+  });
+
+  it('leaves a step unassignable when every candidate has submitted a cycle', async () => {
+    const options = { candidates: { prepare: ['preparer'], review: ['author'] } };
+    const first = await start(two, options);
+    const returned = await decide(first.state, two, 'prepare', {
+      actorId: 'preparer',
+      outcome: 'rejected',
+    });
+    const next = await resubmitWorkflow(returned.state, two, input(), makeDeps(options));
+    const prepared = await decide(next.state, two, 'prepare', { actorId: 'preparer' }, options);
+    expect(stepOf(prepared.state, 'review').status).toBe('unassignable');
+  });
+
+  it('keeps recall with the current submitter', async () => {
+    const first = await start(two, reviewers);
+    const returned = await decide(first.state, two, 'prepare', {
+      actorId: 'preparer',
+      outcome: 'rejected',
+    });
+    const next = await resubmitWorkflow(returned.state, two, input(), makeDeps(reviewers));
+    expect(() => recallWorkflow(next.state, two, 'author', makeDeps())).toThrow(
+      expect.objectContaining({ rule: 'NOT_SUBMITTER' }),
+    );
+    expect(recallWorkflow(next.state, two, 'colleague', makeDeps()).state.status).toBe('closed');
+  });
+});
+
+describe('extra constraints across cycles', () => {
+  const threePerson = [{ stepKey: 'review', actorNot: ['step:prepare.actor'] }];
+  const shared: TestDepsOptions = {
+    candidates: { prepare: ['preparer'], review: ['preparer', 'reviewer'] },
+  };
+
+  async function resubmitted(
+    extra: ResubmitInput['extraConstraints'],
+    published = two,
+  ): Promise<WorkflowState> {
+    const first = await start(two, { ...shared, input: { extraConstraints: threePerson } });
+    const returned = await decide(first.state, two, 'prepare', {
+      actorId: 'preparer',
+      outcome: 'rejected',
+    });
+    return (
+      await resubmitWorkflow(
+        returned.state,
+        published,
+        input({ extraConstraints: extra }),
+        makeDeps(shared),
+      )
+    ).state;
+  }
+
+  it('keeps a constraint the module does not repeat on resubmission', async () => {
+    const state = await resubmitted(undefined);
+    const prepared = await decide(state, two, 'prepare', { actorId: 'preparer' }, shared);
+    expect(await refusalOf(prepared.state, 'preparer')).toBe('SEGREGATION_OF_DUTIES');
+  });
+
+  it('keeps a constraint when the module passes an empty list, and adds new ones', async () => {
+    const state = await resubmitted([{ stepKey: 'prepare', actorNot: ['instance.submitter'] }]);
+    expect(state.extraConstraints).toEqual([
+      { stepKey: 'review', actorNot: ['step:prepare.actor'] },
+      { stepKey: 'prepare', actorNot: ['instance.submitter'] },
+    ]);
+    expect((await resubmitted([])).extraConstraints).toEqual(threePerson);
+  });
+
+  it.each([
+    ['the constrained step', definition(serial(step('prepare'), step('sign')))],
+    ['the referenced step', definition(serial(step('draft'), review))],
+  ])('fails loudly when the new template version no longer has %s', async (_name, published) => {
+    await expect(resubmitted(undefined, published)).rejects.toMatchObject({
+      code: 'TEMPLATE_INVALID',
+    });
+  });
+});
+
+describe('the organisation a decision is made for', () => {
+  it('refuses a candidate who acts for another organisation', async () => {
+    const { state } = await start(two);
+    await expect(
+      decide(state, two, 'prepare', { actorOrganisationId: 'org-b' }),
+    ).rejects.toMatchObject({ rule: 'NOT_ASSIGNEE', status: 403 });
+  });
+
+  it('records the acting organisation on the decision', async () => {
+    const { state } = await start(two);
+    const decided = await decide(state, two, 'prepare');
+    expect(decided.state.decisions[0]?.actorOrganisationId).toBe('org-a');
+  });
+});

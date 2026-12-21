@@ -83,7 +83,13 @@ export async function decide(
   return decideStep(
     state,
     definition,
-    { stepId: stepOf(state, key).id, actorId: 'reviewer', outcome: 'approved', ...input },
+    {
+      stepId: stepOf(state, key).id,
+      actorId: 'reviewer',
+      actorOrganisationId: 'org-a',
+      outcome: 'approved',
+      ...input,
+    },
     makeDeps(options),
   );
 }

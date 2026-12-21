@@ -200,6 +200,7 @@ async function apply(
         {
           stepId: target.id,
           actorId: USERS[command.actor % USERS.length] ?? 'u1',
+          actorOrganisationId: 'org-a',
           outcome,
           signatureEventId: command.signed ? 'sig' : null,
         },
@@ -280,7 +281,7 @@ describe('state machine properties', () => {
           await decideStep(
             started.state,
             template,
-            { stepId, actorId: 'reviewer', outcome: 'approved' },
+            { stepId, actorId: 'reviewer', actorOrganisationId: 'org-a', outcome: 'approved' },
             makeDeps(),
           )
         ).state;

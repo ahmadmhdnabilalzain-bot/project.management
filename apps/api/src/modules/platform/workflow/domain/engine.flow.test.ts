@@ -160,7 +160,12 @@ describe('decideStep in a serial chain', () => {
       decideStep(
         state,
         chain,
-        { stepId: 'no-such-step', actorId: 'reviewer', outcome: 'approved' },
+        {
+          stepId: 'no-such-step',
+          actorId: 'reviewer',
+          actorOrganisationId: 'org-a',
+          outcome: 'approved',
+        },
         makeDeps(),
       ),
     ).rejects.toMatchObject({ code: 'NOT_FOUND', status: 404 });

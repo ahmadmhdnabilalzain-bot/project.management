@@ -54,7 +54,8 @@ proves it against Postgres (25 decide-versus-recall races, exactly one winner, n
 * At most one instance of a record is not closed. Closed is terminal: no command and no SQL changes
   the row (a trigger refuses the update).
 * A new revision after a close calls `submit` with `previousInstanceId`, the latest closed instance.
-  The chain has one first instance and each instance has at most one successor.
+  The chain has one first instance and each instance has at most one successor. The revision keeps the
+  template key of the instance it follows.
 * `systemWithdraw` closes an open or returned instance for the owning module, with a reason from
   `WORKFLOW_SYSTEM_WITHDRAW_REASONS`. It takes no actor and checks no permission, so the module
   authorises the person first and records them in its own audit event.
@@ -63,6 +64,14 @@ proves it against Postgres (25 decide-versus-recall races, exactly one winner, n
 
 ## Rules worth knowing before you call the service
 
+* **Template version**: `submit` and `resubmit` always run on the current published version.
+* **Maker-checker**: `instance.submitter` names everyone who submitted any cycle of the instance or of
+  the revisions before it, both the person acting and the person it was submitted for
+  (`submitter_ids`). Recall and withdraw stay with the current submitter only.
+* **Extra constraints** only tighten: an instance keeps them for every later cycle, so a resubmission
+  adds to them and need not repeat them. A new revision is a new instance: pass them again on `submit`.
+* **Organisation**: a decider must be a candidate as that person *and* for that organisation. The
+  decision row records it (`actor_organisation_id`).
 * **Resubmission** runs on the **then-current published** template version (ADR-0014 D3); the caller
   cannot name an older one. Only a member of the submitting organisation may resubmit (`FORBIDDEN`
   otherwise), and recall and withdraw need the submitter themselves.
@@ -80,6 +89,15 @@ proves it against Postgres (25 decide-versus-recall races, exactly one winner, n
   record_id = $2` (inside `withScope`). Name the one closed row that nothing points back to.
 * **`PREVIOUS_INSTANCE_CONTRACT_MISMATCH`**: the record moved to another contract since the named
   instance closed.
+* **`SEGREGATION_OF_DUTIES` for someone who did not submit this cycle**: read `submitter_ids` on the
+  instance; an earlier cycle or revision counts. A step where every candidate is in it is
+  `unassignable`: give the step another assignee.
+* **`TEMPLATE_INVALID` on `resubmit`**: the current template version dropped a step that one of the
+  instance's `extra_constraints` names. Publish a version that keeps the step.
+* **403 on `decide` for a listed candidate**: compare the organisation the session acts for with the
+  one in `workflow_step.candidates`; a person who moved organisation is no longer that candidate.
+* **`REFERENCE_INVALID` on a revision** (`PREVIOUS_INSTANCE_TEMPLATE_MISMATCH`): `templateKey` differs
+  from the previous instance's `template_key`.
 * **`..._parent_open`** (database error): something wrote a step, decision or timer of a closed, or
   hidden, instance. `InstanceRepository.save` therefore writes the instance row last.
 * **Why was it withdrawn?** `close_reason_code` on the instance, set only for a system withdrawal.
