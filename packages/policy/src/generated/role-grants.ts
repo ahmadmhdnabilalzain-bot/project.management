@@ -3847,7 +3847,10 @@ export const ROLE_GRANTS: Grants = {
     ] as readonly Permission[],
     conditions: {
       'attendance_device:manage': ['A2'],
+      'attendance_event:approve': ['A2'],
       'attendance_event:view': ['A2'],
+      'attendance_review:decide': ['A2'],
+      'attendance_review:view': ['A2'],
     },
   },
   procurement_officer: {

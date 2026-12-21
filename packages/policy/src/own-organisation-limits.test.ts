@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { decide } from './decide.js';
 import { assignment, ORG, principal, resource } from './fixtures.js';
 import type { Permission } from './generated/catalogue.js';
-import { ROLE_GRANTS, type RoleId } from './generated/role-grants.js';
+import { ROLE_GRANTS, ROLE_IDS, type RoleId } from './generated/role-grants.js';
 import { type PartyType, ReasonCode } from './model.js';
+import type { RoleDefinition } from './types.js';
 
 const OTHER_ORG = 'org-other';
 
@@ -58,6 +59,30 @@ describe('own-organisation limits', () => {
       (permission) => {
         expect(decideFor('security_supervisor', permission, OTHER_ORG).effect).toBe('allow');
       },
+    );
+  });
+});
+
+// Nobody approves or decides on an attendance record they cannot see.
+describe('attendance decisions never reach further than attendance_event:view', () => {
+  const DEPENDENT = [
+    'attendance_event:approve',
+    'attendance_review:view',
+    'attendance_review:decide',
+  ] as const;
+
+  const cases = ROLE_IDS.flatMap((id) =>
+    DEPENDENT.filter((permission) =>
+      (ROLE_GRANTS[id].permissions as readonly string[]).includes(permission),
+    ).map((permission) => [id, permission] as const),
+  );
+
+  it.each(cases)('%s: %s is no wider than its view', (id, permission) => {
+    const role: RoleDefinition = ROLE_GRANTS[id];
+
+    expect(role.permissions).toContain('attendance_event:view');
+    expect(role.conditions[permission] ?? []).toEqual(
+      expect.arrayContaining([...(role.conditions['attendance_event:view'] ?? [])]),
     );
   });
 });
