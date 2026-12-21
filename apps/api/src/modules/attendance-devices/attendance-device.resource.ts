@@ -101,12 +101,14 @@ function resolveDevice(options: { readonly overseersToo: boolean }): ResourceRes
     }
     try {
       const device = await loadDevice(principal.tenantId, projectId, deviceId);
-      // The same rule as the responses: a main contractor who may not see the device gets no
-      // assignment to it, so the refusal does not reveal that it exists.
+      const own = device.ownerOrgId === principal.orgId;
       const overseen =
-        options.overseersToo &&
-        overseenOrgIds(device.parties, principal.orgId).has(device.ownerOrgId) &&
-        deviceViewPolicy(principal, projectId)(device.ownerOrgId, true);
+        !own && overseenOrgIds(device.parties, principal.orgId).has(device.ownerOrgId);
+      // A device the caller may not see is answered as a missing one, on every route and before
+      // the request's headers and body are looked at.
+      if (!deviceViewPolicy(principal, projectId)(device.ownerOrgId, overseen)) {
+        return undefined;
+      }
       return oversightResource(
         {
           tenantId: principal.tenantId,
@@ -116,7 +118,7 @@ function resolveDevice(options: { readonly overseersToo: boolean }): ResourceRes
           createdBy: device.enrolledBy,
         },
         principal,
-        overseen,
+        options.overseersToo && overseen,
       );
     } catch (error) {
       if (error instanceof AttendanceDeviceError && error.status === 404) {

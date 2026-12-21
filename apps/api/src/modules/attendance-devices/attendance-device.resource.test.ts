@@ -8,9 +8,14 @@ import { InMemoryAttendanceRepository } from '../../../test/support/in-memory-at
 import { AppModule } from '../../app.module.js';
 import { configureHttpApp, createFastifyAdapter } from '../../bootstrap/configure-http-app.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
-import type { PrincipalRequest } from '../../platform/authz/index.js';
+import {
+  type PermissionRequirement,
+  type PrincipalRequest,
+  REQUIRE_PERMISSION_KEY,
+} from '../../platform/authz/index.js';
 import { AesGcmSecretSealer, SECRET_SEALER } from '../../platform/crypto/secret-sealer.js';
 import { Database } from '../../platform/database/database.js';
+import { AttendanceDeviceController } from './attendance-device.controller.js';
 import { AttendanceDeviceRepository } from './attendance-device.repository.js';
 
 /**
@@ -53,6 +58,7 @@ const PEOPLE = {
   otherSubHr: principal(5, OTHER_SUB, 'subcontractor', 'hr_officer'),
   outsiderSecurity: principal(6, OUTSIDER, 'contractor', 'security_supervisor'),
   nobody: principal(7, MAIN, 'contractor'),
+  outsiderManager: principal(8, OUTSIDER, 'contractor', 'project_manager'),
 } as const;
 type Person = keyof typeof PEOPLE;
 
@@ -248,6 +254,106 @@ describe.each(['suspend', 'revoke'])('%s is for the owning organisation only', (
     const id = await activeDevice('mainHr', 'mainManager');
 
     expect((await act('outsiderSecurity', id, action, 99)).statusCode).toBe(404);
+  });
+});
+
+describe.each(['outsiderSecurity', 'outsiderManager'] as const)(
+  'a hidden device looks like a missing one to %s',
+  (person) => {
+    const MISSING = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+    const IF_MATCH = { 'if-match': '"1"' };
+    const reason = { reason: 'investigation' };
+    const requests: readonly {
+      name: string;
+      method: 'GET' | 'POST';
+      action: string;
+      headers?: Record<string, string>;
+      payload?: Record<string, string>;
+    }[] = [
+      { name: 'get', method: 'GET', action: '' },
+      { name: 'approve', method: 'POST', action: '/approve', headers: IF_MATCH },
+      { name: 'approve without If-Match', method: 'POST', action: '/approve' },
+      ...['suspend', 'revoke'].flatMap((action) => [
+        {
+          name: action,
+          method: 'POST' as const,
+          action: `/${action}`,
+          headers: IF_MATCH,
+          payload: reason,
+        },
+        {
+          name: `${action} without If-Match`,
+          method: 'POST' as const,
+          action: `/${action}`,
+          payload: reason,
+        },
+        {
+          name: `${action} with a bad body`,
+          method: 'POST' as const,
+          action: `/${action}`,
+          headers: IF_MATCH,
+          payload: { reason: 'nonsense' },
+        },
+      ]),
+    ];
+
+    it.each(requests)('$name', async ({ method, action, headers, payload }) => {
+      const answer = async (id: string) => {
+        const response = await app.inject({
+          method,
+          url: `${BASE}/${id}${action}`,
+          headers: { 'x-test-person': person, ...headers },
+          ...(payload === undefined ? {} : { payload }),
+        });
+        const problem = response.json<{ code: string; detail: string }>();
+        return { status: response.statusCode, code: problem.code, detail: problem.detail };
+      };
+
+      for (const owner of ['mainHr', 'subHr'] as const) {
+        const hidden = await answer(await enrol(owner));
+
+        expect(hidden).toEqual(await answer(MISSING));
+        expect(hidden.status).toBe(404);
+      }
+    });
+  },
+);
+
+/** Today's approver roles carry no own-organisation condition, so only the attributes show this. */
+describe('the resource each route hands to the policy', () => {
+  async function resourceOf(route: 'get' | 'approve' | 'suspend' | 'revoke', id: string) {
+    const handler = Object.getOwnPropertyDescriptor(AttendanceDeviceController.prototype, route)
+      ?.value as object;
+    const requirement = Reflect.getMetadata(
+      REQUIRE_PERMISSION_KEY,
+      handler,
+    ) as PermissionRequirement;
+    return requirement.resolve({
+      principal: PEOPLE.mainManager,
+      params: { projectId: PROJECT, deviceId: id },
+    } as unknown as PrincipalRequest);
+  }
+
+  it.each(['get', 'approve'] as const)(
+    "%s assigns a subcontractor's device to its main contractor",
+    async (route) => {
+      const resource = await resourceOf(route, await enrol('subHr'));
+
+      expect(resource).toMatchObject({ ownerOrgId: SUB, assignedOrgId: MAIN });
+    },
+  );
+
+  it.each(['suspend', 'revoke'] as const)('%s does not', async (route) => {
+    const resource = await resourceOf(route, await enrol('subHr'));
+
+    expect(resource).toMatchObject({ ownerOrgId: SUB });
+    expect(resource).not.toHaveProperty('assignedOrgId');
+  });
+
+  it("does not assign the caller's own device", async () => {
+    const resource = await resourceOf('approve', await enrol('mainHr'));
+
+    expect(resource).not.toHaveProperty('assignedOrgId');
   });
 });
 
