@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that every pin of the Keycloak image, and of the Caddy image, is the same.
+"""Check that every pin of the Keycloak, Caddy and Valkey images is the same.
 
 The demo realm is developed against the Keycloak of the dev stack, and the edge
 configuration is validated and tested against one Caddy. A bump of one file
@@ -10,11 +10,12 @@ The WHOLE reference is compared, tag and digest, and the digest is mandatory:
 a tag can move, and these images are deployed.
 
   * Keycloak: infra/docker/docker-compose.yml, infra/render/keycloak/Dockerfile
+  * Valkey:   infra/docker/docker-compose.yml, apps/api/test/support/infrastructure.ts
   * Caddy:    apps/web/Dockerfile, infra/render/auth-edge/Dockerfile,
               .github/workflows/ci.yml (job edge-config)
 
-A pin of either image in any other Dockerfile, compose file, chart or workflow is
-refused, so a new copy cannot go unchecked.
+A pin of any of them in another Dockerfile, compose file, chart, workflow or API
+test file is refused, so a new copy cannot go unchecked.
 
 Exit status:
   0  every image has one reference across its files
@@ -36,6 +37,10 @@ IMAGES = {
         "quay.io/keycloak/keycloak",
         ("infra/docker/docker-compose.yml", "infra/render/keycloak/Dockerfile"),
     ),
+    "valkey": (
+        "valkey/valkey",
+        ("infra/docker/docker-compose.yml", "apps/api/test/support/infrastructure.ts"),
+    ),
     "caddy": (
         "caddy",
         ("apps/web/Dockerfile", "infra/render/auth-edge/Dockerfile", ".github/workflows/ci.yml"),
@@ -43,7 +48,7 @@ IMAGES = {
 }
 # Where an unlisted pin would matter (anything that names an image to run or build).
 SCANNED = ("apps/*/Dockerfile", "infra/**/Dockerfile", "infra/**/*.yml", "infra/**/*.yaml",
-           ".github/workflows/*.yml", "*.yaml")  # fmt: skip
+           ".github/workflows/*.yml", "*.yaml", "apps/api/test/**/*.ts")  # fmt: skip
 
 
 class PinError(Exception):

@@ -12,6 +12,8 @@ spec.loader.exec_module(pins)
 
 KC = "quay.io/keycloak/keycloak:26.8.4@sha256:" + "a" * 64
 CADDY = "caddy:2.11.9-alpine@sha256:" + "b" * 64
+VALKEY = "valkey/valkey:9.2.2-alpine@sha256:" + "f" * 64
+HARNESS = "apps/api/test/support/infrastructure.ts"
 
 
 class ImagePinTest(unittest.TestCase):
@@ -19,7 +21,8 @@ class ImagePinTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        self.write("infra/docker/docker-compose.yml", f"services:\n  keycloak:\n    image: {KC}\n")
+        self.write("infra/docker/docker-compose.yml", f"services:\n  keycloak:\n    image: {KC}\n  valkey:\n    image: {VALKEY}\n")
+        self.write(HARNESS, f"const VALKEY_IMAGE = '{VALKEY}';\n")
         self.write("infra/render/keycloak/Dockerfile", f"ARG KEYCLOAK_IMAGE={KC}\nFROM ${{KEYCLOAK_IMAGE}}\n")
         self.write("apps/web/Dockerfile", f"ARG CADDY_IMAGE={CADDY}\n")
         self.write("infra/render/auth-edge/Dockerfile", f"ARG CADDY_IMAGE={CADDY}\n")
@@ -74,6 +77,20 @@ class ImagePinTest(unittest.TestCase):
                 self.assertEqual(status, 2, output)
                 self.assertIn(relative, output)
                 (self.root / relative).unlink()
+
+    def test_a_test_harness_left_behind_the_dev_stack_fails(self) -> None:
+        self.write(HARNESS, f"const VALKEY_IMAGE = '{VALKEY.replace('9.2.2', '9.2.1')}';\n")
+        status, output = self.run_check()
+        self.assertEqual(status, 1, output)
+        self.assertIn(HARNESS, output)
+        self.assertIn("infra/docker/docker-compose.yml", output)
+
+    def test_a_second_pin_in_another_test_file_is_refused(self) -> None:
+        relative = "apps/api/test/support/other-harness.ts"
+        self.write(relative, "new GenericContainer('valkey/valkey:9.2.1-alpine')\n")
+        status, output = self.run_check()
+        self.assertEqual(status, 2, output)
+        self.assertIn(relative, output)
 
     def test_the_repository_pins_are_aligned(self) -> None:
         out = io.StringIO()

@@ -344,7 +344,7 @@ All facts below were read from the sources listed on 2026-12-07 unless marked.
 - That Chromium's engine shapes and orders Arabic correctly in our templates. No source was cited, and the S2 golden tests are the evidence.
 - Header and footer rendering with scripts disabled, and fonts in headers (S1).
 - Byte-identical re-rendering (S3).
-- The pinned Gotenberg minor (9.12.0 in the dev stack) behaves as the 9.x docs describe, including `/health`, read-only root file system and OpenShift's arbitrary UID (S1).
+- The pinned Gotenberg minor (9.14.0 in the dev stack) behaves as the 9.x docs describe, including `/health`, read-only root file system and OpenShift's arbitrary UID (S1).
 - Egress control on Render's private services (S1, ADR-0012).
 - ExcelJS right-to-left worksheet view and its memory use under the row cap (S5).
 - Third-party claims in the alternatives table marked UNVERIFIED (JavaScript PDF libraries, WeasyPrint, Typst).
