@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that every pin of the Keycloak image, and of the Caddy image, is the same.
+"""Check that every pin of the Node, Keycloak and Caddy images is the same.
 
 The demo realm is developed against the Keycloak of the dev stack, and the edge
 configuration is validated and tested against one Caddy. A bump of one file
@@ -9,6 +9,7 @@ files of an image together, on purpose (a Dependabot bump of only one is wrong).
 The WHOLE reference is compared, tag and digest, and the digest is mandatory:
 a tag can move, and these images are deployed.
 
+  * Node:     apps/api/Dockerfile, apps/web/Dockerfile; the version also equals .nvmrc
   * Keycloak: infra/docker/docker-compose.yml, infra/render/keycloak/Dockerfile
   * Caddy:    apps/web/Dockerfile, infra/render/auth-edge/Dockerfile,
               .github/workflows/ci.yml (job edge-config)
@@ -19,7 +20,7 @@ cannot go unchecked.
 
 Exit status:
   0  every image has one reference across its files
-  1  the references of an image differ
+  1  the references of an image differ, or Node differs from .nvmrc
   2  a file or a pin could not be read, or a pin exists in an unlisted file
 
 Standard library only.
@@ -33,6 +34,7 @@ from pathlib import Path
 
 # image name -> (repository as written, files that must pin it)
 IMAGES = {
+    "node": ("node", ("apps/api/Dockerfile", "apps/web/Dockerfile")),
     "keycloak": (
         "quay.io/keycloak/keycloak",
         ("infra/docker/docker-compose.yml", "infra/render/keycloak/Dockerfile"),
@@ -46,6 +48,9 @@ IMAGES = {
 SCANNED = ("Dockerfile", "Dockerfile.*", "apps/*/Dockerfile", "apps/*/Dockerfile.*",
            "infra/**/Dockerfile", "infra/**/Dockerfile.*", "infra/**/*.yml", "infra/**/*.yaml",
            ".github/workflows/*.yml", "*.yml", "*.yaml")  # fmt: skip
+
+
+NVMRC = ".nvmrc"
 
 
 class PinError(Exception):
@@ -90,6 +95,24 @@ def unlisted_pins(root: Path, repository: str, listed: tuple[str, ...]) -> list[
     return sorted(found)
 
 
+def node_version_matches(root: Path, relative: str, reference: str) -> bool:
+    """The image must run the Node that developers and CI run (.nvmrc)."""
+    try:
+        expected = (root / NVMRC).read_text(encoding="utf-8").strip().removeprefix("v")
+    except OSError as exc:
+        raise PinError(f"cannot read {NVMRC}: {exc}") from exc
+    tagged = re.search(r":(\d+\.\d+\.\d+)(?![\d.])", reference)
+    if tagged is None:
+        raise PinError(f"{relative} pins {reference} without a full version tag")
+    if tagged.group(1) == expected:
+        return True
+    print(
+        f"image-pins: FAILED, {relative} ships Node {tagged.group(1)} but {NVMRC} says {expected}",
+        file=sys.stderr,
+    )
+    return False
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     root = Path(args[0]) if args else Path(__file__).resolve().parent.parent
@@ -106,6 +129,9 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"  {relative}: {reference}", file=sys.stderr)
                 status = 1
             else:
+                if name == "node" and not node_version_matches(root, *next(iter(found.items()))):
+                    status = 1
+                    continue
                 print(f"image-pins: OK ({next(iter(found.values())).split('@')[0]} in {len(files)} files)")
     except PinError as exc:
         print(f"image-pins: cannot read pins: {exc}", file=sys.stderr)

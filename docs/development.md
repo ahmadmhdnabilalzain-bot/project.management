@@ -15,7 +15,7 @@ is [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md).
 
 ## Prerequisites
 
-- **Node.js 26.14.0** (the current LTS line, pinned in `.nvmrc` and `engines`). With nvm: `nvm install && nvm use`.
+- **Node.js 26.15.1** (the current LTS line, pinned in `.nvmrc` and `engines`). With nvm: `nvm install && nvm use`.
 - **pnpm 12.26.0**, pinned by the `packageManager` field. With Corepack: `corepack enable`. Corepack then selects the right version automatically.
 - **Docker** with the Compose plugin: needed for the local stack and for the integration tests (Testcontainers).
 - **make** (optional but convenient). Every target is a thin wrapper over a `pnpm` or `docker compose` command.
@@ -210,6 +210,19 @@ open PR's branch would then turn the required check red on every other PR.
 A secret committed to a PR and then removed in a later commit is still found,
 because the PR's commits are scanned, not its final tree. Rotate it, then clean
 the history. Never add an allowlist entry for a real secret.
+
+### Base image pins
+
+The shipped Dockerfiles pin their base images in literal `FROM` lines, because
+Dependabot (`docker` ecosystem) does not read `ARG` references.
+`scripts/check_image_pins.py` (in `make governance` and the CI `governance` job)
+requires every copy of the Node, Keycloak and Caddy pins to be identical, and the
+Node version to equal `.nvmrc`. A Dependabot bump that leaves a copy behind fails
+on purpose. Finish it by hand in the same PR:
+
+- **Node:** `.nvmrc`, `engines` in `package.json`, and the version in this guide.
+- **Caddy:** `CADDY_IMAGE` in `.github/workflows/ci.yml`.
+- **Keycloak:** the image in `infra/docker/docker-compose.yml`.
 
 ### Dev-stack version pins
 

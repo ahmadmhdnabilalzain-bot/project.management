@@ -12,6 +12,7 @@ spec.loader.exec_module(pins)
 
 KC = "quay.io/keycloak/keycloak:26.8.4@sha256:" + "a" * 64
 CADDY = "caddy:2.11.9-alpine@sha256:" + "b" * 64
+NODE = "node:26.15.1-bookworm-slim@sha256:" + "e" * 64
 
 
 class ImagePinTest(unittest.TestCase):
@@ -21,7 +22,9 @@ class ImagePinTest(unittest.TestCase):
         self.root = Path(tmp.name)
         self.write("infra/docker/docker-compose.yml", f"services:\n  keycloak:\n    image: {KC}\n")
         self.write("infra/render/keycloak/Dockerfile", f"ARG KEYCLOAK_IMAGE={KC}\nFROM ${{KEYCLOAK_IMAGE}}\n")
-        self.write("apps/web/Dockerfile", f"ARG CADDY_IMAGE={CADDY}\n")
+        self.write(".nvmrc", "26.15.1\n")
+        self.write("apps/api/Dockerfile", f"FROM {NODE} AS build\nFROM {NODE} AS runtime\n")
+        self.write("apps/web/Dockerfile", f"FROM {NODE} AS build\nFROM {CADDY}\n")
         self.write("infra/render/auth-edge/Dockerfile", f"ARG CADDY_IMAGE={CADDY}\n")
         self.write(".github/workflows/ci.yml", f"env:\n  CADDY_IMAGE: {CADDY}\n")
 
@@ -53,7 +56,7 @@ class ImagePinTest(unittest.TestCase):
         self.assertEqual(status, 1, output)
 
     def test_a_pin_without_a_digest_cannot_be_read(self) -> None:
-        self.write("apps/web/Dockerfile", "ARG CADDY_IMAGE=caddy:2.11.9-alpine\n")
+        self.write("apps/web/Dockerfile", f"FROM {NODE} AS build\nFROM caddy:2.11.9-alpine\n")
         status, output = self.run_check()
         self.assertEqual(status, 2, output)
         self.assertIn("apps/web/Dockerfile", output)
@@ -101,7 +104,7 @@ class ImagePinTest(unittest.TestCase):
                 (self.root / relative).unlink()
 
     def test_a_prefixed_pin_in_a_listed_file_differs_from_the_others(self) -> None:
-        self.write("apps/web/Dockerfile", f"ARG CADDY_IMAGE=mirror.gcr.io/library/{CADDY}\n")
+        self.write("apps/web/Dockerfile", f"FROM {NODE} AS build\nFROM mirror.gcr.io/library/{CADDY}\n")
         status, output = self.run_check()
         self.assertEqual(status, 1, output)
 
@@ -109,6 +112,25 @@ class ImagePinTest(unittest.TestCase):
         self.write("apps/other/Dockerfile", "FROM example/foocaddy:2.10.0\n")
         status, output = self.run_check()
         self.assertEqual(status, 0, output)
+
+    def test_a_node_version_other_than_nvmrc_fails(self) -> None:
+        for version in ("26.14.0", "26.15.10"):
+            with self.subTest(nvmrc=version):
+                self.write(".nvmrc", f"{version}\n")
+                status, output = self.run_check()
+                self.assertEqual(status, 1, output)
+                self.assertIn(".nvmrc", output)
+                self.assertIn("26.15.1", output)
+
+    def test_a_leading_v_in_nvmrc_is_accepted(self) -> None:
+        self.write(".nvmrc", "v26.15.1\n")
+        status, output = self.run_check()
+        self.assertEqual(status, 0, output)
+
+    def test_a_missing_nvmrc_cannot_be_read(self) -> None:
+        (self.root / ".nvmrc").unlink()
+        status, output = self.run_check()
+        self.assertEqual(status, 2, output)
 
     def test_the_repository_pins_are_aligned(self) -> None:
         out = io.StringIO()

@@ -10,13 +10,11 @@
 # same four VITE_* names are set on the service in render.yaml. They are PUBLIC
 # values (they end up in the browser bundle); never pass a secret as a build arg.
 #
-# Base images are pinned by digest (verified against the registry on 2026-12-21).
-
-ARG NODE_IMAGE=node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
-ARG CADDY_IMAGE=caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+# Base images are pinned by digest (verified against the registry on 2026-12-21), in
+# literal FROM lines so that Dependabot can bump them.
 
 # ---------------------------------------------------------------------------
-FROM ${NODE_IMAGE} AS build
+FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS build
 WORKDIR /repo
 
 RUN npm install --global --ignore-scripts pnpm@12.26.0 && pnpm --version
@@ -46,7 +44,7 @@ RUN pnpm --filter "@pm/web..." build
 RUN find apps/web/dist -name '*.map' -delete
 
 # ---------------------------------------------------------------------------
-FROM ${CADDY_IMAGE} AS runtime
+FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 AS runtime
 
 # Security fixes that Alpine has published since the base image was built. `image-scan` in CI
 # fails when a fixable HIGH or CRITICAL finding remains.

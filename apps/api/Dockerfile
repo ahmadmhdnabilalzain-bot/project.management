@@ -7,12 +7,11 @@
 # migration runner. No dev dependencies, no source tree, no build tools.
 #
 # Base images are pinned by digest (verified against the registry on 2026-12-21);
-# the tag is kept for humans. Bump both deliberately, in a PR.
-
-ARG NODE_IMAGE=node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
+# the tag is kept for humans. Dependabot proposes bumps, so the FROM lines are
+# literal (it does not read ARG references). The Node version must equal .nvmrc.
 
 # ---------------------------------------------------------------------------
-FROM ${NODE_IMAGE} AS build
+FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS build
 WORKDIR /repo
 
 # Node 26 no longer ships Corepack, so install the exact pnpm the repo pins in
@@ -36,7 +35,7 @@ RUN find apps/api/dist -name '*.map' -delete
 RUN pnpm --filter @pm/api deploy --prod /out
 
 # ---------------------------------------------------------------------------
-FROM ${NODE_IMAGE} AS runtime
+FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS runtime
 
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
