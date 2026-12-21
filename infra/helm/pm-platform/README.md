@@ -8,11 +8,23 @@ Every backing service is **external** and provided by the client. There are no P
 
 | Service | Requirement |
 | --- | --- |
-| PostgreSQL | Version 16 or newer, row-level security, two logins: `pm_app` (runtime, no `BYPASSRLS`) and `pm_migrator` (schema owner, direct connection) |
+| PostgreSQL | Version 16 or newer, row-level security, three logins created before the install: see [Database roles](#database-roles) |
 | Object storage | S3 API with object lock on the bucket |
 | Identity provider | OIDC. A confidential client for the API (the backend-for-frontend). The web image's public client is baked into the image |
 | Valkey | Redis-compatible, `noeviction`, with a password |
 | SMTP | A relay that accepts authenticated submission |
+
+## Database roles
+
+Create these before the first install. The migrations grant to them but do not create them, so a missing role fails the migration Job and the release is not installed.
+
+| Role | Used by | Requirement |
+| --- | --- | --- |
+| `pm_migrator` | migration Job | Owns the database and schema `public`; direct connection |
+| `pm_app` | API | `CONNECT` and schema `USAGE`; not an owner; no `SUPERUSER` or `BYPASSRLS` |
+| `pm_relay` | event relay (no workload in this chart yet) | As `pm_app`; table privileges come from the migrations |
+
+[`infra/neon/01-app-roles.sql`](../../neon/01-app-roles.sql) creates all three with these properties and checks the result. It is written for Neon and uses only standard PostgreSQL 16+: run it with `psql` as an administrator connected to the application database, with `PM_MIGRATOR_PASSWORD`, `PM_APP_PASSWORD` and `PM_RELAY_PASSWORD` in the environment (see the header of the file). A failed migration Job logs the SQLSTATE and the server's message, and names a missing role in `missingRole`.
 
 ## Images
 
