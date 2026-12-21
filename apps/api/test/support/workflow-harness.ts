@@ -115,12 +115,15 @@ export class FakeRecordModule implements WorkflowModulePort {
   failOnClose: Error | null = null;
   /** False lets two commands on one record run side by side, to prove the database backstop. */
   locks = true;
+  /** Runs before the record lock, so a test can hold two commands at the same point. */
+  beforeLock: (() => Promise<void>) | null = null;
 
   register(recordId: string, classification: RecordClassification): void {
     this.classes.set(recordId, classification);
   }
 
   async lockRecord(tx: TenantTransaction, record: RecordRef): Promise<void> {
+    await this.beforeLock?.();
     if (!this.locks) return;
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${`record:${record.id}`}, 0))`,
