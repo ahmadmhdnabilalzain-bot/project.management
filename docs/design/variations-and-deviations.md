@@ -10,6 +10,8 @@
 
 **Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. Wherever this document has a subcontractor or supplier, or one of their roles or personas, sign in, act, read or be notified, the main contractor does it instead and names that organisation on the record. Nothing is sent to it. This paragraph prevails over the text below.
 
+**No money in R1 (ledger L-062).** Prices in variations carry no money in R1, and the owner is asked about them when that work is planned. Build no price entry and no price display in R1. The amounts in this design arrive with that work.
+
 ## 1. Scope and deferrals
 
 ### 1.1 What the owner asked for (L-045)

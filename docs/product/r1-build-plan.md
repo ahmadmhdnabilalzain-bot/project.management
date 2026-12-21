@@ -82,6 +82,7 @@ These are additions to section 2. The leader places them in the waves. Each ship
 | L61-VISIT | Authority visit window: the two columns, the booking rule, the three notices and the overdue report item (authority design, AC-AA-44 and 45). Ships inside M12 inspections | M12-2a, P-NTF1 | S |
 | L61-FINE | Light fines in R1, pulled forward from M12-4a: cause, authority, responsible party and amount, with the amount closed to the consultant | M12-2a | S |
 | L61-WIDGET | Widgets W14 (claim status), W47 (fines) and W19 (labour counts by trade and company). Before it, and before M11-4a and M10-2a, a short design of how the database keeps named people and their status from a consultant or client host | M09-3a, L62-PAY-a, L61-FINE | M |
+| L61-DELIV | Delivery log and site stock lite (material delivered on site), from `docs/design/deliveries-and-site-stock.md`. The design exists and section 2 has no slice for it | P-HOT, M07-3a | M |
 | L61-SITE | The consultant records its own site inspections (for example a weekly slab inspection) with photos and findings. No design covers a consultant-initiated inspection yet: a design comes first, probably as a forms-builder template | M18-2 | M |
 
 ## 2. Slice list
