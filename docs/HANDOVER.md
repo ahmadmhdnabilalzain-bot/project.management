@@ -111,7 +111,7 @@ History belongs in git and the ledger, not here.
 - A CI rerun reuses the old merge ref. After main moves, the PR must merge main and push.
 - The governance check keeps ADR numbers contiguous.
 - Cloud containers have no Docker, so Testcontainers tests run only in CI. `turbo` cannot spawn, so run package checks one package at a time.
-- Migrations are numbered in merge order, and the journal `when` must strictly increase (RULINGS §7). Main ends at **0011**.
+- Migrations are numbered in merge order, and the journal `when` must strictly increase (RULINGS §7). Main ends at **0012**.
 
 ### Sessions from the old account (assume unreachable)
 
@@ -205,6 +205,7 @@ No business question is open.
    - **Record-only employers (from the #182 and #139 reviews):** `owner_org_id` is defined as the employing organisation, but for a record-only employer the main contractor owns the records. The expiry rows of the staff-document design must name the main contractor's members as recipients. row security on PRV tables keys on `owner_org_id`, so the record-only slice must decide how the main contractor reads and writes their people. The project expiry watch passes the caller's organisation as the list's owner.
    - **Attendance:** a `deviceId` that is not a UUID reaches the database query in `attendance-device.resource.ts`, because the resolver runs before the validation pipe. Validate it first and add a test.
    - **CodeQL on `main`:** docs-only merges skip the analysis, so the next PR shows a neutral CodeQL result ("configuration not found"). Run it on every push to `main`.
+   - **Authority approvals (from the #157 review):** AA-2 stores `obtained_by_reason` for every pick by a person, moves a project to a newer rule pack only by an explicit, audited step, keeps old and new values readable for an auditor (the audit log keeps hashes), names the rule pack pin in the audit event, and lets the main contractor act for subcontractors (L-061). In AA-3 the waiver locks its row before it writes the audit event.
    - before #158 merges, add `pm_grant_definer` to `REQUIRED_ROLES` and to the Neon role script (from #170);
    - the domain-error 5xx detail for `CryptoError`;
    - the threat-model wording from ADR-0012;
@@ -249,7 +250,8 @@ Status words:
 | #185 `claude/p1-adr-devices-qr` | Approval engine hardening | REVIEW at 720c3ae, session `session_01VEtrwngCUxJYMWpcYXVXz7` | All six items are in and green. One more small commit follows: recall and withdraw match the organisation, with a proposal for a submitter who has left. It must merge before any module uses the engine. |
 | `claude/pa-db-safety` (restarted) | The relay, the worker and the workflow timer tick as running processes (ADR-0013 D11, ADR-0014 D4) | DRAFT, session `session_01VEtrwmHELibYzHxitvAMdF` | Only the API process exists today, so no event is delivered and no timer fires in any deployment. Needs #174 for the images and #185 for the tick. Adds a signing key adapter from configuration. No module registers a consumer yet (P-ENG2, P-NTF1). The operator CLI of ADR-0013 D5 is still open. |
 | #162 `claude/p3-key-port` | P-KEY keys and column encryption | REVIEW at efd72ac, session `session_01VEtrwo1qBYCnfUauqx8BGL` | Green, main merged. First of the migration queue; the migration is `drafts/P-KEY.sql`. |
-| #157 `claude/p4-authority-rules` | M12-1a authority rule data | FIX, session `session_01VEtrwoDYPRN3DGujx3hLGU` | Reviewed at 7d6256b. Left: store each row's own predicates (`applies_when`) so that a recompute matches the pinned version, a waive-during-recompute test, one audit event per changed row. Migration 0012 is provisional. AA-2: old and new values readable for an auditor, an explicit step to a newer rule pack, `obtained_by_reason` always stored, the main contractor acts for subcontractors (L-061). |
+| M02-1 (new PR) | Document control skeleton (DC-0) | DRAFT, session `session_01VEtrwoDYPRN3DGujx3hLGU` | First link of the critical path. #157 is merged with migration 0012. |
+| P-DOC1 (new PR) | PDF renderer, ADR-0017 S1 to S3 | DRAFT, session `session_01VEtrwkrbFzZmUVKtkGMEgH` | Touches the image and compose files only after #174 and #184. |
 | #158 `claude/p3-record-grants` | P-GRT record grants | FIX, session `session_01VEtrwjne6wgE2cj7GzE5fS` | New owner. Merge main, `pm_grant_definer` in the role source and the startup guard, the meaning of a grant to a record-only organisation. Then a review. |
 | #161 `claude/p3-party-catalogue` | P-PTY party catalogue v2 | FIX, session `session_01VEtrwo1qBYCnfUauqx8BGL`, push after #162 | Subcontractors, suppliers and manpower agencies become record-only (L-061), and the main contractor manages the attendance devices of a record-only employer. `schema-snapshot.test.ts` passes with the fix in #162. After the merge run `scripts/renumber_migrations P-PTY` per `docs/development.md`. Next slice for the same session: remove these personas from the demo seed, with the named exemption in the cross-check test until then. P-CON-1 waits for this PR. |
 | `claude/pa-uploads` (new PR) | Upload storage follow-ups: a separate upload identity, an orphan sweep, limits on concurrent completions | DRAFT, session `session_01VEtrwjWE8WgNJVdcaLrkL9` | #187 (sound memory test) is merged. Must merge before #123. The sweep is scheduled once the worker process exists. |
