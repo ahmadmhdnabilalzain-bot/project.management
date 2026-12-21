@@ -109,10 +109,23 @@ describe('scrubAttributes', () => {
     expect((out['error.type'] as string).length).toBe(MAX_ATTRIBUTE_VALUE_LENGTH);
   });
 
-  it('drops object values and keeps primitive array items', () => {
+  it('numeric and boolean values skip the value blocklist by design', () => {
+    // A number that happens to look like an Emirates ID is kept: numeric declared attributes are
+    // S0 counts and codes, and the blocklist is for text. Documented in telemetry-attributes.ts.
+    expect(scrubAttributes({ 'pm.attempt': 784199012345671 })).toEqual({
+      'pm.attempt': 784199012345671,
+    });
+    expect(scrubAttributes({ 'pm.attempt': '784199012345671' })).toEqual({});
+  });
+
+  it('drops object values, and a whole array when one item cannot be exported', () => {
     expect(
-      scrubAttributes({ 'pm.consumer': { a: 1 }, 'pm.event.type': ['a.b.v1', {}, 3] }),
-    ).toEqual({ 'pm.event.type': ['a.b.v1', 3] });
+      scrubAttributes({
+        'pm.consumer': { a: 1 },
+        'pm.event.type': ['a.b.v1', {}, 3],
+        'pm.attempt': [1, 2],
+      }),
+    ).toEqual({ 'pm.attempt': [1, 2] });
   });
 
   it('never throws and only returns declared keys, for random keys and values', () => {

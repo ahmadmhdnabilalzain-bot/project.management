@@ -109,3 +109,71 @@ Each of these exists once and every module uses it:
 - **Telemetry mode.** The production profile needs an explicit `TELEMETRY_MODE`, and accepts only `off` or `otlp`. `console` is for local and demo use.
 - **Problem details never leak internals.** A 5xx response carries a generic `detail`. The domain error's own message goes to the log through the error serializer, never into the response.
 - Security log lines: sign-in and sign-out, rate-limit refusals, policy refusals, step-up, QR resolution and device ingest refusals all log through `securityEvent` (`apps/api/src/platform/logging/security-event.ts`). It is the only logger call that may carry the client IP, and only when `SECURITY_LOG_CLIENT_IP` is on. The audit log never holds an IP. No module writes its own security log line.
+
+## 8. Owner decisions L-055 as technical rules
+
+- **One shared production deployment (L-055 g).** Production is one multi-tenant deployment in the UAE, run by us, for every host. Tenant isolation rests on FORCE RLS and party scope alone. No feature may assume a database, bucket, key or Keycloak realm per tenant. The Helm chart and the portable interfaces of ADR-0012 stay, because a government client whose rules require its own server gets a dedicated deployment of the same build on a certified UAE host, at its cost. Nothing in the code may fork for that deployment, only its configuration. Per-tenant data keys (P-KEY) stay, because they make a tenant's data separable.
+- **Chat reachability (L-055 j).** One server-side check, `canStartConversation(initiator, recipients, project)`, decides every new direct message and every group-channel membership change. Only a member of a consultant party (lead, supervision, PMC, PQS or an invited design sub-consultant) or of the client side may start a conversation that includes a client-side user (the owner, investor or developer party, and the host when the host is the client side). The client side may start a conversation with anyone. Anyone may reply inside a conversation they were added to. Other members may add a client-side user to a group only if they are consultants. All other pairs on a shared project may start conversations freely. The UI never offers what the check would refuse. The refusal is 403 `CHAT_PARTY_NOT_REACHABLE`, and a test covers every party-class pair in both directions.
+- **Escrow is out of scope (L-055 i).** No release contains an escrow bank party, an `escrow` milestone kind, an `escrow_stage_flag` or an escrow progress report. Remove these from designs, PARTIES and the reserved report names. A reviewer rejects any change that adds them back.
+- **AI hints (L-055 k).** The model's hosting region is not a constraint. Hints stay behind the per-project switch, which defaults to on for commercial tenants. A tenant flagged `government` defaults to off and cannot switch it on until GOV-12 and GOV-21 are verified and a ruling here lifts the block. Prompts and outputs follow ADR-0018 redaction, so no personal data reaches the model beyond what the drawing itself carries.
+- **Subcontractor money (L-055 m).** The client-side and consultant parties never read any subcontract's price, payments, retention, variations' values or commercial terms, nominated or domestic. These columns live in CON-class tables, or behind a definer that projects them away, so RLS enforces the rule, not the UI. Quantity and progress facts stay visible. A fitness test asserts that no client-side or consultant role holds a grant on those columns.
+- **Attendance adapters (L-055).** R1 ships the vendor-neutral signed ingest API, device enrolment and the kiosk. No vendor adapter is in R1. A later adapter maps one vendor's API or export onto the existing ingest contract and never changes that contract.
+
+## 9. Rulings sent to workers on 2026-12-07, 22:30 to 23:10 UTC
+
+These were sent in worker messages before the L-056 handover. They are recorded here so no reviewer depends on chat history.
+
+- **NCR cost decision (#139, docs/design/04-quality.md).**
+  - Issue sets `pending_decision` when a contract resolves, **or** when the responsible organisation is a subcontractor with no subcontract (§3.3a). The drift-test sentence carries the same exception.
+  - The audit list holds `ncr.no_contract_decision_recorded` and `ncr.no_contract_decision_superseded`.
+  - The decider is never the raiser, delegation included.
+  - The closer is never **anyone in the audited decider history of that NCR**, not only the current `cost_decided_by`. A different user may replace a decision.
+  - `CHECK ((cost_decided_by IS NULL) = (cost_decided_at IS NULL))`.
+  - The demo seed checker enforces the NCR rules: `has_cost` true means exactly one `estimated` row; `pending_decision` means no row; `decided` without a basis means exactly one row; a set `no_contract_basis` means `decided`, no row and `has_cost` false; and the decider is neither the raiser nor the closer.
+- **Material publication definers (#142 follow-up #159).**
+  - `pm_material_pub` holds a column-limited SELECT policy on `approved_materials`, its fourth policy.
+  - `retract_approved_material(approved_material_id, reason)` takes only those arguments and reads the tenant and project from the row.
+  - A mutation test drops the policy and shows retract fails.
+  - Dashboards AC-U44-1 says "never an event the viewer fails `canView` for".
+- **Module skeletons (#155).**
+  - Numbering registrations are data only: `DWG` for drawings, `SUB` for submittals.
+  - A module registers only the problem codes conventions §6.3 assigns to it, plus `RESUBMISSION_ACTIONS_OPEN`. Other design codes join with their slice.
+  - `PRICING_NOT_AVAILABLE` has one owner, the commercial module's contracts folder. Other modules import it, and the duplicate-code test enforces this.
+  - A table joins `table-classes` in its own migration PR.
+  - `visibleInspections` may resolve involvement at organisation level only as a narrowing filter, ANDed with `canView` and `withScope`, and never as a grant. A test proves a user of an involved organisation outside the zone scope sees nothing.
+- **Observability slice 3b (#160).**
+  - The size of about 1,300 lines is accepted.
+  - The `pm.event.type` and `pm.consumer` label values are closed sets, built once at module init from the registered event contracts and `defineConsumer` names. Unregistered values are dropped or bucketed to `other`.
+  - `pm.queue` stays a strict pattern until a queue registry exists, with a TODO naming that slice.
+  - The db operation label is a closed list. The table label may stay a pattern.
+  - Slice 4 is now the route-class hook, pg pool and runtime metrics, and pino correlation.
+- **Observability slice 3a (#143).**
+  - Values that look like an Emirates ID or an IP address are blocked in every attribute except `server.address`.
+  - A scrub failure is counted and logged without its value, never passed through.
+  - Event names are checked like span names.
+  - The scrubber fails closed.
+- **Registry (#146, P-HOT).**
+  - The module scan is recursive.
+  - `DYNAMIC_MODULES` lists the modules registered dynamically, starting with `AuthSessionModule`.
+  - A nav-to-route test replaces the typed Link union.
+  - `NavEntry.scope` is `app` or `project`, and the side nav resolves `$projectId`.
+- **Device ingest.** A schema failure of the whole body after a valid signature is `400 VALIDATION_FAILED`, and nothing is stored (conventions §6).
+- **Contracts (P-CON).**
+  - P-CON-1 starts after #134 (engine slice 1) and P-PTY (#161) merge.
+  - P-CON-1 replaces #134's provisional `contract_party`.
+  - The full design is `docs/design/contracts-minimal.md`, with the rulings in §6.
+
+## 10. Owner decisions L-057 as technical rules
+
+- **AI hint gate.** The leader signs every gate record. There is no co-signer, and O-2 is closed. Class (b) ships to production once its gate passes. The gate's evaluation set grows to at least 100 planted hints and 100 clean sheets per class, written from cited code clauses and real-format drawings by a worker who never sees the prompts. The ADR-0008 H3 thresholds are minimums. Any change to the model, prompt, effort, catalogue or corpus needs a new run, and the startup validator still refuses a stale record.
+- **Staff document check.** Uploading a document runs the `DocumentFieldCheck` job. It extracts fields from the attachment, compares them with the entered fields, and writes `document_check_notes` rows (PRV, same class and visibility as the document). The job and its notes never change the document's clearance, never block a write, and never return a 4xx. A failed or unavailable check writes a note saying the check did not run, never a silent pass. `verification_mode`, peer verification and `self_attested` are removed from the design. The extraction runs through the ADR-0008 boundary with redaction, and the model's location is not a constraint (L-055 k). Government tenants follow the same AI switch rule as hints (RULINGS §8).
+
+## 11. Rulings sent to workers on 2026-12-07, 23:25 UTC
+
+- **Schema snapshot test and the draft lane (#152, raised on #162).** `schema-snapshot.test.ts` must not fail just because a slice adds its table as a draft, and it must not stop guarding the snapshot either.
+  - When `apps/api/drizzle/drafts/` holds drafts, the test reads the table names each draft creates or alters (`CREATE TABLE` and `ALTER TABLE`, schema-qualified or bare) and leaves exactly those tables out of the comparison.
+  - Every other table must still match the latest snapshot exactly.
+  - With no drafts, the test is unchanged.
+  - Tests cover four cases: a draft-owned table is ignored; a table changed with no draft still fails; a draft naming an unknown table fails with a message naming it; and an empty `drafts/` keeps the strict comparison.
+  - A slice never hides its table from `schema/index.ts`. The renumber script regenerates the snapshot from that file.
+- **CodeQL false positives.** An alert whose source is a product constant or a test fixture is dismissed with a written reason by someone with security-events access. At present that is the owner's local session (local-session brief, Part C). Code is never renamed or reshaped only to quiet the scanner. CodeQL is not a required check.

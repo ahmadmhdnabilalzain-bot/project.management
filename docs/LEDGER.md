@@ -269,7 +269,7 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Verbatim:** "why only aws? there are many options in UAE for hosting." / "we will use render and neon for demos. once a client signs, then they will have the hosting."
 - **Interpretation:** The platform must not depend on one cloud provider. Demos run on Render (application services) and Neon (PostgreSQL) with synthetic data only, because neither hosts in the UAE. When a client signs, it gets a dedicated production deployment in the UAE on the hosting chosen for that client (a UAE cloud region, a local sovereign cloud or the client's own data centre). The code depends only on portable interfaces (containers, PostgreSQL with RLS, S3-compatible storage, OIDC, a Redis-protocol store, SMTP, a key-management port). The AWS design in ADR-0009 stays as one reference target. Who provides and pays for each client's hosting is an open business question.
 - **Enforced in:** ADR-0012 (in progress, supersedes ADR-0009's provider choice); `docs/deployment/demo-render-neon.md` (in progress); `docs/ROADMAP.md` › Phase 2
-- **Status:** active
+- **Status:** superseded by L-055
 
 ### L-032 — 2026-12-07 — Labourers report hazards through their foreman
 
@@ -601,4 +601,64 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
   - **How.** Wave 0 and wave 1 slices of `docs/product/r1-build-plan.md` go to cloud sub-sessions at once, up to the platform's session cap. In-process worktree agents fill the rest, up to the 20-worker limit in L-029.
   - **Order of work.** Slices that touch no shared hot spot start first. Slices that need P-HOT wait for it, and the leader dispatches the next independent slice the moment a worker finishes.
 - **Enforced in:** `docs/product/r1-build-plan.md` §0 (leader rulings and status) and the Active work table in `docs/HANDOVER.md`.
+- **Status:** active
+
+### L-055 — 2026-12-07 — Owner answers: one shared host, chat limits, AI location, subcontractor money, attendance integrations
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np`, the owner's answers to business questions g, i, j, k and m and to the attendance terminal question in `docs/HANDOVER.md`
+- **Verbatim:** the owner's message, quoted in full, each line answering one open item in order (g, i, j, k, m, the attendance terminals, the blocked government pages):
+
+  > its one host server for all.
+  > escrow accounts for what exactly?
+  > client or owner or developer can be contacted form the consultant only. for the rest they can all talk to each other.
+  > yea doesnt matter where is the ai model
+  > no they dont see the sub contractor money.
+  > attendance will be an integration later with api depending on the system they fix on site
+  > include them in the prompt for local session
+
+  The owner then answered four follow-up questions in the question dialog:
+
+  > Escrow: that has nothing to do with this app. our app is related to the construction not real estate
+  > Client chat: Client may message anyone
+  > Attendance: Keep base in R1, devices later
+  > Government server: Offer a dedicated server, client pays
+
+- **Interpretation:**
+  - **g, hosting.** Production is one shared multi-tenant deployment that we run for every host and every project, isolated by tenant and party scope (ADR-0005, FORCE RLS). This supersedes the per-client production hosting in L-031. The demo stays on Render and Neon with synthetic data. If a government client's rules require its own server, it gets a dedicated deployment of the same product on a certified UAE host, at its cost. The code stays portable (ADR-0012) for that reason.
+  - **i, escrow.** Out of scope. The product covers construction, not real-estate sales, so off-plan escrow accounts, the escrow bank party, escrow milestones and escrow progress reports are removed from every release.
+  - **j, chat.** Only a consultant may start a conversation with the client side (owner, investor or developer). The client side may start a conversation with anyone, and the other party may reply in it. Everyone else on the project (consultants, contractors, subcontractors, suppliers) may message each other freely.
+  - **k, AI location.** Where the AI model runs does not matter. AI hints may use a model hosted outside the UAE. The per-project switch stays, as a product control. For government clients the leader keeps it off until the national cloud policy check (GOV-12, GOV-21) is verified, because that is a legal constraint, not a business preference.
+  - **m, subcontractor money.** The client and the consultant never see any subcontractor's price, payments or commercial terms, nominated or domestic.
+  - **Attendance devices.** No terminal brand is chosen. R1 keeps our own attendance records, the vendor-neutral signed ingest API and the kiosk already designed (L-053). The adapter for each site's own system is built later, through that system's API, once the site has chosen it. This supersedes the part of L-053 that moved vendor adapters into R1.
+  - **Local session.** The blocked government pages stay in the local-session brief (L-027). The leader adds these decisions as context, plus research on the APIs of attendance systems common on UAE sites. The brief is kept at `docs/research/local-session-brief.md`.
+- **Enforced in:** `docs/design/RULINGS.md` §8 (owner decisions L-055); the ADR-0012 amendment and design updates in the same PR; `docs/HANDOVER.md`; the local-session brief.
+- **Status:** active
+
+### L-056 — 2026-12-07 — Hand over to a new Claude account; open no new sub-sessions here
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np`, sent while the leader was recording L-055
+- **Verbatim:** the owner's message, quoted in full:
+
+  > once the current running sub sessions are done dont open new ones. updated the handover fully as i will continue from another claude account. make sure the handover is done perfectly and nothing is missed. i dont wanna repeat myself there for any reason
+
+- **Interpretation:**
+  - **This leading session opens no new sub-sessions.** Cloud workers already running finish their current PR and fix rounds. The leader may still review with in-process agents, merge green and approved PRs, and send fix lists to workers already running.
+  - **The work moves to another Claude account.** The new leader starts from the repository alone. Sessions created by this account are assumed unreachable from the new one, so every open PR, ruling, fix list, brief and pending dispatch must be written in the repository, not left in chat or in this session's scratchpad.
+  - **The owner must never repeat an answer.** Every owner answer to date is in this ledger (L-001 to L-056). A new leader reads it before asking anything, and asks the owner only questions this ledger does not answer.
+  - **After the handover, normal operations resume** under the new leader: full worker capacity (L-029, L-054), reviews and merges without asking (L-007). The "no new sub-sessions" limit binds only this account's leading session.
+- **Enforced in:** `docs/HANDOVER.md` (full rewrite for the new account), `docs/design/RULINGS.md` §9, `docs/AGENT_PLAYBOOK.md` §9 and `scripts/leader/`.
+- **Status:** active
+
+### L-057 — 2026-12-07 — No human co-signer for AI hints; staff documents are checked by the agent, never blocked
+
+- **Source:** chat, session `session_01VEtrwmMHAftPqPrYpHp3np`, the owner's answers in the question dialog to the two open O-2 questions (the independent engineer in `docs/design/ai-review-hints.md` §12, and self-attested staff documents in `docs/design/staff-and-company-documents.md`)
+- **Verbatim:**
+
+  > AI engineer: the AI agent need to be build so well that he is more sharp than the best engineer ever.
+  > Staff documents: no one checks, one employee will upload them, our agent verifies from the attachment and mention if there is a wrong info entered however he cant stop the process, its just a note
+
+- **Interpretation:**
+  - **AI hints.** No independent human engineer co-signs the accuracy gate. The bar is quality: the hints must beat a top engineer's review. The leader signs the gate record for every hint class, (a) and (b), and class (b) is no longer blocked on O-2. In return, the gate is raised so the release needs evidence, not a signature: a larger planted and clean evaluation set, written from real code clauses and drawings and kept apart from prompt tuning; the ADR-0008 H3 thresholds as a minimum; and a re-run on every model, prompt or corpus change. Hints stay advisory: a reviewer adopts or ignores them.
+  - **Staff and company documents.** There is no human verification step. One employee of the organisation uploads each document and enters its fields (for example name, number, expiry). An AI check reads the attachment, compares it with the entered fields, and records a note on each mismatch, such as a different expiry date or a name that does not match. The note never blocks saving, clearance or any process. It is visible to the uploading organisation and in the audit trail. The peer-verification and self-attested modes are removed (they answered O-2 differently).
+- **Enforced in:** `docs/design/RULINGS.md` §8; the design updates to `docs/design/ai-review-hints.md` and `docs/design/staff-and-company-documents.md` (queued in `docs/HANDOVER.md` › Recommendation).
 - **Status:** active
