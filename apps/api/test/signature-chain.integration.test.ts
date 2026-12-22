@@ -111,7 +111,7 @@ describe('the chain', () => {
   it('keeps a signature with its subject', async () => {
     const recordId = await newRecord();
     const run = sign({ recordId, tamper: { subjectId: randomUUID() } });
-    expect(await refusal(run)).toMatch(/grt_signature_event_subject_fk/);
+    expect(await refusal(run)).toMatch(/signature_subject_mismatch/);
   });
 
   it('cannot name a seal key that does not exist', async () => {

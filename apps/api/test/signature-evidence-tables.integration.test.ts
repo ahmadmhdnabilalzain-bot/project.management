@@ -52,14 +52,14 @@ describe('what the database holds a signature to', () => {
     [{ actingForUserId: other }, says('acting_for_user_id')],
     [{ intentCode: 'reject_record' }, says('intent_code')],
     [{ intentVersion: 99 }, says('intent_version')],
-    [{ signedAt: new Date('2020-01-01T00:00:00.000Z') }, says('signed_at')],
+    [{ signedAt: new Date(Date.now() - 60_000) }, says('signed_at')],
     [{ markKind: 'drawn', markSha256: hex }, says('mark_kind')],
     [{ authTime: new Date('2020-01-01T00:00:00.000Z') }, says('auth_time')],
     [{ acr: 'pm-password' }, says('acr')],
     [{ stepUpEventId: other }, says('step_up_event_id')],
     [{ sealKid: 'other' }, says('seal_kid')],
-    // The policy, the foreign keys and the chain trigger answer before the CHECK can.
-    [{ tenantId: other }, 'row-level security|_fk'],
+    // The subject and chain triggers answer before the policy or the CHECK can.
+    [{ tenantId: other }, 'signature_subject_mismatch'],
     [{ projectId: other }, 'row-level security|_fk'],
     [{ previousEvidenceSha256: hex }, 'signature_previous_missing'],
   ])('keeps the columns %o to what was sealed', async (tamper, expected) => {
@@ -152,6 +152,38 @@ describe('what the database holds a signature to', () => {
       storeEvidence(tx, { ...evidence, detail: { ...evidence.detail, ...change } }),
     );
     expect(await refusal(run)).toMatch(new RegExp(constraint));
+  });
+
+  it.each([
+    ['dated ahead of the database clock', 60_000],
+    ['dated long before it', -600_000],
+  ])('refuses a signature %s', async (_name, offset) => {
+    const run = sign({ recordId: await newRecord(), signedAt: new Date(Date.now() + offset) });
+    expect(await refusal(run)).toMatch(/signature_time_out_of_window/);
+  });
+
+  it('takes a signature a few seconds ahead or minutes behind', async () => {
+    for (const offset of [2_000, -240_000]) {
+      await sign({ recordId: await newRecord(), signedAt: new Date(Date.now() + offset) });
+    }
+  });
+
+  it('refuses an event whose subject is not there yet, also within one statement', async () => {
+    const evidence = await buildEvidence({ key, recordId: await newRecord() });
+    const run = inScope(harness, actor.reviewer, async (tx) => {
+      const subject = tx
+        .$with('later')
+        .as(tx.insert(grtSignedSubject).values(evidence.subject).returning());
+      // An unreferenced CTE runs after the main statement: the event is inserted first.
+      await tx.with(subject).insert(grtSignatureEvent).values(evidence.event);
+      await tx.insert(prvSignatureDetail).values(evidence.detail);
+    });
+    expect(await refusal(run)).toMatch(/signature_subject_mismatch/);
+  });
+
+  it('keeps a snapshot of exactly a megabyte', async () => {
+    const snapshot = 'x'.repeat(1_048_576);
+    await sign({ recordId: await newRecord(), snapshot });
   });
 
   it('refuses a second signature at the same instant', async () => {

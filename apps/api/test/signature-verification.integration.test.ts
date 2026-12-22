@@ -171,6 +171,32 @@ describe('verifying a stored signature', () => {
     expect(decided.sort()).toEqual(Object.keys(getTableColumns(grtSignatureEvent)).sort());
   });
 
+  it('cannot say when the signer has no private row, and does not call it withheld', async () => {
+    const result = await verify(signature.id, {
+      change: (stored) => ({ ...stored, detail: undefined }),
+    });
+    expect(result.verdict).toBe('indeterminate');
+    expect(result.findings.map((finding) => finding.code)).not.toContain(
+      'PRIVATE_DETAILS_NOT_SHOWN',
+    );
+  });
+
+  it.each([
+    ['signer', 'actingForUserId', 'event.actingForUserId'],
+    ['mark', 'sha256', 'event.markSha256'],
+  ])('notices a statement that lacks %s.%s', async (object, field, column) => {
+    const result = await verify(signature.id, {
+      change: (stored) => {
+        const statement = JSON.parse(stored.event.statement.toString()) as Record<string, object>;
+        Reflect.deleteProperty(statement[object] ?? {}, field);
+        const bytes = Buffer.from(JSON.stringify(statement));
+        return { ...stored, event: { ...stored.event, statement: bytes } };
+      },
+    });
+    const mismatch = result.findings.find((finding) => finding.code === 'COLUMN_MISMATCH');
+    expect(mismatch?.detail).toContain(column);
+  });
+
   it('notices a changed link earlier in the chain, and a replacement', async () => {
     const broken = await verify(signature.id, {
       change: (stored) => ({ ...stored, earlierEnvelopes: [] }),

@@ -5,7 +5,8 @@
 -- Rollback/restore: while the tables are empty, DROP TABLE prv_signature_detail,
 -- grt_signature_supersession, grt_signature_event, grt_signed_subject, grt_signature_challenge and
 -- DROP FUNCTION signature_refuse_change, signature_stamp_challenge, signature_consume_challenge,
--- signature_require_previous, signature_require_subject, signature_require_detail,
+-- signature_require_previous, signature_check_time, signature_require_subject,
+-- signature_require_detail,
 -- signature_require_snapshot and signature_check_supersession. Once a
 -- signature exists, restore the pre-migration backup.
 
@@ -307,21 +308,40 @@ $$;
 --> statement-breakpoint
 CREATE TRIGGER "grt_signature_event_previous" BEFORE INSERT ON "grt_signature_event" FOR EACH ROW EXECUTE FUNCTION "signature_require_previous"();
 --> statement-breakpoint
+-- signed_at is the database clock: a date far ahead would block the chain for good.
+-- A dump restores rows before it creates triggers, so a restore is not affected. A replay of
+-- old rows into a live table is a reviewed migration of the owner: it disables this trigger,
+-- writes, and enables it ALWAYS again (session_replication_role does not skip it).
+CREATE FUNCTION "signature_check_time"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+	IF NEW.signed_at > now() + interval '5 seconds'
+		OR NEW.signed_at < now() - interval '5 minutes'
+	THEN
+		RAISE EXCEPTION 'signature_time_out_of_window: signed_at is not the database time'
+			USING ERRCODE = 'restrict_violation', CONSTRAINT = 'signature_time_out_of_window';
+	END IF;
+	RETURN NEW;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER "grt_signature_event_time" BEFORE INSERT ON "grt_signature_event" FOR EACH ROW EXECUTE FUNCTION "signature_check_time"();
+--> statement-breakpoint
 -- The signed subject says what the sealed statement says about the record.
 CREATE FUNCTION "signature_require_subject"() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
 	sealed jsonb := convert_from(NEW.statement_json, 'UTF8')::jsonb -> 'subject';
 BEGIN
-	-- A missing subject is the foreign key's to refuse.
-	IF EXISTS (
+	-- It must be found: the foreign key is satisfied by a subject written later in one statement.
+	IF NOT EXISTS (
 		SELECT 1 FROM public.grt_signed_subject s
-		WHERE s.tenant_id = NEW.tenant_id AND s.id = NEW.subject_id AND (
-			to_jsonb(s.record_version) IS DISTINCT FROM sealed #> '{version,value}'
-			OR to_jsonb(s.snapshot_schema_version) IS DISTINCT FROM sealed -> 'snapshotSchemaVersion'
-			OR to_jsonb(s.snapshot_sha256) IS DISTINCT FROM sealed -> 'snapshotSha256'
-			OR s.attachment_manifest IS DISTINCT FROM sealed -> 'attachments'
-		)
+		WHERE s.tenant_id = NEW.tenant_id AND s.id = NEW.subject_id
+			AND to_jsonb(s.record_version) IS NOT DISTINCT FROM sealed #> '{version,value}'
+			AND to_jsonb(s.snapshot_schema_version)
+				IS NOT DISTINCT FROM sealed -> 'snapshotSchemaVersion'
+			AND to_jsonb(s.snapshot_sha256) IS NOT DISTINCT FROM sealed -> 'snapshotSha256'
+			AND s.attachment_manifest IS NOT DISTINCT FROM sealed -> 'attachments'
 	) THEN
 		RAISE EXCEPTION 'signature_subject_mismatch: the subject differs from the statement'
 			USING ERRCODE = 'restrict_violation', CONSTRAINT = 'signature_subject_mismatch';
@@ -421,6 +441,8 @@ ALTER TABLE "grt_signature_challenge" ENABLE ALWAYS TRIGGER "grt_signature_chall
 ALTER TABLE "grt_signature_challenge" ENABLE ALWAYS TRIGGER "grt_signature_challenge_consume";
 --> statement-breakpoint
 ALTER TABLE "grt_signature_event" ENABLE ALWAYS TRIGGER "grt_signature_event_previous";
+--> statement-breakpoint
+ALTER TABLE "grt_signature_event" ENABLE ALWAYS TRIGGER "grt_signature_event_time";
 --> statement-breakpoint
 ALTER TABLE "grt_signature_event" ENABLE ALWAYS TRIGGER "grt_signature_event_subject";
 --> statement-breakpoint
