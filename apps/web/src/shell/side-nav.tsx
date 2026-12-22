@@ -3,6 +3,7 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronIcon, IconButton, MenuIcon } from '../components/ui';
 import { cx } from '../components/ui/class-names';
+import { useIsModuleEnabled } from './module-switches';
 import { useNavRegistry, type NavEntry } from './nav-registry';
 import { useCan } from './permissions';
 
@@ -23,12 +24,14 @@ interface ResolvedEntry {
 function useVisibleEntries(): readonly ResolvedEntry[] {
   const registry = useNavRegistry();
   const can = useCan();
+  const isEnabled = useIsModuleEnabled();
   const projectId: unknown = useParams({
     strict: false,
     select: (params) => (params as { readonly projectId?: unknown }).projectId,
   });
   return registry
     .entries()
+    .filter((entry) => isEnabled(entry.moduleId))
     .filter((entry) => entry.requiredPermission === undefined || can(entry.requiredPermission))
     .flatMap((entry): ResolvedEntry[] => {
       if (entry.scope === 'app') return [{ entry, to: entry.to }];

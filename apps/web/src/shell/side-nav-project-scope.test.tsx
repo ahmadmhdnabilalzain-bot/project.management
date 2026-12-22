@@ -11,11 +11,13 @@ import { I18nextProvider } from 'react-i18next';
 import { describe, expect, it } from 'vitest';
 import { InboxIcon } from '../components/ui';
 import { createI18n } from '../i18n';
+import { DisabledModulesProvider } from './module-switches';
 import { createNavRegistry, NavRegistryProvider, type NavEntry } from './nav-registry';
 import { PermissionsProvider } from './permissions';
 import { SideNav } from './side-nav';
 
 const projectEntry: NavEntry = {
+  moduleId: 'health',
   id: 'rfis',
   labelKey: 'nav.home',
   icon: InboxIcon,
@@ -24,6 +26,7 @@ const projectEntry: NavEntry = {
   order: 100,
 };
 const appEntry: NavEntry = {
+  moduleId: 'health',
   id: 'status',
   labelKey: 'nav.status',
   icon: InboxIcon,
@@ -41,10 +44,12 @@ async function renderAt(path: string, entries: readonly NavEntry[], can = () => 
   const rootRoute = createRootRoute({
     component: () => (
       <PermissionsProvider can={can}>
-        <NavRegistryProvider registry={createNavRegistry(entries)}>
-          <SideNav />
-          <Outlet />
-        </NavRegistryProvider>
+        <DisabledModulesProvider disabled={[]}>
+          <NavRegistryProvider registry={createNavRegistry(entries)}>
+            <SideNav />
+            <Outlet />
+          </NavRegistryProvider>
+        </DisabledModulesProvider>
       </PermissionsProvider>
     ),
   });
