@@ -110,7 +110,7 @@ The master keys live in an OpenBao store, never in the release's variables. Choo
 
 The three token and CA Secrets can only be made once the store is initialised, so install first, then follow [the key store runbook](../../key-store/README.md): the API pods wait for the Secrets, and report not ready while the store is sealed. `helm uninstall` keeps the store's volume claim; deleting that claim destroys the keys.
 
-> **Not yet for real data.** The escrowed key set of ADR-0019 D5.2, the canary and the rotation audit events are not built.
+> **Before real data:** hold the key ceremony and plant the canary ([runbook section 8](../../key-store/README.md)). No command erases a person yet, and this chart has never run on a real cluster.
 
 ## Install
 
