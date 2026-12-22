@@ -22,7 +22,10 @@ export interface BackchannelLogoutDeps {
   readonly oidc: OidcClient;
   readonly audit: AuthAuditService;
   readonly issuer: string;
-  readonly log: { warn(fields: Record<string, unknown>, message: string): void };
+  readonly log: {
+    info(fields: Record<string, unknown>, message: string): void;
+    warn(fields: Record<string, unknown>, message: string): void;
+  };
   readonly now?: () => number;
 }
 
@@ -82,8 +85,15 @@ export class BackchannelLogoutService {
         detail: { reason: 'backchannel' },
       });
     }
-    // Nothing left to end is the usual answer to our own sign-out: not an event of its own.
-    if (ended.length === 0) return;
+    // Nothing left to end is the usual answer to our own sign-out: logged, not audited (ADR-0011
+    // D11 amendment), so that a sign-out is one event in the audit trail.
+    if (ended.length === 0) {
+      this.deps.log.info(
+        { by: claims.sid === null ? 'sub' : 'sid' },
+        'Back-channel logout token named no live session',
+      );
+      return;
+    }
     await this.deps.audit.record({
       name: 'auth.backchannel.accepted',
       ipHash: caller.ipHash,

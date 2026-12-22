@@ -19,6 +19,8 @@ export const storeKeys = {
   refreshLock: (sessionHash: string): string => `pm:lock:${sessionHash}`,
   /** Set for a few seconds after a failed refresh, so a provider that is down is not hammered. */
   refreshBackOff: (sessionHash: string): string => `pm:refail:${sessionHash}`,
+  /** A replaced session whose provider session now belongs to the sign-in that replaced it. */
+  providerSessionHandedOn: (sessionHash: string): string => `pm:handon:${sessionHash}`,
   /** Set while a failed refresh of this session is already in the audit trail. */
   refreshFailureRecorded: (sessionHash: string): string => `pm:refaudit:${sessionHash}`,
   /** A logout token already acted on (ADR-0011 D6). */
