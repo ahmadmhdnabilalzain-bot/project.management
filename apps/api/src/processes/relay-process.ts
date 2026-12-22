@@ -1,0 +1,131 @@
+import { setTimeout as delay } from 'node:timers/promises';
+import type { RelayConfig } from '../config/process-config.js';
+import { createPool } from '../platform/database/create-pool.js';
+import { assertRestrictedRuntimeRole } from '../platform/database/runtime-role.js';
+import { systemClock } from '../platform/events/clock.js';
+import {
+  type ConsumerDefinition,
+  createConsumerRegistry,
+} from '../platform/events/consumers/define-consumer.js';
+import { createOtelEventMetrics } from '../platform/events/observability/otel-metrics.js';
+import { BullmqEventTransport } from '../platform/events/relay/publisher.js';
+import { runRelayLoop } from '../platform/events/relay/relay-loop.js';
+import { PgRelayStore } from '../platform/events/relay/relay-store.js';
+import { EventRelay } from '../platform/events/relay/relay.js';
+import { assertValkeyPolicy } from '../platform/events/relay/valkey.js';
+import { StaticSigningKeys } from '../platform/events/static-key-port.js';
+import { type HealthProbes, startHealthServer } from './health-server.js';
+import {
+  connectValkey,
+  createProcessLogger,
+  releaseAll,
+  type RunningProcess,
+} from './process-runtime.js';
+import { RelayHealth } from './relay-health.js';
+
+/** Aborting is how a sleep ends early; anything else is a real failure. */
+const sleep = async (ms: number, signal: AbortSignal): Promise<void> => {
+  try {
+    await delay(ms, undefined, { signal });
+  } catch (error) {
+    if (!signal.aborted) {
+      throw error;
+    }
+  }
+};
+
+export interface RunningRelay extends RunningProcess {
+  readonly probes: HealthProbes;
+}
+
+export async function startRelayProcess(
+  config: RelayConfig,
+  consumers: readonly ConsumerDefinition[],
+  /** False with `--with-relay`: the worker's routes carry these probes instead. */
+  { serveHealth = true }: { readonly serveHealth?: boolean } = {},
+): Promise<RunningRelay> {
+  const logger = createProcessLogger(config, 'relay');
+  const signingKeys = new StaticSigningKeys(config.signing);
+  const pool = createPool(config.database, (error) => {
+    logger.error({ err: error }, 'database connection error');
+  });
+  // Commands fail fast instead of queueing forever through an outage: the loop backs off.
+  const valkey = connectValkey(config.valkeyUrl, { maxRetriesPerRequest: 1 }, logger);
+  const transport = new BullmqEventTransport(valkey, logger);
+  const relay = new EventRelay({
+    settings: config.relay,
+    store: new PgRelayStore(pool),
+    publisher: transport,
+    inspector: transport,
+    signingKeys,
+    subscriptions: createConsumerRegistry(consumers).subscriptions,
+    clock: systemClock,
+    logger,
+    metrics: createOtelEventMetrics(),
+  });
+  const releaseResources = [
+    ['publisher', () => transport.close()],
+    [
+      'valkey',
+      () => {
+        valkey.disconnect();
+      },
+    ],
+    ['database', () => pool.end()],
+  ] as const;
+
+  try {
+    await assertRestrictedRuntimeRole(pool, 'relay');
+    await relay.start();
+  } catch (error) {
+    await releaseAll(releaseResources, logger);
+    throw error;
+  }
+
+  const abort = new AbortController();
+  const relayHealth = new RelayHealth({ relay, isStopping: () => abort.signal.aborted });
+  const loop = runRelayLoop(
+    { relay: relayHealth, settings: config.relay, logger, sleep },
+    abort.signal,
+  )
+    .catch((error: unknown) => {
+      logger.error({ err: error, code: 'RELAY_LOOP_STOPPED' }, 'relay loop stopped');
+    })
+    .finally(() => {
+      relayHealth.loopStopped();
+    });
+
+  const probes: HealthProbes = {
+    isAlive: relayHealth.probes.isAlive,
+    checks: {
+      database: () => assertRestrictedRuntimeRole(pool, 'relay'),
+      valkey: async () => {
+        assertValkeyPolicy(await transport.memoryReport());
+      },
+      ...relayHealth.probes.checks,
+    },
+  };
+  const health = serveHealth
+    ? await startHealthServer({
+        host: config.host,
+        port: config.healthPort,
+        timeoutMs: config.readinessTimeoutMs,
+        ...probes,
+      })
+    : undefined;
+  logger.info({ deploymentProfile: config.deploymentProfile }, 'relay started');
+
+  return {
+    healthPort: health?.port ?? 0,
+    // Beside a worker the database check is the worker's own login, under its own name.
+    probes: { isAlive: probes.isAlive, checks: relayHealth.probes.checks },
+    stop: () => {
+      health?.drain();
+      abort.abort();
+      return releaseAll(
+        [['loop', () => loop], ...releaseResources, ['health', () => health?.close()]],
+        logger,
+      );
+    },
+  };
+}

@@ -3,7 +3,7 @@ import type { EventRelay, RelaySettings } from './relay.js';
 import type { EventLogger } from '../observability/ports.js';
 
 export interface LoopDependencies {
-  readonly relay: EventRelay;
+  readonly relay: Pick<EventRelay, 'tick'>;
   readonly settings: Pick<RelaySettings, 'pollIntervalMs'>;
   readonly logger: EventLogger;
   /** Resolves after `ms`, or early when the signal aborts. Injected so tests need no real timers. */
