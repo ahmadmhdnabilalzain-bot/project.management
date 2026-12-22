@@ -56,11 +56,14 @@ export function analyseExpressions(
   const expressions = new Map<string, ParsedExpr>();
   const graph = dependencyNodes(definition);
   const nodePaths = new Map<string, Path>();
+  const signatures = signatureKeys(definition);
 
   for (const site of expressionSites(definition)) {
     const parsed = parseSite(site, limits, issues);
     if (parsed === undefined) continue;
     expressions.set(expressionKey(site.path), parsed);
+    const signed = collectRefs(parsed).find((ref) => signatures.has(ref.field));
+    if (signed !== undefined) issues.push(readsSignature(site.path, signed.field));
     if (site.node === undefined) continue;
     graph.get(site.node)?.push(...collectRefs(parsed).map((ref) => ref.field));
     if (site.isComputed === true || !nodePaths.has(site.node)) nodePaths.set(site.node, site.path);
@@ -75,6 +78,20 @@ export function analyseExpressions(
   );
   return { issues, expressions, order: [] };
 }
+
+const signatureKeys = (definition: FormDefinition): ReadonlySet<string> =>
+  new Set(
+    definition.sections
+      .flatMap((section) => section.fields)
+      .filter((field) => field.type === 'signature')
+      .map((field) => field.key),
+  );
+
+/** A signature is taken after the draft is locked, so nothing may depend on one (§2.4.5). */
+const readsSignature = (path: Path, field: string): LintIssue =>
+  issue(LINT_CODES.expressionReadsSignature, path, `An expression reads the signature ${field}`, {
+    field,
+  });
 
 /** One node per section and field. A field also depends on its section's visibility. */
 function dependencyNodes(definition: FormDefinition): Map<string, string[]> {

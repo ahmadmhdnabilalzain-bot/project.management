@@ -2,7 +2,11 @@ import type { FormField, FormFieldOf } from '../dsl/definition.js';
 import { ANSWER_CODES, type AnswerCode } from './codes.js';
 import type { CheckAnswer } from './leaf-options.js';
 
-export type ValidateMode = 'draft' | 'submit';
+/**
+ * `lock` is `submit` without the signature fields: what is frozen and then signed
+ * (design §2.4.5). No expression may read a signature, so the two modes cannot disagree.
+ */
+export type ValidateMode = 'draft' | 'submit' | 'lock';
 
 export interface ValidateContext {
   readonly mode: ValidateMode;
@@ -21,7 +25,7 @@ export function answerProblem(
   context: ValidateContext,
 ): AnswerCode | undefined {
   if (isInFuture(field, answer, context)) return ANSWER_CODES.inFuture;
-  return context.mode === 'submit' ? incomplete(field, answer) : undefined;
+  return context.mode === 'draft' ? undefined : incomplete(field, answer);
 }
 
 function isInFuture(field: FormField, answer: unknown, { notFuture }: ValidateContext): boolean {
