@@ -78,6 +78,10 @@ export interface Blocker {
   readonly neededBy: string;
   readonly expectedClearDate: string | null;
   readonly status: BlockerStatus;
+  readonly acknowledgedAt: Date | null;
+  readonly resolvedAt: Date | null;
+  readonly closedAt: Date | null;
+  readonly escalationLevel: number;
   readonly hasCost: boolean;
   readonly sourceKind: BlockerSourceKind;
   readonly sourceRefType: BlockerSourceType | null;

@@ -3,8 +3,10 @@ import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { RequestValidationError } from '../../platform/errors/request-validation.error.js';
 import type { Clock } from '../../platform/events/clock.js';
+import type { Outbox } from '../../platform/events/outbox.js';
 import type { MoneyGuard } from '../../platform/money-guard/index.js';
 import type { NumberingService } from '../../platform/numbering/index.js';
+import { BlockerAccess } from './blocker.access.js';
 import {
   blockerForbidden,
   blockerNotFound,
@@ -15,14 +17,8 @@ import type { Blocker, BlockerViewer, RaiseBlocker, RaisedBlocker } from './bloc
 import { type Parties, partiesOf } from './blocker.parties.js';
 import type { BlockerFilter, BlockerRepository, SourceKey } from './blocker.repository.js';
 import { causeOf, dubaiDate, insertGuarded, newRow, raiseFingerprint } from './blocker.rules.js';
-import {
-  type BlockerVisibility,
-  may,
-  mayAnywhere,
-  type Standing,
-  standingOf,
-  visibilityOf,
-} from './blocker.visibility.js';
+import { may, mayAnywhere, type Standing } from './blocker.visibility.js';
+import { emitRaised } from './blocker.events.js';
 import { Blockers, type BlockerSources } from './blockers.port.js';
 
 const BLOCKER_SERIES = 'BLK';
@@ -38,13 +34,9 @@ export interface BlockerServiceDependencies {
   readonly numbering: NumberingService;
   readonly moneyGuard: MoneyGuard;
   readonly audit: AuditWriter;
+  readonly outbox: Outbox;
   readonly clock: Clock;
   readonly logger: Pick<PinoLogger, 'info'>;
-}
-
-interface Authorised {
-  readonly standing: Standing;
-  readonly visibility: BlockerVisibility;
 }
 
 /**
@@ -52,8 +44,11 @@ interface Authorised {
  * caller's scoped transaction and applies the viewer's permission and party reach.
  */
 export class BlockerService extends Blockers {
+  private readonly access: BlockerAccess;
+
   constructor(private readonly deps: BlockerServiceDependencies) {
     super();
+    this.access = new BlockerAccess(deps.repository);
   }
 
   async raise(
@@ -61,7 +56,7 @@ export class BlockerService extends Blockers {
     viewer: BlockerViewer,
     input: RaiseBlocker,
   ): Promise<RaisedBlocker> {
-    const standing = await this.requireStanding(tx, viewer);
+    const standing = await this.access.requireStanding(tx, viewer);
     // A suspended organisation writes nothing, and a replay is a retry of a write.
     if (!standing.active) throw blockerForbidden();
     if (!mayAnywhere(viewer, 'blocker:create')) throw blockerForbidden();
@@ -87,8 +82,9 @@ export class BlockerService extends Blockers {
     viewer: BlockerViewer,
     blockerIds: readonly string[],
   ): Promise<readonly string[]> {
-    const visibility = await this.visibility(tx, viewer);
-    if (visibility === null) return [];
+    const standing = await this.access.standing(tx, viewer);
+    if (standing === null) return [];
+    const visibility = await this.access.visibilityFor(tx, viewer, standing);
     return this.deps.repository.visibleIds(tx, viewer.projectId, visibility, blockerIds);
   }
 
@@ -97,7 +93,7 @@ export class BlockerService extends Blockers {
     viewer: BlockerViewer,
     filter: Omit<BlockerFilter, 'lateOn'> & { readonly late?: boolean | undefined },
   ): Promise<BlockerPage> {
-    const { visibility } = await this.authorise(tx, viewer);
+    const { visibility } = await this.access.authorise(tx, viewer);
     const { late, ...rest } = filter;
     const rows = await this.deps.repository.list(tx, viewer.projectId, visibility, {
       ...rest,
@@ -113,53 +109,10 @@ export class BlockerService extends Blockers {
   }
 
   async get(tx: TenantTransaction, viewer: BlockerViewer, id: string): Promise<Blocker> {
-    const { visibility } = await this.authorise(tx, viewer);
+    const { visibility } = await this.access.authorise(tx, viewer);
     const blocker = await this.deps.repository.findById(tx, viewer.projectId, visibility, id);
     if (blocker === null) throw blockerNotFound();
     return blocker;
-  }
-
-  private async standing(tx: TenantTransaction, viewer: BlockerViewer): Promise<Standing | null> {
-    const members = await this.deps.repository.members(tx, viewer.projectId, [
-      viewer.principal.orgId,
-    ]);
-    return standingOf(members.filter((member) => member.accessMode === 'user'));
-  }
-
-  private async visibility(
-    tx: TenantTransaction,
-    viewer: BlockerViewer,
-  ): Promise<BlockerVisibility | null> {
-    const standing = await this.standing(tx, viewer);
-    return standing === null ? null : this.visibilityFor(tx, viewer, standing);
-  }
-
-  private async visibilityFor(
-    tx: TenantTransaction,
-    viewer: BlockerViewer,
-    standing: Standing,
-  ): Promise<BlockerVisibility> {
-    const reach = { orgId: viewer.principal.orgId, oversees: standing.oversees };
-    const places = await this.deps.repository.placesWithin(
-      tx,
-      viewer.projectId,
-      reach.orgId,
-      reach.oversees,
-    );
-    return visibilityOf(viewer, reach, places);
-  }
-
-  /** The standing of a caller with a part in the project, else `404`. */
-  private async requireStanding(tx: TenantTransaction, viewer: BlockerViewer): Promise<Standing> {
-    const standing = await this.standing(tx, viewer);
-    if (standing === null) throw blockerNotFound();
-    return standing;
-  }
-
-  /** The standing and the visibility of a caller with a part in the project, else `404`. */
-  private async authorise(tx: TenantTransaction, viewer: BlockerViewer): Promise<Authorised> {
-    const standing = await this.requireStanding(tx, viewer);
-    return { standing, visibility: await this.visibilityFor(tx, viewer, standing) };
   }
 
   private async checkPermissionToRaise(
@@ -258,7 +211,7 @@ export class BlockerService extends Blockers {
     const { repository } = this.deps;
     await repository.lock(tx, `blocker.source:${viewer.projectId}:${Object.values(key).join(':')}`);
     // Read after the lock: the raise this one waited for may be the first at its location.
-    const visibility = await this.visibilityFor(tx, viewer, standing);
+    const visibility = await this.access.visibilityFor(tx, viewer, standing);
     const found = await repository.findOpenBySource(tx, viewer.projectId, visibility, key);
     if (found !== null) return { blockerId: found.id, ref: found.ref, created: false };
     if (!(await repository.sourceTaken(tx, viewer.projectId, key))) return null;
@@ -276,7 +229,7 @@ export class BlockerService extends Blockers {
     { blocking, proxyOrgId, discipline }: Parties & { readonly discipline: string | null },
   ): Promise<RaisedBlocker> {
     const { principal, projectId } = viewer;
-    const { repository, numbering, audit, clock } = this.deps;
+    const { repository, numbering, audit, clock, outbox } = this.deps;
     const cause = causeOf(blocking);
     const { formatted: ref } = await numbering.allocateNumber(tx, {
       projectId,
@@ -309,6 +262,8 @@ export class BlockerService extends Blockers {
       recordId: blockerId,
       after: { ref, causeClass: cause.causeClass, proxyOrgId },
     });
+    const stored = await repository.findStored(tx, projectId, blockerId);
+    await emitRaised(outbox, tx, viewer, stored);
     this.deps.logger.info({ projectId, blockerId, ref }, 'Blocker raised');
     return { blockerId, ref, created: true };
   }

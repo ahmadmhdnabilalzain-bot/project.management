@@ -1,4 +1,4 @@
-import { decide, type Principal } from '@pm/policy';
+import { decide, type Permission, type Principal } from '@pm/policy';
 import {
   getRequestPrincipal,
   type PrincipalRequest,
@@ -28,10 +28,17 @@ function target(request: PrincipalRequest): { principal: Principal; projectId: s
     : { principal, projectId: projectId.data };
 }
 
-export const readResource: ResourceResolver = (request) => {
-  const at = target(request);
-  return at === null ? undefined : anywhere(at.principal, at.projectId, 'blocker:view');
-};
+/** For a route that names no location: the service narrows to the record. */
+const projectResource =
+  (permission: Permission): ResourceResolver =>
+  (request) => {
+    const at = target(request);
+    return at === null ? undefined : anywhere(at.principal, at.projectId, permission);
+  };
+
+export const readResource = projectResource('blocker:view');
+export const editResource = projectResource('blocker:edit');
+export const closeResource = projectResource('blocker:close');
 
 /** A raise is decided at the location it names. */
 export const raiseResource: ResourceResolver = async (request) => {

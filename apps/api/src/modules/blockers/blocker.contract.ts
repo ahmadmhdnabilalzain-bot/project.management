@@ -79,6 +79,18 @@ export type RaiseBlockerRequest = z.infer<typeof raiseBlockerRequestSchema>;
 
 export const idParamSchema = z.uuid();
 
+const note = z.string().trim().min(1).max(MAX_DESCRIPTION);
+const noted = { note: note.optional(), lang: z.enum(['en', 'ar']).optional() };
+
+export const acknowledgeRequestSchema = z.strictObject({
+  ...noted,
+  expectedClearDate: z.iso.date().optional(),
+});
+export const stepRequestSchema = z.strictObject(noted);
+export const reopenRequestSchema = z.strictObject({ ...noted, note });
+export type AcknowledgeRequest = z.infer<typeof acknowledgeRequestSchema>;
+export type StepRequest = z.infer<typeof stepRequestSchema>;
+
 export const listBlockersQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(MAX_LIST_LIMIT).default(DEFAULT_LIST_LIMIT),
   cursor: z.string().min(1).max(200).optional(),
@@ -119,6 +131,10 @@ export const blockerSchema = z.object({
   neededBy: z.iso.date(),
   expectedClearDate: z.iso.date().nullable(),
   status: z.enum(BLOCKER_STATUSES),
+  acknowledgedAt: z.iso.datetime().nullable(),
+  resolvedAt: z.iso.datetime().nullable(),
+  closedAt: z.iso.datetime().nullable(),
+  escalationLevel: z.number().int(),
   hasCost: z.boolean(),
   sourceKind: z.enum(BLOCKER_SOURCE_KINDS),
   sourceRefType: z.enum(SOURCE_TYPES).nullable(),
@@ -183,3 +199,29 @@ export const raiseBlockerRoute = defineRoute({
     ...common,
   },
 });
+
+const stepRoute = (step: string, operationId: string, summary: string) =>
+  defineRoute({
+    operationId,
+    method: 'post',
+    path: `/v1/projects/{projectId}/blockers/{blockerId}/${step}`,
+    summary,
+    tags: ['blockers'],
+    responses: {
+      200: { description: 'The blocker.', schema: blockerSchema },
+      409: problem('STALE_VERSION, or CONFLICT when the state does not allow the step.'),
+      422: problem('MONEY_IN_TEXT.'),
+      428: problem('PRECONDITION_REQUIRED.'),
+      ...common,
+    },
+  });
+
+export const acknowledgeBlockerRoute = stepRoute(
+  'acknowledge',
+  'acknowledgeBlocker',
+  'The blocking side has seen it',
+);
+export const resolveBlockerRoute = stepRoute('resolve', 'resolveBlocker', 'Cleared');
+export const confirmBlockerRoute = stepRoute('confirm', 'confirmBlocker', 'Cleared, confirmed');
+export const reopenBlockerRoute = stepRoute('reopen', 'reopenBlocker', 'Not cleared');
+export const escalateBlockerRoute = stepRoute('escalate', 'escalateBlocker', 'Raise its level');

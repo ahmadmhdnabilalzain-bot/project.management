@@ -2,11 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { PARTY_TYPE_CATALOGUE, type PartyType } from '@pm/contracts';
 import type { Principal, RoleAssignment } from '@pm/policy';
 import type { BlockerViewer, RaiseBlocker } from '../../src/modules/blockers/blocker.model.js';
+import { BlockerLifecycleService } from '../../src/modules/blockers/blocker.lifecycle.service.js';
 import { BlockerRepository } from '../../src/modules/blockers/blocker.repository.js';
 import { BlockerService } from '../../src/modules/blockers/blocker.service.js';
 import { BlockerSources } from '../../src/modules/blockers/blockers.port.js';
 import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../src/platform/database/tenant-transaction.js';
+import { Outbox } from '../../src/platform/events/outbox.js';
 import { MoneyGuard } from '../../src/platform/money-guard/index.js';
 import { NumberingService } from '../../src/platform/numbering/index.js';
 import {
@@ -36,6 +38,7 @@ export interface CompanyOptions {
 export interface BlockerFixture {
   readonly db: ProjectStructureFixture;
   readonly service: BlockerService;
+  readonly lifecycle: BlockerLifecycleService;
   readonly sources: BlockerSources;
   readonly logged: Record<string, unknown>[];
   readonly towerA: string;
@@ -76,15 +79,20 @@ export async function provisionBlockerFixture(poolMax = 8): Promise<BlockerFixtu
   const towerB = (await createNode(db.locations, ctxA, PROJECT_A1, null, 'plot', 'TB')).id;
   const logged: Record<string, unknown>[] = [];
   const sources = new BlockerSources();
-  const service = new BlockerService({
+  const shared = {
     repository: new BlockerRepository(),
-    sources,
-    numbering: new NumberingService({ debug: () => undefined }),
     moneyGuard: new MoneyGuard({ warn: () => undefined }),
     audit: new AuditWriter(),
+    outbox: new Outbox(),
     clock: { now: () => NOW },
     logger: { info: (fields: unknown) => logged.push(fields as Record<string, unknown>) },
+  };
+  const service = new BlockerService({
+    ...shared,
+    sources,
+    numbering: new NumberingService({ debug: () => undefined }),
   });
+  const lifecycle = new BlockerLifecycleService(shared);
 
   const company = async (partyType: PartyType, options: CompanyOptions = {}): Promise<Company> => {
     const orgId = randomUUID();
@@ -115,6 +123,7 @@ export async function provisionBlockerFixture(poolMax = 8): Promise<BlockerFixtu
   return {
     db,
     service,
+    lifecycle,
     sources,
     logged,
     towerA,

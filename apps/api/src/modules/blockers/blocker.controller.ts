@@ -1,5 +1,6 @@
 import { Body, Controller, Inject, Param, Query, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { formatRowVersionEtag, parseIfMatch } from '../../platform/concurrency/index.js';
 import {
   getRequestPrincipal,
   RequirePermission,
@@ -11,6 +12,16 @@ import { RequestValidationError } from '../../platform/errors/request-validation
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import {
+  type AcknowledgeRequest,
+  acknowledgeBlockerRoute,
+  acknowledgeRequestSchema,
+  confirmBlockerRoute,
+  escalateBlockerRoute,
+  reopenBlockerRoute,
+  reopenRequestSchema,
+  resolveBlockerRoute,
+  type StepRequest,
+  stepRequestSchema,
   type BlockerListResponse,
   type BlockerResponse,
   blockerSchema,
@@ -25,7 +36,9 @@ import {
 } from './blocker.contract.js';
 import { blockerForbidden } from './blocker.errors.js';
 import type { Blocker, BlockerViewer, RaisedBlocker } from './blocker.model.js';
-import { raiseResource, readResource } from './blocker.resource.js';
+import { BlockerLifecycleService } from './blocker.lifecycle.service.js';
+import type { BlockerStep } from './blocker.lifecycle.rules.js';
+import { closeResource, editResource, raiseResource, readResource } from './blocker.resource.js';
 import { BlockerService } from './blocker.service.js';
 
 const idPipe = new ZodValidationPipe(idParamSchema);
@@ -35,6 +48,9 @@ export function toResponse(blocker: Blocker): BlockerResponse {
   return blockerSchema.parse({
     ...blocker,
     createdAt: blocker.createdAt.toISOString(),
+    acknowledgedAt: blocker.acknowledgedAt?.toISOString() ?? null,
+    resolvedAt: blocker.resolvedAt?.toISOString() ?? null,
+    closedAt: blocker.closedAt?.toISOString() ?? null,
     updatedAt: blocker.updatedAt.toISOString(),
   });
 }
@@ -58,6 +74,7 @@ export class BlockerController {
   constructor(
     @Inject(BlockerService) private readonly service: BlockerService,
     @Inject(Database) private readonly database: Database,
+    @Inject(BlockerLifecycleService) private readonly lifecycle: BlockerLifecycleService,
   ) {}
 
   @Route(listBlockersRoute)
@@ -89,7 +106,7 @@ export class BlockerController {
     const blocker = await this.scoped(request, projectId, (tx, viewer) =>
       this.service.get(tx, viewer, blockerId),
     );
-    reply.header('etag', `"${String(blocker.rowVersion)}"`);
+    reply.header('etag', formatRowVersionEtag(blocker.rowVersion));
     return toResponse(blocker);
   }
 
@@ -111,6 +128,85 @@ export class BlockerController {
     reply.status(raised.created ? 201 : 200);
     if (!raised.created) reply.header('idempotent-replayed', 'true');
     return raised;
+  }
+
+  @Route(acknowledgeBlockerRoute)
+  @RequirePermission('blocker:edit', editResource)
+  acknowledge(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('blockerId', idPipe) blockerId: string,
+    @Body(new ZodValidationPipe(acknowledgeRequestSchema)) body: AcknowledgeRequest,
+  ): Promise<BlockerResponse> {
+    return this.step('acknowledge', { request, reply, projectId, blockerId }, body);
+  }
+
+  @Route(resolveBlockerRoute)
+  @RequirePermission('blocker:edit', editResource)
+  resolve(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('blockerId', idPipe) blockerId: string,
+    @Body(new ZodValidationPipe(stepRequestSchema)) body: StepRequest,
+  ): Promise<BlockerResponse> {
+    return this.step('resolve', { request, reply, projectId, blockerId }, body);
+  }
+
+  @Route(confirmBlockerRoute)
+  @RequirePermission('blocker:close', closeResource)
+  confirm(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('blockerId', idPipe) blockerId: string,
+    @Body(new ZodValidationPipe(stepRequestSchema)) body: StepRequest,
+  ): Promise<BlockerResponse> {
+    return this.step('confirm', { request, reply, projectId, blockerId }, body);
+  }
+
+  @Route(reopenBlockerRoute)
+  @RequirePermission('blocker:close', closeResource)
+  reopen(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('blockerId', idPipe) blockerId: string,
+    @Body(new ZodValidationPipe(reopenRequestSchema)) body: StepRequest,
+  ): Promise<BlockerResponse> {
+    return this.step('reopen', { request, reply, projectId, blockerId }, body);
+  }
+
+  @Route(escalateBlockerRoute)
+  @RequirePermission('blocker:edit', editResource)
+  escalate(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('blockerId', idPipe) blockerId: string,
+    @Body(new ZodValidationPipe(stepRequestSchema)) body: StepRequest,
+  ): Promise<BlockerResponse> {
+    return this.step('escalate', { request, reply, projectId, blockerId }, body);
+  }
+
+  /** One life cycle step: `If-Match` in, the blocker and its new `ETag` out. */
+  private async step(
+    step: BlockerStep,
+    at: { request: FastifyRequest; reply: FastifyReply; projectId: string; blockerId: string },
+    body: AcknowledgeRequest,
+  ): Promise<BlockerResponse> {
+    const expectedRowVersion = parseIfMatch(at.request.headers['if-match']);
+    const blocker = await this.scoped(at.request, at.projectId, (tx, viewer) =>
+      this.lifecycle.apply(tx, viewer, step, {
+        ...body,
+        blockerId: at.blockerId,
+        expectedRowVersion,
+      }),
+    );
+    at.reply.status(200);
+    at.reply.header('etag', formatRowVersionEtag(blocker.rowVersion));
+    return toResponse(blocker);
   }
 
   private scoped<T>(

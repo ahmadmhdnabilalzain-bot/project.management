@@ -110,14 +110,17 @@ describe('blocker routes', () => {
     expect(one.json()).toMatchObject({ id: blockerId, status: 'open', description: null });
     // Exactly these: no clientId, author or other internal column leaves the server.
     expect(Object.keys(one.json<object>()).sort()).toEqual([
+      'acknowledgedAt',
       'blockedOrgId',
       'blockingOrgId',
       'causeAuthorityKind',
       'causeClass',
+      'closedAt',
       'createdAt',
       'crewIdleCount',
       'description',
       'discipline',
+      'escalationLevel',
       'estimatedDelayDays',
       'expectedClearDate',
       'hasCost',
@@ -131,6 +134,7 @@ describe('blocker routes', () => {
       'proxyOrgId',
       'reasonCategory',
       'ref',
+      'resolvedAt',
       'rowVersion',
       'sourceKind',
       'sourceRefId',
@@ -141,6 +145,26 @@ describe('blocker routes', () => {
       'updatedAt',
       'wbsNodeId',
     ]);
+  });
+
+  it('takes a step only with the version read, and answers with the new ETag', async () => {
+    asRole(main);
+    const created = await post(body());
+    const { blockerId } = created.json<{ blockerId: string }>();
+    const step = (headers: Record<string, string>) =>
+      app.inject({
+        method: 'POST',
+        url: `${URL_BASE}/${blockerId}/escalate`,
+        headers,
+        payload: {},
+      });
+
+    expect((await step({})).statusCode).toBe(428);
+    const moved = await step({ 'if-match': '"1"' });
+    expect(moved.statusCode).toBe(200);
+    expect(moved.headers.etag).toBe('"2"');
+    expect(moved.json()).toMatchObject({ escalationLevel: 1, status: 'open' });
+    expect((await step({ 'if-match': '"1"' })).statusCode).toBe(409);
   });
 
   it('lets a foreman retry a raise and get the same record', async () => {

@@ -1,18 +1,32 @@
-import type { PartyType } from '@pm/contracts';
-import { and, desc, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm';
-import {
-  blockers,
-  blockerUpdates,
-  locationNodes,
-  participants,
-  wbsNodes,
-} from '../../platform/database/schema/index.js';
+import { and, desc, eq, inArray, type SQL, sql } from 'drizzle-orm';
+import { blockers, blockerUpdates, locationNodes } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { Blocker, BlockerSourceKind, BlockerStatus } from './blocker.model.js';
 import { matching, openSource, partyReach, visible } from './blocker.queries.js';
-import type { BlockerVisibility, Participation } from './blocker.visibility.js';
+import { BlockerProjectReads } from './blocker.project-reads.js';
+import type { BlockerVisibility } from './blocker.visibility.js';
+
+export type { ProjectMember } from './blocker.project-reads.js';
 
 export type NewBlocker = typeof blockers.$inferInsert;
+
+/** The columns a life cycle step may write: the ones `pm_app` holds UPDATE on. */
+export type BlockerChange = Partial<
+  Pick<
+    NewBlocker,
+    | 'status'
+    | 'acknowledgedAt'
+    | 'acknowledgedBy'
+    | 'resolvedAt'
+    | 'resolvedBy'
+    | 'resolutionBasis'
+    | 'closedAt'
+    | 'closedBy'
+    | 'escalationLevel'
+    | 'expectedClearDate'
+  >
+> &
+  Pick<NewBlocker, 'updatedBy' | 'updatedAt'>;
 
 /** The convergence key of a source raise: the columns of `blockers_open_source_uq`. */
 export interface SourceKey {
@@ -38,12 +52,6 @@ export interface BlockerFilter {
   readonly lateOn?: string | undefined;
   readonly after?: { readonly createdAt: Date; readonly id: string } | undefined;
   readonly limit: number;
-}
-
-export interface ProjectMember extends Participation {
-  readonly organisationId: string;
-  readonly accessMode: 'user' | 'record_only';
-  readonly authorityKind: string | null;
 }
 
 /**
@@ -74,6 +82,10 @@ const columns = {
   neededBy: blockers.neededBy,
   expectedClearDate: blockers.expectedClearDate,
   status: blockers.status,
+  acknowledgedAt: blockers.acknowledgedAt,
+  resolvedAt: blockers.resolvedAt,
+  closedAt: blockers.closedAt,
+  escalationLevel: blockers.escalationLevel,
   hasCost: blockers.hasCost,
   sourceKind: blockers.sourceKind,
   sourceRefType: blockers.sourceRefType,
@@ -104,98 +116,7 @@ function toBlocker(row: BlockerRow): Blocker {
  * fails otherwise). Every read of a blocker takes a `BlockerVisibility`, except the two
  * existence probes that keep a raise convergent, which return a boolean and never a row.
  */
-export class BlockerRepository {
-  /** The live participations of the project's organisations: active or suspended. */
-  async members(
-    tx: TenantTransaction,
-    projectId: string,
-    organisationIds: readonly string[],
-  ): Promise<readonly ProjectMember[]> {
-    return this.memberRows(
-      tx,
-      projectId,
-      inArray(participants.organisationId, [...organisationIds]),
-    );
-  }
-
-  /**
-   * The main contractor that acts for a record-only party: the raiser when it is one (it records
-   * its own subcontractors), else the longest appointed. A project can have more than one, and
-   * participants do not record who appointed whom.
-   */
-  async actingMainContractor(
-    tx: TenantTransaction,
-    projectId: string,
-    raiserOrgId: string,
-  ): Promise<string | null> {
-    const rows = await this.memberRows(
-      tx,
-      projectId,
-      and(
-        eq(participants.partyType, 'main_contractor'),
-        eq(participants.status, 'active'),
-        eq(participants.accessMode, 'user'),
-      ),
-    );
-    const own = rows.find((row) => row.organisationId === raiserOrgId);
-    return (own ?? rows[0])?.organisationId ?? null;
-  }
-
-  private async memberRows(
-    tx: TenantTransaction,
-    projectId: string,
-    condition: SQL | undefined,
-  ): Promise<ProjectMember[]> {
-    const rows = await tx
-      .select({
-        organisationId: participants.organisationId,
-        partyType: participants.partyType,
-        status: participants.status,
-        accessMode: participants.accessMode,
-        authorityKind: participants.authorityKind,
-      })
-      .from(participants)
-      .where(
-        and(
-          eq(participants.projectId, projectId),
-          inArray(participants.status, ['active', 'suspended']),
-          isNull(participants.deletedAt),
-          condition,
-        ),
-      )
-      .orderBy(participants.createdAt, participants.id);
-    return rows as (ProjectMember & { partyType: PartyType })[];
-  }
-
-  async locationPath(tx: TenantTransaction, projectId: string, id: string): Promise<string | null> {
-    const rows = await tx
-      .select({ path: locationNodes.path })
-      .from(locationNodes)
-      .where(
-        and(
-          eq(locationNodes.projectId, projectId),
-          eq(locationNodes.id, id),
-          isNull(locationNodes.deletedAt),
-        ),
-      );
-    return rows[0]?.path ?? null;
-  }
-
-  async isActivity(tx: TenantTransaction, projectId: string, id: string): Promise<boolean> {
-    const rows = await tx
-      .select({ id: wbsNodes.id })
-      .from(wbsNodes)
-      .where(
-        and(
-          eq(wbsNodes.projectId, projectId),
-          eq(wbsNodes.id, id),
-          eq(wbsNodes.nodeType, 'activity'),
-          isNull(wbsNodes.deletedAt),
-        ),
-      );
-    return rows.length > 0;
-  }
-
+export class BlockerRepository extends BlockerProjectReads {
   /** The distinct places of the blockers the organisation can reach, for the location rule. */
   async placesWithin(
     tx: TenantTransaction,
@@ -300,6 +221,54 @@ export class BlockerRepository {
     const inserted = rows[0];
     if (inserted === undefined) throw new Error('The blocker insert returned no row.');
     return inserted.id;
+  }
+
+  /**
+   * The row as stored, for the event of a change the caller has just made. Not narrowed by
+   * `blocker:view`: never return it to a caller.
+   */
+  async findStored(tx: TenantTransaction, projectId: string, id: string): Promise<Blocker> {
+    const rows = await tx
+      .select(columns)
+      .from(blockers)
+      .where(and(eq(blockers.projectId, projectId), eq(blockers.id, id)));
+    if (rows[0] === undefined) throw new Error('A blocker disappeared inside its transaction.');
+    return toBlocker(rows[0]);
+  }
+
+  /** The visible blocker, locked until the transaction ends, so two changes take turns. */
+  async lockVisible(
+    tx: TenantTransaction,
+    projectId: string,
+    visibility: BlockerVisibility,
+    id: string,
+  ): Promise<Blocker | null> {
+    const rows = await tx
+      .select(columns)
+      .from(blockers)
+      .where(and(visible(projectId, visibility), eq(blockers.id, id)))
+      .for('update');
+    return rows[0] === undefined ? null : toBlocker(rows[0]);
+  }
+
+  /** Applies a life cycle change to a row the caller holds locked. */
+  async change(
+    tx: TenantTransaction,
+    projectId: string,
+    id: string,
+    values: BlockerChange,
+  ): Promise<void> {
+    await tx
+      .update(blockers)
+      .set({ ...values, rowVersion: sql`${blockers.rowVersion} + 1` })
+      .where(and(eq(blockers.projectId, projectId), eq(blockers.id, id)));
+  }
+
+  async recordUpdate(
+    tx: TenantTransaction,
+    row: typeof blockerUpdates.$inferInsert,
+  ): Promise<void> {
+    await tx.insert(blockerUpdates).values(row);
   }
 
   async recordRaised(
