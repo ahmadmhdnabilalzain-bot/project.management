@@ -124,11 +124,14 @@ function checkCommon(env: CommonEnv, context: z.core.$RefinementCtx): void {
   }
 }
 
-const isStrict = (env: CommonEnv): boolean =>
+/** The part of a process environment that decides how strictly a login is checked. */
+type ProfileEnv = Pick<CommonEnv, 'NODE_ENV' | 'DEPLOYMENT_PROFILE'>;
+
+const isStrict = (env: ProfileEnv): boolean =>
   env.NODE_ENV === 'production' || effectiveProfile(env) !== 'local';
 
 function checkLogin(
-  env: CommonEnv,
+  env: ProfileEnv,
   variable: string,
   url: string,
   context: z.core.$RefinementCtx,
@@ -315,6 +318,64 @@ export function loadWorkerConfig(
     // One demo process holds both logins: the relay's loader must not see the worker's.
     relay: withRelay ? loadRelayConfig({ ...environment, DATABASE_URL: undefined }) : null,
   };
+}
+
+const sweeperSchema = z
+  .object({
+    NODE_ENV: commonShape.NODE_ENV,
+    DEPLOYMENT_PROFILE: commonShape.DEPLOYMENT_PROFILE,
+    LOG_LEVEL: commonShape.LOG_LEVEL,
+    ...installationEnvShape,
+    DATABASE_CONNECT_TIMEOUT_MS: commonShape.DATABASE_CONNECT_TIMEOUT_MS,
+    DATABASE_STATEMENT_TIMEOUT_MS: commonShape.DATABASE_STATEMENT_TIMEOUT_MS,
+    /** Connection of the sweeper's own database role (`pm_attachment_sweeper`). */
+    ATTACHMENT_SWEEPER_DATABASE_URL: databaseUrl,
+    ATTACHMENT_SWEEPER_BATCH_SIZE: integerVariable(1, 1_000).default(100),
+    /** An upload never confirmed after this long is abandoned (ADR-0007 slice 2). */
+    ATTACHMENT_PENDING_MAX_AGE_SECONDS: integerVariable(600, 2_592_000).default(86_400),
+  })
+  .superRefine((env, context) => {
+    checkProductionProfile(env, context);
+    checkInstallationEnv(env, effectiveProfile(env), context);
+    checkLogin(
+      env,
+      'ATTACHMENT_SWEEPER_DATABASE_URL',
+      env.ATTACHMENT_SWEEPER_DATABASE_URL,
+      context,
+    );
+  });
+
+/** The abandoned-upload sweeper asks only for its own login: no API database, no object storage. */
+export interface SweeperConfig extends InstallationIdentity {
+  readonly logLevel: CommonEnv['LOG_LEVEL'];
+  readonly database: {
+    readonly url: string;
+    readonly connectTimeoutMs: number;
+    readonly statementTimeoutMs: number;
+  };
+  readonly pendingMaxAgeSeconds: number;
+  readonly batchSize: number;
+}
+
+export function loadSweeperConfig(environment: Environment): SweeperConfig {
+  const env = parse(sweeperSchema, environment);
+  const folderSlug = readingClientFolder(environment, loadClientSettings).client?.slug;
+  return {
+    ...installationFor(env, effectiveProfile(env), folderSlug),
+    logLevel: env.LOG_LEVEL,
+    database: {
+      url: env.ATTACHMENT_SWEEPER_DATABASE_URL,
+      connectTimeoutMs: env.DATABASE_CONNECT_TIMEOUT_MS,
+      statementTimeoutMs: env.DATABASE_STATEMENT_TIMEOUT_MS,
+    },
+    pendingMaxAgeSeconds: env.ATTACHMENT_PENDING_MAX_AGE_SECONDS,
+    batchSize: env.ATTACHMENT_SWEEPER_BATCH_SIZE,
+  };
+}
+
+export function loadSweeperConfigFromProcess(): SweeperConfig {
+  registerSensitiveEnvironment(process.env);
+  return loadSweeperConfig(process.env);
 }
 
 export function loadRelayConfigFromProcess(): RelayConfig {

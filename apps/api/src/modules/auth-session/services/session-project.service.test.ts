@@ -15,6 +15,7 @@ function serviceWith(options: { seats?: number; chosen?: boolean }) {
   const seats = Array.from({ length: options.seats ?? 0 }, () => ({
     projectId: randomUUID(),
     projectName: 'P',
+    projectCode: null,
     organisationId,
     partyType: 'main_contractor',
     accessMode: 'user',

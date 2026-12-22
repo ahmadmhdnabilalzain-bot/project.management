@@ -16,8 +16,11 @@ export type RouteResult<T extends RouteContract> = {
 export interface ApiClientOptions {
   /** Path prefix, e.g. `/api`. */
   readonly baseUrl: string;
-  /** Returns the bearer token, or `undefined` when signed out. Called per request, so renewals are picked up. */
-  readonly getAccessToken: () => Promise<string | undefined>;
+  /**
+   * Told of every `401` answer, so that losing the session is handled in one place. The call
+   * still fails with the {@link ApiError}.
+   */
+  readonly onUnauthorized?: (error: ApiError) => void;
   readonly fetchFn?: typeof fetch;
   readonly timeoutMs?: number;
   /** Creates the per-call timeout signal. Injected so tests control time. */
@@ -28,7 +31,14 @@ export interface ApiClientOptions {
 
 export interface CallOptions {
   readonly signal?: AbortSignal;
+  /** Values of the `{name}` segments of the route path. */
+  readonly params?: Readonly<Record<string, string>>;
+  /** Sent as JSON. */
+  readonly body?: unknown;
 }
+
+/** The static header the API requires on every change made with the session cookie (ADR-0011 D4). */
+export const CSRF_HEADER = 'X-PM-CSRF';
 
 export interface ApiClient {
   call<T extends RouteContract>(route: T, options?: CallOptions): Promise<RouteResult<T>>;
@@ -42,10 +52,11 @@ const DEFAULT_TIMEOUT_MS = 10_000;
  * - Statuses the contract declares are parsed with that status's Zod schema and
  *   returned (so a `503` readiness body is data, not an exception).
  * - Anything else becomes an {@link ApiError} carrying the RFC 9457 `code` and `requestId`.
- * - Every call has a timeout, carries a correlation ID and the bearer token.
+ * - Every call has a timeout and carries a correlation ID. The session travels in an
+ *   HttpOnly cookie that the browser attaches itself, so this code never sees a token.
+ * - A change (any method but GET) carries the CSRF header.
  *
- * Only parameterless routes are supported for now; path/query/body support arrives
- * with the first feature that needs it.
+ * Query strings arrive with the first feature that needs them.
  */
 export function createApiClient(options: ApiClientOptions): ApiClient {
   const fetchFn = options.fetchFn ?? ((input, init) => fetch(input, init));
@@ -59,20 +70,15 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       route: T,
       callOptions: CallOptions = {},
     ): Promise<RouteResult<T>> {
-      if (route.path.includes('{')) {
-        throw new ApiError({
-          code: API_CLIENT_ERROR.contractViolation,
-          message: `Route ${route.operationId} has path parameters, which this client does not support yet.`,
-          operation: route.operationId,
-        });
-      }
+      const path = expandPath(route, callOptions.params ?? {});
       const requestId = newRequestId();
       const startedAt = performance.now();
       try {
-        const response = await send(route, requestId, callOptions);
+        const response = await send(route, path, requestId, callOptions);
         return await readResponse(route, response, requestId);
       } catch (error) {
         const apiError = error instanceof ApiError ? error : undefined;
+        if (apiError?.status === 401) options.onUnauthorized?.(apiError);
         log.warn('API call failed.', {
           operation: route.operationId,
           requestId: apiError?.requestId ?? requestId,
@@ -86,17 +92,21 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
 
   async function send(
     route: RouteContract,
+    path: string,
     requestId: string,
-    { signal }: CallOptions,
+    { signal, body }: CallOptions,
   ): Promise<Response> {
-    const token = await options.getAccessToken();
+    const method = route.method.toUpperCase();
     const headers = new Headers({ Accept: 'application/json', 'X-Request-Id': requestId });
-    if (token) headers.set('Authorization', `Bearer ${token}`);
+    if (method !== 'GET') headers.set(CSRF_HEADER, '1');
+    if (body !== undefined) headers.set('Content-Type', 'application/json');
     const timeout = timeoutSignal(timeoutMs);
     try {
-      return await fetchFn(`${options.baseUrl}${route.path}`, {
-        method: route.method.toUpperCase(),
+      return await fetchFn(`${options.baseUrl}${path}`, {
+        method,
         headers,
+        credentials: 'same-origin',
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       });
     } catch (error) {
@@ -112,6 +122,21 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       });
     }
   }
+}
+
+/** Fills the `{name}` segments of the path. A missing value is a programming error, not a request. */
+function expandPath(route: RouteContract, params: Readonly<Record<string, string>>): string {
+  return route.path.replaceAll(/\{(\w+)\}/g, (_match, name: string) => {
+    const value = params[name];
+    if (value === undefined || value === '') {
+      throw new ApiError({
+        code: API_CLIENT_ERROR.contractViolation,
+        message: `Route ${route.operationId} needs the path parameter "${name}".`,
+        operation: route.operationId,
+      });
+    }
+    return encodeURIComponent(value);
+  });
 }
 
 async function readResponse<T extends RouteContract>(

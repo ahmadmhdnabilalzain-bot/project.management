@@ -54,9 +54,8 @@ target "web" {
   tags       = ["pm-web:ci"]
   # `apk upgrade` must run on every build: a cached layer never receives a newer fix.
   no-cache-filter = ["runtime"]
-  # Public build-time values. The smoke test never signs in, so the authority need not resolve.
+  # Public build-time values.
   args = {
-    VITE_OIDC_AUTHORITY     = "https://auth.smoke.invalid/realms/pm-demo"
     VITE_DEPLOYMENT_PROFILE = "demo"
   }
   cache-from = cache_from("web")
