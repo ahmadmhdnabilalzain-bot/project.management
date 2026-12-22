@@ -47,6 +47,8 @@ async function databaseAt0011(candidates: readonly { organisationId: string }[],
   });
   const drizzleDir = join(scratch, name);
   cpSync(DRIZZLE_DIR, drizzleDir, { recursive: true });
+  // Drafts are not part of this test, and applyAllMigrations, which runs twice here, replays them.
+  rmSync(join(drizzleDir, 'drafts'), { recursive: true, force: true });
   const journalPath = join(drizzleDir, 'meta', '_journal.json');
   const journal = readFileSync(journalPath, 'utf8');
   const parsed = JSON.parse(journal) as { entries: { idx: number }[] };

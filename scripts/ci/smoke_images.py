@@ -416,6 +416,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
         "keycloak_admin",
         "demo_user",
         "s3",
+        "s3_upload",
         "reporting",
     )
     password = {name: secrets.token_hex(24) for name in names}
@@ -518,6 +519,8 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
         "S3_BUCKET": "smoke",
         "S3_ACCESS_KEY_ID": "smoke",
         "S3_SECRET_ACCESS_KEY": password["s3"],
+        "S3_UPLOAD_ACCESS_KEY_ID": "smoke-upload",
+        "S3_UPLOAD_SECRET_ACCESS_KEY": password["s3_upload"],
     }
     # Two layers: the configuration guard knows the owner by name; the start-up guard asks the
     # catalog, so it also catches a harmless-looking login that inherits the owner.

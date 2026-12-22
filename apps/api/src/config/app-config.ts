@@ -6,8 +6,14 @@ import {
 } from './attendance-config.js';
 import { checkCryptoEnv, cryptoEnvShape, toCryptoConfig } from './crypto-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
+import {
+  checkUploadIdentity,
+  checkUploadProvider,
+  type StorageIdentity,
+  uploadIdentity,
+} from './upload-identity.js';
 
-const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
+export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 
 /**
  * Every environment variable the API reads. This schema is the single source
@@ -17,7 +23,7 @@ const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'
  * Integer environment variable. An empty value is invalid rather than silently
  * becoming 0, so a blank template entry fails at startup instead of changing behaviour.
  */
-const integerVariable = (min: number, max: number) =>
+export const integerVariable = (min: number, max: number) =>
   z.preprocess(
     (value) => (value === '' ? Number.NaN : value),
     z.coerce.number().int().min(min).max(max),
@@ -57,7 +63,7 @@ export const DEPLOYMENT_PROFILES = ['local', 'demo', 'production'] as const;
 export type DeploymentProfile = (typeof DEPLOYMENT_PROFILES)[number];
 
 /** An optional variable: unset and blank both mean "not configured", anything else is validated. */
-const blankToUndefined = (value: unknown) =>
+export const blankToUndefined = (value: unknown) =>
   typeof value === 'string' && value.trim() === '' ? undefined : value;
 const optionalText = z.preprocess(blankToUndefined, z.string().min(1).optional());
 
@@ -98,13 +104,18 @@ const baseEnvSchema = z.object({
   S3_BUCKET: optionalText,
   S3_ACCESS_KEY_ID: optionalText,
   S3_SECRET_ACCESS_KEY: optionalText,
+  S3_UPLOAD_ACCESS_KEY_ID: optionalText,
+  S3_UPLOAD_SECRET_ACCESS_KEY: optionalText,
   S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'),
+  S3_ACCEPT_UNRESTRICTED_UPLOAD_IDENTITY: z.enum(['true', 'false']).default('false'),
   ATTACHMENT_MAX_SIZE_BYTES: integerVariable(1, 5_368_709_120).default(104_857_600),
   ATTACHMENT_ALLOWED_CONTENT_TYPES: commaSeparatedList.default(() => [
     ...DEFAULT_ATTACHMENT_CONTENT_TYPES.split(','),
   ]),
   /** Lifetime of presigned upload and download URLs. Threat model T-18: 5 minutes at most. */
   ATTACHMENT_URL_TTL_SECONDS: integerVariable(10, 300).default(300),
+  /** Large files hashed at once in one process; each holds memory and a storage connection. */
+  ATTACHMENT_MAX_CONCURRENT_COMPLETIONS: integerVariable(1, 64).default(4),
   ...attendanceEnvShape,
   // Event transport (ADR-0013). Only the relay and worker processes need these; the API does not.
   VALKEY_URL: z.url({ protocol: /^rediss?$/ }).optional(),
@@ -131,13 +142,13 @@ const S3_REQUIRED_KEYS = [
 ] as const;
 
 /** Credentials shipped in infra/docker for local development; they must never reach production. */
-const DEV_DEFAULT_PASSWORDS = new Set([
+export const DEV_DEFAULT_PASSWORDS = new Set([
   'pm_app_dev',
   'pm_migrator_dev',
   'pm_relay_dev',
   'postgres_dev',
 ]);
-const DEV_DEFAULT_STORAGE_SECRETS = new Set(['minio_dev_password']);
+const DEV_DEFAULT_STORAGE_SECRETS = new Set(['minio_dev_password', 'minio_api_dev_password']);
 const MIGRATION_OWNER_ROLE = 'pm_migrator';
 const EVENT_RELAY_ROLE = 'pm_relay';
 
@@ -166,34 +177,14 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
     }
   }
   checkTelemetryEnv(env, effectiveProfile(env), context);
+  checkUploadIdentity(env, storageRequired, context);
+  checkUploadProvider(env, effectiveProfile(env) === 'production', context);
   checkCryptoEnv(env, effectiveProfile(env), context);
-  const leaseMs = env.EVENTS_RELAY_LEASE_SECONDS * 1_000;
-  if (leaseMs < env.EVENTS_RELAY_PUBLISH_TIMEOUT_MS + RELAY_LEASE_MARGIN_MS) {
-    context.addIssue({
-      code: 'custom',
-      path: ['EVENTS_RELAY_LEASE_SECONDS'],
-      message: 'must exceed EVENTS_RELAY_PUBLISH_TIMEOUT_MS by at least 5 seconds',
-    });
-  }
+  checkRelayLease(env, context);
   if (env.NODE_ENV !== 'production' && effectiveProfile(env) === 'local') {
     return;
   }
-  if (env.NODE_ENV === 'production' && env.DEPLOYMENT_PROFILE === undefined) {
-    // The image bakes in NODE_ENV=production, so an unset profile must stop startup instead of
-    // quietly picking a default. Only `demo` and `production` are valid here ("local" is refused).
-    const allowed = DEPLOYMENT_PROFILES.filter((profile) => profile !== 'local').join(', ');
-    context.addIssue({
-      code: 'custom',
-      path: ['DEPLOYMENT_PROFILE'],
-      message: `must be set explicitly when NODE_ENV=production (one of: ${allowed}); there is no default in production`,
-    });
-  } else if (env.NODE_ENV === 'production' && env.DEPLOYMENT_PROFILE === 'local') {
-    context.addIssue({
-      code: 'custom',
-      path: ['DEPLOYMENT_PROFILE'],
-      message: 'must not be "local" when NODE_ENV is production',
-    });
-  }
+  checkProductionProfile(env, context);
   if (
     env.S3_SECRET_ACCESS_KEY !== undefined &&
     DEV_DEFAULT_STORAGE_SECRETS.has(env.S3_SECRET_ACCESS_KEY)
@@ -232,13 +223,65 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
   }
 });
 
+/**
+ * The image bakes in NODE_ENV=production, so every process must be told its profile: an unset one
+ * must stop startup rather than pick a default, and `local` would turn the guards off.
+ */
+export function checkProductionProfile(
+  env: { readonly NODE_ENV: string; readonly DEPLOYMENT_PROFILE?: DeploymentProfile | undefined },
+  context: z.core.$RefinementCtx,
+): void {
+  if (env.NODE_ENV !== 'production') {
+    return;
+  }
+  if (env.DEPLOYMENT_PROFILE === undefined) {
+    // Only `demo` and `production` are valid here.
+    const allowed = DEPLOYMENT_PROFILES.filter((profile) => profile !== 'local').join(', ');
+    context.addIssue({
+      code: 'custom',
+      path: ['DEPLOYMENT_PROFILE'],
+      message: `must be set explicitly when NODE_ENV=production (one of: ${allowed}); there is no default in production`,
+    });
+  } else if (env.DEPLOYMENT_PROFILE === 'local') {
+    context.addIssue({
+      code: 'custom',
+      path: ['DEPLOYMENT_PROFILE'],
+      message: 'must not be "local" when NODE_ENV is production',
+    });
+  }
+}
+
 /** Time the relay keeps in hand before a lease runs out, beyond the publish timeout (ADR-0013 D2). */
-const RELAY_LEASE_MARGIN_MS = 5_000;
+export const RELAY_LEASE_MARGIN_MS = 5_000;
+/** Time of a lease the claim itself may use before the relay measures what is left. */
+const RELAY_CLAIM_ALLOWANCE_MS = 1_000;
+
+/**
+ * A shorter lease makes the relay drop every batch it claims (`lease_too_short`), so nothing is
+ * ever published. One rule for the API and the relay configuration.
+ */
+export function checkRelayLease(
+  env: {
+    readonly EVENTS_RELAY_LEASE_SECONDS: number;
+    readonly EVENTS_RELAY_PUBLISH_TIMEOUT_MS: number;
+  },
+  context: z.core.$RefinementCtx,
+): void {
+  const needed =
+    env.EVENTS_RELAY_PUBLISH_TIMEOUT_MS + RELAY_LEASE_MARGIN_MS + RELAY_CLAIM_ALLOWANCE_MS;
+  if (env.EVENTS_RELAY_LEASE_SECONDS * 1_000 < needed) {
+    context.addIssue({
+      code: 'custom',
+      path: ['EVENTS_RELAY_LEASE_SECONDS'],
+      message: 'must exceed EVENTS_RELAY_PUBLISH_TIMEOUT_MS by at least 6 seconds',
+    });
+  }
+}
 
 const isRelayLogin = (url: string): boolean =>
   URL.canParse(url) && decodeURIComponent(new URL(url).username) === EVENT_RELAY_ROLE;
 
-function checkProductionConnection(
+export function checkProductionConnection(
   variable: string,
   url: URL,
   context: z.core.$RefinementCtx,
@@ -265,7 +308,9 @@ export type Env = z.infer<typeof envSchema>;
  * The profile in force. Fail closed: only an explicit setting, or the test runner (`NODE_ENV=test`),
  * yields `local`. A deployment that forgets both gets `production` and its stricter rules.
  */
-function effectiveProfile(env: Pick<Env, 'NODE_ENV' | 'DEPLOYMENT_PROFILE'>): DeploymentProfile {
+export function effectiveProfile(
+  env: Pick<Env, 'NODE_ENV' | 'DEPLOYMENT_PROFILE'>,
+): DeploymentProfile {
   return env.DEPLOYMENT_PROFILE ?? (env.NODE_ENV === 'test' ? 'local' : 'production');
 }
 
@@ -274,6 +319,7 @@ export interface AttachmentConfig {
   /** Lower-case media types, without parameters. Anything else is refused. */
   readonly allowedContentTypes: readonly string[];
   readonly urlTtlSeconds: number;
+  readonly maxConcurrentCompletions: number;
 }
 
 /** Typed, immutable configuration handed to the rest of the application. */
@@ -338,6 +384,8 @@ export interface ObjectStorageConfig {
   readonly accessKeyId: string;
   readonly secretAccessKey: string;
   readonly forcePathStyle: boolean;
+  /** Signs client uploads only. Equals the API identity in the `local` profile when unset. */
+  readonly upload: StorageIdentity;
 }
 
 function toObjectStorage(env: Env): ObjectStorageConfig | null {
@@ -350,13 +398,14 @@ function toObjectStorage(env: Env): ObjectStorageConfig | null {
   ) {
     return null;
   }
+  const api = { accessKeyId: S3_ACCESS_KEY_ID, secretAccessKey: S3_SECRET_ACCESS_KEY };
   return {
     endpoint: env.S3_ENDPOINT,
     region: S3_REGION,
     bucket: S3_BUCKET,
-    accessKeyId: S3_ACCESS_KEY_ID,
-    secretAccessKey: S3_SECRET_ACCESS_KEY,
+    ...api,
     forcePathStyle: env.S3_FORCE_PATH_STYLE === 'true',
+    upload: uploadIdentity(env, api),
   };
 }
 
@@ -390,6 +439,7 @@ export function toAppConfig(env: Env): AppConfig {
       maxSizeBytes: env.ATTACHMENT_MAX_SIZE_BYTES,
       allowedContentTypes: env.ATTACHMENT_ALLOWED_CONTENT_TYPES,
       urlTtlSeconds: env.ATTACHMENT_URL_TTL_SECONDS,
+      maxConcurrentCompletions: env.ATTACHMENT_MAX_CONCURRENT_COMPLETIONS,
     },
     attendance: toAttendanceConfig(env),
     events: {

@@ -17,7 +17,25 @@ ENV KC_DB=postgres \
     KC_METRICS_ENABLED=false
 RUN /opt/keycloak/bin/kc.sh build
 
+# Red Hat publishes fixes for packages before Keycloak rebuilds its image. The Keycloak image has
+# no package manager, so this stage upgrades the package in a copy of its file system. The stage
+# is never taken from the build cache (scripts/ci/docker-bake.hcl). `rpm -q` prints the version
+# to the build log. Remove the stage when the base image carries sqlite-libs 3.34.1-13.el9_9 or
+# newer (CVE-2026-154739, CVE-2026-154740).
+FROM registry.access.redhat.com/ubi9/ubi:9.9@sha256:35c93b76060e80aa3c44d2581b35e8d8bc1273e49af5fcb26de3ddf0c8d2c61c AS os-fixes
+COPY --from=builder / /rootfs/
+# Only one library is copied below, so the build stops if the upgrade touches any other package:
+# the copied package database would then name versions that the image does not have.
+RUN others() { rpm --root=/rootfs -qa | grep -vE '^(sqlite-libs|gpg-pubkey)-' | sort; } \
+    && before="$(others)" && test -n "$before" \
+    && dnf --installroot=/rootfs --releasever=9 --setopt=install_weak_deps=False --nodocs -y upgrade sqlite-libs \
+    && rpm --root=/rootfs -q sqlite-libs \
+    && { test "$before" = "$(others)" || { echo "the upgrade changed other packages too"; exit 1; }; }
+
 FROM quay.io/keycloak/keycloak:26.8.4@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504 AS runtime
+COPY --from=os-fixes /rootfs/usr/lib64/libsqlite3.so.0.8.6 /usr/lib64/
+# The package database goes with the files, so that the image scan sees the installed version.
+COPY --from=os-fixes /rootfs/var/lib/rpm/ /var/lib/rpm/
 COPY --from=builder /opt/keycloak/ /opt/keycloak/
 
 # `--import-realm` reads *.json from this folder on first start; `${NAME}` placeholders
