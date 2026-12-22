@@ -30,6 +30,7 @@
     "DEVICE_REVOKED": "This device was removed.",
     "UNAUTHORIZED": "You need to sign in.",
     "FORBIDDEN": "You do not have permission to do this.",
+    "NO_ACCESS": "You can no longer act on this step.",
     "NOT_FOUND": "This does not exist, or you cannot see it.",
     "MODULE_DISABLED": "This part of the product is not switched on here.",
     "UPLOAD_INCOMPLETE": "The file has not finished uploading.",
