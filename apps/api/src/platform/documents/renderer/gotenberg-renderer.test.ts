@@ -86,8 +86,8 @@ beforeEach(() => {
 /** The stand-in file holds no text: its pages are really counted, the rest is what the page says. */
 const reader =
   (found: Partial<PdfContent>): PdfContentReader =>
-  async (pdf) => ({
-    ...(await readPdfContent(pdf)),
+  async (pdf, limits) => ({
+    ...(await readPdfContent(pdf, limits)),
     text: pageText(bundle.indexHtml),
     fonts: ['IBMPlexSans-Regular'],
     ...found,

@@ -1,6 +1,6 @@
 /** What a PDF the renderer just produced really holds. Parsed properly: a byte search guesses. */
 import { getDocumentProxy, getResolvedPDFJS } from 'unpdf';
-import { rendererUnavailable } from './errors.js';
+import { rendererUnavailable, tooLarge } from './errors.js';
 
 export interface PdfContent {
   readonly pageCount: number;
@@ -12,7 +12,14 @@ export interface PdfContent {
   readonly drawsMissingGlyph: boolean;
 }
 
-export type PdfContentReader = (pdf: Uint8Array) => Promise<PdfContent>;
+export interface ReadLimits {
+  /** A longer file is refused before any page of it is read. */
+  readonly maxPages: number;
+  /** The render's deadline and the caller's cancellation. */
+  readonly signal: AbortSignal;
+}
+
+export type PdfContentReader = (pdf: Uint8Array, limits: ReadLimits) => Promise<PdfContent>;
 
 type Document = Awaited<ReturnType<typeof getDocumentProxy>>;
 type Page = Awaited<ReturnType<Document['getPage']>>;
@@ -39,7 +46,7 @@ async function readPage(page: Page, ops: Record<string, number>) {
   };
 }
 
-export const readPdfContent: PdfContentReader = async (pdf) => {
+export const readPdfContent: PdfContentReader = async (pdf, { maxPages, signal }) => {
   const { OPS } = await getResolvedPDFJS();
   // The parser takes ownership of the buffer it is given, so it gets a copy. Without the
   // extra properties its font objects carry no name.
@@ -49,8 +56,12 @@ export const readPdfContent: PdfContentReader = async (pdf) => {
     throw rendererUnavailable('The rendered file cannot be read as a PDF', { cause });
   });
   try {
+    if (document.numPages > maxPages) {
+      throw tooLarge(`Document has ${document.numPages} pages, more than ${maxPages}`);
+    }
     const pages = [];
     for (let number = 1; number <= document.numPages; number += 1) {
+      signal.throwIfAborted();
       pages.push(await readPage(await document.getPage(number), OPS));
     }
     return {

@@ -43,7 +43,7 @@ export const rendererFor = (
  * For a test that draws with a font the check would refuse: the reader reports no fonts, and
  * the rest of the content check still applies.
  */
-export const anyFont: PdfContentReader = async (pdf) => ({
-  ...(await readPdfContent(pdf)),
+export const anyFont: PdfContentReader = async (pdf, limits) => ({
+  ...(await readPdfContent(pdf, limits)),
   fonts: [],
 });

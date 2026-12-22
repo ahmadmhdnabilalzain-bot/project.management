@@ -196,11 +196,11 @@ export class GotenbergRenderer extends DocumentRenderer {
       assertRemediated(response);
       await this.validate(response.body, correlationId, signal);
     }
-    const content = await (this.options.readContent ?? readPdfContent)(response.body);
+    const content = await (this.options.readContent ?? readPdfContent)(response.body, {
+      maxPages: this.limits.maxPages,
+      signal,
+    });
     const { pageCount } = content;
-    if (pageCount > this.limits.maxPages) {
-      throw tooLarge(`Document has ${pageCount} pages, more than ${this.limits.maxPages}`);
-    }
     assertContentComplete(bundle, content, fonts);
     return {
       pdf: response.body,

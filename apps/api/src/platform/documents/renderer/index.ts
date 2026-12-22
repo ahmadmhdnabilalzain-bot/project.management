@@ -10,5 +10,10 @@ export {
   type RendererLogger,
 } from './gotenberg-renderer.js';
 export { DEFAULT_RENDER_LIMITS, type RenderLimits } from './limits.js';
-export { type PdfContent, type PdfContentReader, readPdfContent } from './pdf-content.js';
+export {
+  type PdfContent,
+  type PdfContentReader,
+  type ReadLimits,
+  readPdfContent,
+} from './pdf-content.js';
 export { InMemoryDocumentRenderer } from './in-memory-document-renderer.js';

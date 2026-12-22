@@ -10,9 +10,25 @@ const TWO_PAGES = Buffer.from(
 );
 
 describe('readPdfContent', () => {
+  const limits = (maxPages = 10, signal = new AbortController().signal) => ({ maxPages, signal });
+
+  it('refuses_a_file_over_the_page_limit', async () => {
+    await expect(readPdfContent(TWO_PAGES, limits(1))).rejects.toMatchObject({
+      code: 'DOCGEN_EXPORT_TOO_LARGE',
+    });
+  });
+
+  it('stops_when_the_render_is_cancelled', async () => {
+    const read = readPdfContent(TWO_PAGES, limits(10, AbortSignal.abort()));
+    await expect(read).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
   it('counts_the_pages_and_leaves_the_callers_bytes_alone', async () => {
     const bytes = Uint8Array.from(TWO_PAGES);
-    await expect(readPdfContent(bytes)).resolves.toMatchObject({ pageCount: 2, fonts: [] });
+    await expect(readPdfContent(bytes, limits())).resolves.toMatchObject({
+      pageCount: 2,
+      fonts: [],
+    });
     expect(bytes).toHaveLength(TWO_PAGES.length);
   });
 });
