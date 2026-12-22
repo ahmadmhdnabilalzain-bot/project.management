@@ -21,8 +21,7 @@ function setup(keyPort = new DevelopmentKeyPort(ROOT_1)) {
     keyPort,
     store,
     { info, debug: vi.fn() },
-    undefined,
-    () => `00000000-0000-4000-9000-${String((counter += 1)).padStart(12, '0')}`,
+    { newKeyId: () => `00000000-0000-4000-9000-${String((counter += 1)).padStart(12, '0')}` },
   );
   return { keys, store, info, keyPort, tx: transactionForTenant(TENANT) };
 }

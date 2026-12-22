@@ -1,0 +1,82 @@
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  InMemoryPersonDataKeyStore,
+  transactionForTenant,
+} from '../../../test/support/person-data-key-fakes.js';
+import { CRYPTO_ERROR_REASONS } from './crypto.errors.js';
+import { DevelopmentKeyPort } from './development-key-port.js';
+import { EscrowPrivateKey, EscrowPublicKey, generateEscrowKeyPair } from './escrow.js';
+import { PersonDataKeys } from './person-data-keys.js';
+
+const PERSON = '11111111-1111-4111-8111-111111111111';
+const tx = transactionForTenant('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+const logger = { info: vi.fn(), debug: vi.fn() };
+const lost = new DevelopmentKeyPort(new Uint8Array(32).fill(1));
+const replacement = new DevelopmentKeyPort(new Uint8Array(32).fill(2));
+
+let escrow: EscrowPublicKey;
+let privateKey: EscrowPrivateKey;
+beforeAll(() => {
+  const pair = generateEscrowKeyPair();
+  escrow = EscrowPublicKey.fromPem(pair.publicPem);
+  privateKey = EscrowPrivateKey.fromPkcs8(pair.privatePkcs8);
+});
+
+const keysOn = (port: DevelopmentKeyPort, store: InMemoryPersonDataKeyStore, withEscrow = true) =>
+  new PersonDataKeys(port, store, logger, { escrow: withEscrow ? escrow : null });
+
+describe('escrow copies of person data keys', () => {
+  it('writes a copy with every new key, also the next version', async () => {
+    const store = new InMemoryPersonDataKeyStore();
+    const keys = keysOn(lost, store);
+    await keys.forSubject(tx, PERSON);
+    await keys.rotate(tx, PERSON);
+    expect(store.rows.map((row) => row.escrow?.escrowKeyId)).toEqual([escrow.id, escrow.id]);
+  });
+
+  it('destroys the copy with the key', async () => {
+    const store = new InMemoryPersonDataKeyStore();
+    const keys = keysOn(lost, store);
+    await keys.forSubject(tx, PERSON);
+    await keys.destroy(tx, PERSON);
+    expect(store.rows.map((row) => row.escrow)).toEqual([null]);
+  });
+
+  it('brings every key version back under a new store after the old one is lost', async () => {
+    const store = new InMemoryPersonDataKeyStore();
+    const before = await keysOn(lost, store).forSubject(tx, PERSON);
+    await keysOn(lost, store).rotate(tx, PERSON);
+
+    const after = keysOn(replacement, store);
+    await expect(after.byKeyId(tx, before.keyId, PERSON)).rejects.toMatchObject({
+      reason: CRYPTO_ERROR_REASONS.unknownWrappingKey,
+    });
+    await expect(after.recover(tx, PERSON, privateKey)).resolves.toBe(2);
+    await expect(after.byKeyId(tx, before.keyId, PERSON)).resolves.toEqual(before);
+  });
+
+  it('refuses to report a recovery when a key has no copy', async () => {
+    const store = new InMemoryPersonDataKeyStore();
+    await keysOn(lost, store, false).forSubject(tx, PERSON);
+    await expect(keysOn(replacement, store).recover(tx, PERSON, privateKey)).rejects.toMatchObject({
+      reason: CRYPTO_ERROR_REASONS.dataKeyNotFound,
+    });
+  });
+
+  it('backfills keys made before there was an escrow key, once', async () => {
+    const store = new InMemoryPersonDataKeyStore();
+    await keysOn(lost, store, false).forSubject(tx, PERSON);
+    const keys = keysOn(lost, store);
+    await expect(keys.subjectsWithoutEscrow(tx)).resolves.toEqual([PERSON]);
+    await expect(keys.addEscrowCopies(tx, PERSON)).resolves.toBe(1);
+    await expect(keys.addEscrowCopies(tx, PERSON)).resolves.toBe(0);
+    await expect(keys.subjectsWithoutEscrow(tx)).resolves.toEqual([]);
+  });
+
+  it('says so when there is no escrow key to backfill with', async () => {
+    const keys = keysOn(lost, new InMemoryPersonDataKeyStore(), false);
+    await expect(keys.subjectsWithoutEscrow(tx)).rejects.toMatchObject({
+      reason: CRYPTO_ERROR_REASONS.providerNotConfigured,
+    });
+  });
+});

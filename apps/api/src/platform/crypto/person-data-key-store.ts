@@ -1,6 +1,7 @@
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../database/tenant-transaction.js';
 import { currentTenantId } from '../database/schema/current-tenant.js';
+import type { EscrowCopy } from './escrow.js';
 import { personDataKey } from './person-data-key.schema.js';
 
 /** One stored key version. `wrapped` is null exactly when the key was destroyed. */
@@ -9,6 +10,7 @@ export interface StoredDataKey {
   readonly keyId: string;
   readonly isCurrent: boolean;
   readonly wrapped: { readonly wrappingKeyId: string; readonly bytes: Uint8Array } | null;
+  readonly escrow: EscrowCopy | null;
   readonly destroyedAt: Date | null;
 }
 
@@ -17,6 +19,7 @@ export interface NewDataKey {
   readonly keyId: string;
   readonly wrappingKeyId: string;
   readonly wrappedBytes: Uint8Array;
+  readonly escrow: EscrowCopy | null;
 }
 
 export type DestroyOutcome = 'destroyed' | 'tombstoned_without_key' | 'already_destroyed';
@@ -61,6 +64,14 @@ export interface PersonDataKeyStore {
     keyId: string,
     wrapped: { readonly wrappingKeyId: string; readonly bytes: Uint8Array },
   ): Promise<boolean>;
+  /** Adds or replaces the escrow copy of a live key. False when the key is destroyed or unknown. */
+  updateEscrow(tx: TenantTransaction, keyId: string, escrow: EscrowCopy): Promise<boolean>;
+  /** People with a live key that has no copy for this escrow key, in this tenant. */
+  listSubjectsWithoutEscrow(
+    tx: TenantTransaction,
+    escrowKeyId: string,
+    limit: number,
+  ): Promise<readonly string[]>;
   /**
    * Tombstones every version of the person in one step: every live key is destroyed, a person with
    * no current row gets a tombstone row (so no key can be created for them later), destroyed keys
@@ -81,6 +92,10 @@ function toStored(row: Row): StoredDataKey {
     keyId: row.keyId,
     isCurrent: row.isCurrent,
     wrapped,
+    escrow:
+      row.escrowWrappedKey !== null && row.escrowKeyId !== null
+        ? { escrowKeyId: row.escrowKeyId, bytes: row.escrowWrappedKey }
+        : null,
     destroyedAt: row.destroyedAt,
   };
 }
@@ -140,6 +155,8 @@ export class DrizzlePersonDataKeyStore implements PersonDataKeyStore {
         keyId: key.keyId,
         wrappingKeyId: key.wrappingKeyId,
         wrappedKey: key.wrappedBytes,
+        escrowKeyId: key.escrow?.escrowKeyId,
+        escrowWrappedKey: key.escrow?.bytes,
       })
       .onConflictDoNothing(CURRENT_TARGET)
       .returning({ keyId: personDataKey.keyId });
@@ -182,6 +199,34 @@ export class DrizzlePersonDataKeyStore implements PersonDataKeyStore {
     return updated.length > 0;
   }
 
+  async updateEscrow(tx: TenantTransaction, keyId: string, escrow: EscrowCopy): Promise<boolean> {
+    const updated = await tx
+      .update(personDataKey)
+      .set({ escrowKeyId: escrow.escrowKeyId, escrowWrappedKey: escrow.bytes })
+      .where(and(eq(personDataKey.keyId, keyId), isNull(personDataKey.destroyedAt)))
+      .returning({ keyId: personDataKey.keyId });
+    return updated.length > 0;
+  }
+
+  async listSubjectsWithoutEscrow(
+    tx: TenantTransaction,
+    escrowKeyId: string,
+    limit: number,
+  ): Promise<readonly string[]> {
+    const rows = await tx
+      .selectDistinct({ subjectId: personDataKey.subjectId })
+      .from(personDataKey)
+      .where(
+        and(
+          isNull(personDataKey.destroyedAt),
+          sql`${personDataKey.escrowKeyId} is distinct from ${escrowKeyId}`,
+        ),
+      )
+      .orderBy(asc(personDataKey.subjectId))
+      .limit(limit);
+    return rows.map((row) => row.subjectId);
+  }
+
   async listSubjectsWrappedBy(
     tx: TenantTransaction,
     wrappingKeyId: string,
@@ -208,7 +253,13 @@ export class DrizzlePersonDataKeyStore implements PersonDataKeyStore {
     // Always, whatever the insert did: a live earlier version must not survive an erasure.
     const destroyed = await tx
       .update(personDataKey)
-      .set({ wrappedKey: null, wrappingKeyId: null, destroyedAt: sql`now()` })
+      .set({
+        wrappedKey: null,
+        wrappingKeyId: null,
+        escrowKeyId: null,
+        escrowWrappedKey: null,
+        destroyedAt: sql`now()`,
+      })
       .where(and(eq(personDataKey.subjectId, subjectId), isNull(personDataKey.destroyedAt)))
       .returning({ keyId: personDataKey.keyId });
     if (destroyed.length > 0) {

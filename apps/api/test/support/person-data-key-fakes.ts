@@ -4,6 +4,7 @@ import type {
   PersonDataKeyStore,
   StoredDataKey,
 } from '../../src/platform/crypto/person-data-key-store.js';
+import type { EscrowCopy } from '../../src/platform/crypto/escrow.js';
 import type { TenantTransaction } from '../../src/platform/database/tenant-transaction.js';
 import { createStub } from './create-stub.js';
 
@@ -43,6 +44,7 @@ export class InMemoryPersonDataKeyStore implements PersonDataKeyStore {
       keyId: key.keyId,
       isCurrent: true,
       wrapped: { wrappingKeyId: key.wrappingKeyId, bytes: key.wrappedBytes },
+      escrow: key.escrow,
       destroyedAt: null,
     });
     return Promise.resolve(true);
@@ -82,6 +84,27 @@ export class InMemoryPersonDataKeyStore implements PersonDataKeyStore {
     return Promise.resolve(true);
   }
 
+  updateEscrow(_tx: TenantTransaction, keyId: string, escrow: EscrowCopy): Promise<boolean> {
+    const index = this.rows.findIndex((row) => row.keyId === keyId && row.destroyedAt === null);
+    const row = this.rows[index];
+    if (row === undefined) {
+      return Promise.resolve(false);
+    }
+    this.rows[index] = { ...row, escrow };
+    return Promise.resolve(true);
+  }
+
+  listSubjectsWithoutEscrow(
+    _tx: TenantTransaction,
+    escrowKeyId: string,
+    limit: number,
+  ): Promise<readonly string[]> {
+    const subjects = this.rows
+      .filter((row) => row.destroyedAt === null && row.escrow?.escrowKeyId !== escrowKeyId)
+      .map((row) => row.subjectId);
+    return Promise.resolve([...new Set(subjects)].sort().slice(0, limit));
+  }
+
   listSubjectsWrappedBy(
     _tx: TenantTransaction,
     wrappingKeyId: string,
@@ -103,6 +126,7 @@ export class InMemoryPersonDataKeyStore implements PersonDataKeyStore {
         keyId: tombstone,
         isCurrent: true,
         wrapped: null,
+        escrow: null,
         destroyedAt: new Date(0),
       });
     }
@@ -112,7 +136,7 @@ export class InMemoryPersonDataKeyStore implements PersonDataKeyStore {
         return row;
       }
       keyIds.push(row.keyId);
-      return { ...row, wrapped: null, destroyedAt: new Date(0) };
+      return { ...row, wrapped: null, escrow: null, destroyedAt: new Date(0) };
     });
     if (keyIds.length > 0) {
       return Promise.resolve({ outcome: 'destroyed', keyIds });

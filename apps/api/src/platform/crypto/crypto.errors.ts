@@ -15,6 +15,8 @@ export const CRYPTO_ERROR_REASONS = {
   unknownWrappingKey: 'UNKNOWN_WRAPPING_KEY',
   /** The wrapped key failed authentication: tampered bytes or the wrong owner context. */
   unwrapFailed: 'UNWRAP_FAILED',
+  /** The configured escrow key is not a usable RSA key. */
+  escrowKeyInvalid: 'ESCROW_KEY_INVALID',
   invalidDataKey: 'INVALID_DATA_KEY',
   envelopeMalformed: 'ENVELOPE_MALFORMED',
   envelopeUnsupportedVersion: 'ENVELOPE_UNSUPPORTED_VERSION',

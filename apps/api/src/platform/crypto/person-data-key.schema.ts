@@ -64,6 +64,13 @@ export const personDataKey = pgTable(
     wrappedKey: bytea('wrapped_key'),
     /** The key new values are sealed under. Exactly one row per person is current. */
     isCurrent: boolean('is_current').notNull().default(true),
+    /**
+     * The same data key wrapped to the offline escrow key (ADR-0019 D5.2). It lives on the key's
+     * own row so that it is written, backed up and destroyed with the key. NULL when the
+     * installation has no escrow key, or once destroyed.
+     */
+    escrowKeyId: text('escrow_key_id'),
+    escrowWrappedKey: bytea('escrow_wrapped_key'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     destroyedAt: timestamp('destroyed_at', { withTimezone: true }),
   },
@@ -86,6 +93,11 @@ export const personDataKey = pgTable(
     check(
       'person_data_key_wrapped_size',
       sql`${table.wrappedKey} is null or octet_length(${table.wrappedKey}) between ${sql.raw(String(WRAPPED_KEY_MIN_BYTES))} and ${sql.raw(String(WRAPPED_KEY_MAX_BYTES))}`,
+    ),
+    check(
+      'person_data_key_escrow',
+      sql`(${table.escrowWrappedKey} is null) = (${table.escrowKeyId} is null)
+        and (${table.destroyedAt} is null or ${table.escrowWrappedKey} is null)`,
     ),
     pgPolicy('tenant_isolation', {
       for: 'all',

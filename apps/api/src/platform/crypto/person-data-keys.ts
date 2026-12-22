@@ -4,6 +4,7 @@ import type { PinoLogger } from 'nestjs-pino';
 import { z } from 'zod';
 import type { TenantTransaction } from '../database/tenant-transaction.js';
 import { AES_KEY_BYTES } from './aes-gcm.js';
+import type { EscrowPrivateKey, EscrowPublicKey } from './escrow.js';
 import { CRYPTO_ERROR_REASONS, CryptoError } from './crypto.errors.js';
 import type { KeyPort } from './key-port.js';
 import type {
@@ -23,6 +24,14 @@ export interface DataKey {
 }
 
 export type { DestroyOutcome };
+
+export interface PersonDataKeyOptions {
+  /** When set, every new key also gets an escrow copy (ADR-0019 D5.2). */
+  readonly escrow?: EscrowPublicKey | null;
+  /** Test seams. */
+  readonly randomBytes?: (size: number) => Uint8Array;
+  readonly newKeyId?: () => string;
+}
 
 const subjectIdSchema = z.uuid();
 
@@ -52,13 +61,20 @@ const subjectIdSchema = z.uuid();
  * A cache needs an invalidation rule on destroy, so it is a separate, measured change (Standards §11).
  */
 export class PersonDataKeys {
+  private readonly escrow: EscrowPublicKey | null;
+  private readonly randomBytes: (size: number) => Uint8Array;
+  private readonly newKeyId: () => string;
+
   constructor(
     private readonly keyPort: KeyPort,
     private readonly store: PersonDataKeyStore,
     private readonly logger: Pick<PinoLogger, 'info' | 'debug'>,
-    private readonly randomBytes: (size: number) => Uint8Array = nodeRandomBytes,
-    private readonly newKeyId: () => string = randomUUID,
-  ) {}
+    options: PersonDataKeyOptions = {},
+  ) {
+    this.escrow = options.escrow ?? null;
+    this.randomBytes = options.randomBytes ?? nodeRandomBytes;
+    this.newKeyId = options.newKeyId ?? randomUUID;
+  }
 
   /** The person's current key, creating and wrapping the first one on first use. Refuses an erased person. */
   async forSubject(tx: TenantTransaction, subjectId: string): Promise<DataKey> {
@@ -172,6 +188,78 @@ export class PersonDataKeys {
   }
 
   /**
+   * Gives every live key of the person a copy for the current escrow key: for keys made before the
+   * installation had one, and after a new ceremony. Returns how many copies were written.
+   */
+  async addEscrowCopies(tx: TenantTransaction, subjectId: string): Promise<number> {
+    const subject = parseSubjectId(subjectId);
+    const tenantId = await boundTenant(tx);
+    const escrow = this.requireEscrow();
+    let written = 0;
+    for (const stored of await this.store.listLive(tx, subject)) {
+      if (stored.escrow?.escrowKeyId === escrow.id) {
+        continue;
+      }
+      const key = await this.unwrap(stored, tenantId);
+      try {
+        const context = wrapContext(tenantId, subject, stored.keyId);
+        const copy = escrow.wrap(key.keyMaterial, context);
+        written += (await this.store.updateEscrow(tx, stored.keyId, copy)) ? 1 : 0;
+      } finally {
+        wipe(key);
+      }
+    }
+    return written;
+  }
+
+  /** Who has a live key without a copy for the current escrow key: the backfill work list. */
+  async subjectsWithoutEscrow(tx: TenantTransaction, limit = 500): Promise<readonly string[]> {
+    await boundTenant(tx);
+    return this.store.listSubjectsWithoutEscrow(tx, this.requireEscrow().id, limit);
+  }
+
+  /**
+   * Recovery after the key store is lost: opens each escrow copy with the rebuilt private key and
+   * wraps the same data key under the (new) store. No ciphertext changes. Returns how many keys.
+   */
+  async recover(
+    tx: TenantTransaction,
+    subjectId: string,
+    escrowKey: EscrowPrivateKey,
+  ): Promise<number> {
+    const subject = parseSubjectId(subjectId);
+    const tenantId = await boundTenant(tx);
+    let recovered = 0;
+    for (const stored of await this.store.listLive(tx, subject)) {
+      const context = wrapContext(tenantId, subject, stored.keyId);
+      if (stored.escrow === null) {
+        throw new CryptoError(
+          CRYPTO_ERROR_REASONS.dataKeyNotFound,
+          `Data key ${stored.keyId} has no escrow copy.`,
+        );
+      }
+      const keyMaterial = escrowKey.unwrap(stored.escrow, context);
+      try {
+        const wrapped = await this.keyPort.wrapDataKey(keyMaterial, context);
+        recovered += (await this.store.updateWrapped(tx, stored.keyId, wrapped)) ? 1 : 0;
+      } finally {
+        keyMaterial.fill(0);
+      }
+    }
+    return recovered;
+  }
+
+  private requireEscrow(): EscrowPublicKey {
+    if (this.escrow === null) {
+      throw new CryptoError(
+        CRYPTO_ERROR_REASONS.providerNotConfigured,
+        'No escrow public key is configured (CRYPTO_ESCROW_PUBLIC_KEY_FILE).',
+      );
+    }
+    return this.escrow;
+  }
+
+  /**
    * Who still has a live key under a wrapping key, in this tenant. A master-key rotation re-wraps
    * these people until the list is empty, and only then may the retired root be dropped. The
    * check cannot run at start-up: no tenant is bound then, so row security shows no key at all.
@@ -214,11 +302,10 @@ export class PersonDataKeys {
     const keyMaterial = new Uint8Array(this.randomBytes(AES_KEY_BYTES));
     const keyId = this.newKeyId();
     try {
-      const wrapped = await this.keyPort.wrapDataKey(
-        keyMaterial,
-        wrapContext(tenantId, subjectId, keyId),
-      );
+      const context = wrapContext(tenantId, subjectId, keyId);
+      const wrapped = await this.keyPort.wrapDataKey(keyMaterial, context);
       return {
+        escrow: this.escrow?.wrap(keyMaterial, context) ?? null,
         subjectId,
         keyId,
         wrappingKeyId: wrapped.wrappingKeyId,
