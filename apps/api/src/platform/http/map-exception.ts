@@ -44,6 +44,8 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.notFound]: 'Not Found',
   [PROBLEM_CODES.moduleDisabled]: 'Module Disabled',
   [PROBLEM_CODES.moneyInText]: 'Money In Text',
+  [PROBLEM_CODES.meetingStateInvalid]: 'Meeting State Invalid',
+  [PROBLEM_CODES.attendanceIncomplete]: 'Attendance Incomplete',
   [PROBLEM_CODES.uploadIncomplete]: 'Upload incomplete',
   [PROBLEM_CODES.uploadContentMismatch]: 'Upload content mismatch',
   [PROBLEM_CODES.attachmentStateChanged]: 'Attachment state changed',

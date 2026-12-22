@@ -33,6 +33,13 @@ const WITH_SCOPE_CALLERS = [
   'modules/blockers/blocker.describe.ts',
   // The path of the location a raise names, for the permission check: tenant and project only.
   'modules/blockers/blockers.module.ts',
+  // Provisioning of the demo roster: binds the demo project and the holder it derived from the
+  // participant rows, never anything from a request.
+  'modules/roster/demo-seed.ts',
+  // The headcount: tenant and project of the route, no party, so no named row can be read.
+  'modules/roster/roster.headcount.ts',
+  // The holder's own roster: the principal's organisation on the route's project.
+  'modules/roster/roster.service.ts',
   // The stage gate: tenant and project of a resource `decide` has already allowed, reads only, no
   // party binding.
   'platform/authz/project-stage-reader.ts',
@@ -51,6 +58,10 @@ const WITH_SCOPE_CALLERS = [
   'modules/progress/progress.scope-loader.ts',
   // Site: tenant and project of the route. Weather and manual entries add the acting organisation
   // of the authenticated principal (see below); ingest is a system context with no party binding.
+  // Meetings: tenant and project of the route with the principal's organisation; "my meetings"
+  // binds the same for each project where that organisation has a live seat.
+  'modules/site/meetings/meeting.service.ts',
+  'modules/site/meetings/my-meetings.service.ts',
   'modules/site/site-settings.service.ts',
   'modules/site/weather/weather-entry.service.ts',
   'modules/site/weather/weather-ingest.service.ts',
@@ -80,6 +91,12 @@ const PARTY_BINDING_FILES = [
   'modules/platform/workflow/persistence/row-writers.ts',
   'modules/platform/workflow/persistence/instance-repository.ts',
   'modules/platform/workflow/timer-sweeper.ts',
+  // Puts the principal's organisation into the idempotency scope, never one from the request.
+  'modules/site/meetings/meeting.commands.ts',
+  // Meetings are readable by record grant: these bind the principal's organisation, never one
+  // from the request.
+  'modules/site/meetings/meeting.service.ts',
+  'modules/site/meetings/my-meetings.service.ts',
   // Reads the organisation and participant of the seat scope the session built, to name the
   // actor. It binds that scope unchanged: nothing from headers or body.
   'modules/platform/workflow/step-decision.commands.ts',
@@ -90,6 +107,22 @@ const PARTY_BINDING_FILES = [
   // policies decide which entries it reads and writes. Nothing comes from the request.
   'modules/site/weather/weather-entry.service.ts',
   'modules/site/weather/weather.service.ts',
+  // The demo roster: the holder of each demo company, derived from its participant rows.
+  'modules/roster/demo-seed.ts',
+  // Binds the organisation of the authenticated principal, never one from the request. The
+  // controller hands the same scope to the idempotency service.
+  'modules/roster/roster.service.ts',
+];
+
+/**
+ * `set_config` whose setting name is not a literal outside `app.`, or a `SET app.*` statement:
+ * only `platform/database` binds request settings (RULINGS §2).
+ */
+const RAW_APP_SETTING = /set_config\((?!\s*'(?!app\.))|\bset\s+(local\s+|session\s+)?app\./i;
+
+const APP_SETTING_EXCEPTIONS = [
+  // Names which system writer the grant triggers are dealing with, not a request scope.
+  'platform/grants/system-writer.ts',
 ];
 
 function filesMatching(pattern: RegExp): string[] {
@@ -103,6 +136,22 @@ function filesMatching(pattern: RegExp): string[] {
 describe('who may bind a request scope', () => {
   it('only reviewed files open a scoped transaction', () => {
     expect(filesMatching(/\bwithScope(<[^(]*)?\(/)).toEqual([...WITH_SCOPE_CALLERS].sort());
+  });
+
+  it('only platform/database sets an app.* setting by hand', () => {
+    const outside = filesMatching(RAW_APP_SETTING).filter(
+      (file) => !file.startsWith('platform/database/'),
+    );
+    expect(outside).toEqual(APP_SETTING_EXCEPTIONS);
+  });
+
+  it.each([
+    ["select set_config('app.project_id', :id, true)", true],
+    ['select set_config(:name, :value, true)', true],
+    ["set local app.party_org_id = '1'", true],
+    ["select set_config('lock_timeout', :value, true)", false],
+  ])('recognises a raw app setting in %s', (source, expected) => {
+    expect(RAW_APP_SETTING.test(source)).toBe(expected);
   });
 
   it('only the factory and the engine name the party bindings', () => {
