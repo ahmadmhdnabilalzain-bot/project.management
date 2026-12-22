@@ -87,7 +87,7 @@ An MEP consultant host gets nothing here. The permission is held by every lead c
 
 **The host mark.** `participant.is_host` is false by default, allowed only on `developer`, `pmc`, `lead_consultant` and `mep_consultant`, at most once per project, and never changed after the insert, for any role.
 
-**Open.** Nothing sets the mark yet. The project creation slice sets it, and checks that the host's organisation is the installation's own company. Until then the consultant rule grants nothing.
+**Open.** Nothing sets the mark yet. The project creation slice sets it, and checks that the host's organisation is the installation's own company. Until then the consultant rule grants nothing. A route that adds a participant must never accept `is_host`: only project creation sets it.
 
 A project can go **back** one step only through `POST .../stage/reopen` with a reason, a permission and an audit entry:
 
