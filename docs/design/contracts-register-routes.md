@@ -1,0 +1,67 @@
+# Plan: contract register routes (P-CON-2)
+
+- **Status:** Steps 1 to 4 are built. The leader's answers are below.
+- **Builds on:** `contracts-minimal.md` (sections 5, 8, 9, 10 and 10a) and P-CON-1.
+  Where this page and that design differ, the questions below say so.
+
+## Money rules for every route
+
+1. No route, event, log line, error or audit entry carries an amount, except the body of
+   `GET` and `PUT .../commercial`.
+2. Those two routes, and `GET` and `PUT .../authority/{participantId}` (the approval limit is
+   an amount), need `contract:view_value` as well as `contract:view` or `contract:edit`, from
+   the employer or the contractor of that contract. A caller who sees the header and not the
+   money gets `403 CONTRACT_VALUE_NOT_SHOWN`, whether or not anything was entered. Each read is
+   audited, never with the amount.
+3. No route returns or adds up a payment claim amount. The register holds none.
+4. No route returns a total over contracts, so no consultant sees a contract total.
+5. `reference` and `title` go through `MoneyGuard` before any write (`MONEY_IN_TEXT`).
+
+## Steps
+
+Each step is one reviewable commit group with its tests. All under
+`/v1/projects/{projectId}`.
+
+| Step | Content | Proves |
+| --- | --- | --- |
+| 1 | Policy resource for `contract`, the module's resources in the module catalogue, service layer over the P-CON-1 ports | permission matrix per role and party type |
+| 2 | `GET /contracts`, `GET /contracts/{id}`, `GET .../parties` | AC-CON-5 and AC-CON-12: every participant sees headers, no money member in any body |
+| 3 | `POST /contracts` (header, parties, optional value, one transaction), `PATCH /contracts/{id}`, party add and remove; `Idempotency-Key`, `If-Match`, numbering of `reference`, audit, events `contract.created.v1` and `contract.party_changed.v1` | AC-CON-13; a duplicate party or reference is a `422`, not a `500` |
+| 4 | `GET`/`PUT .../commercial` and `.../authority/{participantId}`, event `contract_commercial.changed.v1` | AC-CON-1 to 4 over HTTP with a sentinel amount; AC-CON-15 |
+| 5 | `contract_date_entries` (draft migration), `ContractDates`, the date routes, event `contract_date.adjusted.v1` | AC-CON-14 |
+| 6 | Demo seed of the 15 contracts through the service, and the end-to-end demo test | AC-CON-19 |
+
+## Answers
+
+| Id | Question | Answer (leader) |
+| --- | --- | --- |
+| Q1 | May the register be written before `award`? | `contract` is writable in every stage, and before `award` only the kind `consultancy`. The service checks the kind with the project row locked. Other kinds answer `STAGE_GATE_CLOSED`. |
+| Q2 | May a consultant read its own fee through a route? | No. No route shows a consultant any amount in R1. |
+| Q3 | Who writes a value? | The employer side only. |
+| Q4 | Does the client's representative see amounts? | No, headers only. |
+| Q5 | Is ending an appointment refused while the holder has a role on another employer's contract? | Yes, `422 APPOINTMENT_HAS_FOREIGN_CONTRACT_ROLES` (RULINGS section 3). A suspension is never held up. |
+| Q6 | Are contract dates part of this PR? | No, a PR of their own. |
+| Q7 | May the demo seed load subcontract amounts? | Yes, with a test that the client, the consultant and an unrelated contractor find none. |
+
+| Q8 | Which role writes for the developer? | `developer_finance` holds `contract:view`, `create`, `edit` and `view_value` in R1, on contracts its own company is a party to; the routes read that as its employer when it creates. `developer_representative` sees headers only. Where the host is a consultant, no consultant role holds any of the four for the contracts of others. |
+| Q9 | A main contractor that employs subcontracts cannot have its appointment ended. Keep that? | Yes. Suspension closes access; the refusal says so. Ending comes with the closing of contracts. |
+
+## Rules added by the review of the build
+
+- **Who is refused how.** The register's writes are decided in the service. A caller who sees a
+  header and may not change it gets `403`, and every decision writes the guard's "Authorization
+  decision" line.
+- **Versions.** Every change of parties or approval limits moves the contract's version and takes it
+  as `If-Match`. A `201` carries `Location` and `ETag`.
+- **References.** A typed reference is unique in any letter case and holds only visible characters
+  and ordinary spaces. Automatic numbering passes over numbers somebody typed, at most 500 in a row;
+  a passed-over number stays on the number register, which has no record column, so it points at its
+  contract by the reference alone. A typed reference itself is kept off that register: the register is
+  shared by every series, and a typed number of another series would stop that module's numbering.
+- **Approve and close.** `contract` is writable in every stage, so the first route that uses
+  `contract:approve` or `contract:close` checks the stage itself (`contract-stage-gate.test.ts`).
+
+## Unverified
+
+- A generated `CTR` reference needs the project to have a code, else `422 PROJECT_CODE_MISSING`.
+- The audit view's filter for `CON` entries (UV-6 of the design).

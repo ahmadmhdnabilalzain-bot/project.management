@@ -1,5 +1,10 @@
 import { BadRequestException, HttpException, NotFoundException } from '@nestjs/common';
-import { PROBLEM_CODES, problemDetailsSchema } from '@pm/contracts';
+import {
+  CONTRACT_PROBLEM_CODES,
+  PROBLEM_CODES,
+  problemDetailsSchema,
+  type ProblemCode,
+} from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   WORKFLOW_RULES,
@@ -272,5 +277,32 @@ describe('mapExceptionToProblem', () => {
       const { problem } = mapExceptionToProblem(thrown, context);
       expect(problemDetailsSchema.safeParse(problem).success).toBe(true);
     }
+  });
+});
+
+describe('problem titles', () => {
+  const codes = [PROBLEM_CODES, CONTRACT_PROBLEM_CODES].flatMap((set) => Object.values(set));
+
+  it.each(codes)('gives %s a title', (code) => {
+    const error = new DomainError(code as ProblemCode, 422, 'Refused.');
+    const { problem } = mapExceptionToProblem(error, { requestId: 'r', instance: '/x' });
+    expect(problem.title).toEqual(expect.stringMatching(/\S/));
+  });
+});
+
+describe('a statement that ran out of time', () => {
+  const cancelled = Object.assign(new Error('canceling statement due to statement timeout'), {
+    code: '57014',
+  });
+
+  it.each([
+    ['cancelled by the server', new Error('Failed query', { cause: cancelled })],
+    ['unanswered within the read timeout', new Error('Query read timeout')],
+  ])('is a retryable 503 that is logged, when %s', (_case, error) => {
+    const { problem, logLevel } = mapExceptionToProblem(error, context);
+
+    expect(problem).toMatchObject({ status: 503, code: PROBLEM_CODES.serviceUnavailable });
+    expect(problem.detail).not.toContain('statement');
+    expect(logLevel).toBe('error');
   });
 });

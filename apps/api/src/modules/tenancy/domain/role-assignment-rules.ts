@@ -1,5 +1,5 @@
 import type { AbacConditions } from '@pm/contracts';
-import { ROLE_IDS, type RoleId, validateAssignment } from '@pm/policy';
+import { ROLE_IDS, type RoleId, validateAssignment, isCompanyRole } from '@pm/policy';
 import { referenceInvalid, TENANCY_RULES, TenancyRuleError } from './tenancy.errors.js';
 
 const ROLES: ReadonlySet<string> = new Set(ROLE_IDS);
@@ -15,6 +15,12 @@ export function assertRoleAssignable(
   { disciplines, locations }: AbacConditions,
   locationPaths: ReadonlyMap<string, string>,
 ): void {
+  if (isCompanyRole(roleKey)) {
+    throw new TenancyRuleError(
+      TENANCY_RULES.companyRole,
+      'This role is held in a company, not on a project.',
+    );
+  }
   if (Array.isArray(locations) && locations.some((id) => !locationPaths.has(id))) {
     throw referenceInvalid('location');
   }

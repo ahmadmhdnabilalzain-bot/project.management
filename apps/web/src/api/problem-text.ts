@@ -1,19 +1,19 @@
-import { DOCUMENT_CONTROL_PROBLEM_CODES, PROBLEM_CODES } from '@pm/contracts';
+import { CONTRACT_PROBLEM_CODES, PROBLEM_CODES } from '@pm/contracts';
 import type { ParseKeys } from 'i18next';
 import { API_CLIENT_ERROR, ApiError } from './errors';
 
 export type ProblemTextKey = ParseKeys<'errors'>;
 
-/** The general codes, and each module's own that has words here. */
-const WORDED = {
-  ...PROBLEM_CODES,
-  resubmissionActionsOpen: DOCUMENT_CONTROL_PROBLEM_CODES.resubmissionActionsOpen,
-} as const;
-
-const CATALOGUE = new Set<string>(Object.values(WORDED));
+// A module adds its codes here: the key type below then fails to compile until both languages,
+// and the API's TITLES, have words for each.
+const CATALOGUE = new Set<string>(
+  [PROBLEM_CODES, CONTRACT_PROBLEM_CODES].flatMap((codes) => Object.values(codes)),
+);
 const STATUSES = [401, 403, 404, 409, 422, 429, 500, 503] as const;
 type KnownStatus = (typeof STATUSES)[number];
-type ProblemCode = (typeof WORDED)[keyof typeof WORDED];
+type ProblemCode =
+  | (typeof PROBLEM_CODES)[keyof typeof PROBLEM_CODES]
+  | (typeof CONTRACT_PROBLEM_CODES)[keyof typeof CONTRACT_PROBLEM_CODES];
 
 const isKnownCode = (code: string): code is ProblemCode => CATALOGUE.has(code);
 const isKnownStatus = (status: number): status is KnownStatus =>

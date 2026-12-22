@@ -271,6 +271,61 @@ describe('state machine properties', () => {
     );
   });
 
+  it('every opened step is followed by exactly one decided or cancelled (P-15)', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        stagesArb,
+        candidatesArb,
+        fc.array(commandArb, { maxLength: 40 }),
+        async (stages, table, commands) => {
+          const template = definition(stages, { deemedBasis: 'template' });
+          const deps = {
+            ...makeDeps({ now: T0 }),
+            resolveCandidates: (stepDefinition: StepDefinition) =>
+              Promise.resolve(
+                (table[stepDefinition.key] ?? ['u2']).map((userId) => ({
+                  userId,
+                  organisationId: 'org-a',
+                })),
+              ),
+          };
+          const awaiting = new Set<string>();
+          const record = ({ state, effects }: Transition): void => {
+            for (const effect of effects) {
+              if (effect.type === 'step_opened') {
+                expect(awaiting.has(effect.stepId)).toBe(false);
+                awaiting.add(effect.stepId);
+              } else if (effect.type === 'step_decided') {
+                expect(awaiting.delete(effect.stepId)).toBe(true);
+              } else if (effect.type === 'step_cancelled') {
+                // A step nobody could take never opened, and may still be cancelled.
+                awaiting.delete(effect.stepId);
+              }
+            }
+            const open = state.steps.filter((s) => s.status === 'open').map((s) => s.id);
+            expect([...awaiting].sort()).toEqual(open.sort());
+            // The hooks run endings before beginnings, so one transition never does both to a step.
+            const ids = effects.flatMap((e) =>
+              e.type === 'step_opened' || e.type === 'step_decided' || e.type === 'step_cancelled'
+                ? [e.stepId]
+                : [],
+            );
+            expect(new Set(ids).size).toBe(ids.length);
+          };
+          let current = await startWorkflow(startInput({ submitterId: SUBMITTER }), template, deps);
+          record(current);
+          for (const command of commands) {
+            const next = await apply(current.state, template, command, table);
+            if (next === null) continue;
+            current = next;
+            record(current);
+          }
+        },
+      ),
+      { numRuns: 300 },
+    );
+  });
+
   it('a closed instance refuses every command', async () => {
     await fc.assert(
       fc.asyncProperty(commandArb, async (command) => {

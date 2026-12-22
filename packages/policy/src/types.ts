@@ -10,9 +10,10 @@ export type AbacCode = 'A1' | 'A2' | 'A3' | 'A4' | 'A5' | 'A6' | 'A7' | 'A8';
 /**
  * Per-permission conditions from spec 01 3.2 (the Foreman note and the ABAC column):
  * A2 own organisation, A5 own records, A9 own crew (fails closed until crews exist, R2), PRESENTER
- * (`presenter_id = me`, toolbox-talk attendance).
+ * (`presenter_id = me`, toolbox-talk attendance), A2_OUTSIDE_MAIN (own organisation for every
+ * contractor on the project but the main contractor, which answers for the whole project).
  */
-export type PermissionCondition = 'A2' | 'A5' | 'A9' | 'PRESENTER';
+export type PermissionCondition = 'A2' | 'A2_OUTSIDE_MAIN' | 'A5' | 'A9' | 'PRESENTER';
 
 export interface RoleDefinition {
   readonly id: string;

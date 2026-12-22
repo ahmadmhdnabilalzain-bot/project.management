@@ -14,6 +14,7 @@ export const TENANCY_RULES = {
   invitationInvalid: 'INVITATION_INVALID',
   recordOnlyParticipant: 'RECORD_ONLY_PARTICIPANT',
   roleConditionsIncomplete: 'ROLE_CONDITIONS_INCOMPLETE',
+  companyRole: 'COMPANY_ROLE',
 } as const;
 export type TenancyRule = (typeof TENANCY_RULES)[keyof typeof TENANCY_RULES];
 
@@ -42,6 +43,10 @@ const RULE_PROBLEMS = {
   },
   [TENANCY_RULES.recordOnlyParticipant]: {
     code: PROBLEM_CODES.recordOnlyParticipant,
+    status: HTTP_UNPROCESSABLE,
+  },
+  [TENANCY_RULES.companyRole]: {
+    code: PROBLEM_CODES.validationFailed,
     status: HTTP_UNPROCESSABLE,
   },
   [TENANCY_RULES.roleConditionsIncomplete]: {

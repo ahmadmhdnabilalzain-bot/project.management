@@ -97,6 +97,18 @@ const screens: readonly {
       await expect(page.getByRole('dialog')).toBeVisible();
     },
   },
+  {
+    name: 'step-up-wait-over',
+    open: async (page) => {
+      await page.clock.install();
+      await fakeServer(page, { signedIn: true });
+      await page.goto(`/projects/${PROJECT.projectId}?step_up=wait&retry_in=2`);
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await page.clock.fastForward('02:00');
+      const onward = /Sign in again|تسجيل الدخول مرة أخرى/;
+      await expect(page.getByRole('dialog').getByRole('button', { name: onward })).toBeVisible();
+    },
+  },
 ];
 
 const shots = process.env['SCREENSHOT_DIR'];

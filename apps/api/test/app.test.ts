@@ -1,7 +1,7 @@
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { ALL_ROUTES, problemDetailsSchema, readinessResponseSchema } from '@pm/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
-import { API_PREFIX } from '../src/bootstrap/configure-http-app.js';
+import { API_PREFIX } from '../src/platform/http/api-prefix.js';
 import { startApp } from './support/http-app.js';
 
 let app: NestFastifyApplication | undefined;

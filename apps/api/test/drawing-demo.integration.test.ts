@@ -1,0 +1,177 @@
+import { readFileSync } from 'node:fs';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
+import { sql } from 'drizzle-orm';
+import { RecordFileLinks } from '../src/modules/attachments/record-file-links.js';
+import {
+  DEMO_DRAWINGS,
+  seedDemoDrawings,
+} from '../src/modules/document-control/register/demo-seed.js';
+import { closedDrawingApproval } from '../src/modules/document-control/register/drawing-approval.js';
+import { DrawingService } from '../src/modules/document-control/register/drawing.service.js';
+import { AuditWriter } from '../src/platform/audit/audit-writer.js';
+import { grtAttachments } from '../src/platform/database/schema/index.js';
+import type { TenantTransaction } from '../src/platform/database/tenant-transaction.js';
+import { RecordGrantService } from '../src/platform/grants/record-grant.service.js';
+import { NumberingService } from '../src/platform/numbering/numbering.service.js';
+import { InMemoryObjectStorage } from '../src/platform/storage/index.js';
+import { pendingKeyFor, storedKeyFor } from '../src/modules/attachments/attachment.storage.js';
+import { IDS, startGrantsFixture, type GrantsFixture } from './grants/grants-fixture.js';
+import { createCapturingLogger } from './support/capturing-logger.js';
+
+interface YamlDocument {
+  kind: string;
+  number: string;
+  title: string;
+  discipline: string;
+  status: string;
+  owner_company: string;
+}
+
+const yaml = parse(
+  readFileSync(
+    new URL('../../../docs/design/demo-seed/03-documents-submittals-rfis.yaml', import.meta.url),
+    'utf8',
+  ),
+) as { documents: YamlDocument[] };
+const sheets = yaml.documents.filter((document) => document.kind === 'drawing');
+const DISCIPLINES: Record<string, string> = {
+  architecture: 'ARC',
+  structure: 'STR',
+  mep: 'MEP',
+  elv: 'ELV',
+};
+
+let fixture: GrantsFixture;
+let service: DrawingService;
+
+beforeAll(async () => {
+  fixture = await startGrantsFixture({ poolMax: 2 });
+  const { logger } = createCapturingLogger();
+  service = new DrawingService(
+    fixture.database,
+    new NumberingService(logger),
+    new RecordGrantService(new AuditWriter()),
+    new AuditWriter(),
+    new RecordFileLinks(new InMemoryObjectStorage(), 60),
+    closedDrawingApproval,
+  );
+  await fixture.postgres.adminPool.query(
+    `insert into users (id, tenant_id, display_name) values ($1, $2, 'Demo') on conflict do nothing`,
+    [IDS.user, IDS.tenantA],
+  );
+});
+
+afterAll(async () => {
+  await fixture.stop();
+});
+
+/** Stands in for the upload and the scan, in the transaction that creates the revision. */
+async function attachSheet(
+  tx: TenantTransaction,
+  caller: { tenantId: string; projectId: string; userId: string; orgId: string },
+  revisionId: string,
+): Promise<void> {
+  const id = crypto.randomUUID();
+  const owner = {
+    tenantId: caller.tenantId,
+    projectId: caller.projectId,
+    protectedFor: revisionId,
+  };
+  await tx.insert(grtAttachments).values({
+    id,
+    tenantId: caller.tenantId,
+    projectId: caller.projectId,
+    recordType: 'drawing_revision',
+    recordId: revisionId,
+    uploadedBy: caller.userId,
+    uploadedOrgId: caller.orgId,
+    originalFilename: 'sheet.pdf',
+    declaredContentType: 'application/pdf',
+    sizeBytes: 2048,
+    storageKey: pendingKeyFor(owner, id),
+  });
+  await tx.execute(
+    sql`update grt_attachments set status = 'quarantined', sha256 = ${'a'.repeat(64)},
+        storage_key = ${storedKeyFor(owner, id)} where id = ${id}`,
+  );
+  await tx.execute(sql`update grt_attachments set status = 'clean' where id = ${id}`);
+}
+
+const seed = () =>
+  seedDemoDrawings(fixture.database, service, {
+    tenantId: IDS.tenantA,
+    projectId: IDS.projectA1,
+    userId: IDS.user,
+    mainContractorOrgId: IDS.contractor,
+    leadConsultantOrgId: IDS.consultant,
+    organisationIds: new Map([
+      ['lead-alder-finch', IDS.consultant],
+      ['struct-ridgeline', IDS.consultant],
+      ['mep-palmcool', IDS.subcontractor],
+      ['nsc-sentinel-vision', IDS.subcontractor],
+    ]),
+    attachSheet,
+  });
+
+describe('the demo drawings', () => {
+  it('are the eight sheets of the seed file', () => {
+    const fromCode = DEMO_DRAWINGS.flatMap((drawing) =>
+      drawing.revisions.map((status, index) => ({
+        number: drawing.number,
+        title: drawing.titleEn,
+        discipline: drawing.disciplineCode,
+        owner_company: drawing.ownerCompany,
+        // A published revision that another one follows is archived by the publish.
+        status:
+          status === 'published' && index < drawing.revisions.length - 1 ? 'archived' : status,
+      })),
+    );
+    const fromYaml = sheets
+      .map(({ number, title, discipline, owner_company, status }) => ({
+        number,
+        title,
+        discipline: DISCIPLINES[discipline],
+        owner_company,
+        status,
+      }))
+      .sort((a, b) => a.number.localeCompare(b.number) || a.status.localeCompare(b.status));
+
+    expect(
+      fromCode.sort((a, b) => a.number.localeCompare(b.number) || a.status.localeCompare(b.status)),
+    ).toEqual(fromYaml);
+    expect(fromCode).toHaveLength(8);
+  });
+
+  it('are registered once, each revision in its state, by a company with a login', async () => {
+    await seed();
+    await seed();
+
+    const { rows } = await fixture.postgres.adminPool.query<{
+      owner_org_id: string;
+      container: string;
+      revisions: number;
+    }>(
+      `select owner_org_id, container, count(*)::int as revisions from drawing_revisions
+       group by 1, 2 order by 1, 2`,
+    );
+    expect(rows).toEqual([
+      // A subcontractor on record has no login: the main contractor holds its sheets.
+      { owner_org_id: IDS.contractor, container: 'shared', revisions: 2 },
+      { owner_org_id: IDS.consultant, container: 'archived', revisions: 1 },
+      { owner_org_id: IDS.consultant, container: 'published', revisions: 5 },
+    ]);
+  });
+
+  it('put the shared sheets in front of the consultant', async () => {
+    const page = await service.list(
+      { tenantId: IDS.tenantA, projectId: IDS.projectA1, userId: IDS.user, orgId: IDS.consultant },
+      { limit: 50, containers: ['shared'] },
+    );
+
+    expect(page.data.map((drawing) => drawing.titleEn).sort()).toEqual([
+      'CCTV layout, L7 to L9 (shop drawing)',
+      'HVAC ceiling void coordination, L7',
+    ]);
+  });
+});

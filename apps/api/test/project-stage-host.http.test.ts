@@ -113,7 +113,7 @@ const SCENARIOS: readonly Scenario[] = [
     allowed: true,
   },
   {
-    // The policy lets it hold the permission: `project_stage` has no party ceiling row.
+    // Refused by the party ceiling of `project_stage`, whatever its role grants.
     name: 'a cost consultant, with the employer representative role',
     appointments: [host, owner('active', 'cost_consultant')],
     caller: { ...developerCaller, partyTypeId: 'cost_consultant' },

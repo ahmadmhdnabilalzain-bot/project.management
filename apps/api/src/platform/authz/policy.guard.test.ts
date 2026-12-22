@@ -84,6 +84,20 @@ class RfiController {
     return { ok: true };
   }
 
+  @Get(':id/in-service-and-public')
+  @AuthorisedInService()
+  @Public()
+  inServiceAndPublic(): string {
+    return 'never';
+  }
+
+  @Get(':id/in-service-and-copy')
+  @AuthorisedInService()
+  @TakesACopy()
+  inServiceAndCopy(): string {
+    return 'never';
+  }
+
   @Get(':id/in-service-and-permission')
   @AuthorisedInService()
   @RequirePermission('rfi:view', resolveRfi)
@@ -193,14 +207,17 @@ describe('PolicyGuard over HTTP', () => {
     expect(response.statusCode).toBe(HTTP.unauthorized);
   });
 
-  it.each(['in-service-and-permission', 'in-service-and-own-data', 'in-service-and-step-up'])(
-    'refuses a route that names two ways to authorise (%s)',
-    async (route) => {
-      const server = await start(auditor);
-      const response = await server.inject({ method: 'GET', url: `/rfis/rfi-1/${route}` });
-      expect(response.statusCode).toBe(HTTP.forbidden);
-    },
-  );
+  it.each([
+    'in-service-and-permission',
+    'in-service-and-own-data',
+    'in-service-and-public',
+    'in-service-and-copy',
+    'in-service-and-step-up',
+  ])('refuses a route that names two ways to authorise (%s)', async (route) => {
+    const server = await start(auditor);
+    const response = await server.inject({ method: 'GET', url: `/rfis/rfi-1/${route}` });
+    expect(response.statusCode).toBe(HTTP.forbidden);
+  });
 
   it('allows a granted permission (200)', async () => {
     const server = await start(auditor);
