@@ -32,6 +32,7 @@ const submittal = (change: Partial<Submittal> = {}): Submittal => ({
   files: [],
   handlerUserId: ID,
   createdBy: ID,
+  preparedBy: ID,
   rowVersion: 1,
   createdAt: AT,
   updatedAt: AT,

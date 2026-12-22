@@ -147,6 +147,26 @@ describe('sending a submittal for review', () => {
     });
   });
 
+  it('counts whoever prepared it as a maker, though another person sends it', async () => {
+    const { submittalId } = await draft({ preparedBy: 'checker' });
+
+    // The checker is the only one who could check, and may not check their own draft.
+    await expect(send(submittalId)).rejects.toMatchObject({ code: 'SUBMITTAL_NO_REVIEWER' });
+  });
+
+  it('keeps the preparer and the sender among the makers of the chain', async () => {
+    const { submittalId, revisionId } = await draft({ preparedBy: 'developer' });
+
+    await send(submittalId);
+
+    const makers = await fixture.postgres.adminPool.query<{ ids: string[] }>(
+      `select i.submitter_ids as ids from workflow_instance_all i
+         join submittal_revisions r on r.workflow_instance_id = i.id where r.id = $1`,
+      [revisionId],
+    );
+    expect(makers.rows[0]?.ids.sort()).toEqual([users.engineer, users.developer].sort());
+  });
+
   it('answers a retried send with the first answer, and issues one number', async () => {
     const { submittalId } = await draft();
     const actor = actors.engineer;
@@ -176,5 +196,8 @@ describe('sending a submittal for review', () => {
     expect(again.body).toEqual(first.body);
     expect(again.headers['idempotent-replayed']).toBe('true');
     expect(first.body.ref).toBe(again.body.ref);
+    await expect(
+      commands.submit({ ...request, access: { ...everything, maySubmit: () => false } }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
 });

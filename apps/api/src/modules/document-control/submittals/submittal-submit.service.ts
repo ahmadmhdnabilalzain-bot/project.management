@@ -12,7 +12,7 @@ import type { NumberingService } from '../../../platform/numbering/numbering.ser
 import type { ActorContext } from '../../platform/workflow/ports.js';
 import type { WorkflowEngineService } from '../../platform/workflow/index.js';
 import { seriesOf } from '../document-control.numbering.js';
-import { REVIEW_STEPS, SUBMITTAL_TEMPLATE_KEY } from './domain/review-chain.js';
+import { REVIEW_CONSTRAINTS, REVIEW_STEPS, SUBMITTAL_TEMPLATE_KEY } from './domain/review-chain.js';
 import { missingFields } from './domain/submittal-requirements.js';
 import { checkCommand, stateAfterEngine } from './domain/submittal-state.js';
 import {
@@ -49,6 +49,19 @@ export interface SubmitDependencies {
 export class SubmittalSubmitService {
   constructor(private readonly dependencies: SubmitDependencies) {}
 
+  /** May this caller send this submittal? Asked before a stored answer is replayed to them. */
+  async assertMaySubmit(
+    tx: TenantTransaction,
+    projectId: string,
+    access: SubmittalAccess,
+    id: string,
+  ): Promise<Submittal> {
+    const found = await this.dependencies.repository.find(tx, projectId, id);
+    if (found === null || !access.mayView(found)) throw notFound();
+    if (!access.maySubmit(found)) throw notAllowed();
+    return found;
+  }
+
   async submitIn(
     tx: TenantTransaction,
     caller: SubmittalCaller,
@@ -68,13 +81,19 @@ export class SubmittalSubmitService {
       .where(eq(submittalRevisions.id, draft.revisionId))
       .for('update');
     await this.assertComplete(tx, draft);
-    const facts = await this.chooseReviewers(tx, projectId, actor);
+    // Whoever prepared it or sends it never approves it, in this cycle or a later one.
+    const preparer = draft.preparedBy ?? draft.createdBy ?? actor.userId;
+    const makers = [actor.userId, preparer];
+    const facts = await this.chooseReviewers(tx, projectId, makers);
     await this.number(tx, projectId, draft);
     const snapshot = await engine.submit(tx, {
       actor,
       record: { type: SUBMITTAL_RECORD_TYPE, id: draft.id },
       templateKey: SUBMITTAL_TEMPLATE_KEY,
       factsPublic: facts,
+      extraConstraints: REVIEW_CONSTRAINTS,
+      // The engine keeps both this person and the actor among the instance's makers.
+      submitter: { userId: preparer, organisationId: draft.ownerOrgId },
     });
     const at = clock.now();
     await tx
@@ -112,9 +131,7 @@ export class SubmittalSubmitService {
     access: SubmittalAccess,
     { id, expectedRowVersion }: SubmitTarget,
   ): Promise<Submittal> {
-    const draft = await this.dependencies.repository.find(tx, projectId, id);
-    if (draft === null || !access.mayView(draft)) throw notFound();
-    if (!access.maySubmit(draft)) throw notAllowed();
+    const draft = await this.assertMaySubmit(tx, projectId, access, id);
     if (draft.rowVersion !== expectedRowVersion) {
       throw new StaleVersionError(expectedRowVersion, draft.rowVersion);
     }
@@ -164,7 +181,7 @@ export class SubmittalSubmitService {
   private async chooseReviewers(
     tx: TenantTransaction,
     projectId: string,
-    actor: ActorContext,
+    makers: readonly string[],
   ): Promise<Record<string, string>> {
     const facts: Record<string, string> = {};
     for (const step of Object.values(REVIEW_STEPS)) {
@@ -178,11 +195,11 @@ export class SubmittalSubmitService {
               party.organisationId,
               step.permission,
             );
-      if (party === null || holders.every((userId) => userId === actor.userId)) {
+      if (party === null || holders.every((userId) => makers.includes(userId))) {
         const who = party?.name ?? `The project's ${step.party.replace('_', ' ')}`;
         throw new SubmittalError(
           SUBMITTAL_ERROR_REASONS.noReviewer,
-          `${who} has nobody but you who may do "${step.permission}" on this project.`,
+          `${who} has nobody who may do "${step.permission}" on this project except whoever prepared or sends this.`,
         );
       }
       facts[step.fact] = party.organisationId;

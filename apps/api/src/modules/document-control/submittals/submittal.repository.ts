@@ -218,6 +218,7 @@ export class SubmittalRepository {
           subcontractorOrgId: latest.subcontractorOrgId,
           rowVersion: latest.rowVersion,
           updatedAt: latest.updatedAt,
+          preparedBy: latest.createdBy,
         },
         locationPath: locationNodes.path,
         ownerOrgName: organisations.legalNameEn,

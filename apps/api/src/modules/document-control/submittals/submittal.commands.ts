@@ -41,7 +41,7 @@ export class SubmittalCommands {
   constructor(
     private readonly drafts: Pick<SubmittalDraftService, 'createIn'>,
     private readonly idempotency: Pick<IdempotencyService, 'execute'>,
-    private readonly sending: Pick<SubmittalSubmitService, 'submitIn'>,
+    private readonly sending: Pick<SubmittalSubmitService, 'submitIn' | 'assertMaySubmit'>,
   ) {}
 
   /** `POST` submit: the number, the chain, the grants and the idempotency key commit together. */
@@ -81,6 +81,8 @@ export class SubmittalCommands {
           body: toSubmittalDetail(sent, { caller, access }),
         };
       },
+      // A key outlives no permission; the state and version checks stay with the work itself.
+      (tx) => this.sending.assertMaySubmit(tx, projectId, access, submittalId),
     );
     return {
       status: response.status,

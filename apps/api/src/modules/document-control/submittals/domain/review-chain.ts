@@ -34,6 +34,8 @@ export const DEFAULT_SUBMITTAL_CHAIN = {
         key: 'contractorCheck',
         label: { en: 'Contractor check', ar: 'تدقيق المقاول' },
         permission: REVIEW_STEPS.contractorCheck.permission,
+        // Nobody decides on what they prepared or sent.
+        constraints: { actorNot: ['instance.submitter'] },
         outcomes: ['approved', 'revise_and_resubmit'],
         assigneeRule: { kind: 'role', role: 'contractor_document_controller' },
       },
@@ -43,9 +45,19 @@ export const DEFAULT_SUBMITTAL_CHAIN = {
         key: 'consultantReview',
         label: { en: 'Consultant review', ar: 'مراجعة الاستشاري' },
         permission: REVIEW_STEPS.consultantReview.permission,
+        constraints: { actorNot: ['instance.submitter'] },
         outcomes: ['approved', 'approved_with_comments', 'revise_and_resubmit', 'rejected'],
         assigneeRule: { kind: 'role', role: 'resident_engineer' },
       },
     },
   ],
 } as const;
+
+/**
+ * Nobody decides on what they prepared or sent. The template says it and the submit passes it to the
+ * engine again, so a republished template cannot drop the rule.
+ */
+export const REVIEW_CONSTRAINTS = Object.keys(REVIEW_STEPS).map((stepKey) => ({
+  stepKey,
+  actorNot: ['instance.submitter'],
+}));

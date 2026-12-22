@@ -49,6 +49,7 @@ beforeAll(async () => {
   );
   commands = new SubmittalCommands(drafts, new IdempotencyService(fixture.database, silent), {
     submitIn: () => Promise.reject(new Error('Drafts are never sent here.')),
+    assertMaySubmit: () => Promise.reject(new Error('Drafts are never sent here.')),
   });
 });
 

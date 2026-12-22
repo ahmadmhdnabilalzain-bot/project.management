@@ -146,7 +146,7 @@ async function move(id: string, status: FileStatus): Promise<void> {
 }
 
 /** A draft of the contractor, complete unless `bare`, with its two required files named. */
-export async function draft(options: { bare?: boolean } = {}) {
+export async function draft(options: { bare?: boolean; preparedBy?: Person } = {}) {
   const [submittalId, revisionId] = [randomUUID(), randomUUID()];
   const admin = fixture.postgres.adminPool;
   const [discipline, section, country] =
@@ -158,9 +158,10 @@ export async function draft(options: { bare?: boolean } = {}) {
         ${users.engineer})`);
     await tx.execute(sql`
       insert into submittal_revisions (id, tenant_id, project_id, owner_org_id, submittal_id,
-        revision_no, title_en, discipline_code, spec_section, country_of_origin)
+        revision_no, title_en, discipline_code, spec_section, country_of_origin, created_by)
       values (${revisionId}, ${IDS.tenantA}, ${IDS.projectA1}, ${IDS.contractor}, ${submittalId},
-        1, 'Stone', ${discipline}, ${section}, ${country})`);
+        1, 'Stone', ${discipline}, ${section}, ${country},
+        ${users[options.preparedBy ?? 'engineer']})`);
     const grant = (type: string, id: string) =>
       tx.execute(sql`
         select pm_grants.grant_record_access(${type}::text, ${id}::uuid, ${IDS.contractor}::uuid,

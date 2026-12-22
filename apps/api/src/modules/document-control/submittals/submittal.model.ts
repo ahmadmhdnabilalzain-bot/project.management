@@ -44,6 +44,8 @@ export interface Submittal {
   readonly files: readonly SubmittalFile[];
   readonly handlerUserId: string;
   readonly createdBy: string | null;
+  /** Who created the revision shown: they never approve it. */
+  readonly preparedBy: string | null;
   readonly rowVersion: number;
   readonly createdAt: Date;
   readonly updatedAt: Date;
