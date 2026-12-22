@@ -21,11 +21,11 @@ adds them with the first consumer (document control, `docs/design/02-document-co
 
 The class of the **record** decides which family holds its instance (ADR-0005 Amendments 2 and 4):
 
-| Class | Instance, step, decision tables                                       | Visible to                                                 |
-| ----- | --------------------------------------------------------------------- | ---------------------------------------------------------- |
-| WSH   | `workflow_instance`, `workflow_step`, `workflow_decision`             | The whole project                                          |
-| GRT   | `grt_workflow_instance`, `grt_workflow_step`, `grt_workflow_decision` | Organisations holding a `record_party_grant` on the record |
-| CON   | `con_workflow_instance`, `con_workflow_step`, `con_workflow_decision` | Participants on the contract (`contract_party`)            |
+| Class | Instance, step, decision tables                                       | Visible to                                                                                    |
+| ----- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| WSH   | `workflow_instance`, `workflow_step`, `workflow_decision`             | The whole project                                                                             |
+| GRT   | `grt_workflow_instance`, `grt_workflow_step`, `grt_workflow_decision` | Organisations holding a `record_party_grant` on the record (store owned by `platform/grants`) |
+| CON   | `con_workflow_instance`, `con_workflow_step`, `con_workflow_decision` | Participants on the contract (`contract_party`)                                               |
 
 Timers follow the same split (`workflow_timer`, `grt_workflow_timer`, `con_workflow_timer`, read
 together through `workflow_timer_all`), so a deadline is as private as its instance.
@@ -164,5 +164,5 @@ PM_LOCAL_PG_SOCKET=/tmp PM_LOCAL_PG_PORT=54329 \
   npx vitest run test/workflow-engine.flow.integration.test.ts --no-file-parallelism
 ```
 
-It rebuilds the database `pm_workflow_test` and the roles from `infra/docker/postgres/init/01-roles.sql`.
+It rebuilds the database `pm_workflow_test` and the roles from every script in `infra/docker/postgres/init/`.
 In CI the same tests run on the Testcontainers harness.

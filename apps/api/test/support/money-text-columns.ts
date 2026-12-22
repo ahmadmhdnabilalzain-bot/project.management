@@ -14,6 +14,17 @@ export type TextColumnDeclaration =
 
 /** Keyed `table.column`. */
 export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclaration>> = {
+  'record_number_counter.scope_key': {
+    notFreeText: 'Built by the numbering service from validated codes.',
+  },
+  'record_number_issue.number': {
+    notFreeText: 'Formatted by the numbering service from a guarded pattern and validated codes.',
+  },
+  'record_number_issue.series': { notFreeText: 'A closed series code, A-Z and digits.' },
+  'record_numbering_scheme.pattern': { guardedBy: 'setSchemeRequestSchema.pattern' },
+  'record_numbering_scheme.reason': { guardedBy: 'setSchemeRequestSchema.reason' },
+  'record_numbering_scheme.sequence_scope': { notFreeText: 'A closed list (CHECK constraint).' },
+  'record_numbering_scheme.series': { notFreeText: 'A closed series code, A-Z and digits.' },
   'grt_workflow_timer.kind': { notFreeText: 'One of a closed list, written by the engine.' },
   'grt_workflow_timer.record_type': { notFreeText: 'A record type a module registered in code.' },
   'grt_workflow_timer.status': { notFreeText: 'One of a closed list, written by the engine.' },
