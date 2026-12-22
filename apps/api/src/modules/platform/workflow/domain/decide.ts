@@ -10,6 +10,8 @@ import { cancelTimers } from './timers.js';
 export interface DecideInput {
   readonly stepId: string;
   readonly actorId: string;
+  /** The organisation the actor acts for, from the verified session. */
+  readonly actorOrganisationId: string;
   readonly outcome: WorkflowDecisionOutcome;
   readonly signatureEventId?: string | null | undefined;
   /** The step's `row_version` the caller last saw. A mismatch is `STALE_VERSION`. */
@@ -41,7 +43,11 @@ export async function decideStep(
       status: existing.status,
     });
   }
-  if (!existing.candidates.some((candidate) => candidate.userId === input.actorId)) {
+  const assigned = existing.candidates.some(
+    (candidate) =>
+      candidate.userId === input.actorId && candidate.organisationId === input.actorOrganisationId,
+  );
+  if (!assigned) {
     throw new WorkflowRuleError(
       WORKFLOW_RULES.notAssignee,
       'You are not an assignee of this step.',
@@ -117,6 +123,7 @@ export async function decideStep(
     stepKey: step.key,
     cycle: state.cycle,
     actorId: input.actorId,
+    actorOrganisationId: input.actorOrganisationId,
     outcome: input.outcome,
     signatureEventId: input.signatureEventId ?? null,
     hasText: input.hasText ?? false,

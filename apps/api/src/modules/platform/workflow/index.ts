@@ -15,3 +15,4 @@ export {
   type WorkflowSnapshot,
 } from './workflow-engine.service.js';
 export { TimerSweeper, DueTimerFinder } from './timer-sweeper.js';
+export { loggingTimerAlerts, type TimerAlert, type TimerAlerts } from './timer-alerts.js';
