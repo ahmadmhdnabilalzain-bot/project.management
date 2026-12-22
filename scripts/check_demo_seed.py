@@ -74,6 +74,7 @@ import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 from fractions import Fraction
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -728,7 +729,13 @@ def check_email(doc: dict) -> list[Finding]:
     return out
 
 
-def _compile_deny(entries: list[str]) -> list[tuple[str, bool, list[str]]]:
+@lru_cache(maxsize=32_768)
+def _folded_tokens(text: str) -> tuple[str, ...]:
+    """Folded words of a dataset string. Cached: the unit tests check the same strings hundreds of times."""
+    return tuple(_tokens(fold(text)))
+
+
+def _compile_deny(entries: list[str]) -> list[tuple[str, bool, tuple[str, ...]]]:
     """Return (label, whole_word_only, folded tokens) per deny-list line.
 
     A line ``word: Mace`` matches only a whole word (for short names that are also
@@ -740,24 +747,25 @@ def _compile_deny(entries: list[str]) -> list[tuple[str, bool, list[str]]]:
     for entry in entries:
         whole = entry.lower().startswith("word:")
         label = entry[5:].strip() if whole else entry
-        compiled.append((label, whole, _tokens(fold(label))))
+        compiled.append((label, whole, _folded_tokens(label)))
     return compiled
 
 
 def check_deny(doc: dict, names: list[str]) -> list[Finding]:
-    compiled = _compile_deny(names)
+    compiled = [(label, whole, needle, "".join(needle)) for label, whole, needle in _compile_deny(names)]
     out = []
     for path, text in _walk_strings(doc):
-        tokens = _tokens(fold(text))
+        tokens = _folded_tokens(text)
         squashed = "".join(tokens)
-        for label, whole, needle in compiled:
-            joined = "".join(needle)
+        for label, whole, needle, joined in compiled:
+            if joined not in squashed:
+                continue  # every kind of match below implies this one, and it settles nearly all names
             if whole:
                 hit = needle == tokens or any(tokens[i : i + len(needle)] == needle for i in range(len(tokens)))
             elif len(needle) == 1:
                 hit = any(joined in token for token in tokens)
             else:
-                hit = joined in squashed
+                hit = True
             if hit:
                 out.append(Finding("DENY", path, f"contains the real-world name {label!r} (deny-list, after folding)"))
     return out
@@ -1027,11 +1035,14 @@ def _scaled_amounts(text: str) -> list[tuple[float, float]]:
 def _check_claim_amounts(doc: dict) -> list[Finding]:
     """L-062: only the contractor that raised a claim sees its amount, so no story text repeats one."""
     amounts = {p["amount_aed"] for p in _items(doc, "payments") if p["amount_aed"]}
-    forms = {form for amount in amounts for form in (str(amount), f"{amount:,}")}
+    if not amounts:
+        return []
+    forms = "|".join(sorted({re.escape(form) for amount in amounts for form in (str(amount), f"{amount:,}")}))
+    written_out = re.compile(rf"(?<![\d,])(?:{forms})(?![\d,])")
     return [
         Finding("MONEY", path, "repeats a payment claim amount, which only the contractor that raised it may see")
         for path, text in _walk_strings(doc)
-        if any(re.search(rf"(?<![\d,]){re.escape(form)}(?![\d,])", text) for form in forms)
+        if written_out.search(text)
         or any(abs(amount - value) < half for value, half in _scaled_amounts(text) for amount in amounts)
     ]
 
