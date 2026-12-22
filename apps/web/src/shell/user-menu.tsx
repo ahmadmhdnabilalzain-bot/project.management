@@ -7,25 +7,22 @@ import { useSession } from '../features/auth/use-session';
 import { ThemeSwitch } from '../theme/theme-switch';
 import { Avatar } from './avatar';
 import { LanguageSwitch } from './language-switch';
+import { useShownProject } from './projects';
 import { SelectedMark } from './selected-mark';
 
 /** Disclosure-style account menu: a button that reveals the company and "Sign out". Escape and outside clicks close it. */
 export function UserMenu() {
   const { t } = useTranslation(['shell', 'auth']);
-  const {
-    displayName,
-    fullName,
-    companyName,
-    companies,
-    organisationId,
-    signOut,
-    hasSignOutFailed,
-  } = useSession();
+  const { displayName, fullName, companies, organisationId, signOut, hasSignOutFailed } =
+    useSession();
   const navigate = useNavigate();
   // A project belongs to the company that was shown, so leave it after switching.
   const choose = useChooseOrganisation(() => void navigate({ to: '/' }));
   const { isOpen, toggle, containerRef, triggerRef } = useDismissible();
   const panelId = useId();
+  // On a project the company is the project's own, whichever one is chosen.
+  const shownId = useShownProject()?.organisationId ?? organisationId;
+  const companyName = companies.find((company) => company.organisationId === shownId)?.name;
 
   return (
     <div ref={containerRef} className="relative">
@@ -64,15 +61,18 @@ export function UserMenu() {
                     <button
                       type="button"
                       className="flex min-h-11 w-full items-center justify-between gap-2 rounded-control px-3 py-2 text-start hover:bg-surface-2 aria-[current=true]:bg-accent-soft aria-[current=true]:text-accent-text md:min-h-9"
-                      aria-current={company.organisationId === organisationId ? 'true' : undefined}
+                      aria-current={company.organisationId === shownId ? 'true' : undefined}
                       onClick={() => {
-                        if (!choose.isPending && company.organisationId !== organisationId) {
+                        if (choose.isPending) return;
+                        if (company.organisationId !== organisationId) {
                           choose.mutate(company.organisationId);
+                        } else if (company.organisationId !== shownId) {
+                          void navigate({ to: '/' });
                         }
                       }}
                     >
                       <bdi>{company.name}</bdi>
-                      <SelectedMark isSelected={company.organisationId === organisationId} />
+                      <SelectedMark isSelected={company.organisationId === shownId} />
                     </button>
                   </li>
                 ))}

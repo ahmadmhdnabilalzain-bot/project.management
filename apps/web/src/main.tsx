@@ -8,6 +8,7 @@ import { AppServices } from './app/providers';
 import { createAppRouter } from './app/router';
 import { ConfigError, loadRuntimeConfig, type AppConfig } from './config/env';
 import { AuthPlatformProvider, type AuthPlatform } from './features/auth/platform';
+import { reloadWhenRestored } from './features/auth/restored-page';
 import { createSessionLossHandler } from './features/auth/session';
 import { createI18n } from './i18n';
 import { browserPreferenceStorage } from './i18n/browser-storage';
@@ -58,6 +59,9 @@ async function start(): Promise<void> {
     storage: window.sessionStorage,
   };
   const router = createAppRouter();
+  reloadWhenRestored(window, () => {
+    window.location.reload();
+  });
 
   createRoot(root).render(
     <StrictMode>

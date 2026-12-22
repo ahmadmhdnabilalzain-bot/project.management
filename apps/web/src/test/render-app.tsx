@@ -7,10 +7,10 @@ import type { DeploymentProfile } from '../config/env';
 import { AppServices } from '../app/providers';
 import { createAppRouter } from '../app/router';
 import { AuthPlatformProvider } from '../features/auth/platform';
-import { createSessionLossHandler, sessionQueryKey } from '../features/auth/session';
+import { createSessionLossHandler } from '../features/auth/session';
 import { createI18n } from '../i18n';
 import type { Language } from '../i18n/resources';
-import { disabledModulesQueryKey } from '../shell/module-switch-gate';
+import { disabledModulesQueryKey, sessionQueryKey } from '../api/query-keys';
 import { createFakeApi, testUser, type FakeServer } from './fake-api';
 
 export interface RenderAppOptions extends FakeServer {

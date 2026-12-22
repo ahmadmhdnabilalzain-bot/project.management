@@ -37,7 +37,7 @@ function RootLayout() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   if (PUBLIC_PAGES.some((page) => page.path === pathname)) return <Outlet />;
   return (
-    <SessionGate>
+    <SessionGate statusPage={<Outlet />}>
       <ModuleSwitchGate statusPage={<Outlet />}>
         <NavRegistryProvider registry={navRegistry}>
           <CurrentProjectProvider>

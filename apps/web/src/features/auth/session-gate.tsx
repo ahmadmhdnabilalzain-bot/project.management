@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ErrorState } from '../../components/ui';
 import { describeError, logger } from '../../observability/logger';
+import { useIsStatusPage } from '../../shell/use-is-status-page';
 import { AuthScreen } from './auth-screen';
 import { OrganisationChooser } from './organisation-chooser';
 import { loginUrl, useAuthPlatform } from './platform';
@@ -10,14 +11,22 @@ import { clearSignInMark, markSentToSignIn, wasJustSentToSignIn } from './redire
 import { sanitizeReturnTo } from './return-to';
 import { SessionUserContext } from './session-context';
 import { useSessionQuery, type SessionState } from './session';
+import { usePageHeading } from './use-page-heading';
 import { useSignOut } from './use-sign-out';
 
 /**
  * Renders its children only for a signed-in person acting for a company. Anyone else is sent to
  * sign in and brought back to the page they asked for.
  */
-export function SessionGate({ children }: { readonly children: ReactNode }) {
+export function SessionGate({
+  children,
+  statusPage,
+}: {
+  readonly children: ReactNode;
+  readonly statusPage: ReactNode;
+}) {
   const { data, error, refetch } = useSessionQuery();
+  const isStatusPage = useIsStatusPage();
 
   useEffect(() => {
     if (error) logger.error('Could not read the session.', describeError(error));
@@ -26,6 +35,8 @@ export function SessionGate({ children }: { readonly children: ReactNode }) {
   if (data?.signedIn) return <SignedIn state={data}>{children}</SignedIn>;
   if (data) return <SendToSignIn reason={data.reason} />;
   if (error) {
+    // No session is known, so no frame that needs one.
+    if (isStatusPage) return <AuthScreen>{statusPage}</AuthScreen>;
     return (
       <AuthScreen>
         <SessionUnavailable error={error} onRetry={() => void refetch()} />
@@ -108,9 +119,12 @@ function SendToSignIn({ reason }: { readonly reason: 'anonymous' | 'revoked' }) 
 function SignInFailed({ returnTo }: { readonly returnTo: string }) {
   const { t } = useTranslation('auth');
   const { apiBasePath, assign } = useAuthPlatform();
+  const heading = usePageHeading(t('error.title'));
   return (
     <AuthScreen>
-      <h1 className="text-2xl">{t('error.title')}</h1>
+      <h1 ref={heading} tabIndex={-1} className="text-2xl focus:outline-none">
+        {t('error.title')}
+      </h1>
       <p role="alert">{t('error.body')}</p>
       <Button
         className="self-start"

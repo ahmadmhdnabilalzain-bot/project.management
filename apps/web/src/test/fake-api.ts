@@ -46,10 +46,27 @@ export function refusal(status: number, code: string, operation: string): ApiErr
   });
 }
 
+/** A second company's own project, so that a mix-up of companies shows. */
+export const OTHER_PROJECT: FakeProject = {
+  code: 'HQ2',
+  projectId: '0190c7a1-0000-7000-8000-0000000000f2',
+  name: 'Harbour Quay',
+  partyType: 'main_contractor',
+  suspended: false,
+  organisationId: OTHER_ORGANISATION_ID,
+};
+
+/** Without an `organisationId` the project is the first company's. */
+export type FakeProject = SessionProject & { readonly organisationId?: string };
+
 export interface FakeServer {
   /** `null`: no session. `'revoked'`: the server ended it. An error: the call fails. */
   user?: SignedInUser | null | 'revoked' | Error;
-  projects?: readonly SessionProject[];
+  projects?: readonly FakeProject[];
+  /** `never`: the project route does not answer. */
+  projectFailure?: 'never';
+  /** What signing out says about the identity provider's session. */
+  idpLogout?: 'ended' | 'failed';
   /** What the server grants on any listed project. */
   permissions?: readonly string[];
 }
@@ -64,7 +81,10 @@ export function createFakeApi(server: FakeServer, rest: ApiClient) {
   const state = {
     user: server.user === undefined ? testUser() : server.user,
     projects: server.projects ?? [TEST_PROJECT],
+    /** Set during a test to make the project route refuse or fail from now on. */
+    projectFailure: undefined as Error | undefined,
   };
+  const companyOf = (project: FakeProject) => project.organisationId ?? TEST_ORGANISATION_ID;
   const call = vi.fn((route: RouteContract, options: CallOptions = {}): Promise<unknown> => {
     const { operationId } = route;
     const { user } = state;
@@ -76,7 +96,7 @@ export function createFakeApi(server: FakeServer, rest: ApiClient) {
         }
         return ok(user ? { authenticated: true, user } : { authenticated: false });
       case logoutRoute.operationId:
-        return ok({ idpLogout: 'ended' });
+        return ok({ idpLogout: server.idpLogout ?? 'ended' });
       case chooseOrganisationRoute.operationId: {
         const { organisationId } = options.body as { organisationId: string };
         if (typeof user === 'object' && user && 'organisations' in user) {
@@ -85,15 +105,27 @@ export function createFakeApi(server: FakeServer, rest: ApiClient) {
         return ok({ organisationId });
       }
       case listProjectsRoute.operationId:
-        return ok({ projects: state.projects });
+        return ok({
+          projects: state.projects
+            .filter(
+              (project) =>
+                typeof user === 'object' &&
+                user !== null &&
+                'organisationId' in user &&
+                companyOf(project) === user.organisationId,
+            )
+            .map((project) => ({ ...project, organisationId: undefined })),
+        });
       case getProjectRoute.operationId: {
+        if (server.projectFailure === 'never') return new Promise(() => undefined);
+        if (state.projectFailure) return Promise.reject(state.projectFailure);
         const project = state.projects.find(
           (own) => own.projectId === options.params?.['projectId'],
         );
         return project
           ? ok({
               ...project,
-              organisationId: TEST_ORGANISATION_ID,
+              organisationId: companyOf(project),
               permissions: server.permissions ?? [],
             })
           : Promise.reject(refusal(404, 'NOT_FOUND', operationId));

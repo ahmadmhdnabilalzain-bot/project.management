@@ -1,14 +1,9 @@
 import { chooseOrganisationRoute } from '@pm/contracts';
-import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiClient } from '../../api/api-client-context';
+import { dropPersonalCache } from '../../api/personal-cache';
+import { sessionQueryKey } from '../../api/query-keys';
 import { describeError, logger } from '../../observability/logger';
-import { disabledModulesQueryKey } from '../../shell/module-switch-gate';
-import { sessionQueryKey } from './session';
-
-/** The session (read again below) and what the installation has switched on: the same for all. */
-function isCompanyIndependent(key: QueryKey): boolean {
-  return [sessionQueryKey, disabledModulesQueryKey].some((own) => own[0] === key[0]);
-}
 
 export function useChooseOrganisation(onChosen?: () => void) {
   const client = useApiClient();
@@ -19,9 +14,8 @@ export function useChooseOrganisation(onChosen?: () => void) {
       await client.call(chooseOrganisationRoute, { body: { organisationId } });
     },
     onSuccess: async () => {
-      // Everything seen so far belonged to the other company: drop all of it, whichever
-      // feature cached it.
-      queryClient.removeQueries({ predicate: (query) => !isCompanyIndependent(query.queryKey) });
+      // Everything seen so far belonged to the other company.
+      dropPersonalCache(queryClient);
       await queryClient.invalidateQueries({ queryKey: sessionQueryKey });
       onChosen?.();
     },

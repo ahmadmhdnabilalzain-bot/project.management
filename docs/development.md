@@ -1065,7 +1065,9 @@ The web app signs in through the API (ADR-0011), so the API must be running with
 its browser-session settings and `PUBLIC_ORIGIN=http://127.0.0.1:5173`. An anonymous
 visit then redirects to Keycloak. Sign in with the **dev-only** realm
 user below, which exists only in the local `pm-dev` realm
-(`infra/docker/keycloak/import/pm-dev-realm.json`, imported on first Keycloak start):
+(`infra/docker/keycloak/import/pm-dev-realm.json`, imported on first Keycloak start).
+A local API needs `OIDC_CLIENT_ID=pm-web` and, as `OIDC_CLIENT_SECRET`, the
+development-only value of that client's `secret` field in the same file:
 
 | Realm    | Client                  | Username   | Password            |
 | -------- | ----------------------- | ---------- | ------------------- |
@@ -1079,13 +1081,14 @@ To re-import the realm after editing the JSON, wipe the Keycloak volume:
 | Task                                                                                                                 | Command                       |
 | -------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
 | Unit and accessibility tests                                                                                         | `pnpm --filter @pm/web test`  |
-| End-to-end smoke (needs Keycloak and a Chromium; run once: `pnpm --filter @pm/web exec playwright install chromium`) | `pnpm --filter @pm/web e2e`   |
+| End-to-end tests (need a Chromium only; run once: `pnpm --filter @pm/web exec playwright install chromium`)          | `pnpm --filter @pm/web e2e`   |
 | Production build, then the 200 KB gzip initial-JS budget check                                                       | `pnpm --filter @pm/web build` |
 | Lint, including the physical-direction check                                                                         | `pnpm --filter @pm/web lint`  |
 
-The e2e suite signs in through Keycloak, checks the shell, switches to Arabic
-(`dir=rtl`), runs axe (including colour contrast) in both directions, and signs
-out. It runs locally and in CI (next section).
+The e2e suite answers the API itself, at the network edge (`apps/web/e2e/support.ts`), so
+it needs no Keycloak or API. It signs in and out, checks the frame in English and
+Arabic (`dir=rtl`) at phone and desktop widths, and runs axe (including colour
+contrast). It runs locally and in CI (next section).
 
 ### End-to-end tests in CI
 
@@ -1093,10 +1096,9 @@ The workflow `.github/workflows/web-e2e.yml` (job `web-e2e`) runs every spec in
 `apps/web/e2e/` on each pull request and each push to `main`. It is not a
 required check yet.
 
-- **What it starts:** only Keycloak, from `infra/docker/docker-compose.yml`, with
-  `docker compose up --wait --wait-timeout 240`. Keycloak runs in dev mode with an
-  embedded database, so there is no separate database service. No spec calls the
-  API. Playwright starts the Vite dev server itself.
+- **What it starts:** Keycloak, from `infra/docker/docker-compose.yml`, which no
+  spec uses any more (the step is due to be removed). Playwright starts the Vite
+  dev server itself.
 - **Steps:** install from the frozen lockfile, build `@pm/web` and its
   dependencies, start Keycloak, install Playwright Chromium with system
   dependencies, then run `playwright test --trace off`.
@@ -1107,8 +1109,7 @@ required check yet.
   are printed in the job log. There are no retries, so a flaky test fails the
   run and must be fixed. Download the artifact and run
   `pnpm --filter @pm/web exec playwright show-report <folder>`.
-- **Reproduce locally:** start Keycloak as shown above, then
-  `pnpm --filter @pm/web e2e`. Add `CI=1` to get the CI settings (HTML
+- **Reproduce locally:** `pnpm --filter @pm/web e2e`. Add `CI=1` to get the CI settings (HTML
   report, screenshots, a fresh dev server). Add `--trace on` to record a trace.
 
 ### Configuration

@@ -9,8 +9,3 @@ export function useSignedInUser(): SignedInUser {
   if (!user) throw new Error('useSignedInUser must be used inside <SessionGate>.');
   return user;
 }
-
-/** The company the screens show: the only one, or the one chosen. */
-export function companyName(user: SignedInUser): string | undefined {
-  return user.organisations.find((own) => own.organisationId === user.organisationId)?.name;
-}

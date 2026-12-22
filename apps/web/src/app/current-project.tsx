@@ -28,7 +28,7 @@ export function useCurrentProject(): CurrentProject {
 export function CurrentProjectProvider({ children }: { readonly children: ReactNode }) {
   const projectId = useProjectId();
   const user = useSignedInUser();
-  const { data, error, refetch } = useProjectDetailQuery(user.organisationId, projectId);
+  const { data, error, refetch } = useProjectDetailQuery(user, projectId);
 
   const can = useMemo(() => {
     const granted = new Set(data?.permissions);

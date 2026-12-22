@@ -31,8 +31,10 @@ export function ProjectLayout() {
       </>
     );
   }
-  // 404 covers both "no such project" and "not yours": the server does not say which.
-  if (error instanceof ApiError && error.status === 404) return <NotFoundPage />;
+  // Covers both "no such project" and "not yours": the server does not say which.
+  if (error instanceof ApiError && (error.status === 404 || error.status === 403)) {
+    return <NotFoundPage />;
+  }
   if (error) {
     return <ErrorState title={t('project.errorTitle')} error={error} onRetry={retry} />;
   }

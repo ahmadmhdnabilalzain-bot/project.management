@@ -1,9 +1,9 @@
 import { sessionRoute, type SessionResponse } from '@pm/contracts';
-import { useQuery, type QueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useApiClient } from '../../api/api-client-context';
 import { ApiError } from '../../api/errors';
-
-export const sessionQueryKey = ['session'] as const;
+import { dropPersonalCache } from '../../api/personal-cache';
+import { sessionQueryKey } from '../../api/query-keys';
 
 export type SignedInUser = Extract<SessionResponse, { authenticated: true }>['user'];
 
@@ -26,15 +26,27 @@ export function createSessionLossHandler(queryClient: QueryClient) {
   };
 }
 
+/** Another person, or another company, than the last answer: nothing cached belongs to them. */
+function isSomeoneElse(before: SessionState | undefined, now: SessionState): boolean {
+  if (!before?.signedIn || !now.signedIn) return false;
+  return (
+    before.user.identityId !== now.user.identityId ||
+    before.user.organisationId !== now.user.organisationId
+  );
+}
+
 /**
  * The server's answer to "who is this". A 401 is an answer too ("no session"), not an error:
  * resolving it as data is what lets a session that ends mid-use replace the signed-in one.
  */
 export function useSessionQuery() {
   const client = useApiClient();
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: sessionQueryKey,
     staleTime: FRESH_FOR_MS,
+    // Another tab may have signed someone else in, or changed the company, a second ago.
+    refetchOnWindowFocus: 'always',
     networkMode: 'always',
     queryFn: async ({ signal }): Promise<SessionState> => {
       try {
@@ -42,7 +54,12 @@ export function useSessionQuery() {
         if (status !== 200 || !('authenticated' in data) || !data.authenticated) {
           return { signedIn: false, reason: 'anonymous' };
         }
-        return { signedIn: true, user: data.user };
+        const next: SessionState = { signedIn: true, user: data.user };
+        // Before the new name is shown, so the old person's data is never shown under it.
+        if (isSomeoneElse(queryClient.getQueryData<SessionState>(sessionQueryKey), next)) {
+          dropPersonalCache(queryClient);
+        }
+        return next;
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) {
           const revoked = error.code === 'SESSION_REVOKED';

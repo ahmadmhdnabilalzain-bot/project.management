@@ -12,6 +12,8 @@ const ProjectSwitcherPanel = lazy(async () => {
 export interface ProjectSwitcherProps {
   readonly projects: readonly Project[];
   readonly selectedId: string | undefined;
+  /** Name of the shown project when the list does not hold it. */
+  readonly selectedName?: string | undefined;
   readonly onSelect: (projectId: string) => void;
   readonly isLoading?: boolean;
   readonly error?: unknown;
@@ -21,6 +23,7 @@ export interface ProjectSwitcherProps {
 export function ProjectSwitcher({
   projects,
   selectedId,
+  selectedName,
   onSelect,
   isLoading = false,
   error,
@@ -28,7 +31,7 @@ export function ProjectSwitcher({
   const { t } = useTranslation('shell');
   const { isOpen, toggle, close, containerRef, triggerRef } = useDismissible();
   const panelId = useId();
-  const selected = projects.find((project) => project.id === selectedId);
+  const name = projects.find((project) => project.id === selectedId)?.name ?? selectedName;
 
   return (
     <div ref={containerRef} className="relative min-w-0">
@@ -42,7 +45,7 @@ export function ProjectSwitcher({
         onClick={toggle}
       >
         <span className="truncate">
-          {selected ? <bdi>{selected.name}</bdi> : t('projects.none')}
+          {name === undefined ? t('projects.none') : <bdi>{name}</bdi>}
         </span>
         <ChevronDownIcon className="size-4 shrink-0" />
       </button>

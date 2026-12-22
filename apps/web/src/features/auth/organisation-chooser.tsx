@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { ChevronIcon, EmptyState, ErrorState } from '../../components/ui';
 import { useSignedInUser } from './session-context';
 import { useChooseOrganisation } from './use-choose-organisation';
+import { usePageHeading } from './use-page-heading';
 
 /**
  * Which company the screens show. The choice is kept on the server with the session; it never
@@ -11,8 +12,10 @@ export function OrganisationChooser() {
   const { t } = useTranslation('auth');
   const user = useSignedInUser();
   const choose = useChooseOrganisation();
+  const hasNone = user.organisations.length === 0;
+  const heading = usePageHeading(t(hasNone ? 'company.noneTitle' : 'company.title'));
 
-  if (user.organisations.length === 0) {
+  if (hasNone) {
     return (
       <EmptyState
         title={t('company.noneTitle')}
@@ -24,7 +27,9 @@ export function OrganisationChooser() {
 
   return (
     <section className="flex flex-col gap-3">
-      <h1 className="text-2xl">{t('company.title')}</h1>
+      <h1 ref={heading} tabIndex={-1} className="text-2xl focus:outline-none">
+        {t('company.title')}
+      </h1>
       <p className="text-text-muted">{t('company.body')}</p>
       {choose.error && <ErrorState error={choose.error} />}
       <ul className="flex flex-col gap-2">

@@ -76,6 +76,16 @@ describe('createApiClient', () => {
     expect(headers.get('content-type')).toBe('application/json');
   });
 
+  it.each(['PUT', 'PATCH', 'DELETE'] as const)('sends the CSRF header on %s', async (method) => {
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(json(200, { status: 'ok' }));
+
+    await clientWith(fetchFn).call({ ...livenessRoute, method: method.toLowerCase() as 'put' });
+
+    const init = fetchFn.mock.calls[0]?.[1];
+    expect(init?.method).toBe(method);
+    expect(new Headers(init?.headers).get('x-pm-csrf')).toBe('1');
+  });
+
   it('fills_path_parameters_encoded_and_refuses_to_call_without_them', async () => {
     const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(json(404, problem(404, 'NOT_FOUND')));
 

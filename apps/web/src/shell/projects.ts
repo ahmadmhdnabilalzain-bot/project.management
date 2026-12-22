@@ -1,6 +1,7 @@
 import type { SessionProject } from '@pm/contracts';
-import { useProjectListQuery } from '../api/projects';
+import { useProjectDetailQuery, useProjectListQuery } from '../api/projects';
 import { useSignedInUser } from '../features/auth/session-context';
+import { useProjectId } from './use-project-id';
 
 export interface Project {
   readonly id: string;
@@ -24,10 +25,19 @@ function toProject({ projectId, name, code }: SessionProject): Project {
 /** The projects of the signed-in person, as the shell reads them. */
 export function useProjects(): ProjectsResult {
   const user = useSignedInUser();
-  const query = useProjectListQuery(user.organisationId);
+  const query = useProjectListQuery(user);
   return {
     projects: (query.data ?? []).map(toProject),
     isLoading: query.isPending,
     ...(query.error ? { error: query.error } : {}),
   };
+}
+
+/**
+ * The project the address names, once the server has said so. It may belong to another of the
+ * person's companies than the chosen one (a followed link), and the frame must then name that one.
+ */
+export function useShownProject() {
+  const user = useSignedInUser();
+  return useProjectDetailQuery(user, useProjectId()).data;
 }

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { companyName, useSignedInUser } from './session-context';
+import { useSignedInUser } from './session-context';
 import { useSignOut } from './use-sign-out';
 
 export interface Session {
@@ -7,8 +7,6 @@ export interface Session {
   readonly displayName: string;
   /** The person's own name; `null` when the account has none. */
   readonly fullName: string | null;
-  /** The company shown now. */
-  readonly companyName: string | undefined;
   /** Every company the person can act for, the current one included. */
   readonly companies: readonly { readonly organisationId: string; readonly name: string }[];
   readonly organisationId: string | null;
@@ -31,7 +29,6 @@ export function useSession(): Session {
   return {
     displayName: fullName ?? t('unknownUser'),
     fullName,
-    companyName: companyName(user),
     companies: user.organisations,
     organisationId: user.organisationId,
     signOut,

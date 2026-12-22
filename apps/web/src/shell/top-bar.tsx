@@ -4,7 +4,7 @@ import { Wordmark } from '../components/ui';
 import { useLanguage } from '../i18n/use-language';
 import { MobileNav } from './mobile-nav';
 import { ProjectSwitcher } from './project-switcher';
-import { useProjects } from './projects';
+import { useProjects, useShownProject } from './projects';
 import { useProjectId } from './use-project-id';
 import { UserMenu } from './user-menu';
 
@@ -12,6 +12,7 @@ export function TopBar() {
   const language = useLanguage();
   const { projects, isLoading, error } = useProjects();
   const selectedId = useProjectId();
+  const shown = useShownProject();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const navigate = useNavigate();
 
@@ -39,6 +40,7 @@ export function TopBar() {
         <ProjectSwitcher
           projects={projects}
           selectedId={selectedId}
+          selectedName={shown?.name}
           onSelect={openProject}
           isLoading={isLoading}
           error={error}

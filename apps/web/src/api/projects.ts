@@ -2,7 +2,8 @@ import { getProjectRoute, listProjectsRoute, type ProjectDetail } from '@pm/cont
 import { useQuery } from '@tanstack/react-query';
 import { useApiClient } from './api-client-context';
 import { API_CLIENT_ERROR, ApiError } from './errors';
-import { projectQueryKeys } from './query-keys';
+import { isTransient } from './query-client';
+import { projectQueryKeys, type ProjectScope } from './query-keys';
 
 /** The server answered with a status the contract allows but that carries no data. */
 function unexpected(operation: string, status: number): ApiError {
@@ -15,10 +16,10 @@ function unexpected(operation: string, status: number): ApiError {
 }
 
 /** The projects the signed-in person has a seat on, for the company shown. */
-export function useProjectListQuery(organisationId: string | null) {
+export function useProjectListQuery(scope: ProjectScope) {
   const client = useApiClient();
   return useQuery({
-    queryKey: projectQueryKeys.list(organisationId),
+    queryKey: projectQueryKeys.list(scope),
     queryFn: async ({ signal }) => {
       const { data, status } = await client.call(listProjectsRoute, { signal });
       if (!('projects' in data)) throw unexpected(listProjectsRoute.operationId, status);
@@ -27,14 +28,16 @@ export function useProjectListQuery(organisationId: string | null) {
   });
 }
 
-/** One project, with what the person may do in it. Disabled until the URL names a project. */
-export function useProjectDetailQuery(
-  organisationId: string | null,
-  projectId: string | undefined,
-) {
+/**
+ * One project, with what the person may do in it. Disabled until the URL names a project.
+ *
+ * The last answer is kept only through a failure that can pass by itself. A refusal (the seat is
+ * gone, say) takes it away, so no screen and no permission outlives it.
+ */
+export function useProjectDetailQuery(scope: ProjectScope, projectId: string | undefined) {
   const client = useApiClient();
-  return useQuery({
-    queryKey: projectQueryKeys.detail(organisationId, projectId ?? ''),
+  const { data, error, refetch } = useQuery({
+    queryKey: projectQueryKeys.detail(scope, projectId ?? ''),
     enabled: projectId !== undefined,
     queryFn: async ({ signal }): Promise<ProjectDetail> => {
       const { data, status } = await client.call(getProjectRoute, {
@@ -45,4 +48,5 @@ export function useProjectDetailQuery(
       return data;
     },
   });
+  return { data: error && !isTransient(error) ? undefined : data, error, refetch };
 }
