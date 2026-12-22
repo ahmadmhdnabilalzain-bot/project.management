@@ -95,9 +95,6 @@
         "host_company": {
           "$ref": "#/$defs/id"
         },
-        "opening": {
-          "$ref": "#/$defs/opening"
-        },
         "host_persona": {
           "$ref": "#/$defs/id"
         },

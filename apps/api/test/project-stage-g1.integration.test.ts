@@ -3,6 +3,8 @@ import { OrganisationRepository } from '../src/modules/tenancy/repositories/orga
 import { ParticipantRepository } from '../src/modules/tenancy/repositories/participant.repository.js';
 import { OrganisationService } from '../src/modules/tenancy/services/organisation.service.js';
 import { ParticipantService } from '../src/modules/tenancy/services/participant.service.js';
+import type { ProjectStages } from '../src/platform/project-stages/project-stages.js';
+import { createStub } from './support/create-stub.js';
 import { realProjectStages } from './support/project-stages.js';
 import {
   A,
@@ -28,21 +30,24 @@ const logger = createFakeLogger().logger;
 const organisationRepository = new OrganisationRepository();
 const context = { tenantId: TENANT_A, actorUserId: A.user };
 
-const participantsService = () =>
+const participantsService = (stages = realProjectStages()) =>
   new ParticipantService(
     fixture.database,
     new ParticipantRepository(),
     organisationRepository,
-    realProjectStages(),
+    stages,
     logger,
   );
 
-async function invite(partyType: 'lead_consultant' | 'main_contractor') {
+async function invite(
+  partyType: 'lead_consultant' | 'main_contractor',
+  legalNameEn = `Firm ${partyType}`,
+) {
   const organisation = await new OrganisationService(
     fixture.database,
     organisationRepository,
     logger,
-  ).create(context, { legalNameEn: `Firm ${partyType}`, partyTypes: [partyType] });
+  ).create(context, { legalNameEn, partyTypes: [partyType] });
   return participantsService().invite(context, {
     projectId: A.project,
     organisationId: organisation.id,
@@ -90,5 +95,21 @@ describe('guard G1', () => {
     const second = await invite('lead_consultant');
     await participantsService().accept(context, second.id);
     expect(await stageAndHistory()).toEqual(moved);
+  });
+
+  it('rolls the acceptance back when the stage cannot move', async () => {
+    const consultant = await invite('lead_consultant', 'Second consultant');
+    const failing = createStub<ProjectStages>({
+      advance: () => Promise.reject(new Error('stage unavailable')),
+    });
+
+    await expect(participantsService(failing).accept(context, consultant.id)).rejects.toThrow(
+      'stage unavailable',
+    );
+    const after = await fixture.adminPool.query<{ status: string }>(
+      'select status from participants where id = $1',
+      [consultant.id],
+    );
+    expect(after.rows).toEqual([{ status: 'invited' }]);
   });
 });

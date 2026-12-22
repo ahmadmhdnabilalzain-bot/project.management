@@ -13,6 +13,8 @@ import { startMigratedPostgres, type MigratedPostgres } from './support/migrated
 
 const TENANT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const PROJECT = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
+const OTHER_PROJECT = 'a2a2a2a2-a2a2-4a2a-8a2a-a2a2a2a2a2a2';
+const MISSING_PROJECT = 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1';
 const OWNER = 'c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0';
 const USER = 'e0e0e0e0-e0e0-4e0e-8e0e-e0e0e0e0e0e0';
 const EVIDENCE = { kind: 'contract', id: 'f0f0f0f0-f0f0-4f0f-8f0f-f0f0f0f0f0f0' };
@@ -24,10 +26,18 @@ const principalOf = (roleId: RoleAssignment['roleId']): Principal => ({
   orgId: OWNER,
   partyType: 'developer',
   partyTypeId: 'developer',
-  assignments: [{ roleId, scope: { level: 'project', projectId: PROJECT } }],
+  assignments: [PROJECT, OTHER_PROJECT].map((projectId) => ({
+    roleId,
+    scope: { level: 'project', projectId },
+  })),
 });
 
 const employer = principalOf('tender_employer_representative');
+/** The same role over the whole tenant, so a project that does not exist passes the guard. */
+const tenantWideEmployer: Principal = {
+  ...employer,
+  assignments: [{ roleId: 'tender_employer_representative', scope: { level: 'tenant' } }],
+};
 let principal = employer;
 
 let postgres: MigratedPostgres;
@@ -50,6 +60,15 @@ beforeAll(async () => {
     `insert into participants (tenant_id, project_id, organisation_id, party_type, access_mode, status)
      values ($1, $2, $3, 'developer', 'user', 'active')`,
     [TENANT, PROJECT, OWNER],
+  );
+  await adminPool.query(
+    `insert into projects (id, tenant_id, name, code) values ($1, $2, 'Annex', 'ANX')`,
+    [OTHER_PROJECT, TENANT],
+  );
+  await adminPool.query(
+    `insert into participants (tenant_id, project_id, organisation_id, party_type, access_mode, status)
+     values ($1, $2, $3, 'developer', 'user', 'active')`,
+    [TENANT, OTHER_PROJECT, OWNER],
   );
   await adminPool.query(
     `insert into users (id, tenant_id, display_name) values ($1, $2, 'Owner representative')`,
@@ -84,10 +103,10 @@ afterAll(async () => {
 });
 
 const get = () => app.inject({ method: 'GET', url: BASE });
-const post = (path: string, payload: object, key?: string) =>
+const post = (path: string, payload: object, key?: string, project = PROJECT) =>
   app.inject({
     method: 'POST',
-    url: `${BASE}${path}`,
+    url: `${BASE.replace(PROJECT, project)}${path}`,
     payload,
     headers: key === undefined ? {} : { 'idempotency-key': `"${key}"` },
   });
@@ -95,15 +114,17 @@ const codeOf = (response: { body: string }) => (JSON.parse(response.body) as { c
 const opening = { stage: 'tender', reason: 'joined while the tender was open', evidence: EVIDENCE };
 
 describe('project stage HTTP API', () => {
-  it('refuses a role without the permission and a request without a key', async () => {
+  it('refuses both writes to a role that may only view, and a request without a key', async () => {
     principal = principalOf('project_director');
     const read = await get();
     const refused = await post('/open', opening, 'key-refused-1');
+    const refusedMark = await post('/early-works', { evidence: EVIDENCE }, 'key-refused-2');
     principal = employer;
     const keyless = await post('/open', opening);
 
     expect(read.statusCode).toBe(200);
     expect(refused.statusCode).toBe(403);
+    expect(refusedMark.statusCode).toBe(403);
     expect(codeOf(keyless)).toBe('IDEMPOTENCY_KEY_REQUIRED');
     expect((await get()).json()).toEqual({ stage: 'appointment', earlyWorks: false });
   });
@@ -144,8 +165,29 @@ describe('project stage HTTP API', () => {
     expect(audited.rows).toEqual([{ n: 1 }]);
   });
 
-  it('answers 404 for a project that does not exist', async () => {
-    const url = BASE.replace(PROJECT, 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1');
-    expect((await app.inject({ method: 'GET', url })).statusCode).toBeGreaterThanOrEqual(403);
+  it('never replays a key for another project, body or command', async () => {
+    const reused = [
+      await post('/open', opening, 'key-open-0001', OTHER_PROJECT),
+      await post('/open', { ...opening, stage: 'award' }, 'key-open-0001'),
+      await post('/early-works', { evidence: EVIDENCE }, 'key-open-0001'),
+    ];
+
+    for (const response of reused) {
+      expect(codeOf(response)).toBe('IDEMPOTENCY_KEY_REUSED');
+      expect(response.headers['idempotent-replayed']).toBeUndefined();
+    }
+  });
+
+  it('answers 404 on every route for a project that does not exist', async () => {
+    principal = tenantWideEmployer;
+    const url = BASE.replace(PROJECT, MISSING_PROJECT);
+    const responses = [
+      await app.inject({ method: 'GET', url }),
+      await post('/open', opening, 'key-missing-1', MISSING_PROJECT),
+      await post('/early-works', { evidence: EVIDENCE }, 'key-missing-2', MISSING_PROJECT),
+    ];
+    principal = employer;
+
+    expect(responses.map((response) => response.statusCode)).toEqual([404, 404, 404]);
   });
 });

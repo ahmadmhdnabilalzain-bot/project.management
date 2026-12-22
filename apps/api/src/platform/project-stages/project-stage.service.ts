@@ -86,6 +86,8 @@ export class ProjectStageService {
       }),
     };
     return this.idempotency.execute(request, async (tx) => {
+      // First, so a project that does not exist answers 404 and nothing is attempted on it.
+      await this.stateOf(tx, caller.tenantId, projectId);
       await change(tx);
       return {
         status: 200,
