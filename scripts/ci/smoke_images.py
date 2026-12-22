@@ -551,6 +551,31 @@ def check_event_is_consumed(
     )
 
 
+# The release gate of ADR-0013 D5: the command ships in the image and reads with its own logins.
+REPUBLISH_DRY_RUN = (
+    "node",
+    "dist/processes/republish.js",
+    "--consumer=notifications.planner",
+    "--since=2020-01-01T00:00:00Z",
+)
+
+
+def check_republish_dry_run(
+    stack: Stack, image: str, env: dict[str, str], failures: list[str]
+) -> None:
+    """The republish command runs from the shipped image and, without --execute, only counts."""
+    name = stack.run("republish", image, *REPUBLISH_DRY_RUN, env=env, options=HARDENED)
+    exit_code = docker("wait", name).strip()
+    output = docker("logs", name)
+    check(
+        failures,
+        "the republish command of the shipped image does a dry run",
+        exit_code == "0" and "dry run: nothing was sent" in output,
+        f"exit {exit_code}: {output[-500:]}",
+    )
+    check_identity(image, output, "republish", failures)
+
+
 def check_event_processes(
     stack: Stack, image: str, postgres: str, password: dict[str, str], failures: list[str]
 ) -> None:
@@ -578,6 +603,13 @@ def check_event_processes(
             {
                 "DATABASE_URL": f"postgres://pm_app:{password['app']}@postgres:5432/app",
                 "EVENTS_VERIFY_PUBLIC_KEYS": f"smoke:{public_key}",
+                # The worker's recurring jobs need a store; nothing listens at this one, so the
+                # orphan sweep fails and the worker must carry on.
+                "S3_ENDPOINT": "http://storage.invalid:9000",
+                "S3_REGION": "smoke",
+                "S3_BUCKET": "smoke",
+                "S3_ACCESS_KEY_ID": "smoke-sweep",
+                "S3_SECRET_ACCESS_KEY": password["s3"],
             },
         ),
     }
@@ -624,6 +656,17 @@ def check_event_processes(
             )
         stop(running)
         check_identity(image, docker("logs", running[1]), entrypoint, failures)
+
+    check_republish_dry_run(
+        stack,
+        image,
+        {
+            **common,
+            **processes["relay"][1],
+            "DATABASE_URL": processes["worker"][1]["DATABASE_URL"],
+        },
+        failures,
+    )
 
     # The same code with one consumer, so that an event has somewhere to go.
     consuming = [
