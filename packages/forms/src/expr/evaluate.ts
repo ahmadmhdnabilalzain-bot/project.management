@@ -1,7 +1,7 @@
 import type { BinaryOp, Node, ParsedExpr, Scalar, Value } from './ast.js';
 import { EXPR_ERROR_CODES, ExprError } from './errors.js';
 import { findFunction, type FnContext } from './functions.js';
-import { DEFAULT_EXPR_LIMITS, type ExprLimits } from './limits.js';
+import { assertParsedLimits, DEFAULT_EXPR_LIMITS, type ExprLimits } from './limits.js';
 import { asCondition, finite, isValue, typeError, typeName } from './values.js';
 
 /** Field values by lookup key: `"field"`, or `"rows.field"` for a projection (a list). */
@@ -40,6 +40,7 @@ export interface EvaluateOptions {
 /** Evaluates a parsed expression. Pure: the same expression and environment give the same value. */
 export function evaluate(expr: ParsedExpr, env: ExprEnv, options: EvaluateOptions = {}): Value {
   const limits = options.limits ?? DEFAULT_EXPR_LIMITS;
+  assertParsedLimits(limits);
   return new Interpreter(env, limits, options.meter).run(expr.root);
 }
 

@@ -1,6 +1,6 @@
 import type { BinaryOp, Node, ParsedExpr } from './ast.js';
 import { EXPR_ERROR_CODES, ExprError } from './errors.js';
-import { DEFAULT_EXPR_LIMITS, type ExprLimits } from './limits.js';
+import { assertParsedLimits, DEFAULT_EXPR_LIMITS, type ExprLimits } from './limits.js';
 import { KEYWORDS, tokenize, type Token } from './tokenizer.js';
 
 /** Binding power per binary operator: higher binds tighter. All are left-associative. */
@@ -31,6 +31,7 @@ const OPERATOR_ALIAS: Readonly<Record<string, BinaryOp>> = Object.freeze({ or: '
  * depth, so a hostile input is rejected as cheaply as possible (design §2.5.7).
  */
 export function parse(source: string, limits: ExprLimits = DEFAULT_EXPR_LIMITS): ParsedExpr {
+  assertParsedLimits(limits);
   if (source.length > limits.maxExpressionLength) {
     throw new ExprError(EXPR_ERROR_CODES.tooLong, 'Expression is too long', {
       params: { limit: limits.maxExpressionLength, actual: source.length },
