@@ -43,7 +43,11 @@ describe('drawing register', () => {
       `${PATH}?q=slab&drawingType=shop_drawing&container=nonsense`,
     );
     await screen.findByRole('link', { name: 'MT-ST-L05-110' });
-    expect(sentQuery(drawings)).toEqual({ q: 'slab', drawingType: 'shop_drawing', cursor: '' });
+    expect(sentQuery(drawings)).toEqual({
+      q: 'slab',
+      'filter[drawingType]': 'shop_drawing',
+      cursor: '',
+    });
   });
 
   it('puts_a_search_in_the_address_so_that_it_can_be_sent', async () => {

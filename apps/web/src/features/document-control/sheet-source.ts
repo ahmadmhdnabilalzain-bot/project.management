@@ -8,6 +8,11 @@ export class SheetRefusedError extends Error {
   override readonly name = 'SheetRefusedError';
 }
 
+/** The link now gives another file than the one being read: its offsets mean nothing there. */
+export class SheetChangedError extends Error {
+  override readonly name = 'SheetChangedError';
+}
+
 /** A read that failed for another reason. The message carries no address: it may be signed. */
 export class SheetReadError extends Error {
   override readonly name = 'SheetReadError';
@@ -32,6 +37,15 @@ const isRefused = (status: number): boolean => status === 401 || status === 403;
 export function createSheetSource(firstUrl: string, renew: () => Promise<string>): SheetSource {
   let url = firstUrl;
   let renewal: Promise<void> | undefined;
+  let seen: { readonly total: number; readonly etag: string | null } | undefined;
+
+  /** Every read must come from the file the first one came from. */
+  const sameFile = (total: number, etag: string | null) => {
+    seen ??= { total, etag };
+    if (seen.total !== total || seen.etag !== etag) {
+      throw new SheetChangedError('The file changed while it was read.');
+    }
+  };
 
   /** Reads refused together share one new link. */
   const renewOnce = (): Promise<void> => {
@@ -65,9 +79,12 @@ export function createSheetSource(firstUrl: string, renew: () => Promise<string>
       if (!response.ok) throw new SheetReadError(response.status);
       const data = new Uint8Array(await response.arrayBuffer());
       // A server without range support sends the whole file.
-      if (response.status !== 206) return { data, total: data.length };
-      const total = Number(response.headers.get('content-range')?.split('/')[1]);
+      const total =
+        response.status === 206
+          ? Number(response.headers.get('content-range')?.split('/')[1])
+          : data.length;
       if (!Number.isInteger(total)) throw new SheetReadError(response.status);
+      sameFile(total, response.headers.get('etag'));
       return { data, total };
     },
   };

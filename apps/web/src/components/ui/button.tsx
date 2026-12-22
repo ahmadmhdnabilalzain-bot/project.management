@@ -47,18 +47,21 @@ export function Button({
   className,
   children,
   onClick,
+  'aria-disabled': ariaDisabled,
   ...rest
 }: ButtonProps) {
   const { t } = useTranslation('common');
+  // At a limit, say `aria-disabled` rather than `disabled`: the button keeps the focus.
+  const isInert = isLoading || ariaDisabled === true || ariaDisabled === 'true';
   return (
     <button
       {...rest}
       type={type}
       className={cx(buttonStyles(variant, size), className)}
       aria-busy={isLoading ? true : undefined}
-      aria-disabled={isLoading ? true : undefined}
+      aria-disabled={isInert ? true : undefined}
       onClick={(event) => {
-        if (isLoading) {
+        if (isInert) {
           event.preventDefault();
           return;
         }

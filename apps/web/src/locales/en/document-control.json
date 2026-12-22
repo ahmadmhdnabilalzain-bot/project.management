@@ -102,6 +102,10 @@
     "nothing": "No sheet to show.",
     "notPdf": "This kind of file cannot be shown here: {{name}}",
     "failedBody": "Download the file to read it, or try again later.",
-    "noMarkedCopy": "A marked copy of this revision is not available yet."
+    "noMarkedCopy": "A marked copy of this revision is not available yet.",
+    "labelSuperseded": "Sheet of {{ref}}, revision {{code}}, superseded",
+    "controls": "Sheet controls",
+    "announce": "Page {{page}} of {{pages}}, zoom {{zoom}}%",
+    "blank": "Nothing shows on this page. It is empty, or it holds a picture too large to draw here. Download the file to check."
   }
 }

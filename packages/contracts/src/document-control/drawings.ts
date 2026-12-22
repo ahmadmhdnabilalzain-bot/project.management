@@ -63,11 +63,32 @@ export const drawingRevisionSchema = z.object({
 });
 export type DrawingRevision = z.infer<typeof drawingRevisionSchema>;
 
+/** The envelope of every list (docs/api/conventions.md section 2.1). */
 export const drawingPageSchema = z.object({
-  items: z.array(drawingSchema),
-  nextCursor: z.string().nullable(),
+  data: z.array(drawingSchema),
+  page: z.object({ limit: z.int().min(1), nextCursor: z.string().nullable() }),
 });
 export type DrawingPage = z.infer<typeof drawingPageSchema>;
+
+/** "Any of" (section 3): `a,b`. */
+const anyOf = <T extends z.ZodType<unknown, string>>(value: T) =>
+  z
+    .string()
+    .transform((joined) => joined.split(','))
+    .pipe(z.array(value).min(1).max(50));
+
+/** An unknown parameter is refused, never ignored. */
+export const listDrawingsQuerySchema = z.strictObject({
+  'filter[disciplineCode]': anyOf(z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,31}$/)).optional(),
+  'filter[drawingType]': anyOf(z.enum(DRAWING_TYPES)).optional(),
+  /** The state of the drawing's revisions. */
+  'filter[container]': anyOf(z.enum(DRAWING_CONTAINERS)).optional(),
+  /** Words of the number or a title. */
+  q: z.string().trim().min(2).max(100).optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  cursor: z.string().min(1).max(400).optional(),
+});
+export type ListDrawingsQuery = z.infer<typeof listDrawingsQuerySchema>;
 
 /** The drawing with the revisions the caller's company may see, newest first. */
 export const drawingDetailSchema = drawingSchema.extend({
@@ -103,7 +124,17 @@ export const listDrawingsRoute = defineRoute({
   path: BASE,
   summary: 'The drawing register, most recently updated first',
   tags,
-  responses: { 200: { description: 'A page of drawings.', schema: drawingPageSchema } },
+  responses: {
+    200: { description: 'A page of drawings.', schema: drawingPageSchema },
+    400: {
+      description:
+        'A query parameter is not valid (`VALIDATION_FAILED`). A cursor that is expired, altered ' +
+        'or from another list is the field error `cursor`, code `CURSOR_INVALID`.',
+      schema: problemDetailsSchema,
+      contentType: PROBLEM_CONTENT_TYPE,
+    },
+    404: hidden,
+  },
 });
 
 export const getDrawingRoute = defineRoute({
@@ -121,6 +152,10 @@ export const getDrawingRoute = defineRoute({
  * For a superseded revision this must never return the original file: only its watermarked copy,
  * and until that copy can be made, a refusal (404). The viewer shows whatever this returns, and an
  * unmarked superseded sheet looks like a valid one.
+ *
+ * The link's response carries `Content-Disposition: attachment`: following it saves the file and
+ * never opens it as a page. The viewer reads the same link with `fetch`, which the header does not
+ * affect, so the storage must answer ranges and expose `Content-Range` and `ETag`.
  */
 export const getDrawingRevisionFileRoute = defineRoute({
   operationId: 'getDrawingRevisionFile',

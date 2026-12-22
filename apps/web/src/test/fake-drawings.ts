@@ -102,8 +102,8 @@ export function fakeDrawings(server: FakeDrawings = {}) {
       case listDrawingsRoute.operationId: {
         const index = Number(options.query?.['cursor'] ?? '') || 0;
         return ok({
-          items: pages[index] ?? [],
-          nextCursor: index + 1 < pages.length ? String(index + 1) : null,
+          data: pages[index] ?? [],
+          page: { limit: 50, nextCursor: index + 1 < pages.length ? String(index + 1) : null },
         });
       }
       case getDrawingRoute.operationId:

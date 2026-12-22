@@ -34,7 +34,7 @@ export function RegisterPage() {
   const filters = readFilters(useSearch({ strict: false }));
   const navigate = useNavigate();
   const register = useDrawingRegister(user, projectId, filters);
-  const rows = register.data?.pages.flatMap((page) => page.items) ?? [];
+  const rows = register.data?.pages.flatMap((page) => page.data) ?? [];
   const isFiltered = Object.keys(filters).length > 0;
 
   const apply = (next: RegisterFilters) => {

@@ -9,6 +9,12 @@ import { revisionState, revisionTone } from './revision-state';
 
 const DRAWING_PATH = '/projects/$projectId/document-control/drawings/$drawingId';
 
+/** The current revision leads; the rest keep the server's order, newest first. */
+function currentFirst(drawing: DrawingDetail) {
+  const rank = (id: string) => (id === drawing.currentRevision?.id ? 0 : 1);
+  return [...drawing.revisions].sort((a, b) => rank(a.id) - rank(b.id));
+}
+
 export function Revisions({
   projectId,
   drawing,
@@ -28,7 +34,7 @@ export function Revisions({
       </Heading>
       {/* The same frame and inner margins as the details card below. */}
       <ol className="overflow-hidden rounded-card border border-card-line bg-surface shadow-elev-1">
-        {drawing.revisions.map((revision) => {
+        {currentFirst(drawing).map((revision) => {
           const date = revision.publishedAt ?? revision.issuedAt;
           return (
             <li key={revision.id} className="border-b border-divider last:border-b-0">

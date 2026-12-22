@@ -12,7 +12,7 @@ import { useDrawing, useDrawingFile } from './drawing-queries';
 import { Details, Revisions } from './drawing-side';
 import { useDrawingText } from './drawing-text';
 import { revisionState, revisionTone } from './revision-state';
-import { DOWNLOAD_PERMISSION, isRefusal, refusalKey } from './file-access';
+import { DOWNLOAD_PERMISSION, isRefusal, refusalKey, saveFile } from './file-access';
 import { SheetPanel } from './sheet-panel';
 import { Statement } from './sheet-statement';
 
@@ -106,7 +106,8 @@ function Drawing({
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         {revision ? (
           <SheetPanel
-            key={revision.id}
+            // A revision superseded while open starts afresh: its unmarked sheet must go.
+            key={`${revision.id}:${revision.container}`}
             projectId={projectId}
             drawing={drawing}
             revision={revision}
@@ -209,9 +210,7 @@ function Download({
 
   const download = () => {
     file.mutate(revision.id, {
-      onSuccess: ({ url }) => {
-        window.location.assign(url);
-      },
+      onSuccess: saveFile,
     });
   };
 

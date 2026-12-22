@@ -57,7 +57,7 @@ async function serveDrawings(page: Page, language: 'en' | 'ar' = 'en') {
         });
       }
       if (!/drawings\/[^/]+$/.test(url.pathname)) {
-        return route.fulfill({ json: { items: ROWS, nextCursor: null } });
+        return route.fulfill({ json: { data: ROWS, page: { limit: 50, nextCursor: null } } });
       }
       // A drawing whose revisions this company was not granted.
       return route.fulfill({

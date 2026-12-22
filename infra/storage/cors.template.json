@@ -13,7 +13,8 @@
       "ExposeHeaders": [
         "Content-Range",
         "Accept-Ranges",
-        "Content-Length"
+        "Content-Length",
+        "ETag"
       ],
       "MaxAgeSeconds": 3600
     }

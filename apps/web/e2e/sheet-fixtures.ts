@@ -91,11 +91,12 @@ const single = ([width, height]: readonly [number, number], content: string) =>
     stream('', Buffer.from(content)),
   ]);
 
-const picture = (filter: string, bits: number, data: string): Page => ({
+const picture = (filter: string, bits: number, data: string, pixels = 64): Page => ({
   content: Buffer.from(`q ${String(SIDE)} 0 0 ${String(SIDE)} 0 0 cm /Im0 Do Q`),
   resources: (image) => `<< /XObject << /Im0 ${String(image)} 0 R >> >>`,
   resource: stream(
-    `/Type /XObject /Subtype /Image /Width 64 /Height 64 /ColorSpace /DeviceGray ` +
+    `/Type /XObject /Subtype /Image /Width ${String(pixels)} /Height ${String(pixels)} ` +
+      `/ColorSpace /DeviceGray ` +
       `/BitsPerComponent ${String(bits)} /Filter /${filter}`,
     Buffer.from(data, 'base64'),
   ),
@@ -134,3 +135,12 @@ export const hairlineSheet = () => {
     .join('\n');
   return single([2384, 1684], `0 g\n${lines}\nf`);
 };
+
+/** A plain A1 landscape page: the shape of sheet that brought a scrollbar in and out for ever. */
+export const landscapeSheet = () => single([2384, 1684], '0 g 200 200 800 800 re f');
+
+/** A picture that says it is 400 million pixels, more than the viewer will decode. */
+export const hugePictureSheet = () => document([picture('JBIG2Decode', 1, JBIG2, 20_000)]);
+
+/** A page with a defect of the kind old exports hold: it draws a picture that is not there. */
+export const defectiveSheet = () => document([glyph(Buffer.from(`/Missing Do\n${CIRCLE}`))]);

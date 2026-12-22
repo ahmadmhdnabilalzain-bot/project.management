@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
@@ -8,19 +8,17 @@ import {
   MinusIcon,
   PlusIcon,
   Skeleton,
+  Toolbar,
 } from '../../components/ui';
-import { describeError, logger } from '../../observability/logger';
-import { openSheet, type DrawnPage, type Sheet } from './sheet-renderer';
-import { SheetRefusedError } from './sheet-source';
+import { isBlankCanvas } from './sheet-blank';
+import type { DrawnPage } from './sheet-renderer';
 import { Statement } from './sheet-statement';
+import { useSheet } from './use-sheet';
 import { useSheetDetail } from './use-sheet-detail';
 
 /** Multiples of "fit the width". */
 const ZOOMS = [1, 1.5, 2, 3, 4] as const;
 const FALLBACK_WIDTH = 800;
-
-/** The name only: the library's messages quote the address, and a signed one opens the file. */
-const safeFields = (error: unknown) => ({ errorName: describeError(error)['errorName'] });
 
 interface SheetViewerProps {
   readonly url: string;
@@ -35,59 +33,36 @@ interface SheetViewerProps {
 /** One sheet, read only: fit, zoom and pages. Scrolls in both directions when zoomed. */
 export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps) {
   const { t } = useTranslation('document-control');
-  const [sheet, setSheet] = useState<Sheet>();
-  const [failure, setFailure] = useState<'refused' | 'broken'>();
-  // The file is opened once: a renewed link must not throw away the page and zoom.
-  const [firstUrl] = useState(url);
-  const renew = useRef(renewUrl);
-  useEffect(() => {
-    renew.current = renewUrl;
-  });
-  const [page, setPage] = useState(1);
+  const { sheet, failure, report, reopen } = useSheet(url, renewUrl);
+  const [asked, setPage] = useState(1);
   const [zoom, setZoom] = useState(0);
+  // Nothing is announced until the reader changes the page or the zoom.
+  const [hasMoved, setMoved] = useState(false);
   const [width, setWidth] = useState(0);
   const frame = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const detail = useRef<HTMLCanvasElement>(null);
   const [drawn, setDrawn] = useState<DrawnPage>();
-  const drawingFailed = useCallback((error: unknown) => {
-    logger.warn('The sheet could not be drawn.', safeFields(error));
-    setFailure('broken');
-  }, []);
-
-  useEffect(() => {
-    let opened: Sheet | undefined;
-    let isGone = false;
-    const fail = (error: unknown) => {
-      if (isGone) return;
-      logger.warn('The sheet could not be read.', safeFields(error));
-      setFailure(error instanceof SheetRefusedError ? 'refused' : 'broken');
-    };
-    openSheet(firstUrl, { renewUrl: () => renew.current(), onFailure: fail }).then((next) => {
-      if (isGone) {
-        next.destroy();
-        return;
-      }
-      opened = next;
-      setSheet(next);
-    }, fail);
-    return () => {
-      isGone = true;
-      opened?.destroy();
-    };
-  }, [firstUrl]);
+  const [isEmpty, setEmpty] = useState(false);
+  // A file opened again may have fewer pages.
+  const page = sheet ? Math.min(asked, sheet.pageCount) : asked;
 
   useEffect(() => {
     const element = frame.current;
     if (!element || typeof ResizeObserver !== 'function') return undefined;
+    let outer: number | undefined;
     const observer = new ResizeObserver(() => {
+      // Only the frame's own size counts. A scrollbar the sheet itself brings or takes away must
+      // not redraw it: narrower, the sheet gets shorter, the scrollbar goes, and so on for ever.
+      if (element.offsetWidth === outer) return;
+      outer = element.offsetWidth;
       setWidth(element.clientWidth);
     });
     observer.observe(element);
     return () => {
       observer.disconnect();
     };
-  }, []);
+  }, [failure]);
 
   const scale = ZOOMS[zoom] ?? 1;
   useEffect(() => {
@@ -95,36 +70,41 @@ export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps)
     let isStale = false;
     const rendering = sheet.render(page, canvas.current, (width || FALLBACK_WIDTH) * scale);
     setDrawn(undefined);
+    const target = canvas.current;
     rendering.done.then(
       (result) => {
-        if (!isStale) setDrawn(result);
+        if (isStale) return;
+        setDrawn(result);
+        setEmpty(result !== undefined && isBlankCanvas(target));
       },
       (error: unknown) => {
-        if (!isStale) drawingFailed(error);
+        if (!isStale) report(error);
       },
     );
     return () => {
       isStale = true;
       rendering.cancel();
     };
-  }, [sheet, page, scale, width, drawingFailed]);
+  }, [sheet, page, scale, width, report]);
 
-  useSheetDetail(sheet, page, drawn, frame, detail, drawingFailed);
+  useSheetDetail(sheet, page, drawn, frame, detail, report);
 
   if (failure === 'refused') return <Statement>{refusal}</Statement>;
-  if (failure) {
-    return <ErrorState title={t('viewer.failed')} description={t('viewer.failedBody')} />;
-  }
 
   const pages = sheet?.pageCount ?? 1;
+  const zoomTo = (next: number) => {
+    setZoom(Math.min(ZOOMS.length - 1, Math.max(0, next)));
+    setMoved(true);
+  };
   const zoomBy = (step: number) => {
-    setZoom((value) => Math.min(ZOOMS.length - 1, Math.max(0, value + step)));
+    zoomTo(zoom + step);
   };
   const turn = (step: number) => {
-    setPage((value) => Math.min(pages, Math.max(1, value + step)));
+    setPage(Math.min(pages, Math.max(1, page + step)));
+    setMoved(true);
   };
   const fit = () => {
-    setZoom(0);
+    zoomTo(0);
   };
   const onKeyDown = (event: KeyboardEvent) => {
     const actions: Partial<Record<string, () => void>> = {
@@ -150,7 +130,16 @@ export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps)
 
   return (
     <div className="overflow-hidden rounded-card border border-card-line bg-surface">
-      <div
+      {failure === 'interrupted' && (
+        // The page and zoom stay; the sheet read so far stays under this.
+        <ErrorState
+          title={t('viewer.failed')}
+          description={t('viewer.failedBody')}
+          onRetry={reopen}
+        />
+      )}
+      <Toolbar
+        label={t('viewer.controls')}
         className="flex flex-wrap items-center gap-2 border-b border-divider p-2"
         data-testid="sheet-toolbar"
       >
@@ -159,7 +148,7 @@ export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps)
             <IconButton
               label={t('viewer.previous')}
               icon={<ChevronIcon className="size-5 shrink-0 -scale-x-100 rtl:scale-x-100" />}
-              disabled={page === 1}
+              aria-disabled={page === 1}
               onClick={() => {
                 turn(-1);
               }}
@@ -168,7 +157,7 @@ export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps)
             <IconButton
               label={t('viewer.next')}
               icon={<ChevronIcon className="size-5 shrink-0 rtl:-scale-x-100" />}
-              disabled={page === pages}
+              aria-disabled={page === pages}
               onClick={() => {
                 turn(1);
               }}
@@ -182,7 +171,7 @@ export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps)
               variant="ghost"
               size="sm"
               aria-label={t('viewer.zoomOut')}
-              disabled={zoom === 0}
+              aria-disabled={zoom === 0}
               onClick={() => {
                 zoomBy(-1);
               }}
@@ -196,7 +185,7 @@ export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps)
               variant="ghost"
               size="sm"
               aria-label={t('viewer.zoomIn')}
-              disabled={zoom === ZOOMS.length - 1}
+              aria-disabled={zoom === ZOOMS.length - 1}
               onClick={() => {
                 zoomBy(1);
               }}
@@ -205,12 +194,21 @@ export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps)
             </Button>
           </span>
         </span>
-      </div>
-      {!sheet && (
+      </Toolbar>
+      <p role="status" className="sr-only">
+        {hasMoved &&
+          t('viewer.announce', { page, pages, zoom: Math.round((ZOOMS[zoom] ?? 1) * 100) })}
+      </p>
+      {!sheet && !drawn && !failure && (
         <div className="p-4" role="status">
           <Skeleton />
           <span className="sr-only">{t('viewer.loading')}</span>
         </div>
+      )}
+      {isEmpty && (
+        <p role="status" className="border-b border-info-line bg-info-tint p-3 text-sm">
+          {t('viewer.blank')}
+        </p>
       )}
       {/* The sheet never mirrors. A scrollable region must be reachable by keyboard. */}
       <div
@@ -220,7 +218,7 @@ export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps)
         tabIndex={0}
         dir="ltr"
         onKeyDown={onKeyDown}
-        className="max-h-[70vh] overflow-auto bg-surface-2"
+        className="max-h-[70vh] overflow-auto bg-surface-2 [scrollbar-gutter:stable_both-edges]"
       >
         <div className="relative mx-auto w-max">
           <canvas ref={canvas} role="img" aria-label={label} className="block bg-surface" />

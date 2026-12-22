@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createSheetSource, SheetReadError, SheetRefusedError } from './sheet-source';
+import {
+  createSheetSource,
+  SheetChangedError,
+  SheetReadError,
+  SheetRefusedError,
+} from './sheet-source';
 
 const FIRST = 'https://files.example/a.pdf?sig=first';
 const SECOND = 'https://files.example/a.pdf?sig=second';
@@ -72,6 +77,25 @@ describe('the sheet source', () => {
     const failure = createSheetSource(FIRST, vi.fn()).read(0, 10);
     await expect(failure).rejects.toBeInstanceOf(SheetReadError);
     await expect(failure).rejects.not.toThrow(/sig=/);
+  });
+
+  it.each([
+    ['length', { total: 120, etag: '"a"' }],
+    ['tag', { total: 100, etag: '"b"' }],
+  ])('refuses_a_file_that_changed_its_%s_between_reads', async (_, then) => {
+    let file = { total: 100, etag: '"a"' };
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve(
+        new Response(new Uint8Array(10), {
+          status: 206,
+          headers: { 'content-range': `bytes 0-9/${String(file.total)}`, etag: file.etag },
+        }),
+      ),
+    );
+    const source = createSheetSource(FIRST, vi.fn());
+    await source.read(0, 10);
+    file = then;
+    await expect(source.read(10, 20)).rejects.toBeInstanceOf(SheetChangedError);
   });
 
   it('takes_the_whole_file_from_a_server_without_ranges', async () => {

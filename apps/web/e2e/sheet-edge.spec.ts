@@ -9,7 +9,9 @@ import {
   type Storage,
 } from './edge-server';
 import {
+  defectiveSheet,
   hairlineSheet,
+  hugePictureSheet,
   jbig2Sheet,
   jpxSheet,
   longSheet,
@@ -126,6 +128,18 @@ for (const kind of [
   });
 }
 
+test('draws a sheet with a small defect all the same', async ({ page }) => {
+  file = defectiveSheet();
+  await openDrawing(page, edge.origin);
+  await expectInk(page, CIRCLE_DARK, CORNERS);
+});
+
+test('says why a sheet with a picture too large to draw is empty', async ({ page }) => {
+  file = hugePictureSheet();
+  await openDrawing(page, edge.origin);
+  await expect(page.getByText('a picture too large to draw here')).toBeVisible();
+});
+
 test('renews an expired link and carries on at the same page and zoom', async ({ page }) => {
   file = longSheet();
   await openDrawing(page, edge.origin);
@@ -137,7 +151,7 @@ test('renews an expired link and carries on at the same page and zoom', async ({
   storage.token = '2';
   await page.getByRole('button', { name: 'Next page' }).click();
 
-  await expect(page.getByText('Page 2 of 2')).toBeVisible();
+  await expect(page.getByText('Page 2 of 2', { exact: true })).toBeVisible();
   await expect.poll(() => storage.served.includes('2')).toBe(true);
   await expectInk(page, CIRCLE_DARK, CORNERS);
   expect(await width()).toBeGreaterThanOrEqual(zoomed - 1);

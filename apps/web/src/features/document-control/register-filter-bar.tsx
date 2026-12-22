@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog, PHONE_QUERY, Select, TextField, useMediaQuery } from '../../components/ui';
 import { DISCIPLINE_CODES, DISCIPLINES } from './disciplines';
-import type { RegisterFilters } from './register-filters';
+import { MAX_SEARCH_LENGTH, type RegisterFilters } from './register-filters';
 
 /** Long enough that typing does not send a request per letter. */
 const SEARCH_PAUSE_MS = 400;
@@ -94,7 +94,7 @@ function Search({ filters, onChange }: FilterProps) {
         isLabelHidden
         placeholder={t('filter.search')}
         value={text}
-        maxLength={200}
+        maxLength={MAX_SEARCH_LENGTH}
         onChange={(event) => {
           setText(event.target.value);
         }}

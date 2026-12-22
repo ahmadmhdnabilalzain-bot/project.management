@@ -47,7 +47,7 @@ export function SheetPanel(props: SheetPanelProps) {
 function LinkedSheet({ projectId, drawing, revision }: SheetPanelProps) {
   const { t } = useTranslation('document-control');
   const user = useSignedInUser();
-  const link = useSheetLink(user, projectId, drawing.id, revision.id);
+  const link = useSheetLink(user, projectId, drawing.id, revision);
 
   const refusal = t(refusalKey(revision));
   /** For a link that expired while the sheet was open. */
@@ -59,16 +59,18 @@ function LinkedSheet({ projectId, drawing, revision }: SheetPanelProps) {
   };
 
   if (link.error && isRefusal(link.error)) return <Statement>{refusal}</Statement>;
-  if (link.error) {
-    return (
+  // A later failure to renew leaves the sheet, with its page and zoom; the viewer offers a retry.
+  if (!link.data) {
+    return link.error ? (
       <ErrorState
         title={t('viewer.failed')}
         error={link.error}
         onRetry={() => void link.refetch()}
       />
+    ) : (
+      <Skeleton />
     );
   }
-  if (!link.data) return <Skeleton />;
   if (link.data.contentType !== 'application/pdf') {
     return <Statement>{t('viewer.notPdf', { name: link.data.filename })}</Statement>;
   }
@@ -78,7 +80,11 @@ function LinkedSheet({ projectId, drawing, revision }: SheetPanelProps) {
         url={link.data.url}
         renewUrl={renewUrl}
         refusal={refusal}
-        label={t('viewer.label', { ref: drawing.ref, code: revision.code })}
+        // The name of the sheet says what the red strip says.
+        label={t(revision.container === 'archived' ? 'viewer.labelSuperseded' : 'viewer.label', {
+          ref: drawing.ref,
+          code: revision.code,
+        })}
       />
     </Suspense>
   );

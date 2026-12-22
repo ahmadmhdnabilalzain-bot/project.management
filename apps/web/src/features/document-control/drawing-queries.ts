@@ -11,7 +11,7 @@ import { useApiClient } from '../../api/api-client-context';
 import { API_CLIENT_ERROR, ApiError } from '../../api/errors';
 import { isTransient } from '../../api/query-client';
 import { projectQueryKeys, type ProjectScope } from '../../api/query-keys';
-import type { RegisterFilters } from './register-filters';
+import { MIN_SEARCH_LENGTH, type RegisterFilters } from './register-filters';
 
 /** Under the project's key, so it is dropped with the project's own answers. */
 const drawingsKey = (scope: ProjectScope, projectId: string) =>
@@ -27,8 +27,20 @@ function unexpected(operation: string, status: number): ApiError {
 }
 
 /** An earlier answer survives only a failure that can pass by itself, never a refusal. */
+/** A sheet may stay open for hours on a tablet: whether it is still current is asked again. */
+export const DETAIL_REFRESH_MS = 3 * 60_000;
+
 const unlessRefused = <T>(data: T | undefined, error: unknown): T | undefined =>
   error && !isTransient(error) ? undefined : data;
+
+/** The address keeps short names; the API takes them as `filter[...]` (conventions section 3). */
+const apiFilters = ({ q, disciplineCode, drawingType, container }: RegisterFilters) => ({
+  // One letter is not yet a search.
+  q: q !== undefined && q.length >= MIN_SEARCH_LENGTH ? q : undefined,
+  'filter[disciplineCode]': disciplineCode,
+  'filter[drawingType]': drawingType,
+  'filter[container]': container,
+});
 
 export function useDrawingRegister(
   scope: ProjectScope,
@@ -43,20 +55,22 @@ export function useDrawingRegister(
       const { data, status } = await client.call(listDrawingsRoute, {
         signal,
         params: { projectId },
-        query: { ...filters, cursor: pageParam },
+        query: { ...apiFilters(filters), cursor: pageParam },
       });
-      if (!('items' in data)) throw unexpected(listDrawingsRoute.operationId, status);
+      if (!('page' in data)) throw unexpected(listDrawingsRoute.operationId, status);
       return data;
     },
-    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    getNextPageParam: (last) => last.page.nextCursor ?? undefined,
   });
   return { ...query, data: unlessRefused(query.data, query.error) };
 }
 
 export function useDrawing(scope: ProjectScope, projectId: string, drawingId: string) {
   const client = useApiClient();
-  const query = useQuery({
+  const query = useQuery<DrawingDetail>({
     queryKey: [...drawingsKey(scope, projectId), drawingId],
+    refetchInterval: (current) =>
+      current.state.data?.revisions.length ? DETAIL_REFRESH_MS : false,
     queryFn: async ({ signal }): Promise<DrawingDetail> => {
       const { data, status } = await client.call(getDrawingRoute, {
         signal,
@@ -91,17 +105,24 @@ export function useSheetLink(
   scope: ProjectScope,
   projectId: string,
   drawingId: string,
-  revisionId: string,
+  revision: { readonly id: string; readonly container: string },
 ) {
   const client = useApiClient();
   const query = useQuery({
-    queryKey: [...drawingsKey(scope, projectId), drawingId, 'file', revisionId],
+    // Superseding a revision changes which file it gives, so its state is part of the key.
+    queryKey: [
+      ...drawingsKey(scope, projectId),
+      drawingId,
+      'file',
+      revision.id,
+      revision.container,
+    ],
     staleTime: Infinity,
     gcTime: 0,
     queryFn: async ({ signal }): Promise<DrawingFile> => {
       const { data, status } = await client.call(getDrawingRevisionFileRoute, {
         signal,
-        params: { projectId, drawingId, revisionId },
+        params: { projectId, drawingId, revisionId: revision.id },
       });
       if (!('url' in data)) throw unexpected(getDrawingRevisionFileRoute.operationId, status);
       return data;

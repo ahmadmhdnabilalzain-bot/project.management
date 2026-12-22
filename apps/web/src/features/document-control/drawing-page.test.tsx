@@ -172,7 +172,7 @@ describe('one drawing', () => {
     );
     await open({ detail: detail() });
     expect(await screen.findByText('The sheet could not be shown')).toBeInTheDocument();
-    expect(warn).toHaveBeenCalledWith('The sheet could not be read.', { errorName: 'Error' });
+    expect(warn).toHaveBeenCalledWith('The sheet could not be shown.', { errorName: 'Error' });
     expect(JSON.stringify(warn.mock.calls)).not.toContain('sig=abc');
     expect(screen.queryByText(/Unexpected response/)).not.toBeInTheDocument();
     warn.mockRestore();

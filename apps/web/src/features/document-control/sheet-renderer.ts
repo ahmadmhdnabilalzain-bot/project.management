@@ -8,12 +8,16 @@ import {
 } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { pageScale, regionRatio, type Region, type Size } from './sheet-geometry';
-import { createSheetSource, type SheetSource } from './sheet-source';
+import { createSheetSource, type SheetPart, type SheetSource } from './sheet-source';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
 /** The first read, and the size of the later ones. */
 export const SHEET_CHUNK = 65_536;
+/** A first read that has not answered by then is not going to. */
+export const FIRST_READ_MS = 30_000;
+/** An A0 scan at 300 dpi is 139 million. A larger picture would exhaust a tablet's memory. */
+export const MAX_IMAGE_PIXELS = 150_000_000;
 
 /** Served by the `pm-pdfjs-assets` Vite plugin. */
 const assets = (folder: string): string =>
@@ -45,6 +49,8 @@ export interface Sheet {
 }
 
 export interface SheetHooks {
+  /** Aborted when nobody waits for the sheet any more. */
+  readonly signal: AbortSignal;
   /** A new signed link for the same file. */
   readonly renewUrl: () => Promise<string>;
   /** A later read failed: the sheet cannot be drawn any further. */
@@ -52,9 +58,9 @@ export interface SheetHooks {
 }
 
 /** A transport that reads through our own source, so that an expired link can be renewed. */
-async function loadingTask(source: SheetSource, fail: (error: unknown) => void) {
-  const first = await source.read(0, SHEET_CHUNK);
+function loadingTask(source: SheetSource, first: SheetPart, fail: (error: unknown) => void) {
   const shared = {
+    maxImageSize: MAX_IMAGE_PIXELS,
     cMapUrl: assets('cmaps'),
     cMapPacked: true,
     standardFontDataUrl: assets('standard_fonts'),
@@ -62,7 +68,9 @@ async function loadingTask(source: SheetSource, fail: (error: unknown) => void) 
     // The same substitute fonts on every machine, not whatever is installed.
     useSystemFonts: false,
   };
-  if (first.data.length >= first.total) return getDocument({ ...shared, data: first.data });
+  // The library takes its bytes away from whoever hands them over, so it gets a copy.
+  const bytes = first.data.slice();
+  if (first.data.length >= first.total) return getDocument({ ...shared, data: bytes });
 
   const abort = new AbortController();
   const transport = new (class extends PDFDataRangeTransport {
@@ -79,7 +87,7 @@ async function loadingTask(source: SheetSource, fail: (error: unknown) => void) 
     override abort(): void {
       abort.abort();
     }
-  })(first.total, first.data);
+  })(first.total, bytes);
   return getDocument({
     ...shared,
     range: transport,
@@ -89,18 +97,23 @@ async function loadingTask(source: SheetSource, fail: (error: unknown) => void) 
   });
 }
 
-/** The one place that knows the PDF library, so that tests can stand in for it. */
 const drawingKey = (page: number, size: Size) =>
   `${String(page)}:${String(size.width)}x${String(size.height)}`;
 
+/** The one place that knows the PDF library, so that tests can stand in for it. */
 export async function openSheet(url: string, hooks: SheetHooks): Promise<Sheet> {
+  const source = createSheetSource(url, hooks.renewUrl);
+  const first = await source.read(
+    0,
+    SHEET_CHUNK,
+    AbortSignal.any([hooks.signal, AbortSignal.timeout(FIRST_READ_MS)]),
+  );
+  let isOpen = false;
   let failOpening: (error: unknown) => void = () => undefined;
   const failedWhileOpening = new Promise<never>((_, reject) => {
     failOpening = reject;
   });
-  let isOpen = false;
-  const source = createSheetSource(url, hooks.renewUrl);
-  const task = await loadingTask(source, (error) => {
+  const task = loadingTask(source, first, (error) => {
     if (isOpen) hooks.onFailure(error);
     else failOpening(error);
   });

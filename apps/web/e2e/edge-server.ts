@@ -102,7 +102,7 @@ export async function startStorage(file: () => Buffer): Promise<Storage> {
   const server = await listen((request, response) => {
     const headers = {
       'access-control-allow-origin': request.headers.origin ?? '',
-      'access-control-expose-headers': 'Content-Range, Accept-Ranges, Content-Length',
+      'access-control-expose-headers': 'Content-Range, Accept-Ranges, Content-Length, ETag',
     };
     if (request.method === 'OPTIONS') {
       response
@@ -121,6 +121,8 @@ export async function startStorage(file: () => Buffer): Promise<Storage> {
     }
     storage.served.push(token);
     const body = file();
+    // As object storage does: one tag per content.
+    const etag = `"${String(body.length)}"`;
     const range = /^bytes=(\d+)-(\d+)$/.exec(request.headers.range ?? '');
     if (!range) {
       response.writeHead(200, { ...headers, 'content-type': 'application/pdf' }).end(body);
@@ -132,6 +134,7 @@ export async function startStorage(file: () => Buffer): Promise<Storage> {
       .writeHead(206, {
         ...headers,
         'content-type': 'application/pdf',
+        etag,
         'content-range': `bytes ${String(from)}-${String(to)}/${String(body.length)}`,
       })
       .end(body.subarray(from, to + 1));
