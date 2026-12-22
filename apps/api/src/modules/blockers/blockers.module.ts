@@ -8,6 +8,8 @@ import { IdempotencyModule } from '../../platform/idempotency/idempotency.module
 import { IdempotencyService } from '../../platform/idempotency/index.js';
 import { MoneyGuard } from '../../platform/money-guard/index.js';
 import { NumberingService } from '../../platform/numbering/index.js';
+import { ResponsibilityModule } from '../platform/responsibility/responsibility.module.js';
+import { ResponsibilityResolver } from '../platform/responsibility/responsibility.port.js';
 import { BlockerCommands } from './blocker.commands.js';
 import { BlockerController } from './blocker.controller.js';
 import { BlockerLifecycleService } from './blocker.lifecycle.service.js';
@@ -22,7 +24,7 @@ import { Blockers, BlockerSources } from './blockers.port.js';
  * none touches the tables. Registered in `modules/registry.ts`.
  */
 @Module({
-  imports: [IdempotencyModule],
+  imports: [IdempotencyModule, ResponsibilityModule],
   controllers: [BlockerController],
   providers: [
     { provide: BlockerRepository, useFactory: () => new BlockerRepository() },
@@ -32,6 +34,7 @@ import { Blockers, BlockerSources } from './blockers.port.js';
       inject: [
         BlockerRepository,
         BlockerSources,
+        ResponsibilityResolver,
         NumberingService,
         MoneyGuard,
         AuditWriter,
@@ -40,6 +43,7 @@ import { Blockers, BlockerSources } from './blockers.port.js';
       useFactory: (
         repository: BlockerRepository,
         sources: BlockerSources,
+        holders: ResponsibilityResolver,
         numbering: NumberingService,
         moneyGuard: MoneyGuard,
         audit: AuditWriter,
@@ -49,6 +53,7 @@ import { Blockers, BlockerSources } from './blockers.port.js';
         return new BlockerService({
           repository,
           sources,
+          holders,
           numbering,
           moneyGuard,
           audit,

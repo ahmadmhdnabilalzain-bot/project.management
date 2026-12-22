@@ -15,6 +15,8 @@ import {
 } from './blocker.errors.js';
 import type { Blocker, BlockerViewer, RaiseBlocker, RaisedBlocker } from './blocker.model.js';
 import { type Parties, partiesOf } from './blocker.parties.js';
+import { type Holder, holderOf } from './blocker.routing.js';
+import type { ResponsibilityResolver } from '../platform/responsibility/responsibility.port.js';
 import type { BlockerFilter, BlockerRepository, SourceKey } from './blocker.repository.js';
 import { causeOf, dubaiDate, insertGuarded, newRow, raiseFingerprint } from './blocker.rules.js';
 import { may, mayAnywhere, type Standing } from './blocker.visibility.js';
@@ -31,6 +33,7 @@ export interface BlockerPage {
 export interface BlockerServiceDependencies {
   readonly repository: BlockerRepository;
   readonly sources: BlockerSources;
+  readonly holders: ResponsibilityResolver;
   readonly numbering: NumberingService;
   readonly moneyGuard: MoneyGuard;
   readonly audit: AuditWriter;
@@ -68,10 +71,15 @@ export class BlockerService extends Blockers {
     });
     this.checkNeededBy(input.neededBy);
     const discipline = await this.disciplineOf(tx, viewer, input, path);
-    const converged = await this.converged(tx, viewer, standing, input);
+    const holder = await holderOf(this.deps.holders, tx, viewer, input);
+    const { blockingOrgId } = holder;
+    const converged = await this.converged(tx, viewer, standing, { ...input, blockingOrgId });
     if (converged !== null) return converged;
-    const parties = await partiesOf(this.deps.repository, tx, viewer, input);
-    return this.create(tx, viewer, input, { ...parties, discipline });
+    const parties = await partiesOf(this.deps.repository, tx, viewer, {
+      blockedOrgId: input.blockedOrgId,
+      blockingOrgId,
+    });
+    return this.create(tx, viewer, input, { ...parties, discipline, holder });
   }
 
   /** May this caller raise at all. Also asked before a stored answer is replayed. */
@@ -202,7 +210,7 @@ export class BlockerService extends Blockers {
     tx: TenantTransaction,
     viewer: BlockerViewer,
     standing: Standing,
-    input: RaiseBlocker,
+    input: RaiseBlocker & { readonly blockingOrgId: string },
   ): Promise<RaisedBlocker | null> {
     const { refType, refId, kind } = input.source;
     if (refType === undefined || refId === undefined) return null;
@@ -232,7 +240,12 @@ export class BlockerService extends Blockers {
     tx: TenantTransaction,
     viewer: BlockerViewer,
     input: RaiseBlocker,
-    { blocking, proxyOrgId, discipline }: Parties & { readonly discipline: string | null },
+    {
+      blocking,
+      proxyOrgId,
+      discipline,
+      holder,
+    }: Parties & { readonly discipline: string | null; readonly holder: Holder },
   ): Promise<RaisedBlocker> {
     const { principal, projectId } = viewer;
     const { repository, numbering, audit, clock, outbox } = this.deps;
@@ -244,7 +257,7 @@ export class BlockerService extends Blockers {
     const now = clock.now();
     const blockerId = await insertGuarded(() =>
       repository.insert(tx, {
-        ...newRow(input),
+        ...newRow(input, holder.blockingOrgId),
         discipline,
         tenantId: principal.tenantId,
         projectId,
@@ -266,11 +279,19 @@ export class BlockerService extends Blockers {
       action: 'blocker.raised',
       recordType: 'blocker',
       recordId: blockerId,
-      after: { ref, causeClass: cause.causeClass, proxyOrgId },
+      after: {
+        ref,
+        causeClass: cause.causeClass,
+        proxyOrgId,
+        routingSource: holder.routing.source,
+        ...(holder.suggestedOrgId === undefined
+          ? {}
+          : { matrixSuggestedOrgId: holder.suggestedOrgId }),
+      },
     });
     const stored = await repository.findStored(tx, projectId, blockerId);
     await emitRaised(outbox, tx, viewer, stored);
     this.deps.logger.info({ projectId, blockerId, ref }, 'Blocker raised');
-    return { blockerId, ref, created: true };
+    return { blockerId, ref, created: true, routing: holder.routing };
   }
 }

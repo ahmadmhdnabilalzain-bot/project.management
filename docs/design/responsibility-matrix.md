@@ -288,4 +288,10 @@ What M05-3a builds differently from the text above, and why. Where this section 
 | Who writes (§5) | `responsibility:edit`, held by a `main_contractor` or a `lead_consultant` that is active on the project | As designed. A record-only company has no login: its rows are written by those two |
 | Notices | A row changes who a later raise is routed to, and so who is told. It tells nobody by itself and moves no open blocker | R-RM-5 |
 | `escalation_contact`, `default_reviewer` | Stored and served by the resolver, read by nothing yet | They name a seat, which needs the chart |
-| Leaving a project (R-RM-6) | Not built | It is slice RM3, with the work item and the screens |
+| Leaving a project (R-RM-6) | Rows of a removed company stop resolving; they are not retired | Retiring them is slice RM3, with the work item and the screens |
+| Paths (§6) | `.../responsibility-rows/resolve` and `.../{rowId}/retire` | The router reads a colon as a parameter; `/retire` matches the blocker steps |
+| Retire reason | Kept in `retired_reason` (≤280, money guard) | The audit chain keeps hashes only, so the reason would be unreadable |
+| Trade of an activity (Q-RM1) | The raise names `tradeId`; nothing is derived from the activity | `wbs_nodes` has no trade column |
+| Ambiguous answer | The `422` names no company | The candidates can include companies the raiser does not deal with |
+| Event and metrics (§8) | No `responsibility_row.changed.v1` and no metrics | Nothing consumes the event yet; audit and the log line record each change |
+| Demo seed | Not in this slice | |

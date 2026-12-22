@@ -1,0 +1,20 @@
+# Responsibility matrix
+
+Which company answers for a trade or a work package, optionally in one zone. Design:
+`docs/design/responsibility-matrix.md`; section 14 lists what is not built yet.
+
+| File | Holds |
+| --- | --- |
+| `responsibility.ranking.ts` | The ranking rule, pure: package before trade, then depth, then zone |
+| `responsibility.service.ts` | Who may read and write, reference checks, audit |
+| `responsibility.repository.ts` | The only reads and writes of `responsibility_rows` |
+| `responsibility.port.ts` | `ResponsibilityResolver`, what other modules use |
+
+## Troubleshooting a raise that was routed wrongly or refused
+
+- The audit event `blocker.raised` carries `routingSource` (`matrix` or `manual`), and
+  `matrixSuggestedOrgId` when the raiser named another company.
+- A raise routed by the matrix answers with `routing.rowId`: read that row.
+- `GET /v1/projects/{projectId}/responsibility-rows/resolve?kind=blocker_holder&tradeId=…`
+  answers with the outcome and the rows that tie.
+- A row is ignored when its company has left the project or its package or zone was removed.

@@ -103,3 +103,8 @@ export {
   documentTypes,
   staffRoles,
 } from '../../../modules/staff-documents/staff-documents.schema.js';
+export {
+  RESPONSIBILITY_KINDS,
+  RESPONSIBILITY_STATUSES,
+  responsibilityRows,
+} from './responsibility.js';

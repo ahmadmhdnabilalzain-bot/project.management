@@ -83,6 +83,8 @@ const PARTY_BINDING_FILES = [
   'modules/attendance-devices/attendance-device.service.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
   'modules/blockers/blocker.controller.ts',
+  // The matrix binds the tenant and project of the route and the organisation of the principal.
+  'modules/platform/responsibility/responsibility.controller.ts',
   // Binds the organisation and user of the authenticated principal, nothing from the request.
   'modules/platform/notifications/feed/notification-feed.ts',
   // Names the columns it compares with the setting; binds nothing.
