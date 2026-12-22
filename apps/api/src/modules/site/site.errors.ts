@@ -63,3 +63,21 @@ export class DemoWeatherRefusedError extends Error {
     this.name = 'DemoWeatherRefusedError';
   }
 }
+
+export class MeetingStateError extends DomainError {
+  constructor(message: string) {
+    super(PROBLEM_CODES.meetingStateInvalid, 422, message);
+  }
+}
+
+export class AttendanceIncompleteError extends DomainError {
+  constructor() {
+    super(PROBLEM_CODES.attendanceIncomplete, 422, 'Record attendance for every invitee first.');
+  }
+}
+
+export class NotChairError extends DomainError {
+  constructor() {
+    super(PROBLEM_CODES.forbidden, 403, 'Only the chair organisation changes this meeting.');
+  }
+}

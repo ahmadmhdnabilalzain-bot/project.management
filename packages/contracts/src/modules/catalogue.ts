@@ -111,8 +111,14 @@ export const PRODUCT_MODULES = {
   site: {
     kind: 'switchable',
     requires: [],
-    resources: ['dsr'],
-    recordTypes: ['site_project_settings', 'site_weather_entry'],
+    resources: ['dsr', 'meeting'],
+    recordTypes: [
+      'meeting',
+      'meeting_series',
+      'agenda_item',
+      'site_project_settings',
+      'site_weather_entry',
+    ],
   },
   tenancy: {
     ...core('Organisations, users and project membership: nothing works without them.'),

@@ -18,6 +18,10 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     permissions: ['dsr:view'],
     reason: "A station's reading is for the whole site: it belongs to no trade and no area.",
   },
+  meeting: {
+    permissions: ['meeting:view', 'meeting:create', 'meeting:edit'],
+    reason: 'A meeting is shared by the organisations granted on it, not by a discipline or place.',
+  },
   weather_entry: {
     permissions: ['dsr:view', 'dsr:edit'],
     reason: 'Weather a reporting organisation types for the whole site: no trade and no area.',

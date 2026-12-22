@@ -8,6 +8,13 @@ import { SiteSettingsRepository } from './site-settings.repository.js';
 import { SiteSettingsService } from './site-settings.service.js';
 import { SiteController } from './site.controller.js';
 import { WeatherEntryRepository } from './weather/weather-entry.repository.js';
+import { CalendarService } from '../../platform/calendar/index.js';
+import { RecordGrantService } from '../../platform/grants/index.js';
+import { NumberingService } from '../../platform/numbering/index.js';
+import { MeetingController } from './meetings/meeting.controller.js';
+import { MeetingGenerator } from './meetings/meeting-generator.js';
+import { MeetingRepository } from './meetings/meeting.repository.js';
+import { MeetingService } from './meetings/meeting.service.js';
 import { WeatherEntryService } from './weather/weather-entry.service.js';
 import { WeatherIngestService } from './weather/weather-ingest.service.js';
 import { WeatherRepository } from './weather/weather.repository.js';
@@ -19,11 +26,61 @@ import { WeatherService } from './weather/weather.service.js';
  * `WeatherDays` port (P-11).
  */
 @Module({
-  controllers: [SiteController],
+  controllers: [SiteController, MeetingController],
   providers: [
     { provide: SiteSettingsRepository, useFactory: () => new SiteSettingsRepository() },
     { provide: WeatherRepository, useFactory: () => new WeatherRepository() },
     { provide: WeatherEntryRepository, useFactory: () => new WeatherEntryRepository() },
+    { provide: MeetingRepository, useFactory: () => new MeetingRepository() },
+    {
+      provide: MeetingGenerator,
+      inject: [
+        MeetingRepository,
+        NumberingService,
+        RecordGrantService,
+        AuditWriter,
+        CalendarService,
+      ],
+      useFactory: (
+        repository: MeetingRepository,
+        numbering: NumberingService,
+        grants: RecordGrantService,
+        audit: AuditWriter,
+        calendar: CalendarService,
+      ): MeetingGenerator => new MeetingGenerator(repository, numbering, grants, audit, calendar),
+    },
+    {
+      provide: MeetingService,
+      inject: [
+        Database,
+        MeetingRepository,
+        MeetingGenerator,
+        SiteSettingsRepository,
+        AuditWriter,
+        PinoLogger,
+        CalendarService,
+      ],
+      useFactory: (
+        database: Database,
+        repository: MeetingRepository,
+        generator: MeetingGenerator,
+        settings: SiteSettingsRepository,
+        audit: AuditWriter,
+        logger: PinoLogger,
+        calendar: CalendarService,
+      ): MeetingService => {
+        logger.setContext(MeetingService.name);
+        return new MeetingService(
+          database,
+          repository,
+          generator,
+          settings,
+          audit,
+          logger,
+          calendar,
+        );
+      },
+    },
     {
       provide: WeatherEntryService,
       inject: [Database, WeatherEntryRepository, SiteSettingsRepository, AuditWriter, PinoLogger],

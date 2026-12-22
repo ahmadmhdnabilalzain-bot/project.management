@@ -60,6 +60,10 @@ export const PROBLEM_CODES = {
   lastOriginator: 'LAST_ORIGINATOR',
   /** 422: a free-text field of a WSH, GRT or TND record carries an amount or a price (conventions section 7.8). `params.field` names the field. */
   moneyInText: 'MONEY_IN_TEXT',
+  /** The meeting is not in a state that allows the step. */
+  meetingStateInvalid: 'MEETING_STATE_INVALID',
+  /** A meeting closes only when every invitee has an attendance value. */
+  attendanceIncomplete: 'ATTENDANCE_INCOMPLETE',
   /** 429: too many requests; `Retry-After` is set. */
   rateLimited: 'RATE_LIMITED',
   /** 409: the request clashes with the current state of the resource (duplicate, illegal transition). */
