@@ -647,6 +647,11 @@ A **party class** is the ceiling column in 3.4.1. A **party type** is the specif
 | `hotel_operator` | verification (proposed) | `verifier` | limited to `document`, `correspondence`, `ball_in_court`, `report`. Later release | |
 | `fm_operator` | verification | `operator` | record-only, no ceiling (L-042). A recipient of handover documents. Tier proposed: verification | |
 
+**Two points on `cost_consultant`.**
+
+- **`deviation:create` is refused for now, on purpose.** The row above allows it for `sample_mismatch` only, and a permission cannot carry that condition. The type gains it with the deviation register, which refuses the other kinds.
+- **Open contradiction: payment certificates and contracts.** The row says that commercial access comes from contract roles, but the list it limits the type to has no `ipc` or `contract`, and a role can never exceed the narrowing. So the type has no access to either. The owner decides it with the money modules; until then it stays closed.
+
 **Default type per class** keeps old data valid. The migration sets `consultant` to `lead_consultant`, `contractor` to `main_contractor`, `subcontractor` to `domestic_subcontractor` and the other ids to themselves (R-55). An administrator who retypes a participant into another class re-evaluates its roles at once, and the change is audited. The full catalogue of types, widgets and releases is `docs/product/PARTIES.md`. Release assignments are proposed. The leader sets the R1 party set after the UAE project lifecycle research (L-044).
 
 ## 4. Domain model

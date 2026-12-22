@@ -105,6 +105,69 @@ describe('transmittal v1 output', () => {
     expect(indexHtml).toContain('grid-template-columns:minmax(0,1fr) fit-content(55%)');
   });
 
+  it.each([
+    [english, ['Approved', 'Approved with comments', 'Revise and resubmit', 'Rejected']],
+    [arabic, ['معتمد', 'معتمد مع ملاحظات', 'يعدل ويعاد تقديمه', 'مرفوض']],
+  ])('explains_every_status_code_in_a_legend', (input, meanings) => {
+    const { indexHtml } = transmittalV1.compose(input);
+    const legend = /<dl class="legend">.*?<\/dl>/s.exec(indexHtml)?.[0] ?? '';
+    expect([...legend.matchAll(/<dd><bdi>(.*?)<\/bdi><\/dd>/g)].map((match) => match[1])).toEqual(
+      meanings,
+    );
+    expect([...legend.matchAll(/<bdi dir="ltr">(.*?)<\/bdi>/g)].map((match) => match[1])).toEqual([
+      'A',
+      'B',
+      'C',
+      'D',
+    ]);
+  });
+
+  const projectCodes = {
+    approved: { letter: '1', label: 'Accepted' },
+    approved_with_comments: { letter: '2', label: 'Accepted, comments to close' },
+    revise_and_resubmit: { letter: '3', label: 'Send again' },
+    rejected: { letter: '4', label: 'Not accepted' },
+  };
+  const row = { documentNumber: 'DOC-1', title: 'A drawing', revision: 'A', copies: 1 };
+
+  it('explains_the_letters_and_labels_the_project_set', () => {
+    const items = [{ ...row, statusCode: '2' }];
+    const { indexHtml } = transmittalV1.compose(withData({ reviewCodes: projectCodes, items }));
+    const legend = /<dl class="legend">.*?<\/dl>/s.exec(indexHtml)?.[0] ?? '';
+    for (const { letter, label } of Object.values(projectCodes)) {
+      expect(legend).toContain(`<bdi dir="ltr">${letter}</bdi><dd><bdi>${label}</bdi></dd>`);
+    }
+    expect(legend).not.toContain('Approved');
+  });
+
+  it('refuses_a_default_letter_the_project_does_not_use', () => {
+    const items = [{ ...row, statusCode: 'A' }];
+    expect(issuesOf(withData({ reviewCodes: projectCodes, items }))).toEqual([
+      'data.items.0.statusCode',
+    ]);
+  });
+
+  it('refuses_one_letter_for_two_codes', () => {
+    const reviewCodes = { ...projectCodes, rejected: { letter: '1', label: 'Not accepted' } };
+    expect(issuesOf(withData({ reviewCodes }))).toContain('data.reviewCodes');
+  });
+
+  it('prints_no_legend_when_no_row_carries_a_code', () => {
+    const items = [{ documentNumber: 'DOC-1', title: 'A letter', revision: 'A', copies: 1 }];
+    const { indexHtml } = transmittalV1.compose(withData({ items }));
+    expect(indexHtml).not.toContain('class="legend"');
+  });
+
+  it('refuses_a_status_code_it_cannot_explain', () => {
+    const items = [{ ...SAMPLE_TRANSMITTAL_EN.items[0], statusCode: 'S4' }];
+    expect(issuesOf(withData({ items }))).toEqual(['data.items.0.statusCode']);
+  });
+
+  it('keeps_the_number_label_on_one_line', () => {
+    const { indexHtml } = transmittalV1.compose(english);
+    expect(indexHtml).toMatch(/\.identity \.label\{[^}]*white-space:nowrap/);
+  });
+
   it('prints_the_footer_at_seven_points_or_more', () => {
     const { indexHtml } = transmittalV1.compose(english);
     const sizes = [...indexHtml.matchAll(/@bottom-[a-z]+\{[^}]*font-size:([0-9.]+)(pt|px)/g)];
@@ -253,6 +316,30 @@ describe('transmittal v1 hostile input', () => {
   it('keeps_field_values_out_of_the_error', () => {
     expect(() => transmittalV1.compose(withData({ subject: 'secret\u0000value' }))).toThrow(
       /^Invalid input for template transmittal: data\.subject$/,
+    );
+  });
+});
+
+describe('the size of a long sheet', () => {
+  const rows = (count: number, title: string) =>
+    Array.from({ length: count }, (_, i) => ({
+      documentNumber: `HGR-FRC-SD-ST-${i}`,
+      title,
+      revision: 'A',
+      copies: 1,
+    }));
+  const estimateOf = (items: object[]): number =>
+    transmittalV1.compose(withData({ items })).estimatedPages;
+
+  it('estimates_the_pages_before_anything_is_rendered', () => {
+    expect(estimateOf(rows(3, 'A slab'))).toBe(1);
+    expect(estimateOf(rows(500, 'A slab'))).toBeLessThanOrEqual(50);
+    expect(estimateOf(rows(500, 'layout '.repeat(34).trim()))).toBeGreaterThan(50);
+  });
+
+  it('keeps_a_row_number_on_one_line', () => {
+    expect(transmittalV1.compose(withData({})).indexHtml).toContain(
+      'td:first-child{white-space:nowrap',
     );
   });
 });

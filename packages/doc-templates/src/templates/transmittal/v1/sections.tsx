@@ -2,7 +2,12 @@
 import type { ReactElement } from 'react';
 import type { RenderContext } from '../../../core/template.js';
 import type { TransmittalMessages } from './messages.js';
-import { TRANSMITTAL_PURPOSES, type TransmittalModel } from './schema.js';
+import {
+  DEFAULT_REVIEW_LETTERS,
+  REVIEW_CODES,
+  TRANSMITTAL_PURPOSES,
+  type TransmittalModel,
+} from './schema.js';
 
 export interface SectionProps {
   readonly context: RenderContext<TransmittalModel>;
@@ -183,11 +188,37 @@ export const Items = ({ context: { data, format }, t }: SectionProps): ReactElem
         ))}
       </tbody>
     </table>
-    <p className="total">
-      {t.totalDocuments}
-      <strong>{format.integer(data.items.length)}</strong>
-    </p>
+    <div className="after-table">
+      {data.items.some((item) => item.statusCode !== undefined) ? (
+        <Legend t={t} own={data.reviewCodes} />
+      ) : null}
+      <p className="total">
+        {t.totalDocuments}
+        <strong>{format.integer(data.items.length)}</strong>
+      </p>
+    </div>
   </>
+);
+
+/** Printed when a row carries a code, so that a reader never has to know the scheme. */
+const Legend = ({
+  t,
+  own,
+}: {
+  t: TransmittalMessages;
+  own: TransmittalModel['reviewCodes'];
+}): ReactElement => (
+  <dl className="legend">
+    <dt>{t.legend}</dt>
+    {REVIEW_CODES.map((meaning) => (
+      <div key={meaning}>
+        <Token>{own?.[meaning].letter ?? DEFAULT_REVIEW_LETTERS[meaning]}</Token>
+        <dd>
+          <bdi>{own?.[meaning].label ?? t.reviewCodes[meaning]}</bdi>
+        </dd>
+      </div>
+    ))}
+  </dl>
 );
 
 const SignatureBlock = ({
