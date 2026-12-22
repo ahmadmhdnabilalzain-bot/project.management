@@ -14,6 +14,20 @@ with its fonts out. Pure functions, no network, no database.
   logical properties. Identifiers are isolated so that they read left to right.
 - The footer is CSS page margin boxes (`pageFurnitureCss`), so it uses the bundled fonts. Text
   in it goes through `cssString`.
+- One table per sheet. The renderer asks for that table's header on every page that shows one
+  of its `tableRowKeys`, so a second table would need the content check extended first.
+
+## Templates
+
+| Id             | What it prints                                                         |
+| -------------- | ---------------------------------------------------------------------- |
+| `transmittal`  | A document transmittal with its list of documents                      |
+| `review-sheet` | The result of one review of a submittal revision, with its comments    |
+
+On the review sheet the sentence under the code comes from the code's fixed meaning, never
+from the project's label, so a label cannot claim more than the code does. The box marked
+`data-slot="electronic-signature"` is where the signature record of `@pm/signature-core` goes
+(signatures design §5.4). The template signs nothing and takes no signature input yet.
 
 ## Add a template
 

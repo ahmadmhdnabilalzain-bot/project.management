@@ -1,0 +1,76 @@
+import { z } from 'zod';
+import { calendarDate, line, paragraph, token } from '../../../core/fields.js';
+import { rasterImage } from '../../../core/image.js';
+import { projectReviewCodes, REVIEW_CODES } from '../../../core/review-codes.js';
+
+export const SUBMITTAL_KINDS = [
+  'mas',
+  'material_sample',
+  'shop_drawing',
+  'method_statement',
+  'rams',
+  'drawing',
+  'specification',
+  'boq',
+] as const;
+
+export const MAX_COMMENTS = 200;
+export const MAX_REVIEWED_DOCUMENTS = 20;
+
+const comment = z.strictObject({
+  text: paragraph(1500),
+  requiresAction: z.boolean(),
+  /** What the comment points at: a drawing, a sheet, a specification clause. */
+  reference: line(80).optional(),
+});
+
+/** A review sheet carries no money: the strict object refuses any extra field (ADR-0017 D7). */
+export const reviewSheetSchema = z
+  .strictObject({
+    project: z.strictObject({
+      name: line(160),
+      code: token(32),
+      contractReference: token(60).optional(),
+    }),
+    submittal: z.strictObject({
+      number: token(40),
+      title: line(240),
+      kind: z.enum(SUBMITTAL_KINDS),
+      revision: token(12),
+      submittedOn: calendarDate,
+      specSection: line(80).optional(),
+    }),
+    submittedBy: line(160),
+    subcontractor: line(160).optional(),
+    documents: z
+      .array(z.strictObject({ number: token(60), title: line(240), revision: token(12) }))
+      .min(1)
+      .max(MAX_REVIEWED_DOCUMENTS),
+    review: z.strictObject({
+      outcome: z.enum(REVIEW_CODES),
+      organisation: line(160),
+      reviewerName: line(120),
+      reviewerPosition: line(120),
+      reviewedOn: calendarDate,
+      /** Contracts that ask for a clean copy after a "with comments" code (module 02 §5.3). */
+      resubmitForRecord: z.boolean().default(false),
+    }),
+    comments: z.array(comment).max(MAX_COMMENTS),
+    /** The reviewing organisation's review stamp: its name in the document's language. */
+    stamp: z.strictObject({ name: line(120), image: rasterImage.optional() }),
+    reviewCodes: projectReviewCodes.optional(),
+  })
+  .refine((data) => data.review.reviewedOn >= data.submittal.submittedOn, {
+    path: ['review', 'reviewedOn'],
+    error: 'The review date is before the submission date',
+  })
+  .refine(
+    ({ review }) => !review.resubmitForRecord || review.outcome === 'approved_with_comments',
+    {
+      path: ['review', 'resubmitForRecord'],
+      error: 'Only a code with comments is resubmitted for record',
+    },
+  );
+
+export type ReviewSheetData = z.input<typeof reviewSheetSchema>;
+export type ReviewSheetModel = z.output<typeof reviewSheetSchema>;

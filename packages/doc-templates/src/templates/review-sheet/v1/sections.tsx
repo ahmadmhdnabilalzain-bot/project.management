@@ -1,0 +1,255 @@
+/** The blocks of the sheet. Every value is escaped by React; free text is isolated in `<bdi>`. */
+import type { ReactElement } from 'react';
+import {
+  DEFAULT_REVIEW_LETTERS,
+  REVIEW_CODES,
+  type ReviewCode,
+} from '../../../core/review-codes.js';
+import type { RenderContext } from '../../../core/template.js';
+import { commentNumber } from './layout.js';
+import type { ReviewSheetMessages } from './messages.js';
+import type { ReviewSheetModel } from './schema.js';
+
+export interface SectionProps {
+  readonly context: RenderContext<ReviewSheetModel>;
+  readonly t: ReviewSheetMessages;
+}
+
+/** A machine token keeps its left-to-right order inside an Arabic sentence. */
+const Token = ({ children }: { children: string }): ReactElement => <bdi dir="ltr">{children}</bdi>;
+
+const codeOf = (
+  { context: { data }, t }: SectionProps,
+  meaning: ReviewCode,
+): { letter: string; label: string } =>
+  data.reviewCodes?.[meaning] ?? {
+    letter: DEFAULT_REVIEW_LETTERS[meaning],
+    label: t.reviewCodes[meaning],
+  };
+
+export const Masthead = ({ context, t }: SectionProps): ReactElement => (
+  <header className="masthead">
+    <div className="brand">
+      {context.logoName === undefined ? null : <img src={context.logoName} alt="" />}
+      <div>
+        <strong>
+          <bdi>{context.theme.organisation}</bdi>
+        </strong>
+        {context.theme.addressLines.map((text, i) => (
+          <span key={i}>
+            <bdi>{text}</bdi>
+          </span>
+        ))}
+      </div>
+    </div>
+    <div className="identity">
+      <h1>{t.documentType}</h1>
+      <p className="number">
+        <span className="label">{t.number}</span>
+        <Token>{context.data.submittal.number}</Token>
+      </p>
+      <p>
+        <span className="label">{t.revision}</span>
+        <Token>{context.data.submittal.revision}</Token>
+      </p>
+    </div>
+  </header>
+);
+
+const Fact = ({
+  label,
+  wide,
+  children,
+}: {
+  label: string;
+  wide?: boolean;
+  children: ReactElement | string;
+}): ReactElement => (
+  <div className={wide === true ? 'wide' : undefined}>
+    <dt>{label}</dt>
+    <dd>{children}</dd>
+  </div>
+);
+
+export const Facts = ({ context: { data, format }, t }: SectionProps): ReactElement => (
+  <dl className="facts">
+    <Fact label={t.project}>
+      <bdi>{data.project.name}</bdi>
+    </Fact>
+    <Fact label={t.contractReference}>
+      <Token>{data.project.contractReference ?? t.notStated}</Token>
+    </Fact>
+    <Fact label={t.kind}>{t.kinds[data.submittal.kind]}</Fact>
+    <Fact label={t.submittedBy}>
+      <bdi>{data.submittedBy}</bdi>
+    </Fact>
+    <Fact label={t.subcontractor}>
+      <bdi>{data.subcontractor ?? t.notStated}</bdi>
+    </Fact>
+    <Fact label={t.submittedOn}>{format.date(data.submittal.submittedOn)}</Fact>
+    {data.submittal.specSection === undefined ? null : (
+      <Fact label={t.specSection} wide>
+        <bdi>{data.submittal.specSection}</bdi>
+      </Fact>
+    )}
+    <Fact label={t.subject} wide>
+      <bdi>{data.submittal.title}</bdi>
+    </Fact>
+  </dl>
+);
+
+export const Documents = ({ context: { data }, t }: SectionProps): ReactElement => (
+  <section>
+    <h2>{t.documents}</h2>
+    <ul className="documents">
+      {data.documents.map((document, i) => (
+        <li key={i}>
+          <Token>{document.number}</Token>
+          <bdi>{document.title}</bdi>
+          <span className="rev">
+            {t.revision} <Token>{document.revision}</Token>
+          </span>
+        </li>
+      ))}
+    </ul>
+  </section>
+);
+
+/** The result, drawn as the reviewing organisation's stamp. */
+export const Stamp = (props: SectionProps): ReactElement => {
+  const {
+    context: { data, format },
+    t,
+  } = props;
+  const { review, stamp } = data;
+  const code = codeOf(props, review.outcome);
+  return (
+    <section>
+      <h2>{t.result}</h2>
+      <div className="stamp" data-outcome={review.outcome}>
+        <p className="letter">
+          <Token>{code.letter}</Token>
+        </p>
+        <div className="verdict">
+          <h3>
+            <bdi>{code.label}</bdi>
+          </h3>
+          <p className="condition">{t.conditions[review.outcome]}</p>
+          {review.resubmitForRecord ? <p className="condition">{t.resubmitForRecord}</p> : null}
+          <dl>
+            <dt>{t.reviewedBy}</dt>
+            <dd>
+              <bdi>{review.reviewerName}</bdi> · <bdi>{review.reviewerPosition}</bdi>
+            </dd>
+            <dt>{t.reviewedOn}</dt>
+            <dd>{format.date(review.reviewedOn)}</dd>
+          </dl>
+        </div>
+        <div className="seal">
+          {stamp.image === undefined ? null : <img src="stamp.png" alt="" />}
+          <p>
+            <bdi>{stamp.name}</bdi>
+          </p>
+          <p>
+            <bdi>{review.organisation}</bdi>
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+};
+
+export const Comments = ({ context: { data, format }, t }: SectionProps): ReactElement => (
+  <section>
+    <h2>{t.comments}</h2>
+    {data.comments.length === 0 ? (
+      <p>{t.noComments}</p>
+    ) : (
+      <>
+        <table>
+          <colgroup>
+            <col className="c-number" />
+            <col />
+            <col className="c-action" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col">{t.commentNumber}</th>
+              <th scope="col">{t.comment}</th>
+              <th scope="col">{t.action}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.comments.map((comment, i) => (
+              <tr key={i}>
+                <td>
+                  <Token>{commentNumber(i)}</Token>
+                </td>
+                <td>
+                  <p className="text" dir="auto">
+                    {comment.text}
+                  </p>
+                  {comment.reference === undefined ? null : (
+                    <span className="reference">
+                      <bdi>{comment.reference}</bdi>
+                    </span>
+                  )}
+                </td>
+                <td className={comment.requiresAction ? 'required' : undefined}>
+                  {comment.requiresAction ? t.actionRequired : t.noAction}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="totals">
+          <p>
+            {t.totalComments}
+            <strong>{format.integer(data.comments.length)}</strong>
+          </p>
+          <p>
+            {t.totalActions}
+            <strong>
+              {format.integer(data.comments.filter((item) => item.requiresAction).length)}
+            </strong>
+          </p>
+        </div>
+      </>
+    )}
+  </section>
+);
+
+/**
+ * The place the electronic signature record goes (signatures design §5.4). This template signs
+ * nothing. The second half is the key to the codes, so that a reader never has to know them.
+ */
+export const Closing = (props: SectionProps): ReactElement => {
+  const { submittal, review } = props.context.data;
+  const signed = codeOf(props, review.outcome);
+  return (
+    <div className="closing">
+      {/* Restated here: this block can fall alone on the last page. */}
+      <div className="signature-slot" data-slot="electronic-signature">
+        <p>{props.t.signatureSlot}</p>
+        <p>
+          <Token>{`${submittal.number} · ${submittal.revision} · ${signed.letter}`}</Token>{' '}
+          <bdi>{signed.label}</bdi>
+        </p>
+      </div>
+      <dl className="legend">
+        <dt>{props.t.legend}</dt>
+        {REVIEW_CODES.map((meaning) => {
+          const code = codeOf(props, meaning);
+          return (
+            <div key={meaning}>
+              <Token>{code.letter}</Token>
+              <dd>
+                <bdi>{code.label}</bdi>
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    </div>
+  );
+};
