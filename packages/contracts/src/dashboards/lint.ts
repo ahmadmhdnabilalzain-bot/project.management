@@ -76,7 +76,11 @@ const TOTAL_SEGMENT = /^(grand|overall|project|running)?total/u;
 /** A total segment, a leading `all` segment, or a `denominator` segment needs a `scoped` annotation (design §2.1). */
 const isUnscopedTotalName = (name: string): boolean => {
   const segments = nameSegments(name);
-  return segments.some((segment) => TOTAL_SEGMENT.test(segment)) || segments[0] === 'all' || segments.includes('denominator');
+  return (
+    segments.some((segment) => TOTAL_SEGMENT.test(segment)) ||
+    segments[0] === 'all' ||
+    segments.includes('denominator')
+  );
 };
 
 /** Whole segments that carry money, rates or price-derived values, so `generatedAt` and `corporate` pass. */
