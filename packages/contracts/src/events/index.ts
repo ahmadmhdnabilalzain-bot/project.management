@@ -1,6 +1,7 @@
 import { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 import { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
 import type { EventContract } from './contract.js';
+import { documentCanonicalCopyRequestedV1 } from './documents/document-canonical-copy-requested.v1.js';
 import { progressEntryRecordedV1 } from './progress/progress-entry-recorded.v1.js';
 import { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.js';
 import { weatherObservedV1 } from './site/weather-observed.v1.js';
@@ -18,6 +19,7 @@ export * from './contract.js';
 export * from './envelope.js';
 export { progressEntryRecordedV1 } from './progress/progress-entry-recorded.v1.js';
 export { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.js';
+export { documentCanonicalCopyRequestedV1 } from './documents/document-canonical-copy-requested.v1.js';
 export { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 export { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
 export { weatherObservedV1 } from './site/weather-observed.v1.js';
@@ -38,6 +40,7 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   progressNodeCertifiedV1,
   blockerRaisedV1,
   blockerStatusChangedV1,
+  documentCanonicalCopyRequestedV1,
   weatherObservedV1,
   workflowClosedV1,
   workflowReturnedV1,

@@ -204,6 +204,8 @@ export const GRT_SATELLITE_TABLES: ReadonlySet<string> = new Set([
   // Files of a grant-protected record (RULINGS section 6). Its definer policy serves one
   // function that returns a status for a storage key, for the orphan sweep.
   'public.grt_attachments',
+  // The job that makes a file's canonical copy: matched on the parent record like the file.
+  'public.grt_document_jobs',
   'public.agenda_items',
   'public.meeting_attendees',
   'public.meeting_series_invitees',

@@ -151,9 +151,8 @@ describe('who may bind a request scope', () => {
     expect(filesMatching(/\bwithScope(<[^(]*)?\(/)).toEqual([...WITH_SCOPE_CALLERS].sort());
   });
 
-  // Only the worker may: the binding's own definition, and the job that files a generated file.
-  it('only reviewed files name the writer of generated files', () => {
-    expect(filesMatching(/file_generator/)).toEqual(['platform/database/scope-transaction.ts']);
+  it('no file yet binds the writer of generated files: only the worker ever may', () => {
+    expect(filesMatching(/file_generator/)).toEqual([]);
   });
 
   it('only platform/database sets an app.* setting by hand', () => {

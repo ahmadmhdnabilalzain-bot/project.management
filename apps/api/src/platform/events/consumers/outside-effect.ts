@@ -1,4 +1,3 @@
-import type { SystemWriter } from '../../database/scope-transaction.js';
 import type { TenantTransaction } from '../../database/tenant-transaction.js';
 import {
   declareSubscriber,
@@ -13,10 +12,9 @@ const DEFAULT_MAX_EXPIRED_LEASES = 3;
 /** The longest delay a Node timer can hold. */
 const MAX_DURATION_MS = 2 ** 31 - 1;
 
-/** The company, and writer, whose rights a job's transactions have. */
+/** The company whose rights a job's transactions have. */
 export interface DeliveryParty {
   readonly partyOrgId: string;
-  readonly systemWriter?: SystemWriter;
 }
 
 export interface JobContext {

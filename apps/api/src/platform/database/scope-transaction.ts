@@ -24,15 +24,7 @@ type SettingName =
   | 'app.project_id'
   | 'app.party_org_id'
   | 'app.participant_id'
-  | 'app.principal_keys'
-  | 'app.system_writer';
-
-/**
- * Jobs that write what no person writes, and that a guard in the database lets through by this
- * name. A request never sets one: only the job that does the writing.
- */
-const SYSTEM_WRITERS = ['file_generator'] as const;
-export type SystemWriter = (typeof SYSTEM_WRITERS)[number];
+  | 'app.principal_keys';
 
 /** A scope field that is not what the server's own resolver would produce is a programming error. */
 export class InvalidScopeError extends Error {
@@ -62,8 +54,6 @@ export interface RequestScope {
    * a grant to the caller. Bound sorted and de-duplicated, so the value is stable per caller.
    */
   readonly principalKeys?: readonly string[];
-  /** Set by background jobs only, see {@link SystemWriter}. */
-  readonly systemWriter?: SystemWriter;
 }
 
 export interface WithScopeOptions {
@@ -125,12 +115,6 @@ export async function withScope<T>(
   }
   if (scope.principalKeys !== undefined) {
     settings.push(['app.principal_keys', parsePrincipalKeys(scope.principalKeys)]);
-  }
-  if (scope.systemWriter !== undefined) {
-    if (!SYSTEM_WRITERS.includes(scope.systemWriter)) {
-      throw new InvalidScopeError('systemWriter');
-    }
-    settings.push(['app.system_writer', scope.systemWriter]);
   }
   return database.transaction(async (transaction) => {
     for (const [name, value] of settings) {
