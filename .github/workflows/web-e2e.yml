@@ -22,10 +22,11 @@ on:
 permissions:
   contents: read
 
-# One run per workflow+ref. Cancel superseded PR runs, but never cancel runs
-# on main so every merged commit gets a complete result.
+# Pull requests: one run per branch, and a newer push cancels the older run.
+# Everything else: one group per commit. A shared group would not be enough even
+# without cancel-in-progress, because GitHub replaces a PENDING run in a group.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

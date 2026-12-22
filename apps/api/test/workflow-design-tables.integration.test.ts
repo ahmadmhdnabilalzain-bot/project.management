@@ -186,12 +186,13 @@ const codeOf = (promise: Promise<unknown>): Promise<string> =>
     (error: unknown) => (error as { code?: string }).code ?? String(error),
   );
 
+// Named as whole literals: scripts/ci_changes.py lists the documents that tests read.
+const BLOCKER_REGISTER = new URL('../../../docs/design/blocker-register.md', import.meta.url);
+const DOCUMENT_CONTROL = new URL('../../../docs/design/02-document-control.md', import.meta.url);
+
 /** The first column of the first table after `heading`. */
-function tableRows(file: string, heading: string): string[] {
-  const text = readFileSync(
-    fileURLToPath(new URL(`../../../docs/design/${file}`, import.meta.url)),
-    'utf8',
-  );
+function tableRows(document: URL, heading: string): string[] {
+  const text = readFileSync(fileURLToPath(document), 'utf8');
   const lines = text.slice(text.indexOf(`\n${heading}\n`)).split('\n');
   const head = lines.findIndex((line) => line.startsWith('| Transition |'));
   const rows: string[] = [];
@@ -361,8 +362,8 @@ const RFI_TABLE: Record<string, Row> = {
 };
 
 describe.each([
-  ['blocker', 'blocker-register.md', '## 4. State machine and permissions', BLOCKER_TABLE],
-  ['RFI', '02-document-control.md', '### 3.6 RFI', RFI_TABLE],
+  ['blocker', BLOCKER_REGISTER, '## 4. State machine and permissions', BLOCKER_TABLE],
+  ['RFI', DOCUMENT_CONTROL, '### 3.6 RFI', RFI_TABLE],
 ] as const)('the %s transition table', (_name, file, heading, table) => {
   it('has a case for every row of the design document, and no other', () => {
     expect(tableRows(file, heading)).toEqual(Object.keys(table));
