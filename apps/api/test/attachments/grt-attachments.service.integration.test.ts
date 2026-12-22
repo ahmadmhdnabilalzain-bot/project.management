@@ -1,5 +1,8 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { storedKeyFor } from '../../src/modules/attachments/attachment.storage.js';
+import { markSystemWriter } from '../../src/platform/grants/system-writer.js';
+import { findRecordFiles } from '../../src/modules/attachments/record-files.js';
 import { AttachableRecordRegistry } from '../../src/modules/attachments/attachable-record-registry.js';
 import { AttachmentScanService } from '../../src/modules/attachments/attachment-scan.service.js';
 import { AttachmentTransitions } from '../../src/modules/attachments/attachment-transitions.js';
@@ -423,6 +426,44 @@ describe('the files of one record', () => {
     await expect(
       service.listForRecord(consultant(), recordOf(recordId), { limit: 50 }),
     ).rejects.toMatchObject(notFound);
+  });
+});
+
+describe('a copy the platform made of a file', () => {
+  /** As the job files it: a generated row beside the upload it was made from. */
+  async function fileCopyOf(sourceId: string): Promise<string> {
+    const id = newId();
+    const key = storedKeyFor(
+      { tenantId: IDS.tenantA, projectId: IDS.projectA1, protectedFor: SAMPLE_RECORD_TYPE },
+      id,
+    );
+    await fixture.asParty(IDS.contractor, async (tx) => {
+      await markSystemWriter(tx, 'file_generator');
+      await tx.execute(sql`
+        insert into grt_attachments (id, tenant_id, project_id, record_type, record_id,
+          uploaded_by, uploaded_org_id, origin, status, original_filename, declared_content_type,
+          size_bytes, sha256, storage_key)
+        select ${id}::uuid, tenant_id, project_id, record_type, record_id, uploaded_by,
+          uploaded_org_id, 'generated', status, original_filename, declared_content_type,
+          size_bytes, sha256, ${key}
+        from grt_attachments where id = ${sourceId}`);
+    });
+    return id;
+  }
+
+  it('is no second file in the lists of the record, and is still fetched by its id', async () => {
+    const recordId = await note();
+    const file = await upload(recordId);
+    const copy = await fileCopyOf(file.id);
+
+    const { items } = await service.listForRecord(contractor(), recordOf(recordId), { limit: 10 });
+    const seen = await fixture.asParty(IDS.contractor, (tx) =>
+      findRecordFiles(tx, SAMPLE_RECORD_TYPE, recordId),
+    );
+
+    expect(items.map(({ id }) => id)).toEqual([file.id]);
+    expect(seen.map(({ id }) => id)).toEqual([file.id]);
+    expect((await service.getAttachment(contractor(), copy)).id).toBe(copy);
   });
 });
 

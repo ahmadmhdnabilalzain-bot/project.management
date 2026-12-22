@@ -6,6 +6,7 @@ import { Database } from '../../platform/database/database.js';
 import { attachments, grtAttachments, tenants } from '../../platform/database/schema/index.js';
 import type { AttachmentRecord } from './attachment.model.js';
 import type { AttachmentStatus } from './attachment-status.js';
+import { addedByPeople } from './record-files.js';
 
 export type NewAttachment = Omit<
   AttachmentRecord,
@@ -182,6 +183,8 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
             eq(files.recordType, recordType),
             eq(files.recordId, recordId),
             notInArray(files.status, ['rejected', 'deleted']),
+            // Only this table holds what the platform makes of a file.
+            address.protectedFor === undefined ? undefined : addedByPeople,
             after === undefined
               ? undefined
               : or(

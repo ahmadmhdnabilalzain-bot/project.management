@@ -12,6 +12,12 @@ export interface RecordFile {
 }
 
 /**
+ * A record's files are the ones people added. What the platform made of one (the canonical copy)
+ * is no second file: the record's module reaches it by its id.
+ */
+export const addedByPeople = eq(grtAttachments.origin, 'uploaded');
+
+/**
  * The files of a grant-protected record, newest first, read in the module's own transaction: the
  * caller's company sees them only while it holds a grant on the record.
  */
@@ -28,6 +34,12 @@ export async function findRecordFiles(
       contentType: grtAttachments.declaredContentType,
     })
     .from(grtAttachments)
-    .where(and(eq(grtAttachments.recordType, recordType), eq(grtAttachments.recordId, recordId)))
+    .where(
+      and(
+        eq(grtAttachments.recordType, recordType),
+        eq(grtAttachments.recordId, recordId),
+        addedByPeople,
+      ),
+    )
     .orderBy(desc(grtAttachments.createdAt), desc(grtAttachments.id));
 }
