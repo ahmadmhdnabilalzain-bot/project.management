@@ -15,6 +15,13 @@ export interface TimerAlerts {
   failed(alert: TimerAlert): void;
   /** The tick has given up: someone must fix the cause and retry. */
   parked(alert: TimerAlert): void;
+  /** Raised once: the scope cannot see the instance. It is tried hourly until it can or the step closes. */
+  blocked(alert: TimerAlert): void;
+  /**
+   * A deemed outcome was not granted: it was reached more than a day late, for any reason, or its
+   * step had been out of sight. A person has to decide.
+   */
+  deemedWithheld(alert: Pick<TimerAlert, 'timerId' | 'tenantId' | 'projectId'>): void;
 }
 
 export interface AlertLogger {
@@ -24,7 +31,10 @@ export interface AlertLogger {
 
 export function loggingTimerAlerts(
   logger: AlertLogger,
-  parkedTimers: TypedCounter<'workflow_timers_parked_total'>,
+  counters: {
+    readonly parked: TypedCounter<'workflow_timers_parked_total'>;
+    readonly blocked: TypedCounter<'workflow_timers_blocked_total'>;
+  },
 ): TimerAlerts {
   return {
     failed: (alert) => {
@@ -34,10 +44,23 @@ export function loggingTimerAlerts(
       );
     },
     parked: (alert) => {
-      parkedTimers.add(1, {});
+      counters.parked.add(1, {});
       logger.error(
         { ...alert, event: 'workflow.timer_parked' },
         'A workflow timer is parked: its SLA action has not happened. See the workflow README.',
+      );
+    },
+    blocked: (alert) => {
+      counters.blocked.add(1, {});
+      logger.error(
+        { ...alert, event: 'workflow.timer_blocked' },
+        'A workflow deadline is not being watched: its scope cannot see the record. See the workflow README.',
+      );
+    },
+    deemedWithheld: (alert) => {
+      logger.error(
+        { ...alert, event: 'workflow.deemed_withheld' },
+        'A deemed outcome was not granted and a person has to decide. See the workflow README.',
       );
     },
   };

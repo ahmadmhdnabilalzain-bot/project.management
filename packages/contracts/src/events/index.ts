@@ -4,6 +4,7 @@ import { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.j
 import { workflowClosedV1 } from './workflow/workflow-closed.v1.js';
 import { workflowReturnedV1 } from './workflow/workflow-returned.v1.js';
 import { workflowSlaBreachedV1 } from './workflow/workflow-sla-breached.v1.js';
+import { workflowStepDeemedWithheldV1 } from './workflow/workflow-step-deemed-withheld.v1.js';
 import { workflowStepDecidedV1 } from './workflow/workflow-step-decided.v1.js';
 import { workflowStepOpenedV1 } from './workflow/workflow-step-opened.v1.js';
 import { workflowStepReminderDueV1 } from './workflow/workflow-step-reminder-due.v1.js';
@@ -17,6 +18,7 @@ export { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.j
 export { workflowClosedV1 } from './workflow/workflow-closed.v1.js';
 export { workflowReturnedV1 } from './workflow/workflow-returned.v1.js';
 export { workflowSlaBreachedV1 } from './workflow/workflow-sla-breached.v1.js';
+export { workflowStepDeemedWithheldV1 } from './workflow/workflow-step-deemed-withheld.v1.js';
 export { workflowStepDecidedV1 } from './workflow/workflow-step-decided.v1.js';
 export { workflowStepOpenedV1 } from './workflow/workflow-step-opened.v1.js';
 export { workflowStepReminderDueV1 } from './workflow/workflow-step-reminder-due.v1.js';
@@ -32,6 +34,7 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   workflowReturnedV1,
   workflowSlaBreachedV1,
   workflowStepDecidedV1,
+  workflowStepDeemedWithheldV1,
   workflowStepOpenedV1,
   workflowStepReminderDueV1,
 ];
