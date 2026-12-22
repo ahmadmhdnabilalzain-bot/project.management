@@ -16,9 +16,7 @@ export type TextColumnDeclaration =
 export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclaration>> = {
   'blocker_updates.kind': { notFreeText: 'CHECK list' },
   'blocker_updates.lang': { notFreeText: 'CHECK list' },
-  'blocker_updates.note': {
-    guardedBy: 'no path writes it yet: the slice that adds the write passes it through MoneyGuard',
-  },
+  'blocker_updates.note': { guardedBy: 'BlockerLifecycleService.apply: MoneyGuard.checkAll' },
   'blocker_updates.status_after': { notFreeText: 'CHECK list' },
   'blocker_updates.status_before': { notFreeText: 'CHECK list' },
   'blockers.cancel_reason': {
