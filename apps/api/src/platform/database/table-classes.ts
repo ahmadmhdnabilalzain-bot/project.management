@@ -5,8 +5,8 @@ import { tableClasses as blockers } from '../../modules/blockers/blockers.table-
 import { tableClasses as calendar } from '../calendar/calendar.table-classes.js';
 import { tableClasses as documentControl } from '../../modules/document-control/document-control.table-classes.js';
 import { tableClasses as notifications } from '../../modules/platform/notifications/notifications.table-classes.js';
-import { tableClasses as site } from '../../modules/site/site.table-classes.js';
 import { tableClasses as signatures } from '../../modules/signatures/signatures.table-classes.js';
+import { tableClasses as site } from '../../modules/site/site.table-classes.js';
 import { tableClasses as workflow } from '../../modules/platform/workflow/workflow.table-classes.js';
 import { tableClasses as progress } from '../../modules/progress/progress.table-classes.js';
 import { tableClasses as staffDocuments } from '../../modules/staff-documents/staff-documents.table-classes.js';
@@ -68,8 +68,8 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'numbering', tableClasses: numbering },
   { area: 'progress', tableClasses: progress },
   { area: 'quality', tableClasses: quality },
-  { area: 'site', tableClasses: site },
   { area: 'signatures', tableClasses: signatures },
+  { area: 'site', tableClasses: site },
   { area: 'staff-documents', tableClasses: staffDocuments },
   { area: 'workflow', tableClasses: workflow },
 ];
