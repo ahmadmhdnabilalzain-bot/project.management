@@ -1,5 +1,5 @@
 import type pg from 'pg';
-import { RLS_ALLOWLIST } from '../rls-fitness.js';
+import { RLS_ALLOWLIST, RLS_ALLOWLIST_GRANTS } from '../rls-fitness.js';
 import { loadContext, missingRoleViolations } from './catalogue.js';
 import { defaultPrivilegeViolations } from './default-privilege-rules.js';
 import { DEFINER_REGISTRY } from './definer-registry.js';
@@ -33,6 +33,8 @@ export interface IsolationOptions {
   readonly runtimeRoles?: readonly string[];
   /** "schema.table" -> reason, for tables without row-level security. */
   readonly noRlsTables?: Readonly<Record<string, string>>;
+  /** "schema.table" -> the only grants it may carry, as "role:PRIVILEGE(column)". */
+  readonly noRlsGrants?: Readonly<Record<string, readonly string[]>>;
 }
 
 /**
@@ -58,7 +60,11 @@ export async function findIsolationViolations(
     ...(await viewViolations(context)),
     ...(await foreignTableViolations(context)),
     ...(await sequenceViolations(context)),
-    ...(await allowlistedTableViolations(context, noRlsTables)),
+    ...(await allowlistedTableViolations(
+      context,
+      noRlsTables,
+      options.noRlsGrants ?? RLS_ALLOWLIST_GRANTS,
+    )),
     ...(await defaultPrivilegeViolations(context)),
     ...(await definerViolations(context, options.definers ?? DEFINER_REGISTRY)),
     ...(await privilegedRoleViolations(context)),

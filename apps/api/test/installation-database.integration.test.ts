@@ -2,14 +2,20 @@ import type pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { assertSingleTenantInstallation } from '../src/platform/installation/index.js';
 import { allowMultipleTenants } from './support/apply-migrations.js';
+import { LOGIN_ROLES, NO_LOGIN_ROLES } from './support/database-roles.js';
 import { type PostgresFixture, startPostgres } from './support/infrastructure.js';
 import { installationDriver, installationMigration, REFUSED } from './support/installation.js';
 import { settlesWithin } from './support/races.js';
 
 /** One installation, one tenant (L-059): the database refuses a second tenant by itself. */
 
+/** Every role but the schema owner: the logins of running processes and the NOLOGIN roles. */
+const RUNTIME_AND_NOLOGIN_ROLES = [...LOGIN_ROLES, ...NO_LOGIN_ROLES].filter(
+  (role) => role !== 'pm_migrator',
+);
+
 let postgres: PostgresFixture;
-const { addTenant, addTwoTenants, tenantCount, reset } = installationDriver(
+const { addTenant, addTwoTenants, tenantCount, reset, rolledBack } = installationDriver(
   () => postgres.adminPool,
 );
 
@@ -22,18 +28,6 @@ afterAll(async () => {
 });
 
 beforeEach(reset);
-
-/** Runs `work` on one client inside a transaction that is always rolled back. */
-async function rolledBack<T>(work: (client: pg.PoolClient) => Promise<T>): Promise<T> {
-  const client = await postgres.adminPool.connect();
-  try {
-    await client.query('begin');
-    return await work(client);
-  } finally {
-    await client.query('rollback');
-    client.release();
-  }
-}
 
 describe('the database', () => {
   it('takes the first tenant and refuses a second one', async () => {
@@ -161,19 +155,22 @@ describe('the database, by any other way in', () => {
 
 describe('who can create, rename or remove a tenant', () => {
   // The logins of running processes, and the roles that cannot log in at all.
-  it.each(['pm_app', 'pm_relay', 'pm_timer', 'pm_workflow_definer', 'pm_installation_definer'])(
+  it.each(RUNTIME_AND_NOLOGIN_ROLES)(
     'not %s, so the guard cannot be used to stop an installation',
     async (role) => {
       for (const statement of [
         "insert into tenants (name) values ('intruder')",
+        "update tenants set name = 'intruder'",
         'update tenants set id = gen_random_uuid()',
         'delete from tenants',
       ]) {
         await rolledBack(async (client) => {
           await client.query(`set local role ${role}`);
 
+          // The message, not only the code: a row-level security refusal is 42501 too.
           await expect(client.query(statement), statement).rejects.toMatchObject({
             code: '42501',
+            message: expect.stringContaining('permission denied') as unknown,
           });
         });
       }
@@ -182,18 +179,15 @@ describe('who can create, rename or remove a tenant', () => {
 });
 
 describe('who can opt a database in', () => {
-  it.each(['pm_app', 'pm_relay', 'pm_timer', 'pm_workflow_definer', 'pm_installation_definer'])(
-    'not %s',
-    async (role) => {
-      await rolledBack(async (client) => {
-        await client.query(`set local role ${role}`);
+  it.each(RUNTIME_AND_NOLOGIN_ROLES)('not %s', async (role) => {
+    await rolledBack(async (client) => {
+      await client.query(`set local role ${role}`);
 
-        await expect(
-          client.query('update installation set multiple_tenants_allowed = true'),
-        ).rejects.toMatchObject({ code: '42501' });
-      });
-    },
-  );
+      await expect(
+        client.query('update installation set multiple_tenants_allowed = true'),
+      ).rejects.toMatchObject({ code: '42501' });
+    });
+  });
 
   it('the definer role reads the tenant key and no name', async () => {
     await rolledBack(async (client) => {

@@ -2,7 +2,11 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Logger } from 'nestjs-pino';
 import type { AppConfig } from '../config/index.js';
 import { Database } from '../platform/database/database.js';
-import { isSingleTenantProfile, watchInstallation } from '../platform/installation/index.js';
+import {
+  type InstallationLogger,
+  isSingleTenantProfile,
+  watchInstallation,
+} from '../platform/installation/index.js';
 
 /** How long requests in flight may take once the installation is refused. */
 const CLOSE_TIMEOUT_MS = 25_000;
@@ -24,7 +28,16 @@ export function watchAppInstallation(
   if (!isSingleTenantProfile(config.deploymentProfile)) {
     return;
   }
-  const logger = app.get(Logger);
+  const nest = app.get(Logger);
+  // nestjs-pino files a second argument under `context`, so the text travels as `msg`.
+  const logger: InstallationLogger = {
+    error: (details, msg) => {
+      nest.error({ ...details, msg });
+    },
+    fatal: (details, msg) => {
+      nest.fatal({ ...details, msg });
+    },
+  };
   const database = app.get(Database);
   const watch = watchInstallation({
     check: database.installation.check,

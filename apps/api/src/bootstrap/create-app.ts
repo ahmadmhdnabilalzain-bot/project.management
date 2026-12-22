@@ -6,6 +6,7 @@ import type { AppConfig } from '../config/index.js';
 import { Database } from '../platform/database/database.js';
 import { isSingleTenantProfile } from '../platform/installation/index.js';
 import { configureHttpApp, createFastifyAdapter } from './configure-http-app.js';
+import { watchAppInstallation, type WatchAppOptions } from './watch-app-installation.js';
 
 /**
  * Outside `local` an unfit database login stops startup (the app is closed and the error
@@ -38,8 +39,16 @@ async function checkInstallation(app: NestFastifyApplication, config: AppConfig)
   }
 }
 
+export interface CreateAppOptions {
+  /** Tests only: how often the installation is rechecked, and what stands in for exiting. */
+  readonly installationWatch?: WatchAppOptions;
+}
+
 /** Builds the fully configured application (not yet listening). */
-export async function createApp(config: AppConfig): Promise<NestFastifyApplication> {
+export async function createApp(
+  config: AppConfig,
+  { installationWatch }: CreateAppOptions = {},
+): Promise<NestFastifyApplication> {
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule.register(config),
     createFastifyAdapter(config),
@@ -52,5 +61,8 @@ export async function createApp(config: AppConfig): Promise<NestFastifyApplicati
   await checkRuntimeRole(app, config);
   await checkInstallation(app, config);
   await configureHttpApp(app, config);
+  // Part of building the app, so that no entry point can serve without it. Fastify takes no more
+  // hooks once it listens.
+  watchAppInstallation(app, config, installationWatch);
   return app;
 }

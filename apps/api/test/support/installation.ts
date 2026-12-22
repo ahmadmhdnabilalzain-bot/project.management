@@ -17,6 +17,17 @@ export function installationDriver(owner: () => pg.Pool) {
     client.query(INSERT, [name]);
   return {
     addTenant,
+    /** Runs `work` on one client inside a transaction that is always rolled back. */
+    rolledBack: async <T>(work: (client: pg.PoolClient) => Promise<T>): Promise<T> => {
+      const client = await owner().connect();
+      try {
+        await client.query('begin');
+        return await work(client);
+      } finally {
+        await client.query('rollback');
+        client.release();
+      }
+    },
     /** The state a fresh production installation is in. */
     reset: async (): Promise<void> => {
       await owner().query('delete from tenants');

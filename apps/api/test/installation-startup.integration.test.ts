@@ -2,8 +2,8 @@ import { spawn } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/bootstrap/create-app.js';
-import { watchAppInstallation } from '../src/bootstrap/watch-app-installation.js';
-import { loadConfig } from '../src/config/index.js';
+import { type AppConfig, loadConfig } from '../src/config/index.js';
+import { Logger } from 'nestjs-pino';
 import { loadRelayConfig, loadWorkerConfig } from '../src/config/process-config.js';
 import { startRelayProcess } from '../src/processes/relay-process.js';
 import { startWorkerProcess } from '../src/processes/worker-process.js';
@@ -44,31 +44,28 @@ afterAll(async () => {
 
 beforeEach(reset);
 
-const urlAs = (role: 'pm_app' | 'pm_relay'): string => {
-  const url = new URL(postgres.urlFor(role));
-  url.password = PASSWORD;
-  return url.toString();
-};
+const urlAs = (role: 'pm_app' | 'pm_relay'): string =>
+  Object.assign(new URL(postgres.urlFor(role)), { password: PASSWORD }).toString();
 
 type Profile = 'local' | 'demo' | 'production';
 
-const apiConfig = (profile: Profile) =>
-  loadConfig({
+/**
+ * A configuration that loads, with only the profile replaced: `production` cannot be configured
+ * yet (no managed session key provider exists), and the guard depends on the profile alone.
+ */
+const apiConfig = (profile: Profile): AppConfig => ({
+  ...loadConfig({
     NODE_ENV: 'test',
-    DEPLOYMENT_PROFILE: profile,
+    DEPLOYMENT_PROFILE: 'local',
     TELEMETRY_MODE: 'off',
     LOG_LEVEL: 'silent',
     DATABASE_URL: urlAs('pm_app'),
-    S3_REGION: 'auto',
-    S3_BUCKET: 'pm-files',
-    S3_ACCESS_KEY_ID: 'test-key-id',
-    S3_SECRET_ACCESS_KEY: 'test-secret-value',
-    S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
-    S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
-  });
+  }),
+  deploymentProfile: profile,
+});
 
-const relayConfig = (profile: Profile) => {
-  const config = loadRelayConfig({
+const relayConfig = (profile: Profile) =>
+  loadRelayConfig({
     NODE_ENV: 'test',
     DEPLOYMENT_PROFILE: profile,
     TELEMETRY_MODE: 'off',
@@ -80,8 +77,6 @@ const relayConfig = (profile: Profile) => {
     EVENTS_SIGNING_PRIVATE_KEY: privateKey.toString('base64'),
     HOST: '127.0.0.1',
   });
-  return config;
-};
 
 const workerConfig = (profile: Profile) => {
   const config = loadWorkerConfig(
@@ -166,8 +161,9 @@ const executeGrant = (change: 'revoke' | 'grant') =>
 
 describe('a recheck that cannot run', () => {
   it('shows in the API readiness body without turning it red, and clears again', async () => {
-    const app = await createApp(apiConfig('production'));
-    watchAppInstallation(app, apiConfig('production'), { exit: vi.fn(), intervalMs: 50 });
+    const app = await createApp(apiConfig('production'), {
+      installationWatch: { exit: vi.fn(), intervalMs: 50 },
+    });
     await app.listen({ host: '127.0.0.1', port: 0 });
     const installation = async (status: 'up' | 'down'): Promise<void> => {
       await vi.waitFor(async () => {
@@ -228,8 +224,11 @@ describe('a second tenant appearing while a process serves', () => {
 
   it('closes the API and exits 1', async () => {
     await addTenant('A');
-    const app = await createApp(apiConfig('production'));
     const exit = vi.fn<(code: number) => void>();
+    const app = await createApp(apiConfig('production'), {
+      installationWatch: { exit, intervalMs: 50 },
+    });
+    const fatal = vi.spyOn(app.get(Logger), 'fatal');
     const closed = vi.fn();
     app
       .getHttpAdapter()
@@ -238,7 +237,6 @@ describe('a second tenant appearing while a process serves', () => {
         closed();
         done();
       });
-    watchAppInstallation(app, apiConfig('production'), { exit, intervalMs: 50 });
     await app.listen({ host: '127.0.0.1', port: 0 });
 
     await forceSecondTenant();
@@ -250,6 +248,12 @@ describe('a second tenant appearing while a process serves', () => {
       { timeout: 10_000 },
     );
     expect(closed).toHaveBeenCalled();
+    expect(fatal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        code: 'INSTALLATION_HAS_MANY_TENANTS',
+        msg: expect.stringContaining('more than one tenant') as unknown,
+      }),
+    );
   });
 
   it('ends the relay process with exit code 1, saying why', async () => {

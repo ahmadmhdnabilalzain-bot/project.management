@@ -178,7 +178,10 @@ describe('invitation acceptance and user removal keep the index in step', () => 
     expect(await tenantsOf(LINKED)).toEqual([]);
 
     const { token } = await users().inviteUser(contextB, user.id);
-    await users().acceptInvitation(createVerifiedPrincipal(LINKED), token);
+    await users().acceptInvitation(
+      createVerifiedPrincipal({ identityId: LINKED, keycloakSubject: LINKED }),
+      token,
+    );
     expect(await tenantsOf(LINKED)).toEqual([TENANT_B]);
     await expect(users().inviteUser(contextB, user.id)).rejects.toMatchObject({
       rule: 'DUPLICATE',
@@ -214,7 +217,10 @@ describe('invitation acceptance and user removal keep the index in step', () => 
     const { token } = await users().inviteUser(contextA, user.id);
     // Another live user of tenant A already holds this identity, so the link is refused.
     await expect(
-      users().acceptInvitation(createVerifiedPrincipal(NEW_IDENTITY), token),
+      users().acceptInvitation(
+        createVerifiedPrincipal({ identityId: NEW_IDENTITY, keycloakSubject: NEW_IDENTITY }),
+        token,
+      ),
     ).rejects.toMatchObject({
       rule: 'DUPLICATE',
     });
@@ -243,6 +249,7 @@ describe('RLS fitness allow-list', () => {
     expect(violations.map((violation) => violation.table)).toEqual([
       'public.identity_tenant',
       'public.installation',
+      'public.session_key',
     ]);
   });
 
@@ -251,10 +258,11 @@ describe('RLS fitness allow-list', () => {
     expect(RLS_ALLOWLIST['public.identity_tenant']).toContain('ADR-0005 Amendment 1');
   });
 
-  it('allow-lists exactly two tables: the global index and the installation setting', () => {
+  it('allow-lists exactly the reviewed global tables: login index, installation and session keys', () => {
     expect(Object.keys(RLS_ALLOWLIST).sort()).toEqual([
       'public.identity_tenant',
       'public.installation',
+      'public.session_key',
     ]);
   });
 });

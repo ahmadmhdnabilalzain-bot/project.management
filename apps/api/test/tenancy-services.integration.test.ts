@@ -37,10 +37,10 @@ afterAll(async () => {
 describe('table constraints', () => {
   it('R-22: one participant per project, organisation and party type', async () => {
     const duplicate = adminPool.query(
-      `insert into participants (tenant_id, project_id, organisation_id, party_type) values ('${TENANT_A}', '${A.project}', '${A.organisation}', 'contractor')`,
+      `insert into participants (tenant_id, project_id, organisation_id, party_type) values ('${TENANT_A}', '${A.project}', '${A.organisation}', 'main_contractor')`,
     );
     const otherPartyType = adminPool.query(
-      `insert into participants (tenant_id, project_id, organisation_id, party_type) values ('${TENANT_A}', '${A.project}', '${A.organisation}', 'supplier') returning id`,
+      `insert into participants (tenant_id, project_id, organisation_id, party_type) values ('${TENANT_A}', '${A.project}', '${A.organisation}', 'lead_consultant') returning id`,
     );
 
     await expect(duplicate).rejects.toThrow('participants_project_organisation_party_live_unique');
@@ -168,7 +168,7 @@ describe('tenancy services against the real database', () => {
     const created = await organisationsService().create(contextA, {
       legalNameEn: 'Gulf Consultants',
       legalNameAr: 'الخليج للاستشارات',
-      partyTypes: ['consultant'],
+      partyTypes: ['lead_consultant'],
       emirate: 'dubai',
       licenceExpiry: '2027-03-31',
     });
@@ -181,7 +181,7 @@ describe('tenancy services against the real database', () => {
 
     const updated = await organisationsService().update(contextA, created.id, {
       legalNameEn: 'Gulf Consultants LLC',
-      partyTypes: ['consultant', 'contractor'],
+      partyTypes: ['lead_consultant', 'main_contractor'],
       expectedVersion: 1,
     });
     expect(updated).toMatchObject({
@@ -193,7 +193,7 @@ describe('tenancy services against the real database', () => {
     await expect(
       organisationsService().update(contextA, created.id, {
         legalNameEn: 'Stale',
-        partyTypes: ['consultant'],
+        partyTypes: ['lead_consultant'],
         expectedVersion: 1,
       }),
     ).rejects.toMatchObject({ rule: 'STALE_VERSION', code: 'STALE_VERSION' });
@@ -207,11 +207,47 @@ describe('tenancy services against the real database', () => {
     expect(listedByB.every((organisation) => organisation.tenantId === TENANT_B)).toBe(true);
   });
 
-  it('runs the participant lifecycle and seats a member with a role', async () => {
+  it('records a subcontractor but never gives it a user (L-061)', async () => {
     const users = usersService();
     const organisation = await organisationsService().create(contextA, {
       legalNameEn: 'Sub Works LLC',
-      partyTypes: ['subcontractor'],
+      partyTypes: ['domestic_subcontractor'],
+    });
+    const person = await createLinkedUser(
+      users,
+      contextA,
+      'Sami',
+      'c1c1c1c1-0000-4000-8000-0000000000bb',
+    );
+
+    await expect(
+      users.addMembership(contextA, { userId: person.id, organisationId: organisation.id }),
+    ).rejects.toMatchObject({ rule: 'RECORD_ONLY_PARTICIPANT' });
+    await expect(
+      participantsService().invite(contextA, {
+        projectId: A.project,
+        organisationId: organisation.id,
+        partyType: 'domestic_subcontractor',
+        accessMode: 'user',
+      }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+
+    const participant = await participantsService().invite(contextA, {
+      projectId: A.project,
+      organisationId: organisation.id,
+      partyType: 'domestic_subcontractor',
+    });
+    expect(participant).toMatchObject({ accessMode: 'record_only' });
+    await expect(
+      membersService().addMember(contextA, { participantId: participant.id, userId: A.otherUser }),
+    ).rejects.toMatchObject({ rule: 'RECORD_ONLY_PARTICIPANT' });
+  });
+
+  it('runs the participant lifecycle and seats a member with a role', async () => {
+    const users = usersService();
+    const organisation = await organisationsService().create(contextA, {
+      legalNameEn: 'Early Works LLC',
+      partyTypes: ['enabling_contractor'],
     });
     const person = await createLinkedUser(
       users,
@@ -231,7 +267,7 @@ describe('tenancy services against the real database', () => {
     const participant = await participantsService().invite(contextA, {
       projectId: A.project,
       organisationId: organisation.id,
-      partyType: 'subcontractor',
+      partyType: 'enabling_contractor',
     });
     expect(participant).toMatchObject({ status: 'invited', invitedBy: A.user });
     await expect(
@@ -261,7 +297,7 @@ describe('tenancy services against the real database', () => {
       participantsService().invite(contextA, {
         projectId: A.project,
         organisationId: organisation.id,
-        partyType: 'subcontractor',
+        partyType: 'enabling_contractor',
       }),
     ).rejects.toMatchObject({ rule: 'DUPLICATE' });
     expect(await participantsService().suspend(contextA, participant.id)).toMatchObject({
@@ -275,7 +311,7 @@ describe('tenancy services against the real database', () => {
     const reinvite = {
       projectId: A.project,
       organisationId: organisation.id,
-      partyType: 'subcontractor',
+      partyType: 'enabling_contractor',
     };
     const second = await participantsService().invite(contextA, reinvite);
     expect(second).toMatchObject({ status: 'invited' });
@@ -286,19 +322,50 @@ describe('tenancy services against the real database', () => {
     });
   });
 
+  it('lets a company log in where it may, and gives nothing on a project where it is on record only', async () => {
+    const users = usersService();
+    const organisation = await organisationsService().create(contextA, {
+      legalNameEn: 'Two Hats LLC',
+      partyTypes: ['main_contractor', 'domestic_subcontractor'],
+    });
+    const person = await createLinkedUser(
+      users,
+      contextA,
+      'Hadi',
+      'c1c1c1c1-0000-4000-8000-0000000000bc',
+    );
+    await users.addMembership(contextA, { userId: person.id, organisationId: organisation.id });
+    const participant = await participantsService().invite(contextA, {
+      projectId: A.project,
+      organisationId: organisation.id,
+      partyType: 'domestic_subcontractor',
+    });
+
+    expect(participant.accessMode).toBe('record_only');
+    await expect(
+      membersService().addMember(contextA, { participantId: participant.id, userId: person.id }),
+    ).rejects.toMatchObject({ rule: 'RECORD_ONLY_PARTICIPANT' });
+    // No seat means no role and no scope on the project: nothing to see.
+    const seats = await adminPool.query<{ count: string }>(
+      'select count(*) from project_members where user_id = $1',
+      [person.id],
+    );
+    expect(seats.rows[0]?.count).toBe('0');
+  });
+
   it('tenant B cannot invite tenant A organisations or projects (ids in the body: 422, never 404)', async () => {
     await expect(
       participantsService().invite(contextB, {
         projectId: A.project,
         organisationId: B.organisation,
-        partyType: 'consultant',
+        partyType: 'lead_consultant',
       }),
     ).rejects.toMatchObject({ rule: 'REFERENCE_INVALID', status: 422 });
     await expect(
       participantsService().invite(contextB, {
         projectId: B.project,
         organisationId: A.organisation,
-        partyType: 'consultant',
+        partyType: 'lead_consultant',
       }),
     ).rejects.toMatchObject({ rule: 'REFERENCE_INVALID', status: 422 });
   });

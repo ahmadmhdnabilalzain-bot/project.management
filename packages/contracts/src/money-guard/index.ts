@@ -4,13 +4,8 @@
  * API refines request bodies with it and the web can warn before submit. Modules never write
  * their own check or their own problem code.
  */
-export {
-  GUARD_TABLE,
-  MAGNITUDES,
-  type GuardRow,
-  type MagnitudeRow,
-  type TokenScript,
-} from './guard-table.js';
+export { GUARD_TABLE, type GuardRow, type TokenScript } from './guard-table.js';
+export { MAGNITUDES, type MagnitudeRow } from './magnitudes.js';
 export { normaliseForMoneyScan, type NormalisedText } from './normalize.js';
 export {
   createMoneyScanner,

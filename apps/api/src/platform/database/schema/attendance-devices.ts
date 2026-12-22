@@ -320,6 +320,8 @@ export const attendanceIngest = pgTable(
     skewFlagged: boolean('skew_flagged').notNull(),
     /** Sent through the quarantine route by a revoked device: stored, never trusted (design 06 section 3.3). */
     quarantined: boolean('quarantined').notNull().default(false),
+    /** The device's employer had no active participation on the project: kept as evidence, flagged. */
+    employerInactive: boolean('employer_inactive').notNull().default(false),
   },
   (table) => [
     primaryKey({

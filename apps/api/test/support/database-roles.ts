@@ -4,10 +4,11 @@
  * the local init scripts create and what the Neon script creates.
  */
 export const LOGIN_ROLES = ['pm_app', 'pm_migrator', 'pm_relay'] as const;
-/** Created without a login: pm_timer until the tick runs, the definer roles for good. */
+/** Created without a login: pm_timer until the tick runs, the definer owners for good. */
 export const NO_LOGIN_ROLES = [
   'pm_timer',
   'pm_workflow_definer',
+  'pm_identity',
   'pm_installation_definer',
 ] as const;
 export const REQUIRED_ROLES = [...LOGIN_ROLES, ...NO_LOGIN_ROLES] as const;
