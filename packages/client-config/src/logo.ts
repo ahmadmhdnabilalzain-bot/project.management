@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ClientConfigIssue } from './errors.js';
 import { listNames } from './files.js';
@@ -23,7 +23,8 @@ const SVG_ELEMENTS = new Set(
     'stop clippath mask title desc text tspan use symbol'
   ).split(' '),
 );
-const TAG = /<\/?([A-Za-z][\w:.-]*)((?:\s+[\w:.-]+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*)\s*\/?>/g;
+/** One whole tag, matched only where it starts (sticky). */
+const TAG = /<\/?([A-Za-z][\w:.-]*)((?:\s+[\w:.-]+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*)\s*\/?>/y;
 const ATTRIBUTE = /([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
 /** The five built-in entities; anything else could spell a word the checks would not see. */
 const UNKNOWN_ENTITY = /&(?!(amp|lt|gt|quot|apos);)/;
@@ -40,32 +41,59 @@ function attributeProblem(name: string, value: string): string | undefined {
   return loads.test(value) ? `loads something outside the file in "${name}"` : undefined;
 }
 
-/** Why an SVG is refused, or undefined when it only draws. Strict: what it cannot read, it refuses. */
-export function svgProblem(source: string): string | undefined {
-  const body = source
-    .replace(/^\uFEFF/, '')
-    .replace(/^\s*<\?xml [^<>]*\?>/, '')
-    .replace(/<!--[\s\S]*?-->/g, '');
-  if (!/^\s*<svg[\s>]/.test(body)) return 'is not an SVG file';
-  if (UNKNOWN_ENTITY.test(body)) return 'uses a character entity';
-  const elsewhere = body.replace(TAG, ' ');
-  if (elsewhere.includes('<')) {
-    return 'holds markup that is not allowed (a doctype, CDATA or a broken tag)';
-  }
-  for (const [, element = '', attributes = ''] of body.matchAll(TAG)) {
-    if (!SVG_ELEMENTS.has(element.toLowerCase())) return `has the element "${element}"`;
-    for (const [, name = '', double, single] of attributes.matchAll(ATTRIBUTE)) {
-      const problem = attributeProblem(name, double ?? single ?? '');
-      if (problem !== undefined) return problem;
-    }
+const NOT_SVG = 'is not an SVG file';
+
+function tagProblem([tag, element = '', attributes = '']: RegExpExecArray): string | undefined {
+  if (UNKNOWN_ENTITY.test(tag)) return 'uses a character entity';
+  if (!SVG_ELEMENTS.has(element.toLowerCase())) return `has the element "${element}"`;
+  for (const [, name = '', double, single] of attributes.matchAll(ATTRIBUTE)) {
+    const problem = attributeProblem(name, double ?? single ?? '');
+    if (problem !== undefined) return problem;
   }
   return undefined;
 }
 
+/**
+ * Why an SVG is refused, or undefined when it only draws. The file is read once, from the start:
+ * text, comments and tags, and anything else is refused.
+ */
+export function svgProblem(source: string): string | undefined {
+  const body = source.replace(/^\uFEFF/, '').replace(/^\s*<\?xml [^<>]*\?>/, '');
+  let at = 0;
+  let rootSeen = false;
+  while (at < body.length) {
+    const found = body.indexOf('<', at);
+    const open = found === -1 ? body.length : found;
+    const text = body.slice(at, open);
+    if (!rootSeen && text.trim() !== '') return NOT_SVG;
+    if (UNKNOWN_ENTITY.test(text)) return 'uses a character entity';
+    if (found === -1) break;
+    if (body.startsWith('<!--', open)) {
+      const close = body.indexOf('-->', open + '<!--'.length);
+      if (close === -1) return 'has a comment that is never closed';
+      at = close + '-->'.length;
+      continue;
+    }
+    TAG.lastIndex = open;
+    const tag = TAG.exec(body);
+    if (tag === null) {
+      return 'holds markup that is not allowed (a doctype, CDATA or a broken tag)';
+    }
+    if (!rootSeen && !(tag[1] === 'svg' && !tag[0].startsWith('</'))) return NOT_SVG;
+    rootSeen = true;
+    const problem = tagProblem(tag);
+    if (problem !== undefined) return problem;
+    at = TAG.lastIndex;
+  }
+  return rootSeen ? undefined : NOT_SVG;
+}
+
 function fileProblem(path: string, extension: LogoFile['extension']): string | undefined {
-  const { size } = statSync(path);
-  if (size > LOGO_MAX_BYTES) return `is larger than ${String(LOGO_MAX_BYTES / 1024)} KB`;
+  // Size is judged on the bytes that were read, not on an earlier look at the file.
   const content = readFileSync(path);
+  if (content.length > LOGO_MAX_BYTES) {
+    return `is larger than ${String(LOGO_MAX_BYTES / 1024)} KB`;
+  }
   if (extension === 'svg') return svgProblem(content.toString('utf8'));
   return content.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)
     ? undefined

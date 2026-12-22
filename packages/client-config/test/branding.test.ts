@@ -152,6 +152,10 @@ describe('logo', () => {
     expect(svgProblem(source)).toBeUndefined();
   });
 
+  it('reads comments as comments, whatever they hold', () => {
+    expect(svgProblem(svg('<!-- <script> & <!-- --><path d="M0 0"/>'))).toBeUndefined();
+  });
+
   it.each<[string, string]>([
     ['a script', svg('<script>alert(1)</script>')],
     ['an event handler', svg('<rect onclick="a()"/>')],
@@ -173,6 +177,11 @@ describe('logo', () => {
     ['an unquoted attribute', svg('<rect onclick=a()>')],
     ['a tag split by a comment', svg('<scr<!---->ipt>a()</script>')],
     ['not an SVG', '<html></html>'],
+    ['text before the root', `x${svg('')}`],
+    ['a closing tag first', '</svg>'],
+    ['nothing but a comment', '<!-- x -->'],
+    ['a comment that is never closed', `${svg('')}<!--`],
+    ['many unclosed comment openers', svg('<!--'.repeat(40_000))],
   ])('refuses %s', (_case, source) => {
     expect(svgProblem(source)).toBeDefined();
   });
