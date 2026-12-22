@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
-import { pino } from 'pino';
+import { createProcessLogger } from '../../processes/process-runtime.js';
 import { logFailure } from '../audit/cli/log-failure.js';
 import { loadKeyGuardConfig } from './config.js';
 import { KeyGuard } from './guard.js';
@@ -15,7 +15,11 @@ import { HttpGuardedStore } from './store-api.js';
  * message and exits, to prove the mail path at installation. It writes `heartbeat` in the backup
  * directory after every round, for the health check.
  */
-const logger = pino({ messageKey: 'message', base: { service: 'key-guard' } });
+/** The background processes' logger: it removes registered values from every line. */
+const logger = createProcessLogger(
+  { logLevel: 'info', version: process.env['APP_VERSION'] ?? 'unknown' },
+  'key-guard',
+);
 
 async function main(): Promise<void> {
   const config = loadKeyGuardConfig(process.env);

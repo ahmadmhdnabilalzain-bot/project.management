@@ -16,6 +16,7 @@ let state: StoreState;
 let snapshotWorks: boolean;
 let mailWorks: boolean;
 let mails: string[];
+let errorLines: unknown[][];
 let guard: KeyGuard;
 
 beforeEach(async () => {
@@ -25,6 +26,7 @@ beforeEach(async () => {
   snapshotWorks = true;
   mailWorks = true;
   mails = [];
+  errorLines = [];
   guard = new KeyGuard(
     {
       state: () => Promise.resolve(state),
@@ -42,7 +44,7 @@ beforeEach(async () => {
         return Promise.resolve();
       },
     },
-    { info: vi.fn(), error: vi.fn() },
+    { info: vi.fn(), error: (...line) => errorLines.push(line) },
     SETTINGS,
     () => new Date(clock),
   );
@@ -96,6 +98,14 @@ describe('the key guard', () => {
     snapshotWorks = true;
     await after(0.1);
     expect(mails).toEqual([STALE, `Resolved: ${STALE}`]);
+  });
+
+  it('logs a failed mail without what the mail server said', async () => {
+    state = 'sealed';
+    mailWorks = false;
+    await after(0);
+    expect(JSON.stringify(errorLines)).not.toContain('relay down');
+    expect(errorLines).toContainEqual([{ errorName: 'Error' }, 'The alert could not be sent']);
   });
 
   it('keeps trying a mail that did not leave', async () => {

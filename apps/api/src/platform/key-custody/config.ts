@@ -22,7 +22,8 @@ const shape = z
     KEY_BACKUP_INTERVAL_HOURS: integer(1, 24, 24),
     KEY_BACKUP_MAX_AGE_HOURS: integer(2, 168, 26),
     KEY_BACKUP_KEEP_DAYS: integer(7, 3650, 180),
-    KEY_GUARD_CHECK_SECONDS: integer(10, 3600, 60),
+    // The health checks allow ten minutes without a round.
+    KEY_GUARD_CHECK_SECONDS: integer(10, 300, 60),
     KEY_ALERT_REPEAT_MINUTES: integer(5, 1440, 60),
     /** Comma-separated: the people who hold unseal shares. */
     KEY_ALERT_RECIPIENTS: z

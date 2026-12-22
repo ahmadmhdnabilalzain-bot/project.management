@@ -1,0 +1,178 @@
+{{- if .Values.keyStore.guard.enabled }}
+{{- $guard := .Values.keyStore.guard }}
+# Scheduled backup of the key store, and the alerts to the people who hold unseal shares
+# (infra/key-store/README.md). One replica: it is the only writer of its volume.
+{{- if not $guard.storage.existingClaim }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "pm.fullname" . }}-key-guard
+  labels:
+    {{- include "pm.labels" . | nindent 4 }}
+    app.kubernetes.io/component: key-guard
+  annotations:
+    # The backups outlive the release.
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: ["ReadWriteOnce"]
+  {{- with $guard.storage.storageClassName }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $guard.storage.size | quote }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "pm.fullname" . }}-key-guard
+  labels:
+    {{- include "pm.labels" . | nindent 4 }}
+    app.kubernetes.io/component: key-guard
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "pm.selectorLabels" (dict "root" . "component" "key-guard") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "pm.labels" . | nindent 8 }}
+        app.kubernetes.io/component: key-guard
+    spec:
+      serviceAccountName: {{ include "pm.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.image.pullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- include "pm.podSecurityContext" . | nindent 8 }}
+        {{- with $guard.podSecurityContext }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      containers:
+        - name: key-guard
+          image: {{ include "pm.image" (dict "root" . "image" .Values.image.api) | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["node", "dist/platform/key-custody/main.js"]
+          securityContext:
+            {{- include "pm.containerSecurityContext" . | nindent 12 }}
+          env:
+            - name: APP_VERSION
+              value: {{ .Chart.AppVersion | quote }}
+            - name: KEY_STORE_URL
+              value: {{ include "pm.keyStoreUrl" . | quote }}
+            - name: KEY_STORE_CA_FILE
+              value: /var/run/key-store/ca/ca.crt
+            - name: KEY_STORE_BACKUP_TOKEN_FILE
+              value: /var/run/key-store/backup/token
+            - name: KEY_BACKUP_DIR
+              value: /backups
+            - name: KEY_ALERT_RECIPIENTS
+              value: {{ required "keyStore.guard.recipients is required: the addresses of the share holders" (join "," $guard.recipients) | quote }}
+            - name: SMTP_HOST
+              value: {{ .Values.smtp.host | quote }}
+            - name: SMTP_PORT
+              value: {{ .Values.smtp.port | quote }}
+            - name: SMTP_SECURE
+              value: {{ .Values.smtp.secure | quote }}
+            - name: SMTP_FROM
+              value: {{ required "smtp.from is required for the key store alerts" .Values.smtp.from | quote }}
+            - name: SMTP_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.smtp.authSecretRef.name }}
+                  key: {{ .Values.smtp.authSecretRef.usernameKey }}
+            - name: SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.smtp.authSecretRef.name }}
+                  key: {{ .Values.smtp.authSecretRef.passwordKey }}
+          # The loop writes this file after every round.
+          livenessProbe:
+            exec:
+              command:
+                - node
+                - -e
+                - process.exit(Date.now()-require('node:fs').statSync('/backups/heartbeat').mtimeMs<600000?0:1)
+            initialDelaySeconds: 120
+            periodSeconds: 60
+            timeoutSeconds: 10
+          resources:
+            {{- toYaml $guard.resources | nindent 12 }}
+          volumeMounts:
+            - name: backups
+              mountPath: /backups
+            - name: tmp
+              mountPath: /tmp
+            {{- range list "ca" "backup" }}
+            - name: key-store-{{ . }}
+              mountPath: /var/run/key-store/{{ . }}
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: backups
+          persistentVolumeClaim:
+            claimName: {{ $guard.storage.existingClaim | default (printf "%s-key-guard" (include "pm.fullname" .)) }}
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: key-store-ca
+          secret:
+            secretName: {{ .Values.keyStore.caSecretRef.name }}
+            items: [{key: {{ .Values.keyStore.caSecretRef.key }}, path: ca.crt}]
+        - name: key-store-backup
+          secret:
+            secretName: {{ required "keyStore.guard.backupTokenSecretRef.name is required" $guard.backupTokenSecretRef.name }}
+            items: [{key: {{ $guard.backupTokenSecretRef.key }}, path: token}]
+{{- if .Values.networkPolicy.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "pm.fullname" . }}-key-guard
+  labels:
+    {{- include "pm.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "pm.selectorLabels" (dict "root" . "component" "key-guard") | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector: {}
+      ports:
+        {{- range .Values.networkPolicy.dnsPorts }}
+        - port: {{ . }}
+          protocol: UDP
+        - port: {{ . }}
+          protocol: TCP
+        {{- end }}
+    {{- if .Values.keyStore.deploy.enabled }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "pm.selectorLabels" (dict "root" . "component" "key-store") | nindent 14 }}
+      ports:
+        - port: 8200
+          protocol: TCP
+    {{- end }}
+    # The mail relay, and an existing key store, are outside.
+    - to:
+        {{- include "pm.externalCidrs" . | nindent 8 }}
+      ports:
+        - port: {{ .Values.smtp.port }}
+          protocol: TCP
+        {{- if not .Values.keyStore.deploy.enabled }}
+        - port: {{ include "pm.urlPort" (include "pm.keyStoreUrl" .) }}
+          protocol: TCP
+        {{- end }}
+{{- end }}
+{{- end }}

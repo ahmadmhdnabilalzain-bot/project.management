@@ -52,7 +52,10 @@ export class HttpGuardedStore implements GuardedStore {
     const response = await this.send(method, path, token);
     if (response.statusCode !== OK) {
       response.resume();
-      throw new Error(`The key store answered ${path} with ${String(response.statusCode)}.`);
+      const status = String(response.statusCode);
+      throw Object.assign(new Error(`The key store answered ${path} with ${status}.`), {
+        code: `KEY_STORE_HTTP_${status}`,
+      });
     }
     return response;
   }

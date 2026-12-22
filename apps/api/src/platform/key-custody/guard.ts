@@ -1,3 +1,4 @@
+import { logFailure } from '../audit/cli/log-failure.js';
 import type { SnapshotDirectory } from './snapshots.js';
 import type { GuardedStore, StoreState } from './store-api.js';
 
@@ -75,7 +76,7 @@ export class KeyGuard {
       this.logger.info({ file, removed }, 'Key store snapshot taken');
     } catch (error) {
       // Tried again on the next round; the age alert is what reaches people.
-      this.logger.error({ err: error }, 'Key store snapshot failed');
+      logFailure(this.logger, error, 'Key store snapshot failed');
     }
   }
 
@@ -103,7 +104,8 @@ export class KeyGuard {
       await this.alerter.send(subject, text);
       return true;
     } catch (error) {
-      this.logger.error({ err: error }, 'The alert could not be sent');
+      // A mail error can echo the addresses: name and code only.
+      logFailure(this.logger, error, 'The alert could not be sent');
       return false;
     }
   }

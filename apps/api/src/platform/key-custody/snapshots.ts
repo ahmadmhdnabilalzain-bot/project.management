@@ -62,7 +62,11 @@ export class SnapshotDirectory {
     try {
       const head = Buffer.alloc(GZIP.length);
       await handle.read(head, 0, head.length, 0);
-      if (!head.equals(GZIP)) throw new Error('What the store sent is not a snapshot.');
+      if (!head.equals(GZIP)) {
+        throw Object.assign(new Error('What the store sent is not a snapshot.'), {
+          code: 'KEY_STORE_NOT_A_SNAPSHOT',
+        });
+      }
     } finally {
       await handle.close();
     }

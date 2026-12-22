@@ -16,7 +16,7 @@ import {
 
 export function createProcessLogger(
   config: Pick<ProcessConfig, 'logLevel' | 'version'>,
-  service: 'relay' | 'worker',
+  service: 'relay' | 'worker' | 'key-guard',
   destination?: DestinationStream,
 ): Logger {
   const options: LoggerOptions = {

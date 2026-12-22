@@ -291,6 +291,7 @@
         "sessionTokenSecretRef",
         "dataTokenSecretRef",
         "escrowKeySecretRef",
+        "guard",
         "deploy"
       ],
       "properties": {
@@ -329,6 +330,39 @@
           "properties": {
             "name": { "$ref": "#/$defs/k8sName" },
             "key": { "$ref": "#/$defs/secretKey" }
+          }
+        },
+        "guard": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "recipients", "backupTokenSecretRef", "storage", "resources"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "recipients": {
+              "type": "array",
+              "items": { "type": "string", "pattern": "^[^\\s,@]+@[^\\s,@]+$" }
+            },
+            "backupTokenSecretRef": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name", "key"],
+              "properties": {
+                "name": { "type": "string" },
+                "key": { "$ref": "#/$defs/secretKey" }
+              }
+            },
+            "storage": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["size"],
+              "properties": {
+                "size": { "type": "string", "minLength": 1 },
+                "storageClassName": { "type": "string" },
+                "existingClaim": { "type": "string" }
+              }
+            },
+            "resources": { "type": "object" },
+            "podSecurityContext": { "type": "object" }
           }
         },
         "deploy": {
