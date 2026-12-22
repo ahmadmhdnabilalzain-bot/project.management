@@ -121,6 +121,9 @@ Call with a dict: root, component, constraints. */}}
 {{- else -}}
 {{- $ports = append $ports "443" -}}
 {{- end -}}
+{{- if not .Values.keyStore.deploy.enabled -}}
+{{- $ports = append $ports (include "pm.urlPort" (include "pm.keyStoreUrl" .)) -}}
+{{- end -}}
 {{- range ($ports | uniq | sortAlpha) }}
 - port: {{ . }}
   protocol: TCP
@@ -139,5 +142,14 @@ Call with a dict: root, component, constraints. */}}
 {{- end }}
 {{- else -}}
 {{- fail "networkPolicy.egress.externalCidrs is empty: list the CIDRs of PostgreSQL, Valkey, S3, the OIDC issuer and SMTP, or set networkPolicy.egress.allowAnyExternalEgress=true (any address, listed ports only), or set networkPolicy.enabled=false" -}}
+{{- end -}}
+{{- end -}}
+
+{{/* The key store's address: the own component's Service, else the client's store. */}}
+{{- define "pm.keyStoreUrl" -}}
+{{- if .Values.keyStore.deploy.enabled -}}
+{{- printf "https://%s-key-store:8200" (include "pm.fullname" .) -}}
+{{- else -}}
+{{- required "keyStore.url is required unless keyStore.deploy.enabled" .Values.keyStore.url -}}
 {{- end -}}
 {{- end -}}

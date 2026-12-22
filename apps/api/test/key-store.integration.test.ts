@@ -125,6 +125,17 @@ describe('person data keys in the key store', () => {
   });
 });
 
+describe('readiness of the signing mount', () => {
+  it('passes on a provisioned store', async () => {
+    await expect(client('personData').checkSigningMount()).resolves.toBeUndefined();
+  });
+
+  it('fails where the mount is missing or the policy is older', async () => {
+    const elsewhere = client('personData', { mount: 'transit-old' });
+    await expect(reasonOf(elsewhere.checkSigningMount())).resolves.toBe('KEY_STORE_DENIED');
+  });
+});
+
 describe('session keys in the key store', () => {
   it('wraps and unwraps under its own key, bound to the key id', async () => {
     const provider = new TransitSessionKeyProvider(client('sessions'));

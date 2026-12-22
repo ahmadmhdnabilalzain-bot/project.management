@@ -29,6 +29,8 @@ export interface TransitClientSettings {
   readonly timeoutMs: number;
 }
 
+/** A signing key that provisioning creates, so that readiness has something to read. */
+export const SIGNING_PROBE_KEY = 'pm-sign-readiness';
 const ATTEMPTS = 2;
 const RETRY_PAUSE_MS = 100;
 const MAX_RESPONSE_BYTES = 64 * 1024;
@@ -131,6 +133,14 @@ export class TransitClient {
       );
     }
     return latest;
+  }
+
+  /**
+   * Throws unless this token can use the signing mount: a missing mount or an older access policy
+   * would otherwise show only at the first signature.
+   */
+  async checkSigningMount(): Promise<void> {
+    await this.readKey(SIGNING_PROBE_KEY, this.signingMount);
   }
 
   /** Creates an Ed25519 signing key; a key that exists is left as it is. */

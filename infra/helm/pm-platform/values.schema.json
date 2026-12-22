@@ -3,7 +3,7 @@
   "title": "pm-platform values",
   "type": "object",
   "additionalProperties": false,
-  "required": ["image", "database", "objectStorage", "oidc", "valkey", "session", "smtp"],
+  "required": ["image", "database", "objectStorage", "oidc", "valkey", "session", "keyStore", "smtp"],
   "$defs": {
     "nonEmpty": { "type": "string", "minLength": 1 },
     "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
@@ -205,20 +205,11 @@
     "session": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["publicOrigin", "valkeyUrlSecretRef", "valkeyMaxmemoryPolicy", "keyEncryptionKeySecretRef", "ipPepperSecretRef"],
+      "required": ["publicOrigin", "valkeyUrlSecretRef", "valkeyMaxmemoryPolicy", "ipPepperSecretRef"],
       "properties": {
         "valkeyMaxmemoryPolicy": { "const": "noeviction" },
         "publicOrigin": { "type": "string", "pattern": "^https://[^\\s/]+$" },
         "valkeyUrlSecretRef": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["name", "key"],
-          "properties": {
-            "name": { "$ref": "#/$defs/k8sName" },
-            "key": { "$ref": "#/$defs/secretKey" }
-          }
-        },
-        "keyEncryptionKeySecretRef": {
           "type": "object",
           "additionalProperties": false,
           "required": ["name", "key"],
@@ -251,6 +242,70 @@
           "properties": {
             "name": { "$ref": "#/$defs/k8sName" },
             "key": { "$ref": "#/$defs/secretKey" }
+          }
+        }
+      }
+    },
+    "keyStore": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["caSecretRef", "sessionTokenSecretRef", "dataTokenSecretRef", "deploy"],
+      "properties": {
+        "url": { "type": "string", "pattern": "^(https://[^\\s/]+)?$" },
+        "caSecretRef": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "key"],
+          "properties": {
+            "name": { "$ref": "#/$defs/k8sName" },
+            "key": { "$ref": "#/$defs/secretKey" }
+          }
+        },
+        "sessionTokenSecretRef": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "key"],
+          "properties": {
+            "name": { "$ref": "#/$defs/k8sName" },
+            "key": { "$ref": "#/$defs/secretKey" }
+          }
+        },
+        "dataTokenSecretRef": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "key"],
+          "properties": {
+            "name": { "$ref": "#/$defs/k8sName" },
+            "key": { "$ref": "#/$defs/secretKey" }
+          }
+        },
+        "deploy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "image", "storage"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "image": { "type": "string", "pattern": "@sha256:[0-9a-f]{64}$" },
+            "tlsSecretName": { "type": "string" },
+            "storage": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["size"],
+              "properties": {
+                "size": { "type": "string" },
+                "storageClassName": { "type": "string" }
+              }
+            },
+            "resources": { "type": "object" },
+            "podSecurityContext": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "runAsUser": { "type": "integer", "minimum": 1 },
+                "runAsGroup": { "type": "integer", "minimum": 1 },
+                "fsGroup": { "type": "integer", "minimum": 1 }
+              }
+            }
           }
         }
       }

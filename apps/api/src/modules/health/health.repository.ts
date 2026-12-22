@@ -43,7 +43,13 @@ export class HealthRepository {
       return undefined;
     }
     return this.probe('keyStore', () =>
-      Promise.all(clients.map(({ client }) => client.checkMasterKey())),
+      Promise.all(
+        clients.flatMap(({ use, client }) => [
+          client.checkMasterKey(),
+          // Signatures are made with the person data token.
+          ...(use === 'personData' ? [client.checkSigningMount()] : []),
+        ]),
+      ),
     );
   }
 
