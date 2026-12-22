@@ -56,7 +56,9 @@ for the design and the "Not in this slice" list below for what is missing.
 - **Known limits.** A logout token naming only a `sid` ends the one session the index holds for it
   (Keycloak sends `sub` too, which ends all of them). A logout that arrives between the code
   exchange and the creation of our session finds nothing, and is caught at the first refresh, within
-  five minutes.
+  five minutes. When one sign-in has taken over the provider session of
+  another, a later sign-out whose provider call fails, while a refresh of the replaced session is
+  still in flight, leaves that provider session to end by its own idle limit.
 
 ## Not in this slice
 

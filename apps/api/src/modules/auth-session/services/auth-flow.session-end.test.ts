@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildFlowHarness, type FlowHarness } from '../testing/flow-harness.js';
 
 const caller = { ipHash: 'ip-hash', requestId: 'req-1' };
@@ -58,6 +58,34 @@ describe('the session a sign-in replaces', () => {
     expect(await kind(h, old)).toBe('none');
     expect(await kind(h, next)).toBe('active');
     expect(h.idp.endedRefreshTokens).toHaveLength(0);
+  });
+});
+
+describe('a sign-in that takes over the provider session', () => {
+  it('ends that session when it then fails, so nothing stays signed in without one of ours', async () => {
+    const h = buildFlowHarness();
+    const old = await signIn(h, { sid: 'kc-same' });
+    vi.spyOn(h.sessions, 'create').mockRejectedValueOnce(new Error('no room'));
+
+    await expect(signIn(h, { current: old, sid: 'kc-same' })).rejects.toThrow('LOGIN_FAILED');
+
+    expect(await kind(h, old)).toBe('none');
+    expect(h.idp.endedRefreshTokens).toHaveLength(1);
+  });
+
+  it('keeps the old session when it cannot first record the hand-over', async () => {
+    const h = buildFlowHarness();
+    const old = await signIn(h, { sid: 'kc-same' });
+    const put = h.store.put.bind(h.store);
+    vi.spyOn(h.store, 'put').mockImplementation((key, ...rest) =>
+      key.startsWith('pm:handon:')
+        ? Promise.reject(new Error('store write refused'))
+        : put(key, ...rest),
+    );
+
+    await expect(signIn(h, { current: old, sid: 'kc-same' })).rejects.toThrow('LOGIN_FAILED');
+
+    expect(await kind(h, old)).toBe('active');
   });
 });
 

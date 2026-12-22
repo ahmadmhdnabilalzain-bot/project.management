@@ -561,13 +561,14 @@ starts:
 
   ```bash
   K=/opt/keycloak/bin/kcadm.sh
-  $K config credentials --server http://localhost:10000 --realm master \
-    --user demo-admin --password "$KC_BOOTSTRAP_ADMIN_PASSWORD"
+  KC_CLI_PASSWORD="$KC_BOOTSTRAP_ADMIN_PASSWORD" $K config credentials \
+    --server http://localhost:10000 --realm master --user demo-admin
   $K update realms/pm-demo -s revokeRefreshToken=true -s refreshTokenMaxReuse=0
   ID=$($K get clients -r pm-demo -q clientId=pm-web --fields id --format csv --noquotes)
   $K update "clients/$ID" -r pm-demo \
     -s 'attributes."backchannel.logout.url"=http://<api host:port>/api/auth/backchannel-logout' \
     -s 'attributes."backchannel.logout.session.required"=true'
+  rm /opt/keycloak/.keycloak/kcadm.config
   ```
 
 ## Step 5: Smoke test
