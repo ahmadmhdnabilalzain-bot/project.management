@@ -16,6 +16,7 @@ export * from './dashboards/index.js';
 export * from './document-control/index.js';
 export * from './documents/index.js';
 export * from './events/index.js';
+export { FORM_PROBLEM_MESSAGES } from './forms/problem-messages.js';
 export * from './modules/index.js';
 export * from './money-guard/index.js';
 export * from './progress/index.js';

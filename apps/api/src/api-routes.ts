@@ -68,6 +68,24 @@ import {
   reopenBlockerRoute,
   escalateBlockerRoute,
 } from './modules/blockers/blocker.contract.js';
+import {
+  createDefinitionRoute,
+  getDefinitionRoute,
+  getDraftRoute,
+  lintDraftRoute,
+  listDefinitionsRoute,
+  publishDraftRoute,
+  saveDraftRoute,
+} from './modules/forms/form-definition.contract.js';
+import {
+  getVersionRoute,
+  retireVersionRoute,
+  revokeVersionRoute,
+} from './modules/forms/form-version.contract.js';
+import {
+  getProjectFormRoute,
+  listProjectFormsRoute,
+} from './modules/forms/project-form.contract.js';
 
 import {
   createDrawingRoute,
@@ -129,6 +147,16 @@ export const COMPANY_ROUTES: readonly RouteContract[] = [
   deleteRequirementRoute,
   getSettingsRoute,
   putSettingsRoute,
+  listDefinitionsRoute,
+  createDefinitionRoute,
+  getDefinitionRoute,
+  getDraftRoute,
+  saveDraftRoute,
+  lintDraftRoute,
+  publishDraftRoute,
+  getVersionRoute,
+  retireVersionRoute,
+  revokeVersionRoute,
 ];
 
 /**
@@ -217,6 +245,18 @@ export const API_ROUTES: readonly RouteContract[] = [
   getStageRoute,
   openStageRoute,
   markEarlyWorksRoute,
+  listDefinitionsRoute,
+  createDefinitionRoute,
+  getDefinitionRoute,
+  getDraftRoute,
+  saveDraftRoute,
+  lintDraftRoute,
+  publishDraftRoute,
+  getVersionRoute,
+  retireVersionRoute,
+  revokeVersionRoute,
+  listProjectFormsRoute,
+  getProjectFormRoute,
   listContractsRoute,
   getContractRoute,
   listContractPartiesRoute,
