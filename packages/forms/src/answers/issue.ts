@@ -1,5 +1,5 @@
 import type { BilingualText } from '../dsl/text.js';
-import type { AnswerCode } from './codes.js';
+import { ANSWER_CODES, type AnswerCode } from './codes.js';
 
 /** One problem in an answers document. It carries no answer data. */
 export interface AnswerIssue {
@@ -16,3 +16,25 @@ export const answerIssue = (
   path: AnswerIssue['path'],
   params: AnswerIssue['params'] = {},
 ): AnswerIssue => ({ code, path, params });
+
+/** The problems of one document. Keeps the first `limit`, so a small form cannot flood a reply. */
+export class IssueList {
+  private readonly kept: AnswerIssue[] = [];
+  private truncated = false;
+
+  constructor(private readonly limit: number) {}
+
+  push(issue: AnswerIssue): void {
+    if (this.kept.length < this.limit) this.kept.push(issue);
+    else this.truncated = true;
+  }
+
+  some(matches: (issue: AnswerIssue) => boolean): boolean {
+    return this.kept.some(matches);
+  }
+
+  report(): readonly AnswerIssue[] {
+    if (!this.truncated) return this.kept;
+    return [...this.kept, answerIssue(ANSWER_CODES.truncated, ['values'], { limit: this.limit })];
+  }
+}

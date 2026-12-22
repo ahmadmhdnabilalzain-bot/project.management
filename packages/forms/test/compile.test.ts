@@ -71,26 +71,44 @@ describe('compileForm', () => {
   });
 });
 
+const published = (versionId: string, definition: unknown = validJson()) => ({
+  versionId,
+  state: 'published' as const,
+  definition,
+});
+
 describe('createFormCompiler', () => {
   it('compiles_one_version_once', () => {
     const compiler = createFormCompiler();
-    const first = compiler.compile('version-1', validJson());
-    expect(compiler.compile('version-1', validJson())).toBe(first);
+    const first = compiler.compile(published('version-1'));
+    expect(compiler.compile(published('version-1'))).toBe(first);
   });
 
   it('holds_at_most_maxCached_forms_and_drops_the_least_recently_used', () => {
     const compiler = createFormCompiler({ maxCached: 2 });
-    const one = compiler.compile('1', validJson());
-    const two = compiler.compile('2', validJson());
-    compiler.compile('1', validJson());
-    compiler.compile('3', validJson());
-    expect(compiler.compile('1', validJson())).toBe(one);
-    expect(compiler.compile('2', validJson())).not.toBe(two);
+    const one = compiler.compile(published('1'));
+    const two = compiler.compile(published('2'));
+    compiler.compile(published('1'));
+    compiler.compile(published('3'));
+    expect(compiler.compile(published('1'))).toBe(one);
+    expect(compiler.compile(published('2'))).not.toBe(two);
   });
 
   it('does_not_cache_a_failure', () => {
     const compiler = createFormCompiler();
-    expect(() => compiler.compile('v', {})).toThrow(FormDefinitionError);
-    expect(compiler.compile('v', validJson()).definition.key).toBe('quality.wir.rebar');
+    expect(() => compiler.compile(published('v', {}))).toThrow(FormDefinitionError);
+    expect(compiler.compile(published('v')).definition.key).toBe('quality.wir.rebar');
+  });
+});
+
+describe('the cache holds published versions only', () => {
+  it('compiles_a_draft_afresh_every_time', () => {
+    const compiler = createFormCompiler();
+    const draft = { versionId: 'v', state: 'draft', definition: validJson() } as const;
+    const first = compiler.compile(draft);
+    expect(compiler.compile(draft)).not.toBe(first);
+    const published = { ...draft, state: 'published' } as const;
+    expect(compiler.compile(published)).not.toBe(first);
+    expect(compiler.compile(published)).toBe(compiler.compile(published));
   });
 });

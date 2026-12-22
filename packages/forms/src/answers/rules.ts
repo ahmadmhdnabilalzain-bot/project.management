@@ -1,16 +1,25 @@
 import type { CompiledForm } from '../compile/compile.js';
 import type { FormSection } from '../dsl/definition.js';
-import { collectRefs, type ExprLookup, type ParsedExpr } from '../expr/index.js';
+import { collectRefs, type ExprLookup, type RefUse } from '../expr/index.js';
 import { ANSWER_CODES } from './codes.js';
-import { PassExhausted, rowScope, sectionIndexOf } from './evaluation.js';
+import { PassExhausted, rowScope, sectionIndexOf, type Evaluator } from './evaluation.js';
 import type { ValidateMode } from './field-checks.js';
 import { answerIssue } from './issue.js';
 import type { ResolvedState } from './resolve.js';
 
-/** A draft skips a rule while something it reads is unanswered (design §3.2 step 4). */
-function hasItsData(rule: ParsedExpr, env: ExprLookup): boolean {
-  return collectRefs(rule).every((ref) => {
+/**
+ * A draft skips a rule while something it reads is unanswered (design §3.2 step 4). Looking
+ * costs steps: a column is read for every row, so the scan grows with the square of the rows.
+ */
+function hasItsData(
+  refs: readonly RefUse[],
+  env: ExprLookup,
+  evaluator: Evaluator,
+  path: readonly (string | number)[],
+): boolean {
+  return refs.every((ref) => {
     const value = env.get(ref.rows === undefined ? ref.field : `${ref.rows}.${ref.field}`);
+    evaluator.charge(Array.isArray(value) ? value.length + 1 : 1, path);
     if (Array.isArray(value)) return value.some((item) => item !== null);
     return value !== null && value !== undefined;
   });
@@ -34,8 +43,11 @@ export function checkRules(compiled: CompiledForm, state: ResolvedState, mode: V
         const at = `sections.${String(index)}.rules.${String(ruleIndex)}.expr`;
         const parsed = state.evaluator.expression(at);
         if (parsed === undefined) return;
+        const refs = collectRefs(parsed);
         for (const place of places(state, section)) {
-          if (mode === 'draft' && !hasItsData(parsed, place.env)) continue;
+          const skip =
+            mode === 'draft' && !hasItsData(refs, place.env, state.evaluator, place.path);
+          if (skip) continue;
           if (state.evaluator.condition(at, place.env, place.path)) continue;
           state.answers.issues.push({
             ...answerIssue(ANSWER_CODES.ruleFailed, place.path, { rule: ruleIndex }),

@@ -61,6 +61,8 @@ recomputes what its design computes, so the story cannot drift from the data:
   PROV-RESPONSIBILITY who holds each work package, and that seeded blockers agree with it (U-39)
   PROV-EMERGENCY      the five call lists and the demo phone rule, so that no seeded number can ring anyone (U-86)
   PROV-EXCHANGE      company and review stamps and the transmittals agree with the submittals they carry (U-43, U-47)
+  PROV-PRESUBMIT     the specification index, its submittal and the blocked draft follow spec 02 (U-48a, U-49a)
+  DELIVERY           delivery lines, their inspections and the site stock add up (U-51, deliveries-and-site-stock.md)
   PROV-ATTENDANCE    the devices, the scripted workday and the headcounts from the 40 workers (Item 36)
 """
 
@@ -74,6 +76,7 @@ import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 from fractions import Fraction
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -161,14 +164,15 @@ PCT_TOLERANCE = 0.1
 COLLECTIONS = (
     "work_packages", "milestones", "companies", "personas", "documents",
     "submittals", "rfis", "meetings", "actions", "inspections", "deliveries",
-    "tasks", "blockers", "contracts", "payments", "permits",
+    "tasks", "blockers", "contracts", "payments", "permits", "site_stock", "site_stock_ledger",
 )
 # collection -> fields holding a company id / persona id / id of another collection.
 COMPANY_FIELDS = {
     "work_packages": ["company"], "companies": ["appointed_by"], "personas": ["company"],
     "documents": ["owner_company"],
     "submittals": ["contractor_company", "subcontractor_company", "reviewer_company"],
-    "rfis": ["addressed_company"], "deliveries": ["supplier_company", "buyer_company"],
+    "rfis": ["addressed_company"], "deliveries": ["supplier_company", "buyer_company", "holder_company"],
+    "site_stock": ["holder_company"],
     "blockers": ["blocked_company", "blocking_company"],
     "permits": ["authority_company"],
 }
@@ -728,7 +732,13 @@ def check_email(doc: dict) -> list[Finding]:
     return out
 
 
-def _compile_deny(entries: list[str]) -> list[tuple[str, bool, list[str]]]:
+@lru_cache(maxsize=32_768)
+def _folded_tokens(text: str) -> tuple[str, ...]:
+    """Folded words of a dataset string. Cached: the unit tests check the same strings hundreds of times."""
+    return tuple(_tokens(fold(text)))
+
+
+def _compile_deny(entries: list[str]) -> list[tuple[str, bool, tuple[str, ...]]]:
     """Return (label, whole_word_only, folded tokens) per deny-list line.
 
     A line ``word: Mace`` matches only a whole word (for short names that are also
@@ -740,24 +750,25 @@ def _compile_deny(entries: list[str]) -> list[tuple[str, bool, list[str]]]:
     for entry in entries:
         whole = entry.lower().startswith("word:")
         label = entry[5:].strip() if whole else entry
-        compiled.append((label, whole, _tokens(fold(label))))
+        compiled.append((label, whole, _folded_tokens(label)))
     return compiled
 
 
 def check_deny(doc: dict, names: list[str]) -> list[Finding]:
-    compiled = _compile_deny(names)
+    compiled = [(label, whole, needle, "".join(needle)) for label, whole, needle in _compile_deny(names)]
     out = []
     for path, text in _walk_strings(doc):
-        tokens = _tokens(fold(text))
+        tokens = _folded_tokens(text)
         squashed = "".join(tokens)
-        for label, whole, needle in compiled:
-            joined = "".join(needle)
+        for label, whole, needle, joined in compiled:
+            if joined not in squashed:
+                continue  # every kind of match below implies this one, and it settles nearly all names
             if whole:
                 hit = needle == tokens or any(tokens[i : i + len(needle)] == needle for i in range(len(tokens)))
             elif len(needle) == 1:
                 hit = any(joined in token for token in tokens)
             else:
-                hit = joined in squashed
+                hit = True
             if hit:
                 out.append(Finding("DENY", path, f"contains the real-world name {label!r} (deny-list, after folding)"))
     return out
@@ -1027,11 +1038,14 @@ def _scaled_amounts(text: str) -> list[tuple[float, float]]:
 def _check_claim_amounts(doc: dict) -> list[Finding]:
     """L-062: only the contractor that raised a claim sees its amount, so no story text repeats one."""
     amounts = {p["amount_aed"] for p in _items(doc, "payments") if p["amount_aed"]}
-    forms = {form for amount in amounts for form in (str(amount), f"{amount:,}")}
+    if not amounts:
+        return []
+    forms = "|".join(sorted({re.escape(form) for amount in amounts for form in (str(amount), f"{amount:,}")}))
+    written_out = re.compile(rf"(?<![\d,])(?:{forms})(?![\d,])")
     return [
         Finding("MONEY", path, "repeats a payment claim amount, which only the contractor that raised it may see")
         for path, text in _walk_strings(doc)
-        if any(re.search(rf"(?<![\d,]){re.escape(form)}(?![\d,])", text) for form in forms)
+        if written_out.search(text)
         or any(abs(amount - value) < half for value, half in _scaled_amounts(text) for amount in amounts)
     ]
 
@@ -2809,9 +2823,170 @@ def _check_transmittals(doc: dict, section: dict, applied: dict[tuple[str, str],
         if kind != "submission" or not submittals[target]["subcontractor_company"]:
             need((target, kind) in sent, "transmittals", f"every stamped hand-off has its transmittal ({target}, {kind})")
 
+PRECHECK_CODES = {
+    "title_block_present": {"TITLE_BLOCK_FIELD_MISSING"},
+    "revision_scheme": {"REVISION_NOT_IN_SCHEME", "REVISION_UNEXPECTED"},
+    "file_name_convention": {"FILE_NAME_PATTERN_MISMATCH"},
+    "stamp_present": {"STAMP_NOT_AVAILABLE"},
+}
+
+
+def check_pre_submission(doc: dict) -> list[Finding]:
+    """U-48a and U-49a: an indexed specification submittal, and a draft that the checks would block."""
+    base = "$.provisional_pre_submission"
+    section = _prov(doc, "provisional_pre_submission")
+    if not section:
+        return [Finding("PROV-PRESUBMIT", base, "the demo needs the specification index and a blocked draft")]
+    out: list[Finding] = []
+
+    def need(condition: bool, path: str, message: str) -> None:
+        if not condition:
+            out.append(Finding("PROV-PRESUBMIT", f"{base}.{path}", message))
+
+    companies, personas = _companies(doc), _personas(doc)
+
+    def of_class(company: str, party_class: str) -> bool:
+        kind = companies.get(company, {}).get("party_type")
+        return PARTY_CATALOGUE.get(kind, ("",))[0] == party_class
+
+    need(of_class(section["spec_index_loaded_by"], "consultant"), "spec_index_loaded_by", "a consultant loads the index")
+    numbers = [row["section_no"] for row in section["spec_sections"]]
+    need(len(numbers) == len(set(numbers)), "spec_sections", "section numbers are unique in the project")
+    taken = {s["number"] for s in _items(doc, "submittals")}
+    for name in ("specification_submittals", "precheck_drafts"):
+        for i, row in enumerate(section[name]):
+            path = f"{name}[{i}]"
+            need(row["number"] not in taken, f"{path}.number", "submittal numbers are unique")
+            taken.add(row["number"])
+            need(of_class(row["contractor_company"], "contractor"), f"{path}.contractor_company", "a contractor submits")
+            need(of_class(row["reviewer_company"], "consultant"), f"{path}.reviewer_company", "a consultant reviews")
+    for i, row in enumerate(section["specification_submittals"]):
+        need(row["section_no"] in numbers, f"specification_submittals[{i}].section_no", "is not in the index (SPEC_SECTION_UNKNOWN)")
+
+    settings = {row["check_key"]: row for row in section["precheck_settings"]}
+    need(len(settings) == len(section["precheck_settings"]), "precheck_settings", "one setting per check")
+    for i, draft in enumerate(section["precheck_drafts"]):
+        path = f"precheck_drafts[{i}]"
+        preparer = personas.get(draft["prepared_by"])
+        need(bool(preparer) and preparer["company"] == draft["contractor_company"] and "submittal:create" in _permissions_of(preparer),
+             f"{path}.prepared_by", "a person of the submitting company who holds submittal:create")
+        blocked = False
+        for result in draft["results"]:
+            setting = settings.get(result["check_key"])
+            need(bool(setting) and draft["kind"] in setting["kinds"], f"{path}.results", f"{result['check_key']} is not set for the kind")
+            need(result["detail_code"] in PRECHECK_CODES[result["check_key"]], f"{path}.results", "the detail code belongs to another check")
+            blocked = blocked or bool(setting) and setting["severity"] == "block"
+        need(blocked, f"{path}.results", "the demo draft fails at least one blocking check")
+        failed = {r["check_key"] for r in draft["results"]}
+        need("title_block_present" in failed, f"{path}.title_block_missing", "a missing field fails title_block_present")
+    return out
+
+
+# Delivery line state -> (inspection outcomes it needs, inspection statuses it needs). States not listed have no inspection.
+LINE_INSPECTIONS = {
+    "awaiting_inspection": ({None}, {"submitted", "scheduled"}),
+    "accepted": ({"pass", "pass_with_comments"}, {"inspected", "closed"}),
+    "inspected_unlinked": ({"pass", "pass_with_comments"}, {"inspected", "closed"}),
+    "quarantined": ({"fail"}, {"inspected", "closed"}),
+}
+APPROVED_CODES = {"A", "B"}
+
+
+def check_deliveries(doc: dict) -> list[Finding]:
+    """U-51: a line's state follows its inspection, only accepted goods are stock, and every balance is its ledger."""
+    out: list[Finding] = []
+
+    def need(condition: bool, path: str, message: str) -> None:
+        if not condition:
+            out.append(Finding("DELIVERY", path, message))
+
+    submittals = {s["id"]: s for s in _items(doc, "submittals")}
+    inspections = {w["id"]: w for w in _items(doc, "inspections")}
+    lines: dict[str, tuple[dict, dict]] = {}
+    for i, delivery in enumerate(_items(doc, "deliveries")):
+        received_on = delivery["received_day"]
+        need((delivery["delivery_note_no"] is None) == (received_on is None), f"$.deliveries[{i}]", "a received delivery has its note number")
+        need(delivery["quantity"] == sum(line["expected_qty"] for line in delivery["lines"]), f"$.deliveries[{i}]", "quantity is the sum of its lines")
+        for j, line in enumerate(delivery["lines"]):
+            path, state = f"$.deliveries[{i}].lines[{j}]", line["line_state"]
+            lines[line["id"]] = (delivery, line)
+            need((state == "expected") == (line["received_qty"] is None) == (received_on is None), path, "only an expected line is not yet received")
+            need(line["submittal"] is None or line["submittal"] in submittals, path, "names an unknown submittal")
+            need(line["submittal"] is not None or state in ("expected", "received", "inspected_unlinked"), path,
+                 "without a material submittal nothing is inspected into stock")
+            if state not in LINE_INSPECTIONS:
+                need(line["mir"] is None, path, "has no inspection yet")
+                continue
+            inspection = inspections.get(line["mir"] or "")
+            outcomes, statuses = LINE_INSPECTIONS[state]
+            need(bool(inspection) and inspection["number"].startswith("MIR-") and inspection["outcome"] in outcomes
+                 and inspection["status"] in statuses, path, f"a {state} line needs a material inspection that says so")
+            if inspection and inspection["status"] in ("inspected", "closed"):
+                need(received_on is not None and received_on <= inspection["scheduled_day"] <= 0, path, "is inspected after receipt and not in the future")
+            if state == "accepted":
+                need(submittals.get(line["submittal"], {}).get("review_code") in APPROVED_CODES, path, "only an approved material is accepted")
+    _check_stock(doc, lines, submittals, inspections, need)
+    return out
+
+
+def _check_stock(doc: dict, lines: dict, submittals: dict, inspections: dict, need: Callable[[bool, str, str], None]) -> None:
+    personas = _personas(doc)
+    balances = {b["id"]: b for b in _items(doc, "site_stock")}
+    held: dict[tuple[str, str, str], float] = {}
+    for delivery, line in lines.values():
+        if submittals.get(line["submittal"], {}).get("review_code") in APPROVED_CODES and line["line_state"] in ("awaiting_inspection", "quarantined"):
+            key = (delivery["holder_company"], line["submittal"], line["line_state"])
+            held[key] = held.get(key, 0) + line["received_qty"]
+    seen: set[tuple[str, str]] = set()
+    for i, balance in enumerate(_items(doc, "site_stock")):
+        path = f"$.site_stock[{i}]"
+        key = (balance["holder_company"], balance["submittal"])
+        need(key not in seen, path, "one balance per holder and material")
+        seen.add(key)
+        need(submittals.get(balance["submittal"], {}).get("review_code") in APPROVED_CODES, path, "stock is only of an approved material")
+        for state in ("awaiting_inspection", "quarantined"):
+            need(balance[state] == held.get((*key, state), 0), f"{path}.{state}", "is the sum of the delivery lines in that state")
+    need({(h, s) for h, s, _ in held} <= seen, "$.site_stock", "every held approved material has a balance")
+
+    running = dict.fromkeys(balances, 0)
+    received: list[str] = []
+    ledger = list(enumerate(_items(doc, "site_stock_ledger")))
+    for i, entry in sorted(ledger, key=lambda pair: pair[1]["day"]):
+        path, balance = f"$.site_stock_ledger[{i}]", balances.get(entry["balance"])
+        if balance is None:
+            need(False, path, "names an unknown balance")
+            continue
+        kind, quantity = entry["movement_type"], entry["qty_delta"]
+        running[balance["id"]] += quantity
+        need(running[balance["id"]] >= 0, path, "stock never goes below zero")
+        need(entry["day"] <= 0 and quantity != 0, path, "moves a quantity and is not in the future")
+        if kind == "receipt":
+            delivery, line = lines.get(entry["delivery_line"], (None, None))
+            need(bool(line) and line["line_state"] == "accepted" and quantity == line["received_qty"]
+                 and (delivery["holder_company"], line["submittal"]) == (balance["holder_company"], balance["submittal"]), path,
+                 "a receipt is the accepted quantity of its delivery line")
+            need(entry["delivery_line"] not in received, path, "a line is received once")
+            received.append(entry["delivery_line"])
+            inspection = inspections.get((line or {}).get("mir") or "")
+            need(not inspection or entry["day"] >= (inspection["scheduled_day"] or 0), path, "stock waits for the inspection")
+            continue
+        actor = personas.get(entry["actor"] or "")
+        permission = "site_stock:issue" if kind == "issue" else "site_stock:adjust"
+        need(bool(actor) and actor["company"] == balance["holder_company"] and permission in _permissions_of(actor), path,
+             f"a person of the holder who holds {permission}")
+        if kind == "issue":
+            need(quantity < 0 and entry["package_ref"] is not None, path, "an issue takes quantity out for a package")
+        else:
+            need(entry["adjustment_kind"] is not None and len(entry["reason"] or "") >= 10, path, "an adjustment has a kind and a reason")
+    accepted = {i for i, (_, line) in lines.items() if line["line_state"] == "accepted"}
+    need(accepted <= set(received), "$.site_stock_ledger", "every accepted line has its receipt")
+    for i, balance in enumerate(_items(doc, "site_stock")):
+        need(running[balance["id"]] == balance["on_hand"], f"$.site_stock[{i}].on_hand", "is the sum of its ledger")
+
+
 PROVISIONAL_RULES = (check_prov_names, check_prov_org, check_prov_docs, check_prov_approvals, check_prov_tender,
                      check_prov_variations, check_prov_assistant, *WAVE1_RULES,
-                     check_responsibility, check_emergency, check_document_exchange)
+                     check_responsibility, check_emergency, check_document_exchange, check_pre_submission, check_deliveries)
 
 
 def check_seed(doc: dict, schema: dict, deny_names: list[str]) -> list[Finding]:
