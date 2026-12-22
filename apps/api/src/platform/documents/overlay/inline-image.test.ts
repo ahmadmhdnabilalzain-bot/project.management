@@ -44,6 +44,13 @@ describe('an image written into a content stream', () => {
     );
   });
 
+  it('is judged at once, however a value is made to be read many ways', () => {
+    const bytes = image(`${GREY} /D [${'1'.repeat(28)}x]`, 'abcd');
+    const started = performance.now();
+    expect(() => checkContent(bytes)).toThrow(refusal);
+    expect(performance.now() - started).toBeLessThan(200);
+  });
+
   it('leaves content without one as it is', () => {
     expect(checkContent(content('q 1 g Q')).content).toBeUndefined();
   });
@@ -69,6 +76,13 @@ describe('an image written into a content stream', () => {
     ['has a word in its palette', image('/W 4 /H 1 /BPC 8 /CS [/I /RGB Q <00>]', 'abcd')],
     ['has a word among its parameters', image(`${GREY} /F /Fl /DP <</Predictor Q>> /L 4`, 'abcd')],
     ['has an intent that is not a name', image(`${GREY} /Intent (Q)`, 'abcd')],
+    ['runs two numbers together', image(`${GREY} /D [1-0]`, 'abcd')],
+    ['has a number with two points', image(`${GREY} /D [0.1.1]`, 'abcd')],
+    ['runs a palette name into its size', image('/W 4 /H 1 /BPC 8 /CS [/I /RGB1 <00>]', 'abcd')],
+    [
+      'has a value far longer than any real one',
+      image(`${GREY} /D [${'0 '.repeat(9000)}]`, 'abcd'),
+    ],
   ])('is refused when it %s', (_name, bytes) => {
     expect(() => checkContent(bytes)).toThrow(refusal);
   });
