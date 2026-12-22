@@ -17,6 +17,7 @@ export const SECOND_COMPANY = {
 export const PROJECT = {
   projectId: '0190c7a1-0000-7000-8000-0000000000f1',
   name: 'Marina Tower',
+  code: 'MT1',
   partyType: 'main_contractor',
   suspended: false,
 };

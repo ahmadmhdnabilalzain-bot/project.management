@@ -104,8 +104,11 @@ describe('the company', () => {
     );
   });
 
-  it('can_be_switched_from_the_account_menu', async () => {
-    const { api } = await renderApp({ user: testUser({ organisations: twoCompanies }) });
+  it('can_be_switched_from_the_account_menu_and_drops_what_the_other_company_saw', async () => {
+    const { api, queryClient } = await renderApp({
+      user: testUser({ organisations: twoCompanies }),
+    });
+    queryClient.setQueryData(['any-feature'], 'seen by Gulf Build');
 
     await userEvent.click(await screen.findByRole('button', { name: /Account menu/ }));
     const companies = screen.getByRole('group', { name: 'Company' });
@@ -122,6 +125,7 @@ describe('the company', () => {
       );
     });
     expect(operations(api.call)).toContain('chooseSessionOrganisation');
+    expect(queryClient.getQueryData(['any-feature'])).toBeUndefined();
   });
 
   it('says_so_when_the_account_belongs_to_no_company_and_still_lets_them_sign_out', async () => {
@@ -201,7 +205,7 @@ describe('a project', () => {
     const { router } = await renderApp();
 
     await userEvent.click(await screen.findByRole('button', { name: 'Switch project' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Marina Tower' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Marina Tower/ }));
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Marina Tower' }),

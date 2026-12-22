@@ -1,3 +1,4 @@
+import type { SessionProject } from '@pm/contracts';
 import { useProjectListQuery } from '../api/projects';
 import { useSignedInUser } from '../features/auth/session-context';
 
@@ -16,12 +17,18 @@ export interface ProjectsResult {
   readonly error?: unknown;
 }
 
+function toProject(project: SessionProject): Project {
+  // An optional field: a server that does not send a project code yet is fine.
+  const code = 'code' in project && typeof project.code === 'string' ? project.code : undefined;
+  return { id: project.projectId, name: project.name, ...(code ? { code } : {}) };
+}
+
 /** The projects of the signed-in person, as the shell reads them. */
 export function useProjects(): ProjectsResult {
   const user = useSignedInUser();
   const query = useProjectListQuery(user.organisationId);
   return {
-    projects: (query.data ?? []).map(({ projectId, name }) => ({ id: projectId, name })),
+    projects: (query.data ?? []).map(toProject),
     isLoading: query.isPending,
     ...(query.error ? { error: query.error } : {}),
   };
