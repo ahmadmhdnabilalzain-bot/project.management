@@ -12,6 +12,8 @@ const SECOND_PROJECT = 'a2a2a2a2-a2a2-4a2a-8a2a-a2a2a2a2a2a2';
 const OTHER_PROJECT = 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1';
 const USER = 'e0e0e0e0-e0e0-4e0e-8e0e-e0e0e0e0e0e0';
 const HASH = 'a'.repeat(64);
+const ORG = 'c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0';
+const OTHER_ORG = 'd0d0d0d0-d0d0-4d0d-8d0d-d0d0d0d0d0d0';
 const TABLES = ['form_definition', 'form_version_draft', 'form_version', 'form_version_counter'];
 
 let postgres: MigratedPostgres;
@@ -29,6 +31,11 @@ beforeAll(async () => {
     `insert into projects (id, tenant_id, name, code) values
        ($1, $4, 'One', 'ONE'), ($2, $4, 'Two', 'TWO'), ($3, $5, 'Theirs', 'THR')`,
     [PROJECT, SECOND_PROJECT, OTHER_PROJECT, TENANT, OTHER],
+  );
+  await adminPool.query(
+    `insert into organisations (id, tenant_id, legal_name_en, party_types) values
+       ($1, $3, 'Host', '{developer}'), ($2, $4, 'Theirs', '{developer}')`,
+    [ORG, OTHER_ORG, TENANT, OTHER],
   );
   database = postgres.createAppDatabase(2);
 });
@@ -56,11 +63,16 @@ async function refusal(attempt: Promise<unknown>): Promise<string> {
 const asSuperuser = (text: string, values: unknown[] = []) =>
   refusal(postgres.adminPool.query(text, values));
 
-async function definition(tenant = TENANT, key?: string): Promise<string> {
+async function definition(
+  tenant = TENANT,
+  key?: string,
+  owner = tenant === TENANT ? ORG : OTHER_ORG,
+): Promise<string> {
   sequence += 1;
   const rows = await run(
-    sql`insert into form_definition (tenant_id, key, kind, origin, created_by)
-        values (${tenant}, ${key ?? `quality.form_${String(sequence)}`}, 'checklist', 'tenant', ${USER})
+    sql`insert into form_definition (tenant_id, owner_org_id, key, kind, origin, created_by)
+        values (${tenant}, ${owner}, ${key ?? `quality.form_${String(sequence)}`}, 'checklist',
+          'tenant', ${USER})
         returning id`,
     tenant,
   );
@@ -108,8 +120,8 @@ describe('form template storage (TEN)', () => {
       expect([table, own.length > 0, theirs.length]).toEqual([table, true, 0]);
     }
     const forged = run(
-      sql`insert into form_definition (tenant_id, key, kind, origin)
-          values (${TENANT}, 'quality.forged', 'checklist', 'tenant')`,
+      sql`insert into form_definition (tenant_id, owner_org_id, key, kind, origin)
+          values (${TENANT}, ${ORG}, 'quality.forged', 'checklist', 'tenant')`,
       OTHER,
     );
     expect(await refusal(forged)).toBe('42501');
@@ -126,9 +138,18 @@ describe('form template storage (TEN)', () => {
     ['form_definition_kind_valid', 'quality.a', 'Check List', 'tenant'],
     ['form_definition_origin_valid', 'quality.b', 'checklist', 'imported'],
   ])('refuses a definition that breaks %s', async (constraint, key, kind, origin) => {
-    const insert = run(sql`insert into form_definition (tenant_id, key, kind, origin)
-                           values (${TENANT}, ${key}, ${kind}, ${origin})`);
+    const insert = run(sql`insert into form_definition (tenant_id, owner_org_id, key, kind, origin)
+                           values (${TENANT}, ${ORG}, ${key}, ${kind}, ${origin})`);
     expect(await refusal(insert)).toBe(constraint);
+  });
+
+  it('gives every definition an owning organisation of its own tenant', async () => {
+    expect(await refusal(definition(TENANT, 'quality.foreign', OTHER_ORG))).toBe(
+      'form_definition_owner_fk',
+    );
+    const ownerless = run(sql`insert into form_definition (tenant_id, key, kind, origin)
+                              values (${TENANT}, 'quality.ownerless', 'checklist', 'tenant')`);
+    expect(await refusal(ownerless)).toBe('23502');
   });
 
   it('holds one draft for the tenant and one for each project', async () => {

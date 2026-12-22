@@ -12,6 +12,7 @@
 CREATE TABLE "form_definition" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"tenant_id" uuid NOT NULL,
+	"owner_org_id" uuid NOT NULL,
 	"key" text NOT NULL,
 	"kind" text NOT NULL,
 	"origin" text NOT NULL,
@@ -104,6 +105,8 @@ ALTER TABLE "form_version_draft" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE "form_definition" ADD CONSTRAINT "form_definition_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
+ALTER TABLE "form_definition" ADD CONSTRAINT "form_definition_owner_fk" FOREIGN KEY ("tenant_id","owner_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
 ALTER TABLE "form_version" ADD CONSTRAINT "form_version_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
 ALTER TABLE "form_version" ADD CONSTRAINT "form_version_definition_fk" FOREIGN KEY ("tenant_id","definition_id") REFERENCES "public"."form_definition"("tenant_id","id") ON DELETE restrict ON UPDATE no action;
@@ -125,6 +128,8 @@ ALTER TABLE "form_version_draft" ADD CONSTRAINT "form_version_draft_definition_f
 ALTER TABLE "form_version_draft" ADD CONSTRAINT "form_version_draft_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
 ALTER TABLE "form_version_draft" ADD CONSTRAINT "form_version_draft_derived_fk" FOREIGN KEY ("tenant_id","definition_id","derived_from_version_id") REFERENCES "public"."form_version"("tenant_id","definition_id","id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+CREATE INDEX "form_definition_owner_idx" ON "form_definition" USING btree ("tenant_id","owner_org_id");
 --> statement-breakpoint
 CREATE UNIQUE INDEX "form_version_seed_uq" ON "form_version" USING btree ("tenant_id","definition_id","seed_version") WHERE "form_version"."seed_version" is not null;
 --> statement-breakpoint

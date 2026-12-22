@@ -18,6 +18,7 @@ import {
   tenantIdColumn,
   tenantPolicy,
 } from '../../../../platform/database/schema/common.js';
+import { organisations } from '../../../../platform/database/schema/organisations.js';
 import { projects } from '../../../../platform/database/schema/projects.js';
 
 /** `system` definitions are shipped as code and copied into each tenant; `tenant` ones are authored. */
@@ -38,6 +39,8 @@ export const formDefinition = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     tenantId: tenantIdColumn(),
+    /** The organisation whose template it is. Who may manage it is the service's to decide. */
+    ownerOrgId: uuid('owner_org_id').notNull(),
     key: text('key').notNull(),
     kind: text('kind').notNull(),
     origin: text('origin', { enum: FORM_DEFINITION_ORIGINS }).notNull(),
@@ -50,6 +53,12 @@ export const formDefinition = pgTable(
     unique('form_definition_key_uq').on(table.tenantId, table.key),
     // Target of same-tenant composite foreign keys: foreign key checks bypass RLS.
     unique('form_definition_tenant_id_uq').on(table.tenantId, table.id),
+    index('form_definition_owner_idx').on(table.tenantId, table.ownerOrgId),
+    foreignKey({
+      name: 'form_definition_owner_fk',
+      columns: [table.tenantId, table.ownerOrgId],
+      foreignColumns: [organisations.tenantId, organisations.id],
+    }).onDelete('restrict'),
     check('form_definition_key_valid', sql`${table.key} ~ '^[a-z][a-z0-9_.]{0,63}$'`),
     check('form_definition_kind_valid', sql`${table.kind} ~ '^[a-z][a-z0-9_]{0,63}$'`),
     check('form_definition_origin_valid', inList(table.origin, FORM_DEFINITION_ORIGINS)),

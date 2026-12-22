@@ -78,7 +78,7 @@ The forms builder does **not** replace typed records that other specs own: the D
 
 | Entity | Purpose | Table class (ADR-0005 Amendment 2) |
 | --- | --- | --- |
-| `form_definition` | The logical form: stable `key`, kind, origin (`system` or `tenant`), status | TEN |
+| `form_definition` | The logical form: the organisation that owns it (`owner_org_id`), stable `key`, kind, origin (`system` or `tenant`), `row_version`. It has no status: versions have | TEN |
 | `form_version_draft` | A mutable working copy of one definition, with `row_version` | TEN |
 | `form_version` | An immutable published definition document. Scope is tenant-wide or one project (an override) | TEN, with a **registry exception**: override rows carry a `project_id` and are readable by SQL from every project of the host tenant, and the policy service alone limits them by project and party (see FQ-5) |
 | `form_version_counter` | Gap-free version numbers per definition and scope | TEN |
