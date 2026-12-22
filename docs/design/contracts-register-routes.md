@@ -31,6 +31,23 @@ Each step is one reviewable commit group with its tests. All under
 | 5 | `contract_date_entries` (draft migration), `ContractDates`, the date routes, event `contract_date.adjusted.v1` | AC-CON-14 |
 | 6 | Demo seed of the 15 contracts through the service, and the end-to-end demo test | AC-CON-19 |
 
+## Step 5: contract dates
+
+| Part | Content |
+| --- | --- |
+| Migration (draft) | `contract_date_entries` (variations section 6.3a: WSH, insert-only by trigger, `main` contracts only, `UNIQUE (contract_id, seq)`), its table class, and a unique index on `(tenant_id, project_id, upper(reference))`, so the lock is not all that holds a typed reference. `eot_claim_id` has no foreign key until the variations tables exist |
+| Port | `ContractDates`: `get`, `append` (`initial`, `correction`) and `appendAccepted` (no route). Each append locks the contract row |
+| Routes | `GET /contract-dates`, `GET` and `POST /contracts/{contractId}/dates`. The `POST` takes `Idempotency-Key` and `If-Match`, and checks the stage as a contract write does |
+| Text | `reason` is read by every participant: `MoneyGuard`, and the title rules of `typed-text.ts` |
+| Records | Event `contract_date.adjusted.v1`, audit `contract_date.appended` |
+| Proof | AC-CON-14 (two appends at once, no update or delete), who writes and how others are refused |
+
+Step 6, the demo seed and its end-to-end test, is a PR of its own.
+
+Open (Q10): may a PMC record the date? The designs give it to the `employer`, `pmc` or
+`administrator` role with `contract:edit`, and a PMC no longer holds `contract:edit`. Proposed: no
+in R1. The employer side records it, and nothing new is granted.
+
 ## Answers
 
 | Id | Question | Answer (leader) |
