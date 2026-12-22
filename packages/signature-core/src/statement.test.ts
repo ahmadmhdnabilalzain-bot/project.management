@@ -8,6 +8,7 @@ import {
   canonicalStatementBytes,
   hashStatement,
   parseStatement,
+  recordSubjectIssues,
   safeParseStatement,
   type StampStatementInput,
 } from './statement.js';
@@ -158,6 +159,22 @@ describe('buildStatement', () => {
   });
 });
 
+// Review codes are a project's own: 1 to 3 capitals or digits (design 02 section 2.4.5).
+describe('the outcome code of a review stamp', () => {
+  const withCode = (outcomeCode: string) => {
+    const input = stampInput();
+    return () => buildStatement({ ...input, stamp: { ...input.stamp, outcomeCode } });
+  };
+
+  it.each(['A', 'AB', '1', 'B2', 'C3X'])('accepts %s', (code) => {
+    expect(withCode(code)()).toMatchObject({ stamp: { outcomeCode: code } });
+  });
+
+  it.each(['a', 'Ab', '', 'ABCD', 'A B', 'A-1'])('refuses "%s"', (code) => {
+    expect(withCode(code)).toThrow(/outcomeCode/);
+  });
+});
+
 describe('parseStatement', () => {
   it('throws_STATEMENT_INVALID_with_the_failing_paths', () => {
     try {
@@ -179,5 +196,20 @@ describe('parseStatement', () => {
     expect(hashStatement(statement)).toBe(
       hashStatement(parseStatement(JSON.parse(JSON.stringify(statement)))),
     );
+  });
+});
+
+describe('asking early whether a record can go into a statement', () => {
+  const { subject, context } = sampleStatementInput();
+
+  it('finds nothing wrong with a record that a statement accepts, files in any order', () => {
+    expect(recordSubjectIssues(subject, context)).toEqual([]);
+  });
+
+  it('names what a statement would refuse, a file listed twice included', () => {
+    const twice = { ...subject, attachments: [...subject.attachments, ...subject.attachments] };
+    expect(recordSubjectIssues(twice, context).join()).toMatch(/unique/);
+    expect(recordSubjectIssues({ ...subject, ref: '' }, context).join()).toMatch(/ref/);
+    expect(recordSubjectIssues(subject, { ...context, cycle: 0 }).join()).toMatch(/cycle/);
   });
 });
