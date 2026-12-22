@@ -9,6 +9,7 @@ import {
   PARTY_TYPE_CLASSES,
   PARTY_TYPE_EXCLUSIONS,
   PARTY_TYPE_NARROWING,
+  UNNARROWED_PARTY_TYPES,
 } from './party-narrowing.js';
 import { ROLE_GRANTS } from './generated/role-grants.js';
 import { type Principal, ReasonCode, type ResourceContext, type RoleAssignment } from './model.js';
@@ -130,7 +131,7 @@ function isExcludedForPartyType(principal: Principal, permission: Permission): b
 function exceedsPartyTypeNarrowing(principal: Principal, permission: Permission): boolean {
   if (principal.partyTypeId === undefined) return false;
   if (!Object.hasOwn(PARTY_TYPE_NARROWING, principal.partyTypeId)) {
-    return !isKnownPartyType(principal);
+    return !(isKnownPartyType(principal) && UNNARROWED_PARTY_TYPES.has(principal.partyTypeId));
   }
   const narrowing = PARTY_TYPE_NARROWING[principal.partyTypeId];
   return narrowing?.class !== principal.partyType || !narrowing.permissions.includes(permission);

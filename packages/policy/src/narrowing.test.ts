@@ -42,6 +42,7 @@ describe('party type narrowing hook', () => {
       PARTY_TYPE_NARROWING: { narrow: entry },
       PARTY_TYPE_EXCLUSIONS: {},
       PARTY_TYPE_CLASSES: {},
+      UNNARROWED_PARTY_TYPES: new Set(),
     }));
   };
   const p = principal([assignment('site_engineer')], 'contractor', { partyTypeId: 'narrow' });
@@ -77,6 +78,7 @@ describe('party type exclusions beat a narrowing entry', () => {
       },
       PARTY_TYPE_EXCLUSIONS: exclusions.PARTY_TYPE_EXCLUSIONS,
       PARTY_TYPE_CLASSES: exclusions.PARTY_TYPE_CLASSES,
+      UNNARROWED_PARTY_TYPES: exclusions.UNNARROWED_PARTY_TYPES,
     }));
     const { exceedsPartyCeiling } = await import('./decision-rules.js');
     const { ROLE_GRANTS } = await import('./generated/role-grants.js');
