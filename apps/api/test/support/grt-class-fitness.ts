@@ -131,7 +131,7 @@ function writePolicyProblems(
         (row) => row.policyname === name && row.permissive === 'RESTRICTIVE',
       );
       const check = command === 'delete' ? policy?.qual : policy?.with_check;
-      return !/grt_caller_may_write\(\)/.test(check ?? '');
+      return !(check ?? '').includes('grt_caller_may_write()');
     })
     .map(([, name]) => ({
       table,
