@@ -23,7 +23,8 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     reason: 'Weather a reporting organisation types for the whole site: no trade and no area.',
   },
   site_settings: {
-    permissions: ['dsr:view'],
+    // `project:view` decides whether a refused change answers 403 or 404.
+    permissions: ['dsr:view', 'project:view', 'project:edit'],
     reason: 'One set of reporting times applies to the whole project.',
   },
 } as const satisfies Readonly<

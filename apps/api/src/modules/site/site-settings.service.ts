@@ -77,7 +77,8 @@ export class SiteSettingsService {
         // The request schema has no `undefined` values: an absent setting is an absent key.
         const next = { ...current, ...patch } as SiteSettingsValues;
         assertConsistent(next);
-        await this.assertReporters(tx, projectId, next.requiredReporterOrgIds);
+        // Only a list being set is checked: a reporter who left must not block other changes.
+        await this.assertReporters(tx, projectId, patch.requiredReporterOrgIds ?? []);
         const after = await this.repository.update(tx, projectId, next, caller.userId);
         await this.audit.record(tx, {
           actorType: 'user',
@@ -107,9 +108,8 @@ export class SiteSettingsService {
     organisationIds: readonly string[],
   ): Promise<void> {
     const wanted = new Set(organisationIds);
-    if (wanted.size === 0) return;
-    const found = await this.repository.countParticipating(tx, projectId, [...wanted]);
-    if (found !== wanted.size) {
+    const eligible = await this.repository.eligibleReporters(tx, projectId, [...wanted]);
+    if (eligible.length !== wanted.size) {
       throw new ReporterOrganisationInvalidError();
     }
   }

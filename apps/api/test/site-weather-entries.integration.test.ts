@@ -305,6 +305,92 @@ describe('who may type weather', () => {
   });
 });
 
+describe('the reporter list', () => {
+  const day = (date: string) => `${P}/weather-entries/${date}`;
+  const reportersAre = async (ids: readonly string[]) =>
+    postgres.adminPool.query(
+      `insert into site_project_settings (tenant_id, project_id, required_reporter_org_ids)
+       values ($1, $2, $3::uuid[])
+       on conflict (tenant_id, project_id) do update set required_reporter_org_ids = $3::uuid[]`,
+      [TENANT_A, PROJECT_A1, ids],
+    );
+  const setList = async (ids: readonly string[]) => {
+    caller = person('project_manager', 'contractor');
+    const read = await get(`${P}/site-settings`);
+    return app.inject({
+      method: 'PATCH',
+      url: `${P}/site-settings`,
+      payload: { requiredReporterOrgIds: ids },
+      headers: { 'if-match': String(read.headers.etag) },
+    });
+  };
+
+  it.each(['record_only', 'invited', 'removed', 'deleted', 'stranger'] as const)(
+    'refuses_a_%s_company_as_reporter',
+    async (state) => {
+      expect((await setList([NOT_TAKING_PART[state]])).statusCode).toBe(422);
+    },
+  );
+
+  it('refuses_a_suspended_company_as_reporter', async () => {
+    expect((await setList([SUSPENDED_ORG])).statusCode).toBe(422);
+  });
+
+  it('falls_back_to_the_main_contractor_when_the_listed_reporter_has_left', async () => {
+    await reportersAre([NOT_TAKING_PART.removed]);
+    caller = engineer;
+    expect((await put(typed, undefined, day('2026-07-07'))).statusCode).toBe(200);
+    caller = person('project_manager', 'contractor', NOT_TAKING_PART.removed);
+    expect((await put(typed, undefined, day('2026-07-07'))).statusCode).toBe(404);
+
+    // The departed company stays on the stored list without blocking other changes.
+    caller = person('project_manager', 'contractor');
+    const read = await get(`${P}/site-settings`);
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `${P}/site-settings`,
+      payload: { lockWorkingDays: 4 },
+      headers: { 'if-match': String(read.headers.etag) },
+    });
+    expect(response.statusCode).toBe(200);
+  });
+
+  /** Resolves once this many sessions of the database are waiting on a lock. */
+  const waiting = async (sessions: number) => {
+    await expect
+      .poll(async () => {
+        const { rows } = await postgres.adminPool.query<{ count: number }>(
+          `select count(*)::int as count from pg_stat_activity
+           where datname = current_database() and wait_event_type = 'Lock'`,
+        );
+        return rows[0]?.count;
+      })
+      .toBe(sessions);
+  };
+
+  it('stores_one_entry_when_the_same_day_is_sent_at_the_same_time', async () => {
+    caller = engineer;
+    // Inserts are held back, so both requests are inside their transaction at once.
+    const blocker = await postgres.adminPool.connect();
+    let responses;
+    try {
+      await blocker.query('begin');
+      await blocker.query('lock table site_weather_entries in share mode');
+      const sent = [1, 2].map(async () => put(typed, undefined, day('2026-07-08')));
+      await waiting(2);
+      await blocker.query('commit');
+      responses = await Promise.all(sent);
+    } finally {
+      blocker.release();
+    }
+    expect(responses.map((response) => response.statusCode)).toEqual([200, 200]);
+    const stored = await listed(
+      `${P}/weather-entries?from=2026-07-08&to=2026-07-08&includeSuperseded=true`,
+    );
+    expect(stored.items).toHaveLength(1);
+  });
+});
+
 describe('a participation that may not write, or sees nothing (RULINGS section 15)', () => {
   const reads = [`${P}/site-settings`, `${P}/weather-observations?from=2026-07-01&to=2026-07-03`];
   const statuses = () =>
@@ -383,7 +469,7 @@ describe('demo story from the demo seed', () => {
   const seed = (
     parse(
       readFileSync(
-        new URL('../../../docs/design/demo-seed/30-provisional-site-weather.yaml', import.meta.url),
+        new URL('../../../docs/design/demo-seed/26-provisional-site-weather.yaml', import.meta.url),
         'utf8',
       ),
     ) as { provisional_site_weather: { manual_entries: SeededEntry[] } }

@@ -1,5 +1,6 @@
 import { Body, Controller, Headers, Inject, Param, Query, Req, Res } from '@nestjs/common';
 import {
+  getEditableSiteSettingsRoute,
   getSiteSettingsRoute,
   listWeatherEntriesQuerySchema,
   listWeatherEntriesRoute,
@@ -105,6 +106,20 @@ export class SiteController {
     const settings = await this.settings.get(callerOf(request), projectId);
     reply.header('etag', formatRowVersionEtag(settings.rowVersion));
     return settings;
+  }
+
+  /**
+   * The same settings for whoever may change them: not every holder of `project:edit` also holds
+   * `dsr:view` (the administrator does not), and a change needs the current ETag.
+   */
+  @Route(getEditableSiteSettingsRoute)
+  @RequirePermission('project:edit', siteSettingsResource)
+  async getEditableSettings(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+  ): Promise<SiteSettingsResponse> {
+    return this.getSettings(request, reply, projectId);
   }
 
   @Route(updateSiteSettingsRoute)

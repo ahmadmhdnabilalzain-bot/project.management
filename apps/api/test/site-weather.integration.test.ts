@@ -275,7 +275,7 @@ describe('demo story from the demo seed', () => {
   const seed = (
     parse(
       readFileSync(
-        new URL('../../../docs/design/demo-seed/30-provisional-site-weather.yaml', import.meta.url),
+        new URL('../../../docs/design/demo-seed/26-provisional-site-weather.yaml', import.meta.url),
         'utf8',
       ),
     ) as { provisional_site_weather: SeededWeather }
@@ -367,6 +367,31 @@ describe('a provider correction', () => {
     ]);
   });
 
+  it('does_not_let_one_stations_correction_supersede_anothers_reading', async () => {
+    const instant = '2026-08-03T08:00:00Z';
+    await ingest([
+      reading(instant, { stationId: 'north', windSpeedKmh: 10 }),
+      reading(instant, { stationId: 'south', windSpeedKmh: 20 }),
+    ]);
+    await ingest([reading(instant, { stationId: 'north', windSpeedKmh: 11 })]);
+    const url = `${P}/weather-observations?from=2026-08-03&to=2026-08-03`;
+    const { items } = weatherObservationListSchema.parse((await get(url)).json());
+    expect(items.map((item) => [item.stationId, item.windSpeedKmh]).sort()).toEqual([
+      ['north', 11],
+      ['south', 20],
+    ]);
+
+    // Both share their instant, so only the id orders the pages: neither is lost or repeated.
+    const first = weatherObservationListSchema.parse((await get(`${url}&limit=1`)).json());
+    const second = weatherObservationListSchema.parse(
+      (await get(`${url}&limit=1&cursor=${String(first.nextCursor)}`)).json(),
+    );
+    expect([...first.items, ...second.items].map((item) => item.id)).toEqual(
+      items.map((item) => item.id),
+    );
+    expect(second.nextCursor).toBeNull();
+  });
+
   it('emits_one_event_per_stored_revision', async () => {
     const events = await postgres.adminPool.query<{ revision: number }>(
       `select (payload->>'revision')::int as revision from outbox_event
@@ -440,6 +465,39 @@ describe('who may read site settings and weather (dsr:view)', () => {
     expect((await patch({ lockWorkingDays: 5 }, '"2"')).statusCode).toBe(403);
   });
 
+  it('answers_a_narrowed_reader_who_tries_to_change_with_403_not_404', async () => {
+    caller = principalWith('project_director', 'developer', narrowed);
+    expect((await patch({ lockWorkingDays: 5 }, '"2"')).statusCode).toBe(403);
+    expect((await get(`${P}/site-settings/editable`)).statusCode).toBe(403);
+  });
+
+  it.each([
+    ['narrowed project manager', principalWith('project_manager', 'contractor', narrowed)],
+    [
+      'administrator, who holds no dsr:view',
+      {
+        ...projectManager,
+        hostTenant: true,
+        assignments: [{ roleId: 'tenant_admin' as const, scope: { level: 'tenant' as const } }],
+      },
+    ],
+  ])('lets_a_%s_read_the_etag_and_change', async (_name, principal) => {
+    caller = principal;
+    const read = await get(`${P}/site-settings/editable`);
+    expect(read.statusCode).toBe(200);
+    const response = await patch({ lockWorkingDays: 4 }, String(read.headers.etag));
+    expect(response.statusCode).toBe(200);
+  });
+
+  it('accepts_31_days_and_refuses_32', async () => {
+    caller = projectManager;
+    for (const path of ['weather-observations', 'weather-entries']) {
+      const status = async (to: string) =>
+        (await get(`${P}/${path}?from=2026-07-01&to=${to}`)).statusCode;
+      expect([await status('2026-07-31'), await status('2026-08-01')]).toEqual([200, 400]);
+    }
+  });
+
   it('hides_another_project_and_another_tenant', async () => {
     await ingest([reading('2026-07-02T08:00:00Z')], PROJECT_B1, TENANT_B);
     caller = projectManager;
@@ -453,5 +511,17 @@ describe('who may read site settings and weather (dsr:view)', () => {
       ),
     );
     expect(rows.rows).toEqual([]);
+  });
+
+  it('does_not_list_the_readings_of_another_project_of_the_same_tenant', async () => {
+    const day = 'from=2026-09-01&to=2026-09-01';
+    await ingest([reading('2026-09-01T08:00:00Z')], PROJECT_A2);
+    caller = projectManager;
+    const own = await get(`${P}/weather-observations?${day}`);
+    expect(weatherObservationListSchema.parse(own.json()).items).toEqual([]);
+    const unknown = '99999999-9999-4999-8999-999999999999';
+    for (const path of ['site-settings', `weather-observations?${day}`, `weather-entries?${day}`]) {
+      expect((await get(`/api/v1/projects/${unknown}/${path}`)).statusCode).toBe(404);
+    }
   });
 });

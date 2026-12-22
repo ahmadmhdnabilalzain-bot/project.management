@@ -74,6 +74,19 @@ export const getSiteSettingsRoute = defineRoute({
   },
 });
 
+export const getEditableSiteSettingsRoute = defineRoute({
+  operationId: 'getEditableSiteSettings',
+  method: 'get',
+  path: '/v1/projects/{projectId}/site-settings/editable',
+  summary: 'The settings and their ETag, for whoever may change them',
+  tags: ['site'],
+  responses: {
+    200: { description: 'The settings.', schema: siteSettingsSchema },
+    403: problem('The caller may not change the settings.'),
+    404: problem('No such project for this caller.'),
+  },
+});
+
 export const updateSiteSettingsRoute = defineRoute({
   operationId: 'updateSiteSettings',
   method: 'patch',

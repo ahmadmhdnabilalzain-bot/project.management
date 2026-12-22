@@ -1,6 +1,7 @@
 import {
   ALL_ROUTES,
   getSiteSettingsRoute,
+  getEditableSiteSettingsRoute,
   listWeatherRoute,
   listWeatherEntriesRoute,
   putWeatherEntryRoute,
@@ -45,6 +46,7 @@ export const API_ROUTES: readonly RouteContract[] = [
   ingestRoute,
   quarantineIngestRoute,
   getSiteSettingsRoute,
+  getEditableSiteSettingsRoute,
   updateSiteSettingsRoute,
   listWeatherRoute,
   listWeatherEntriesRoute,

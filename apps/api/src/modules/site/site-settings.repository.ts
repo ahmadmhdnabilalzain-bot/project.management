@@ -1,4 +1,4 @@
-import { and, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { SiteSettingsResponse } from '@pm/contracts';
 import {
   participants,
@@ -121,12 +121,16 @@ export class SiteSettingsRepository {
     return toSettings(row);
   }
 
-  /** How many of these organisations take part in the project and have not been removed. */
-  async countParticipating(
+  /**
+   * Which of these organisations can report: an active participation with a login, not deleted
+   * (RULINGS sections 14 and 15). A record-only company never types anything.
+   */
+  async eligibleReporters(
     tx: TenantTransaction,
     projectId: string,
     organisationIds: readonly string[],
-  ): Promise<number> {
+  ): Promise<readonly string[]> {
+    if (organisationIds.length === 0) return [];
     const rows = await tx
       .selectDistinct({ organisationId: participants.organisationId })
       .from(participants)
@@ -134,9 +138,11 @@ export class SiteSettingsRepository {
         and(
           eq(participants.projectId, projectId),
           inArray(participants.organisationId, [...organisationIds]),
-          ne(participants.status, 'removed'),
+          eq(participants.status, 'active'),
+          eq(participants.accessMode, 'user'),
+          isNull(participants.deletedAt),
         ),
       );
-    return rows.length;
+    return rows.map((row) => row.organisationId);
   }
 }

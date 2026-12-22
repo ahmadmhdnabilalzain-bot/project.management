@@ -28,7 +28,10 @@ describe('the list of record types without dimensions', () => {
   });
 
   /** A write skips discipline and area only where a person types a fact about the whole site. */
-  const WRITES: Partial<Record<string, readonly Permission[]>> = { weather_entry: ['dsr:edit'] };
+  const WRITES: Partial<Record<string, readonly Permission[]>> = {
+    weather_entry: ['dsr:edit'],
+    site_settings: ['project:edit'],
+  };
 
   it.each(Object.entries(TYPES_WITHOUT_DIMENSIONS))(
     '%s gives a reason, and lists only reads and the writes pinned here',

@@ -57,7 +57,10 @@ export class WeatherEntryService {
   constructor(
     private readonly database: Pick<Database, 'withScope'>,
     private readonly entries: WeatherEntryRepository,
-    private readonly settings: Pick<SiteSettingsRepository, 'find' | 'projectExists'>,
+    private readonly settings: Pick<
+      SiteSettingsRepository,
+      'find' | 'projectExists' | 'eligibleReporters'
+    >,
     private readonly audit: Pick<AuditWriter, 'record'>,
     private readonly logger: Pick<PinoLogger, 'info'>,
     private readonly now: () => Date = () => new Date(),
@@ -82,10 +85,9 @@ export class WeatherEntryService {
       }
       const participation = await assertMayWrite(tx, projectId, orgId);
       const { requiredReporterOrgIds, timeZone } = await this.settings.find(tx, projectId);
-      const reports =
-        requiredReporterOrgIds.length === 0
-          ? participation.mainContractor
-          : requiredReporterOrgIds.includes(orgId);
+      // A listed company that has since left does not count. With none left, the default applies.
+      const listed = await this.settings.eligibleReporters(tx, projectId, requiredReporterOrgIds);
+      const reports = listed.length === 0 ? participation.mainContractor : listed.includes(orgId);
       if (!reports) {
         throw new NotReportingOrganisationError();
       }
