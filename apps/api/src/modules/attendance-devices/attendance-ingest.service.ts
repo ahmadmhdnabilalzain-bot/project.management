@@ -16,7 +16,7 @@ import {
   IngestRateLimitedError,
 } from './attendance-device.errors.js';
 import type { AttendanceDeviceRepository, AuthRecord } from './attendance-device.repository.js';
-import { type ParsedDeviceKeyId, credentialAad, parseDeviceKeyId } from './device-credential.js';
+import { type ParsedDeviceKeyId, parseDeviceKeyId } from './device-credential.js';
 import {
   INGEST_REJECTION_REASONS,
   IngestAuditTrail,
@@ -27,6 +27,8 @@ import {
   type SignatureHeaders,
   parseSignatureHeaders,
 } from './ingest-signature.js';
+import { FAILED_SIGNATURES_PER_MINUTE } from './ingest-limits.js';
+import { openDeviceSecret } from './open-device-secret.js';
 import { tryParse, verifyNothing, verifyRequest } from './ingest-verifier.js';
 import { addressBucket } from './address-bucket.js';
 import { IngestBatchApplier, type IngestRoute } from './ingest-batch.js';
@@ -77,7 +79,6 @@ export interface IngestGuards {
 }
 
 /** Failed signatures a minute after which an (address, device) no longer gets the parsing check. */
-const FAILED_SIGNATURES_PER_MINUTE = 10;
 /** How long an exact replay is recognised (twice ADR-0010's 5-minute window), and how many at once. */
 const REPLAY_TTL_MS = 600_000;
 const REPLAY_MAX_ENTRIES = 20_000;
@@ -208,7 +209,7 @@ export class AttendanceIngestService {
       }
       return { kind: 'unknown' };
     }
-    const secret = this.openSecret(known, known.credential);
+    const secret = openDeviceSecret(this.sealer, this.logger, known, known.credential);
     try {
       const attemptKey = `${addressBucket(request.sourceAddress)}|${known.deviceId}`;
       const verification = verifyRequest(headers, request.rawBody, secret, {
@@ -314,29 +315,6 @@ export class AttendanceIngestService {
     return record.status === 'revoked'
       ? { reason: INGEST_REJECTION_REASONS.deviceRevoked, error: new DeviceRevokedError() }
       : notActive;
-  }
-
-  /** Opens the sealed secret. An unreadable one is a server fault (wrong key), not the device's. */
-  private openSecret(
-    record: AuthRecord,
-    credential: NonNullable<AuthRecord['credential']>,
-  ): Buffer {
-    try {
-      return this.sealer.open(
-        { keyId: credential.sealingKeyId, bytes: credential.sealedSecret },
-        credentialAad(record.tenantId, record.projectId, record.deviceId, credential.id),
-      );
-    } catch (error) {
-      this.logger.error(
-        { deviceId: record.deviceId, err: error },
-        'device secret cannot be opened',
-      );
-      throw new AttendanceDeviceError(
-        DEVICE_ERROR_REASONS.sealingUnavailable,
-        'Device secrets cannot be read right now.',
-        { cause: error },
-      );
-    }
   }
 
   /** Records a refusal for a known device, and hands back the error to throw after commit. */

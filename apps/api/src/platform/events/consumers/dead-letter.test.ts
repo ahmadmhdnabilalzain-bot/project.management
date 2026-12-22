@@ -9,6 +9,7 @@ import {
 
 const consumer = defineConsumer({
   name: 'alpha.first',
+  module: 'workflow',
   subscribes: ['workflow.closed.v1'],
   ordering: 'none',
   runAs: { systemCapability: 'test.first' },

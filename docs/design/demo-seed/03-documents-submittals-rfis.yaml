@@ -316,7 +316,7 @@ rfis:
     number: 'RFI-FC-031'
     subject: 'Ceiling height conflict with HVAC duct, corridor L7'
     status: 'open'
-    raised_by: 'u-karim'
+    raised_by: 'u-dina'
     addressed_company: 'lead-alder-finch'
     raised_day: -18
     response_due_day: -4
@@ -328,7 +328,7 @@ rfis:
     number: 'RFI-FC-036'
     subject: 'CCTV camera positions in lift lobbies'
     status: 'open'
-    raised_by: 'u-lucia'
+    raised_by: 'u-priya'
     addressed_company: 'lead-alder-finch'
     raised_day: -5
     response_due_day: 2
@@ -340,7 +340,7 @@ rfis:
     number: 'RFI-FC-029'
     subject: 'Fire damper access panel locations'
     status: 'answered'
-    raised_by: 'u-tomas'
+    raised_by: 'u-priya'
     addressed_company: 'lead-alder-finch'
     raised_day: -15
     response_due_day: -8

@@ -72,7 +72,7 @@ provisional_tender:
       day: -760
       note: 'Recommend the award to the highest-scoring compliant bidder.'
     owner_decision:
-      decided_by: 'u-sami'
+      decided_by: 'u-nadia'
       day: -750
       outcome: 'approved'
     award:

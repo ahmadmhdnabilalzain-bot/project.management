@@ -92,12 +92,12 @@ provisional_attendance:
         note: 'The developer and the consultant see headcounts only, and no name.'
       - id: 'att-step-006'
         order: 6
-        kind: 'foreman_own_company'
+        kind: 'one_subcontractor'
         device: null
-        observer: 'u-joon'
+        observer: 'u-faris'
         count: 0
         flag: null
-        note: 'A subcontractor foreman sees only the events of the company own workers.'
+        note: 'The main contractor narrows the list to one of its record-only subcontractors, which has no login of its own.'
       - id: 'att-step-007'
         order: 7
         kind: 'daily_report_prefill'
