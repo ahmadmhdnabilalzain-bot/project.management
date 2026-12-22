@@ -8,6 +8,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createStub } from '../../../test/support/create-stub.js';
 import { ProblemDetailsFilter } from '../http/problem-details.filter.js';
 import type { ActorContext } from '../../modules/tenancy/domain/actor-context.js';
+import { switchesWithOff } from '../../../test/support/module-switches.js';
+import { MODULE_SWITCHES } from '../modules/module-switches.token.js';
 import { AuthzModule } from './authz.module.js';
 import { PolicyGuard } from './policy.guard.js';
 import { Public } from './public.decorator.js';
@@ -81,9 +83,13 @@ afterEach(async () => {
   Object.values(logs).forEach((fn) => fn.mockClear());
 });
 
-async function start(principal: Principal | undefined) {
+async function start(principal: Principal | undefined, disabled: readonly string[] = []) {
+  const switches = switchesWithOff(...disabled);
   const moduleRef = await Test.createTestingModule({ imports: [TestModule] })
-    .useMocker((token) => (token === getLoggerToken(PolicyGuard.name) ? logs : undefined))
+    .useMocker((token) => {
+      if (token === MODULE_SWITCHES) return switches;
+      return token === getLoggerToken(PolicyGuard.name) ? logs : undefined;
+    })
     .compile();
   const started = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
   started.useGlobalFilters(new ProblemDetailsFilter(logger));
@@ -138,6 +144,13 @@ describe('PolicyGuard over HTTP', () => {
     expect(hidden.json<{ detail: string }>().detail).toBe(
       missing.json<{ detail: string }>().detail,
     );
+  });
+
+  it('answers 404 MODULE_DISABLED for a permission of a module that is off', async () => {
+    const server = await start(auditor, ['quality', 'document-control']);
+    const response = await server.inject({ method: 'GET', url: '/rfis/rfi-1' });
+    expect(response.statusCode).toBe(HTTP.notFound);
+    expect(response.json()).toMatchObject({ code: 'MODULE_DISABLED' });
   });
 
   it('answers 401 UNAUTHORIZED when nothing attached a principal', async () => {
@@ -198,7 +211,10 @@ class GlobalModule {}
 
 async function startGlobal(principal: Principal | undefined) {
   const moduleRef = await Test.createTestingModule({ imports: [GlobalModule] })
-    .useMocker((token) => (token === getLoggerToken(PolicyGuard.name) ? logs : undefined))
+    .useMocker((token) => {
+      if (token === MODULE_SWITCHES) return switchesWithOff();
+      return token === getLoggerToken(PolicyGuard.name) ? logs : undefined;
+    })
     .compile();
   const started = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
   started.useGlobalFilters(new ProblemDetailsFilter(logger));

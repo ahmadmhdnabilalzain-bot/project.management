@@ -5,7 +5,7 @@ import {
   downloadAttachmentRoute,
   getAttachmentRoute,
   markAttachmentCleanRoute,
-} from '../attachments/attachment.contract.js';
+} from './modules/attachments/attachment.contract.js';
 import {
   approveDeviceRoute,
   enrolDeviceRoute,
@@ -15,7 +15,7 @@ import {
   quarantineIngestRoute,
   revokeDeviceRoute,
   suspendDeviceRoute,
-} from '../attendance-devices/attendance-device.contract.js';
+} from './modules/attendance-devices/attendance-device.contract.js';
 
 /**
  * Every route the API serves, for the OpenAPI document. `api-routes.test.ts` compares this list

@@ -1,5 +1,6 @@
 import { AUTH_ROUTES } from './auth/index.js';
 import { healthResponseSchema, readinessResponseSchema } from './health.js';
+import { disabledModulesResponseSchema } from './modules/switches-response.js';
 import { openApiDocumentSchema } from './openapi-document.js';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from './problem.js';
 import { defineRoute, type ResponseContract, type RouteContract } from './route-contract.js';
@@ -48,13 +49,25 @@ export const openApiRoute = defineRoute({
   },
 });
 
+export const disabledModulesRoute = defineRoute({
+  operationId: 'getDisabledModules',
+  method: 'get',
+  path: '/modules',
+  summary: 'The switched-off modules of this installation',
+  tags: ['operations'],
+  responses: {
+    200: { description: 'Ids of the modules that are off.', schema: disabledModulesResponseSchema },
+  },
+});
+
 /**
  * The routes whose contracts live in this package. A module that keeps its contracts in the API
- * adds them to `apps/api/src/modules/openapi/api-routes.ts`, which builds the published document.
+ * adds them to `apps/api/src/api-routes.ts`, which builds the published document.
  */
 export const ALL_ROUTES: readonly RouteContract[] = [
   livenessRoute,
   readinessRoute,
   openApiRoute,
+  disabledModulesRoute,
   ...AUTH_ROUTES,
 ];

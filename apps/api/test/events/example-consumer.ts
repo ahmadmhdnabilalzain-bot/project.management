@@ -23,6 +23,7 @@ export function exampleConsumer(
 ): ConsumerDefinition {
   return defineConsumer({
     name,
+    module: 'workflow',
     subscribes: ['workflow.closed.v1'],
     ordering: 'none',
     runAs: { systemCapability: 'test.apply_workflow_outcome' },

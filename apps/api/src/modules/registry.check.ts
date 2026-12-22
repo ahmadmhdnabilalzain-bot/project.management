@@ -75,3 +75,16 @@ export function findWiringProblems(input: WiringInput): string[] {
   }
   return problems;
 }
+
+/** Directories under `modules/` that are not named after their product module. */
+const DIRECTORY_IDS: Readonly<Record<string, string>> = { 'attendance-devices': 'attendance' };
+
+/**
+ * The product module of a path relative to `modules/`: its first directory, or the one below
+ * `platform/`, which only groups modules.
+ */
+export function productModuleIdOfPath(path: string): string {
+  const [first = '', second = ''] = path.split(/[\\/]/);
+  const directory = first === 'platform' ? second : first;
+  return DIRECTORY_IDS[directory] ?? directory;
+}

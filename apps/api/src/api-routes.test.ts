@@ -3,8 +3,8 @@ import { RequestMethod, type Type } from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants.js';
 import { buildOpenApiDocument } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
-import { AuthController } from '../auth-session/auth.controller.js';
-import { DYNAMIC_MODULES, MODULES } from '../registry.js';
+import { AuthController } from './modules/auth-session/auth.controller.js';
+import { DYNAMIC_MODULES, MODULES } from './modules/registry.js';
 import { API_ROUTES } from './api-routes.js';
 
 /** Routes served on purpose without a description, each with its reason. None today. */
