@@ -21,6 +21,7 @@ start logs `relay started` or `worker started`.
 | --- | --- | --- |
 | `database` | Is PostgreSQL reachable? Did the role of this process change? | The relay accepts only `pm_relay`; neither process may hold a superuser, `BYPASSRLS`, table-owner or engine role. |
 | `valkey` | Reachability, `maxmemory-policy`, `maxmemory` | Restore `noeviction` with a memory limit. Nothing is lost while it is down. |
+| `relayDatabase` | With `--with-relay` only: the relay's own login, next to the worker's `database` | As for `database`, for `EVENTS_RELAY_DATABASE_URL`. |
 | `relay` | `relay tick failed`, `lease too short` or `VALKEY_POLICY_INVALID` in the log | No cycle that made progress for 30 seconds: fix the database or Valkey error the log names, then restart if it stays. |
 
 ## The relay is stuck
@@ -44,8 +45,11 @@ process died. A restart is safe: BullMQ redelivers and the inbox drops repeats.
 ## Stopping
 
 `SIGTERM` turns `/readyz` to 503, finishes the current batch and active jobs, then
-exits 0. `SHUTDOWN_TIMEOUT` in the log means the deadline passed; unfinished work
-is redelivered.
+exits 0. `SHUTDOWN_TIMEOUT` in the log means the deadline passed
+(`SHUTDOWN_TIMEOUT_MS`, 25 s) and the process exited 1; unfinished work is
+redelivered. A worker stopped while Valkey is down always ends this way, because it
+cannot close its queues. The relay still exits 0. Give the platform more time than
+the deadline before it kills the process.
 
 ## Signing keys
 

@@ -117,8 +117,14 @@ export async function startRelayProcess(
 
   return {
     healthPort: health?.port ?? 0,
-    // Beside a worker the database check is the worker's own login, under its own name.
-    probes: { isAlive: probes.isAlive, checks: relayHealth.probes.checks },
+    // Beside a worker, `database` and `valkey` are the worker's. The relay has its own login.
+    probes: {
+      isAlive: probes.isAlive,
+      checks: {
+        relayDatabase: () => assertRestrictedRuntimeRole(pool, 'relay'),
+        ...relayHealth.probes.checks,
+      },
+    },
     stop: () => {
       health?.drain();
       abort.abort();

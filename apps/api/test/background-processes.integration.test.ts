@@ -12,6 +12,7 @@ import {
   validPayload,
   waitFor,
 } from './events/support.js';
+import { startSilentServer } from './support/silent-server.js';
 import { type StallProxy, startStallProxy } from './support/stall-proxy.js';
 
 /**
@@ -236,7 +237,21 @@ describe('the relay and worker processes', () => {
       await waitForHandled(ids);
       const ready = (await (await fetch(`${both.base}/readyz`)).json()) as { checks: object };
 
-      expect(Object.keys(ready.checks).sort()).toEqual(['database', 'relay', 'valkey']);
+      expect(Object.keys(ready.checks).sort()).toEqual([
+        'database',
+        'relay',
+        'relayDatabase',
+        'valkey',
+      ]);
+      // The relay's login gains the runtime role: the one port must say so.
+      await fixture.postgres.adminPool.query('grant pm_app to pm_relay');
+      try {
+        await waitFor('the relay login check to fail', async () =>
+          (await fetch(`${both.base}/readyz`)).status === 503 ? true : undefined,
+        );
+      } finally {
+        await fixture.postgres.adminPool.query('revoke pm_app from pm_relay');
+      }
       await expect(stop(both)).resolves.toBe(0);
     } finally {
       await setPasswords((role) => `${role}_dev`);
@@ -264,8 +279,15 @@ describe('the relay and worker processes', () => {
     const wrongPassword = new URL(fixture.postgres.urlFor('pm_relay'));
     wrongPassword.password = 'not-the-password';
 
+    const hung = await startSilentServer();
     for (const env of [
       {},
+      {
+        VALKEY_URL: hung.url,
+        EVENTS_RELAY_DATABASE_URL: fixture.postgres.urlFor('pm_relay'),
+        EVENTS_SIGNING_KEY_ID: 'k1',
+        EVENTS_SIGNING_PRIVATE_KEY: privateKey.toString('base64'),
+      },
       {
         VALKEY_URL: valkeyUrl,
         EVENTS_RELAY_DATABASE_URL: wrongPassword.href,
@@ -282,6 +304,7 @@ describe('the relay and worker processes', () => {
       }
       expect(printed.join('')).not.toContain('not-the-password');
     }
+    await hung.close();
   });
 
   it('start without any consumer, say so once, and leave no row waiting', async () => {
