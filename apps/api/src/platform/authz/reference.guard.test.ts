@@ -10,6 +10,7 @@ import { ProblemDetailsFilter } from '../http/problem-details.filter.js';
 import { MODULE_SWITCHES } from '../modules/module-switches.token.js';
 import { ACTIVE_MEMBERSHIP, type ActiveMembership } from './active-membership.js';
 import { PolicyGuard } from './policy.guard.js';
+import { PRINCIPAL_SOURCE, type PrincipalSource } from './principal-source.js';
 import type { PrincipalRequest } from './request-principal.js';
 import { RequireOwnData } from './require-own-data.decorator.js';
 import { RequireReference } from './require-reference.decorator.js';
@@ -48,6 +49,11 @@ class ThingsController {
 }
 
 let app: NestFastifyApplication;
+const authenticate = vi.fn(() => Promise.resolve());
+const source: PrincipalSource = {
+  authenticate,
+  recordSuspendedRead: () => Promise.resolve(),
+};
 const active: ActiveMembership = { isActive: () => Promise.resolve(true) };
 
 beforeAll(async () => {
@@ -56,6 +62,7 @@ beforeAll(async () => {
     providers: [
       PolicyGuard,
       { provide: ACTIVE_MEMBERSHIP, useValue: active },
+      { provide: PRINCIPAL_SOURCE, useValue: source },
       { provide: MODULE_SWITCHES, useValue: switchesWithOff() },
     ],
   })
@@ -84,6 +91,13 @@ afterAll(async () => {
 describe('@RequireReference over HTTP', () => {
   it('serves a read to an active member', async () => {
     expect((await app.inject({ method: 'GET', url: '/v1/things' })).statusCode).toBe(200);
+  });
+
+  it('signs in without a project, as own data does', async () => {
+    authenticate.mockClear();
+    await app.inject({ method: 'GET', url: '/v1/things' });
+
+    expect(authenticate).toHaveBeenCalledWith(expect.anything(), { ownData: true });
   });
 
   it('never opens a write', async () => {

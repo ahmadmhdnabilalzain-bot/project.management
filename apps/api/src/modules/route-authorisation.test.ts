@@ -33,6 +33,10 @@ const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
     "The caller's own sessions only; checks cookie, CSRF and a recent sign-in.",
   'AuthController.revokeOtherSessions':
     "The caller's own sessions only; checks cookie, CSRF and a recent sign-in.",
+  'AccountController.list': "The caller's own projects only; requires an active session itself.",
+  'AccountController.get': "The caller's own seat only; requires an active session itself.",
+  'AccountController.choose':
+    "Chooses among the caller's own companies; checks cookie and CSRF itself.",
   'AttendanceIngestController.ingest':
     'Device request: no user session, the service verifies the signature.',
   'AttendanceIngestController.quarantine':

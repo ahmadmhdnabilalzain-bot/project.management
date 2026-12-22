@@ -60,7 +60,7 @@ const takesACopy = (permission: string): boolean => /:(download|export)$/.test(p
 
 /**
  * Enforces `@RequirePermission` through the policy service (`decide`), and `@RequireOwnData`
- * through `decideOwnData`.
+ * through `decideOwnData`, and `@RequireReference` (reads only) through `decideReference`.
  * Allow passes. Hidden (the caller may not see the record, or it does not
  * exist) answers 404 and deny on a visible record answers 403 (threat model
  * D-04). A route without the decorator is refused: deny by default.
@@ -85,7 +85,22 @@ export class PolicyGuard implements CanActivate {
       return true;
     }
     const request = context.switchToHttp().getRequest<PrincipalRequest>();
-    await this.source?.authenticate(request);
+    const requirement = this.reflector.getAllAndOverride<PermissionRequirement | undefined>(
+      REQUIRE_PERMISSION_KEY,
+      targets,
+    );
+    const ownData = this.reflector.get<OwnDataPermission | undefined>(
+      OWN_DATA_KEY,
+      context.getHandler(),
+    );
+    const reference = this.reflector.get<ReferencePermission | undefined>(
+      REFERENCE_KEY,
+      context.getHandler(),
+    );
+    // A reference read names no project either, so it signs in like own data: a company, no roles.
+    await this.source?.authenticate(request, {
+      ownData: requirement === undefined && (ownData !== undefined || reference !== undefined),
+    });
     const principal = getRequestPrincipal(request);
     if (principal === undefined) {
       throw new DomainError(
@@ -102,18 +117,6 @@ export class PolicyGuard implements CanActivate {
       );
       throw forbidden();
     }
-    const requirement = this.reflector.getAllAndOverride<PermissionRequirement | undefined>(
-      REQUIRE_PERMISSION_KEY,
-      targets,
-    );
-    const ownData = this.reflector.get<OwnDataPermission | undefined>(
-      OWN_DATA_KEY,
-      context.getHandler(),
-    );
-    const reference = this.reflector.get<ReferencePermission | undefined>(
-      REFERENCE_KEY,
-      context.getHandler(),
-    );
     const declared = [requirement, ownData, reference].filter((value) => value !== undefined);
     if (declared.length !== 1 || (reference !== undefined && !SAFE_METHODS.has(request.method))) {
       this.logger.error(
