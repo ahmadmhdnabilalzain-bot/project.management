@@ -322,6 +322,27 @@ describe('a timer whose scope lost access', () => {
     await expectWithheld(made.instanceId);
   });
 
+  it('has its refusal counted although the party it was created for is suspended', async () => {
+    const hidden = await hiddenTimer();
+    const setStatus = (status: string) =>
+      postgres.adminPool.query(`update participants set status = $1 where organisation_id = $2`, [
+        status,
+        IDS.orgContractor,
+      ]);
+    later();
+    await setStatus('suspended');
+    try {
+      await sweeper.sweep(10);
+    } finally {
+      await setStatus('active');
+    }
+
+    expect(await rowOf(hidden.timerId)).toMatchObject({
+      attempts: 1,
+      last_error_code: 'NO_ACCESS',
+    });
+  });
+
   it('is cancelled when its step is closed by someone who still has access', async () => {
     const hidden = await hiddenTimer();
     await grant(postgres, 'submittal', hidden.recordId, IDS.orgConsultant);

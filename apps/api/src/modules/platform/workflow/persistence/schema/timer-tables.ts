@@ -177,9 +177,11 @@ export const workflowTimerAttempt = pgTable(
     /** Empty until the first failure; after it, the tick leaves the timer alone until then. */
     nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }),
     parkedAt: timestamp('parked_at', { withTimezone: true }),
-    /** Set when a try found the timer's scope unable to see the instance, and never cleared. */
+    /** The tries that failed for another cause than lost access. Only these park a timer. */
     errorAttempts: integer('error_attempts').notNull().default(0),
+    /** The transaction whose try reached a limit, so that exactly that try alerts. */
     limitCrossedBy: bigint('limit_crossed_by', { mode: 'number' }),
+    /** Set when a try found the timer's scope unable to see the instance, and never cleared. */
     accessLostAt: timestamp('access_lost_at', { withTimezone: true }),
     /** One of a closed list: never a message. */
     lastErrorCode: text('last_error_code'),
