@@ -26,14 +26,14 @@ The caller decides what data the bundle holds. Load it under the requester's own
 
 `DocumentRenderError.code`, and `retryable` for the job's retry policy.
 
-| Code | Meaning | Look at |
-| --- | --- | --- |
-| `DOCGEN_INPUT_INVALID` | The renderer refused the page (for example a missing asset) | The message carries its reason |
+| Code                          | Meaning                                                                                    | Look at                                               |
+| ----------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
+| `DOCGEN_INPUT_INVALID`        | The renderer refused the page (for example a missing asset)                                | The message carries its reason                        |
 | `DOCGEN_RENDERER_UNAVAILABLE` | Down, busy, wrong credentials, an unreadable answer, or the bundled fonts cannot be loaded | `cause`, its `/health`, then its log for the trace id |
-| `DOCGEN_RENDER_TIMEOUT` | Over 60 seconds, waiting included | Queue depth and document size |
-| `DOCGEN_PDFA_NONCOMPLIANT` | The output is not PDF/A-2u | A template change or a renderer upgrade |
-| `DOCGEN_EXPORT_TOO_LARGE` | Over the input, output or page limit | `DEFAULT_RENDER_LIMITS` |
-| `DOCGEN_CANCELLED` | The caller aborted | Nothing |
+| `DOCGEN_RENDER_TIMEOUT`       | Over 60 seconds, waiting included                                                          | Queue depth and document size                         |
+| `DOCGEN_PDFA_NONCOMPLIANT`    | The output is not PDF/A-2u                                                                 | A template change or a renderer upgrade               |
+| `DOCGEN_EXPORT_TOO_LARGE`     | Over the input, output or page limit                                                       | `DEFAULT_RENDER_LIMITS`                               |
+| `DOCGEN_CANCELLED`            | The caller aborted                                                                         | Nothing                                               |
 
 A `DOCGEN_GLYPH_MISSING` warning on a successful render names the fields holding a character
 the bundled fonts cannot draw.
