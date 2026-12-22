@@ -28,6 +28,7 @@ describe('PROBLEM_CODES', () => {
     ['numberingNumberTaken', 'NUMBERING_NUMBER_TAKEN'],
     ['numberingValueMissing', 'NUMBERING_VALUE_MISSING'],
     ['segregationOfDuties', 'SEGREGATION_OF_DUTIES'],
+    ['recordOnlyParticipant', 'RECORD_ONLY_PARTICIPANT'],
     ['clientIdReused', 'CLIENT_ID_REUSED'],
     ['deviceStateInvalid', 'DEVICE_STATE_INVALID'],
     ['deviceRevoked', 'DEVICE_REVOKED'],

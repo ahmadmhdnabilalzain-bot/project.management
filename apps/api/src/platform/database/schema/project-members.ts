@@ -29,6 +29,12 @@ export const projectMembers = pgTable(
     projectId: uuid('project_id').notNull(),
     userId: uuid('user_id').notNull(),
     participantId: uuid('participant_id').notNull(),
+    /**
+     * Always `user`. With the composite key below it makes the database refuse a
+     * seat for a record-only participant, and refuse turning a seated
+     * participant record-only (spec 01 R-62).
+     */
+    participantAccessMode: text('participant_access_mode').notNull().default('user'),
     ...actorColumns(),
     ...envelopeColumns(),
   },
@@ -46,6 +52,12 @@ export const projectMembers = pgTable(
       columns: [table.tenantId, table.projectId, table.participantId],
       foreignColumns: [participants.tenantId, participants.projectId, participants.id],
     }),
+    foreignKey({
+      name: 'project_members_participant_user_mode_fk',
+      columns: [table.tenantId, table.participantId, table.participantAccessMode],
+      foreignColumns: [participants.tenantId, participants.id, participants.accessMode],
+    }),
+    check('project_members_participant_is_user', sql`${table.participantAccessMode} = 'user'`),
     foreignKey({
       name: 'project_members_user_fk',
       columns: [table.tenantId, table.userId],
