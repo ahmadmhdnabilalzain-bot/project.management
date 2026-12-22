@@ -350,3 +350,13 @@ A simulator posts signed events for the seeded devices so the demo shows a live 
 
 - **Legal, UNVERIFIED:** biometric lawful basis and consent under the PDPL, and retention of attendance events. Neither is decided here (spec 06 Q-L7).
 - **For the leader:** the retention period of attendance events (design 06 section 11, question AQ-1), and whether a hardware-attested native kiosk client belongs in a later release.
+
+## Amendment 2 (2026-12-21, L-055): vendor adapters come after R1
+
+L-055: attendance is integrated later, through the API of whatever system each site installs.
+
+- **R1 ships** the vendor-neutral signed ingest API (push mode), device enrolment and the kiosk, with the CSV import and the demo simulator.
+- **Not in R1:** any vendor or brand adapter, and pull mode from a gateway or a vendor API (amendment 1, A1 and A2).
+- A later adapter maps one vendor's API or export onto the existing ingest contract and never changes that contract.
+
+Amendment 1's decision text is not rewritten. Where it places an adapter or pull mode in R1, this amendment replaces the release.
