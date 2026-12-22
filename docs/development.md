@@ -993,7 +993,7 @@ the path unchanged, so no CORS is needed. See `apps/web/.env.example`.
 - **Logical CSS only.** Use `ms-*`, `me-*`, `ps-*`, `pe-*`, `start-*`, `end-*`, `text-start`, `text-end`, `rounded-s|e`, never `ml-`, `pr-`, `left-`, `text-left` and friends. `pnpm lint` fails otherwise, so the same markup mirrors for Arabic. A deliberate exception needs `physical-direction-ok: <reason>` on the line.
 - **Strings live in locale files.** Add a key to both `src/locales/en/<namespace>.json` and `src/locales/ar/<namespace>.json`; a test fails if the key sets differ.
 - **Numbers and dates** go through `src/i18n/format.ts` (`en-AE` / `ar-AE`, Latin digits by default, UAE time zone).
-- **Fonts are self-hosted** (IBM Plex Sans and IBM Plex Sans Arabic, OFL-licensed, exact-pinned `@fontsource` packages). No runtime font CDN.
+- **Fonts are self-hosted** (IBM Plex Sans and Alexandria for Arabic, OFL-licensed, exact-pinned `@fontsource` packages, licence texts in `public/licences/`). No runtime font CDN.
 - **Colours come from tokens only.** See **Theme and brand** below.
 - **The product name is written once**, in `src/brand.ts`.
 
