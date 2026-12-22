@@ -47,12 +47,65 @@ describe('what counts as drawn', () => {
     ],
   ];
 
-  it.each(uses)('checks %s', async (_name, use) => {
+  const claimsImage = (document: PDFDocument) =>
+    document.context.register(document.context.stream(STRAY, { Subtype: 'Image' }));
+  const withResources = (document: PDFDocument, resources: Record<string, unknown>) => {
+    document.addPage().node.set(PDFName.of('Resources'), document.context.obj(resources as never));
+  };
+  const disguised: readonly [string, (document: PDFDocument) => void][] = [
+    [
+      'an appearance that claims to be an image',
+      (document) => {
+        const annotation = { Type: 'Annot', AP: { N: claimsImage(document) } };
+        document.context.register(document.context.obj(annotation));
+      },
+    ],
+    [
+      'a glyph that claims to be an image',
+      (document) => {
+        withResources(document, { Font: { F: { CharProcs: { a: claimsImage(document) } } } });
+      },
+    ],
+    [
+      'a tiling pattern that claims to be an image',
+      (document) => {
+        withResources(document, { Pattern: { P: claimsImage(document) } });
+      },
+    ],
+    [
+      'the group of a soft mask that says nothing of itself',
+      (document) => {
+        const group = document.context.register(document.context.stream(STRAY));
+        withResources(document, { ExtGState: { G: { SMask: { S: 'Alpha', G: group } } } });
+      },
+    ],
+    [
+      'the group of a soft mask that claims to be a shading',
+      (document) => {
+        const entries = { ...BOX, ShadingType: 4 };
+        const group = document.context.register(document.context.stream(STRAY, entries));
+        withResources(document, { ExtGState: { G: { SMask: { G: group } } } });
+      },
+    ],
+  ];
+
+  it.each([...uses, ...disguised])('checks %s', async (_name, use) => {
     const document = await PDFDocument.create();
     use(document);
     expect(() => {
       balanceContent(document);
     }).toThrow(expect.objectContaining({ code: 'SOURCE_UNSAFE_CONTENT' }));
+  });
+
+  it('leaves the soft mask of an image alone', async () => {
+    const document = await PDFDocument.create();
+    const entries = { Type: 'XObject', Subtype: 'Image' };
+    const mask = document.context.register(document.context.stream('Q Q ((', entries));
+    const image = document.context.stream('Q', { ...entries, SMask: mask });
+    document.addPage().node.newXObject('I', document.context.register(image));
+    expect(() => {
+      balanceContent(document);
+    }).not.toThrow();
   });
 
   it('leaves the data of an image alone', async () => {

@@ -92,6 +92,10 @@ function printedOne(annotation: PDFDict, rotation: Rotation): Stamped | undefine
   const matrix = appearanceMatrix(box, own, rect);
   if (matrix === undefined) return undefined;
 
+  // Relabelling what says it is something else would change what a viewer draws.
+  const kind = dict.lookup(name('Subtype'));
+  if (kind !== undefined && kind !== name('Form')) throw unflattenable();
+
   dict.set(name('Type'), name('XObject'));
   dict.set(name('Subtype'), name('Form'));
   // An annotation on a hidden layer must stay hidden.

@@ -180,6 +180,16 @@ describe('annotations, forms and scripts of the source', () => {
     await expect(flatten(document)).rejects.toMatchObject({ code: 'SOURCE_UNFLATTENABLE' });
   });
 
+  it('refuses an appearance that says it is something else', async () => {
+    const document = await sheet();
+    const entries = { Subtype: 'Image', BBox: [0, 0, 9, 9] };
+    const appearance = document.context.register(document.context.stream('q Q', entries));
+    const annotation = { Type: 'Annot', Subtype: 'Square', F: 4, Rect: OVER_THE_STAMP };
+    const written = document.context.obj({ ...annotation, AP: { N: appearance } });
+    document.getPage(0).node.addAnnot(document.context.register(written));
+    await expect(flatten(document)).rejects.toMatchObject({ code: 'SOURCE_UNFLATTENABLE' });
+  });
+
   it('drops a link, which has no look of its own', async () => {
     const document = await sheet();
     await annotate(document, 0, {

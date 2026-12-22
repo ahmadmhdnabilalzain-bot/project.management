@@ -27,33 +27,43 @@ function decode(object: PDFObject | undefined): Uint8Array {
 
 /** A form or an appearance has a box; a tiling pattern is of type 1. A mesh shading is data. */
 function saysItIsDrawn({ dict }: PDFRawStream): boolean {
-  if (dict.lookup(name('Subtype')) === name('Form')) return true;
   const pattern = dict.lookup(name('PatternType'));
   if (pattern instanceof PDFNumber && pattern.asNumber() === 1) return true;
-  return dict.has(name('BBox')) && !dict.has(name('ShadingType'));
+  const subtype = dict.lookup(name('Subtype'));
+  if (subtype === name('Image')) return false;
+  return subtype === name('Form') || (dict.has(name('BBox')) && !dict.has(name('ShadingType')));
 }
-
-const isImage = (stream: PDFRawStream) => stream.dict.lookup(name('Subtype')) === name('Image');
 
 /**
  * The entries under which a viewer finds streams to draw, with how deep they lie: an appearance
- * may hold one stream for each of its states.
+ * may hold one stream for each of its states. Only an object to draw (`XObject`) is read by what
+ * it says it is, so only there is a stream that says it is an image left alone.
  */
 const USES = [
-  [name('XObject'), 2],
-  [name('Pattern'), 2],
-  [name('CharProcs'), 2],
-  [name('AP'), 3],
+  { key: name('XObject'), depth: 2, images: true },
+  { key: name('Pattern'), depth: 2, images: false },
+  { key: name('CharProcs'), depth: 2, images: false },
+  { key: name('AP'), depth: 3, images: false },
 ] as const;
 
 /** The streams at `value`, or in dictionaries down to `depth` under it. */
 function* streamsAt(context: PDFContext, value: PDFObject, depth: number): Generator<PDFRef> {
   const target = context.lookup(value);
   if (target instanceof PDFRawStream) {
-    if (value instanceof PDFRef && !isImage(target)) yield value;
+    if (value instanceof PDFRef) yield value;
   } else if (target instanceof PDFDict && depth > 1) {
     for (const item of target.values()) yield* streamsAt(context, item, depth - 1);
   }
+}
+
+const isImage = (context: PDFContext, ref: PDFRef): boolean =>
+  (context.lookup(ref) as PDFRawStream).dict.lookup(name('Subtype')) === name('Image');
+
+/** The group a soft mask is made from. The mask of an image is image data, not a dictionary. */
+function* softMaskGroup(context: PDFContext, dict: PDFDict): Generator<PDFRef> {
+  const mask = dict.lookup(name('SMask'));
+  const group = mask instanceof PDFDict ? mask.get(name('G')) : undefined;
+  if (group !== undefined) yield* streamsAt(context, group, 1);
 }
 
 /** The streams `object` draws with, through itself and the dictionaries written inside it. */
@@ -64,10 +74,14 @@ function* streamsUsedBy(context: PDFContext, object: PDFObject): Generator<PDFRe
   }
   const dict = object instanceof PDFRawStream ? object.dict : object;
   if (!(dict instanceof PDFDict)) return;
-  for (const [key, depth] of USES) {
+  for (const { key, depth, images } of USES) {
     const value = dict.get(key);
-    if (value !== undefined) yield* streamsAt(context, value, depth);
+    if (value === undefined) continue;
+    for (const ref of streamsAt(context, value, depth)) {
+      if (!images || !isImage(context, ref)) yield ref;
+    }
   }
+  yield* softMaskGroup(context, dict);
   for (const value of dict.values()) yield* streamsUsedBy(context, value);
 }
 
@@ -79,7 +93,7 @@ function drawnStreams(document: PDFDocument): Set<PDFRef> {
   const { context } = document;
   const drawn = new Set<PDFRef>();
   for (const [ref, object] of context.enumerateIndirectObjects()) {
-    if (object instanceof PDFRawStream && !isImage(object) && saysItIsDrawn(object)) drawn.add(ref);
+    if (object instanceof PDFRawStream && saysItIsDrawn(object)) drawn.add(ref);
     for (const used of streamsUsedBy(context, object)) drawn.add(used);
   }
   return drawn;
