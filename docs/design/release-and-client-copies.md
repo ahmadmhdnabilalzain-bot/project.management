@@ -20,7 +20,7 @@ Status: proposed design, no tooling yet. Sources: L-059, L-060, RULINGS §13, AD
 | `client/code/**`: code for this client only, through the module registry | Yes, last resort |
 | Shared code, master migrations and their journal, CI, checks | **Never.** Fix it in the master and take a release |
 
-- **Extra fields** a client asks for are **data, not code**: forms and fields defined in the forms builder (`@pm/forms`, `docs/design/forms-builder.md`) and kept in the client's database. 
+- **Extra fields** a client asks for are **data, not code**: forms and fields defined in the forms builder (`@pm/forms`, `docs/design/forms-builder.md`) and kept in the client's database.
 - **Client migrations** live in `client/migrations/`, with their own journal and history table, applied after the master's. They may create objects in a `client` schema only, never alter a master object, and pass the same isolation fitness tests.
 - **Drift check:** every path that differs from the base release tag must be under `client/`. It runs in the required `governance` job, and again from the operations repository against the master's tags, because a copy could edit its own check away.
 - Reading settings, theme, labels and switches from `client/` is a slice before the first copy.
