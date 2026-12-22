@@ -1,6 +1,6 @@
 # Web design: document control (R1)
 
-**Status:** design for review. **Covers:** M02-11b, M02-12b, M02-13b (`docs/product/r1-build-plan.md` risk 7). **Rules it follows:** `docs/design/02-document-control.md` (states, API, errors), `docs/design/digital-signatures-basic.md`, `docs/design/brand-and-theme.md`, ledger L-051, L-061 to L-063. It adds no business rule; where the backend design is silent, section 8 says so. **Mock-ups:** `docs/design/mockups/document-control/register.html` and `review.html` (add `?lang=ar` for Arabic).
+**Status:** design for review. **Covers:** M02-11b, M02-12b, M02-13b (`docs/product/r1-build-plan.md` risk 7). **Rules it follows:** `docs/design/02-document-control.md` (states, API, errors), `docs/design/digital-signatures-basic.md`, `docs/design/brand-and-theme.md`, ledger L-051, L-061 to L-063. It adds no business rule; where the backend design is silent, section 8 says so. **Mock-ups:** `docs/design/mockups/document-control/` (its README lists the screens and switches).
 
 ## 1. What every screen does
 
@@ -24,7 +24,8 @@ One `RegisterLayout`: page header with the primary button, filter bar, table, "l
 
 - **2,000 drawings.** Server filters and sort, keyset pages of 50 (maximum 200), no page numbers. Sticky header and sticky number column. Text search is by number first. Column choice and "compact / comfortable" are kept per viewer. No client-side filtering of a partial list.
 - **Saved views.** The filter and sort state lives in the URL, so a view can be bookmarked and sent. "Save view" stores a name and that query string for this viewer. Built-in views per portal: *With us*, *Overdue*, *Current for construction*. Shared, named views are open point W-1.
-- **Row.** The whole row opens the record; the number is the link. Superseded revisions never appear as rows; they are inside the drawing.
+- **Row.** The number is the link. Superseded revisions never appear as rows; they are inside the drawing.
+- **Submittal register.** Three counts sit on top (*With us*, *Due this week*, *Overdue*) and filter on click. Overdue rows carry an edge mark and "n days late". From 1280 px a preview at the end side shows the selected sheet, holder and dates; there, selecting a row previews it and the number opens it.
 
 ### 2.2 One drawing
 
@@ -37,7 +38,7 @@ Two panes: the sheet (viewer) and a side panel with tabs **Revisions**, **Detail
 
 ### 2.3 Submittal, from draft to stamped review
 
-One page per submittal with a **step strip** on top (Draft, Contractor check, Consultant, further steps as configured, Closed) showing each organisation, code, date and days used.
+One page per submittal with a **step strip** on top (Draft, Contractor check, Consultant, further steps as configured, Closed): connected steps showing organisation, code, date and days used of allowed, the current one marked "you are here". On a phone it is one line that opens.
 
 | State | Contractor sees | Primary action |
 | --- | --- | --- |
@@ -51,10 +52,10 @@ Submit is one dialog: files and their scan state, the company stamp to be applie
 
 ### 2.4 Reviewer's screen
 
-The screen that must be best. Sheet on the start side (about 70%), review panel on the end side, **decision bar** fixed at the bottom of the panel.
+The screen that must be best. The sheet is the hero: navigation narrows to an icon rail, the tools are compact groups over the sheet (names on hover and for screen readers, active state, my layer's colour, zoom, page), the review panel is on the end side and the **decision bar** is fixed at its bottom. A pin and its comment light up together.
 
 - **Sheet:** zoom, fit width, page strip, rotate, compare with the previous revision, layer list (mine, then sealed layers by organisation, each with its colour and a text name). Markup tools: cloud, arrow, rectangle, pen, highlight, text, callout.
-- **Panel tabs:** *Comments* (numbered, each tied to a pin on the sheet; "needs action" switch), *Previous round* (comment, the contractor's answer, **Verified** or **Reject closure**), *Files*, *History*.
+- **Panel tabs:** *Comments* (numbered, each tied to a pin on the sheet; "needs action" switch), *Previous* round (comment, the contractor's answer, **Verified** or **Reject closure**), *Files*, *History*.
 - **Draft safety:** my layer and comments save as I work; the bar says *Saved*, *Saving* or *Not saved, retry*. They stay private to my company until I decide.
 - **Decision:** the four codes are radio buttons with the project's letter and label (never hard-coded). C and D are disabled with the reason shown until one comment exists; B says how many actions it will create.
 - **Stamp and decide** is one button and two calls (design 02 section 2.4.4a): place the review stamp, then record the decision with it. The dialog shows the stamp as it will print. If the second call fails, the screen says the stamp is not yet on the record and offers *Decide again*; a stamp older than 30 minutes is re-applied, not reused.
@@ -92,8 +93,8 @@ Landing list: contractor and consultant open on *With us*, sorted by due date; c
 ## 5. Arabic, phone, keyboard
 
 - **Arabic.** Layout mirrors through logical utilities: side panel moves to the other side, tables read right to left, back arrows flip. The drawing sheet, zoom controls' plus and minus, and codes never mirror. Numbers, references and revision codes are isolated left to right (`<bdi>`). Alexandria, with 1.7 line height; a 36 px row still fits.
-- **Phone (390 px), for site use.** Registers become a list: number, current revision badge, title, held by. Search first, filters in a sheet. The drawing fills the screen; revisions and details are a bottom sheet. A reviewer can read, comment on a page or pin, and decide; freehand markup and the transmittal builder are offered from 768 px up. Touch targets 44 px.
-- **Keyboard.** Every action is reachable by Tab with the one focus ring. In a focused table: arrows move, Enter opens. In a focused viewer: plus, minus, 0 (fit), Page Up and Down, arrows pan, Esc leaves. A comment or pin can be placed and moved without a mouse. No single-key shortcut works outside its focused region.
+- **Phone (390 px), for site use.** Registers become a list: number, current revision badge, title, held by. Search first, filters in a sheet. The sheet fills the first screen, opened on the marked area; the decision is a fixed bar at the bottom; revisions and details follow below. The stamp dialog opens zoomed on the stamp. A reviewer can read, comment on a page or pin, and decide; freehand markup and the transmittal builder are offered from 768 px up. Touch targets 44 px.
+- **Keyboard.** Every action is reachable by Tab with the one focus ring. In a focused table: arrows move, Enter opens. In a focused viewer: plus, minus, 0 (fit), Page Up and Down, arrows pan, Esc leaves. A comment or pin can be placed and moved without a mouse. No single-key shortcut works outside its focused region. The toolbar is one Tab stop with arrow keys inside it, and an open dialog holds the focus.
 
 ## 6. Components
 
@@ -117,12 +118,27 @@ Reference page: none is complete (the register page is an empty state), so the s
 
 Each slice: Playwright run of its demo story per portal in both languages at 1440 and 390 px, axe with no violations, the no-raw-colour and direction checks, and a test that a consultant or client sees no price-bearing file.
 
-## 8. Open points (recommendation given)
+## 8. Page rendering (measured spike, W-2)
 
-| Id | Point | Recommendation |
+pdf.js 6.5.438 in Chromium 159, one page of A1 size made of random strokes plus small labels, single runs on a 4-core cloud container with software rendering. "Phone" is a 390 px, 3x viewport with the CPU slowed 4 times, not a real device. Memory is the growth of all browser processes, so read it as an order of size.
+
+| Sheet (line segments, file) | Device | First paint | Zoom to 400 % | Pan at 400 % | Memory |
+| --- | --- | --- | --- | --- | --- |
+| 20,000, 0.3 MB | laptop | 0.4 s | 0.07 s | 0.06 s | 0.26 GB |
+| 100,000, 1.3 MB | laptop | 1.2 s | 0.4 s | 0.3 s | 0.57 GB |
+| 300,000, 3.9 MB | laptop | 3.2 s | 1.0 s | 1.0 s | 1.0 GB |
+| 20,000 | phone | 1.1 s | 0.5 s | 0.4 s | 0.20 GB |
+| 100,000 | phone | 3.4 s | 1.9 s | 1.4 s | 0.51 GB |
+| 300,000 | phone | 9.1 s | 4.5 s | 4.3 s | 1.0 GB |
+
+The library adds about 515 KB gzip (136 KB main, 379 KB worker), loaded only with the viewer. **Decision:** pdf.js for laptops. It is not enough on a phone for dense sheets, and random strokes are kinder than real CAD output (no hatches, images or fills). So the phone gets a server-rendered image of the page first (an ADR-0017 document job), with sharper tiles for the zoomed area; M02-11b measures the demo sheets on a real mid-range phone against a budget of 2 s to first paint.
+
+## 9. Open points
+
+| Id | Point | Answer |
 | --- | --- | --- |
-| W-1 | No design holds saved views on the server | R1: per viewer in the browser, shareable by URL. Server-side shared views only if asked |
-| W-2 | How a PDF page becomes pixels | pdf.js in the viewer chunk; a spike on the heaviest demo sheet before M02-11b |
-| W-3 | Revision compare: the API gives two versions and an optional compare rendition | R1: side by side and overlay; no automatic difference marking |
-| W-4 | `route-preview` needs `submittal:create`; others see the chain only after submit | Keep |
-| W-5 | Register search by title in Arabic and English | Confirm the search index covers both titles before M02-11b |
+| W-1 | No design holds saved views on the server | Decided: per viewer in the browser, shareable by URL |
+| W-2 | How a PDF page becomes pixels | Section 8 |
+| W-3 | Revision compare | Decided: side by side and overlay, no automatic difference marking |
+| W-4 | `route-preview` needs `submittal:create` | Decided: keep |
+| W-5 | Does ADR-0016 cover title search in Arabic and English? | **No, not as written.** Its pipeline handles both scripts in one text, but a search entry has one `title` and nothing says both `title_en` and `title_ar` go into it. Needed before M02-11b: the indexer writes both into `title`, with a test that each language finds the record |

@@ -1,14 +1,70 @@
-// Static mock-up only. `?lang=ar` switches text and direction; every string has both languages in the markup.
-const lang = new URLSearchParams(location.search).get('lang') === 'ar' ? 'ar' : 'en';
+// Static mock-up only. `?lang=ar` switches text and direction, `?theme=dark` the theme,
+// `?state=stamp|stamped` the reviewer's screen. Every string has both languages in the markup.
+const params = new URLSearchParams(location.search);
+const lang = params.get('lang') === 'ar' ? 'ar' : 'en';
+const state = params.get('state') ?? 'review';
+const all = (selector) => [...document.querySelectorAll(selector)];
 document.documentElement.lang = lang;
 document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
-for (const el of document.querySelectorAll('[data-ar]')) {
-  if (lang !== 'ar') continue;
-  if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') el.placeholder = el.dataset.ar;
-  else el.textContent = el.dataset.ar;
+document.documentElement.dataset.theme = params.get('theme') === 'dark' ? 'dark' : 'light';
+if (lang === 'ar') {
+  for (const el of all('[data-ar]')) el.textContent = el.dataset.ar;
+  for (const el of all('[data-ar-label]')) {
+    el.setAttribute('aria-label', el.dataset.arLabel);
+    if (el.hasAttribute('title')) el.title = el.dataset.arLabel;
+    if (el.hasAttribute('placeholder')) el.placeholder = el.dataset.arLabel;
+  }
 }
-const other = document.querySelector('.lang');
-other.textContent = lang === 'ar' ? 'English' : 'العربية';
-other.addEventListener('click', () => {
-  location.search = lang === 'ar' ? '' : '?lang=ar';
+for (const el of all('[data-state]')) el.hidden = !el.dataset.state.split(' ').includes(state);
+
+const language = document.querySelector('.lang');
+language.textContent = lang === 'ar' ? 'English' : 'العربية';
+language.addEventListener('click', () => {
+  if (lang === 'ar') params.delete('lang');
+  else params.set('lang', 'ar');
+  location.search = params.toString();
 });
+
+// A pin and its comment light up together, by pointer or keyboard.
+const activate = (n) => {
+  for (const el of all('[data-pin]')) el.classList.toggle('active', el.dataset.pin === n);
+};
+for (const el of all('[data-pin]')) {
+  for (const event of ['mouseenter', 'focusin', 'click'])
+    el.addEventListener(event, () => activate(el.dataset.pin));
+}
+
+// Counts filter the register on click; a second click clears the filter.
+for (const button of all('.counts button')) {
+  button.addEventListener('click', () => {
+    const on = button.getAttribute('aria-pressed') !== 'true';
+    for (const other of all('.counts button')) other.setAttribute('aria-pressed', 'false');
+    button.setAttribute('aria-pressed', String(on));
+    for (const row of all('[data-groups]'))
+      row.hidden = on && !row.dataset.groups.split(' ').includes(button.dataset.filter);
+  });
+}
+
+// Selecting a register row fills the preview.
+for (const row of all('tbody tr[data-ref]')) {
+  row.addEventListener('click', () => {
+    for (const other of all('tbody tr[data-ref]')) other.setAttribute('aria-selected', 'false');
+    row.setAttribute('aria-selected', 'true');
+    for (const field of all('[data-preview]'))
+      field.textContent = row.querySelector(`[data-field="${field.dataset.preview}"]`).textContent;
+  });
+}
+
+// On a phone the viewer opens zoomed on the marked area, not on the whole A1 sheet.
+if (matchMedia('(max-width: 767px)').matches) {
+  for (const details of all('.strip')) details.open = false;
+  for (const svg of all('.viewer .drawing')) svg.setAttribute('viewBox', '400 140 420 560');
+  // The stamp must be readable before it is confirmed: the dialog opens on it.
+  for (const svg of all('.dialog .drawing')) svg.setAttribute('viewBox', '660 560 520 280');
+}
+
+// An open dialog takes the focus and the page behind it leaves the tab order.
+if (state === 'stamp') {
+  for (const el of all('.top, .shell')) el.inert = true;
+  document.querySelector('.dialog .primary').focus();
+}
