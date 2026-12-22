@@ -4,6 +4,7 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
 import type { SiteSettingsRepository } from '../site-settings.repository.js';
 import type { SiteCaller } from '../site-settings.service.js';
+import { assertTakesPart } from '../site-access.js';
 import { ProjectNotFoundError } from '../site.errors.js';
 import {
   daysWithoutReadings,
@@ -13,6 +14,7 @@ import {
   type WeatherDaysResult,
   type WeatherThresholds,
 } from './weather-days.js';
+import type { WeatherEntryRepository } from './weather-entry.repository.js';
 import type { PageRequest, StoredReading, WeatherRepository } from './weather.repository.js';
 
 export interface ReadingPage {
@@ -21,6 +23,16 @@ export interface ReadingPage {
   /** Days of the whole period, up to today on site, for which nothing was received. */
   readonly daysWithoutReadings: readonly string[];
   readonly nextCursor: string | null;
+}
+
+/** `WeatherDays` (P-11): station readings judged, and the days somebody typed listed apart. */
+export interface SiteWeatherDays extends WeatherDaysResult {
+  readonly manual: readonly {
+    readonly date: string;
+    readonly organisationId: string;
+    /** Typed by a person: a weaker kind of evidence than a station reading. */
+    readonly evidenceClass: 'manual';
+  }[];
 }
 
 /** More than hourly readings of several stations over the longest period. */
@@ -51,13 +63,14 @@ export class WeatherService {
     private readonly database: Pick<Database, 'withScope'>,
     private readonly readings: WeatherRepository,
     private readonly settings: Pick<SiteSettingsRepository, 'find' | 'projectExists'>,
+    private readonly entries: Pick<WeatherEntryRepository, 'list'>,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
   async list(caller: SiteCaller, projectId: string, query: ListWeatherQuery): Promise<ReadingPage> {
     const after = readCursor(query.cursor);
     return this.database.withScope({ tenantId: caller.tenantId, projectId }, async (tx) => {
-      const timeZone = await this.timeZoneOf(tx, projectId);
+      const timeZone = await this.timeZoneOf(tx, projectId, caller.orgId);
       // One extra row tells whether another page exists.
       const rows = await this.readings.list(
         tx,
@@ -85,9 +98,10 @@ export class WeatherService {
     projectId: string,
     period: Period,
     thresholds: WeatherThresholds,
-  ): Promise<WeatherDaysResult> {
-    return this.database.withScope({ tenantId: caller.tenantId, projectId }, async (tx) => {
-      const timeZone = await this.timeZoneOf(tx, projectId);
+  ): Promise<SiteWeatherDays> {
+    const scope = { tenantId: caller.tenantId, projectId, partyOrgId: caller.orgId };
+    return this.database.withScope(scope, async (tx) => {
+      const timeZone = await this.timeZoneOf(tx, projectId, caller.orgId);
       const readings = await this.readings.list(
         tx,
         { ...period, timeZone },
@@ -97,14 +111,33 @@ export class WeatherService {
         // Never answer from part of the readings: a missed day would be a wrong claim.
         throw new RangeError('The period holds too many weather readings for one query.');
       }
-      return weatherDays(readings, thresholds, period, siteDate(this.now(), timeZone));
+      const typed = await this.entries.list(tx, projectId, period, {
+        includeSuperseded: false,
+        limit: MAX_DAY_QUERY_READINGS + 1,
+      });
+      if (typed.length > MAX_DAY_QUERY_READINGS) {
+        throw new RangeError('The period holds too many weather entries for one query.');
+      }
+      return {
+        ...weatherDays(readings, thresholds, period, siteDate(this.now(), timeZone)),
+        manual: typed.map((entry) => ({
+          date: entry.siteDate,
+          organisationId: entry.ownerOrgId,
+          evidenceClass: 'manual' as const,
+        })),
+      };
     });
   }
 
-  private async timeZoneOf(tx: TenantTransaction, projectId: string): Promise<SiteTimeZone> {
+  private async timeZoneOf(
+    tx: TenantTransaction,
+    projectId: string,
+    organisationId: string,
+  ): Promise<SiteTimeZone> {
     if (!(await this.settings.projectExists(tx, projectId))) {
       throw new ProjectNotFoundError();
     }
+    await assertTakesPart(tx, projectId, organisationId);
     return (await this.settings.find(tx, projectId)).timeZone;
   }
 }

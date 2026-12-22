@@ -12,8 +12,22 @@ const MS_PER_DAY = 86_400_000;
 const periodDays = (from: string, to: string): number =>
   (Date.parse(to) - Date.parse(from)) / MS_PER_DAY + 1;
 
-export const listWeatherQuerySchema = z
-  .strictObject({
+/** Both days included, `from` first, and no longer than one page of days. */
+export const weatherPeriodRules = <T extends z.ZodType<{ from: string; to: string }>>(
+  schema: T,
+): T =>
+  schema
+    .refine(({ from, to }) => periodDays(from, to) >= 1, {
+      error: 'must not be before from',
+      path: ['to'],
+    })
+    .refine(({ from, to }) => periodDays(from, to) <= MAX_WEATHER_PERIOD_DAYS, {
+      error: `the period may span at most ${String(MAX_WEATHER_PERIOD_DAYS)} days`,
+      path: ['to'],
+    });
+
+export const listWeatherQuerySchema = weatherPeriodRules(
+  z.strictObject({
     /** Calendar days in the project's time zone, both included. */
     from: z.iso.date(),
     to: z.iso.date(),
@@ -21,15 +35,8 @@ export const listWeatherQuerySchema = z
     cursor: z.string().min(1).max(200).optional(),
     /** Also return the values a provider later corrected. */
     includeSuperseded: z.stringbool().default(false),
-  })
-  .refine(({ from, to }) => periodDays(from, to) >= 1, {
-    error: 'must not be before from',
-    path: ['to'],
-  })
-  .refine(({ from, to }) => periodDays(from, to) <= MAX_WEATHER_PERIOD_DAYS, {
-    error: `the period may span at most ${String(MAX_WEATHER_PERIOD_DAYS)} days`,
-    path: ['to'],
-  });
+  }),
+);
 export type ListWeatherQuery = z.infer<typeof listWeatherQuerySchema>;
 
 export const weatherObservationSchema = z.object({

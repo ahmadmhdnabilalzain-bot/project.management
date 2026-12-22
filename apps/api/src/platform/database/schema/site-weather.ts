@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   check,
+  date,
   foreignKey,
   index,
   integer,
@@ -17,6 +18,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import {
   DSR_GRANULARITIES,
+  MAX_WEATHER_REASON_LENGTH,
   SITE_TIME_ZONES,
   WEATHER_EVENTS,
   WEATHER_LIMITS,
@@ -24,9 +26,11 @@ import {
 } from '@pm/contracts';
 import { actorForeignKeys } from './actor-keys.js';
 import { actorColumns, inList, tenantIdColumn } from './common.js';
-import { currentProjectId } from './current-scope.js';
+import { currentPartyOrgId, currentProjectId } from './current-scope.js';
 import { currentTenantId } from './current-tenant.js';
+import { organisations } from './organisations.js';
 import { projects } from './projects.js';
+import { users } from './users.js';
 
 /** The policy of a project-scoped table (class WSH): both ids must be the bound ones. */
 const tenantProjectScope = (tenantId: unknown, projectId: unknown) => {
@@ -210,5 +214,102 @@ export const weatherObservations = pgTable(
     ),
     check('weather_observations_hash_format', sql`${table.rawPayloadHash} ~ '^[0-9a-f]{64}$'`),
     tenantProjectScope(table.tenantId, table.projectId),
+  ],
+).enableRLS();
+
+/** The bound organisation takes part in the bound project, with a login, in one of these states. */
+const boundPartyIs = (statuses: string) =>
+  sql`exists (select 1 from participants p where p.tenant_id = ${currentTenantId} and p.project_id = ${currentProjectId} and p.organisation_id = ${currentPartyOrgId} and p.status in (${sql.raw(statuses)}) and p.access_mode = 'user' and p.deleted_at is null)`;
+
+/**
+ * Weather a person typed for a site day (design 03 section 3.2.1), one line of revisions per
+ * reporting organisation. Append only. The daily report takes its summary from here (slice M06-6a).
+ *
+ * Everyone who takes part reads every entry. An organisation writes only its own, only while its
+ * participation is active: the database enforces both (RULINGS section 15).
+ */
+export const siteWeatherEntries = pgTable(
+  'site_weather_entries',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantIdColumn(),
+    projectId: uuid('project_id').notNull(),
+    ownerOrgId: uuid('owner_org_id').notNull(),
+    siteDate: date('site_date').notNull(),
+    timeZone: text('time_zone').notNull(),
+    revision: integer('revision').notNull().default(1),
+    temperatureMinC: numeric('temperature_min_c', { precision: 4, scale: 1, mode: 'number' }),
+    temperatureMaxC: numeric('temperature_max_c', { precision: 4, scale: 1, mode: 'number' }),
+    humidityMaxPct: numeric('humidity_max_pct', { precision: 4, scale: 1, mode: 'number' }),
+    windMaxKmh: numeric('wind_max_kmh', { precision: 5, scale: 1, mode: 'number' }),
+    rainMm: numeric('rain_mm', { precision: 5, scale: 1, mode: 'number' }),
+    events: text('events')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    reason: text('reason').notNull(),
+    recordedBy: uuid('recorded_by').notNull(),
+    recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'site_weather_entries_project_fk',
+      columns: [table.tenantId, table.projectId],
+      foreignColumns: [projects.tenantId, projects.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'site_weather_entries_owner_org_fk',
+      columns: [table.tenantId, table.ownerOrgId],
+      foreignColumns: [organisations.tenantId, organisations.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'site_weather_entries_recorded_by_fk',
+      columns: [table.tenantId, table.recordedBy],
+      foreignColumns: [users.tenantId, users.id],
+    }),
+    unique('site_weather_entries_day_revision_uq').on(
+      table.tenantId,
+      table.projectId,
+      table.siteDate,
+      table.ownerOrgId,
+      table.revision,
+    ),
+    check('site_weather_entries_time_zone_valid', inList(table.timeZone, SITE_TIME_ZONES)),
+    check('site_weather_entries_revision_positive', sql`${table.revision} >= 1`),
+    check(
+      'site_weather_entries_says_something',
+      sql`num_nonnulls(${table.temperatureMinC}, ${table.temperatureMaxC}, ${table.humidityMaxPct}, ${table.windMaxKmh}, ${table.rainMm}) > 0 or cardinality(${table.events}) > 0`,
+    ),
+    check(
+      'site_weather_entries_temperature_range',
+      sql`${within(table.temperatureMinC, WEATHER_LIMITS.temperatureC)} and ${within(table.temperatureMaxC, WEATHER_LIMITS.temperatureC)} and ${table.temperatureMinC} <= ${table.temperatureMaxC}`,
+    ),
+    check(
+      'site_weather_entries_humidity_range',
+      within(table.humidityMaxPct, WEATHER_LIMITS.humidityPct),
+    ),
+    check('site_weather_entries_wind_range', within(table.windMaxKmh, WEATHER_LIMITS.windSpeedKmh)),
+    check('site_weather_entries_rain_range', within(table.rainMm, WEATHER_LIMITS.rainMm)),
+    check(
+      'site_weather_entries_events_valid',
+      sql`${table.events} <@ ARRAY[${sql.raw(WEATHER_EVENTS.map((event) => `'${event}'`).join(', '))}]::text[]`,
+    ),
+    check(
+      'site_weather_entries_reason_present',
+      sql`length(btrim(${table.reason})) > 0 and length(${table.reason}) <= ${sql.raw(String(MAX_WEATHER_REASON_LENGTH))}`,
+    ),
+    tenantProjectScope(table.tenantId, table.projectId),
+    pgPolicy('site_weather_live_reader', {
+      as: 'restrictive',
+      for: 'select',
+      to: 'pm_app',
+      using: boundPartyIs(`'active', 'suspended'`),
+    }),
+    pgPolicy('site_weather_own_writer', {
+      as: 'restrictive',
+      for: 'insert',
+      to: 'pm_app',
+      withCheck: sql`${table.ownerOrgId} = ${currentPartyOrgId} and ${boundPartyIs(`'active'`)}`,
+    }),
   ],
 ).enableRLS();

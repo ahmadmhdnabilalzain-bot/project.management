@@ -3379,7 +3379,13 @@
     },
     "provisional_site_weather": {
       "type": "object",
-      "required": ["settings", "station_id", "distance_to_site_m", "observations"],
+      "required": [
+        "settings",
+        "station_id",
+        "distance_to_site_m",
+        "manual_entries",
+        "observations"
+      ],
       "additionalProperties": false,
       "properties": {
         "settings": {
@@ -3393,6 +3399,34 @@
         },
         "station_id": { "type": "string", "pattern": "^[A-Za-z0-9_.-]{1,64}$" },
         "distance_to_site_m": { "type": "integer", "minimum": 0, "maximum": 500000 },
+        "manual_entries": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "day",
+              "temperature_max_c",
+              "humidity_max_pct",
+              "wind_max_kmh",
+              "events",
+              "reason"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "day": { "$ref": "#/$defs/day" },
+              "temperature_max_c": { "type": "number", "minimum": -20, "maximum": 65 },
+              "humidity_max_pct": { "type": "number", "minimum": 0, "maximum": 100 },
+              "wind_max_kmh": { "type": "number", "minimum": 0, "maximum": 300 },
+              "events": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": { "enum": ["rain", "sandstorm", "fog", "thunderstorm"] }
+              },
+              "reason": { "type": "string", "minLength": 1, "maxLength": 500 }
+            }
+          }
+        },
         "observations": {
           "type": "array",
           "minItems": 1,

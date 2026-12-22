@@ -14,10 +14,13 @@ import {
   ReporterOrganisationInvalidError,
   SiteSettingsInvalidError,
 } from './site.errors.js';
+import { assertMayWrite, assertTakesPart } from './site-access.js';
 
 export interface SiteCaller {
   readonly tenantId: string;
   readonly userId: string;
+  /** The organisation the caller acts for. */
+  readonly orgId: string;
 }
 
 /** The rules that span two settings, checked on the result of a change. */
@@ -44,6 +47,7 @@ export class SiteSettingsService {
   async get(caller: SiteCaller, projectId: string): Promise<SiteSettings> {
     return this.database.withScope({ tenantId: caller.tenantId, projectId }, async (tx) => {
       await this.assertProject(tx, projectId);
+      await assertTakesPart(tx, projectId, caller.orgId);
       return this.repository.find(tx, projectId);
     });
   }
@@ -58,6 +62,7 @@ export class SiteSettingsService {
       { tenantId: caller.tenantId, projectId },
       async (tx) => {
         await this.assertProject(tx, projectId);
+        await assertMayWrite(tx, projectId, caller.orgId);
         const before = await this.repository.lock(tx, caller.tenantId, projectId);
         assertRowVersionMatches(expectedRowVersion, before.rowVersion);
         const { projectId: _project, rowVersion: _version, timeZone: _zone, ...current } = before;

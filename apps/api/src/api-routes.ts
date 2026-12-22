@@ -2,6 +2,8 @@ import {
   ALL_ROUTES,
   getSiteSettingsRoute,
   listWeatherRoute,
+  listWeatherEntriesRoute,
+  putWeatherEntryRoute,
   type RouteContract,
   updateSiteSettingsRoute,
 } from '@pm/contracts';
@@ -45,4 +47,6 @@ export const API_ROUTES: readonly RouteContract[] = [
   getSiteSettingsRoute,
   updateSiteSettingsRoute,
   listWeatherRoute,
+  listWeatherEntriesRoute,
+  putWeatherEntryRoute,
 ];

@@ -1,6 +1,15 @@
 import { Body, Controller, Headers, Inject, Param, Query, Req, Res } from '@nestjs/common';
 import {
   getSiteSettingsRoute,
+  listWeatherEntriesQuerySchema,
+  listWeatherEntriesRoute,
+  type ListWeatherEntriesQuery,
+  putWeatherEntryRequestSchema,
+  putWeatherEntryRoute,
+  type PutWeatherEntryRequest,
+  type WeatherEntryListResponse,
+  type WeatherEntryResponse,
+  type WeatherEvent,
   listWeatherQuerySchema,
   listWeatherRoute,
   type ListWeatherQuery,
@@ -11,6 +20,7 @@ import {
   type UpdateSiteSettingsRequest,
   type WeatherObservationListResponse,
 } from '@pm/contracts';
+import type { Principal } from '@pm/policy';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { getRequestPrincipal, RequirePermission } from '../../platform/authz/index.js';
@@ -19,20 +29,44 @@ import { DomainError } from '../../platform/errors/domain-error.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { SiteSettingsService, type SiteCaller } from './site-settings.service.js';
-import { siteSettingsResource, weatherResource } from './site.resource.js';
+import { siteSettingsResource, weatherEntryResource, weatherResource } from './site.resource.js';
+import type { ListedEntry } from './weather/weather-entry.repository.js';
+import { WeatherEntryService } from './weather/weather-entry.service.js';
 import type { StoredReading } from './weather/weather.repository.js';
 import { WeatherService } from './weather/weather.service.js';
 
 const projectPipe = new ZodValidationPipe(z.uuid());
 
-function callerOf(request: FastifyRequest): SiteCaller {
+function principalOf(request: FastifyRequest): Principal {
   const principal = getRequestPrincipal(request);
   if (principal === undefined) {
     // The guard answers 401 first; this only protects against a route wired without it.
     throw new DomainError(PROBLEM_CODES.unauthorized, 401, 'Authentication is required.');
   }
-  return { tenantId: principal.tenantId, userId: principal.userId };
+  return principal;
 }
+
+function callerOf(request: FastifyRequest): SiteCaller {
+  const principal = principalOf(request);
+  return { tenantId: principal.tenantId, userId: principal.userId, orgId: principal.orgId };
+}
+
+const toEntryResponse = (entry: ListedEntry) => ({
+  date: entry.siteDate,
+  organisationId: entry.ownerOrgId,
+  basis: 'manual' as const,
+  temperatureMinC: entry.temperatureMinC,
+  temperatureMaxC: entry.temperatureMaxC,
+  humidityMaxPct: entry.humidityMaxPct,
+  windMaxKmh: entry.windMaxKmh,
+  rainMm: entry.rainMm,
+  events: entry.events as WeatherEvent[],
+  reason: entry.reason,
+  rowVersion: entry.revision,
+  superseded: entry.superseded,
+  recordedBy: entry.recordedBy,
+  recordedAt: entry.recordedAt.toISOString(),
+});
 
 const toResponse = ({
   observedAt,
@@ -53,6 +87,7 @@ export class SiteController {
   constructor(
     @Inject(SiteSettingsService) private readonly settings: SiteSettingsService,
     @Inject(WeatherService) private readonly weather: WeatherService,
+    @Inject(WeatherEntryService) private readonly entries: WeatherEntryService,
   ) {}
 
   @Route(getSiteSettingsRoute)
@@ -99,5 +134,42 @@ export class SiteController {
       items: page.items.map(toResponse),
       daysWithoutReadings: [...page.daysWithoutReadings],
     };
+  }
+
+  @Route(listWeatherEntriesRoute)
+  @RequirePermission('dsr:view', weatherEntryResource)
+  async listEntries(
+    @Req() request: FastifyRequest,
+    @Param('projectId', projectPipe) projectId: string,
+    @Query(new ZodValidationPipe(listWeatherEntriesQuerySchema)) query: ListWeatherEntriesQuery,
+  ): Promise<WeatherEntryListResponse> {
+    const list = await this.entries.list(callerOf(request), projectId, query);
+    return {
+      timeZone: list.timeZone,
+      items: list.items.map(toEntryResponse),
+      daysWithoutEntries: [...list.daysWithoutEntries],
+    };
+  }
+
+  @Route(putWeatherEntryRoute)
+  @RequirePermission('dsr:edit', weatherEntryResource)
+  async putEntry(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('date', new ZodValidationPipe(z.iso.date())) date: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body(new ZodValidationPipe(putWeatherEntryRequestSchema)) body: PutWeatherEntryRequest,
+  ): Promise<WeatherEntryResponse> {
+    const entry = await this.entries.put(
+      principalOf(request),
+      projectId,
+      date,
+      // A first entry has no version to send.
+      ifMatch === undefined ? undefined : parseIfMatch(ifMatch),
+      body,
+    );
+    reply.header('etag', formatRowVersionEtag(entry.revision));
+    return toEntryResponse({ ...entry, superseded: false });
   }
 }

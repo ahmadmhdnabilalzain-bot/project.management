@@ -14,6 +14,15 @@ export type TextColumnDeclaration =
 
 /** Keyed `table.column`. */
 export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclaration>> = {
+  'site_weather_entries.events': {
+    notFreeText: 'A closed list the table check enforces.',
+  },
+  'site_weather_entries.reason': {
+    guardedBy: 'putWeatherEntryRequestSchema (@pm/contracts), field reason',
+  },
+  'site_weather_entries.time_zone': {
+    notFreeText: 'A closed list the table check enforces.',
+  },
   'site_project_settings.dsr_granularity': {
     notFreeText: 'A closed list the table check enforces.',
   },

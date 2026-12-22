@@ -7,6 +7,28 @@ export class ProjectNotFoundError extends DomainError {
   }
 }
 
+export class ProjectReadOnlyError extends DomainError {
+  constructor() {
+    super(PROBLEM_CODES.forbidden, 403, 'Your organisation may only read this project.');
+  }
+}
+
+export class NotReportingOrganisationError extends DomainError {
+  constructor() {
+    super(
+      PROBLEM_CODES.forbidden,
+      403,
+      'Only an organisation that reports for this project records its weather.',
+    );
+  }
+}
+
+export class WeatherEntryForbiddenError extends DomainError {
+  constructor() {
+    super(PROBLEM_CODES.forbidden, 403, 'You are not permitted to change this weather entry.');
+  }
+}
+
 export class ReporterOrganisationInvalidError extends DomainError {
   constructor() {
     super(

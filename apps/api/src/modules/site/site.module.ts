@@ -7,13 +7,15 @@ import { Outbox } from '../../platform/events/outbox.js';
 import { SiteSettingsRepository } from './site-settings.repository.js';
 import { SiteSettingsService } from './site-settings.service.js';
 import { SiteController } from './site.controller.js';
+import { WeatherEntryRepository } from './weather/weather-entry.repository.js';
+import { WeatherEntryService } from './weather/weather-entry.service.js';
 import { WeatherIngestService } from './weather/weather-ingest.service.js';
 import { WeatherRepository } from './weather/weather.repository.js';
 import { WeatherService } from './weather/weather.service.js';
 
 /**
- * Site: reporting settings and weather readings (design 03, slice M06-1a). The daily site report
- * and its typed weather come in later slices of the same directory. `WeatherService.days` is the
+ * Site: reporting settings, station readings and typed weather (design 03, slice M06-1a). The daily
+ * site report comes in later slices of the same directory. `WeatherService.days` is the
  * `WeatherDays` port (P-11).
  */
 @Module({
@@ -21,6 +23,21 @@ import { WeatherService } from './weather/weather.service.js';
   providers: [
     { provide: SiteSettingsRepository, useFactory: () => new SiteSettingsRepository() },
     { provide: WeatherRepository, useFactory: () => new WeatherRepository() },
+    { provide: WeatherEntryRepository, useFactory: () => new WeatherEntryRepository() },
+    {
+      provide: WeatherEntryService,
+      inject: [Database, WeatherEntryRepository, SiteSettingsRepository, AuditWriter, PinoLogger],
+      useFactory: (
+        database: Database,
+        entries: WeatherEntryRepository,
+        settings: SiteSettingsRepository,
+        audit: AuditWriter,
+        logger: PinoLogger,
+      ): WeatherEntryService => {
+        logger.setContext(WeatherEntryService.name);
+        return new WeatherEntryService(database, entries, settings, audit, logger);
+      },
+    },
     {
       provide: SiteSettingsService,
       inject: [Database, SiteSettingsRepository, AuditWriter, PinoLogger],
@@ -36,12 +53,13 @@ import { WeatherService } from './weather/weather.service.js';
     },
     {
       provide: WeatherService,
-      inject: [Database, WeatherRepository, SiteSettingsRepository],
+      inject: [Database, WeatherRepository, SiteSettingsRepository, WeatherEntryRepository],
       useFactory: (
         database: Database,
         readings: WeatherRepository,
         settings: SiteSettingsRepository,
-      ): WeatherService => new WeatherService(database, readings, settings),
+        entries: WeatherEntryRepository,
+      ): WeatherService => new WeatherService(database, readings, settings, entries),
     },
     {
       provide: WeatherIngestService,

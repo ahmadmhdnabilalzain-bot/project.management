@@ -1,13 +1,33 @@
 # Site reporting settings and a week of weather (slice M06-1a). The readings are invented and are
 # loaded under the source "demo_synthetic", which a production installation refuses. Times are on
 # site (the project's time zone); days are offsets from the clone day. Two days of heat and one
-# sandstorm give the story something to show.
+# sandstorm give the story something to show. `manual_entries` is what the site engineer types for
+# the same days while no station feed is connected: each shows as manual weather with its reason.
 provisional_site_weather:
   settings:
     submit_due_time: '17:30'
     overdue_alert_time: '19:30'
   station_id: 'DEMO-01'
   distance_to_site_m: 4200
+  manual_entries:
+    - day: -5
+      temperature_max_c: 46.0
+      humidity_max_pct: 58
+      wind_max_kmh: 19
+      events: []
+      reason: 'Hot day noted on site; no station feed is connected.'
+    - day: -4
+      temperature_max_c: 45.5
+      humidity_max_pct: 55
+      wind_max_kmh: 21
+      events: []
+      reason: 'Hot day noted on site; no station feed is connected.'
+    - day: -3
+      temperature_max_c: 40.0
+      humidity_max_pct: 40
+      wind_max_kmh: 58
+      events: ['sandstorm']
+      reason: 'Sandstorm stopped crane work; recorded by the site engineer.'
   observations:
     - day: -7
       site_time: '07:00'

@@ -22,19 +22,23 @@ describe('the list of record types without dimensions', () => {
   it('holds exactly these, so that adding one is a reviewed change', () => {
     expect(Object.keys(TYPES_WITHOUT_DIMENSIONS).sort()).toEqual([
       'site_settings',
+      'weather_entry',
       'weather_observation',
     ]);
   });
 
+  /** A write skips discipline and area only where a person types a fact about the whole site. */
+  const WRITES: Partial<Record<string, readonly Permission[]>> = { weather_entry: ['dsr:edit'] };
+
   it.each(Object.entries(TYPES_WITHOUT_DIMENSIONS))(
-    '%s gives a reason and lists only known read permissions',
-    (_type, { permissions, reason }) => {
+    '%s gives a reason, and lists only reads and the writes pinned here',
+    (type, { permissions, reason }) => {
       expect(reason.length).toBeGreaterThan(20);
       expect(permissions.length).toBeGreaterThan(0);
-      for (const permission of permissions) {
-        expect(PERMISSIONS).toContain(permission);
-        expect(permission.endsWith(':view')).toBe(true);
-      }
+      for (const permission of permissions) expect(PERMISSIONS).toContain(permission);
+      expect(permissions.filter((permission) => !permission.endsWith(':view'))).toEqual(
+        WRITES[type] ?? [],
+      );
     },
   );
 });

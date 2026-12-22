@@ -242,7 +242,7 @@ describe('demo story: set the reporting times, then read the week', () => {
     const days = await app
       .get(WeatherService)
       .days(
-        { tenantId: TENANT_A, userId: USER },
+        { tenantId: TENANT_A, userId: USER, orgId: ORG_A },
         PROJECT_A1,
         { from: '2026-07-01', to: '2026-07-07' },
         { temperatureAtLeastC: 45, events: ['sandstorm'] },
@@ -316,7 +316,7 @@ describe('demo story from the demo seed', () => {
 
     const days = await app
       .get(WeatherService)
-      .days({ tenantId: TENANT_A, userId: USER }, PROJECT_A1, period, {
+      .days({ tenantId: TENANT_A, userId: USER, orgId: ORG_A }, PROJECT_A1, period, {
         temperatureAtLeastC: 45,
         events: ['sandstorm'],
       });

@@ -9,7 +9,8 @@ import { describe, expect, it } from 'vitest';
  * type must also be on `TYPES_WITHOUT_DIMENSIONS` in `@pm/policy`.
  */
 const MAY_DECLARE: Readonly<Record<string, string>> = {
-  'modules/site/site.resource.ts': 'site settings and weather belong to the whole project',
+  'modules/site/site.resource.ts':
+    'site settings and weather, read or typed, belong to the whole project',
 };
 
 const SOURCE = fileURLToPath(new URL('../../', import.meta.url));

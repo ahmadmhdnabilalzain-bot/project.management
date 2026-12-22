@@ -2,30 +2,30 @@
 
 The synthetic "Larkspur Heights Tower" project that every demo sandbox is cloned from (owner instruction L-041). The design is in [`../demo-persona-entry.md`](../demo-persona-entry.md).
 
-| File | Content |
-| --- | --- |
-| `01-project.yaml` | Project, weighted work packages, milestones |
-| `02-parties.yaml` | Companies and personas (people a visitor can sign in as) |
-| `03-documents-submittals-rfis.yaml` | Drawings, specifications, submittals in every state, RFIs |
-| `04-operations.yaml` | Meetings, actions, inspections, deliveries, stock, tasks, cross-party blockers |
-| `05-money-and-permits.yaml` | Contracts and payments (visibility per L-039), permit register |
-| `06-provisional-organisation.yaml` | **Provisional.** Key positions for the organisation chart (62) and worker records (40) |
-| `07-provisional-staff-documents.yaml` | **Provisional.** Staff and company documents with expiry spread, and one PRO case |
-| `08-provisional-approvals.yaml` | **Provisional.** The Dubai approval trail and two authority inspections |
-| `09-provisional-tender-and-variations.yaml` | **Provisional.** The completed tender, two variations with their money kept apart, and a deviation |
-| `10-provisional-assistant.yaml` | **Provisional.** Five assistant questions, re-run by the checker |
-| `11-provisional-attendance.yaml` | **Provisional.** Attendance devices, the scripted workday and the simulator's fixed random seed (Item 36) |
-| `15-provisional-material-samples.yaml` | **Provisional.** Approved samples with placeholder photos, one sample in review and one site check (U-100). Slots 12 and 13 belong to the responsibility and emergency files of wave 2, and slot 14 is reserved for the MEP-package tender of `tender.md` |
-| `16-provisional-programme.yaml` | **Provisional.** The baseline programme with its late-activity flags (U-52) |
-| `17-provisional-authority-set.yaml` | **Provisional.** Authority-stamped drawing sets and a shop drawing that cites one (U-67) |
-| `18-provisional-handover.yaml` | **Provisional.** The 40 closeout package items, the meter inputs and the readiness figure (U-68) |
-| `19-provisional-decisions.yaml` | **Provisional.** Two client decisions and the owner Monday brief inputs (U-73, U-70) |
-| `20-provisional-ai-hints.yaml` | **Provisional.** Planted-defect sheets and the hints they produce |
-| `21-provisional-chat.yaml` | **Provisional.** A record thread, a channel and the demo-only reach rule (U-42) |
-| `22-provisional-quality.yaml` | **Provisional.** Four NCRs in every cost state and their cost rows (G-24) |
-| `23-provisional-site-weather.yaml` | **Provisional.** Site reporting times and a week of invented weather, with two hot days and a sandstorm (slice M06-1a) |
-| `seed.schema.json` | JSON Schema for the merged dataset. Its `party_type` enum must follow `docs/product/PARTIES.md` |
-| `deny-list.txt` | Real UAE firms and authorities that must never appear |
+| File                                        | Content                                                                                                                                                                                                                                                   |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `01-project.yaml`                           | Project, weighted work packages, milestones                                                                                                                                                                                                               |
+| `02-parties.yaml`                           | Companies and personas (people a visitor can sign in as)                                                                                                                                                                                                  |
+| `03-documents-submittals-rfis.yaml`         | Drawings, specifications, submittals in every state, RFIs                                                                                                                                                                                                 |
+| `04-operations.yaml`                        | Meetings, actions, inspections, deliveries, stock, tasks, cross-party blockers                                                                                                                                                                            |
+| `05-money-and-permits.yaml`                 | Contracts and payments (visibility per L-039), permit register                                                                                                                                                                                            |
+| `06-provisional-organisation.yaml`          | **Provisional.** Key positions for the organisation chart (62) and worker records (40)                                                                                                                                                                    |
+| `07-provisional-staff-documents.yaml`       | **Provisional.** Staff and company documents with expiry spread, and one PRO case                                                                                                                                                                         |
+| `08-provisional-approvals.yaml`             | **Provisional.** The Dubai approval trail and two authority inspections                                                                                                                                                                                   |
+| `09-provisional-tender-and-variations.yaml` | **Provisional.** The completed tender, two variations with their money kept apart, and a deviation                                                                                                                                                        |
+| `10-provisional-assistant.yaml`             | **Provisional.** Five assistant questions, re-run by the checker                                                                                                                                                                                          |
+| `11-provisional-attendance.yaml`            | **Provisional.** Attendance devices, the scripted workday and the simulator's fixed random seed (Item 36)                                                                                                                                                 |
+| `15-provisional-material-samples.yaml`      | **Provisional.** Approved samples with placeholder photos, one sample in review and one site check (U-100). Slots 12 and 13 belong to the responsibility and emergency files of wave 2, and slot 14 is reserved for the MEP-package tender of `tender.md` |
+| `16-provisional-programme.yaml`             | **Provisional.** The baseline programme with its late-activity flags (U-52)                                                                                                                                                                               |
+| `17-provisional-authority-set.yaml`         | **Provisional.** Authority-stamped drawing sets and a shop drawing that cites one (U-67)                                                                                                                                                                  |
+| `18-provisional-handover.yaml`              | **Provisional.** The 40 closeout package items, the meter inputs and the readiness figure (U-68)                                                                                                                                                          |
+| `19-provisional-decisions.yaml`             | **Provisional.** Two client decisions and the owner Monday brief inputs (U-73, U-70)                                                                                                                                                                      |
+| `20-provisional-ai-hints.yaml`              | **Provisional.** Planted-defect sheets and the hints they produce                                                                                                                                                                                         |
+| `21-provisional-chat.yaml`                  | **Provisional.** A record thread, a channel and the demo-only reach rule (U-42)                                                                                                                                                                           |
+| `22-provisional-quality.yaml`               | **Provisional.** Four NCRs in every cost state and their cost rows (G-24)                                                                                                                                                                                 |
+| `23-provisional-site-weather.yaml`          | **Provisional.** Site reporting times and a week of invented weather, with two hot days and a sandstorm (slice M06-1a)                                                                                                                                    |
+| `seed.schema.json`                          | JSON Schema for the merged dataset. Its `party_type` enum must follow `docs/product/PARTIES.md`                                                                                                                                                           |
+| `deny-list.txt`                             | Real UAE firms and authorities that must never appear                                                                                                                                                                                                     |
 
 ## Rules for editing
 

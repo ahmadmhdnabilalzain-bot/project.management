@@ -18,6 +18,10 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     permissions: ['dsr:view'],
     reason: "A station's reading is for the whole site: it belongs to no trade and no area.",
   },
+  weather_entry: {
+    permissions: ['dsr:view', 'dsr:edit'],
+    reason: 'Weather a reporting organisation types for the whole site: no trade and no area.',
+  },
   site_settings: {
     permissions: ['dsr:view'],
     reason: 'One set of reporting times applies to the whole project.',
