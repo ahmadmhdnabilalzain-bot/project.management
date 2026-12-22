@@ -1,29 +1,16 @@
-import { createHash } from 'node:crypto';
-import { canonicalizeJson, formVersionPublishedV1 } from '@pm/contracts';
-import {
-  assertDefinition,
-  compileForm,
-  contentHash,
-  FORM_DSL_SCHEMA_VERSION,
-  type FormDefinition,
-  FormDefinitionError,
-} from '@pm/forms';
+import { formVersionPublishedV1 } from '@pm/contracts';
+import { type FormDefinition, FORM_DSL_SCHEMA_VERSION, FormDefinitionError } from '@pm/forms';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { StaleVersionError } from '../../platform/concurrency/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { Outbox } from '../../platform/events/outbox.js';
-import { FORM_LINT_OPTIONS } from './form-catalogue.js';
+import { checkDefinition } from './check-definition.js';
 import { definitionInvalid, formNotFound, sameAuthorAndPublisher } from './form-template.errors.js';
-import { storedHash, toVersion } from './form-template.mapper.js';
+import { toVersion } from './form-template.mapper.js';
 import type { Actor, DraftRow, FormTemplateRepository } from './form-template.repository.js';
 import type { FormVersionResponse } from './form-version.contract.js';
 import { earlierDefinitions } from './published-definitions.js';
-
-const HASH_PORTS = {
-  canonicalise: canonicalizeJson,
-  sha256Hex: (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex'),
-};
 
 /** Turns the draft into the next immutable version (design forms-builder §2.3 and §2.6). */
 export class FormPublishService {
@@ -108,12 +95,7 @@ export class FormPublishService {
     earlierVersions: readonly FormDefinition[],
   ): { readonly definition: FormDefinition; readonly hash: string } {
     try {
-      const definition = assertDefinition(draft.document, {
-        ...FORM_LINT_OPTIONS,
-        earlierVersions,
-      });
-      const hash = storedHash(contentHash(compileForm(definition), HASH_PORTS));
-      return { definition, hash };
+      return checkDefinition(draft.document, earlierVersions);
     } catch (error) {
       if (error instanceof FormDefinitionError) throw definitionInvalid(error.issues);
       throw error;
