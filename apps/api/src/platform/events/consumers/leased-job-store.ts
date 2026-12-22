@@ -1,0 +1,98 @@
+import { sql } from 'drizzle-orm';
+import { integer, text, timestamp, uuid, type PgColumn, type PgTable } from 'drizzle-orm/pg-core';
+import type { TenantTransaction } from '../../database/tenant-transaction.js';
+
+export type JobStatus = 'queued' | 'running' | 'succeeded' | 'failed';
+
+/** One delivery's hold on one job. The token is new for every claim. */
+export interface JobLease {
+  readonly jobId: string;
+  readonly token: string;
+}
+
+export type JobClaim =
+  | { readonly status: 'claimed'; readonly expiredLeases: number }
+  | { readonly status: 'held'; readonly retryInMs: number }
+  /** Succeeded, failed, or not there for this scope. */
+  | { readonly status: 'finished' };
+
+export type JobEnd =
+  | { readonly status: 'succeeded' }
+  /** `queued` releases the job for a retry; both keep the code of what went wrong. */
+  | { readonly status: 'queued' | 'failed'; readonly code: string };
+
+/** What the outside-effect consumer needs from a feature's job table. */
+export interface LeasedJobStore {
+  /** Takes a queued job, or one whose lease has run out, and counts that expiry. */
+  claim(tx: TenantTransaction, lease: JobLease & { readonly leaseMs: number }): Promise<JobClaim>;
+  /** Ends the hold only while it is still this lease's; `false` when it was taken over. */
+  finish(tx: TenantTransaction, lease: JobLease, end: JobEnd): Promise<boolean>;
+}
+
+/**
+ * The columns a job table needs. Its migration adds a check on `status`, its own scope columns
+ * and row security, and grants `pm_app` SELECT and UPDATE.
+ */
+export const leasedJobColumns = () => ({
+  id: uuid('id').primaryKey(),
+  status: text('status').$type<JobStatus>().notNull().default('queued'),
+  leaseToken: uuid('lease_token'),
+  leaseUntil: timestamp('lease_until', { withTimezone: true }),
+  expiredLeases: integer('expired_leases').notNull().default(0),
+  failureCode: text('failure_code'),
+});
+
+export type LeasedJobTable = PgTable & Record<keyof ReturnType<typeof leasedJobColumns>, PgColumn>;
+
+/**
+ * The lease statements over any table with {@link leasedJobColumns}, under the transaction's row
+ * security. Time is the database's, so workers with different clocks agree on an expiry.
+ */
+export function createTableJobStore(table: LeasedJobTable): LeasedJobStore {
+  const column = (value: PgColumn) => sql.identifier(value.name);
+  const status = column(table.status);
+  const leaseToken = column(table.leaseToken);
+  const leaseUntil = column(table.leaseUntil);
+  const expiredLeases = column(table.expiredLeases);
+
+  return {
+    async claim(tx, { jobId, token, leaseMs }) {
+      // One statement: of two claims, the second waits for the row and then no longer matches.
+      const claimed = await tx.execute<{ expired: number }>(sql`
+        update ${table}
+        set ${status} = 'running',
+            ${leaseToken} = ${token},
+            ${leaseUntil} = now() + make_interval(secs => ${leaseMs}::double precision / 1000),
+            ${expiredLeases} = ${expiredLeases} + case when ${status} = 'running' then 1 else 0 end
+        where ${table.id} = ${jobId}
+          and (${status} = 'queued' or (${status} = 'running' and ${leaseUntil} <= now()))
+        returning ${expiredLeases} as expired`);
+      const [taken] = claimed.rows;
+      if (taken !== undefined) {
+        return { status: 'claimed', expiredLeases: taken.expired };
+      }
+      const current = await tx.execute<{ status: JobStatus; remaining: number | null }>(sql`
+        select ${status} as status,
+               (extract(epoch from ${leaseUntil} - now()) * 1000)::int as remaining
+        from ${table} where ${table.id} = ${jobId}`);
+      const [row] = current.rows;
+      if (row === undefined || row.status === 'succeeded' || row.status === 'failed') {
+        return { status: 'finished' };
+      }
+      return { status: 'held', retryInMs: Math.max(0, row.remaining ?? 0) };
+    },
+
+    async finish(tx, { jobId, token }, end) {
+      const code = end.status === 'succeeded' ? null : end.code;
+      const ended = await tx.execute(sql`
+        update ${table}
+        set ${status} = ${end.status},
+            ${leaseToken} = null,
+            ${leaseUntil} = null,
+            ${column(table.failureCode)} = ${code}
+        where ${table.id} = ${jobId} and ${leaseToken} = ${token}
+        returning 1`);
+      return ended.rows.length === 1;
+    },
+  };
+}
