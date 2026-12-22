@@ -1,12 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { Test } from '@nestjs/testing';
 import type { Principal } from '@pm/policy';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AppModule } from '../src/app.module.js';
-import { configureHttpApp, createFastifyAdapter } from '../src/bootstrap/configure-http-app.js';
-import { Database } from '../src/platform/database/database.js';
-import { testConfig } from './support/attachments-fixtures.js';
 import {
   type BlockerFixture,
   type Company,
@@ -14,6 +9,7 @@ import {
   provisionBlockerFixture,
   role,
 } from './support/blocker-fixture.js';
+import { startBlockerApp } from './support/blocker-app.js';
 import { PROJECT_A1 } from './support/project-structure-fixture.js';
 
 /** The booted application over a real database: guard, validation, status codes and paging. */
@@ -27,40 +23,13 @@ let caller: Principal | undefined;
 
 const URL_BASE = `/api/v1/projects/${PROJECT_A1}/blockers`;
 
-async function start(disabled: string): Promise<NestFastifyApplication> {
-  const config = testConfig({ MODULES_DISABLED: disabled });
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(config)] })
-    .overrideProvider(Database)
-    // Both applications share the fixture's pool, which the fixture closes.
-    .useValue(
-      Object.assign(Object.create(f.db.database) as Database, {
-        onApplicationShutdown: () => Promise.resolve(),
-      }),
-    )
-    .compile();
-  const built = moduleRef.createNestApplication<NestFastifyApplication>(
-    createFastifyAdapter(config),
-  );
-  await configureHttpApp(built, config);
-  built
-    .getHttpAdapter()
-    .getInstance()
-    .addHook('onRequest', (request, _reply, done) => {
-      Object.assign(request, { principal: caller });
-      done();
-    });
-  await built.init();
-  await built.getHttpAdapter().getInstance().ready();
-  return built;
-}
-
 beforeAll(async () => {
   f = await provisionBlockerFixture();
   main = await f.company('main_contractor');
   sub = await f.company('enabling_contractor');
   stranger = await f.company('commissioning_agent');
-  app = await start('');
-  off = await start('blockers');
+  app = await startBlockerApp(f, () => caller);
+  off = await startBlockerApp(f, () => caller, 'blockers');
 });
 
 afterAll(async () => {
