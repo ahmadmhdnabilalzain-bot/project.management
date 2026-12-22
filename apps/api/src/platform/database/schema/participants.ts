@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   foreignKey,
   index,
@@ -21,6 +22,7 @@ import {
   ACCESS_MODES,
   AUTHORITY_KINDS,
   DESIGN_SPECIALISMS,
+  HOST_PARTY_TYPES,
   PARTICIPANT_STATUSES,
   RECORD_ONLY_TYPES,
   PARTY_TYPE_CLASS,
@@ -71,6 +73,11 @@ export const participants = pgTable(
     status: text('status').notNull().default('invited'),
     invitedBy: uuid('invited_by'),
     contractReference: text('contract_reference'),
+    /**
+     * The participant the project is hosted by (L-043). Set when the project is created and
+     * never changed: a trigger refuses it for every role.
+     */
+    isHost: boolean('is_host').notNull().default(false),
     ...actorColumns(),
     ...envelopeColumns(),
   },
@@ -101,6 +108,9 @@ export const participants = pgTable(
         sql`coalesce(${table.authorityKind}, '')`,
       )
       .where(sql`${table.status} <> 'removed' and ${table.deletedAt} is null`),
+    uniqueIndex('participants_project_host_unique')
+      .on(table.tenantId, table.projectId)
+      .where(sql`${table.isHost}`),
     index('participants_tenant_id_idx').on(table.tenantId),
     index('participants_organisation_idx').on(table.tenantId, table.organisationId),
     foreignKey({
@@ -135,6 +145,10 @@ export const participants = pgTable(
     check(
       'participants_authority_kind_valid',
       sql`${table.authorityKind} is null or (${table.partyType} = 'authority' and ${table.authorityKind} in (${sql.raw(quoted(AUTHORITY_KINDS))}))`,
+    ),
+    check(
+      'participants_host_party_type',
+      sql`not ${table.isHost} or ${table.partyType} in (${sql.raw(quoted(HOST_PARTY_TYPES))})`,
     ),
     check('participants_status_valid', inList(table.status, PARTICIPANT_STATUSES)),
     check(

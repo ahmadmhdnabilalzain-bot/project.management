@@ -42,6 +42,7 @@ const claimsSchema = z.object({
   nonce: z.string().optional(),
   sid: z.string().optional(),
   acr: z.string().optional(),
+  amr: z.array(z.string().max(64)).max(16).optional(),
   auth_time: z.number().optional(),
   azp: z.string().optional(),
 });
