@@ -6,29 +6,29 @@ M02-3a, printed by the renderer of ADR-0017) over it. Nothing calls it yet; the 
 
 ![Rotated and cropped pages with the overlay where it was asked for](../../../../../../docs/design/pdf-overlay/rotated-and-cropped-pages.png)
 
-| File               | What it holds                                                                            |
-| ------------------ | ---------------------------------------------------------------------------------------- |
-| `sandbox.ts`       | The only entry for callers: one set of processes per file, with limits.                  |
-| `qpdf.ts`          | The first reading of an upload, by [qpdf](https://qpdf.sourceforge.io/) (Apache-2.0).    |
-| `workspace.ts`     | The temporary folder of a rewrite, and the sweep of abandoned ones.                      |
-| `compose-child.ts` | The Node process that does everything else.                                              |
-| `flatten.ts`       | qpdf's rewrite to the canonical copy.                                                    |
-| `compose.ts`       | Overlay pages onto a canonical copy.                                                     |
-| `load.ts`          | Reading a file with [`@cantoo/pdf-lib`](https://github.com/cantoo-scribe/pdf-lib) (MIT). |
-| `redraw.ts`        | Writing a page anew: its drawing, its annotations, the overlay.                          |
-| `annotations.ts`   | What the source's annotations look like, as drawings that become part of the page.       |
-| `layers.ts`        | Fixes the layers as the file opens them.                                                 |
-| `sanitize.ts`      | Removes everything that does not draw a page.                                            |
-| `balance.ts`       | Finds every content stream by the key it is used under, and checks and closes it.        |
-| `content-check.ts` | What a content stream leaves open or restores without having saved it. Tokens only.      |
-| `inline-image.ts`  | Where an image written into a content stream ends.                                       |
+| File                | What it holds                                                                            |
+| ------------------- | ---------------------------------------------------------------------------------------- |
+| `sandbox.ts`        | The only entry for callers: one set of processes per file, with limits.                  |
+| `qpdf.ts`           | The first reading of an upload, by [qpdf](https://qpdf.sourceforge.io/) (Apache-2.0).    |
+| `workspace.ts`      | The temporary folder of a rewrite, and the sweep of abandoned ones.                      |
+| `compose-child.ts`  | The Node process that does everything else.                                              |
+| `flatten.ts`        | qpdf's rewrite to the canonical copy.                                                    |
+| `compose.ts`        | Overlay pages onto a canonical copy.                                                     |
+| `load.ts`           | Reading a file with [`@cantoo/pdf-lib`](https://github.com/cantoo-scribe/pdf-lib) (MIT). |
+| `redraw.ts`         | Writing a page anew: its drawing, its annotations, the overlay.                          |
+| `annotations.ts`    | What the source's annotations look like, as drawings that become part of the page.       |
+| `layers.ts`         | Fixes the layers as the file opens them.                                                 |
+| `sanitize.ts`       | Removes everything that does not draw a page.                                            |
+| `balance.ts`        | Finds every content stream by the key it is used under, and checks and closes it.        |
+| `content-check.ts`  | What a content stream leaves open or restores without having saved it. Tokens only.      |
+| `inline-image.ts`   | Where an image written into a content stream ends.                                       |
 | `inline-entries.ts` | The entries such an image may have, and their forms.                                     |
-| `syntax.ts`        | Characters, strings and values of a content stream.                                      |
-| `page-tree.ts`     | Accepts a page tree only when every reader sees the same pages.                          |
-| `placement.ts`     | Where the overlay goes, for every rotation and crop box. Arithmetic only.                |
-| `watchdog.ts`      | The deadline and memory limit of the Node process, on a thread of its own.               |
-| `permissions.ts`   | What the Node process may reach.                                                         |
-| `errors.ts`        | The refusals, each with what the person can do.                                          |
+| `syntax.ts`         | Characters, strings and values of a content stream.                                      |
+| `page-tree.ts`      | Accepts a page tree only when every reader sees the same pages.                          |
+| `placement.ts`      | Where the overlay goes, for every rotation and crop box. Arithmetic only.                |
+| `watchdog.ts`       | The deadline and memory limit of the Node process, on a thread of its own.               |
+| `permissions.ts`    | What the Node process may reach.                                                         |
+| `errors.ts`         | The refusals, each with what the person can do.                                          |
 
 ## Using it
 
