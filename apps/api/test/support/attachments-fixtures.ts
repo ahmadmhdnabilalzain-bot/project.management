@@ -23,6 +23,8 @@ import {
   type CompletionClaim,
   type CompletionRelease,
   type NewAttachment,
+  type RecordPage,
+  type RowAddress,
 } from '../../src/modules/attachments/attachment.repository.js';
 import {
   ScanFailedError,
@@ -180,6 +182,28 @@ export class InMemoryAttachmentRepository extends AttachmentRepository {
     return Promise.resolve();
   }
 
+  listByRecord(
+    address: RowAddress,
+    { recordType, recordId }: { recordType: string; recordId: string },
+    { limit, after }: RecordPage,
+  ): Promise<AttachmentRecord[]> {
+    const files = [...this.rows.values()]
+      .filter(
+        (row) =>
+          row.tenantId === address.tenantId &&
+          row.projectId === address.projectId &&
+          row.recordType === recordType &&
+          row.recordId === recordId &&
+          row.status !== 'rejected' &&
+          row.status !== 'deleted' &&
+          (after === undefined ||
+            row.createdAt < after.at ||
+            (row.createdAt.getTime() === after.at.getTime() && row.id > after.id)),
+      )
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id));
+    return Promise.resolve(files.slice(0, limit + 1));
+  }
+
   transition(change: AttachmentTransition): Promise<AttachmentRecord | undefined> {
     const row = this.rows.get(change.id);
     if (
@@ -222,6 +246,10 @@ export class FixedRuntime extends AttachmentRuntime {
 export class StubPolicy extends AttachmentAccessPolicy {
   isGrantProtected(): boolean {
     return false;
+  }
+
+  assertAdmits(): Promise<void> {
+    return Promise.resolve();
   }
 
   canAttachResult = true;

@@ -209,6 +209,11 @@ export const grtAttachments = pgTable(
         sql`char_length(${table.originalFilename}) between 1 and 255`,
       ),
       check('grt_attachments_sha256_format', sql`${table.sha256} ~ '^[0-9a-f]{64}$'`),
+      // Everything past a confirmed upload has a hash: a stamp binds the file by it.
+      check(
+        'grt_attachments_confirmed_has_sha256',
+        sql`${table.status} not in ('quarantined', 'clean', 'infected', 'scan_failed') or ${table.sha256} is not null`,
+      ),
       check('grt_attachments_size_positive', sql`${table.sizeBytes} > 0`),
       check('grt_attachments_row_version_positive', sql`${table.rowVersion} >= 1`),
       check('grt_attachments_scan_attempts_nonnegative', sql`${table.scanAttempts} >= 0`),

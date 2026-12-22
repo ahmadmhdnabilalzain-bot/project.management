@@ -23,7 +23,8 @@ import {
 } from './attachment.errors.js';
 import type { AttachmentCaller, AttachmentRecord, RecordReference } from './attachment.model.js';
 import { AttachmentAccessPolicy, AttachmentRuntime } from './attachment.ports.js';
-import { AttachmentRepository } from './attachment.repository.js';
+import { type Admission, AttachmentRepository, type RecordPage } from './attachment.repository.js';
+import type { InstantPosition } from '../../platform/http/instant-cursor.js';
 import { assertOwnKey, pendingKeyFor } from './attachment.storage.js';
 import { UploadCompletion } from './attachment.upload-completion.js';
 import { callStorage } from './storage-call.js';
@@ -111,15 +112,16 @@ export class AttachmentService {
         expiresInSeconds: this.config.attachments.urlTtlSeconds,
       }),
     );
+    const protectedFor = this.policy.isGrantProtected(record.recordType)
+      ? caller.principal.orgId
+      : undefined;
     const attachment = await this.repository.insert(
       {
         id,
         tenantId: caller.tenantId,
         projectId: caller.projectId,
         ...record,
-        ...(this.policy.isGrantProtected(record.recordType)
-          ? { protectedFor: caller.principal.orgId }
-          : {}),
+        ...(protectedFor === undefined ? {} : { protectedFor }),
         uploadedBy: caller.userId,
         originalFilename: filename,
         declaredContentType: contentType,
@@ -130,6 +132,7 @@ export class AttachmentService {
       },
       this.runtime.now(),
       tx,
+      protectedFor === undefined ? undefined : this.admissionOf(caller, record),
     );
     this.logger.info(
       { attachmentId: id, recordType: record.recordType, sizeBytes: request.sizeBytes },
@@ -159,14 +162,49 @@ export class AttachmentService {
       return this.hashing.use(attachment.sizeBytes, () => this.scans.scan(attachment));
     }
     const { repository, runtime, logger } = this;
+    // Asked again where the file joins the record: it may have been submitted since the slot.
+    const admit =
+      attachment.protectedFor === undefined ? undefined : this.admissionOf(caller, attachment);
     const completion = new UploadCompletion(repository, this.storage, runtime, logger);
     return this.hashing.use(attachment.sizeBytes, async () =>
       this.scans.scan(
         await underCompletionLease({ repository, runtime, logger }, attachment, (leased) =>
-          completion.confirm(leased, sha256),
+          completion.confirm(leased, sha256, admit),
         ),
       ),
     );
+  }
+
+  /**
+   * The files of one record, newest first. A record the caller cannot read answers 404, whether
+   * or not it exists.
+   */
+  async listForRecord(
+    caller: AttachmentCaller,
+    record: RecordReference,
+    page: RecordPage,
+  ): Promise<{ items: AttachmentRecord[]; next: InstantPosition | null }> {
+    if (!(await this.policy.canView(caller, record))) {
+      throw new AttachmentNotFoundError();
+    }
+    const rows = await this.repository.listByRecord(
+      {
+        tenantId: caller.tenantId,
+        projectId: caller.projectId,
+        ...(this.policy.isGrantProtected(record.recordType)
+          ? { protectedFor: caller.principal.orgId }
+          : {}),
+      },
+      record,
+      page,
+    );
+    const items = rows.slice(0, page.limit);
+    const last = items.at(-1);
+    return {
+      items,
+      next:
+        rows.length > page.limit && last !== undefined ? { at: last.createdAt, id: last.id } : null,
+    };
   }
 
   /** Metadata for one attachment; hidden and missing attachments are both 404 (D-04). */
@@ -228,6 +266,10 @@ export class AttachmentService {
       403,
       'You are not permitted to perform this action.',
     );
+  }
+
+  private admissionOf(caller: AttachmentCaller, record: RecordReference): Admission {
+    return (tx) => this.policy.assertAdmits(tx, caller, record);
   }
 
   private async requireVisible(caller: AttachmentCaller, id: string): Promise<AttachmentRecord> {

@@ -1,6 +1,7 @@
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, isNull, lte, or, sql, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm';
+import type { InstantPosition } from '../../platform/http/instant-cursor.js';
 import { Database } from '../../platform/database/database.js';
 import { attachments, grtAttachments } from '../../platform/database/schema/index.js';
 import type { AttachmentRecord } from './attachment.model.js';
@@ -19,6 +20,15 @@ export interface AttachmentScope {
   readonly partyOrgId?: string;
 }
 
+/** A check that runs in the writing transaction, before the write. */
+export type Admission = (tx: TenantTransaction) => Promise<void>;
+
+export interface RecordPage {
+  readonly limit: number;
+  /** The last row of the page before. */
+  readonly after?: InstantPosition | undefined;
+}
+
 /** What a later statement about this row has to carry. */
 export interface RowAddress {
   readonly tenantId: string;
@@ -29,6 +39,8 @@ export interface RowAddress {
 export interface AttachmentTransition extends RowAddress {
   /** Recorded on grant-protected files only, as the upload leaves `pending_upload`. */
   readonly sha256?: string;
+  /** Runs first, in the same transaction; a throw leaves the row as it was. */
+  readonly admit?: Admission;
   readonly id: string;
   /** The update applies only if the row still has this status and version (optimistic concurrency). */
   readonly from: AttachmentStatus;
@@ -67,7 +79,17 @@ export abstract class AttachmentRepository {
     attachment: NewAttachment,
     now: Date,
     tx?: TenantTransaction,
+    admit?: Admission,
   ): Promise<AttachmentRecord>;
+  /**
+   * The record's files that are not rejected or deleted, newest first; at most `limit` + 1, so the
+   * caller knows whether another page follows.
+   */
+  abstract listByRecord(
+    address: RowAddress,
+    record: { readonly recordType: string; readonly recordId: string },
+    page: RecordPage,
+  ): Promise<AttachmentRecord[]>;
   /** `undefined` when the id does not exist in this tenant and project (row-level security hides the rest). */
   abstract findById(scope: AttachmentScope, id: string): Promise<AttachmentRecord | undefined>;
   /** The row of this tenant and project that names the key, for the orphan sweep. */
@@ -117,16 +139,19 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
     attachment: NewAttachment,
     now: Date,
     tx?: TenantTransaction,
+    admit?: Admission,
   ): Promise<AttachmentRecord> {
     const { protectedFor, ...columns } = attachment;
     const values = { ...columns, createdAt: now, updatedAt: now };
-    const write = (transaction: TenantTransaction) =>
-      protectedFor === undefined
+    const write = async (transaction: TenantTransaction) => {
+      await admit?.(transaction);
+      return protectedFor === undefined
         ? transaction.insert(attachments).values(values).returning()
         : transaction
             .insert(grtAttachments)
             .values({ ...values, uploadedOrgId: protectedFor })
             .returning();
+    };
     const [row] =
       tx === undefined
         ? await this.database.withScope(scopeOfRow(attachment), write)
@@ -135,6 +160,37 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
       throw new Error('Inserting an attachment returned no row.');
     }
     return protectedFor === undefined ? row : { ...row, protectedFor };
+  }
+
+  async listByRecord(
+    address: RowAddress,
+    { recordType, recordId }: { readonly recordType: string; readonly recordId: string },
+    { limit, after }: RecordPage,
+  ): Promise<AttachmentRecord[]> {
+    const files = tableOf(address);
+    const rows = await this.database.withScope(scopeOfRow(address), (tx) =>
+      tx
+        .select()
+        .from(files)
+        .where(
+          and(
+            eq(files.recordType, recordType),
+            eq(files.recordId, recordId),
+            notInArray(files.status, ['rejected', 'deleted']),
+            after === undefined
+              ? undefined
+              : or(
+                  lt(files.createdAt, after.at),
+                  and(eq(files.createdAt, after.at), gt(files.id, after.id)),
+                ),
+          ),
+        )
+        .orderBy(desc(files.createdAt), asc(files.id))
+        .limit(limit + 1),
+    );
+    return rows.map((row) =>
+      address.protectedFor === undefined ? row : { ...row, protectedFor: address.protectedFor },
+    );
   }
 
   async findById(scope: AttachmentScope, id: string): Promise<AttachmentRecord | undefined> {
@@ -206,8 +262,9 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
   async transition(change: AttachmentTransition): Promise<AttachmentRecord | undefined> {
     const attachments = tableOf(change);
     const hash = change.protectedFor === undefined ? undefined : change.sha256;
-    const [row] = await this.database.withScope(scopeOfRow(change), (tx) =>
-      tx
+    const [row] = await this.database.withScope(scopeOfRow(change), async (tx) => {
+      await change.admit?.(tx);
+      return tx
         .update(attachments)
         .set({
           ...(hash === undefined ? {} : ({ sha256: hash } as object)),
@@ -228,8 +285,8 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
             eq(attachments.rowVersion, change.expectedRowVersion),
           ),
         )
-        .returning(),
-    );
+        .returning();
+    });
     return withAddress(row, change);
   }
 }

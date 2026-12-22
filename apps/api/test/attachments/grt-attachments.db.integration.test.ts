@@ -186,6 +186,25 @@ describe('what never changes after the insert', () => {
     await expect(update(IDS.contractor, file, set)).rejects.toMatchObject(sqlState('AT001'));
   });
 
+  it.each([
+    ['the stored key', 'storage_key'],
+    ['the hash', 'sha256'],
+  ])('does not set %s while the upload stays pending', async (_what, column) => {
+    const file = await addFile(await note());
+
+    await expect(
+      update(IDS.contractor, file, sql`${sql.identifier(column)} = ${'c'.repeat(64)}`),
+    ).rejects.toMatchObject(sqlState('AT001'));
+  });
+
+  it.each(['quarantined'] as const)('requires a hash to become %s', async (status) => {
+    const file = await addFile(await note());
+
+    await expect(update(IDS.contractor, file, sql`status = ${status}`)).rejects.toMatchObject(
+      sqlState('23514'),
+    );
+  });
+
   it('keeps the stored key and hash once the upload has left pending', async () => {
     const file = await addFile(await note());
     expect(
@@ -220,11 +239,22 @@ describe('the status of a file', () => {
 
   it.each(pairs)('from %s to %s moves only as ADR-0007 allows', async (from, to) => {
     const file = await addFile(await note());
-    for (const step of PATH[from]) {
-      await update(IDS.contractor, file, sql`status = ${step}`);
+    // The hash is set as the upload leaves pending, and only then.
+    const step = (current: AttachmentStatus, next: AttachmentStatus) =>
+      update(
+        IDS.contractor,
+        file,
+        current === 'pending_upload' && next === 'quarantined'
+          ? sql`status = ${next}, sha256 = ${'a'.repeat(64)}`
+          : sql`status = ${next}`,
+      );
+    let current: AttachmentStatus = 'pending_upload';
+    for (const next of PATH[from]) {
+      await step(current, next);
+      current = next;
     }
 
-    const move = update(IDS.contractor, file, sql`status = ${to}`);
+    const move = step(current, to);
 
     if (canTransition(from, to)) {
       expect(await move).toBe(1);

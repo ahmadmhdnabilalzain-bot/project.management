@@ -1,3 +1,4 @@
+import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { AttachmentCaller, RecordReference } from './attachment.model.js';
 
 /**
@@ -11,6 +12,15 @@ export abstract class AttachmentAccessPolicy {
   abstract canAttach(caller: AttachmentCaller, record: RecordReference): Promise<boolean>;
   /** May the caller see this attachment? `false` is reported as 404, so ids cannot be probed (D-04). */
   abstract canView(caller: AttachmentCaller, attachment: RecordReference): Promise<boolean>;
+  /**
+   * For a grant-protected record only: throws unless its module lets this company add a file now.
+   * Run it in the transaction that writes the row; it locks the parent.
+   */
+  abstract assertAdmits(
+    tx: TenantTransaction,
+    caller: AttachmentCaller,
+    record: RecordReference,
+  ): Promise<void>;
 }
 
 /** Time and identifiers are injected so tests control them (Standards §2). */

@@ -25,6 +25,7 @@ describe('attachments HTTP API: deny by default', () => {
     ['POST', `${base()}/${MISSING_ID}/complete`],
     ['GET', `${base()}/${MISSING_ID}`],
     ['GET', `${base()}/${MISSING_ID}/download`],
+    ['GET', `${base()}?recordType=rfi&recordId=${MISSING_ID}`],
   ])('%s %s answers 401 without a session', async (method, url) => {
     const { app: running } = await start();
 
@@ -283,6 +284,67 @@ describe('attachments HTTP API: input', () => {
     const response = await running.app.inject({
       method: 'GET',
       url: `/api/v1/projects/not-a-uuid/attachments/${MISSING_ID}`,
+      headers: engineer,
+    });
+
+    expect(response.statusCode).toBe(404);
+  });
+});
+
+describe('attachments HTTP API: the files of one record', () => {
+  const listUrl = (query: Record<string, string>) =>
+    `${base()}?${new URLSearchParams(query).toString()}`;
+  const ofRecord = { recordType: BODY.recordType, recordId: BODY.recordId };
+
+  it('answers the record’s files a page at a time', async () => {
+    const running = await start();
+    const first = await createSlot(running);
+    const second = await createSlot(running);
+
+    const page = await running.app.inject({
+      method: 'GET',
+      url: listUrl({ ...ofRecord, limit: '1' }),
+      headers: engineer,
+    });
+    expect(page.statusCode).toBe(200);
+    const body = page.json<{ items: { id: string }[]; nextCursor: string }>();
+    const rest = await running.app.inject({
+      method: 'GET',
+      url: listUrl({ ...ofRecord, limit: '1', cursor: body.nextCursor }),
+      headers: engineer,
+    });
+    const last = rest.json<{ items: { id: string }[]; nextCursor: string | null }>();
+
+    expect([...body.items, ...last.items].map(({ id }) => id).sort()).toEqual(
+      [first.attachment.id, second.attachment.id].sort(),
+    );
+    expect(last.nextCursor).toBeNull();
+    expect(Object.keys(body.items[0] ?? {})).not.toContain('storageKey');
+  });
+
+  it.each([
+    ['a limit above the maximum', { ...ofRecord, limit: '201' }],
+    ['a cursor of no list', { ...ofRecord, cursor: 'nonsense' }],
+    ['no record', { recordType: 'rfi' }],
+    ['an unknown parameter', { ...ofRecord, offset: '1' }],
+  ])('refuses %s', async (_what, query) => {
+    const running = await start();
+
+    const response = await running.app.inject({
+      method: 'GET',
+      url: listUrl(query),
+      headers: engineer,
+    });
+
+    expect(response.statusCode).toBe(400);
+  });
+
+  it('is 404 for a record that does not exist', async () => {
+    const running = await start();
+
+    const response = await running.app.inject({
+      method: 'GET',
+      url: listUrl({ recordType: 'rfi', recordId: MISSING_ID }),
       headers: engineer,
     });
 

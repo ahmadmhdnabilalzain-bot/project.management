@@ -1,5 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { PROBLEM_CODES } from '@pm/contracts';
 import { decide, type Permission, requiresParentWriteAction } from '@pm/policy';
+import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import { DomainError } from '../../platform/errors/domain-error.js';
+import { AttachmentRecordClosedError, AttachmentRecordInvalidError } from './attachment.errors.js';
 import { AttachableRecordRegistry } from './attachable-record-registry.js';
 import type { AttachmentCaller, RecordReference } from './attachment.model.js';
 import { AttachmentAccessPolicy } from './attachment.ports.js';
@@ -24,6 +28,39 @@ export class ParentRecordAccessPolicy extends AttachmentAccessPolicy {
 
   canAttach(caller: AttachmentCaller, record: RecordReference): Promise<boolean> {
     return this.allows(caller, 'attachment:add', record, true);
+  }
+
+  async assertAdmits(
+    tx: TenantTransaction,
+    caller: AttachmentCaller,
+    { recordType, recordId }: RecordReference,
+  ): Promise<void> {
+    const registration = this.registry.get(recordType);
+    const { tenantId, projectId, userId, principal } = caller;
+    const admission =
+      registration?.recordClass === 'GRT'
+        ? await registration.admitFile(tx, {
+            tenantId,
+            projectId,
+            recordId,
+            userId,
+            partyOrgId: principal.orgId,
+          })
+        : undefined;
+    if (admission === undefined) {
+      throw new AttachmentRecordInvalidError();
+    }
+    // Ownership first: a company that may not add learns nothing about the record's state.
+    if (admission.ownerOrgId !== principal.orgId && admission.guestMayAdd !== true) {
+      throw new DomainError(
+        PROBLEM_CODES.forbidden,
+        403,
+        'You are not permitted to perform this action.',
+      );
+    }
+    if (!admission.open) {
+      throw new AttachmentRecordClosedError();
+    }
   }
 
   canView(caller: AttachmentCaller, attachment: RecordReference): Promise<boolean> {

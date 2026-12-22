@@ -1,3 +1,4 @@
+import type { Admission } from './attachment.repository.js';
 import { scopeOfRow } from './attachment.repository.js';
 import { timingSafeEqual } from 'node:crypto';
 import {
@@ -44,6 +45,7 @@ export class UploadCompletion {
   async confirm(
     { attachment, leaseUntil }: LeasedAttachment,
     sha256: string,
+    admit?: Admission,
   ): Promise<AttachmentRecord> {
     for (let attempt = 1; attempt <= MAX_INSPECTIONS; attempt += 1) {
       const inspected = await callStorage(() => this.storage.head(attachment.storageKey));
@@ -80,7 +82,7 @@ export class UploadCompletion {
         await this.discard(attachment.id, storedKey);
         throw error;
       }
-      return this.verifyAndQuarantine({ attachment, leaseUntil }, storedKey, sha256);
+      return this.verifyAndQuarantine({ attachment, leaseUntil }, storedKey, sha256, admit);
     }
     return this.settledElsewhere(attachment, new AttachmentConcurrentChangeError());
   }
@@ -90,6 +92,7 @@ export class UploadCompletion {
     { attachment, leaseUntil }: LeasedAttachment,
     storedKey: string,
     sha256: string,
+    admit: Admission | undefined,
   ): Promise<AttachmentRecord> {
     let matches: boolean;
     try {
@@ -114,6 +117,7 @@ export class UploadCompletion {
       updated = await this.repository.transition({
         ...statusChange(attachment, 'quarantined', this.runtime.now(), storedKey),
         sha256,
+        ...(admit === undefined ? {} : { admit }),
       });
     } catch (error) {
       await this.discardIfNeverRecorded(attachment, storedKey);

@@ -24,6 +24,7 @@ CREATE TABLE "grt_attachments" (
 	"scanned_at" timestamp with time zone,
 	CONSTRAINT "grt_attachments_status_valid" CHECK ("grt_attachments"."status" in ('pending_upload', 'quarantined', 'clean', 'infected', 'scan_failed', 'rejected', 'deleted')),
 	CONSTRAINT "grt_attachments_origin_valid" CHECK ("grt_attachments"."origin" in ('uploaded', 'generated')),
+	CONSTRAINT "grt_attachments_confirmed_has_sha256" CHECK ("grt_attachments"."status" not in ('quarantined', 'clean', 'infected', 'scan_failed') or "grt_attachments"."sha256" is not null),
 	CONSTRAINT "grt_attachments_record_type_format" CHECK ("grt_attachments"."record_type" ~ '^[a-z][a-z0-9_]{1,62}$'),
 	CONSTRAINT "grt_attachments_filename_length" CHECK (char_length("grt_attachments"."original_filename") between 1 and 255),
 	CONSTRAINT "grt_attachments_sha256_format" CHECK ("grt_attachments"."sha256" ~ '^[0-9a-f]{64}$'),
@@ -107,8 +108,9 @@ BEGIN
 		(OLD.id, OLD.tenant_id, OLD.project_id, OLD.record_type, OLD.record_id, OLD.uploaded_by,
 			OLD.uploaded_org_id, OLD.origin, OLD.original_filename, OLD.declared_content_type,
 			OLD.size_bytes, OLD.created_at)
-		-- The bytes move to their stored key, and get their hash, as the upload leaves pending.
-		OR (OLD.status <> 'pending_upload'
+		-- The bytes move to their stored key, and get their hash, in the one update that takes the
+		-- upload out of pending, and in no other.
+		OR (NOT (OLD.status = 'pending_upload' AND NEW.status <> 'pending_upload')
 			AND (NEW.storage_key, NEW.sha256) IS DISTINCT FROM (OLD.storage_key, OLD.sha256)) THEN
 		RAISE EXCEPTION 'grt_attachments: a file never changes its parent, uploader or content'
 			USING ERRCODE = 'AT001';

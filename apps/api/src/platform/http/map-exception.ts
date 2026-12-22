@@ -42,6 +42,7 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.uploadIncomplete]: 'Upload incomplete',
   [PROBLEM_CODES.uploadContentMismatch]: 'Upload content mismatch',
   [PROBLEM_CODES.attachmentStateChanged]: 'Attachment state changed',
+  [PROBLEM_CODES.attachmentRecordClosed]: 'Record takes no more files',
   [PROBLEM_CODES.grantRoleConflict]: 'Grant role conflict',
   [PROBLEM_CODES.lastOriginator]: 'Last originator',
   [PROBLEM_CODES.conflict]: 'Conflict',
