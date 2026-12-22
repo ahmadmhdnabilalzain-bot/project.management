@@ -632,7 +632,7 @@ The simulator (A5) runs a scripted workday for the seeded project **Larkspur Hei
 3. **The turnstile's replay** appears: events with old device times are accepted, three duplicates change nothing, and the replay lag metric moves.
 4. **The skewed kiosk** shows 6 events in the review queue with `CLOCK_SKEW`. A reviewer confirms them and the headcount rises.
 5. **The consultant and the developer** see headcounts only: Ironbark (10 deployed) and Palmcool (6 deployed) have their own rows, and the other eight employers (2 to 4 people each, 24 in total) fold into one "other employers" row. No name appears. The developer dashboard shows "on site now".
-6. **A subcontractor foreman** sees only the company's own workers' events.
+6. **The main contractor** narrows the events to one record-only subcontractor, which has no login (L-061).
 7. **The daily site report** for the day shows manpower lines pre-filled from attendance, marked `attendance_derived`.
 8. **A revoked device:** the supervisor revokes the service-gate kiosk, and a late upload lands in quarantine with `LATE_FROM_REVOKED_DEVICE`.
 

@@ -36,6 +36,10 @@ const RUNTIME_ROLE_QUERY = `
     ) as is_installation_definer,
     exists (
       select 1 from logins l, pg_roles r
+      where r.rolname = 'pm_notification_definer' and pg_has_role(l.name, r.oid, 'MEMBER')
+    ) as is_notification_role,
+    exists (
+      select 1 from logins l, pg_roles r
       where r.rolname = 'pm_identity' and pg_has_role(l.name, r.oid, 'MEMBER')
     ) as is_identity_role,
     exists (
@@ -51,6 +55,7 @@ interface RuntimeRoleRow {
   is_event_relay: boolean;
   is_workflow_role: boolean;
   is_installation_definer: boolean;
+  is_notification_role: boolean;
   is_identity_role: boolean;
   is_app_runtime: boolean;
 }
@@ -73,6 +78,7 @@ const NEVER_ALLOWED: readonly Rule[] = [
     (row) => row.is_installation_definer,
     'is the installation definer role, which sees every tenant, or a member of it',
   ],
+  [(row) => row.is_notification_role, 'is the notification definer role or a member of it'],
   [(row) => row.is_identity_role, 'is the identity lookup role or a member of it'],
 ];
 

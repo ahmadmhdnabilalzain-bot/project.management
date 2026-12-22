@@ -61,6 +61,9 @@ export async function createApp(
   await checkRuntimeRole(app, config);
   await checkInstallation(app, config);
   await configureHttpApp(app, config);
+  app
+    .get(Logger)
+    .log({ modulesDisabled: config.moduleSwitches.disabled }, 'module switches applied');
   // Part of building the app, so that no entry point can serve without it. Fastify takes no more
   // hooks once it listens.
   watchAppInstallation(app, config, installationWatch);

@@ -64,10 +64,27 @@ defaults.
 | minio     | 9000 (S3), 9001 (console) | S3-compatible object storage                                       |
 | keycloak  | 8080                      | Identity provider, dev mode (admin user `admin`)                   |
 | mailpit   | 1025 (SMTP), 8025 (UI)    | Catches outgoing mail                                              |
-| gotenberg | 3001                      | HTML/Office to PDF conversion                                      |
+| gotenberg | 3001                      | HTML to PDF/A (ADR-0017); `renderer` / `renderer_dev_only`         |
 
 `make dev-down` stops the stack and keeps the data volumes. To wipe all local
 data, run `docker compose -f infra/docker/docker-compose.yml down -v`.
+
+## Generated documents
+
+The renderer of ADR-0017 is Gotenberg, hardened so that a page can load only the files sent
+with it. Its image and flags live in `infra/renderer/compose.yaml`; `make dev-up` runs it and
+the integration tests start exactly that definition. It does not convert Office files (its
+LibreOffice routes are off).
+
+| To | Do |
+| --- | --- |
+| Add or change a template | `packages/doc-templates/README.md` |
+| Render from a module | `apps/api/src/platform/documents/renderer/README.md` |
+| See why a render failed | The job's `DOCGEN_*` code; search the renderer's log for the correlation id (`Gotenberg-Trace`) |
+
+Any deployment that adds the renderer (no Helm chart or `render.yaml` runs it yet) takes its
+flags from that file, `HOME` included. Under an assigned user ID, as on OpenShift-like hosts,
+`HOME` is otherwise `/`, and Chromium can abort at start when the root filesystem is read-only.
 
 ## Database model
 
@@ -159,13 +176,13 @@ eight required jobs and are **not required checks yet**; the leader adds them
 once they are stable. Tool versions and checksums are pinned in
 `.github/workflows/ci.yml` and `.github/workflows/codeql.yml`.
 
-| Job                                           | Runs on                                              | Blocks                                                                                                                                                                                                                                                                                                                           | Run locally                                                                                                                                                           |
-| --------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dependency-audit` (ci.yml)                   | PR, push to `main`                                   | HIGH or CRITICAL advisories in `pnpm-lock.yaml`. Lower severities are printed, not blocking.                                                                                                                                                                                                                                     | `pnpm audit --audit-level=high`                                                                                                                                       |
-| `dependency-review` (ci.yml)                  | PR only                                              | New dependencies with a HIGH+ advisory, or an AGPL, GPL or SSPL licence (the code is proprietary, L-021).                                                                                                                                                                                                                        | Not possible: needs GitHub's dependency graph. Check licences with `pnpm licenses list`.                                                                              |
-| `codeql` (codeql.yml)                         | PR, push to `main`, weekly                           | Alerts from the `security-extended` JavaScript/TypeScript queries. Results also appear under Security, Code scanning.                                                                                                                                                                                                            | Not practical: use the CodeQL CLI only to reproduce one alert.                                                                                                        |
-| `images` (ci.yml)                             | PR (code changes), push to `main`                    | Fixable HIGH or CRITICAL findings in the four images we ship.                                                                                                                                                                                                                                                                    | See [The images we ship](#the-images-we-ship).                                                                                                                        |
-| `sbom` (ci.yml)                               | push to `main`                                       | Nothing. Uploads a CycloneDX SBOM (`sbom-cyclonedx`) as a workflow artifact kept 30 days.                                                                                                                                                                                                                                        | `trivy fs --format cyclonedx --output sbom.cdx.json .`                                                                                                                |
+| Job | Runs on | Blocks | Run locally |
+| --- | --- | --- | --- |
+| `dependency-audit` (ci.yml) | PR, push to `main` | HIGH or CRITICAL advisories in `pnpm-lock.yaml`. Lower severities are printed, not blocking. | `pnpm audit --audit-level=high` |
+| `dependency-review` (ci.yml) | PR only | New dependencies with a HIGH+ advisory, or an AGPL, GPL or SSPL licence (the code is proprietary, L-021). | Not possible: needs GitHub's dependency graph. Check licences with `pnpm licenses list`. |
+| `codeql` (codeql.yml) | PR, push to `main`, weekly | Alerts from the `security-extended` JavaScript/TypeScript queries. Results also appear under Security, Code scanning. | Not practical: use the CodeQL CLI only to reproduce one alert. |
+| `images` (ci.yml) | PR (code changes), push to `main` | Fixable HIGH or CRITICAL findings in the four images we ship. | See [The images we ship](#the-images-we-ship). |
+| `sbom` (ci.yml) | push to `main` | Nothing. Uploads a CycloneDX SBOM (`sbom-cyclonedx`) as a workflow artifact kept 30 days. | `trivy fs --format cyclonedx --output sbom.cdx.json .` |
 | `image-scan-dev-stack` (images-dev-stack.yml) | when the compose file or the scan changes, and daily | **Nothing (informational, never a required check).** Scans the third-party dev-stack images in `infra/docker/docker-compose.yml` for fixable HIGH or CRITICAL findings, uploads SARIF to code scanning (one category per image) and writes a per-image count table to the job summary. A pull or scan error still fails the job. | `docker compose -f infra/docker/docker-compose.yml config --images` lists the images; scan each with `trivy image --severity HIGH,CRITICAL --ignore-unfixed <image>`. |
 
 When a job fails:
@@ -218,11 +235,11 @@ Most pull requests change only documents, and CI capacity is limited, so a
 `changes` job (`scripts/ci_changes.py`, in `ci.yml`) diffs
 the PR against its base and gates the heavy jobs. No third-party action is used.
 
-| Flag   | True when                                                                                                                                                                                                                                                                                                                                                             | Jobs it gates                                                                                |
-| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Flag | True when | Jobs it gates |
+| --- | --- | --- |
 | `code` | any changed file is not a document: a document is any `*.md`, or an inert asset (`.txt`, `.svg`, `.png`, `.jpg`, `.gif`, `.webp`, `.pdf`, `.csv`) under `docs/`. YAML, JSON and any unknown type under `docs/` count as code, because prettier checks them, and so does every document that code or a test reads (`TEST_READ_DOCS`; a test fails when one is missing) | `lint`, `typecheck`, `test`, `build`, `images` (CodeQL filters documents in its own trigger) |
-| `deps` | a `package.json`, `pnpm-lock.yaml` or `pnpm-workspace.yaml` changed anywhere                                                                                                                                                                                                                                                                                          | `dependency-audit` (also runs when `code` is true)                                           |
-| `helm` | anything under `infra/helm/`, `scripts/tests/check_helm*`, `.github/workflows/`, `.github/actions/`, or the `Makefile` changed                                                                                                                                                                                                                                        | `helm-check`                                                                                 |
+| `deps` | a `package.json`, `pnpm-lock.yaml` or `pnpm-workspace.yaml` changed anywhere | `dependency-audit` (also runs when `code` is true) |
+| `helm` | anything under `infra/helm/`, `scripts/tests/check_helm*`, `.github/workflows/`, `.github/actions/`, or the `Makefile` changed | `helm-check` |
 
 `markdown-lint`, `governance`, `secret-scan`, `workflow-lint` and
 `dependency-review` always run. Pushes to `main` and scheduled runs set every
@@ -499,6 +516,7 @@ message listing **every** problem. Nothing else in the code reads `process.env`.
 | `DATABASE_CONNECT_TIMEOUT_MS`                                        | no                  | `5000`                                                                   | Time allowed to obtain a connection, 100 to 60000.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `DATABASE_STATEMENT_TIMEOUT_MS`                                      | no                  | `10000`                                                                  | Server-side limit for one statement, 100 to 300000.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `TRUST_PROXY_HOPS`                                                   | no                  | `0`                                                                      | Reverse proxies whose `X-Forwarded-For` entries are trusted: `0` to `5`. Use `1` behind the ALB and as the start on the Render demo (`2` only if the first-deploy check shows Render's edge address). Anything else is rejected at startup. With `0` the header is ignored for the client address. With `1` or more the network must let only the load balancer reach the API, or a direct client could forge the header.                                                                                                                                                |
+| `MODULES_DISABLED`                                                   | no                  | none                                                                     | Modules switched off, comma-separated, for example `attendance`, the same for API, relay and worker. Or use `client/modules.json`, never both. See `docs/design/module-switch.md`.                                                                                                                                                                                                                                                                                                                                                                                       |
 | `READINESS_TIMEOUT_MS`                                               | no                  | `2000`                                                                   | Upper bound for the `/api/ready` database check, 100 to 30000. A hung database returns 503 within this time.                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `DEPLOYMENT_PROFILE`                                                 | no                  | `local` if `NODE_ENV=test`, else `production` (fail closed)              | `local`, `demo` or `production`. Logged at startup; `demo` marks a synthetic-data-only deployment. `local` enables dev-only shortcuts (no malware scan), logs a startup warning and is refused with `NODE_ENV=production`, so **set `DEPLOYMENT_PROFILE=local` explicitly for local development**. **With `NODE_ENV=production` the variable must be set explicitly to `demo` or `production`**: unset, `local`, blank or any other value stops startup with an error naming it (the API image bakes in `NODE_ENV=production`, so there is no default to fall back on).  |
 | `S3_ENDPOINT`                                                        | no                  | none                                                                     | `http(s)` endpoint of an S3-compatible store (Cloudflare R2, MinIO). Omit for AWS S3.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -914,15 +932,15 @@ relay too. `EVENTS_RELAY_LEASE_SECONDS` must exceed `EVENTS_RELAY_PUBLISH_TIMEOU
 by at least 6 seconds, or the process refuses to start. Each process reads only its
 own settings:
 
-| Variable                                                | Process | Default        | Purpose                                                                                             |
-| ------------------------------------------------------- | ------- | -------------- | --------------------------------------------------------------------------------------------------- |
-| `VALKEY_URL`                                            | both    | required       | The queue instance.                                                                                 |
-| `EVENTS_RELAY_DATABASE_URL`                             | relay   | required       | Login `pm_relay`. A worker that holds it refuses to start.                                          |
-| `EVENTS_SIGNING_KEY_ID`, `EVENTS_SIGNING_PRIVATE_KEY`   | relay   | required       | Ed25519 key id and base64 PKCS#8 DER private key. A worker that holds the key refuses to start.     |
-| `DATABASE_URL`                                          | worker  | required       | Login `pm_app`.                                                                                     |
-| `EVENTS_VERIFY_PUBLIC_KEYS`                             | worker  | required       | `keyId:base64` SPKI DER public keys, comma separated: the active key and every one not yet retired. |
-| `EVENTS_RELAY_HEALTH_PORT`, `EVENTS_WORKER_HEALTH_PORT` | each    | `3001`, `3002` | `GET /healthz` and `GET /readyz`. No other route.                                                   |
-| `SHUTDOWN_TIMEOUT_MS`                                   | both    | `25000`        | Upper bound of a graceful stop on `SIGTERM`.                                                        |
+| Variable | Process | Default | Purpose |
+| --- | --- | --- | --- |
+| `VALKEY_URL` | both | required | The queue instance. |
+| `EVENTS_RELAY_DATABASE_URL` | relay | required | Login `pm_relay`. A worker that holds it refuses to start. |
+| `EVENTS_SIGNING_KEY_ID`, `EVENTS_SIGNING_PRIVATE_KEY` | relay | required | Ed25519 key id and base64 PKCS#8 DER private key. A worker that holds the key refuses to start. |
+| `DATABASE_URL` | worker | required | Login `pm_app`. |
+| `EVENTS_VERIFY_PUBLIC_KEYS` | worker | required | `keyId:base64` SPKI DER public keys, comma separated: the active key and every one not yet retired. |
+| `EVENTS_RELAY_HEALTH_PORT`, `EVENTS_WORKER_HEALTH_PORT` | each | `3001`, `3002` | `GET /healthz` and `GET /readyz`. No other route. |
+| `SHUTDOWN_TIMEOUT_MS` | both | `25000` | Upper bound of a graceful stop on `SIGTERM`. |
 
 Make a key pair for one installation (keep the private half in the platform's secret store):
 
@@ -1096,6 +1114,7 @@ The look follows MubinFlow. Full reference: `docs/design/brand-and-theme.md`.
 | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The API exits at start with `Invalid configuration: ...`                       | An environment variable is missing or invalid. The message names each one; see the table above.                                                                                           |
 | `role "pm_app" does not exist` while migrating                                 | The database was created without the bootstrap script. Run `docker compose -f infra/docker/docker-compose.yml down -v`, then `make dev-up`, or run `01-roles.sql` as the superuser.       |
+| `role "pm_notification_definer" does not exist` while migrating                | An older local database. Wipe it as above, or run that role's statements from `01-roles.sql` as the superuser.                                                                            |
 | `/api/ready` returns 503                                                       | The API cannot reach Postgres. Run `docker compose -f infra/docker/docker-compose.yml ps`, check `DATABASE_URL`, and look for `Readiness check failed` in the logs: it carries the cause. |
 | Integration tests fail to start (`Could not find a working container runtime`) | Docker is not running or not reachable. Start Docker, or set `DOCKER_HOST`. Unit tests do not need Docker.                                                                                |
 | Image pull fails with `429 Too Many Requests`                                  | Docker Hub anonymous pull rate limit. Run `docker login`, or retry later.                                                                                                                 |

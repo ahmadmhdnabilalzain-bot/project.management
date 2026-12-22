@@ -27,12 +27,14 @@ import {
   currentPartyOrgId,
   currentPrincipalKeys,
 } from '../../../../platform/database/schema/current-scope.js';
+import { currentTenantId } from '../../../../platform/database/schema/current-tenant.js';
 import { organisations } from '../../../../platform/database/schema/organisations.js';
 import { projects } from '../../../../platform/database/schema/projects.js';
 import { users } from '../../../../platform/database/schema/users.js';
 import { NOTIFICATION_CLASSES, NOTIFICATION_URGENCIES } from '../domain/notification-class.js';
 
 const pmApp = pgRole('pm_app').existing();
+const pmNotificationDefiner = pgRole('pm_notification_definer').existing();
 
 const classNames = Object.keys(NOTIFICATION_CLASSES);
 
@@ -136,7 +138,8 @@ export const notifications = pgTable(
 
 /** A person's choice for one class and channel. The class locks are code (ADR-0015 D4).
  *
- * The planner reads them with only the tenant bound; only the person may write them.
+ * Only the person reads or writes them. The planner asks `notification_muted_recipients`, whose
+ * owner reads through the `definer_read` policy (ADR-0015 amendment).
  */
 export const notificationPreferences = pgTable(
   'notification_preference',
@@ -161,6 +164,17 @@ export const notificationPreferences = pgTable(
       foreignColumns: [users.tenantId, users.id],
     }).onDelete('cascade'),
     tenantPolicy(table),
+    pgPolicy('definer_read', {
+      for: 'select',
+      to: pmNotificationDefiner,
+      using: sql`${table.tenantId} = ${currentTenantId}`,
+    }),
+    pgPolicy('recipient_only', {
+      as: 'restrictive',
+      for: 'select',
+      to: pmApp,
+      using: isRecipient(table.userId),
+    }),
     pgPolicy('recipient_only_insert', {
       as: 'restrictive',
       for: 'insert',
@@ -203,6 +217,12 @@ export const notificationUserSettings = pgTable(
       foreignColumns: [users.tenantId, users.id],
     }).onDelete('cascade'),
     tenantPolicy(table),
+    pgPolicy('recipient_only', {
+      as: 'restrictive',
+      for: 'select',
+      to: pmApp,
+      using: isRecipient(table.userId),
+    }),
     pgPolicy('recipient_only_insert', {
       as: 'restrictive',
       for: 'insert',

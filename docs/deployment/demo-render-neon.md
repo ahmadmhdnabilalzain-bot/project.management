@@ -42,15 +42,15 @@ browser --https--> pm-demo-auth       Caddy: allows only /realms/* (not /realms/
 pm-demo-api --S3 API--> Cloudflare R2 bucket (config only; attachments are not built yet)
 ```
 
-| Resource                 | Render type              | Plan                      | Source                                                                              |
-| ------------------------ | ------------------------ | ------------------------- | ----------------------------------------------------------------------------------- |
-| `pm-demo-web`            | web service (Docker)     | `0.5c-512mb`              | `apps/web/Dockerfile`, `infra/edge/Caddyfile`                                       |
-| `pm-demo-api`            | private service (Docker) | `0.5c-512mb`              | `apps/api/Dockerfile`, `infra/render/migrate.mjs`                                   |
-| `pm-demo-auth`           | web service (Docker)     | `0.5c-512mb`              | `infra/render/auth-edge/Dockerfile`, `infra/edge/Caddyfile.auth`                    |
-| `pm-demo-keycloak`       | private service (Docker) | `1c-2g`                   | `infra/render/keycloak/Dockerfile`, `infra/docker/keycloak/demo/pm-demo-realm.json` |
-| `pm-demo-valkey`         | Key Value                | `256mb`                   | `render.yaml`                                                                       |
-| `pm-demo-session-valkey` | Key Value (sessions)     | `256mb`                   | `render.yaml`                                                                       |
-| Neon project             | PostgreSQL               | see [Cost](#monthly-cost) | `infra/neon/*.sql`                                                                  |
+| Resource | Render type | Plan | Source |
+| --- | --- | --- | --- |
+| `pm-demo-web` | web service (Docker) | `0.5c-512mb` | `apps/web/Dockerfile`, `infra/edge/Caddyfile` |
+| `pm-demo-api` | private service (Docker) | `0.5c-512mb` | `apps/api/Dockerfile`, `infra/render/migrate.mjs` |
+| `pm-demo-auth` | web service (Docker) | `0.5c-512mb` | `infra/render/auth-edge/Dockerfile`, `infra/edge/Caddyfile.auth` |
+| `pm-demo-keycloak` | private service (Docker) | `1c-2g` | `infra/render/keycloak/Dockerfile`, `infra/docker/keycloak/demo/pm-demo-realm.json` |
+| `pm-demo-valkey` | Key Value | `256mb` | `render.yaml` |
+| `pm-demo-session-valkey` | Key Value (sessions) | `256mb` | `render.yaml` |
+| Neon project | PostgreSQL | see [Cost](#monthly-cost) | `infra/neon/*.sql` |
 
 All Render resources are in `frankfurt`. A region cannot be changed after
 creation, and private-network traffic is limited to one region.
@@ -192,12 +192,12 @@ Neon gives every compute endpoint two hosts (accessed 2026-12-07,
   `ep-<name>-<id>-pooler.eu-central-1.aws.neon.tech`. PgBouncer runs in
   `pool_mode=transaction` there.
 
-| Used by                         | Host       | Role          | Database          |
-| ------------------------------- | ---------- | ------------- | ----------------- |
-| Migrations (pre-deploy command) | direct     | `pm_migrator` | `app`             |
-| API at runtime                  | **pooled** | `pm_app`      | `app`             |
-| Keycloak                        | direct     | `keycloak`    | `keycloak`        |
-| Running the role scripts        | direct     | project owner | `app`, `keycloak` |
+| Used by | Host | Role | Database |
+| --- | --- | --- | --- |
+| Migrations (pre-deploy command) | direct | `pm_migrator` | `app` |
+| API at runtime | **pooled** | `pm_app` | `app` |
+| Keycloak | direct | `keycloak` | `keycloak` |
+| Running the role scripts | direct | project owner | `app`, `keycloak` |
 
 Keycloak uses the direct host because its JDBC pool keeps long-lived sessions, and
 Neon documents session-level features as unsupported through the pooler. The
@@ -209,10 +209,11 @@ migrations use the direct host because Neon says to (schema migrations and
 
 The role names are `pm_migrator`, `pm_app`, `pm_relay` and `pm_identity`, not `app_migrator` and
 `app_runtime`: the migrations grant to `pm_app` and `pm_relay`, and the API's production
-guard already refuses `pm_migrator` as a runtime role. The script also creates four roles
+guard already refuses `pm_migrator` as a runtime role. The script also creates five roles
 that cannot log in: `pm_timer` and `pm_workflow_definer` for the workflow engine
-(ADR-0014), `pm_identity` for the sign-in lookup (ADR-0005) and `pm_installation_definer`,
-which owns the functions that count tenants. All seven must exist **before the first migration run**; the migrations do not
+(ADR-0014), `pm_identity` for the sign-in lookup (ADR-0005), `pm_installation_definer`,
+which owns the functions that count tenants, and `pm_notification_definer` for notifications
+(ADR-0015). All eight must exist **before the first migration run**; the migrations do not
 create them. Using the same names as local
 development and the integration tests keeps one role model (ADR-0005).
 
@@ -262,9 +263,10 @@ at the same time and redeploy. A project set up before `pm_relay` was part of th
 needs `01-app-roles.sql` run again before the next deploy: reuse the two stored passwords
 and generate only `PM_RELAY_PASSWORD`. A project set up before the workflow engine also
 needs it run again before migration `0011_workflow_engine`, which grants to `pm_timer` and
-`pm_workflow_definer`; that run needs all three stored passwords. A project set up before the
-one-tenant guard needs it run again, with all three stored passwords, before the migration that
-creates the `installation` table, which grants to `pm_installation_definer`. Run
+`pm_workflow_definer`, and any project needs it before the notification migration that grants
+to `pm_notification_definer`. A project set up before the one-tenant guard needs it run again
+before the migration that creates the `installation` table, which grants to
+`pm_installation_definer`. These runs need all three stored passwords. Run
 `02-keycloak-role.sql` again too, with the stored password: earlier versions left the
 `keycloak` database open to every role for `CONNECT`. What
 `01-app-roles.sql` sets up:
@@ -276,8 +278,8 @@ creates the `installation` table, which grants to `pm_installation_definer`. Run
   privileges on the outbox tables only, from the migrations, and has no `BYPASSRLS`. No
   process connects as it yet, so Render needs no variable for it; keep the password.
 - `pm_timer`, for the workflow timer (ADR-0014), may only read timers that are due.
-  `pm_workflow_definer` owns the engine's work-item functions. Neither can log in, so
-  neither has a password.
+  `pm_workflow_definer` owns the engine's work-item functions, and
+  `pm_notification_definer` the planner's mute lookup. None can log in, so none has a password.
 - `pm_installation_definer` owns the functions that tell the API whether the database holds
   none, one or many tenants. It cannot log in, so it has no password. The demo may hold more than one
   tenant: the pre-deploy step sets that itself when `DEPLOYMENT_PROFILE` is `demo`.
@@ -288,8 +290,8 @@ creates the `installation` table, which grants to `pm_installation_definer`. Run
   set on the **role**; for `pm_app` they cover statements outside `withTenant`. Inside
   `withTenant` the API also sets `statement_timeout` for each transaction (see
   [Pooled connections](#pooled-connections)).
-- A closing check fails the script if one of the seven roles is a superuser, has
-  `BYPASSRLS`, `CREATEROLE` or `CREATEDB`, belongs to any other role (except `pm_migrator`, a member of `pm_workflow_definer`, `pm_identity` and `pm_installation_definer`), cannot connect or
+- A closing check fails the script if one of the eight roles is a superuser, has
+  `BYPASSRLS`, `CREATEROLE` or `CREATEDB`, belongs to any other role (except `pm_migrator`, a member of `pm_workflow_definer`, `pm_identity`, `pm_installation_definer` and `pm_notification_definer`), cannot connect or
   use the schema, or if `pm_migrator` does not own the database.
 - A failed migration logs the SQLSTATE and the server's message (`code`, `cause`); a
   missing role is also named in `missingRole`.
@@ -313,12 +315,12 @@ that work grants them, which is out of scope here.
 
 ### Connection strings to keep for Render
 
-| Name                     | Value                                                                                                           |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`           | `postgresql://pm_app:<PM_APP_PASSWORD>@ep-<name>-<id>-pooler.eu-central-1.aws.neon.tech/app?sslmode=require`    |
+| Name | Value |
+| --- | --- |
+| `DATABASE_URL` | `postgresql://pm_app:<PM_APP_PASSWORD>@ep-<name>-<id>-pooler.eu-central-1.aws.neon.tech/app?sslmode=require` |
 | `DATABASE_MIGRATION_URL` | `postgresql://pm_migrator:<PM_MIGRATOR_PASSWORD>@ep-<name>-<id>.eu-central-1.aws.neon.tech/app?sslmode=require` |
-| `KC_DB_URL`              | `jdbc:postgresql://ep-<name>-<id>.eu-central-1.aws.neon.tech/keycloak?sslmode=require`                          |
-| `KC_DB_PASSWORD`         | `<KEYCLOAK_DB_PASSWORD>`                                                                                        |
+| `KC_DB_URL` | `jdbc:postgresql://ep-<name>-<id>.eu-central-1.aws.neon.tech/keycloak?sslmode=require` |
+| `KC_DB_PASSWORD` | `<KEYCLOAK_DB_PASSWORD>` |
 
 ### Pooled connections
 
@@ -369,15 +371,15 @@ migrates the database and then fails.
    objects 2 days after upload (the rule in `infra/storage/lifecycle.json`).
 4. Values for the API service:
 
-| Variable                      | Value                                                                                                                                                                      |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `S3_ENDPOINT`                 | `https://<ACCOUNT_ID>.r2.cloudflarestorage.com` (the account id is on the R2 overview page; a bucket created in a jurisdiction needs that jurisdiction's endpoint instead) |
-| `S3_REGION`                   | `auto` (the value R2 documents for S3 clients; confirm on first use)                                                                                                       |
-| `S3_BUCKET`                   | `pm-demo-attachments`                                                                                                                                                      |
-| `S3_ACCESS_KEY_ID`            | from the API token                                                                                                                                                         |
-| `S3_SECRET_ACCESS_KEY`        | from the API token                                                                                                                                                         |
-| `S3_UPLOAD_ACCESS_KEY_ID`     | from the upload token                                                                                                                                                      |
-| `S3_UPLOAD_SECRET_ACCESS_KEY` | from the upload token                                                                                                                                                      |
+| Variable | Value |
+| --- | --- |
+| `S3_ENDPOINT` | `https://<ACCOUNT_ID>.r2.cloudflarestorage.com` (the account id is on the R2 overview page; a bucket created in a jurisdiction needs that jurisdiction's endpoint instead) |
+| `S3_REGION` | `auto` (the value R2 documents for S3 clients; confirm on first use) |
+| `S3_BUCKET` | `pm-demo-attachments` |
+| `S3_ACCESS_KEY_ID` | from the API token |
+| `S3_SECRET_ACCESS_KEY` | from the API token |
+| `S3_UPLOAD_ACCESS_KEY_ID` | from the upload token |
+| `S3_UPLOAD_SECRET_ACCESS_KEY` | from the upload token |
 
 Set all seven. The API refuses to start and names each missing variable (`S3_ENDPOINT` is
 optional only for AWS S3 itself, so R2 needs it). Rotating a token later is a Render environment
@@ -417,22 +419,22 @@ Deploy**, or the Render API or MCP `trigger_deploy`.
 
 Nothing below is stored in the repository.
 
-| Service            | Variable                                                                                                                                      | Source                                                   |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `pm-demo-web`      | `VITE_OIDC_AUTHORITY`                                                                                                                         | `AUTH/realms/pm-demo`                                    |
-| `pm-demo-web`      | `KEYCLOAK_ORIGIN`                                                                                                                             | `AUTH` (no path, no trailing slash)                      |
-| `pm-demo-api`      | `DATABASE_URL`                                                                                                                                | Step 1, pooled, role `pm_app`                            |
-| `pm-demo-api`      | `DATABASE_MIGRATION_URL`                                                                                                                      | Step 1, direct, role `pm_migrator`                       |
-| `pm-demo-api`      | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_UPLOAD_ACCESS_KEY_ID`, `S3_UPLOAD_SECRET_ACCESS_KEY` | Step 2, all mandatory                                    |
-| `pm-demo-api`      | `ATTENDANCE_DEVICE_SECRET_SEALING_KEY`                                                                                                        | [Attendance sealing key](#attendance-sealing-key)        |
-| `pm-demo-api`      | `PUBLIC_ORIGIN`                                                                                                                               | `WEB` (no path, no trailing slash)                       |
-| `pm-demo-api`      | `OIDC_ISSUER_URL`                                                                                                                             | `AUTH/realms/pm-demo`                                    |
-| `pm-demo-api`      | `OIDC_CLIENT_SECRET`                                                                                                                          | The `pm-web` client secret in the Keycloak realm         |
-| `pm-demo-api`      | `SESSION_LOCAL_KEK`                                                                                                                           | `openssl rand -base64 32`, kept in your password manager |
-| `pm-demo-keycloak` | `KC_HOSTNAME`                                                                                                                                 | `AUTH`, the full URL the browser uses                    |
-| `pm-demo-keycloak` | `KC_DB_URL`                                                                                                                                   | Step 1, JDBC, direct                                     |
-| `pm-demo-keycloak` | `KC_DB_PASSWORD`                                                                                                                              | Step 1                                                   |
-| `pm-demo-keycloak` | `DEMO_WEB_ORIGIN`                                                                                                                             | `WEB` (no trailing slash)                                |
+| Service | Variable | Source |
+| --- | --- | --- |
+| `pm-demo-web` | `VITE_OIDC_AUTHORITY` | `AUTH/realms/pm-demo` |
+| `pm-demo-web` | `KEYCLOAK_ORIGIN` | `AUTH` (no path, no trailing slash) |
+| `pm-demo-api` | `DATABASE_URL` | Step 1, pooled, role `pm_app` |
+| `pm-demo-api` | `DATABASE_MIGRATION_URL` | Step 1, direct, role `pm_migrator` |
+| `pm-demo-api` | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_UPLOAD_ACCESS_KEY_ID`, `S3_UPLOAD_SECRET_ACCESS_KEY` | Step 2, all mandatory |
+| `pm-demo-api` | `ATTENDANCE_DEVICE_SECRET_SEALING_KEY` | [Attendance sealing key](#attendance-sealing-key) |
+| `pm-demo-api` | `PUBLIC_ORIGIN` | `WEB` (no path, no trailing slash) |
+| `pm-demo-api` | `OIDC_ISSUER_URL` | `AUTH/realms/pm-demo` |
+| `pm-demo-api` | `OIDC_CLIENT_SECRET` | The `pm-web` client secret in the Keycloak realm |
+| `pm-demo-api` | `SESSION_LOCAL_KEK` | `openssl rand -base64 32`, kept in your password manager |
+| `pm-demo-keycloak` | `KC_HOSTNAME` | `AUTH`, the full URL the browser uses |
+| `pm-demo-keycloak` | `KC_DB_URL` | Step 1, JDBC, direct |
+| `pm-demo-keycloak` | `KC_DB_PASSWORD` | Step 1 |
+| `pm-demo-keycloak` | `DEMO_WEB_ORIGIN` | `WEB` (no trailing slash) |
 
 Created by Render (`generateValue: true`; read them in the Dashboard under the
 service's **Environment** tab, never commit them): `KC_BOOTSTRAP_ADMIN_PASSWORD`,
@@ -524,11 +526,11 @@ starts:
   redeploy Keycloak, or change the realm in the admin console.
 - Demo users (addresses use `example.com`, so no mail is ever sent):
 
-| Username                         | Party type    | Password variable             |
-| -------------------------------- | ------------- | ----------------------------- |
-| `demo.developer@example.com`     | developer     | `DEMO_PASSWORD_DEVELOPER`     |
-| `demo.consultant@example.com`    | consultant    | `DEMO_PASSWORD_CONSULTANT`    |
-| `demo.contractor@example.com`    | contractor    | `DEMO_PASSWORD_CONTRACTOR`    |
+| Username | Party type | Password variable |
+| --- | --- | --- |
+| `demo.developer@example.com` | developer | `DEMO_PASSWORD_DEVELOPER` |
+| `demo.consultant@example.com` | consultant | `DEMO_PASSWORD_CONSULTANT` |
+| `demo.contractor@example.com` | contractor | `DEMO_PASSWORD_CONTRACTOR` |
 | `demo.subcontractor@example.com` | subcontractor | `DEMO_PASSWORD_SUBCONTRACTOR` |
 
 - Admin console: **not reachable from the internet.** Keycloak is a private service and
@@ -630,24 +632,24 @@ In the Render logs of `pm-demo-api`, find one line with `"context":"API started"
 
 ### If something fails
 
-| Symptom                                                          | Likely cause                                                                     | Fix                                                                                                               |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| API deploy fails in pre-deploy: `password authentication failed` | wrong `DATABASE_MIGRATION_URL` or role script not run                            | re-run `01-app-roles.sql`, correct the URL, redeploy                                                              |
-| Pre-deploy: `role "pm_relay" does not exist`                     | the project was set up before `pm_relay` was in the role script                  | re-run `01-app-roles.sql` with the stored `pm_migrator` and `pm_app` passwords and a new relay password, redeploy |
-| `permission denied for schema public` in pre-deploy              | `pm_migrator` does not own the schema                                            | re-run `01-app-roles.sql`                                                                                         |
-| `points at a pooled (PgBouncer) endpoint`                        | `-pooler` in `DATABASE_MIGRATION_URL`                                            | use the direct host                                                                                               |
-| API exits at start with `Invalid configuration`                  | a variable is missing or malformed; the message lists every one                  | fix the named variables; a blank `S3_*` value is one cause                                                        |
-| `/api/ready` is 503 `not_ready`                                  | database unreachable or wrong `DATABASE_URL`                                     | check the API log; Neon autosuspend can delay the first connection                                                |
-| API exits at start: `DATABASE_MIGRATION_URL must be unset`       | the start command no longer unsets it                                            | restore the `dockerCommand` in `render.yaml`                                                                      |
-| Pre-deploy: `migrations must run as pm_migrator`                 | `DATABASE_MIGRATION_URL` uses another role                                       | use the `pm_migrator` direct URL                                                                                  |
-| Web build fails: `VITE_DEPLOYMENT_PROFILE`                       | the build argument is missing or not `local`, `demo` or `production`             | set it on `pm-demo-web`                                                                                           |
-| `/api/*` returns 502 from the edge                               | API not running or `API_UPSTREAM` wrong                                          | check `pm-demo-api` logs and its private address                                                                  |
-| `AUTH/realms/pm-demo` returns 502                                | Keycloak still starting, or not running                                          | read the `pm-demo-keycloak` logs; the first start takes minutes                                                   |
-| Keycloak does not start                                          | database unreachable, wrong `KC_DB_URL`, or realm import error                   | read the Keycloak logs; Neon autosuspend can delay the first connection                                           |
-| Discovery document shows `http://` or an internal host           | `KC_HOSTNAME` is not the full `AUTH` URL                                         | set it and redeploy `pm-demo-keycloak`                                                                            |
-| Sign-in loops or "Invalid redirect URI"                          | `DEMO_WEB_ORIGIN` differs from the real web address                              | the realm is already imported: fix it in the Keycloak console, or recreate the `keycloak` database                |
-| Sign-in page cannot be reached from the app                      | `VITE_OIDC_AUTHORITY` wrong (baked at build time) or CSP `KEYCLOAK_ORIGIN` wrong | correct it and redeploy `pm-demo-web`                                                                             |
-| No demo banner                                                   | `VITE_DEPLOYMENT_PROFILE` is not `demo` at build time                            | set it and redeploy `pm-demo-web` with a fresh build                                                              |
+| Symptom | Likely cause | Fix |
+| --- | --- | --- |
+| API deploy fails in pre-deploy: `password authentication failed` | wrong `DATABASE_MIGRATION_URL` or role script not run | re-run `01-app-roles.sql`, correct the URL, redeploy |
+| Pre-deploy: `role "pm_relay" does not exist` | the project was set up before `pm_relay` was in the role script | re-run `01-app-roles.sql` with the stored `pm_migrator` and `pm_app` passwords and a new relay password, redeploy |
+| `permission denied for schema public` in pre-deploy | `pm_migrator` does not own the schema | re-run `01-app-roles.sql` |
+| `points at a pooled (PgBouncer) endpoint` | `-pooler` in `DATABASE_MIGRATION_URL` | use the direct host |
+| API exits at start with `Invalid configuration` | a variable is missing or malformed; the message lists every one | fix the named variables; a blank `S3_*` value is one cause |
+| `/api/ready` is 503 `not_ready` | database unreachable or wrong `DATABASE_URL` | check the API log; Neon autosuspend can delay the first connection |
+| API exits at start: `DATABASE_MIGRATION_URL must be unset` | the start command no longer unsets it | restore the `dockerCommand` in `render.yaml` |
+| Pre-deploy: `migrations must run as pm_migrator` | `DATABASE_MIGRATION_URL` uses another role | use the `pm_migrator` direct URL |
+| Web build fails: `VITE_DEPLOYMENT_PROFILE` | the build argument is missing or not `local`, `demo` or `production` | set it on `pm-demo-web` |
+| `/api/*` returns 502 from the edge | API not running or `API_UPSTREAM` wrong | check `pm-demo-api` logs and its private address |
+| `AUTH/realms/pm-demo` returns 502 | Keycloak still starting, or not running | read the `pm-demo-keycloak` logs; the first start takes minutes |
+| Keycloak does not start | database unreachable, wrong `KC_DB_URL`, or realm import error | read the Keycloak logs; Neon autosuspend can delay the first connection |
+| Discovery document shows `http://` or an internal host | `KC_HOSTNAME` is not the full `AUTH` URL | set it and redeploy `pm-demo-keycloak` |
+| Sign-in loops or "Invalid redirect URI" | `DEMO_WEB_ORIGIN` differs from the real web address | the realm is already imported: fix it in the Keycloak console, or recreate the `keycloak` database |
+| Sign-in page cannot be reached from the app | `VITE_OIDC_AUTHORITY` wrong (baked at build time) or CSP `KEYCLOAK_ORIGIN` wrong | correct it and redeploy `pm-demo-web` |
+| No demo banner | `VITE_DEPLOYMENT_PROFILE` is not `demo` at build time | set it and redeploy `pm-demo-web` with a fresh build |
 
 ## Rollback
 
@@ -679,19 +681,19 @@ Prices as published on the vendors' pricing pages, in US dollars, accessed
 <https://render.com/pricing>, Neon <https://neon.com/pricing>, Cloudflare R2
 <https://developers.cloudflare.com/r2/pricing/>.
 
-| Item                     | Plan                                                                                             | USD per month |
-| ------------------------ | ------------------------------------------------------------------------------------------------ | ------------- |
-| `pm-demo-web`            | Render `0.5c-512mb`                                                                              | 7             |
-| `pm-demo-api`            | Render `0.5c-512mb` (private services have no free plan)                                         | 7             |
-| `pm-demo-auth`           | Render `0.5c-512mb`                                                                              | 7             |
-| `pm-demo-keycloak`       | Render `1c-2g` (Keycloak needs about 1.25 GB)                                                    | 25            |
-| `pm-demo-valkey`         | Render Key Value `256mb`                                                                         | 10            |
-| `pm-demo-session-valkey` | Render Key Value `256mb`                                                                         | 10            |
-| Render workspace         | Hobby (1 seat, 500 build minutes, 5 GB bandwidth included)                                       | 0             |
-| **Render total**         |                                                                                                  | **66**        |
-| Neon                     | Free: 100 CU-hours, 1 GB storage per project, autosuspend after 5 minutes (cannot be turned off) | 0             |
-| Cloudflare R2            | free tier: 10 GB-month, 1 M Class A and 10 M Class B operations; egress free                     | 0             |
-| **Total with Neon Free** |                                                                                                  | **about 66**  |
+| Item | Plan | USD per month |
+| --- | --- | --- |
+| `pm-demo-web` | Render `0.5c-512mb` | 7 |
+| `pm-demo-api` | Render `0.5c-512mb` (private services have no free plan) | 7 |
+| `pm-demo-auth` | Render `0.5c-512mb` | 7 |
+| `pm-demo-keycloak` | Render `1c-2g` (Keycloak needs about 1.25 GB) | 25 |
+| `pm-demo-valkey` | Render Key Value `256mb` | 10 |
+| `pm-demo-session-valkey` | Render Key Value `256mb` | 10 |
+| Render workspace | Hobby (1 seat, 500 build minutes, 5 GB bandwidth included) | 0 |
+| **Render total** | | **66** |
+| Neon | Free: 100 CU-hours, 1 GB storage per project, autosuspend after 5 minutes (cannot be turned off) | 0 |
+| Cloudflare R2 | free tier: 10 GB-month, 1 M Class A and 10 M Class B operations; egress free | 0 |
+| **Total with Neon Free** | | **about 66** |
 
 If Keycloak's database connections suffer from Neon Free's autosuspend, the paid
 Neon Launch plan is usage-based (compute 0.106 per CU-hour, storage 0.35 per
@@ -721,18 +723,18 @@ works on day one.
 What was run while writing this, and what was not (no Render, Neon or Cloudflare
 resources were created):
 
-| Check                                                                                                                                                                                                                                                                                                                                    | Result                                                                                                                                                                                                                                                                                        |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `render.yaml` against Render's published JSON Schema, plus cross-reference checks (`infra/render/validate-blueprint.py`, now offline with a vendored schema) and its unit tests                                                                                                                                                          | passed                                                                                                                                                                                                                                                                                        |
-| API production dependency tree (`pnpm deploy --prod`) built from the lockfile in a clean copy; no dev dependencies present; compiled app started against a Postgres with the Neon role model and answered its liveness and readiness probes (at the time, served as `/health` and `/ready`; they are now `/api/health` and `/api/ready`) | passed                                                                                                                                                                                                                                                                                        |
-| `infra/render/migrate.mjs` against PostgreSQL 16: missing URL, pooled URL, wrong password and success are all handled; second run is a no-op; runtime role cannot create tables                                                                                                                                                          | passed                                                                                                                                                                                                                                                                                        |
-| `infra/neon/*.sql` against PostgreSQL 16 simulating a non-superuser project owner with `BYPASSRLS`; re-run rotates; missing variables stop the script                                                                                                                                                                                    | passed                                                                                                                                                                                                                                                                                        |
-| `apps/api/test/tenant-isolation-pooler.integration.test.ts` assertions against PostgreSQL 16 and PgBouncer 1.22 in transaction mode on the host                                                                                                                                                                                          | 8 of 8 passed                                                                                                                                                                                                                                                                                 |
-| The same test as written (Testcontainers: PostgreSQL 18 plus the pinned PgBouncer 1.26 image)                                                                                                                                                                                                                                            | typechecks and lints; **not run** here, there is no Docker daemon in the build session; CI runs integration tests                                                                                                                                                                             |
-| `docker build` of the three images                                                                                                                                                                                                                                                                                                       | **not run** (no Docker daemon). The install, build, prune and start steps were executed on the host; image digests were verified against the registries; the Dockerfiles were reviewed by hand; `hadolint` is not installed here                                                              |
-| `infra/edge/Caddyfile`, `infra/edge/Caddyfile.auth`                                                                                                                                                                                                                                                                                      | **not validated** with `caddy validate` (binary not available, and downloading one was not permitted in the build session); reviewed by hand. Run `docker build` for `apps/web` and `infra/render/auth-edge`, then the smoke test, before relying on them                                     |
-| `statement_timeout` through PgBouncer 1.22 (transaction mode) on PostgreSQL 16, with the compiled API code                                                                                                                                                                                                                               | passed: the old startup parameter was rejected (`unsupported startup parameter: statement_timeout`); `withTenant` cancelled `pg_sleep(5)` at 300 ms (`canceling statement due to statement timeout`); a following bare query saw the role default (10 s), so the setting is transaction-local |
-| `infra/neon/*.sql` with `\getenv` on PostgreSQL 16: missing, empty and valid passwords                                                                                                                                                                                                                                                   | passed (stops with a message; valid run ends with the `OK:` line)                                                                                                                                                                                                                             |
-| Keycloak path allow-list and option names                                                                                                                                                                                                                                                                                                | from Keycloak's reverse-proxy and hostname guides (accessed 2026-12-07); the live auth edge was not exercised                                                                                                                                                                                 |
-| Client address chain (Render load balancer appending to `X-Forwarded-For`)                                                                                                                                                                                                                                                               | **UNVERIFIED**; check with the smoke test, client address steps                                                                                                                                                                                                                               |
-| Neon-specific behaviour (role attributes created by `CREATE ROLE`, startup parameters through its pooler)                                                                                                                                                                                                                                | from Neon's documentation only; confirm on the first deploy using the checks above                                                                                                                                                                                                            |
+| Check | Result |
+| --- | --- |
+| `render.yaml` against Render's published JSON Schema, plus cross-reference checks (`infra/render/validate-blueprint.py`, now offline with a vendored schema) and its unit tests | passed |
+| API production dependency tree (`pnpm deploy --prod`) built from the lockfile in a clean copy; no dev dependencies present; compiled app started against a Postgres with the Neon role model and answered its liveness and readiness probes (at the time, served as `/health` and `/ready`; they are now `/api/health` and `/api/ready`) | passed |
+| `infra/render/migrate.mjs` against PostgreSQL 16: missing URL, pooled URL, wrong password and success are all handled; second run is a no-op; runtime role cannot create tables | passed |
+| `infra/neon/*.sql` against PostgreSQL 16 simulating a non-superuser project owner with `BYPASSRLS`; re-run rotates; missing variables stop the script | passed |
+| `apps/api/test/tenant-isolation-pooler.integration.test.ts` assertions against PostgreSQL 16 and PgBouncer 1.22 in transaction mode on the host | 8 of 8 passed |
+| The same test as written (Testcontainers: PostgreSQL 18 plus the pinned PgBouncer 1.26 image) | typechecks and lints; **not run** here, there is no Docker daemon in the build session; CI runs integration tests |
+| `docker build` of the three images | **not run** (no Docker daemon). The install, build, prune and start steps were executed on the host; image digests were verified against the registries; the Dockerfiles were reviewed by hand; `hadolint` is not installed here |
+| `infra/edge/Caddyfile`, `infra/edge/Caddyfile.auth` | **not validated** with `caddy validate` (binary not available, and downloading one was not permitted in the build session); reviewed by hand. Run `docker build` for `apps/web` and `infra/render/auth-edge`, then the smoke test, before relying on them |
+| `statement_timeout` through PgBouncer 1.22 (transaction mode) on PostgreSQL 16, with the compiled API code | passed: the old startup parameter was rejected (`unsupported startup parameter: statement_timeout`); `withTenant` cancelled `pg_sleep(5)` at 300 ms (`canceling statement due to statement timeout`); a following bare query saw the role default (10 s), so the setting is transaction-local |
+| `infra/neon/*.sql` with `\getenv` on PostgreSQL 16: missing, empty and valid passwords | passed (stops with a message; valid run ends with the `OK:` line) |
+| Keycloak path allow-list and option names | from Keycloak's reverse-proxy and hostname guides (accessed 2026-12-07); the live auth edge was not exercised |
+| Client address chain (Render load balancer appending to `X-Forwarded-For`) | **UNVERIFIED**; check with the smoke test, client address steps |
+| Neon-specific behaviour (role attributes created by `CREATE ROLE`, startup parameters through its pooler) | from Neon's documentation only; confirm on the first deploy using the checks above |

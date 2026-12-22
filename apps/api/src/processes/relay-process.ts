@@ -5,6 +5,7 @@ import { assertRestrictedRuntimeRole } from '../platform/database/runtime-role.j
 import { systemClock } from '../platform/events/clock.js';
 import {
   type ConsumerDefinition,
+  assertNoWorkForDisabledModules,
   createConsumerRegistry,
 } from '../platform/events/consumers/define-consumer.js';
 import { createOtelEventMetrics } from '../platform/events/observability/otel-metrics.js';
@@ -49,6 +50,7 @@ export async function startRelayProcess(
   /** False with `--with-relay`: the worker's routes carry these probes instead. */
   { serveHealth = true }: { readonly serveHealth?: boolean } = {},
 ): Promise<RunningRelay> {
+  assertNoWorkForDisabledModules(consumers, config.moduleSwitches);
   const logger = createProcessLogger(config, 'relay');
   const signingKeys = new StaticSigningKeys(config.signing);
   const pool = createPool(config.database, (error) => {
@@ -128,7 +130,13 @@ export async function startRelayProcess(
         ...probes,
       })
     : undefined;
-  logger.info({ deploymentProfile: config.deploymentProfile }, 'relay started');
+  logger.info(
+    {
+      deploymentProfile: config.deploymentProfile,
+      modulesDisabled: config.moduleSwitches.disabled,
+    },
+    'relay started',
+  );
 
   return {
     healthPort: health?.port ?? 0,

@@ -6,29 +6,32 @@ Installs the project-management platform on Kubernetes or OpenShift: the API, th
 
 Every backing service is **external** and provided by the client. There are no PostgreSQL, Keycloak, Valkey or object-store sub-charts, on purpose: each client has its own operations rules, and a database inside a release is a data-loss risk.
 
-| Service           | Requirement                                                                                                                                                           |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PostgreSQL        | Version 16 or newer, row-level security, database roles created before the install, including the `NOLOGIN` role `pm_identity`: see [Database roles](#database-roles) |
-| Object storage    | S3 API with object lock on the bucket                                                                                                                                 |
-| Identity provider | OIDC. A confidential client for the API (the backend-for-frontend). The web image's public client is baked into the image                                             |
-| Valkey            | Redis-compatible, `noeviction`, with a password                                                                                                                       |
-| SMTP              | A relay that accepts authenticated submission                                                                                                                         |
+| Service | Requirement |
+| --- | --- |
+| PostgreSQL | Version 16 or newer, row-level security, database roles created before the install, including the `NOLOGIN` role `pm_identity`: see [Database roles](#database-roles) |
+| Object storage | S3 API with object lock on the bucket |
+| Identity provider | OIDC. A confidential client for the API (the backend-for-frontend). The web image's public client is baked into the image |
+| Valkey | Redis-compatible, `noeviction`, with a password |
+| SMTP | A relay that accepts authenticated submission |
 
 ## Database roles
 
 Create these before the first install. The migrations grant to them but do not create them, so a missing role fails the migration Job and the release is not installed.
 
-| Role                      | Used by                                             | Requirement                                                               |
-| ------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------- |
-| `pm_migrator`             | migration Job                                       | Owns the database and schema `public`; direct connection                  |
-| `pm_app`                  | API                                                 | `CONNECT` and schema `USAGE`; not an owner; no `SUPERUSER` or `BYPASSRLS` |
-| `pm_relay`                | event relay (no workload in this chart yet)         | As `pm_app`; table privileges come from the migrations                    |
-| `pm_timer`                | workflow timer tick (no workload in this chart yet) | Read-only; may stay `NOLOGIN` until the tick runs; no `BYPASSRLS`         |
-| `pm_workflow_definer`     | owner of the two work-item functions                | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership       |
-| `pm_installation_definer` | owner of the functions that count tenants           | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership       |
-| `pm_identity`             | owner of the identity lookup function               | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership       |
+| Role | Used by | Requirement |
+| --- | --- | --- |
+| `pm_migrator` | migration Job | Owns the database and schema `public`; direct connection |
+| `pm_app` | API | `CONNECT` and schema `USAGE`; not an owner; no `SUPERUSER` or `BYPASSRLS` |
+| `pm_relay` | event relay (no workload in this chart yet) | As `pm_app`; table privileges come from the migrations |
+| `pm_timer` | workflow timer tick (no workload in this chart yet) | Read-only; may stay `NOLOGIN` until the tick runs; no `BYPASSRLS` |
+| `pm_workflow_definer` | owner of the two work-item functions | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
+| `pm_installation_definer` | owner of the functions that count tenants | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
+| `pm_identity` | owner of the identity lookup function | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
+| `pm_notification_definer` | owner of the function that tells the planner who muted a class | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 
 [`infra/neon/01-app-roles.sql`](../../neon/01-app-roles.sql) creates them all with these properties and checks the result. It is written for Neon and uses only standard PostgreSQL 16+: run it with `psql` as an administrator connected to the application database, with `PM_MIGRATOR_PASSWORD`, `PM_APP_PASSWORD` and `PM_RELAY_PASSWORD` in the environment (see the header of the file). A failed migration Job logs the SQLSTATE and the server's message, and names a missing role in `missingRole`.
+
+An existing database gains a new role only when the script is run again. Run it before upgrading to a release that adds one, such as `pm_notification_definer`, or the migration Job fails.
 
 ## One installation, one tenant
 
@@ -47,28 +50,28 @@ Set `image.api.repository` and `image.web.repository`. In production set `image.
 
 Create these in the release namespace before installing. The chart only references them: `values.yaml` holds names and keys, never values. The key names below are the defaults; each can be changed in values.
 
-| Secret (name is yours)                       | Keys                                                                                                                                                                   | Goes to              |
-| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| `database.app.secretRef`                     | `DATABASE_URL`                                                                                                                                                         | API                  |
-| `database.migrator.secretRef`                | `DATABASE_MIGRATION_URL`                                                                                                                                               | migration Job only   |
-| `objectStorage.credentialsSecretRef`         | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`                                                                                                                             | API                  |
-| `objectStorage.uploadCredentialsSecretRef`   | `S3_UPLOAD_ACCESS_KEY_ID`, `S3_UPLOAD_SECRET_ACCESS_KEY`                                                                                                               | API, to sign uploads |
-| `oidc.clientSecretRef`                       | `OIDC_CLIENT_SECRET`                                                                                                                                                   | API                  |
-| `valkey.urlSecretRef`                        | `VALKEY_URL`                                                                                                                                                           | API                  |
-| `session.valkeyUrlSecretRef`                 | `SESSION_VALKEY_URL` (a separate Valkey; `session.valkeyMaxmemoryPolicy` must stay `noeviction`, the schema refuses any other value, and the API checks it at startup) | API                  |
-| `session.keyEncryptionKeySecretRef`          | `SESSION_LOCAL_KEK` (base64 of 32 random bytes)                                                                                                                        | API                  |
-| `session.ipPepperSecretRef`                  | `AUTH_IP_PEPPER` (16 or more characters)                                                                                                                               | API                  |
-| `smtp.authSecretRef`                         | `SMTP_USERNAME`, `SMTP_PASSWORD`                                                                                                                                       | API                  |
-| `attendance.sealingKey.secretRef` (optional) | `ATTENDANCE_DEVICE_SECRET_SEALING_KEY`                                                                                                                                 | API                  |
+| Secret (name is yours) | Keys | Goes to |
+| --- | --- | --- |
+| `database.app.secretRef` | `DATABASE_URL` | API |
+| `database.migrator.secretRef` | `DATABASE_MIGRATION_URL` | migration Job only |
+| `objectStorage.credentialsSecretRef` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | API |
+| `objectStorage.uploadCredentialsSecretRef` | `S3_UPLOAD_ACCESS_KEY_ID`, `S3_UPLOAD_SECRET_ACCESS_KEY` | API, to sign uploads |
+| `oidc.clientSecretRef` | `OIDC_CLIENT_SECRET` | API |
+| `valkey.urlSecretRef` | `VALKEY_URL` | API |
+| `session.valkeyUrlSecretRef` | `SESSION_VALKEY_URL` (a separate Valkey; `session.valkeyMaxmemoryPolicy` must stay `noeviction`, the schema refuses any other value, and the API checks it at startup) | API |
+| `session.keyEncryptionKeySecretRef` | `SESSION_LOCAL_KEK` (base64 of 32 random bytes) | API |
+| `session.ipPepperSecretRef` | `AUTH_IP_PEPPER` (16 or more characters) | API |
+| `smtp.authSecretRef` | `SMTP_USERNAME`, `SMTP_PASSWORD` | API |
+| `attendance.sealingKey.secretRef` (optional) | `ATTENDANCE_DEVICE_SECRET_SEALING_KEY` | API |
 
 ### Object storage identities
 
 Create two storage identities, each with its own access key, and attach to each the policy document from the repository with `__BUCKET__` replaced by your bucket name. The API refuses to start if the upload identity is missing or equals the first one.
 
-| Identity                     | Policy                                                                 | What it may do                                             |
-| ---------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `credentialsSecretRef`       | [`infra/storage/api-policy.json`](../../storage/api-policy.json)       | list the bucket; read and delete objects; write under `t/` |
-| `uploadCredentialsSecretRef` | [`infra/storage/upload-policy.json`](../../storage/upload-policy.json) | `PutObject` under `pending/`, nothing else                 |
+| Identity | Policy | What it may do |
+| --- | --- | --- |
+| `credentialsSecretRef` | [`infra/storage/api-policy.json`](../../storage/api-policy.json) | list the bucket; read and delete objects; write under `t/` |
+| `uploadCredentialsSecretRef` | [`infra/storage/upload-policy.json`](../../storage/upload-policy.json) | `PutObject` under `pending/`, nothing else |
 
 Also apply [`infra/storage/lifecycle.json`](../../storage/lifecycle.json), which expires anything left under `pending/` after two days (AWS: `aws s3api put-bucket-lifecycle-configuration --bucket <bucket> --lifecycle-configuration file://infra/storage/lifecycle.json`). It expires noncurrent versions too, because a bucket with object lock is versioned; do not set a default retention period that covers `pending/`. These documents are AWS IAM syntax and are tested against MinIO. A provider that cannot express them cannot enforce the separation: the identities must still be distinct. The API refuses to start in the production profile on a provider it knows to be unable to (Cloudflare R2) unless `objectStorage.acceptUnrestrictedUploadIdentity` is `true`; it cannot detect a missing or wrong policy elsewhere, so check yours.
 

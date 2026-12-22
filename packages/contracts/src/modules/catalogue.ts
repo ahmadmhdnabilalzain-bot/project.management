@@ -1,0 +1,112 @@
+/**
+ * Every product module, the one list the API, the relay, the worker and the web share. A module
+ * that is not listed here cannot be wired (`apps/api/src/modules/registry.ts`, the web nav and
+ * route entries are typed against these ids). Design: `docs/design/module-switch.md`.
+ */
+
+export interface ModuleRequirement {
+  /** A module that must be on while this one is on. */
+  readonly module: string;
+  /** The design need behind it, shown to the operator when the setting breaks it. */
+  readonly because: string;
+}
+
+interface ModuleDescription {
+  /**
+   * Permission resources (the part before `:`) this module serves. A resource may have several
+   * owners and stops only when all of them are off. An unlisted resource is never refused.
+   */
+  readonly resources: readonly string[];
+  /** Record types the module owns: attachments, inboxes, search and exports ask about these. */
+  readonly recordTypes: readonly string[];
+}
+
+export type ProductModule =
+  | (ModuleDescription & { readonly kind: 'core'; readonly reason: string })
+  | (ModuleDescription & {
+      readonly kind: 'switchable';
+      readonly requires: readonly ModuleRequirement[];
+    });
+
+const core = (reason: string): ProductModule => ({
+  kind: 'core',
+  reason,
+  resources: [],
+  recordTypes: [],
+});
+
+export const PRODUCT_MODULES = {
+  attachments: {
+    ...core('Every record carries attachments (L-016).'),
+    resources: ['attachment', 'document'],
+  },
+  attendance: {
+    kind: 'switchable',
+    requires: [],
+    resources: [
+      'attendance_day',
+      'attendance_device',
+      'attendance_event',
+      'attendance_headcount',
+      'attendance_review',
+    ],
+    recordTypes: ['attendance_device'],
+  },
+  'auth-session': core('Browser sign-in and sessions (ADR-0011).'),
+  'authority-approvals': {
+    kind: 'switchable',
+    requires: [],
+    resources: ['authority_inspection', 'noc'],
+    recordTypes: ['authority_inspection', 'authority_requirement'],
+  },
+  'document-control': {
+    kind: 'switchable',
+    requires: [],
+    resources: [
+      'correspondence',
+      'drawing',
+      'drawing_pin',
+      'markup',
+      'noc',
+      'rfi',
+      'submittal',
+      'transmittal',
+    ],
+    recordTypes: [
+      'drawing',
+      'instruction_ai',
+      'instruction_ei',
+      'letter',
+      'permit',
+      'pin',
+      'rfi',
+      'site_memo',
+      'submittal',
+      'transmittal',
+    ],
+  },
+  health: core('Liveness and readiness probes.'),
+  'module-switches': core('Tells the web which modules are off.'),
+  notifications: core('Platform: every module notifies through it.'),
+  openapi: core('The published description of the API.'),
+  'project-structure': {
+    ...core('Locations and work breakdown that records hang on.'),
+    recordTypes: ['project'],
+  },
+  quality: {
+    kind: 'switchable',
+    requires: [
+      {
+        module: 'document-control',
+        because:
+          'inspections check the drawing revision and the approved submittal, and snags sit on drawing pins (design 04)',
+      },
+    ],
+    resources: ['itp', 'mir', 'ncr', 'snag', 'wir'],
+    recordTypes: ['capa', 'mir', 'ncr', 'snag', 'wir'],
+  },
+  tenancy: core('Organisations, users and project membership: nothing works without them.'),
+  workflow: core('Platform: every approval runs on it.'),
+} as const satisfies Readonly<Record<string, ProductModule>>;
+
+export type ProductModuleId = keyof typeof PRODUCT_MODULES;
