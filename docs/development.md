@@ -532,6 +532,14 @@ line, shown in the file. The bucket lifecycle rule (`infra/storage/lifecycle.jso
 run it dry and check the counts: an API pointed at the wrong database sees every object as an
 orphan.
 
+**After a point-in-time restore of the database, the sweep stays off.** Files stored after the
+restore point have no row any more, so a real run would delete them once they are 24 hours old.
+To switch it off, stop whatever calls it: remove the call from the worker process (or do not add
+it), and run it by hand only as a dry run, which is the default (`dryRun: true`). Switch it back
+on only after the restore is reconciled: list the objects under `t/` whose last-modified time is
+after the restore point and, for each, restore its row or decide in writing to lose the file.
+The bucket lifecycle rule expires only `pending/` objects and can stay.
+
 **Try it against the dev MinIO.** `make dev-up` creates the bucket `pm-files`, both identities
 with the shipped policies and the lifecycle rule (`infra/storage/minio-setup.sh`):
 

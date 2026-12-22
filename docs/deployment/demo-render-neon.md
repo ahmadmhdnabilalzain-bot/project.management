@@ -646,7 +646,8 @@ In the Render logs of `pm-demo-api`, find one line with `"context":"API started"
   rollback or restore note (docs/development.md, "Migrations"). For a restore use
   Neon's restore and branching features within the plan's history window (check the
   window for your plan in the Neon documentation before relying on it). Demo data is
-  synthetic and can also simply be recreated.
+  synthetic and can also simply be recreated. After a point-in-time restore, keep the orphan
+  sweep off until the restore is reconciled (docs/development.md, "Orphan sweep").
 - **Keycloak realm:** see Step 4; recreate the `keycloak` database to start clean.
 - **Secrets:** rotate a database password by re-running the role script and updating
   the matching Render variable, then redeploy. Rotate an R2 token in Cloudflare and
