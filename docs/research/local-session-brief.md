@@ -76,7 +76,7 @@ Then clear the leftover scan configurations that make every CodeQL check end as 
 - CodeQL, category `/language:javascript-typescript` (it comes from the first version of `codeql.yml`);
 - Trivy configurations for the dev-stack images that were uploaded by `ci.yml`. Keep the ones from `images-dev-stack.yml`.
 
-If a configuration still shows a scan from the last two days, leave it and report it.
+If a configuration shows a scan newer than 2026-12-22 01:15 UTC, leave it and report it.
 
 Also confirm, without changing anything, that the `main-protection` ruleset requires these eight checks: `markdown-lint`, `governance`, `secret-scan`, `workflow-lint`, `lint`, `typecheck`, `test` and `build`.
 
