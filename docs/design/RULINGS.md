@@ -266,6 +266,9 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 - **Party type on the principal.** A permission that a type ceiling covers is refused when the type is missing, unknown or not narrowed yet. The narrowing only takes away from the ceiling of the class. It is encoded from spec 01 §3.7, and a case the spec leaves open is refused.
 - **Merge order** for this family: party catalogue, record grants, permission catalogue, its follow-up, the narrowing, then the principal builder of sign-in.
 
+- **Resource types without location or discipline** declare `dimensions: 'none'` one by one, with a reason, in a list a fitness test checks. Without the declaration access is refused. The declaration never loosens a tenant, party, contract or money limit. Weather is the first: consultants, site engineers and foremen may read it.
+- **One source for narrowing.** What a party type loses against its class is written down once and tested against the catalogue. The checked result: claim amounts are readable by the contractor class only; no consultant type sees the contract total in R1; a tax invoice is limited to the own organisation for every class; testing laboratories and hotel operators see correspondence, documents and reports only. A host organisation's administrator roles never open claim amounts, wages, staff documents or subcontract money.
+
 ### Timers and automatic decisions
 
 - A deemed decision is withheld when its timer fires more than 24 hours late, whatever the reason, and always when the timer was refused for lost access. The step stays open and overdue, both sides see why, and a person decides. Up to 24 hours late it is granted, with the original due date and `late_by_seconds` on the record.
@@ -273,7 +276,7 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 
 ### Document numbers
 
-- A reference is unique in a project across all series, regardless of case. Setting a pattern that can produce the text of another series is refused.
+- A reference is unique in a project across all series, regardless of case. Setting a pattern whose fixed text and codes can produce the text of another series is refused. A free code (discipline, organisation, type, project) is not compared with the fixed text of another pattern, because that refuses common patterns such as `{DISC}-{TYPE}-{SEQ:4}`. The unique index of the project stops the remaining cases: the number is refused with a clear message, nothing is consumed, and changing the pattern solves it.
 - Different sequence scopes of one series never block each other.
 
 ### Uploads and the virus scanner (L-064)
@@ -290,4 +293,28 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 - Relay and worker refuse any database login other than their own. A smoke test of a process proves its effect, not only that it answers.
 - One module redacts URL passwords in logs, the one of #208. The keys that identify the installation on a log line are reserved.
 - When a vendor image lacks a published package fix, our Dockerfile upgrades that one package in an uncached stage. An exception in `.trivyignore.yaml` is only for findings without a fix.
+- Each process registers its own sensitive values at start, and the log removes them wherever they appear. The patterns are the second layer. A value shorter than 6 characters is not registered, so production refuses a password that short.
+- When a release moves the relay, the old relay stops before the new one starts. The release with the first consumer also ships the command that republishes events.
 - A PR merges when every check has finished, not only the required ones. A red check that comes from `main` is fixed on `main` first.
+
+### Approval comments
+
+- Comments on an approval step are their own slice after the decisions slice: append-only, visible to those who see the step, and checked by the money guard. The worker amends ADR-0014 D1. Form data on a step waits for M18-2.
+
+### A client's copy (`client/`)
+
+- Everything that differs per client without code sits in `client/`: name, logo, theme, labels, modules switched off. The product code never imports from it directly. Governance allows only its README as a changed file in the master.
+- There is one source for "this module is off". Sign-in and other core modules cannot be switched off.
+
+### Generated documents
+
+- The renderer uses no fallback font: a missing glyph or missing text fails the render. It has no network access in production.
+
+### Scanner deployment
+
+- The official image runs unmodified and pinned by digest. Its pod is the one named exception to the shared security context in `check_helm_chart.py`, with a network policy of its own.
+- A file that was skipped or cut short because of any limit is never reported as clean.
+
+### Key store
+
+- Production refuses to start without a managed key store, and that rule is never loosened. One adapter speaks the Vault Transit API and works with the freely licensed OpenBao on the client's own server, for sessions and person data, with separate keys and policies. AWS KMS comes later behind the same port. Keys are backed up and restored together with the database.
