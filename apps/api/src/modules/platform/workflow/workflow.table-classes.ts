@@ -19,6 +19,4 @@ export const tableClasses: AreaTableClasses = {
   con_workflow_timer: 'CON',
   work_item: 'PRV',
   con_work_item: 'CON',
-  // Provisional membership table the CON class policy reads; the contracts slice owns it.
-  contract_party: 'WSH',
 };

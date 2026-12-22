@@ -18,6 +18,10 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     permissions: ['dsr:view'],
     reason: "A station's reading is for the whole site: it belongs to no trade and no area.",
   },
+  meeting: {
+    permissions: ['meeting:view', 'meeting:create', 'meeting:edit'],
+    reason: 'A meeting is shared by the organisations granted on it, not by a discipline or place.',
+  },
   weather_entry: {
     permissions: ['dsr:view', 'dsr:edit'],
     reason: 'Weather a reporting organisation types for the whole site: no trade and no area.',
@@ -26,6 +30,10 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     // `project:view` decides whether a refused change answers 403 or 404.
     permissions: ['dsr:view', 'project:view', 'project:edit'],
     reason: 'One set of reporting times applies to the whole project.',
+  },
+  attendance_headcount: {
+    permissions: ['attendance_headcount:view'],
+    reason: 'A count of companies and trades across the whole project names no person or area.',
   },
 } as const satisfies Readonly<
   Record<string, { readonly permissions: readonly Permission[]; readonly reason: string }>

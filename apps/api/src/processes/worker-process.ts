@@ -9,6 +9,7 @@ import {
 } from '../platform/events/consumers/consumer-workers.js';
 import {
   type ConsumerDefinition,
+  assertBindable,
   assertNoWorkForDisabledModules,
   createConsumerRegistry,
 } from '../platform/events/consumers/define-consumer.js';
@@ -49,12 +50,21 @@ export interface RunningWorker extends RunningProcess {
 export async function startWorkerProcess(
   config: WorkerConfig,
   consumers: readonly ConsumerDefinition[],
-  /** The relay of `--with-relay`, whose health this process's routes report too. */
-  companion: HealthProbes = { isAlive: () => true, checks: {} },
-  jobDefinitions: readonly JobDefinition[] = REGISTERED_JOBS,
+  {
+    companion = { isAlive: () => true, checks: {} },
+    jobDefinitions = REGISTERED_JOBS,
+    database: deferred,
+  }: {
+    /** The relay of `--with-relay`, whose health this process's routes report too. */
+    readonly companion?: HealthProbes;
+    readonly jobDefinitions?: readonly JobDefinition[];
+    /** Receives this process's database, for consumers built before it existed. */
+    readonly database?: { bind(database: Database): void };
+  } = {},
 ): Promise<RunningWorker> {
   assertNoWorkForDisabledModules(consumers, config.moduleSwitches);
   assertPoolFits(consumers, config.database.poolMax);
+  assertBindable(consumers, deferred);
   const logger = createProcessLogger(config, 'worker');
   const keys = new StaticVerifyKeys(config.verifyKeys);
   const pool = createPool(config.database, (error) => {
@@ -62,6 +72,7 @@ export async function startWorkerProcess(
   });
   observePool(pool, 'worker');
   const database = new Database(pool, config.database.statementTimeoutMs, { logger });
+  deferred?.bind(database);
   // BullMQ workers block on Valkey and require unlimited retries; probes use their own connection.
   const queues = connectValkey(config.valkeyUrl, { maxRetriesPerRequest: null }, logger);
   const probe = connectValkey(config.valkeyUrl, { maxRetriesPerRequest: 1 }, logger);

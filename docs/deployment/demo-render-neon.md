@@ -209,12 +209,13 @@ migrations use the direct host because Neon says to (schema migrations and
 
 The role names are `pm_migrator`, `pm_app`, `pm_relay` and `pm_identity`, not `app_migrator` and
 `app_runtime`: the migrations grant to `pm_app` and `pm_relay`, and the API's production
-guard already refuses `pm_migrator` as a runtime role. The script also creates six roles
+guard already refuses `pm_migrator` as a runtime role. The script also creates seven roles
 that cannot log in: `pm_timer` and `pm_workflow_definer` for the workflow engine
 (ADR-0014), `pm_identity` for the sign-in lookup (ADR-0005), `pm_installation_definer`,
 which owns the functions that count tenants, `pm_grant_definer` for record grants (ADR-0005),
-and `pm_notification_definer` for notifications
-(ADR-0015). All nine must exist **before the first migration run**; the migrations do not
+`pm_notification_definer` for notifications (ADR-0015), `pm_contract_definer` for contract
+parties (ADR-0005) and `pm_roster_definer` for the headcount. With the `pm_attachment_sweeper` login
+(ADR-0007), all twelve must exist **before the first migration run**; the migrations do not
 create them. Using the same names as local
 development and the integration tests keeps one role model (ADR-0005).
 
@@ -269,8 +270,10 @@ needs it run again before migration `0011_workflow_engine`, which grants to `pm_
 `pm_workflow_definer`, and any project needs it before the notification migration that grants
 to `pm_notification_definer`. A project set up before the one-tenant guard needs it run again
 before the migration that creates the `installation` table, which grants to
-`pm_installation_definer`, and before the `attachments_slice2` migration that grants to
-`pm_attachment_sweeper`: reuse the stored passwords and generate only
+`pm_installation_definer`, before the `attachments_slice2` migration, which grants to
+`pm_attachment_sweeper`, before the contracts migration, which grants to `pm_contract_definer`,
+and before the migration that creates `roster_deployed_headcount`, which grants to
+`pm_roster_definer`: reuse the stored passwords and generate only
 `PM_ATTACHMENT_SWEEPER_PASSWORD`. These runs need all the stored passwords. Run
 `02-keycloak-role.sql` again too, with the stored password: earlier versions left the
 `keycloak` database open to every role for `CONNECT`. What
@@ -288,7 +291,10 @@ before the migration that creates the `installation` table, which grants to
 - `pm_installation_definer` owns the functions that tell the API whether the database holds
   none, one or many tenants. It cannot log in, so it has no password. The demo may hold more than one
   tenant: the pre-deploy step sets that itself when `DEPLOYMENT_PROFILE` is `demo`.
+- `pm_roster_definer` owns the function that counts the people deployed on a project. It reads
+  no name and cannot log in.
 - `pm_grant_definer` owns the record-grant functions and their schema `pm_grants`. It cannot log in.
+- `pm_contract_definer` owns the functions that write contract parties. It cannot log in.
 - `pm_identity` is a `NOLOGIN` role that owns the identity lookup function. `pm_migrator` is a
   member of it so the auth-session migration can hand the function over. Without this role and
   membership that migration fails. A project set up before it needs `01-app-roles.sql` run again.
@@ -297,8 +303,8 @@ before the migration that creates the `installation` table, which grants to
   `withTenant` the API also sets `statement_timeout` for each transaction (see
   [Pooled connections](#pooled-connections)).
 - `pm_relay` is the event-outbox relay's login (ADR-0013) and `pm_attachment_sweeper` the abandoned-upload sweeper's (ADR-0007; the demo does not run it yet). Both are `NOBYPASSRLS` with no table privileges of their own: migration 0004 grants the relay its outbox access and the `attachments_slice2` migration grants the sweeper column-level access to `attachments` only. They must exist **before** the first deploy, or the pre-deploy migration fails.
-- A closing check fails the script if one of the ten roles is a superuser, has
-  `BYPASSRLS`, `CREATEROLE` or `CREATEDB`, belongs to any other role (except `pm_migrator`, a member of `pm_workflow_definer`, `pm_grant_definer`, `pm_identity`, `pm_installation_definer` and `pm_notification_definer`), cannot connect or
+- A closing check fails the script if one of the twelve roles is a superuser, has
+  `BYPASSRLS`, `CREATEROLE` or `CREATEDB`, belongs to any other role (except `pm_migrator`, a member of `pm_workflow_definer`, `pm_grant_definer`, `pm_identity`, `pm_installation_definer`, `pm_notification_definer` and `pm_roster_definer`), cannot connect or
   use the schema, or if `pm_migrator` does not own the database.
 - A failed migration logs the SQLSTATE and the server's message (`code`, `cause`); a
   missing role is also named in `missingRole`.
