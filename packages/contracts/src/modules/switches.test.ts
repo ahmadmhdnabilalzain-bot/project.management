@@ -72,6 +72,21 @@ describe('module switches', () => {
     expect(findSwitchProblems(['document-control', 'quality'])).toEqual([]);
   });
 
+  it('pins the core modules, so that one becomes switchable only on purpose', () => {
+    const core = Object.entries(PRODUCT_MODULES).filter(([, module]) => module.kind === 'core');
+    expect(core.map(([id]) => id).sort()).toEqual([
+      'attachments',
+      'auth-session',
+      'health',
+      'module-switches',
+      'notifications',
+      'openapi',
+      'project-structure',
+      'tenancy',
+      'workflow',
+    ]);
+  });
+
   it('never lets sign-in be switched off', () => {
     expect(findSwitchProblems(['auth-session'])).toEqual([
       expect.stringContaining('"auth-session" is a core module and cannot be off'),

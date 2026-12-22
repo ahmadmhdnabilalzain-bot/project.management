@@ -1,0 +1,172 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`answersJsonSchema > describes_every_answered_field_of_every_field_type 1`] = `
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "area": {
+      "additionalProperties": false,
+      "properties": {
+        "drawingPinId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string",
+        },
+        "lbsNodeId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string",
+        },
+      },
+      "required": [
+        "lbsNodeId",
+      ],
+      "type": "object",
+    },
+    "evidence": {
+      "items": {
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+        "type": "string",
+      },
+      "maxItems": 5,
+      "type": "array",
+    },
+    "hazard_types": {
+      "items": {
+        "enum": [
+          "height",
+          "electrical",
+          "excavation",
+        ],
+        "type": "string",
+      },
+      "maxItems": 3,
+      "type": "array",
+    },
+    "hazards_ok": {
+      "additionalProperties": false,
+      "properties": {
+        "note": {
+          "maxLength": 10000,
+          "type": "string",
+        },
+        "photos": {
+          "items": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string",
+          },
+          "maxItems": 3,
+          "type": "array",
+        },
+        "value": {
+          "enum": [
+            "yes",
+            "no",
+            "na",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "value",
+      ],
+      "type": "object",
+    },
+    "headline": {
+      "readOnly": true,
+      "type": "string",
+    },
+    "inspected_on": {
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "type": "string",
+    },
+    "inspector_signature": {
+      "additionalProperties": false,
+      "properties": {
+        "signatureEventId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string",
+        },
+      },
+      "required": [
+        "signatureEventId",
+      ],
+      "type": "object",
+    },
+    "is_clean": {
+      "readOnly": true,
+      "type": "boolean",
+    },
+    "items": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "item_due": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string",
+          },
+          "item_ref": {
+            "maxLength": 500,
+            "type": "string",
+          },
+          "item_state": {
+            "enum": [
+              "open",
+              "closed",
+            ],
+            "type": "string",
+          },
+          "rowId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string",
+          },
+        },
+        "required": [
+          "rowId",
+        ],
+        "type": "object",
+      },
+      "maxItems": 100,
+      "type": "array",
+    },
+    "longest_overdue_days": {
+      "readOnly": true,
+      "type": "string",
+    },
+    "open_items": {
+      "readOnly": true,
+      "type": "string",
+    },
+    "permit_ref": {
+      "maxLength": 500,
+      "type": "string",
+    },
+    "risk_level": {
+      "enum": [
+        "low",
+        "medium",
+        "high",
+      ],
+      "type": "string",
+    },
+    "site_notes": {
+      "maxLength": 2000,
+      "type": "string",
+    },
+    "started_at": {
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}Z$",
+      "type": "string",
+    },
+    "wind_speed": {
+      "pattern": "^-?[0-9]{1,15}(\\.[0-9]{1,6})?$",
+      "type": "string",
+    },
+  },
+  "type": "object",
+}
+`;

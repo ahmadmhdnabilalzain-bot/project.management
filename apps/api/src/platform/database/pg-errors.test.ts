@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isForeignKeyViolation, isUniqueViolation } from './pg-errors.js';
+import { isCheckViolation, isForeignKeyViolation, isUniqueViolation } from './pg-errors.js';
 
 const wrapped = (code: string, constraint: string) =>
   new Error('Failed query', { cause: Object.assign(new Error('pg'), { code, constraint }) });
@@ -33,5 +33,13 @@ describe('isUniqueViolation', () => {
     expect(isUniqueViolation(wrapped('23505', 'u'), 'u')).toBe(true);
     expect(isUniqueViolation(wrapped('23505', 'u'), 'v')).toBe(false);
     expect(isUniqueViolation(wrapped('23503', 'u'), 'u')).toBe(false);
+  });
+});
+
+describe('isCheckViolation', () => {
+  it('matches a wrapped 23514 on the named constraint only', () => {
+    expect(isCheckViolation(wrapped('23514', 'c'), 'c')).toBe(true);
+    expect(isCheckViolation(wrapped('23514', 'c'), 'd')).toBe(false);
+    expect(isCheckViolation(wrapped('23505', 'c'), 'c')).toBe(false);
   });
 });

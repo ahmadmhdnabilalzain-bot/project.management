@@ -203,19 +203,24 @@ describe('fuzz (design §2.5.7): never a host error, never a hang', () => {
 
   it('random strings', { timeout: FUZZ_TIMEOUT_MS }, () => {
     let longest = 0;
-    const run = (arbitrary: fc.Arbitrary<string>, numRuns: number): void => {
+    const run = (
+      arbitrary: fc.Arbitrary<string>,
+      numRuns: number,
+      extra: { readonly endOnFailure?: boolean } = {},
+    ): void => {
       fc.assert(
         fc.property(arbitrary, (source) => {
           longest = Math.max(longest, source.length);
           return isPrimitiveResult(attempt(source, env));
         }),
-        { ...FIXED, numRuns },
+        { ...FIXED, ...extra, numRuns },
       );
     };
     // The default size keeps strings to about 10 characters, which is what reaches evaluation.
     run(fc.string({ maxLength: 600 }), FIXED.numRuns);
     // `size: 'max'` spreads lengths over 0 to 600, so some pass the expression length limit.
-    run(fc.string({ maxLength: 600, size: 'max' }), 5_000);
+    // A failing long input ends the run at once: shrinking one would outlast the timeout.
+    run(fc.string({ maxLength: 600, size: 'max' }), 5_000, { endOnFailure: true });
     expect(longest).toBeGreaterThan(parseExprLimits().maxExpressionLength);
   });
 

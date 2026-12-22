@@ -1,10 +1,10 @@
 # @pm/forms
 
 Pure TypeScript package behind the forms builder: the **definition DSL**, the **publish-time
-lint** and the **sandboxed expression engine**. No database, no HTTP, no DOM, no Node
-built-ins, no clock and no randomness, so the API, the web app and (in R2) the mobile app run
-the same code. Design: [`docs/design/forms-builder.md`](../../docs/design/forms-builder.md),
-slices FS-1 and FS-2 (§9). Later slices (compile, resolve, validate, hash) build on this.
+lint**, the **sandboxed expression engine**, and **compile, validate and hash**. No database, no
+HTTP, no DOM, no Node built-ins, no clock and no randomness, so the API, the web app and (in R2)
+the mobile app run the same code. Design:
+[`docs/design/forms-builder.md`](../../docs/design/forms-builder.md), slices FS-1 to FS-3 (§9).
 
 > **Form definitions are tenant-authored input.** Anything that runs a definition's
 > expression treats it as hostile. Read [Security model](#security-model) before changing
@@ -23,7 +23,7 @@ const result = lintDefinition(json, {
 });
 if (!result.ok) throw new FormDefinitionError(result.issues); // code FORM_DEFINITION_INVALID
 
-// Expressions on their own (also what the resolve pass will call).
+// Expressions on their own (the resolve pass calls the same functions).
 const expr = parse("cover_ok == 'yes' && sum(lap_tests.lap_mm) > 100");
 evaluate(
   expr,
@@ -35,17 +35,70 @@ evaluate(
 ```
 
 `@pm/forms` exports the whole surface. `@pm/forms/expr` exports the expression engine alone.
-`@pm/forms/vectors/expressions.json` is the shared conformance fixture.
+`@pm/forms/vectors/expressions.json` and `@pm/forms/vectors/forms.json` are the shared conformance fixtures.
 
 ## Layout
 
-| Path                       | Owns                                                                                                                       |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `src/dsl/`                 | The Zod definition schema (`formDefinitionSchema`, inferred `FormDefinition`), limits, key patterns, bilingual text rules. |
-| `src/lint/`                | `lintDefinition`, `assertDefinition`, the stable `LINT_CODES`, one file per rule family.                                   |
-| `src/expr/`                | Tokenizer, Pratt parser, static type checker, interpreter, budgets, dependency order, civil dates.                         |
-| `vectors/expressions.json` | Conformance vectors: expression, inputs and the expected value or error code.                                              |
-| `test/`                    | Lint cases (one per code), golden definitions, source scan. Expression tests sit beside `src/expr`.                        |
+| Path            | Owns                                                                                  |
+| --------------- | ------------------------------------------------------------------------------------- |
+| `src/dsl/`      | The Zod definition schema (`FormDefinition`), limits, key patterns, bilingual text.   |
+| `src/lint/`     | `lintDefinition`, `assertDefinition`, `LINT_CODES`, one file per rule family.         |
+| `src/expr/`     | Tokenizer, Pratt parser, type checker, interpreter, budgets, dependency order, dates. |
+| `src/compile/`  | `compileForm` and the bounded `createFormCompiler` cache.                             |
+| `src/answers/`  | Leaf schemas, structure, `resolveForm`, `validateAnswers`, rules, JSON Schema export. |
+| `src/hash/`     | The normalised definition and `contentHash`.                                          |
+| `src/messages/` | English and Arabic text for every error code.                                         |
+| `vectors/`      | Conformance vectors for expressions, forms and the canonical JSON form.               |
+| `test/`         | Lint cases (one per code), golden definitions, source scan and the answer tests.      |
+
+## Compile, validate and hash
+
+```ts
+import { contentHash, createFormCompiler, describeFormError, validateAnswers } from '@pm/forms';
+
+const compiler = createFormCompiler(); // one per process
+const compiled = compiler.compile(versionId, definitionJson); // parsed once, then cached
+
+const result = validateAnswers(compiled, body.values, {
+  mode: 'submit', // or 'draft': required fields, minimum rows and counts are not enforced
+  notFuture: { today, latestInstant }, // the caller's clock; `null` skips the check (client only)
+});
+result.values; // canonical answers with the server's computed values
+result.issues; // { code, path: ['values', section, rowId, field], params, message? }
+describeFormError(result.issues[0].code, 'ar', result.issues[0].params);
+
+contentHash(compiled, { canonicalise: canonicalizeJson, sha256Hex }); // 'sha256:…'
+```
+
+- **Refused means absent.** An answer that fails its leaf schema is reported and left out of
+  `result.values`. Use `values` only when `ok` is true.
+- **`compileForm` is not the publish gate.** It checks the schema, unique keys and expressions.
+  Publishing runs `lintDefinition`, which knows the catalogues.
+- **References** (location, pin, attachment and signature ids) are checked for shape only. The
+  server must still check that the caller may see each one.
+- **Rules** are reported by `validateAnswers`. `resolveForm` returns visibility, required flags,
+  computed values and structure issues.
+- **Budget.** When one pass runs out of steps, the result carries the `EXPR_BUDGET` issue and no
+  judgement about fields it did not evaluate.
+- **The hash** ignores member order, written-out defaults, the order of sets, the spelling of
+  decimal bounds and the spacing or brackets of expressions. Changing those rules means raising
+  `DEFINITION_HASH_FORMAT`.
+
+| Answer code                                         | Meaning                                                   |
+| --------------------------------------------------- | --------------------------------------------------------- |
+| `FIELD_UNKNOWN`, `FIELD_INVALID`                    | No such key, or the wrong shape.                          |
+| `FIELD_TOO_LONG`, `FIELD_OUT_OF_RANGE`              | Over the length, or outside `min` and `max`.              |
+| `FIELD_SCALE`, `FIELD_IN_FUTURE`                    | Too many decimals, or a date after the caller's clock.    |
+| `FIELD_OPTION_UNKNOWN`, `FIELD_OPTION_RETIRED`      | Not an option, or no longer offered.                      |
+| `FIELD_SELECTION_COUNT`, `FIELD_ATTACHMENT_COUNT`   | Too few (submit) or too many.                             |
+| `FIELD_NOT_ALLOWED`                                 | A note, photo, `na` or pin the field does not allow.      |
+| `FIELD_REQUIRED`, `FIELD_NOTE_REQUIRED`             | Missing at submit.                                        |
+| `FIELD_HIDDEN`                                      | A value for a hidden field.                               |
+| `FIELD_EXPRESSION`                                  | An expression failed; `params.exprCode` says how.         |
+| `BIDI_CONTROL`                                      | A bidirectional override or isolate character.            |
+| `ROWS_TOO_MANY`, `ROWS_TOO_FEW`, `ROW_ID_DUPLICATE` | Repeating-section rows.                                   |
+| `RULE_FAILED`                                       | A section rule; `message` is the author's bilingual text. |
+| `ANSWERS_TOO_LARGE`                                 | The document is over `maxAnswersBytes`.                   |
 
 ## Definition DSL
 
