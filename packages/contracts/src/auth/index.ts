@@ -262,6 +262,21 @@ export const chooseOrganisationRoute = route({
   },
 });
 
+export const backchannelLogoutRoute = route({
+  operationId: 'backchannelLogout',
+  method: 'post',
+  path: '/auth/backchannel-logout',
+  summary:
+    'The identity provider ends a session (form field `logout_token`, internal network only)',
+  tags: ['auth'],
+  responses: {
+    200: { description: 'Acted on.', schema: z.object({}) },
+    400: problem('The logout token was refused.'),
+    429: problem('Too many requests.'),
+    503: problem('The session store is unavailable.'),
+  },
+});
+
 export const AUTH_ROUTES: readonly RouteContract[] = [
   listProjectsRoute,
   getProjectRoute,
@@ -273,4 +288,5 @@ export const AUTH_ROUTES: readonly RouteContract[] = [
   listSessionsRoute,
   revokeSessionRoute,
   revokeOtherSessionsRoute,
+  backchannelLogoutRoute,
 ];

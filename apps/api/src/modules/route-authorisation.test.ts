@@ -24,6 +24,8 @@ const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
   'DisabledIngestController.quarantine': 'Attendance is off: as for ingest.',
   'ModuleSwitchesController.getDisabledModules':
     'Ids of switched-off modules only, which the refusing routes reveal anyway.',
+  'BackchannelLogoutController.backchannelLogout':
+    'The identity provider calls it: the signed logout token is the authority.',
   'AuthController.login': 'Starts sign-in, so there is no principal yet; rate limited.',
   'AuthController.callback':
     'The identity provider returns here; checked against the single-use login transaction.',
