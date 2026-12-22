@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decideOwnData, OWN_DATA_PERMISSIONS } from './decide-own-data.js';
+import { decideOwnData, NAMED_ROW_PERMISSIONS, OWN_DATA_PERMISSIONS } from './decide-own-data.js';
 import { BASELINE_PERMISSIONS } from './generated/catalogue.js';
 import { type Principal, ReasonCode } from './model.js';
 
@@ -22,10 +22,14 @@ const decideFor = (subject: Principal, activeMember = true) =>
   decideOwnData({ principal: subject, permission: 'notification:view', activeMember });
 
 describe('decideOwnData', () => {
-  it('lists only baseline permissions, which every member holds', () => {
-    for (const permission of OWN_DATA_PERMISSIONS) {
-      expect(BASELINE_PERMISSIONS).toContain(permission);
-    }
+  it('lists only baseline permissions, and the reviewed ones that serve rows naming the person', () => {
+    const named = Object.keys(NAMED_ROW_PERMISSIONS);
+    expect(
+      OWN_DATA_PERMISSIONS.filter(
+        (permission) => !(BASELINE_PERMISSIONS as readonly string[]).includes(permission),
+      ),
+    ).toEqual(named);
+    expect(named).toEqual(['meeting:view']);
   });
 
   it.each([

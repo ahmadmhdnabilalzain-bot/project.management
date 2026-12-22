@@ -4,6 +4,7 @@ export {
   type IdempotencyResult,
   type IdempotentRequest,
 } from './idempotency.service.js';
+export { DEFAULT_IDEMPOTENCY_OPTIONS } from './idempotency.options.js';
 export { IdempotencyPurgeService } from './idempotency-purge.js';
 export {
   IdempotencyInProgressError,

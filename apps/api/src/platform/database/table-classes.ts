@@ -3,6 +3,7 @@ import { tableClasses as attendanceDevices } from '../../modules/attendance-devi
 import { tableClasses as authorityApprovals } from '../../modules/authority-approvals/authority-approvals.table-classes.js';
 import { tableClasses as blockers } from '../../modules/blockers/blockers.table-classes.js';
 import { tableClasses as calendar } from '../calendar/calendar.table-classes.js';
+import { tableClasses as contracts } from '../../modules/contracts/contracts.table-classes.js';
 import { tableClasses as documentControl } from '../../modules/document-control/document-control.table-classes.js';
 import { tableClasses as forms } from '../../modules/forms/forms.table-classes.js';
 import { tableClasses as notifications } from '../../modules/platform/notifications/notifications.table-classes.js';
@@ -12,6 +13,7 @@ import { tableClasses as workflow } from '../../modules/platform/workflow/workfl
 import { tableClasses as progress } from '../../modules/progress/progress.table-classes.js';
 import { tableClasses as staffDocuments } from '../../modules/staff-documents/staff-documents.table-classes.js';
 import { tableClasses as quality } from '../../modules/quality/quality.table-classes.js';
+import { tableClasses as roster } from '../../modules/roster/roster.table-classes.js';
 import { tableClasses as crypto } from '../crypto/crypto.table-classes.js';
 import { tableClasses as grants } from '../grants/grants.table-classes.js';
 import { tableClasses as numbering } from '../numbering/numbering.table-classes.js';
@@ -63,6 +65,7 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'authority-approvals', tableClasses: authorityApprovals },
   { area: 'blockers', tableClasses: blockers },
   { area: 'calendar', tableClasses: calendar },
+  { area: 'contracts', tableClasses: contracts },
   { area: 'crypto', tableClasses: crypto },
   { area: 'document-control', tableClasses: documentControl },
   { area: 'forms', tableClasses: forms },
@@ -72,6 +75,7 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'progress', tableClasses: progress },
   { area: 'project-stages', tableClasses: projectStages },
   { area: 'quality', tableClasses: quality },
+  { area: 'roster', tableClasses: roster },
   { area: 'signatures', tableClasses: signatures },
   { area: 'site', tableClasses: site },
   { area: 'staff-documents', tableClasses: staffDocuments },
