@@ -31,3 +31,26 @@ export function mayMove(action: RevisionAction, current: Container): Container |
   const move = MOVES[action];
   return move.from === current ? move.to : undefined;
 }
+
+/** A file that was turned away or removed is not a candidate for anything. */
+const DISCARDED = new Set(['infected', 'rejected', 'deleted']);
+
+export type RevisionFile =
+  | { readonly state: 'ready'; readonly id: string; readonly sha256: string }
+  | { readonly state: 'missing' }
+  | { readonly state: 'not-ready' };
+
+/**
+ * The file a revision goes out with: the newest upload that was not discarded, and only if it
+ * passed the scan. A newer upload still on its way holds the move back, so that a replacement is
+ * never overtaken by the file it replaces.
+ */
+export function revisionFile(
+  newestFirst: readonly { id: string; status: string; sha256: string | null }[],
+): RevisionFile {
+  const newest = newestFirst.find((file) => !DISCARDED.has(file.status));
+  if (newest === undefined) return { state: 'missing' };
+  return newest.status === 'clean' && newest.sha256 !== null
+    ? { state: 'ready', id: newest.id, sha256: newest.sha256 }
+    : { state: 'not-ready' };
+}

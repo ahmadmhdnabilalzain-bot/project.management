@@ -53,6 +53,8 @@ const TITLES: Readonly<Record<ProblemCode, string>> = {
   [PROBLEM_CODES.lastOriginator]: 'Last originator',
   [PROBLEM_CODES.conflict]: 'Conflict',
   [PROBLEM_CODES.revisionInUse]: 'Revision In Use',
+  [PROBLEM_CODES.revisionFileRequired]: 'Revision File Required',
+  [PROBLEM_CODES.revisionFileNotReady]: 'Revision File Not Ready',
   [PROBLEM_CODES.revisionStateInvalid]: 'Revision State Invalid',
   [PROBLEM_CODES.staleVersion]: 'Stale Version',
   [PROBLEM_CODES.idempotencyInProgress]: 'Idempotency Request In Progress',

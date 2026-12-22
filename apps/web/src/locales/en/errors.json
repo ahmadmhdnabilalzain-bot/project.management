@@ -41,6 +41,8 @@
     "ATTACHMENT_STATE_CHANGED": "The file changed meanwhile. Reload and try again.",
     "ATTACHMENT_RECORD_CLOSED": "This record no longer takes files. Reload to see its current state.",
     "REVISION_IN_USE": "The drawing already has a revision in progress. Finish or withdraw it first.",
+    "REVISION_FILE_REQUIRED": "Attach a file to this revision first.",
+    "REVISION_FILE_NOT_READY": "The file has not passed the security check yet. Wait a moment, or upload it again.",
     "REVISION_STATE_INVALID": "This revision is not in the state that step needs. Reload and try again.",
     "GRANT_ROLE_CONFLICT": "This company already has another role on the record.",
     "LAST_ORIGINATOR": "A record must keep at least one originator.",

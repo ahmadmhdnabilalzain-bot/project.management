@@ -14,6 +14,7 @@ import { Database } from '../../src/platform/database/database.js';
 import { InMemoryObjectStorage, ObjectStorage } from '../../src/platform/storage/index.js';
 import { IDS, startGrantsFixture, type GrantsFixture } from '../grants/grants-fixture.js';
 import { principalFor, testConfig } from '../support/attachments-fixtures.js';
+import { storeDrawingFile } from '../support/drawing-files.js';
 
 // The drawing routes through the real application: guard, pipes, idempotency and row security.
 
@@ -113,6 +114,16 @@ const call = (
     ...(body === undefined ? {} : { payload: body }),
   });
 
+/** A scanned file on the revision, as an upload by the contractor would leave it. */
+const stored = (revisionId: string) =>
+  storeDrawingFile(fixture.postgres.adminPool, {
+    tenantId: IDS.tenantA,
+    projectId: IDS.projectA1,
+    userId: IDS.user,
+    orgId: IDS.contractor,
+    revisionId,
+  });
+
 const drawing = { titleEn: 'Ground floor plan', disciplineCode: 'ARC', drawingType: 'ifc' };
 
 describe('the drawing routes', () => {
@@ -126,6 +137,7 @@ describe('the drawing routes', () => {
     });
     expect(revision.statusCode, revision.body).toBe(201);
     const at = `${base}/${id}/revisions/${revision.json<{ id: string }>().id}`;
+    await stored(revision.json<{ id: string }>().id);
 
     const shared = await call(
       'POST',
@@ -217,6 +229,7 @@ describe('the drawing routes', () => {
     expect((await revise(architectural)).statusCode).toBe(404);
     const revision = await revise(mechanical);
     expect(revision.statusCode, revision.body).toBe(201);
+    await stored(revision.json<{ id: string }>().id);
     const share = await call(
       'POST',
       `${base}/${mechanical}/revisions/${revision.json<{ id: string }>().id}/share`,
@@ -258,6 +271,8 @@ describe('the drawing routes', () => {
     // Hidden from a company that holds no grant yet.
     expect((await upload(reviewer)).statusCode).toBe(422);
 
+    // A newer, scanned upload: the pending one above would hold the share back.
+    await stored(revisionId);
     await call(
       'POST',
       `${base}/${id}/revisions/${revisionId}/share`,

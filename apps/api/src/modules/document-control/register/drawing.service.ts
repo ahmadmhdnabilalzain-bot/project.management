@@ -13,13 +13,17 @@ import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
 import type { NumberingService } from '../../../platform/numbering/numbering.service.js';
+import { findRecordFiles } from '../../attachments/record-files.js';
 import { seriesOf } from '../document-control.numbering.js';
 import { decodeDrawingCursor, encodeDrawingCursor } from './drawing-cursor.js';
-import { mayMove, revisionCode, type RevisionAction } from './drawing-rules.js';
+import { mayMove, revisionCode, revisionFile, type RevisionAction } from './drawing-rules.js';
 import type { CreateDrawingRequest, CreateRevisionRequest } from './drawing.contract.js';
 import {
+  locationUnknown,
   notFound,
   referenceInvalid,
+  revisionFileNotReady,
+  revisionFileRequired,
   revisionInUse,
   revisionStateInvalid,
 } from './drawing.errors.js';
@@ -77,7 +81,7 @@ export class DrawingService {
       const { locationNodeId } = body;
       if (locationNodeId !== undefined) {
         const known = await findLocationPaths(scoped, caller.projectId, [locationNodeId]);
-        if (!known.has(locationNodeId)) throw referenceInvalid();
+        if (!known.has(locationNodeId)) throw locationUnknown();
       }
       const disciplineToken = body.disciplineCode.toUpperCase();
       const number = await this.numbering.allocateNumber(scoped, {
@@ -197,6 +201,7 @@ export class DrawingService {
   ): Promise<DrawingRevision> {
     return this.inProject(caller, existing, async (tx) => {
       const drawing = await this.lockOwn(tx, caller, drawingId);
+      await repository.lockRevision(tx, revisionId);
       const revisions = await repository.listRevisions(tx, drawingId);
       const revision = revisions.find((row) => row.id === revisionId);
       if (revision === undefined) throw notFound();
@@ -209,15 +214,23 @@ export class DrawingService {
       );
       const now = new Date();
       switch (action) {
-        case 'share':
+        case 'share': {
           await this.share(tx, caller, revisionId, others, body.recipientOrgIds);
+          const file = await this.readyFile(tx, revisionId);
           await repository.updateRevision(
             tx,
             revisionId,
-            { container, issuedAt: now, issuedBy: caller.userId },
+            {
+              container,
+              issuedAt: now,
+              issuedBy: caller.userId,
+              attachmentId: file.id,
+              fileSha256: file.sha256,
+            },
             caller.userId,
           );
           break;
+        }
         case 'withdraw-to-wip':
           await this.revokeAllButOwn(tx, caller, revisionId);
           await repository.updateRevision(tx, revisionId, { container }, caller.userId);
@@ -296,6 +309,7 @@ export class DrawingService {
     others: readonly string[],
     now: Date,
   ): Promise<void> {
+    await this.requireStillClean(tx, revision);
     const previous = revisions.find((row) => row.container === 'published');
     if (previous !== undefined) {
       await repository.updateRevision(
@@ -322,6 +336,21 @@ export class DrawingService {
     for (const orgId of others.filter((id) => !held.includes(id))) {
       await this.grant(tx, caller, revision.id, orgId, 'copy');
     }
+  }
+
+  /** The file the revision goes out with, or the reason it cannot. */
+  private async readyFile(tx: TenantTransaction, revisionId: string) {
+    const file = revisionFile(await findRecordFiles(tx, DRAWING_REVISION_RECORD_TYPE, revisionId));
+    if (file.state === 'missing') throw revisionFileRequired();
+    if (file.state === 'not-ready') throw revisionFileNotReady();
+    return file;
+  }
+
+  /** The file pinned at the share may since have been removed. */
+  private async requireStillClean(tx: TenantTransaction, revision: RevisionRow): Promise<void> {
+    const files = await findRecordFiles(tx, DRAWING_REVISION_RECORD_TYPE, revision.id);
+    const pinned = files.find((file) => file.id === revision.attachmentId);
+    if (pinned?.status !== 'clean') throw revisionFileNotReady();
   }
 
   private grant(

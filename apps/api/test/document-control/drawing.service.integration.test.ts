@@ -4,6 +4,12 @@ import { NumberingService } from '../../src/platform/numbering/numbering.service
 import { RecordGrantService } from '../../src/platform/grants/record-grant.service.js';
 import { DrawingService } from '../../src/modules/document-control/register/drawing.service.js';
 import { IDS, startGrantsFixture, type GrantsFixture } from '../grants/grants-fixture.js';
+import {
+  setFileStatus,
+  sha256Of,
+  storeDrawingFile,
+  type StoredAs,
+} from '../support/drawing-files.js';
 import { createCapturingLogger } from '../support/capturing-logger.js';
 
 // The register use cases against the real database: row security, grants and numbering included.
@@ -38,13 +44,17 @@ const consultant = as(IDS.consultant);
 const newDrawing = (titleEn = 'Ground floor plan') =>
   service.create(contractor, { titleEn, disciplineCode: 'ARC', drawingType: 'ifc' });
 
-/** A drawing with its first revision in work in progress. */
+const store = (revisionId: string, status?: StoredAs) =>
+  storeDrawingFile(fixture.postgres.adminPool, { ...contractor, revisionId }, status);
+
+/** A drawing with its first revision in work in progress, its file uploaded and scanned. */
 async function withRevision() {
   const drawing = await newDrawing();
   const revision = await service.createRevision(contractor, drawing.id, {
     reasonForIssue: 'First issue',
   });
-  return { drawing, revision };
+  const fileId = await store(revision.id);
+  return { drawing, revision, fileId };
 }
 
 const move = (
@@ -204,6 +214,7 @@ describe('a revision', () => {
     const next = await service.createRevision(contractor, at.drawing.id, {
       reasonForIssue: 'Second issue',
     });
+    await store(next.id);
     const nextShared = await move(contractor, { ...at, revision: next }, 'share', {
       recipientOrgIds: [IDS.consultant],
     });
@@ -241,6 +252,69 @@ describe('a revision', () => {
 
     await expect(move(consultant, { ...at, revision: shared }, 'publish')).rejects.toMatchObject({
       status: 404,
+    });
+  });
+});
+
+describe('the file of a revision', () => {
+  const pinned = async (revisionId: string) =>
+    (
+      await fixture.postgres.adminPool.query<{ attachment_id: string; file_sha256: string }>(
+        'select attachment_id, file_sha256 from drawing_revisions where id = $1',
+        [revisionId],
+      )
+    ).rows[0];
+  const share = (at: Parameters<typeof move>[1]) =>
+    move(contractor, at, 'share', { recipientOrgIds: [IDS.consultant] });
+  const bare = async () => {
+    const drawing = await newDrawing();
+    const revision = await service.createRevision(contractor, drawing.id, {
+      reasonForIssue: 'First issue',
+    });
+    return { drawing, revision };
+  };
+
+  it('is needed before the revision can be shared', async () => {
+    const at = await bare();
+    await store(at.revision.id, 'infected');
+
+    await expect(share(at)).rejects.toMatchObject({ code: 'REVISION_FILE_REQUIRED', status: 422 });
+  });
+
+  it.each(['pending_upload', 'quarantined'] as const)(
+    'must have passed the scan: a newer %s upload holds the share back',
+    async (status) => {
+      const at = await withRevision();
+      await store(at.revision.id, status);
+
+      await expect(share(at)).rejects.toMatchObject({
+        code: 'REVISION_FILE_NOT_READY',
+        status: 422,
+      });
+    },
+  );
+
+  it('is the newest clean one, kept with its hash from the share on', async () => {
+    const at = await withRevision();
+    const newer = await store(at.revision.id);
+    await store(at.revision.id, 'infected');
+
+    await share(at);
+
+    expect(await pinned(at.revision.id)).toEqual({
+      attachment_id: newer,
+      file_sha256: sha256Of(newer),
+    });
+  });
+
+  it('is checked again at publish', async () => {
+    const at = await withRevision();
+    const shared = await share(at);
+    await setFileStatus(fixture.postgres.adminPool, at.fileId, 'deleted');
+
+    await expect(move(contractor, { ...at, revision: shared }, 'publish')).rejects.toMatchObject({
+      code: 'REVISION_FILE_NOT_READY',
+      status: 422,
     });
   });
 });

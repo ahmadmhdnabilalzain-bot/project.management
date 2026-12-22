@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mayMove, revisionCode, type RevisionAction } from './drawing-rules.js';
+import { mayMove, revisionCode, type RevisionAction, revisionFile } from './drawing-rules.js';
 
 describe('revision codes (design 02 §2.3, AC-16)', () => {
   it.each([
@@ -36,5 +36,33 @@ describe('moves between containers (design 02 §3.2)', () => {
         container === from ? to : undefined,
       );
     }
+  });
+});
+
+describe('the file a revision goes out with', () => {
+  const file = (id: string, status: string) => ({ id, status, sha256: 'a'.repeat(64) });
+
+  it.each([
+    ['no upload at all', [], { state: 'missing' }],
+    ['only discarded uploads', [file('1', 'infected'), file('2', 'deleted')], { state: 'missing' }],
+    [
+      'a newest upload still arriving',
+      [file('2', 'pending_upload'), file('1', 'clean')],
+      {
+        state: 'not-ready',
+      },
+    ],
+    ['a failed scan', [file('1', 'scan_failed')], { state: 'not-ready' }],
+    [
+      'a discarded upload after a clean one',
+      [file('2', 'rejected'), file('1', 'clean')],
+      {
+        state: 'ready',
+        id: '1',
+        sha256: 'a'.repeat(64),
+      },
+    ],
+  ])('%s', (_name, files, expected) => {
+    expect(revisionFile(files)).toEqual(expected);
   });
 });

@@ -140,6 +140,18 @@ export async function listRevisions(tx: TenantTransaction, drawingId: string) {
     .orderBy(desc(drawingRevisions.seq));
 }
 
+/**
+ * Locks a revision row. An upload locks it too, so no file can appear between the check of the
+ * files and the move.
+ */
+export async function lockRevision(tx: TenantTransaction, id: string): Promise<void> {
+  await tx
+    .select({ id: drawingRevisions.id })
+    .from(drawingRevisions)
+    .where(eq(drawingRevisions.id, id))
+    .for('update');
+}
+
 /** No `RETURNING`: the row is hidden from its own inserter until the originator grant exists. */
 export async function insertRevision(tx: TenantTransaction, row: RevisionInsert): Promise<void> {
   await tx.insert(drawingRevisions).values(row);

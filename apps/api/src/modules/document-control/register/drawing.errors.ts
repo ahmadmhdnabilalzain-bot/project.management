@@ -25,3 +25,16 @@ export const revisionStateInvalid = (): DomainError =>
     422,
     'The revision cannot be moved that way from where it is now.',
   );
+
+export const locationUnknown = (): DomainError =>
+  new DomainError(PROBLEM_CODES.referenceInvalid, 422, 'Choose a location of this project.');
+
+export const revisionFileRequired = (): DomainError =>
+  new DomainError(PROBLEM_CODES.revisionFileRequired, 422, 'Attach a file to this revision first.');
+
+export const revisionFileNotReady = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.revisionFileNotReady,
+    422,
+    'The file of this revision has not passed the security check.',
+  );
