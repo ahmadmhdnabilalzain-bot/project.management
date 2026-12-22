@@ -385,7 +385,7 @@ A subcontractor sees its own alerts and the project overall percentage, and neve
 
 ### 4.4 Milestones and the handover countdown
 
-A milestone is a dated point with a kind (`contractual`, `payment`, `escrow`, `stage`, `handover`). The payment and escrow kinds are flags only. **The amount lives in spec 05 and never in this module.** A milestone's `contract_ref` may point only to the employer-contractor contract in R2 and not to a subcontract (open question Q-4).
+A milestone is a dated point with a kind (`contractual`, `payment`, `stage`, `handover`). The payment kind is a flag only. **The amount lives in spec 05 and never in this module.** A milestone's `contract_ref` may point only to the employer-contractor contract in R2 and not to a subcontract (open question Q-4).
 
 Stage templates come from the lifecycle research (`docs/product/research/uae-project-lifecycle.md`). R1 templates use only the stage names that research gives: **Mobilisation and enabling works**, **Construction**, **Testing and commissioning**, **Authority completion** and **Handover and taking-over** (its stages S5 to S9). The research lists a process-plant variation with mechanical completion, pre-commissioning, commissioning and performance test inside testing and commissioning, and the template for that project type uses those four names. Milestones inside construction (substructure, topping out and so on) are defined by the tenant, because the research does not name them.
 
@@ -535,7 +535,7 @@ Profiles are rule-pack data (ADR-0006, spec 03 §7.5) read through `@pm/rules` (
 | `generic.developer_monthly` | `template_pending` (a placeholder until the owner supplies the client's own format, spec 03 §7.3 item 5) | P1M, reminder 3 days before | `pdf`, `xlsx`, `evidence_pack` |
 | `dxb.dm.periodic_inspection` | `template_pending` | P14D (circular 11-6-1 of 2021, spec 03 §7.2) | `pdf`, `xlsx`, `evidence_pack` |
 
-The names `dxb.dld.escrow_consultant_certificate`, `dxb.dda.safety_and_completion`, `dxb.trk.completion_pack`, `auh.dmt.certified_technical_report`, `auh.adrec.escrow_technical_report`, `shj.rerd.escrow_progress` and `rak.rera.monthly_progress` are reserved and not built (spec 03 §7.7). Filing in R1 is manual: the product prepares the pack and the user files it in the authority portal, then records the filing (`progress_report:record_submission`).
+The names `dxb.dda.safety_and_completion`, `dxb.trk.completion_pack`, `auh.dmt.certified_technical_report`, and `rak.rera.monthly_progress` are reserved and not built (spec 03 §7.7). Filing in R1 is manual: the product prepares the pack and the user files it in the authority portal, then records the filing (`progress_report:record_submission`).
 
 The visible banner "format not officially verified" is mandatory on every export of a `template_pending` profile (R-30, AC-18). The profile key, version and `verification_status` are stored on the issued report so a re-export uses the same profile (AC-19).
 
@@ -665,7 +665,7 @@ IDs are UUIDs. Timestamps are `timestamptz` UTC. Dates are `date` in Asia/Dubai.
 
 | Table | Class | Key columns | Constraints and indexes |
 | --- | --- | --- | --- |
-| `milestone` | WSH | `id`, `project_id`, `code`, `kind`, `name_en`, `name_ar`, `stage_key`, `planned_date`, `forecast_date`, `actual_date`, `status`, `certified_by`, `certified_at`, `contract_ref` (nullable, main contract only), `escrow_stage_flag` | `UNIQUE (tenant_id, project_id, code)`. A partial unique index allows one milestone of kind `handover` per project. No amount column. |
+| `milestone` | WSH | `id`, `project_id`, `code`, `kind`, `name_en`, `name_ar`, `stage_key`, `planned_date`, `forecast_date`, `actual_date`, `status`, `certified_by`, `certified_at`, `contract_ref` (nullable, main contract only) | `UNIQUE (tenant_id, project_id, code)`. A partial unique index allows one milestone of kind `handover` per project. No amount column. |
 | `milestone_activity` | WSH | `milestone_id`, `wbs_node_id` | PK on both. Links driving activities. |
 | `look_ahead_item` | WSH | per spec 03 §4.3, R1 columns only | Index `(tenant_id, project_id, planned_start)`. |
 | `progress_alert_rule_config` | WSH | PK `(tenant_id, project_id, rule_key)`; `enabled`, `params jsonb`, `row_version` | Defaults live in code, rows exist only for overrides. |

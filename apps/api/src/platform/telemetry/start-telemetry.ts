@@ -7,7 +7,7 @@ import { registerInstrumentations } from '@opentelemetry/instrumentation';
 import { createSpanExporter } from './exporters.js';
 import { buildInstrumentations } from './instrumentations.js';
 import { createMetrics, type Metrics } from './metrics/meter-provider.js';
-import { buildResource } from './resource.js';
+import { buildResource, type TelemetryHost } from './resource.js';
 import { buildSampler } from './sampler.js';
 
 export interface TelemetryHandle {
@@ -59,7 +59,9 @@ const SHUTDOWN_TIMEOUT_MS = 5_000;
  *   views. Spans and metrics go to the configured exporter only through the scrubbing wrappers,
  *   so nothing leaves the process unfiltered.
  */
-export function startTelemetry(config: AppConfig): TelemetryHandle {
+export function startTelemetry(
+  config: TelemetryHost & Pick<AppConfig, 'telemetry'>,
+): TelemetryHandle {
   if (config.telemetry.mode === 'off') {
     return NOOP_HANDLE;
   }

@@ -40,3 +40,8 @@ export { personDataKey } from '../../crypto/person-data-key.schema.js';
 export { recordPartyGrant } from '../../grants/record-party-grant.schema.js';
 export * from '../../../modules/platform/workflow/persistence/schema/index.js';
 export { authorityRequirements } from '../../../modules/authority-approvals/authority-requirements.schema.js';
+export {
+  notificationPreferences,
+  notifications,
+  notificationUserSettings,
+} from '../../../modules/platform/notifications/persistence/notification.schema.js';

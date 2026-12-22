@@ -33,7 +33,11 @@ const RUNTIME_ROLE_QUERY = `
     exists (
       select 1 from logins l, pg_roles r
       where r.rolname = 'pm_grant_definer' and pg_has_role(l.name, r.oid, 'MEMBER')
-    ) as is_grant_definer
+    ) as is_grant_definer,
+    exists (
+      select 1 from logins l, pg_roles r
+      where r.rolname = 'pm_app' and pg_has_role(l.name, r.oid, 'MEMBER')
+    ) as is_app_runtime
 `;
 
 interface RuntimeRoleRow {
@@ -43,26 +47,54 @@ interface RuntimeRoleRow {
   is_event_relay: boolean;
   is_workflow_role: boolean;
   is_grant_definer: boolean;
+  is_app_runtime: boolean;
 }
 
-const REFUSED: Readonly<Record<keyof RuntimeRoleRow, string>> = {
-  is_superuser: 'is a superuser or a member of one',
-  bypasses_row_security: 'has BYPASSRLS or is a member of a role that has it',
-  owns_application_tables: 'owns application tables or is a member of their owner',
-  is_event_relay: 'is the event relay role or a member of it',
-  is_workflow_role: 'is a workflow engine role (timer or definer) or a member of one',
-  is_grant_definer: 'is the record-grant definer role or a member of it',
+/** Which process is connecting. Each has exactly one kind of login. */
+export type RuntimeLogin = 'app' | 'relay';
+
+type Rule = readonly [(row: RuntimeRoleRow) => boolean, string];
+
+/** No process may connect with a login that steps around row-level security. */
+const NEVER_ALLOWED: readonly Rule[] = [
+  [(row) => row.is_superuser, 'is a superuser or a member of one'],
+  [(row) => row.bypasses_row_security, 'has BYPASSRLS or is a member of a role that has it'],
+  [(row) => row.owns_application_tables, 'owns application tables or is a member of their owner'],
+  [
+    (row) => row.is_workflow_role,
+    'is a workflow engine role (timer or definer) or a member of one',
+  ],
+  [(row) => row.is_grant_definer, 'is the record-grant definer role or a member of it'],
+];
+
+const LOGINS: Readonly<
+  Record<RuntimeLogin, { variable: string; advice: string; rules: readonly Rule[] }>
+> = {
+  app: {
+    variable: 'DATABASE_URL',
+    advice: 'Connect as the restricted runtime role (pm_app).',
+    rules: [[(row) => row.is_event_relay, 'is the event relay role or a member of it']],
+  },
+  relay: {
+    variable: 'EVENTS_RELAY_DATABASE_URL',
+    advice: 'Connect as the event relay role (pm_relay).',
+    rules: [
+      [(row) => !row.is_event_relay, 'is not the event relay role'],
+      [(row) => row.is_app_runtime, 'also holds the runtime role (pm_app)'],
+    ],
+  },
 };
 
-/** The login is one row-level security does not fully bind. The message never holds the URL. */
+/** The login is not one this process may use. The message never holds the URL. */
 export class PrivilegedRuntimeRoleError extends Error {
   readonly code = 'PRIVILEGED_RUNTIME_ROLE';
 
-  constructor(readonly reasons: readonly string[]) {
-    super(
-      `Refusing to serve: the database login in DATABASE_URL ${reasons.join('; ')}. ` +
-        'Connect as the restricted runtime role (pm_app).',
-    );
+  constructor(
+    readonly reasons: readonly string[],
+    login: RuntimeLogin = 'app',
+  ) {
+    const { variable, advice } = LOGINS[login];
+    super(`Refusing to serve: the database login in ${variable} ${reasons.join('; ')}. ${advice}`);
     this.name = 'PrivilegedRuntimeRoleError';
   }
 }
@@ -71,10 +103,10 @@ export class PrivilegedRuntimeRoleError extends Error {
 export class RuntimeRoleUnverifiedError extends Error {
   readonly code = 'RUNTIME_ROLE_UNVERIFIED';
 
-  constructor(cause: unknown) {
+  constructor(cause: unknown, login: RuntimeLogin = 'app') {
     const code = (cause as { code?: unknown } | null)?.code;
     super(
-      'Refusing to serve: could not verify the database login in DATABASE_URL' +
+      `Refusing to serve: could not verify the database login in ${LOGINS[login].variable}` +
         `${typeof code === 'string' ? ` (${code})` : ''}. Check that the database is reachable.`,
       { cause },
     );
@@ -82,23 +114,26 @@ export class RuntimeRoleUnverifiedError extends Error {
   }
 }
 
-export async function assertRestrictedRuntimeRole(pool: pg.Pool): Promise<void> {
+export async function assertRestrictedRuntimeRole(
+  pool: pg.Pool,
+  login: RuntimeLogin = 'app',
+): Promise<void> {
   let row: RuntimeRoleRow | undefined;
   try {
     ({
       rows: [row],
     } = await pool.query<RuntimeRoleRow>(RUNTIME_ROLE_QUERY));
   } catch (error) {
-    throw new RuntimeRoleUnverifiedError(error);
+    throw new RuntimeRoleUnverifiedError(error, login);
   }
   if (row === undefined) {
-    throw new RuntimeRoleUnverifiedError(undefined);
+    throw new RuntimeRoleUnverifiedError(undefined, login);
   }
   const found = row;
-  const reasons = (Object.keys(REFUSED) as (keyof RuntimeRoleRow)[])
-    .filter((key) => found[key])
-    .map((key) => REFUSED[key]);
+  const reasons = [...NEVER_ALLOWED, ...LOGINS[login].rules]
+    .filter(([applies]) => applies(found))
+    .map(([, reason]) => reason);
   if (reasons.length > 0) {
-    throw new PrivilegedRuntimeRoleError(reasons);
+    throw new PrivilegedRuntimeRoleError(reasons, login);
   }
 }
