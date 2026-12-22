@@ -3,7 +3,7 @@
  * so it is safe for any participant of the project (design section 5). Every function runs in the
  * caller's `withScope` transaction; row security is the filter.
  */
-import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gt, sql, type SQL } from 'drizzle-orm';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import {
   CONTRACT_ROLES,
@@ -35,10 +35,13 @@ export interface ContractPartyRow {
 }
 
 export interface ContractFilter {
-  readonly kind?: ContractKind;
-  readonly parentContractId?: string;
+  readonly kind?: ContractKind | undefined;
+  readonly parentContractId?: string | undefined;
   /** Only contracts this participant holds a role on. */
-  readonly participantId?: string;
+  readonly participantId?: string | undefined;
+  /** Keyset page: only references after this one. The reference is unique within a project. */
+  readonly afterReference?: string;
+  readonly limit?: number;
 }
 
 const HEADER = {
@@ -55,8 +58,13 @@ const HEADER = {
   rowVersion: contract.rowVersion,
 };
 
-async function headers(tx: TenantTransaction, where: SQL | undefined): Promise<ContractHeader[]> {
-  const rows = await tx.select(HEADER).from(contract).where(where).orderBy(asc(contract.reference));
+async function headers(
+  tx: TenantTransaction,
+  where: SQL | undefined,
+  limit?: number,
+): Promise<ContractHeader[]> {
+  const query = tx.select(HEADER).from(contract).where(where).orderBy(asc(contract.reference));
+  const rows = await (limit === undefined ? query : query.limit(limit));
   // The CHECK constraints bound the three text columns to these unions.
   return rows as ContractHeader[];
 }
@@ -73,7 +81,7 @@ export function listContracts(
   tx: TenantTransaction,
   filter: ContractFilter = {},
 ): Promise<ContractHeader[]> {
-  const { kind, parentContractId, participantId } = filter;
+  const { kind, parentContractId, participantId, afterReference, limit } = filter;
   return headers(
     tx,
     and(
@@ -82,7 +90,9 @@ export function listContracts(
       participantId === undefined
         ? undefined
         : sql`exists (select 1 from ${contractParty} where ${contractParty.contractId} = ${contract.id} and ${contractParty.participantId} = ${participantId})`,
+      afterReference === undefined ? undefined : gt(contract.reference, afterReference),
     ),
+    limit,
   );
 }
 

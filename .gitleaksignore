@@ -15,3 +15,7 @@ e3e8a36858d3acd48e3dc1e8150b8d9a9828ecfe:docs/HANDOVER.md:generic-api-key:81
 
 # PR #289: generic-api-key false positive on a made-up value in a unit-test fixture in commit fa6299d, replaced in a later commit. The squash merge never puts that commit on main.
 fa6299dc50ae12dad432e311f4332f5dea5fd1cf:apps/api/src/config/republish-config.test.ts:generic-api-key:16
+
+# PR #293: generic-api-key false positive on a made-up idempotency key in a test (commit 37c25caf), generated at run time in a later commit. The squash merge never puts that commit on main.
+37c25caf9f863ddf8b79fbc288a69d7a842886ec:apps/api/test/contracts-routes.integration.test.ts:generic-api-key:238
+37c25caf9f863ddf8b79fbc288a69d7a842886ec:apps/api/test/contracts-routes.integration.test.ts:generic-api-key:243

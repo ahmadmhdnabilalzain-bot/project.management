@@ -1,7 +1,5 @@
-/**
- * The contract register: the only public surface of the module (design section 5). The services,
- * routes, events and audit calls arrive with P-CON-2.
- */
+/** The contract register: the only public surface of the module (design section 5). */
+export { assertAppointmentCanEnd, type EndingAppointment } from './contract-appointment.js';
 export { ContractError, toContractError } from './contract-errors.js';
 export {
   getContractValue,

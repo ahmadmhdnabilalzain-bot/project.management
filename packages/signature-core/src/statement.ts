@@ -95,9 +95,9 @@ const stampSchema = z.strictObject({
   documentVersionId: lowercaseUuid,
   sourceSha256: sha256HexString,
   outcomeSemantic: keyToken.exactOptional(),
-  outcomeLetter: z
+  outcomeCode: z
     .string()
-    .regex(/^[A-Z]$/, 'one uppercase letter')
+    .regex(/^[A-Z0-9]{1,3}$/, '1 to 3 capitals or digits')
     .exactOptional(),
 });
 
@@ -285,6 +285,24 @@ export function buildStatement(input: StatementInput): Statement {
   }
   const subject = { ...input.subject, attachments: sortAttachments(input.subject.attachments) };
   return parseStatement({ ...rest, ...base, subject });
+}
+
+/**
+ * What `buildStatement` would refuse about a record and its place in a workflow, so that a caller
+ * can stop before anyone is asked to sign. Empty when there is nothing wrong.
+ */
+export function recordSubjectIssues(
+  subject: z.input<typeof recordSubjectSchema>,
+  context: z.input<typeof contextSchema>,
+): readonly string[] {
+  const issues = [
+    ...(recordSubjectSchema.safeParse(subject).error?.issues ?? []),
+    ...(contextSchema.safeParse(context).error?.issues ?? []),
+  ].map((issue) => `${issue.path.join('.') || '$'}: ${issue.message}`);
+  if (issues.length === 0 && !isSortedAttachments(sortAttachments(subject.attachments))) {
+    issues.push('attachments must be unique by documentVersionId and role');
+  }
+  return issues;
 }
 
 /** The exact bytes that are hashed: RFC 8785 JCS of the statement. */

@@ -59,8 +59,10 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'contract.contract_form': { notFreeText: 'one of a fixed set (contract_form_valid)' },
   'contract.pricing_basis': { notFreeText: 'one of a fixed set (contract_pricing_basis_valid)' },
   // P-CON-1 ships no route or writer of these two; the service that adds one (P-CON-2) runs the guard.
-  'contract.reference': { guardedBy: 'contract service (P-CON-2)' },
-  'contract.title': { guardedBy: 'contract service (P-CON-2)' },
+  'contract.reference': {
+    guardedBy: 'createContractSchema and updateContractSchema (@pm/contracts)',
+  },
+  'contract.title': { guardedBy: 'createContractSchema and updateContractSchema (@pm/contracts)' },
   'project_early_works.evidence_kind': {
     notFreeText:
       'A record type named by the module that marks early works (CHECK: lower-case code).',
@@ -89,6 +91,41 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'workflow_instance.prior_actors': {
     notFreeText: 'Step keys and user ids, written once by the engine from earlier decisions.',
   },
+  'grt_signature_challenge.context': {
+    notFreeText: 'Workflow ids and keys given by the record module.',
+  },
+  'grt_signature_challenge.intent_code': {
+    notFreeText: 'An intent code from the registry in code.',
+  },
+  'grt_signature_challenge.record_type': {
+    notFreeText: 'A record type a module registered in code.',
+  },
+  'grt_signature_challenge.sid_hash': { notFreeText: 'A hash the server computes.' },
+  'grt_signature_challenge.subject_sha256': { notFreeText: 'A hash the server computes.' },
+  'grt_signature_event.acr': { notFreeText: 'A closed list (CHECK constraint).' },
+  'grt_signature_event.evidence_sha256': { notFreeText: 'A hash the server computes.' },
+  'grt_signature_event.intent_code': { notFreeText: 'An intent code from the registry in code.' },
+  'grt_signature_event.kind': { notFreeText: 'A closed list (CHECK constraint).' },
+  'grt_signature_event.level': { notFreeText: 'A closed list (CHECK constraint).' },
+  'grt_signature_event.mark_kind': { notFreeText: 'A closed list (CHECK constraint).' },
+  'grt_signature_event.mark_sha256': { notFreeText: 'A hash the server computes.' },
+  'grt_signature_event.prev_evidence_sha256': { notFreeText: 'A hash the server computes.' },
+  'grt_signature_event.record_type': { notFreeText: 'A record type a module registered in code.' },
+  'grt_signature_event.role_key': {
+    notFreeText: 'Set by the server from the session, its seat or its key.',
+  },
+  'grt_signature_event.seal_kid': {
+    notFreeText: 'Set by the server from the session, its seat or its key.',
+  },
+  'grt_signature_event.statement_sha256': { notFreeText: 'A hash the server computes.' },
+  'grt_signature_supersession.record_type': {
+    notFreeText: 'A record type a module registered in code.',
+  },
+  'grt_signed_subject.attachment_manifest': {
+    notFreeText: 'File ids, hashes and role keys given by the record module.',
+  },
+  'grt_signed_subject.record_type': { notFreeText: 'A record type a module registered in code.' },
+  'grt_signed_subject.snapshot_sha256': { notFreeText: 'A hash the server computes.' },
   'grt_workflow_timer.kind': { notFreeText: 'One of a closed list, written by the engine.' },
   'grt_workflow_timer.record_type': { notFreeText: 'A record type a module registered in code.' },
   'grt_workflow_timer.status': { notFreeText: 'One of a closed list, written by the engine.' },
