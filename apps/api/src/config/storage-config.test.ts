@@ -170,7 +170,12 @@ describe('storage and attachment configuration', () => {
     it.each(['demo', 'production'])(
       'defaults to no scanner (every upload stays unserved) in the %s profile',
       (profile) => {
-        const environment = { ...storage, DEPLOYMENT_PROFILE: profile, TELEMETRY_MODE: 'off' };
+        const environment = {
+          ...storage,
+          ...TEST_INSTALLATION,
+          DEPLOYMENT_PROFILE: profile,
+          TELEMETRY_MODE: 'off',
+        };
         expect(scannerOf(environment)).toBe('none');
       },
     );
