@@ -286,6 +286,7 @@ A blocker's affected activity and location are fields of the blocker. The DSR li
 | `photo_captures` | WSH | | no |
 | `dsr_visitor_names` | GRT | `dsr_visitor_name` | drafts only |
 | `dsr_amendments` | WSH | | no |
+| `dsr_conflict_resolutions` (amendment 1, section 3.2.5) | WSH | | no |
 | `agenda_templates` | TEN | | no |
 | `meeting_series` | GRT | `meeting_series` | no |
 | `meeting_series_invitees` | GRT | `meeting_series` | no |
@@ -391,7 +392,7 @@ What works with no signal, in the installed web app with an IndexedDB queue:
 
 - Open a report that was loaded earlier, edit lines of a draft section, add notes, hindrances, visitors, and take photos.
 - Every queued write carries a client-generated `clientId` (a uuid, in the body) and an `Idempotency-Key` (R6). The server assigns the real id and de-duplicates on `(tenant_id, section_id, client_id)`. A repeat with an identical body returns the existing line, and a repeat with a different body is a `422`, with the code that the conventions name after R3. The client never supplies a primary key, so a malicious key cannot probe another tenant's rows through a unique-violation message.
-- Replay runs in order. A `409 STALE_VERSION` on a line (the queued `If-Match` no longer matches) opens a conflict screen that shows both values. The app never overwrites silently.
+- Replay runs in order. A `409 STALE_VERSION` on a line (the queued `If-Match` no longer matches) opens a conflict screen that shows both values. The app never overwrites silently. The choice is one recorded command (amendment 1 below).
 
 What does not work offline, by design:
 
@@ -401,6 +402,16 @@ What does not work offline, by design:
 - **Storage.** The queue is limited by browser quota. At 80% of the quota the app warns and stops accepting new photos until a sync. A browser that clears site data loses unsynced work, and the app says so before the first offline photo.
 - **Meetings.** Meetings are online in R1. Unsent text is kept as a local draft only. Native offline arrives in R2.
 - **A lock that passes while offline.** If a report locks before the queue syncs, the replay of its edits returns `DSR_LOCKED`. The client shows the unsent edits and offers to turn them into an amendment (reason required).
+
+**Amendment 1 (2026-12-22, leader): resolving a conflict is recorded.** A daily report is contract evidence, so both values are kept on the server whichever one the report uses. Owning slice: M06-8b (offline queue); the table and route ship with it.
+
+- **Command.** `POST P/dsr-sections/{sectionId}/conflict-resolutions` (`dsr:edit`, `Idempotency-Key`, `If-Match` with the line version the user was shown). Body: the line type and id, `keep` (`mine` or `theirs`), the queued values and their device time. The server reads the other values, their author and time from the line itself and never takes them from the client. A line that changed again answers `409 STALE_VERSION`, and the screen asks again.
+- **One transaction.** It writes the resolution row, updates the line when `keep` is `mine`, writes the audit event and the outbox row. Keeping the server's version writes the row too.
+- **Table.** `dsr_conflict_resolutions` (WSH, append-only, `UPDATE` and `DELETE` blocked by trigger): `report_id`, `section_id`, `owner_org_id`, `line_table`, `line_id`, `kept`, `kept_values jsonb`, `kept_entered_by`, `kept_entered_at`, `dropped_values jsonb`, `dropped_entered_by`, `dropped_entered_at`, `resolved_by`, `resolved_at`, `supersedes_id NULL`. Values are the S0 and S1 fields of the line, and text passes the money guard. Visibility is that of the line: whoever sees the line sees its resolutions.
+- **Bringing a value back.** While the section is `draft` or `returned`, a further command with `supersedes_id` restores the dropped value as a new row. After submit the only change path is the existing one (return, or amendment after lock).
+- **Deleted line.** A queued write to a line deleted on the server (`404`) opens the same screen. `mine` adds the line again; `theirs` leaves it deleted. Both are recorded. Line deletes in a draft are soft deletes (section 2.10), so the values and the person who deleted are known.
+- **History and lock.** The report's history shows each resolution ("24 replaced by 26, chosen by ..."). Resolution rows are part of the locked hash, ordered by `id`.
+- **Notice.** When a person's value is replaced by another person's, its author gets an in-app notification (section 7.4).
 
 ### 3.3 Meeting
 
@@ -646,6 +657,7 @@ The consultant's counter-sign and return, and the contractor PM's review, use th
 | `POST P/dsr-sections/{sectionId}:return` | `dsr:review` | Reason required |
 | `POST P/dsr-sections/{sectionId}:copy-previous` | `dsr:edit` | Copies yesterday's manpower and equipment lines into the draft |
 | `GET`, `POST`, `PATCH`, `DELETE` on `P/dsr-sections/{sectionId}/manpower-lines`, `/equipment-lines`, `/work-lines`, `/hindrances`, `/visitors`, `/notes`, `/blocker-links` | `dsr:view`, `dsr:edit` | Each write takes `clientId` (optional) and `If-Match`. `DSR_NOT_EDITABLE`, `DSR_LOCKED`. `PROGRESS_GATE_BLOCKED` on work lines |
+| `POST P/dsr-sections/{sectionId}/conflict-resolutions` | `dsr:edit` | Amendment 1, section 3.2.5. `STALE_VERSION`, `DSR_NOT_EDITABLE`, `DSR_LOCKED` |
 | `POST P/dsr-blocker-links:raise` | `dsr:edit` plus `blocker:create` (BR-1) | Creates a blocker through `Blockers.raise` and links it. `422 MONEY_IN_TEXT` |
 
 #### Evidence
@@ -762,6 +774,7 @@ EV-7 is retired. The blocker events are EV-B1 and EV-B2 in `docs/design/blocker-
 | EV-3 | `meeting_action.reminder_due.v1` with `action_id`, `kind` (`due_soon`, `due_today`, `overdue_weekly`), `assignee_org_id`, `assignee_user_id`, `due_date`. Unnecessary if ADR-0015 offers a generic reminder for module-sourced items | Reminders for actions (spec §5.3) |
 | EV-4 | Extend E-25 with `assignee_org_id`, `assignee_user_id`, `raised_by_org_id`, `series_id`, `change_kind` | L-041: actions go to an organisation and optionally a person. The map's single `owner` field cannot say it |
 | EV-5 | Extend E-18 with `location_id` and `late_entry` | Reports can be location scoped, and late entries matter as evidence |
+| EV-8 | `dsr.conflict_resolved.v1` with `dsr_id`, `resolution_id`, `replaced_user_id` (ids only) | The notification of amendment 1 goes through the planner |
 | EV-6 | `dsr.submitted.v1` with `dsr_id`, `report_date`, `reporting_org`, `location_id`, `submission_no` | The progress design and the R2 evidence chain react at submission, not three working days later at lock |
 
 ## 7. Attachments, audit, My Work, notifications, search, report inputs
@@ -810,6 +823,7 @@ Classes are those of ADR-0015 D4. Channels in R1: in-app and email. Templates ex
 | Report submitted (FYI) | Consultant RE | `activity` |
 | Report countersigned, returned, locked-not-countersigned | Contractor PM, author | `outcome` |
 | Amendment added | Consultant RE, compiler PM | `outcome` |
+| Your value on a report line was replaced (amendment 1) | The author of the replaced value, in-app only | `activity` |
 | Meeting invitation, update, cancellation (with `.ics`) | Invitees and tagged parties | `assignment` |
 | Agenda reminder, minutes due | Chair, secretary, issuer | `deadline` |
 | Minutes issued for comment, approved | Invitees and tagged parties | `outcome` |
