@@ -11,6 +11,7 @@ import { InMemorySessionStore } from '../../src/modules/auth-session/adapters/in
 import type { PrincipalRequest } from '../../src/platform/authz/request-principal.js';
 import { KEY_STORE } from '../../src/platform/crypto/key-store/key-store.js';
 import { Database } from '../../src/platform/database/database.js';
+import { InMemoryObjectStorage, ObjectStorage } from '../../src/platform/storage/index.js';
 import { IDS, startGrantsFixture, type GrantsFixture } from '../grants/grants-fixture.js';
 import { principalFor, testConfig } from '../support/attachments-fixtures.js';
 
@@ -42,6 +43,8 @@ beforeAll(async () => {
     .useValue({ sessions: null, personData: null })
     .overrideProvider(SESSION_KEY_PROVIDER)
     .useValue({})
+    .overrideProvider(ObjectStorage)
+    .useValue(new InMemoryObjectStorage())
     .overrideProvider(Database)
     // The fixture closes the pool; closing the application must not close it a second time.
     .useValue(
@@ -231,6 +234,50 @@ describe('the drawing routes', () => {
     });
     expect(response.statusCode, response.body).toBe(422);
     expect(response.json()).toMatchObject({ code: 'REFERENCE_INVALID' });
+  });
+
+  it('take a file on a revision from the originator while it is work in progress', async () => {
+    const attachments = `/api/v1/projects/${IDS.projectA1}/attachments`;
+    const { id } = (await call('POST', base, controller, drawing)).json<{ id: string }>();
+    const revision = await call('POST', `${base}/${id}/revisions`, controller, {
+      reasonForIssue: 'First issue',
+    });
+    const revisionId = revision.json<{ id: string }>().id;
+    const upload = (as: string) =>
+      call('POST', attachments, as, {
+        recordType: 'drawing_revision',
+        recordId: revisionId,
+        filename: 'ground-floor.pdf',
+        contentType: 'application/pdf',
+        sizeBytes: 2048,
+      });
+
+    const first = await upload(controller);
+    expect(first.statusCode, first.body).toBe(201);
+    const fileId = first.json<{ attachment: { id: string } }>().attachment.id;
+    // Hidden from a company that holds no grant yet.
+    expect((await upload(reviewer)).statusCode).toBe(422);
+
+    await call(
+      'POST',
+      `${base}/${id}/revisions/${revisionId}/share`,
+      controller,
+      { recipientOrgIds: [IDS.consultant] },
+      { 'if-match': '"1"' },
+    );
+
+    // The reviewer now sees the record. The row lock of the admission follows the rows a company
+    // may write, so for them there is still nothing to add to.
+    const byReviewer = await upload(reviewer);
+    expect(byReviewer.statusCode, byReviewer.body).toBe(422);
+    expect(byReviewer.json()).toMatchObject({ code: 'REFERENCE_INVALID' });
+    const closed = await upload(controller);
+    expect(closed.statusCode, closed.body).toBe(422);
+    expect(closed.json()).toMatchObject({ code: 'ATTACHMENT_RECORD_CLOSED' });
+
+    // The general download would hand out an original whatever its state; only the register may.
+    const general = await call('GET', `${attachments}/${fileId}/download`, controller);
+    expect(general.statusCode, general.body).toBe(403);
   });
 
   it('refuse a role that may only look', async () => {

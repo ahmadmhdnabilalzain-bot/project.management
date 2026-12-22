@@ -76,6 +76,8 @@ const WITH_SCOPE_CALLERS = [
   'platform/numbering/numbering-scheme.service.ts',
   // Drawings: reads the drawing a route is decided on, in the principal's own scope.
   'modules/document-control/register/drawing.resource.ts',
+  // Drawing files: the scope the attachment policy passes, with the principal's organisation.
+  'modules/document-control/register/drawing.attachments.ts',
 ];
 
 const PARTY_BINDING_FILES = [

@@ -26,6 +26,10 @@ export class ParentRecordAccessPolicy extends AttachmentAccessPolicy {
     return this.registry.get(recordType)?.recordClass === 'GRT';
   }
 
+  allowsGeneralDownload(recordType: string): boolean {
+    return this.registry.get(recordType)?.generalDownload !== 'refused';
+  }
+
   canAttach(caller: AttachmentCaller, record: RecordReference): Promise<boolean> {
     return this.allows(caller, 'attachment:add', record, true);
   }

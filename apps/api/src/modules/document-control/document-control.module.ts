@@ -4,6 +4,9 @@ import { Database } from '../../platform/database/database.js';
 import { RecordGrantService } from '../../platform/grants/record-grant.service.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
 import { NumberingService } from '../../platform/numbering/numbering.service.js';
+import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
+import { AttachmentsModule } from '../attachments/attachments.module.js';
+import { drawingRevisionAttachments } from './register/drawing.attachments.js';
 import { DrawingController } from './register/drawing.controller.js';
 import { setDrawingResourceDatabase } from './register/drawing.resource.js';
 import { DrawingService } from './register/drawing.service.js';
@@ -13,7 +16,7 @@ import { DrawingService } from './register/drawing.service.js';
  * register so far; a table adds its class to `document-control.table-classes.ts`.
  */
 @Module({
-  imports: [IdempotencyModule],
+  imports: [AttachmentsModule, IdempotencyModule],
   controllers: [DrawingController],
   providers: [
     {
@@ -25,10 +28,14 @@ import { DrawingService } from './register/drawing.service.js';
   ],
 })
 export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
-  constructor(@Inject(Database) private readonly database: Database) {}
+  constructor(
+    @Inject(Database) private readonly database: Database,
+    @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
+  ) {}
 
   onModuleInit(): void {
     setDrawingResourceDatabase(this.database);
+    this.attachable.register(drawingRevisionAttachments(this.database));
   }
 
   onModuleDestroy(): void {
