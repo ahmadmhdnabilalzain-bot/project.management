@@ -211,6 +211,13 @@
       "when": 1796690000018,
       "tag": "0029_timer_lost_access",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796690000019,
+      "tag": "0030_seal_keys",
+      "breakpoints": true
     }
   ]
 }
