@@ -62,6 +62,8 @@ keyStore:
     name: pm-key-store-session
   dataTokenSecretRef:
     name: pm-key-store-data
+  escrowKeySecretRef:
+    name: pm-escrow-key
 
 smtp:
   host: smtp.example.test

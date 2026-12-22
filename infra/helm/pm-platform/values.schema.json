@@ -286,7 +286,13 @@
     "keyStore": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["caSecretRef", "sessionTokenSecretRef", "dataTokenSecretRef", "deploy"],
+      "required": [
+        "caSecretRef",
+        "sessionTokenSecretRef",
+        "dataTokenSecretRef",
+        "escrowKeySecretRef",
+        "deploy"
+      ],
       "properties": {
         "url": { "type": "string", "pattern": "^(https://[^\\s/]+)?$" },
         "caSecretRef": {
@@ -308,6 +314,15 @@
           }
         },
         "dataTokenSecretRef": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "key"],
+          "properties": {
+            "name": { "$ref": "#/$defs/k8sName" },
+            "key": { "$ref": "#/$defs/secretKey" }
+          }
+        },
+        "escrowKeySecretRef": {
           "type": "object",
           "additionalProperties": false,
           "required": ["name", "key"],

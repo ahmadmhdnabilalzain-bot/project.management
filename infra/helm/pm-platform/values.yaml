@@ -157,6 +157,10 @@ keyStore:
     # -- Secret holding the token of policy pm-person-data, a different one. REQUIRED.
     name: ""
     key: token
+  escrowKeySecretRef:
+    # -- Secret holding escrow.key from the key ceremony (public key and tag key). REQUIRED.
+    name: ""
+    key: escrow.key
   deploy:
     # -- Run the store as part of this release (one pod with its own volume).
     enabled: false

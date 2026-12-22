@@ -32,7 +32,12 @@ CHART = REPO / "infra" / "helm" / "pm-platform"
 CI_VALUES = CHART / "ci" / "ci-values.yaml"
 KUBERNETES_VERSION = "1.31.0"
 
-KEY_STORE_VOLUMES = ("key-store-ca", "key-store-session", "key-store-data")
+KEY_STORE_VOLUMES = (
+    "key-store-ca",
+    "key-store-session",
+    "key-store-data",
+    "key-store-escrow",
+)
 OWN_KEY_STORE = {"keyStore": {"deploy": {"enabled": True, "tlsSecretName": "ks-tls"}}}
 IN_CI = os.environ.get("CI", "").lower() == "true"
 

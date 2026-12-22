@@ -64,6 +64,7 @@ Create these in the release namespace before installing. The chart only referenc
 | `session.valkeyUrlSecretRef` | `SESSION_VALKEY_URL` (a separate Valkey; `session.valkeyMaxmemoryPolicy` must stay `noeviction`, the schema refuses any other value, and the API checks it at startup) | API |
 | `keyStore.caSecretRef` | `ca.crt` | API, as a file |
 | `keyStore.sessionTokenSecretRef` | `token` (policy `pm-sessions`) | API, as a file |
+| `keyStore.escrowKeySecretRef` | `escrow.key` from the key ceremony | API, as a file |
 | `keyStore.dataTokenSecretRef` | `token` (policy `pm-person-data`) | API, as a file |
 | `session.ipPepperSecretRef` | `AUTH_IP_PEPPER` (16 or more characters) | API |
 | `smtp.authSecretRef` | `SMTP_USERNAME`, `SMTP_PASSWORD` | API |
