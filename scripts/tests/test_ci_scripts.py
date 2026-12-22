@@ -1,0 +1,354 @@
+"""Unit tests for scripts/ci/ and for the workflow rules those scripts rely on."""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import datetime as dt
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+
+import check_trivyignore  # noqa: E402
+import smoke_images  # noqa: E402
+
+TODAY = dt.date(2026, 1, 1)
+
+
+def entry(**overrides):
+    base = {
+        "id": "CVE-0000-0001",
+        "statement": "waiting for the base image",
+        "expired_at": dt.date(2026, 1, 20),
+        "paths": ["usr/local/bin/tool"],
+    }
+    return {key: value for key, value in {**base, **overrides}.items() if value is not None}
+
+
+class TrivyIgnoreTests(unittest.TestCase):
+    def problems(self, item) -> list[str]:
+        return check_trivyignore.violations({"vulnerabilities": [item]}, TODAY)
+
+    def test_a_complete_entry_passes(self):
+        self.assertEqual(self.problems(entry()), [])
+
+    def test_thirty_days_is_the_limit(self):
+        self.assertEqual(self.problems(entry(expired_at=dt.date(2026, 1, 31))), [])
+        self.assertIn("more than 30 days", self.problems(entry(expired_at=dt.date(2026, 2, 1)))[0])
+
+    def test_each_missing_or_wrong_field_is_reported(self):
+        cases = {
+            "'id'": entry(id=""),
+            "'statement'": entry(statement="  "),
+            "'expired_at' is required": entry(expired_at="2026-01-20"),
+            "expired on": entry(expired_at=TODAY),
+        }
+        for expected, item in cases.items():
+            with self.subTest(expected=expected):
+                self.assertIn(expected, "\n".join(self.problems(item)))
+        self.assertTrue(self.problems(entry(statement=None)))
+        self.assertTrue(self.problems("CVE-0000-0001"))
+
+    def test_a_vulnerability_entry_must_name_the_files_it_covers(self):
+        for paths in (None, [], "usr/local/bin/tool", [""], ["  "], [7]):
+            with self.subTest(paths=paths):
+                self.assertIn("'paths'", "\n".join(self.problems(entry(paths=paths))))
+
+    def test_a_path_that_can_match_more_than_one_file_is_refused(self):
+        for path in ("*", "**", "**/*", "usr/**", "usr/local/bin/*", "usr/lib/lib?.so", "usr/[ab]", "usr/{a,b}", "/", "."):
+            with self.subTest(path=path):
+                self.assertIn("'paths'", "\n".join(self.problems(entry(paths=["usr/bin/ok", path]))))
+
+    def test_an_id_appears_once(self):
+        document = {"vulnerabilities": [entry(), entry(paths=["usr/bin/other"])]}
+        self.assertIn("duplicate", "\n".join(check_trivyignore.violations(document, TODAY)))
+
+    def test_unknown_section_and_wrong_shapes_are_reported(self):
+        self.assertTrue(check_trivyignore.violations({"vulns": []}, TODAY))
+        self.assertTrue(check_trivyignore.violations(["CVE-0000-0001"], TODAY))
+        self.assertTrue(check_trivyignore.violations({"vulnerabilities": "CVE-0000-0001"}, TODAY))
+        self.assertEqual(check_trivyignore.violations(None, TODAY), [])
+
+    def test_the_bare_ignore_list_is_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertEqual(check_trivyignore.check(Path(directory), TODAY), [])
+            (Path(directory) / ".trivyignore").write_text("CVE-0000-0001\n", encoding="utf-8")
+            self.assertIn("not allowed", check_trivyignore.check(Path(directory), TODAY)[0])
+
+
+class SmokeHelperTests(unittest.TestCase):
+    def test_compose_images(self):
+        config = json.dumps({"services": {"postgres": {"image": "postgres:1"}, "valkey": {}}})
+        self.assertEqual(smoke_images.compose_images(config, ("postgres",)), {"postgres": "postgres:1"})
+        with self.assertRaises(smoke_images.SmokeError):
+            smoke_images.compose_images(config, ("postgres", "valkey"))
+
+    def test_first_asset(self):
+        shell = '<link href="/favicon.svg"><script type="module" src="/assets/index-a1.js"></script>'
+        self.assertEqual(smoke_images.first_asset(shell), "/assets/index-a1.js")
+        with self.assertRaises(smoke_images.SmokeError):
+            smoke_images.first_asset("<html></html>")
+
+    def test_values_are_passed_by_name_only(self):
+        self.assertEqual(smoke_images.env_flags({"PASSWORD": "value"}), ["-e", "PASSWORD"])
+
+
+# A trivy that behaves by image name, and records how it was called.
+TRIVY_STUB = """#!/usr/bin/env bash
+echo "$*" >> "${STUB_CALLS}"
+image="${@: -1}"
+case "$*" in *"--exit-code 1"*) ;; *) echo "stub: --exit-code 1 is missing" >&2; exit 99 ;; esac
+case "${image}" in
+  *findings*) echo "Report Summary: CVE-0000-0001"; exit 1 ;;
+  *broken*) echo "stub: cannot scan" >&2; exit 2 ;;
+  *silent*) exit 0 ;;
+  *) echo "Report Summary: clean"; exit 0 ;;
+esac
+"""
+
+
+class ScanScriptTests(unittest.TestCase):
+    def scan(self, *images: str) -> tuple[subprocess.CompletedProcess[str], list[str]]:
+        with tempfile.TemporaryDirectory() as directory:
+            stub = Path(directory) / "trivy"
+            stub.write_text(TRIVY_STUB, encoding="utf-8")
+            stub.chmod(0o755)
+            calls = Path(directory) / "calls"
+            calls.touch()
+            result = subprocess.run(
+                [str(ROOT / "scripts" / "ci" / "scan_images.sh"), *images],
+                capture_output=True,
+                text=True,
+                env={**os.environ, "TRIVY_BIN": str(stub), "STUB_CALLS": str(calls)},
+            )
+            return result, calls.read_text(encoding="utf-8").splitlines()
+
+    def test_clean_images_pass_and_findings_stay_in_the_log(self):
+        result, calls = self.scan("pm-a:ci", "pm-b:ci")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Report Summary: clean", result.stdout)
+        self.assertEqual(len(calls), 2)
+        for call in calls:
+            for flag in ("--exit-code 1", "--severity HIGH,CRITICAL", "--ignore-unfixed", "--scanners vuln"):
+                self.assertIn(flag, call)
+
+    def test_one_bad_image_fails_the_run_and_the_others_are_still_scanned(self):
+        for bad in ("pm-findings:ci", "pm-broken:ci", "pm-silent:ci"):
+            with self.subTest(image=bad):
+                result, calls = self.scan(bad, "pm-b:ci")
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn(f"FAILED (findings above, or the scan itself): {bad}", result.stderr)
+                self.assertEqual(len(calls), 2)
+
+    def test_no_image_is_an_error(self):
+        result, calls = self.scan()
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(calls, [])
+
+
+class FakeStack:
+    def __init__(self) -> None:
+        self.logs_dumped = False
+
+    def dump_logs(self) -> None:
+        self.logs_dumped = True
+
+    def remove(self) -> None:
+        pass
+
+
+class SmokeVerdictTests(unittest.TestCase):
+    def run_main(self, ok: bool) -> int:
+        def fake_smoke(stack, images):
+            failures: list[str] = []
+            smoke_images.check(failures, "a check", ok, "detail")
+            return failures
+
+        with (
+            mock.patch.object(smoke_images, "Stack", FakeStack),
+            mock.patch.object(smoke_images, "smoke", fake_smoke),
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            return smoke_images.main([])
+
+    def test_a_failed_check_fails_the_run(self):
+        self.assertEqual(self.run_main(ok=False), 1)
+        self.assertEqual(self.run_main(ok=True), 0)
+
+    def check_app(self, missing_status: int) -> list[str]:
+        shell = '<div id="root"></div><script src="/assets/a.js"></script>'
+        answers = {
+            "/api/health": (200, {}, '{"status":"ok"}'),
+            "/api/ready": (200, {}, '{"status":"ready","checks":{"database":"up"}}'),
+            "/": (200, {"content-type": "text/html"}, shell),
+            "/projects/deep-link": (200, {"content-type": "text/html"}, shell),
+            "/assets/a.js": (200, {}, "js"),
+            smoke_images.MISSING_ASSET: (missing_status, {}, ""),
+        }
+        failures: list[str] = []
+        with mock.patch.object(smoke_images, "http_get", lambda url: answers[url]), contextlib.redirect_stdout(io.StringIO()):
+            smoke_images.check_app("", failures)
+        return failures
+
+    def test_the_app_checks_record_what_is_wrong(self):
+        self.assertEqual(self.check_app(missing_status=404), [])
+        self.assertEqual(len(self.check_app(missing_status=200)), 1)
+
+    def test_an_image_must_declare_a_non_root_user(self):
+        for user in ("", "root", "0", "0:0", "root:root", "0:10001", "00"):
+            with self.subTest(user=user):
+                self.assertTrue(smoke_images.is_root_user(user))
+        for user in ("1000", "10001", "app", "app:app", "1000:0"):
+            with self.subTest(user=user):
+                self.assertFalse(smoke_images.is_root_user(user))
+
+    def test_every_image_has_its_declared_user_checked(self):
+        images = argparse.Namespace(api_image="a", web_image="w", edge_image="e", keycloak_image="k")
+        failures: list[str] = []
+        with mock.patch.object(smoke_images, "docker", return_value="0:0\n") as docker, contextlib.redirect_stdout(io.StringIO()):
+            smoke_images.check_image_users(images, failures)
+        self.assertEqual(sorted(call.args[-1] for call in docker.call_args_list), ["a", "e", "k", "w"])
+        self.assertEqual(len(failures), 4)
+
+    def test_the_smoke_run_checks_the_image_users(self):
+        class ReachedTheStack(Exception):
+            pass
+
+        images = argparse.Namespace()
+        with (
+            mock.patch.object(smoke_images, "check_image_users") as check_image_users,
+            mock.patch.object(smoke_images, "docker", side_effect=ReachedTheStack),
+            self.assertRaises(ReachedTheStack),
+        ):
+            smoke_images.smoke(FakeStack(), images)
+        check_image_users.assert_called_once_with(images, [])
+
+    def test_the_smoke_run_checks_both_database_logins(self):
+        images = argparse.Namespace(api_image="a", web_image="w", edge_image="e", keycloak_image="k")
+        stubbed = ("check_image_users", "compose_images", "psql", "run_role_script", "wait_until", "check_app", "check_auth")
+        with (
+            mock.patch.multiple(smoke_images, **{name: mock.DEFAULT for name in stubbed}) as stubs,
+            mock.patch.object(smoke_images, "check_relay_login") as relay,
+            mock.patch.object(smoke_images, "check_login_is_refused") as refused,
+            mock.patch.object(smoke_images, "docker", return_value="0\n"),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            stubs["compose_images"].return_value = {"postgres": "p", "valkey": "v"}
+            self.assertEqual(smoke_images.smoke(mock.Mock(), images), [])
+        relay.assert_called_once()
+        tried = [(call.args[3]["DATABASE_URL"].split(":")[1], call.args[4]) for call in refused.call_args_list]
+        self.assertEqual(
+            tried,
+            [
+                ("//pm_migrator", smoke_images.OWNER_LOGIN_REFUSAL),
+                ("//smoke_reporting", smoke_images.CATALOG_REFUSAL),
+            ],
+        )
+
+    def refusal_failures(self, exit_code: str, output: str) -> list[str]:
+        stack = mock.Mock()
+        stack.state.side_effect = lambda _name, template: "false" if "Running" in template else exit_code
+        failures: list[str] = []
+        with mock.patch.object(smoke_images, "docker", return_value=output), contextlib.redirect_stdout(io.StringIO()):
+            smoke_images.check_login_is_refused(stack, "api-x", "a", {}, smoke_images.CATALOG_REFUSAL, failures)
+        return failures
+
+    def test_only_a_named_refusal_counts_as_refusing_a_privileged_login(self):
+        refusal = "Refusing to serve: the database login in DATABASE_URL owns application tables"
+        self.assertEqual(self.refusal_failures("1", refusal), [])
+        self.assertEqual(len(self.refusal_failures("0", refusal)), 1)
+        self.assertEqual(len(self.refusal_failures("1", "Error: Cannot find module")), 1)
+
+
+def workflow(name: str) -> dict:
+    return yaml.safe_load((ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8"))
+
+
+RUN_UNLESS_DOCS_ONLY = "${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}"
+
+
+class ImageJobTests(unittest.TestCase):
+    def test_both_jobs_exist_and_cannot_be_switched_off(self):
+        jobs = workflow("ci.yml")["jobs"]
+        for name, command in (("images", "smoke_images.py"), ("image-scan", "scan_images.sh")):
+            with self.subTest(job=name):
+                job = jobs[name]
+                self.assertEqual(job["if"], RUN_UNLESS_DOCS_ONLY)
+                self.assertNotIn("continue-on-error", job)
+                for step in job["steps"]:
+                    self.assertNotIn("if", step)
+                    self.assertNotIn("continue-on-error", step)
+                self.assertTrue(any(command in step.get("run", "") for step in job["steps"]))
+
+    def test_the_weekly_scan_runs_the_same_steps_as_the_pull_request_one(self):
+        ci, weekly = workflow("ci.yml"), workflow("images-weekly.yml")
+        # YAML 1.1 reads the key `on` as a boolean.
+        triggers = weekly[True]
+        self.assertEqual(sorted(triggers), ["schedule", "workflow_dispatch"])
+        self.assertRegex(triggers["schedule"][0]["cron"], r"^\d+ \d+ \* \* [0-6]$")
+        self.assertEqual(weekly["permissions"], {"contents": "read"})
+        for name in ("TRIVY_VERSION", "TRIVY_SHA256"):
+            self.assertEqual(weekly["env"][name], ci["env"][name])
+        (job,) = weekly["jobs"].values()
+        self.assertNotIn("if", job)
+        self.assertNotIn("continue-on-error", job)
+        self.assertEqual(job["steps"], ci["jobs"]["image-scan"]["steps"])
+
+
+class RepositoryRuleTests(unittest.TestCase):
+    def test_a_stage_that_upgrades_packages_is_never_taken_from_the_cache(self):
+        bake = (ROOT / "scripts" / "ci" / "docker-bake.hcl").read_text(encoding="utf-8")
+        targets = dict(re.findall(r'^target "([\w-]+)" \{\n(.*?)^\}', bake, re.M | re.S))
+        upgraded = []
+        for name, body in targets.items():
+            dockerfile = re.search(r'dockerfile\s*=\s*"([^"]+)"', body).group(1)
+            stage = None
+            for line in (ROOT / dockerfile).read_text(encoding="utf-8").splitlines():
+                if line.startswith("FROM "):
+                    words = line.split()
+                    stage = words[-1] if words[-2].upper() == "AS" else None
+                elif re.match(r"RUN .*\b(apk upgrade|apt-get (dist-)?upgrade)\b", line):
+                    upgraded.append(name)
+                    with self.subTest(target=name):
+                        self.assertIsNotNone(stage, f"{dockerfile}: name the stage that upgrades packages")
+                        self.assertIn(f'no-cache-filter = ["{stage}"]', body)
+        self.assertEqual(sorted(upgraded), ["auth-edge", "web"])
+
+    def test_every_dockerfile_is_built_and_scanned(self):
+        bake = (ROOT / "scripts" / "ci" / "docker-bake.hcl").read_text(encoding="utf-8")
+        dockerfiles = [p.relative_to(ROOT).as_posix() for top in ("apps", "infra") for p in (ROOT / top).rglob("Dockerfile")
+                       if "node_modules" not in p.parts]
+        self.assertTrue(dockerfiles)
+        for dockerfile in dockerfiles:
+            with self.subTest(dockerfile=dockerfile):
+                self.assertIn(f'"{dockerfile}"', bake)
+        workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        for tag in ("pm-api:ci", "pm-web:ci", "pm-auth-edge:ci", "pm-keycloak:ci"):
+            with self.subTest(tag=tag):
+                self.assertIn(f'"{tag}"', bake)
+                self.assertRegex(workflow, rf"scan_images\.sh .*{tag}")
+
+    def test_runs_outside_pull_requests_never_share_a_concurrency_group(self):
+        expected = "group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}"
+        for workflow in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+            text = workflow.read_text(encoding="utf-8")
+            with self.subTest(workflow=workflow.name):
+                self.assertIn(expected, text)
+                self.assertNotIn("pull_request_target", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

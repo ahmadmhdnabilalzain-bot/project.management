@@ -2,14 +2,58 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
 
 import ci_changes  # noqa: E402
+
+SOURCE_SUFFIXES = (".ts", ".tsx", ".mts", ".cts", ".js", ".mjs", ".cjs")
+SKIPPED_DIRS = {"node_modules", "dist", "build", "coverage", ".turbo"}
+# Comments and string literals, in one pass, so that neither is found inside the other.
+TOKENS = re.compile(
+    r"""//[^\n]*|/\*.*?\*/|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`""",
+    re.DOTALL,
+)
+# A repository document named by a literal: "docs/..." or "../../docs/...".
+DOC_LITERAL = re.compile(r"^(?:\.{1,2}/)*(docs/.*)$", re.DOTALL)
+
+
+def doc_paths_read(source: str) -> list[str]:
+    """Documents named by string literals. "docs" on its own is returned as is: the path
+    is then assembled from parts and cannot be checked. A template is cut to its directory."""
+    found = []
+    for token in TOKENS.findall(source):
+        if token.startswith(("//", "/*")):
+            continue
+        literal = token[1:-1]
+        if literal == "docs":
+            found.append(literal)
+        elif match := DOC_LITERAL.match(literal):
+            path = match.group(1)
+            if "${" in path:
+                path = path.split("${", 1)[0].rsplit("/", 1)[0] + "/"
+            found.append(path)
+    return found
+
+
+def docs_read_by_code() -> dict[str, list[str]]:
+    """{document path: [files naming it]} over apps/ and packages/."""
+    found: dict[str, list[str]] = {}
+    for top in ("apps", "packages"):
+        for directory, subdirectories, files in (ROOT / top).walk():
+            subdirectories[:] = [d for d in subdirectories if d not in SKIPPED_DIRS]
+            for name in files:
+                if name.endswith(SOURCE_SUFFIXES):
+                    file = directory / name
+                    for path in doc_paths_read(file.read_text(encoding="utf-8")):
+                        found.setdefault(path, []).append(str(file.relative_to(ROOT)))
+    return found
 
 
 def fake_git(paths: list[str]):
@@ -107,6 +151,43 @@ class ClassifyTests(unittest.TestCase):
         flags = ci_changes.classify(["pnpm-lock.yaml"])
         self.assertTrue(flags["code"])
         self.assertTrue(flags["deps"])
+
+
+class TestReadDocsTests(unittest.TestCase):
+    """A document that a test reads must count as code, or a docs-only PR turns main red."""
+
+    def test_every_document_read_by_apps_or_packages_counts_as_code(self):
+        found = docs_read_by_code()
+        for path, files in found.items():
+            with self.subTest(path=path, read_by=files):
+                self.assertNotEqual(path, "docs", "write the document path as one literal, so it can be checked")
+                probe = path + "any.md" if path.endswith("/") else path
+                self.assertFalse(
+                    ci_changes.is_document(probe),
+                    f"add {path} to TEST_READ_DOCS in scripts/ci_changes.py",
+                )
+
+    def test_the_scan_finds_the_known_reader_and_every_entry_is_still_read(self):
+        found = docs_read_by_code()
+        self.assertEqual(set(ci_changes.TEST_READ_DOCS) - set(found), set(), "stale TEST_READ_DOCS entry")
+
+    def test_every_entry_exists(self):
+        for entry in ci_changes.TEST_READ_DOCS:
+            with self.subTest(entry=entry):
+                self.assertTrue((ROOT / entry).exists())
+
+    def test_a_docs_only_change_to_a_read_document_runs_the_code_jobs(self):
+        self.assertTrue(ci_changes.classify(["docs/decisions/0018-observability.md"])["code"])
+        self.assertFalse(ci_changes.classify(["docs/decisions/0017-other.md"])["code"])
+
+    def test_the_scanner_reads_literals_and_ignores_comments(self):
+        source = """
+        // see `docs/a.md`
+        /* and "docs/b.md" */
+        const url = 'https://example.invalid//x'; read("../../docs/c.md");
+        read(`docs/design/${name}.yaml`); join(root, 'docs', 'd.md'); route('/api/docs/');
+        """
+        self.assertEqual(doc_paths_read(source), ["docs/c.md", "docs/design/", "docs"])
 
 
 class DecideTests(unittest.TestCase):

@@ -44,3 +44,31 @@ updates:
       prefix: chore
     labels:
       - dependencies
+  # The base images of the shipped Dockerfiles. Dependabot reads literal FROM lines only,
+  # not ARG references. scripts/check_image_pins.py fails a bump that leaves another copy
+  # behind, on purpose: finish such a PR by hand (.nvmrc for Node, CADDY_IMAGE in ci.yml
+  # for Caddy, the compose file for Keycloak).
+  - package-ecosystem: docker
+    directories:
+      - "/apps/api"
+      - "/apps/web"
+      - "/infra/render/auth-edge"
+      - "/infra/render/keycloak"
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "keycloak/keycloak"
+        update-types: ["version-update:semver-major"]
+    groups:
+      base-images:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: build
+    labels:
+      - dependencies
