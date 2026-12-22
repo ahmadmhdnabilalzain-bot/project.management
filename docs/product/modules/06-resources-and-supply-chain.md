@@ -776,7 +776,7 @@ Ports used: P-02 (owned here), P-06 (implemented here), P-07, P-09, P-10 and P-1
 | Dubai Trade / Mirsal 2 (Dubai Customs) | Platform ← broker | Declaration number, status, duty paid, release | Documents and reference numbers entered or emailed in; integration only if an API is verified | Customs filing is done by the clearing agent. The platform tracks and stores |
 | Other emirate customs and port systems | as above | as above | as above | UNVERIFIED (UR-18) |
 | ERP / accounting | Platform → ERP | Approved POs, GRN receipts, 3-way match status, payroll journals, landed-cost components | Public API and webhooks (U-13), CSV, OData | GL posting is the customer's ERP (VISION non-goal) until R4 |
-| Procurement portals and e-mail | Vendor ↔ platform | RFQ, quotation, PO acknowledgement | Supplier party portal (U-08), email-in | Quotes sealed until close date |
+| Procurement portals and e-mail | Vendor ↔ platform | RFQ, quotation, PO acknowledgement | Recorded by the main contractor (suppliers have no login, L-061), email-in | Quotes sealed until close date |
 | Schedule and progress (specs 03, 05) | Internal | WBS, progress quantities, BOQ, variations | Internal API | Required for allocation, wastage and MR checks |
 | Document platform (ADR-0007) | Internal | Attachments, OCR | Attachment links | Sensitive downloads logged |
 | Telematics and fuel systems | Device → platform | Engine hours, location, fuel | API | R4 (U-22); manual logs in R3 |

@@ -215,10 +215,10 @@ All tables are in the registry that the schema code and the fitness test read, o
 
 | Table | Class | Purpose |
 | --- | --- | --- |
-| `ai_tenant_settings` | TEN | `review_hints_enabled`, `max_class` (default S1), `region_profile`, `region_statement_version`, `region_accepted_by`, `region_accepted_at`, `government_locked`, `government_unlock_attachment_id`, `classes_disabled` text[], `monthly_budget_micros`. A new tenant starts off |
+| `ai_tenant_settings` | TEN | `review_hints_enabled`, `max_class` (default S1), `region_profile`, `region_statement_version`, `region_accepted_by`, `region_accepted_at`, `government_locked`, `government_unlock_attachment_id`, `classes_disabled` text[], `monthly_budget_micros`. A new commercial tenant starts on; a government tenant starts off and locked |
 | `ai_tenant_check_state` | TEN | `check_id`, `state` (`on`, `suppressed`), `reason` (`auto_feedback`, `manual`), `changed_at`. Section 9.3 |
 | `ai_budget_months`, `ai_budget_reservations`, `ai_usage_ledger` | TEN | The tenant's usage budget (section 6.3). Cost in micro-dollars lives only here (AH-9). These are platform usage, not project money, and the money-column fitness rule is checked against the TEN class with an allow-list reason |
-| `ai_project_settings` | WSH | `review_hints_enabled`, `guest_terms_confirmed`. Off by default for a new project |
+| `ai_project_settings` | WSH | `review_hints_enabled`, `guest_terms_confirmed`. On by default for a new project of a commercial tenant; off and locked for a government tenant (RULINGS §8) |
 | `project_code_basis` | WSH | Section 3.3 |
 | `ai_document_exclusions` | WSH | `attachment_version_id`, `excluded_by_org_id`, `excluded_at`. A flag with no content, **project-visible on purpose**: an exclusion by the uploader must bind a later run by the reviewer's organisation, which could not see a private row |
 | `ai_hint_runs` | GRT | One row per run: `subject_kind`, `subject_id`, `attachment_version_id`, `mode`, `audience`, `requested_by`, `status`, `unavailable_reason`, `check_ids` text[], `check_classes` text[], `catalogue_hash`, `prompt_version`, `prompt_hash`, `model_id`, `effort`, `provider`, `declared_region`, `reported_region`, `corpus_version`, `input_tokens`, `output_tokens`, `cached_tokens`, `reservation_id` (plain id into the TEN ledger), `started_at`, `finished_at`, `cache_key_hash`. Hashes, counts and ids only |
@@ -663,7 +663,7 @@ A slice is a vertical increment with its own migration (forward-only, expand the
 
 | Document | Request |
 | --- | --- |
-| ADR-0008 | Add the hint categories `legend`, `stamp_signature` and `symbol_consistency` to the closed list of D1 (section 3.1). State that the hint table is GRT with one originator grant. Record the platform flag `ai.production_region_approved` and the gate record as the release mechanism |
+| ADR-0008 | Add the hint categories `legend`, `stamp_signature` and `symbol_consistency` to the closed list of D1 (section 3.1). State that the hint table is GRT with one originator grant. |
 | ADR-0018 | Add the metric `pm.ai.hint.dropped` and the attributes `pm.ai.check.id`, `pm.ai.hint.verdict` and `pm.ai.hint.drop_reason` (closed values `money`, `citation`, `plain_text`, `decision`, `schema`) to the explicit `pm.*` key set (sections 3.3 and 9.3) |
 | Spec 01 permission catalogue | Add the permissions of section 7. `ai_hint:view` and `ai_hint:request` to the roles named there, and none to kiosk or record-only roles. Add the project settings of section 5.2 |
 | Spec 02, U-49b | Add acceptance criteria from section 10: private to the receiving organisation (AC-AH-22, 23), never a blocker (AC-AH-1), citation or label (AC-AH-16, 18), price-bearing refusal before the provider (AC-AH-4) |
