@@ -59,12 +59,24 @@ const timerColumns = () => ({
 
 type TimerColumns = { readonly [K in keyof ReturnType<typeof timerColumns>]: AnyPgColumn };
 
-const timerConstraints = (prefix: string, table: TimerColumns) => [
+/**
+ * `classKey` is what a writer must be able to see to write a timer at all (the record or the
+ * contract; the project is common to all). It is part of the one-timer key, so that a timer written
+ * under a hidden step id is accepted exactly like one under a random id.
+ */
+const timerConstraints = (prefix: string, table: TimerColumns, classKey: AnyPgColumn[] = []) => [
   check(`${prefix}_kind_valid`, inList(table.kind, WORKFLOW_TIMER_KINDS)),
   check(`${prefix}_status_valid`, inList(table.status, ['pending', 'fired', 'cancelled'])),
   check(`${prefix}_level_valid`, sql`${table.level} >= 0`),
   // One timer per step, kind and level: replanning can never double-schedule.
-  unique(`${prefix}_step_kind_level_uq`).on(table.tenantId, table.stepId, table.kind, table.level),
+  unique(`${prefix}_step_kind_level_uq`).on(
+    table.tenantId,
+    table.projectId,
+    ...classKey,
+    table.stepId,
+    table.kind,
+    table.level,
+  ),
   // The tick's query: pending timers in fire order.
   index(`${prefix}_due_idx`)
     .on(table.fireAt)
@@ -118,7 +130,7 @@ export const grtWorkflowTimer = pgTable(
         grtWorkflowInstance.recordId,
       ],
     }).onDelete('restrict'),
-    ...timerConstraints('grt_workflow_timer', table),
+    ...timerConstraints('grt_workflow_timer', table, [table.recordType, table.recordId]),
     grtClassPolicy(table),
   ],
 ).enableRLS();
@@ -137,7 +149,7 @@ export const conWorkflowTimer = pgTable(
         conWorkflowInstance.contractId,
       ],
     }).onDelete('restrict'),
-    ...timerConstraints('con_workflow_timer', table),
+    ...timerConstraints('con_workflow_timer', table, [table.contractId]),
     conClassPolicy(table),
   ],
 ).enableRLS();

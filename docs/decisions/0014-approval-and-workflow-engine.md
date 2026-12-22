@@ -460,6 +460,8 @@ Added after a review of engine slice 1. It adds to D2, D3, D4 and D8.
 - **A scope that lost its record grant or contract membership** can no longer read its timers, not even whether they are due: the tick answers `no_access`.
 - **The tick** (`pm_timer`) reads the three timer tables (pending and due rows only) and the bookkeeping, and writes nothing. Its queue keeps the order "retry time, otherwise fire time" through one indexed branch per table.
 
+**Keys.** The one-timer key of each table holds what a writer must be able to see (the project, and the record or contract), so a timer written under a hidden step id is accepted exactly like one under a random id.
+
 ## Sources
 
 All pages were read on 2026-12-07.

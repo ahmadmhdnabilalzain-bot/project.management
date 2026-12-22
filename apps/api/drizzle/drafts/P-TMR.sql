@@ -25,7 +25,7 @@ CREATE TABLE "con_workflow_timer" (
 	"row_version" bigint DEFAULT 1 NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"contract_id" uuid NOT NULL,
-	CONSTRAINT "con_workflow_timer_step_kind_level_uq" UNIQUE("tenant_id","step_id","kind","level"),
+	CONSTRAINT "con_workflow_timer_step_kind_level_uq" UNIQUE("tenant_id","project_id","contract_id","step_id","kind","level"),
 	CONSTRAINT "con_workflow_timer_kind_valid" CHECK ("con_workflow_timer"."kind" in ('reminder', 'breach', 'escalation', 'deemed')),
 	CONSTRAINT "con_workflow_timer_status_valid" CHECK ("con_workflow_timer"."status" in ('pending', 'fired', 'cancelled')),
 	CONSTRAINT "con_workflow_timer_level_valid" CHECK ("con_workflow_timer"."level" >= 0)
@@ -50,7 +50,7 @@ CREATE TABLE "grt_workflow_timer" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"record_type" text NOT NULL,
 	"record_id" uuid NOT NULL,
-	CONSTRAINT "grt_workflow_timer_step_kind_level_uq" UNIQUE("tenant_id","step_id","kind","level"),
+	CONSTRAINT "grt_workflow_timer_step_kind_level_uq" UNIQUE("tenant_id","project_id","record_type","record_id","step_id","kind","level"),
 	CONSTRAINT "grt_workflow_timer_kind_valid" CHECK ("grt_workflow_timer"."kind" in ('reminder', 'breach', 'escalation', 'deemed')),
 	CONSTRAINT "grt_workflow_timer_status_valid" CHECK ("grt_workflow_timer"."status" in ('pending', 'fired', 'cancelled')),
 	CONSTRAINT "grt_workflow_timer_level_valid" CHECK ("grt_workflow_timer"."level" >= 0)
@@ -195,6 +195,12 @@ ALTER TABLE "workflow_timer" DROP COLUMN "next_attempt_at";
 ALTER TABLE "workflow_timer" DROP COLUMN "last_error_code";
 --> statement-breakpoint
 ALTER TABLE "workflow_timer" ADD CONSTRAINT "workflow_timer_status_valid" CHECK ("workflow_timer"."status" in ('pending', 'fired', 'cancelled'));
+--> statement-breakpoint
+-- A writer sees every timer of its project here, so the project is all the key has to add: a timer
+-- written under a step id of another project then gets the same answer as under a random one.
+ALTER TABLE "workflow_timer" DROP CONSTRAINT "workflow_timer_step_kind_level_uq";
+--> statement-breakpoint
+ALTER TABLE "workflow_timer" ADD CONSTRAINT "workflow_timer_step_kind_level_uq" UNIQUE("tenant_id","project_id","step_id","kind","level");
 --> statement-breakpoint
 -- Every timer has one bookkeeping row, made and removed with it. SECURITY INVOKER: the writer's
 -- own policies apply, so a timer can only be created for the scope that is creating it.

@@ -138,6 +138,51 @@ describe('a hidden timer id gives an outsider no answer a random one would not',
   );
 });
 
+describe('a hidden step id gives an outsider no answer a random one would not', () => {
+  it('takes a grt timer of another record under a step id that is already in use', async () => {
+    const hidden = await timerOf('grt');
+    const own = await timerOf('grt');
+    const step = only(
+      (
+        await postgres.adminPool.query<{ step_id: string; kind: string; level: number }>(
+          'select step_id, kind, level from grt_workflow_timer where id = $1',
+          [hidden.timerId],
+        )
+      ).rows,
+    );
+    const scope = scopeFor(actor.author);
+
+    await expect(
+      run(
+        scope,
+        sql`insert into grt_workflow_timer
+              (tenant_id, project_id, instance_id, record_type, record_id, step_id, kind, level,
+               fire_at, party_org_id, participant_id)
+            values (${IDS.tenantA}, ${IDS.projectA1}, ${own.snapshot.state.id}, 'submittal',
+                    ${own.recordId}, ${step.step_id}, ${step.kind}, ${step.level}, now(),
+                    ${scope.partyOrgId}, ${scope.participantId})`,
+      ),
+    ).resolves.toBe(1);
+  });
+
+  it.each([
+    ['workflow_timer', 'tenant_id,project_id,step_id,kind,level'],
+    ['grt_workflow_timer', 'tenant_id,project_id,record_type,record_id,step_id,kind,level'],
+    ['con_workflow_timer', 'tenant_id,project_id,contract_id,step_id,kind,level'],
+  ])('keys the one-timer rule of %s by what the writer must be able to see', async (table, key) => {
+    const { rows } = await postgres.adminPool.query<{ columns: string }>(
+      `select string_agg(a.attname, ',' order by k.position) as columns
+         from pg_constraint c
+         cross join lateral unnest(c.conkey) with ordinality as k(attnum, position)
+         join pg_attribute a on a.attrelid = c.conrelid and a.attnum = k.attnum
+        where c.conname = $1`,
+      [`${table}_step_kind_level_uq`],
+    );
+
+    expect(rows).toEqual([{ columns: key }]);
+  });
+});
+
 describe('the scope that scheduled a timer', () => {
   it.each(['attempts', 'next_attempt_at', 'parked_at', 'last_error_code'])(
     'cannot read %s, which would tell it when a timer it lost sight of fell due',

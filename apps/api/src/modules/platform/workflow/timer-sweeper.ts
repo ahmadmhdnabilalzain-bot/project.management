@@ -2,7 +2,11 @@ import type pg from 'pg';
 import type { RequestScope } from '../../../platform/database/scope-transaction.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { DUE_TIMERS_SQL } from './persistence/due-timers.js';
-import { recordTimerFailure, retryParkedTimer } from './persistence/timer-attempts.js';
+import {
+  MAX_TIMER_ATTEMPTS,
+  recordTimerFailure,
+  retryParkedTimer,
+} from './persistence/timer-attempts.js';
 import { TIMER_ERROR_CODES, type TimerErrorCode } from './persistence/timer-error-codes.js';
 import type { TimerAlerts } from './timer-alerts.js';
 import type { TimerOutcome, WorkflowEngineService } from './workflow-engine.service.js';
@@ -146,19 +150,29 @@ export class TimerSweeper {
   private async defer(timer: DueTimer, errorCode: string): Promise<void> {
     const { timerId, scope } = timer;
     const about = { timerId, tenantId: scope.tenantId, projectId: scope.projectId };
+    let before;
     let state;
     try {
+      // Read first: the application may not read the count in the transaction that adds to it.
+      before = await this.finder.attemptState(timer);
       const counted = await this.runner.withScope(scope, (tx) =>
         recordTimerFailure(tx, timerId, storedCodeOf(errorCode)),
       );
       if (!counted) {
         return;
       }
-      state = await this.finder.attemptState(timer);
     } catch (error) {
-      // The pass goes on, and the alert says that the count is not known.
+      // Nothing was counted. The pass goes on, and the alert says that the count is not known.
       this.alerts.failed({ ...about, attempts: null, errorCode: errorCodeOf(error) });
       return;
+    }
+    try {
+      state = await this.finder.attemptState(timer);
+    } catch {
+      // The count is stored, so the alert must still go out, a parked one above all: it is raised
+      // once. What the count now is follows from what it was.
+      const attempts = before.attempts + 1;
+      state = { attempts, parked: attempts >= MAX_TIMER_ATTEMPTS };
     }
     const alert = { ...about, attempts: state.attempts, errorCode };
     if (state.parked) {
