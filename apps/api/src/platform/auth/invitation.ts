@@ -1,5 +1,18 @@
-import type { InvitationRefusalReason } from '../telemetry/metrics/label-sets.js';
 import type { VerifiedSignIn } from './verified-sign-in.js';
+
+/** Why an invitation was refused. The person is told none of these. */
+export const INVITATION_REFUSALS = [
+  'malformed_token',
+  'no_verified_address',
+  'no_live_invitation',
+  'address_mismatch',
+  'user_unavailable',
+  'organisation_without_login',
+  'used_meanwhile',
+  'identity_already_a_user',
+  'no_answer',
+] as const;
+export type InvitationRefusalReason = (typeof INVITATION_REFUSALS)[number];
 
 /**
  * What the sign-in flow asks of whoever owns invitations (the tenancy module). It lives here so
@@ -28,7 +41,7 @@ export interface InvitationAcceptance {
   acceptInvitation(signIn: VerifiedSignIn, invitation: InvitationRef): Promise<unknown>;
 }
 
-/** Every refusal answers the same; the reason is for the audit trail, a metric and the log. */
+/** Every refusal answers the same; the reason is for the audit trail and the log. */
 export interface InvitationRefusal extends Error {
   readonly refusalReason: InvitationRefusalReason;
 }

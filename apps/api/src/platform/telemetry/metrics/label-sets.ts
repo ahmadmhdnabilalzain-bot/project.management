@@ -42,19 +42,6 @@ export const JOB_OUTCOMES = ['succeeded', 'failed', 'timed_out', 'skipped'] as c
 export type JobOutcome = (typeof JOB_OUTCOMES)[number];
 /** What the identity provider answered to a session refresh. */
 export const REFRESH_RESULTS = ['ok', 'invalid_grant', 'unavailable'] as const;
-/** Why an invitation was refused. The person is told none of these. */
-export const INVITATION_REFUSALS = [
-  'malformed_token',
-  'no_verified_address',
-  'no_live_invitation',
-  'address_mismatch',
-  'user_unavailable',
-  'organisation_without_login',
-  'used_meanwhile',
-  'identity_already_a_user',
-  'no_answer',
-] as const;
-export type InvitationRefusalReason = (typeof INVITATION_REFUSALS)[number];
 export const QUEUE_STATES = ['wait', 'active', 'delayed', 'failed'] as const;
 /** Which pool of the process: `--with-relay` runs two of them. */
 export const DB_POOL_ROLES = ['app', 'relay', 'worker'] as const;
@@ -110,7 +97,6 @@ export const CLOSED_VALUES = {
   'pm.sweep.outcome': SWEEP_OUTCOMES,
   'pm.job.outcome': JOB_OUTCOMES,
   'pm.refresh.result': REFRESH_RESULTS,
-  'pm.invitation.refusal': INVITATION_REFUSALS,
   'db.system.name': ['postgresql'],
   'db.operation.name': DB_OPERATIONS,
   'db.client.connection.state': DB_CONNECTION_STATES,

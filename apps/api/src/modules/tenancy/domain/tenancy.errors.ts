@@ -1,7 +1,9 @@
 import { PROBLEM_CODES, type ProblemCode } from '@pm/contracts';
 import { DomainError } from '../../../platform/errors/domain-error.js';
-import type { InvitationRefusal } from '../../../platform/auth/invitation.js';
-import type { InvitationRefusalReason } from '../../../platform/telemetry/metrics/label-sets.js';
+import type {
+  InvitationRefusal,
+  InvitationRefusalReason,
+} from '../../../platform/auth/invitation.js';
 
 /** Stable machine-readable reasons, carried in `rule` so callers can branch without parsing messages. */
 export const TENANCY_RULES = {

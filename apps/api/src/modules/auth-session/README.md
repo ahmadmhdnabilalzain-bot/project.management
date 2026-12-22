@@ -38,8 +38,7 @@ for the design and the "Not in this slice" list below for what is missing.
   `Sign-in navigation failed` and counted in `pm.auth.failures`. Other callers get the problem response.
 - **`INVITATION_INVALID`, or 422 on an invitation route.** The person is told only that the
   invitation cannot be used. Why is in the `auth.login.failure` audit event (`detail.reason`), the
-  log line `Invitation refused`, and the metric `pm.auth.invitation.refused`
-  (`pm.invitation.refusal`): `address_mismatch` or `no_verified_address` point at the account the
+  log line `Invitation refused`: `address_mismatch` or `no_verified_address` point at the account the
   person signed in with, `no_live_invitation` at an expired, used or replaced link.
 - **`IDENTITY_NOT_LINKED`.** The signed-in person has no identity row or no tenant.
   Tenants are linked only when an invitation is accepted (ADR-0005 Amendment 1).

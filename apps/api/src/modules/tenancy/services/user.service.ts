@@ -10,15 +10,13 @@ import {
   type User,
 } from '@pm/contracts';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
-import type {
-  InvitationAcceptance,
-  InvitationPreview,
-  InvitationRef,
-} from '../../../platform/auth/invitation.js';
 import {
   INVITATION_REFUSALS,
+  type InvitationAcceptance,
+  type InvitationPreview,
+  type InvitationRef,
   type InvitationRefusalReason,
-} from '../../../platform/telemetry/metrics/label-sets.js';
+} from '../../../platform/auth/invitation.js';
 import type { VerifiedSignIn } from '../../../platform/auth/verified-sign-in.js';
 import { wipe } from '../../../platform/crypto/person-key-material.js';
 import { PersonDataKeys } from '../../../platform/crypto/person-data-keys.js';

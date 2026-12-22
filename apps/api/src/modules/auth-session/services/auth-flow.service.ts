@@ -8,7 +8,6 @@ import {
   isInvitationRefusal,
 } from '../../../platform/auth/invitation.js';
 import { createVerifiedSignIn } from '../../../platform/auth/verified-sign-in.js';
-import { createInvitationRefusalRecorder } from './invitation-metric.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
 import type { AuthConfig } from '../../../config/index.js';
 import type { Database } from '../../../platform/database/database.js';
@@ -110,8 +109,6 @@ export class AuthFlowService {
       readonly now?: () => number;
     },
   ) {}
-
-  private readonly countInvitationRefusal = createInvitationRefusalRecorder();
 
   private now(): number {
     return (this.deps.now ?? Date.now)();
@@ -530,7 +527,6 @@ export class AuthFlowService {
       return { ok: true, redirectTo: tx.data.returnTo, sessionId, txCookieName: cookieName };
     } catch (failure) {
       if (isInvitationRefusal(failure)) {
-        this.countInvitationRefusal(failure.refusalReason);
         return refuse('INVITATION_INVALID', undefined, failure.refusalReason);
       }
       if (failure instanceof TokenExchangeError) {

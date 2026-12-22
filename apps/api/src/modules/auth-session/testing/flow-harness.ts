@@ -4,8 +4,8 @@ import type {
   InvitationAcceptance,
   InvitationPreview,
   InvitationRef,
+  InvitationRefusalReason,
 } from '../../../platform/auth/invitation.js';
-import type { InvitationRefusalReason } from '../../../platform/telemetry/metrics/label-sets.js';
 import type { VerifiedSignIn } from '../../../platform/auth/verified-sign-in.js';
 import type { AuthConfig } from '../../../config/index.js';
 import type { Database } from '../../../platform/database/database.js';
