@@ -13,6 +13,7 @@ CREATE TABLE "form_definition" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"tenant_id" uuid NOT NULL,
 	"owner_org_id" uuid NOT NULL,
+	"owner_is_host" boolean NOT NULL,
 	"key" text NOT NULL,
 	"kind" text NOT NULL,
 	"origin" text NOT NULL,

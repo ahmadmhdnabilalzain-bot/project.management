@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   foreignKey,
   index,
@@ -41,6 +42,12 @@ export const formDefinition = pgTable(
     tenantId: tenantIdColumn(),
     /** The organisation whose template it is. Who may manage it is the service's to decide. */
     ownerOrgId: uuid('owner_org_id').notNull(),
+    /**
+     * Whether the owner is the host organisation: its templates serve every project, another
+     * organisation's only the projects it takes part in. No table names the host, so the
+     * service records it from the creator.
+     */
+    ownerIsHost: boolean('owner_is_host').notNull(),
     key: text('key').notNull(),
     kind: text('kind').notNull(),
     origin: text('origin', { enum: FORM_DEFINITION_ORIGINS }).notNull(),

@@ -70,8 +70,8 @@ async function definition(
 ): Promise<string> {
   sequence += 1;
   const rows = await run(
-    sql`insert into form_definition (tenant_id, owner_org_id, key, kind, origin, created_by)
-        values (${tenant}, ${owner}, ${key ?? `quality.form_${String(sequence)}`}, 'checklist',
+    sql`insert into form_definition (tenant_id, owner_org_id, owner_is_host, key, kind, origin, created_by)
+        values (${tenant}, ${owner}, true, ${key ?? `quality.form_${String(sequence)}`}, 'checklist',
           'tenant', ${USER})
         returning id`,
     tenant,
@@ -120,8 +120,8 @@ describe('form template storage (TEN)', () => {
       expect([table, own.length > 0, theirs.length]).toEqual([table, true, 0]);
     }
     const forged = run(
-      sql`insert into form_definition (tenant_id, owner_org_id, key, kind, origin)
-          values (${TENANT}, ${ORG}, 'quality.forged', 'checklist', 'tenant')`,
+      sql`insert into form_definition (tenant_id, owner_org_id, owner_is_host, key, kind, origin)
+          values (${TENANT}, ${ORG}, true, 'quality.forged', 'checklist', 'tenant')`,
       OTHER,
     );
     expect(await refusal(forged)).toBe('42501');
@@ -138,8 +138,9 @@ describe('form template storage (TEN)', () => {
     ['form_definition_kind_valid', 'quality.a', 'Check List', 'tenant'],
     ['form_definition_origin_valid', 'quality.b', 'checklist', 'imported'],
   ])('refuses a definition that breaks %s', async (constraint, key, kind, origin) => {
-    const insert = run(sql`insert into form_definition (tenant_id, owner_org_id, key, kind, origin)
-                           values (${TENANT}, ${ORG}, ${key}, ${kind}, ${origin})`);
+    const insert =
+      run(sql`insert into form_definition (tenant_id, owner_org_id, owner_is_host, key, kind, origin)
+                           values (${TENANT}, ${ORG}, true, ${key}, ${kind}, ${origin})`);
     expect(await refusal(insert)).toBe(constraint);
   });
 
@@ -147,9 +148,12 @@ describe('form template storage (TEN)', () => {
     expect(await refusal(definition(TENANT, 'quality.foreign', OTHER_ORG))).toBe(
       'form_definition_owner_fk',
     );
-    const ownerless = run(sql`insert into form_definition (tenant_id, key, kind, origin)
-                              values (${TENANT}, 'quality.ownerless', 'checklist', 'tenant')`);
+    const ownerless = run(sql`insert into form_definition (tenant_id, owner_is_host, key, kind,
+        origin) values (${TENANT}, true, 'quality.ownerless', 'checklist', 'tenant')`);
     expect(await refusal(ownerless)).toBe('23502');
+    const unsaid = run(sql`insert into form_definition (tenant_id, owner_org_id, key, kind, origin)
+        values (${TENANT}, ${ORG}, 'quality.unsaid', 'checklist', 'tenant')`);
+    expect(await refusal(unsaid)).toBe('23502');
   });
 
   it('holds one draft for the tenant and one for each project', async () => {
