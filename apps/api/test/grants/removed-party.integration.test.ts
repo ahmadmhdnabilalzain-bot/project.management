@@ -6,7 +6,7 @@ import { sql } from 'drizzle-orm';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { IDS, newId, startGrantsFixture, type GrantsFixture } from './grants-fixture.js';
-import { grantHelpers, grantSql } from './grants-helpers.js';
+import { grantHelpers, grantSql, sqlState } from './grants-helpers.js';
 import { SAMPLE_RECORD_TYPE } from './sample-grt-table.js';
 
 let fixture: GrantsFixture;
@@ -111,6 +111,32 @@ describe('which remaining appointment keeps the grants', () => {
     } finally {
       await setClient('active');
       await forget([note]);
+    }
+  });
+
+  // The same rule for a revoke: the last originator that can act stays.
+  it.each([
+    ['invited', false],
+    ['suspended', true],
+  ])('lets an originator revoke itself beside one that is %s: %s', async (status, allowed) => {
+    const note = newId();
+    await fixture.createNote(IDS.contractor, note);
+    await grantHelpers(fixture).grantAs(IDS.contractor, note, IDS.consultant, 'originator');
+    await change(`status = '${status}'`);
+    try {
+      const own = grantHelpers(fixture).revokeAs(IDS.contractor, note, IDS.contractor);
+      if (allowed) {
+        await expect(own).resolves.toBe(true);
+      } else {
+        await expect(own).rejects.toMatchObject(sqlState('GR008'));
+        // The one that cannot act may still be revoked, while an effective one stays.
+        await expect(
+          grantHelpers(fixture).revokeAs(IDS.contractor, note, IDS.consultant),
+        ).resolves.toBe(true);
+      }
+    } finally {
+      await forget([note]);
+      await change("status = 'active'");
     }
   });
 

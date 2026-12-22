@@ -76,11 +76,11 @@ with it. Its image and flags live in `infra/renderer/compose.yaml`; `make dev-up
 the integration tests start exactly that definition. It does not convert Office files (its
 LibreOffice routes are off).
 
-| To | Do |
-| --- | --- |
-| Add or change a template | `packages/doc-templates/README.md` |
-| Render from a module | `apps/api/src/platform/documents/renderer/README.md` |
-| See why a render failed | The job's `DOCGEN_*` code; search the renderer's log for the correlation id (`Gotenberg-Trace`) |
+| To                       | Do                                                                                              |
+| ------------------------ | ----------------------------------------------------------------------------------------------- |
+| Add or change a template | `packages/doc-templates/README.md`                                                              |
+| Render from a module     | `apps/api/src/platform/documents/renderer/README.md`                                            |
+| See why a render failed  | The job's `DOCGEN_*` code; search the renderer's log for the correlation id (`Gotenberg-Trace`) |
 
 Any deployment that adds the renderer (no Helm chart or `render.yaml` runs it yet) takes its
 flags from that file, `HOME` included. Under an assigned user ID, as on OpenShift-like hosts,
@@ -133,7 +133,11 @@ A GRT table holds records that only the organisations granted on them may see (A
    ```ts
    export const submittals = pgTable(
      'submittals',
-     { id: uuid('id').primaryKey(), tenantId: uuid('tenant_id').notNull(), projectId: uuid('project_id').notNull() /* ... */ },
+     {
+       id: uuid('id').primaryKey(),
+       tenantId: uuid('tenant_id').notNull(),
+       projectId: uuid('project_id').notNull() /* ... */,
+     },
      (table) => [...grtPolicies(table, 'submittal')],
    ).enableRLS();
    ```
@@ -153,7 +157,7 @@ A grant gives sight of a record, not the right to act on it: what the party may 
 
 **GRT satellite tables.** The GRT workflow tables hold rows about another record, so they follow that record's grants and are not declared with `grt_declare_table`. They are listed in `GRT_SATELLITE_TABLES` (`apps/api/test/support/grt-class-fitness.ts`), and the fitness rule checks that each policy ties the caller's grant to the row's `tenant_id`, `record_type` and `record_id`.
 
-**Troubleshooting.** A refusal carries a custom SQLSTATE of class `GR` and the service maps it to a stable problem code: `GR004` record not found or no grant on it (404), `GR005` caller holds a grant but does not control the record (403), `GR014` caller is not `active` on the project with a login (403), `GR006` grantee is not a participant (422 `REFERENCE_INVALID`), `GR007` grantee holds another role (422 `GRANT_ROLE_CONFLICT`), `GR008` last originator (422 `LAST_ORIGINATOR`), `GR012` record-only grantee (422 `RECORD_ONLY_PARTICIPANT`). Ending an appointment (removed, soft-deleted, deleted or moved) revokes all the organisation's grants on the project unless another of its appointments there is `active` or `suspended` with a login, so grants that vanished after a change to a participant are expected. `GR015` refuses that change while the organisation is the only originator of a record. A timer on a contract step that fails or parks with `NO_ACCESS` means the appointment it runs under no longer counts (`WF001` from the work-item functions, whose message names the step). `GR001`, `GR002`, `GR003`, `GR009` and `GR013` (the transaction is stricter than `READ COMMITTED`) are caller bugs (500): the transaction was not scoped with `withScope` (project and party), an argument was malformed, the record type was never declared, or the record was inserted without an originator grant. A table that returns no rows to its own originator usually has no `grant` call in the inserting transaction, or runs under a scope with no `partyOrgId`. `role "pm_grant_definer" does not exist` or `schema "pm_grants" does not exist` while migrating means the database was created without `02-grants.sql`.
+**Troubleshooting.** A refusal carries a custom SQLSTATE of class `GR` and the service maps it to a stable problem code: `GR004` record not found or no grant on it (404), `GR005` caller holds a grant but does not control the record (403), `GR014` caller is not `active` on the project with a login (403), `GR006` grantee is not a participant (422 `REFERENCE_INVALID`), `GR007` grantee holds another role (422 `GRANT_ROLE_CONFLICT`), `GR008` last originator that is `active` or `suspended` with a login (422 `LAST_ORIGINATOR`), `GR012` record-only grantee (422 `RECORD_ONLY_PARTICIPANT`). Ending an appointment (removed, soft-deleted, deleted or moved) revokes all the organisation's grants on the project unless another of its appointments there is `active` or `suspended` with a login, so grants that vanished after a change to a participant are expected. `GR015` refuses that change while the organisation is the only originator of a record. A timer on a contract step that fails or parks with `NO_ACCESS` means the appointment it runs under no longer counts (`WF001` from the work-item functions, whose message names the step). `GR001`, `GR002`, `GR003`, `GR009` and `GR013` (the transaction is stricter than `READ COMMITTED`) are caller bugs (500): the transaction was not scoped with `withScope` (project and party), an argument was malformed, the record type was never declared, or the record was inserted without an originator grant. A table that returns no rows to its own originator usually has no `grant` call in the inserting transaction, or runs under a scope with no `partyOrgId`. `role "pm_grant_definer" does not exist` or `schema "pm_grants" does not exist` while migrating means the database was created without `02-grants.sql`.
 
 ### Project structure
 
@@ -208,13 +212,13 @@ eight required jobs and are **not required checks yet**; the leader adds them
 once they are stable. Tool versions and checksums are pinned in
 `.github/workflows/ci.yml` and `.github/workflows/codeql.yml`.
 
-| Job | Runs on | Blocks | Run locally |
-| --- | --- | --- | --- |
-| `dependency-audit` (ci.yml) | PR, push to `main` | HIGH or CRITICAL advisories in `pnpm-lock.yaml`. Lower severities are printed, not blocking. | `pnpm audit --audit-level=high` |
-| `dependency-review` (ci.yml) | PR only | New dependencies with a HIGH+ advisory, or an AGPL, GPL or SSPL licence (the code is proprietary, L-021). | Not possible: needs GitHub's dependency graph. Check licences with `pnpm licenses list`. |
-| `codeql` (codeql.yml) | PR, push to `main`, weekly | Alerts from the `security-extended` JavaScript/TypeScript queries. Results also appear under Security, Code scanning. | Not practical: use the CodeQL CLI only to reproduce one alert. |
-| `images` (ci.yml) | PR (code changes), push to `main` | Fixable HIGH or CRITICAL findings in the four images we ship. | See [The images we ship](#the-images-we-ship). |
-| `sbom` (ci.yml) | push to `main` | Nothing. Uploads a CycloneDX SBOM (`sbom-cyclonedx`) as a workflow artifact kept 30 days. | `trivy fs --format cyclonedx --output sbom.cdx.json .` |
+| Job                                           | Runs on                                              | Blocks                                                                                                                                                                                                                                                                                                                           | Run locally                                                                                                                                                           |
+| --------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dependency-audit` (ci.yml)                   | PR, push to `main`                                   | HIGH or CRITICAL advisories in `pnpm-lock.yaml`. Lower severities are printed, not blocking.                                                                                                                                                                                                                                     | `pnpm audit --audit-level=high`                                                                                                                                       |
+| `dependency-review` (ci.yml)                  | PR only                                              | New dependencies with a HIGH+ advisory, or an AGPL, GPL or SSPL licence (the code is proprietary, L-021).                                                                                                                                                                                                                        | Not possible: needs GitHub's dependency graph. Check licences with `pnpm licenses list`.                                                                              |
+| `codeql` (codeql.yml)                         | PR, push to `main`, weekly                           | Alerts from the `security-extended` JavaScript/TypeScript queries. Results also appear under Security, Code scanning.                                                                                                                                                                                                            | Not practical: use the CodeQL CLI only to reproduce one alert.                                                                                                        |
+| `images` (ci.yml)                             | PR (code changes), push to `main`                    | Fixable HIGH or CRITICAL findings in the four images we ship.                                                                                                                                                                                                                                                                    | See [The images we ship](#the-images-we-ship).                                                                                                                        |
+| `sbom` (ci.yml)                               | push to `main`                                       | Nothing. Uploads a CycloneDX SBOM (`sbom-cyclonedx`) as a workflow artifact kept 30 days.                                                                                                                                                                                                                                        | `trivy fs --format cyclonedx --output sbom.cdx.json .`                                                                                                                |
 | `image-scan-dev-stack` (images-dev-stack.yml) | when the compose file or the scan changes, and daily | **Nothing (informational, never a required check).** Scans the third-party dev-stack images in `infra/docker/docker-compose.yml` for fixable HIGH or CRITICAL findings, uploads SARIF to code scanning (one category per image) and writes a per-image count table to the job summary. A pull or scan error still fails the job. | `docker compose -f infra/docker/docker-compose.yml config --images` lists the images; scan each with `trivy image --severity HIGH,CRITICAL --ignore-unfixed <image>`. |
 
 When a job fails:
@@ -267,11 +271,11 @@ Most pull requests change only documents, and CI capacity is limited, so a
 `changes` job (`scripts/ci_changes.py`, in `ci.yml`) diffs
 the PR against its base and gates the heavy jobs. No third-party action is used.
 
-| Flag | True when | Jobs it gates |
-| --- | --- | --- |
+| Flag   | True when                                                                                                                                                                                                                                                                                                                                                             | Jobs it gates                                                                                |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `code` | any changed file is not a document: a document is any `*.md`, or an inert asset (`.txt`, `.svg`, `.png`, `.jpg`, `.gif`, `.webp`, `.pdf`, `.csv`) under `docs/`. YAML, JSON and any unknown type under `docs/` count as code, because prettier checks them, and so does every document that code or a test reads (`TEST_READ_DOCS`; a test fails when one is missing) | `lint`, `typecheck`, `test`, `build`, `images` (CodeQL filters documents in its own trigger) |
-| `deps` | a `package.json`, `pnpm-lock.yaml` or `pnpm-workspace.yaml` changed anywhere | `dependency-audit` (also runs when `code` is true) |
-| `helm` | anything under `infra/helm/`, `scripts/tests/check_helm*`, `.github/workflows/`, `.github/actions/`, or the `Makefile` changed | `helm-check` |
+| `deps` | a `package.json`, `pnpm-lock.yaml` or `pnpm-workspace.yaml` changed anywhere                                                                                                                                                                                                                                                                                          | `dependency-audit` (also runs when `code` is true)                                           |
+| `helm` | anything under `infra/helm/`, `scripts/tests/check_helm*`, `.github/workflows/`, `.github/actions/`, or the `Makefile` changed                                                                                                                                                                                                                                        | `helm-check`                                                                                 |
 
 `markdown-lint`, `governance`, `secret-scan`, `workflow-lint` and
 `dependency-review` always run. Pushes to `main` and scheduled runs set every

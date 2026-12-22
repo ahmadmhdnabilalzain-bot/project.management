@@ -316,7 +316,6 @@ DECLARE
 	v_caller uuid := nullif(current_setting('app.party_org_id', true), '')::uuid;
 	v_controls boolean;
 	v_holds boolean;
-	v_originators integer;
 	v_target_role text;
 	v_deleted integer;
 BEGIN
@@ -344,10 +343,9 @@ BEGIN
 	PERFORM pg_advisory_xact_lock(hashtextextended('pm.grants:' || v_tenant::text || ':' || p_record_type || ':' || p_record_id::text, 0));
 	SELECT
 		coalesce(bool_or(g.org_id = v_caller AND g.grant_role = 'originator'), false),
-		count(*) FILTER (WHERE g.grant_role = 'originator'),
 		max(g.grant_role) FILTER (WHERE g.org_id = p_org_id),
 		coalesce(bool_or(g.org_id = v_caller), false)
-	INTO v_controls, v_originators, v_target_role, v_holds
+	INTO v_controls, v_target_role, v_holds
 	FROM public.record_party_grant g
 	WHERE g.tenant_id = v_tenant AND g.project_id = v_project
 		AND g.record_type = p_record_type AND g.record_id = p_record_id;
@@ -358,7 +356,18 @@ BEGIN
 	IF NOT v_controls THEN
 		RAISE EXCEPTION 'revoke_record_access: the calling organisation does not control the record' USING ERRCODE = 'GR005';
 	END IF;
-	IF v_target_role = 'originator' AND v_originators = 1 THEN
+	-- As in the removal trigger: an originator that cannot act would leave the record orphaned.
+	IF v_target_role = 'originator' AND NOT EXISTS (
+		SELECT 1 FROM public.record_party_grant other
+		WHERE other.tenant_id = v_tenant AND other.project_id = v_project
+			AND other.record_type = p_record_type AND other.record_id = p_record_id
+			AND other.org_id <> p_org_id AND other.grant_role = 'originator'
+			AND EXISTS (
+				SELECT 1 FROM public.participants p
+				WHERE p.tenant_id = v_tenant AND p.project_id = v_project AND p.organisation_id = other.org_id
+					AND p.status IN ('active', 'suspended') AND p.access_mode = 'user' AND p.deleted_at IS NULL
+			)
+	) THEN
 		RAISE EXCEPTION 'revoke_record_access: the last originator cannot be removed' USING ERRCODE = 'GR008';
 	END IF;
 	DELETE FROM public.record_party_grant g
