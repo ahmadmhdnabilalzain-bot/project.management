@@ -61,6 +61,7 @@ recomputes what its design computes, so the story cannot drift from the data:
   PROV-RESPONSIBILITY who holds each work package, and that seeded blockers agree with it (U-39)
   PROV-EMERGENCY      the five call lists and the demo phone rule, so that no seeded number can ring anyone (U-86)
   PROV-EXCHANGE      company and review stamps and the transmittals agree with the submittals they carry (U-43, U-47)
+  PROV-PRESUBMIT     the specification index, its submittal and the blocked draft follow spec 02 (U-48a, U-49a)
   PROV-ATTENDANCE    the devices, the scripted workday and the headcounts from the 40 workers (Item 36)
 """
 
@@ -2809,9 +2810,68 @@ def _check_transmittals(doc: dict, section: dict, applied: dict[tuple[str, str],
         if kind != "submission" or not submittals[target]["subcontractor_company"]:
             need((target, kind) in sent, "transmittals", f"every stamped hand-off has its transmittal ({target}, {kind})")
 
+PRECHECK_CODES = {
+    "title_block_present": {"TITLE_BLOCK_FIELD_MISSING"},
+    "revision_scheme": {"REVISION_NOT_IN_SCHEME", "REVISION_UNEXPECTED"},
+    "file_name_convention": {"FILE_NAME_PATTERN_MISMATCH"},
+    "stamp_present": {"STAMP_NOT_AVAILABLE"},
+}
+
+
+def check_pre_submission(doc: dict) -> list[Finding]:
+    """U-48a and U-49a: an indexed specification submittal, and a draft that the checks would block."""
+    base = "$.provisional_pre_submission"
+    section = _prov(doc, "provisional_pre_submission")
+    if not section:
+        return [Finding("PROV-PRESUBMIT", base, "the demo needs the specification index and a blocked draft")]
+    out: list[Finding] = []
+
+    def need(condition: bool, path: str, message: str) -> None:
+        if not condition:
+            out.append(Finding("PROV-PRESUBMIT", f"{base}.{path}", message))
+
+    companies, personas = _companies(doc), _personas(doc)
+
+    def of_class(company: str, party_class: str) -> bool:
+        kind = companies.get(company, {}).get("party_type")
+        return PARTY_CATALOGUE.get(kind, ("",))[0] == party_class
+
+    need(of_class(section["spec_index_loaded_by"], "consultant"), "spec_index_loaded_by", "a consultant loads the index")
+    numbers = [row["section_no"] for row in section["spec_sections"]]
+    need(len(numbers) == len(set(numbers)), "spec_sections", "section numbers are unique in the project")
+    taken = {s["number"] for s in _items(doc, "submittals")}
+    for name in ("specification_submittals", "precheck_drafts"):
+        for i, row in enumerate(section[name]):
+            path = f"{name}[{i}]"
+            need(row["number"] not in taken, f"{path}.number", "submittal numbers are unique")
+            taken.add(row["number"])
+            need(of_class(row["contractor_company"], "contractor"), f"{path}.contractor_company", "a contractor submits")
+            need(of_class(row["reviewer_company"], "consultant"), f"{path}.reviewer_company", "a consultant reviews")
+    for i, row in enumerate(section["specification_submittals"]):
+        need(row["section_no"] in numbers, f"specification_submittals[{i}].section_no", "is not in the index (SPEC_SECTION_UNKNOWN)")
+
+    settings = {row["check_key"]: row for row in section["precheck_settings"]}
+    need(len(settings) == len(section["precheck_settings"]), "precheck_settings", "one setting per check")
+    for i, draft in enumerate(section["precheck_drafts"]):
+        path = f"precheck_drafts[{i}]"
+        preparer = personas.get(draft["prepared_by"])
+        need(bool(preparer) and preparer["company"] == draft["contractor_company"] and "submittal:create" in _permissions_of(preparer),
+             f"{path}.prepared_by", "a person of the submitting company who holds submittal:create")
+        blocked = False
+        for result in draft["results"]:
+            setting = settings.get(result["check_key"])
+            need(bool(setting) and draft["kind"] in setting["kinds"], f"{path}.results", f"{result['check_key']} is not set for the kind")
+            need(result["detail_code"] in PRECHECK_CODES[result["check_key"]], f"{path}.results", "the detail code belongs to another check")
+            blocked = blocked or bool(setting) and setting["severity"] == "block"
+        need(blocked, f"{path}.results", "the demo draft fails at least one blocking check")
+        failed = {r["check_key"] for r in draft["results"]}
+        need("title_block_present" in failed, f"{path}.title_block_missing", "a missing field fails title_block_present")
+    return out
+
+
 PROVISIONAL_RULES = (check_prov_names, check_prov_org, check_prov_docs, check_prov_approvals, check_prov_tender,
                      check_prov_variations, check_prov_assistant, *WAVE1_RULES,
-                     check_responsibility, check_emergency, check_document_exchange)
+                     check_responsibility, check_emergency, check_document_exchange, check_pre_submission)
 
 
 def check_seed(doc: dict, schema: dict, deny_names: list[str]) -> list[Finding]:

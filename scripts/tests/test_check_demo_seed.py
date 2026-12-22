@@ -1628,6 +1628,31 @@ class DocumentExchangeTests(unittest.TestCase):
         self.missing("transmittals", 1, "every stamped hand-off")
         self.missing("transmittals", 2, "every stamped hand-off")
 
+class PreSubmissionTests(unittest.TestCase):
+    def broken(self, collection: str, message: str, **change: object) -> None:
+        with self.subTest(message):
+            found = run(lambda d: d["provisional_pre_submission"][collection][0].update(change))
+            self.assertTrue(has(found, "PROV-PRESUBMIT", message))
+
+    def test_a_specification_submittal_names_an_indexed_section(self) -> None:
+        self.broken("specification_submittals", "SPEC_SECTION_UNKNOWN", section_no="99 99 99")
+        self.broken("spec_sections", "unique", section_no="09 51 00")
+
+    def test_numbers_parties_and_preparer(self) -> None:
+        self.broken("specification_submittals", "submittal numbers are unique", number="SUB-FC-MAS-016")
+        self.broken("specification_submittals", "a consultant reviews", reviewer_company="gc-ironbark")
+        self.broken("precheck_drafts", "holds submittal:create", prepared_by="u-anouk")
+
+    def test_the_draft_really_is_blocked(self) -> None:
+        def all_warn(doc: dict) -> None:
+            for row in doc["provisional_pre_submission"]["precheck_settings"]:
+                row["severity"] = "warn"
+
+        self.assertTrue(has(run(all_warn), "PROV-PRESUBMIT", "at least one blocking check"))
+        wrong = [{"check_key": "title_block_present", "result": "fail", "detail_code": "REVISION_UNEXPECTED", "run_kind": "dry_run", "run_day": -1}]
+        self.broken("precheck_drafts", "belongs to another check", results=wrong)
+
+
 class ResponsibilityTests(unittest.TestCase):
     def test_rows_must_match_parties_seats_and_packages(self) -> None:
         for change, message in (({"work_package": "wp-nowhere"}, "unknown wp-nowhere"), ({"seat": "pos-gc-pm"}, "is not a seat of")):

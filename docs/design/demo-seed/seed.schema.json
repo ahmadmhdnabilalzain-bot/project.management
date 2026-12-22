@@ -41,7 +41,8 @@
     "provisional_attendance",
     "provisional_responsibility",
     "provisional_emergency",
-    "provisional_document_exchange"
+    "provisional_document_exchange",
+    "provisional_pre_submission"
   ],
   "additionalProperties": false,
   "properties": {
@@ -4114,6 +4115,229 @@
         "devices",
         "scenario",
         "expected_headcounts"
+      ],
+      "additionalProperties": false
+    },
+    "provisional_pre_submission": {
+      "type": "object",
+      "properties": {
+        "spec_index_loaded_by": {
+          "$ref": "#/$defs/id"
+        },
+        "spec_sections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "section_no": {
+                "type": "string",
+                "minLength": 1
+              },
+              "title_en": {
+                "$ref": "#/$defs/text"
+              },
+              "title_ar": {
+                "$ref": "#/$defs/text"
+              }
+            },
+            "required": ["id", "section_no", "title_en", "title_ar"],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "specification_submittals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "number": {
+                "$ref": "#/$defs/text"
+              },
+              "section_no": {
+                "type": "string",
+                "minLength": 1
+              },
+              "title": {
+                "$ref": "#/$defs/text"
+              },
+              "status": {
+                "enum": ["draft", "in_review"]
+              },
+              "contractor_company": {
+                "$ref": "#/$defs/id"
+              },
+              "reviewer_company": {
+                "$ref": "#/$defs/id"
+              },
+              "submitted_day": {
+                "$ref": "#/$defs/day"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "section_no",
+              "title",
+              "status",
+              "contractor_company",
+              "reviewer_company",
+              "submitted_day",
+              "revision"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "precheck_settings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "check_key": {
+                "enum": [
+                  "title_block_present",
+                  "revision_scheme",
+                  "file_name_convention",
+                  "stamp_present"
+                ]
+              },
+              "severity": {
+                "enum": ["block", "warn"]
+              },
+              "kinds": {
+                "type": "array",
+                "items": {
+                  "enum": ["drawing", "shop_drawing", "specification"]
+                },
+                "minItems": 1
+              }
+            },
+            "required": ["check_key", "severity", "kinds"],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "precheck_drafts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "number": {
+                "$ref": "#/$defs/text"
+              },
+              "kind": {
+                "enum": ["drawing", "shop_drawing"]
+              },
+              "title": {
+                "$ref": "#/$defs/text"
+              },
+              "status": {
+                "enum": ["draft"]
+              },
+              "contractor_company": {
+                "$ref": "#/$defs/id"
+              },
+              "subcontractor_company": {
+                "$ref": "#/$defs/id"
+              },
+              "reviewer_company": {
+                "$ref": "#/$defs/id"
+              },
+              "prepared_by": {
+                "$ref": "#/$defs/id"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "file_name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "title_block_missing": {
+                "type": "array",
+                "items": {
+                  "enum": ["drawing_number", "title", "revision", "date"]
+                },
+                "minItems": 1
+              },
+              "results": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "check_key": {
+                      "enum": [
+                        "title_block_present",
+                        "revision_scheme",
+                        "file_name_convention",
+                        "stamp_present"
+                      ]
+                    },
+                    "result": {
+                      "enum": ["fail"]
+                    },
+                    "detail_code": {
+                      "enum": [
+                        "TITLE_BLOCK_FIELD_MISSING",
+                        "REVISION_NOT_IN_SCHEME",
+                        "REVISION_UNEXPECTED",
+                        "FILE_NAME_PATTERN_MISMATCH",
+                        "STAMP_NOT_AVAILABLE"
+                      ]
+                    },
+                    "run_kind": {
+                      "enum": ["dry_run", "submit"]
+                    },
+                    "run_day": {
+                      "$ref": "#/$defs/day"
+                    }
+                  },
+                  "required": ["check_key", "result", "detail_code", "run_kind", "run_day"],
+                  "additionalProperties": false
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "kind",
+              "title",
+              "status",
+              "contractor_company",
+              "subcontractor_company",
+              "reviewer_company",
+              "prepared_by",
+              "revision",
+              "file_name",
+              "title_block_missing",
+              "results"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "spec_index_loaded_by",
+        "spec_sections",
+        "specification_submittals",
+        "precheck_settings",
+        "precheck_drafts"
       ],
       "additionalProperties": false
     }
