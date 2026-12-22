@@ -216,6 +216,8 @@ export const STAGE_FAMILY_RESOURCES = {
     'tender_price',
     'tender_award',
   ],
+  // `contract` is under `always`, so `contract:approve` and `contract:close` are not gated here
+  // either: the route that first uses one checks the stage itself (contract-stage-gate.test.ts).
   contracts: ['contract_notice', 'contract_event', 'subcontract'],
   submissions: ['submittal', 'rfi', 'itp', 'approved_sample'],
   programme: ['schedule', 'baseline'],

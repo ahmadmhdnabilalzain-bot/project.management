@@ -46,6 +46,6 @@ export async function assertAppointmentCanEnd(
   throw new ContractError(
     CONTRACT_PROBLEM_CODES.appointmentHasForeignContractRoles,
     422,
-    `This appointment still holds a role on ${named} of another employer and cannot be ended.`,
+    `This appointment still holds a role on ${named} of another employer and cannot be ended. Suspend the company instead: that closes its access at once.`,
   );
 }

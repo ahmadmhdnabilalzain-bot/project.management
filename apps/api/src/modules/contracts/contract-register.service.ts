@@ -55,6 +55,17 @@ async function refusable<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * The developer side writes only contracts its own company is a party to (PARTIES 6.1). A contractor
+ * may also register a contract for a record-only subcontractor, which the database governs.
+ */
+function assertOwnCompanyIsParty(caller: ContractCaller, input: CreateContract): void {
+  if (caller.principal.partyType !== 'developer') return;
+  if (!input.parties.some((party) => party.participantId === caller.participantId)) {
+    throw contractForbidden();
+  }
+}
+
 export class ContractRegisterService {
   constructor(private readonly deps: ContractRegisterDependencies) {}
 
@@ -87,6 +98,7 @@ export class ContractRegisterService {
     input: CreateContract,
   ): Promise<Contract> {
     this.deps.moneyGuard.checkAll({ reference: input.reference, title: input.title });
+    assertOwnCompanyIsParty(caller, input);
     await assertStageAllowsKind(tx, caller.projectId, input.kind);
     const id = randomUUID();
     const reference = input.reference ?? (await this.allocateReference(tx, caller.projectId));

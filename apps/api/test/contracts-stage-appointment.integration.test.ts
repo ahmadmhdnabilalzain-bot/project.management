@@ -23,7 +23,16 @@ const under = (kind: 'subcontract' | 'supply' | 'consultancy', contractor: strin
 const subcontract = () => under('subcontract', PARTY.domestic);
 const supply = () => under('supply', PARTY.supplier);
 const consultancy = () => under('consultancy', PARTY.subConsultant);
-const create = (payload: object) => world.call('mainContractor', 'POST', BASE, { payload });
+const create = (payload: object, seat: 'mainContractor' | 'developer' = 'mainContractor') =>
+  world.call(seat, 'POST', BASE, { payload });
+/** The owner tier's two kinds: developer finance writes them. */
+const owners = (kind: 'main' | 'other') => ({
+  kind,
+  parties: [
+    { participantId: PARTY.developer, role: 'employer' },
+    { participantId: PARTY.mepContractor, role: 'contractor' },
+  ],
+});
 
 beforeAll(async () => {
   world = await startContractApp();
@@ -48,9 +57,14 @@ describe('the stage of each kind', () => {
     await world.setStage(stage, { earlyWorks });
     const appointed = await create(consultancy());
     expect(appointed.statusCode, appointed.body).toBe(201);
-    // `main` and `other` are the owner tier's to create: no role may yet (see the route tests).
-    for (const body of [subcontract(), supply()]) {
-      const response = await create(body);
+    const gated = [
+      [subcontract(), 'mainContractor'],
+      [supply(), 'mainContractor'],
+      [owners('main'), 'developer'],
+      [owners('other'), 'developer'],
+    ] as const;
+    for (const [body, seat] of gated) {
+      const response = await create(body, seat);
       if (stageAllows('subcontract:create', stage, earlyWorks)) {
         expect(response.statusCode, response.body).toBe(201);
       } else {

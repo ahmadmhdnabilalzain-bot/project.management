@@ -2,11 +2,10 @@
  * The contract register over HTTP (P-CON-2): every participant reads headers without an amount,
  * only the two contracting parties read a value, and each read of it is audited.
  */
-import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BASE, type Seat, startContractApp } from './support/contract-app.js';
-import { PARTY, scopeOf, seedContract } from './support/contract-fixtures.js';
+import { PARTY, seedContract } from './support/contract-fixtures.js';
 
 /** An amount nobody could produce by accident: it must appear only to the two parties. */
 const SENTINEL = 765432109;
@@ -16,7 +15,7 @@ let world: Awaited<ReturnType<typeof startContractApp>>;
 let main: string;
 let subcontractId: string;
 
-/** The main contractor employs: the one side that holds `contract:create` today. */
+/** A subcontract: the main contractor employs. */
 const subcontractBody = () => ({
   kind: 'subcontract',
   parentContractId: main,
@@ -32,7 +31,7 @@ const subcontractBody = () => ({
 beforeAll(async () => {
   world = await startContractApp();
   await world.setStage('construction');
-  // The developer's main contract: see the last block for why no route creates it.
+  // Seeded with its value and a PMC party, so that the reads below stand on their own.
   main = await seedContract(world.database, {
     kind: 'main',
     employer: PARTY.developer,
@@ -173,12 +172,11 @@ describe('the value', () => {
   });
 
   it('keeps the approval limit to the two parties', async () => {
-    await world.database.withScope(scopeOf(PARTY.developer), (tx) =>
-      tx.execute(
-        sql`select set_contract_party_authority(${main}, ${PARTY.pmc}, 'pmc', null, ${SENTINEL})`,
-      ),
-    );
     const url = `${BASE}/${main}/authority/${PARTY.pmc}`;
+    const set = await world.call('developer', 'PUT', url, {
+      payload: { role: 'pmc', delegationRef: null, approvalLimitMinor: SENTINEL },
+    });
+    expect(set.statusCode, set.body).toBe(200);
     for (const seat of ['developer', 'mainContractor'] as const) {
       const read = await world.call(seat, 'GET', url);
       expect(read.json()).toEqual({
@@ -269,21 +267,42 @@ describe('refusals', () => {
   });
 });
 
-/**
- * Spec 01 grants `contract:create` and `contract:edit` to contractor roles only, although the
- * owner tier creates main and consultancy contracts (`PARTIES.md` 6.1). Until a developer role is
- * given them, these routes deny it: this test is what changes with that decision.
- */
+/** `developer_finance` writes for the developer, on contracts its own company is a party to. */
 describe('the developer’s own contracts', () => {
-  it('cannot yet be written by any developer role', async () => {
-    const response = await world.call('developer', 'POST', BASE, {
-      payload: {
-        kind: 'main',
-        parties: [
-          { participantId: PARTY.developer, role: 'employer' },
-          { participantId: PARTY.mepContractor, role: 'contractor' },
-        ],
-      },
+  const mainBody = (employer: string) => ({
+    kind: 'main',
+    parties: [
+      { participantId: employer, role: 'employer' },
+      { participantId: PARTY.mepContractor, role: 'contractor' },
+    ],
+  });
+
+  it('are created, valued and edited by developer finance', async () => {
+    const created = await world.call('developer', 'POST', BASE, {
+      payload: { ...mainBody(PARTY.developer), commercial: value },
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    const url = `${BASE}/${created.json<{ id: string }>().id}`;
+    const changed = await world.call('developer', 'PUT', `${url}/commercial`, {
+      payload: value,
+      ifMatch: 1,
+    });
+    expect(changed.statusCode, changed.body).toBe(200);
+    const patched = await world.call('developer', 'PATCH', url, {
+      payload: { title: 'Enabling works' },
+      ifMatch: 1,
+    });
+    expect(patched.statusCode, patched.body).toBe(200);
+  });
+
+  it('cannot be written for a company the writer does not work for', async () => {
+    const response = await world.call('developer', 'POST', BASE, { payload: mainBody(PARTY.pmc) });
+    expect(response.statusCode, response.body).toBe(403);
+  });
+
+  it('are not written by the client’s representative', async () => {
+    const response = await world.call('representative', 'POST', BASE, {
+      payload: mainBody(PARTY.developer),
     });
     expect(response.statusCode, response.body).toBe(403);
   });
