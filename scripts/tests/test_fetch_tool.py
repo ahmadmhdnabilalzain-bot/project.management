@@ -137,9 +137,17 @@ class FetchTests(unittest.TestCase):
         self.assertFalse(self.output.exists())
 
     def test_only_https_and_a_full_checksum_are_accepted(self):
-        for url, digest in (("http://example.invalid/a", DIGEST), (URL, ""), (URL, "abc")):
-            with self.subTest(url=url, digest=digest), self.assertRaises(fetch_tool.FetchError):
-                fetch_tool.fetch(url, digest, self.output)
+        def opener(url: str, timeout: float):
+            self.fail(f"a refused request was made: {url}")
+
+        cases = (
+            ("http://example.invalid/a", DIGEST, "not an https URL"),
+            (URL, "", "64 lowercase hex"),
+            (URL, "abc", "64 lowercase hex"),
+        )
+        for url, digest, message in cases:
+            with self.subTest(url=url, digest=digest), self.assertRaisesRegex(fetch_tool.FetchError, message):
+                fetch_tool.fetch(url, digest, self.output, opener=opener, sleep=lambda _: None)
 
 
 if __name__ == "__main__":
