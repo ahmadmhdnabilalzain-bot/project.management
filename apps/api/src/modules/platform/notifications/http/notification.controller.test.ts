@@ -120,7 +120,7 @@ describe('notification routes', () => {
   });
 
   it.each([
-    'limit=201',
+    'limit=101',
     'limit=0',
     'cursor=garbage',
     'cursor=%00%ff',

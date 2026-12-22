@@ -29,6 +29,7 @@ const TENANT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const ORG = 'a1111111-1111-4111-8111-111111111111';
 const USER = 'a3333333-3333-4333-8333-333333333333';
 const OTHER = 'a4444444-4444-4444-8444-444444444444';
+const PROJECT = 'a5555555-5555-4555-8555-555555555555';
 
 const viewer: NotificationViewer = {
   tenantId: TENANT,
@@ -91,14 +92,19 @@ const feed = () =>
 
 /** Writes one row as the planner would have, and returns its id and record id. */
 async function seed(
-  overrides: { recordType?: string; typeKey?: string; recipient?: string } = {},
+  overrides: {
+    recordType?: string;
+    typeKey?: string;
+    recipient?: string;
+    projectId?: string;
+  } = {},
 ): Promise<{ id: string; recordId: string; seq: number }> {
   const recordId = randomUUID();
   const { rows } = await postgres.adminPool.query<{ id: string; seq: string }>(
     `insert into notification (tenant_id, owner_org_id, recipient_user_id, event_id, type_key,
-       class, urgency, record_type, record_id, params, reasons, group_key)
+       class, urgency, record_type, record_id, params, reasons, group_key, project_id)
      values ($1, $2, $3, $4, $5, 'assignment', 'normal', $6, $7, $8,
-       '{assignee}', 'g') returning id, seq`,
+       '{assignee}', 'g', $9) returning id, seq`,
     [
       TENANT,
       ORG,
@@ -108,6 +114,7 @@ async function seed(
       overrides.recordType ?? 'submittal',
       recordId,
       overrides.typeKey === 'workflow.step_named' ? { stepKey: 'review' } : {},
+      overrides.projectId ?? null,
     ],
   );
   return { id: rows[0]?.id ?? '', recordId, seq: Number(rows[0]?.seq) };
@@ -133,6 +140,10 @@ beforeAll(async () => {
     legalNameEn: 'Org',
     partyTypes: ['supervision_consultant'],
   });
+  await postgres.adminPool.query(
+    `insert into projects (id, tenant_id, name, code) values ($1, $2, 'A1', 'A1')`,
+    [PROJECT, TENANT],
+  );
   await admin
     .insert(users)
     .values([USER, OTHER].map((id) => ({ id, tenantId: TENANT, displayName: 'U' })));
@@ -283,6 +294,62 @@ describe('marking as read', () => {
   });
 });
 
+/** RULINGS §15: `active` and `suspended` read; `invited`, `removed` and soft-deleted see nothing. */
+describe('the state of the organisation on the project of a notification', () => {
+  const place = async (status: string, extra: { deleted?: boolean } = {}) => {
+    await postgres.adminPool.query('delete from participants where project_id = $1', [PROJECT]);
+    await postgres.adminPool.query(
+      `insert into participants (tenant_id, project_id, organisation_id, party_type, status,
+         deleted_at)
+       values ($1, $2, $3, 'supervision_consultant', $4, ${extra.deleted ? 'now()' : 'null'})`,
+      [TENANT, PROJECT, ORG, status],
+    );
+  };
+  const listed = async () =>
+    (await feed().list(viewer, { limit: 10 })).items.map((item) => item.id);
+
+  it.each(['active', 'suspended'])('%s lists, counts and marks', async (status) => {
+    await place(status);
+    const row = await seed({ projectId: PROJECT });
+    expect(await listed()).toEqual([row.id]);
+    expect(await feed().unreadCount(viewer)).toEqual({ count: 1, capped: false });
+    expect(await feed().markRead(viewer, row.id)).toBe(true);
+    expect(await feed().unreadCount(viewer)).toEqual({ count: 0, capped: false });
+  });
+
+  it.each([
+    ['invited', () => place('invited')],
+    ['removed', () => place('removed')],
+    ['soft-deleted', () => place('active', { deleted: true })],
+    [
+      'absent',
+      () => postgres.adminPool.query('delete from participants where project_id = $1', [PROJECT]),
+    ],
+  ])('%s shows nothing of it, and marks nothing', async (_state, arrange) => {
+    await arrange();
+    const global = await seed();
+    const row = await seed({ projectId: PROJECT });
+    expect(await listed()).toEqual([global.id]);
+    expect(await feed().unreadCount(viewer)).toEqual({ count: 1, capped: false });
+    expect(await feed().markRead(viewer, row.id)).toBe(false);
+    await feed().markAllRead(viewer, row.seq);
+    const { rows } = await postgres.adminPool.query<{ read_at: Date | null }>(
+      'select read_at from notification where id = $1',
+      [row.id],
+    );
+    expect(rows[0]?.read_at).toBeNull();
+  });
+
+  it('shows the same rows again, still unread, once a removed organisation is active', async () => {
+    await place('removed');
+    const row = await seed({ projectId: PROJECT });
+    expect(await listed()).toEqual([]);
+    await place('active');
+    expect(await listed()).toEqual([row.id]);
+    expect(await feed().unreadCount(viewer)).toEqual({ count: 1, capped: false });
+  });
+});
+
 describe('the query plans', () => {
   it.each([
     ['the list', 'notification_feed_idx', false],
@@ -295,7 +362,7 @@ describe('the query plans', () => {
       for (const off of ['enable_seqscan', 'enable_bitmapscan', 'enable_sort']) {
         await tx.execute(sql.raw(`set local ${off} = off`));
       }
-      const query = feedRows(tx, USER, { limit: 100, unreadOnly }) as unknown as SQLWrapper;
+      const query = feedRows(tx, viewer, { limit: 100, unreadOnly }) as unknown as SQLWrapper;
       const { rows } = await tx.execute(sql`explain (costs off) ${query}`);
       return rows.map((line) => line['QUERY PLAN']).join('\n');
     });

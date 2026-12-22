@@ -50,6 +50,12 @@ that it is a lower bound.
 
 ## Who can see a row
 
+A row about a project is listed, counted and marked only while the reader's organisation reads that
+project: `active` or `suspended`, with a user login (RULINGS §15). An invited, removed or
+soft-deleted participation hides the rows; they come back, still unread, if it becomes active.
+Rows without a project are not affected. A suspended organisation may still mark its own rows,
+because a read mark is the person's own and not a project write.
+
 Preferences and settings are read with the tenant alone, and written only by their own person.
 
 Read and update a notification through `withScope` with `partyOrgId` and `principalKeys: ['user:<id>']`. Without
@@ -61,7 +67,7 @@ both, the database returns nothing.
 | --- | --- |
 | No notification arrives | Read `notification_suppressed_total` by `reason`: `no_describer`, `module_off`, `authz_denied`, `muted` or `inactive_recipient`. With no count, the step has no open work item. |
 | Start-up fails with `Notification type "..."` | The message names the rule that the declaration breaks. |
-| A recipient sees an empty feed | The scope lacks `partyOrgId` or the `user:` key, or the person now acts for another organisation than the row was made for. |
+| A recipient sees an empty feed | The scope lacks `partyOrgId` or the `user:` key, the person now acts for another organisation than the row was made for, or that organisation no longer reads the project. |
 | Permission denied on update | Only `read_at` may change. |
 
 ## Test

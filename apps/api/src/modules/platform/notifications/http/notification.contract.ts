@@ -2,7 +2,7 @@ import { defineRoute, PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '@pm/con
 import { z } from 'zod';
 
 export const DEFAULT_PAGE_LIMIT = 50;
-export const MAX_PAGE_LIMIT = 200;
+export const MAX_PAGE_LIMIT = 100;
 
 export const notificationIdSchema = z.uuid();
 

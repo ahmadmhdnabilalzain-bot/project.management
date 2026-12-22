@@ -48,7 +48,7 @@ export class NotificationFeed {
     page: { readonly limit: number; readonly before?: number },
   ): Promise<FeedPage> {
     const rows = await this.asReader(viewer, (tx) =>
-      feedRows(tx, viewer.userId, { ...page, limit: page.limit + 1 }),
+      feedRows(tx, viewer, { ...page, limit: page.limit + 1 }),
     );
     const scanned = rows.slice(0, page.limit);
     return {
@@ -66,7 +66,7 @@ export class NotificationFeed {
     let before: number | undefined;
     for (let scanned = 0; scanned < COUNT_SCAN_LIMIT; scanned += COUNT_BATCH) {
       const rows = await this.asReader(viewer, (tx) =>
-        feedRows(tx, viewer.userId, {
+        feedRows(tx, viewer, {
           limit: COUNT_BATCH,
           unreadOnly: true,
           ...(before === undefined ? {} : { before }),
@@ -86,11 +86,11 @@ export class NotificationFeed {
 
   /** False for an id that is unknown, another person's or hidden: the route answers 404. */
   async markRead(viewer: NotificationViewer, id: string): Promise<boolean> {
-    const row = await this.asReader(viewer, (tx) => findRow(tx, viewer.userId, id));
+    const row = await this.asReader(viewer, (tx) => findRow(tx, viewer, id));
     if (row === undefined || (await present(this.deps, viewer, [row])).length === 0) {
       return false;
     }
-    await this.asReader(viewer, (tx) => setRead(tx, viewer.userId, { id }));
+    await this.asReader(viewer, (tx) => setRead(tx, viewer, { id }));
     return true;
   }
 
@@ -99,7 +99,7 @@ export class NotificationFeed {
    * during the click stays unread. It reports nothing: a number would count hidden rows too.
    */
   async markAllRead(viewer: NotificationViewer, upToSeq: number): Promise<void> {
-    await this.asReader(viewer, (tx) => setRead(tx, viewer.userId, { upToSeq }));
+    await this.asReader(viewer, (tx) => setRead(tx, viewer, { upToSeq }));
   }
 
   private asReader<T>(
