@@ -48,8 +48,7 @@ export const reviewSheetV1 = defineTemplate({
             <Facts {...props} />
             <Documents {...props} />
             <Stamp {...props} />
-            <Comments {...props} />
-            <Closing {...props} />
+            <Comments {...props} closing={<Closing {...props} />} />
           </main>
         </body>
       </html>

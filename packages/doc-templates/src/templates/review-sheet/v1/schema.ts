@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { calendarDate, line, paragraph, token } from '../../../core/fields.js';
-import { rasterImage } from '../../../core/image.js';
+import { wholePng } from '../../../core/png.js';
 import { projectReviewCodes, REVIEW_CODES } from '../../../core/review-codes.js';
 
 export const SUBMITTAL_KINDS = [
@@ -54,16 +54,34 @@ export const reviewSheetSchema = z
       reviewedOn: calendarDate,
       /** Contracts that ask for a clean copy after a "with comments" code (module 02 §5.3). */
       resubmitForRecord: z.boolean().default(false),
+      /**
+       * Whether an approval step is still open after this review. Always stated: a sheet may
+       * not say that work may proceed while another party's approval is pending.
+       */
+      chain: z.discriminatedUnion('complete', [
+        z.strictObject({ complete: z.literal(true) }),
+        z.strictObject({ complete: z.literal(false), awaiting: line(160) }),
+      ]),
     }),
     comments: z.array(comment).max(MAX_COMMENTS),
     /** The reviewing organisation's review stamp: its name in the document's language. */
-    stamp: z.strictObject({ name: line(120), image: rasterImage.optional() }),
+    stamp: z.strictObject({ name: line(120), image: wholePng.optional() }),
     reviewCodes: projectReviewCodes.optional(),
   })
   .refine((data) => data.review.reviewedOn >= data.submittal.submittedOn, {
     path: ['review', 'reviewedOn'],
     error: 'The review date is before the submission date',
   })
+  .refine(({ review, comments }) => review.outcome === 'approved' || comments.length > 0, {
+    // Module 02 R-25 for a code that stops work; a code "with comments" needs one by name.
+    path: ['comments'],
+    error: 'This review code needs at least one comment',
+  })
+  .refine(
+    ({ review, comments }) =>
+      review.outcome !== 'approved' || comments.every((item) => !item.requiresAction),
+    { path: ['comments'], error: 'An approval carries no comment that requires action' },
+  )
   .refine(
     ({ review }) => !review.resubmitForRecord || review.outcome === 'approved_with_comments',
     {

@@ -31,6 +31,7 @@ export const SAMPLE_REVIEW_SHEET_EN: ReviewSheetData = {
     reviewerName: 'Anouk Farouk',
     reviewerPosition: 'Lead consultant design manager',
     reviewedOn: '2026-03-05',
+    chain: { complete: true },
   },
   comments: [
     {
@@ -70,6 +71,7 @@ export const SAMPLE_REVIEW_SHEET_AR: ReviewSheetData = {
     reviewerName: 'أنوك فاروق',
     reviewerPosition: 'مدير التصميم لدى الاستشاري الرئيسي',
     reviewedOn: '2026-03-05',
+    chain: { complete: true },
   },
   comments: [
     {

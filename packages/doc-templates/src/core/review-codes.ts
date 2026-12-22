@@ -34,4 +34,9 @@ export const projectReviewCodes = z
   .refine(
     (codes) => new Set(Object.values(codes).map(({ letter }) => letter)).size === 4,
     'Each code needs its own letter',
+  )
+  .refine(
+    (codes) =>
+      new Set(Object.values(codes).map(({ label }) => label.toLocaleLowerCase())).size === 4,
+    'Each code needs its own label',
   );

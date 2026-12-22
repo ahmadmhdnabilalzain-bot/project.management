@@ -69,6 +69,9 @@ td{padding:1.8mm 2mm;border-block-end:0.6pt solid var(--rule);vertical-align:top
 td:first-child{white-space:nowrap;overflow-wrap:normal}
 tbody tr{break-inside:avoid}
 tbody tr:nth-child(even){background:var(--tint)}
+/* The totals and the closing block never stand alone: the last comment goes with them. */
+tbody tr.tail{break-before:avoid;break-inside:avoid;background:none}
+tbody tr.tail>td{padding:0;border:0}
 .c-number{width:16mm}.c-action{width:30mm}
 .text{white-space:pre-line}
 .reference{display:block;color:var(--muted);font-size:8pt}

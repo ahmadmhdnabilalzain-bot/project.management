@@ -29,6 +29,18 @@ from the project's label, so a label cannot claim more than the code does. The b
 `data-slot="electronic-signature"` is where the signature record of `@pm/signature-core` goes
 (signatures design §5.4). The template signs nothing and takes no signature input yet.
 
+What the caller must give, and what is refused:
+
+- `review.chain` is required: `{ complete: true }`, or `{ complete: false, awaiting }` with the
+  organisation whose approval is pending. An A or B sheet then does not say work may proceed.
+- A code other than A needs at least one comment (module 02 R-25 for C and D), and an A
+  carries none that requires action.
+- A stamp picture is a complete PNG, not interlaced, of at most 2000 x 2000 pixels.
+
+A person's words (comments, titles) read in the sheet's direction unless the other script
+clearly dominates them (`src/core/words.tsx`). The totals and the closing block are the last
+row of the comments table: the renderer keeps a row with the one above it, and nothing else.
+
 ## Add a template
 
 1. `src/templates/<id>/v1/`: `schema.ts`, `messages.ts` (en and ar), `styles.ts`,

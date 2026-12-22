@@ -28,6 +28,7 @@ const PAGE_PT = 700;
 /** Masthead, facts, the stamp, the signature place and the legend. */
 const HEADING_PT = 560;
 const DOCUMENT_PT = 20;
+const TITLE_CHARS_PER_LINE = 60;
 const ROW_PADDING_PT = 11;
 const LINE_PT = { en: 13, ar: 15 } as const;
 const COMMENT_CHARS_PER_LINE = { en: 68, ar: 55 } as const;
@@ -47,7 +48,11 @@ function estimatePages({ data, locale }: RenderContext<ReviewSheetModel>): numbe
     const lines = linesOf(text) + (reference === undefined ? 0 : 1);
     return total + ROW_PADDING_PT + LINE_PT[locale] * lines;
   }, 0);
-  return Math.ceil((HEADING_PT + DOCUMENT_PT * data.documents.length + comments) / PAGE_PT);
+  const documents = data.documents.reduce((total, { title }) => {
+    const wraps = Math.ceil(widthOf(title) / TITLE_CHARS_PER_LINE) - 1;
+    return total + DOCUMENT_PT + LINE_PT[locale] * wraps;
+  }, 0);
+  return Math.ceil((HEADING_PT + documents + comments) / PAGE_PT);
 }
 
 export const reviewSheetLayout = (context: RenderContext<ReviewSheetModel>): PageLayout => ({

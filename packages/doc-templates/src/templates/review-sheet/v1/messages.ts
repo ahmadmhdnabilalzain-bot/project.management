@@ -44,6 +44,9 @@ export interface ReviewSheetMessages {
   /** What each meaning allows. Fixed here, so no project label can change the claim. */
   readonly conditions: Record<ReviewCode, string>;
   readonly resubmitForRecord: string;
+  /** Said instead of the condition while another approval is pending: lead, name, tail. */
+  readonly pendingApproval: string;
+  readonly pendingApprovalTail: Readonly<Record<'approved' | 'approved_with_comments', string>>;
 }
 
 const en: ReviewSheetMessages = {
@@ -104,6 +107,12 @@ const en: ReviewSheetMessages = {
     rejected: 'Work and ordering must not proceed. Submit a new proposal.',
   },
   resubmitForRecord: 'Resubmit for record with the comments incorporated.',
+  pendingApproval:
+    'This review is complete. Work and ordering may proceed only after the approval of',
+  pendingApprovalTail: {
+    approved: '.',
+    approved_with_comments: '. Comments must be incorporated and acknowledged by the contractor.',
+  },
 };
 
 // Arabic wording is a draft for a native reader, as the demo stamp names are.
@@ -164,6 +173,11 @@ const ar: ReviewSheetMessages = {
     rejected: 'لا يجوز المباشرة بالعمل أو التوريد. يقدم مقترح جديد.',
   },
   resubmitForRecord: 'يعاد التقديم للسجل متضمناً الملاحظات.',
+  pendingApproval: 'اكتملت هذه المراجعة. لا يجوز المباشرة بالعمل والتوريد إلا بعد اعتماد',
+  pendingApprovalTail: {
+    approved: '.',
+    approved_with_comments: '. يجب تنفيذ الملاحظات وإقرار المقاول باستلامها.',
+  },
 };
 
 export const REVIEW_SHEET_MESSAGES: Readonly<Record<DocumentLocale, ReviewSheetMessages>> = {

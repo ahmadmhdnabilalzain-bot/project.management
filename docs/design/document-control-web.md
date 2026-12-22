@@ -108,7 +108,7 @@ Landing list: contractor and consultant open on *With us*, sorted by due date; c
 | Method statement | أسلوب تنفيذ |
 | Transmittal | خطاب الإرسال |
 | RFI | طلب معلومات |
-| Revision | المراجعة |
+| Revision | الإصدار |
 | Review code | رمز المراجعة |
 | Approved with comments | معتمد مع ملاحظات |
 | Superseded | ملغاة |
