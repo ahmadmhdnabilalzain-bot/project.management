@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Database } from '../../src/platform/database/database.js';
 import {
   ATTACHMENT_STATUSES,
   type AttachmentStatus,
@@ -12,9 +13,11 @@ import { SAMPLE_RECORD_TYPE } from '../grants/sample-grt-table.js';
 // whatever the service does. The parent here is the fixture's sample note.
 
 let fixture: GrantsFixture;
+let sweeper: Database;
 
 beforeAll(async () => {
   fixture = await startGrantsFixture();
+  sweeper = fixture.postgres.createSweeperDatabase(1);
   await fixture.postgres.adminPool.query(
     `insert into users (id, tenant_id, display_name) values ($1, $2, 'Uploader')`,
     [IDS.user, IDS.tenantA],
@@ -254,6 +257,16 @@ describe('a generated file', () => {
     await expect(addFile(await note(), input)).rejects.toMatchObject(sqlState('AT003'));
   });
 
+  it('needs more than the setting: a grant on the parent, for the company the job acts for', async () => {
+    const record = await note();
+
+    await expect(addFile(record, { ...generated, as: IDS.consultant })).rejects.toMatchObject(RLS);
+    await expect(
+      addFile(record, { ...generated, uploadedOrg: IDS.consultant }),
+    ).rejects.toMatchObject(RLS);
+    await expect(addFile(newId(), generated)).rejects.toMatchObject(RLS);
+  });
+
   it('cannot be passed off as an upload that needs no scan', async () => {
     await expect(addFile(await note(), { status: 'clean' })).rejects.toMatchObject(
       sqlState('AT003'),
@@ -262,19 +275,23 @@ describe('a generated file', () => {
 });
 
 describe('the orphan sweep, which has no company', () => {
-  const statusOfKey = (key: string, projectId: string = IDS.projectA1) =>
-    fixture.database.withScope({ tenantId: IDS.tenantA, projectId }, async (tx) => {
+  const lookUp = (database: Database, key: string, projectId: string = IDS.projectA1) =>
+    database.withScope({ tenantId: IDS.tenantA, projectId }, async (tx) => {
       const { rows } = await tx.execute<{ status: string | null }>(
         sql`select pm_grants.attachment_status_of_key(${key}) as status`,
       );
       return rows[0]?.status ?? null;
     });
 
-  it('cannot read the rows but learns that a key is still in use', async () => {
+  it('learns as the sweeper role that a key is in use, and nothing else', async () => {
     const file = await addFile(await note());
 
-    expect(await statusOfKey(`k/${file}`)).toBe('pending_upload');
-    expect(await statusOfKey(`k/${file}`, IDS.projectA2)).toBeNull();
-    expect(await statusOfKey('k/unknown')).toBeNull();
+    expect(await lookUp(sweeper, `k/${file}`)).toBe('pending_upload');
+    expect(await lookUp(sweeper, `k/${file}`, IDS.projectA2)).toBeNull();
+    expect(await lookUp(sweeper, 'k/unknown')).toBeNull();
+  });
+
+  it('keeps the lookup from the role the API and the worker log in with', async () => {
+    await expect(lookUp(fixture.database, 'k/unknown')).rejects.toMatchObject(RLS);
   });
 });

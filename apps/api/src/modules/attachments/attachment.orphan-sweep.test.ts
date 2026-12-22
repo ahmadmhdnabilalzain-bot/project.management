@@ -12,8 +12,10 @@ import { completionLeaseMs } from './attachment.completion-admission.js';
 import {
   MIN_SWEEP_AGE_MS,
   sweepOrphanedUploads,
+  type ProtectedFileLookup,
   type SweepOptions,
 } from './attachment.orphan-sweep.js';
+import type { AttachmentStatus } from './attachment-status.js';
 
 const HOUR_MS = 3_600_000;
 const TWO_DAYS_H = 48;
@@ -32,6 +34,20 @@ const ORPHAN_STORED = `t/${TENANT_A}/${PROJECT_1}/stored/${UUID}`;
 /** A layout from before keys named the project: its row cannot be looked up, so it stays. */
 const UNSCOPED = `t/${TENANT_A}/pending/${UUID}`;
 
+/** Stands in for `grt_attachments`, which the sweep can only ask about, one key at a time. */
+class FakeProtectedFiles implements ProtectedFileLookup {
+  readonly keys = new Map<string, AttachmentStatus>();
+  failAfter = Number.POSITIVE_INFINITY;
+  private calls = 0;
+
+  statusOfKey(_scope: unknown, storageKey: string): Promise<AttachmentStatus | undefined> {
+    this.calls += 1;
+    return this.calls > this.failAfter
+      ? Promise.reject(new Error('lookup is down'))
+      : Promise.resolve(this.keys.get(storageKey));
+  }
+}
+
 class ClockAt extends FixedRuntime {
   constructor(private readonly hours: number) {
     super();
@@ -48,10 +64,12 @@ function world() {
   const memory = new InMemoryObjectStorage(() => new Date(START + clock.hours * HOUR_MS));
   const context = setup({ storage: memory });
   const counter = { add: vi.fn() };
+  const protectedFiles = new FakeProtectedFiles();
   const sweep = (options: SweepOptions = { dryRun: false }, hoursLater = TWO_DAYS_H) =>
     sweepOrphanedUploads(
       {
         repository: context.repository,
+        protectedFiles,
         storage: memory,
         runtime: new ClockAt(hoursLater),
         logger: context.logger,
@@ -68,7 +86,7 @@ function world() {
     return attachment;
   };
   const row = (id: string) => context.repository.rows.get(id);
-  return { ...context, memory, clock, counter, sweep, put, slot, row };
+  return { ...context, memory, clock, counter, protectedFiles, sweep, put, slot, row };
 }
 
 describe('sweeping orphaned uploads', () => {
@@ -95,15 +113,27 @@ describe('sweeping orphaned uploads', () => {
   ] as const)(
     'treats an object named by a %s grant-protected row correctly: %s',
     async (status, key, kept) => {
-      const { put, sweep, memory, repository } = world();
+      const { put, sweep, memory, protectedFiles } = world();
       put(key);
-      repository.protectedKeys.set(key, status);
+      protectedFiles.keys.set(key, status);
 
       await sweep();
 
       expect(memory.keys()).toEqual(kept ? [key] : []);
     },
   );
+
+  it('removes nothing when it cannot ask about grant-protected files', async () => {
+    const { put, sweep, memory, protectedFiles } = world();
+    const keys = [ORPHAN_PENDING, ORPHAN_STORED];
+    keys.forEach(put);
+    // Fails on the second lookup: the first object already looks like an orphan by then.
+    protectedFiles.failAfter = 1;
+
+    await expect(sweep()).rejects.toThrow('lookup is down');
+
+    expect(memory.keys().sort()).toEqual([...keys].sort());
+  });
 
   it('removes the object of an infected file whose delete failed at scan time', async () => {
     const { slot, row, repository, sweep, memory, put } = world();

@@ -75,14 +75,6 @@ export abstract class AttachmentRepository {
     scope: AttachmentScope,
     storageKey: string,
   ): Promise<AttachmentRecord | undefined>;
-  /**
-   * The status of the grant-protected file naming the key. The sweep acts for no company, so it
-   * cannot read those rows; without this answer it would take their files for orphans.
-   */
-  abstract findProtectedStatusByStorageKey(
-    scope: AttachmentScope,
-    storageKey: string,
-  ): Promise<AttachmentStatus | undefined>;
   /** `undefined` when the row changed, left `pending_upload`, or its lease is held. */
   abstract claimCompletion(claim: CompletionClaim): Promise<AttachmentRecord | undefined>;
   abstract releaseCompletion(release: CompletionRelease): Promise<void>;
@@ -168,20 +160,6 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
       (tx) => tx.select().from(attachments).where(eq(attachments.storageKey, storageKey)).limit(1),
     );
     return row;
-  }
-
-  async findProtectedStatusByStorageKey(
-    scope: AttachmentScope,
-    storageKey: string,
-  ): Promise<AttachmentStatus | undefined> {
-    const { rows } = await this.database.withScope(
-      { tenantId: scope.tenantId, projectId: scope.projectId },
-      (tx) =>
-        tx.execute<{ status: AttachmentStatus | null }>(
-          sql`select pm_grants.attachment_status_of_key(${storageKey}) as status`,
-        ),
-    );
-    return rows[0]?.status ?? undefined;
   }
 
   async claimCompletion(claim: CompletionClaim): Promise<AttachmentRecord | undefined> {

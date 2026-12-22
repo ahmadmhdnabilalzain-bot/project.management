@@ -10,6 +10,8 @@ import { describe, expect, it } from 'vitest';
 const SOURCE = fileURLToPath(new URL('../../', import.meta.url));
 
 const WITH_SCOPE_CALLERS = [
+  // Binds the tenant and project read from a storage key, as the sweeper role; no company.
+  'modules/attachments/sweeper/protected-file.lookup.ts',
   // The mechanism itself.
   'platform/database/database.ts',
   'platform/database/scope-transaction.ts',
@@ -75,6 +77,10 @@ function filesMatching(pattern: RegExp): string[] {
 describe('who may bind a request scope', () => {
   it('only reviewed files open a scoped transaction', () => {
     expect(filesMatching(/\bwithScope(<[^(]*)?\(/)).toEqual([...WITH_SCOPE_CALLERS].sort());
+  });
+
+  it('no file yet binds the writer of generated files: only the worker ever may', () => {
+    expect(filesMatching(/file_generator/)).toEqual([]);
   });
 
   it('only the factory and the engine name the party bindings', () => {

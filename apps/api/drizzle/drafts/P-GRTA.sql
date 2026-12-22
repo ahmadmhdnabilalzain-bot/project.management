@@ -132,6 +132,7 @@ CREATE TRIGGER "grt_attachments_guard" BEFORE INSERT OR UPDATE ON "grt_attachmen
 -- The orphan sweep acts for no company, so grant row security hides every row from it. Without
 -- this lookup it would take a stored file for an orphan and remove it.
 GRANT SELECT ("tenant_id", "project_id", "storage_key", "status") ON "grt_attachments" TO "pm_grant_definer";--> statement-breakpoint
+GRANT USAGE ON SCHEMA "pm_grants" TO "pm_attachment_sweeper";--> statement-breakpoint
 SET LOCAL ROLE pm_grant_definer;--> statement-breakpoint
 CREATE FUNCTION "pm_grants"."attachment_status_of_key"(p_storage_key text) RETURNS text
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -141,5 +142,5 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 		AND a.storage_key = p_storage_key
 $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "pm_grants"."attachment_status_of_key"(text) FROM PUBLIC;--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION "pm_grants"."attachment_status_of_key"(text) TO "pm_app";--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "pm_grants"."attachment_status_of_key"(text) TO "pm_attachment_sweeper";--> statement-breakpoint
 RESET ROLE;

@@ -51,7 +51,8 @@ describe('the real schema, before any GRT table exists', () => {
         where n.nspname = 'pm_grants' order by 1`,
     );
     expect(Object.fromEntries(rows.map((row) => [row.proname, row.app]))).toEqual({
-      attachment_status_of_key: true,
+      // The sweeper role alone runs it.
+      attachment_status_of_key: false,
       grant_record_access: true,
       grant_step_reviewer_access: true,
       grt_forbid_identity_change: false,
