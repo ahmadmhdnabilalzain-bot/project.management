@@ -222,6 +222,15 @@ describe('notification preferences and settings', () => {
     }
   });
 
+  it.each([{ class: 'outcome' }, { channel: 'email' }])(
+    'does not let even the owner rewrite a preference into %o',
+    async (change) => {
+      await expect(
+        database.withScope(owner, (tx) => tx.update(notificationPreferences).set(change)),
+      ).rejects.toMatchObject({ cause: { code: '42501' } });
+    },
+  );
+
   it.each(['notification_preference', 'notification_user_settings'])(
     'would let a colleague change %s without its update policy',
     async (table) => {
