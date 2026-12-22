@@ -120,6 +120,12 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   },
   'grt_signed_subject.record_type': { notFreeText: 'A record type a module registered in code.' },
   'grt_signed_subject.snapshot_sha256': { notFreeText: 'A hash the server computes.' },
+  'grt_workflow_instance.prior_actors': {
+    notFreeText: 'Step keys and user ids, written once by the engine from earlier decisions.',
+  },
+  'workflow_instance.prior_actors': {
+    notFreeText: 'Step keys and user ids, written once by the engine from earlier decisions.',
+  },
   'grt_workflow_timer.kind': { notFreeText: 'One of a closed list, written by the engine.' },
   'grt_workflow_timer.record_type': { notFreeText: 'A record type a module registered in code.' },
   'grt_workflow_timer.status': { notFreeText: 'One of a closed list, written by the engine.' },

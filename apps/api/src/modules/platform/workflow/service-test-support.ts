@@ -175,6 +175,7 @@ export function build(
   } as unknown as TenantTransaction;
 
   const engine = new WorkflowEngineService({
+    logger: { error: () => undefined },
     instances,
     templates,
     workItems,

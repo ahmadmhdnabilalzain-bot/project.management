@@ -21,6 +21,8 @@ export async function insertStep(
     step_key: step.key,
     stage_index: step.stageIndex,
     cycle: step.cycle,
+    // A step is only ever inserted for the cycle now running.
+    template_version: state.templateVersion,
     status: step.status,
     candidates: jsonb(step.candidates),
     opened_at: step.openedAt,
