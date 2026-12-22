@@ -431,10 +431,15 @@ describe('who may read site settings and weather (dsr:view)', () => {
     ['developer representative', principalWith('developer_representative', 'developer')],
     ['contractor project manager', projectManager],
     ['contractor planner', principalWith('planner', 'contractor')],
-    ['subcontractor project manager', principalWith('subcontractor_pm', 'subcontractor')],
   ])('%s reads both', async (_name, principal) => {
     caller = principal;
     expect(await statuses()).toEqual([200, 200]);
+  });
+
+  // Subcontractors have no login (L-061), so their party types hold nothing.
+  it('is_refused_to_a_subcontractor', async () => {
+    caller = principalWith('subcontractor_pm', 'subcontractor');
+    expect(await statuses()).toEqual([404, 404]);
   });
 
   it('is_refused_to_a_person_who_is_not_on_the_project', async () => {
