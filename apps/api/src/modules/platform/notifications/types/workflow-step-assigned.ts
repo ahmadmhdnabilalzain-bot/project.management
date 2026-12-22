@@ -1,5 +1,4 @@
 import { workflowStepOpenedV1 } from '@pm/contracts';
-import { z } from 'zod';
 import { WorkItemGateway } from '../../workflow/index.js';
 import { defineNotificationType } from '../domain/notification-type.js';
 
@@ -11,7 +10,7 @@ export const workflowStepAssigned = defineNotificationType({
   class: 'assignment',
   urgency: 'normal',
   eventName: workflowStepOpenedV1.type,
-  paramsSchema: z.strictObject({ stepKey: z.string().max(64).meta({ sensitivity: 'S0' }) }),
+  params: { stepKey: 'catalogue_key' },
   messages: {
     en: { title: 'A step is waiting for you' },
     ar: { title: 'خطوة بانتظارك' },

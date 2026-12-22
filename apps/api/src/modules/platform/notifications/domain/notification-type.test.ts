@@ -1,6 +1,5 @@
 import { workflowStepOpenedV1 } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
-import { z } from 'zod';
 import {
   createNotificationTypeRegistry,
   defineNotificationType,
@@ -8,14 +7,12 @@ import {
   parseNotificationParams,
 } from './notification-type.js';
 
-const s0 = { sensitivity: 'S0' } as const;
-
 const spec = (overrides: Partial<NotificationTypeSpec> = {}): NotificationTypeSpec => ({
   typeKey: 'workflow.step_assigned',
   class: 'assignment',
   urgency: 'normal',
   eventName: workflowStepOpenedV1.type,
-  paramsSchema: z.strictObject({ stepKey: z.string().max(64).meta(s0) }),
+  params: { stepKey: 'catalogue_key' },
   messages: {
     en: { title: 'A step is waiting for you: {stepKey}' },
     ar: { title: 'خطوة بانتظارك: {stepKey}' },
@@ -26,7 +23,8 @@ const spec = (overrides: Partial<NotificationTypeSpec> = {}): NotificationTypeSp
   ...overrides,
 });
 
-const params = (shape: z.ZodRawShape) => z.strictObject(shape);
+/** A title that names no param, so only the params checks can refuse the declaration. */
+const plain = { en: { title: 'x' }, ar: { title: 'x' } };
 
 describe('defineNotificationType', () => {
   it('accepts a valid type and freezes it', () => {
@@ -56,16 +54,13 @@ describe('defineNotificationType', () => {
     expect(() => defineNotificationType(spec({ commercial: true }))).toThrow(/commercial/i);
   });
 
-  it.each([
-    ['a field marked S1', params({ who: z.uuid().meta({ sensitivity: 'S1' }) })],
-    ['a field with no sensitivity', params({ stepKey: z.string().max(8) })],
-    ['a money field', params({ claimAmount: z.number().int().meta(s0) })],
-    ['unbounded text', params({ note: z.string().meta(s0) })],
-    ['a schema that accepts unknown fields', z.object({ stepKey: z.string().max(8).meta(s0) })],
-    ['a nested object', params({ box: z.strictObject({ a: z.uuid().meta(s0) }).meta(s0) })],
-  ])('refuses %s in params', (_case, paramsSchema) => {
-    expect(() => defineNotificationType(spec({ paramsSchema }))).toThrow(/params/i);
-  });
+  it.each(['text', 'string', 'money', 'amount', 'toString', undefined])(
+    'refuses the param kind "%s": the list is closed',
+    (kind) => {
+      const params = { title: kind as never };
+      expect(() => defineNotificationType(spec({ params, messages: plain }))).toThrow(/bad params/);
+    },
+  );
 
   it.each(['en', 'ar'] as const)('refuses a type with no %s message', (locale) => {
     const messages = { ...spec().messages, [locale]: { title: '  ' } };
@@ -81,22 +76,47 @@ describe('defineNotificationType', () => {
 describe('parseNotificationParams', () => {
   const type = defineNotificationType(
     spec({
-      paramsSchema: params({ codes: z.array(z.string().max(64)).max(100).meta(s0) }),
-      messages: { en: { title: 'Codes' }, ar: { title: 'رموز' } },
+      params: { record: 'record_ref', key: 'catalogue_key', on: 'date', count: 'small_count' },
+      messages: plain,
     }),
   );
+  const valid = {
+    record: '11111111-1111-4111-8111-111111111111',
+    key: 'consultantReview',
+    on: '2026-12-22',
+    count: 3,
+  };
 
   it('returns the validated params', () => {
-    expect(parseNotificationParams(type, { codes: ['a'] })).toEqual({ codes: ['a'] });
+    expect(parseNotificationParams(type, valid)).toEqual(valid);
   });
 
-  it('refuses params that break the schema', () => {
-    expect(() => parseNotificationParams(type, { codes: 'a' })).toThrow(/workflow.step_assigned/);
+  it.each([
+    ['a name as a record reference', { record: 'Ahmed Ali' }],
+    ['free text as a key', { key: 'Villa 12 variation claim' }],
+    ['a key over 40 characters', { key: 'a'.repeat(41) }],
+    ['a number as a key', { key: '1500000' }],
+    ['a date with a time', { on: '2026-12-22T10:00:00Z' }],
+    ['an amount as a count', { count: 1_500_000 }],
+    ['a fraction as a count', { count: 2.5 }],
+    ['a negative count', { count: -1 }],
+    ['an extra field', { title: 'x' }],
+  ])('refuses %s', (_case, override) => {
+    expect(() => parseNotificationParams(type, { ...valid, ...override })).toThrow(
+      /workflow.step_assigned/,
+    );
   });
 
   it('refuses params over 1 KB of UTF-8', () => {
-    const codes = Array.from({ length: 20 }, () => 'ع'.repeat(30));
-    expect(() => parseNotificationParams(type, { codes })).toThrow(/1024/);
+    const names = Array.from({ length: 30 }, (_, index) => `record${String(index)}`);
+    const big = defineNotificationType(
+      spec({
+        params: Object.fromEntries(names.map((name) => [name, 'record_ref' as const])),
+        messages: plain,
+      }),
+    );
+    const input = Object.fromEntries(names.map((name) => [name, valid.record]));
+    expect(() => parseNotificationParams(big, input)).toThrow(/1024/);
   });
 });
 

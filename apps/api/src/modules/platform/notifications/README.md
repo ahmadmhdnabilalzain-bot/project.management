@@ -17,8 +17,9 @@ planner is not registered with a worker yet either.
 
 ## Rules a type must keep
 
-- Params are flat S0 values of at most 1 KB: ids, codes and dates, never a title, a name or an
-  amount.
+- Params are at most 1 KB, and each has a kind from a closed list (`domain/notification-params.ts`):
+  `record_ref`, `catalogue_key`, `date` or `small_count` (0 to 999). Free text, names and amounts
+  have no kind.
 - A title in English and Arabic, with `{param}` placeholders only. Plural forms arrive with the
   shared message catalogue.
 - No commercial type yet. A status notice about a payment claim with no amount is allowed (L-062).
@@ -38,7 +39,9 @@ planner's concurrency.
 
 ## Who can see a row
 
-Read and update through `withScope` with `partyOrgId` and `principalKeys: ['user:<id>']`. Without
+Preferences and settings are read with the tenant alone, and written only by their own person.
+
+Read and update a notification through `withScope` with `partyOrgId` and `principalKeys: ['user:<id>']`. Without
 both, the database returns nothing.
 
 ## Troubleshooting

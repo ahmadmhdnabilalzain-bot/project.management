@@ -13,7 +13,7 @@ rulings that sit between the two.
 
 - Scope ends at handover. There are no residents, occupants, rentals or FM features (L-042). Warranties and the asset register are handover documents only: no post-handover alerts and no asset QR (L-042, L-049).
 - The host is the investor (owner and developer are one party type) or a consultant, including a PMC (L-043, L-045). Every other party is a guest organisation inside the host tenant.
-- R1 login parties: developer, PMC, PQS, lead and supervision consultants, invited design sub-consultants, enabling and main contractors, and nominated and domestic subcontractors. Labs, TPI, authorities, the master developer, the insurer, the bonding bank and the escrow bank are record-only.
+- R1 login parties: developer, PMC, PQS, lead and supervision consultants, invited design sub-consultants, and enabling and main contractors. Everybody else is record-only: nominated and domestic subcontractors, suppliers, manpower agencies, labs, TPI, authorities, the master developer, the insurer and the bonding bank. (Amended 2026-12-22: L-061 took the login from subcontractors, and L-055 removed escrow.)
 - Party type `mep_consultant`: class consultant, consultancy tier, appointed by the owner under a parentless consultancy contract. An `mep` specialism on `lead_consultant` is only for an MEP designer that the lead consultant or a contractor appoints.
 - PMC and PQS (`cost_consultant`) map to the `owner` side wherever a design groups parties.
 
