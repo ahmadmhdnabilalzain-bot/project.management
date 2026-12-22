@@ -46,7 +46,7 @@ RUN find apps/web/dist -name '*.map' -delete
 # ---------------------------------------------------------------------------
 FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 AS runtime
 
-# Security fixes that Alpine has published since the base image was built. `image-scan` in CI
+# Security fixes that Alpine has published since the base image was built. The `images` job in CI
 # fails when a fixable HIGH or CRITICAL finding remains.
 RUN apk upgrade --no-cache
 

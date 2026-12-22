@@ -110,6 +110,12 @@ export const METRIC_REGISTRY = {
     description: 'Consumer outcomes',
     attributes: ['pm.consumer', 'pm.outcome'],
   },
+  workflow_timers_parked_total: {
+    kind: 'counter',
+    unit: '{timer}',
+    description: 'Workflow timers parked after repeated failures',
+    attributes: NO_ATTRIBUTES,
+  },
   events_consumer_failures_total: {
     kind: 'counter',
     unit: '{event}',

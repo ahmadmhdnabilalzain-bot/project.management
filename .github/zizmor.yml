@@ -1,0 +1,8 @@
+# zizmor configuration. Every entry needs its reason.
+rules:
+  # zizmor wants local actions written as `$/.github/actions/...`, but the pinned
+  # actionlint (1.7.12) rejects that form. Re-enable when actionlint accepts it. The risk the
+  # rule covers (a local action replaced on disk by an earlier step) needs a step that writes
+  # into .github/actions before the fetch, and no job does.
+  self-repository:
+    disable: true

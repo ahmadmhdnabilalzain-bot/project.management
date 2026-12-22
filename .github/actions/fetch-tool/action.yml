@@ -1,0 +1,54 @@
+name: Fetch a pinned tool
+description: >-
+  Puts a release download on disk, verified against its pinned SHA-256, from the cache when
+  possible. Needs a checkout. Cache entries written by a pull request are visible only to
+  that pull request (GitHub cache scoping), and every hit is verified again anyway.
+
+inputs:
+  name:
+    description: Tool name, used for the file and the cache key.
+    required: true
+  version:
+    description: Pinned version, part of the cache key.
+    required: true
+  url:
+    description: https URL of the release download.
+    required: true
+  sha256:
+    description: Pinned SHA-256 of that download.
+    required: true
+
+outputs:
+  path:
+    description: The verified file.
+    value: ${{ steps.place.outputs.path }}
+
+runs:
+  using: composite
+  steps:
+    - name: Choose the path
+      id: place
+      shell: bash
+      env:
+        TOOL_NAME: ${{ inputs.name }}
+      run: echo "path=${RUNNER_TEMP}/tool-downloads/${TOOL_NAME}" >> "${GITHUB_OUTPUT}"
+    - name: Restore from the cache
+      id: cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.place.outputs.path }}
+        key: tool-${{ inputs.name }}-${{ inputs.version }}-${{ inputs.sha256 }}
+    - name: Download if needed, and verify
+      shell: bash
+      env:
+        TOOL_URL: ${{ inputs.url }}
+        TOOL_SHA256: ${{ inputs.sha256 }}
+        TOOL_PATH: ${{ steps.place.outputs.path }}
+      run: python3 scripts/ci/fetch_tool.py --url "${TOOL_URL}" --sha256 "${TOOL_SHA256}" --output "${TOOL_PATH}"
+    # Saved here, not at the end of the job, so a later failing step does not lose it.
+    - name: Save to the cache
+      if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.place.outputs.path }}
+        key: tool-${{ inputs.name }}-${{ inputs.version }}-${{ inputs.sha256 }}
