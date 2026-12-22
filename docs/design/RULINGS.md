@@ -384,3 +384,43 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 
 - A log line carries its text in `message`. With nestjs-pino a second argument lands in `context`, so the text goes into the object.
 - A job that deletes files counts only, until an operator switches deletion on. After a database restore it is switched back first.
+
+## 18. Rulings of 2026-12-22, fourth round
+
+### Record grants and parties
+
+- Grants change under one advisory lock per tenant and project: shared when a grant is given or taken back, exclusive when a party is removed.
+- Only an appointment that is active or suspended, with a login, keeps a company's grants and counts as an originator who can act. A revoke or a removal that would leave none is refused.
+- The company that must decide an open step gets its grant from one narrow function, `grant_step_reviewer_access`: always as `reviewer`, only for the open step, only for the record under decision or a declared part of it. A submit never grants the whole chain at once.
+- A file of a shared record belongs to one parent record, in `grt_attachments`. It is readable only with a live grant on that parent. The uploading company, the parent, the name and the hash never change once set, and a generated file is told apart from an uploaded one.
+
+### Drawings, submittals and markup
+
+- The drawing register is visible to the whole project, whatever discipline or location a role is limited to. The limits hold for every write and for a download, and the grant on the revision always applies.
+- A submitted revision is frozen by the database. A submittal has at most one draft revision. It may be withdrawn, but never once approved.
+- Codes B, C and D need a comment. Code A with a comment that requires action is refused. A stamp binds the step, the outcome and the person, is at most 30 minutes old, and is never edited once used.
+- Markup drafts belong to one company alone. The sealed copy becomes part of the revision.
+
+### Project stages and tenders
+
+- A project that joins under way may be opened from `appointment`, or from `design` when its consultant joining was the only move so far: forward, once, with a reason.
+- A lead consultant that hosts the project opens it and marks early works only while no developer or PMC with a login is on it. A cost consultant neither may nor counts. `is_host` is set by project creation alone and never changes.
+- A main contractor runs its own subcontract tenders, and only those. The client, the PMC and the consultants never learn that they exist.
+- Nobody invited to a subcontract tender signs in (L-061). The main contractor's runner enters each bid received. Until the deadline a bid is shown only as received, also to the person who typed it, and a correction is a new version.
+
+### People and staff documents
+
+- A company with logins holds its own employees in the roster, and no other company reads them. The client and the consultant get counts by trade and company.
+- A law row of the catalogue wins over the tenant's row, also when a later catalogue states it stricter or from another source. It never becomes weaker.
+
+### Sign-in and rights
+
+- A company without a seat left is not suspended; it has no project. A deleted company gives no access on any route.
+- Rights at company level come from a closed list of company roles (`tenant_admin`, `read_only_auditor`, `organisation_admin`) and add nothing on a project route. A route without a project is refused unless it is declared as a company route.
+- A login is linked to a person by one service, used by the first-administrator command and by a demo-only command that refuses to run elsewhere.
+- "Meetings of mine" lists only meetings where the caller is a named attendee.
+
+### Jobs with effects outside the database
+
+- A job that writes a file or sends a message claims its event for a limited time, works without a transaction, and finishes only if the claim still holds. A message carries a stable identifier, so that a repeat is recognised.
+- The API refuses to start in production when it cannot read the canary of its key store.

@@ -238,8 +238,19 @@ export class WorkflowEngineService {
    * Fires one due timer as the scope it was created under (`withScope` of the timer's own scope
    * columns). Idempotent: a timer that already fired or was cancelled changes nothing. A timer
    * whose scope has lost access to the instance fails closed (`no_access`) and is left alone.
+   * `held.accessLost` says an earlier try was refused that way; the tick's queue reports it, because
+   * the application cannot read the bookkeeping. It is required, so no caller can leave it out and
+   * have a deemed outcome granted that should be withheld.
    */
-  async fireTimer(tx: TenantTransaction, timerId: string): Promise<TimerOutcome> {
+  async fireTimer(
+    tx: TenantTransaction,
+    timerId: string,
+    held: {
+      readonly accessLost: boolean;
+      /** Reads the mark again once the record is locked, so that a newer one is not missed. */
+      readonly recheck?: () => Promise<boolean>;
+    },
+  ): Promise<TimerOutcome> {
     const timer = await readTimer(tx, timerId);
     if (timer === null) {
       return 'no_access';
@@ -275,12 +286,15 @@ export class WorkflowEngineService {
       loaded.state.templateKey,
       loaded.state.templateVersion,
     );
+    const accessLost = held.accessLost || (await held.recheck?.()) === true;
     const transition = await fireTimerTransition(
       loaded.state,
       template.definition,
       timerId,
       engineDeps(tx, now, this.options, this.newId),
+      { accessLost },
     );
+    const withheld = transition.effects.some((effect) => effect.type === 'deemed_withheld');
     await this.options.instances.save(
       tx,
       loaded.key,
@@ -295,9 +309,10 @@ export class WorkflowEngineService {
       before: loaded.state,
       transition,
       actor: { type: 'system' },
-      action: 'workflow.timer_fired',
+      action: withheld ? 'workflow.deemed_withheld' : 'workflow.timer_fired',
+      lateBySeconds: Math.floor((now.getTime() - timer.fireAt.getTime()) / 1000),
     });
-    return 'fired';
+    return withheld ? 'deemed_withheld' : 'fired';
   }
 
   /** The instance as the caller may see it (404 when hidden by RLS). */

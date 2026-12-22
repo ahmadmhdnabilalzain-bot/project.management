@@ -6,8 +6,8 @@ import { SignatureCoreError } from './errors.js';
 import { evidenceDigest, hashEnvelope, type Envelope } from './envelope.js';
 
 /**
- * The server seal (design section 5.2): ES256 over
- * `"pm.signature.v1" || 0x00 || evidenceSha256`, raw 64-byte r||s (never DER).
+ * The server seal (design section 5.2): Ed25519 over
+ * `"pm.signature.v1" || 0x00 || evidenceSha256`, a raw 64-byte signature (RFC 8032).
  * The domain prefix stops a seal being valid in another context under the same key.
  * `evidenceSha256` enters the message as its 32 raw bytes, not as hex text.
  */
@@ -15,23 +15,45 @@ import { evidenceDigest, hashEnvelope, type Envelope } from './envelope.js';
 export const SEAL_DOMAIN = 'pm.signature.v1';
 export const SEAL_SIGNATURE_LENGTH = 64;
 
-export const ecPublicJwkSchema = z.strictObject({
-  kty: z.literal('EC'),
-  crv: z.literal('P-256'),
-  x: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
-  y: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+/**
+ * The encodings of the points of small order, without the sign bit (the list libsodium refuses).
+ * As a public key such a point verifies signatures that nobody made. Some builds of the crypto
+ * library accept such a key and some refuse it, which is why we refuse it ourselves.
+ */
+const SMALL_ORDER_POINTS: ReadonlySet<string> = new Set([
+  '0000000000000000000000000000000000000000000000000000000000000000',
+  '0100000000000000000000000000000000000000000000000000000000000000',
+  '26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05',
+  'c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a',
+  'ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f',
+  'edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f',
+  'eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f',
+]);
+
+function isSmallOrder(x: string): boolean {
+  const point = Buffer.from(x, 'base64url');
+  point[31] = (point[31] ?? 0) & 0x7f;
+  return SMALL_ORDER_POINTS.has(point.toString('hex'));
+}
+
+/** RFC 8037: an Ed25519 public key as a JWK. `x` is the 32 raw bytes, base64url. */
+export const sealPublicJwkSchema = z.strictObject({
+  kty: z.literal('OKP'),
+  crv: z.literal('Ed25519'),
+  x: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{43}$/)
+    .refine((x) => !isSmallOrder(x), 'is a point of small order'),
 });
 
-export type EcPublicJwk = z.infer<typeof ecPublicJwkSchema>;
+export type SealPublicJwk = z.infer<typeof sealPublicJwkSchema>;
 
 /**
- * The narrowed view of the ADR-0012 key port that this package needs. The API's
- * `KeyPort` (slice P-KEY) satisfies it. `sign` hashes the message with SHA-256
- * itself, as a KMS ES256 operation does, and returns the raw 64-byte signature.
+ * The narrowed view of the ADR-0012 key port that this package needs. `sign` signs the message
+ * itself (Ed25519 takes no separate digest) and returns the raw 64-byte signature.
  */
 export interface SealKeyPort {
   sign(keyId: string, message: Uint8Array): Promise<Uint8Array>;
-  publicKey(keyId: string): Promise<EcPublicJwk>;
 }
 
 export function sealMessage(evidence: Uint8Array): Uint8Array {
@@ -85,7 +107,7 @@ export function checkSeal(
   evidence: Uint8Array,
   signature: Uint8Array,
 ): SealCheck {
-  const jwk = ecPublicJwkSchema.safeParse(publicKey);
+  const jwk = sealPublicJwkSchema.safeParse(publicKey);
   if (!jwk.success) return { ok: false, reason: 'KEY_MALFORMED' };
   if (signature.length !== SEAL_SIGNATURE_LENGTH)
     return { ok: false, reason: 'SIGNATURE_MALFORMED' };
@@ -93,14 +115,9 @@ export function checkSeal(
   try {
     key = createPublicKey({ key: jwk.data, format: 'jwk' });
   } catch {
-    // A well-formed JWK whose point is not on the curve: the stored key is unusable.
+    // A well-formed JWK that node cannot load: the stored key is unusable.
     return { ok: false, reason: 'KEY_MALFORMED' };
   }
-  const valid = verify(
-    'sha256',
-    sealMessage(evidence),
-    { key, dsaEncoding: 'ieee-p1363' },
-    signature,
-  );
+  const valid = verify(null, sealMessage(evidence), key, signature);
   return valid ? { ok: true } : { ok: false, reason: 'SIGNATURE_MISMATCH' };
 }
